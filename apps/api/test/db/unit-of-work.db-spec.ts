@@ -651,15 +651,26 @@ describe('UnitOfWork (database integration)', () => {
                 ok(await auditTx(market).auditLog.count({ where: { marketId: market.marketId } })),
               isReadOnly ? readOnly : {},
             );
-            let blocked: { same_start: boolean }[] = [];
-            for (let poll = 0; poll < 100 && blocked.length === 0; poll += 1) {
+            // pg_stat_activity copies each backend's status (state, xact_start,
+            // query_start) once per observer query, but reads wait_event live.
+            // A probe that reaches the lock between the two shows up as
+            // waiting with the times of the moment before (xact_start NULL).
+            // So first wait until the probe is blocked, then read its times in
+            // a fresh query: it stays blocked until ROLLBACK, so that copy is
+            // taken while it waits.
+            const blockedNow = `FROM pg_stat_activity
+              WHERE application_name = $1 AND wait_event_type = 'Lock'`;
+            let waiting: number | null = 0;
+            for (let poll = 0; poll < 100 && !waiting; poll += 1) {
               await sleep(20);
-              ({ rows: blocked } = await observer.query<{ same_start: boolean }>(
-                `SELECT xact_start = query_start AS same_start FROM pg_stat_activity
-                  WHERE application_name = $1 AND wait_event_type = 'Lock'`,
-                [applicationName],
-              ));
+              ({ rowCount: waiting } = await observer.query(`SELECT 1 ${blockedNow}`, [
+                applicationName,
+              ]));
             }
+            const { rows: blocked } = await observer.query<{ same_start: boolean }>(
+              `SELECT xact_start = query_start AS same_start ${blockedNow}`,
+              [applicationName],
+            );
 
             expect(blocked).toEqual([{ same_start: isReadOnly }]);
           } finally {
