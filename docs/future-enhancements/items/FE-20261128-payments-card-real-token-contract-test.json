@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261128-payments-card-real-token-contract-test",
+  "area": "orders",
+  "title": "آزمون قراردادی فرم کارت با توکن واقعی Stripe",
+  "desc": "آزمون‌های فرم کارت (BUG-040) Stripe.js را شبیه‌سازی می‌کنند و pnpm verify آفلاین است، پس ناهمخوانی تنظیم فرم کارت با PaymentIntent سمت API فقط در آزمون دستی پیدا شد. یک آزمون جدا و دستی‌اجرا (خارج از pnpm verify) با کلید تست، فرم واقعی Stripe را در مرورگر باز کند، با 4242، 0002 و 3155 توکن بسازد و همان POST /v1/payment_intents سمت API را بفرستد.",
+  "src": "رفع BUG-040، apps/web/src/checkout/stripe-card.ts و apps/api/src/modules/ordering/infrastructure/stripe-checkout-gateway.ts",
+  "date": "2026-11-28",
+  "trig": "پیش از روشن کردن حالت live، یا هر تغییر در تنظیم فرم کارت یا PaymentIntent",
+  "prio": "بالا",
+  "status": "موکول"
+}

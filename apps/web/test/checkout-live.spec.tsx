@@ -272,7 +272,14 @@ describe('live checkout', () => {
         <StoreProvider live initialLiveCart={cart}>
           <main>
             <CheckoutPage
-              source={{ ...source, card: { kind: 'stripe', publishableKey: 'pk_test_51Live' } }}
+              source={{
+                ...source,
+                card: {
+                  kind: 'stripe',
+                  publishableKey: 'pk_test_51Live',
+                  paymentMethodConfiguration: 'pmc_1LiveCardsOnly1',
+                },
+              }}
             />
           </main>
         </StoreProvider>

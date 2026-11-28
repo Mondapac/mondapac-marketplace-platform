@@ -321,7 +321,11 @@ function fakeStripe({
 
 const STRIPE_CHECKOUT = {
   ...SAMPLE_CHECKOUT,
-  card: { kind: 'stripe', publishableKey: 'pk_test_51Sample' },
+  card: {
+    kind: 'stripe',
+    publishableKey: 'pk_test_51Sample',
+    paymentMethodConfiguration: 'pmc_1SampleCardsOnly',
+  },
 } as const;
 
 describe('checkout', () => {
@@ -457,7 +461,11 @@ describe('checkout', () => {
       <CheckoutPage
         source={{
           ...SAMPLE_CHECKOUT,
-          card: { kind: 'stripe', publishableKey: 'pk_test_51Sample' },
+          card: {
+            kind: 'stripe',
+            publishableKey: 'pk_test_51Sample',
+            paymentMethodConfiguration: 'pmc_1SampleCardsOnly',
+          },
         }}
       />,
       MET,
@@ -471,8 +479,11 @@ describe('checkout', () => {
       amount: 5540,
       currency: 'aud',
       captureMethod: 'manual',
-      paymentMethodTypes: ['card'],
+      // The API's own configuration, as on its PaymentIntent (automatic payment methods): Stripe
+      // refuses a token collected under `paymentMethodTypes` for such an intent (BUG-040).
+      paymentMethodConfiguration: 'pmc_1SampleCardsOnly',
     });
+    expect(elementsOptions[0]).not.toHaveProperty('paymentMethodTypes');
     // The delivery prices change the total: the fields follow.
     await pickInstant();
     await waitFor(() => expect(updates.at(-1)).toEqual({ amount: 8120, currency: 'aud' }));

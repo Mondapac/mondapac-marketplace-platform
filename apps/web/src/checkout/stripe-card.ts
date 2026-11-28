@@ -95,11 +95,22 @@ function appearance(): Record<string, unknown> {
   };
 }
 
+/** What the card fields need from the Card tile's setup: the key and the API's `pmc_`. */
+export interface StripeCardKeys {
+  readonly publishableKey: string;
+  readonly paymentMethodConfiguration: string;
+}
+
 /**
  * Mounts the Payment Element (cards only: Apple Pay and Google Pay are on Stripe's page) into the
- * returned ref while `publishableKey` is set, and turns it into a confirmation token on Pay.
+ * returned ref while `keys` is set, and turns it into a confirmation token on Pay. The fields use
+ * the API's payment method configuration, never their own list of types: the API's PaymentIntent
+ * uses that configuration with automatic payment methods, and Stripe refuses (400) a confirmation
+ * token collected under `paymentMethodTypes` for such an intent (BUG-040).
  */
-export function useStripeCard(publishableKey: string | null, total: Money | null) {
+export function useStripeCard(keys: StripeCardKeys | null, total: Money | null) {
+  const publishableKey = keys?.publishableKey ?? null;
+  const paymentMethodConfiguration = keys?.paymentMethodConfiguration ?? null;
   const target = useRef<HTMLDivElement>(null);
   const stripe = useRef<{
     js: StripeJs;
@@ -114,7 +125,7 @@ export function useStripeCard(publishableKey: string | null, total: Money | null
   latest.current = total;
 
   useEffect(() => {
-    if (publishableKey === null) return;
+    if (publishableKey === null || paymentMethodConfiguration === null) return;
     let element: StripeElement | null = null;
     let live = true;
     setState('loading');
@@ -129,7 +140,7 @@ export function useStripeCard(publishableKey: string | null, total: Money | null
           amount: amount.amount,
           currency: amount.currency.toLowerCase(),
           captureMethod: 'manual',
-          paymentMethodTypes: ['card'],
+          paymentMethodConfiguration,
           appearance: appearance(),
         });
         element = elements.create('payment', {
@@ -148,7 +159,7 @@ export function useStripeCard(publishableKey: string | null, total: Money | null
       element?.destroy();
       stripe.current = null;
     };
-  }, [publishableKey, attempt]);
+  }, [publishableKey, paymentMethodConfiguration, attempt]);
 
   const amount = total?.amount;
   const currency = total?.currency;

@@ -99,18 +99,28 @@ describe('Pay (server action, sample ordering)', () => {
   });
 });
 
-describe('card setup (STRIPE_TEST_PUBLISHABLE_KEY)', () => {
-  it('shows the sample without a key and Stripe with a test key', () => {
-    expect(parseCardSetup(undefined)).toEqual({ kind: 'sample' });
-    expect(parseCardSetup('  ')).toEqual({ kind: 'sample' });
-    expect(parseCardSetup('pk_test_51AbcDEF')).toEqual({
+describe('card setup (STRIPE_TEST_PUBLISHABLE_KEY, STRIPE_PAYMENT_METHOD_CONFIGURATION)', () => {
+  const PMC = 'pmc_1AbcCardsOnly';
+
+  it('shows the sample without a key and Stripe with a test key and the API configuration', () => {
+    expect(parseCardSetup(undefined, undefined)).toEqual({ kind: 'sample' });
+    expect(parseCardSetup('  ', PMC)).toEqual({ kind: 'sample' });
+    expect(parseCardSetup('pk_test_51AbcDEF', ` ${PMC} `)).toEqual({
       kind: 'stripe',
       publishableKey: 'pk_test_51AbcDEF',
+      paymentMethodConfiguration: PMC,
     });
   });
 
   it('stops start-up on a live key or anything else: Stripe stays in test mode', () => {
     for (const key of ['pk_live_51AbcDEF', 'sk_test_51AbcDEF', 'pk_test_', 'pk_test_51 Abc'])
-      expect(() => parseCardSetup(key)).toThrow(/test-mode key/);
+      expect(() => parseCardSetup(key, PMC)).toThrow(/test-mode key/);
+  });
+
+  it('stops start-up on a key without the API configuration: Stripe would refuse every card', () => {
+    for (const configuration of [undefined, '', '  ', 'pmc_', 'card', 'pm_1234567890', 'pmc_ab cd'])
+      expect(() => parseCardSetup('pk_test_51AbcDEF', configuration)).toThrow(
+        /STRIPE_PAYMENT_METHOD_CONFIGURATION/,
+      );
   });
 });
