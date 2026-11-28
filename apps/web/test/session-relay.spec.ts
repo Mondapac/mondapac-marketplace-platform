@@ -3,6 +3,8 @@ import { parseStorefrontApiConfig, type StorefrontApiConfig } from '../src/store
 import { sessionGetWith } from '../src/storefront/session.ts';
 import {
   isSessionPathAllowed,
+  PAYMENT_TIMEOUT_MS,
+  RELAY_TIMEOUT_MS,
   relaySession,
   upstreamCookie,
   type RelayLog,
@@ -404,6 +406,50 @@ describe('storefront session relay: writes', () => {
     );
     expect(response.status).toBe(503);
     expect(JSON.stringify(lines)).not.toContain('secret');
+  });
+});
+
+describe('storefront session relay: a Pay whose answer is lost (BUG-041)', () => {
+  const payBody = JSON.stringify({ addressId: LINE, confirmationToken: 'ctoken_1' });
+  const pay = () => browser(MARKETS[0], 'POST', 'orders/pay', { body: payBody });
+
+  it('answers 504 payment.outcome-unknown, never "unavailable", when Pay timed out or the API dropped', async () => {
+    for (const failure of [
+      new DOMException('The operation timed out.', 'TimeoutError'),
+      new TypeError('fetch failed'),
+    ]) {
+      const fetchImpl = vi.fn(() => Promise.reject(failure)) as unknown as typeof fetch;
+      const response = await relaySession(CONFIG, pay(), ['orders', 'pay'], fetchImpl, silent);
+      expect(response.status).toBe(504);
+      expect(await response.json()).toMatchObject({ code: 'payment.outcome-unknown' });
+    }
+  });
+
+  it('answers 504 when the API answered Pay but the body was lost on the way', async () => {
+    const broken = new ReadableStream({
+      start(controller) {
+        controller.error(new Error('reset'));
+      },
+    });
+    const fetchImpl = vi.fn(() =>
+      Promise.resolve(new Response(broken, { status: 200 })),
+    ) as unknown as typeof fetch;
+    const response = await relaySession(CONFIG, pay(), ['orders', 'pay'], fetchImpl, silent);
+    expect(response.status).toBe(504);
+  });
+
+  it('waits a minute for Checkout and Pay, and keeps 503 for the hosted page and other routes', async () => {
+    expect(PAYMENT_TIMEOUT_MS).toBeGreaterThanOrEqual(60_000);
+    expect(RELAY_TIMEOUT_MS).toBeLessThan(PAYMENT_TIMEOUT_MS);
+    const fetchImpl = vi.fn(() => Promise.reject(new TypeError('down'))) as unknown as typeof fetch;
+    const checkout = await relaySession(
+      CONFIG,
+      browser(MARKETS[0], 'POST', 'orders/checkout', { body: payBody }),
+      ['orders', 'checkout'],
+      fetchImpl,
+      silent,
+    );
+    expect(checkout.status).toBe(503);
   });
 });
 

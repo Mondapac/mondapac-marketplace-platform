@@ -1,8 +1,9 @@
-import type {
-  ApiResult,
-  CardPaymentStarted,
-  HostedCheckoutStarted,
-  OrderRequestBody,
+import {
+  PAYMENT_OUTCOME_UNKNOWN,
+  type ApiResult,
+  type CardPaymentStarted,
+  type HostedCheckoutStarted,
+  type OrderRequestBody,
 } from '../account/customer-api.ts';
 import { orderReference } from '../account/live-orders.ts';
 import type { Money, PayAnswer, PayRequest, SellerDeliveryOptions } from '../storefront/types.ts';
@@ -110,7 +111,10 @@ export async function payLive(
   return checked === 'ok' ? { kind: 'paid', reference } : { kind: checked };
 }
 
-/** What a refusal of Pay or checkout means for the page. Nothing was charged in any of them. */
+/**
+ * What a refusal of Pay or checkout means for the page. Nothing was charged in any of them, except
+ * `checking`: the outcome of a card payment is not known yet.
+ */
 async function refused(
   result: Exclude<ApiResult<unknown>, { kind: 'ok' }>,
   request: PayRequest,
@@ -122,6 +126,10 @@ async function refused(
     return { kind: 'throttled', retryAfterSeconds: result.retryAfterSeconds ?? null };
   if (result.kind !== 'invalid') return { kind: 'failed' };
   switch (result.code) {
+    // Not a refusal: the card may have been charged (BUG-041). Never "nothing was charged".
+    case PAYMENT_OUTCOME_UNKNOWN:
+    case 'ordering.payment-in-progress':
+      return { kind: 'checking' };
     case 'ordering.card-declined':
     case 'ordering.card-not-accepted':
       return { kind: 'declined' };

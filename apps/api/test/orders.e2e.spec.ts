@@ -136,6 +136,7 @@ it('maps every refusal code of the ordering use cases to its exact status', () =
     'ordering.discount-code-not-applied': 422,
     'ordering.card-not-accepted': 422,
     'ordering.card-declined': 402,
+    'ordering.payment-in-progress': 409,
     'ordering.seller-order-not-found': 404,
     'ordering.fulfilment-conflict': 409,
     'ordering.seller-order-refunded': 409,
@@ -938,6 +939,19 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
       expect(res.status).toBe(503);
       expect(body(res).code).toBe('ordering.payment-unavailable');
       expect(JSON.stringify(res.body)).not.toMatch(/sk_|pi_|ctoken|secret|stripe/i);
+    });
+
+    it('refuses a second Pay while the first card payment may still be running, with Retry-After', async () => {
+      const headers = customer();
+      expect((await pay(headers)).status).toBe(200);
+
+      const again = await pay(headers);
+
+      expect(again.status).toBe(409);
+      expect(body(again).code).toBe('ordering.payment-in-progress');
+      expect(again.headers['retry-after']).toMatch(/^[1-9][0-9]*$/);
+      expect(orders.rows.size).toBe(1);
+      expect(gateway.cardPayments).toHaveLength(1);
     });
 
     it('throttles after a few attempts with Retry-After', async () => {

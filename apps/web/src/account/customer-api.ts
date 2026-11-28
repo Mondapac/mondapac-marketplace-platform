@@ -139,18 +139,27 @@ async function callOnce<T>(
       if (csrfToken !== null) headers['x-csrf-token'] = csrfToken;
     }
     if (body !== undefined) headers['content-type'] = 'application/json';
-    const response = await fetch(`/api/${path}`, {
-      method,
-      credentials: 'same-origin',
-      headers,
-      cache: 'no-store',
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    });
+    let response: Response;
+    try {
+      response = await fetch(`/api/${path}`, {
+        method,
+        credentials: 'same-origin',
+        headers,
+        cache: 'no-store',
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      });
+    } catch (error) {
+      // Pay was sent and no answer came back: the card may have been charged (BUG-041).
+      if (path === CARD_PAY_PATH) return OUTCOME_UNKNOWN;
+      throw error;
+    }
     const json: unknown = await response.json().catch(() => ({}));
     const answer = isRecord(json) ? json : {};
     if (response.ok) {
       const value = read(answer);
-      return value === undefined ? { kind: 'failed' } : { kind: 'ok', value };
+      // A Pay the API accepted but whose answer cannot be read is not a failed payment.
+      if (value === undefined) return path === CARD_PAY_PATH ? OUTCOME_UNKNOWN : { kind: 'failed' };
+      return { kind: 'ok', value };
     }
     const code = typeof answer.code === 'string' ? answer.code : '';
     const details = isRecord(answer.details) ? answer.details : {};
@@ -179,9 +188,10 @@ async function callOnce<T>(
       path.startsWith('customers/me/followed-stores') ||
       path === 'customers/me/store-invitation'
         ? [400, 403, 404, 409, 422]
-        : // Checkout and Pay: 409 says what changed (price, delivery quote, stock), 402 a declined card.
+        : // Checkout and Pay: 409 says what changed (price, delivery quote, stock), 402 a declined
+          // card, 504 a Pay whose outcome the relay could not hear.
           PAYMENT_PATHS.has(path)
-          ? [400, 402, 403, 404, 409, 422]
+          ? [400, 402, 403, 404, 409, 422, 504]
           : [400, 403, 404, 422];
     if (refusals.includes(response.status)) {
       const fields = Array.isArray(details.fields)
@@ -209,6 +219,19 @@ const NO_SESSION_PATHS: ReadonlySet<string> = new Set([
 
 /** The two routes that turn the cart into an order; their refusals carry what changed. */
 const PAYMENT_PATHS: ReadonlySet<string> = new Set(['orders/pay', 'orders/checkout']);
+
+/** The card Pay route: an answer lost on the way is never read as "nothing was charged". */
+const CARD_PAY_PATH = 'orders/pay';
+
+/** The code of a Pay whose outcome is not known (the relay's 504 uses it too). */
+export const PAYMENT_OUTCOME_UNKNOWN = 'payment.outcome-unknown';
+
+const OUTCOME_UNKNOWN = {
+  kind: 'invalid',
+  code: PAYMENT_OUTCOME_UNKNOWN,
+  fields: [],
+  details: {},
+} as const;
 
 export const text = (value: unknown): string | undefined =>
   typeof value === 'string' ? value : undefined;

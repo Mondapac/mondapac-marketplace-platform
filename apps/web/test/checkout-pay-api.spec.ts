@@ -51,20 +51,64 @@ describe('checkout and Pay through the relay', () => {
     });
   });
 
-  it('keeps the secret of a bank check, and refuses an answer it does not know', async () => {
+  it('keeps the secret of a bank check, and never reads an accepted Pay it does not know as failed', async () => {
     answerWith(200, { orderId: ORDER, status: 'requires-action', clientSecret: 'pi_s' });
     expect(await payByCard(order, 'ctoken_1', { amount: 1, currency: 'AUD' })).toEqual({
       kind: 'ok',
       value: { orderId: ORDER, status: 'requires-action', clientSecret: 'pi_s' },
     });
+    // The API took the payment but its answer cannot be read: the card may be charged (BUG-041).
     answerWith(200, { orderId: ORDER, status: 'captured', clientSecret: null });
-    expect((await payByCard(order, 'ctoken_1', { amount: 1, currency: 'AUD' })).kind).toBe(
-      'failed',
-    );
+    expect(await payByCard(order, 'ctoken_1', { amount: 1, currency: 'AUD' })).toMatchObject({
+      kind: 'invalid',
+      code: 'payment.outcome-unknown',
+    });
     answerWith(200, { orderId: 'x', status: 'authorised', clientSecret: null });
-    expect((await payByCard(order, 'ctoken_1', { amount: 1, currency: 'AUD' })).kind).toBe(
-      'failed',
+    expect(await payByCard(order, 'ctoken_1', { amount: 1, currency: 'AUD' })).toMatchObject({
+      kind: 'invalid',
+      code: 'payment.outcome-unknown',
+    });
+    // The hosted page charges nothing here: an answer it does not know stays failed.
+    answerWith(200, { orderId: 'x', checkoutUrl: 'https://checkout.stripe.com/c/pay/x' });
+    expect((await startHostedCheckout(order)).kind).toBe('failed');
+  });
+
+  it('says the outcome is not known when Pay got no answer, or the relay could not hear one (BUG-041)', async () => {
+    answerWith(504, { statusCode: 504, code: 'payment.outcome-unknown' });
+    expect(await payByCard(order, 'ctoken_1', { amount: 1, currency: 'AUD' })).toMatchObject({
+      kind: 'invalid',
+      code: 'payment.outcome-unknown',
+    });
+
+    forgetCsrfToken();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) =>
+        url.endsWith('identity/customer/session')
+          ? Promise.resolve(
+              new Response(JSON.stringify({ email: 'e', csrfToken: 'tok' }), { status: 200 }),
+            )
+          : Promise.reject(new TypeError('network')),
+      ),
     );
+    expect(await payByCard(order, 'ctoken_1', { amount: 1, currency: 'AUD' })).toMatchObject({
+      kind: 'invalid',
+      code: 'payment.outcome-unknown',
+    });
+    // Any other route that got no answer is still `failed`.
+    expect((await startHostedCheckout(order)).kind).toBe('failed');
+  });
+
+  it('gives the refusal of a second Pay while the first may still be running', async () => {
+    answerWith(
+      409,
+      { statusCode: 409, code: 'ordering.payment-in-progress' },
+      { 'retry-after': '40' },
+    );
+    expect(await payByCard(order, 'ctoken_1', { amount: 1, currency: 'AUD' })).toMatchObject({
+      kind: 'invalid',
+      code: 'ordering.payment-in-progress',
+    });
   });
 
   it('gives the refusal and its details for a declined card (402) and a change (409)', async () => {

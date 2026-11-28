@@ -1,3 +1,6 @@
+import { Temporal } from '@mondapac/shared-kernel';
+import type { OrderState } from './order';
+
 /**
  * The card brands the Market takes at launch (owner decision): Visa and Mastercard. Stripe's
  * lowercase brand names. A wallet (Apple Pay, Google Pay) shows the brand of the card behind it.
@@ -47,4 +50,43 @@ export function parseExpectedTotal(
     return { ok: false };
   }
   return { ok: true, total: { amount: BigInt(amount), currency } };
+}
+
+/**
+ * How long after its order was stored a card payment may still be on its way (BUG-041): the
+ * server's own calls to Stripe take up to about half a minute, and the browser may never have
+ * heard the answer. A new checkout of the same customer inside this window is refused, so a buyer
+ * who pressed Pay again while the first payment was still running is never charged twice.
+ */
+export const CARD_PAYMENT_IN_FLIGHT = Temporal.Duration.from({ seconds: 60 });
+
+/**
+ * The customer's pending order whose card payment may still take or hold money, or null. That is
+ * an order whose card is authorised (the money is held and the order is being confirmed), at any
+ * age, or a card order (no hosted Checkout session) stored less than
+ * {@link CARD_PAYMENT_IN_FLIGHT} ago whose payment was not voided. A hosted Checkout order is
+ * never one: its page can be left, and a new checkout supersedes it.
+ */
+export function cardPaymentInFlight(
+  pending: readonly OrderState[],
+  now: Temporal.Instant,
+): OrderState | null {
+  const since = now.subtract(CARD_PAYMENT_IN_FLIGHT);
+  return (
+    pending.find(
+      (order) =>
+        order.status === 'pending-payment' &&
+        (order.paymentState === 'authorised' ||
+          (order.stripeSessionId === null &&
+            order.paymentState !== 'voided' &&
+            Temporal.Instant.compare(order.createdAt, since) > 0)),
+    ) ?? null
+  );
+}
+
+/** Whole seconds until an in-flight card order leaves the window (at least 1). */
+export function secondsUntilSettled(order: OrderState, now: Temporal.Instant): number {
+  const until = order.createdAt.add(CARD_PAYMENT_IN_FLIGHT);
+  const ms = until.epochMilliseconds - now.epochMilliseconds;
+  return Math.max(1, Math.ceil(ms / 1000));
 }
