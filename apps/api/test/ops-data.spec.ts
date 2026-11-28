@@ -758,3 +758,40 @@ describe('the ops-data TOTP codes (BUG-035)', () => {
     expect(result.differs).toBe(true);
   });
 });
+
+describe('the ops-data review queue lookup', () => {
+  // Offers waiting ahead of the wanted one fill whole pages; the lookup must follow the cursor.
+  const lookup = (wanted: string) =>
+    run(
+      `import { findInReviewQueue } from './scripts/ops-data/lib.mjs';
+       const pages = [];
+       for (let page = 0; page < 3; page += 1) {
+         pages.push({
+           items: Array.from({ length: 50 }, (_, i) => ({ offerId: 'o-' + page + '-' + i, version: 1 })),
+           nextAfterId: page < 2 ? 'cursor-' + (page + 1) : null,
+         });
+       }
+       const seen = [];
+       const admin = {
+         ok: async (_method, path) => {
+           seen.push(path);
+           const match = /afterId=cursor-(\\d)/.exec(path);
+           return pages[match ? Number(match[1]) : 0];
+         },
+       };
+       const row = await findInReviewQueue(admin, ${JSON.stringify(wanted)});
+       console.log(JSON.stringify({ row, calls: seen.length }));`,
+    );
+
+  it('finds an Offer beyond the first 50 rows of the queue', () => {
+    const result = lookup('o-2-7');
+    expect(result.status).toBe(0);
+    expect(JSON.parse(result.out)).toEqual({ row: { offerId: 'o-2-7', version: 1 }, calls: 3 });
+  });
+
+  it('answers null for an Offer that is not waiting', () => {
+    const result = lookup('missing');
+    expect(result.status).toBe(0);
+    expect(JSON.parse(result.out)).toEqual({ row: null, calls: 3 });
+  });
+});
