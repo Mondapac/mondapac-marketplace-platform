@@ -41,6 +41,8 @@ import {
 } from './persistence-support';
 import { ownerTestDatabaseUrl, testDatabaseUrl } from './test-database';
 
+const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
+
 // The Cost stream on PostgreSQL (pricing slice 3; pricing-data 3.7, 5.1, 7; design 6.5, 8), for
 // both Market fixtures: the CHECKs, the currency foreign key and the append-only triggers of
 // migration pricing_cost, as the application and as the owner; then `pricing.set-cost` and
@@ -326,7 +328,13 @@ describe.each(TEST_MARKETS)('pricing Cost in market %s (database integration)', 
         'pricing.cost.set',
         'pricing.cost.set',
       ]);
-      expect(JSON.stringify(auditRows)).not.toMatch(/4321|4322/);
+      // The rows carry random UUIDs, which can hold the digits 4321 or 4322 by chance
+      // (CI run of 28 Nov 2026: a record id ended in ...84322). The ids are removed before
+      // the amounts are looked for, and each row must hold only the three id keys.
+      for (const row of auditRows) {
+        expect(Object.keys(row.after as object).sort()).toEqual(['offerId', 'recordId', 'variantId']);
+      }
+      expect(JSON.stringify(auditRows).replace(UUID, '<id>')).not.toMatch(/4321|4322/);
       const { rows: outbox } = await app.query(
         `SELECT 1 FROM pricing.outbox WHERE market_id = $1 AND correlation_id = $2`,
         [code, s.correlationId],
