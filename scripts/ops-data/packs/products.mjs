@@ -6,6 +6,7 @@
 // certified seller tags its meat and poultry Offers with the certificate type. Stock goes on the
 // seller's stock location, regular prices are set, a "was" price becomes a two-week special price,
 // and one price rise is held for the admin. State: state.products[key] = { productId, variantIds }.
+import { findInReviewQueue } from '../lib.mjs';
 import { placeholder } from '../media.mjs';
 import { settle, write } from './requests.mjs';
 
@@ -135,9 +136,8 @@ async function ensureOffers(admin, reviewer, scenario, seller, session, state, l
       offer = { status: 'pending-first-publish' };
     }
     if (offer.status === 'pending-first-publish') {
-      const queue = await admin.ok('GET', '/catalog/admin/review-queue?limit=50');
-      const row = queue.items.find((item) => item.offerId === offerId);
-      if (!row) throw new Error(`offer ${offerId} is not in the first 50 rows of the review queue`);
+      const row = await findInReviewQueue(admin, offerId);
+      if (!row) throw new Error(`offer ${offerId} is not in the review queue`);
       const pending = [];
       await write(
         admin,

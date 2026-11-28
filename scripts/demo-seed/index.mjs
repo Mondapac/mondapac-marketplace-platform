@@ -20,6 +20,7 @@ import {
   ORIGINS,
   Session,
   adminSignIn,
+  findInReviewQueue,
   mailLink,
   setMainActivity,
   sleep,
@@ -400,9 +401,8 @@ async function ensureOffers(admin, seller, session) {
       offer = { status: 'pending-first-publish' };
     }
     if (offer.status === 'pending-first-publish') {
-      const queue = await admin.ok('GET', '/catalog/admin/review-queue?limit=50');
-      const row = queue.items.find((item) => item.offerId === offerId);
-      if (!row) throw new Error(`offer ${offerId} is not in the first 50 rows of the review queue`);
+      const row = await findInReviewQueue(admin, offerId);
+      if (!row) throw new Error(`offer ${offerId} is not in the review queue`);
       await admin.ok('POST', `/catalog/admin/offers/${offerId}/approve`, {
         version: row.version,
       });

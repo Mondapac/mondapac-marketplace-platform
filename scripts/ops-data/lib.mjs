@@ -229,3 +229,21 @@ export async function setMainActivity(admin, secret, sellerId, locale) {
     reason: 'Loader: main activity before approval',
   });
 }
+
+/**
+ * Finds one Offer in the admin review queue, following the keyset cursor (`nextAfterId`) page by
+ * page. The queue is oldest-first and holds every seller's waiting Offers, so a fixed first page
+ * misses an Offer once more than 50 rows wait ahead of it (a rerun after a failed run). Returns
+ * the row, or null when the Offer is not waiting.
+ */
+export async function findInReviewQueue(admin, offerId) {
+  let afterId = null;
+  for (;;) {
+    const query = `limit=50${afterId === null ? '' : `&afterId=${encodeURIComponent(afterId)}`}`;
+    const page = await admin.ok('GET', `/catalog/admin/review-queue?${query}`);
+    const row = page.items.find((item) => item.offerId === offerId);
+    if (row) return row;
+    if (!page.nextAfterId || page.items.length === 0) return null;
+    afterId = page.nextAfterId;
+  }
+}
