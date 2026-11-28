@@ -2099,6 +2099,7 @@
       "title": "Badges",
       "help": "A badge shows that you hold an approved certificate, such as Halal. We check the certificate before a badge goes on an offer.",
       "none": "This offer carries no badge.",
+      "waiting": "A change of this offer is waiting for our check. You can add or remove badges once we've decided.",
       "add": "Add the {name} badge",
       "remove": "Remove badge",
       "sell-without": "Sell without this badge",
@@ -2112,6 +2113,7 @@
       "status": {
         "active": "On the offer",
         "pending-publish": "Waiting to go live",
+        "requested": "Waiting for our check",
         "suspended": "Suspended"
       },
       "notice": {

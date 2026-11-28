@@ -207,6 +207,11 @@ export interface OfferView {
   }[];
   /** The offer's certification badges (single read only); absent from the list rows. */
   readonly tags?: readonly OfferTag[];
+  /** The latest held change of a live offer in any status (single read only); `pending` means it waits for our check. */
+  readonly pendingChange?: {
+    readonly status: string;
+    readonly proposedTagTypes: readonly string[];
+  } | null;
   /**
    * Set while a once-published offer is off sale after our take-down (single read only): the
    * reason code and the time. Never an admin note.
