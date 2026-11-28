@@ -117,6 +117,8 @@ describe('checkout and Pay through the relay', () => {
       [500, 'internal'],
       [502, ''],
       [503, 'ordering.payment-unavailable'],
+      // Deliberate: even a refusal made before any charge reads as "being confirmed".
+      [503, 'ordering.check-unavailable'],
       [504, ''],
     ] as const) {
       answerWith(status, code === '' ? {} : { statusCode: status, code });
@@ -130,22 +132,33 @@ describe('checkout and Pay through the relay', () => {
     expect((await startHostedCheckout(order)).kind).toBe('failed');
   });
 
-  it('says failed, not unknown, when the browser knows it is offline and sent nothing', async () => {
-    forgetCsrfToken();
-    vi.stubGlobal(
-      'fetch',
-      vi.fn((url: string) =>
-        url.endsWith('identity/customer/session')
-          ? Promise.resolve(
-              new Response(JSON.stringify({ email: 'e', csrfToken: 'tok' }), { status: 200 }),
-            )
-          : Promise.reject(new TypeError('offline')),
-      ),
-    );
+  it('sends no Pay from a browser that knows it is offline, but a connection lost while waiting is unknown', async () => {
+    answerWith(200, {});
     vi.stubGlobal('navigator', { onLine: false });
     expect((await payByCard(order, 'ctoken_1', { amount: 1, currency: 'AUD' })).kind).toBe(
       'failed',
     );
+    expect(calls.find((c) => c.path === '/api/orders/pay')).toBeUndefined();
+
+    // Sent while online; the signal is lost during the wait.
+    const online = { onLine: true };
+    vi.stubGlobal('navigator', online);
+    forgetCsrfToken();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) => {
+        if (url.endsWith('identity/customer/session'))
+          return Promise.resolve(
+            new Response(JSON.stringify({ email: 'e', csrfToken: 'tok' }), { status: 200 }),
+          );
+        online.onLine = false;
+        return Promise.reject(new TypeError('network lost'));
+      }),
+    );
+    expect(await payByCard(order, 'ctoken_1', { amount: 1, currency: 'AUD' })).toMatchObject({
+      kind: 'invalid',
+      code: 'payment.outcome-unknown',
+    });
   });
 
   it('gives the refusal and its details for a declined card (402) and a change (409)', async () => {

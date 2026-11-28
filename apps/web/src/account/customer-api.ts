@@ -139,6 +139,9 @@ async function callOnce<T>(
       if (csrfToken !== null) headers['x-csrf-token'] = csrfToken;
     }
     if (body !== undefined) headers['content-type'] = 'application/json';
+    // A browser that knows it is offline never sends Pay: nothing can have been charged. Read
+    // before sending, never after a failure (Hassan, PR #1465 R1).
+    if (path === CARD_PAY_PATH && knownOffline()) return { kind: 'failed' };
     let response: Response;
     try {
       response = await fetch(`/api/${path}`, {
@@ -149,9 +152,9 @@ async function callOnce<T>(
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       });
     } catch (error) {
-      // Pay was sent and no answer came back: the card may have been charged (BUG-041). Only a
-      // browser that knows it is offline sent nothing.
-      if (path === CARD_PAY_PATH && !knownOffline()) return OUTCOME_UNKNOWN;
+      // Pay was sent and no answer came back: the card may have been charged (BUG-041), even when
+      // the connection dropped while waiting.
+      if (path === CARD_PAY_PATH) return OUTCOME_UNKNOWN;
       throw error;
     }
     const json: unknown = await response.json().catch(() => ({}));
@@ -166,7 +169,8 @@ async function callOnce<T>(
     const details = isRecord(answer.details) ? answer.details : {};
     if (response.status === 401) return { kind: 'signed-out', code };
     // Any server error on Pay (the API, the relay or a proxy in between) says nothing about the
-    // card: it may have been charged before the error (Hassan, PR #1465 S1).
+    // card: it may have been charged before the error (Hassan, PR #1465 S1). Deliberately whatever
+    // the code, also for refusals made before any charge: the safe side is "being confirmed".
     if (path === CARD_PAY_PATH && response.status >= 500) return OUTCOME_UNKNOWN;
     if (response.status === 429) {
       // The wait is in the details on some routes and only in `Retry-After` (seconds) on others.
