@@ -274,4 +274,29 @@ describe('refusals', () => {
     );
     expect(screen.getByText(/withdrawn on 9 Oct 2026\. Contact us/)).toBeTruthy();
   });
+
+  it('shows the chosen activities with an Edit link (BUG-038)', () => {
+    render(
+      wrap(
+        <ReviewSubmit
+          file={file}
+          descriptors={descriptors}
+          csrfToken="csrf-1"
+          activities={{ main: 'Grocery', extras: ['Butcher', 'Bakery'] }}
+        />,
+      ),
+    );
+    expect(screen.getAllByText('Main business activity').length).toBeGreaterThan(0);
+    expect(screen.getByText('Grocery')).toBeTruthy();
+    expect(screen.getByText('Butcher, Bakery')).toBeTruthy();
+    const edit = screen.getAllByRole('link', { name: /Edit.*business activit/ });
+    expect(edit.every((a) => a.getAttribute('href') === '/account-setup/business-activity')).toBe(
+      true,
+    );
+  });
+
+  it('shows no activity rows when they could not be loaded', () => {
+    review(file);
+    expect(screen.queryAllByText('Main business activity')).toHaveLength(0);
+  });
 });
