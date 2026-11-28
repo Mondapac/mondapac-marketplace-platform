@@ -941,9 +941,19 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
       expect(JSON.stringify(res.body)).not.toMatch(/sk_|pi_|ctoken|secret|stripe/i);
     });
 
-    it('refuses a second Pay while the first card payment may still be running, with Retry-After', async () => {
+    it('refuses a second Pay while the first card payment is still being made, with Retry-After', async () => {
       const headers = customer();
-      expect((await pay(headers)).status).toBe(200);
+      // The first payment is still at Stripe when the second Pay arrives.
+      const original = gateway.payByCard.bind(gateway);
+      let release: (() => void) | null = null;
+      gateway.payByCard = ((request) =>
+        new Promise((resolve) => {
+          release = () => resolve(original(request));
+        })) as typeof gateway.payByCard;
+      const first = pay(headers).then((res) => res);
+      for (let n = 0; n < 200 && release === null; n += 1)
+        await new Promise((resolve) => setTimeout(resolve, 5));
+      expect(release).not.toBeNull();
 
       const again = await pay(headers);
 
@@ -951,6 +961,8 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
       expect(body(again).code).toBe('ordering.payment-in-progress');
       expect(again.headers['retry-after']).toMatch(/^[1-9][0-9]*$/);
       expect(orders.rows.size).toBe(1);
+      release!();
+      expect((await first).status).toBe(200);
       expect(gateway.cardPayments).toHaveLength(1);
     });
 

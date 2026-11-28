@@ -818,6 +818,33 @@ export async function placeOrder<T>(
     return stored;
   }
 
+  // Two checkouts of the customer at the same moment (two tabs, a double tap) can both pass the
+  // check above before either order is stored. Now that this one is stored (committed), any other
+  // order still being paid stops this one before anything is charged (BUG-041). Whichever stores
+  // second sees the first; if both see each other, both stop and nothing is charged.
+  const rivals = await deps.unitOfWork.run<readonly OrderState[], never>(
+    context.market,
+    async () => ok(await deps.orders.findPending(context.market, accountId)),
+    { readOnly: true },
+  );
+  const earlier = rivals.ok
+    ? cardPaymentInFlight(
+        rivals.value.filter((other) => other.id !== orderId),
+        deps.clock.now(),
+      )
+    : null;
+  if (!rivals.ok || earlier !== null) {
+    await abandon(deps, context, order, 'superseded');
+    await deps.inventory.releaseOwnReservation(context, {
+      reservationId: reservation.reservationId,
+    });
+    if (!rivals.ok) return err({ code: 'ordering.check-unavailable' });
+    return err({
+      code: 'ordering.payment-in-progress',
+      retryAfterSeconds: secondsUntilSettled(earlier!, deps.clock.now()),
+    });
+  }
+
   // The order's discounts are reserved before anything is charged (package T2): promotions prices
   // the cart again under its locks and reserves exactly what the stored order holds, or refuses.
   // A refusal cancels the order (its event releases whatever was held) and frees the stock; the
@@ -947,7 +974,7 @@ async function abandon(
   deps: OrderingDependencies,
   context: CallContext,
   order: OrderState,
-  reason: 'provider-failed' | 'discount-changed',
+  reason: 'provider-failed' | 'discount-changed' | 'superseded',
 ): Promise<void> {
   await deps.unitOfWork.run<true, never>(context.market, async () => {
     const fresh = await deps.orders.findById(context.market, order.id);

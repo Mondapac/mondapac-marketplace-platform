@@ -23,7 +23,7 @@ export type PayBlock =
   | 'offline'
   | 'stock'
   | 'card'
-  /** A card payment's outcome is not known yet (BUG-041): Pay waits a minute. */
+  /** A card payment's outcome is not known yet (BUG-041): Pay waits a moment. */
   | 'checking'
   | null;
 
@@ -57,7 +57,7 @@ export type PayNotice =
   | { readonly kind: 'throttled'; readonly retryAfterSeconds: number | null }
   | { readonly kind: 'declined' }
   /** The card may have been charged: the buyer looks at their orders before paying again. */
-  | { readonly kind: 'checking' }
+  | { readonly kind: 'checking'; readonly retryAfterSeconds: number | null }
   | { readonly kind: 'failed' };
 
 /** The Card tile's fields as the page holds them. */

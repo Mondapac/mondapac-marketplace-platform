@@ -438,9 +438,49 @@ describe('storefront session relay: a Pay whose answer is lost (BUG-041)', () =>
     expect(response.status).toBe(504);
   });
 
-  it('waits a minute for Checkout and Pay, and keeps 503 for the hosted page and other routes', async () => {
-    expect(PAYMENT_TIMEOUT_MS).toBeGreaterThanOrEqual(60_000);
-    expect(RELAY_TIMEOUT_MS).toBeLessThan(PAYMENT_TIMEOUT_MS);
+  it('waits a minute for Checkout and Pay and 5 s for the other routes', async () => {
+    expect(PAYMENT_TIMEOUT_MS).toBe(60_000);
+    const timeout = vi.spyOn(AbortSignal, 'timeout');
+    const { fetchImpl } = api({
+      'POST orders/pay': () => Response.json({}),
+      'POST orders/checkout': () => Response.json({}),
+      'GET cart': () => Response.json({}),
+    });
+    await relaySession(CONFIG, pay(), ['orders', 'pay'], fetchImpl, silent);
+    await relaySession(
+      CONFIG,
+      browser(MARKETS[0], 'POST', 'orders/checkout', { body: payBody }),
+      ['orders', 'checkout'],
+      fetchImpl,
+      silent,
+    );
+    await relaySession(CONFIG, browser(MARKETS[0], 'GET', 'cart'), ['cart'], fetchImpl, silent);
+    expect(timeout.mock.calls.map(([ms]) => ms)).toEqual([
+      PAYMENT_TIMEOUT_MS,
+      PAYMENT_TIMEOUT_MS,
+      RELAY_TIMEOUT_MS,
+    ]);
+  });
+
+  it('keeps 503 for the hosted page, which moves no money, whether the API dropped or the body broke', async () => {
+    const broken = () =>
+      new Response(
+        new ReadableStream({
+          start(controller) {
+            controller.error(new Error('reset'));
+          },
+        }),
+        { status: 200 },
+      );
+    const brokenImpl = vi.fn(() => Promise.resolve(broken())) as unknown as typeof fetch;
+    const brokenAnswer = await relaySession(
+      CONFIG,
+      browser(MARKETS[0], 'POST', 'orders/checkout', { body: payBody }),
+      ['orders', 'checkout'],
+      brokenImpl,
+      silent,
+    );
+    expect(brokenAnswer.status).toBe(503);
     const fetchImpl = vi.fn(() => Promise.reject(new TypeError('down'))) as unknown as typeof fetch;
     const checkout = await relaySession(
       CONFIG,

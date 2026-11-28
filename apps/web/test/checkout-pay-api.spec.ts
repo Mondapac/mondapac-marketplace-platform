@@ -99,7 +99,7 @@ describe('checkout and Pay through the relay', () => {
     expect((await startHostedCheckout(order)).kind).toBe('failed');
   });
 
-  it('gives the refusal of a second Pay while the first may still be running', async () => {
+  it('gives the refusal of a second Pay while the first may still be running, with its wait', async () => {
     answerWith(
       409,
       { statusCode: 409, code: 'ordering.payment-in-progress' },
@@ -108,7 +108,44 @@ describe('checkout and Pay through the relay', () => {
     expect(await payByCard(order, 'ctoken_1', { amount: 1, currency: 'AUD' })).toMatchObject({
       kind: 'invalid',
       code: 'ordering.payment-in-progress',
+      details: { retryAfterSeconds: 40 },
     });
+  });
+
+  it('reads every server error on Pay as an outcome not known, never as nothing charged', async () => {
+    for (const [status, code] of [
+      [500, 'internal'],
+      [502, ''],
+      [503, 'ordering.payment-unavailable'],
+      [504, ''],
+    ] as const) {
+      answerWith(status, code === '' ? {} : { statusCode: status, code });
+      expect(await payByCard(order, 'ctoken_1', { amount: 1, currency: 'AUD' })).toMatchObject({
+        kind: 'invalid',
+        code: 'payment.outcome-unknown',
+      });
+    }
+    // The hosted page moves no money: its server errors stay `failed`.
+    answerWith(500, { statusCode: 500, code: 'internal' });
+    expect((await startHostedCheckout(order)).kind).toBe('failed');
+  });
+
+  it('says failed, not unknown, when the browser knows it is offline and sent nothing', async () => {
+    forgetCsrfToken();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) =>
+        url.endsWith('identity/customer/session')
+          ? Promise.resolve(
+              new Response(JSON.stringify({ email: 'e', csrfToken: 'tok' }), { status: 200 }),
+            )
+          : Promise.reject(new TypeError('offline')),
+      ),
+    );
+    vi.stubGlobal('navigator', { onLine: false });
+    expect((await payByCard(order, 'ctoken_1', { amount: 1, currency: 'AUD' })).kind).toBe(
+      'failed',
+    );
   });
 
   it('gives the refusal and its details for a declined card (402) and a change (409)', async () => {

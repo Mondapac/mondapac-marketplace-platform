@@ -149,8 +149,9 @@ async function callOnce<T>(
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       });
     } catch (error) {
-      // Pay was sent and no answer came back: the card may have been charged (BUG-041).
-      if (path === CARD_PAY_PATH) return OUTCOME_UNKNOWN;
+      // Pay was sent and no answer came back: the card may have been charged (BUG-041). Only a
+      // browser that knows it is offline sent nothing.
+      if (path === CARD_PAY_PATH && !knownOffline()) return OUTCOME_UNKNOWN;
       throw error;
     }
     const json: unknown = await response.json().catch(() => ({}));
@@ -164,6 +165,9 @@ async function callOnce<T>(
     const code = typeof answer.code === 'string' ? answer.code : '';
     const details = isRecord(answer.details) ? answer.details : {};
     if (response.status === 401) return { kind: 'signed-out', code };
+    // Any server error on Pay (the API, the relay or a proxy in between) says nothing about the
+    // card: it may have been charged before the error (Hassan, PR #1465 S1).
+    if (path === CARD_PAY_PATH && response.status >= 500) return OUTCOME_UNKNOWN;
     if (response.status === 429) {
       // The wait is in the details on some routes and only in `Retry-After` (seconds) on others.
       const after = details.retryAfterSeconds;
@@ -188,10 +192,9 @@ async function callOnce<T>(
       path.startsWith('customers/me/followed-stores') ||
       path === 'customers/me/store-invitation'
         ? [400, 403, 404, 409, 422]
-        : // Checkout and Pay: 409 says what changed (price, delivery quote, stock), 402 a declined
-          // card, 504 a Pay whose outcome the relay could not hear.
+        : // Checkout and Pay: 409 says what changed (price, delivery quote, stock), 402 a declined card.
           PAYMENT_PATHS.has(path)
-          ? [400, 402, 403, 404, 409, 422, 504]
+          ? [400, 402, 403, 404, 409, 422]
           : [400, 403, 404, 422];
     if (refusals.includes(response.status)) {
       const fields = Array.isArray(details.fields)
@@ -201,7 +204,16 @@ async function callOnce<T>(
               : [],
           )
         : [];
-      return { kind: 'invalid', code, fields, details };
+      // A wait the API sent only in `Retry-After` (a second Pay while the first runs) is kept.
+      const after = Number(response.headers.get('retry-after'));
+      const withWait =
+        PAYMENT_PATHS.has(path) &&
+        details.retryAfterSeconds === undefined &&
+        Number.isSafeInteger(after) &&
+        after > 0
+          ? { ...details, retryAfterSeconds: after }
+          : details;
+      return { kind: 'invalid', code, fields, details: withWait };
     }
     return { kind: 'failed' };
   } catch {
@@ -225,6 +237,9 @@ const CARD_PAY_PATH = 'orders/pay';
 
 /** The code of a Pay whose outcome is not known (the relay's 504 uses it too). */
 export const PAYMENT_OUTCOME_UNKNOWN = 'payment.outcome-unknown';
+
+/** Whether the browser says it has no connection (the request was then never sent). */
+const knownOffline = (): boolean => typeof navigator !== 'undefined' && navigator.onLine === false;
 
 const OUTCOME_UNKNOWN = {
   kind: 'invalid',

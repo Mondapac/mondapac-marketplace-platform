@@ -81,7 +81,10 @@ export function apiMoney(value: unknown): Money | null {
   return { amount: Number(amount), currency };
 }
 
-/** Pay through the API. Any answer it does not know is `failed`: nothing is assumed charged. */
+/**
+ * Pay through the API. Any refusal it does not know is `failed` (nothing was charged); a card Pay
+ * whose outcome is not known is `checking`, never `failed` (BUG-041).
+ */
 export async function payLive(
   request: PayRequest,
   notes: Readonly<Record<string, string>>,
@@ -128,8 +131,15 @@ async function refused(
   switch (result.code) {
     // Not a refusal: the card may have been charged (BUG-041). Never "nothing was charged".
     case PAYMENT_OUTCOME_UNKNOWN:
-    case 'ordering.payment-in-progress':
-      return { kind: 'checking' };
+      return { kind: 'checking', retryAfterSeconds: null };
+    case 'ordering.payment-in-progress': {
+      const wait = result.details.retryAfterSeconds;
+      return {
+        kind: 'checking',
+        retryAfterSeconds:
+          typeof wait === 'number' && Number.isSafeInteger(wait) && wait > 0 ? wait : null,
+      };
+    }
     case 'ordering.card-declined':
     case 'ordering.card-not-accepted':
       return { kind: 'declined' };

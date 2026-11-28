@@ -53,19 +53,23 @@ export function parseExpectedTotal(
 }
 
 /**
- * How long after its order was stored a card payment may still be on its way (BUG-041): the
- * server's own calls to Stripe take up to about half a minute, and the browser may never have
- * heard the answer. A new checkout of the same customer inside this window is refused, so a buyer
- * who pressed Pay again while the first payment was still running is never charged twice.
+ * How long after its order was stored a payment may still be on its way inside the server
+ * (BUG-041): the server's own calls to Stripe take up to about half a minute before it links the
+ * payment to the order, and the browser may never hear the answer. A new checkout of the same
+ * customer inside this window is refused, so a buyer who pressed Pay again while the first
+ * payment was still running is never charged twice.
  */
 export const CARD_PAYMENT_IN_FLIGHT = Temporal.Duration.from({ seconds: 60 });
 
 /**
- * The customer's pending order whose card payment may still take or hold money, or null. That is
- * an order whose card is authorised (the money is held and the order is being confirmed), at any
- * age, or a card order (no hosted Checkout session) stored less than
- * {@link CARD_PAYMENT_IN_FLIGHT} ago whose payment was not voided. A hosted Checkout order is
- * never one: its page can be left, and a new checkout supersedes it.
+ * The customer's pending order whose payment may still take or hold money, or null:
+ * - an order whose payment the server is still making: stored less than
+ *   {@link CARD_PAYMENT_IN_FLIGHT} ago, with no PaymentIntent or Checkout session linked yet and
+ *   not voided;
+ * - an order whose card is authorised (the money is held and the order is being confirmed),
+ *   until its payment window ends.
+ * An order whose payment is linked but not authorised (a 3D Secure check failed or left, a
+ * webhook still on its way) is not one: a new checkout supersedes it and stops its payment.
  */
 export function cardPaymentInFlight(
   pending: readonly OrderState[],
@@ -76,15 +80,17 @@ export function cardPaymentInFlight(
     pending.find(
       (order) =>
         order.status === 'pending-payment' &&
-        (order.paymentState === 'authorised' ||
-          (order.stripeSessionId === null &&
-            order.paymentState !== 'voided' &&
-            Temporal.Instant.compare(order.createdAt, since) > 0)),
+        (order.paymentState === 'authorised'
+          ? Temporal.Instant.compare(order.paymentExpiresAt, now) > 0
+          : order.paymentState !== 'voided' &&
+            order.stripePaymentIntentId === null &&
+            order.stripeSessionId === null &&
+            Temporal.Instant.compare(order.createdAt, since) > 0),
     ) ?? null
   );
 }
 
-/** Whole seconds until an in-flight card order leaves the window (at least 1). */
+/** Whole seconds until an in-flight order leaves the window (at least 1). */
 export function secondsUntilSettled(order: OrderState, now: Temporal.Instant): number {
   const until = order.createdAt.add(CARD_PAYMENT_IN_FLIGHT);
   const ms = until.epochMilliseconds - now.epochMilliseconds;
