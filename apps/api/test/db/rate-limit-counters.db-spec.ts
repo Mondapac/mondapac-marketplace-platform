@@ -136,7 +136,9 @@ describe('rate-limit counters shared across API instances (database)', () => {
     expect(rows[1]!.points).toBe(2);
     // The same origin hashes to the same key in both instances and both classes.
     expect(rows[0]!.key.split(':')[1]).toBe(rows[1]!.key.split(':')[1]);
-    expect(rows.map((row) => row.key).join()).not.toMatch(/127\.0\.0\.1|::1|ffff/);
+    // The hash is random hex, so a bare "ffff" could match it by chance: the mapped
+    // IPv4 prefix is looked for with its colons.
+    expect(rows.map((row) => row.key).join()).not.toMatch(/127\.0\.0\.1|::1|::ffff:/);
   });
 
   it('keeps the counters of the card payment attempts, keyed by a hash (checkout-payment)', async () => {
