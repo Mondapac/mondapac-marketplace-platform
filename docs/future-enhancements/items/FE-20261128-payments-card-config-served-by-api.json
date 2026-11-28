@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261128-payments-card-config-served-by-api",
+  "area": "orders",
+  "title": "دریافت شناسهٔ pmc فرم کارت از API به جای env جدا",
+  "desc": "رفع BUG-040 شناسهٔ STRIPE_PAYMENT_METHOD_CONFIGURATION را در env فروشگاه هم می‌خواهد و باید با مقدار API یکی باشد. بهتر است API این شناسه (و کلید عمومی) را برای هر Market در پاسخ checkout بدهد تا دو مقدار از هم جدا نشوند.",
+  "src": "رفع BUG-040، apps/web/src/storefront/config.ts",
+  "date": "2026-11-28",
+  "trig": "وقتی Market دوم یا حساب Stripe جدا برای هر Market اضافه شود",
+  "prio": "پایین",
+  "status": "موکول"
+}

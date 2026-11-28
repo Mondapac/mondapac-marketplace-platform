@@ -21,6 +21,7 @@ function server(env: Readonly<Record<string, string>>): void {
     'EDGE_GEO_COUNTRY_HEADER',
     'EDGE_GEO_REGION_HEADER',
     'STRIPE_TEST_PUBLISHABLE_KEY',
+    'STRIPE_PAYMENT_METHOD_CONFIGURATION',
     'SELLER_SIGN_IN_URLS',
   ]) {
     vi.stubEnv(key, '');

@@ -434,9 +434,16 @@ export type PaymentMethod = 'card' | 'stripe';
 /**
  * How the Card tile takes a card: Stripe's Payment Element (card numbers go to Stripe only; a
  * test-mode key, `pk_test_`) or, with no key, the sample stand-in that shows no card fields.
+ * `paymentMethodConfiguration` is the API's own `pmc_` configuration: Stripe refuses a
+ * confirmation token whose Elements options differ from the PaymentIntent it confirms.
  */
 export type CardSetup =
-  { readonly kind: 'stripe'; readonly publishableKey: string } | { readonly kind: 'sample' };
+  | {
+      readonly kind: 'stripe';
+      readonly publishableKey: string;
+      readonly paymentMethodConfiguration: string;
+    }
+  | { readonly kind: 'sample' };
 
 /** What Pay sends: the order as the buyer sees it, checked again by the server before a charge. */
 export interface PayRequest {

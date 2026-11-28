@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261128-payments-card-stripe-error-log",
+  "area": "orders",
+  "title": "ثبت نوع خطای Stripe در پرداخت کارتی",
+  "desc": "درگاه کارت هر پاسخ 400 به بالا (جز 402) را بی‌لاگ به payment-unavailable تبدیل می‌کند، پس BUG-040 در لاگ API دیده نمی‌شد. لاگی بی‌خطر با فقط وضعیت HTTP، type و code خطای Stripe (بدون متن پیام، توکن، client secret یا داده کارت)، با بازبینی حسن (امنیت).",
+  "src": "رفع BUG-040، stripe-checkout-gateway.ts payByCard",
+  "date": "2026-11-28",
+  "trig": "PR بعدی درگاه پرداخت کارتی",
+  "prio": "متوسط",
+  "status": "موکول"
+}

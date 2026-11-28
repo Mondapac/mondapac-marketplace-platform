@@ -137,9 +137,7 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
   const [notice, setNotice] = useState<PayNotice | null>(null);
   const [paying, setPaying] = useState(false);
   const stripeKey =
-    customer && method === 'card' && source.card.kind === 'stripe'
-      ? source.card.publishableKey
-      : null;
+    customer && method === 'card' && source.card.kind === 'stripe' ? source.card : null;
   const stripeCard = useStripeCard(stripeKey, view?.total ?? null);
 
   // Back from Stripe's page through the browser's cache: the page is not still paying.

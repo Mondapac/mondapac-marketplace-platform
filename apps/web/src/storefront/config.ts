@@ -117,23 +117,39 @@ export function storefrontApiConfig(): StorefrontApiConfig | null {
 }
 
 const TEST_PUBLISHABLE_KEY = /^pk_test_[A-Za-z0-9]{8,}$/u;
+/** The same shape the API accepts for STRIPE_PAYMENT_METHOD_CONFIGURATION. */
+const PAYMENT_METHOD_CONFIGURATION = /^pmc_[A-Za-z0-9]{8,64}$/u;
 
 /**
- * The Card tile's setup from STRIPE_TEST_PUBLISHABLE_KEY. Empty: the sample stand-in. Stripe
- * stays in test mode until the owner says otherwise, so anything but a `pk_test_` key (a live
- * key included) stops the site at start-up instead of taking real cards.
+ * The Card tile's setup from STRIPE_TEST_PUBLISHABLE_KEY and STRIPE_PAYMENT_METHOD_CONFIGURATION.
+ * No key: the sample stand-in. Stripe stays in test mode until the owner says otherwise, so
+ * anything but a `pk_test_` key (a live key included) stops the site at start-up instead of
+ * taking real cards. A key needs the API's payment method configuration (`pmc_`) too: the API
+ * confirms every card PaymentIntent through it, and Stripe refuses a confirmation token made by
+ * card fields set up any other way, so a missing or malformed one also stops start-up.
  */
-export function parseCardSetup(raw: string | undefined): CardSetup {
+export function parseCardSetup(
+  raw: string | undefined,
+  rawConfiguration: string | undefined,
+): CardSetup {
   const key = raw?.trim() ?? '';
   if (key === '') return { kind: 'sample' };
   if (!TEST_PUBLISHABLE_KEY.test(key))
     throw new Error('STRIPE_TEST_PUBLISHABLE_KEY must be a Stripe test-mode key (pk_test_...)');
-  return { kind: 'stripe', publishableKey: key };
+  const configuration = rawConfiguration?.trim() ?? '';
+  if (!PAYMENT_METHOD_CONFIGURATION.test(configuration))
+    throw new Error(
+      "STRIPE_PAYMENT_METHOD_CONFIGURATION must be the API's payment method configuration (pmc_...) when STRIPE_TEST_PUBLISHABLE_KEY is set",
+    );
+  return { kind: 'stripe', publishableKey: key, paymentMethodConfiguration: configuration };
 }
 
 let cachedCard: CardSetup | undefined;
 
 export function cardSetup(): CardSetup {
-  cachedCard ??= parseCardSetup(process.env.STRIPE_TEST_PUBLISHABLE_KEY);
+  cachedCard ??= parseCardSetup(
+    process.env.STRIPE_TEST_PUBLISHABLE_KEY,
+    process.env.STRIPE_PAYMENT_METHOD_CONFIGURATION,
+  );
   return cachedCard;
 }
