@@ -332,7 +332,11 @@ describe.each(TEST_MARKETS)('pricing Cost in market %s (database integration)', 
       // (CI run of 28 Nov 2026: a record id ended in ...84322). The ids are removed before
       // the amounts are looked for, and each row must hold only the three id keys.
       for (const row of auditRows) {
-        expect(Object.keys(row.after as object).sort()).toEqual(['offerId', 'recordId', 'variantId']);
+        expect(Object.keys(row.after as object).sort()).toEqual([
+          'offerId',
+          'recordId',
+          'variantId',
+        ]);
       }
       expect(JSON.stringify(auditRows).replace(UUID, '<id>')).not.toMatch(/4321|4322/);
       const { rows: outbox } = await app.query(
