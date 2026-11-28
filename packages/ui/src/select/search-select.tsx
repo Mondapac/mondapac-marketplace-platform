@@ -31,6 +31,8 @@ export type { SearchSelectOption } from './search-select-logic.ts';
 export interface SearchSelectLabels {
   readonly search: string;
   readonly noResults: string;
+  /** Shown when the list has no options at all and nothing is typed (BUG-037). */
+  readonly empty?: string;
   readonly loading: string;
   readonly retry: string;
   /** "Remove {name}" as the accessible name of a chip's remove button. */
@@ -321,7 +323,9 @@ export function SearchSelect(props: SearchSelectProps) {
             placeholder={labels.search}
             onChange={(event) => setQuery(event.target.value)}
             onKeyDown={onKeyDown}
-            className="h-(--mp-size-control) min-w-0 flex-1 bg-transparent text-fg focus-visible:outline-none"
+            // No ring on the field: the bar under it carries the focus (focus-within).
+            style={{ outline: 'none' }}
+            className="h-(--mp-size-control) min-w-0 flex-1 bg-transparent text-fg"
           />
         </div>
       ) : null}
@@ -361,7 +365,7 @@ export function SearchSelect(props: SearchSelectProps) {
           </div>
         ) : rows.length === 0 ? (
           <p role="status" className="px-4 py-3 text-sm text-fg-muted">
-            {labels.noResults}
+            {query.trim() === '' && labels.empty !== undefined ? labels.empty : labels.noResults}
           </p>
         ) : (
           rows.map((row, index) => {
@@ -416,6 +420,8 @@ export function SearchSelect(props: SearchSelectProps) {
         ref={box}
         className={[
           'flex min-h-(--mp-size-control) w-full flex-wrap items-center gap-1.5 rounded-md border bg-surface px-2 py-1',
+          // The ring goes round the whole field, like the text field, not round the inner button.
+          'has-[[role=combobox]:focus-visible]:outline-2 has-[[role=combobox]:focus-visible]:outline-offset-2 has-[[role=combobox]:focus-visible]:outline-focus',
           error ? 'border-critical-solid' : 'border-line-input',
           disabled ? 'opacity-60' : '',
         ].join(' ')}
@@ -458,6 +464,8 @@ export function SearchSelect(props: SearchSelectProps) {
           onClick={() => (open ? close(false) : setOpen(true))}
           onKeyDown={onKeyDown}
           className="flex min-h-8 min-w-24 flex-1 items-center justify-between gap-2 px-1 text-start text-fg"
+          // The frame carries the focus ring; the global :focus-visible rule would add a second one.
+          style={{ outline: 'none' }}
         >
           <span className={summary === null ? 'text-fg-muted' : 'truncate'}>
             {summary ?? (multiple && picked.length > 0 ? '' : (placeholder ?? labels.none))}

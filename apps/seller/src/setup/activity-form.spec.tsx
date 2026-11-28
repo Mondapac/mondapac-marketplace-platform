@@ -136,6 +136,34 @@ describe('ActivityForm', () => {
     expect(screen.getByText(/No business activities are available yet/)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Save and continue' })).toBeTruthy();
   });
+
+  it('shows an empty state, not a failed search, when the only activity is the main one (BUG-037)', () => {
+    render(
+      wrap(
+        <ActivityForm
+          file={file}
+          csrfToken="csrf"
+          choices={[choices[1]!]}
+          locale="en-AU"
+          defaultLocale="en-AU"
+          initialMain="a2"
+          initialExtras={[]}
+        />,
+      ),
+    );
+    vi.stubGlobal('matchMedia', () => ({
+      matches: false,
+      addEventListener() {},
+      removeEventListener() {},
+    }));
+    fireEvent.click(screen.getByRole('combobox', { name: /Other activities/ }));
+    expect(screen.getByText('No other activities to choose from.')).toBeTruthy();
+    expect(screen.queryByText('No activity matches that search.')).toBeNull();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Search activities' }), {
+      target: { value: 'zzz' },
+    });
+    expect(screen.getByText('No activity matches that search.')).toBeTruthy();
+  });
 });
 
 describe('SetupHub activity row', () => {

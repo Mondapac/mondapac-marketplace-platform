@@ -12,6 +12,11 @@ const SUBMITTABLE: ReadonlySet<string> = new Set([
   'changes-needed',
 ]);
 
+export interface ReviewActivities {
+  readonly main: string | null;
+  readonly extras: readonly string[];
+}
+
 interface Row {
   readonly key: string;
   readonly label: string;
@@ -30,10 +35,13 @@ export function ReviewSubmit({
   file,
   descriptors,
   csrfToken,
+  activities = null,
 }: {
   readonly file: MyFile;
   readonly descriptors: FormDescriptors;
   readonly csrfToken: string;
+  /** The chosen activities by name; null when they could not be loaded (BUG-038). */
+  readonly activities?: ReviewActivities | null;
 }) {
   const t = useTranslations();
   const gone = (part: MissingPart) => file.missing.includes(part);
@@ -81,6 +89,26 @@ export function ReviewSubmit({
       missing: false,
       blocked: false,
     },
+    ...(activities === null
+      ? []
+      : [
+          {
+            key: 'activity',
+            label: t('sellers.submit.label.activity'),
+            value: activities.main,
+            step: 'activity' as const,
+            missing: false,
+            blocked: false,
+          },
+          {
+            key: 'extraActivities',
+            label: t('sellers.submit.label.extra-activities'),
+            value: activities.extras.length === 0 ? null : activities.extras.join(', '),
+            step: 'activity' as const,
+            missing: false,
+            blocked: false,
+          },
+        ]),
     {
       key: 'address',
       label: t('sellers.submit.label.address'),

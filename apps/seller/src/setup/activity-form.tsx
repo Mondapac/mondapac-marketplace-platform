@@ -5,26 +5,15 @@ import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useMemo, useRef, useState, type FormEvent } from 'react';
 import { useFocusFirstInvalid } from '../auth/use-focus-first-invalid.ts';
+import { activityName } from './activity-name.ts';
+
+export { activityName };
 import { ButtonLink } from './button-link.tsx';
 import { ProblemBanner } from './problem-banner.tsx';
 import { nextHref, SETUP_ROOT } from './steps.ts';
 import { MAX_EXTRA_ACTIVITIES, type ActivityChoice, type MyFile } from './types.ts';
 import { useStepSave } from './use-step-save.ts';
 import { useWithdrawGuard } from './use-withdraw-guard.tsx';
-
-/** The activity's name in the seller's language, else the Market's default, else its code. */
-export function activityName(
-  choice: ActivityChoice,
-  locale: string,
-  defaultLocale: string,
-): string {
-  return (
-    choice.names[locale] ??
-    choice.names[defaultLocale] ??
-    Object.values(choice.names)[0] ??
-    choice.code
-  );
-}
 
 /**
  * S2b: the seller asks for one main business activity and up to nine more (BUG-012 step 2). It is
@@ -74,6 +63,7 @@ export function ActivityForm({
   const labels = {
     search: t('sellers.activity.labels.search'),
     noResults: t('sellers.activity.labels.no-results'),
+    empty: t('sellers.activity.labels.no-other'),
     loading: t('sellers.activity.labels.loading'),
     retry: t('sellers.activity.labels.retry'),
     remove: (name: string) => t('sellers.activity.labels.remove', { name }),

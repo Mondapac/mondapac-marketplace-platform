@@ -917,6 +917,7 @@
       "labels": {
         "search": "Search activities",
         "no-results": "No activity matches that search.",
+        "no-other": "No other activities to choose from.",
         "loading": "Loading…",
         "retry": "Try again",
         "remove": "Remove {name}",
@@ -1089,6 +1090,8 @@
       "blocked-area": "We're not in your area yet. We've saved your details. You can submit once we open there.",
       "label": {
         "zone": "Work time zone",
+        "activity": "Main business activity",
+        "extra-activities": "Other business activities",
         "registered": "Registered business address",
         "address": "Where your shop works from"
       },
