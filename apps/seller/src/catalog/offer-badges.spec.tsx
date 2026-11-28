@@ -22,6 +22,7 @@ function mount(
     canEdit: boolean;
     unavailable: boolean;
     names: Record<string, string>;
+    waitingTypes: readonly string[] | null;
   }> = {},
 ) {
   return render(
@@ -33,6 +34,7 @@ function mount(
         choices={props.choices ?? [{ typeCode: 'halal', name: 'Halal' }]}
         names={props.names ?? NAMES}
         unavailable={props.unavailable ?? false}
+        waitingTypes={props.waitingTypes ?? null}
         canEdit={props.canEdit ?? true}
       />
     </NextIntlClientProvider>,
@@ -52,6 +54,22 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('OfferBadges', () => {
+  it('shows a badge waiting for our check up front and holds the buttons', () => {
+    mount({ waitingTypes: ['halal'] });
+    expect(screen.getByText(/waiting for our check\. You can add or remove/)).toBeTruthy();
+    expect(screen.getByText('Halal')).toBeTruthy();
+    expect(screen.getAllByText('Waiting for our check').length).toBe(1);
+    expect(screen.queryByText('This offer carries no badge.')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Add the Halal badge' })).toBeNull();
+    expect(call).not.toHaveBeenCalled();
+  });
+
+  it('says a change waits even when it asks for no badge', () => {
+    mount({ waitingTypes: [], tags: [tag('active')] });
+    expect(screen.getByText(/waiting for our check\. You can add or remove/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Remove the Halal badge' })).toBeNull();
+  });
+
   it('says the certificates could not be loaded, not that one is needed, and offers a retry', () => {
     mount({ unavailable: true, choices: [] });
     expect(screen.getByText(/couldn't load your certificates/)).toBeTruthy();

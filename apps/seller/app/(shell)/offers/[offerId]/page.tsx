@@ -77,6 +77,11 @@ export default async function OfferPage({
             choices={badgeData.choices}
             names={badgeData.names}
             unavailable={badgeData.unavailable}
+            waitingTypes={
+              page.body.pendingChange?.status === 'pending'
+                ? page.body.pendingChange.proposedTagTypes
+                : null
+            }
             canEdit={keys.includes(EDIT_PERMISSION)}
           />
         }

@@ -22,6 +22,7 @@ export function OfferBadges({
   choices,
   names,
   unavailable = false,
+  waitingTypes = null,
   canEdit,
 }: {
   readonly offerId: string;
@@ -32,6 +33,11 @@ export function OfferBadges({
   readonly names: Readonly<Record<string, string>>;
   /** The seller's certificates could not be read; say so instead of "you need a certificate". */
   readonly unavailable?: boolean;
+  /**
+   * Set while a change of the offer waits for our check: the badge types it asks for (maybe none).
+   * The card then shows them as waiting and holds the add and remove buttons, which the API would refuse.
+   */
+  readonly waitingTypes?: readonly string[] | null;
   readonly canEdit: boolean;
 }) {
   const t = useTranslations('catalog.badges');
@@ -64,7 +70,11 @@ export function OfferBadges({
     setError(badgeErrorOf(result.failure));
   }
 
-  if (tags.length === 0 && choices.length === 0 && !canEdit) return null;
+  const waiting = waitingTypes !== null;
+  const requested = (waitingTypes ?? []).filter(
+    (code) => !tags.some((tag) => tag.typeCode === code),
+  );
+  if (tags.length === 0 && choices.length === 0 && !canEdit && !waiting) return null;
   const nameOf = (code: string) => names[code] ?? `${code.charAt(0).toUpperCase()}${code.slice(1)}`;
   return (
     <Card title={t('title')}>
@@ -79,10 +89,17 @@ export function OfferBadges({
             </a>
           </Banner>
         )}
-        {tags.length === 0 ? (
+        {waiting ? <Banner tone="info">{t('waiting')}</Banner> : null}
+        {tags.length === 0 && requested.length === 0 ? (
           <p>{t('none')}</p>
         ) : (
           <ul className="flex flex-col gap-3">
+            {requested.map((code) => (
+              <li key={`requested-${code}`} className="flex flex-wrap items-center gap-3">
+                <span className="font-medium">{nameOf(code)}</span>
+                <Badge tone="info">{t('status.requested')}</Badge>
+              </li>
+            ))}
             {tags.map((tag) => (
               <li key={tag.typeCode} className="flex flex-wrap items-center gap-3">
                 <span className="font-medium">{nameOf(tag.typeCode)}</span>
@@ -103,7 +120,7 @@ export function OfferBadges({
                     }`,
                   )}
                 </Badge>
-                {canEdit && tag.status === 'suspended' ? (
+                {canEdit && !waiting && tag.status === 'suspended' ? (
                   <Button
                     variant="secondary"
                     aria-label={t('sell-without-named', { name: nameOf(tag.typeCode) })}
@@ -126,7 +143,7 @@ export function OfferBadges({
                     {t('sell-without')}
                   </Button>
                 ) : null}
-                {canEdit && tag.status !== 'suspended' ? (
+                {canEdit && !waiting && tag.status !== 'suspended' ? (
                   <Button
                     variant="secondary"
                     aria-label={t('remove-named', { name: nameOf(tag.typeCode) })}
@@ -153,7 +170,7 @@ export function OfferBadges({
             ))}
           </ul>
         )}
-        {canEdit && choices.length > 0 ? (
+        {canEdit && !waiting && choices.length > 0 ? (
           <div className="flex flex-wrap gap-3">
             {choices.map((choice) => (
               <Button
@@ -181,7 +198,7 @@ export function OfferBadges({
             </a>
           </p>
         ) : null}
-        {canEdit && !unavailable && choices.length === 0 && tags.length === 0 ? (
+        {canEdit && !waiting && !unavailable && choices.length === 0 && tags.length === 0 ? (
           <p className="text-sm text-fg-muted">
             {t('need-certificate')}{' '}
             <a className="font-medium text-link underline" href="/settings/certificates">
