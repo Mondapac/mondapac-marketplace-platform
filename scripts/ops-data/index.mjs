@@ -31,6 +31,7 @@ import { certificatesPack } from './packs/certificates.mjs';
 import { contentPack } from './packs/content.mjs';
 import { ordersPack } from './packs/orders.mjs';
 import { productsPack } from './packs/products.mjs';
+import { promotionsPack } from './packs/promotions.mjs';
 import { sellersPack } from './packs/sellers.mjs';
 import { approveOpen } from './packs/requests.mjs';
 import { DATA_VERSION, STATE_DIR, readState, writeState } from './state.mjs';
@@ -205,6 +206,12 @@ try {
   log('[catalog] Categories, attributes, feature sets, department links, cultures');
   const categoryIds = await catalogPack({ admin, reviewer, scenario: SCENARIO, log });
   state.packs = { ...state.packs, catalog: 'done' };
+  save();
+
+  // Discounts are off until an admin switches them on (a runtime row, no row means off).
+  log('[promotions] Switch promotions on for the Market');
+  await promotionsPack({ admin, reviewer, log });
+  state.packs = { ...state.packs, promotions: 'done' };
   save();
 
   const wants = (name) =>
