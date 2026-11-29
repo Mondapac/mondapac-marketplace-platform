@@ -8,6 +8,8 @@ export interface TeamRole {
   readonly roleId: string;
   readonly kind: 'system' | 'default' | 'custom';
   readonly seedCode: string | null;
+  /** The name of a custom role (personal free text); null for a seeded one, absent from an older API. */
+  readonly name?: string | null;
 }
 
 export interface AccountRow {
@@ -59,6 +61,8 @@ export interface PlatformRole {
   readonly roleId: string;
   readonly kind: 'system' | 'default' | 'custom';
   readonly seedCode: string | null;
+  /** The name of a custom role (personal free text); null for a seeded one, absent from an older API. */
+  readonly name?: string | null;
   readonly permissionCount: number;
   readonly grantable: boolean;
   /**
