@@ -22,6 +22,7 @@ import { hotp } from '../src/modules/identity/infrastructure/second-factor/totp'
 import { SetWalletStatus } from '../src/modules/wallet/application/use-cases/set-wallet-status.use-case';
 import { csrfTokenFor } from '../src/platform/call-context/csrf';
 import { AUTHENTICATOR, type Authenticator } from '../src/platform/authz/authenticator';
+import { StepUpActionRegistry } from '../src/platform/authz/step-up-registry';
 import { CLOCK } from '../src/platform/clock/clock.module';
 import { loadMarketConfigs } from '../src/platform/market-config/market-config';
 import { PLATFORM_TENANT_ID } from '../src/platform/market-context/tenant';
@@ -317,6 +318,39 @@ describe.each(TEST_MARKETS)('the admin step-up over HTTP in market %s', (code) =
     expect(saves).toEqual([]);
     expect(fakes.stepUpProofs).toEqual(proofs);
     expect(fakes.audits.length).toBe(audits);
+  });
+
+  it('accepts a code for every admin action a module registers (BUG-049)', async () => {
+    const secret = await acceptedAdmin();
+    await signedIn(secret);
+    const admin = [...fakes.sessions.values()].at(-1)!.session;
+    const context = testCallContext(
+      market,
+      testAuthenticatedActor(market, {
+        population: 'admin',
+        accountId: admin.accountId,
+        sessionId: admin.id,
+        sellerId: null,
+      }),
+      'admin-step-up-e2e-0004',
+    );
+    const adminKeys = app
+      .get(StepUpActionRegistry)
+      .list()
+      .filter((action) => action.audience === 'admin')
+      .map((action) => action.key);
+    expect(adminKeys.length).toBeGreaterThan(0);
+
+    const refused: Array<{ actionKey: string; result: unknown }> = [];
+    for (const actionKey of adminKeys) {
+      // One code per time step: a code already spent in this step is refused as a replay.
+      clock.advance(STEP);
+      const result = await app
+        .get(VerifyAdminStepUp)
+        .execute(context, { actionKey, code: codeFor(secret) });
+      if (!result.ok) refused.push({ actionKey, result });
+    }
+    expect(refused).toEqual([]);
   });
 
   it('counts wrong codes on the sign-in lock-out: at the limit the factor is locked', async () => {

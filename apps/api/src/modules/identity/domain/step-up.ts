@@ -2,13 +2,24 @@ import type { Temporal } from '@mondapac/shared-kernel';
 
 /**
  * Every step-up action key of the platform, for the audit row's closed list (an audit field is an
- * enum, never free text). A module adds its key here when it registers the action; a contract
- * test checks the registry holds exactly these.
+ * enum, never free text). It is also the allow-list of the admin verify route and the seller
+ * policy screen: a registered key missing here is refused as `step-up.action-unknown`, so its
+ * action can never be done (BUG-049). A module adds its key here when it registers the action;
+ * test/contracts/step-up-action-keys.contract.spec.ts checks, against the booted registry, that
+ * this list and the registered actions are exactly the same keys.
  */
 export const STEP_UP_ACTION_KEYS = [
+  'assistant.settings.resume',
+  'blog.post.self-approve',
   'catalog.category-review.change',
   'catalog.offer-review-stop.change',
   'catalog.offer.delete',
+  'commission-payouts.commission-rate.edit',
+  'commission-payouts.dispute.attribute',
+  'commission-payouts.payout-hold.place',
+  'commission-payouts.payout-hold.release',
+  'commission-payouts.payout-terms.edit',
+  'commission-payouts.payout.approve',
   'customers.account-deletion-settings.change',
   'customers.buyer-account.delete',
   'customers.customer-email.change',
@@ -16,13 +27,29 @@ export const STEP_UP_ACTION_KEYS = [
   'identity.second-factor.manage',
   'identity.team.change-role',
   'identity.team.invite-remove',
+  'ordering.refund-limits.change',
+  'ordering.ship-to-retention.change',
   'payments.payout-account.change',
   'pricing.price.change',
+  'promotions.platform-funding.approve',
+  'reviews.review.moderate',
+  'reviews.settings.change',
   'sellers.business-activity.change',
   'sellers.offer-review-stop.change',
   'sellers.offer-review-trust.change',
   'sellers.store-terms.change',
+  'settings.ai-capability.resume',
+  'settings.ai-evaluation.run',
+  'settings.ai-gateway-emergency-stop.resume',
+  'settings.ai-gateway-limits.raise',
+  'settings.ai-in-house.raise',
+  'settings.ai-models.change',
+  'settings.ai-settings.revert',
+  'settings.offer-review-emergency-stop.change',
+  'settings.offer-review.change',
   'storefront.seo.change-protected',
+  'system-requests.policy.change',
+  'system-requests.request.decide-high',
   'wallet.credit.approve',
   'wallet.credit.issue',
   'wallet.settings.change',
