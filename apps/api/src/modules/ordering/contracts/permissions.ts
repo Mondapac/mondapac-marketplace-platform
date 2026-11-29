@@ -56,8 +56,8 @@ export const ORDERING_SELLER_ORDER_MARK_UNAVAILABLE = definePermission('ordering
 
 /**
  * Write a note on the shop's own paid seller order (order detail decision 3). Reading the notes
- * needs only `ordering.seller-order.view`. Not protected (no money moves); like the other seller
- * order keys, no default role lists it yet, so the Seller Owner holds it until a role is given it.
+ * needs only `ordering.seller-order.view`. Not protected (no money moves); the Seller Owner holds
+ * it, and identity's seed gives it to Order Fulfilment with the other unprotected seller order keys.
  */
 export const ORDERING_SELLER_ORDER_NOTE = definePermission('ordering', {
   key: 'ordering.seller-order.note',

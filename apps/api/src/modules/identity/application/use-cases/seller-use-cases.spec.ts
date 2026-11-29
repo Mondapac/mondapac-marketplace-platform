@@ -299,10 +299,10 @@ describe('the checked-in role seed (identity design 5.6)', () => {
       ['platform', 'default', 'certification-reviewer', 8],
       ['seller', 'system', 'seller-owner', 0],
       ['seller', 'default', 'store-manager', 8],
-      ['seller', 'default', 'order-fulfilment', 0],
+      ['seller', 'default', 'order-fulfilment', 5],
       ['seller', 'default', 'catalogue-stock', 3],
       ['seller', 'default', 'customer-service', 1],
-      ['seller', 'default', 'bookkeeper', 0],
+      ['seller', 'default', 'bookkeeper', 2],
     ]);
   });
 
@@ -441,9 +441,18 @@ describe('the checked-in role seed (identity design 5.6)', () => {
       'certification.own-certificate.view',
     ]);
     expect(keysOf('customer-service')).toEqual(['catalog.own-product.view']);
-    for (const seedCode of ['order-fulfilment', 'bookkeeper']) {
-      expect([seedCode, keysOf(seedCode)]).toEqual([seedCode, []]);
-    }
+    // BUG-026: both had no key, so a member invited with either could do nothing.
+    expect(keysOf('order-fulfilment')).toEqual([
+      'ordering.seller-order.confirm-pickup',
+      'ordering.seller-order.mark-delivered',
+      'ordering.seller-order.mark-ready',
+      'ordering.seller-order.note',
+      'ordering.seller-order.view',
+    ]);
+    expect(keysOf('bookkeeper')).toEqual([
+      'commission-payouts.earnings.view',
+      'ordering.seller-order.view',
+    ]);
   });
 
   it('every default role that can approve a seller can also read the review page (sellers design 6.2, Hassan M4)', () => {

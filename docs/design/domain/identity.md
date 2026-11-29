@@ -403,10 +403,10 @@ seller interviews have not been held (brief s8). The Phase 2 catalogue holds onl
 |---|---|---|---|
 | Seller Owner (system) | The shop's owner; the only one who manages team and roles | All seller keys, by definition | All |
 | Store Manager | Runs the shop day to day without owning it | `team-member.view`, `seller-role.view` | Everything except team, roles, payout account |
-| Order Fulfilment | Accepts, packs and hands over orders (V2) | None yet | Orders, shipping, "out of stock" |
+| Order Fulfilment | Accepts, packs and hands over orders (V2) | Seed v2 (BUG-026): `ordering.seller-order.view`, `.mark-ready`, `.confirm-pickup`, `.mark-delivered`, `.note` | Orders, shipping, "out of stock" (protected `mark-unavailable` stays with the Seller Owner) |
 | Catalogue and Stock | Maintains offers, prices and stock | None yet | Offers, prices, inventory |
 | Customer Service | Answers customers, handles returns | None yet | Orders (read), messages, returns |
-| Bookkeeper | Reads earnings, statements and invoices | None yet | Earnings and payouts, read-only |
+| Bookkeeper | Reads earnings, statements and invoices | Seed v2 (BUG-026): `commission-payouts.earnings.view`, `ordering.seller-order.view` | Earnings and payouts, read-only |
 
 **Seed.** One versioned file per scope in `modules/identity/infrastructure/seed/` holds each
 system and default role: a stable code, a translation key for its name, its keys. A test and

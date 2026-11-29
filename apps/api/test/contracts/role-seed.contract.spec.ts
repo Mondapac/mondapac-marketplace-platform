@@ -257,6 +257,10 @@ const PINNED: readonly (readonly [string, string])[] = [
   ['platform:viewer@38', 'f4311a521f0e9bb7d5c440ac3309734c8445d2d15ace8a1e90ae07c8e4245a28'],
   // AI Gateway G4a: the Market's AI caps and emergency stop, `settings.ai-gateway.view`.
   ['platform:viewer@39', '872e2e2cdbef87950c4cee2e6ebfc3e03b9defb385a35f52004a7c08a084b61b'],
+  // BUG-026: Order Fulfilment gets the unprotected seller order keys; Bookkeeper reads earnings
+  // and orders.
+  ['seller:order-fulfilment@2', '3962702ba2c1bd2fa82f5aa0860e2a5b885e75d6fba9c077e4d027ef6cf883dc'],
+  ['seller:bookkeeper@2', 'd3bd2d01274f4d84c954a351679ca9f9827c23831d02feefbc9e9433be4f2911'],
 ];
 
 const ENTRY = /^(platform|seller):([a-z][a-z0-9-]*)@([1-9][0-9]*)$/;

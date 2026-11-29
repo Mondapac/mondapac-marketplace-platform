@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261129-seller-default-roles-order-keys",
+  "area": "users",
+  "title": "کلیدهای سفارش برای مدیر فروشگاه و پشتیبانی مشتری",
+  "desc": "طبق طراحی سفارش بخش ۵.۶، نقش Store Manager همه کلیدهای سفارش فروشنده و نقش Customer Service کلید ordering.seller-order.view را میگیرند؛ BUG-026 فقط Order Fulfilment و Bookkeeper را درست کرد.",
+  "src": "docs/design/domain/ordering.md (بخش ۵.۶) و BUG-026",
+  "date": "2026-11-29",
+  "trig": "تصمیم هادی (مالک محصول) و صاحب پروژه درباره دامنه نقشهای پیشفرض",
+  "prio": "متوسط",
+  "status": "موکول"
+}

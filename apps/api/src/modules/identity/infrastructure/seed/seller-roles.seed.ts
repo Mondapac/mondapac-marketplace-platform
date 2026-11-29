@@ -4,9 +4,9 @@ import type { SeededRole } from '../../application/ports/role-seed';
  * The seller scope's roles (identity design 5.6). Slice 5 seeded the system role, the Seller
  * Owner, whom every self-registered seller's founder receives (5.5). Slice 8a-1 adds the default
  * seller roles of 5.6: shared rows of the Market (no seller id, R9) that no use case of a seller
- * can change. Only the Store Manager holds keys in Phase 2; the others receive theirs at their
- * modules' gates (R10). No default role lists a protected key: in Phase 2 protected seller keys
- * are not grantable at all (5.4 R11), so only the Seller Owner manages the team.
+ * can change. Each default role receives its keys at their modules' gates (R10); Order Fulfilment
+ * and Bookkeeper had none until BUG-026. No default role lists a protected key: protected seller
+ * keys are not grantable to a default role (5.4 R11), so only the Seller Owner manages the team.
  *
  * **A change of a role here raises its `seedVersion`** (see `platform-roles.seed.ts`).
  */
@@ -45,13 +45,23 @@ export const SELLER_ROLES_SEED: readonly SeededRole[] = [
     ],
   },
   {
-    // V2: accepts, packs and hands over orders. Keys at the ordering and shipping gates.
+    // V2: accepts, packs and hands over orders.
     scope: 'seller',
     kind: 'default',
     seedCode: 'order-fulfilment',
-    seedVersion: 1,
+    // Version 2 (BUG-026) gives the role the unprotected seller order keys of ordering design 5.6
+    // that exist today: see the shop's orders, mark one ready, confirm a pickup by its code, mark
+    // a shipped one delivered, and write an order note. Not `mark-unavailable`: it refunds the
+    // customer, so it is protected (R11) and stays with the Seller Owner.
+    seedVersion: 2,
     nameKey: 'identity.role.order-fulfilment',
-    permissionKeys: [],
+    permissionKeys: [
+      'ordering.seller-order.view',
+      'ordering.seller-order.mark-ready',
+      'ordering.seller-order.confirm-pickup',
+      'ordering.seller-order.mark-delivered',
+      'ordering.seller-order.note',
+    ],
   },
   {
     // Maintains offers, prices and stock. Keys at the catalog, pricing and inventory gates.
@@ -82,8 +92,11 @@ export const SELLER_ROLES_SEED: readonly SeededRole[] = [
     scope: 'seller',
     kind: 'default',
     seedCode: 'bookkeeper',
-    seedVersion: 1,
+    // Version 2 (BUG-026): read-only, as commission-payouts design (earnings keys) and ordering
+    // design 5.6 propose: the shop's earnings (ledger, commission per line, balance, payouts) and
+    // its orders. No write key; no payout account key (protected, R11).
+    seedVersion: 2,
     nameKey: 'identity.role.bookkeeper',
-    permissionKeys: [],
+    permissionKeys: ['commission-payouts.earnings.view', 'ordering.seller-order.view'],
   },
 ];
