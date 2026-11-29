@@ -67,6 +67,19 @@ export function pickupCodeOf(value: unknown): { sellerId: string; pickup: Pickup
   return { sellerId: sellerId.toLowerCase(), pickup: { code, attemptsLeft, locked } };
 }
 
+/** A carrier tracking page: an absolute https URL without credentials, else null. */
+function trackingUrlOf(value: unknown): string | null {
+  if (typeof value !== 'string' || value.length > 500) return null;
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' && url.username === '' && url.password === ''
+      ? url.toString()
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 /** The ISO date (UTC) of an instant, or null. */
 const dayOf = (value: unknown): string | null =>
   typeof value === 'string' && INSTANT.test(value) ? value.slice(0, 10) : null;
@@ -134,6 +147,14 @@ export function accountOrderOf(
     const found = pickupCodeOf(entry);
     if (found !== null) codes.set(found.sellerId, found.pickup);
   }
+  // The carrier's tracking pages of the shipped parts (`trackingLinks[]`), by seller order id. A
+  // malformed or non-https link is left out: the part still shows, without a Track link.
+  const tracking = new Map<string, string>();
+  for (const entry of Array.isArray(body.trackingLinks) ? body.trackingLinks : []) {
+    if (!isRecord(entry) || typeof entry.sellerOrderId !== 'string') continue;
+    const url = trackingUrlOf(entry.url);
+    if (url !== null) tracking.set(entry.sellerOrderId.toLowerCase(), url);
+  }
   const parts: OrderPart[] = [];
   for (const seller of body.sellerOrders) {
     if (!isRecord(seller) || !Array.isArray(seller.lines)) return null;
@@ -167,6 +188,10 @@ export function accountOrderOf(
       deliveryMethod === 'pickup' && status === 'confirmed'
         ? codes.get(sellerId.toLowerCase())
         : undefined;
+    const trackingUrl =
+      typeof seller.sellerOrderId === 'string'
+        ? tracking.get(seller.sellerOrderId.toLowerCase())
+        : undefined;
     parts.push({
       sellerId,
       sellerName: text(seller.storeName) ?? labels.unnamedSeller,
@@ -178,6 +203,7 @@ export function accountOrderOf(
       ...(deliveryDiscount === undefined ? {} : { deliveryDiscount }),
       ...(note === null ? {} : { note }),
       ...(pickup === undefined ? {} : { pickup }),
+      ...(trackingUrl === undefined ? {} : { trackingUrl }),
       lines: lines as OrderLine[],
     });
   }
