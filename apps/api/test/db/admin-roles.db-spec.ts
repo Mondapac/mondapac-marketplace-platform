@@ -2,7 +2,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { Logger } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { ok, Temporal } from '@mondapac/shared-kernel';
-import type { Id, Result } from '@mondapac/shared-kernel';
+import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import { testAuthenticatedActor, testCallContext } from '@mondapac/shared-kernel/testing';
 import { Client } from 'pg';
 import {
@@ -30,7 +30,11 @@ import { RevokeAdminInvitation } from '../../src/modules/identity/application/us
 import { SeedRoles } from '../../src/modules/identity/application/use-cases/seed-roles.use-case';
 import { openSession } from '../../src/modules/identity/domain/session';
 import { RejectSystemRequest } from '../../src/modules/system-requests/application/use-cases/reject-system-request.use-case';
-import { STEP_UP_CONSUMER, type StepUpProofConsumer } from '../../src/platform/authz';
+import {
+  STEP_UP_CONSUMER,
+  STEP_UP_CONSUMER_SOURCE,
+  type StepUpProofConsumer,
+} from '../../src/platform/authz';
 import { StaleAggregateError } from '../../src/platform/unit-of-work/errors';
 import { UNIT_OF_WORK, type UnitOfWork } from '../../src/platform/unit-of-work/unit-of-work';
 import { createTestApp } from '../support/test-app';
@@ -58,7 +62,21 @@ describe.each(TEST_MARKETS)('admin roles and statuses in market %s (database, HF
   let logs: jest.SpyInstance[];
 
   beforeAll(async () => {
-    ({ app } = await createTestApp({ env: { DATABASE_URL: adminTeamTestDatabaseUrl() } }));
+    ({ app } = await createTestApp({
+      env: { DATABASE_URL: adminTeamTestDatabaseUrl() },
+      // The admin's fresh two-step code of each team change (#491) is stubbed: its spend is
+      // identity's own unit and HTTP tests; here the concurrency of the changes is under test.
+      override: (builder) =>
+        builder.overrideProvider(STEP_UP_CONSUMER_SOURCE).useValue({
+          consume: (context: CallContext) =>
+            Promise.resolve(
+              ok({
+                sessionId: (context.actor as { sessionId: Id<'Session'> }).sessionId,
+                verifiedAt: Temporal.Now.instant(),
+              }),
+            ),
+        }),
+    }));
     sql = new Client({ connectionString: adminTeamTestDatabaseUrl() });
     await sql.connect();
     await app
