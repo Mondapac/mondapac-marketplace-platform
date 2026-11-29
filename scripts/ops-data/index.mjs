@@ -209,7 +209,7 @@ try {
   save();
 
   // Discounts are off until an admin switches them on (a runtime row, no row means off).
-  log('[promotions] Switch the Market\'s promotions on');
+  log('[promotions] Switch promotions on for the Market');
   await promotionsPack({ admin, reviewer, log });
   state.packs = { ...state.packs, promotions: 'done' };
   save();
