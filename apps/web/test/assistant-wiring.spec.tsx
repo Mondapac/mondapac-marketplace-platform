@@ -416,11 +416,11 @@ describe('preview token', () => {
 });
 
 describe('assistant gate', () => {
-  const view = (base: AssistantBase = BASE) =>
+  const view = (base: AssistantBase = BASE, remember = false) =>
     render(
       <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
         <StoreProvider>
-          <AssistantGate base={base} />
+          <AssistantGate base={base} remember={remember} />
         </StoreProvider>
       </NextIntlClientProvider>,
     );
@@ -476,6 +476,38 @@ describe('assistant gate', () => {
     expect(warn).not.toHaveBeenCalled();
     noise.mockRestore();
     warn.mockRestore();
+  });
+
+  it('writes no visitor id to storage before Personalization is accepted, and still asks with one', async () => {
+    const fetcher = vi.fn(() => Promise.resolve(Response.json(ON)));
+    vi.stubGlobal('fetch', fetcher);
+    view(BASE, false);
+    await screen.findByRole('button', { name: 'Ask the assistant' });
+    expect(window.localStorage.length).toBe(0);
+    expect(window.localStorage.getItem('sf-assistant-visitor')).toBeNull();
+    const [url] = fetcher.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toMatch(/visitor=[0-9a-f]{32}/);
+  });
+
+  it('removes a visitor id kept earlier when Personalization is not accepted', async () => {
+    window.localStorage.setItem('sf-assistant-visitor', 'a'.repeat(32));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(Response.json(ON))),
+    );
+    view(BASE, false);
+    await screen.findByRole('button', { name: 'Ask the assistant' });
+    expect(window.localStorage.getItem('sf-assistant-visitor')).toBeNull();
+  });
+
+  it('keeps the visitor id in storage once Personalization is accepted', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(Response.json(ON))),
+    );
+    view(BASE, true);
+    await screen.findByRole('button', { name: 'Ask the assistant' });
+    expect(window.localStorage.getItem('sf-assistant-visitor')).toMatch(/^[0-9a-f]{32}$/);
   });
 
   it('asks with the visitor id and the language, and no preview header without a token', async () => {
