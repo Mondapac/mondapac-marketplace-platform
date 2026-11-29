@@ -88,6 +88,9 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'promotions/stores/:id/follow-gift',
     // One of the signed-in buyer's own assistant conversations, with its messages (history).
     'assistant/conversations/:id',
+    // One of the buyer's own orders: the confirmation page reads it until Stripe's signed event
+    // confirms the payment (BUG-044). The API answers 404 for another customer's order.
+    'orders/:id',
   ],
   POST: [
     'customers/me/addresses/:id/default',

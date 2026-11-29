@@ -56,6 +56,11 @@ export type ConfirmOutcome = 'ok' | 'wrong' | 'rejected' | 'disabled' | 'throttl
 /** What the confirmation shows of the order just placed. */
 export interface PlacedOrder {
   readonly reference: string;
+  /**
+   * The API's order id, read again on the confirmation page until Stripe's signed event confirms
+   * the payment (BUG-044); null on sample data, which has no order to read.
+   */
+  readonly orderId: string | null;
   readonly view: CartView;
   readonly address: string;
   readonly discountCode: string | null;

@@ -28,7 +28,11 @@ function request(over: Record<string, unknown> = {}) {
 
 describe('Pay (server action, sample ordering)', () => {
   it('places a sample order for the card tile and sends the Stripe tile to its page', async () => {
-    expect(await payOrder(request())).toEqual({ kind: 'paid', reference: 'MP-20481' });
+    expect(await payOrder(request())).toEqual({
+      kind: 'paid',
+      reference: 'MP-20481',
+      orderId: null,
+    });
     expect(await payOrder(request({ method: 'stripe' }))).toEqual({
       kind: 'redirect',
       url: '/checkout/payment',

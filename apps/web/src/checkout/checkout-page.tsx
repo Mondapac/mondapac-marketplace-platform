@@ -220,6 +220,7 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
       setStockChanges(null);
       setPlacedOrder({
         reference: answer.reference,
+        orderId: answer.orderId,
         view,
         address: addressLine,
         discountCode: discount?.code ?? null,

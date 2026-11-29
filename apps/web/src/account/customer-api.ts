@@ -764,3 +764,30 @@ export function startHostedCheckout(
 ): Promise<ApiResult<HostedCheckoutStarted>> {
   return call('POST', 'orders/checkout', order, hostedCheckoutOf);
 }
+
+/**
+ * Where a placed order's payment stands (`GET orders/:id`): `confirmed` once Stripe's signed
+ * event confirmed it (only then is it paid), `pending` while the order still waits for that event,
+ * `not-paid` when the order was cancelled before it was paid (the hold was released). A paid order
+ * an admin cancelled later is still `confirmed`: its status stays confirmed (admin-cancelled).
+ */
+export type OrderOutcome = 'confirmed' | 'pending' | 'not-paid';
+
+function orderOutcomeOf(json: Record<string, unknown>): OrderOutcome | undefined {
+  switch (json.status) {
+    case 'confirmed':
+      return 'confirmed';
+    case 'pending-payment':
+      return 'pending';
+    case 'cancelled':
+      return 'not-paid';
+    default:
+      return undefined;
+  }
+}
+
+/** `GET orders/:id`: only the payment outcome of one of the buyer's own orders is kept. */
+export function readOrderOutcome(orderId: string): Promise<ApiResult<OrderOutcome>> {
+  if (!ORDER_ID.test(orderId)) return Promise.resolve({ kind: 'failed' });
+  return call('GET', `orders/${orderId.toLowerCase()}`, undefined, orderOutcomeOf);
+}

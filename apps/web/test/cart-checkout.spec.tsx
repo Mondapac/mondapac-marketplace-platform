@@ -47,7 +47,7 @@ beforeEach(() => {
     Promise.resolve(
       (request as { method: string }).method === 'stripe'
         ? { kind: 'redirect', url: '/checkout/payment' }
-        : { kind: 'paid', reference: 'MP-1' },
+        : { kind: 'paid', reference: 'MP-1', orderId: null },
     ),
   );
   // The sample options: every method open for Kedron, no same-day for Paddington (past cut-off).

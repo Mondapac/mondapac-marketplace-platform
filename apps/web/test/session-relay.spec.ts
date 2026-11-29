@@ -117,6 +117,18 @@ describe('storefront session relay: what may cross', () => {
     expect(isSessionPathAllowed('DELETE', ['cart', 'saved'])).toBe(false);
   });
 
+  it("allows reading one of the buyer's own orders, and nothing else on it (BUG-044)", () => {
+    expect(isSessionPathAllowed('GET', ['orders', LINE])).toBe(true);
+    expect(isSessionPathAllowed('GET', ['orders', LINE.toUpperCase()])).toBe(true);
+    expect(isSessionPathAllowed('GET', ['orders'])).toBe(false);
+    expect(isSessionPathAllowed('GET', ['orders', 'not-a-uuid'])).toBe(false);
+    expect(isSessionPathAllowed('GET', ['orders', LINE, 'document'])).toBe(false);
+    expect(isSessionPathAllowed('POST', ['orders', LINE])).toBe(false);
+    expect(isSessionPathAllowed('PUT', ['orders', LINE])).toBe(false);
+    expect(isSessionPathAllowed('PATCH', ['orders', LINE])).toBe(false);
+    expect(isSessionPathAllowed('DELETE', ['orders', LINE])).toBe(false);
+  });
+
   it('allows Create account, "send it again" and the password rule, each with its own method', () => {
     expect(isSessionPathAllowed('POST', ['identity', 'customer', 'sign-up'])).toBe(true);
     expect(isSessionPathAllowed('POST', ['identity', 'customer', 'verification-email'])).toBe(true);

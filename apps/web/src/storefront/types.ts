@@ -479,7 +479,12 @@ export interface PayRequest {
  * takes the payment): a changed delivery price or stock, or a declined card, says so first.
  */
 export type PayAnswer =
-  | { readonly kind: 'paid'; readonly reference: string }
+  /**
+   * The card holds the money (or the sample preview "paid"). The order is confirmed only by
+   * Stripe's signed event a moment later, so a live order (`orderId`) is read again before the
+   * page says it is paid (BUG-044). `orderId` is null on sample data.
+   */
+  | { readonly kind: 'paid'; readonly reference: string; readonly orderId: string | null }
   /** Stripe's hosted page (https://checkout.stripe.com) or the sample stand-in (/checkout/payment). */
   | { readonly kind: 'redirect'; readonly url: string }
   | {
