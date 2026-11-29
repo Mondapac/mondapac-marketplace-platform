@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261129-edge-waf-bot-control",
+  "area": "infra",
+  "title": "AWS WAF and Bot Control at the edge",
+  "desc": "No bot protection exists in front of sign-up, cart or checkout. CAPTCHA was rejected (docs/modules/identity/ux.md:638, WCAG 3.3.8), so the compatible option is AWS WAF with Bot Control managed rules at the edge (CloudFront/ALB). Needs a cost estimate and an owner decision (DevOps, Kazem).",
+  "src": "Security review: bot hoarding of stock (Hassan, main 12e81a1, 29 Nov 2026), gap 2",
+  "date": "2026-11-29",
+  "trig": "Before public launch, as a separate owner decision",
+  "prio": "بالا",
+  "status": "موکول"
+}

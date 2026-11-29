@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261129-reserve-cross-account-item-cap",
+  "area": "orders",
+  "title": "No cap across accounts on one item's held stock",
+  "desc": "Limits are per account only. Two or three accounts can keep a low-stock item held by re-reserving it in turn. Options in design: a cap on unpaid holds of one low-stock item across all holders, a per-account cool-down per item after repeated unpaid holds, or a shorter hold for low-stock items.",
+  "src": "Security review: bot hoarding of stock (Hassan, main 12e81a1, 29 Nov 2026), gap 5",
+  "date": "2026-11-29",
+  "trig": "Design thread decision by the owner; build before public launch",
+  "prio": "بالا",
+  "status": "نیاز به بررسی"
+}

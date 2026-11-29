@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261129-cart-write-route-limit",
+  "area": "storefront",
+  "title": "Own rate-limit class for account cart writes",
+  "desc": "Account cart writes use only the generic limit. The cart never holds stock, so the risk is load and noise, not hoarding; a class of its own would bound bot traffic.",
+  "src": "Security review: bot hoarding of stock (Hassan, main 12e81a1, 29 Nov 2026), gap 6",
+  "date": "2026-11-29",
+  "trig": "When the rate-limit classes are next reviewed, or if cart write traffic from bots is seen",
+  "prio": "پایین",
+  "status": "موکول"
+}
