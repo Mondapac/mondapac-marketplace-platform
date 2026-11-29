@@ -94,6 +94,9 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'cart/saved/:id/move-to-cart',
     // The buyer rates one delivered seller order.
     'reviews/seller-orders/:id/rating',
+    // A new pickup code for one ready pickup part of the buyer's own order (order id, seller id;
+    // the API answers only the order's own customer). BUG-050.
+    'orders/:id/pickup/:id/regenerate',
     // One message to the buyer assistant; the answer is a `text/event-stream`.
     'assistant/conversations/:id/messages',
     // A thumbs up or down on one assistant message (`:pos` is its position, 1 to 60).

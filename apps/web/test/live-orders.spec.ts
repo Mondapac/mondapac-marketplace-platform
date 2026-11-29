@@ -137,6 +137,50 @@ describe.each(['AUD', 'JPY'])('a paid order in %s', (currency) => {
     expect(statusOf('2026-10-21T01:00:00.000Z')).toEqual(['confirmed']);
   });
 
+  it("puts the buyer's own pickup code on its ready pickup part only (BUG-050)", () => {
+    const base = orderBody(currency);
+    const ready = {
+      ...base.sellerOrders[1]!,
+      sellerId: SELLER_B.toUpperCase(),
+      readyAt: '2026-10-21T01:00:00.000Z',
+    };
+    const code = { sellerId: SELLER_B, code: '0427', attemptsLeft: 5, locked: false };
+    const pickupOf = (sellerOrders: object[], pickupCodes: unknown) =>
+      accountOrderOf({ ...base, sellerOrders, pickupCodes }, LABELS)?.parts.map((p) => p.pickup);
+    // Ready: the code, leading zero kept. Locked after five wrong tries: the code and the lock.
+    expect(pickupOf([ready], [code])).toEqual([{ code: '0427', attemptsLeft: 5, locked: false }]);
+    expect(pickupOf([ready], [{ ...code, attemptsLeft: 0, locked: true }])).toEqual([
+      { code: '0427', attemptsLeft: 0, locked: true },
+    ]);
+    // Not ready yet, collected, cancelled, not a pickup part, or another seller's code: none.
+    expect(pickupOf([{ ...ready, readyAt: null }], [code])).toEqual([undefined]);
+    expect(
+      pickupOf(
+        [{ ...ready, fulfilment: 'delivered', deliveredAt: '2026-10-22T02:00:00.000Z' }],
+        [code],
+      ),
+    ).toEqual([undefined]);
+    expect(pickupOf([{ ...ready, cancelledAt: '2026-10-21T02:00:00.000Z' }], [code])).toEqual([
+      undefined,
+    ]);
+    expect(pickupOf([{ ...ready, deliveryMethod: 'instant' }], [code])).toEqual([undefined]);
+    expect(pickupOf([ready], [{ ...code, sellerId: SELLER }])).toEqual([undefined]);
+    // A body without codes (the orders list) or with a malformed one still shows the order.
+    expect(pickupOf([ready], undefined)).toEqual([undefined]);
+    for (const bad of [
+      { ...code, code: '427' },
+      { ...code, code: '04271' },
+      { ...code, code: 4270 },
+      { ...code, attemptsLeft: 6 },
+      { ...code, attemptsLeft: -1 },
+      { ...code, locked: 'no' },
+      { ...code, sellerId: 'not-a-uuid' },
+      null,
+    ]) {
+      expect(pickupOf([ready], [bad])).toEqual([undefined]);
+    }
+  });
+
   it('shows a paid order an admin cancelled as cancelled, though its status stays confirmed', () => {
     const base = orderBody(currency);
     const body = {

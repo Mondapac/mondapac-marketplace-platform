@@ -6,6 +6,7 @@ import type {
   OrderLine,
   OrderPart,
   OrderPartStatus,
+  PickupCode,
 } from '../storefront/types.ts';
 
 // The buyer's real orders (`GET /orders`, `GET /orders/:orderId`) as the account pages show them.
@@ -48,6 +49,22 @@ function optionalMoney(value: unknown): Money | null | undefined {
   const money = moneyOf(value);
   if (money === null) return null;
   return money.amount === 0 ? undefined : money;
+}
+
+const PICKUP_CODE = /^[0-9]{4}$/u;
+
+/**
+ * One pickup code of the buyer's own order (`pickupCodes[]`: a part the seller marked ready and
+ * that is not collected yet), by seller id; null when malformed. SECRET: never logged.
+ */
+export function pickupCodeOf(value: unknown): { sellerId: string; pickup: PickupCode } | null {
+  if (!isRecord(value)) return null;
+  const { sellerId, code, attemptsLeft, locked } = value;
+  if (typeof sellerId !== 'string' || !UUID.test(sellerId)) return null;
+  if (typeof code !== 'string' || !PICKUP_CODE.test(code)) return null;
+  if (typeof attemptsLeft !== 'number' || !Number.isSafeInteger(attemptsLeft)) return null;
+  if (attemptsLeft < 0 || attemptsLeft > 5 || typeof locked !== 'boolean') return null;
+  return { sellerId: sellerId.toLowerCase(), pickup: { code, attemptsLeft, locked } };
 }
 
 /** The ISO date (UTC) of an instant, or null. */
@@ -110,6 +127,13 @@ export function accountOrderOf(
   // its cancel reason; each of its parts carries the cancellation time.
   const cancelled = body.status === 'cancelled' || body.cancelReason === 'admin-cancelled';
   const notes = isRecord(body.sellerNotes) ? body.sellerNotes : {};
+  // The API answers a code only to the buyer who placed the order (BUG-050). A malformed one is
+  // left out: the order still shows, without that code.
+  const codes = new Map<string, PickupCode>();
+  for (const entry of Array.isArray(body.pickupCodes) ? body.pickupCodes : []) {
+    const found = pickupCodeOf(entry);
+    if (found !== null) codes.set(found.sellerId, found.pickup);
+  }
   const parts: OrderPart[] = [];
   for (const seller of body.sellerOrders) {
     if (!isRecord(seller) || !Array.isArray(seller.lines)) return null;
@@ -138,6 +162,11 @@ export function accountOrderOf(
     if (discount !== undefined && discount.amount > items) return null;
     const deliveredOn = status === 'delivered' ? dayOf(seller.deliveredAt) : null;
     const note = text(notes[sellerId], 200);
+    // A code opens only a ready pickup part that is not collected or cancelled.
+    const pickup =
+      deliveryMethod === 'pickup' && status === 'confirmed'
+        ? codes.get(sellerId.toLowerCase())
+        : undefined;
     parts.push({
       sellerId,
       sellerName: text(seller.storeName) ?? labels.unnamedSeller,
@@ -148,6 +177,7 @@ export function accountOrderOf(
       ...(discount === undefined ? {} : { discount }),
       ...(deliveryDiscount === undefined ? {} : { deliveryDiscount }),
       ...(note === null ? {} : { note }),
+      ...(pickup === undefined ? {} : { pickup }),
       lines: lines as OrderLine[],
     });
   }

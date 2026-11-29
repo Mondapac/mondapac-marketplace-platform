@@ -146,6 +146,32 @@ describe('storefront session relay: what may cross', () => {
     expect(isSessionPathAllowed('POST', ['reviews', 'products', ID])).toBe(false);
   });
 
+  it("allows the buyer's own Get a new code route for one pickup part, POST only (BUG-050)", () => {
+    const ID = '3f2504e0-4f89-41d3-9a0c-0305e82c3301';
+    const SELLER = '886313e1-3b8a-5372-9b90-0c9aee199e5d';
+    const route = ['orders', ID, 'pickup', SELLER, 'regenerate'];
+    expect(isSessionPathAllowed('POST', route)).toBe(true);
+    expect(isSessionPathAllowed('GET', route)).toBe(false);
+    expect(isSessionPathAllowed('PUT', route)).toBe(false);
+    expect(
+      isSessionPathAllowed('POST', ['orders', 'not-a-uuid', 'pickup', SELLER, 'regenerate']),
+    ).toBe(false);
+    expect(isSessionPathAllowed('POST', ['orders', ID, 'pickup', '..', 'regenerate'])).toBe(false);
+    // The seller's and the admin's code routes never cross.
+    expect(isSessionPathAllowed('POST', ['seller', 'orders', ID, 'confirm-pickup'])).toBe(false);
+    expect(
+      isSessionPathAllowed('POST', [
+        'admin',
+        'orders',
+        ID,
+        'seller-orders',
+        SELLER,
+        'pickup-code',
+        'reissue',
+      ]),
+    ).toBe(false);
+  });
+
   it("allows only the buyer's own account deletion routes, each with its own method", () => {
     const own = ['customers', 'me'];
     expect(isSessionPathAllowed('GET', [...own, 'account-deletion'])).toBe(true);

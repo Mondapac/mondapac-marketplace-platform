@@ -8,7 +8,7 @@ import { Icon } from '../icons/icon.tsx';
 import { TAX_INVOICE_SHOWN } from '../storefront/features.ts';
 import type { AccountOrder, OrderPart, PickupCode, UpcomingCashback } from '../storefront/types.ts';
 import { AccountFrame, LineThumb, OrderBadge, PartBadge, useDay } from './account-area.tsx';
-import { cancellable, orderTotals, useAccount } from './account-state.tsx';
+import { cancellable, orderTotals, useAccount, type RenewOutcome } from './account-state.tsx';
 import { BuyAgain } from './orders.tsx';
 
 /** The tracking link as it may be shown: an absolute https URL, else null (never rendered). */
@@ -136,7 +136,7 @@ export function OrderDetails({
             <PickupCodeCard
               pickup={part.pickup}
               sellerName={part.sellerName}
-              onRenew={() => renewPickupCode(order.reference, part.sellerId)}
+              onRenew={() => renewPickupCode(order, part.sellerId)}
             />
           ) : null}
           <div>
@@ -317,20 +317,32 @@ function Progress({ status }: { readonly status: Exclude<OrderPart['status'], 'c
 
 /**
  * The code the buyer shows the seller at the handover, in four boxes. Digits always read left to
- * right, whatever the page direction. Only this page shows it; it is not sent by email.
+ * right, whatever the page direction. Only this page shows it; it is not sent by email. Live, it
+ * is the code the API answered to the order's own buyer (BUG-050); "Get a new code" shows the code
+ * the API answered for the renewal, and a new page load shows the code an admin issued.
  */
 function PickupCodeCard({
-  pickup,
+  pickup: given,
   sellerName,
   onRenew,
 }: {
   readonly pickup: PickupCode;
   readonly sellerName: string;
-  readonly onRenew: () => void;
+  readonly onRenew: () => Promise<RenewOutcome>;
 }) {
   const t = useTranslations('account.order.pickup');
   const heading = useId();
-  const [renewed, setRenewed] = useState(false);
+  const [renewed, setRenewed] = useState<PickupCode | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [said, setSaid] = useState<'renewed' | 'renew-gone' | 'renew-failed' | null>(null);
+  // A new code from the server (a new page load) replaces the one this card renewed.
+  const [seen, setSeen] = useState(given);
+  if (seen !== given) {
+    setSeen(given);
+    setRenewed(null);
+    setSaid(null);
+  }
+  const pickup = renewed ?? given;
   return (
     <div className="ac-pickup" role="group" aria-labelledby={heading}>
       <h3 id={heading}>{t('title', { seller: sellerName })}</h3>
@@ -358,16 +370,27 @@ function PickupCodeCard({
       <button
         className={pickup.locked ? 'btn' : 'btn ghost'}
         type="button"
+        aria-disabled={busy}
         onClick={() => {
-          onRenew();
-          setRenewed(true);
+          if (busy) return;
+          setBusy(true);
+          setSaid(null);
+          void onRenew()
+            .then((outcome) => {
+              if (outcome.ok) setRenewed(outcome.pickup);
+              setSaid(
+                outcome.ok ? 'renewed' : outcome.reason === 'gone' ? 'renew-gone' : 'renew-failed',
+              );
+            })
+            .catch(() => setSaid('renew-failed'))
+            .finally(() => setBusy(false));
         }}
       >
         {t('renew')}
       </button>
       <small className="ac-sub">{t('renew-note')}</small>
       <p className="ac-sub" role="status" aria-live="polite">
-        {renewed ? t('renewed') : ''}
+        {said === null ? '' : t(said)}
       </p>
     </div>
   );

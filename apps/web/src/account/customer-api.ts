@@ -6,9 +6,11 @@ import type {
   MethodPrice,
   MethodReason,
   Money,
+  PickupCode,
   SavedAddress,
   SellerDeliveryOptions,
 } from '../storefront/types.ts';
+import { pickupCodeOf } from './live-orders.ts';
 
 // The buyer's own API calls, made from the browser through the same-origin relay (`/api/...`,
 // src/storefront/session-relay.ts). Only used in live mode. Bodies, passwords and tokens are never logged.
@@ -194,7 +196,9 @@ async function callOnce<T>(
       path.startsWith('reviews/') ||
       // Follow limit and "this link cannot be used" are 409s the screens word.
       path.startsWith('customers/me/followed-stores') ||
-      path === 'customers/me/store-invitation'
+      path === 'customers/me/store-invitation' ||
+      // A pickup part that was collected meanwhile, or is no longer ready, has no code to renew.
+      PICKUP_REGENERATE.test(path)
         ? [400, 403, 404, 409, 422]
         : // Checkout and Pay: 409 says what changed (price, delivery quote, stock), 402 a declined card.
           PAYMENT_PATHS.has(path)
@@ -232,6 +236,9 @@ const NO_SESSION_PATHS: ReadonlySet<string> = new Set([
   'identity/customer/verification-email',
   'identity/customer/confirm-email',
 ]);
+
+/** The buyer's "Get a new code" route of one pickup part. */
+const PICKUP_REGENERATE = /^orders\/[0-9a-f-]{36}\/pickup\/[0-9a-f-]{36}\/regenerate$/iu;
 
 /** The two routes that turn the cart into an order; their refusals carry what changed. */
 const PAYMENT_PATHS: ReadonlySet<string> = new Set(['orders/pay', 'orders/checkout']);
@@ -555,6 +562,25 @@ function optionsOf(
     };
   }
   return found;
+}
+
+/**
+ * `POST orders/{orderId}/pickup/{sellerId}/regenerate`: a new pickup code for one ready pickup part
+ * of the buyer's own order. The old code stops working and a lock is lifted. SECRET: never logged.
+ */
+export function regeneratePickupCode(
+  orderId: string,
+  sellerId: string,
+): Promise<ApiResult<PickupCode>> {
+  return call(
+    'POST',
+    `orders/${encodeURIComponent(orderId)}/pickup/${encodeURIComponent(sellerId)}/regenerate`,
+    {},
+    (json) => {
+      const found = pickupCodeOf(json);
+      return found !== null && found.sellerId === sellerId.toLowerCase() ? found.pickup : undefined;
+    },
+  );
 }
 
 /** `POST orders/delivery-quotes`: every seller's methods and prices for a saved address. */

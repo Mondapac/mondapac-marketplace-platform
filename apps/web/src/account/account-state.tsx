@@ -11,6 +11,7 @@ import type {
   Money,
   NamedList,
   OrderPart,
+  PickupCode,
   SavedAddress,
 } from '../storefront/types.ts';
 
@@ -40,6 +41,16 @@ export type SaveOutcome =
 export type PasswordOutcome =
   'ok' | 'current-incorrect' | 'rejected' | 'invalid' | 'throttled' | 'failed';
 
+/**
+ * How "Get a new code" ended: the new code, or refused because the part has no code to renew any
+ * more (collected, cancelled or no longer ready: `gone`) or because the request failed.
+ */
+export type RenewOutcome =
+  | { readonly ok: true; readonly pickup: PickupCode }
+  | { readonly ok: false; readonly reason: 'gone' | 'failed' };
+
+const SAMPLE_RENEWED_CODE: PickupCode = { code: '7319', attemptsLeft: 5, locked: false };
+
 const SAVED: SaveOutcome = { ok: true };
 const FAILED: SaveOutcome = { ok: false, reason: 'failed', fields: [] };
 
@@ -55,10 +66,10 @@ interface AccountState {
   readonly cancelOrder: (reference: string) => void;
   /**
    * Gets a new pickup code for one seller's part: the old code stops working and a lock from
-   * wrong tries is lifted. Orders are sample data until their backend is wired; then this calls
-   * `POST /orders/{id}/pickup/{sellerId}/regenerate`, which answers the new code to the buyer only.
+   * wrong tries is lifted. Live: `POST /orders/{id}/pickup/{sellerId}/regenerate`, which answers
+   * the new code to the buyer only. Sample: a fixed sample code.
    */
-  readonly renewPickupCode: (reference: string, sellerId: string) => void;
+  readonly renewPickupCode: (order: AccountOrder, sellerId: string) => Promise<RenewOutcome>;
   readonly addresses: readonly SavedAddress[];
   /** Adds an address (empty id) or replaces the one with its id. */
   readonly saveAddress: (address: SavedAddress) => Promise<SaveOutcome>;
@@ -164,22 +175,31 @@ export function AccountProvider({
     [],
   );
   const renewPickupCode = useCallback(
-    (reference: string, sellerId: string) =>
+    async (order: AccountOrder, sellerId: string): Promise<RenewOutcome> => {
+      let pickup: PickupCode = SAMPLE_RENEWED_CODE;
+      if (live) {
+        if (order.id === undefined) return { ok: false, reason: 'failed' };
+        const result = await api.regeneratePickupCode(order.id, sellerId);
+        if (result.kind === 'signed-out') setCustomer(null);
+        if (result.kind === 'invalid') return { ok: false, reason: 'gone' };
+        if (result.kind !== 'ok') return { ok: false, reason: 'failed' };
+        pickup = result.value;
+      }
       setOrders((current) =>
         current.map((o) =>
-          o.reference === reference
+          o.reference === order.reference
             ? {
                 ...o,
                 parts: o.parts.map((p) =>
-                  p.sellerId === sellerId && p.pickup
-                    ? { ...p, pickup: { code: '7319', attemptsLeft: 5, locked: false } }
-                    : p,
+                  p.sellerId === sellerId && p.pickup ? { ...p, pickup } : p,
                 ) as unknown as AccountOrder['parts'],
               }
             : o,
         ),
-      ),
-    [],
+      );
+      return { ok: true, pickup };
+    },
+    [live, setCustomer],
   );
   // Live: a 401 means the session ended, so the store signs the buyer out (the log-in page shows).
   const settle = useCallback(
