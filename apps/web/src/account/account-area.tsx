@@ -103,6 +103,7 @@ const ORDER_TONE: Record<OrderStatus, string> = {
 };
 const PART_TONE: Record<OrderPartStatus, string> = {
   waiting: 'wait',
+  paid: 'wait',
   confirmed: 'go',
   'out-for-delivery': 'go',
   delivered: 'ok',

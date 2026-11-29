@@ -819,7 +819,7 @@ export type CompleteSellerShop = SellerShop &
 
 /** Where one seller's part of an order is. */
 export type OrderPartStatus =
-  'waiting' | 'confirmed' | 'out-for-delivery' | 'delivered' | 'cancelled';
+  'waiting' | 'paid' | 'confirmed' | 'out-for-delivery' | 'delivered' | 'cancelled';
 
 /** The whole order's state, as the Orders filter groups it. */
 export type OrderStatus = 'in-progress' | 'delivered' | 'cancelled';

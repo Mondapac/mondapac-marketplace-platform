@@ -300,7 +300,8 @@
     },
     "part-status": {
       "waiting": "Waiting for the seller to confirm",
-      "confirmed": "Confirmed by the seller",
+      "paid": "Paid, waiting for the seller",
+      "confirmed": "Ready, confirmed by the seller",
       "out-for-delivery": "Out for delivery",
       "delivered": "Delivered",
       "cancelled": "Cancelled"
@@ -318,7 +319,7 @@
       "track-new-tab": "(opens the delivery partner's page in a new tab)",
       "steps": {
         "placed": "Placed",
-        "confirmed": "Confirmed",
+        "confirmed": "Ready",
         "out-for-delivery": "Out for delivery",
         "delivered": "Delivered"
       },
