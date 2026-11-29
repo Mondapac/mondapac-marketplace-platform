@@ -131,7 +131,7 @@ export function ProductsPane({
         <>
           <div className="shop-grid">
             {matches.slice(0, shown).map((p) => (
-              <ProductCard key={p.id} product={p} />
+              <ProductCard key={p.id} product={p} sellerId={shop.id} />
             ))}
           </div>
           {rest > 0 ? (
