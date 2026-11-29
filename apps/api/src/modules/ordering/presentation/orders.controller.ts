@@ -178,7 +178,9 @@ export class OrdersController {
       'ordering.price-changed (details.total: the discounts no longer held when they were ' +
       'redeemed; the order was cancelled and nothing was charged), ' +
       'ordering.stock-insufficient (details.lines), ordering.cart-not-ready (details.sellers: ' +
-      'sellerId, reason below-minimum or check-unavailable, minimum), ordering.delivery-quote-changed (details.quotes: sellerId, quoteId, total, validUntil; the delivery price moved, nothing was charged) or conflict.retry',
+      'sellerId, reason below-minimum or check-unavailable, minimum), ordering.delivery-quote-changed (details.quotes: sellerId, quoteId, total, validUntil; the delivery price moved, nothing was charged), conflict.retry or ' +
+      'ordering.payment-in-progress (an earlier card payment of the customer may still be ' +
+      'running or holds the money; nothing was charged; Retry-After)',
   })
   @ApiUnprocessableEntityResponse({
     ...ERROR,
@@ -223,7 +225,10 @@ export class OrdersController {
     });
     this.log('ordering.start-checkout-route', context, result.ok ? 'started' : result.error.code);
     if (!result.ok) {
-      if (result.error.code === 'request.throttled') {
+      if (
+        result.error.code === 'request.throttled' ||
+        result.error.code === 'ordering.payment-in-progress'
+      ) {
         response.setHeader('Retry-After', String(result.error.retryAfterSeconds));
       }
       throw refusal(result.error, context, this.#logger);
@@ -263,7 +268,9 @@ export class OrdersController {
     ...ERROR,
     description:
       'ordering.price-changed (details.total: the total now), ordering.stock-insufficient, ' +
-      'ordering.cart-not-ready, ordering.delivery-quote-changed or conflict.retry',
+      'ordering.cart-not-ready, ordering.delivery-quote-changed, conflict.retry or ' +
+      'ordering.payment-in-progress (an earlier card payment of the customer may still be ' +
+      'running or holds the money; nothing was charged by this attempt; Retry-After)',
   })
   @ApiResponse({
     status: 402,
@@ -314,7 +321,10 @@ export class OrdersController {
       result.ok ? result.value.status : result.error.code,
     );
     if (!result.ok) {
-      if (result.error.code === 'request.throttled') {
+      if (
+        result.error.code === 'request.throttled' ||
+        result.error.code === 'ordering.payment-in-progress'
+      ) {
         response.setHeader('Retry-After', String(result.error.retryAfterSeconds));
       }
       throw refusal(result.error, context, this.#logger);

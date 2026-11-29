@@ -44,6 +44,7 @@ import {
   type ShipTo,
 } from '../domain/order';
 import { orderCancelledEvent } from '../domain/events';
+import { cardPaymentInFlight, secondsUntilSettled } from '../domain/card-payment';
 import { NO_DISCOUNT } from '../domain/discounts';
 import {
   hasDiscounts,
@@ -170,7 +171,15 @@ export type StartCheckoutFailure =
   /** The card is not one the Market accepts (Visa and Mastercard only). */
   | { readonly code: 'ordering.card-not-accepted' }
   /** The bank refused the card. Nothing was charged; the stock hold was released. */
-  | { readonly code: 'ordering.card-declined' };
+  | { readonly code: 'ordering.card-declined' }
+  /**
+   * An earlier card payment of this customer may still be running or holds the money (BUG-041):
+   * nothing was reserved or charged by this attempt. The buyer waits and looks at their orders.
+   */
+  | {
+      readonly code: 'ordering.payment-in-progress';
+      readonly retryAfterSeconds: number;
+    };
 
 export interface CheckoutStarted {
   readonly orderId: Id<'Order'>;
@@ -190,6 +199,9 @@ const chargedQuoteOf = (quote: QuotedDelivery | undefined): ChargedDeliveryQuote
         quotedAt: quote.quotedAt,
         expiresAt: quote.validUntil,
       };
+
+/** The wait a buyer is told while an authorised payment of theirs is being confirmed. */
+const AUTHORISED_RETRY_SECONDS = 30;
 
 /** Reads of the order tried when linking the provider's object to it loses a race. */
 const LINK_ATTEMPTS = 3;
@@ -408,6 +420,25 @@ export async function placeOrder<T>(
   const code = parseDiscountCode(input?.code);
   if (!code.ok)
     return err({ code: 'validation.failed', fields: [{ path: 'code', code: 'format' }] });
+  // A card payment of this customer that may still be running, or that holds the money, stops a
+  // new one (BUG-041): the browser may have given up waiting while the server was still paying.
+  // An order that cannot be read refuses the attempt (fail closed).
+  const inFlight = await deps.unitOfWork.run<readonly OrderState[], never>(
+    context.market,
+    async () => ok(await deps.orders.findPending(context.market, accountId)),
+    { readOnly: true },
+  );
+  if (!inFlight.ok) return err({ code: 'ordering.check-unavailable' });
+  const running = cardPaymentInFlight(inFlight.value, deps.clock.now());
+  if (running !== null) {
+    return err({
+      code: 'ordering.payment-in-progress',
+      retryAfterSeconds:
+        running.paymentState === 'authorised'
+          ? AUTHORISED_RETRY_SECONDS
+          : secondsUntilSettled(running, deps.clock.now()),
+    });
+  }
   // Whether a code applies is an answer about the code, so trying codes is counted per account
   // (applied or not, so the limit itself tells nothing): a few per window, never a guessing
   // oracle. A counter that cannot be read refuses the attempt (fail closed).
@@ -787,6 +818,33 @@ export async function placeOrder<T>(
     return stored;
   }
 
+  // Two checkouts of the customer at the same moment (two tabs, a double tap) can both pass the
+  // check above before either order is stored. Now that this one is stored (committed), any other
+  // order still being paid stops this one before anything is charged (BUG-041). Whichever stores
+  // second sees the first; if both see each other, both stop and nothing is charged.
+  const rivals = await deps.unitOfWork.run<readonly OrderState[], never>(
+    context.market,
+    async () => ok(await deps.orders.findPending(context.market, accountId)),
+    { readOnly: true },
+  );
+  const earlier = rivals.ok
+    ? cardPaymentInFlight(
+        rivals.value.filter((other) => other.id !== orderId),
+        deps.clock.now(),
+      )
+    : null;
+  if (!rivals.ok || earlier !== null) {
+    await abandon(deps, context, order, 'superseded');
+    await deps.inventory.releaseOwnReservation(context, {
+      reservationId: reservation.reservationId,
+    });
+    if (!rivals.ok) return err({ code: 'ordering.check-unavailable' });
+    return err({
+      code: 'ordering.payment-in-progress',
+      retryAfterSeconds: secondsUntilSettled(earlier!, deps.clock.now()),
+    });
+  }
+
   // The order's discounts are reserved before anything is charged (package T2): promotions prices
   // the cart again under its locks and reserves exactly what the stored order holds, or refuses.
   // A refusal cancels the order (its event releases whatever was held) and frees the stock; the
@@ -916,7 +974,7 @@ async function abandon(
   deps: OrderingDependencies,
   context: CallContext,
   order: OrderState,
-  reason: 'provider-failed' | 'discount-changed',
+  reason: 'provider-failed' | 'discount-changed' | 'superseded',
 ): Promise<void> {
   await deps.unitOfWork.run<true, never>(context.market, async () => {
     const fresh = await deps.orders.findById(context.market, order.id);

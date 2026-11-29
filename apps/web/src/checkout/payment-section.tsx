@@ -16,12 +16,21 @@ import type { CardFieldsState } from './stripe-card.ts';
 
 /** Why Pay is off, for the line under it; null when the buyer can pay. */
 export type PayBlock =
-  'address' | 'loading' | 'delivery' | 'choose' | 'offline' | 'stock' | 'card' | null;
+  | 'address'
+  | 'loading'
+  | 'delivery'
+  | 'choose'
+  | 'offline'
+  | 'stock'
+  | 'card'
+  /** A card payment's outcome is not known yet (BUG-041): Pay waits a moment. */
+  | 'checking'
+  | null;
 
 /** The stock notice says why Pay is held; both Pay buttons point to it. */
 const NOTICE_ID = 'checkout-pay-notice';
 
-/** What the last press of Pay found; nothing was charged in any of these. */
+/** What the last press of Pay found; nothing was charged in any of these but `checking`. */
 export type PayNotice =
   | {
       readonly kind: 'price-changed';
@@ -47,6 +56,8 @@ export type PayNotice =
   | { readonly kind: 'signed-out' }
   | { readonly kind: 'throttled'; readonly retryAfterSeconds: number | null }
   | { readonly kind: 'declined' }
+  /** The card may have been charged: the buyer looks at their orders before paying again. */
+  | { readonly kind: 'checking'; readonly retryAfterSeconds: number | null }
   | { readonly kind: 'failed' };
 
 /** The Card tile's fields as the page holds them. */
@@ -307,6 +318,15 @@ function Notice({ notice }: { readonly notice: PayNotice }) {
         </p>
       ) : notice.kind === 'declined' ? (
         <p>{t.rich('notice-declined', { b })}</p>
+      ) : notice.kind === 'checking' ? (
+        <>
+          <p>{t.rich('notice-checking', { b })}</p>
+          <span className="dwa">
+            <Link className="btn ghost sm" href="/account/orders">
+              {t('notice-checking-orders')}
+            </Link>
+          </span>
+        </>
       ) : (
         <p>{t.rich('notice-failed', { b })}</p>
       )}

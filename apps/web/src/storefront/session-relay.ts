@@ -219,6 +219,22 @@ const MAX_BODY_BYTES = 16 * 1024;
 /** How long the API may take to answer before the relay gives up. */
 export const RELAY_TIMEOUT_MS = 5000;
 /**
+ * Checkout and Pay wait longer (BUG-041): the API calls Stripe up to three times on them, each
+ * with its own 10 s limit, before it answers. Given up after 5 s, a payment that was still
+ * running was told to the buyer as "nothing was charged".
+ */
+export const PAYMENT_TIMEOUT_MS = 60_000;
+/** The routes that turn the cart into an order; their wait is {@link PAYMENT_TIMEOUT_MS}. */
+const PAYMENT_TARGETS: ReadonlySet<string> = new Set(['orders/pay', 'orders/checkout']);
+/**
+ * The card Pay route: once it was sent, an answer the relay never got says nothing about the
+ * card, so it is answered as `payment.outcome-unknown` (504), never as "unavailable". The buyer is
+ * then told the payment is being checked, not that nothing was charged.
+ */
+const CARD_PAY_TARGET = 'orders/pay';
+/** The answer of a Pay whose outcome the relay could not hear. */
+const OUTCOME_UNKNOWN = { status: 504, code: 'payment.outcome-unknown' } as const;
+/**
  * The guest-cart merge's own, shorter limit: the sign-in answer and its session cookie wait for
  * it (Hassan, PR #461 finding 1).
  */
@@ -567,7 +583,13 @@ export async function relaySession(
       ...(body === undefined ? {} : { body }),
       redirect: 'manual',
       cache: 'no-store',
-      signal: AbortSignal.timeout(assistant ? ASSISTANT_TIMEOUT_MS : RELAY_TIMEOUT_MS),
+      signal: AbortSignal.timeout(
+        assistant
+          ? ASSISTANT_TIMEOUT_MS
+          : PAYMENT_TARGETS.has(target)
+            ? PAYMENT_TIMEOUT_MS
+            : RELAY_TIMEOUT_MS,
+      ),
     });
   } catch {
     log({
@@ -576,7 +598,9 @@ export async function relaySession(
       path: logged,
       marketId: host.marketId,
     });
-    return jsonError(503, 'access.unavailable');
+    return target === CARD_PAY_TARGET
+      ? jsonError(OUTCOME_UNKNOWN.status, OUTCOME_UNKNOWN.code)
+      : jsonError(503, 'access.unavailable');
   }
   if (upstream.status >= 400) {
     log({
@@ -610,7 +634,10 @@ export async function relaySession(
         path: logged,
         marketId: host.marketId,
       });
-      return jsonError(503, 'access.unavailable');
+      // The API answered Pay but its body was lost: the payment may well have gone through.
+      return target === CARD_PAY_TARGET
+        ? jsonError(OUTCOME_UNKNOWN.status, OUTCOME_UNKNOWN.code)
+        : jsonError(503, 'access.unavailable');
     }
     if (answer === null) {
       log({
@@ -619,7 +646,9 @@ export async function relaySession(
         path: logged,
         marketId: host.marketId,
       });
-      return jsonError(502, 'access.unavailable');
+      return target === CARD_PAY_TARGET
+        ? jsonError(OUTCOME_UNKNOWN.status, OUTCOME_UNKNOWN.code)
+        : jsonError(502, 'access.unavailable');
     }
   }
   if (upstream.status === 200 && SIGNS_IN.has(target) && answer !== null) {

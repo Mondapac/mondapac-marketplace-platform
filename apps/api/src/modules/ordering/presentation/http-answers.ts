@@ -24,6 +24,7 @@ export const ORDERING_STATUS: Readonly<Record<string, number>> = Object.freeze({
   'ordering.discount-code-not-applied': 422,
   'ordering.card-not-accepted': 422,
   'ordering.card-declined': 402,
+  'ordering.payment-in-progress': 409,
   'conflict.retry': 409,
   'request.throttled': 429,
   'ordering.check-unavailable': 503,

@@ -512,6 +512,16 @@ export type PayAnswer =
   /** Too many attempts; null when the API gave no wait. */
   | { readonly kind: 'throttled'; readonly retryAfterSeconds: number | null }
   | { readonly kind: 'declined' }
+  /**
+   * The card payment may have gone through, or an earlier one is still running (BUG-041): the
+   * answer never came back, or the API refused a second Pay while the first runs. The buyer is
+   * never told that nothing was charged, and Pay waits.
+   */
+  | {
+      readonly kind: 'checking';
+      /** The API's wait before Pay can work again; null when none was given (an answer lost). */
+      readonly retryAfterSeconds: number | null;
+    }
   | { readonly kind: 'failed' };
 
 /** Why the API refused an order Pay again cannot fix. */

@@ -108,7 +108,7 @@ const quotes = {
   ],
 };
 
-type Answer = { status: number; body?: unknown };
+type Answer = { status: number; body?: unknown; headers?: Record<string, string> };
 let answers: Record<string, Answer>;
 let calls: { method: string; path: string; body: unknown }[];
 
@@ -136,11 +136,11 @@ beforeEach(() => {
         path,
         body: typeof init?.body === 'string' ? JSON.parse(init.body) : undefined,
       });
-      const { status, body } = answers[`${method} ${path}`] ?? { status: 404, body: {} };
+      const { status, body, headers } = answers[`${method} ${path}`] ?? { status: 404, body: {} };
       return Promise.resolve(
         new Response(JSON.stringify(body ?? {}), {
           status,
-          headers: { 'content-type': 'application/json' },
+          headers: { 'content-type': 'application/json', ...headers },
         }),
       );
     }),
@@ -330,6 +330,57 @@ describe('live checkout', () => {
     fireEvent.click(payButtons()[0]!);
     expect(await screen.findByText('Your card was declined.')).toBeTruthy();
     expect(push).not.toHaveBeenCalled();
+  });
+
+  it('never says nothing was charged when the Pay answer was lost, and holds Pay (BUG-041)', async () => {
+    stubStripe({});
+    answers['POST orders/pay'] = { status: 504, body: { code: 'payment.outcome-unknown' } };
+    renderCard();
+    await readyToPay();
+    fireEvent.click(payButtons()[0]!);
+
+    expect(await screen.findByText('We are still confirming your payment.')).toBeTruthy();
+    expect(screen.queryByText(/Nothing was charged/)).toBeNull();
+    expect(screen.getByRole('link', { name: 'View your orders' }).getAttribute('href')).toBe(
+      '/account/orders',
+    );
+    expect(payButtons().every((b) => b.getAttribute('aria-disabled') === 'true')).toBe(true);
+    expect(
+      screen.getAllByText(
+        'Your last payment is still being confirmed. Wait a moment before you pay again.',
+      ).length,
+    ).toBeGreaterThan(0);
+    // A press while held sends nothing.
+    fireEvent.click(payButtons()[0]!);
+    expect(posted('orders/pay')).toHaveLength(1);
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it("holds Pay for the API's wait when a second Pay is refused, then lets the buyer pay", async () => {
+    stubStripe({});
+    answers['POST orders/pay'] = {
+      status: 409,
+      body: { statusCode: 409, code: 'ordering.payment-in-progress' },
+      headers: { 'retry-after': '1' },
+    };
+    renderCard();
+    await readyToPay();
+    fireEvent.click(payButtons()[0]!);
+
+    expect(await screen.findByText('We are still confirming your payment.')).toBeTruthy();
+    expect(payButtons().every((b) => b.getAttribute('aria-disabled') === 'true')).toBe(true);
+    await waitFor(
+      () =>
+        expect(payButtons().every((b) => b.getAttribute('aria-disabled') !== 'true')).toBe(true),
+      { timeout: 3000 },
+    );
+    answers['POST orders/pay'] = {
+      status: 200,
+      body: { orderId: ORDER, status: 'authorised', clientSecret: null },
+    };
+    fireEvent.click(payButtons()[0]!);
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/checkout/confirmation'));
+    expect(posted('orders/pay')).toHaveLength(2);
   });
 
   it('asks for a new log-in when the session ended during Pay', async () => {

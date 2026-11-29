@@ -136,6 +136,7 @@ it('maps every refusal code of the ordering use cases to its exact status', () =
     'ordering.discount-code-not-applied': 422,
     'ordering.card-not-accepted': 422,
     'ordering.card-declined': 402,
+    'ordering.payment-in-progress': 409,
     'ordering.seller-order-not-found': 404,
     'ordering.fulfilment-conflict': 409,
     'ordering.seller-order-refunded': 409,
@@ -938,6 +939,31 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
       expect(res.status).toBe(503);
       expect(body(res).code).toBe('ordering.payment-unavailable');
       expect(JSON.stringify(res.body)).not.toMatch(/sk_|pi_|ctoken|secret|stripe/i);
+    });
+
+    it('refuses a second Pay while the first card payment is still being made, with Retry-After', async () => {
+      const headers = customer();
+      // The first payment is still at Stripe when the second Pay arrives.
+      const original = gateway.payByCard.bind(gateway);
+      let release: (() => void) | null = null;
+      gateway.payByCard = ((request) =>
+        new Promise((resolve) => {
+          release = () => resolve(original(request));
+        })) as typeof gateway.payByCard;
+      const first = pay(headers).then((res) => res);
+      for (let n = 0; n < 200 && release === null; n += 1)
+        await new Promise((resolve) => setTimeout(resolve, 5));
+      expect(release).not.toBeNull();
+
+      const again = await pay(headers);
+
+      expect(again.status).toBe(409);
+      expect(body(again).code).toBe('ordering.payment-in-progress');
+      expect(again.headers['retry-after']).toMatch(/^[1-9][0-9]*$/);
+      expect(orders.rows.size).toBe(1);
+      release!();
+      expect((await first).status).toBe(200);
+      expect(gateway.cardPayments).toHaveLength(1);
     });
 
     it('throttles after a few attempts with Retry-After', async () => {

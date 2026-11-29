@@ -139,22 +139,39 @@ async function callOnce<T>(
       if (csrfToken !== null) headers['x-csrf-token'] = csrfToken;
     }
     if (body !== undefined) headers['content-type'] = 'application/json';
-    const response = await fetch(`/api/${path}`, {
-      method,
-      credentials: 'same-origin',
-      headers,
-      cache: 'no-store',
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    });
+    // A browser that knows it is offline never sends Pay: nothing can have been charged. Read
+    // before sending, never after a failure (Hassan, PR #1465 R1).
+    if (path === CARD_PAY_PATH && knownOffline()) return { kind: 'failed' };
+    let response: Response;
+    try {
+      response = await fetch(`/api/${path}`, {
+        method,
+        credentials: 'same-origin',
+        headers,
+        cache: 'no-store',
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      });
+    } catch (error) {
+      // Pay was sent and no answer came back: the card may have been charged (BUG-041), even when
+      // the connection dropped while waiting.
+      if (path === CARD_PAY_PATH) return OUTCOME_UNKNOWN;
+      throw error;
+    }
     const json: unknown = await response.json().catch(() => ({}));
     const answer = isRecord(json) ? json : {};
     if (response.ok) {
       const value = read(answer);
-      return value === undefined ? { kind: 'failed' } : { kind: 'ok', value };
+      // A Pay the API accepted but whose answer cannot be read is not a failed payment.
+      if (value === undefined) return path === CARD_PAY_PATH ? OUTCOME_UNKNOWN : { kind: 'failed' };
+      return { kind: 'ok', value };
     }
     const code = typeof answer.code === 'string' ? answer.code : '';
     const details = isRecord(answer.details) ? answer.details : {};
     if (response.status === 401) return { kind: 'signed-out', code };
+    // Any server error on Pay (the API, the relay or a proxy in between) says nothing about the
+    // card: it may have been charged before the error (Hassan, PR #1465 S1). Deliberately whatever
+    // the code, also for refusals made before any charge: the safe side is "being confirmed".
+    if (path === CARD_PAY_PATH && response.status >= 500) return OUTCOME_UNKNOWN;
     if (response.status === 429) {
       // The wait is in the details on some routes and only in `Retry-After` (seconds) on others.
       const after = details.retryAfterSeconds;
@@ -191,7 +208,16 @@ async function callOnce<T>(
               : [],
           )
         : [];
-      return { kind: 'invalid', code, fields, details };
+      // A wait the API sent only in `Retry-After` (a second Pay while the first runs) is kept.
+      const after = Number(response.headers.get('retry-after'));
+      const withWait =
+        PAYMENT_PATHS.has(path) &&
+        details.retryAfterSeconds === undefined &&
+        Number.isSafeInteger(after) &&
+        after > 0
+          ? { ...details, retryAfterSeconds: after }
+          : details;
+      return { kind: 'invalid', code, fields, details: withWait };
     }
     return { kind: 'failed' };
   } catch {
@@ -209,6 +235,22 @@ const NO_SESSION_PATHS: ReadonlySet<string> = new Set([
 
 /** The two routes that turn the cart into an order; their refusals carry what changed. */
 const PAYMENT_PATHS: ReadonlySet<string> = new Set(['orders/pay', 'orders/checkout']);
+
+/** The card Pay route: an answer lost on the way is never read as "nothing was charged". */
+const CARD_PAY_PATH = 'orders/pay';
+
+/** The code of a Pay whose outcome is not known (the relay's 504 uses it too). */
+export const PAYMENT_OUTCOME_UNKNOWN = 'payment.outcome-unknown';
+
+/** Whether the browser says it has no connection (the request was then never sent). */
+const knownOffline = (): boolean => typeof navigator !== 'undefined' && navigator.onLine === false;
+
+const OUTCOME_UNKNOWN = {
+  kind: 'invalid',
+  code: PAYMENT_OUTCOME_UNKNOWN,
+  fields: [],
+  details: {},
+} as const;
 
 export const text = (value: unknown): string | undefined =>
   typeof value === 'string' ? value : undefined;

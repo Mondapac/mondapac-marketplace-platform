@@ -50,6 +50,13 @@ import {
 import { CheckoutProgress } from './progress.tsx';
 import { useStripeCard } from './stripe-card.ts';
 
+/**
+ * The longest Pay waits after a card payment whose outcome is not known (BUG-041). The API refuses
+ * a new payment of the buyer while the first is still being made (at most this minute), and says
+ * how long with `Retry-After`.
+ */
+const CHECKING_HOLD_MS = 60_000;
+
 export { inServiceArea } from './address-section.tsx';
 
 // Checkout of the approved design (cart-a-teal, 21 Oct 2026): a guest logs in first; signed in,
@@ -136,6 +143,15 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
   const [nameError, setNameError] = useState(false);
   const [notice, setNotice] = useState<PayNotice | null>(null);
   const [paying, setPaying] = useState(false);
+  // A card payment whose outcome is not known (BUG-041): Pay waits, so a second press cannot
+  // charge the card again while the first payment may still be running.
+  // The hold in milliseconds, or null when Pay is not held.
+  const [checkingHold, setCheckingHold] = useState<number | null>(null);
+  useEffect(() => {
+    if (checkingHold === null) return;
+    const timer = window.setTimeout(() => setCheckingHold(null), checkingHold);
+    return () => window.clearTimeout(timer);
+  }, [checkingHold]);
   const stripeKey =
     customer && method === 'card' && source.card.kind === 'stripe' ? source.card : null;
   const stripeCard = useStripeCard(stripeKey, view?.total ?? null);
@@ -181,19 +197,21 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
   const ready = deliveryStatus(sellerIds, states, choices);
   const block: PayBlock = !online
     ? 'offline'
-    : !saved && (!freshReady || live)
-      ? 'address'
-      : ready === 'loading'
-        ? 'loading'
-        : ready === 'problem'
-          ? 'delivery'
-          : ready === 'choose'
-            ? 'choose'
-            : notice?.kind === 'stock-changed'
-              ? 'stock'
-              : stripeKey !== null && stripeCard.state !== 'ready'
-                ? 'card'
-                : null;
+    : checkingHold !== null
+      ? 'checking'
+      : !saved && (!freshReady || live)
+        ? 'address'
+        : ready === 'loading'
+          ? 'loading'
+          : ready === 'problem'
+            ? 'delivery'
+            : ready === 'choose'
+              ? 'choose'
+              : notice?.kind === 'stock-changed'
+                ? 'stock'
+                : stripeKey !== null && stripeCard.state !== 'ready'
+                  ? 'card'
+                  : null;
 
   /** What Pay found: the order is placed, Stripe's page opens, or the page says what changed. */
   const settle = (answer: PayAnswer) => {
@@ -264,6 +282,15 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
     } else if (answer.kind === 'total-changed') {
       // A price moved on the server: the cart shows the prices of now.
       void refreshCart();
+      setNotice(answer);
+    } else if (answer.kind === 'checking') {
+      // The card may have been charged: never "nothing was charged", and Pay waits: the API's
+      // own wait when it gave one (Ali, PR #1465), else a minute.
+      setCheckingHold(
+        answer.retryAfterSeconds === null
+          ? CHECKING_HOLD_MS
+          : Math.min(answer.retryAfterSeconds * 1000, CHECKING_HOLD_MS),
+      );
       setNotice(answer);
     } else setNotice(answer);
     document.querySelector<HTMLElement>('#checkout-payment h2')?.focus();

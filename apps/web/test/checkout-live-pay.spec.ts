@@ -138,6 +138,27 @@ describe('live Pay: the bank check and the refusals', () => {
     expect(await payLive(request(), {}, refused)).toEqual({ kind: 'declined' });
   });
 
+  it('never says nothing was charged when the outcome is not known or a payment still runs (BUG-041)', async () => {
+    const unknown = deps({ payByCard: () => Promise.resolve(invalid('payment.outcome-unknown')) });
+    expect(await payLive(request(), {}, unknown)).toEqual({
+      kind: 'checking',
+      retryAfterSeconds: null,
+    });
+    const running = deps({
+      payByCard: () =>
+        Promise.resolve({
+          kind: 'invalid',
+          code: 'ordering.payment-in-progress',
+          fields: [],
+          details: { retryAfterSeconds: 40 },
+        }),
+    });
+    expect(await payLive(request(), {}, running)).toEqual({
+      kind: 'checking',
+      retryAfterSeconds: 40,
+    });
+  });
+
   it('maps a declined or not accepted card to declined', async () => {
     for (const code of ['ordering.card-declined', 'ordering.card-not-accepted']) {
       const d = deps({ payByCard: () => Promise.resolve(invalid(code)) });

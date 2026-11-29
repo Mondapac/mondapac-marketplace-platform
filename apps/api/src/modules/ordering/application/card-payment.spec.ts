@@ -37,7 +37,7 @@ import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
 import { loadMarketConfigs } from '../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import type { CheckoutLine } from '../../cart';
-import { PAYMENT_ATTEMPTS_PER_WINDOW } from '../domain/card-payment';
+import { CARD_PAYMENT_IN_FLIGHT, PAYMENT_ATTEMPTS_PER_WINDOW } from '../domain/card-payment';
 import { testOrderingPolicy } from '../../../../test/support/ordering-policy';
 import type { OrderingDependencies } from './checkout-flow';
 import { CancelPayment } from './use-cases/cancel-payment.use-case';
@@ -93,6 +93,7 @@ describe.each([['AU'], ['ZZ']] as const)('card payment in market %s', (code) => 
   const TOTAL = 2000n + 750n + 99n + 500n;
 
   beforeEach(() => {
+    clock.set(T0);
     orders = new MemoryOrders();
     gateway = new FakeGateway();
     inventory = new FakeInventory();
@@ -407,6 +408,108 @@ describe.each([['AU'], ['ZZ']] as const)('card payment in market %s', (code) => 
     expect(one).toMatchObject({ status: 'cancelled', cancelReason: 'superseded' });
     expect(two).toMatchObject({ status: 'pending-payment', stripePaymentIntentId: 'pi_card_2' });
     expect(gateway.voided).toEqual([['pi_card_1', 'void-pi_card_1']]);
+  });
+
+  /** Holds the gateway's card payment until `release` is called: the server is still paying. */
+  function holdCardPayment() {
+    const original = gateway.payByCard.bind(gateway);
+    let release: (() => void) | null = null;
+    gateway.payByCard = ((request) =>
+      new Promise((resolve) => {
+        release = () => resolve(original(request));
+      })) as typeof gateway.payByCard;
+    return {
+      started: async () => {
+        for (let n = 0; n < 50 && release === null; n += 1) await new Promise(setImmediate);
+        expect(release).not.toBeNull();
+      },
+      release: () => release!(),
+    };
+  }
+
+  it('refuses a second attempt while the first card payment is still being made (BUG-041)', async () => {
+    const held = holdCardPayment();
+    const first = pay();
+    await held.started();
+    clock.advance(Temporal.Duration.from({ seconds: 20 }));
+
+    const second = await pay();
+
+    expect(second).toEqual(err({ code: 'ordering.payment-in-progress', retryAfterSeconds: 40 }));
+    // Nothing of the second attempt was reserved, stored or sent to Stripe.
+    expect(orders.rows.size).toBe(1);
+    expect(inventory.calls).toEqual(['reserve']);
+    expect(gateway.tokenReads).toHaveLength(1);
+
+    held.release();
+    expect((await first).ok).toBe(true);
+    expect(onlyOrder()).toMatchObject({
+      status: 'pending-payment',
+      stripePaymentIntentId: 'pi_card_1',
+    });
+    expect(gateway.voided).toEqual([]);
+  });
+
+  it('never lets two Pays sent at the same moment both reach Stripe (two tabs, a double tap)', async () => {
+    const results = await Promise.all([pay(), pay()]);
+
+    // Both passed the first check; the check after the order is stored stopped them: at most one
+    // goes on, and here (each saw the other) neither did. Nothing was charged twice.
+    expect(inventory.calls.filter((c) => c === 'reserve')).toHaveLength(2);
+    expect(gateway.cardPayments.length).toBeLessThanOrEqual(1);
+    expect(results.filter((r) => r.ok).length).toBe(gateway.cardPayments.length);
+    for (const refused of results.filter((r) => !r.ok)) {
+      expect(refused).toMatchObject(err({ code: 'ordering.payment-in-progress' }));
+    }
+    const stopped = [...orders.rows.values()].filter((o) => o.status === 'cancelled');
+    expect(
+      stopped.every((o) => o.cancelReason === 'superseded' && o.stripePaymentIntentId === null),
+    ).toBe(true);
+
+    // The stopped orders hold nothing: the buyer can pay at once.
+    if (gateway.cardPayments.length === 0) expect((await pay()).ok).toBe(true);
+  });
+
+  it('lets the buyer pay again at once after a 3D Secure check that failed or was left', async () => {
+    gateway.cardStatus = 'requires-action';
+    expect((await pay()).ok).toBe(true);
+
+    const again = await pay();
+
+    expect(again.ok).toBe(true);
+    const [one] = [...orders.rows.values()];
+    expect(one).toMatchObject({ status: 'cancelled', cancelReason: 'superseded' });
+    expect(gateway.voided).toEqual([['pi_card_1', 'void-pi_card_1']]);
+  });
+
+  it('refuses a new attempt while an earlier payment holds the money, until its window ends', async () => {
+    expect((await pay()).ok).toBe(true);
+    const held = onlyOrder();
+    orders.rows.set(held.id, { ...held, paymentState: 'authorised' });
+    clock.advance(Temporal.Duration.from({ minutes: 1 }));
+
+    expect(await pay()).toEqual(
+      err({ code: 'ordering.payment-in-progress', retryAfterSeconds: 30 }),
+    );
+    expect(orders.rows.size).toBe(1);
+    expect(gateway.voided).toEqual([]);
+
+    // A stuck authorisation never blocks the buyer for ever: past its payment window it does not.
+    clock.set(held.paymentExpiresAt.add(Temporal.Duration.from({ seconds: 1 })));
+    expect((await pay()).ok).toBe(true);
+  });
+
+  it('never counts a voided payment, or one past the window, as still being made', async () => {
+    expect((await pay()).ok).toBe(true);
+    const first = onlyOrder();
+    orders.rows.set(first.id, { ...first, stripePaymentIntentId: null, paymentState: 'voided' });
+    expect((await pay()).ok).toBe(true);
+
+    const [, second] = [...orders.rows.values()];
+    orders.rows.set(second!.id, { ...second!, stripePaymentIntentId: null });
+    clock.advance(CARD_PAYMENT_IN_FLIGHT);
+    expect((await pay()).ok).toBe(true);
+    expect(orders.rows.size).toBe(3);
   });
 
   it('allows a few attempts per window, then throttles with the time left', async () => {
