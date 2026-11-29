@@ -70,7 +70,7 @@ async function ensureAdmin({ key, command, person, market, state, save, password
     enrolment = await new Session('admin', market).okLink(
       'POST',
       '/identity/admin/invitation/enrolment',
-      { token },
+      { token, displayName, password },
     );
     // Saved before accepting, so a run that dies in between can finish on the next run.
     state[key] = { email, enrolment, accepted: false };

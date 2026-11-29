@@ -174,6 +174,8 @@ async function ensureAdmin(state) {
     token = await mailLink(ADMIN.email, /#(mi1_\S+)/, { since });
     enrolment = await new Session('admin').ok('POST', '/identity/admin/invitation/enrolment', {
       token,
+      displayName: ADMIN.displayName,
+      password: PASSWORD,
     });
     // Saved before accepting, so a run that dies in between can finish on the next run.
     state.admin = { email: ADMIN.email, enrolment, accepted: false };
