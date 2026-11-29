@@ -1740,5 +1740,21 @@
       "shipping.fleet-selection.view",
       "storefront.seo.view"
     ]
+  },
+  {
+    "entry": "seller:order-fulfilment@2",
+    "kind": "default",
+    "permissionKeys": [
+      "ordering.seller-order.confirm-pickup",
+      "ordering.seller-order.mark-delivered",
+      "ordering.seller-order.mark-ready",
+      "ordering.seller-order.note",
+      "ordering.seller-order.view"
+    ]
+  },
+  {
+    "entry": "seller:bookkeeper@2",
+    "kind": "default",
+    "permissionKeys": ["commission-payouts.earnings.view", "ordering.seller-order.view"]
   }
 ]

@@ -120,7 +120,10 @@ describe.each(TEST_MARKETS)('SeedRoles in market %s (identity design 5.6; slice 
       'identity.seller-role.view',
       'identity.team-member.view',
     ]);
-    expect(roleOf('seller', 'bookkeeper').permissionKeys).toEqual([]);
+    expect(roleOf('seller', 'bookkeeper').permissionKeys).toEqual([
+      'commission-payouts.earnings.view',
+      'ordering.seller-order.view',
+    ]);
     // One identity.role.seeded per created role, as the system, with its kind and version.
     expect(fakes.audits).toHaveLength(13);
     expect(new Set(fakes.audits.map((a) => `${a.action}|${a.actor}|${a.marketId}`))).toEqual(
@@ -711,14 +714,17 @@ describe.each(TEST_MARKETS)('SeedRoles in market %s (identity design 5.6; slice 
   it('never changes a stored role of another kind under the same code', async () => {
     await seedRoles().execute(system, {});
     const stored = roleOf('seller', 'bookkeeper');
-    fakes.roles.set(stored.id, { ...stored, kind: 'system' });
+    // A system role holds no key (5.6), so the stored row is a well-formed system role.
+    fakes.roles.set(stored.id, { ...stored, kind: 'system', permissionKeys: [] });
     fakes.audits.length = 0;
 
     await seedRoles(
-      seedWith((role) => (role.seedCode === 'bookkeeper' ? { ...role, seedVersion: 2 } : role)),
+      seedWith((role) =>
+        role.seedCode === 'bookkeeper' ? { ...role, seedVersion: role.seedVersion + 1 } : role,
+      ),
     ).execute(system, {});
 
-    expect(fakes.roles.get(stored.id)!.seedVersion).toBe(1);
+    expect(fakes.roles.get(stored.id)!.seedVersion).toBe(stored.seedVersion);
     expect(fakes.audits).toEqual([]);
     expect(logged('identity.seed-roles.kind-mismatch')).toBeDefined();
   });
