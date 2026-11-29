@@ -30,7 +30,7 @@ import { Reservation } from '../../domain/reservation';
 import { SellableCalculator } from '../../domain/sellable-calculator';
 import { availabilityOf, MAX_STOCK_LEVEL } from '../../domain/stock';
 import type { AvailabilitySignalRepository } from '../ports/availability-signal.repository';
-import { RESERVE_LIMITS, rateVerdict } from '../../domain/rate-limits';
+import { ORIGIN_RESERVE_LIMITS, RESERVE_LIMITS, rateVerdict } from '../../domain/rate-limits';
 import type { InventoryPolicyProvider } from '../ports/inventory-policy-provider';
 import type { RateCounterKeys } from '../ports/rate-counter-keys';
 import type { RateCounterRepository } from '../ports/rate-counter.repository';
@@ -79,9 +79,10 @@ interface CheckedLine {
  * an acting-as marker; `reserve.acting-as.spec.ts` is the tripwire that fails the build when it
  * does.
  *
- * Before the work, the holder's budget is spent in a unit of its own (6 calls per 15 minutes, 30
- * per 24 hours; design 5.4, M2), so a refused call keeps its count; a replay of the live
- * reservation is not counted. Over the budget the answer is `request.throttled`; a limiter that
+ * Before the work, the holder's budget (6 calls per 15 minutes, 30 per 24 hours; design 5.4, M2)
+ * and the client origin's (30 per 15 minutes per Market) are spent in a unit of their own, so a
+ * refused call keeps its count; a replay of the live reservation is not counted. A request
+ * without a client origin fails closed. Over the budget the answer is `request.throttled`; a limiter that
  * cannot answer fails closed with `access.unavailable` (Hassan finding 6).
  *
  * One READ COMMITTED unit with `lockTimeoutMs: 3000` (a timeout, a deadlock or a same-holder race
@@ -118,7 +119,12 @@ export class Reserve extends UseCase<ReserveRequest, ReserveResult, ReserveFailu
     }
     const checked = this.check(input);
     if (!checked.ok) return checked;
-    const budget = await this.spendBudget(context, actor.accountId, checked.value);
+    const budget = await this.spendBudget(
+      context,
+      actor.accountId,
+      checked.value,
+      input.clientOrigin,
+    );
     if (budget.refused !== null) return err(budget.refused);
 
     let result: Result<Placed, ReserveFailure>;
@@ -172,8 +178,19 @@ export class Reserve extends UseCase<ReserveRequest, ReserveResult, ReserveFailu
     context: CallContext,
     holder: Id<'Account'>,
     input: { checkoutRef: string; lines: CheckedLine[] },
+    clientOrigin: unknown,
   ): Promise<{ refused: RequestThrottled | AccessUnavailable | null; uncounted: boolean }> {
     const { market } = context;
+    // No usable origin: the per-origin limit cannot be evaluated, so nothing is held (fail closed,
+    // Hassan finding 6). Checked before the replay peek, so no call skips the origin.
+    if (typeof clientOrigin !== 'string' || clientOrigin.length === 0) {
+      this.#logger.warn({
+        msg: 'inventory.reserve.origin-missing',
+        marketId: market.marketId,
+        correlationId: context.correlationId,
+      });
+      return { refused: UNAVAILABLE, uncounted: false };
+    }
     const { unitOfWork, reservations, counters, counterKeys, clock } = this.deps;
     try {
       const now = clock.now();
@@ -195,24 +212,41 @@ export class Reserve extends UseCase<ReserveRequest, ReserveResult, ReserveFailu
         .then((peek) => peek.ok && peek.value)
         .catch(() => false);
       if (replayed) return { refused: null, uncounted: true };
-      const keyed = RESERVE_LIMITS.map((limit) => ({
-        limit,
-        keyHash: counterKeys.keyOf(market, limit.kind, holder),
-      }));
+      // The account's counters and the origin's, in one unit (the repository takes them in its
+      // fixed lock order). The origin is hashed with its kind and Market, never stored.
+      const keyed = [
+        ...RESERVE_LIMITS.map((limit) => ({
+          limit,
+          keyHash: counterKeys.keyOf(market, limit.kind, holder),
+        })),
+        ...ORIGIN_RESERVE_LIMITS.map((limit) => ({
+          limit,
+          keyHash: counterKeys.keyOf(market, limit.kind, clientOrigin),
+        })),
+      ];
       const reserved = await unitOfWork.run(market, async () =>
         ok(await counters.reserve(market, keyed, now)),
       );
       if (!reserved.ok) return { refused: UNAVAILABLE, uncounted: false };
-      const verdict = rateVerdict(RESERVE_LIMITS, reserved.value, now);
-      if (verdict.allowed) return { refused: null, uncounted: false };
+      const accountVerdict = rateVerdict(RESERVE_LIMITS, reserved.value, now);
+      const originVerdict = rateVerdict(ORIGIN_RESERVE_LIMITS, reserved.value, now);
+      if (accountVerdict.allowed && originVerdict.allowed) {
+        return { refused: null, uncounted: false };
+      }
+      const retryAfterSeconds = Math.max(
+        accountVerdict.allowed ? 0 : accountVerdict.retryAfterSeconds,
+        originVerdict.allowed ? 0 : originVerdict.retryAfterSeconds,
+      );
       this.#logger.warn({
         msg: 'inventory.reserve.throttled',
         metric: 'request.throttled',
+        // Which budget refused, never the origin or a count.
+        limit: originVerdict.allowed ? 'account' : accountVerdict.allowed ? 'origin' : 'both',
         marketId: market.marketId,
         correlationId: context.correlationId,
       });
       return {
-        refused: { code: 'request.throttled', retryAfterSeconds: verdict.retryAfterSeconds },
+        refused: { code: 'request.throttled', retryAfterSeconds },
         uncounted: false,
       };
     } catch {

@@ -381,7 +381,7 @@ Under platform.md 10.2. Grants are hand-written in the `migration.sql` that crea
 | `inventory.stock_movements` | `SELECT, INSERT` | Append-only (measured: `UPDATE` and `DELETE` → `42501`) |
 | `inventory.reservations` | `SELECT, INSERT`, `UPDATE (status, release_cause, status_changed_at, version)`; `DELETE` from migration 4 | `expires_at` is immutable (measured). `DELETE` is only for the prune job |
 | `inventory.reservation_lines` | `SELECT, INSERT`, `UPDATE (stock_item_id, state, order_line_id, state_changed_at)` | `quantity`, `offer_id`, `variant_id` and `expires_at` are immutable (measured). Lines are deleted only by the cascade, which needs no grant on the child (measured) |
-| `inventory.rate_counters` | `SELECT, INSERT, UPDATE, DELETE` | Fixed-window `reserve` counters keyed by HMAC (slice 5, migration `inventory_commit_rate_prune`); CHECKs: kind list, 32-byte key, count >= 0; index `(market_id, window_started_at)` for the purge |
+| `inventory.rate_counters` | `SELECT, INSERT, UPDATE, DELETE` | Fixed-window `reserve` counters keyed by HMAC (slice 5, migration `inventory_commit_rate_prune`; the per-origin kind `reserve.origin.15min` added by `inventory_rate_counters_origin_kind`, 29 Nov 2026); CHECKs: kind list, 32-byte key, count >= 0; index `(market_id, window_started_at)` for the purge |
 | `inventory.offer_purchase_limits` | `SELECT, INSERT, UPDATE, DELETE` | An ordinary table; a delete clears the cap |
 | `inventory.availability_signals` | `SELECT, INSERT`, `UPDATE (status, only_left, changed_at, version)` | The key columns are immutable |
 | `inventory.retirements` | `SELECT, INSERT, DELETE` | A tombstone is inserted or cleared, never edited |

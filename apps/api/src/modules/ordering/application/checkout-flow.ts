@@ -220,10 +220,11 @@ async function reserveWithRetry(
   context: CallContext,
   orderId: Id<'Order'>,
   lines: readonly { offerId: Id<'Offer'>; variantId: Id<'Variant'>; quantity: number }[],
+  clientOrigin: string | null,
 ): Promise<Result<ReserveResult, ReserveFailure>> {
   let last: Result<ReserveResult, ReserveFailure> = err({ code: 'conflict.retry' });
   for (let attempt = 0; attempt < RESERVE_ATTEMPTS; attempt += 1) {
-    last = await deps.inventory.reserve(context, { checkoutRef: orderId, lines });
+    last = await deps.inventory.reserve(context, { checkoutRef: orderId, lines, clientOrigin });
     if (last.ok || last.error.code !== 'conflict.retry') return last;
   }
   return last;
@@ -265,6 +266,12 @@ export interface StartCheckoutInput {
   readonly deliveryMethods?: unknown;
   /** The one discount code the buyer typed (package T2); absent, null or empty for none. */
   readonly code?: unknown;
+  /**
+   * Set by the controller, never read from the body: the client origin of the request (the IPv4
+   * address or the IPv6 /64 of `clientOriginOf`), which inventory counts on its per-origin hold
+   * limit (inventory design 5.4). Absent or `null`, the stock hold fails closed.
+   */
+  readonly clientOrigin?: string | null;
 }
 
 /**
@@ -730,6 +737,7 @@ export async function placeOrder<T>(
     plan.sellers.flatMap((seller) =>
       seller.lines.map(({ offerId, variantId, quantity }) => ({ offerId, variantId, quantity })),
     ),
+    typeof input?.clientOrigin === 'string' ? input.clientOrigin : null,
   );
   if (!reserved.ok) {
     const failure = reserved.error;

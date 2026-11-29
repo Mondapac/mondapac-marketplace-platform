@@ -525,6 +525,9 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
         accountId: CUSTOMER,
         status: 'pending-payment',
       });
+      // The hold carries the request's client origin for inventory's per-origin limit (design
+      // 5.4): the resolved socket address, never a body field or a forwarded header.
+      expect(inventory.reserved[0]?.clientOrigin).toBe('127.0.0.1');
     });
 
     it('takes the discounts promotions gives, and a discount code (promotions package T2)', async () => {
@@ -856,6 +859,7 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
       });
       expect(gateway.cardPayments).toHaveLength(1);
       expect(gateway.cardPayments[0]).toMatchObject({ confirmationToken: TOKEN });
+      expect(inventory.reserved[0]?.clientOrigin).toBe('127.0.0.1');
     });
 
     it('hands the browser the client secret only when the bank asks for 3DS', async () => {
