@@ -30,6 +30,12 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // `pageSize`) and its export as a file (the chosen ids or the list's own query).
     'security/admin/alerts/list',
     'security/admin/alerts/export',
+    // The security centre's top: live alerts by severity (the top-bar critical badge on every
+    // page, and the Alerts page header), and the on-call view. Fixed paths, read-only.
+    'security/admin/summary',
+    'security/admin/on-call',
+    // The role catalogue (identity), read again by the role editor after a stale save.
+    'identity/admin/roles',
     // The Market's orders (ordering), read-only: the list; one order is read by the page server.
     'ordering/admin/orders',
     // The export of the order list as a CSV file (ordering): the list's own filter.
@@ -492,6 +498,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
  */
 const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
   POST: [
+    // Acknowledge or resolve a security alert (security); the body carries the version seen.
+    'security/admin/alerts/:id/acknowledge',
+    'security/admin/alerts/:id/resolve',
     // Cancel a queued or running AI evaluation run (settings; protected key
     // settings.ai-models.manage); no body.
     'settings/admin/ai-models/evaluations/:id/cancel',
@@ -969,6 +978,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'promotions/admin/customers/:id/usages',
     // One dispute case, read again after a decision (commission-payouts).
     'commission-payouts/admin/disputes/:id',
+    // One security alert with its delivery timeline (security), read again after an act.
+    'security/admin/alerts/:id',
     // One buyer review for the moderator dialog (reviews).
     'reviews/admin/moderation/:id',
     // One seller payout (commission-payouts), read by the approve dialog.
