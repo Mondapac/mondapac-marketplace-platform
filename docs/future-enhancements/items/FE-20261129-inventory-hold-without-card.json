@@ -2,7 +2,7 @@
   "id": "FE-20261129-inventory-hold-without-card",
   "area": "orders",
   "title": "Hosted Stripe Checkout holds stock with no card",
-  "desc": "POST orders/checkout (Apple Pay / Google Pay via Stripe's hosted page) reserves stock for 15 minutes before any card or wallet is given, up to 30 times a day per account. Options in design: move wallets into the on-page Payment Element and retire the hosted path, reserve only after authorisation, or a shorter hold and a lower daily limit.",
+  "desc": "POST orders/checkout (Stripe's hosted page; the web offers it as \"Stripe: Apple Pay, Google Pay\", apps/web/messages/en.json method-stripe-note) reserves stock for 15 minutes before any card or wallet is given, up to 30 times a day per account. Options in design: move wallets into the on-page Payment Element and retire the hosted path, reserve only after authorisation, or a shorter hold and a lower daily limit.",
   "src": "Security review: bot hoarding of stock (Hassan, main 12e81a1, 29 Nov 2026), gap 1",
   "date": "2026-11-29",
   "trig": "Design thread decision by the owner; build before public launch",
