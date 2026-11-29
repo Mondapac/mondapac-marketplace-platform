@@ -138,7 +138,7 @@ export async function TeamTable({
                     {row.role?.kind === 'system' ? (
                       <Icon name="lock" className="text-icon-muted" />
                     ) : null}
-                    {roleLabel(t, row.role)}
+                    <span className="min-w-0 wrap-anywhere">{roleLabel(t, row.role)}</span>
                     {row.role?.kind === 'system' ? (
                       <span className="sr-only"> {t('identity.members.role.system')}</span>
                     ) : null}
