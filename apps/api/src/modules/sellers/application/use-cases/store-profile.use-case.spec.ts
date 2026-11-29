@@ -28,6 +28,7 @@ import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work'
 import { HmacRateCounterKeys } from '../../infrastructure/hmac-rate-counter-keys';
 import type { StoreImageProcessor } from '../ports/store-image-processor';
 import { SELLERS_STORE_PROFILE_VIEW } from '../../contracts/permissions';
+import { MinimumOrderChanged } from '../../domain/audit';
 import { MarketConfigStoreProfileLocales } from '../../infrastructure/market-config-store-profile-locales';
 import { SharpStoreImageProcessor } from '../../infrastructure/sharp-store-image-processor';
 import { InMemoryStoreProfiles } from '../testing/in-memory-store-profiles';
@@ -59,8 +60,8 @@ const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TE
 const market = (code: string): MarketContext => testMarketContext(code, 'default');
 
 const MARKETS = [
-  { code: 'AU', locale: 'en-AU', locales: ['en-AU'] },
-  { code: 'ZZ', locale: 'ja-JP', locales: ['ja-JP', 'en-US'] },
+  { code: 'AU', locale: 'en-AU', locales: ['en-AU'], currency: 'AUD' },
+  { code: 'ZZ', locale: 'ja-JP', locales: ['ja-JP', 'en-US'], currency: 'JPY' },
 ] as const;
 
 function setUp() {
@@ -127,6 +128,7 @@ function setUp() {
     clock,
     ids,
     actors,
+    audit,
     profiles,
     storeContent,
     storeImages,
@@ -444,6 +446,43 @@ describe.each(MARKETS)('sellers store profile in $code (design 3.7)', (fixture) 
         fields: ['about'],
       });
       expect(JSON.stringify(history)).not.toContain(TEXT);
+    });
+
+    it('lists a minimum order change on the page, and moves its last changed line (BUG-052)', async () => {
+      const t = setUp();
+      const { context, sellerId } = ownerOf(t, code);
+      const actor = context.actor;
+      if (actor.kind !== 'authenticated') throw new Error('expected a signed-in actor');
+      t.actors.labels.set(actor.accountId, { kind: 'member', displayName: 'Mia T.' });
+      await t.saveAbout.execute(context, { expectedVersion: 0, about: { [locale]: TEXT } });
+      t.clock.advance(Temporal.Duration.from({ minutes: 5 }));
+      // The row the minimum order save writes (store-settings-save-minimum-order).
+      await t.audit.record(
+        context,
+        MinimumOrderChanged.entry(sellerId, {
+          before: { minimumOrder: null },
+          after: { minimumOrder: { amount: 3417n, currency: fixture.currency } },
+        }),
+      );
+
+      const history = await t.history.execute(context, {});
+      const page = await t.read.execute(context, {});
+
+      expect(history.ok).toBe(true);
+      if (!history.ok) return;
+      expect(history.value.items.map((item) => item.fields)).toEqual([['minimumOrder'], ['about']]);
+      expect(history.value.items[0]).toMatchObject({
+        at: START.add({ minutes: 5 }),
+        byDisplayName: 'Mia T.',
+        byKind: 'member',
+      });
+      expect(page.ok && page.value.lastChanged).toEqual({
+        at: START.add({ minutes: 5 }),
+        byDisplayName: 'Mia T.',
+        byKind: 'member',
+      });
+      // Only the field name: the amount stays in the minimum order's own history.
+      expect(JSON.stringify(history)).not.toContain('3417');
     });
 
     it('keeps one seller from reading the history of another, and refuses a seller without the permission', async () => {

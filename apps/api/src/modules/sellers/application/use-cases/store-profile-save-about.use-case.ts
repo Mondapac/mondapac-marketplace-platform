@@ -91,7 +91,7 @@ export class StoreProfileSaveAbout extends UseCase<
         ? saved
         : await this.deps.trail.namingTheWinner(
             context,
-            storeProfileChanges(owner.sellerId),
+            storeProfileChanges(owner.sellerId, { minimumOrder: false }),
             saved,
             ['conflict.stale'],
           );
