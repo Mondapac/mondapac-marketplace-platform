@@ -11,8 +11,8 @@ import { Field } from './address-section.tsx';
 import type { CardFieldsState } from './stripe-card.ts';
 
 // The Payment method section of the approved design (cart-a-teal): two tiles, Card (default;
-// Visa and Mastercard in Stripe's fields on the page) and Stripe (its hosted page, where Apple Pay
-// and Google Pay are offered). Above the tiles, what Pay found when it checked the order again.
+// Visa and Mastercard, and Apple Pay or Google Pay where the browser offers them, in Stripe's
+// fields on the page) and Stripe (its hosted page). Above the tiles, what Pay found when it checked the order again.
 
 /** Why Pay is off, for the line under it; null when the buyer can pay. */
 export type PayBlock =
@@ -66,6 +66,8 @@ export interface CardForm {
   /** Stripe's frames are mounted into this element. */
   readonly target: RefObject<HTMLDivElement | null>;
   readonly state: CardFieldsState;
+  /** Apple Pay or Google Pay is chosen in Stripe's fields: no name on the card is asked. */
+  readonly wallet: boolean;
   readonly onRetry: () => void;
   readonly name: string;
   readonly onName: (name: string) => void;
@@ -198,7 +200,7 @@ function MethodTile({
   );
 }
 
-/** Stripe's card fields with the name on the card, or the sample's note when no key is set. */
+/** Stripe's card fields with the name on the card (not for a wallet), or the sample's note when no key is set. */
 function CardFields({ card }: { readonly card: CardForm }) {
   const t = useTranslations('checkout');
   if (card.setup.kind === 'sample')
@@ -229,13 +231,15 @@ function CardFields({ card }: { readonly card: CardForm }) {
         </p>
       ) : null}
       <div ref={card.target} className="sfr" hidden={card.state === 'failed'} />
-      <Field
-        label={t('card-name')}
-        autoComplete="cc-name"
-        value={card.name}
-        onText={card.onName}
-        error={card.nameError && card.name.trim() === '' ? t('card-name-missing') : undefined}
-      />
+      {card.wallet ? null : (
+        <Field
+          label={t('card-name')}
+          autoComplete="cc-name"
+          value={card.name}
+          onText={card.onName}
+          error={card.nameError && card.name.trim() === '' ? t('card-name-missing') : undefined}
+        />
+      )}
       <p className="legal ckl">
         <Icon name="lock" />
         {t('card-secure')}
