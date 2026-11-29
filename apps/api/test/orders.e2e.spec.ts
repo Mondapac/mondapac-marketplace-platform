@@ -992,10 +992,10 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
       // The first payment is still at Stripe when the second Pay arrives.
       const original = gateway.payByCard.bind(gateway);
       let release: (() => void) | null = null;
-      gateway.payByCard = ((request) =>
+      gateway.payByCard = (request) =>
         new Promise((resolve) => {
           release = () => resolve(original(request));
-        }));
+        });
       const first = pay(headers).then((res) => res);
       for (let n = 0; n < 200 && release === null; n += 1)
         await new Promise((resolve) => setTimeout(resolve, 5));

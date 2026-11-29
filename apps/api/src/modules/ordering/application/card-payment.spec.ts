@@ -517,10 +517,10 @@ describe.each([['AU'], ['ZZ']] as const)('card payment in market %s', (code) => 
   function holdCardPayment() {
     const original = gateway.payByCard.bind(gateway);
     let release: (() => void) | null = null;
-    gateway.payByCard = ((request) =>
+    gateway.payByCard = (request) =>
       new Promise((resolve) => {
         release = () => resolve(original(request));
-      }));
+      });
     return {
       started: async () => {
         for (let n = 0; n < 50 && release === null; n += 1) await new Promise(setImmediate);
