@@ -34,6 +34,20 @@ export function addOne(cart: Cart, id: string, unitPrice: Money, limit: number):
   return { ...cart, [id]: { quantity, unitPrice, limit } };
 }
 
+/** Adds `count` units of a line at once, up to its limit; the same cart back when nothing fits. */
+export function addMany(
+  cart: Cart,
+  id: string,
+  unitPrice: Money,
+  limit: number,
+  count: number,
+): Cart {
+  const line = cart[id];
+  const quantity = Math.min(limit, (line?.quantity ?? 0) + Math.max(0, Math.floor(count)));
+  if (quantity === (line?.quantity ?? 0)) return cart;
+  return { ...cart, [id]: { quantity, unitPrice, limit } };
+}
+
 export function removeOne(cart: Cart, id: string): Cart {
   const line = cart[id];
   if (!line) return cart;

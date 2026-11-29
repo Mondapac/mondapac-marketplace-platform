@@ -14,6 +14,7 @@ import {
 } from 'react';
 import * as api from '../account/customer-api.ts';
 import {
+  addMany as addManyUnits,
   addOne,
   limitLine,
   lineLimit,
@@ -74,6 +75,8 @@ const NO_SOURCE: CartSource = {
 interface StoreState {
   readonly cart: Cart;
   readonly add: (id: string, unitPrice: Money, limit: number) => void;
+  /** Adds several units of one line in one change, so a live cart sends the line once. */
+  readonly addMany: (id: string, unitPrice: Money, limit: number, count: number) => void;
   readonly remove: (id: string) => void;
   /** Removes a whole line (the Remove link). */
   readonly removeLine: (id: string) => void;
@@ -368,6 +371,11 @@ export function StoreProvider({
       change(id, (current) => addOne(current, id, unitPrice, limit)),
     [change],
   );
+  const addMany = useCallback(
+    (id: string, unitPrice: Money, limit: number, count: number) =>
+      change(id, (current) => addManyUnits(current, id, unitPrice, limit, count)),
+    [change],
+  );
   const remove = useCallback(
     (id: string) => change(id, (current) => removeOne(current, id)),
     [change],
@@ -542,6 +550,7 @@ export function StoreProvider({
     () => ({
       cart,
       add,
+      addMany,
       remove,
       removeLine: dropLine,
       limitLines,
@@ -601,6 +610,7 @@ export function StoreProvider({
     [
       cart,
       add,
+      addMany,
       remove,
       dropLine,
       limitLines,

@@ -121,7 +121,7 @@ export function BuyAgain({
   readonly ghost?: boolean;
 }) {
   const t = useTranslations('account.orders');
-  const { add, cartSource } = useStore();
+  const { addMany, cartSource } = useStore();
   const [done, setDone] = useState(false);
   // aria-disabled, not disabled: the button keeps focus after the press.
   return (
@@ -138,8 +138,8 @@ export function BuyAgain({
               // A real order's line is a sell unit: the cart takes it at today's price.
               const price = item?.price ?? (unitOf(line.offerId) ? line.unitPrice : null);
               if (price === null) continue;
-              for (let n = 0; n < line.quantity; n++)
-                add(line.offerId, price, lineLimit(item?.lowStock));
+              // One change per line: a live cart sends the line once, not once per unit.
+              addMany(line.offerId, price, lineLimit(item?.lowStock), line.quantity);
             }
           setDone(true);
         }}
