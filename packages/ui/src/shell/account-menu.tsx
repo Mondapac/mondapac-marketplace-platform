@@ -30,6 +30,11 @@ export interface AccountMenuProps {
   readonly zone?: ReactNode;
   /** The account's own pages, in order. Later user settings are added here as links. */
   readonly links: readonly AccountMenuLink[];
+  /**
+   * Extra rows above the account pages, shown below 768 px only: controls the phone top bar has no
+   * room for (BUG-047). Hidden from tablets up, where the bar shows them itself.
+   */
+  readonly phoneExtras?: ReactNode;
   /** The theme saved in the cookie when the page was rendered. */
   readonly theme: ThemeChoice;
   readonly labels: {
@@ -87,6 +92,7 @@ export function AccountMenu({
   badge,
   zone,
   links,
+  phoneExtras,
   theme: saved,
   labels,
   onSignOut,
@@ -186,6 +192,9 @@ export function AccountMenu({
           </div>
           {zone === undefined ? null : (
             <p className="border-b border-line px-4 py-2 text-sm text-fg-muted">{zone}</p>
+          )}
+          {phoneExtras === undefined ? null : (
+            <div className="border-b border-line p-2 md:hidden">{phoneExtras}</div>
           )}
           {links.length > 0 ? (
             <nav aria-label={labels.pages} className="border-b border-line p-2">

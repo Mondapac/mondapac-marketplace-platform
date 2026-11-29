@@ -137,7 +137,6 @@ export async function AdminShell({
                   }
                   trailLabel={t('nav.breadcrumb')}
                   hidePhoneTitle
-                  titleAction={<PinButton />}
                   actions={
                     <>
                       <span className="hidden md:inline-flex">

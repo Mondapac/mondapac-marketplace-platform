@@ -5,6 +5,7 @@ import {
   ShortcutsButton,
   PanelTools,
   PinButton,
+  PinMenuRow,
   PinnedSection,
   RecentPages,
   SettingInput,
@@ -390,6 +391,30 @@ describe('PanelTools', () => {
     mount();
     expect(screen.getByTestId('phone-title').textContent).toBe('Fallback');
     expect(screen.queryByRole('button', { name: /^Pin / })).toBeNull();
+  });
+
+  it('offers the pin as a row for the phone account menu, with the same name and state (BUG-047)', () => {
+    const entries = adminPaletteEntries(KEYS, text);
+    render(
+      <PanelTools
+        panel="admin"
+        market="AU"
+        accountId="acc-1"
+        entries={entries}
+        goShortcuts={adminGoShortcuts(entries, text)}
+        labels={panelToolsLabels(text)}
+        navigate={navigate}
+      >
+        <PinMenuRow />
+      </PanelTools>,
+    );
+    const row = screen.getByRole('button', { name: 'Pin Orders' });
+    expect(row.getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(row);
+    expect(row.getAttribute('aria-pressed')).toBe('true');
+    expect(JSON.parse(window.localStorage.getItem('mp:admin:AU:acc-1:pins')!)).toContain(
+      'page:orders',
+    );
   });
 
   it('refuses a sixth pin with a notice, and unpins to make room', () => {

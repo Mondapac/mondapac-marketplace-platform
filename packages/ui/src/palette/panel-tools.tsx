@@ -514,6 +514,29 @@ export function PinButton() {
   );
 }
 
+/**
+ * The pin toggle as a row of the phone account menu (BUG-047): the same action and name as the
+ * star, for phones whose top bar has no room for it. Nothing where the star would be absent.
+ */
+export function PinMenuRow() {
+  const tools = usePanelTools();
+  const page = tools?.currentPage;
+  if (tools === null || page === undefined || !tools.onPageItself || page.href === '/') return null;
+  const pinned = tools.isPinned(page.id);
+  const name = tools.labels.pin.pin.replace('{page}', page.label);
+  return (
+    <button
+      type="button"
+      aria-pressed={pinned}
+      onClick={() => tools.toggle(page.id)}
+      className="flex min-h-(--mp-size-control) w-full items-center gap-(--mp-space-2-5) rounded-md px-3 py-1 text-start text-fg-secondary hover:bg-muted hover:text-fg focus-visible:outline-2 focus-visible:outline-focus"
+    >
+      <Icon name="star" className={pinned ? 'fill-current text-attention-solid' : 'text-icon'} />
+      <span className="min-w-0 flex-1">{name}</span>
+    </button>
+  );
+}
+
 /** The sidebar's "Pinned" section; nothing when no page is pinned or outside a `PanelTools`. */
 export function PinnedSection() {
   const tools = usePanelTools();
