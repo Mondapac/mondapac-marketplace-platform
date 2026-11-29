@@ -509,8 +509,10 @@ total covers what is left); the cancel reason `discount-changed`. Existing rows 
   binding module: ordering imports promotions, so `PromotionsModule` holds no ordering import (no file cycle).
 - **Safety sweep** `ordering.settle-stale-redemptions` (worker, every 15 minutes, rule `system`), two passes:
   (1) ordering's own orders still waiting for payment with no money moved, whose payment page expired over an
-  hour ago, are cancelled as `expired` (never voiding or stopping a payment; an order with a payment held is
-  left to its payment events); (2) promotions lists, in pages by order id (`promotions.list-stale-redemptions`,
+  hour ago, are cancelled as `expired` (never voiding a payment; an order with a payment held is
+  left to its payment events; a linked card PaymentIntent that moved no money, such as an unfinished 3DS step,
+  is cancelled at Stripe first, and one Stripe reports as holding or taking money leaves the order waiting:
+  ADR-0055, BUG-045); (2) promotions lists, in pages by order id (`promotions.list-stale-redemptions`,
   at most 100 a page, read only), the orders still holding RESERVED rows written before the payment window plus
   one hour; confirmed confirms them, cancelled or unknown releases them (`promotions.settle-redemptions`), and an
   order still waiting is passed over (paging by id, so it never blocks the rest) and logged as a warning. It

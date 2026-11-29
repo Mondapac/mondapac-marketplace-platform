@@ -322,21 +322,68 @@ export async function cancelPayment(
   return settled.ok ? ok('cancelled') : settled;
 }
 
+/** The idempotency key prefix of the sweep's own cancel of an unfinished PaymentIntent. */
+export const SWEEP_CANCEL_KEY = 'sweep-cancel-';
+
+/** What the sweep's expiry did with one order. */
+export type ExpireOutcome =
+  | CancelOutcome
+  /**
+   * Left pending: its PaymentIntent holds, is taking or took the money although no payment event
+   * reached the order yet. The payment events settle it; the sweep reports it as waiting.
+   */
+  | 'waiting';
+
+/**
+ * Stops the PaymentIntent of an order the sweep is about to expire, only while it has moved no
+ * money (BUG-045, ADR-0055). Stripe is asked where the intent stands first: one that holds, is
+ * taking or took the money is never cancelled. The cancel has a key of its own (`sweep-cancel-`),
+ * not the `void-` key of the payment events: Stripe keeps an answer under a key for 24 hours, so a
+ * refusal here must never be replayed to a later real void of the same intent (Ali, finding 3).
+ */
+async function stopUnpaidIntent(
+  deps: OrderingDependencies,
+  paymentIntentId: string,
+): Promise<'stopped' | 'money-moving' | 'retry'> {
+  const state = await deps.gateway.paymentIntentState(paymentIntentId);
+  if (!state.ok) return 'retry';
+  if (state.value === 'cancelled') return 'stopped';
+  if (state.value === 'money-moving') return 'money-moving';
+  const cancelled = await deps.gateway.voidAuthorisation(
+    paymentIntentId,
+    `${SWEEP_CANCEL_KEY}${paymentIntentId}`,
+  );
+  // Stopped. If the buyer finished the bank step in the instant between the read and this
+  // cancel, Stripe cancels the fresh hold too: the money is released, never taken, and the late
+  // hold event re-reads the intent as cancelled and does nothing (ADR-0055, Hassan finding 1).
+  if (cancelled.ok) return 'stopped';
+  // Refused: the intent moved to a state Stripe cannot cancel (it is taking or took the money, or
+  // it was cancelled elsewhere). Nothing is expired now; the next run reads it again.
+  return cancelled.error.code === 'payment.provider-rejected' ? 'money-moving' : 'retry';
+}
+
 /**
  * The safety sweep's cancel of an order whose payment page expired long ago (package T2): only
- * while no money moved on it. Unlike {@link cancelPayment} it never voids or stops a payment: an
- * order with a payment held, or one authorised meanwhile, is left for its payment events
- * (`cancelOrder` refuses an authorised order unless the payment is voided). Answers whether it
- * cancelled the order.
+ * while no money moved on it. An order with a payment held, or one authorised meanwhile, is left
+ * for its payment events (`cancelOrder` refuses an authorised order unless the payment is voided).
+ * A PaymentIntent that never authorised (a bank step, 3DS, left unfinished) is cancelled at
+ * Stripe first, so it cannot be completed after the stock hold is gone (BUG-045, ADR-0055, which
+ * amends T2's "never stops a payment"); one Stripe reports as holding or taking the money is left
+ * alone and the order answers `waiting`. Answers whether it cancelled the order.
  */
 export async function expireUnpaid(
   deps: OrderingDependencies,
   context: CallContext,
   orderId: Id<'Order'>,
-): Promise<Result<CancelOutcome, PaymentFailure>> {
+): Promise<Result<ExpireOutcome, PaymentFailure>> {
   const order = await reload(deps, context, orderId);
   if (order === null) return err({ code: 'ordering.order-not-found' });
   if (order.status !== 'pending-payment' || order.paymentState !== 'none') return ok('ignored');
+  if (order.stripePaymentIntentId !== null) {
+    const stopped = await stopUnpaidIntent(deps, order.stripePaymentIntentId);
+    if (stopped === 'retry') return RETRY;
+    if (stopped === 'money-moving') return ok('waiting');
+  }
   const settled = await release(deps, context, order, 'expired', 'none');
   if (!settled.ok) return settled;
   return ok(settled.value === null ? 'ignored' : 'cancelled');

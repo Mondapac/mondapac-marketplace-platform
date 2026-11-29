@@ -95,6 +95,62 @@ describe('StripeCheckoutGateway', () => {
     expect(calls).toHaveLength(2);
   });
 
+  describe('paymentIntentState (BUG-045)', () => {
+    it.each([
+      ['requires_payment_method', 'unpaid'],
+      ['requires_confirmation', 'unpaid'],
+      ['requires_action', 'unpaid'],
+      ['canceled', 'cancelled'],
+      ['requires_capture', 'money-moving'],
+      ['processing', 'money-moving'],
+      ['succeeded', 'money-moving'],
+      // A state Stripe adds later is never treated as safe to cancel.
+      ['some_new_state', 'money-moving'],
+    ])('reads %s as %s with one GET and no idempotency key', async (status, state) => {
+      const { calls, fetchFn } = fake(200, { object: 'payment_intent', id: 'pi_test_1', status });
+      const gateway = new StripeCheckoutGateway(KEY, PMC, fetchFn);
+
+      expect(await gateway.paymentIntentState('pi_test_1')).toEqual({ ok: true, value: state });
+      expect(calls.map((c) => [c.method, c.url, c.headers['Idempotency-Key']])).toEqual([
+        ['GET', 'https://api.stripe.com/v1/payment_intents/pi_test_1', undefined],
+      ]);
+    });
+
+    it('refuses a malformed id without a call', async () => {
+      const { calls, fetchFn } = fake(200, {});
+      const gateway = new StripeCheckoutGateway(KEY, PMC, fetchFn);
+      expect(await gateway.paymentIntentState('../pi_1')).toEqual({
+        ok: false,
+        error: { code: 'payment.provider-rejected' },
+      });
+      expect(calls).toEqual([]);
+    });
+
+    it.each([
+      [
+        'another object',
+        200,
+        { object: 'refund', id: 'pi_test_1', status: 'canceled' },
+        'unavailable',
+      ],
+      [
+        'another id',
+        200,
+        { object: 'payment_intent', id: 'pi_other', status: 'canceled' },
+        'unavailable',
+      ],
+      ['a server error', 500, {}, 'unavailable'],
+      ['an unknown intent', 404, { error: { type: 'invalid_request_error' } }, 'rejected'],
+    ])('answers %s as a failure, never as a state', async (_label, status, body, code) => {
+      const { fetchFn } = fake(status, body);
+      const gateway = new StripeCheckoutGateway(KEY, PMC, fetchFn);
+      expect(await gateway.paymentIntentState('pi_test_1')).toEqual({
+        ok: false,
+        error: { code: `payment.provider-${code}` },
+      });
+    });
+  });
+
   it.each([
     [500, 'payment.provider-unavailable'],
     [429, 'payment.provider-unavailable'],

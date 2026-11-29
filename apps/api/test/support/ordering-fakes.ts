@@ -55,6 +55,7 @@ import type {
   ConfirmationTokenFacts,
   GatewayFailure,
   PayByCardRequest,
+  PaymentIntentState,
   RefundAnswer,
 } from '../../src/modules/ordering/application/ports/checkout-gateway';
 import {
@@ -1326,6 +1327,15 @@ export class FakeGateway implements CheckoutGateway {
     if (this.captureFails !== null) return Promise.resolve(err(this.captureFails));
     this.captured.push([paymentIntentId, key]);
     return Promise.resolve(ok(true as const));
+  }
+  /** Where each PaymentIntent stands when read (`unpaid` unless a test says otherwise). */
+  intentStates = new Map<string, PaymentIntentState>();
+  intentReadFails: GatewayFailure | null = null;
+  intentReads: string[] = [];
+  paymentIntentState(paymentIntentId: string) {
+    this.intentReads.push(paymentIntentId);
+    if (this.intentReadFails !== null) return Promise.resolve(err(this.intentReadFails));
+    return Promise.resolve(ok(this.intentStates.get(paymentIntentId) ?? ('unpaid' as const)));
   }
   voidAuthorisation(paymentIntentId: string, key: string) {
     if (this.voidFails !== null) return Promise.resolve(err(this.voidFails));
