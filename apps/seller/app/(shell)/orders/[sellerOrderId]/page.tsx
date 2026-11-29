@@ -47,8 +47,8 @@ export default async function OrderPage({
         <EmptyState
           size="page"
           icon="lock"
-          title={t('catalog.no-access.title')}
-          body={t('catalog.no-access.body')}
+          title={t('orders.no-access.title')}
+          body={t('orders.no-access.body')}
           action={<BackLink href="/" label={t('catalog.back-home')} />}
         />
       </SellerShell>

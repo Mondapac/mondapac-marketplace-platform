@@ -3425,6 +3425,10 @@
   },
   "orders": {
     "title": "Orders",
+    "no-access": {
+      "title": "You don't have access to this page",
+      "body": "Ask the account owner to give you permission to view orders."
+    },
     "days": {
       "range": "{from} to {to}",
       "from": "from {day}",
@@ -3900,6 +3904,10 @@
   },
   "earnings": {
     "title": "Earnings",
+    "no-access": {
+      "title": "You don't have access to this page",
+      "body": "Ask the account owner to give you permission to view earnings."
+    },
     "intro": "What your store has sold on paid orders, the delivery fees, the platform commission, what refunds took back and your balance. A refund can take your balance below zero. Newest rows first.",
     "ledger": "Ledger",
     "totals": {
@@ -5383,6 +5391,10 @@
   },
   "customers": {
     "title": "Customers",
+    "no-access": {
+      "title": "You don't have access to this page",
+      "body": "Ask the account owner to give you permission to view customers."
+    },
     "none": "None",
     "loading": "Loading customers…",
     "clear-all": "Clear all",
