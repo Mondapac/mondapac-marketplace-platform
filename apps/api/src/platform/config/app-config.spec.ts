@@ -1029,7 +1029,7 @@ describe('loadAppConfig', () => {
   );
 
   it('tells the operator how to start without MIGRATION_DATABASE_URL (BUG-002)', () => {
-    expect.assertions(2);
+    expect.assertions(3);
     try {
       loadAppConfig({
         NODE_ENV: 'development',
@@ -1042,6 +1042,7 @@ describe('loadAppConfig', () => {
       );
       expect(issue).toContain('without node --env-file');
       expect(issue).toContain('reads the local .env itself');
+      expect((error as Error).message).not.toContain('secret');
     }
   });
 

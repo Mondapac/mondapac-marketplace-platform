@@ -64,6 +64,9 @@ Bash or Git Bash:
 APP_ROLE=api node apps/api/dist/identity-admin.js first-admin --market AU --email you@example.com
 ```
 
+Add `MARKET_CONFIG_DIR` and `SERVICE_AREA_CONFIG_DIR` (commented out in `.env.example`) when
+the Market and ServiceArea files are not the default ones, as in the cmd.exe example.
+
 cmd.exe, with the local Market and ServiceArea files that `scripts/dev-local.bat` uses:
 
 ```bat
