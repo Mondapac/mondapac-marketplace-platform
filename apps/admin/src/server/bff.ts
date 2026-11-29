@@ -999,12 +999,11 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CURSOR = /^[A-Za-z0-9._~:=-]{1,256}$/;
 /** The only GET paths whose query string crosses to the API, and the keys that may cross. */
 /**
- * The lists whose saved views cross the generic route: the three Sales lists (and Orders), the
- * System requests queue, Issuer requests and the certificate review queue, and the Sellers list and
- * its health queue.
+ * The lists whose saved views cross the generic route: any admin list key (dotted, lower case,
+ * three to four parts). The API owns the list of registered keys and answers an unknown one with
+ * its own 400; a closed list here silently dropped the key of every list added later (BUG-008).
  */
-const GENERIC_LIST_KEY =
-  /^admin\.(ordering\.(orders|shipments|refunds|documents)|system-requests\.requests|certification\.(issuer-requests|review-queue)|sellers\.(list|health-queue))$/;
+const GENERIC_LIST_KEY = /^admin(\.[a-z][a-z0-9-]*){2,3}$/;
 /** The System requests export: every key is checked, and a malformed one is refused (400). */
 const SYSTEM_REQUESTS_EXPORT = 'system-requests/admin/requests/export';
 
@@ -2642,7 +2641,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
   },
   'catalog/admin/saved-filters': { listKey: /^[a-z][a-z0-9]*(\.[a-z][a-z0-9-]*){1,3}$/ },
   'ordering/admin/saved-filters': { listKey: /^admin\.ordering\.orders$/ },
-  'customers/admin/saved-filters': { listKey: /^admin\.customers\.customers$/ },
+  'customers/admin/saved-filters': { listKey: /^admin\.customers\.[a-z][a-z0-9-]*$/ },
   'ordering/admin/orders': { accountId: UUID },
   'wallet/admin/customers/:id/history': { limit: /^[0-9]{1,3}$/, cursor: CURSOR },
   'promotions/admin/customers/:id/credits': { limit: /^[0-9]{1,3}$/, cursor: CURSOR },

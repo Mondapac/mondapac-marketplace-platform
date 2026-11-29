@@ -346,7 +346,9 @@ const OFFER_PAGE_IDS =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(,[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}){0,99}$/i;
 /** Per GET target, the query keys passed on and, where set, the shape each value must have. */
 /** The seller lists on the generic saved-filter routes of `lists`. */
-const GENERIC_LIST_KEY = /^seller\.reviews\.list$/;
+// Any seller list key (dotted, lower case); the API owns the registered keys and answers an unknown
+// one with its own 400. A closed list here silently dropped the key of every other list (BUG-008).
+const GENERIC_LIST_KEY = /^seller(\.[a-z][a-z0-9-]*){2,3}$/;
 const QUERY_KEYS: Readonly<Record<string, Readonly<Record<string, RegExp | null>>>> = {
   // The page mode and the filters of the orders list (the API validates every value).
   'ordering/seller/orders': {

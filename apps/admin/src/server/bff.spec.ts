@@ -4758,6 +4758,24 @@ describe('relay of the saved views of the Sales lists', () => {
     'admin.certification.review-queue',
     'admin.sellers.health-queue',
     'admin.sellers.list',
+    // BUG-008: every other registered list crosses too, not only the ones named when the route began.
+    'admin.catalog.brands',
+    'admin.catalog.attributes',
+    'admin.catalog.tags',
+    'admin.catalog.variants',
+    'admin.catalog.business-activities',
+    'admin.catalog.category-proposals',
+    'admin.catalog.variant-requests',
+    'admin.catalog.attribute-suggestions',
+    'admin.catalog.tag-suggestions',
+    'admin.catalog.review-queue',
+    'admin.catalog.offer-changes',
+    'admin.catalog.offer-post-reviews',
+    'admin.catalog.products-missing-details',
+    'admin.pricing.price-holds',
+    'admin.security.alerts',
+    'admin.reviews.moderation',
+    'admin.assistant.insights',
   ])('relays the saved views of %s, and keeps its key on delete', async (listKey) => {
     const listed = upstreamOk();
     await relay(
@@ -4781,11 +4799,27 @@ describe('relay of the saved views of the Sales lists', () => {
     );
   });
 
+  it('relays the saved views of the customers lists, not only the customers list', async () => {
+    for (const listKey of ['admin.customers.customers', 'admin.customers.seller-attributions']) {
+      const listed = upstreamOk();
+      await relay(
+        config,
+        request('GET', `customers/admin/saved-filters?listKey=${listKey}&extra=1`),
+        ['customers', 'admin', 'saved-filters'],
+        listed,
+      );
+      expect(listed.mock.calls[0]?.[0]).toBe(
+        `http://api.test/customers/admin/saved-filters?listKey=${listKey}`,
+      );
+    }
+  });
+
   it.each([
-    'admin.certification.issuers',
-    'admin.sellers.lists',
-    'admin.sellers.health-queue.x',
+    'admin.sellers.health-queue.x.y',
+    'admin.Sellers.list',
+    'admin.sellers',
     'seller.sellers.list',
+    'admin.sellers.list;drop',
   ])('drops the list key %s, which is no list on the generic route', async (listKey) => {
     const upstream = upstreamOk();
     await relay(
@@ -4797,7 +4831,7 @@ describe('relay of the saved views of the Sales lists', () => {
     expect(upstream.mock.calls[0]?.[0]).toBe('http://api.test/lists/admin/saved-filters');
   });
 
-  it('drops a list key that is not a Sales list', async () => {
+  it('passes any well-formed admin list key on; the API answers one it does not register', async () => {
     const upstream = upstreamOk();
     await relay(
       config,
@@ -4805,7 +4839,9 @@ describe('relay of the saved views of the Sales lists', () => {
       ['lists', 'admin', 'saved-filters'],
       upstream,
     );
-    expect(upstream.mock.calls[0]?.[0]).toBe('http://api.test/lists/admin/saved-filters');
+    expect(upstream.mock.calls[0]?.[0]).toBe(
+      'http://api.test/lists/admin/saved-filters?listKey=admin.catalog.products',
+    );
   });
 
   it('relays create, reorder, rename and delete (the list key stays on delete)', async () => {
