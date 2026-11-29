@@ -56,7 +56,11 @@ export function AccountOrders() {
       ) : (
         <div className="ac-ords">
           {shown.map((order) => (
-            <article className="ac-ord" key={order.reference} aria-label={order.reference}>
+            <article
+              className="ac-ord"
+              key={order.id ?? order.reference}
+              aria-label={order.reference}
+            >
               <div className="ac-oh">
                 <div>
                   <small>{t('overview.order')}</small>
