@@ -16,6 +16,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
   GET: new Set([
     // System requests (system-requests): the queue, the menu badge and the review policy.
     'system-requests/admin/requests',
+    // The work queue's counts, read by the Inbox menu badges (BUG-022).
+    'dashboard/admin/work-queue',
     'system-requests/admin/requests-count',
     'system-requests/admin/review-policy',
     // The queue as a file (CSV or XLSX): the chosen ids or the list's own filter.

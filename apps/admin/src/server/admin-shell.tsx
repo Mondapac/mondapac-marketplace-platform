@@ -35,6 +35,8 @@ import { CriticalAlertsBadge } from '../security-centre/critical-badge.tsx';
 import { VIEW_PERMISSION as SECURITY_VIEW } from '../security-centre/types.ts';
 import { showsNoticeBell } from '../notifications/types.ts';
 import { StepUpProvider } from '../step-up/step-up.tsx';
+import { InboxNavBadges } from '../inbox-badges/inbox-badges.tsx';
+import { INBOX_QUEUE_KEYS } from '../inbox-badges/inbox-badges.ts';
 import { SystemRequestsNavBadge } from '../system-requests/nav-badge.tsx';
 import { VIEW_PERMISSION as SYSTEM_REQUESTS_VIEW } from '../system-requests/types.ts';
 import { PanelNavigationProgress } from '../shared/navigation-progress.tsx';
@@ -106,6 +108,10 @@ export async function AdminShell({
             {/* No view permission, no call: the menu item is hidden and the count is never read. */}
             <SystemRequestsNavBadge
               enabled={session.permissionKeys.includes(SYSTEM_REQUESTS_VIEW)}
+            />
+            <InboxNavBadges
+              workQueue={INBOX_QUEUE_KEYS.some((key) => session.permissionKeys.includes(key))}
+              offerReviews={session.permissionKeys.includes('catalog.product.view')}
             />
             <PanelNavigationProgress />
             <AppShell
