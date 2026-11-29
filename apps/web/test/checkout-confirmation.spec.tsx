@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, render, renderHook, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { useLayoutEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -137,6 +137,20 @@ describe('confirmation page of a card payment (BUG-044)', () => {
     expect(paidWords()).toBeNull();
     await wait(60_000);
     expect(fetch).toHaveBeenCalledTimes(OUTCOME_READ_DELAYS_MS.length);
+    expect(screen.getByRole('link', { name: 'View my orders' }).getAttribute('href')).toBe(
+      '/account',
+    );
+
+    // Check again reads the order again, from the start.
+    fetch.mockClear();
+    answering('confirmed');
+    fireEvent.click(screen.getByRole('button', { name: 'Check again' }));
+    expect(screen.queryByRole('button', { name: 'Check again' })).toBeNull();
+    expect(screen.getByText(/waiting for the final confirmation/u)).toBeTruthy();
+    await wait(OUTCOME_READ_DELAYS_MS[0]!);
+    expect(
+      screen.getByRole('heading', { name: 'Thank you, Alex. Your order is placed.' }),
+    ).toBeTruthy();
   });
 
   it('stops reading when the session ended, still without saying "paid"', async () => {
@@ -167,7 +181,7 @@ describe('useConfirmationState', () => {
     );
     const delays = [10, 10, 10];
     const { result, unmount } = renderHook(() => useConfirmationState(ORDER, read, delays));
-    expect(result.current).toBe('confirming');
+    expect(result.current.state).toBe('confirming');
     await wait(10);
     expect(read).toHaveBeenCalledTimes(1);
     unmount();

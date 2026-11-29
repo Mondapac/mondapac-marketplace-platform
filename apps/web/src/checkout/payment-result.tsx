@@ -3,7 +3,7 @@
 import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { readOrderOutcome, type ApiResult, type OrderOutcome } from '../account/customer-api.ts';
 import { SummaryTotals } from '../cart/cart-parts.tsx';
 import { viewCart } from '../cart/cart.ts';
@@ -144,10 +144,12 @@ export function useConfirmationState(
   orderId: string | null,
   read: (orderId: string) => Promise<ApiResult<OrderOutcome>> = readOrderOutcome,
   delays: readonly number[] = OUTCOME_READ_DELAYS_MS,
-): ConfirmationState {
+): { readonly state: ConfirmationState; readonly checkAgain: () => void } {
   const [state, setState] = useState<ConfirmationState>(
     orderId === null ? 'confirmed' : 'confirming',
   );
+  // Check again (after the reads stopped) starts them over.
+  const [round, setRound] = useState(0);
   useEffect(() => {
     if (orderId === null) return;
     let stopped = false;
@@ -175,8 +177,12 @@ export function useConfirmationState(
       stopped = true;
       if (timer !== undefined) clearTimeout(timer);
     };
-  }, [orderId, read, delays]);
-  return state;
+  }, [orderId, read, delays, round]);
+  const checkAgain = useCallback(() => {
+    setState('confirming');
+    setRound((n) => n + 1);
+  }, []);
+  return { state, checkAgain };
 }
 
 export function Confirmation() {
@@ -213,7 +219,7 @@ function PlacedConfirmation({
 }) {
   const t = useTranslations('checkout');
   const locale = useLocale();
-  const state = useConfirmationState(order.orderId);
+  const { state, checkAgain } = useConfirmationState(order.orderId);
   // Cancelled before it was paid (declined after the hold, expired, stock gone): the hold was
   // released, and the cart is the API's again.
   if (state === 'not-paid') return <PaymentNotCompleted />;
@@ -288,7 +294,12 @@ function PlacedConfirmation({
           <span>{order.address}</span>
         </div>
         <div className="dact">
-          <Link className="btn" href="/account">
+          {state === 'slow' ? (
+            <button className="btn" type="button" onClick={checkAgain}>
+              {t('check-again')}
+            </button>
+          ) : null}
+          <Link className={state === 'slow' ? 'btn ghost' : 'btn'} href="/account">
             {t('view-orders')}
           </Link>
           <Link className="btn ghost" href="/">
