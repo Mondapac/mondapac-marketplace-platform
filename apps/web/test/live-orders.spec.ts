@@ -181,6 +181,37 @@ describe.each(['AUD', 'JPY'])('a paid order in %s', (currency) => {
     }
   });
 
+  it('puts the carrier tracking link on its shipped part, https only (tracking link)', () => {
+    const base = orderBody(currency);
+    const SO = '9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d';
+    const shipped = {
+      ...base.sellerOrders[0]!,
+      sellerOrderId: SO.toUpperCase(),
+      fulfilment: 'shipped',
+      deliveredAt: null,
+    };
+    const urlOf = (trackingLinks: unknown, part: object = shipped) =>
+      accountOrderOf({ ...base, sellerOrders: [part], trackingLinks }, LABELS)?.parts.map(
+        (p) => p.trackingUrl,
+      );
+    const link = { sellerOrderId: SO, sellerId: SELLER, url: 'https://track.example.com/d/1' };
+    expect(urlOf([link])).toEqual(['https://track.example.com/d/1']);
+    // No links (the orders list), another part's link, or an unsafe or malformed one: none.
+    expect(urlOf(undefined)).toEqual([undefined]);
+    expect(urlOf([{ ...link, sellerOrderId: ORDER }])).toEqual([undefined]);
+    for (const url of [
+      'http://track.example.com/d/1',
+      'javascript:alert(1)',
+      'https://user:pw@track.example.com/',
+      'not a url',
+      42,
+      null,
+    ]) {
+      expect(urlOf([{ ...link, url }])).toEqual([undefined]);
+    }
+    expect(urlOf([null, 'x'])).toEqual([undefined]);
+  });
+
   it('shows a paid order an admin cancelled as cancelled, though its status stays confirmed', () => {
     const base = orderBody(currency);
     const body = {
