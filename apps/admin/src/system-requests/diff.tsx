@@ -2,14 +2,18 @@
 
 import { Banner, Button, Card, DataList } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
-import { useState, type ReactNode } from 'react';
+import { createContext, useContext, useState, type ReactNode } from 'react';
 import { numberFormat } from '../shared/intl.ts';
 import { formatMinor } from '../wallet/money.ts';
+import { useRoleNames } from './role-names.ts';
 
 type Values = Readonly<Record<string, unknown>>;
 
 /** How the panel words one field of one kind; a field the registry lacks is shown by its value. */
-type FieldKind = 'percent-bps' | 'text';
+type FieldKind = 'percent-bps' | 'text' | 'role-ref';
+
+/** A field title the registry words instead of the field's own name (`field.<title>`). */
+type FieldTitle = 'role';
 
 /**
  * The per-kind renderer registry: which fields hold something that needs more than its raw value
@@ -19,7 +23,16 @@ type FieldKind = 'percent-bps' | 'text';
 const REGISTRY: Readonly<
   Record<
     string,
-    Readonly<Record<string, { readonly kind?: FieldKind; readonly empty?: 'market-default' }>>
+    Readonly<
+      Record<
+        string,
+        {
+          readonly kind?: FieldKind;
+          readonly empty?: 'market-default';
+          readonly title?: FieldTitle;
+        }
+      >
+    >
   >
 > = {
   'commission-payouts.commission-rate': {
@@ -27,7 +40,23 @@ const REGISTRY: Readonly<
   },
   'commission-payouts.payout-terms': {},
   'wallet.market-status': {},
+  // Role ids, named by the role catalogue (role-names.ts); an id without a name stays the id.
+  'identity.admin-roles': { roleIds: { kind: 'role-ref', title: 'role' } },
+  'identity.admin-invitation': { roleId: { kind: 'role-ref', title: 'role' } },
+  'identity.admin-invitation-sensitive': { roleId: { kind: 'role-ref', title: 'role' } },
 };
+
+/** The names of the ids a `role-ref` field holds (role id -> role name); empty when unknown. */
+const RoleNames = createContext<ReadonlyMap<string, string>>(new Map());
+
+/** A field's title: the registry's wording, else the field's own name made readable. */
+function useFieldTitle(kind: string): (field: string) => string {
+  const t = useTranslations('system-requests.diff');
+  return (field) => {
+    const title = REGISTRY[kind]?.[field]?.title;
+    return title === undefined ? humanKey(field) : t(`field.${title}`);
+  };
+}
 
 /** "maxRefund" -> "Max refund", "list-paging" -> "List paging". */
 export function humanKey(key: string): string {
@@ -83,6 +112,17 @@ function Value({
   const t = useTranslations('system-requests.diff');
   const locale = useLocale();
   const rule = REGISTRY[kind]?.[field];
+  const roleNames = useContext(RoleNames);
+  if (rule?.kind === 'role-ref' && depth === 0) {
+    const name = (id: unknown) =>
+      typeof id === 'string' ? (roleNames.get(id) ?? id) : JSON.stringify(id);
+    if (typeof value === 'string') {
+      return <span className="break-words">{name(value)}</span>;
+    }
+    if (Array.isArray(value) && value.length > 0) {
+      return <span className="break-words">{value.map(name).join(', ')}</span>;
+    }
+  }
   if (value === null || value === undefined) {
     return (
       <span className="text-fg-muted">
@@ -166,6 +206,8 @@ export function ChangeDiff({
 }) {
   const t = useTranslations('system-requests.diff');
   const [showSame, setShowSame] = useState(false);
+  const roleNames = useRoleNames(kind);
+  const title = useFieldTitle(kind);
   if (before === null || after === null) {
     return (
       <Card title={t('title')}>
@@ -182,7 +224,7 @@ export function ChangeDiff({
       className={`flex flex-col gap-1 border-s-4 px-4 py-3 ${isChanged ? 'border-attention-border' : 'border-transparent'}`}
     >
       <p className="text-sm font-medium text-fg">
-        {humanKey(key)}
+        {title(key)}
         {isChanged ? <span className="sr-only"> ({t('changed')})</span> : null}
       </p>
       <div className="grid gap-3 text-sm sm:grid-cols-2">
@@ -203,37 +245,41 @@ export function ChangeDiff({
     </li>
   );
   return (
-    <Card title={history ? t('title-history') : t('title')} flush>
-      <div className="hidden gap-3 border-b border-line-row bg-muted px-4 py-2 text-xs font-medium text-fg-muted sm:grid sm:grid-cols-2">
-        <span>
-          {t('before')} <span className="font-normal">({t('before-help')})</span>
-        </span>
-        <span>
-          {t('after')} <span className="font-normal">({t('after-help')})</span>
-        </span>
-      </div>
-      <ul className="divide-y divide-line-row">
-        {changed.map((key) => row(key, true))}
-        {changed.length === 0 ? (
-          <li className="px-4 py-3 text-sm text-fg-muted">{t('no-changes')}</li>
-        ) : null}
-      </ul>
-      {same.length > 0 ? (
-        <div className="border-t border-line-row px-4 py-2">
-          <Button
-            variant="link"
-            className="max-sm:min-h-11"
-            aria-expanded={showSame}
-            onClick={() => setShowSame((current) => !current)}
-          >
-            {showSame ? t('hide-unchanged') : t('show-unchanged', { count: same.length })}
-          </Button>
-          {showSame ? (
-            <ul className="mt-1 divide-y divide-line-row">{same.map((key) => row(key, false))}</ul>
-          ) : null}
+    <RoleNames.Provider value={roleNames}>
+      <Card title={history ? t('title-history') : t('title')} flush>
+        <div className="hidden gap-3 border-b border-line-row bg-muted px-4 py-2 text-xs font-medium text-fg-muted sm:grid sm:grid-cols-2">
+          <span>
+            {t('before')} <span className="font-normal">({t('before-help')})</span>
+          </span>
+          <span>
+            {t('after')} <span className="font-normal">({t('after-help')})</span>
+          </span>
         </div>
-      ) : null}
-    </Card>
+        <ul className="divide-y divide-line-row">
+          {changed.map((key) => row(key, true))}
+          {changed.length === 0 ? (
+            <li className="px-4 py-3 text-sm text-fg-muted">{t('no-changes')}</li>
+          ) : null}
+        </ul>
+        {same.length > 0 ? (
+          <div className="border-t border-line-row px-4 py-2">
+            <Button
+              variant="link"
+              className="max-sm:min-h-11"
+              aria-expanded={showSame}
+              onClick={() => setShowSame((current) => !current)}
+            >
+              {showSame ? t('hide-unchanged') : t('show-unchanged', { count: same.length })}
+            </Button>
+            {showSame ? (
+              <ul className="mt-1 divide-y divide-line-row">
+                {same.map((key) => row(key, false))}
+              </ul>
+            ) : null}
+          </div>
+        ) : null}
+      </Card>
+    </RoleNames.Provider>
   );
 }
 
@@ -259,6 +305,8 @@ export function RequestedAction({
   readonly history: boolean;
 }) {
   const t = useTranslations('system-requests.requested');
+  const roleNames = useRoleNames(kind);
+  const title = useFieldTitle(kind);
   if (after === null) {
     return (
       <Card title={t('title')}>
@@ -281,14 +329,14 @@ export function RequestedAction({
     ([key]) => key !== 'action' && !(key === 'intoName' && into !== null),
   );
   return (
-    <>
+    <RoleNames.Provider value={roleNames}>
       <Card title={history ? t('title-history') : t('title')}>
         <p className="text-base font-medium text-fg">{name}</p>
         {details.length > 0 ? (
           <DataList
             missing={t('none')}
             rows={details.map(([key, value]) => ({
-              label: humanKey(key),
+              label: title(key),
               value: <Value kind={kind} field={key} value={value} />,
             }))}
           />
@@ -302,13 +350,13 @@ export function RequestedAction({
             <DataList
               missing={t('none')}
               rows={Object.entries(before).map(([key, value]) => ({
-                label: humanKey(key),
+                label: title(key),
                 value: <Value kind={kind} field={key} value={value} />,
               }))}
             />
           )}
         </Card>
       )}
-    </>
+    </RoleNames.Provider>
   );
 }

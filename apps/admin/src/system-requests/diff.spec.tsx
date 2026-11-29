@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import messages from '../../messages/en.json';
-import { RequestedAction } from './diff.tsx';
+import { ChangeDiff, RequestedAction } from './diff.tsx';
 
 type Values = Readonly<Record<string, unknown>>;
 function show(before: Values | null, after: Values | null) {
@@ -51,5 +51,83 @@ describe('RequestedAction', () => {
     show({ name: 'Acme' }, { action: 'merge', intoId: 'b-2', intoName: 'Acme Pty' });
     expect(screen.getByText('Merge into Acme Pty')).toBeTruthy();
     expect(screen.getByText('b-2')).toBeTruthy();
+  });
+});
+
+describe('role names in people requests', () => {
+  const catalogue = {
+    items: [
+      { roleId: 'r-fin', kind: 'system', seedCode: 'finance', name: null },
+      { roleId: 'r-cat', kind: 'default', seedCode: 'catalogue-moderator', name: null },
+      { roleId: 'r-own', kind: 'custom', seedCode: null, name: ' Night shift ' },
+    ],
+    keys: [],
+  };
+  afterEach(() => vi.unstubAllGlobals());
+
+  function answer(body: unknown, status = 200) {
+    const fetcher = vi.fn<(url: string) => Promise<Response>>(() =>
+      Promise.resolve(new Response(JSON.stringify(body), { status })),
+    );
+    vi.stubGlobal('fetch', fetcher);
+    return fetcher;
+  }
+
+  it("names the old and new role of an admin's role change, under a Role title", async () => {
+    const fetcher = answer(catalogue);
+    render(
+      <NextIntlClientProvider locale="en-AU" messages={messages}>
+        <ChangeDiff
+          kind="identity.admin-roles"
+          before={{ roleIds: ['r-fin'] }}
+          after={{ roleIds: ['r-own'] }}
+          history={false}
+        />
+      </NextIntlClientProvider>,
+    );
+    expect(await screen.findByText('Finance')).toBeTruthy();
+    expect(screen.getByText('Night shift')).toBeTruthy();
+    expect(screen.getByText('Role')).toBeTruthy();
+    expect(screen.queryByText('Role ids')).toBeNull();
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(String(fetcher.mock.calls[0]?.[0])).toBe('/api/identity/admin/roles');
+  });
+
+  it('keeps the ids when the viewer may not read the roles', async () => {
+    const fetcher = answer({ code: 'access.denied' }, 403);
+    render(
+      <NextIntlClientProvider locale="en-AU" messages={messages}>
+        <ChangeDiff
+          kind="identity.admin-roles"
+          before={{ roleIds: ['r-fin'] }}
+          after={{ roleIds: ['r-gone'] }}
+          history={false}
+        />
+      </NextIntlClientProvider>,
+    );
+    await waitFor(() => expect(fetcher).toHaveBeenCalled());
+    expect(screen.getByText('r-fin')).toBeTruthy();
+    expect(screen.getByText('r-gone')).toBeTruthy();
+  });
+
+  it('names the role of a sensitive invitation waiting for approval', async () => {
+    answer(catalogue);
+    render(
+      <NextIntlClientProvider locale="en-AU" messages={messages}>
+        <RequestedAction
+          kind="identity.admin-invitation-sensitive"
+          before={{ roleId: 'r-cat', roleVersion: 3 }}
+          after={{ action: 'invite', roleId: 'r-cat' }}
+          history={false}
+        />
+      </NextIntlClientProvider>,
+    );
+    expect(await screen.findAllByText('Catalogue moderator')).toHaveLength(2);
+  });
+
+  it('reads no roles for a request of another kind', () => {
+    const fetcher = answer(catalogue);
+    show({ name: 'Acme' }, { action: 'delete' });
+    expect(fetcher).not.toHaveBeenCalled();
   });
 });
