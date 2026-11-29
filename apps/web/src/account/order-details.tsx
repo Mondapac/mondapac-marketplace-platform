@@ -25,7 +25,11 @@ export function safeTrackingHref(value: string | undefined): string | null {
 }
 
 /** The tracking link is useful while the part is confirmed or on its way, not once it is over. */
-const TRACKABLE: ReadonlySet<OrderPart['status']> = new Set(['paid', 'confirmed', 'out-for-delivery']);
+const TRACKABLE: ReadonlySet<OrderPart['status']> = new Set([
+  'paid',
+  'confirmed',
+  'out-for-delivery',
+]);
 
 const STEPS = ['placed', 'confirmed', 'out-for-delivery', 'delivered'] as const;
 const STEP_OF: Record<Exclude<OrderPart['status'], 'cancelled'>, number> = {
