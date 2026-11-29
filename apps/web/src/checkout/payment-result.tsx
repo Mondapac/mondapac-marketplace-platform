@@ -3,7 +3,8 @@
 import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { readOrderOutcome, type ApiResult, type OrderOutcome } from '../account/customer-api.ts';
 import { SummaryTotals } from '../cart/cart-parts.tsx';
 import { viewCart } from '../cart/cart.ts';
 import { formatMoney } from '../format/money.ts';
@@ -70,6 +71,7 @@ export function SamplePayment({ reference }: { readonly reference: string }) {
               onClick={() => {
                 setPlacedOrder({
                   reference,
+                  orderId: null,
                   view,
                   address: deliveryAddress,
                   discountCode: discount?.code ?? null,
@@ -121,47 +123,136 @@ export function PaymentNotCompleted() {
   );
 }
 
+/**
+ * How long the confirmation page waits before each read of a live order (BUG-044): quickly at
+ * first (Stripe's signed event usually comes within seconds), then less often, about a minute in
+ * all. After the last one the page keeps saying the payment is being confirmed.
+ */
+export const OUTCOME_READ_DELAYS_MS: readonly number[] = [
+  1000, 2000, 3000, 4000, 5000, 5000, 10_000, 10_000, 15_000,
+];
+
+/** What the confirmation page knows of the payment: `slow` once it stopped reading. */
+export type ConfirmationState = 'confirming' | 'slow' | 'confirmed' | 'not-paid';
+
+/**
+ * Reads a live order until its payment is settled (BUG-044). The card holding the money is not
+ * the order being paid: only Stripe's signed event confirms it, so until the API says
+ * `confirmed` the page never says "paid". Without an order id (sample data) it is `confirmed`.
+ */
+export function useConfirmationState(
+  orderId: string | null,
+  read: (orderId: string) => Promise<ApiResult<OrderOutcome>> = readOrderOutcome,
+  delays: readonly number[] = OUTCOME_READ_DELAYS_MS,
+): { readonly state: ConfirmationState; readonly checkAgain: () => void } {
+  const [state, setState] = useState<ConfirmationState>(
+    orderId === null ? 'confirmed' : 'confirming',
+  );
+  // Check again (after the reads stopped) starts them over.
+  const [round, setRound] = useState(0);
+  useEffect(() => {
+    if (orderId === null) return;
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const next = (attempt: number) => {
+      const delay = delays[attempt];
+      if (delay === undefined) {
+        setState('slow');
+        return;
+      }
+      timer = setTimeout(() => {
+        void read(orderId).then((answer) => {
+          if (stopped) return;
+          if (answer.kind === 'ok' && answer.value === 'confirmed') setState('confirmed');
+          else if (answer.kind === 'ok' && answer.value === 'not-paid') setState('not-paid');
+          // Signed out: nothing more can be read; the orders page says the rest.
+          else if (answer.kind === 'signed-out') setState('slow');
+          // Still waiting for the event, or a read that failed: never a "not paid".
+          else next(attempt + 1);
+        });
+      }, delay);
+    };
+    next(0);
+    return () => {
+      stopped = true;
+      if (timer !== undefined) clearTimeout(timer);
+    };
+  }, [orderId, read, delays, round]);
+  const checkAgain = useCallback(() => {
+    setState('confirming');
+    setRound((n) => n + 1);
+  }, []);
+  return { state, checkAgain };
+}
+
 export function Confirmation() {
-  const t = useTranslations('checkout');
-  const locale = useLocale();
   const { placedOrder: order, customer } = useStore();
-  if (!order || !customer)
-    return (
-      <div className="cwrap">
-        <div className="done">
-          <PageTitle className="dtitle">{t('title')}</PageTitle>
-          <p>{t('no-order')}</p>
-          <div className="dact">
-            <Link className="btn" href="/">
-              {t('continue-shopping')}
-            </Link>
-          </div>
+  if (!order || !customer) return <NoOrder />;
+  return <PlacedConfirmation order={order} firstName={customer.firstName} email={customer.email} />;
+}
+
+function NoOrder() {
+  const t = useTranslations('checkout');
+  return (
+    <div className="cwrap">
+      <div className="done">
+        <PageTitle className="dtitle">{t('title')}</PageTitle>
+        <p>{t('no-order')}</p>
+        <div className="dact">
+          <Link className="btn" href="/">
+            {t('continue-shopping')}
+          </Link>
         </div>
       </div>
-    );
+    </div>
+  );
+}
+
+function PlacedConfirmation({
+  order,
+  firstName,
+  email,
+}: {
+  readonly order: NonNullable<ReturnType<typeof useStore>['placedOrder']>;
+  readonly firstName: string;
+  readonly email: string;
+}) {
+  const t = useTranslations('checkout');
+  const locale = useLocale();
+  const { state, checkAgain } = useConfirmationState(order.orderId);
+  // Cancelled before it was paid (declined after the hold, expired, stock gone): the hold was
+  // released, and the cart is the API's again.
+  if (state === 'not-paid') return <PaymentNotCompleted />;
+  const total = formatMoney(order.view.total, locale);
+  const confirmed = state === 'confirmed';
   return (
     <div className="cwrap">
       <CheckoutProgress current="done" signedIn />
       <div className="done">
-        <div className="okc">
+        <div className="okc" role="status">
           <span className="tk">
-            <Icon name="check" />
+            <Icon name={confirmed ? 'check' : 'info'} />
           </span>
-          <PageTitle>{t('thanks', { name: customer.firstName })}</PageTitle>
+          <PageTitle>
+            {confirmed
+              ? t('thanks', { name: firstName })
+              : t('confirming-title', { name: firstName })}
+          </PageTitle>
           <p>
-            {order.discountCode && order.view.discount.amount > 0
-              ? t('placed-discount', {
+            {!confirmed
+              ? t(state === 'slow' ? 'confirming-slow' : 'confirming-body', {
                   reference: order.reference,
-                  total: formatMoney(order.view.total, locale),
-                  discount: formatMoney(order.view.discount, locale),
-                  code: order.discountCode,
-                  email: customer.email,
+                  total,
                 })
-              : t('placed', {
-                  reference: order.reference,
-                  total: formatMoney(order.view.total, locale),
-                  email: customer.email,
-                })}
+              : order.discountCode && order.view.discount.amount > 0
+                ? t('placed-discount', {
+                    reference: order.reference,
+                    total,
+                    discount: formatMoney(order.view.discount, locale),
+                    code: order.discountCode,
+                    email,
+                  })
+                : t('placed', { reference: order.reference, total, email })}
           </p>
         </div>
         <div className="infob">
@@ -172,7 +263,9 @@ export function Confirmation() {
           <article className="dord" key={g.seller.id}>
             <header>
               <h2>{g.seller.name}</h2>
-              <span className="badge">{t('waiting-seller')}</span>
+              <span className="badge">
+                {confirmed ? t('waiting-seller') : t('confirming-badge')}
+              </span>
             </header>
             <small className="legal">
               {t('part', {
@@ -193,7 +286,7 @@ export function Confirmation() {
           </article>
         ))}
         <div className="cs">
-          <h2>{t('paid-summary')}</h2>
+          <h2>{confirmed ? t('paid-summary') : t('order-summary')}</h2>
           <SummaryTotals view={order.view} discountCode={order.discountCode} />
         </div>
         <div className="dord">
@@ -201,7 +294,12 @@ export function Confirmation() {
           <span>{order.address}</span>
         </div>
         <div className="dact">
-          <Link className="btn" href="/account">
+          {state === 'slow' ? (
+            <button className="btn" type="button" onClick={checkAgain}>
+              {t('check-again')}
+            </button>
+          ) : null}
+          <Link className={state === 'slow' ? 'btn ghost' : 'btn'} href="/account">
             {t('view-orders')}
           </Link>
           <Link className="btn ghost" href="/">

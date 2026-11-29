@@ -88,6 +88,9 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'promotions/stores/:id/follow-gift',
     // One of the signed-in buyer's own assistant conversations, with its messages (history).
     'assistant/conversations/:id',
+    // One of the buyer's own orders: the confirmation page reads it until Stripe's signed event
+    // confirms the payment (BUG-044). The API answers 404 for another customer's order.
+    'orders/:id',
   ],
   POST: [
     'customers/me/addresses/:id/default',
@@ -529,12 +532,15 @@ export async function relaySession(
   const assistant = target === 'assistant' || target.startsWith('assistant/');
   const scope: CookieScope = assistant ? 'assistant' : 'session';
   // What is logged: the route, never the conversation id.
+  const orderRead = isOrderStatusRead(request.method, path);
   const logged =
     assistant && path[1] === 'conversations'
       ? ['assistant', 'conversations', ':id', 'messages', ':n', 'feedback']
           .slice(0, path.length)
           .join('/')
-      : target;
+      : orderRead
+        ? 'orders/:id'
+        : target;
   if (!isSessionPathAllowed(request.method, path)) return notFound();
   if (request.headers.has('authorization')) return jsonError(401, 'session.invalid');
   if (request.method === 'GET') {
@@ -664,5 +670,32 @@ export async function relaySession(
     );
   }
   for (const cookie of setCookies) headers.append('set-cookie', cookie);
+  if (orderRead && upstream.status === 200 && answer !== null) {
+    // Only the order's status crosses to the browser (Hassan, PR #1487): never the address,
+    // the lines or the payment details of the full order.
+    headers.set('content-type', 'application/json');
+    return new Response(orderStatusOnly(answer), { status: 200, headers });
+  }
   return new Response(answer, { status: upstream.status, headers });
+}
+
+/** `GET orders/:id`: the confirmation page's read of the buyer's own order (BUG-044). */
+function isOrderStatusRead(method: string, path: readonly string[]): boolean {
+  return method === 'GET' && path.length === 2 && path[0] === 'orders' && UUID.test(path[1] ?? '');
+}
+
+const ORDER_STATUSES: ReadonlySet<unknown> = new Set(['pending-payment', 'confirmed', 'cancelled']);
+
+/** The order's answer cut down to `{ status }`; an answer it cannot read keeps no field. */
+function orderStatusOnly(answer: ArrayBuffer): string {
+  try {
+    const json: unknown = JSON.parse(new TextDecoder().decode(answer));
+    const status =
+      typeof json === 'object' && json !== null && !Array.isArray(json)
+        ? (json as Record<string, unknown>).status
+        : undefined;
+    return JSON.stringify(ORDER_STATUSES.has(status) ? { status } : {});
+  } catch {
+    return '{}';
+  }
 }

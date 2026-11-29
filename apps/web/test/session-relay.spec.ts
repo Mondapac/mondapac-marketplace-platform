@@ -117,6 +117,73 @@ describe('storefront session relay: what may cross', () => {
     expect(isSessionPathAllowed('DELETE', ['cart', 'saved'])).toBe(false);
   });
 
+  it("allows reading one of the buyer's own orders, and nothing else on it (BUG-044)", () => {
+    expect(isSessionPathAllowed('GET', ['orders', LINE])).toBe(true);
+    expect(isSessionPathAllowed('GET', ['orders', LINE.toUpperCase()])).toBe(true);
+    expect(isSessionPathAllowed('GET', ['orders'])).toBe(false);
+    expect(isSessionPathAllowed('GET', ['orders', 'not-a-uuid'])).toBe(false);
+    expect(isSessionPathAllowed('GET', ['orders', LINE, 'document'])).toBe(false);
+    expect(isSessionPathAllowed('POST', ['orders', LINE])).toBe(false);
+    expect(isSessionPathAllowed('PUT', ['orders', LINE])).toBe(false);
+    expect(isSessionPathAllowed('PATCH', ['orders', LINE])).toBe(false);
+    expect(isSessionPathAllowed('DELETE', ['orders', LINE])).toBe(false);
+  });
+
+  it.each(MARKETS)(
+    "passes only the status of the buyer's own order to the browser, and logs no order id ($marketId)",
+    async (market) => {
+      const full = {
+        orderId: LINE,
+        status: 'pending-payment',
+        paymentState: 'authorised',
+        shipTo: { recipientFirstName: 'Sam', line1: '1 Hidden St', phone: '+61400000000' },
+        sellerOrders: [{ lines: [{ productName: 'Brisket' }] }],
+      };
+      const { calls, fetchImpl } = api({
+        [`GET orders/${LINE}`]: () =>
+          new Response(JSON.stringify(full), {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+          }),
+      });
+      const response = await relaySession(
+        CONFIG,
+        browser(market, 'GET', `orders/${LINE}`, { headers: { 'sec-fetch-site': 'same-origin' } }),
+        ['orders', LINE],
+        fetchImpl,
+        silent,
+      );
+      expect(calls).toHaveLength(1);
+      expect(response.status).toBe(200);
+      expect(await response.text()).toBe('{"status":"pending-payment"}');
+
+      // A status it does not know is not passed on either; an error answer stays as it was.
+      const odd = api({
+        [`GET orders/${LINE}`]: () =>
+          new Response(JSON.stringify({ ...full, status: '<b>x</b>' }), { status: 200 }),
+      });
+      const cut = await relaySession(
+        CONFIG,
+        browser(market, 'GET', `orders/${LINE}`, { headers: { 'sec-fetch-site': 'same-origin' } }),
+        ['orders', LINE],
+        odd.fetchImpl,
+        silent,
+      );
+      expect(await cut.text()).toBe('{}');
+      const logged: unknown[] = [];
+      const missing = await relaySession(
+        CONFIG,
+        browser(market, 'GET', `orders/${LINE}`, { headers: { 'sec-fetch-site': 'same-origin' } }),
+        ['orders', LINE],
+        api({}).fetchImpl,
+        (entry) => logged.push(entry),
+      );
+      expect(missing.status).toBe(404);
+      expect(JSON.stringify(logged)).not.toContain(LINE);
+      expect(JSON.stringify(logged)).toContain('orders/:id');
+    },
+  );
+
   it('allows Create account, "send it again" and the password rule, each with its own method', () => {
     expect(isSessionPathAllowed('POST', ['identity', 'customer', 'sign-up'])).toBe(true);
     expect(isSessionPathAllowed('POST', ['identity', 'customer', 'verification-email'])).toBe(true);

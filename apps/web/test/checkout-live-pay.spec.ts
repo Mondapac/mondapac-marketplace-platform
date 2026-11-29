@@ -96,6 +96,8 @@ describe('live Pay: what goes to the API', () => {
     expect(await payLive(request(), {}, d)).toEqual({
       kind: 'paid',
       reference: ORDER.slice(0, 8).toUpperCase(),
+      // The order is read again on the confirmation page until Stripe confirms it (BUG-044).
+      orderId: ORDER,
     });
     expect(d.payByCard).toHaveBeenCalledWith(expect.anything(), 'ctoken_abc123', nzd(5490));
     expect(d.startHostedCheckout).not.toHaveBeenCalled();
@@ -128,7 +130,12 @@ describe('live Pay: the bank check and the refusals', () => {
       clientSecret: 'pi_secret',
     });
     const passed = deps({ payByCard: () => Promise.resolve(started) });
-    expect((await payLive(request(), {}, passed)).kind).toBe('paid');
+    // After the bank check too, the order id goes on, to be read until Stripe confirms it.
+    expect(await payLive(request(), {}, passed)).toEqual({
+      kind: 'paid',
+      reference: ORDER.slice(0, 8).toUpperCase(),
+      orderId: ORDER,
+    });
     expect(passed.handleNextAction).toHaveBeenCalledWith('pi_secret');
 
     const refused = deps({
