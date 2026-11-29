@@ -47,6 +47,39 @@ or a bootstrap error about objects "not owned by mondapac_migrator" means the vo
 the roles: run the four commands above. The API exiting with "The database role was refused
 by the start-up self-check" means `DATABASE_URL` names a role other than the application login.
 
+### Operator commands: the first admin
+
+The operator commands run from the built API (`pnpm --filter @mondapac/api build`) in the
+repository root. They read `.env` themselves, like the API, and leave `MIGRATION_DATABASE_URL`
+out, so run them with plain `node`. **Do not add `node --env-file=.env`**: that hands the
+migration role's URL to the application, which refuses to start with
+`MIGRATION_DATABASE_URL: must not be set for the application` (docs/design/data/platform.md
+10.7). If the variable is set in your shell, unset it first (`set MIGRATION_DATABASE_URL=` in
+cmd.exe, `Remove-Item Env:MIGRATION_DATABASE_URL` in PowerShell, `unset MIGRATION_DATABASE_URL`
+in bash).
+
+Bash or Git Bash:
+
+```bash
+APP_ROLE=api node apps/api/dist/identity-admin.js first-admin --market AU --email you@example.com
+```
+
+Add `MARKET_CONFIG_DIR` and `SERVICE_AREA_CONFIG_DIR` (commented out in `.env.example`) when
+the Market and ServiceArea files are not the default ones, as in the cmd.exe example.
+
+cmd.exe, with the local Market and ServiceArea files that `scripts/dev-local.bat` uses:
+
+```bat
+set MARKET_CONFIG_DIR=%CD%\.local\markets
+set SERVICE_AREA_CONFIG_DIR=%CD%\.local\service-areas
+set APP_ROLE=api
+node apps\api\dist\identity-admin.js first-admin --market AU --email you@example.com
+```
+
+The answer is one JSON line: `invitation.issued`, then the invitation mail in Mailpit. The same
+form runs `second-admin` and `reset-admin-second-factor` (identity design 7.4). Exit 0 done,
+2 declined (for example `first-admin.exists`), 1 refused.
+
 ### Buyer site and panels locally: the signed client address (ADR-0037)
 
 The buyer site (`pnpm dev:web`, http://storefront.localhost:3003) and the panels read the API
