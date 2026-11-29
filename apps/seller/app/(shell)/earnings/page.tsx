@@ -22,8 +22,8 @@ export default async function EarningsPage() {
   if (page.kind === 'no-access') {
     return (
       <SellerShell session={page.session} activeId="s_earnings" title={title}>
-        <PageHeader title={t('catalog.no-access.title')} className="mb-2" />
-        <p className="text-fg-muted">{t('catalog.no-access.body')}</p>
+        <PageHeader title={t('earnings.no-access.title')} className="mb-2" />
+        <p className="text-fg-muted">{t('earnings.no-access.body')}</p>
       </SellerShell>
     );
   }

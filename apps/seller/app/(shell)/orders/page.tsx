@@ -36,8 +36,8 @@ export default async function OrdersPage({
   if (page.kind === 'no-access') {
     return (
       <SellerShell session={page.session} activeId="s_orders" title={title}>
-        <PageHeader title={t('catalog.no-access.title')} className="mb-2" />
-        <p className="text-fg-muted">{t('catalog.no-access.body')}</p>
+        <PageHeader title={t('orders.no-access.title')} className="mb-2" />
+        <p className="text-fg-muted">{t('orders.no-access.body')}</p>
       </SellerShell>
     );
   }

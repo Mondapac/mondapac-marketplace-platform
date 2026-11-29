@@ -25,8 +25,8 @@ export default async function CustomerPage({
   if (gate.kind === 'no-access') {
     return (
       <SellerShell session={gate.session} activeId="s_customers" title={title}>
-        <PageHeader title={t('catalog.no-access.title')} className="mb-2" />
-        <p className="text-fg-muted">{t('catalog.no-access.body')}</p>
+        <PageHeader title={t('customers.no-access.title')} className="mb-2" />
+        <p className="text-fg-muted">{t('customers.no-access.body')}</p>
       </SellerShell>
     );
   }

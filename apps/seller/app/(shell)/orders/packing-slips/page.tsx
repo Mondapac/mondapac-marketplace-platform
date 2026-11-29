@@ -29,8 +29,8 @@ export default async function PackingSlipsPage({
       <EmptyState
         size="page"
         icon={kind === 'no-access' ? 'lock' : 'clipboard'}
-        title={t(kind === 'no-access' ? 'catalog.no-access.title' : 'orders.slip.many-none')}
-        body={t(kind === 'no-access' ? 'catalog.no-access.body' : 'orders.slip.many-none-help')}
+        title={t(kind === 'no-access' ? 'orders.no-access.title' : 'orders.slip.many-none')}
+        body={t(kind === 'no-access' ? 'orders.no-access.body' : 'orders.slip.many-none-help')}
         action={<BackLink href="/orders" label={t('orders.back')} />}
       />
     </div>

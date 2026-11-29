@@ -39,9 +39,9 @@ export default async function PackingSlipPage({
           size="page"
           icon={page.kind === 'no-access' ? 'lock' : 'clipboard'}
           title={t(
-            page.kind === 'no-access' ? 'catalog.no-access.title' : 'orders.not-found.title',
+            page.kind === 'no-access' ? 'orders.no-access.title' : 'orders.not-found.title',
           )}
-          body={t(page.kind === 'no-access' ? 'catalog.no-access.body' : 'orders.not-found.body')}
+          body={t(page.kind === 'no-access' ? 'orders.no-access.body' : 'orders.not-found.body')}
           action={<BackLink href="/orders" label={t('orders.back')} />}
         />
       </div>
