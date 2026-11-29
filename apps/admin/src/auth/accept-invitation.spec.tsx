@@ -62,6 +62,8 @@ describe('admin accept invitation', () => {
     expect(await screen.findByText('ABCD EFGH IJKL MNOP')).toBeTruthy();
     expect(call).toHaveBeenCalledWith('POST', 'identity/admin/invitation/enrolment', {
       token: 'the-token',
+      displayName: 'Jo Admin',
+      password: 'a long password!',
     });
     expect(window.location.hash).toBe('');
   });
@@ -86,6 +88,46 @@ describe('admin accept invitation', () => {
     expect(await screen.findByText('Enter your name.')).toBeTruthy();
     expect(screen.getByText('Enter your password.')).toBeTruthy();
     expect(call).not.toHaveBeenCalled();
+  });
+
+  it('refuses a short password on step 1 at once, without a request (BUG-003)', async () => {
+    mount();
+    fireEvent.change(await screen.findByLabelText('Your name'), { target: { value: 'Jo Admin' } });
+    fireEvent.change(screen.getByLabelText('New password'), { target: { value: 'short' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(await screen.findByText('Use 12 to 128 characters.')).toBeTruthy();
+    expect(screen.queryByLabelText('6-digit code')).toBeNull();
+    expect(call).not.toHaveBeenCalled();
+  });
+
+  it('counts the length as the API does: code points, not UTF-16 units', async () => {
+    call.mockResolvedValueOnce(enrolment);
+    mount();
+    fireEvent.change(await screen.findByLabelText('Your name'), { target: { value: 'Jo Admin' } });
+    // Twelve emoji: twelve code points, twenty-four UTF-16 units.
+    fireEvent.change(screen.getByLabelText('New password'), { target: { value: '🔒'.repeat(12) } });
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(await screen.findByText('ABCD EFGH IJKL MNOP')).toBeTruthy();
+  });
+
+  it("shows the API's password rule on step 1, before any key (BUG-003)", async () => {
+    call.mockResolvedValueOnce(fail('password.rejected', { rule: 'contains-identity' }));
+    mount();
+    await fillDetails();
+    expect(await screen.findByText("Don't use your email or name in your password.")).toBeTruthy();
+    expect(screen.queryByLabelText('6-digit code')).toBeNull();
+    expect(screen.queryByText('ABCD EFGH IJKL MNOP')).toBeNull();
+  });
+
+  it("shows the API's name refusal on step 1", async () => {
+    call.mockResolvedValueOnce(
+      fail('validation.failed', { fields: [{ path: 'displayName', code: 'url-like' }] }),
+    );
+    mount();
+    await fillDetails();
+    expect(await screen.findByLabelText('Your name')).toBeTruthy();
+    expect(screen.queryByLabelText('6-digit code')).toBeNull();
+    expect(await screen.findByText(messages.identity.error.validation.name.invalid)).toBeTruthy();
   });
 
   it('accepts with the secret parts and the code, then shows the codes behind a checkbox', async () => {

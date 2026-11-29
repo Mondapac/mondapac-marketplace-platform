@@ -3,8 +3,15 @@ import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Clock, Result, Temporal } from '@mondapac/shared-kernel';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
+import { parseDisplayName } from '../../domain/display-name';
 import { encodeBase32, otpauthUri } from '../../domain/otpauth';
+import {
+  checkNewPassword,
+  MAX_PASSWORD_BYTES,
+  type PasswordRejected,
+} from '../../domain/password-policy';
 import { reservationVerdict } from '../../domain/throttle';
+import type { CommonPasswordList } from '../ports/common-password-list';
 import type { IdentityMarketPolicy } from '../ports/identity-market-policy';
 import type { InvitationRepository } from '../ports/invitation.repository';
 import type { EnrolmentSecretTags, OpaqueTokens } from '../ports/second-factor-tokens';
@@ -16,10 +23,18 @@ import {
   ENROLMENT_SECRET_MINUTES,
 } from '../second-factor/invitation-lookup';
 import type { SignInClient } from '../sign-in/sign-in-flow';
+import type { FieldProblem } from './register-customer.use-case';
 
 export interface StartAdminInvitationAcceptanceInput {
   /** The token from the fragment of the invitation's link. */
   readonly token: string;
+  /**
+   * The name and password of step 1 (BUG-003): checked here with the same rules as the
+   * acceptance, so a refused password is answered before the secret is shown, not after the
+   * first code. Not stored; the acceptance presents them again and checks them again.
+   */
+  readonly displayName: string;
+  readonly password: string;
   readonly client: SignInClient;
 }
 
@@ -37,7 +52,9 @@ export interface StartAdminInvitationAcceptanceOutput {
 }
 
 export type StartAdminInvitationAcceptanceFailure =
+  | { readonly code: 'validation.failed'; readonly fields: readonly FieldProblem[] }
   | { readonly code: 'invitation.rejected' }
+  | PasswordRejected
   | { readonly code: 'request.throttled'; readonly retryAfterSeconds: number }
   | { readonly code: 'access.unavailable' };
 
@@ -49,6 +66,7 @@ export interface StartAdminInvitationAcceptanceDependencies {
   readonly invitationTokens: OpaqueTokens;
   readonly secrets: SecondFactorSecrets;
   readonly enrolmentTags: EnrolmentSecretTags;
+  readonly commonPasswords: CommonPasswordList;
   readonly policy: IdentityMarketPolicy;
   readonly clock: Clock;
 }
@@ -61,7 +79,9 @@ const REJECTED = Object.freeze({ code: 'invitation.rejected' as const });
  * request on `sign-in.origin` (HF3: token guesses are bounded per origin) and reads the
  * invitation by the hash of its token; anything but a dispatched, pending, unexpired `admin`
  * invitation with no inviter answers `invitation.rejected` and stays counted; a usable one gives
- * the count back. Then, outside any unit, a new 160-bit secret and its tag (HMAC under a key
+ * the count back. Then, outside any unit, the password's rules against the invited address and
+ * the name (HF13, the same {@link checkNewPassword} as the acceptance; BUG-003): a refusal is
+ * `password.rejected` with its rule and no secret. Then a new 160-bit secret and its tag (HMAC under a key
  * derived from the stack secret, bound to the Market, the invitation, the secret and an expiry
  * {@link ENROLMENT_SECRET_MINUTES} minutes ahead) are returned. Nothing is stored; leaving here
  * creates nothing. The secret and the token are never logged.
@@ -91,6 +111,17 @@ export class StartAdminInvitationAcceptance extends UseCase<
   ): Promise<Result<StartAdminInvitationAcceptanceOutput, StartAdminInvitationAcceptanceFailure>> {
     const { market } = context;
     const { unitOfWork, throttles, keys, policy } = this.deps;
+    // Shapes first: nothing is counted for a malformed request.
+    const fields: FieldProblem[] = [];
+    const displayName = parseDisplayName(input.displayName);
+    if (!displayName.ok) fields.push({ path: 'displayName', code: displayName.error.rule });
+    if (
+      typeof input.password !== 'string' ||
+      Buffer.byteLength(input.password, 'utf8') > MAX_PASSWORD_BYTES
+    ) {
+      fields.push({ path: 'password', code: 'length' });
+    }
+    if (!displayName.ok || fields.length > 0) return err({ code: 'validation.failed', fields });
     const tokenHash = this.deps.invitationTokens.hashOf(input.token);
     const counter: ThrottleCounter = {
       kind: 'sign-in.origin',
@@ -101,6 +132,7 @@ export class StartAdminInvitationAcceptance extends UseCase<
     type Found = {
       readonly invitationId: string | null;
       readonly email: string | null;
+      readonly normalizedEmail: string | null;
       readonly throttled: number | null;
     };
     let found: Found;
@@ -113,20 +145,26 @@ export class StartAdminInvitationAcceptance extends UseCase<
           now,
         );
         if (!verdict.allowed) {
-          return ok({ invitationId: null, email: null, throttled: verdict.retryAfterSeconds });
+          return ok({
+            invitationId: null,
+            email: null,
+            normalizedEmail: null,
+            throttled: verdict.retryAfterSeconds,
+          });
         }
         const invitation =
           tokenHash === null
             ? null
             : await this.deps.invitations.findByTokenHash(market, tokenHash);
         if (!acceptableAdminInvitation(invitation, now)) {
-          return ok({ invitationId: null, email: null, throttled: null });
+          return ok({ invitationId: null, email: null, normalizedEmail: null, throttled: null });
         }
         // A usable token is not a guess.
         await throttles.release(market, [reservation!]);
         return ok({
           invitationId: invitation.state.id,
           email: invitation.state.email!.typed,
+          normalizedEmail: invitation.state.email!.normalized,
           throttled: null,
         });
       });
@@ -139,9 +177,21 @@ export class StartAdminInvitationAcceptance extends UseCase<
     if (found.throttled !== null) {
       return err({ code: 'request.throttled', retryAfterSeconds: found.throttled });
     }
-    if (found.invitationId === null || found.email === null) {
+    if (found.invitationId === null || found.email === null || found.normalizedEmail === null) {
       this.log('identity.invitation-acceptance.rejected', context, {});
       return err(REJECTED);
+    }
+    const checked = checkNewPassword(
+      input.password,
+      policy.passwordRules(market),
+      { email: found.normalizedEmail, displayName: displayName.value },
+      (comparable) => this.deps.commonPasswords.isCommon(comparable),
+    );
+    if (!checked.ok) {
+      this.log('identity.invitation-acceptance.password-rejected', context, {
+        rule: checked.error.rule,
+      });
+      return err(checked.error);
     }
     const invitationId = found.invitationId as Parameters<EnrolmentSecretTags['tag']>[1];
     const expiresAt = this.deps.clock.now().add({ minutes: ENROLMENT_SECRET_MINUTES });

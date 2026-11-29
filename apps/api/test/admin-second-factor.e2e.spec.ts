@@ -187,7 +187,7 @@ describe('admin second factor and invitations over HTTP (integration, slice 7b)'
     const token = await invited(code);
     const ready = await app
       .get(StartAdminInvitationAcceptance)
-      .execute(anonymousOf(code), { token, client: CLIENT });
+      .execute(anonymousOf(code), { token, displayName: NAME, password: PASSWORD, client: CLIENT });
     if (!ready.ok) throw new Error(`enrolment refused: ${ready.error.code}`);
     const accepted = await app.get(AcceptAdminInvitation).execute(anonymousOf(code), {
       token,
@@ -251,7 +251,11 @@ describe('admin second factor and invitations over HTTP (integration, slice 7b)'
     await boot();
     const token = await invited('AU');
 
-    const ready = await post('invitation/enrolment', 'AU', { token });
+    const ready = await post('invitation/enrolment', 'AU', {
+      token,
+      displayName: NAME,
+      password: PASSWORD,
+    });
     const body = ready.body as { secret: string; tag: string; expiresAt: string };
     const appCode = codeFor(body.secret);
     const accepted = await post('invitation/accept', 'AU', {
@@ -296,7 +300,11 @@ describe('admin second factor and invitations over HTTP (integration, slice 7b)'
       const token = await invited(code);
       expect(fakes.mails.at(-1)!.text).toContain(`${fixture.pages['accept-invitation']}#${token}`);
 
-      const ready = await post('invitation/enrolment', code, { token });
+      const ready = await post('invitation/enrolment', code, {
+        token,
+        displayName: NAME,
+        password: PASSWORD,
+      });
       expect(ready.status).toBe(200);
       expect(ready.headers['cache-control']).toBe('no-store');
       const enrol = ready.body as {
@@ -725,12 +733,67 @@ describe('admin second factor and invitations over HTTP (integration, slice 7b)'
       ).resolves.toEqual({ ok: false, error: { code: 'first-admin.exists' } });
     });
 
+    it('refuses a short password at step 1, before any secret is shown (BUG-003)', async () => {
+      await boot();
+      const token = await invited(code);
+
+      const short = await post('invitation/enrolment', code, {
+        token,
+        displayName: NAME,
+        password: 'too short',
+      });
+      expect(short.status).toBe(400);
+      expect(short.body).toMatchObject({ code: 'password.rejected', details: { rule: 'length' } });
+      expect(JSON.stringify(short.body)).not.toMatch(/otpauth|secret|tag/);
+
+      // The same rule as the acceptance: the name is not a password either.
+      const longName = 'Maryam Haddad Al-Amin';
+      await expect(
+        app.get(StartAdminInvitationAcceptance).execute(anonymousOf(code), {
+          token,
+          displayName: longName,
+          password: longName.toUpperCase(),
+          client: CLIENT,
+        }),
+      ).resolves.toEqual({
+        ok: false,
+        error: { code: 'password.rejected', rule: 'contains-identity' },
+      });
+
+      // A field missing is a malformed request.
+      const missing = await post('invitation/enrolment', code, { token });
+      expect(missing.status).toBe(400);
+      expect(missing.body).toMatchObject({ code: 'validation.failed' });
+
+      // An unusable token answers as before, whatever the password: no rule is revealed.
+      const guessed = await post('invitation/enrolment', code, {
+        token: `${token.slice(0, -1)}${token.endsWith('A') ? 'B' : 'A'}`,
+        displayName: NAME,
+        password: 'too short',
+      });
+      expect(guessed.body).toMatchObject({ code: 'invitation.rejected' });
+
+      // Nothing was stored, and the invitation still accepts a good password.
+      expect(fakes.accounts.size).toBe(0);
+      const ready = await post('invitation/enrolment', code, {
+        token,
+        displayName: NAME,
+        password: PASSWORD,
+      });
+      expect(ready.status).toBe(200);
+    });
+
     it('refuses an acceptance after the enrolment secret expired (15 minutes)', async () => {
       await boot();
       const token = await invited(code);
       const ready = await app
         .get(StartAdminInvitationAcceptance)
-        .execute(anonymousOf(code), { token, client: CLIENT });
+        .execute(anonymousOf(code), {
+          token,
+          displayName: NAME,
+          password: PASSWORD,
+          client: CLIENT,
+        });
       if (!ready.ok) throw new Error(ready.error.code);
       clock.advance(Temporal.Duration.from({ minutes: 16 }));
 
@@ -754,11 +817,21 @@ describe('admin second factor and invitations over HTTP (integration, slice 7b)'
       const token = await invited(code);
       const ready = await app
         .get(StartAdminInvitationAcceptance)
-        .execute(anonymousOf(code), { token, client: CLIENT });
+        .execute(anonymousOf(code), {
+          token,
+          displayName: NAME,
+          password: PASSWORD,
+          client: CLIENT,
+        });
       if (!ready.ok) throw new Error(ready.error.code);
       const other = await app
         .get(StartAdminInvitationAcceptance)
-        .execute(anonymousOf(code), { token, client: CLIENT });
+        .execute(anonymousOf(code), {
+          token,
+          displayName: NAME,
+          password: PASSWORD,
+          client: CLIENT,
+        });
       if (!other.ok) throw new Error(other.error.code);
 
       await expect(
@@ -853,7 +926,12 @@ describe('admin second factor and invitations over HTTP (integration, slice 7b)'
     async function acceptAt(token: string, shift: (expiresAt: string) => string) {
       const ready = await app
         .get(StartAdminInvitationAcceptance)
-        .execute(anonymousOf(code), { token, client: CLIENT });
+        .execute(anonymousOf(code), {
+          token,
+          displayName: NAME,
+          password: PASSWORD,
+          client: CLIENT,
+        });
       if (!ready.ok) throw new Error(ready.error.code);
       const value = ready.value;
       return {
@@ -976,7 +1054,12 @@ describe('admin second factor and invitations over HTTP (integration, slice 7b)'
       await expect(
         app
           .get(StartAdminInvitationAcceptance)
-          .execute(anonymousOf(other), { token, client: CLIENT }),
+          .execute(anonymousOf(other), {
+            token,
+            displayName: NAME,
+            password: PASSWORD,
+            client: CLIENT,
+          }),
       ).resolves.toEqual({ ok: false, error: { code: 'invitation.rejected' } });
     });
 
@@ -1027,7 +1110,12 @@ describe('admin second factor and invitations over HTTP (integration, slice 7b)'
       await expect(
         app
           .get(StartAdminInvitationAcceptance)
-          .execute(anonymousOf(code), { token, client: CLIENT }),
+          .execute(anonymousOf(code), {
+            token,
+            displayName: NAME,
+            password: PASSWORD,
+            client: CLIENT,
+          }),
       ).resolves.toEqual({ ok: false, error: { code: 'invitation.rejected' } });
       expect(fakes.accounts.size).toBe(0);
 

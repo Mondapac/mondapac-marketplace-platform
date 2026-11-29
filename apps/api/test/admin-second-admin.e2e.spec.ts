@@ -66,7 +66,7 @@ describe.each(TEST_MARKETS)('the second-admin routine in market %s', (code) => {
   async function accept(token: string, displayName: string) {
     const ready = await app
       .get(StartAdminInvitationAcceptance)
-      .execute(anonymous(), { token, client: CLIENT });
+      .execute(anonymous(), { token, displayName, password: PASSWORD, client: CLIENT });
     if (!ready.ok) throw new Error(`enrolment refused: ${ready.error.code}`);
     return app.get(AcceptAdminInvitation).execute(anonymous(), {
       token,

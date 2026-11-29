@@ -60,8 +60,8 @@ const ANONYMOUS_REFUSALS =
  *   secret and a challenge token. `POST second-factor/enrolment/confirm`: the challenge token and
  *   the first code; the factor is active and the recovery codes are shown once. Every session of
  *   the account has ended; the admin then signs in.
- * - `POST invitation/enrolment`: the invitation token; a new secret with its tag and expiry,
- *   nothing stored. `POST invitation/accept`: the token, the name, the password, the secret's
+ * - `POST invitation/enrolment`: the invitation token, the name and the password (checked with
+ *   the acceptance's rules, BUG-003); a new secret with its tag and expiry, nothing stored. `POST invitation/accept`: the token, the name, the password, the secret's
  *   three parts and the first code; the account and its factor exist, the codes are shown once.
  *
  * Behind the admin session cookie and its CSRF token (`own-resources`):
@@ -344,14 +344,16 @@ export class AdminSecondFactorController {
   @ApiOperation({
     summary: "Start accepting an admin invitation: the authenticator app's secret",
     description:
-      "The invitation's token. Answers a new secret with a tag and an expiry 15 minutes ahead; " +
-      'nothing is stored until the acceptance.',
+      "The invitation's token, the person's name and the chosen password. The password is " +
+      'checked with the rules of the acceptance first (password.rejected with details.rule). ' +
+      'Answers a new secret with a tag and an expiry 15 minutes ahead; nothing is stored ' +
+      'until the acceptance.',
   })
   @ApiBody({ type: AdminInvitationTokenRequest })
   @ApiOkResponse({ type: AdminInvitationEnrolmentReady })
   @ApiBadRequestResponse({
     type: ApiErrorBody,
-    description: 'validation.failed or invitation.rejected',
+    description: 'validation.failed, invitation.rejected or password.rejected (details.rule)',
   })
   @ApiForbiddenResponse({ type: ApiErrorBody, description: 'request.csrf (a refused origin)' })
   @ApiUnsupportedMediaTypeResponse({ type: ApiErrorBody, description: 'Not application/json' })
@@ -363,7 +365,7 @@ export class AdminSecondFactorController {
     @Res({ passthrough: true }) response: Response,
     @Body() body: unknown,
   ): Promise<AdminInvitationEnrolmentReady> {
-    const input = adminBody(request, body, ['token'] as const);
+    const input = adminBody(request, body, ['token', 'displayName', 'password'] as const);
     const client = adminClient(request);
     if (input instanceof HttpException || client instanceof HttpException) {
       return this.refuse(
