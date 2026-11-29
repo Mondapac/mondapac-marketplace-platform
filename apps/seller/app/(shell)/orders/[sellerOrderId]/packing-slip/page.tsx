@@ -38,9 +38,7 @@ export default async function PackingSlipPage({
         <EmptyState
           size="page"
           icon={page.kind === 'no-access' ? 'lock' : 'clipboard'}
-          title={t(
-            page.kind === 'no-access' ? 'orders.no-access.title' : 'orders.not-found.title',
-          )}
+          title={t(page.kind === 'no-access' ? 'orders.no-access.title' : 'orders.not-found.title')}
           body={t(page.kind === 'no-access' ? 'orders.no-access.body' : 'orders.not-found.body')}
           action={<BackLink href="/orders" label={t('orders.back')} />}
         />
