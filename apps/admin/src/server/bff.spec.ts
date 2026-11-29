@@ -5413,9 +5413,28 @@ describe('relay of the security alert super list', () => {
     expect(none.url).toContain('columns=');
   });
 
-  it('keeps the single-alert route apart from the list and the export', async () => {
-    const one = await get(`security/admin/alerts/${ID}`);
-    expect(one.response.status).toBe(404);
+  // BUG-004: the summary was missing, so the critical-alert badge on every page got a 404.
+  it('relays the security summary, the on-call view and one alert, and refuses what is not listed', async () => {
+    for (const path of [
+      'security/admin/summary',
+      'security/admin/on-call',
+      `security/admin/alerts/${ID}`,
+    ]) {
+      expect([path, (await get(path)).response.status]).toEqual([path, 200]);
+    }
+    for (const path of [
+      'security/admin/alerts/not-an-id',
+      'security/admin/rules',
+      `security/admin/alerts/${ID}/delete`,
+    ]) {
+      expect([path, (await get(path)).response.status]).toEqual([path, 404]);
+    }
+  });
+
+  it('refuses the two alert acts as reads (they are POSTs)', async () => {
+    for (const verb of ['acknowledge', 'resolve']) {
+      expect((await get(`security/admin/alerts/${ID}/${verb}`)).response.status).toBe(404);
+    }
   });
 
   it('relays 200 selected ids whole and refuses a malformed filter instead of widening the file', async () => {
