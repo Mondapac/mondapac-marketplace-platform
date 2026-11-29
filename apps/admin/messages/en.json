@@ -16124,7 +16124,10 @@
       "empty": "Empty",
       "no-changes": "No field changed.",
       "show-unchanged": "{count, plural, one {# unchanged field} other {# unchanged fields}}",
-      "hide-unchanged": "Hide unchanged fields"
+      "hide-unchanged": "Hide unchanged fields",
+      "field": {
+        "role": "Role"
+      }
     },
     "activity": {
       "title": "Activity",
