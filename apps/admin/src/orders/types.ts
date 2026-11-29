@@ -9,6 +9,8 @@ export const VIEW_PERMISSION = 'ordering.order.view';
 export const REFUND_PERMISSION = 'ordering.order.refund';
 /** Write an internal note (reading needs only the view key). */
 export const NOTE_PERMISSION = 'ordering.order.note';
+/** Issue a new pickup code for a ready pickup part (BUG-016). */
+export const PICKUP_REISSUE_PERMISSION = 'ordering.order.pickup-code-reissue';
 
 export const STATUSES = ['pending-payment', 'confirmed', 'cancelled'] as const;
 /** The filter: one status, or every order. */

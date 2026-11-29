@@ -172,6 +172,7 @@ describe('every path the wallet, dispute, review moderation, account deletion, s
         'GET catalog/admin/offer-post-reviews/:id',
         'POST ordering/admin/orders/:id/cancel',
         'POST ordering/admin/orders/:id/notes',
+        'POST ordering/admin/orders/:id/seller-orders/:id/pickup-code/reissue',
         'POST ordering/admin/orders/:id/seller-orders/:id/refunds',
         'GET ordering/admin/orders',
         'GET blog/admin/posts',

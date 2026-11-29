@@ -135,7 +135,19 @@ export const ORDERING_SHIP_TO_RETENTION_MANAGE = definePermission('ordering', {
   protected: true,
 });
 
+/**
+ * Give the buyer of a ready pickup order a new pickup code (BUG-016, test G-41): the old code stops
+ * working and a lock is lifted. Protected, with a fresh two-step code on every use: whoever holds the
+ * order's new code can collect the goods, so no default role lists it (R11). The admin never sees it.
+ */
+export const ORDERING_ORDER_PICKUP_CODE_REISSUE = definePermission('ordering', {
+  key: 'ordering.order.pickup-code-reissue',
+  scope: 'platform',
+  protected: true,
+});
+
 export const ORDERING_PERMISSIONS = declarePermissions('ordering', [
+  ORDERING_ORDER_PICKUP_CODE_REISSUE,
   ORDERING_ORDER_NOTE,
   ORDERING_ORDER_REFUND,
   ORDERING_SAVED_FILTER_SHARE,

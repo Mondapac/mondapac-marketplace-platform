@@ -122,6 +122,8 @@ import {
   ADMIN_ORDER_NOTE_REPOSITORY,
 } from './application/ports/admin-order-notes';
 import { AdminRemoveRefundLimit } from './application/use-cases/admin-remove-refund-limit.use-case';
+import { AdminReissuePickupCode } from './application/use-cases/admin-reissue-pickup-code.use-case';
+import type { PickupReissueDependencies } from './application/pickup-reissue-flow';
 import { AdminSetRefundLimit } from './application/use-cases/admin-set-refund-limit.use-case';
 import { AdminViewRefundLimits } from './application/use-cases/admin-view-refund-limits.use-case';
 import { SettleRefunds } from './application/use-cases/settle-refunds.use-case';
@@ -349,6 +351,42 @@ function refundLimitsProvider<U>(type: RefundLimitsUseCaseClass<U>): FactoryProv
   };
 }
 
+/** The admin's reissue of a pickup code (BUG-016): the ports it reads and writes, and the step-up proof. */
+function pickupReissueProvider(): FactoryProvider<AdminReissuePickupCode> {
+  return {
+    provide: AdminReissuePickupCode,
+    inject: [
+      USE_CASE_GATE,
+      UNIT_OF_WORK,
+      ORDER_REPOSITORY,
+      PICKUP_CODE_REPOSITORY,
+      PICKUP_CODE_VAULT,
+      AUDIT_WRITER,
+      CLOCK,
+      STEP_UP_CONSUMER,
+    ],
+    useFactory: (
+      gate: UseCaseGate,
+      unitOfWork: PickupReissueDependencies['unitOfWork'],
+      orders: PickupReissueDependencies['orders'],
+      pickupCodes: PickupReissueDependencies['pickupCodes'],
+      pickupVault: PickupReissueDependencies['pickupVault'],
+      audit: PickupReissueDependencies['audit'],
+      clock: PickupReissueDependencies['clock'],
+      stepUp: PickupReissueDependencies['stepUp'],
+    ) =>
+      new AdminReissuePickupCode(gate, {
+        unitOfWork,
+        orders,
+        pickupCodes,
+        pickupVault,
+        audit,
+        clock,
+        stepUp,
+      }),
+  };
+}
+
 type SavedViewUseCaseClass<U> = new (gate: UseCaseGate, deps: SavedViewDependencies) => U;
 
 /** The saved-filter and list-column use cases: their own, smaller dependency set. */
@@ -541,6 +579,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     ].map((type) => useCaseProvider(type as UseCaseClass<unknown>)),
     refundLimitsProvider(AdminSetRefundLimit),
     refundLimitsProvider(AdminRemoveRefundLimit),
+    pickupReissueProvider(),
     {
       provide: AdminListShipments,
       inject: [

@@ -11,6 +11,9 @@ import type { StepUpActionDeclaration } from '../../../platform/authz';
  *   seller's own, or removing a seller's own (`PUT /ordering/admin/refund-limits`,
  *   `PUT/DELETE /ordering/admin/refund-limits/sellers/:sellerId`; BUG-006, test G-07: the cap
  *   decides how much money a seller can send back on its own).
+ * - `ordering.pickup-code.reissue`: giving the buyer of a ready pickup order a new pickup code
+ *   (`POST /ordering/admin/orders/:orderId/seller-orders/:sellerOrderId/pickup-code/reissue`;
+ *   BUG-016, test G-41): whoever holds the code can collect the goods.
  */
 export const ORDERING_STEP_UP_ACTIONS: readonly StepUpActionDeclaration[] = [
   {
@@ -25,7 +28,15 @@ export const ORDERING_STEP_UP_ACTIONS: readonly StepUpActionDeclaration[] = [
     locked: true,
     audience: 'admin',
   },
+  {
+    key: 'ordering.pickup-code.reissue',
+    defaultRequired: true,
+    locked: true,
+    audience: 'admin',
+  },
 ];
+
+export const ORDERING_PICKUP_CODE_REISSUE_STEP_UP = 'ordering.pickup-code.reissue';
 
 export const ORDERING_SHIP_TO_RETENTION_STEP_UP = 'ordering.ship-to-retention.change';
 

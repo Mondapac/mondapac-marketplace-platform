@@ -30,6 +30,7 @@ import {
 } from '@nestjs/swagger';
 import type { CallContext } from '@mondapac/shared-kernel';
 import type { Request, Response } from 'express';
+import { RequiresStepUp } from '../../../platform/authz';
 import { Call } from '../../../platform/call-context/call-context.decorator';
 import { CSRF_HEADER } from '../../../platform/call-context/csrf';
 import {
@@ -41,6 +42,7 @@ import { AdminExportOrders } from '../application/use-cases/admin-export-orders.
 import { AdminListOrders } from '../application/use-cases/admin-list-orders.use-case';
 import { AdminAddOrderNote } from '../application/use-cases/admin-add-order-note.use-case';
 import { AdminListOrderNotes } from '../application/use-cases/admin-list-order-notes.use-case';
+import { AdminReissuePickupCode } from '../application/use-cases/admin-reissue-pickup-code.use-case';
 import { AdminRefundOrder } from '../application/use-cases/admin-refund-order.use-case';
 import { AdminViewOrderDocument } from '../application/use-cases/admin-view-order-document.use-case';
 import { AdminViewOrder } from '../application/use-cases/admin-view-order.use-case';
@@ -68,6 +70,7 @@ import {
   refundBody,
 } from './refunds.dto';
 import { AdminOrderPageBody, adminOrderPageBody } from './orders.dto';
+import { PickupReissueBody, pickupReissueBody } from './pickup-reissue.dto';
 
 const ERROR = { type: Object };
 const CSRF = { name: CSRF_HEADER, required: true, description: 'The CSRF token of the session' };
@@ -103,6 +106,7 @@ export class AdminOrdersController {
     private readonly notesOf: AdminListOrderNotes,
     private readonly addNote: AdminAddOrderNote,
     private readonly activityOf: AdminViewOrderActivity,
+    private readonly reissuePickup: AdminReissuePickupCode,
   ) {}
 
   @Get()
@@ -468,6 +472,62 @@ export class AdminOrdersController {
     );
     if (!result.ok) throw refusal(result.error, context, this.#logger);
     return cancelBody(result.value);
+  }
+
+  @Post(':orderId/seller-orders/:sellerOrderId/pickup-code/reissue')
+  @HttpCode(200)
+  @RequiresStepUp('ordering.pickup-code.reissue')
+  @ApiOperation({
+    summary: 'Give the buyer of a ready pickup order a new pickup code (admin)',
+    description:
+      'Needs ordering.order.pickup-code-reissue (protected) and a fresh two-step proof of this ' +
+      'admin (`POST identity/admin/step-up/verify` for ordering.pickup-code.reissue; without it ' +
+      '403 second-factor.required with details.actionKey). Refused in an acting-as session. The ' +
+      'old code stops working and a lock from wrong tries is lifted. The new code is made under ' +
+      "the buyer's key and is never returned, logged or put in an event: the buyer reads it on " +
+      'their own order. Only a pickup part that is ready and not collected has a code to renew. ' +
+      'Audited.',
+  })
+  @ApiHeader(CSRF)
+  @ApiParam({ name: 'orderId', format: 'uuid' })
+  @ApiParam({ name: 'sellerOrderId', format: 'uuid' })
+  @ApiOkResponse({ type: PickupReissueBody })
+  @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })
+  @ApiForbiddenResponse({
+    ...ERROR,
+    description:
+      'access.denied, request.csrf, second-factor.required (details.actionKey) or ' +
+      'second-factor.enrolment-required',
+  })
+  @ApiNotFoundResponse({
+    ...ERROR,
+    description: 'ordering.order-not-found or ordering.seller-order-not-found',
+  })
+  @ApiConflictResponse({
+    ...ERROR,
+    description: 'ordering.fulfilment-conflict (not a ready, uncollected pickup part)',
+  })
+  @ApiServiceUnavailableResponse({ ...ERROR, description: 'access.unavailable' })
+  async reissuePickupCode(
+    @Call() context: CallContext,
+    @Param('orderId') orderId: string,
+    @Param('sellerOrderId') sellerOrderId: string,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Body() body: unknown,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    const invalid = closedBody(request, body, []);
+    if (invalid !== null) throw invalid;
+    const result = await this.reissuePickup.execute(context, { orderId, sellerOrderId });
+    this.log(
+      'ordering.admin-reissue-pickup-code-route',
+      context,
+      result.ok ? 'reissued' : result.error.code,
+    );
+    if (!result.ok) throw refusal(result.error, context, this.#logger);
+    return pickupReissueBody(result.value);
   }
 
   @Get(':orderId/notes')

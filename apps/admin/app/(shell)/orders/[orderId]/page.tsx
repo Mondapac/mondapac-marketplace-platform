@@ -5,6 +5,7 @@ import { OrderDetail } from '../../../../src/orders/order-detail.tsx';
 import { backHrefOf, customerOriginOf } from '../../../../src/orders/order-href.ts';
 import {
   NOTE_PERMISSION,
+  PICKUP_REISSUE_PERMISSION,
   REFUND_PERMISSION,
   VIEW_PERMISSION,
   type AdminNote,
@@ -71,6 +72,7 @@ export default async function OrderPage({
         order={result.body}
         canViewCustomer={keys.includes('identity.customer-account.view')}
         canRefund={keys.includes(REFUND_PERMISSION)}
+        canReissuePickupCode={keys.includes(PICKUP_REISSUE_PERMISSION)}
         canNote={keys.includes(NOTE_PERMISSION)}
         notes={notes.kind === 'ok' ? notes.body.notes : null}
         csrfToken={gate.session.csrfToken}
