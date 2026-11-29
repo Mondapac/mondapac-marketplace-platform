@@ -36,6 +36,7 @@ import {
   SHIP_TO_RETENTION_REPOSITORY,
 } from './application/ports/ship-to-retention.repository';
 import type { ShipToRetentionDependencies } from './application/ship-to-retention-flow';
+import type { RefundLimitsDependencies } from './application/refund-limits-flow';
 import { AdminSetShipToRetention } from './application/use-cases/admin-set-ship-to-retention.use-case';
 import { AdminViewShipToRetention } from './application/use-cases/admin-view-ship-to-retention.use-case';
 import { PurgeSettledShipTo } from './application/use-cases/purge-settled-ship-to.use-case';
@@ -316,6 +317,38 @@ function shipToRetentionProvider<U>(type: ShipToRetentionUseCaseClass<U>): Facto
   };
 }
 
+type RefundLimitsUseCaseClass<U> = new (gate: UseCaseGate, deps: RefundLimitsDependencies) => U;
+
+/**
+ * The refund-limit changes (BUG-006): the ordering ports they read, and the admin step-up proof
+ * they spend in their unit.
+ */
+function refundLimitsProvider<U>(type: RefundLimitsUseCaseClass<U>): FactoryProvider<U> {
+  return {
+    provide: type,
+    inject: [
+      USE_CASE_GATE,
+      UNIT_OF_WORK,
+      REFUND_REPOSITORY,
+      ORDERING_POLICY,
+      AUDIT_WRITER,
+      ID_GENERATOR,
+      CLOCK,
+      STEP_UP_CONSUMER,
+    ],
+    useFactory: (
+      gate: UseCaseGate,
+      unitOfWork: RefundLimitsDependencies['unitOfWork'],
+      refunds: RefundLimitsDependencies['refunds'],
+      policy: RefundLimitsDependencies['policy'],
+      audit: RefundLimitsDependencies['audit'],
+      ids: RefundLimitsDependencies['ids'],
+      clock: RefundLimitsDependencies['clock'],
+      stepUp: RefundLimitsDependencies['stepUp'],
+    ) => new type(gate, { unitOfWork, refunds, policy, audit, ids, clock, stepUp }),
+  };
+}
+
 type SavedViewUseCaseClass<U> = new (gate: UseCaseGate, deps: SavedViewDependencies) => U;
 
 /** The saved-filter and list-column use cases: their own, smaller dependency set. */
@@ -503,11 +536,11 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       AdminViewRefundLimits,
       AdminCustomerRefunds,
       AdminOrderAccountOf,
-      AdminSetRefundLimit,
-      AdminRemoveRefundLimit,
       SettleRefunds,
       SettleStaleRedemptions,
     ].map((type) => useCaseProvider(type as UseCaseClass<unknown>)),
+    refundLimitsProvider(AdminSetRefundLimit),
+    refundLimitsProvider(AdminRemoveRefundLimit),
     {
       provide: AdminListShipments,
       inject: [

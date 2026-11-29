@@ -9746,6 +9746,9 @@
       "ordering": {
         "ship-to-retention": {
           "change": "change order address retention"
+        },
+        "refund-limits": {
+          "change": "change a seller refund limit"
         }
       },
       "customers": {

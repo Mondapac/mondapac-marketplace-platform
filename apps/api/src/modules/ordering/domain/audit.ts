@@ -64,6 +64,9 @@ export const RefundLimitSet = defineAuditAction({
     scope: auditField.enumOf(['market', 'seller'] as const),
     sellerId: auditField.optional(auditField.id()),
     version: auditField.integer(),
+    /** The admin's two-step proof spent on this change (BUG-006). */
+    stepUpSessionId: auditField.id(),
+    stepUpVerifiedAt: auditField.instant(),
   },
 });
 
@@ -73,6 +76,8 @@ export const RefundLimitRemoved = defineAuditAction({
   targetType: REFUND_LIMIT_TARGET,
   actors: ['authenticated'],
   before: { ...limitFields, sellerId: auditField.id() },
+  /** The admin's two-step proof spent on this removal (BUG-006). */
+  after: { stepUpSessionId: auditField.id(), stepUpVerifiedAt: auditField.instant() },
 });
 
 /** The audit target type of an order; the target id is the order id. */

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -9,6 +9,7 @@ import messages from '../../messages/en.json';
 vi.mock('../api/client.ts', () => ({ callApi: vi.fn() }));
 
 import { callApi } from '../api/client.ts';
+import { StepUpProvider } from '../step-up/step-up.tsx';
 import { refundLimitProblemOf } from './errors.ts';
 import { bodyOf, formOf } from './form.ts';
 import { RefundLimitsPanel } from './market-panel.tsx';
@@ -19,7 +20,7 @@ const call = vi.mocked(callApi);
 const SELLER = '0190a000-0000-7000-8000-000000000001';
 const wrap = (node: ReactNode) => (
   <NextIntlClientProvider locale="en-AU" messages={messages}>
-    {node}
+    <StepUpProvider>{node}</StepUpProvider>
     <Toaster labels={{ region: messages.toast.region, close: messages.toast.close }} />
   </NextIntlClientProvider>
 );
@@ -40,6 +41,17 @@ const limits = (patch: Partial<RefundLimits> = {}): RefundLimits => ({
 });
 const ok = <T,>(body: T) => ({ ok: true as const, status: 200, body });
 const fail = (status: number, code: string) => ({ ok: false as const, failure: { status, code } });
+const STEP_UP_ACTION = 'ordering.refund-limits.change';
+/** The API's answer to a change without a fresh two-step code (BUG-006). */
+const codeRequired = () => ({
+  ok: false as const,
+  failure: { status: 403, code: 'second-factor.required', details: { actionKey: STEP_UP_ACTION } },
+});
+const verified = { ok: true as const, status: 200, body: { code: 'step-up-verified' } };
+const typeCode = (code: string) =>
+  fireEvent.paste(screen.getAllByRole('textbox', { name: /Digit \d of 6/ })[0] as HTMLElement, {
+    clipboardData: { getData: () => code },
+  });
 const panel = (initial: RefundLimits, canManage = true) =>
   render(
     wrap(<RefundLimitsPanel initial={initial} canManage={canManage} csrfToken="csrf" zone="UTC" />),
@@ -239,6 +251,76 @@ describe('Market default first save', () => {
       { maxCount: 4, maxAmount: '10000', expectedVersion: 0 },
       'csrf',
     );
+  });
+});
+
+describe('two-step code (BUG-006)', () => {
+  it('asks for a code in place before the default is saved, then saves it once verified', async () => {
+    panel(limits());
+    fireEvent.click(screen.getByRole('button', { name: 'Set default limit' }));
+    fireEvent.change(screen.getByLabelText('Most refunds in 24 hours'), { target: { value: '3' } });
+    fireEvent.change(screen.getByLabelText(/Most refunded in 24 hours \(AUD\)/), {
+      target: { value: '50' },
+    });
+    call
+      .mockResolvedValueOnce(codeRequired())
+      .mockResolvedValueOnce(verified)
+      .mockResolvedValueOnce(
+        ok(limits({ marketDefault: limit({ maxCount: 3, version: 1 }), inForce: 'market' })),
+      );
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Confirm it is you' });
+    expect(dialog.textContent).toContain('change a seller refund limit');
+    expect(screen.queryByText('Version 1')).toBeNull();
+    typeCode('123456');
+    await waitFor(() => expect(screen.getByText('Version 1')).toBeTruthy());
+    const body = { maxCount: 3, maxAmount: '5000', expectedVersion: 0 };
+    expect(call.mock.calls).toEqual([
+      ['PUT', 'ordering/admin/refund-limits', body, 'csrf'],
+      [
+        'POST',
+        'identity/admin/step-up/verify',
+        { actionKey: STEP_UP_ACTION, code: '123456' },
+        'csrf',
+      ],
+      ['PUT', 'ordering/admin/refund-limits', body, 'csrf'],
+    ]);
+  });
+
+  it('saves nothing and shows no error when the admin cancels the code', async () => {
+    panel(limits());
+    fireEvent.click(screen.getByRole('button', { name: 'Set default limit' }));
+    fireEvent.change(screen.getByLabelText('Most refunds in 24 hours'), { target: { value: '3' } });
+    fireEvent.change(screen.getByLabelText(/Most refunded in 24 hours \(AUD\)/), {
+      target: { value: '50' },
+    });
+    call.mockResolvedValueOnce(codeRequired());
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Confirm it is you' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Confirm it is you' })).toBeNull(),
+    );
+    expect(call).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('asks for a code before a seller own limit is removed', async () => {
+    card(limits({ own: limit({ version: 4 }), marketDefault: limit(), inForce: 'own' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Remove own limit' }));
+    call
+      .mockResolvedValueOnce(codeRequired())
+      .mockResolvedValueOnce(verified)
+      .mockResolvedValueOnce(ok(limits({ marketDefault: limit(), inForce: 'market' })));
+    fireEvent.click(screen.getAllByRole('button', { name: 'Remove own limit' }).at(-1)!);
+    await screen.findByRole('dialog', { name: 'Confirm it is you' });
+    typeCode('123456');
+    await waitFor(() =>
+      expect(screen.getByText("The seller's own limit is removed.")).toBeTruthy(),
+    );
+    const path = `ordering/admin/refund-limits/sellers/${SELLER}?expectedVersion=4`;
+    expect(call.mock.calls[0]).toEqual(['DELETE', path, undefined, 'csrf']);
+    expect(call.mock.calls[2]).toEqual(['DELETE', path, undefined, 'csrf']);
   });
 });
 

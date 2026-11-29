@@ -7,6 +7,10 @@ import type { StepUpActionDeclaration } from '../../../platform/authz';
  * - `ordering.ship-to-retention.change`: setting how long the sealed delivery address of a
  *   settled order is kept (`PUT /ordering/admin/ship-to-retention`); switched on, a daily job
  *   deletes addresses for good (owner decision 2026-11-15).
+ * - `ordering.refund-limits.change`: setting the Market's default cap on seller refunds or one
+ *   seller's own, or removing a seller's own (`PUT /ordering/admin/refund-limits`,
+ *   `PUT/DELETE /ordering/admin/refund-limits/sellers/:sellerId`; BUG-006, test G-07: the cap
+ *   decides how much money a seller can send back on its own).
  */
 export const ORDERING_STEP_UP_ACTIONS: readonly StepUpActionDeclaration[] = [
   {
@@ -15,6 +19,14 @@ export const ORDERING_STEP_UP_ACTIONS: readonly StepUpActionDeclaration[] = [
     locked: true,
     audience: 'admin',
   },
+  {
+    key: 'ordering.refund-limits.change',
+    defaultRequired: true,
+    locked: true,
+    audience: 'admin',
+  },
 ];
 
 export const ORDERING_SHIP_TO_RETENTION_STEP_UP = 'ordering.ship-to-retention.change';
+
+export const ORDERING_REFUND_LIMITS_STEP_UP = 'ordering.refund-limits.change';

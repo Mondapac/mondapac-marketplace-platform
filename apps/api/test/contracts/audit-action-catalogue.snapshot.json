@@ -2777,7 +2777,10 @@
       "maxCount": "integer",
       "sellerId": "id"
     },
-    "after": null
+    "after": {
+      "stepUpSessionId": "id",
+      "stepUpVerifiedAt": "instant"
+    }
   },
   {
     "action": "ordering.refund-limit.set",
@@ -2793,6 +2796,8 @@
       "maxCount": "integer",
       "scope": "enumOf(market|seller)",
       "sellerId": "optional(id)",
+      "stepUpSessionId": "id",
+      "stepUpVerifiedAt": "instant",
       "version": "integer"
     }
   },

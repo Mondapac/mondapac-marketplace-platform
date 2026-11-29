@@ -1,5 +1,6 @@
 import { FakeOrderProducts, FakePromotions } from '../support/ordering-promotions-fakes';
 import { testAreas, testOrderingPolicy } from '../support/ordering-policy';
+import { FakeStepUp } from '../support/reviews-fakes';
 import { money, ok, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, PendingEvent } from '@mondapac/shared-kernel';
 import {
@@ -144,6 +145,8 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
   let sql: Client;
   let gateway: FakeGateway;
   let deps: OrderingDependencies;
+  /** The refund-limit changes spend an admin two-step code (BUG-006): always fresh here. */
+  const limitDeps = () => ({ ...deps, stepUp: new FakeStepUp() });
   let commission: FakeCommission;
   let admin: CallContext;
   let system: CallContext;
@@ -1026,7 +1029,7 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
       const read = await viewRefundLimits(deps, admin, { sellerId });
       if (!read.ok) throw new Error(`could not read the caps: ${read.error.code}`);
       const current = sellerId === null ? read.value.marketDefault : read.value.own;
-      const set = await setRefundLimit(deps, admin, {
+      const set = await setRefundLimit(limitDeps(), admin, {
         sellerId,
         maxCount,
         maxAmount,
@@ -1454,21 +1457,28 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
 
         // A stale edit (another admin changed it first) is refused.
         expect(
-          await setRefundLimit(deps, admin, {
+          await setRefundLimit(limitDeps(), admin, {
             sellerId,
             maxCount: 2,
             maxAmount: '100',
             expectedVersion: 0,
           }),
         ).toEqual({ ok: false, error: { code: 'conflict.retry' } });
-        expect(await removeRefundLimit(deps, admin, { sellerId, expectedVersion: 2 })).toEqual({
+        expect(
+          await removeRefundLimit(limitDeps(), admin, { sellerId, expectedVersion: 2 }),
+        ).toEqual({
           ok: false,
           error: { code: 'conflict.retry' },
         });
 
-        const removed = await removeRefundLimit(deps, admin, { sellerId, expectedVersion: 1 });
+        const removed = await removeRefundLimit(limitDeps(), admin, {
+          sellerId,
+          expectedVersion: 1,
+        });
         expect(removed.ok && removed.value).toMatchObject({ inForce: 'market', own: null });
-        expect(await removeRefundLimit(deps, admin, { sellerId, expectedVersion: 1 })).toEqual({
+        expect(
+          await removeRefundLimit(limitDeps(), admin, { sellerId, expectedVersion: 1 }),
+        ).toEqual({
           ok: false,
           error: { code: 'ordering.refund-limit-not-found' },
         });
@@ -1491,7 +1501,7 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
 
       it('refuses a cap out of range and a seller id that is not one, writing nothing', async () => {
         expect(
-          await setRefundLimit(deps, admin, {
+          await setRefundLimit(limitDeps(), admin, {
             sellerId: 'nope',
             maxCount: 0,
             maxAmount: '0',
@@ -1511,7 +1521,7 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
         });
         const seller = sellerOf(ids.next<'Seller'>());
         expect(
-          await setRefundLimit(deps, seller, {
+          await setRefundLimit(limitDeps(), seller, {
             sellerId: null,
             maxCount: 5,
             maxAmount: '100',

@@ -1,14 +1,14 @@
 import type { CallContext } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import { ORDERING_REFUND_LIMITS_MANAGE } from '../../contracts/permissions';
-import type { OrderingDependencies } from '../checkout-flow';
 import {
   setRefundLimit,
+  type RefundLimitsDependencies,
   type RefundLimitsFailure,
   type RefundLimitsView,
 } from '../refund-limits-flow';
 
-/** Sets the Market's default cap on seller refunds or one seller's own (decision 6; Hassan F2; rule `permissions [ordering.refund-limits.manage]`, a protected key). */
+/** Sets the Market's default cap on seller refunds or one seller's own (decision 6; Hassan F2; rule `permissions [ordering.refund-limits.manage]`, a protected key) after a fresh two-step code (`ordering.refund-limits.change`), spent in the same unit. */
 export class AdminSetRefundLimit extends UseCase<
   {
     readonly sellerId: unknown;
@@ -26,7 +26,7 @@ export class AdminSetRefundLimit extends UseCase<
 
   constructor(
     gate: UseCaseGate,
-    private readonly deps: OrderingDependencies,
+    private readonly deps: RefundLimitsDependencies,
   ) {
     super(gate);
   }
