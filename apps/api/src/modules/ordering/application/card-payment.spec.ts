@@ -38,6 +38,7 @@ import { loadMarketConfigs } from '../../../platform/market-config/market-config
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import type { CheckoutLine } from '../../cart';
 import { CARD_PAYMENT_IN_FLIGHT, PAYMENT_ATTEMPTS_PER_WINDOW } from '../domain/card-payment';
+import { SUMMARIES_PER_WINDOW } from './checkout-summary-flow';
 import { testOrderingPolicy } from '../../../../test/support/ordering-policy';
 import type { OrderingDependencies } from './checkout-flow';
 import { CancelPayment } from './use-cases/cancel-payment.use-case';
@@ -380,6 +381,28 @@ describe.each([['AU'], ['ZZ']] as const)('card payment in market %s', (code) => 
 
       expect(summary).toEqual(err({ code: 'ordering.address-not-found' }));
       expect(inventory.calls).toEqual([]);
+    });
+
+    it("counts its asks apart from Pay's, so asking often never throttles Pay or its code", async () => {
+      promotions.codes.add('SPRING10');
+      promotions.lineDiscount = () => ({ sellerShare: 50n, platformShare: 0n });
+      for (let ask = 0; ask < SUMMARIES_PER_WINDOW; ask += 1) {
+        expect((await summarise({ code: 'SPRING10' })).ok).toBe(true);
+      }
+
+      const over = await summarise({ code: 'SPRING10' });
+
+      expect(over).toEqual(err({ code: 'request.throttled', retryAfterSeconds: 120 }));
+      expect([...attempts.counts.keys()].some((key) => key.startsWith('discount-code:'))).toBe(
+        false,
+      );
+      expect((await pay({ code: 'SPRING10' })).ok).toBe(true);
+    });
+
+    it('refuses the ask when its counter cannot be read (fail closed)', async () => {
+      attempts.breaks = true;
+
+      expect(await summarise()).toEqual(err({ code: 'access.unavailable' }));
     });
 
     it('refuses a code that gives nothing, as Pay does', async () => {

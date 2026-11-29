@@ -18,6 +18,12 @@ import { lineKeyOf } from './checkout-pricing';
 // cart does not know about is on screen before the buyer pays, never only in a "total changed"
 // refusal. Nothing of who funds a discount leaves the server.
 
+/**
+ * Summaries a customer may ask per attempt window: a checkout asks one per change of address,
+ * delivery or cart, so this is far above a buyer's use and bounds a code-guessing loop.
+ */
+export const SUMMARIES_PER_WINDOW = 30;
+
 /** One cart line's discount in the summary (zero when none applies). */
 export interface SummaryLine {
   readonly offerId: Id<'Offer'>;
@@ -77,8 +83,22 @@ export async function summariseCheckout(
   accountId: Id<'Account'>,
   input: StartCheckoutInput,
 ): Promise<Result<CheckoutSummary, StartCheckoutFailure>> {
+  // Each ask may ask the couriers again and try a discount code, so a customer has a number per
+  // window, counted apart from Pay's (a page that asks often never throttles Pay). A counter that
+  // cannot be read refuses the ask (fail closed); the page then keeps its own total.
+  try {
+    const counted = await deps.attempts.count(
+      `checkout-summary:${context.market.marketId}:${accountId}`,
+    );
+    if (counted.count > SUMMARIES_PER_WINDOW) {
+      return err({ code: 'request.throttled', retryAfterSeconds: counted.retryAfterSeconds });
+    }
+  } catch {
+    return err({ code: 'access.unavailable' });
+  }
   let priced: PricedCheckout | null = null;
   const step: PaymentStep<never> = {
+    countsCodeAttempts: false,
     precheck(_total, seen) {
       priced = seen;
       return Promise.resolve(PRICED_ONLY);

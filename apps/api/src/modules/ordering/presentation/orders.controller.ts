@@ -254,7 +254,8 @@ export class OrdersController {
       'their quotes, the discounts promotions gives now, the tax) and stops before the stock ' +
       'hold: nothing is reserved, stored or charged. Show these figures on the checkout page and ' +
       'send `total` back as the expectedTotal of Pay (BUG-054: a discount the cart does not ' +
-      'show). A discount code counts towards the code attempts of the account, as in Pay.',
+      'show). Each ask counts on its own counter (30 per ten minutes), apart from the ' +
+      'attempts of Pay, so asking often never throttles Pay.',
   })
   @ApiHeader(CSRF)
   @ApiBody({ type: CheckoutSummaryRequest })

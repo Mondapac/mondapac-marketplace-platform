@@ -383,6 +383,11 @@ export interface PaymentStep<T> {
    * checkout summary (BUG-054) answers {@link PRICED_ONLY}: it keeps the prices and stops here.
    */
   precheck(total: Money, priced: PricedCheckout): Promise<StartCheckoutFailure | PricedOnly | null>;
+  /**
+   * False: the code is not counted towards the account's code attempts here. The checkout summary
+   * has its own, wider counter for every ask (BUG-054), so asking it again never throttles Pay.
+   */
+  readonly countsCodeAttempts?: boolean;
   /** After the order is stored and its stock is held. */
   charge(request: ChargeRequest): Promise<Result<Charged<T>, StartCheckoutFailure>>;
   /** The link could not be stored: stop whatever {@link charge} opened. Best effort. */
@@ -472,7 +477,7 @@ export async function placeOrder<T>(
   // Whether a code applies is an answer about the code, so trying codes is counted per account
   // (applied or not, so the limit itself tells nothing): a few per window, never a guessing
   // oracle. A counter that cannot be read refuses the attempt (fail closed).
-  if (code.code !== null) {
+  if (code.code !== null && step.countsCodeAttempts !== false) {
     try {
       const counted = await deps.attempts.count(
         `discount-code:${context.market.marketId}:${accountId}`,
