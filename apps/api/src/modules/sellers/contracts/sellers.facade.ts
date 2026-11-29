@@ -1,6 +1,6 @@
 import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel';
 import type { AccessDenied } from '../../../platform/authz';
-import type { SellerSummary } from '../domain/seller-summary';
+import type { AdminSellerName, SellerSummary } from '../domain/seller-summary';
 import type { PublishedStore, PublishedStoreCard } from '../domain/published-store';
 
 /** One answer per distinct requested seller (sellers design 7.2). */
@@ -114,6 +114,21 @@ export interface SellersFacade {
     sellerIds: readonly Id<'Seller'>[],
   ): Promise<
     Result<readonly SellerSummary[], AccessDenied | SellersValidationFailed | SellersUnavailable>
+  >;
+
+  /**
+   * The name an admin panel shows for each seller (BUG-043 follow-up), per distinct requested id
+   * in the order of first occurrence: the approved public store name and, for a seller that is not
+   * approved yet, the store name of its file, flagged `approved: false`. Rule `permissions
+   * [sellers.seller.view]`: any other caller gets `access.denied` (use `readAdminStoreNames`, which
+   * falls back to `sellerSummaries`). An unknown id and an id of another Market are `storeName:
+   * null`. At most 100 ids; a larger or malformed call is refused whole. Not exposed over HTTP.
+   */
+  adminSellerNames(
+    context: CallContext,
+    sellerIds: readonly Id<'Seller'>[],
+  ): Promise<
+    Result<readonly AdminSellerName[], AccessDenied | SellersValidationFailed | SellersUnavailable>
   >;
 
   /**

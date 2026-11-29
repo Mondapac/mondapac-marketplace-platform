@@ -28,6 +28,7 @@ import {
   type CatalogWorkQueueFacade,
 } from '../../../catalog';
 import {
+  readAdminStoreNames,
   SELLERS_SELLER_VIEW,
   type SellersFacade,
   type SellersWorkQueueFacade,
@@ -208,7 +209,7 @@ export interface AdminKpisAnswer {
 export interface AdminKpisDependencies {
   readonly viewer: ViewerPermissions;
   readonly reporting: ReportingKpiFacade;
-  readonly sellers: Pick<SellersFacade, 'sellerSummaries'>;
+  readonly sellers: Pick<SellersFacade, 'adminSellerNames' | 'sellerSummaries'>;
   readonly catalog: Pick<CatalogIndexFacade, 'categoryTree'>;
   readonly queues: {
     readonly catalog: Pick<CatalogWorkQueueFacade, 'claimsWithoutCertificate'>;
@@ -593,7 +594,8 @@ export class ViewAdminKpis extends UseCase<
   }
 
   /**
-   * The top sellers with their public store names. A name that cannot be read leaves the row
+   * The top sellers with their store names (the public name; for an admin, the file's name of a
+   * seller not approved yet). A name that cannot be read leaves the row
    * with a null name (the panel says "Unnamed store"); the money still shows.
    */
   private async namedTopSellers(
@@ -606,14 +608,12 @@ export class ViewAdminKpis extends UseCase<
     const names = new Map<string, string | null>();
     if (ids.length > 0) {
       try {
-        const summaries = await this.deps.sellers.sellerSummaries(context, ids);
-        if (summaries.ok) {
-          for (const summary of summaries.value) names.set(summary.sellerId, summary.storeName);
+        // A seller not approved yet shows its file's store name to an admin (BUG-043).
+        const found = await readAdminStoreNames(this.deps.sellers, context, ids);
+        if (found !== 'unavailable') {
+          for (const [sellerId, storeName] of found) names.set(sellerId, storeName);
         } else {
-          logger.warn({
-            msg: 'dashboard.admin-kpis.names',
-            outcome: summaries.error.code,
-          });
+          logger.warn({ msg: 'dashboard.admin-kpis.names', outcome: found });
         }
       } catch (error) {
         logger.warn({ msg: 'dashboard.admin-kpis.names', outcome: 'threw', error: nameOf(error) });

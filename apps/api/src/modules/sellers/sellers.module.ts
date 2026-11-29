@@ -136,6 +136,8 @@ import {
 import { ServiceAreaEditProbe } from './application/use-cases/service-area-edit-probe.use-case';
 import { SellerSummariesSystem } from './application/use-cases/seller-summaries-system.use-case';
 import { SearchStoreNames } from './application/use-cases/search-store-names.use-case';
+import { AdminSellerNames } from './application/use-cases/admin-seller-names.use-case';
+import { ADMIN_STORE_NAMES_READER } from './application/ports/admin-store-names.reader';
 import { SellerSummaries } from './application/use-cases/seller-summaries.use-case';
 import { ActiveSinceSystem } from './application/use-cases/active-since-system.use-case';
 import { ActiveSince } from './application/use-cases/active-since.use-case';
@@ -317,6 +319,7 @@ const PORT = {
   cultureDirectory: CULTURE_DIRECTORY,
   certificateDirectory: SELLER_CERTIFICATE_DIRECTORY,
   storeProfiles: STORE_PROFILE_REPOSITORY,
+  adminStoreNames: ADMIN_STORE_NAMES_READER,
   publishedStores: PUBLISHED_STORE_REPOSITORY,
   minimumOrderPolicy: MINIMUM_ORDER_POLICY,
   storeContent: STORE_PROFILE_CONTENT_REPOSITORY,
@@ -503,6 +506,7 @@ const REVIEW_DECISION_PORTS = {
       unitOfWork: true,
       storeProfiles: true,
     }),
+    useCaseProvider(AdminSellerNames, { unitOfWork: true, adminStoreNames: true }),
     useCaseProvider(SellerSummaries, {
       unitOfWork: true,
       files: true,
@@ -1075,6 +1079,7 @@ const REVIEW_DECISION_PORTS = {
         SellerSummaries,
         SellerSummariesSystem,
         SearchStoreNames,
+        AdminSellerNames,
         SellingEligibility,
         SellingEligibilitySystem,
         AllowedProductTypes,
@@ -1111,6 +1116,7 @@ const REVIEW_DECISION_PORTS = {
         sellerSummaries: SellerSummaries,
         sellerSummariesSystem: SellerSummariesSystem,
         searchStoreNames: SearchStoreNames,
+        adminSellerNames: AdminSellerNames,
         sellingEligibility: SellingEligibility,
         sellingEligibilitySystem: SellingEligibilitySystem,
         allowedProductTypes: AllowedProductTypes,
@@ -1147,6 +1153,7 @@ const REVIEW_DECISION_PORTS = {
           sellerSummaries,
           sellerSummariesSystem,
           searchStoreNames,
+          adminSellerNames,
           sellingEligibility,
           sellingEligibilitySystem,
           allowedProductTypes,

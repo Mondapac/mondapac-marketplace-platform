@@ -1,19 +1,17 @@
 import type { CallContext, Id } from '@mondapac/shared-kernel';
-import type { SellersFacade } from '../../sellers';
+import { readAdminStoreNames, type SellersFacade } from '../../sellers';
 import type { SellerNames } from '../application/ports/seller-names';
 
-/** {@link SellerNames} on the sellers facade (`sellerSummaries`, `searchStoreNames`). */
+/**
+ * {@link SellerNames} on the sellers facade (`readAdminStoreNames`, `searchStoreNames`): for an
+ * admin, a seller not approved yet shows its file's store name (BUG-043).
+ */
 export class SellersSellerNames implements SellerNames {
   constructor(private readonly sellers: SellersFacade) {}
 
-  async storeNames(context: CallContext, sellerIds: readonly Id<'Seller'>[]) {
-    const names = new Map<string, string | null>();
-    for (let i = 0; i < sellerIds.length; i += 100) {
-      const result = await this.sellers.sellerSummaries(context, sellerIds.slice(i, i + 100));
-      if (!result.ok) return 'unavailable' as const;
-      for (const summary of result.value) names.set(summary.sellerId, summary.storeName);
-    }
-    return names;
+  storeNames(context: CallContext, sellerIds: readonly Id<'Seller'>[]) {
+    // An admin also sees the file's store name of a seller that is not approved yet (BUG-043).
+    return readAdminStoreNames(this.sellers, context, sellerIds);
   }
 
   async storesMatching(context: CallContext, term: string) {

@@ -390,16 +390,17 @@ describe.each(TEST_MARKETS)('the admin KPIs composer in market %s', (code) => {
           ),
       },
       sellers: {
-        sellerSummaries: (_context: unknown, ids: readonly Id<'Seller'>[]) =>
+        adminSellerNames: (_context: unknown, ids: readonly Id<'Seller'>[]) =>
           Promise.resolve(
             ok(
               ids.map((sellerId) => ({
                 sellerId,
-                exists: true,
                 storeName: sellerId === id(0x51) ? 'Al-Noor Butchery' : null,
+                approved: sellerId === id(0x51),
               })),
             ),
           ),
+        sellerSummaries: () => Promise.reject(new Error('an admin reads adminSellerNames')),
       },
       clock: new FixedClock(NOW),
       timeoutMs,
@@ -497,7 +498,7 @@ describe.each(TEST_MARKETS)('the admin KPIs composer in market %s', (code) => {
     expect(out.ok && out.value.finance?.status).toBe('ok');
   });
 
-  it('names the top sellers from the public store name and never asks without the money key', async () => {
+  it('names the top sellers from the admin store names and never asks without the money key', async () => {
     const out = await build([MONEY]).execute(admin, { period: '7d' });
     const body = out.ok ? adminKpisBody(out.value) : null;
     expect(body?.topSellers?.kpis?.rows[0]).toMatchObject({
@@ -991,7 +992,10 @@ describe.each(TEST_MARKETS)('the admin KPIs composer in market %s', (code) => {
           Promise.resolve(ok(viewer([CATALOG_VIEW, CERTS_VIEW, MONEY, DISPUTES_VIEW, ORDERS]))),
       },
       reporting: facade,
-      sellers: { sellerSummaries: () => Promise.resolve(ok([])) },
+      sellers: {
+        adminSellerNames: () => Promise.resolve(ok([])),
+        sellerSummaries: () => Promise.resolve(ok([])),
+      },
       catalog: { categoryTree: () => Promise.resolve(ok([])) },
       queues: queues({
         listings: () => Promise.reject(new TypeError('boom')),
@@ -1015,7 +1019,10 @@ describe.each(TEST_MARKETS)('the admin KPIs composer in market %s', (code) => {
     const deps: AdminKpisDependencies = {
       viewer: { describe: () => Promise.resolve(ok(viewer([CATALOG_VIEW, SELLERS_VIEW]))) },
       reporting: facade,
-      sellers: { sellerSummaries: () => Promise.resolve(ok([])) },
+      sellers: {
+        adminSellerNames: () => Promise.resolve(ok([])),
+        sellerSummaries: () => Promise.resolve(ok([])),
+      },
       catalog: { categoryTree: () => Promise.resolve(ok([])) },
       queues: queues({
         claims: () => Promise.reject(new TypeError('boom')),
@@ -1038,7 +1045,10 @@ describe.each(TEST_MARKETS)('the admin KPIs composer in market %s', (code) => {
     const deps: AdminKpisDependencies = {
       viewer: { describe: () => Promise.resolve(ok(viewer([CATALOG_VIEW, SELLERS_VIEW]))) },
       reporting: facade,
-      sellers: { sellerSummaries: () => Promise.resolve(ok([])) },
+      sellers: {
+        adminSellerNames: () => Promise.resolve(ok([])),
+        sellerSummaries: () => Promise.resolve(ok([])),
+      },
       catalog: { categoryTree: () => Promise.resolve(ok([])) },
       queues: queues({
         claims: () => Promise.resolve(err({ code: 'access.denied' as const })),
@@ -1065,7 +1075,10 @@ describe.each(TEST_MARKETS)('the admin KPIs composer in market %s', (code) => {
     const deps: AdminKpisDependencies = {
       viewer: { describe: () => Promise.resolve(ok(viewer([MONEY]))) },
       reporting: facade,
-      sellers: { sellerSummaries: () => Promise.reject(new TypeError('boom')) },
+      sellers: {
+        adminSellerNames: () => Promise.reject(new TypeError('boom')),
+        sellerSummaries: () => Promise.reject(new TypeError('boom')),
+      },
       catalog: { categoryTree: () => Promise.reject(new TypeError('boom')) },
       queues: queues(),
       clock: new FixedClock(NOW),

@@ -51,3 +51,18 @@ export interface SellerSummary {
    */
   readonly storeName: string | null;
 }
+
+/**
+ * One answer of `adminSellerNames` (BUG-043 follow-up): the name an admin panel shows for a seller.
+ * Only for a caller with `sellers.seller.view`; never a legal name or an address.
+ */
+export interface AdminSellerName {
+  readonly sellerId: Id<'Seller'>;
+  /**
+   * The approved public store name; for a seller without an approved revision, the store name of
+   * its file (the draft). Null when the file has neither, the id is unknown or of another Market.
+   */
+  readonly storeName: string | null;
+  /** True when `storeName` is the approved public name. */
+  readonly approved: boolean;
+}

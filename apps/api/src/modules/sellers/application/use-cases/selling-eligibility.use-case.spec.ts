@@ -182,6 +182,7 @@ describe.each([
       offerReviewFlagsSystem: undefined as never,
       offerReviewStoppedSellers: undefined as never,
       searchStoreNames: undefined as never,
+      adminSellerNames: undefined as never,
       publishedStoreSlugs: undefined as never,
       publishedStoreSlugsSystem: undefined as never,
       publishedStoreCards: undefined as never,
