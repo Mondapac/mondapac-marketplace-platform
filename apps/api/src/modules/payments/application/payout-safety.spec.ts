@@ -599,11 +599,12 @@ describe.each(['AU', 'ZZ'] as const)('payout account safety in market %s', (code
   });
 
   describe('admin connected accounts', () => {
+    const names = new FakeAccountSellerNames();
     const list = (input: Record<string, unknown> = {}, context = admin) =>
       new AdminListConnectedAccounts(gate, {
         unitOfWork: deps.unitOfWork,
         list: new MemoryAccountList(accounts),
-        sellerNames: new FakeAccountSellerNames(),
+        sellerNames: names,
         sheetWriter: new ExceljsSheetWriter(),
         clock,
       }).execute(context, input);
@@ -668,10 +669,23 @@ describe.each(['AU', 'ZZ'] as const)('payout account safety in market %s', (code
       );
     });
 
+    it('names the seller on the one-account view and degrades to null when the name cannot be read', async () => {
+      await onboarded();
+      const one = new AdminViewConnectedAccount(gate, { ...deps, sellerNames: names });
+      names.names.set(SELLER, 'Kedron Halal Meats');
+      const named = await one.execute(admin, { sellerId: SELLER });
+      expect(named.ok && named.value.sellerName).toBe('Kedron Halal Meats');
+      names.failing = true;
+      const down = await one.execute(admin, { sellerId: SELLER });
+      expect(down.ok && down.value.sellerName).toBeNull();
+      names.failing = false;
+      names.names.clear();
+    });
+
     it('views one account with its changes, answers not-found, and refuses a seller or anonymous actor', async () => {
       await onboarded();
       await bankEvent('updated', 'evt_2');
-      const one = new AdminViewConnectedAccount(gate, deps);
+      const one = new AdminViewConnectedAccount(gate, { ...deps, sellerNames: names });
 
       const found = await one.execute(admin, { sellerId: SELLER });
       expect(found).toMatchObject({

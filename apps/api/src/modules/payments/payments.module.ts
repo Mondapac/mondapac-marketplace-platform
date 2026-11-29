@@ -50,6 +50,7 @@ import { TRANSFER_STORE } from './application/ports/transfer-store';
 import { AbandonTransfer } from './application/use-cases/abandon-transfer.use-case';
 import type { AdminAccountListDependencies } from './application/admin-account-list-flow';
 import { CONNECTED_ACCOUNT_LIST_READER } from './application/ports/connected-account-list.reader';
+import type { AdminAccountViewDependencies } from './application/admin-account-flow';
 import { SELLER_NAMES } from './application/ports/seller-names';
 import { AdminExportConnectedAccounts } from './application/use-cases/admin-export-connected-accounts.use-case';
 import { AdminListConnectedAccounts } from './application/use-cases/admin-list-connected-accounts.use-case';
@@ -118,6 +119,28 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         Object.fromEntries(
           PORTS.map(([name], index) => [name, values[index]]),
         ) as unknown as PaymentsDependencies,
+      ),
+  };
+}
+
+type ViewUseCaseClass<U> = new (gate: UseCaseGate, deps: AdminAccountViewDependencies) => U;
+
+const VIEW_PORTS: readonly [keyof AdminAccountViewDependencies, InjectionToken][] = [
+  ...PORTS,
+  ['sellerNames', SELLER_NAMES],
+];
+
+/** The admin one-account view: the shared payments ports plus the store-name read. */
+function viewUseCaseProvider<U>(type: ViewUseCaseClass<U>): FactoryProvider<U> {
+  return {
+    provide: type,
+    inject: [USE_CASE_GATE, ...VIEW_PORTS.map(([, token]) => token)],
+    useFactory: (gate: UseCaseGate, ...values: unknown[]) =>
+      new type(
+        gate,
+        Object.fromEntries(
+          VIEW_PORTS.map(([name], index) => [name, values[index]]),
+        ) as unknown as AdminAccountViewDependencies,
       ),
   };
 }
@@ -218,7 +241,7 @@ function listUseCaseProvider<U>(type: ListUseCaseClass<U>): FactoryProvider<U> {
     useCaseProvider(SyncPayoutSchedules),
     listUseCaseProvider(AdminListConnectedAccounts),
     listUseCaseProvider(AdminExportConnectedAccounts),
-    useCaseProvider(AdminViewConnectedAccount),
+    viewUseCaseProvider(AdminViewConnectedAccount),
     { provide: SHEET_WRITER, useFactory: (): SheetWriter => new ExceljsSheetWriter() },
     ...[
       AdminCustomerPayments,
