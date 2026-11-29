@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261129-checkout-summary-distinct-code-cap",
+  "area": "orders",
+  "title": "Checkout summary: cap distinct discount codes per window",
+  "desc": "PR 1509 (BUG-054) counts every checkout summary on its own counter (30 per 10 minutes) apart from Pay's code attempts (10), so up to 40 code guesses per window are possible. If codes become guessable (short batch codes), cap the distinct codes an account may try per window across Pay and the summary instead of counting asks.",
+  "src": "PR 1509 review, Hassan (security), 29 Nov 2026",
+  "date": "2026-11-29",
+  "trig": "Short or guessable discount codes, or the live storefront code box turned on",
+  "prio": "پایین",
+  "status": "موکول"
+}

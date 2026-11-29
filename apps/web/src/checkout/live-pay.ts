@@ -38,7 +38,7 @@ const MAX_NOTE = 200;
 
 /** The order fields of the request; null for an address the API cannot take (not saved). */
 export function orderBody(
-  request: PayRequest,
+  request: Pick<PayRequest, 'address' | 'delivery' | 'discountCode'>,
   notes: Readonly<Record<string, string>>,
 ): OrderRequestBody | null {
   if (request.address.kind !== 'saved') return null;

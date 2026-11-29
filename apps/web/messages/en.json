@@ -916,6 +916,7 @@
     "discount-applied": "{percent}% off items",
     "discount-remove": "Remove discount code {code}",
     "summary-discount": "Discount ({code})",
+    "summary-discounts": "Discounts",
     "delivery-at-checkout": "Calculated at checkout",
     "total-before-delivery": "Total before delivery",
     "gst-included": "Includes GST"
