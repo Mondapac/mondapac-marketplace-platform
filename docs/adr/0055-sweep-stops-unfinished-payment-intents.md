@@ -35,8 +35,9 @@ payment events own those orders. That reason does not cover an intent that holds
    replayed to a later real void of the same intent (Ali, review finding 3).
 3. A read or a cancel that cannot reach Stripe leaves the order pending and counts as `failed`;
    the next run (15 minutes) tries again. A cancel Stripe refuses means the intent moved on
-   between the read and the cancel (the bank step finished meanwhile): nothing is expired, the
-   order counts as `waiting`, and the next run reads it again.
+   between the read and the cancel to a state Stripe cannot cancel (it is taking or took the money,
+   or it was cancelled elsewhere): nothing is expired, the order counts as `waiting`, and the next
+   run reads it again.
 4. The intent is stopped before the stock is released, so it can never be completed after the hold
    is gone.
 5. Orders with `paymentState` other than `none` are still never touched by the sweep (unchanged).
