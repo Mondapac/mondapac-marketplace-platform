@@ -58,7 +58,11 @@ export function parseAmount(
   plain = plain.replace(/\s/g, '');
   // The Arabic separators, whatever the locale's own are.
   plain = plain.replaceAll('٬', group).replaceAll('٫', decimal);
-  plain = plain.split(group).join('');
+  // Grouping marks only between full groups of three digits ("1,250", never "1,5").
+  const [head = '', ...rest] = plain.split(decimal);
+  const groups = head.split(group);
+  if (groups.length > 1 && !groups.slice(1).every((part) => /^\d{3}$/.test(part))) return 'invalid';
+  plain = [groups.join(''), ...rest].join(decimal);
   plain = plain.replace(decimal, '.');
   if (!/^\d*\.?\d*$/.test(plain) || !/\d/.test(plain)) return 'invalid';
   const [whole = '', fraction = ''] = plain.split('.');

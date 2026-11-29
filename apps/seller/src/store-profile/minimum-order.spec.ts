@@ -18,7 +18,18 @@ describe('the minimum order amount', () => {
 
   it('treats empty text as no minimum and refuses everything else that is not an amount', () => {
     expect(parseAmount('  ', 'en-AU', 'AUD', MAX)).toBe('empty');
-    for (const bad of ['abc', '0', '0.00', '-5', '5.123', '1.2.3', '.', '5 dollars']) {
+    for (const bad of [
+      '1,5',
+      '12,34.50',
+      'abc',
+      '0',
+      '0.00',
+      '-5',
+      '5.123',
+      '1.2.3',
+      '.',
+      '5 dollars',
+    ]) {
       expect(parseAmount(bad, 'en-AU', 'AUD', MAX)).toBe('invalid');
     }
     expect(parseAmount('500', 'en-AU', 'JPY', 400)).toBe('invalid');

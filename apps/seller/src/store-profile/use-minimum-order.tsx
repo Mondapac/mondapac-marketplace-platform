@@ -150,6 +150,8 @@ export function useMinimumOrder({
   return {
     enabled,
     dirty,
+    /** The amount was refused and is shown as an error (it counts in the save bar). */
+    invalid: problem === 'amount',
     saving,
     save,
     discard,

@@ -812,4 +812,14 @@ describe('the minimum order card', () => {
     await screen.findByText(/changed somewhere else\. The latest value is .*25\.00/);
     expect(field().value).toBe('50');
   });
+
+  it('does not save the minimum order when the profile save is refused', async () => {
+    mountWith(settings());
+    call.mockResolvedValueOnce(failure({ status: 403, code: 'access.denied' }));
+    fireEvent.change(box(), { target: { value: 'New text' } });
+    fireEvent.change(field(), { target: { value: '50' } });
+    fireEvent.click(save());
+    await screen.findByText(/do not have access/);
+    expect(call).toHaveBeenCalledTimes(1);
+  });
 });

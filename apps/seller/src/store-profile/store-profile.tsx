@@ -39,7 +39,8 @@ export function StoreProfile({
   const count = profile.count + (minimum.dirty ? 1 : 0);
   const saving = profile.saving || minimum.saving;
   async function submit() {
-    await profile.save();
+    // A refused profile save leaves the page as it is: the minimum order waits for the next try.
+    if (!(await profile.save())) return;
     if (minimum.dirty) await minimum.save();
   }
   function discard() {
@@ -76,7 +77,7 @@ export function StoreProfile({
           <SaveBar
             {...chrome.saveBar({
               count,
-              errorCount: profile.errorCount,
+              errorCount: profile.errorCount + (minimum.invalid ? 1 : 0),
               saving,
               onDiscard: discard,
             })}
