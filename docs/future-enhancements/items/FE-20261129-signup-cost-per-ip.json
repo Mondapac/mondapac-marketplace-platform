@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261129-signup-cost-per-ip",
+  "area": "users",
+  "title": "Sign-up is cheap: about 20 accounts per minute per IP",
+  "desc": "anonymous-identity allows 20 per minute per IP and only email verification costs anything, so per-account stock limits can be multiplied by new accounts. Edge bot protection (WAF/Bot Control) or a tighter sign-up limit per origin would raise the cost.",
+  "src": "Security review: bot hoarding of stock (Hassan, main 12e81a1, 29 Nov 2026), Hassan note",
+  "date": "2026-11-29",
+  "trig": "With the WAF decision, before public launch",
+  "prio": "متوسط",
+  "status": "موکول"
+}
