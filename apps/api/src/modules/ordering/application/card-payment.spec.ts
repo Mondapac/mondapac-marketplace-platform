@@ -522,6 +522,81 @@ describe.each([['AU'], ['ZZ']] as const)('card payment in market %s', (code) => 
     expect(gateway.tokenReads).toHaveLength(PAYMENT_ATTEMPTS_PER_WINDOW);
   });
 
+  describe('over the limit while an earlier payment may hold money (BUG-046)', () => {
+    /** The next attempt is one over the limit of the window. */
+    const useUpAttempts = () =>
+      attempts.counts.set(`${code}:${ACCOUNT}`, PAYMENT_ATTEMPTS_PER_WINDOW);
+
+    it('never says "nothing has been charged" while the first card holds the money', async () => {
+      expect((await pay()).ok).toBe(true);
+      const held = onlyOrder();
+      orders.rows.set(held.id, { ...held, paymentState: 'authorised' });
+      useUpAttempts();
+
+      expect(await pay()).toEqual(
+        err({ code: 'ordering.payment-in-progress', retryAfterSeconds: 120 }),
+      );
+      // Nothing of the refused attempt was reserved, stored, sent to Stripe or stopped.
+      expect(orders.rows.size).toBe(1);
+      expect(inventory.calls).toEqual(['reserve']);
+      expect(gateway.tokenReads).toHaveLength(1);
+      expect(gateway.voided).toEqual([]);
+      expect(onlyOrder()).toMatchObject({ status: 'pending-payment', paymentState: 'authorised' });
+    });
+
+    it("says the payment is being confirmed while Stripe's event is still on its way", async () => {
+      expect((await pay()).ok).toBe(true);
+      expect(onlyOrder()).toMatchObject({
+        paymentState: 'none',
+        stripePaymentIntentId: 'pi_card_1',
+      });
+      useUpAttempts();
+
+      expect(await pay()).toEqual(
+        err({ code: 'ordering.payment-in-progress', retryAfterSeconds: 120 }),
+      );
+      expect(gateway.voided).toEqual([]);
+    });
+
+    it('says the payment is being confirmed while the server is still paying', async () => {
+      const held = holdCardPayment();
+      const first = pay();
+      await held.started();
+      useUpAttempts();
+
+      expect(await pay()).toEqual(
+        err({ code: 'ordering.payment-in-progress', retryAfterSeconds: 120 }),
+      );
+
+      held.release();
+      expect((await first).ok).toBe(true);
+    });
+
+    it('throttles plainly when no earlier payment can hold money', async () => {
+      expect((await pay()).ok).toBe(true);
+      const first = onlyOrder();
+      orders.rows.set(first.id, { ...first, stripePaymentIntentId: null, paymentState: 'voided' });
+      useUpAttempts();
+      expect(await pay()).toEqual(err({ code: 'request.throttled', retryAfterSeconds: 120 }));
+
+      // An authorisation past its payment window holds nothing any more.
+      orders.rows.set(first.id, { ...first, paymentState: 'authorised' });
+      clock.set(first.paymentExpiresAt.add(Temporal.Duration.from({ seconds: 1 })));
+      useUpAttempts();
+      expect(await pay()).toEqual(err({ code: 'request.throttled', retryAfterSeconds: 120 }));
+    });
+
+    it('fails towards "being confirmed" when the orders cannot be read', async () => {
+      useUpAttempts();
+      orders.findPending = () => Promise.reject(new Error('database down'));
+
+      expect(await pay()).toEqual(
+        err({ code: 'ordering.payment-in-progress', retryAfterSeconds: 120 }),
+      );
+      expect(gateway.tokenReads).toEqual([]);
+    });
+  });
+
   it('counts per account and Market, and fails closed when the counter is down', async () => {
     await pay();
     expect([...attempts.counts.keys()]).toEqual([`${code}:${ACCOUNT}`]);
