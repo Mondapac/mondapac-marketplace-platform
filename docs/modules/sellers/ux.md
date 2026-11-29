@@ -254,6 +254,7 @@ never touches another Market. View-only roles see the row locked with the reason
   phrase). Second help line: "Customers can't check out your items with less than this. Shipping isn't counted. A change applies at once, including to open carts." A text action "Remove minimum" shows only while a value is
   saved. The card has its own `FormActionBar` (Save, status text).
 - **Build note (BUG-011, 29 Nov 2026).** The card is on the Store profile page and saves through the page's one save bar; the help line shows the currency only until the store settings answer carries the Market's price basis (deferred: FE-20261129-seller-minimum-order-price-basis). The card needs `sellers.store-settings.edit` to read; without it the card is not shown.
+- **Build note (29 Nov 2026, save bar over field errors).** At 375 px the sticky save bar covered the error line of a focused field (seen on the minimum order field). The shared `SaveBar` already publishes `--mp-savebar-offset`; `packages/ui/src/styles.css` now uses it for `html { scroll-padding-bottom }`, so every page with a save bar (admin and seller settings, forms and tables) scrolls a focused field above the bar with room for its error line. Deferred: FE-20261129-save-bar-scroll-margin-cleanup.
 - **Input behaviour.** `type="text"`, `inputmode="decimal"`, `autocomplete="off"`, `dir="ltr"` (digits stay
   left-to-right inside an RTL page). No `type="number"` (locale decimals, scroll-wheel edits, Persian
   digits). Parsing is by the page locale with `Intl`: accepts Latin, Persian and Arabic-Indic digits and the
