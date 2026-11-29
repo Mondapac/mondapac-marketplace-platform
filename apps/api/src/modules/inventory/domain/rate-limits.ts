@@ -36,7 +36,9 @@ export const RESERVE_LIMITS: readonly RateLimit[] = Object.freeze([
  * origin is the IPv4 address or the IPv6 /64 (`clientOriginOf`), sent by ordering in the
  * `ReserveRequest`; it is counted here, at the `reserve` entry, so no ordering path skips it, and
  * after ordering's own checks, so a throttled call never hides `ordering.payment-in-progress`
- * (BUG-046). A per-route guard could do neither.
+ * (BUG-046). A per-route guard could do neither. Counted before the account limits: a call the
+ * origin refuses is not counted on the account (Hassan on #1521). One fixed cap for now; tuning it
+ * for shared addresses (CGNAT, offices) is FE row `reserve-origin-limit-cgnat-tuning`.
  */
 export const ORIGIN_RESERVE_LIMITS: readonly RateLimit[] = Object.freeze([
   { kind: 'reserve.origin.15min', limit: 30, windowMinutes: 15 },

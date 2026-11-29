@@ -747,6 +747,38 @@ describe.each(['AU', 'ZZ'] as const)('inventory reservations in market %s', (cod
       ).toBe(true);
     });
 
+    it('does not count a call the origin refuses on the account, so a shared address cannot spend a buyer budget', async () => {
+      const t = setUp();
+      const { units } = world(t, [[high, high]]);
+      const shared = '192.0.2.8';
+      for (let account = 0; account < 5; account += 1) {
+        const holder = customer(t);
+        for (let call = 0; call < 6; call += 1) {
+          expect(
+            (
+              await t.reserve.execute(
+                holder,
+                request(t, units, 1, t.ids.next<'Checkout'>(), shared),
+              )
+            ).ok,
+          ).toBe(true);
+        }
+      }
+      const buyer = customer(t);
+      for (let call = 0; call < 6; call += 1) {
+        const refused = await t.reserve.execute(
+          buyer,
+          request(t, units, 1, t.ids.next<'Checkout'>(), shared),
+        );
+        expect(refused).toMatchObject({ ok: false, error: { code: 'request.throttled' } });
+      }
+
+      // From another address the buyer still has all six calls of the window.
+      for (let call = 0; call < 6; call += 1) {
+        expect((await t.reserve.execute(buyer, request(t, units, 1))).ok).toBe(true);
+      }
+    });
+
     it('keys the origin counter by HMAC of kind, Market and origin, never the address', async () => {
       const t = setUp();
       const { units } = world(t, [[high, high]]);
