@@ -1,13 +1,22 @@
 'use client';
 
-import { SaveBar, SettingsPage, SettingsViewOnlyBanner } from '@mondapac/ui';
+import { SaveBar, SettingsPage, SettingsViewOnlyBanner, type LastChangedValue } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
+import { useState } from 'react';
+import { callApi } from '../api/client.ts';
 import { useChangeHistory } from '../settings/last-changed.tsx';
 import { useSettingsChrome } from '../settings/settings-chrome.ts';
 import type { StoreProfileView } from './types.ts';
 import type { StoreSettingsView } from './minimum-order.ts';
 import { useMinimumOrder } from './use-minimum-order.tsx';
 import { useStoreProfile } from './use-store-profile.tsx';
+
+/** The later of two changes; a missing one loses. */
+function newest(a: LastChangedValue | null, b: LastChangedValue | null): LastChangedValue | null {
+  if (a === null) return b;
+  if (b === null) return a;
+  return Date.parse(b.at) > Date.parse(a.at) ? b : a;
+}
 
 /**
  * The seller's Store profile settings: the About text, the logo and the banner. Every save is
@@ -38,17 +47,26 @@ export function StoreProfile({
   // The page's one save bar counts and saves both resources: the profile and the minimum order.
   const count = profile.count + (minimum.dirty ? 1 : 0);
   const saving = profile.saving || minimum.saving;
+  // The newest change after a minimum order save (BUG-052): that save answers no `lastChanged`, so
+  // the profile is read again for it. The profile's own saves keep theirs in `profile`.
+  const [afterMinimum, setAfterMinimum] = useState<LastChangedValue | null>(null);
   async function submit() {
     // A refused profile save leaves the page as it is: the minimum order waits for the next try.
     if (!(await profile.save())) return;
-    if (minimum.dirty) await minimum.save();
+    if (minimum.dirty && (await minimum.save()) === 'saved') {
+      const fresh = await callApi<StoreProfileView>('GET', 'sellers/store-profile');
+      if (fresh.ok && fresh.body.lastChanged) setAfterMinimum(fresh.body.lastChanged);
+    }
   }
   function discard() {
     profile.discard();
     minimum.discard();
   }
-  // One save carries the text and the pictures, so the form's last change is the page's.
-  const changeHistory = useChangeHistory(profile.lastChanged, 'sellers/store-profile/history');
+  // The page's history holds the text, the pictures and the minimum order (BUG-052).
+  const changeHistory = useChangeHistory(
+    newest(profile.lastChanged, afterMinimum),
+    'sellers/store-profile/history',
+  );
 
   const banners = [
     canEdit ? null : (

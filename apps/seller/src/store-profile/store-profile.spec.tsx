@@ -738,8 +738,78 @@ describe('the minimum order card', () => {
     render(wrap(<StoreProfile initial={view()} csrfToken="csrf" canEdit settings={initial} />));
   const field = () => screen.getByRole<HTMLInputElement>('textbox', { name: /Minimum order/ });
 
-  beforeEach(() => call.mockReset());
+  beforeEach(() => {
+    call.mockReset();
+    // The profile read after a minimum order save, where a test does not answer it.
+    call.mockResolvedValue(failure({ status: 0, code: 'network' }));
+  });
   afterEach(cleanup);
+
+  it('moves the last changed line after a minimum order save, read from the profile (BUG-052)', async () => {
+    const at = new Date(Date.now() - 1000).toISOString();
+    render(
+      wrap(
+        <StoreProfile
+          initial={view({
+            lastChanged: {
+              at: new Date(Date.now() - 3 * 86_400_000).toISOString(),
+              byDisplayName: 'Amir R.',
+              byKind: 'member',
+            },
+          })}
+          csrfToken="csrf"
+          canEdit
+          settings={settings()}
+        />,
+      ),
+    );
+    call
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        body: settings({ version: 4, minimumOrder: { amount: 5000, currency: 'AUD' } }),
+      })
+      .mockResolvedValueOnce(
+        done(view({ lastChanged: { at, byDisplayName: 'Lena W.', byKind: 'member' } })),
+      );
+    fireEvent.change(field(), { target: { value: '50' } });
+    fireEvent.click(save());
+
+    await waitFor(() =>
+      expect(screen.getByTestId('last-changed').textContent).toContain('Lena W.'),
+    );
+    expect(call).toHaveBeenLastCalledWith('GET', 'sellers/store-profile');
+  });
+
+  it('names the minimum order in the history drawer (BUG-052)', async () => {
+    HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) {
+      this.setAttribute('open', '');
+    };
+    const at = new Date(Date.now() - 60_000).toISOString();
+    render(
+      wrap(
+        <StoreProfile
+          initial={view({ lastChanged: { at, byDisplayName: 'Lena W.', byKind: 'member' } })}
+          csrfToken="csrf"
+          canEdit
+          settings={settings()}
+        />,
+      ),
+    );
+    call.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      body: {
+        items: [
+          { id: 'a', at, byDisplayName: 'Lena W.', byKind: 'member', fields: ['minimumOrder'] },
+        ],
+        next: null,
+      },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'View history' }));
+    const dialog = await screen.findByRole('dialog', { name: 'History' });
+    expect(await within(dialog).findByText('Changed: Minimum order')).toBeTruthy();
+  });
 
   it('has no card without the settings', () => {
     mountWith(null);

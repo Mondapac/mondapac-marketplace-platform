@@ -7,7 +7,7 @@ import type {
   LastChanged,
 } from '../../../../platform/audit/change-trail';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
-import { StoreImageChanged, StoreProfileSaved } from '../../domain/audit';
+import { MinimumOrderChanged, StoreImageChanged, StoreProfileSaved } from '../../domain/audit';
 import type { StoreImageRef } from '../../domain/store-image';
 import type {
   AccessUnavailable,
@@ -59,14 +59,25 @@ export interface StoreProfileReadDependencies {
 }
 
 /**
- * The audit rows of one seller's Store profile page: the About text saves and the picture
- * changes. A text save names the field `about`; a picture change names `logo` or `banner`.
+ * The audit rows of one seller's Store profile page: the About text saves, the picture changes
+ * and the minimum order changes (its card is on the same page, BUG-052). A text save names the
+ * field `about`; a picture change names `logo` or `banner`; a minimum order change names
+ * `minimumOrder`. Only the field name: the amounts stay in the minimum order's own history.
+ * `minimumOrder: false` leaves those out: the winner of a stale text save is a text or picture save.
  */
-export const storeProfileChanges = (sellerId: string): ChangeScope => ({
-  actions: [StoreProfileSaved.action, StoreImageChanged.action],
+export const storeProfileChanges = (
+  sellerId: string,
+  { minimumOrder = true }: { readonly minimumOrder?: boolean } = {},
+): ChangeScope => ({
+  actions: [
+    StoreProfileSaved.action,
+    StoreImageChanged.action,
+    ...(minimumOrder ? [MinimumOrderChanged.action] : []),
+  ],
   targetId: sellerId,
   fieldsOf: (row) => {
     if (row.action === StoreProfileSaved.action) return ['about'];
+    if (row.action === MinimumOrderChanged.action) return ['minimumOrder'];
     const kind = (row.after as { readonly kind?: unknown } | null)?.kind;
     return kind === 'logo' || kind === 'banner' ? [kind] : [];
   },
