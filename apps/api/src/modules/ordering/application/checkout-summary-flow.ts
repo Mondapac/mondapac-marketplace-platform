@@ -1,0 +1,94 @@
+import { err, money, ok } from '@mondapac/shared-kernel';
+import type { CallContext, Id, Money, Result } from '@mondapac/shared-kernel';
+import { NO_DISCOUNT } from '../domain/discounts';
+import {
+  placeOrder,
+  PRICED_ONLY,
+  type OrderingDependencies,
+  type PaymentStep,
+  type PricedCheckout,
+  type StartCheckoutFailure,
+  type StartCheckoutInput,
+} from './checkout-flow';
+import { lineKeyOf } from './checkout-pricing';
+
+// The checkout summary (BUG-054): what Pay would charge now, priced by the very checkout Pay runs
+// (cart, delivery quotes, discounts, tax), stopped before anything is reserved, stored or charged.
+// The page shows these figures and sends `total` back as Pay's expected total, so a discount the
+// cart does not know about is on screen before the buyer pays, never only in a "total changed"
+// refusal. Nothing of who funds a discount leaves the server.
+
+/** One cart line's discount in the summary (zero when none applies). */
+export interface SummaryLine {
+  readonly offerId: Id<'Offer'>;
+  readonly variantId: Id<'Variant'>;
+  readonly discount: Money;
+}
+
+export interface CheckoutSummary {
+  /** The goods at their unit prices, before discounts. */
+  readonly items: Money;
+  /** Off the goods. */
+  readonly itemDiscount: Money;
+  /** The delivery of every seller, before discounts; zero for pickups. */
+  readonly delivery: Money;
+  /** Off the delivery. */
+  readonly deliveryDiscount: Money;
+  /** All the tax of the order: the tax the prices include and any tax added on top. */
+  readonly tax: Money;
+  /** What Pay charges now: send it back as Pay's `expectedTotal`. */
+  readonly total: Money;
+  readonly lines: readonly SummaryLine[];
+}
+
+/** The summary of the prices checkout worked out (pure, so it is tested on its own). */
+export function summaryOf({ plan, prices }: PricedCheckout): CheckoutSummary {
+  const { currency } = plan;
+  const amount = (minor: bigint) => money(minor, currency);
+  const lines = plan.sellers.flatMap((seller) => seller.lines);
+  const lineDiscount = (line: (typeof lines)[number]) =>
+    (prices.discounts.lines.get(lineKeyOf(line)) ?? NO_DISCOUNT).amount;
+  const sum = (values: Iterable<bigint>) => [...values].reduce((total, v) => total + v, 0n);
+  return {
+    items: amount(sum(plan.sellers.map((seller) => seller.subtotal))),
+    itemDiscount: amount(sum(lines.map(lineDiscount))),
+    delivery: amount(sum(plan.sellers.map((seller) => seller.shipping))),
+    deliveryDiscount: amount(sum(prices.discounts.shipping.values())),
+    tax: amount(
+      sum([...prices.lineTax.values(), ...prices.shippingTax.values()].map((line) => line.tax)),
+    ),
+    total: amount(prices.total),
+    lines: lines.map((line) => ({
+      offerId: line.offerId,
+      variantId: line.variantId,
+      discount: amount(lineDiscount(line)),
+    })),
+  };
+}
+
+/**
+ * `checkout-summary`: the checkout of {@link placeOrder} with a step that keeps the prices and
+ * stops before the stock hold. Every refusal is checkout's own (the same input gives the same
+ * answer as Pay would, up to the payment step), so the page can show it before Pay.
+ */
+export async function summariseCheckout(
+  deps: OrderingDependencies,
+  context: CallContext,
+  accountId: Id<'Account'>,
+  input: StartCheckoutInput,
+): Promise<Result<CheckoutSummary, StartCheckoutFailure>> {
+  let priced: PricedCheckout | null = null;
+  const step: PaymentStep<never> = {
+    precheck(_total, seen) {
+      priced = seen;
+      return Promise.resolve(PRICED_ONLY);
+    },
+    // Never reached: the precheck stops the checkout before anything is reserved.
+    charge: () => Promise.resolve(err({ code: 'ordering.check-unavailable' } as const)),
+    undo: () => Promise.resolve(),
+  };
+  const placed = await placeOrder(deps, context, accountId, input, step);
+  if (priced !== null) return ok(summaryOf(priced));
+  // Only a refusal before the prices: a placed order here would be a fault of the step above.
+  return placed.ok ? err({ code: 'ordering.check-unavailable' }) : placed;
+}

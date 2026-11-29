@@ -100,9 +100,11 @@ export function SummaryTotals({
           <dt>{t('summary-items', { count: view.count })}</dt>
           <dd className="num">{money(view.items)}</dd>
         </div>
-        {view.discount.amount > 0 && code ? (
+        {/* A code's discount names the code; the discounts the server gives without one (a
+            seller's offer, BUG-054) show as Discounts. */}
+        {view.discount.amount > 0 ? (
           <div className="dsc">
-            <dt>{t('summary-discount', { code })}</dt>
+            <dt>{code ? t('summary-discount', { code }) : t('summary-discounts')}</dt>
             <dd className="num">−{money(view.discount)}</dd>
           </div>
         ) : null}

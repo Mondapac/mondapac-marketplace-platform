@@ -383,6 +383,72 @@ describe('live checkout', () => {
     expect(posted('orders/pay')).toHaveLength(2);
   });
 
+  const summaryOf = (total: string, discount: string) => ({
+    status: 200,
+    body: {
+      items: aud('2500'),
+      itemDiscount: aud(discount),
+      delivery: aud('990'),
+      deliveryDiscount: aud('0'),
+      tax: aud('317'),
+      total: aud(total),
+      lines: [{ offerId: OFFER, variantId: VARIANT, discount: aud(discount) }],
+    },
+  });
+
+  it("shows the server's discount and pays the server's total (BUG-054)", async () => {
+    stubStripe({});
+    answers['POST orders/summary'] = summaryOf('3240', '250');
+    answers['POST orders/pay'] = {
+      status: 200,
+      body: { orderId: ORDER, status: 'authorised', clientSecret: null },
+    };
+    renderCard();
+    await readyToPay();
+
+    expect(screen.getAllByText('Discounts').length).toBeGreaterThan(0);
+    expect(payButtons()[0]!.textContent).toContain('A$32.40');
+    expect(posted('orders/summary').at(-1)!.body).toEqual({
+      addressId: ADDRESS,
+      deliveryMethods: { [SELLER]: { method: 'instant', quoteId: QUOTE } },
+    });
+    fireEvent.click(payButtons()[0]!);
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/checkout/confirmation'));
+    expect(posted('orders/pay')[0]!.body).toMatchObject({
+      expectedTotal: { amount: '3240', currency: 'AUD' },
+    });
+  });
+
+  it('asks the server again after "total changed", so the next Pay goes through (BUG-054)', async () => {
+    stubStripe({});
+    // The summary could not be read at first: the page shows the cart's own total.
+    answers['POST orders/summary'] = { status: 503, body: { code: 'ordering.check-unavailable' } };
+    answers['POST orders/pay'] = {
+      status: 409,
+      body: { statusCode: 409, code: 'ordering.price-changed', details: { total: aud('3240') } },
+    };
+    renderCard();
+    await readyToPay();
+    expect(payButtons()[0]!.textContent).toContain('A$34.90');
+    answers['POST orders/summary'] = summaryOf('3240', '250');
+    fireEvent.click(payButtons()[0]!);
+
+    expect(await screen.findByText('Your total changed.')).toBeTruthy();
+    await waitFor(() => expect(payButtons()[0]!.textContent).toContain('A$32.40'));
+    await waitFor(() =>
+      expect(payButtons().every((b) => b.getAttribute('aria-disabled') !== 'true')).toBe(true),
+    );
+    answers['POST orders/pay'] = {
+      status: 200,
+      body: { orderId: ORDER, status: 'authorised', clientSecret: null },
+    };
+    fireEvent.click(payButtons()[0]!);
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/checkout/confirmation'));
+    expect(
+      posted('orders/pay').map((c) => (c.body as { expectedTotal: unknown }).expectedTotal),
+    ).toEqual([aud('3490'), aud('3240')]);
+  });
+
   it('asks for a new log-in when the session ended during Pay', async () => {
     stubStripe({});
     answers['POST orders/pay'] = { status: 401, body: { code: 'session.invalid' } };

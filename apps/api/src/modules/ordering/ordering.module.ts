@@ -184,6 +184,7 @@ import { SellerViewOrderDocument } from './application/use-cases/seller-view-ord
 import { SellerViewOrderDocuments } from './application/use-cases/seller-view-order-documents.use-case';
 import { DeliveryQuotes } from './application/use-cases/delivery-quotes.use-case';
 import { PayByCard } from './application/use-cases/pay-by-card.use-case';
+import { CheckoutSummaryOf } from './application/use-cases/checkout-summary.use-case';
 import { StartCheckout } from './application/use-cases/start-checkout.use-case';
 import { ViewOrder } from './application/use-cases/view-order.use-case';
 import { ViewOrderDocument } from './application/use-cases/view-order-document.use-case';
@@ -524,6 +525,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     ...[
       StartCheckout,
       PayByCard,
+      CheckoutSummaryOf,
       DeliveryQuotes,
       ViewOrder,
       ViewOrderDocument,

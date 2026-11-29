@@ -4,7 +4,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useId, useRef, useState } from 'react';
-import { viewCart, type CartView } from '../cart/cart.ts';
+import { viewCart, type Cart, type CartView, type DeliveryChoice } from '../cart/cart.ts';
 import { DiscountBox, ItemThumb, SummaryTotals, TrustLines } from '../cart/cart-parts.tsx';
 import { addressLine as savedLine, recipientName } from '../account/address-line.ts';
 import { formatMoney } from '../format/money.ts';
@@ -36,7 +36,8 @@ import {
   useDeliveryOptions,
 } from './delivery-section.tsx';
 import { payOrder } from './actions.ts';
-import { payLive } from './live-pay.ts';
+import { orderBody, payLive } from './live-pay.ts';
+import { useCheckoutSummary, withSummary } from './live-summary.ts';
 import * as api from '../account/customer-api.ts';
 import { liveCartOf } from '../cart/live-cart.ts';
 import { firstFieldToFix, revealField } from './focus-error.ts';
@@ -67,6 +68,24 @@ export { inServiceArea } from './address-section.tsx';
 // courier are not wired yet. Pay checks the order again on the server (Express prices, stock):
 // the Card tile sends Stripe's confirmation token, the Stripe tile goes to Stripe's hosted page
 // (the sample stand-in until ordering takes payments).
+
+/** The delivery choices as Pay and the summary send them (the price only for the comparison). */
+function payDelivery(choices: Readonly<Record<string, DeliveryChoice>>): PayRequest['delivery'] {
+  return Object.fromEntries(
+    Object.entries(choices).map(([id, c]) => [
+      id,
+      { method: c.method, quoteId: c.quoteId, window: c.window, total: c.total },
+    ]),
+  );
+}
+
+/** What of the cart the server's price depends on: each line's quantity and unit price. */
+const cartKey = (cart: Cart): string =>
+  JSON.stringify(
+    Object.entries(cart)
+      .sort(([a], [b]) => (a < b ? -1 : 1))
+      .map(([id, line]) => [id, line.quantity, line.unitPrice.amount, line.unitPrice.currency]),
+  );
 
 export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
   const t = useTranslations('checkout');
@@ -137,7 +156,26 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
     now,
     viewCart(cart, cartSource)?.total.currency ?? 'AUD',
   );
-  const view = viewCart(cart, cartSource, discount, choices);
+  const priced = viewCart(cart, cartSource, discount, choices);
+  // Live, the server prices what Pay would charge once the address and every delivery are chosen
+  // (BUG-054): its discounts and total are shown, and its total is the one Pay sends.
+  const summaryOrder =
+    live &&
+    customer !== null &&
+    saved !== undefined &&
+    deliveryStatus(sellerIds, states, choices) === 'ok'
+      ? orderBody(
+          {
+            address: { kind: 'saved', id: saved.id },
+            delivery: payDelivery(choices),
+            discountCode: discount?.code ?? null,
+          },
+          {},
+        )
+      : null;
+  const summary = useCheckoutSummary(summaryOrder, cartKey(cart), api.readCheckoutSummary);
+  const view =
+    priced && summary.state.kind === 'ready' ? withSummary(priced, summary.state.summary) : priced;
   const [method, setMethod] = useState<PaymentMethod>('card');
   const [cardName, setCardName] = useState('');
   const [nameError, setNameError] = useState(false);
@@ -207,11 +245,13 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
             ? 'delivery'
             : ready === 'choose'
               ? 'choose'
-              : notice?.kind === 'stock-changed'
-                ? 'stock'
-                : stripeKey !== null && stripeCard.state !== 'ready'
-                  ? 'card'
-                  : null;
+              : summary.state.kind === 'loading'
+                ? 'loading'
+                : notice?.kind === 'stock-changed'
+                  ? 'stock'
+                  : stripeKey !== null && stripeCard.state !== 'ready'
+                    ? 'card'
+                    : null;
 
   /** What Pay found: the order is placed, Stripe's page opens, or the page says what changed. */
   const settle = (answer: PayAnswer) => {
@@ -281,8 +321,10 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
       setLoginOpen(true);
       setNotice(answer);
     } else if (answer.kind === 'total-changed') {
-      // A price moved on the server: the cart shows the prices of now.
+      // A price moved on the server: the cart shows the prices of now, and the server's summary
+      // is asked again, so the next Pay sends the total of now (BUG-054).
       void refreshCart();
+      summary.reload();
       setNotice(answer);
     } else if (answer.kind === 'checking') {
       // The card may have been charged: never "nothing was charged", and Pay waits: the API's
@@ -328,12 +370,7 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
         confirmationToken: token,
         address: quoteAddress,
         lines: Object.fromEntries(Object.entries(cart).map(([id, line]) => [id, line.quantity])),
-        delivery: Object.fromEntries(
-          Object.entries(choices).map(([id, c]) => [
-            id,
-            { method: c.method, quoteId: c.quoteId, window: c.window, total: c.total },
-          ]),
-        ),
+        delivery: payDelivery(choices),
         discountCode: discount?.code ?? null,
         total: view.total,
       };

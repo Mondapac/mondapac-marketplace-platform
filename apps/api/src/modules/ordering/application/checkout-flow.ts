@@ -41,6 +41,7 @@ import {
   planOrder,
   type OrderLine,
   type OrderState,
+  type Plan,
   type ShipTo,
 } from '../domain/order';
 import { orderCancelledEvent } from '../domain/events';
@@ -55,6 +56,7 @@ import {
   lineKeyOf,
   parseDiscountCode,
   priceOrder,
+  type PricedOrder,
   type PricingInput,
 } from './checkout-pricing';
 import type { CheckoutGateway } from './ports/checkout-gateway';
@@ -360,14 +362,27 @@ export interface Charged<T> {
   readonly answer: T;
 }
 
+/** What checkout priced, before anything is reserved: the plan with delivery and its prices. */
+export interface PricedCheckout {
+  readonly plan: Plan;
+  readonly prices: PricedOrder;
+}
+
+/** The answer of a step that only wanted the prices (the checkout summary): nothing goes on. */
+export const PRICED_ONLY = 'priced-only' as const;
+export type PricedOnly = typeof PRICED_ONLY;
+
 /**
  * The part of checkout that differs between the hosted page and a card payment on our own page.
  * Everything before it (address, cart, prices, delivery, tax, stock) is shared, so both ways
  * price the order on the server and never take a price from the client.
  */
 export interface PaymentStep<T> {
-  /** After the total is known, before anything is reserved: a refusal here costs nothing. */
-  precheck(total: Money): Promise<StartCheckoutFailure | null>;
+  /**
+   * After the total is known, before anything is reserved: a refusal here costs nothing. The
+   * checkout summary (BUG-054) answers {@link PRICED_ONLY}: it keeps the prices and stops here.
+   */
+  precheck(total: Money, priced: PricedCheckout): Promise<StartCheckoutFailure | PricedOnly | null>;
   /** After the order is stored and its stock is held. */
   charge(request: ChargeRequest): Promise<Result<Charged<T>, StartCheckoutFailure>>;
   /** The link could not be stored: stop whatever {@link charge} opened. Best effort. */
@@ -691,7 +706,12 @@ export async function placeOrder<T>(
   if (total <= 0n) return err({ code: 'ordering.check-unavailable' });
   // The payment step may refuse now (the total moved, the card is not accepted): nothing is
   // reserved yet, so a refusal here costs nothing.
-  const turnedDown = await step.precheck(money(total, plan.currency));
+  const turnedDown = await step.precheck(money(total, plan.currency), {
+    plan,
+    prices: prices.value,
+  });
+  // The summary's step holds the prices itself; it never reads this answer.
+  if (turnedDown === PRICED_ONLY) return err({ code: 'ordering.check-unavailable' });
   if (turnedDown !== null) return err(turnedDown);
 
   const orderId = deps.ids.next<'Order'>();

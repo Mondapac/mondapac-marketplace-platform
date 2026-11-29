@@ -61,6 +61,57 @@ export class CardPaymentStartedView {
   @ApiProperty({ type: MoneyView }) total!: MoneyView;
 }
 
+/** One cart line's discount in the checkout summary. */
+export class CheckoutSummaryLineView {
+  @ApiProperty({ format: 'uuid' }) offerId!: string;
+  @ApiProperty({ format: 'uuid' }) variantId!: string;
+  @ApiProperty({ type: MoneyView, description: 'Off this line; zero when none applies.' })
+  discount!: MoneyView;
+}
+
+export class CheckoutSummaryView {
+  @ApiProperty({
+    type: MoneyView,
+    description: 'The goods at their unit prices, before discounts.',
+  })
+  items!: MoneyView;
+  @ApiProperty({ type: MoneyView, description: 'Off the goods.' })
+  itemDiscount!: MoneyView;
+  @ApiProperty({ type: MoneyView, description: 'Every delivery before discounts; 0 for pickups.' })
+  delivery!: MoneyView;
+  @ApiProperty({ type: MoneyView, description: 'Off the delivery.' })
+  deliveryDiscount!: MoneyView;
+  @ApiProperty({
+    type: MoneyView,
+    description: 'All the tax of the order: what the prices include and any tax added on top.',
+  })
+  tax!: MoneyView;
+  @ApiProperty({
+    type: MoneyView,
+    description: 'What Pay charges now. Send it back as expectedTotal of POST /orders/pay.',
+  })
+  total!: MoneyView;
+  @ApiProperty({ type: [CheckoutSummaryLineView] }) lines!: CheckoutSummaryLineView[];
+}
+
+export class CheckoutSummaryRequest {
+  @ApiProperty({
+    format: 'uuid',
+    description: "The id of one of the customer's own addresses (GET /customers/me/addresses).",
+  })
+  addressId!: string;
+
+  @ApiProperty({
+    required: false,
+    type: Object,
+    description: 'The delivery choice per seller, as in POST /orders/pay (deliveryMethods).',
+  })
+  deliveryMethods?: Record<string, unknown>;
+
+  @ApiProperty({ required: false, description: 'The discount code the buyer typed, as in Pay.' })
+  code?: string;
+}
+
 export class OrderLineBody {
   @ApiProperty({ format: 'uuid' }) lineId!: string;
   @ApiProperty({ format: 'uuid' }) offerId!: string;

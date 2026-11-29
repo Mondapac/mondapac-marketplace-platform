@@ -795,6 +795,15 @@ The hybrid build keeps the full model above as reference only. What exists in co
 - **Inbox constraints:** `stripe_events` accepts a `pi_` object id only for `payment_intent.*` events, and those events only with a `pi_` id. The `down.sql` of the migration stops when unprocessed PaymentIntent events exist instead of deleting them.
 - **Known gaps (follow-ups):** no sweep cancels an unpaid card order whose 3DS the buyer abandoned (it is superseded by the next attempt; its authorisation, if any, lapses at Stripe); discount codes are not part of the order (the discount engine's switch is off); GST on delivery fees and quote expiry stay owner decisions. Launch blockers (real-browser Payment Element + 3DS test, CSP report endpoint, CDN host in `img-src`) are Hassan's list in `handoffs/checkout-payment-api.md` and are not in this PR.
 
+## As built, checkout summary (BUG-054, 2026-11-29)
+
+The operational test (R36) found that a product with an active seller discount could not be bought: the cart and checkout showed the price without the discount (the storefront has no discount source; only `placeOrder` asks promotions), so Pay sent the undiscounted `expectedTotal`, got `409 ordering.price-changed`, and the page kept the old total, so every Pay was refused the same way.
+
+- **Route:** `POST /orders/summary` (customer, CSRF, `ordering.checkout-summary`, own resources) takes the order fields of Pay (`addressId`, `deliveryMethods`, `code`; no notes) and answers `items`, `itemDiscount`, `delivery`, `deliveryDiscount`, `tax`, `total` and each line's `discount`. Who funds a discount never leaves the server.
+- **Same pricing as Pay:** it runs `placeOrder` with a `PaymentStep` whose `precheck` keeps the priced plan and answers `PRICED_ONLY`, so it stops exactly where Pay's precheck runs: nothing is reserved, stored, redeemed or charged, and every refusal before the prices is checkout's own. A code counts towards the account's code attempts, as in Pay (no free oracle). Platform-funded discounts stay held until the GST ruling (promotions `quote-flow.ts`), so the summary and Pay agree on them too.
+- **Page:** once a saved address and every delivery are chosen, live checkout asks the summary and shows its discount ("Discounts", or the code's name), tax and total; Pay sends that total as `expectedTotal` and waits while the summary loads. After `ordering.price-changed` the page reads the cart and the summary again, so the next Pay goes through. A summary that cannot be read leaves the page's own total; Pay's check still stands.
+- **Not yet:** the cart, search and product pages still show prices without a seller's discount (follow-up PR of BUG-054).
+
 ## As built, admin Cancel and refund cancels the order (BUG-017, 2026-11-28)
 
 The operational test (G-43) found that **Cancel and refund** gave the money back but left the order looking paid and its stock held. The stored status stays `confirmed` (3.2: after payment the display status is derived from the seller orders; the money, ledger and documents follow the refunds), so the cancellation is recorded on the seller orders.
