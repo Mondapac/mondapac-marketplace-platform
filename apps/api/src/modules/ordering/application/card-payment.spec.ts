@@ -522,6 +522,52 @@ describe.each([['AU'], ['ZZ']] as const)('card payment in market %s', (code) => 
     expect(gateway.tokenReads).toHaveLength(PAYMENT_ATTEMPTS_PER_WINDOW);
   });
 
+  describe('a linked card payment whose signed event has not arrived yet (BUG-046)', () => {
+    it('refuses a new attempt while Stripe holds the first card, before anything is charged', async () => {
+      expect((await pay()).ok).toBe(true);
+      expect(onlyOrder()).toMatchObject({
+        paymentState: 'none',
+        stripePaymentIntentId: 'pi_card_1',
+      });
+      gateway.intentStates.set('pi_card_1', 'money-moving');
+
+      expect(await pay()).toEqual(
+        err({ code: 'ordering.payment-in-progress', retryAfterSeconds: 30 }),
+      );
+      // The second card was never read, charged or declined; the first hold is untouched.
+      expect(gateway.intentReads).toEqual(['pi_card_1']);
+      expect(gateway.tokenReads).toHaveLength(1);
+      expect(inventory.calls).toEqual(['reserve']);
+      expect(orders.rows.size).toBe(1);
+      expect(gateway.voided).toEqual([]);
+      expect(onlyOrder()).toMatchObject({ status: 'pending-payment' });
+    });
+
+    it('fails closed when Stripe cannot say where the first payment stands', async () => {
+      expect((await pay()).ok).toBe(true);
+      gateway.intentReadFails = { code: 'payment.provider-unavailable' };
+
+      expect(await pay()).toEqual(
+        err({ code: 'ordering.payment-in-progress', retryAfterSeconds: 30 }),
+      );
+      expect(gateway.tokenReads).toHaveLength(1);
+      expect(gateway.voided).toEqual([]);
+    });
+
+    it('still supersedes one that never reached the money, and asks Stripe only inside its window', async () => {
+      expect((await pay()).ok).toBe(true);
+      expect((await pay()).ok).toBe(true);
+      expect(gateway.intentReads).toEqual(['pi_card_1']);
+      expect(gateway.voided).toEqual([['pi_card_1', 'void-pi_card_1']]);
+
+      const [, second] = [...orders.rows.values()];
+      clock.set(second!.paymentExpiresAt.add(Temporal.Duration.from({ seconds: 1 })));
+      gateway.intentStates.set('pi_card_2', 'money-moving');
+      expect((await pay()).ok).toBe(true);
+      expect(gateway.intentReads).toEqual(['pi_card_1']);
+    });
+  });
+
   describe('over the limit while an earlier payment may hold money (BUG-046)', () => {
     /** The next attempt is one over the limit of the window. */
     const useUpAttempts = () =>
