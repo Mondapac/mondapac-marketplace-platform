@@ -272,7 +272,9 @@ describe.each(['AU', 'ZZ'] as const)('inventory reservations in market %s', (cod
       expect(stored.state.lines.map((l) => l.stockItemId).sort()).toEqual(
         units.map((u) => u.rows[0]!.id).sort(),
       );
-      expect(t.units.at(-1)).toEqual({ lockTimeoutMs: 3000 });
+      expect(t.units.filter((unit) => unit.lockTimeoutMs !== undefined)).toEqual([
+        { lockTimeoutMs: 3000 },
+      ]);
     });
 
     it('never splits a line: it moves to the next source that fits whole (Q3, AC 2)', async () => {
@@ -833,7 +835,12 @@ describe.each(['AU', 'ZZ'] as const)('inventory reservations in market %s', (cod
         .mockRejectedValue(new Error('read failed'));
       const { units } = world(t, [[high, high]]);
 
-      expect((await t.reserve.execute(customer(t), request(t, units))).ok).toBe(true);
+      const result = await t.reserve.execute(customer(t), request(t, units));
+
+      expect(result.ok).toBe(true);
+      // The alert read runs after the reservation's own unit, in a read-only unit of its own.
+      expect(t.units.at(-1)).toEqual({ readOnly: true });
+      expect(t.reservations.stored.size).toBe(1);
     });
   });
 

@@ -161,6 +161,11 @@ export class Reserve extends UseCase<ReserveRequest, ReserveResult, ReserveFailu
       marketId: market.marketId,
       correlationId: context.correlationId,
     });
+    // After the commit and outside its transaction: an alert read that fails can never abort the
+    // reservation (design 5.4: alerts only log).
+    if (result.value.hoarding !== undefined) {
+      await this.warnOfHoarding(context, result.value.reservationId, result.value.hoarding);
+    }
     return ok({
       reservationId: result.value.reservationId,
       expiresAt: result.value.expiresAt,
@@ -227,16 +232,14 @@ export class Reserve extends UseCase<ReserveRequest, ReserveResult, ReserveFailu
   }
 
   /**
-   * The two anti-hoarding alerts (design 5.4): structured warnings, ids only, never a refusal. A
-   * failure here is logged and swallowed: an alert must not stop a customer's checkout.
+   * The two anti-hoarding alerts (design 5.4): structured warnings, ids only, never a refusal.
+   * They run after the reservation committed, and the history read has a read-only unit of its own,
+   * so a failure is logged and swallowed and cannot touch the reservation or its transaction.
    */
   private async warnOfHoarding(
     context: CallContext,
-    holder: Id<'Account'>,
-    reservation: Reservation,
-    lines: readonly CheckedLine[],
-    sellableBefore: ReadonlyMap<string, number>,
-    now: Temporal.Instant,
+    reservationId: Id<'Reservation'>,
+    { holder, lines, sellableBefore, now }: HoardingFacts,
   ): Promise<void> {
     const { market } = context;
     try {
@@ -246,7 +249,7 @@ export class Reserve extends UseCase<ReserveRequest, ReserveResult, ReserveFailu
           this.#logger.warn({
             msg: 'inventory.reserve.large-share',
             metric: 'inventory.reserve.large-share',
-            reservationId: reservation.state.id,
+            reservationId,
             holderAccountId: holder,
             offerId: line.offerId,
             variantId: line.variantId,
@@ -257,19 +260,28 @@ export class Reserve extends UseCase<ReserveRequest, ReserveResult, ReserveFailu
           });
         }
       }
-      const counts = await this.deps.reservations.countAbandonedByHolder(
+      const history = await this.deps.unitOfWork.run(
         market,
-        holder,
-        lines,
-        now.subtract({ hours: REPEAT_RELEASE_HOURS }),
+        async () =>
+          ok(
+            await this.deps.reservations.countAbandonedByHolder(
+              market,
+              holder,
+              lines,
+              now.subtract({ hours: REPEAT_RELEASE_HOURS }),
+            ),
+          ),
+        { readOnly: true },
       );
+      if (!history.ok) throw new Error('alert history unavailable');
+      const counts = history.value;
       for (const line of lines) {
         const count = counts.get(`${line.offerId}/${line.variantId}`) ?? 0;
         if (isRepeatRelease(count)) {
           this.#logger.warn({
             msg: 'inventory.reserve.repeat-release',
             metric: 'inventory.reserve.repeat-release',
-            reservationId: reservation.state.id,
+            reservationId,
             holderAccountId: holder,
             offerId: line.offerId,
             variantId: line.variantId,
@@ -468,13 +480,27 @@ export class Reserve extends UseCase<ReserveRequest, ReserveResult, ReserveFailu
       // A racing reserve of the same holder committed first; nothing is held (design 4.2).
       return err(CONFLICT_RETRY);
     }
-    await this.warnOfHoarding(context, holder, reservation, input.lines, sellableBefore, now);
     await recomputeSellUnitSignals(this.deps, context, market, locked, sellUnits, now);
-    return ok(viewOf(reservation, false));
+    return ok({
+      ...viewOf(reservation, false),
+      hoarding: { holder, lines: input.lines, sellableBefore, now },
+    });
   }
 }
 
-type Placed = ReserveResult & { readonly replayed: boolean };
+/** What the alerts need after the commit: the lines asked for and the sellable before them. */
+interface HoardingFacts {
+  readonly holder: Id<'Account'>;
+  readonly lines: readonly CheckedLine[];
+  readonly sellableBefore: ReadonlyMap<string, number>;
+  readonly now: Temporal.Instant;
+}
+
+type Placed = ReserveResult & {
+  readonly replayed: boolean;
+  /** Set only for a new reservation, never for a replay. */
+  readonly hoarding?: HoardingFacts;
+};
 
 function viewOf(reservation: Reservation, replayed: boolean): Placed {
   return {
