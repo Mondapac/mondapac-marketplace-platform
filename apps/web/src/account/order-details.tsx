@@ -32,6 +32,8 @@ const TRACKABLE: ReadonlySet<OrderPart['status']> = new Set([
 ]);
 
 const STEPS = ['placed', 'confirmed', 'out-for-delivery', 'delivered'] as const;
+/** Handover in person has no courier leg: placed, ready, collected. */
+const PICKUP_STEPS = ['placed', 'confirmed', 'collected'] as const;
 const STEP_OF: Record<Exclude<OrderPart['status'], 'cancelled'>, number> = {
   waiting: 0,
   paid: 0,
@@ -116,7 +118,9 @@ export function OrderDetails({
                 ? t('order.delivered-on', { date: day(part.deliveredOn, false) })
                 : tc('method-label', { method: part.deliveryMethod })}
           </small>
-          {part.status === 'cancelled' ? null : <Progress status={part.status} />}
+          {part.status === 'cancelled' ? null : (
+            <Progress status={part.status} pickup={part.deliveryMethod === 'pickup'} />
+          )}
           {!TRACKABLE.has(part.status) || safeTrackingHref(part.trackingUrl) === null ? null : (
             <p className="ac-track">
               <a
@@ -295,13 +299,23 @@ export function OrderDetails({
   );
 }
 
-/** The four delivery steps of a seller's part, done up to the current one. */
-function Progress({ status }: { readonly status: Exclude<OrderPart['status'], 'cancelled'> }) {
+/** The delivery steps of a seller's part (three for pickup), done up to the current one. */
+function Progress({
+  status,
+  pickup,
+}: {
+  readonly status: Exclude<OrderPart['status'], 'cancelled'>;
+  readonly pickup: boolean;
+}) {
   const t = useTranslations('account.order');
-  const at = STEP_OF[status];
+  const steps: readonly string[] = pickup ? PICKUP_STEPS : STEPS;
+  // A pickup part never goes out for delivery: should the API say so, it is still just ready.
+  const at = pickup
+    ? Math.min(status === 'delivered' ? 2 : status === 'out-for-delivery' ? 1 : STEP_OF[status], 2)
+    : STEP_OF[status];
   return (
     <ol className="ac-tl" aria-label={t('progress')}>
-      {STEPS.map((step, k) => (
+      {steps.map((step, k) => (
         <li
           key={step}
           className={k <= at ? 'on' : undefined}
