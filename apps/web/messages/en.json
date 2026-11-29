@@ -352,7 +352,9 @@
         "locked": "The seller entered a wrong code too many times, so this code is locked. Get a new code to collect your order.",
         "renew": "Get a new code",
         "renew-note": "A new code replaces the old one. The old code stops working.",
-        "renewed": "New code ready. The old one no longer works."
+        "renewed": "New code ready. The old one no longer works.",
+        "renew-gone": "This part has no code to renew any more. It may have been collected or cancelled. Reload the page to see where it is.",
+        "renew-failed": "We couldn't get a new code. Try again in a moment."
       },
       "unnamed-item": "Item no longer listed",
       "unnamed-seller": "Seller"

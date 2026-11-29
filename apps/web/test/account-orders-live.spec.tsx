@@ -217,4 +217,142 @@ describe('order page', () => {
       expect.objectContaining({ offerId: OFFER, variantId: VARIANT, quantity: 2 }),
     );
   });
+
+  describe('pickup code (BUG-050)', () => {
+    const pickupBody = (code: object) =>
+      body({
+        sellerOrders: [
+          {
+            ...body().sellerOrders[0]!,
+            fulfilment: 'to-ship',
+            deliveryMethod: 'pickup',
+            readyAt: '2026-10-21T01:00:00.000Z',
+            shipping: aud('0'),
+          },
+        ],
+        pickupCodes: [{ sellerId: SELLER, code: '0427', attemptsLeft: 5, locked: false, ...code }],
+      });
+    const renew = `POST orders/${ORDER}/pickup/${SELLER}/regenerate`;
+    const shownCode = (page: HTMLElement) =>
+      within(page)
+        .getByRole('img', { name: /^\d \d \d \d$/ })
+        .getAttribute('aria-label');
+
+    it('shows the code the API answered for a ready pickup part', async () => {
+      const order = accountOrderOf(pickupBody({}), LABELS, '') as AccountOrder;
+      renderLive([], <OrderDetails reference={ORDER} order={order} />);
+      const page = await screen.findByRole('main');
+      expect(await within(page).findByText('Pickup code for Halal Corner')).toBeTruthy();
+      expect(shownCode(page)).toBe('0 4 2 7');
+    });
+
+    it('shows a locked code with the lock, and Get a new code shows the code the API answered', async () => {
+      answers[renew] = {
+        status: 200,
+        body: { sellerId: SELLER, code: '5180', attemptsLeft: 5, locked: false },
+      };
+      const order = accountOrderOf(
+        pickupBody({ attemptsLeft: 0, locked: true }),
+        LABELS,
+        '',
+      ) as AccountOrder;
+      renderLive([], <OrderDetails reference={ORDER} order={order} />);
+      const page = await screen.findByRole('main');
+      expect(await within(page).findByText(/this code is locked/)).toBeTruthy();
+      fireEvent.click(within(page).getByRole('button', { name: 'Get a new code' }));
+      expect(
+        await within(page).findByText('New code ready. The old one no longer works.'),
+      ).toBeTruthy();
+      expect(shownCode(page)).toBe('5 1 8 0');
+      expect(within(page).queryByText(/this code is locked/)).toBeNull();
+      const sent = calls.filter((c) => `${c.method} ${c.path}` === renew);
+      expect(sent).toEqual([{ method: 'POST', path: sent[0]!.path, body: {} }]);
+    });
+
+    it.each([
+      [409, 'ordering.fulfilment-conflict'],
+      [404, 'ordering.order-not-found'],
+    ])(
+      'hides the old code and says so when the part has no code to renew any more (%i)',
+      async (status, code) => {
+        answers[renew] = { status, body: { code } };
+        const order = accountOrderOf(pickupBody({}), LABELS, '') as AccountOrder;
+        renderLive([], <OrderDetails reference={ORDER} order={order} />);
+        const page = await screen.findByRole('main');
+        fireEvent.click(await within(page).findByRole('button', { name: 'Get a new code' }));
+        expect(await within(page).findByText(/no code to renew any more/)).toBeTruthy();
+        expect(within(page).queryByRole('img', { name: /^\d \d \d \d$/ })).toBeNull();
+        expect(within(page).queryByRole('button', { name: 'Get a new code' })).toBeNull();
+      },
+    );
+
+    it('keeps the code and says the renewal failed on a refused token (403)', async () => {
+      answers[renew] = { status: 403, body: { code: 'access.denied' } };
+      const order = accountOrderOf(pickupBody({}), LABELS, '') as AccountOrder;
+      renderLive([], <OrderDetails reference={ORDER} order={order} />);
+      const page = await screen.findByRole('main');
+      fireEvent.click(await within(page).findByRole('button', { name: 'Get a new code' }));
+      expect(
+        await within(page).findByText("We couldn't get a new code. Try again in a moment."),
+      ).toBeTruthy();
+      expect(shownCode(page)).toBe('0 4 2 7');
+    });
+
+    it('says the renewal failed when the API cannot be reached', async () => {
+      answers[renew] = { status: 503, body: {} };
+      const order = accountOrderOf(pickupBody({}), LABELS, '') as AccountOrder;
+      renderLive([], <OrderDetails reference={ORDER} order={order} />);
+      const page = await screen.findByRole('main');
+      fireEvent.click(await within(page).findByRole('button', { name: 'Get a new code' }));
+      expect(
+        await within(page).findByText("We couldn't get a new code. Try again in a moment."),
+      ).toBeTruthy();
+      expect(shownCode(page)).toBe('0 4 2 7');
+    });
+
+    it('shows the new code an admin issued when the page reads the order again', async () => {
+      const first = accountOrderOf(pickupBody({}), LABELS, '') as AccountOrder;
+      const view = renderLive([], <OrderDetails reference={ORDER} order={first} />);
+      const page = await screen.findByRole('main');
+      expect(shownCode(page)).toBe('0 4 2 7');
+      const reissued = accountOrderOf(pickupBody({ code: '9031' }), LABELS, '') as AccountOrder;
+      view.rerender(
+        <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
+          <StoreProvider live initialLiveCart={null}>
+            <main>
+              <AccountArea source={{ ...sample, live: true, orders: [] }}>
+                <OrderDetails reference={ORDER} order={reissued} />
+              </AccountArea>
+            </main>
+          </StoreProvider>
+        </NextIntlClientProvider>,
+      );
+      await waitFor(() => expect(shownCode(screen.getByRole('main'))).toBe('9 0 3 1'));
+    });
+
+    it('shows no code once the part was collected', async () => {
+      const collected = body({
+        sellerOrders: [
+          {
+            ...body().sellerOrders[0]!,
+            fulfilment: 'delivered',
+            deliveredAt: '2026-10-22T02:00:00.000Z',
+            deliveryMethod: 'pickup',
+            shipping: aud('0'),
+          },
+        ],
+        pickupCodes: [],
+      });
+      renderLive(
+        [],
+        <OrderDetails
+          reference={ORDER}
+          order={accountOrderOf(collected, LABELS, '') as AccountOrder}
+        />,
+      );
+      const page = await screen.findByRole('main');
+      expect(await within(page).findByText('Order 3F2504E0')).toBeTruthy();
+      expect(within(page).queryByText(/Pickup code for/)).toBeNull();
+    });
+  });
 });

@@ -368,7 +368,7 @@ describe('order details', () => {
     expect(TAX_INVOICE_SHOWN).toBe(false);
   });
 
-  it('shows the pickup code to the buyer, left to right, and renews it', () => {
+  it('shows the pickup code to the buyer, left to right, and renews it', async () => {
     renderStore(<OrderDetails reference="MP-20503" />);
     const page = main();
     const group = within(page).getByRole('group', { name: /Pickup code for/ });
@@ -381,9 +381,13 @@ describe('order details', () => {
     renew.focus();
     fireEvent.click(renew);
     expect(document.activeElement).toBe(renew);
-    expect(within(group).getByRole('status').textContent).toBe(
-      'New code ready. The old one no longer works.',
+    // The renewal is a request (live) or a promise (sample): the status follows when it ends.
+    await waitFor(() =>
+      expect(within(group).getByRole('status').textContent).toBe(
+        'New code ready. The old one no longer works.',
+      ),
     );
+    expect(document.activeElement).toBe(renew);
     expect(within(page).queryByRole('img', { name: '0 4 2 7' })).toBeNull();
     expect(within(page).getByRole('img', { name: '7 3 1 9' }).textContent).toBe('7319');
   });
