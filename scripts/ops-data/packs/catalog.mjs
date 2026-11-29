@@ -108,8 +108,11 @@ async function ensureAttributes(admin, scenario, log) {
       made += 1;
     }
     if (row.status === 'draft') {
+      // The list does not carry `version`; a draft left by an interrupted run is published with
+      // the version its detail reports.
+      const detail = await admin.ok('GET', `/catalog/admin/attributes/${row.id}`);
       await admin.ok('POST', `/catalog/admin/attributes/${row.id}/publish`, {
-        version: row.version,
+        version: detail.version,
       });
       published += 1;
     }

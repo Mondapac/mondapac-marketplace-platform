@@ -64,7 +64,17 @@ export class Session {
   async request(method, path, body) {
     // The API throttles sign-ins; wait out a short Retry-After instead of failing the seed.
     for (let attempt = 0; ; attempt += 1) {
-      const answer = await this.#send(method, path, body);
+      let answer = await this.#send(method, path, body);
+      // A read that met a short outage (502/503/504) is safe to repeat; a write is not, so it is
+      // returned as it is and the next run resumes from what exists.
+      for (
+        let again = 0;
+        method === 'GET' && again < 4 && [502, 503, 504].includes(answer.status);
+        again += 1
+      ) {
+        await sleep(1000 * 2 ** again);
+        answer = await this.#send(method, path, body);
+      }
       const wait = answer.status === 429 ? answer.body?.details?.retryAfterSeconds : undefined;
       if (wait === undefined || attempt >= 5 || wait > 90) return answer;
       await sleep((wait + 1) * 1000);
