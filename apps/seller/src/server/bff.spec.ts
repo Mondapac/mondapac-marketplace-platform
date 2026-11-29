@@ -1749,6 +1749,22 @@ describe('relay allowlist for the seller reviews', () => {
     );
   });
 
+  it.each(['seller.catalog.attribute-suggestions', 'seller.catalog.topic-suggestions'])(
+    'relays the saved filters of %s on the generic route (BUG-008)',
+    async (key) => {
+      const read = upstreamOk();
+      await relay(
+        config,
+        send('GET', `lists/seller/saved-filters?listKey=${key}&x=1`),
+        ['lists', 'seller', 'saved-filters'],
+        read,
+      );
+      expect(read.mock.calls[0]?.[0]).toBe(
+        `http://api.test/lists/seller/saved-filters?listKey=${key}`,
+      );
+    },
+  );
+
   it('relays the saved filters of the Reviews list on the generic routes, for its list key only', async () => {
     const key = 'seller.reviews.list';
     const read = upstreamOk();
