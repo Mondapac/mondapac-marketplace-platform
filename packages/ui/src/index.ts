@@ -490,6 +490,7 @@ export {
   PageTitle,
   PaletteSearchButton,
   PinButton,
+  PinMenuRow,
   ShortcutsButton,
   PinnedSection,
   RecentPages,

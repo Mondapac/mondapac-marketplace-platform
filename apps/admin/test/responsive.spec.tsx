@@ -84,7 +84,11 @@ describe('settings navigation', () => {
   it('keeps the pin star in the top bar of every settings page, never beside the title', () => {
     expect(shell).not.toContain('pinInPage');
     expect(read('src/server/admin-shell.tsx')).not.toContain('pinInPage');
-    expect(read('src/server/admin-shell.tsx')).toContain('titleAction={<PinButton />}');
+    // From tablets up the star sits in the bar's actions; on phones it is a row of the account menu
+    // (john 2026-11-29, BUG-047), so it never sits beside the title or crowds the phone bar.
+    expect(read('src/server/admin-shell.tsx')).toContain('<PinButton />');
+    expect(read('src/server/admin-shell.tsx')).not.toContain('titleAction');
+    expect(read('src/auth/user-menu.tsx')).toContain('phoneExtras={<PinMenuRow />}');
   });
 
   it('gives every settings page the shared title: no plain h1 under Settings', () => {

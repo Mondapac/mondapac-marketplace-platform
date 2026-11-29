@@ -1,6 +1,6 @@
 'use client';
 
-import { AccountMenu, type AccountMenuLink, type ThemeChoice } from '@mondapac/ui';
+import { AccountMenu, PinMenuRow, type AccountMenuLink, type ThemeChoice } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { callApi } from '../api/client.ts';
@@ -46,6 +46,7 @@ export function UserMenu({
       name={name}
       email={email}
       links={links}
+      phoneExtras={<PinMenuRow />}
       zone={t.rich('zone', {
         zone,
         change: (chunks) => (
