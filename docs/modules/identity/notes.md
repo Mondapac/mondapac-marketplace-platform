@@ -16,7 +16,12 @@ It follows the seller step-up (seller OTP policy, 2026-10-16) and reuses its par
   `wallet.settings.change` (wallet `setStatus`); then `customers.account-deletion-settings.change`
   (customers `setAccountDeletionSettings`, package 5a); wallet package 2a adds `wallet.credit.issue`
   and `wallet.credit.approve` (admin credit issuance and its maker-checker decision). Every key is also in `STEP_UP_ACTION_KEYS`
-  (`domain/step-up.ts`), the closed list of the audit rows.
+  (`domain/step-up.ts`), the closed list of the audit rows and the allow-list of the verify route
+  and the seller policy screen. A registered key missing from it can never be opened (the verify
+  route answers `step-up.action-unknown`; BUG-049, 2026-11-29, where 24 admin actions were
+  missing); `test/contracts/step-up-action-keys.contract.spec.ts` compares it with the registry
+  of the booted app in both roles, and `test/admin-step-up.e2e.spec.ts` verifies a code for every
+  registered admin action.
 - **Rule.** `RequireStepUp` (the guard's `StepUpCheck` and `IdentityFacade.requireStepUp`): for
   an admin action, an admin session needs a proof of this session for this action from the last
   `STEP_UP_PROOF_MINUTES` (5), made with the account's current active factor
