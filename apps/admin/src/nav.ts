@@ -29,6 +29,7 @@ export const adminNav: NavConfig = {
       href: '/sellers?tab=awaiting-review',
       group: 'inbox',
       anyOf: ['sellers.seller.view'],
+      badgeSource: 'inbox-seller-requests',
     },
     {
       id: 'certificates',
@@ -37,6 +38,7 @@ export const adminNav: NavConfig = {
       href: '/certificates',
       group: 'inbox',
       anyOf: ['certification.seller-certificate.view', 'certification.issuer.view'],
+      badgeSource: 'inbox-certificates',
     },
     {
       id: 'review-queue',
@@ -45,6 +47,7 @@ export const adminNav: NavConfig = {
       href: '/review',
       group: 'inbox',
       anyOf: ['catalog.product.view'],
+      badgeSource: 'inbox-review-queue',
     },
     {
       id: 'offer-reviews',
@@ -53,6 +56,7 @@ export const adminNav: NavConfig = {
       href: '/offer-reviews',
       group: 'inbox',
       anyOf: ['catalog.product.view'],
+      badgeSource: 'inbox-offer-reviews',
     },
     {
       id: 'price-holds',
@@ -61,6 +65,7 @@ export const adminNav: NavConfig = {
       href: '/price-holds',
       group: 'inbox',
       anyOf: ['pricing.price-hold.view'],
+      badgeSource: 'inbox-price-holds',
     },
     {
       id: 'system-requests',

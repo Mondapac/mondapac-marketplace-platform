@@ -1,4 +1,7 @@
 {
+  "inbox-badges": {
+    "label": "{waiting} waiting for you{overdue, plural, =0 {} other {, # overdue}}"
+  },
   "panel": {
     "name": "Admin",
     "market": "MondaPac {marketName}",

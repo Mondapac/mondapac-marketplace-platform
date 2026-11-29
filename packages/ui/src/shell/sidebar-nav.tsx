@@ -260,7 +260,13 @@ function NavLink({
       }`}
     >
       <Icon name={link.icon} className={active ? undefined : 'text-icon'} />
-      <span className={`min-w-0 break-words md:truncate ${RAIL_HIDDEN}`}>{link.label}</span>
+      {/* With a counter the name wraps instead of being cut: a cut name beside a count reads as
+          a different item (BUG-022). */}
+      <span
+        className={`min-w-0 break-words ${shown === null ? 'md:truncate' : 'py-0.5 leading-snug'} ${RAIL_HIDDEN}`}
+      >
+        {link.label}
+      </span>
       {shown === null ? null : (
         <>
           <NavBadgePill count={shown.count} tone={shown.tone} />
