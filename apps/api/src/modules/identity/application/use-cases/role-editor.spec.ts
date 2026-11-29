@@ -30,7 +30,7 @@ import type { AccountState } from '../../domain/account';
 import type { RoleState } from '../../domain/role';
 import { CheckedInRoleSeed } from '../../infrastructure/seed/checked-in-role-seed';
 import { AccountAuthorisationCheck } from '../access/account-authorisation-check';
-import type { RoleEditorDependencies } from '../roles/role-editor';
+import { createCustomRole, type RoleEditorDependencies } from '../roles/role-editor';
 import { ListPlatformRoles } from './list-platform-roles.use-case';
 import { ListSellerRoles } from './list-seller-roles.use-case';
 import { CreatePlatformRole } from './create-platform-role.use-case';
@@ -1242,6 +1242,63 @@ describe.each(TEST_MARKETS)('role editor in market %s (slice 10)', (code) => {
       ).resolves.toEqual(required);
       expect(stored(HIGH_ROLE)!.version).toBe(1);
       expect(written()).toEqual({ events: 0, audits: 0 });
+    });
+
+    it('sends an admin without an active factor to set one up, and writes nothing', async () => {
+      const { createPlatform, editPlatform, deletePlatform, stepUp } = setUp();
+      stepUp.enrolled = false;
+      const enrol = {
+        ok: false,
+        error: {
+          code: 'second-factor.enrolment-required',
+          actionKey: 'identity.platform-roles.change',
+        },
+      };
+
+      await expect(
+        createPlatform.execute(asAdmin(ROOT), { name: 'No factor', permissionKeys: [] }),
+      ).resolves.toEqual(enrol);
+      await expect(
+        editPlatform.execute(asAdmin(ROOT), {
+          roleId: HIGH_ROLE,
+          expectedVersion: 1,
+          name: NAME_CANARY,
+          permissionKeys: [],
+        }),
+      ).resolves.toEqual(enrol);
+      await expect(
+        deletePlatform.execute(asAdmin(ROOT), { roleId: HIGH_ROLE, expectedVersion: 1 }),
+      ).resolves.toEqual(enrol);
+      expect(stored(HIGH_ROLE)!.version).toBe(1);
+      expect(written()).toEqual({ events: 0, audits: 0 });
+    });
+
+    it('fails closed when a platform caller passes no step-up spend', async () => {
+      const result = await createCustomRole(
+        {} as RoleEditorDependencies,
+        { scope: 'platform', population: 'admin', createKey: 'k', editKey: 'k', deleteKey: 'k' },
+        new Logger('test'),
+        asAdmin(ROOT),
+        { name: 'Valid', permissionKeys: [] },
+      );
+
+      expect(result).toEqual({ ok: false, error: { code: 'access.unavailable' } });
+    });
+
+    it('leaves the proof unspent when a rule of the change refuses it first', async () => {
+      const { editPlatform, stepUp } = setUp();
+      stepUp.proofs = 1;
+
+      const result = await editPlatform.execute(asAdmin(ROOT), {
+        roleId: HIGH_ROLE,
+        expectedVersion: 1,
+        name: '',
+        permissionKeys: [],
+      });
+
+      expect(result.ok).toBe(false);
+      expect(stepUp.spent).toEqual([]);
+      expect(stepUp.proofs).toBe(1);
     });
   });
 });

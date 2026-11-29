@@ -166,6 +166,10 @@ export async function changeAccountStatus(
   if (actor.kind !== 'authenticated' || actor.population !== 'admin') {
     return err({ code: 'access.denied' });
   }
+  // An admin's enabling always spends the admin's fresh code (#491): without one it fails closed.
+  if (change.population === 'admin' && change.to === 'active' && change.stepUp === undefined) {
+    return err({ code: 'access.denied' });
+  }
   const self: GrantSubject = { accountId: actor.accountId, population: 'admin', sellerId: null };
   const result = await deps.unitOfWork.run(
     market,

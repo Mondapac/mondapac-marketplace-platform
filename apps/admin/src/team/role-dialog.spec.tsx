@@ -319,4 +319,52 @@ describe("the admin's two-step code (#491; ops test, 29 Nov 2026)", () => {
       ['POST', `identity/admin/accounts/${ID}/role`, { roleId: 'r-finance' }, 'csrf-1'],
     ]);
   });
+
+  it('asks for the code in place on invite, then sends the invitation', async () => {
+    call
+      .mockResolvedValueOnce(required('identity.admin-team.invite'))
+      .mockResolvedValueOnce({ ok: true, status: 200, body: { code: 'step-up-verified' } })
+      .mockResolvedValueOnce({ ok: true, status: 201, body: { code: 'invitation.issued' } });
+    wrap(
+      <StepUpProvider>
+        <InviteAdminButton roles={roles} csrfToken="csrf-1" />
+      </StepUpProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Invite admin' }));
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'new@example.test' } });
+    fireEvent.change(screen.getByLabelText('Role'), { target: { value: 'r-finance' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send invitation' }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Confirm it is you' });
+    expect(dialog.textContent).toContain('to invite an admin');
+    fireEvent.paste(screen.getAllByRole('textbox', { name: /Digit \d of 6/ })[0] as HTMLElement, {
+      clipboardData: { getData: () => '123456' },
+    });
+
+    expect(await screen.findByText('Invitation sent to new@example.test.')).toBeTruthy();
+    expect(call).toHaveBeenCalledTimes(3);
+  });
+
+  it('sends an admin without two-step to set it up, and sends nothing more', async () => {
+    call.mockResolvedValueOnce({
+      ok: false as const,
+      failure: {
+        status: 403,
+        code: 'second-factor.enrolment-required',
+        details: { actionKey: 'identity.admin-team.invite' },
+      },
+    });
+    wrap(
+      <StepUpProvider>
+        <InviteAdminButton roles={roles} csrfToken="csrf-1" />
+      </StepUpProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Invite admin' }));
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'new@example.test' } });
+    fireEvent.change(screen.getByLabelText('Role'), { target: { value: 'r-finance' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send invitation' }));
+
+    expect(await screen.findByText('Set up two-step verification first')).toBeTruthy();
+    expect(call).toHaveBeenCalledTimes(1);
+  });
 });

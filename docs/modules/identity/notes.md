@@ -86,9 +86,17 @@ the write):
   `details.actionKey`, from the guard or the use case alike; the panel's shared step-up dialog
   asks in place (`useGuardedCall` in the change-role and invite dialogs and the role editor; the
   row actions already used it) and names the action from `step-up.action.identity.*`.
+- **A no-op spends nothing:** `role.unchanged` (the same role, or the same name and keys) answers
+  before the spend, so the proof stays for the next real change within its five minutes; one code
+  still allows at most one change (Hassan, PR #1506, info 2).
+- **Fail closed:** the shared role-editor core and `changeAccountStatus` refuse a platform role
+  change or an admin's enabling called without the spend (`access.unavailable`, `access.denied`),
+  so a new caller cannot skip it (Ali, PR #1506, finding 1).
 - **Deferred:** the admin actions on a buyer's account (disable, enable, password-reset link, end
-  sessions, rename) still ask for no code; Hassan to weigh them (future enhancement
-  `FE-20261129-admin-customer-actions-step-up`).
+  sessions, rename), and on the seller side starting a Seller Owner's second-factor reset and
+  inviting a Seller Owner (`admin-sellers.controller.ts`), still ask for no code; Hassan rated them
+  low (the reset takes effect only through the owner's mailed link) and asked to record them
+  (future enhancement `FE-20261129-admin-customer-actions-step-up`).
 
 ## `customerAccountOf` (wallet review S1, 2026-10-26)
 

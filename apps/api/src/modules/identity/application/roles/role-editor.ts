@@ -218,6 +218,10 @@ export async function createCustomRole(
     return result;
   };
   if (self === null) return finish(err({ code: 'access.denied' }));
+  // A platform change always spends the admin's fresh code (#491): a caller without one fails closed.
+  if (editor.scope === 'platform' && stepUp === undefined) {
+    return finish(err({ code: 'access.unavailable' }));
+  }
   const name = parseRoleName(input?.name);
   if (!name.ok) return finish(invalidName(name.error.rule));
   const keys = parseRoleKeys(input.permissionKeys, editor.scope, deps.permissions);
@@ -310,6 +314,10 @@ export async function editCustomRole(
     return result;
   };
   if (self === null) return finish(err({ code: 'access.denied' }));
+  // A platform change always spends the admin's fresh code (#491): a caller without one fails closed.
+  if (editor.scope === 'platform' && stepUp === undefined) {
+    return finish(err({ code: 'access.unavailable' }));
+  }
   const name = parseRoleName(input?.name);
   if (!name.ok) return finish(invalidName(name.error.rule));
   const keys = parseRoleKeys(input.permissionKeys, editor.scope, deps.permissions);
@@ -460,6 +468,10 @@ export async function deleteOrProposeCustomRole(
     return result;
   };
   if (self === null) return finish(err({ code: 'access.denied' }));
+  // A platform change always spends the admin's fresh code (#491): a caller without one fails closed.
+  if (editor.scope === 'platform' && stepUp === undefined) {
+    return finish(err({ code: 'access.unavailable' }));
+  }
   if (!isVersion(input?.expectedVersion)) return finish(invalidVersion());
   const isDeclared = (key: string): boolean => deps.permissions.get(key) !== undefined;
   return finish(

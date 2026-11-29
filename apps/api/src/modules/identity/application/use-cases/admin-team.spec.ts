@@ -1501,13 +1501,61 @@ describe.each(TEST_MARKETS)('admin team use cases in market %s (slices 8a-2, 8b)
       expect(fakes.audits).toEqual([]);
     });
 
-    it('checks every rule of the change before it asks for the code', async () => {
-      const { assign, stepUp } = setUp();
-      stepUp.proofs = 0;
+    it('checks every rule of the change before it spends the code, which stays unspent', async () => {
+      const { assign, resetFactor, stepUp } = setUp();
+      stepUp.proofs = 1;
 
       await expect(
         assign.execute(as(ROOT), { accountId: ROOT, roleId: roleOf('viewer') }),
       ).resolves.toEqual({ ok: false, error: { code: 'member.self' } });
+      await expect(
+        assign.execute(as(LEAD), { accountId: ROOT2, roleId: roleOf('viewer') }),
+      ).resolves.toEqual({ ok: false, error: { code: 'member.outranks-actor' } });
+      await expect(
+        assign.execute(as(LEAD), { accountId: VIEWER, roleId: roleOf('platform-administrator') }),
+      ).resolves.toEqual({ ok: false, error: { code: 'role.not-grantable' } });
+      await expect(resetFactor.execute(as(ROOT), { accountId: SUPPORT })).resolves.toEqual({
+        ok: false,
+        error: { code: 'second-factor.none' },
+      });
+
+      expect(stepUp.spent).toEqual([]);
+      expect(stepUp.proofs).toBe(1);
+    });
+
+    it('sends an admin without an active factor to set one up, and changes nothing', async () => {
+      const { assign, disableAdmin, enableAdmin, resetFactor, invite, stepUp } = setUp();
+      seedFactor(VIEWER, 1);
+      await disableAdmin.execute(as(ROOT), { accountId: SUPPORT });
+      fakes.events.length = 0;
+      fakes.audits.length = 0;
+      stepUp.enrolled = false;
+      const enrol = (actionKey: string) => ({
+        ok: false,
+        error: { code: 'second-factor.enrolment-required', actionKey },
+      });
+
+      await expect(
+        assign.execute(as(ROOT), { accountId: VIEWER, roleId: roleOf('operations-support') }),
+      ).resolves.toEqual(enrol('identity.admin-team.change-role'));
+      await expect(enableAdmin.execute(as(ROOT), { accountId: SUPPORT })).resolves.toEqual(
+        enrol('identity.admin-team.enable'),
+      );
+      await expect(resetFactor.execute(as(ROOT), { accountId: VIEWER })).resolves.toEqual(
+        enrol('identity.admin-team.reset-second-factor'),
+      );
+      await expect(
+        invite.execute(as(ROOT), {
+          origin: ORIGIN,
+          email: 'step.up@example.com',
+          roleId: roleOf('viewer'),
+        }),
+      ).resolves.toEqual(enrol('identity.admin-team.invite'));
+      expect(roleIdOf(VIEWER)).toBe(roleOf('viewer'));
+      expect(statusOf(SUPPORT)).toBe('disabled');
+      expect(fakes.factors.has(VIEWER)).toBe(true);
+      expect(fakes.events).toEqual([]);
+      expect(fakes.audits).toEqual([]);
     });
   });
 });
