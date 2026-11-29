@@ -118,7 +118,9 @@ export function OrderDetails({
                 ? t('order.delivered-on', { date: day(part.deliveredOn, false) })
                 : tc('method-label', { method: part.deliveryMethod })}
           </small>
-          {part.status === 'cancelled' ? null : <Progress status={part.status} pickup={part.deliveryMethod === 'pickup'} />}
+          {part.status === 'cancelled' ? null : (
+            <Progress status={part.status} pickup={part.deliveryMethod === 'pickup'} />
+          )}
           {!TRACKABLE.has(part.status) || safeTrackingHref(part.trackingUrl) === null ? null : (
             <p className="ac-track">
               <a
