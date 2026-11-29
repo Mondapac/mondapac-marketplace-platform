@@ -151,6 +151,15 @@ describe('step-up code dialog', () => {
     expect(call).toHaveBeenCalledTimes(1);
   });
 
+  it('names the pickup code reissue in the dialog (BUG-051)', async () => {
+    call.mockResolvedValueOnce(required('ordering.pickup-code.reissue'));
+    show();
+    const dialog = await screen.findByRole('dialog', { name: 'Confirm it is you' });
+    expect(dialog.textContent).toContain(
+      'Enter the 6-digit code from your authenticator app to issue a new pickup code.',
+    );
+  });
+
   it('names no action from a key that is not action-shaped', async () => {
     call.mockResolvedValueOnce(required('identity'));
     show();

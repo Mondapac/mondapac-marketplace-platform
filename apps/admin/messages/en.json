@@ -9730,6 +9730,12 @@
         },
         "ai-evaluation": {
           "run": "start an AI evaluation run"
+        },
+        "offer-review-emergency-stop": {
+          "change": "switch the Offer review emergency stop"
+        },
+        "offer-review": {
+          "change": "change the Offer review policy"
         }
       },
       "assistant": {
@@ -9750,6 +9756,9 @@
         "payout-hold": {
           "place": "place a payout hold",
           "release": "release a payout hold"
+        },
+        "commission-rate": {
+          "edit": "change a commission rate"
         }
       },
       "wallet": {
@@ -9767,6 +9776,9 @@
         },
         "refund-limits": {
           "change": "change a seller refund limit"
+        },
+        "pickup-code": {
+          "reissue": "issue a new pickup code"
         }
       },
       "customers": {
@@ -9775,6 +9787,12 @@
         },
         "buyer-account": {
           "delete": "delete a buyer's account or cancel a deletion request"
+        },
+        "customers": {
+          "export": "export customer data"
+        },
+        "customer-email": {
+          "change": "change a customer's email address"
         }
       },
       "fallback": "do this",
@@ -9789,6 +9807,43 @@
       "promotions": {
         "platform-funding": {
           "approve": "approve platform promotion funding"
+        }
+      },
+      "blog": {
+        "post": {
+          "self-approve": "approve a blog post you wrote"
+        }
+      },
+      "catalog": {
+        "category-review": {
+          "change": "change a category's Always review setting"
+        },
+        "offer-review-stop": {
+          "change": "change a category's Offer review stop"
+        }
+      },
+      "storefront": {
+        "seo": {
+          "change-protected": "change protected SEO settings"
+        }
+      },
+      "sellers": {
+        "business-activity": {
+          "change": "change a seller's business activities"
+        },
+        "offer-review-trust": {
+          "change": "change a seller's Trusted from start setting"
+        },
+        "offer-review-stop": {
+          "change": "change a seller's Offer review stop"
+        }
+      },
+      "system-requests": {
+        "policy": {
+          "change": "change the system request review policy"
+        },
+        "request": {
+          "decide-high": "decide a high-risk system request"
         }
       }
     },
