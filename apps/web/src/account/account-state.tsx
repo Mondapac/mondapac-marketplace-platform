@@ -49,6 +49,11 @@ export type RenewOutcome =
   | { readonly ok: true; readonly pickup: PickupCode }
   | { readonly ok: false; readonly reason: 'gone' | 'failed' };
 
+const GONE: ReadonlySet<string> = new Set([
+  'ordering.order-not-found',
+  'ordering.fulfilment-conflict',
+]);
+
 const SAMPLE_RENEWED_CODE: PickupCode = { code: '7319', attemptsLeft: 5, locked: false };
 
 const SAVED: SaveOutcome = { ok: true };
@@ -181,7 +186,10 @@ export function AccountProvider({
         if (order.id === undefined) return { ok: false, reason: 'failed' };
         const result = await api.regeneratePickupCode(order.id, sellerId);
         if (result.kind === 'signed-out') setCustomer(null);
-        if (result.kind === 'invalid') return { ok: false, reason: 'gone' };
+        // Only "not found" and "not a ready, uncollected pickup part" mean there is no code any
+        // more; a refused token (403) or a bad request is a failure the buyer can try again.
+        if (result.kind === 'invalid' && GONE.has(result.code))
+          return { ok: false, reason: 'gone' };
         if (result.kind !== 'ok') return { ok: false, reason: 'failed' };
         pickup = result.value;
       }

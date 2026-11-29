@@ -269,13 +269,32 @@ describe('order page', () => {
       expect(sent).toEqual([{ method: 'POST', path: sent[0]!.path, body: {} }]);
     });
 
-    it('keeps the code and says so when the part has no code to renew any more', async () => {
-      answers[renew] = { status: 409, body: { code: 'ordering.fulfilment-conflict' } };
+    it.each([
+      [409, 'ordering.fulfilment-conflict'],
+      [404, 'ordering.order-not-found'],
+    ])(
+      'hides the old code and says so when the part has no code to renew any more (%i)',
+      async (status, code) => {
+        answers[renew] = { status, body: { code } };
+        const order = accountOrderOf(pickupBody({}), LABELS, '') as AccountOrder;
+        renderLive([], <OrderDetails reference={ORDER} order={order} />);
+        const page = await screen.findByRole('main');
+        fireEvent.click(await within(page).findByRole('button', { name: 'Get a new code' }));
+        expect(await within(page).findByText(/no code to renew any more/)).toBeTruthy();
+        expect(within(page).queryByRole('img', { name: /^\d \d \d \d$/ })).toBeNull();
+        expect(within(page).queryByRole('button', { name: 'Get a new code' })).toBeNull();
+      },
+    );
+
+    it('keeps the code and says the renewal failed on a refused token (403)', async () => {
+      answers[renew] = { status: 403, body: { code: 'access.denied' } };
       const order = accountOrderOf(pickupBody({}), LABELS, '') as AccountOrder;
       renderLive([], <OrderDetails reference={ORDER} order={order} />);
       const page = await screen.findByRole('main');
       fireEvent.click(await within(page).findByRole('button', { name: 'Get a new code' }));
-      expect(await within(page).findByText(/no code to renew any more/)).toBeTruthy();
+      expect(
+        await within(page).findByText("We couldn't get a new code. Try again in a moment."),
+      ).toBeTruthy();
       expect(shownCode(page)).toBe('0 4 2 7');
     });
 

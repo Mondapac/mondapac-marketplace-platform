@@ -343,6 +343,18 @@ function PickupCodeCard({
     setSaid(null);
   }
   const pickup = renewed ?? given;
+  // The part has no code any more (collected, cancelled or no longer ready): the old code is not
+  // shown, so the buyer never shows the seller a code that stopped working.
+  if (said === 'renew-gone') {
+    return (
+      <div className="ac-pickup" role="group" aria-labelledby={heading}>
+        <h3 id={heading}>{t('title', { seller: sellerName })}</h3>
+        <p className="ac-sub" role="status" aria-live="polite">
+          {t('renew-gone')}
+        </p>
+      </div>
+    );
+  }
   return (
     <div className="ac-pickup" role="group" aria-labelledby={heading}>
       <h3 id={heading}>{t('title', { seller: sellerName })}</h3>
@@ -371,6 +383,7 @@ function PickupCodeCard({
         className={pickup.locked ? 'btn' : 'btn ghost'}
         type="button"
         aria-disabled={busy}
+        aria-busy={busy}
         onClick={() => {
           if (busy) return;
           setBusy(true);
