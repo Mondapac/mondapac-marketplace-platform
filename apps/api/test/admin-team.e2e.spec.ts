@@ -1,5 +1,5 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { parseId, Temporal } from '@mondapac/shared-kernel';
+import { ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { Id } from '@mondapac/shared-kernel';
 import { FixedClock, testCallContext, testMarketContext } from '@mondapac/shared-kernel/testing';
 import request from 'supertest';
@@ -19,10 +19,12 @@ import {
   type IdentityMarketPolicy,
 } from '../src/modules/identity/application/ports/identity-market-policy';
 import { MarketConfigIdentityPolicy } from '../src/modules/identity/infrastructure/market-config-identity-policy';
+import { STEP_UP_CONSUMER_SOURCE, STEP_UP_SOURCE } from '../src/platform/authz';
 import { CLOCK } from '../src/platform/clock/clock.module';
 import { MarketRegistry } from '../src/platform/market-config/market-registry';
 import { PLATFORM_TENANT_ID } from '../src/platform/market-context/tenant';
 import { fakeHashOf, IdentityFakes } from './support/identity-fakes';
+import { FakeStepUp } from './support/step-up-fakes';
 import { createTestApp, type LogLine } from './support/test-app';
 import { panelHeaders, TEST_MARKETS } from './support/test-config';
 
@@ -65,12 +67,30 @@ describe('admin team routes over HTTP (integration, slices 8a-2 and 8b)', () => 
   let logLines: LogLine[];
   const http = () => request(app.getHttpServer());
 
-  async function boot(options: { readonly withoutInvitationLifetime?: boolean } = {}) {
+  /**
+   * The admin two-step code of the team changes (#491) is allowed by default here, as the seller
+   * team routes do in their suite; `realStepUp` keeps identity's own guard and consumer, which
+   * the "admin two-step code" tests below exercise.
+   */
+  async function boot(
+    options: {
+      readonly withoutInvitationLifetime?: boolean;
+      readonly realStepUp?: boolean;
+    } = {},
+  ) {
     ({ app, logLines } = await createTestApp({
       env: { LOG_LEVEL: 'info' },
       panelOrigins: true,
       override: (builder) => {
-        const built = fakes.override(builder).overrideProvider(CLOCK).useValue(clock);
+        const clocked = fakes.override(builder).overrideProvider(CLOCK).useValue(clock);
+        const built =
+          options.realStepUp === true
+            ? clocked
+            : clocked
+                .overrideProvider(STEP_UP_SOURCE)
+                .useValue({ check: () => Promise.resolve(ok(undefined)) })
+                .overrideProvider(STEP_UP_CONSUMER_SOURCE)
+                .useValue(new FakeStepUp());
         return options.withoutInvitationLifetime === true
           ? built
               .overrideProvider(IDENTITY_MARKET_POLICY)
@@ -232,6 +252,124 @@ describe('admin team routes over HTTP (integration, slices 8a-2 and 8b)', () => 
     });
     expect(JSON.stringify(logLines).toLowerCase()).not.toContain(INVITEE.toLowerCase());
     expect(JSON.stringify(fakes.audits).toLowerCase()).not.toContain(INVITEE.toLowerCase());
+  });
+
+  describe('the admin two-step code of the team changes (#491; ops test, 29 Nov 2026)', () => {
+    const sessionIdOf = (n: number) => id<'Session'>(`01990000-0000-7000-8000-${n12(0xf100 + n)}`);
+    const prove = (code: string, n: number, actionKey: string) =>
+      fakes.stepUpProofs.set(`${code}|${sessionIdOf(n)}|${actionKey}`, clock.now());
+
+    function activeFactor(code: string, account: Id<'Account'>) {
+      fakes.factors.set(account, {
+        id: id<'SecondFactor'>('01990000-0000-7000-8000-00000000f3aa'),
+        marketId: code as AccountState['marketId'],
+        accountId: account,
+        state: 'active',
+        secretCiphertext: 'sealed',
+        pendingSecretCiphertext: null,
+        lastAcceptedStep: 1,
+        activatedAt: START,
+        lockedAt: null,
+        createdAt: START,
+        recoveryCodes: Array.from({ length: 10 }, (_, i) => ({
+          position: i + 1,
+          codeHash: new Uint8Array(32).fill(i + 1),
+          usedAt: null,
+        })),
+        version: 1,
+      });
+    }
+
+    it.each([
+      ['invite', 'invitations', 'identity.admin-team.invite'],
+      ['change role', `accounts/${VIEWER}/role`, 'identity.admin-team.change-role'],
+      ['enable', `accounts/${VIEWER}/enable`, 'identity.admin-team.enable'],
+      [
+        'reset the second factor',
+        `accounts/${VIEWER}/second-factor/reset`,
+        'identity.admin-team.reset-second-factor',
+      ],
+      ['create a role', 'roles', 'identity.platform-roles.change'],
+    ])(
+      '%s: 403 second-factor.required with the action key and nothing written',
+      async (_n, path, actionKey) => {
+        await boot({ realStepUp: true });
+        await seeded('AU');
+        activeFactor('AU', ROOT);
+        const root = sessionOf('AU', ROOT, 1);
+
+        fakes.events.length = 0;
+        fakes.audits.length = 0;
+        const refused = await post('AU', path, {}, root);
+
+        expect([refused.status, refused.body]).toEqual([
+          403,
+          { statusCode: 403, code: 'second-factor.required', details: { actionKey } },
+        ]);
+        expect(fakes.events).toEqual([]);
+        expect(fakes.audits).toEqual([]);
+      },
+    );
+
+    it('an admin without an active factor is sent to set one up', async () => {
+      await boot({ realStepUp: true });
+      await seeded('AU');
+      const root = sessionOf('AU', ROOT, 1);
+
+      const refused = await post(
+        'AU',
+        'invitations',
+        { email: INVITEE, roleId: roleOf('viewer') },
+        root,
+      );
+
+      expect([refused.status, (refused.body as { code: string }).code]).toEqual([
+        403,
+        'second-factor.enrolment-required',
+      ]);
+    });
+
+    it('a fresh proof lets one change through and is spent by it; the next asks again', async () => {
+      await boot({ realStepUp: true });
+      await seeded('AU');
+      activeFactor('AU', ROOT);
+      const root = sessionOf('AU', ROOT, 1);
+      const body = { roleId: roleOf('operations-support') };
+      // A proof of another action does not count.
+      prove('AU', 1, 'identity.admin-team.invite');
+
+      const other = await post('AU', `accounts/${VIEWER}/role`, body, root);
+      expect((other.body as { code: string }).code).toBe('second-factor.required');
+
+      prove('AU', 1, 'identity.admin-team.change-role');
+      const changed = await post('AU', `accounts/${VIEWER}/role`, body, root);
+      expect([changed.status, (changed.body as { code: string }).code]).toEqual([
+        200,
+        'role.assigned',
+      ]);
+      expect(roleIdOf(VIEWER)).toBe(roleOf('operations-support'));
+      expect(fakes.stepUpProofs.has(`AU|${sessionIdOf(1)}|identity.admin-team.change-role`)).toBe(
+        false,
+      );
+
+      const again = await post('AU', `accounts/${VIEWER}/role`, { roleId: roleOf('viewer') }, root);
+      expect([again.status, (again.body as { code: string }).code]).toEqual([
+        403,
+        'second-factor.required',
+      ]);
+      expect(roleIdOf(VIEWER)).toBe(roleOf('operations-support'));
+    });
+
+    it('a disable is a stop and asks for no code', async () => {
+      await boot({ realStepUp: true });
+      await seeded('AU');
+      activeFactor('AU', ROOT);
+      const root = sessionOf('AU', ROOT, 1);
+
+      const disabled = await post('AU', `accounts/${VIEWER}/disable`, {}, root);
+
+      expect(disabled.status).toBe(200);
+    });
   });
 
   describe.each(TEST_MARKETS)('in market %s', (code) => {

@@ -2,7 +2,13 @@ import { Logger } from '@nestjs/common';
 import { ok } from '@mondapac/shared-kernel';
 import type { CallContext, Result } from '@mondapac/shared-kernel';
 import type { SystemRequestRecorder } from '../../../../platform/change-review/change-review';
-import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
+import {
+  UseCase,
+  type AccessDeclaration,
+  type StepUpProofConsumer,
+  type UseCaseGate,
+} from '../../../../platform/authz';
+import { PLATFORM_ROLES_CHANGE_STEP_UP } from '../../contracts/step-up';
 import { PLATFORM_ROLE_CREATE } from '../../contracts/permissions';
 import type { ReviewRef } from '../people/people-review';
 import {
@@ -34,6 +40,8 @@ export interface PlatformRoleCreated extends RoleWritten {
 
 /** The ports of the platform create: the role editor's and System requests' recorder. */
 export interface CreatePlatformRoleDependencies extends RoleEditorDependencies {
+  /** Spends the admin's fresh two-step code in the change's unit (#491). */
+  readonly stepUpConsumer: StepUpProofConsumer;
   readonly review: SystemRequestRecorder;
 }
 
@@ -74,6 +82,7 @@ export class CreatePlatformRole extends UseCase<
       context,
       input,
       this.deps.review,
+      { consumer: this.deps.stepUpConsumer, actionKey: PLATFORM_ROLES_CHANGE_STEP_UP },
     );
     return result.ok ? ok({ ...result.value, request: result.value.request ?? null }) : result;
   }

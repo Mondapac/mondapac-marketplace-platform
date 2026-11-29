@@ -27,6 +27,11 @@ import {
   type ReviewRef,
 } from '../people/people-review';
 import { isActingAsSession } from '../sellers/access-decision-reads';
+import {
+  spendAdminStepUp,
+  type AdminStepUpFailure,
+  type AdminStepUpSpend,
+} from '../step-up/admin-step-up-spend';
 import { readActingGrants, roleIsInActorsReach, type GrantSubject } from './granting';
 import {
   customRoleGrantVerdict,
@@ -109,7 +114,9 @@ export type RoleEditorFailure =
   | { readonly code: 'role.name-taken' }
   | { readonly code: 'role.limit' }
   /** The platform delete: the role already has a delete waiting for approval (SR-<pendingNumber>). */
-  | { readonly code: 'system-requests.already-pending'; readonly pendingNumber: number };
+  | { readonly code: 'system-requests.already-pending'; readonly pendingNumber: number }
+  /** The platform editor only: the change's fresh two-step code is missing (`stepUp`). */
+  | AdminStepUpFailure;
 
 export interface RoleWritten {
   readonly code: 'role.created' | 'role.updated' | 'role.unchanged' | 'role.deleted';
@@ -200,6 +207,7 @@ export async function createCustomRole(
   context: CallContext,
   input: CreateRoleInput,
   review?: SystemRequestRecorder,
+  stepUp?: AdminStepUpSpend,
 ): Promise<Outcome> {
   const { market } = context;
   const self = subjectOf(context, editor);
@@ -239,6 +247,11 @@ export async function createCustomRole(
         }
         if ((await deps.roles.countCustom(market, editor.scope, owner)) >= limit) {
           return err({ code: 'role.limit' });
+        }
+        // The platform editor spends the admin's fresh code right before the change (#491).
+        if (stepUp !== undefined) {
+          const spent = await spendAdminStepUp(stepUp, context);
+          if (!spent.ok) return err(spent.error);
         }
         const role = Role.createCustom({
           id,
@@ -286,6 +299,7 @@ export async function editCustomRole(
   context: CallContext,
   input: EditRoleInput,
   review?: SystemRequestRecorder,
+  stepUp?: AdminStepUpSpend,
 ): Promise<Outcome> {
   const { market } = context;
   const self = subjectOf(context, editor);
@@ -364,6 +378,10 @@ export async function editCustomRole(
           ) {
             return err({ code: 'role.name-taken' });
           }
+          if (stepUp !== undefined) {
+            const spent = await spendAdminStepUp(stepUp, context);
+            if (!spent.ok) return err(spent.error);
+          }
           const edit = role.edit({
             name: name.value,
             permissionKeys: keys.value,
@@ -431,6 +449,7 @@ export async function deleteOrProposeCustomRole(
   context: CallContext,
   input: DeleteRoleInput,
   proposer?: SystemActionProposer,
+  stepUp?: AdminStepUpSpend,
 ): Promise<DeleteOutcome> {
   const { market } = context;
   const self = subjectOf(context, editor);
@@ -470,6 +489,11 @@ export async function deleteOrProposeCustomRole(
               });
             }
             return err({ code: deletable.error.code });
+          }
+          // Before the proposal too: filing a delete for approval is the admin's change.
+          if (stepUp !== undefined) {
+            const spent = await spendAdminStepUp(stepUp, context);
+            if (!spent.ok) return err(spent.error);
           }
           if (proposer !== undefined) {
             const proposed = await proposePeopleAction(proposer, context, {

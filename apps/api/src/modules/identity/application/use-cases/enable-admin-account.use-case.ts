@@ -1,6 +1,7 @@
 import type { CallContext, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import { ADMIN_ACCOUNT_DISABLE } from '../../contracts/permissions';
+import { ADMIN_ENABLE_STEP_UP } from '../../contracts/step-up';
 import {
   changeAccountStatus,
   type AccountStatusFailure,
@@ -46,6 +47,7 @@ export class EnableAdminAccount extends UseCase<
       to: 'active',
       ruleKey: ADMIN_ACCOUNT_DISABLE.key,
       review: this.deps.review,
+      stepUp: { consumer: this.deps.stepUpConsumer, actionKey: ADMIN_ENABLE_STEP_UP },
     });
   }
 }

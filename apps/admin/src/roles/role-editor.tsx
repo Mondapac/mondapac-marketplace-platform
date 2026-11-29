@@ -20,6 +20,7 @@ import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 import { callApi, type ApiFailure } from '../api/client.ts';
+import { isStepUpCancelled, useGuardedCall } from '../step-up/step-up.tsx';
 import {
   isNoteFailure,
   requestLabel,
@@ -73,6 +74,8 @@ export function RoleEditor({
   const root = useTranslations();
   const chrome = useSettingsChrome();
   const router = useRouter();
+  // A platform role change asks for the admin's two-step code in place (#491).
+  const callGuarded = useGuardedCall();
   const inFlight = useRef(false);
   const [pending, setPending] = useState(false);
   const [name, setName] = useState(initialName);
@@ -238,7 +241,7 @@ export function RoleEditor({
     await run(async () => {
       const body = { name: trimmed, permissionKeys: [...selected].sort() };
       const result = editing
-        ? await callApi<Written>(
+        ? await callGuarded<Written>(
             'PUT',
             `identity/admin/roles/${role.roleId}`,
             {
@@ -248,12 +251,14 @@ export function RoleEditor({
             },
             csrfToken,
           )
-        : await callApi<Written>(
+        : await callGuarded<Written>(
             'POST',
             'identity/admin/roles',
             sentNote === null ? body : { ...body, note: sentNote },
             csrfToken,
           );
+      // The admin closed the code dialog: the editor stays as it was.
+      if (isStepUpCancelled(result)) return;
       if (!result.ok) {
         await fail(result.failure);
         return;
@@ -287,7 +292,7 @@ export function RoleEditor({
       return;
     }
     await run(async () => {
-      const result = await callApi<Written>(
+      const result = await callGuarded<Written>(
         'DELETE',
         `identity/admin/roles/${role.roleId}`,
         sentNote === null
@@ -295,6 +300,7 @@ export function RoleEditor({
           : { expectedVersion: version, note: sentNote },
         csrfToken,
       );
+      if (isStepUpCancelled(result)) return;
       if (!result.ok && reviewed && isNoteFailure(result.failure)) {
         setDeleteNoteError(deleteNote.trim() === '' ? 'required' : 'rejected');
         return;

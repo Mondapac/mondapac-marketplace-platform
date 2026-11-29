@@ -25,6 +25,9 @@ export const ROLE_EDITOR_STATUS: Readonly<Record<string, number>> = Object.freez
   'role.name-taken': 409,
   'role.limit': 409,
   'system-requests.already-pending': 409,
+  // The platform editor's fresh admin two-step code (issue #491).
+  'second-factor.required': 403,
+  'second-factor.enrolment-required': 403,
   'access.unavailable': 503,
 });
 
@@ -33,6 +36,8 @@ export type RoleRefusal = {
   readonly fields?: readonly unknown[];
   /** `system-requests.already-pending`: the number of the request that already waits (SR-n). */
   readonly pendingNumber?: number;
+  /** `second-factor.required` and `.enrolment-required`: the admin action the code is for. */
+  readonly actionKey?: string;
 };
 
 export function roleRefusal(error: RoleRefusal): HttpException {
@@ -43,6 +48,8 @@ export function roleRefusal(error: RoleRefusal): HttpException {
   if (error.pendingNumber !== undefined) {
     return fail(status, error.code, { pendingNumber: error.pendingNumber });
   }
+  if (error.actionKey !== undefined)
+    return fail(status, error.code, { actionKey: error.actionKey });
   return error.fields === undefined
     ? fail(status, error.code)
     : fail(status, error.code, { fields: error.fields });

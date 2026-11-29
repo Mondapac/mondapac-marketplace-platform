@@ -108,8 +108,9 @@ describe('the audit key list', () => {
   });
 
   it('keeps the floor of the proposal: payout account, second factor and role change are locked', () => {
+    // The seller actions only: admin actions are always locked (the next test).
     const locked = [...IDENTITY_STEP_UP_ACTIONS, ...PAYMENTS_STEP_UP_ACTIONS]
-      .filter((a) => a.locked)
+      .filter((a) => a.locked && stepUpAudienceOf(a) === 'seller')
       .map((a) => a.key)
       .sort();
 
@@ -126,6 +127,11 @@ describe('the audit key list', () => {
     );
 
     expect(admin.map((a) => a.key)).toEqual([
+      'identity.admin-team.invite',
+      'identity.admin-team.change-role',
+      'identity.admin-team.enable',
+      'identity.admin-team.reset-second-factor',
+      'identity.platform-roles.change',
       'wallet.credit.approve',
       'wallet.credit.issue',
       'wallet.settings.change',

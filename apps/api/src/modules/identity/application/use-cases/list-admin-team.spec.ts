@@ -6,6 +6,7 @@ import {
   testCallContext,
   testMarketContext,
 } from '@mondapac/shared-kernel/testing';
+import { FakeStepUp } from '../../../../../test/support/step-up-fakes';
 import { fakeHashOf, IdentityFakes } from '../../../../../test/support/identity-fakes';
 import { RecordingReview } from '../../../../../test/support/system-request-fakes';
 import {
@@ -266,7 +267,9 @@ describe.each(TEST_MARKETS)('ListAdminTeam in market %s (slice 8c)', (code) => {
         return fakes.factorRepository.presentAmong(m, ids);
       },
     };
+    const stepUp = new FakeStepUp();
     const common = {
+      stepUpConsumer: stepUp,
       unitOfWork,
       accounts: fakes.accountRepository,
       roles: fakes.roleRepository,

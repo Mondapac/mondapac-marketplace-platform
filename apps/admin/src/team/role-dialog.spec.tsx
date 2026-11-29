@@ -10,6 +10,7 @@ vi.mock('next/navigation', () => ({ useRouter: () => router }));
 vi.mock('../api/client.ts', () => ({ callApi: vi.fn() }));
 
 import { callApi } from '../api/client.ts';
+import { StepUpProvider } from '../step-up/step-up.tsx';
 import { InviteAdminButton } from './invite-admin-button.tsx';
 import { RowActions } from './row-actions.tsx';
 import type { PlatformRole } from './types.ts';
@@ -265,5 +266,57 @@ describe('invite admin (D1)', () => {
     fireEvent.change(screen.getByLabelText('Role'), { target: { value: 'r-finance' } });
     fireEvent.click(screen.getByRole('button', { name: 'Send invitation' }));
     expect(await screen.findByText(/That address can't be invited/)).toBeTruthy();
+  });
+});
+
+describe("the admin's two-step code (#491; ops test, 29 Nov 2026)", () => {
+  const required = (actionKey: string) => ({
+    ok: false as const,
+    failure: { status: 403, code: 'second-factor.required', details: { actionKey } },
+  });
+
+  it('asks for the code in place naming the role change, then sends the change again', async () => {
+    call
+      .mockResolvedValueOnce(required('identity.admin-team.change-role'))
+      .mockResolvedValueOnce({ ok: true, status: 200, body: { code: 'step-up-verified' } })
+      .mockResolvedValueOnce({ ok: true, status: 200, body: {} });
+    wrap(
+      <StepUpProvider>
+        <RowActions
+          target={{
+            kind: 'account',
+            id: ID,
+            name: 'Ada Admin',
+            status: 'active',
+            roleId: 'r-current',
+            hints: { changeRole: ok, disable: ok, enable: ok, resetSecondFactor: ok },
+          }}
+          csrfToken="csrf-1"
+          roles={roles}
+        />
+      </StepUpProvider>,
+    );
+    openMenu();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Change role' }));
+    fireEvent.change(screen.getByLabelText('Role'), { target: { value: 'r-finance' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Change role' }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Confirm it is you' });
+    expect(dialog.textContent).toContain("to change an admin's role");
+    fireEvent.paste(screen.getAllByRole('textbox', { name: /Digit \d of 6/ })[0] as HTMLElement, {
+      clipboardData: { getData: () => '123456' },
+    });
+
+    await waitFor(() => expect(router.refresh).toHaveBeenCalled());
+    expect(call.mock.calls).toEqual([
+      ['POST', `identity/admin/accounts/${ID}/role`, { roleId: 'r-finance' }, 'csrf-1'],
+      [
+        'POST',
+        'identity/admin/step-up/verify',
+        { actionKey: 'identity.admin-team.change-role', code: '123456' },
+        'csrf-1',
+      ],
+      ['POST', `identity/admin/accounts/${ID}/role`, { roleId: 'r-finance' }, 'csrf-1'],
+    ]);
   });
 });
