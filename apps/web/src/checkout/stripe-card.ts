@@ -10,6 +10,9 @@ import type { Money } from '../storefront/types.ts';
 // once the seller accepts). Only the types used here are declared, so no Stripe package is added.
 
 const STRIPE_JS = 'https://js.stripe.com/v3/';
+/** The Payment Element's tabs that are a wallet: it gives the buyer's name itself. Any other tab
+ * (the card, or a method the configuration adds later) keeps the name on the card. */
+const WALLETS: ReadonlySet<string> = new Set(['apple_pay', 'google_pay']);
 /** How long Pay waits for Stripe to make the token before it says the payment failed. */
 const TOKEN_TIMEOUT_MS = 30_000;
 
@@ -159,7 +162,7 @@ export function useStripeCard(keys: StripeCardKeys | null, total: Money | null) 
         element.on('ready', () => live && setState('ready'));
         element.on('change', (event) => {
           const type = event.value?.type;
-          if (live && typeof type === 'string') setWallet(type !== 'card');
+          if (live && typeof type === 'string') setWallet(WALLETS.has(type));
         });
         element.on('loaderror', () => live && setState('failed'));
         element.mount(node);

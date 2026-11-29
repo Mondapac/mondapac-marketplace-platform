@@ -587,6 +587,9 @@ describe('checkout', () => {
     // Back on the card tab, the name on the card is asked again.
     act(() => change({ value: { type: 'card' } }));
     expect(screen.getByLabelText('Name on card')).toBeTruthy();
+    // Another method (Link) is not a wallet here: the name stays.
+    act(() => change({ value: { type: 'link' } }));
+    expect(screen.getByLabelText('Name on card')).toBeTruthy();
     act(() => change({ value: { type: 'google_pay' } }));
     expect(screen.queryByLabelText('Name on card')).toBeNull();
     fireEvent.click(payButtons()[0]!);
