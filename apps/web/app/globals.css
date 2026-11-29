@@ -3609,6 +3609,20 @@ svg {
   color: inherit;
   text-decoration: underline;
 }
+.addnote.bar {
+  position: absolute;
+  inset-inline: 0;
+  bottom: calc(100% + 6px);
+  margin: 0;
+  padding: 6px 12px;
+  background: var(--sf-white);
+  border: 1px solid var(--sf-line);
+  border-radius: var(--sf-radius-tile);
+  box-shadow: 0 4px 14px var(--sf-shadow-bar);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
 .fromstore {
   margin: 0;
   color: var(--sf-slate);

@@ -44,7 +44,12 @@ export function BuyControl({
   };
   const notice =
     added === 0 ? null : (
-      <p className={variant === 'wide' ? 'addnote' : 'addnote sr-only'} role="status">
+      <p
+        className={
+          variant === 'wide' ? 'addnote' : variant === 'bar' ? 'addnote bar' : 'addnote sr-only'
+        }
+        role="status"
+      >
         {t('added-from', { seller: offer.seller.name })}
         {variant === 'wide' ? (
           <>

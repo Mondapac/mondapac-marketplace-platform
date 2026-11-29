@@ -108,6 +108,18 @@ describe('the buy box', () => {
     );
   });
 
+  it('shows the seller on the sticky bar too', () => {
+    page(bread(), PADDINGTON);
+    fireEvent.click(
+      within(document.querySelector('.buybar') as HTMLElement).getByRole('button', {
+        name: 'Add to cart',
+      }),
+    );
+    expect(document.querySelector('.buybar .addnote.bar')?.textContent).toBe(
+      'Added from Paddington Bakehouse',
+    );
+  });
+
   it('falls back to the cheapest offer when the store is out of stock', () => {
     page(bread(OUT), PADDINGTON);
     expect(soldBy()).toBe('Carindale Bakery');
