@@ -53,7 +53,7 @@ const nextClient = (): string => {
 const SIGN_UP = {
   displayName: 'Amina Rahman',
   email: 'Owner@Example.com',
-  password: 'x'.repeat(20),
+  password: 'lantern harbour biscuit',
 };
 const CSRF = { statusCode: 403, code: 'request.csrf' };
 const fakes = new IdentityFakes();
