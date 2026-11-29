@@ -246,6 +246,27 @@ describe('order page', () => {
       expect(shownCode(page)).toBe('0 4 2 7');
     });
 
+    it('shows pickup progress as Placed, Ready, Collected, with no delivery step', async () => {
+      const order = accountOrderOf(pickupBody({}), LABELS, '') as AccountOrder;
+      renderLive([], <OrderDetails reference={ORDER} order={order} />);
+      const page = await screen.findByRole('main');
+      const steps = within(within(page).getByRole('list', { name: 'Delivery progress' }))
+        .getAllByRole('listitem')
+        .map((li) => li.textContent);
+      expect(steps).toEqual(['Placed', 'Ready', 'Collected']);
+      expect(within(page).queryByText('Out for delivery')).toBeNull();
+    });
+
+    it('keeps the four delivery steps for a courier part', async () => {
+      const order = accountOrderOf(body(), LABELS, '') as AccountOrder;
+      renderLive([], <OrderDetails reference={ORDER} order={order} />);
+      const page = await screen.findByRole('main');
+      const steps = within(within(page).getByRole('list', { name: 'Delivery progress' }))
+        .getAllByRole('listitem')
+        .map((li) => li.textContent);
+      expect(steps).toEqual(['Placed', 'Ready', 'Out for delivery', 'Delivered']);
+    });
+
     it('shows a locked code with the lock, and Get a new code shows the code the API answered', async () => {
       answers[renew] = {
         status: 200,

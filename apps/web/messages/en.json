@@ -321,6 +321,7 @@
         "placed": "Placed",
         "confirmed": "Ready",
         "out-for-delivery": "Out for delivery",
+        "collected": "Collected",
         "delivered": "Delivered"
       },
       "line": "{quantity} × {price}",
