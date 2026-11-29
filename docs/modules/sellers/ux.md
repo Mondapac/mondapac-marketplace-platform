@@ -253,6 +253,7 @@ never touches another Market. View-only roles see the row locked with the reason
   ("Amount in {currencyCode}, including GST" is the AU rendering; a Market with no tax convention omits the
   phrase). Second help line: "Customers can't check out your items with less than this. Shipping isn't counted. A change applies at once, including to open carts." A text action "Remove minimum" shows only while a value is
   saved. The card has its own `FormActionBar` (Save, status text).
+- **Build note (BUG-011, 29 Nov 2026).** The card is on the Store profile page and saves through the page's one save bar; the help line shows the currency only until the store settings answer carries the Market's price basis (deferred: FE-20261129-seller-minimum-order-price-basis). The card needs `sellers.store-settings.edit` to read; without it the card is not shown.
 - **Input behaviour.** `type="text"`, `inputmode="decimal"`, `autocomplete="off"`, `dir="ltr"` (digits stay
   left-to-right inside an RTL page). No `type="number"` (locale decimals, scroll-wheel edits, Persian
   digits). Parsing is by the page locale with `Intl`: accepts Latin, Persian and Arabic-Indic digits and the

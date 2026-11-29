@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261129-seller-minimum-order-price-basis",
+  "area": "seller",
+  "title": "Show the Market's tax convention in the minimum order help",
+  "desc": "The help line should read 'Amount in AUD, including GST' (sellers UX 3.1a). The store settings answer does not carry the Market's price basis, so the card shows only the currency.",
+  "src": "BUG-011 fix",
+  "date": "2026-11-29",
+  "trig": "when the store settings answer or the seller session carries the Market priceBasis",
+  "prio": "پایین",
+  "status": "موکول"
+}

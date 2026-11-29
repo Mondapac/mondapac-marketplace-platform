@@ -445,6 +445,16 @@ describe('relay allowlist for the store settings', () => {
     expect([read.status, write.status]).toEqual([200, 404]);
   });
 
+  it('relays the minimum order save', async () => {
+    const response = await relay(
+      config,
+      request('PUT', 'sellers/store-settings/minimum-order'),
+      ['sellers', 'store-settings', 'minimum-order'],
+      upstreamOk(),
+    );
+    expect(response.status).toBe(200);
+  });
+
   it('refuses every other method and shape near them', async () => {
     const upstream = upstreamOk();
     for (const [method, path] of [
@@ -454,8 +464,8 @@ describe('relay allowlist for the store settings', () => {
       ['POST', ['sellers', 'store-settings', 'delivery']],
       ['DELETE', ['sellers', 'store-settings', 'delivery']],
       ['PUT', ['sellers', 'store-settings', 'delivery', 'x']],
-      // The minimum order has no panel route yet: it stays closed until its tab is built.
-      ['PUT', ['sellers', 'store-settings', 'minimum-order']],
+      ['GET', ['sellers', 'store-settings', 'minimum-order']],
+      ['POST', ['sellers', 'store-settings', 'minimum-order']],
     ] as const) {
       const response = await relay(config, request(method, path.join('/')), [...path], upstream);
       expect([method, path.join('/'), response.status]).toEqual([method, path.join('/'), 404]);
