@@ -97,7 +97,7 @@
   "footer": {
     "trust": {
       "certificates": "Certificates checked",
-      "certificates-body": "Halal and other labels are reviewed by our team before they show.",
+      "certificates-body": "Certificates are reviewed by our team before they show.",
       "delivery": "Local sellers, clear delivery",
       "delivery-body": "Minimum orders are shown for each seller, and delivery is priced at checkout.",
       "gst": "Prices include GST",
@@ -105,7 +105,7 @@
       "secure": "Secure checkout",
       "secure-body": "Card details are handled by our payment provider, not stored by us."
     },
-    "about": "Mondapac is a Brisbane marketplace for local food sellers: halal butchers, bakers, pantry makers and more. Every product shows where it comes from, and certificates such as halal are checked by our team before a label appears. Prices include GST, each seller shows its own minimum order, and delivery is priced at checkout.",
+    "about": "Mondapac is a Brisbane marketplace for local food sellers: butchers, bakers, pantry makers and more. Every product shows where it comes from, and certificates are checked by our team before a label appears. Prices include GST, each seller shows its own minimum order, and delivery is priced at checkout.",
     "email": "support@mondapac.com.au",
     "delivering": "Delivering to {area}",
     "delivering-near": "Delivering near {area}",
@@ -119,7 +119,7 @@
       "express": "Express, same day",
       "sellers": "Sellers",
       "brands": "Brands",
-      "certified": "Halal products",
+      "certified": "Certified products",
       "saved": "Saved lists"
     },
     "help": "Help",
@@ -135,7 +135,7 @@
       "become": "Become a seller",
       "sign-in": "Seller sign in",
       "guidelines": "Seller guidelines",
-      "labels": "Halal and certificate labels"
+      "labels": "Certificate labels"
     },
     "company": "Mondapac",
     "company-links": {
