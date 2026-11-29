@@ -35,6 +35,12 @@ export interface CheckoutGateway {
   /** Takes the authorised money. */
   capture(paymentIntentId: string, idempotencyKey: string): Promise<Result<true, GatewayFailure>>;
 
+  /**
+   * Where a PaymentIntent stands now, read from the provider (BUG-045, ADR-0055): whether the
+   * money is still untouched, may be moving, or the intent is already cancelled.
+   */
+  paymentIntentState(paymentIntentId: string): Promise<Result<PaymentIntentState, GatewayFailure>>;
+
   /** Releases the authorisation (a void): the card is not charged. */
   voidAuthorisation(
     paymentIntentId: string,
@@ -67,6 +73,17 @@ export interface CheckoutGateway {
    */
   payByCard(request: PayByCardRequest): Promise<Result<CardPaymentAnswer, CardPaymentFailure>>;
 }
+
+/**
+ * A PaymentIntent's state, narrowed to what ordering decides on:
+ * - `unpaid`: no money held or taken yet (`requires_payment_method`, `requires_confirmation`,
+ *   `requires_action`): it can be cancelled without touching any money;
+ * - `money-moving`: the card holds the money, it is being taken, or it was taken
+ *   (`requires_capture`, `processing`, `succeeded`), and any state Stripe adds later: never
+ *   cancelled by an expiry, left to the payment events;
+ * - `cancelled`: Stripe's `canceled`.
+ */
+export type PaymentIntentState = 'unpaid' | 'money-moving' | 'cancelled';
 
 /** The facts of a ConfirmationToken that ordering decides on. */
 export interface ConfirmationTokenFacts {

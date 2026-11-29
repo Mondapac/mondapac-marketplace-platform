@@ -8,6 +8,7 @@ import type {
   ConfirmationTokenFacts,
   GatewayFailure,
   PayByCardRequest,
+  PaymentIntentState,
   RefundAnswer,
   RefundCallRequest,
 } from '../application/ports/checkout-gateway';
@@ -125,6 +126,31 @@ export class StripeCheckoutGateway implements CheckoutGateway {
 
   async capture(paymentIntentId: string, idempotencyKey: string) {
     return this.intentCall(paymentIntentId, 'capture', idempotencyKey);
+  }
+
+  /**
+   * `GET /v1/payment_intents/<id>`, narrowed to {@link PaymentIntentState}. An answer for another
+   * object or id is not an answer; a state Stripe adds later counts as `money-moving`, so an
+   * expiry never cancels what it does not know (fail closed).
+   */
+  async paymentIntentState(
+    paymentIntentId: string,
+  ): Promise<Result<PaymentIntentState, GatewayFailure>> {
+    if (!INTENT_ID.test(paymentIntentId)) return err(REJECTED);
+    const read = await this.post(`/v1/payment_intents/${paymentIntentId}`, null, null);
+    if (!read.ok) return read;
+    const { object, id, status } = read.value;
+    if (object !== 'payment_intent' || id !== paymentIntentId) return err(UNAVAILABLE);
+    switch (status) {
+      case 'requires_payment_method':
+      case 'requires_confirmation':
+      case 'requires_action':
+        return ok('unpaid');
+      case 'canceled':
+        return ok('cancelled');
+      default:
+        return ok('money-moving');
+    }
   }
 
   async voidAuthorisation(paymentIntentId: string, idempotencyKey: string) {

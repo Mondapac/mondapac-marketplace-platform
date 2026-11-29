@@ -4081,6 +4081,115 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       expect(written.map((e) => e.type)).not.toContain('ordering.order-cancelled.v1');
     });
 
+    describe('a card PaymentIntent left unfinished (BUG-045, ADR-0055)', () => {
+      // A card order whose bank step (3DS) was never finished: the PaymentIntent is linked, no
+      // payment event reached the order, and its payment window passed over an hour ago.
+      const unfinished = async (intentId: string) => {
+        const order = await placed();
+        orders.rows.set(order.id, { ...order, stripePaymentIntentId: intentId });
+        clock.advance(Temporal.Duration.from({ minutes: 30 + 61 }));
+        return order;
+      };
+
+      it('cancels the intent at Stripe before it expires the order', async () => {
+        const order = await unfinished('pi_3ds_1');
+
+        expect(await sweep()).toEqual(
+          ok({ confirmed: 0, released: 0, expired: 1, waiting: 0, failed: 0 }),
+        );
+        expect(gateway.intentReads).toEqual(['pi_3ds_1']);
+        // The same key as every other void of this intent: a repeat gets Stripe's first answer.
+        expect(gateway.voided).toEqual([['pi_3ds_1', 'void-pi_3ds_1']]);
+        expect(orders.rows.get(order.id)).toMatchObject({
+          status: 'cancelled',
+          cancelReason: 'expired',
+          paymentState: 'none',
+        });
+        expect(inventory.calls).toContain('release:cancelled');
+      });
+
+      it('expires the order without a second cancel when Stripe already cancelled the intent', async () => {
+        const order = await unfinished('pi_3ds_2');
+        gateway.intentStates.set('pi_3ds_2', 'cancelled');
+
+        expect(await sweep()).toEqual(
+          ok({ confirmed: 0, released: 0, expired: 1, waiting: 0, failed: 0 }),
+        );
+        expect(gateway.voided).toEqual([]);
+        expect(orders.rows.get(order.id)?.status).toBe('cancelled');
+      });
+
+      it('never cancels an intent that holds, takes or took the money, and never expires its order', async () => {
+        const order = await unfinished('pi_paid_1');
+        gateway.intentStates.set('pi_paid_1', 'money-moving');
+
+        expect(await sweep()).toEqual(
+          ok({ confirmed: 0, released: 0, expired: 0, waiting: 1, failed: 0 }),
+        );
+        expect(gateway.voided).toEqual([]);
+        expect(orders.rows.get(order.id)).toMatchObject({
+          status: 'pending-payment',
+          paymentState: 'none',
+        });
+        expect(inventory.calls).not.toContain('release:cancelled');
+        expect(written.map((e) => e.type)).not.toContain('ordering.order-cancelled.v1');
+
+        // Its payment event confirms it later, as for any paid order.
+        await confirm(order.id, order.total.amount, 'pi_paid_1');
+        expect(orders.rows.get(order.id)?.status).toBe('confirmed');
+      });
+
+      it('keeps the order pending when Stripe cannot be read, and tries again on the next run', async () => {
+        const order = await unfinished('pi_3ds_3');
+        gateway.intentReadFails = { code: 'payment.provider-unavailable' };
+
+        expect(await sweep()).toEqual(
+          ok({ confirmed: 0, released: 0, expired: 0, waiting: 0, failed: 1 }),
+        );
+        expect(gateway.voided).toEqual([]);
+        expect(orders.rows.get(order.id)?.status).toBe('pending-payment');
+
+        gateway.intentReadFails = null;
+        expect(await sweep()).toEqual(
+          ok({ confirmed: 0, released: 0, expired: 1, waiting: 0, failed: 0 }),
+        );
+        expect(orders.rows.get(order.id)?.status).toBe('cancelled');
+      });
+
+      it('keeps the order pending when the cancel cannot reach Stripe', async () => {
+        const order = await unfinished('pi_3ds_4');
+        gateway.voidFails = { code: 'payment.provider-unavailable' };
+
+        expect(await sweep()).toEqual(
+          ok({ confirmed: 0, released: 0, expired: 0, waiting: 0, failed: 1 }),
+        );
+        expect(orders.rows.get(order.id)?.status).toBe('pending-payment');
+        expect(inventory.calls).not.toContain('release:cancelled');
+      });
+
+      it('leaves the order waiting when Stripe refuses the cancel (the intent moved on meanwhile)', async () => {
+        const order = await unfinished('pi_3ds_5');
+        gateway.voidFails = { code: 'payment.provider-rejected' };
+
+        expect(await sweep()).toEqual(
+          ok({ confirmed: 0, released: 0, expired: 0, waiting: 1, failed: 0 }),
+        );
+        expect(orders.rows.get(order.id)?.status).toBe('pending-payment');
+      });
+
+      it('is idempotent: a second run finds the order settled and calls Stripe no more', async () => {
+        await unfinished('pi_3ds_6');
+        await sweep();
+        const reads = gateway.intentReads.length;
+
+        expect(await sweep()).toEqual(
+          ok({ confirmed: 0, released: 0, expired: 0, waiting: 0, failed: 0 }),
+        );
+        expect(gateway.intentReads).toHaveLength(reads);
+        expect(gateway.voided).toHaveLength(1);
+      });
+    });
+
     it('pages past orders it cannot settle yet, so they never block the ones after them', async () => {
       const waiting = await placed();
       orders.rows.set(waiting.id, { ...waiting, paymentState: 'authorised' });

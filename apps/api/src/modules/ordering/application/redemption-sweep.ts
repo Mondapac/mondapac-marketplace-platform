@@ -34,7 +34,9 @@ export interface RedemptionSweep {
  *    expired more than {@link SWEEP_GRACE} ago are cancelled as `expired` (stock released,
  *    `OrderCancelled` emitted, so promotions releases their redemptions). This covers an order
  *    that never got a payment page (a crash between the order and the redemption, a failed
- *    abandon). An order with a payment held is never touched here.
+ *    abandon). An order with a payment held is never touched here. A card PaymentIntent left
+ *    unfinished (3DS) is cancelled at Stripe first; one Stripe reports as holding or taking the
+ *    money leaves the order pending and counts as waiting (BUG-045, ADR-0055).
  * 2. promotions lists, page by page in order id order, the orders that still hold RESERVED
  *    redemptions written before the payment window plus the grace; ordering reads each: a
  *    confirmed order confirms them, a cancelled or unknown order releases them. One still
@@ -59,6 +61,7 @@ export async function settleStaleRedemptions(
     const expired = await expireUnpaid(deps, context, orderId);
     if (!expired.ok) counts.failed += 1;
     else if (expired.value === 'cancelled') counts.expired += 1;
+    else if (expired.value === 'waiting') counts.waiting += 1;
   }
 
   const before = now.subtract({ milliseconds: deps.policy.sessionTtlMs() }).subtract(SWEEP_GRACE);
