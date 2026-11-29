@@ -803,6 +803,7 @@ The operational test (R36) found that a product with an active seller discount c
 - **Same pricing as Pay:** it runs `placeOrder` with a `PaymentStep` whose `precheck` keeps the priced plan and answers `PRICED_ONLY`, so it stops exactly where Pay's precheck runs: nothing is reserved, stored, redeemed or charged, and every refusal before the prices is checkout's own. Each ask counts on its own counter (`checkout-summary`, 30 per attempt window, fail closed), apart from Pay's attempts and Pay's code attempts, so a page that asks often never throttles Pay, and a code-guessing loop stays bounded. Platform-funded discounts stay held until the GST ruling (promotions `quote-flow.ts`), so the summary and Pay agree on them too.
 - **Page:** once a saved address and every delivery are chosen, live checkout asks the summary and shows its discount ("Discounts", or the code's name), tax and total; Pay sends that total as `expectedTotal` and waits while the summary loads. After `ordering.price-changed` the page reads the cart and the summary again, so the next Pay goes through. A summary that cannot be read leaves the page's own total; Pay's check still stands.
 - **Not yet:** the cart, search and product pages still show prices without a seller's discount (follow-up PR of BUG-054).
+- **Deferred:** a cap on distinct discount codes per window across Pay and the summary (today up to 10 + 30 asks per window); register item FE-20261129-checkout-summary-distinct-code-cap.
 
 ## As built, admin Cancel and refund cancels the order (BUG-017, 2026-11-28)
 
