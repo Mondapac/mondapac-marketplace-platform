@@ -121,6 +121,21 @@ function renderLive(orders: readonly AccountOrder[], children: ReactNode) {
 }
 
 describe('orders list', () => {
+  it('shows two orders whose short references match, each once, with no duplicate-key error', async () => {
+    // Order ids are time-ordered: orders placed within about a minute share their first eight
+    // characters, so the reference is not unique and the list must key on the id.
+    const twin = '3f2504e0-0000-41d3-9a0c-0305e82c3302';
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    renderLive([real(), real({ orderId: twin })], <AccountOrders />);
+    expect(await screen.findAllByRole('article', { name: '3F2504E0' })).toHaveLength(2);
+    const hrefs = screen
+      .getAllByRole('link', { name: /view order/i })
+      .map((a) => a.getAttribute('href'));
+    expect(hrefs).toEqual([`/account/orders/${ORDER}`, `/account/orders/${twin}`]);
+    expect(errors.mock.calls.flat().join(' ')).not.toMatch(/same key/u);
+    errors.mockRestore();
+  });
+
   it('links a real order by its id and shows its short reference', async () => {
     renderLive([real()], <AccountOrders />);
     const link = await screen.findByRole('link', { name: /View order 3F2504E0/ });
