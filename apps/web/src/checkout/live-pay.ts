@@ -141,6 +141,14 @@ async function refused(
           typeof wait === 'number' && Number.isSafeInteger(wait) && wait > 0 ? wait : null,
       };
     }
+    // The cart is the one a paid order was placed from (Pay pressed again after a refresh, before
+    // the cart was cleared): nothing was charged again; the buyer is shown that paid order.
+    case 'ordering.already-ordered': {
+      const orderId = result.details.orderId;
+      return typeof orderId === 'string' && UUID.test(orderId)
+        ? { kind: 'paid', reference: orderReference(orderId), orderId }
+        : { kind: 'failed' };
+    }
     case 'ordering.card-declined':
     case 'ordering.card-not-accepted':
       return { kind: 'declined' };

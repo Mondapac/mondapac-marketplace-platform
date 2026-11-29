@@ -47,6 +47,9 @@ import { CheckoutSummaryOf } from './use-cases/checkout-summary.use-case';
 import { PayByCard } from './use-cases/pay-by-card.use-case';
 import { StartCheckout } from './use-cases/start-checkout.use-case';
 
+/** When the fixture cart lines came into the cart: before any order of a test. */
+const CART_ADDED_AT = Temporal.Instant.from('2020-01-01T00:00:00Z');
+
 // Paying by card on the MondaPac page, in memory on both Market fixtures (AU in AUD, ZZ in JPY):
 // the server prices the whole order, the card brand comes from Stripe, nothing is reserved when
 // the total moved or the card is refused, every failure after the hold releases it, and the
@@ -91,6 +94,7 @@ describe.each([['AU'], ['ZZ']] as const)('card payment in market %s', (code) => 
   let inventory: FakeInventory;
   let attempts: FakeAttemptLimits;
   let promotions: FakePromotions;
+  let cart: FakeCart;
   let deps: OrderingDependencies;
   // 2 x 10.00 + 3 x 2.50 + 0.99 + A's 5.00 delivery (B delivers free).
   const TOTAL = 2000n + 750n + 99n + 500n;
@@ -102,7 +106,7 @@ describe.each([['AU'], ['ZZ']] as const)('card payment in market %s', (code) => 
     inventory = new FakeInventory();
     attempts = new FakeAttemptLimits();
     promotions = new FakePromotions();
-    const cart = new FakeCart();
+    cart = new FakeCart();
     const shipping = new FakeShipping();
     const customers = new FakeCustomers();
     customers.addresses.set(ADDRESS, { accountId: ACCOUNT, address: TEST_DELIVERY_ADDRESS });
@@ -122,6 +126,7 @@ describe.each([['AU'], ['ZZ']] as const)('card payment in market %s', (code) => 
       sellerId,
       unitPrice: money(unit, currency),
       taxInclusive: true,
+      addedAt: CART_ADDED_AT,
     });
     cart.lines = [
       line(OFFER_1, SELLER_A, 1000n, 2),
@@ -655,14 +660,15 @@ describe.each([['AU'], ['ZZ']] as const)('card payment in market %s', (code) => 
     it('still supersedes one that never reached the money, and asks Stripe only inside its window', async () => {
       expect((await pay()).ok).toBe(true);
       expect((await pay()).ok).toBe(true);
-      expect(gateway.intentReads).toEqual(['pi_card_1']);
+      // Asked before anything is reserved and again once the new order is stored (FE-20261128).
+      expect(gateway.intentReads).toEqual(['pi_card_1', 'pi_card_1']);
       expect(gateway.voided).toEqual([['pi_card_1', 'void-pi_card_1']]);
 
       const [, second] = [...orders.rows.values()];
       clock.set(second!.paymentExpiresAt.add(Temporal.Duration.from({ seconds: 1 })));
       gateway.intentStates.set('pi_card_2', 'money-moving');
       expect((await pay()).ok).toBe(true);
-      expect(gateway.intentReads).toEqual(['pi_card_1']);
+      expect(gateway.intentReads).toEqual(['pi_card_1', 'pi_card_1']);
     });
   });
 
@@ -904,6 +910,138 @@ describe.each([['AU'], ['ZZ']] as const)('card payment in market %s', (code) => 
       });
       expect(gateway.voided).toEqual([['pi_card_1', 'void-pi_card_1']]);
       expect(inventory.calls).toContain('release:payment-failed');
+    });
+  });
+
+  describe('Pay again on a cart a paid order was placed from (FE-20261128-checkout-idempotency-key)', () => {
+    const confirm = (orderId: string) =>
+      new ConfirmPayment(gate, deps).execute(system, {
+        orderId,
+        paymentIntentId: 'pi_card_1',
+        sessionId: null,
+        amount: money(TOTAL, currency),
+        card: { methodType: 'card', brand: 'mastercard' },
+      });
+    const paidFirst = async () => {
+      const paid = await pay();
+      if (!paid.ok) throw new Error('pay failed');
+      expect((await confirm(paid.value.orderId)).ok).toBe(true);
+      return paid.value.orderId;
+    };
+
+    it('refuses a refresh and Pay before the cart is cleared, and charges nothing again', async () => {
+      // The order is paid; the cart still holds its lines (the clear has not happened yet).
+      cart.keepOrdered = true;
+      const first = await paidFirst();
+
+      expect(await pay({ confirmationToken: 'ctoken_2SecondToken' })).toEqual(
+        err({ code: 'ordering.already-ordered', orderId: first }),
+      );
+      // Nothing was read of the second card, reserved, stored or sent to Stripe.
+      expect(gateway.tokenReads).toEqual([TOKEN]);
+      expect(gateway.cardPayments).toHaveLength(1);
+      expect(inventory.calls).toEqual(['reserve', 'commit']);
+      expect(orders.rows.size).toBe(1);
+      expect(gateway.captured).toHaveLength(1);
+    });
+
+    it('refuses the hosted page the same way', async () => {
+      cart.keepOrdered = true;
+      const first = await paidFirst();
+
+      expect(await new StartCheckout(gate, deps).execute(customer, { addressId: ADDRESS })).toEqual(
+        err({ code: 'ordering.already-ordered', orderId: first }),
+      );
+      expect(gateway.sessions).toEqual([]);
+      expect(orders.rows.size).toBe(1);
+    });
+
+    it('refuses a cart that still holds one unit of the paid order, beside a new one', async () => {
+      cart.keepOrdered = true;
+      const first = await paidFirst();
+      const later = Temporal.Instant.from('2100-01-01T00:00:00Z');
+      cart.lines = [cart.lines[0]!, ...cart.lines.slice(1).map((l) => ({ ...l, addedAt: later }))];
+
+      expect(await pay()).toEqual(err({ code: 'ordering.already-ordered', orderId: first }));
+    });
+
+    it('takes a new purchase of the same products once the cart was cleared and filled again', async () => {
+      await paidFirst();
+      // The clear happened; the buyer added the same products again (a later addedAt).
+      gateway.cardPayments.length = 0;
+      const again = await pay({ confirmationToken: 'ctoken_2SecondToken' });
+
+      expect(again.ok).toBe(true);
+      expect(gateway.cardPayments).toHaveLength(1);
+      expect(orders.rows.size).toBe(2);
+    });
+
+    it('does not count a cancelled order: a declined card leaves the buyer free to pay again', async () => {
+      gateway.cardFails = { code: 'payment.card-declined', paymentIntentId: 'pi_declined' };
+      expect(await pay()).toEqual(err({ code: 'ordering.card-declined' }));
+      gateway.cardFails = null;
+
+      expect((await pay({ confirmationToken: 'ctoken_2SecondToken' })).ok).toBe(true);
+    });
+
+    it('stops the second when the first is confirmed while the second is being stored', async () => {
+      // The first payment is linked; its signed event has not arrived, Stripe says the card is
+      // not held yet, so the checks before the stock hold let the second through.
+      cart.keepOrdered = true;
+      const paid = await pay();
+      if (!paid.ok) throw new Error('pay failed');
+      // The signed event lands right after the second order is stored.
+      const insert = orders.insert.bind(orders);
+      let landed = false;
+      orders.insert = async (m, order) => {
+        await insert(m, order);
+        if (!landed) {
+          landed = true;
+          expect((await confirm(paid.value.orderId)).ok).toBe(true);
+        }
+      };
+
+      expect(await pay({ confirmationToken: 'ctoken_2SecondToken' })).toEqual(
+        err({ code: 'ordering.already-ordered', orderId: paid.value.orderId }),
+      );
+      // The second order was stopped before its card was charged; its stock hold was released.
+      expect(gateway.cardPayments).toHaveLength(1);
+      expect(inventory.calls).toEqual(['reserve', 'reserve', 'commit', 'release-own']);
+      const second = [...orders.rows.values()].find((o) => o.id !== paid.value.orderId)!;
+      expect(second).toMatchObject({ status: 'cancelled', cancelReason: 'superseded' });
+    });
+
+    it('stops the second when Stripe holds the first card by the time the second is stored', async () => {
+      const paid = await pay();
+      if (!paid.ok) throw new Error('pay failed');
+      const insert = orders.insert.bind(orders);
+      orders.insert = async (m, order) => {
+        await insert(m, order);
+        // The buyer finished the bank's check of the first payment in the other tab.
+        gateway.intentStates.set('pi_card_1', 'money-moving');
+      };
+
+      expect(await pay({ confirmationToken: 'ctoken_2SecondToken' })).toEqual(
+        err({ code: 'ordering.payment-in-progress', retryAfterSeconds: 30 }),
+      );
+      expect(gateway.cardPayments).toHaveLength(1);
+      expect(gateway.voided).toEqual([]);
+    });
+
+    it('clears the cart again when the clear met a cart write of the same moment', async () => {
+      cart.staleClears = 2;
+      await paidFirst();
+
+      expect(cart.cleared).toHaveLength(3);
+      expect((await pay({ confirmationToken: 'ctoken_2SecondToken' })).ok).toBe(true);
+    });
+
+    it('fails closed when the paid orders cannot be read', async () => {
+      orders.findConfirmedSince = () => Promise.reject(new Error('down'));
+
+      expect(await pay()).toEqual(err({ code: 'ordering.check-unavailable' }));
+      expect(gateway.tokenReads).toEqual([]);
+      expect(inventory.calls).toEqual([]);
     });
   });
 });

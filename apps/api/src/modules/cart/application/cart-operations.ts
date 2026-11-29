@@ -746,6 +746,7 @@ export async function checkoutLines(
         sellerId: verdict?.sellerId ?? null,
         unitPrice: verdict?.unitPrice ?? null,
         taxInclusive: verdict?.taxInclusive ?? null,
+        addedAt: line.addedAt,
       };
     }),
   );

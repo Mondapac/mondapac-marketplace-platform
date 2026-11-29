@@ -20,6 +20,8 @@ export type ConfirmOutcome =
   | 'voided';
 
 const COMMIT_ATTEMPTS = 3;
+/** Tries to clear the ordered units from the cart when the cart changed at the same moment. */
+const CLEAR_ATTEMPTS = 3;
 const RETRY: Result<never, PaymentFailure> = err({ code: 'ordering.try-again' });
 
 const isoId = (value: unknown): Id<'Order'> | null => {
@@ -234,10 +236,18 @@ export async function confirmPayment(
   // The money is taken but the order is no longer pending: never answer 'confirmed' for it.
   // The retry finds it cancelled, tries to void the intent, and fails loudly for an admin.
   if (confirmed.value === null) return RETRY;
-  await deps.cart.clearOrdered(context, {
-    accountId: authorised.accountId,
-    units: authorised.lines.map(({ offerId, variantId }) => ({ offerId, variantId })),
-  });
+  // The cart is cleared of the ordered units; a write that met another one (the buyer changed the
+  // cart at that moment) is tried again, so the paid units do not stay in the cart. A unit left
+  // there is still never charged twice: a checkout of it is refused as a repeat of this order
+  // (FE-20261128-checkout-idempotency-key).
+  const units = authorised.lines.map(({ offerId, variantId }) => ({ offerId, variantId }));
+  for (let attempt = 0; attempt < CLEAR_ATTEMPTS; attempt += 1) {
+    const cleared = await deps.cart.clearOrdered(context, {
+      accountId: authorised.accountId,
+      units,
+    });
+    if (cleared.ok || cleared.error.code !== 'conflict.stale') break;
+  }
   return ok('confirmed');
 }
 
