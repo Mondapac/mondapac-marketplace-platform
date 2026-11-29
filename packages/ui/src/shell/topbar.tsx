@@ -17,6 +17,11 @@ export interface TopbarProps {
   readonly trailLabel?: string;
   /** Replaces the page name in the phone bar (the name of the page the star pins). */
   readonly phoneTitle?: ReactNode;
+  /**
+   * True drops the page name from the phone bar, so the icons keep the width and the page's own h1
+   * under the bar is the only title (john 2026-11-29, BUG-047: six 44 px controls left 4 px at 360).
+   */
+  readonly hidePhoneTitle?: boolean;
   /** Next to the page name on phones only; from tablets up the pin star sits in `actions`. */
   readonly titleAction?: ReactNode;
   /** Right-hand slot: Market chip, notifications, user menu. */
@@ -28,6 +33,7 @@ export function Topbar({
   trail = [],
   trailLabel,
   phoneTitle,
+  hidePhoneTitle = false,
   titleAction,
   actions,
 }: TopbarProps) {
@@ -37,9 +43,11 @@ export function Topbar({
        * the bar names the page; from 768 px the bar shows the parent and the page (the current crumb is the page's title), and
        * from 1024 px the whole path; it truncates before it can reach the actions. */}
       <div className="flex min-w-0 flex-1 items-center">
-        <p className="min-w-0 truncate text-lg font-semibold text-fg md:hidden">
-          {phoneTitle ?? pageTitle}
-        </p>
+        {hidePhoneTitle ? null : (
+          <p className="min-w-0 truncate text-lg font-semibold text-fg md:hidden">
+            {phoneTitle ?? pageTitle}
+          </p>
+        )}
         <div className="md:hidden">{titleAction}</div>
         <nav aria-label={trailLabel} className="hidden min-w-0 flex-1 overflow-hidden md:block">
           <ol className="flex min-w-0 items-center gap-2 text-sm">

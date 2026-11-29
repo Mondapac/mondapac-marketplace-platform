@@ -1,7 +1,6 @@
 import 'server-only';
 import {
   AppShell,
-  PageTitle,
   PaletteSearchButton,
   ShortcutsButton,
   PanelTools,
@@ -137,7 +136,7 @@ export async function AdminShell({
                     trail ?? navTrail(items, activeId, title, (key) => t(key), adminNav.groups)
                   }
                   trailLabel={t('nav.breadcrumb')}
-                  phoneTitle={<PageTitle fallback={title} />}
+                  hidePhoneTitle
                   titleAction={<PinButton />}
                   actions={
                     <>
