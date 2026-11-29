@@ -93,7 +93,7 @@ describe.each(['AUD', 'JPY'])('a paid order in %s', (currency) => {
         {
           sellerId: SELLER_B,
           sellerName: 'Seller',
-          status: 'confirmed',
+          status: 'paid',
           deliveryMethod: 'pickup',
           deliveryFee: { amount: 0, currency },
           lines: [expect.objectContaining({ name: 'Item no longer listed' })],
@@ -122,6 +122,19 @@ describe.each(['AUD', 'JPY'])('a paid order in %s', (currency) => {
     const cancelled = accountOrderOf(orderBody(currency, { status: 'cancelled' }), LABELS);
     expect(cancelled?.status).toBe('cancelled');
     expect(cancelled?.parts.map((part) => part.status)).toEqual(['cancelled', 'cancelled']);
+  });
+
+  it('calls a paid part nobody has marked ready paid, and a ready one confirmed', () => {
+    const base = orderBody(currency);
+    const part = (readyAt: unknown) => ({
+      ...base,
+      sellerOrders: [{ ...base.sellerOrders[1]!, readyAt }],
+    });
+    const statusOf = (readyAt: unknown) =>
+      accountOrderOf(part(readyAt), LABELS)?.parts.map((p) => p.status);
+    expect(statusOf(undefined)).toEqual(['paid']);
+    expect(statusOf(null)).toEqual(['paid']);
+    expect(statusOf('2026-10-21T01:00:00.000Z')).toEqual(['confirmed']);
   });
 
   it('shows a paid order an admin cancelled as cancelled, though its status stays confirmed', () => {

@@ -54,12 +54,18 @@ function optionalMoney(value: unknown): Money | null | undefined {
 const dayOf = (value: unknown): string | null =>
   typeof value === 'string' && INSTANT.test(value) ? value.slice(0, 10) : null;
 
-function partStatus(cancelled: boolean, fulfilment: unknown): OrderPartStatus | null {
+function partStatus(
+  cancelled: boolean,
+  fulfilment: unknown,
+  readyAt: unknown,
+): OrderPartStatus | null {
   if (cancelled) return 'cancelled';
   if (fulfilment === 'delivered') return 'delivered';
   if (fulfilment === 'shipped') return 'out-for-delivery';
-  // Paid and not shipped yet: the seller has the order (there is no separate accept step).
-  return fulfilment === 'to-ship' ? 'confirmed' : null;
+  // Paid and not shipped yet: there is no separate accept step, so the seller has only said the
+  // order is ready (`readyAt`) once it is 'confirmed'; until then it is only paid.
+  if (fulfilment !== 'to-ship') return null;
+  return typeof readyAt === 'string' && INSTANT.test(readyAt) ? 'confirmed' : 'paid';
 }
 
 function lineOf(value: unknown, unnamed: string, departments: Departments): OrderLine | null {
@@ -111,6 +117,7 @@ export function accountOrderOf(
     const status = partStatus(
       cancelled || (typeof seller.cancelledAt === 'string' && INSTANT.test(seller.cancelledAt)),
       seller.fulfilment,
+      seller.readyAt,
     );
     const deliveryMethod = METHODS.find((method) => method === seller.deliveryMethod) ?? null;
     const deliveryFee = moneyOf(seller.shipping);
