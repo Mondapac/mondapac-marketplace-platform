@@ -664,6 +664,70 @@ describe.each(TEST_MARKETS)('SeedRoles in market %s (identity design 5.6; slice 
     expect(fakes.audits).toHaveLength(1);
   });
 
+  it('upgrades Order Fulfilment and Bookkeeper from version 1 (no key) to 2, for every existing seller of the Market (BUG-026)', async () => {
+    const v1 = seedWith((role) =>
+      role.seedCode === 'order-fulfilment' || role.seedCode === 'bookkeeper'
+        ? { ...role, seedVersion: 1, permissionKeys: [] }
+        : role,
+    );
+    await seedRoles(v1).execute(system, {});
+    const fulfilment = roleOf('seller', 'order-fulfilment');
+    const bookkeeper = roleOf('seller', 'bookkeeper');
+    expect([fulfilment.permissionKeys, bookkeeper.permissionKeys]).toEqual([[], []]);
+    fakes.audits.length = 0;
+
+    await expect(seedRoles().execute(system, {})).resolves.toEqual({
+      ok: true,
+      value: { created: 0, upgraded: 2 },
+    });
+
+    const fulfilmentKeys = [
+      'ordering.seller-order.confirm-pickup',
+      'ordering.seller-order.mark-delivered',
+      'ordering.seller-order.mark-ready',
+      'ordering.seller-order.note',
+      'ordering.seller-order.view',
+    ];
+    // The shared rows keep their ids, so every team member who holds the role gets the keys.
+    expect(roleOf('seller', 'order-fulfilment')).toMatchObject({
+      id: fulfilment.id,
+      sellerId: null,
+      seedVersion: 2,
+      permissionKeys: fulfilmentKeys,
+    });
+    expect(roleOf('seller', 'bookkeeper')).toMatchObject({
+      id: bookkeeper.id,
+      sellerId: null,
+      seedVersion: 2,
+      permissionKeys: ['commission-payouts.earnings.view', 'ordering.seller-order.view'],
+    });
+    expect(fakes.audits).toEqual(
+      expect.arrayContaining([
+        {
+          ...RoleSeedApplied.entry(fulfilment.id, {
+            before: { seedVersion: 1 },
+            after: { seedVersion: 2, addedKeys: fulfilmentKeys, removedKeys: [] },
+          }),
+          actor: 'system',
+          marketId: code,
+        },
+        {
+          ...RoleSeedApplied.entry(bookkeeper.id, {
+            before: { seedVersion: 1 },
+            after: {
+              seedVersion: 2,
+              addedKeys: ['commission-payouts.earnings.view', 'ordering.seller-order.view'],
+              removedKeys: [],
+            },
+          }),
+          actor: 'system',
+          marketId: code,
+        },
+      ]),
+    );
+    expect(fakes.audits).toHaveLength(2);
+  });
+
   it('upgrades a system role: the version only, an audited update, never ON CONFLICT DO NOTHING', async () => {
     await seedRoles().execute(system, {});
     const before = roleOf('platform', 'platform-administrator');

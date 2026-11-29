@@ -16,7 +16,7 @@ import { realPermissionRegistry } from '../support/permission-registry';
 // BUG-026 (ops test S-10): the default seller roles Order Fulfilment and Bookkeeper were seeded
 // with no key, so a member invited with either could do nothing. Each default seller role must
 // grant what its name says, and no more (least privilege): only unprotected seller keys (5.4 R11),
-// and Bookkeeper reads only.
+// and Bookkeeper changes no order, money or team state.
 
 const registry = realPermissionRegistry();
 const sellerDefaults = new CheckedInRoleSeed()
@@ -61,10 +61,12 @@ describe('the default seller roles grant what their names say (BUG-026)', () => 
     expect(keysOf('order-fulfilment')).not.toContain(ORDERING_SELLER_ORDER_MARK_UNAVAILABLE.key);
   });
 
-  it('Bookkeeper: reads the earnings and the orders, and writes nothing', () => {
+  it('Bookkeeper: reads the earnings and the orders, and changes no order, money or team state', () => {
     expect(keysOf('bookkeeper')).toEqual(
       [COMMISSION_PAYOUTS_EARNINGS_VIEW.key, ORDERING_SELLER_ORDER_VIEW.key].sort(),
     );
+    // Only view keys. (`ordering.seller-order.view` also lets the member keep personal saved filters
+    // of the order list: their own only, since that list refuses a shared filter.)
     expect(keysOf('bookkeeper')).not.toContain(COMMISSION_PAYOUTS_OWN_SAVED_FILTER_SHARE.key);
     expect(keysOf('bookkeeper').every((key) => key.endsWith('.view'))).toBe(true);
   });
