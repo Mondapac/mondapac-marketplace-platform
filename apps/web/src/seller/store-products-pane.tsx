@@ -71,7 +71,7 @@ export function StoreProductsPane({
       <>
         <div className="shop-grid">
           {items.map((p) => (
-            <ProductCard key={p.id} product={p} sellerId={shop.id} />
+            <ProductCard key={p.id} product={p} sellerId={shop.sellerId ?? shop.id} />
           ))}
         </div>
         {page > 1 || hasMore ? (
