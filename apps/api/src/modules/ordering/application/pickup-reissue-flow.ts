@@ -1,5 +1,5 @@
 import { err, ok, parseId } from '@mondapac/shared-kernel';
-import type { CallContext, Result } from '@mondapac/shared-kernel';
+import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel';
 import type { StepUpProofConsumer, StepUpRefusal } from '../../../platform/authz';
 import { ORDERING_PICKUP_CODE_REISSUE_STEP_UP } from '../contracts/step-up';
 import { PickupCodeReissued } from '../domain/audit';
@@ -90,17 +90,30 @@ export async function reissuePickupCode(
     );
     return { accountId: order.accountId, part: part ?? null };
   };
+  // The first unit checks the part and spends the admin's proof before any code is made: a refused
+  // proof leaves no code made and thrown away. A failure after this point costs the proof (fail closed).
   const first = await deps.unitOfWork.run<
-    { accountId: Parameters<typeof deps.pickupVault.issue>[1]; part: SellerOrder | null } | null,
+    {
+      accountId: Parameters<typeof deps.pickupVault.issue>[1];
+      proof: { sessionId: Id<'Session'>; verifiedAt: Temporal.Instant };
+    },
     PickupReissueFailure
-  >(market, async () => ok(await find()), { readOnly: true });
+  >(market, async () => {
+    const found = await find();
+    if (found === null) return err({ code: 'ordering.order-not-found' } as const);
+    if (found.part === null) return err({ code: 'ordering.seller-order-not-found' } as const);
+    if (!awaitsHandover(found.part)) return err({ code: 'ordering.fulfilment-conflict' } as const);
+    const spent = await deps.stepUp.consume(context, ORDERING_PICKUP_CODE_REISSUE_STEP_UP);
+    if (!spent.ok) return err(stepUpFailure(spent.error));
+    return ok({
+      accountId: found.accountId,
+      proof: { sessionId: spent.value.sessionId, verifiedAt: spent.value.verifiedAt },
+    });
+  });
   if (!first.ok) return first;
-  if (first.value === null) return err({ code: 'ordering.order-not-found' });
-  if (first.value.part === null) return err({ code: 'ordering.seller-order-not-found' });
-  if (!awaitsHandover(first.value.part)) return err({ code: 'ordering.fulfilment-conflict' });
 
   // The code is made outside the unit: it uses the buyer's key. The admin never sees it.
-  const { accountId } = first.value;
+  const { accountId, proof } = first.value;
   const issued = await deps.pickupVault.issue(market, accountId, sellerOrderId.value);
   if (!issued.ok) return err({ code: 'ordering.fulfilment-conflict' });
   const now = deps.clock.now();
@@ -110,8 +123,6 @@ export async function reissuePickupCode(
     if (fresh === null) return err({ code: 'ordering.order-not-found' } as const);
     if (fresh.part === null) return err({ code: 'ordering.seller-order-not-found' } as const);
     if (!awaitsHandover(fresh.part)) return err({ code: 'ordering.fulfilment-conflict' } as const);
-    const spent = await deps.stepUp.consume(context, ORDERING_PICKUP_CODE_REISSUE_STEP_UP);
-    if (!spent.ok) return err(stepUpFailure(spent.error));
     const record: PickupCodeRecord = {
       sellerOrderId: fresh.part.id,
       hash: issued.value.hash,
@@ -130,8 +141,8 @@ export async function reissuePickupCode(
       PickupCodeReissued.entry(fresh.part.id, {
         after: {
           orderId: orderId.value,
-          stepUpSessionId: spent.value.sessionId,
-          stepUpVerifiedAt: spent.value.verifiedAt,
+          stepUpSessionId: proof.sessionId,
+          stepUpVerifiedAt: proof.verifiedAt,
         },
       }),
     );
