@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261129-pickup-collected-badge",
+  "area": "storefront",
+  "title": "نشان و تاریخ سفارش پیکاپ تحویل‌گرفته‌شده «Collected» شود",
+  "desc": "در صفحهٔ سفارش خریدار، بخش پیکاپ تحویل‌گرفته‌شده در نشان بالا «Delivered» و در خط زیرین «Delivered <date>» می‌نویسد، ولی مرحلهٔ نوار پیشرفت «Collected» است. برای پیکاپ هر دو باید «Collected» شوند (PartBadge و order.delivered-on).",
+  "src": "PR 1501 (رضا، UI/UX)",
+  "date": "2026-11-29",
+  "trig": "در اولین کار روی صفحهٔ سفارش خریدار یا به خواست john",
+  "prio": "پایین",
+  "status": "موکول"
+}
