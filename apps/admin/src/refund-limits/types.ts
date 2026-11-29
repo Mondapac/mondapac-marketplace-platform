@@ -1,6 +1,7 @@
 // Answers of the admin routes for the caps on seller refunds (apps/api ordering
 // admin-refund-limits.controller.ts). Reading needs `ordering.refund-limits.view`; every change
-// needs the protected `ordering.refund-limits.manage`.
+// needs the protected `ordering.refund-limits.manage` and a fresh two-step code (step-up action
+// `ordering.refund-limits.change`, asked in place by the guarded call; BUG-006).
 
 export const REFUND_LIMITS_VIEW_PERMISSION = 'ordering.refund-limits.view';
 export const REFUND_LIMITS_MANAGE_PERMISSION = 'ordering.refund-limits.manage';

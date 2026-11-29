@@ -1,5 +1,7 @@
 import { err, money, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Money, Result } from '@mondapac/shared-kernel';
+import type { StepUpProofConsumer, StepUpRefusal } from '../../../platform/authz';
+import { ORDERING_REFUND_LIMITS_STEP_UP } from '../contracts/step-up';
 import { RefundLimitRemoved, RefundLimitSet } from '../domain/audit';
 import {
   limitInForce,
@@ -15,6 +17,17 @@ import type { OrderingDependencies } from './checkout-flow';
 // 2026-11-11): the Market's default and any seller's own, read with `ordering.refund-limits.view`
 // and set or removed with `ordering.refund-limits.manage` (protected). Every change is audited
 // with the values before and after; a stale edit (another admin changed it first) is refused.
+// Every set or removal spends a fresh admin two-step code (`ordering.refund-limits.change`) in
+// its own unit, right before the write (BUG-006, test G-07; in-place step-up, owner decision).
+
+/** What the refund-limit use cases need: the ordering ports they read, and the step-up proof. */
+export type RefundLimitsDependencies = Pick<
+  OrderingDependencies,
+  'unitOfWork' | 'refunds' | 'policy' | 'audit' | 'ids' | 'clock'
+> & {
+  /** Spends the admin's fresh two-step proof in the unit of the change. */
+  readonly stepUp: StepUpProofConsumer;
+};
 
 /** One cap as the admin panel shows it. */
 export interface RefundLimitView {
@@ -37,6 +50,7 @@ export interface RefundLimitsView {
 
 export type RefundLimitsFailure =
   | { readonly code: 'access.denied' }
+  | { readonly code: 'access.unavailable' }
   | {
       readonly code: 'validation.failed';
       readonly fields: readonly { path: string; code: string }[];
@@ -44,7 +58,21 @@ export type RefundLimitsFailure =
   /** Another admin changed the cap since it was read: read again. */
   | { readonly code: 'conflict.retry' }
   /** The seller has no cap of its own to remove. */
-  | { readonly code: 'ordering.refund-limit-not-found' };
+  | { readonly code: 'ordering.refund-limit-not-found' }
+  /** No fresh two-step code of this admin session: the panel asks one and repeats. */
+  | { readonly code: 'second-factor.required'; readonly actionKey: string }
+  | { readonly code: 'second-factor.enrolment-required'; readonly actionKey: string };
+
+/** identity's refusal of the step-up, as a refund-limit change answers it; anything else stays closed. */
+function stepUpFailure(refusal: StepUpRefusal): RefundLimitsFailure {
+  if (
+    refusal.code === 'second-factor.required' ||
+    refusal.code === 'second-factor.enrolment-required'
+  ) {
+    return { code: refusal.code, actionKey: refusal.actionKey };
+  }
+  return { code: refusal.code === 'access.unavailable' ? 'access.unavailable' : 'access.denied' };
+}
 
 function limitView(limit: RefundLimit | null): RefundLimitView | null {
   return limit === null
@@ -59,7 +87,7 @@ function limitView(limit: RefundLimit | null): RefundLimitView | null {
 }
 
 function limitsView(
-  deps: OrderingDependencies,
+  deps: Pick<RefundLimitsDependencies, 'policy'>,
   context: CallContext,
   sellerId: Id<'Seller'> | null,
   own: RefundLimit | null,
@@ -77,7 +105,7 @@ function limitsView(
 
 /** The caps of the Market, and of one seller when `sellerId` is given (a query parameter). */
 export async function viewRefundLimits(
-  deps: OrderingDependencies,
+  deps: Pick<RefundLimitsDependencies, 'unitOfWork' | 'refunds' | 'policy'>,
   context: CallContext,
   input: { readonly sellerId: unknown },
 ): Promise<Result<RefundLimitsView, RefundLimitsFailure>> {
@@ -102,7 +130,7 @@ export async function viewRefundLimits(
  * currency.
  */
 export async function setRefundLimit(
-  deps: OrderingDependencies,
+  deps: RefundLimitsDependencies,
   context: CallContext,
   input: {
     readonly sellerId: unknown;
@@ -135,6 +163,8 @@ export async function setRefundLimit(
     const current = sellerId === null ? limits.marketDefault : limits.own;
     if ((current?.version ?? 0) !== expectedVersion)
       return err({ code: 'conflict.retry' } as const);
+    const spent = await deps.stepUp.consume(context, ORDERING_REFUND_LIMITS_STEP_UP);
+    if (!spent.ok) return err(stepUpFailure(spent.error));
     const limit: RefundLimit = {
       id: current?.id ?? deps.ids.next<'SellerRefundLimit'>(),
       sellerId,
@@ -157,6 +187,8 @@ export async function setRefundLimit(
           scope: sellerId === null ? 'market' : 'seller',
           sellerId,
           version: limit.version,
+          stepUpSessionId: spent.value.sessionId,
+          stepUpVerifiedAt: spent.value.verifiedAt,
         },
       }),
     );
@@ -170,7 +202,7 @@ export async function setRefundLimit(
 
 /** Removes a seller's own cap (the Market default is in force again) if it has that version. */
 export async function removeRefundLimit(
-  deps: OrderingDependencies,
+  deps: RefundLimitsDependencies,
   context: CallContext,
   input: { readonly sellerId: unknown; readonly expectedVersion: unknown },
 ): Promise<Result<RefundLimitsView, RefundLimitsFailure>> {
@@ -191,6 +223,8 @@ export async function removeRefundLimit(
     const limits = await deps.refunds.findRefundLimits(context.market, sellerId);
     if (limits.own === null) return err({ code: 'ordering.refund-limit-not-found' } as const);
     if (limits.own.version !== version) return err({ code: 'conflict.retry' } as const);
+    const spent = await deps.stepUp.consume(context, ORDERING_REFUND_LIMITS_STEP_UP);
+    if (!spent.ok) return err(stepUpFailure(spent.error));
     if ((await deps.refunds.removeRefundLimit(context.market, sellerId, version)) === 'stale') {
       return err({ code: 'conflict.retry' } as const);
     }
@@ -198,6 +232,10 @@ export async function removeRefundLimit(
       context,
       RefundLimitRemoved.entry(limits.own.id, {
         before: { maxCount: limits.own.maxCount, maxAmount: limits.own.maxAmount, sellerId },
+        after: {
+          stepUpSessionId: spent.value.sessionId,
+          stepUpVerifiedAt: spent.value.verifiedAt,
+        },
       }),
     );
     return ok(limitsView(deps, context, sellerId, null, limits.marketDefault));

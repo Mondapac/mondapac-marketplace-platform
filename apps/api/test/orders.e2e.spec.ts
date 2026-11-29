@@ -1998,21 +1998,79 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
       expect(unknown.status).toBe(404);
     });
 
+    const LIMITS_ACTION = 'ordering.refund-limits.change';
+    /** A fresh step-up proof of the admin session n for a refund-limit change. */
+    const proveLimits = (n: number) =>
+      fakes.stepUpProofs.set(`${code}|${id<'Session'>(0xf100 + n)}|${LIMITS_ACTION}`, clock.now());
+
+    it('asks a fresh two-step code before any refund-limit change, saving nothing without one (BUG-006)', async () => {
+      await seedStepUpAdmin();
+      const seller = id<'Seller'>(0xbe11);
+      const base = '/ordering/admin/refund-limits';
+      const body = { maxCount: 3, maxAmount: '5000', expectedVersion: 0 };
+
+      const noCodeDefault = await http().put(base).set(writer(REFUNDER, 50)).send(body);
+      const noCodeOwn = await http()
+        .put(`${base}/sellers/${seller}`)
+        .set(writer(REFUNDER, 51))
+        .send(body);
+      // A proof for another action does not count.
+      fakes.stepUpProofs.set(
+        `${code}|${id<'Session'>(0xf100 + 52)}|${SHIP_TO_ACTION}`,
+        clock.now(),
+      );
+      const otherAction = await http().put(base).set(writer(REFUNDER, 52)).send(body);
+      const unchanged = await http().get(base).set(adminHeaders(REFUNDER, 53));
+      proveLimits(54);
+      const saved = await http().put(base).set(writer(REFUNDER, 54)).send(body);
+      // The proof is spent: the same session must verify again for the next change.
+      const again = await http()
+        .put(base)
+        .set(writer(REFUNDER, 54))
+        .send({ ...body, maxCount: 4, expectedVersion: 1 });
+      proveLimits(55);
+      await http().put(`${base}/sellers/${seller}`).set(writer(REFUNDER, 55)).send(body);
+      const removeNoCode = await http()
+        .delete(`${base}/sellers/${seller}?expectedVersion=1`)
+        .set(writer(REFUNDER, 56));
+
+      const required = {
+        statusCode: 403,
+        code: 'second-factor.required',
+        details: { actionKey: LIMITS_ACTION },
+      };
+      expect(noCodeDefault.status).toBe(403);
+      expect(noCodeDefault.body).toEqual(required);
+      expect(noCodeOwn.body).toEqual(required);
+      expect(otherAction.body).toEqual(required);
+      expect(unchanged.body).toMatchObject({ marketDefault: null, inForce: 'none' });
+      expect(saved.status).toBe(200);
+      expect(saved.body).toMatchObject({ marketDefault: { maxCount: 3, version: 1 } });
+      expect(again.body).toEqual(required);
+      expect(removeNoCode.body).toEqual(required);
+      expect(audit.rows.map((r) => r.action)).toEqual([
+        'ordering.refund-limit.set',
+        'ordering.refund-limit.set',
+      ]);
+    });
+
     it('lets an admin with the refund-limit keys set the default and a seller’s own cap, audited', async () => {
-      await seedAdmins();
-      seedRoot(REFUNDER, 9);
+      await seedStepUpAdmin();
       const seller = id<'Seller'>(0xbe10);
       const base = '/ordering/admin/refund-limits';
 
       const none = await http().get(`${base}?sellerId=${seller}`).set(adminHeaders(REFUNDER, 40));
+      proveLimits(41);
       const setDefault = await http()
         .put(base)
         .set(writer(REFUNDER, 41))
         .send({ maxCount: 20, maxAmount: '50000', expectedVersion: 0 });
+      proveLimits(42);
       const setOwn = await http()
         .put(`${base}/sellers/${seller}`)
         .set(writer(REFUNDER, 42))
         .send({ maxCount: 5, maxAmount: '10000', expectedVersion: 0 });
+      proveLimits(43);
       const stale = await http()
         .put(`${base}/sellers/${seller}`)
         .set(writer(REFUNDER, 43))
@@ -2021,13 +2079,16 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
         .put(base)
         .set(writer(VIEWER, 44))
         .send({ maxCount: 1, maxAmount: '1', expectedVersion: 1 });
+      proveLimits(45);
       const badBody = await http()
         .put(base)
         .set(writer(REFUNDER, 45))
         .send({ maxCount: 0, maxAmount: 5, expectedVersion: 1, extra: true });
+      proveLimits(46);
       const removed = await http()
         .delete(`${base}/sellers/${seller}?expectedVersion=1`)
         .set(writer(REFUNDER, 46));
+      proveLimits(47);
       const removedAgain = await http()
         .delete(`${base}/sellers/${seller}?expectedVersion=1`)
         .set(writer(REFUNDER, 47));

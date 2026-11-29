@@ -16,6 +16,7 @@ import {
 } from '@nestjs/swagger';
 import type { CallContext } from '@mondapac/shared-kernel';
 import type { Request, Response } from 'express';
+import { RequiresStepUp } from '../../../platform/authz';
 import { Call } from '../../../platform/call-context/call-context.decorator';
 import { CSRF_HEADER } from '../../../platform/call-context/csrf';
 import {
@@ -35,9 +36,16 @@ import {
 
 const ERROR = { type: Object };
 const CSRF = { name: CSRF_HEADER, required: true, description: 'The CSRF token of the session' };
+const STEP_UP =
+  'and a fresh two-step proof of this admin (`POST identity/admin/step-up/verify` for ' +
+  'ordering.refund-limits.change; without it 403 second-factor.required with details.actionKey). ' +
+  'Refused in an acting-as session.';
+const STEP_UP_FORBIDDEN =
+  'access.denied, request.csrf, second-factor.required (details.actionKey) or ' +
+  'second-factor.enrolment-required';
 const SET_DESCRIPTION =
-  'Needs ordering.refund-limits.manage (protected). A seller refund (units marked unavailable) ' +
-  'is refused when it would pass the cap in force in any 24 hours: the number of refunds or ' +
+  `Needs ordering.refund-limits.manage (protected) ${STEP_UP} ` +
+  'A seller refund (units marked unavailable) is refused when it would pass the cap in force in any 24 hours: the number of refunds or ' +
   'their amount. Audited. expectedVersion is the version read (0 for a cap not set yet); ' +
   '409 conflict.retry when another admin changed it first.';
 
@@ -92,6 +100,7 @@ export class AdminRefundLimitsController {
   }
 
   @Put()
+  @RequiresStepUp('ordering.refund-limits.change')
   @ApiOperation({
     summary: "Set the Market's default cap on seller refunds (admin)",
     description: SET_DESCRIPTION,
@@ -101,7 +110,7 @@ export class AdminRefundLimitsController {
   @ApiOkResponse({ type: RefundLimitsBody })
   @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (details.fields)' })
   @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })
-  @ApiForbiddenResponse({ ...ERROR, description: 'access.denied or request.csrf' })
+  @ApiForbiddenResponse({ ...ERROR, description: STEP_UP_FORBIDDEN })
   @ApiConflictResponse({ ...ERROR, description: 'conflict.retry' })
   @ApiServiceUnavailableResponse({ ...ERROR, description: 'access.unavailable' })
   async setDefault(
@@ -114,6 +123,7 @@ export class AdminRefundLimitsController {
   }
 
   @Put('sellers/:sellerId')
+  @RequiresStepUp('ordering.refund-limits.change')
   @ApiOperation({
     summary: "Set one seller's own cap on its refunds (admin)",
     description: SET_DESCRIPTION,
@@ -124,7 +134,7 @@ export class AdminRefundLimitsController {
   @ApiOkResponse({ type: RefundLimitsBody })
   @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (details.fields)' })
   @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })
-  @ApiForbiddenResponse({ ...ERROR, description: 'access.denied or request.csrf' })
+  @ApiForbiddenResponse({ ...ERROR, description: STEP_UP_FORBIDDEN })
   @ApiConflictResponse({ ...ERROR, description: 'conflict.retry' })
   @ApiServiceUnavailableResponse({ ...ERROR, description: 'access.unavailable' })
   async setSeller(
@@ -138,9 +148,10 @@ export class AdminRefundLimitsController {
   }
 
   @Delete('sellers/:sellerId')
+  @RequiresStepUp('ordering.refund-limits.change')
   @ApiOperation({
     summary: "Remove one seller's own cap: the Market default applies again (admin)",
-    description: 'Needs ordering.refund-limits.manage (protected). Audited.',
+    description: `Needs ordering.refund-limits.manage (protected) ${STEP_UP} Audited.`,
   })
   @ApiHeader(CSRF)
   @ApiParam({ name: 'sellerId', format: 'uuid' })
@@ -148,7 +159,7 @@ export class AdminRefundLimitsController {
   @ApiOkResponse({ type: RefundLimitsBody })
   @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (details.fields)' })
   @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })
-  @ApiForbiddenResponse({ ...ERROR, description: 'access.denied or request.csrf' })
+  @ApiForbiddenResponse({ ...ERROR, description: STEP_UP_FORBIDDEN })
   @ApiNotFoundResponse({ ...ERROR, description: 'ordering.refund-limit-not-found' })
   @ApiConflictResponse({ ...ERROR, description: 'conflict.retry' })
   @ApiServiceUnavailableResponse({ ...ERROR, description: 'access.unavailable' })
