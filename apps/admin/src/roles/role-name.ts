@@ -3,7 +3,6 @@ import type { RoleRecord } from './types.ts';
 
 /** A role's display name: a custom role by its own name, a seeded role by its seed code. */
 export function roleName(t: RoleTranslator, role: RoleRecord): string {
-  if (role.kind === 'custom' && role.name !== null && role.name.trim() !== '') return role.name;
   return roleLabel(t, role);
 }
 
