@@ -105,7 +105,9 @@ export function StoreShell({
           </Dock>
         </PageFrame>
         <PreviewFragmentStrip />
-        {assistant ? <AssistantGate base={assistant} /> : null}
+        {assistant ? (
+          <AssistantGate base={assistant} remember={consent?.personalization === true} />
+        ) : null}
       </div>
     </StoreProvider>
   );

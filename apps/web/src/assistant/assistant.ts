@@ -58,6 +58,8 @@ export interface AssistantSetup extends AssistantBase {
   readonly retentionDays: number | null;
   readonly quickPrompts?: readonly string[];
   readonly preview?: boolean;
+  /** Personalization was accepted: the visitor id may be kept in local storage. */
+  readonly rememberVisitor?: boolean;
 }
 
 /** A plain address only: no query, scheme or markup can ride in a `mailto:` link built from it. */
@@ -521,23 +523,53 @@ export function newConversationId(now: number = Date.now()): string {
 const VISITOR_KEY = 'sf-assistant-visitor';
 const VISITOR = /^[A-Za-z0-9_-]{16,64}$/;
 
+let pageVisitor: string | null = null;
+
+const freshVisitor = (): string =>
+  [...crypto.getRandomValues(new Uint8Array(16))]
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+
 /**
  * This browser's random visitor id (keeps it in or out of a percentage rollout), or null when the
  * browser keeps no storage. It identifies nothing but the rollout bucket.
+ *
+ * Nothing is written to or read from storage unless `remember` is true, which the caller sets only
+ * once the buyer has accepted Personalization: before that the id lives in memory for this page
+ * load only, so no identifier persists before consent.
  */
-export function visitorId(storage: Pick<Storage, 'getItem' | 'setItem'> | null): string | null {
+export function visitorId(
+  storage: Pick<Storage, 'getItem' | 'setItem'> | null,
+  remember = false,
+): string | null {
   try {
+    if (!remember) {
+      pageVisitor ??= freshVisitor();
+      return pageVisitor;
+    }
     const kept = storage?.getItem(VISITOR_KEY) ?? null;
     if (kept !== null && VISITOR.test(kept)) return kept;
-    const fresh = [...crypto.getRandomValues(new Uint8Array(16))]
-      .map((b) => b.toString(16).padStart(2, '0'))
-      .join('');
+    const fresh = pageVisitor ?? freshVisitor();
     storage?.setItem(VISITOR_KEY, fresh);
     return storage ? fresh : null;
   } catch {
     return null;
   }
 }
+
+/** Removes a kept visitor id (the buyer has not accepted, or withdrew, Personalization). */
+export function forgetVisitor(storage: Pick<Storage, 'removeItem'> | null): void {
+  try {
+    storage?.removeItem(VISITOR_KEY);
+  } catch {
+    // No storage: nothing was kept.
+  }
+}
+
+/** Test seam: forget the in-memory id. */
+export const resetPageVisitor = (): void => {
+  pageVisitor = null;
+};
 
 // ---- History and feedback (F2; routes of B2 and B3, docs/modules/assistant/conversation.md) ----
 

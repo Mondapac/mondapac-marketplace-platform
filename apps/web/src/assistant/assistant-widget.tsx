@@ -277,9 +277,9 @@ export function AssistantWidget({
     } catch {
       storage = null;
     }
-    visitor.current = visitorId(storage);
+    visitor.current = visitorId(storage, setup.rememberVisitor === true);
     return () => abort.current?.abort();
-  }, []);
+  }, [setup.rememberVisitor]);
   useLift(root);
 
   const close = useCallback(() => setOpen(false), []);

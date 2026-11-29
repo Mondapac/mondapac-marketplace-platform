@@ -8,6 +8,7 @@ import { AssistantWidget } from './assistant-widget.tsx';
 import {
   PREVIEW_HEADER,
   storefrontReadOf,
+  forgetVisitor,
   visitorId,
   type AssistantBase,
   type AssistantSetup,
@@ -67,7 +68,14 @@ export async function readStorefront(
  * the API and this renders nothing until it answers `enabled: true`. It also takes the internal
  * preview token from the URL fragment (preview.ts) before anything else can see it.
  */
-export function AssistantGate({ base }: { readonly base: AssistantBase }) {
+export function AssistantGate({
+  base,
+  remember = false,
+}: {
+  readonly base: AssistantBase;
+  /** The buyer accepted Personalization: only then may the visitor id be kept in storage. */
+  readonly remember?: boolean;
+}) {
   const locale = useLocale();
   const { customer } = useStore();
   const { chatUrl } = base;
@@ -79,10 +87,11 @@ export function AssistantGate({ base }: { readonly base: AssistantBase }) {
   useEffect(() => {
     const controller = new AbortController();
     const store = session();
+    if (!remember) forgetVisitor(local());
     const token = takePreview(window.location, window.history, store);
     void readStorefront(
       chatUrl,
-      visitorId(local()),
+      visitorId(local(), remember),
       languageTag(locale),
       token,
       controller.signal,
@@ -93,7 +102,7 @@ export function AssistantGate({ base }: { readonly base: AssistantBase }) {
       setAnswer(read?.enabled === true ? { read, preview: read.preview ? token : null } : null);
     });
     return () => controller.abort();
-  }, [chatUrl, locale]);
+  }, [chatUrl, locale, remember]);
 
   const signedIn = customer !== null;
   const setup = useMemo<AssistantSetup | null>(() => {
@@ -111,8 +120,9 @@ export function AssistantGate({ base }: { readonly base: AssistantBase }) {
             : read.retentionDays.guest,
       quickPrompts: read.quickPrompts,
       preview: read.preview,
+      rememberVisitor: remember,
     };
-  }, [answer, base, signedIn]);
+  }, [answer, base, signedIn, remember]);
 
   if (setup === null || answer === null) return null;
   return <AssistantWidget setup={setup} previewToken={answer.preview} />;
