@@ -55,7 +55,7 @@ describe('PickupCodeButton', () => {
   });
 
   it('asks once, posts an empty body with the CSRF token, then refreshes the page', async () => {
-    call.mockResolvedValue({ ok: true, body: { sellerOrderId: ready.sellerOrderId } });
+    call.mockResolvedValue({ ok: true, status: 200, body: { sellerOrderId: ready.sellerOrderId } });
     show();
     fireEvent.click(screen.getByRole('button', { name: /issue a new pickup code/i }));
     expect(call).not.toHaveBeenCalled();
