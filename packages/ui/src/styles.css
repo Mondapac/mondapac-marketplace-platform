@@ -111,6 +111,13 @@ body {
       scroll-padding-top: var(--mp-size-topbar);
     }
   }
+  /* While a SaveBar shows it sets --mp-savebar-offset (screen bottom to the bar's top). A focused
+   * field, or one scrolled into view after a failed save, then lands above the bar with room for
+   * its help and error lines, not under it (5rem = one error line, its gap and some air). No fallback on purpose: with no bar the variable
+   * is unset, the declaration is invalid at computed-value time and the padding stays auto. */
+  html {
+    scroll-padding-bottom: calc(var(--mp-savebar-offset) + 5rem);
+  }
 }
 
 /* Native controls (checkboxes, selects, date pickers) follow the panel theme, not the browser's. */

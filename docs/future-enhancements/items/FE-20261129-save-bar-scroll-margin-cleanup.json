@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261129-save-bar-scroll-margin-cleanup",
+  "area": "seller",
+  "title": "Remove per-form scroll-margin hacks now the SaveBar sets scroll padding",
+  "desc": "The shared SaveBar now sets html scroll-padding-bottom from --mp-savebar-offset, so the per-form scroll-mb classes in seller size-cost and catalog edit-form are redundant and can be removed.",
+  "src": "Save bar covering field errors fix (375 width)",
+  "date": "2026-11-29",
+  "trig": "Next touch of seller catalog edit-form or size-cost",
+  "prio": "پایین",
+  "status": "موکول"
+}
