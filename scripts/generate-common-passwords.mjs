@@ -30,6 +30,31 @@ const SOURCES = [
 /** The lowest minimum length any Market may configure (market-config.ts). */
 const MIN_LENGTH = 15;
 
+/** Keep in step with MIN_BASE_LENGTH in infrastructure/passwords/password-bases.ts. */
+const MIN_BASE_LENGTH = 3;
+/** Bases per generated line (a line is one string of bases separated by spaces). */
+const BASES_PER_LINE = 12;
+
+// The base of a password, with the same steps as passwordBases() in
+// infrastructure/passwords/password-bases.ts (keep the two in step; the spec checks that every
+// checked-in base is its own base).
+const LEET = { 0: 'o', 3: 'e', 4: 'a', 5: 's', 7: 't', '@': 'a', $: 's', '!': 'i', '|': 'l' };
+const passwordBases = (comparableValue) => {
+  const core = comparableValue.replace(/^\P{L}+|\P{L}+$/gu, '');
+  if (core.length === 0) return [];
+  const variants = new Set();
+  for (const one of ['i', 'l']) {
+    const base = [...core]
+      .map((char) => (char === '1' ? one : (LEET[char] ?? char)))
+      .join('')
+      .replace(/\P{L}/gu, '');
+    if ([...base].length >= MIN_BASE_LENGTH) variants.add(base);
+  }
+  const lettersOnly = core.replace(/\P{L}/gu, '');
+  if ([...lettersOnly].length >= MIN_BASE_LENGTH) variants.add(lettersOnly);
+  return [...variants];
+};
+
 const sourceDir = process.argv[2];
 if (!sourceDir) {
   console.error('Usage: node scripts/generate-common-passwords.mjs <source-dir>');
@@ -60,6 +85,22 @@ const kept = [...distinct]
   .filter((entry) => [...entry].length >= MIN_LENGTH && !entry.includes('@'))
   .sort();
 
+// The bases of every entry of the full list, whatever its length (identity design 6.5, the
+// pattern rule): a long password whose base is one of these is a common password dressed up.
+// Entries that look like an e-mail address are skipped; a lone '@' is a substitution for 'a'
+// (Hassan, PR 1504 finding 4).
+const EMAIL_LIKE = /.+@.+\..+/u;
+const baseSet = new Set();
+for (const entry of distinct) {
+  if (EMAIL_LIKE.test(entry)) continue;
+  for (const base of passwordBases(entry)) baseSet.add(base);
+}
+const bases = [...baseSet].sort();
+const baseLines = [];
+for (let i = 0; i < bases.length; i += BASES_PER_LINE) {
+  baseLines.push(bases.slice(i, i + BASES_PER_LINE).join(' '));
+}
+
 const license = readFileSync(path.join(sourceDir, 'LICENSE'), 'utf8')
   .trimEnd()
   .split(/\r?\n/u)
@@ -81,13 +122,24 @@ ${described.join('\n')}
 // passwords, and are dropped. Entries are NFKC-normalised and lower-cased; the check compares
 // the same form.
 //
+// Bases: the ${bases.length} distinct bases (at least ${MIN_BASE_LENGTH} letters) of every
+// distinct entry that does not look like an e-mail address, of any length, as derived by passwordBases() in password-bases.ts.
+// A password whose base is one of them is refused (\`Password123456!\` has the base \`password\`).
+// They are stored ${BASES_PER_LINE} to a line, separated by single spaces.
+//
 // The list is a substantial portion of SecLists and is distributed under its licence:
 //
 ${license}
 export const COMMON_PASSWORDS: readonly string[] = [
 ${kept.map((entry) => `  ${JSON.stringify(entry)},`).join('\n')}
 ];
+
+export const COMMON_PASSWORD_BASES: readonly string[] = [
+${baseLines.map((line) => `  ${JSON.stringify(line)},`).join('\n')}
+];
 `;
 
 writeFileSync(OUTPUT, text);
-console.log(`${kept.length} entries written to ${path.relative(REPO_ROOT, OUTPUT)}`);
+console.log(
+  `${kept.length} entries and ${bases.length} bases written to ${path.relative(REPO_ROOT, OUTPUT)}`,
+);
