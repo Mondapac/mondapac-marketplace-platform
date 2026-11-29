@@ -86,9 +86,12 @@ describe.each(TEST_MARKETS)('the admin step-up over HTTP in market %s', (code) =
       aggregateVersion: event.aggregateVersion,
     });
     const token = /#(mi1_[A-Za-z0-9_-]{43})/.exec(fakes.mails.at(-1)!.text)![1]!;
-    const ready = await app
-      .get(StartAdminInvitationAcceptance)
-      .execute(anonymousOf(), { token, client: CLIENT });
+    const ready = await app.get(StartAdminInvitationAcceptance).execute(anonymousOf(), {
+      token,
+      displayName: 'Maryam Haddad',
+      password: PASSWORD,
+      client: CLIENT,
+    });
     if (!ready.ok) throw new Error(ready.error.code);
     const accepted = await app.get(AcceptAdminInvitation).execute(anonymousOf(), {
       token,

@@ -1535,6 +1535,7 @@ function useCaseProvider<D, U>(
       invitationTokens: true,
       secrets: true,
       enrolmentTags: true,
+      commonPasswords: true,
       policy: true,
       clock: true,
     }),

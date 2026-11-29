@@ -99,14 +99,30 @@ export function AcceptInvitationFlow({
     setStep('details');
   }
 
+  /**
+   * Step 1's request: the API checks the name and the password with the acceptance's own rules
+   * before it answers a secret (BUG-003), so a refused password is shown here, at step 1.
+   */
   async function fetchEnrolment(token: string): Promise<boolean> {
     const result = await callApi<Enrolment & { code: string }>(
       'POST',
       'identity/admin/invitation/enrolment',
-      { token },
+      { token, displayName: name.trim(), password },
     );
     if (!result.ok) {
-      fail(result.failure);
+      const { failure } = result;
+      if (failure.code === 'password.rejected') {
+        setPasswordError(passwordRuleKey(failure));
+        return false;
+      }
+      if (
+        failure.code === 'validation.failed' &&
+        (failure.details?.fields ?? []).some((field) => field.path === 'displayName')
+      ) {
+        setNameError('validation.name.invalid');
+        return false;
+      }
+      fail(failure);
       return false;
     }
     const { secret, otpauthUri, tag, expiresAt } = result.body;
@@ -120,9 +136,18 @@ export function AcceptInvitationFlow({
     event.preventDefault();
     if (link.state !== 'present') return;
     const trimmed = name.trim();
+    // The length rule at once, as the API counts it (code points after NFKC); the API then
+    // checks every rule again before the secret is shown.
+    const length = [...password.normalize('NFKC')].length;
+    const passwordProblem =
+      password === ''
+        ? 'validation.password.required'
+        : length < passwordMin || length > passwordMax
+          ? 'password.rejected.length'
+          : null;
     setNameError(trimmed === '' ? 'validation.name.required' : null);
-    setPasswordError(password === '' ? 'validation.password.required' : null);
-    if (trimmed === '' || password === '') return;
+    setPasswordError(passwordProblem);
+    if (trimmed === '' || passwordProblem !== null) return;
     await single(async () => {
       if (await fetchEnrolment(link.token)) setStep('secret');
     });

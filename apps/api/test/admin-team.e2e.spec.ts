@@ -181,9 +181,12 @@ describe('admin team routes over HTTP (integration, slices 8a-2 and 8b)', () => 
 
   /** The invitee's acceptance through the use cases. */
   async function accept(code: string, token: string) {
-    const ready = await app
-      .get(StartAdminInvitationAcceptance)
-      .execute(anonymousOf(code), { token, client: CLIENT });
+    const ready = await app.get(StartAdminInvitationAcceptance).execute(anonymousOf(code), {
+      token,
+      displayName: 'Invited Admin',
+      password: PASSWORD,
+      client: CLIENT,
+    });
     if (!ready.ok) return ready;
     const secret = ready.value.secret;
     return app.get(AcceptAdminInvitation).execute(anonymousOf(code), {

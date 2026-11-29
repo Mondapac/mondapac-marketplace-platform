@@ -149,13 +149,27 @@ export class AdminReplacementCompleted {
   csrfToken!: string;
 }
 
-/** The invitation token, to start an acceptance (3.4, HF6). */
+/**
+ * The invitation token with the name and password of step 1, to start an acceptance (3.4, HF6).
+ * The password is checked here with the acceptance's rules (BUG-003) and not stored.
+ */
 export class AdminInvitationTokenRequest {
   @ApiProperty({
     description: "The token from the fragment of the invitation's link. Never logged or echoed.",
     example: 'mi1_…',
   })
   token!: string;
+
+  @ApiProperty({
+    description:
+      "The person's display name, as the acceptance takes it (the password may not equal it). " +
+      'Personal data: never logged.',
+    maxLength: 100,
+  })
+  displayName!: string;
+
+  @ApiProperty({ description: NEW_PASSWORD, format: 'password' })
+  password!: string;
 }
 
 /** A new secret bound to the invitation for 15 minutes; nothing is stored yet. */
