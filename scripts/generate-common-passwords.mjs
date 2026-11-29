@@ -50,6 +50,8 @@ const passwordBases = (comparableValue) => {
       .replace(/\P{L}/gu, '');
     if ([...base].length >= MIN_BASE_LENGTH) variants.add(base);
   }
+  const lettersOnly = core.replace(/\P{L}/gu, '');
+  if ([...lettersOnly].length >= MIN_BASE_LENGTH) variants.add(lettersOnly);
   return [...variants];
 };
 
@@ -85,10 +87,12 @@ const kept = [...distinct]
 
 // The bases of every entry of the full list, whatever its length (identity design 6.5, the
 // pattern rule): a long password whose base is one of these is a common password dressed up.
-// Entries holding '@' are skipped here too.
+// Entries that look like an e-mail address are skipped; a lone '@' is a substitution for 'a'
+// (Hassan, PR 1504 finding 4).
+const EMAIL_LIKE = /.+@.+\..+/u;
 const baseSet = new Set();
 for (const entry of distinct) {
-  if (entry.includes('@')) continue;
+  if (EMAIL_LIKE.test(entry)) continue;
   for (const base of passwordBases(entry)) baseSet.add(base);
 }
 const bases = [...baseSet].sort();
@@ -119,7 +123,7 @@ ${described.join('\n')}
 // the same form.
 //
 // Bases: the ${bases.length} distinct bases (at least ${MIN_BASE_LENGTH} letters) of every
-// distinct entry without '@', of any length, as derived by passwordBases() in password-bases.ts.
+// distinct entry that does not look like an e-mail address, of any length, as derived by passwordBases() in password-bases.ts.
 // A password whose base is one of them is refused (\`Password123456!\` has the base \`password\`).
 // They are stored ${BASES_PER_LINE} to a line, separated by single spaces.
 //

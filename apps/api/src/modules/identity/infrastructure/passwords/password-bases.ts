@@ -8,6 +8,8 @@
  * 2. Read the common character substitutions as the letters they stand for (`0` as `o`,
  *    `@` as `a`, `$` as `s`, ...). `1` reads as both `i` and `l`, so there are two variants.
  * 3. Drop every character that is still not a letter (separators, other digits).
+ * A third variant skips step 2: every non-letter is dropped, so digits between letters are not
+ * read as letters (`Password123456!x` has the bases `passwordieasix` and `passwordx`).
  *
  * KEEP IN STEP WITH scripts/generate-common-passwords.mjs, which derives the checked-in
  * bases with the same steps; the spec checks that every checked-in base is its own base.
@@ -43,6 +45,8 @@ export function passwordBases(comparable: string): string[] {
       .replace(NOT_LETTER, '');
     if ([...base].length >= MIN_BASE_LENGTH) variants.add(base);
   }
+  const lettersOnly = core.replace(NOT_LETTER, '');
+  if ([...lettersOnly].length >= MIN_BASE_LENGTH) variants.add(lettersOnly);
   return [...variants];
 }
 

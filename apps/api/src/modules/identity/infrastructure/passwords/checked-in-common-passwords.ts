@@ -2,6 +2,18 @@ import type { CommonPasswordList } from '../../application/ports/common-password
 import { COMMON_PASSWORD_BASES, COMMON_PASSWORDS } from './common-passwords.data';
 import { isSimplePattern, passwordBases, repeatedUnit } from './password-bases';
 
+/**
+ * A base is compared only when it is at least this share of the password's code points, so a
+ * short word inside a long random string (`8472910384abc19`) is not refused (Hassan, PR 1504
+ * finding 2). `Summer2024!!!!!!` (6 of 16) is still compared.
+ */
+const MIN_SHARE = 0.3;
+/** Letters that may be cut from the two ends of a base, together. */
+const MAX_CUT = 2;
+/** A cut base is compared only when it keeps this many letters and this share of the password. */
+const MIN_CUT_LENGTH = 4;
+const MIN_CUT_SHARE = 0.4;
+
 /** Splits the checked-in base lines (bases separated by single spaces) into one set. */
 function baseSet(lines: readonly string[]): ReadonlySet<string> {
   const set = new Set<string>();
@@ -16,8 +28,10 @@ function baseSet(lines: readonly string[]): ReadonlySet<string> {
  * - its base (see `password-bases.ts`), or the unit its base repeats, is the base of any
  *   entry of the full list: a common word or password with digits, symbols, separators or
  *   character substitutions around or inside it, like `Password123456!` or `P@ssw0rd-2024!!`;
+ * - the same, with one or two letters cut from the ends of the base (`Password123456!x`);
  * - its base is one short unit repeated (`abcabcabc…`);
  * - it is one simple pattern: very few distinct characters, or a keyboard or alphabet walk.
+ * A base is compared only when it is a fair share of the password (see MIN_SHARE).
  * Every place that sets a password (sign-up, invitations, reset, change; admin, seller and
  * customer) checks through this one list, so the rule is the same everywhere.
  */
@@ -36,11 +50,27 @@ export class CheckedInCommonPasswords implements CommonPasswordList {
   isCommon(comparable: string): boolean {
     if (this.#entries.has(comparable)) return true;
     if (isSimplePattern(comparable)) return true;
+    const length = [...comparable].length;
     for (const base of passwordBases(comparable)) {
-      if (this.#bases.has(base)) return true;
-      const unit = repeatedUnit(base);
-      if (unit !== base && ([...unit].length <= 3 || this.#bases.has(unit))) return true;
+      const letters = [...base];
+      if (letters.length >= MIN_SHARE * length && this.#isCommonBase(base)) return true;
+      // One or two letters added at an end do not hide the word (Hassan, PR 1504 finding 1:
+      // `Password123456!x`, `xPassword123456!`).
+      for (let front = 0; front <= MAX_CUT; front += 1) {
+        for (let back = 0; back <= MAX_CUT - front; back += 1) {
+          if (front + back === 0) continue;
+          const cut = letters.slice(front, letters.length - back);
+          if (cut.length < MIN_CUT_LENGTH || cut.length < MIN_CUT_SHARE * length) continue;
+          if (this.#isCommonBase(cut.join(''))) return true;
+        }
+      }
     }
     return false;
+  }
+
+  #isCommonBase(base: string): boolean {
+    if (this.#bases.has(base)) return true;
+    const unit = repeatedUnit(base);
+    return unit !== base && ([...unit].length <= 3 || this.#bases.has(unit));
   }
 }

@@ -27,6 +27,7 @@ import type { AccountState } from '../../domain/account';
 import type { SecondFactorState } from '../../domain/second-factor';
 import { timeStepAt } from '../../domain/totp';
 import { openSession } from '../../domain/session';
+import { CheckedInCommonPasswords } from '../../infrastructure/passwords/checked-in-common-passwords';
 import { MarketConfigIdentityPolicy } from '../../infrastructure/market-config-identity-policy';
 import { RandomLinkTokens } from '../../infrastructure/links/random-link-tokens';
 import { CatalogueMailComposer, formatDuration } from '../../infrastructure/mail/mail-catalogue';
@@ -51,6 +52,9 @@ const START = Temporal.Instant.from('2026-10-08T10:00:00Z');
 const OLD_PASSWORD = 'correct horse battery staple';
 const NEW_PASSWORD = 'a completely different passphrase';
 const ORIGIN = '203.0.113.7';
+// The real checked-in list (identity design 6.5), built once: the reset and the change refuse a
+// common word dressed up with digits and symbols, not only an exact entry.
+const COMMON_PASSWORDS = new CheckedInCommonPasswords();
 const CLIENT = { origin: ORIGIN, address: ORIGIN };
 const id = <T extends string>(text: string): Id<T> => {
   const parsed = parseId(text);
@@ -158,7 +162,7 @@ describe.each(TEST_MARKETS)('password reset and change in market %s (identity sl
       policy,
       clock,
     };
-    const commonPasswords = { isCommon: (p: string) => p === 'password1234567890' };
+    const commonPasswords = COMMON_PASSWORDS;
     return {
       request: new RequestPasswordReset(gate, { ...common, links: fakes.linkRepository, ids }),
       reset: new ResetPassword(gate, {
@@ -761,6 +765,8 @@ describe.each(TEST_MARKETS)('password reset and change in market %s (identity sl
       for (const [password, rule] of [
         ['short', 'length'],
         ['password1234567890', 'common'],
+        ['Password1234567!', 'common'],
+        ['P@ssw0rd-2024!!!', 'common'],
       ] as const) {
         await expect(
           u.reset.execute(anonymous, { population: 'customer', token, password, client: CLIENT }),
@@ -1159,6 +1165,24 @@ describe.each(TEST_MARKETS)('password reset and change in market %s (identity sl
         }),
       ).resolves.toEqual({ ok: false, error: { code: 'password.rejected', rule: 'length' } });
       expect(fakes.verified).toBe(0);
+    });
+
+    it('refuses a common word dressed up with digits and symbols, and changes nothing', async () => {
+      seed('seller');
+      const u = useCases();
+      const current = sessionOf('seller', 1);
+
+      await expect(
+        u.change.execute(testCallContext(market, actorOf('seller', current.session.id)), {
+          currentPassword: OLD_PASSWORD,
+          newPassword: 'Password1234567!',
+          client: CLIENT,
+        }),
+      ).resolves.toEqual({ ok: false, error: { code: 'password.rejected', rule: 'common' } });
+      expect(fakes.verified).toBe(0);
+      expect(fakes.accounts.get(SELLER_ACCOUNT_ID)!.credential.passwordHash).toBe(
+        fakeHashOf(OLD_PASSWORD),
+      );
     });
 
     it('refuses when the current session was revoked meanwhile, and changes nothing', async () => {

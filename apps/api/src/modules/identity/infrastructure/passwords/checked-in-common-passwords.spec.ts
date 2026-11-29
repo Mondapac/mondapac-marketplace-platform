@@ -54,6 +54,14 @@ describe('the checked-in common-password list (identity design 6.5)', () => {
     'PasswordPassword',
     'p4$$w0rd123456789',
     'Welc0me!12345678',
+    'Passw0rd1234567',
+    '   Password      ',
+    'B1uesky!12345678',
+    'Пароль2024!!!!!!',
+    'Password123456!x',
+    'xPassword123456!',
+    'Password1234567a',
+    'Dragon!!Dragon!!',
   ])('refuses a common word dressed with digits, symbols or substitutions: %s', (plain) => {
     expect(isCommon(plain)).toBe(true);
   });
@@ -66,6 +74,8 @@ describe('the checked-in common-password list (identity design 6.5)', () => {
     '987654321098765',
     'qwertyuiopasdfgh',
     'abcdefghijklmnop',
+    '   123456789012345   ',
+    '١٢٣٤٥٦٧٨٩٠١٢٣٤٥',
   ])('refuses a simple pattern: %s', (plain) => {
     expect(isCommon(plain)).toBe(true);
   });
@@ -78,6 +88,9 @@ describe('the checked-in common-password list (identity design 6.5)', () => {
     'my cat eats olives at noon',
     'بازار حلال بریزبن ۱۴۰۵',
     '4829 1037 5561 9204',
+    'کلمه عبور 123456!',
+    'my qwerty is not my secret',
+    '8472910384abc19',
   ])('does not refuse an ordinary passphrase or random password: %s', (plain) => {
     expect(isCommon(plain)).toBe(false);
   });
@@ -87,17 +100,24 @@ describe('password bases (identity design 6.5, the pattern rule)', () => {
   it('trims decoration at the ends, reads substitutions and drops separators', () => {
     expect(passwordBases('password123456!')).toEqual(['password']);
     expect(passwordBases('123456!password')).toEqual(['password']);
-    expect(passwordBases('p@ssw0rd-2024!!')).toEqual(['password']);
+    expect(passwordBases('p@ssw0rd-2024!!')).toEqual(['password', 'psswrd']);
     expect(passwordBases('pass word 123')).toEqual(['password']);
   });
 
   it("reads '1' inside a word as both 'i' and 'l'", () => {
-    expect(passwordBases('b1ue12345')).toEqual(['biue', 'blue']);
+    expect(passwordBases('b1ue12345')).toEqual(['biue', 'blue', 'bue']);
   });
 
   it('has no base when too little of the password is a word', () => {
     expect(passwordBases('123456789012345')).toEqual([]);
     expect(passwordBases('12ab34567890123')).toEqual([]);
+  });
+
+  it('answers quickly at the longest accepted length', () => {
+    const list = new CheckedInCommonPasswords();
+    const started = performance.now();
+    for (const text of ['a'.repeat(128), 'ab1'.repeat(42), 'x7!'.repeat(42)]) list.isCommon(text);
+    expect(performance.now() - started).toBeLessThan(50);
   });
 
   it('finds the unit a text repeats', () => {
