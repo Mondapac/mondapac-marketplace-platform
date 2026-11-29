@@ -16,7 +16,7 @@ import { isObject, searchCardOf } from './home-source.ts';
 export { searchCardOf };
 import type { ApiRead } from './api.ts';
 import type { PhotoUrl } from './photos.ts';
-import type { Category, Money, ShelfCard } from './types.ts';
+import type { Category, ShelfCard } from './types.ts';
 
 // The category and search pages' reads with the API on: `GET catalog/categories` to turn the URL's
 // slug into the platform category id and `GET search/products` for the products. Every answer is
