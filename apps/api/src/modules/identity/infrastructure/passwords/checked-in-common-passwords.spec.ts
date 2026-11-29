@@ -62,6 +62,10 @@ describe('the checked-in common-password list (identity design 6.5)', () => {
     'xPassword123456!',
     'Password1234567a',
     'Dragon!!Dragon!!',
+    'P a s s w o r d 1 2 3 4 5 6',
+    'Monkey12345678901234!!',
+    'Dog12345678901234',
+    'Love123456789012!',
   ])('refuses a common word dressed with digits, symbols or substitutions: %s', (plain) => {
     expect(isCommon(plain)).toBe(true);
   });

@@ -31,7 +31,8 @@ function baseSet(lines: readonly string[]): ReadonlySet<string> {
  * - the same, with one or two letters cut from the ends of the base (`Password123456!x`);
  * - its base is one short unit repeated (`abcabcabc…`);
  * - it is one simple pattern: very few distinct characters, or a keyboard or alphabet walk.
- * A base is compared only when it is a fair share of the password (see MIN_SHARE).
+ * A base is compared only when it is a fair share of the password (see MIN_SHARE), or when the
+ * digits and symbols around it are themselves a simple pattern.
  * Every place that sets a password (sign-up, invitations, reset, change; admin, seller and
  * customer) checks through this one list, so the rule is the same everywhere.
  */
@@ -50,17 +51,22 @@ export class CheckedInCommonPasswords implements CommonPasswordList {
   isCommon(comparable: string): boolean {
     if (this.#entries.has(comparable)) return true;
     if (isSimplePattern(comparable)) return true;
-    const length = [...comparable].length;
+    // The share leaves whitespace out, and does not apply when what surrounds the word is
+    // itself simple (`Dog12345678901234`, `P a s s w o r d 1 2 3 4 5 6`; Hassan, finding 7).
+    const length = [...comparable.replace(/\s/gu, '')].length;
+    const decoration = comparable.replace(/[\p{L}\s]/gu, '');
+    const anyShare = isSimplePattern(decoration);
+    const shareOf = (count: number, min: number) => anyShare || count >= min * length;
     for (const base of passwordBases(comparable)) {
       const letters = [...base];
-      if (letters.length >= MIN_SHARE * length && this.#isCommonBase(base)) return true;
+      if (shareOf(letters.length, MIN_SHARE) && this.#isCommonBase(base)) return true;
       // One or two letters added at an end do not hide the word (Hassan, PR 1504 finding 1:
       // `Password123456!x`, `xPassword123456!`).
       for (let front = 0; front <= MAX_CUT; front += 1) {
         for (let back = 0; back <= MAX_CUT - front; back += 1) {
           if (front + back === 0) continue;
           const cut = letters.slice(front, letters.length - back);
-          if (cut.length < MIN_CUT_LENGTH || cut.length < MIN_CUT_SHARE * length) continue;
+          if (cut.length < MIN_CUT_LENGTH || !shareOf(cut.length, MIN_CUT_SHARE)) continue;
           if (this.#isCommonBase(cut.join(''))) return true;
         }
       }
