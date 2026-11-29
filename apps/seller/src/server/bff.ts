@@ -135,6 +135,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // The seller's own monthly sales goal (dashboards v2, phase 2): the session's seller only,
     // key reporting.seller-goal.manage, refused in an acting-as session (judged by the API).
     'reporting/seller/monthly-goal',
+    // The minimum order of the store (sellers UX 3.1a): its own key, a two-step code when guarded.
+    'sellers/store-settings/minimum-order',
   ]),
   DELETE: new Set(['sellers/store-profile/logo', 'sellers/store-profile/banner']),
   POST: new Set([

@@ -2,6 +2,11 @@ import 'server-only';
 import { redirect } from 'next/navigation';
 import { SETUP_ROOT } from '../setup/steps.ts';
 import { STORE_PROFILE_VIEW_PERMISSION, type StoreProfileView } from '../store-profile/types.ts';
+import {
+  STORE_SETTINGS_EDIT_PERMISSION,
+  STORE_SETTINGS_PATH,
+  type StoreSettingsView,
+} from '../store-profile/minimum-order.ts';
 import { serverGet } from './server-fetch.ts';
 import { requireSession, type SellerSession } from './session.ts';
 
@@ -12,6 +17,8 @@ export type StoreProfilePage =
       readonly view: StoreProfileView;
       /** The Market's claim terms for the live warning; empty when they could not be read. */
       readonly claimTerms: readonly string[];
+      /** The store settings (minimum order); null when the member may not read them or they failed. */
+      readonly settings: StoreSettingsView | null;
     }
   | { readonly kind: 'no-access'; readonly session: SellerSession }
   /** `session` is set when only the profile failed to load: the page then keeps its settings shell. */
@@ -34,10 +41,18 @@ export async function loadStoreProfilePage(): Promise<StoreProfilePage> {
   const terms = await serverGet<{ readonly terms: readonly string[] }>(
     'sellers/store-profile/claim-terms',
   );
+  // The minimum order is its own resource under its own key; a failed read only hides its card.
+  let settings: StoreSettingsView | null = null;
+  if (session.permissionKeys.includes(STORE_SETTINGS_EDIT_PERMISSION)) {
+    const read = await serverGet<StoreSettingsView>(STORE_SETTINGS_PATH);
+    if (read.kind === 'signed-out') redirect('/session-ended');
+    if (read.kind === 'ok') settings = read.body;
+  }
   return {
     kind: 'ok',
     session,
     view: profile.body,
+    settings,
     claimTerms: terms.kind === 'ok' && Array.isArray(terms.body.terms) ? terms.body.terms : [],
   };
 }

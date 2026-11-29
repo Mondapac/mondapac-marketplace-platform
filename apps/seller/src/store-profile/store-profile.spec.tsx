@@ -13,6 +13,7 @@ import { preparePhoto } from '../catalog/photo-prepare.ts';
 import { claimsCertification } from './claim-terms.ts';
 import { aboutProblemOf, imageProblemOf, saveProblemOf } from './errors.ts';
 import { StoreProfile } from './store-profile.tsx';
+import type { StoreSettingsView } from './minimum-order.ts';
 import type { StoreProfileView } from './types.ts';
 import { expectToast } from '../../test/toast-spy.ts';
 
@@ -722,5 +723,103 @@ describe('StoreProfile last changed and history (panel settings T3a, ST4)', () =
     fireEvent.click(save());
 
     await waitFor(() => expect(line().textContent).toContain('Lena W.'));
+  });
+});
+
+describe('the minimum order card', () => {
+  const settings = (over: Partial<StoreSettingsView> = {}): StoreSettingsView => ({
+    version: 3,
+    minimumOrder: null,
+    currency: 'AUD',
+    maximumAmount: 100_000_00,
+    ...over,
+  });
+  const mountWith = (initial: StoreSettingsView | null) =>
+    render(wrap(<StoreProfile initial={view()} csrfToken="csrf" canEdit settings={initial} />));
+  const field = () => screen.getByRole<HTMLInputElement>('textbox', { name: /Minimum order/ });
+
+  beforeEach(() => call.mockReset());
+  afterEach(cleanup);
+
+  it('has no card without the settings', () => {
+    mountWith(null);
+    expect(screen.queryByRole('textbox', { name: /Minimum order/ })).toBeNull();
+  });
+
+  it('shows the Market currency and "No minimum" by default', () => {
+    mountWith(settings());
+    expect(screen.getByText('AUD')).toBeTruthy();
+    expect(screen.getByText('No minimum. Customers can order any amount.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Remove minimum order' })).toBeNull();
+  });
+
+  it('saves the amount in minor units with the version and the Market currency', async () => {
+    mountWith(settings());
+    call.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      body: settings({ version: 4, minimumOrder: { amount: 5000, currency: 'AUD' } }),
+    });
+    fireEvent.change(field(), { target: { value: '50' } });
+    fireEvent.click(save());
+    await waitFor(() =>
+      expect(call).toHaveBeenCalledWith(
+        'PUT',
+        'sellers/store-settings/minimum-order',
+        { expectedVersion: 3, minimumOrder: { amount: 5000, currency: 'AUD' } },
+        'csrf',
+      ),
+    );
+    await waitFor(() => expect(field().value).toBe('50.00'));
+    expect(screen.getByText(/Current minimum: .*50\.00/)).toBeTruthy();
+  });
+
+  it('refuses a bad amount before sending anything and keeps the typed text', async () => {
+    mountWith(settings());
+    fireEvent.change(field(), { target: { value: '0' } });
+    fireEvent.click(save());
+    await screen.findByText('Enter an amount greater than zero, for example 50.00.');
+    expect(call).not.toHaveBeenCalled();
+    expect(field().value).toBe('0');
+  });
+
+  it('removes a saved minimum with "Minimum removed."', async () => {
+    mountWith(settings({ minimumOrder: { amount: 5000, currency: 'AUD' } }));
+    call.mockResolvedValueOnce({ ok: true, status: 200, body: settings({ version: 4 }) });
+    fireEvent.click(screen.getByRole('button', { name: 'Remove minimum order' }));
+    fireEvent.click(save());
+    await waitFor(() =>
+      expect(call).toHaveBeenCalledWith(
+        'PUT',
+        'sellers/store-settings/minimum-order',
+        { expectedVersion: 3, minimumOrder: null },
+        'csrf',
+      ),
+    );
+    await waitFor(() => expect(field().value).toBe(''));
+  });
+
+  it('on a stale save reads the latest and says so, keeping what was typed', async () => {
+    mountWith(settings());
+    call.mockResolvedValueOnce(failure({ status: 409, code: 'conflict.stale' }));
+    call.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      body: settings({ version: 9, minimumOrder: { amount: 2500, currency: 'AUD' } }),
+    });
+    fireEvent.change(field(), { target: { value: '50' } });
+    fireEvent.click(save());
+    await screen.findByText(/changed somewhere else\. The latest value is .*25\.00/);
+    expect(field().value).toBe('50');
+  });
+
+  it('does not save the minimum order when the profile save is refused', async () => {
+    mountWith(settings());
+    call.mockResolvedValueOnce(failure({ status: 403, code: 'access.denied' }));
+    fireEvent.change(box(), { target: { value: 'New text' } });
+    fireEvent.change(field(), { target: { value: '50' } });
+    fireEvent.click(save());
+    await screen.findByText(/do not have access/);
+    expect(call).toHaveBeenCalledTimes(1);
   });
 });

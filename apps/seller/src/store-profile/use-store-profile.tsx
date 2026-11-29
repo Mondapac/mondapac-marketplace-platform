@@ -183,13 +183,15 @@ export function useStoreProfile({
     t(`store-profile.image.error.${found.key}`, { seconds: found.retryAfterSeconds ?? 60 });
   const invalidPictures = KINDS.filter((kind) => pictureProblem(kind) !== undefined);
 
-  async function save() {
-    if (form.saving || count === 0) return;
+  /** True when the profile has nothing to save or saved; false when it was refused or not sent. */
+  async function save(): Promise<boolean> {
+    if (form.saving) return false;
+    if (count === 0) return true;
     if (locales.some((locale) => ruleNow(locale) !== undefined)) {
       live.attempt();
-      return;
+      return false;
     }
-    if (invalid.length > 0 || invalidPictures.length > 0) return;
+    if (invalid.length > 0 || invalidPictures.length > 0) return false;
     setProblem(null);
     const about = Object.fromEntries(locales.map((locale) => [locale, draft.about[locale] ?? '']));
     const pictures = Object.fromEntries(
@@ -227,6 +229,7 @@ export function useStoreProfile({
     else if (result.status === 'conflict' && result.reloaded === false) {
       setProblem({ ...NO_PROBLEM, banner: 'stale' });
     }
+    return result.status === 'saved';
   }
 
   function discard() {

@@ -6749,5 +6749,38 @@
       "contact-support": "If you have questions, contact MondaPac support.",
       "add-new-certificate": "Add a new certificate when you have one."
     }
+  },
+  "store-settings": {
+    "title": "Settings",
+    "optional": "optional",
+    "saved": "Saved.",
+    "reload": "Reload",
+    "minimum-order": {
+      "label": "Minimum order",
+      "none": "No minimum",
+      "none-line": "No minimum. Customers can order any amount.",
+      "current": "Current minimum: {amount}",
+      "help": {
+        "unit": "Amount in {currencyCode}",
+        "applies": "Customers can't check out your items with less than this. Shipping isn't counted. A change applies at once, including to open carts."
+      },
+      "remove": "Remove minimum",
+      "remove-label": "Remove minimum order",
+      "toast": {
+        "removed": "Minimum removed."
+      }
+    },
+    "error": {
+      "minimum-order": {
+        "amount": "Enter an amount greater than zero, for example {example}.",
+        "currency": "This amount isn't in {currencyCode}. Reload the page and try again.",
+        "conflict": "This setting was changed somewhere else. The latest value is {amountOrNone}. Check it and save again."
+      },
+      "throttled": "Too many saves. Wait {seconds, plural, one {# second} other {# seconds}} and try again.",
+      "denied": "You do not have access to change this setting.",
+      "csrf": "Your session needs refreshing. Reload the page and try again.",
+      "unavailable": "The setting is unavailable right now. Try again later.",
+      "unknown": "Something went wrong. Try again."
+    }
   }
 }
