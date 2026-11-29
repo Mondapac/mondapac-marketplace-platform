@@ -82,11 +82,14 @@ export function SummaryTotals({
   view,
   discountCode,
   deliveryLoading = false,
+  progress = false,
 }: {
   readonly view: CartView;
   readonly discountCode?: string | null;
   /** Checkout: the delivery prices are still being asked (a placeholder shows). */
   readonly deliveryLoading?: boolean;
+  /** Checkout with several sellers: shows how many deliveries are chosen, and "Total so far". */
+  readonly progress?: boolean;
 }) {
   const t = useTranslations('cart');
   const locale = useLocale();
@@ -109,7 +112,14 @@ export function SummaryTotals({
           </div>
         ) : null}
         <div>
-          <dt>{t('summary-delivery', { count: view.groups.length })}</dt>
+          <dt>
+            {progress && view.groups.length > 1 && view.deliveryPending
+              ? t('summary-delivery-chosen', {
+                  chosen: view.groups.filter((g) => g.delivery !== null).length,
+                  count: view.groups.length,
+                })
+              : t('summary-delivery', { count: view.groups.length })}
+          </dt>
           <dd className="num">
             {deliveryLoading ? (
               <i className="sk" aria-hidden="true" />
@@ -122,7 +132,11 @@ export function SummaryTotals({
         </div>
         <div className="tot">
           <dt>
-            {view.deliveryPending && !deliveryLoading ? t('total-before-delivery') : t('total')}
+            {view.deliveryPending && !deliveryLoading
+              ? progress && view.groups.length > 1
+                ? t('total-so-far')
+                : t('total-before-delivery')
+              : t('total')}
           </dt>
           <dd className="num">{money(view.total)}</dd>
         </div>

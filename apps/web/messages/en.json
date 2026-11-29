@@ -919,6 +919,8 @@
     "summary-discounts": "Discounts",
     "delivery-at-checkout": "Calculated at checkout",
     "total-before-delivery": "Total before delivery",
+    "summary-delivery-chosen": "Delivery ({chosen} of {count} chosen)",
+    "total-so-far": "Total so far",
     "gst-included": "Includes GST"
   },
   "checkout": {
@@ -1042,6 +1044,11 @@
     "help-delivery": "Delivery and returns",
     "help-delivery-note": "Answers to common questions",
     "item-qty": "Qty: {quantity}",
+    "sellers-band": "Your order comes from {count} sellers",
+    "sellers-band-note": "Each seller prepares and delivers its own part, with its own delivery method and fee.",
+    "seller-delivery": "Delivery: {method}",
+    "seller-delivery-choose": "Choose a delivery method",
+    "seller-subtotal": "{seller} subtotal",
     "full-charge": "The full amount is charged when you pay. If a seller cannot fill their part, that part is refunded to your card.",
     "pay-block-offline": "You are offline. Pay works again when your connection is back.",
     "pay-block-offline-above": "You are offline. Pay works again when your connection is back.",
