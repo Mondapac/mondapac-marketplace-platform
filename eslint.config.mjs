@@ -356,6 +356,9 @@ export default tseslint.config(
       'docs/design/figma/plugin/**',
       // Third-party files copied in at start-up (apps/web/scripts/copy-map-worker.mjs, ADR-0048).
       'apps/web/public/vendor/**',
+      // Generated common-password data (scripts/generate-common-passwords.mjs): a word list, not
+      // code. Its bases hold ordinary words such as 'kosher' that the Market-literal rule flags.
+      'apps/api/src/modules/identity/infrastructure/passwords/common-passwords.data.ts',
     ],
   },
   eslint.configs.recommended,
