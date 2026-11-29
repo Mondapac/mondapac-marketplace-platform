@@ -5,13 +5,18 @@ import type { StepUpProofConsumer } from '../../src/platform/authz';
 /**
  * identity's admin step-up in memory: `proofs` fresh proofs wait (unlimited by default); each
  * `consume` spends one and records its action. With none left, the action answers
- * `second-factor.required`, as identity does.
+ * `second-factor.required`, as identity does. With `enrolled` false the admin has no active factor:
+ * every action answers `second-factor.enrolment-required`.
  */
 export class FakeStepUp implements StepUpProofConsumer {
   proofs = Number.POSITIVE_INFINITY;
+  enrolled = true;
   readonly spent: string[] = [];
 
   consume(_context: CallContext, actionKey: string) {
+    if (!this.enrolled) {
+      return Promise.resolve(err({ code: 'second-factor.enrolment-required', actionKey } as const));
+    }
     if (this.proofs <= 0) {
       return Promise.resolve(err({ code: 'second-factor.required', actionKey } as const));
     }

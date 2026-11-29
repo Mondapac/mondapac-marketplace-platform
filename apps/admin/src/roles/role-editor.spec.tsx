@@ -9,6 +9,7 @@ vi.mock('next/navigation', () => ({ useRouter: () => router }));
 vi.mock('../api/client.ts', () => ({ callApi: vi.fn() }));
 
 import { callApi } from '../api/client.ts';
+import { StepUpProvider } from '../step-up/step-up.tsx';
 import { RoleEditor } from './role-editor.tsx';
 import type { RoleCatalogue, RoleRecord } from './types.ts';
 import { expectFlash, expectToast } from '../../test/toast-spy.ts';
@@ -337,5 +338,94 @@ describe('role editor', () => {
     const zone = screen.getByRole('heading', { name: 'Danger zone' }).closest('section')!;
     expect(zone.getAttribute('data-variant')).toBe('danger');
     expect(within(zone).getByRole('button', { name: 'Delete role' })).toBeTruthy();
+  });
+});
+
+describe("the admin's two-step code (#491; ops test, 29 Nov 2026)", () => {
+  const required = {
+    ok: false as const,
+    failure: {
+      status: 403,
+      code: 'second-factor.required',
+      details: { actionKey: 'identity.platform-roles.change' },
+    },
+  };
+  const verified = { ok: true as const, status: 200, body: { code: 'step-up-verified' } };
+  const VERIFY = 'identity/admin/step-up/verify';
+
+  function mountGuarded(props: Partial<React.ComponentProps<typeof RoleEditor>> = {}) {
+    render(
+      <NextIntlClientProvider locale="en-AU" messages={messages}>
+        <StepUpProvider>
+          <RoleEditor
+            catalogue={catalogue}
+            csrfToken="csrf-1"
+            initialName=""
+            initialKeys={[]}
+            {...props}
+          />
+        </StepUpProvider>
+      </NextIntlClientProvider>,
+    );
+  }
+  async function enterCode() {
+    const dialog = await screen.findByRole('dialog', { name: 'Confirm it is you' });
+    expect(dialog.textContent).toContain('to create, edit or delete a role');
+    fireEvent.paste(screen.getAllByRole('textbox', { name: /Digit \d of 6/ })[0] as HTMLElement, {
+      clipboardData: { getData: () => '123456' },
+    });
+  }
+
+  it('asks for the code in place on create, then creates the role', async () => {
+    call
+      .mockResolvedValueOnce(required)
+      .mockResolvedValueOnce(verified)
+      .mockResolvedValueOnce({ ok: true, status: 201, body: { code: 'role.created', roleId: ID } });
+    mountGuarded();
+    fireEvent.change(screen.getByLabelText('Role name'), { target: { value: 'Night shift' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Create role' }));
+
+    await enterCode();
+
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith(`/settings/roles/${ID}`));
+    expect(call.mock.calls.map((c) => [c[0], c[1]])).toEqual([
+      ['POST', 'identity/admin/roles'],
+      ['POST', VERIFY],
+      ['POST', 'identity/admin/roles'],
+    ]);
+  });
+
+  it('asks for the code in place on delete, then deletes the role', async () => {
+    call
+      .mockResolvedValueOnce(required)
+      .mockResolvedValueOnce(verified)
+      .mockResolvedValueOnce({ ok: true, status: 200, body: { code: 'role.deleted', roleId: ID } });
+    mountGuarded({ role: custom, initialName: 'Night shift', initialKeys: custom.permissionKeys });
+    fireEvent.click(screen.getByRole('button', { name: 'Delete role' }));
+    fireEvent.click(screen.getAllByRole('button', { name: 'Delete role' }).at(-1)!);
+
+    await enterCode();
+
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith('/settings/roles'));
+    expect(call.mock.calls.map((c) => [c[0], c[1]])).toEqual([
+      ['DELETE', `identity/admin/roles/${ID}`],
+      ['POST', VERIFY],
+      ['DELETE', `identity/admin/roles/${ID}`],
+    ]);
+  });
+
+  it('a wrong code repeats nothing', async () => {
+    call.mockResolvedValueOnce(required).mockResolvedValueOnce({
+      ok: false,
+      failure: { status: 400, code: 'second-factor.invalid' },
+    });
+    mountGuarded();
+    fireEvent.change(screen.getByLabelText('Role name'), { target: { value: 'Night shift' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Create role' }));
+
+    await enterCode();
+
+    await waitFor(() => expect(call).toHaveBeenCalledTimes(2));
+    expect(router.push).not.toHaveBeenCalled();
   });
 });

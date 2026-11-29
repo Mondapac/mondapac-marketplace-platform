@@ -58,6 +58,46 @@ It follows the seller step-up (seller OTP policy, 2026-10-16) and reuses its par
   `setStatus`. Over HTTP today an actor carrying the marker is not one identity minted, so the
   actor guard answers `401 session.invalid` before any of them (tested).
 
+## Admin team step-up (ops test, 2026-11-29)
+
+The ops test on the owner's laptop found that inviting an admin and changing an admin's role asked
+for no fresh two-step code, while the seller team routes do and the owner chose in-place TOTP
+step-up for sensitive admin changes. It was an omission, not a policy: no decision exempted the
+admin team. Five admin actions (`audience: 'admin'`, locked) now cover the admin team and role
+routes, each guarded by `@RequiresStepUp` and spent once by its use case in the unit of its change
+(`spendAdminStepUp` over `STEP_UP_CONSUMER_SOURCE`, after every rule of the change, right before
+the write):
+
+| Action key | Route | Use case |
+|---|---|---|
+| `identity.admin-team.invite` | `POST identity/admin/invitations` (also a sensitive role's proposal) | `InviteAdmin` |
+| `identity.admin-team.change-role` | `POST identity/admin/accounts/:id/role` | `AssignAdminRole` |
+| `identity.admin-team.enable` | `POST identity/admin/accounts/:id/enable` | `EnableAdminAccount` |
+| `identity.admin-team.reset-second-factor` | `POST identity/admin/accounts/:id/second-factor/reset` | `ResetOtherAdminSecondFactor` |
+| `identity.platform-roles.change` | `POST`, `PUT` and `DELETE identity/admin/roles[/:id]` (also a delete filed for approval) | `Create/Edit/DeletePlatformRole` |
+
+- **No code on purpose:** disabling an admin (a stop, like a wallet freeze: it must stay fast), the
+  re-send of an invitation already issued, and revoking one (both narrow nothing open). The seller
+  role editor is not affected (its routes keep the seller step-up).
+- **System requests:** a reviewer's approve, reject or revert of a people request spends
+  system-requests' own decision proof (`system-requests.request.decide-high`); the appliers and
+  reverters do not ask for these keys again.
+- **Answers:** `403 second-factor.required` or `second-factor.enrolment-required` with
+  `details.actionKey`, from the guard or the use case alike; the panel's shared step-up dialog
+  asks in place (`useGuardedCall` in the change-role and invite dialogs and the role editor; the
+  row actions already used it) and names the action from `step-up.action.identity.*`.
+- **A no-op spends nothing:** `role.unchanged` (the same role, or the same name and keys) answers
+  before the spend, so the proof stays for the next real change within its five minutes; one code
+  still allows at most one change (Hassan, PR #1506, info 2).
+- **Fail closed:** the shared role-editor core and `changeAccountStatus` refuse a platform role
+  change or an admin's enabling called without the spend (`access.unavailable`, `access.denied`),
+  so a new caller cannot skip it (Ali, PR #1506, finding 1).
+- **Deferred:** the admin actions on a buyer's account (disable, enable, password-reset link, end
+  sessions, rename), and on the seller side starting a Seller Owner's second-factor reset and
+  inviting a Seller Owner (`admin-sellers.controller.ts`), still ask for no code; Hassan rated them
+  low (the reset takes effect only through the owner's mailed link) and asked to record them
+  (future enhancement `FE-20261129-admin-customer-actions-step-up`).
+
 ## `customerAccountOf` (wallet review S1, 2026-10-26)
 
 `IdentityFacade.customerAccountOf(context, accountId)` (use case `identity.customer-account-of`):

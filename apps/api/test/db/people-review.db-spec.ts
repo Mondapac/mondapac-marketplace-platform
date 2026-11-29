@@ -27,7 +27,7 @@ import { ApproveSystemRequest } from '../../src/modules/system-requests/applicat
 import { ViewSystemRequest } from '../../src/modules/system-requests/application/use-cases/view-system-request.use-case';
 import { RejectSystemRequest } from '../../src/modules/system-requests/application/use-cases/reject-system-request.use-case';
 import { WithdrawSystemRequest } from '../../src/modules/system-requests/application/use-cases/withdraw-system-request.use-case';
-import { STEP_UP_CONSUMER } from '../../src/platform/authz';
+import { STEP_UP_CONSUMER_SOURCE } from '../../src/platform/authz';
 import { UNIT_OF_WORK, type UnitOfWork } from '../../src/platform/unit-of-work/unit-of-work';
 import { withRoleLimit } from '../support/role-limits';
 import { createTestApp } from '../support/test-app';
@@ -65,7 +65,8 @@ describe.each(TEST_MARKETS)('people reviews in market %s (database, System reque
       env: { DATABASE_URL: testDatabaseUrl() },
       override: (builder) =>
         withRoleLimit(builder, 1000)
-          .overrideProvider(STEP_UP_CONSUMER)
+          // identity's own binding, so its use cases and STEP_UP_CONSUMER (bound from it) get the stub.
+          .overrideProvider(STEP_UP_CONSUMER_SOURCE)
           .useValue({
             consume: (context: CallContext) =>
               Promise.resolve(

@@ -18,7 +18,7 @@ import { ok } from '@mondapac/shared-kernel';
 import { realPermissionRegistry } from '../support/permission-registry';
 import { PrismaRoleRepository } from '../../src/modules/identity/infrastructure/sellers/prisma-seller-team.repository';
 import { ApproveSystemRequest } from '../../src/modules/system-requests/application/use-cases/approve-system-request.use-case';
-import { STEP_UP_CONSUMER } from '../../src/platform/authz';
+import { STEP_UP_CONSUMER_SOURCE } from '../../src/platform/authz';
 import { StaleAggregateError } from '../../src/platform/unit-of-work/errors';
 import { withRoleLimit } from '../support/role-limits';
 import { createTestApp } from '../support/test-app';
@@ -62,7 +62,8 @@ describe.each(TEST_MARKETS)('the role editor in market %s (database, slice 10)',
       env: { DATABASE_URL: testDatabaseUrl() },
       override: (builder) =>
         withRoleLimit(builder, 1000)
-          .overrideProvider(STEP_UP_CONSUMER)
+          // identity's own binding, so its use cases and STEP_UP_CONSUMER (bound from it) get the stub.
+          .overrideProvider(STEP_UP_CONSUMER_SOURCE)
           .useValue({
             consume: (context: CallContext) =>
               Promise.resolve(

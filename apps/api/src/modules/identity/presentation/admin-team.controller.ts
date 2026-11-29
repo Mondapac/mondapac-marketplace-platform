@@ -36,8 +36,15 @@ import {
 import { err, parseId } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import type { Request, Response } from 'express';
-import { ACCESS_DENIED_STATUS } from '../../../platform/authz';
+import { ACCESS_DENIED_STATUS, RequiresStepUp } from '../../../platform/authz';
 import { Call } from '../../../platform/call-context/call-context.decorator';
+import {
+  ADMIN_CHANGE_ROLE_STEP_UP,
+  ADMIN_ENABLE_STEP_UP,
+  ADMIN_INVITE_STEP_UP,
+  ADMIN_RESET_SECOND_FACTOR_STEP_UP,
+  PLATFORM_ROLES_CHANGE_STEP_UP,
+} from '../contracts/step-up';
 import { CSRF_HEADER } from '../../../platform/call-context/csrf';
 import {
   ReadsSession,
@@ -124,6 +131,9 @@ export const ADMIN_TEAM_STATUS: Readonly<Record<string, number>> = Object.freeze
   'invitation.rejected': 409,
   'system-requests.already-pending': 409,
   'second-factor.none': 409,
+  // The change's fresh admin two-step code (issue #491): the panel asks for it in place.
+  'second-factor.required': 403,
+  'second-factor.enrolment-required': 403,
   'request.throttled': 429,
   'access.unavailable': 503,
 });
@@ -134,6 +144,8 @@ type Refusal = {
   readonly retryAfterSeconds?: number;
   /** `system-requests.already-pending`: the number of the request that already waits (SR-n). */
   readonly pendingNumber?: number;
+  /** `second-factor.required` and `.enrolment-required`: the admin action the code is for. */
+  readonly actionKey?: string;
 };
 
 function refusal(error: Refusal, response?: Response): HttpException {
@@ -142,6 +154,9 @@ function refusal(error: Refusal, response?: Response): HttpException {
     ACCESS_DENIED_STATUS[error.code as keyof typeof ACCESS_DENIED_STATUS] ??
     500;
   if (error.fields !== undefined) return fail(status, error.code, { fields: error.fields });
+  // As the step-up guard answers, so the panel's code dialog names the action.
+  if (error.actionKey !== undefined)
+    return fail(status, error.code, { actionKey: error.actionKey });
   if (error.pendingNumber !== undefined) {
     return fail(status, error.code, { pendingNumber: error.pendingNumber });
   }
@@ -328,6 +343,7 @@ export class AdminTeamController {
   }
 
   @Post('roles')
+  @RequiresStepUp(PLATFORM_ROLES_CHANGE_STEP_UP)
   @HttpCode(201)
   @ReadsSession()
   @ApiOperation({
@@ -348,7 +364,9 @@ export class AdminTeamController {
   @ApiUnauthorizedResponse({ type: ApiErrorBody, description: UNAUTHORIZED })
   @ApiForbiddenResponse({
     type: ApiErrorBody,
-    description: 'access.denied, role.not-grantable or request.csrf',
+    description:
+      'access.denied, role.not-grantable, request.csrf, ' +
+      'second-factor.required or second-factor.enrolment-required (details.actionKey)',
   })
   @ApiConflictResponse({
     type: ApiErrorBody,
@@ -384,6 +402,7 @@ export class AdminTeamController {
   }
 
   @Put('roles/:roleId')
+  @RequiresStepUp(PLATFORM_ROLES_CHANGE_STEP_UP)
   @ReadsSession()
   @ApiOperation({
     summary: 'Edit a custom platform role',
@@ -404,7 +423,9 @@ export class AdminTeamController {
   @ApiUnauthorizedResponse({ type: ApiErrorBody, description: UNAUTHORIZED })
   @ApiForbiddenResponse({
     type: ApiErrorBody,
-    description: 'access.denied, role.not-grantable or request.csrf',
+    description:
+      'access.denied, role.not-grantable, request.csrf, ' +
+      'second-factor.required or second-factor.enrolment-required (details.actionKey)',
   })
   @ApiNotFoundResponse({ type: ApiErrorBody, description: 'role.unknown' })
   @ApiConflictResponse({
@@ -445,6 +466,7 @@ export class AdminTeamController {
   }
 
   @Delete('roles/:roleId')
+  @RequiresStepUp(PLATFORM_ROLES_CHANGE_STEP_UP)
   @ReadsSession()
   @ApiOperation({
     summary: 'Delete a custom platform role',
@@ -470,7 +492,9 @@ export class AdminTeamController {
   @ApiUnauthorizedResponse({ type: ApiErrorBody, description: UNAUTHORIZED })
   @ApiForbiddenResponse({
     type: ApiErrorBody,
-    description: 'access.denied, role.not-grantable or request.csrf',
+    description:
+      'access.denied, role.not-grantable, request.csrf, ' +
+      'second-factor.required or second-factor.enrolment-required (details.actionKey)',
   })
   @ApiNotFoundResponse({ type: ApiErrorBody, description: 'role.unknown' })
   @ApiConflictResponse({
@@ -562,6 +586,7 @@ export class AdminTeamController {
   }
 
   @Post('accounts/:accountId/role')
+  @RequiresStepUp(ADMIN_CHANGE_ROLE_STEP_UP)
   @HttpCode(200)
   @ReadsSession()
   @ApiOperation({
@@ -585,7 +610,8 @@ export class AdminTeamController {
   @ApiForbiddenResponse({
     type: ApiErrorBody,
     description:
-      'access.denied, member.self, member.outranks-actor, role.not-grantable or request.csrf',
+      'access.denied, member.self, member.outranks-actor, role.not-grantable, request.csrf, ' +
+      'second-factor.required or second-factor.enrolment-required (details.actionKey)',
   })
   @ApiNotFoundResponse({ type: ApiErrorBody, description: 'account.unknown or role.unknown' })
   @ApiConflictResponse({
@@ -629,6 +655,7 @@ export class AdminTeamController {
   }
 
   @Post('invitations')
+  @RequiresStepUp(ADMIN_INVITE_STEP_UP)
   @HttpCode(201)
   @ReadsSession()
   @ApiOperation({
@@ -658,7 +685,9 @@ export class AdminTeamController {
   @ApiUnauthorizedResponse({ type: ApiErrorBody, description: UNAUTHORIZED })
   @ApiForbiddenResponse({
     type: ApiErrorBody,
-    description: 'access.denied, role.not-grantable or request.csrf',
+    description:
+      'access.denied, role.not-grantable, request.csrf, ' +
+      'second-factor.required or second-factor.enrolment-required (details.actionKey)',
   })
   @ApiNotFoundResponse({ type: ApiErrorBody, description: 'role.unknown' })
   @ApiConflictResponse({
@@ -836,6 +865,7 @@ export class AdminTeamController {
   }
 
   @Post('accounts/:accountId/enable')
+  @RequiresStepUp(ADMIN_ENABLE_STEP_UP)
   @HttpCode(200)
   @ReadsSession()
   @ApiOperation({
@@ -854,7 +884,9 @@ export class AdminTeamController {
   @ApiUnauthorizedResponse({ type: ApiErrorBody, description: UNAUTHORIZED })
   @ApiForbiddenResponse({
     type: ApiErrorBody,
-    description: 'access.denied, member.self, member.outranks-actor or request.csrf',
+    description:
+      'access.denied, member.self, member.outranks-actor, request.csrf, ' +
+      'second-factor.required or second-factor.enrolment-required (details.actionKey)',
   })
   @ApiNotFoundResponse({ type: ApiErrorBody, description: 'account.unknown' })
   @ApiConflictResponse({
@@ -982,6 +1014,7 @@ export class AdminTeamController {
   }
 
   @Post('accounts/:accountId/second-factor/reset')
+  @RequiresStepUp(ADMIN_RESET_SECOND_FACTOR_STEP_UP)
   @HttpCode(200)
   @ReadsSession()
   @ApiOperation({
@@ -1000,7 +1033,9 @@ export class AdminTeamController {
   @ApiUnauthorizedResponse({ type: ApiErrorBody, description: UNAUTHORIZED })
   @ApiForbiddenResponse({
     type: ApiErrorBody,
-    description: 'access.denied, member.self, member.outranks-actor or request.csrf',
+    description:
+      'access.denied, member.self, member.outranks-actor, request.csrf, ' +
+      'second-factor.required or second-factor.enrolment-required (details.actionKey)',
   })
   @ApiNotFoundResponse({ type: ApiErrorBody, description: 'account.unknown' })
   @ApiConflictResponse({

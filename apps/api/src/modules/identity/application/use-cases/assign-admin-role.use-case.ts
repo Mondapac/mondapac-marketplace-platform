@@ -9,9 +9,12 @@ import {
   UseCase,
   type AccessDeclaration,
   type SealedPermissionCatalogue,
+  type StepUpProofConsumer,
   type UseCaseGate,
 } from '../../../../platform/authz';
 import { PLATFORM_ROLE_ASSIGN } from '../../contracts/permissions';
+import { ADMIN_CHANGE_ROLE_STEP_UP } from '../../contracts/step-up';
+import { spendAdminStepUp, type AdminStepUpFailure } from '../step-up/admin-step-up-spend';
 import { AccountRoleChangedAudit } from '../../domain/audit';
 import { LastHolderPolicy } from '../../domain/last-holder-policy';
 import { isSystemRole, mayActOnAdmin } from '../accounts/admin-verdicts';
@@ -66,9 +69,12 @@ export type AssignAdminRoleFailure =
       readonly code: 'validation.failed';
       readonly fields: readonly { readonly path: string; readonly code: string }[];
     }
-  | { readonly code: 'access.denied' };
+  | { readonly code: 'access.denied' }
+  | AdminStepUpFailure;
 
 export interface AssignAdminRoleDependencies {
+  /** Spends the admin's fresh two-step code in the change's unit (#491). */
+  readonly stepUpConsumer: StepUpProofConsumer;
   readonly unitOfWork: UnitOfWork;
   readonly accounts: AccountRepository;
   readonly roles: RoleRepository;
@@ -208,6 +214,12 @@ export class AssignAdminRole extends UseCase<
           const kept = LastHolderPolicy.allowsLosing(holders, subject.accountId);
           if (!kept.ok) return err(kept.error);
         }
+        // The admin's fresh two-step code, spent right before the change (#491).
+        const spent = await spendAdminStepUp(
+          { consumer: this.deps.stepUpConsumer, actionKey: ADMIN_CHANGE_ROLE_STEP_UP },
+          context,
+        );
+        if (!spent.ok) return err(spent.error);
         assignment.reassign({
           account: { id: subject.accountId, marketId: market.marketId, population: 'admin' },
           role,

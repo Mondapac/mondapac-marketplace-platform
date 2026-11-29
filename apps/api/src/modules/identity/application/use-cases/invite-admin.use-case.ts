@@ -12,9 +12,12 @@ import {
   UseCase,
   type AccessDeclaration,
   type SealedPermissionCatalogue,
+  type StepUpProofConsumer,
   type UseCaseGate,
 } from '../../../../platform/authz';
 import { ADMIN_ACCOUNT_INVITE } from '../../contracts/permissions';
+import { ADMIN_INVITE_STEP_UP } from '../../contracts/step-up';
+import { spendAdminStepUp, type AdminStepUpFailure } from '../step-up/admin-step-up-spend';
 import {
   InvitationIssuedAudit,
   InvitationProposedAudit,
@@ -96,9 +99,12 @@ export type InviteAdminFailure =
   | { readonly code: 'request.throttled'; readonly retryAfterSeconds: number }
   /** The Market configures no admin invitation lifetime: nothing could be dispatched. */
   | { readonly code: 'access.unavailable' }
-  | { readonly code: 'access.denied' };
+  | { readonly code: 'access.denied' }
+  | AdminStepUpFailure;
 
 export interface InviteAdminDependencies {
+  /** Spends the admin's fresh two-step code in the change's unit (#491). */
+  readonly stepUpConsumer: StepUpProofConsumer;
   /** System requests' recorder: the invitation is reviewed after it is issued (area people). */
   readonly review: SystemRequestRecorder;
   /** System requests' proposer: a sensitive role's invitation waits for approval (area people). */
@@ -217,6 +223,12 @@ export class InviteAdmin extends UseCase<InviteAdminInput, InviteAdminOutput, In
             email.value.normalized,
           );
           if (existing !== null) return err({ code: 'account.exists' });
+          // The admin's fresh two-step code, spent right before the change (#491).
+          const spent = await spendAdminStepUp(
+            { consumer: this.deps.stepUpConsumer, actionKey: ADMIN_INVITE_STEP_UP },
+            context,
+          );
+          if (!spent.ok) return err(spent.error);
           // Throttle rows first, then the invitation rows (data design 3.3), as InviteSeller.
           const budget = await reserveInvitationMail(
             this.deps,

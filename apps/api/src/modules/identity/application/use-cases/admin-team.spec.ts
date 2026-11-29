@@ -7,6 +7,7 @@ import {
   testCallContext,
   testMarketContext,
 } from '@mondapac/shared-kernel/testing';
+import { FakeStepUp } from '../../../../../test/support/step-up-fakes';
 import { fakeHashOf, IdentityFakes } from '../../../../../test/support/identity-fakes';
 import { RecordingReview } from '../../../../../test/support/system-request-fakes';
 import {
@@ -256,7 +257,9 @@ describe.each(TEST_MARKETS)('admin team use cases in market %s (slices 8a-2, 8b)
         effectiveKeys,
       }),
     );
+    const stepUp = new FakeStepUp();
     const common = {
+      stepUpConsumer: stepUp,
       unitOfWork,
       accounts: fakes.accountRepository,
       roles: fakes.roleRepository,
@@ -313,6 +316,7 @@ describe.each(TEST_MARKETS)('admin team use cases in market %s (slices 8a-2, 8b)
       }),
       revoke: new RevokeAdminInvitation(gate, { ...common, invitations }),
       inviter: { ...common, permissions },
+      stepUp,
     };
   }
 
@@ -1435,4 +1439,123 @@ describe.each(TEST_MARKETS)('admin team use cases in market %s (slices 8a-2, 8b)
     fakes.assignmentRepository.activeHoldersOf = () => Promise.resolve(holders);
     return built;
   }
+
+  describe('the admin two-step code of each team change (#491; ops test, 29 Nov 2026)', () => {
+    it('spends one fresh proof of its own action for each change', async () => {
+      const { assign, disableAdmin, enableAdmin, resetFactor, invite, stepUp } = setUp();
+      seedFactor(VIEWER, 1);
+
+      await assign.execute(as(ROOT), { accountId: SUPPORT, roleId: roleOf('viewer') });
+      await disableAdmin.execute(as(ROOT), { accountId: SUPPORT });
+      await enableAdmin.execute(as(ROOT), { accountId: SUPPORT });
+      await resetFactor.execute(as(ROOT), { accountId: VIEWER });
+      await invite.execute(as(ROOT), {
+        origin: ORIGIN,
+        email: 'step.up@example.com',
+        roleId: roleOf('viewer'),
+      });
+
+      // A disable is a stop and asks for no code; every other change spends one.
+      expect(stepUp.spent).toEqual([
+        'identity.admin-team.change-role',
+        'identity.admin-team.enable',
+        'identity.admin-team.reset-second-factor',
+        'identity.admin-team.invite',
+      ]);
+    });
+
+    it('without a fresh proof refuses second-factor.required and changes nothing', async () => {
+      const { assign, disableAdmin, enableAdmin, resetFactor, invite, stepUp } = setUp();
+      seedFactor(VIEWER, 1);
+      await disableAdmin.execute(as(ROOT), { accountId: SUPPORT });
+      fakes.events.length = 0;
+      fakes.audits.length = 0;
+      stepUp.proofs = 0;
+      const required = (actionKey: string) => ({
+        ok: false,
+        error: { code: 'second-factor.required', actionKey },
+      });
+
+      await expect(
+        assign.execute(as(ROOT), { accountId: VIEWER, roleId: roleOf('operations-support') }),
+      ).resolves.toEqual(required('identity.admin-team.change-role'));
+      await expect(enableAdmin.execute(as(ROOT), { accountId: SUPPORT })).resolves.toEqual(
+        required('identity.admin-team.enable'),
+      );
+      await expect(resetFactor.execute(as(ROOT), { accountId: VIEWER })).resolves.toEqual(
+        required('identity.admin-team.reset-second-factor'),
+      );
+      await expect(
+        invite.execute(as(ROOT), {
+          origin: ORIGIN,
+          email: 'step.up@example.com',
+          roleId: roleOf('viewer'),
+        }),
+      ).resolves.toEqual(required('identity.admin-team.invite'));
+
+      expect(roleIdOf(VIEWER)).toBe(roleOf('viewer'));
+      expect(statusOf(SUPPORT)).toBe('disabled');
+      expect(fakes.factors.has(VIEWER)).toBe(true);
+      expect([...fakes.invitations.values()]).toEqual([]);
+      expect(fakes.events).toEqual([]);
+      expect(fakes.audits).toEqual([]);
+    });
+
+    it('checks every rule of the change before it spends the code, which stays unspent', async () => {
+      const { assign, resetFactor, stepUp } = setUp();
+      stepUp.proofs = 1;
+
+      await expect(
+        assign.execute(as(ROOT), { accountId: ROOT, roleId: roleOf('viewer') }),
+      ).resolves.toEqual({ ok: false, error: { code: 'member.self' } });
+      await expect(
+        assign.execute(as(LEAD), { accountId: ROOT2, roleId: roleOf('viewer') }),
+      ).resolves.toEqual({ ok: false, error: { code: 'member.outranks-actor' } });
+      await expect(
+        assign.execute(as(LEAD), { accountId: VIEWER, roleId: roleOf('platform-administrator') }),
+      ).resolves.toEqual({ ok: false, error: { code: 'role.not-grantable' } });
+      await expect(resetFactor.execute(as(ROOT), { accountId: SUPPORT })).resolves.toEqual({
+        ok: false,
+        error: { code: 'second-factor.none' },
+      });
+
+      expect(stepUp.spent).toEqual([]);
+      expect(stepUp.proofs).toBe(1);
+    });
+
+    it('sends an admin without an active factor to set one up, and changes nothing', async () => {
+      const { assign, disableAdmin, enableAdmin, resetFactor, invite, stepUp } = setUp();
+      seedFactor(VIEWER, 1);
+      await disableAdmin.execute(as(ROOT), { accountId: SUPPORT });
+      fakes.events.length = 0;
+      fakes.audits.length = 0;
+      stepUp.enrolled = false;
+      const enrol = (actionKey: string) => ({
+        ok: false,
+        error: { code: 'second-factor.enrolment-required', actionKey },
+      });
+
+      await expect(
+        assign.execute(as(ROOT), { accountId: VIEWER, roleId: roleOf('operations-support') }),
+      ).resolves.toEqual(enrol('identity.admin-team.change-role'));
+      await expect(enableAdmin.execute(as(ROOT), { accountId: SUPPORT })).resolves.toEqual(
+        enrol('identity.admin-team.enable'),
+      );
+      await expect(resetFactor.execute(as(ROOT), { accountId: VIEWER })).resolves.toEqual(
+        enrol('identity.admin-team.reset-second-factor'),
+      );
+      await expect(
+        invite.execute(as(ROOT), {
+          origin: ORIGIN,
+          email: 'step.up@example.com',
+          roleId: roleOf('viewer'),
+        }),
+      ).resolves.toEqual(enrol('identity.admin-team.invite'));
+      expect(roleIdOf(VIEWER)).toBe(roleOf('viewer'));
+      expect(statusOf(SUPPORT)).toBe('disabled');
+      expect(fakes.factors.has(VIEWER)).toBe(true);
+      expect(fakes.events).toEqual([]);
+      expect(fakes.audits).toEqual([]);
+    });
+  });
 });

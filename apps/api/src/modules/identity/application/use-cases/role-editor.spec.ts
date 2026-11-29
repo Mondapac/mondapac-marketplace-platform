@@ -8,6 +8,7 @@ import {
   testCallContext,
   testMarketContext,
 } from '@mondapac/shared-kernel/testing';
+import { FakeStepUp } from '../../../../../test/support/step-up-fakes';
 import { fakeHashOf, IdentityFakes } from '../../../../../test/support/identity-fakes';
 import { RecordingReview } from '../../../../../test/support/system-request-fakes';
 import {
@@ -29,7 +30,7 @@ import type { AccountState } from '../../domain/account';
 import type { RoleState } from '../../domain/role';
 import { CheckedInRoleSeed } from '../../infrastructure/seed/checked-in-role-seed';
 import { AccountAuthorisationCheck } from '../access/account-authorisation-check';
-import type { RoleEditorDependencies } from '../roles/role-editor';
+import { createCustomRole, type RoleEditorDependencies } from '../roles/role-editor';
 import { ListPlatformRoles } from './list-platform-roles.use-case';
 import { ListSellerRoles } from './list-seller-roles.use-case';
 import { CreatePlatformRole } from './create-platform-role.use-case';
@@ -283,10 +284,13 @@ describe.each(TEST_MARKETS)('role editor in market %s (slice 10)', (code) => {
       }),
     );
     const review = new RecordingReview();
+    const stepUp = new FakeStepUp();
     const deps: RoleEditorDependencies & {
       readonly review: RecordingReview;
       readonly proposer: RecordingReview;
+      readonly stepUpConsumer: FakeStepUp;
     } = {
+      stepUpConsumer: stepUp,
       unitOfWork,
       accounts: fakes.accountRepository,
       roles: fakes.roleRepository,
@@ -312,6 +316,7 @@ describe.each(TEST_MARKETS)('role editor in market %s (slice 10)', (code) => {
       deleteSeller: new DeleteSellerRole(gate, deps),
       listPlatform: new ListPlatformRoles(gate, readDeps),
       listSeller: new ListSellerRoles(gate, readDeps),
+      stepUp,
     };
   }
 
@@ -1178,6 +1183,122 @@ describe.each(TEST_MARKETS)('role editor in market %s (slice 10)', (code) => {
           if (actor === OWNER) expect(answer.ok).toBe(key.grantable);
         }
       }
+    });
+  });
+
+  describe('the admin two-step code of a platform role change (#491; ops test, 29 Nov 2026)', () => {
+    it('spends one fresh proof per platform create, edit and delete; the seller editor none', async () => {
+      const { createPlatform, editPlatform, deletePlatform, createSeller, stepUp } = setUp();
+
+      const created = await createPlatform.execute(asAdmin(ROOT), {
+        name: 'Fresh code',
+        permissionKeys: [],
+      });
+      if (!created.ok) throw new Error('refused');
+      await editPlatform.execute(asAdmin(ROOT), {
+        roleId: created.value.roleId,
+        expectedVersion: 1,
+        name: 'Fresh code 2',
+        permissionKeys: [],
+      });
+      const removed = await deletePlatform.execute(asAdmin(ROOT), {
+        roleId: created.value.roleId,
+        expectedVersion: 2,
+      });
+      await createSeller.execute(asSeller(OWNER), {
+        name: 'Packers',
+        permissionKeys: unprotectedSeller.slice(0, 1),
+      });
+
+      expect(removed).toMatchObject({ ok: true, value: { code: 'role.deleted' } });
+      expect(stepUp.spent).toEqual([
+        'identity.platform-roles.change',
+        'identity.platform-roles.change',
+        'identity.platform-roles.change',
+      ]);
+    });
+
+    it('without a fresh proof refuses second-factor.required and writes nothing', async () => {
+      const { createPlatform, editPlatform, deletePlatform, stepUp } = setUp();
+      stepUp.proofs = 0;
+      const required = {
+        ok: false,
+        error: { code: 'second-factor.required', actionKey: 'identity.platform-roles.change' },
+      };
+
+      await expect(
+        createPlatform.execute(asAdmin(ROOT), { name: 'No code', permissionKeys: [] }),
+      ).resolves.toEqual(required);
+      await expect(
+        editPlatform.execute(asAdmin(ROOT), {
+          roleId: HIGH_ROLE,
+          expectedVersion: 1,
+          name: NAME_CANARY,
+          permissionKeys: [],
+        }),
+      ).resolves.toEqual(required);
+      await expect(
+        deletePlatform.execute(asAdmin(ROOT), { roleId: HIGH_ROLE, expectedVersion: 1 }),
+      ).resolves.toEqual(required);
+      expect(stored(HIGH_ROLE)!.version).toBe(1);
+      expect(written()).toEqual({ events: 0, audits: 0 });
+    });
+
+    it('sends an admin without an active factor to set one up, and writes nothing', async () => {
+      const { createPlatform, editPlatform, deletePlatform, stepUp } = setUp();
+      stepUp.enrolled = false;
+      const enrol = {
+        ok: false,
+        error: {
+          code: 'second-factor.enrolment-required',
+          actionKey: 'identity.platform-roles.change',
+        },
+      };
+
+      await expect(
+        createPlatform.execute(asAdmin(ROOT), { name: 'No factor', permissionKeys: [] }),
+      ).resolves.toEqual(enrol);
+      await expect(
+        editPlatform.execute(asAdmin(ROOT), {
+          roleId: HIGH_ROLE,
+          expectedVersion: 1,
+          name: NAME_CANARY,
+          permissionKeys: [],
+        }),
+      ).resolves.toEqual(enrol);
+      await expect(
+        deletePlatform.execute(asAdmin(ROOT), { roleId: HIGH_ROLE, expectedVersion: 1 }),
+      ).resolves.toEqual(enrol);
+      expect(stored(HIGH_ROLE)!.version).toBe(1);
+      expect(written()).toEqual({ events: 0, audits: 0 });
+    });
+
+    it('fails closed when a platform caller passes no step-up spend', async () => {
+      const result = await createCustomRole(
+        {} as RoleEditorDependencies,
+        { scope: 'platform', population: 'admin', createKey: 'k', editKey: 'k', deleteKey: 'k' },
+        new Logger('test'),
+        asAdmin(ROOT),
+        { name: 'Valid', permissionKeys: [] },
+      );
+
+      expect(result).toEqual({ ok: false, error: { code: 'access.unavailable' } });
+    });
+
+    it('leaves the proof unspent when a rule of the change refuses it first', async () => {
+      const { editPlatform, stepUp } = setUp();
+      stepUp.proofs = 1;
+
+      const result = await editPlatform.execute(asAdmin(ROOT), {
+        roleId: HIGH_ROLE,
+        expectedVersion: 1,
+        name: '',
+        permissionKeys: [],
+      });
+
+      expect(result.ok).toBe(false);
+      expect(stepUp.spent).toEqual([]);
+      expect(stepUp.proofs).toBe(1);
     });
   });
 });
