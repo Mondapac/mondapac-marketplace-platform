@@ -17,11 +17,13 @@ import type { SellerShop, StoreProducts } from '../src/storefront/types.ts';
 afterEach(cleanup);
 
 const PRODUCT = '01990000-0000-7000-8000-000000000900';
+const SELLER = '01990000-0000-7000-8000-000000005001';
 const IMAGE = '01990000-0000-7000-8000-0000000000a1';
 const photo = photoUrlBuilder('https://img.example.com', 'AU')!;
 
 const SHOP: SellerShop = {
   id: 'kedron-halal',
+  sellerId: SELLER,
   name: 'Kedron Halal Meats',
   location: 'Greater Brisbane',
   sellingSince: 2026,
@@ -59,7 +61,7 @@ describe('Products tab of a real store', () => {
     });
     expect(screen.getByRole('tab', { name: 'Products' })).toBeTruthy();
     const link = screen.getByRole('link', { name: 'Lamb shoulder' });
-    expect(link.getAttribute('href')).toBe(`/p/lamb-shoulder-${PRODUCT}`);
+    expect(link.getAttribute('href')).toBe(`/p/lamb-shoulder-${PRODUCT}?s=${SELLER}`);
     const img = document.querySelector('img.photo');
     expect(img?.getAttribute('src')).toBe(
       `https://img.example.com/catalog/public-images/AU/${PRODUCT}/${IMAGE}/medium`,

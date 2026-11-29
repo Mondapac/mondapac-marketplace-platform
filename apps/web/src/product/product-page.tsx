@@ -52,6 +52,7 @@ export function ProductPage({
   trail,
   reviews = null,
   initialVariantId,
+  initialSellerId,
 }: {
   readonly product: ProductDetail;
   /** The category "Show all" of similar products opens: the product's own (deepest) one. */
@@ -62,15 +63,18 @@ export function ProductPage({
   readonly reviews?: ProductReviewsData | null;
   /** The Variant the link names (`?v=`), already checked; absent opens the default Variant. */
   readonly initialVariantId?: string | undefined;
+  /** The seller the link names (`?s=`), already checked; its offer opens in the buy box. */
+  readonly initialSellerId?: string | undefined;
 }) {
   const t = useTranslations('product');
   const tc = useTranslations('catalog');
   return (
     <SellerCards>
       <SelectedOffer
-        key={`${product.id}:${initialVariantId ?? ''}`}
+        key={`${product.id}:${initialVariantId ?? ''}:${initialSellerId ?? ''}`}
         product={product}
         initialVariantId={initialVariantId}
+        initialSellerId={initialSellerId}
       >
         <TabBarAutoHide />
         <Crumbs

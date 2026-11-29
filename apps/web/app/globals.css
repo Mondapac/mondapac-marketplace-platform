@@ -3620,6 +3620,39 @@ svg {
   color: var(--sf-teal);
   font-weight: 700;
 }
+.addnote {
+  margin: 8px 0 0;
+  color: var(--sf-teal);
+  font-weight: 700;
+  font-size: calc(14px * var(--fs));
+}
+.addnote a {
+  white-space: nowrap;
+  color: inherit;
+  text-decoration: underline;
+}
+.addnote.bar {
+  position: absolute;
+  inset-inline: 0;
+  bottom: calc(100% + 6px);
+  margin: 0;
+  padding: 6px 12px;
+  background: var(--sf-white);
+  border: 1px solid var(--sf-line);
+  border-radius: var(--sf-radius-tile);
+  box-shadow: 0 4px 14px var(--sf-shadow-bar);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.fromstore {
+  margin: 0;
+  color: var(--sf-slate);
+  font-size: calc(12px * var(--fs));
+}
+.bb .sw.box .strig {
+  font-weight: 800;
+}
 .bfacts {
   list-style: none;
   margin: 4px 0 0;
