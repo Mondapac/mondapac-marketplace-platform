@@ -111,6 +111,10 @@ describe('search results page', () => {
     expect(within(cats).getByRole('link', { name: 'Meat (5)' }).getAttribute('href')).toBe(
       '/search?q=halal&category=meat',
     );
+    // The count is a badge the same as on the category page; the link's name still says it.
+    const badge = within(cats).getByRole('link', { name: 'Meat (5)' }).querySelector('.cnt');
+    expect(badge?.textContent).toBe('5');
+    expect(badge?.getAttribute('aria-hidden')).toBe('true');
     expect(screen.getByText('1 - 6 of 6 results')).toBeTruthy();
     // No breadcrumb, no Recipes tab, and the search filters only.
     expect(screen.queryByRole('navigation', { name: 'Breadcrumb' })).toBeNull();

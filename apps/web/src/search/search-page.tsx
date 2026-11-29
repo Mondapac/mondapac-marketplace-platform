@@ -313,8 +313,15 @@ function ProductsPanel({
             {t('in-categories')}
           </span>
           {shown.map((c) => (
-            <Link key={c.code} href={searchHref(query, c.code)}>
-              {t('category-count', { name: c.name, count: c.count })}
+            <Link
+              key={c.code}
+              href={searchHref(query, c.code)}
+              aria-label={t('category-count', { name: c.name, count: c.count })}
+            >
+              {c.name}
+              <span className="cnt num" aria-hidden="true">
+                {c.count}
+              </span>
             </Link>
           ))}
         </div>

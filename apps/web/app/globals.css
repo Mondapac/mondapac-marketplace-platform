@@ -2678,11 +2678,33 @@ svg {
   background: var(--sf-mist);
   color: var(--sf-teal);
 }
-.fchips a .cnt {
-  margin-inline-start: 6px;
+/* The product count sits in its own small badge (storefront chips with counts, one look on the
+   category page and in search); the chosen chip's badge turns solid teal. */
+.fchips a:has(.cnt),
+.sr-cats a:has(.cnt) {
+  padding-inline-end: 10px;
+}
+.fchips a .cnt,
+.sr-cats a .cnt {
+  min-width: 22px;
+  height: 22px;
+  margin-inline-start: 8px;
+  padding: 0 7px;
+  border: 1px solid var(--sf-line);
+  border-radius: var(--sf-radius-pill);
+  background: var(--sf-white);
   color: var(--sf-slate);
-  font-weight: 500;
+  font-size: calc(12.5px * var(--fs));
+  font-weight: 700;
+  line-height: 20px;
+  text-align: center;
   font-variant-numeric: tabular-nums;
+}
+.fchips a[aria-current='page'] .cnt,
+.sr-cats a[aria-current='page'] .cnt {
+  border-color: var(--sf-teal);
+  background: var(--sf-teal);
+  color: var(--sf-white);
 }
 /* The category's short description under its title (categories C6). */
 .rhead .cdesc {
@@ -8679,16 +8701,16 @@ button.login {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
-  padding: 0 12px;
+  padding: 0 16px;
   border-radius: var(--sf-radius-pill);
-  background: var(--sf-mist);
-  color: var(--sf-teal);
+  background: var(--sf-surface);
+  color: var(--sf-ink);
   font-weight: 600;
   text-decoration: none;
   overflow-wrap: anywhere;
 }
 .sr-cats a:hover {
-  text-decoration: underline;
+  background: var(--sf-mist);
 }
 .sr-empty {
   display: grid;
