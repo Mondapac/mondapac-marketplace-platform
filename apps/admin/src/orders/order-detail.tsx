@@ -21,6 +21,7 @@ import { CopyOrderId } from './copy-order-id.tsx';
 import { NotesCard } from './notes-card.tsx';
 import { backHrefOf, type CustomerOrigin } from './order-href.ts';
 import { OrderMoreMenu, RefundButton } from './order-actions.tsx';
+import { PickupCodeButton } from './pickup-code-action.tsx';
 import { FallbackId, FullId } from './fallback-id.tsx';
 import { orderEvents, type OrderEvent } from './order-activity.ts';
 import { displayStatusOf, FulfilmentBadge, OrderStatusBadge } from './status-badge.tsx';
@@ -51,6 +52,7 @@ export function OrderDetail({
   order,
   canViewCustomer,
   canRefund,
+  canReissuePickupCode = false,
   canNote,
   notes,
   csrfToken,
@@ -62,6 +64,8 @@ export function OrderDetail({
   readonly canViewCustomer: boolean;
   /** ordering.order.refund: Cancel and refund, and Refund… per seller order. */
   readonly canRefund: boolean;
+  /** The admin holds ordering.order.pickup-code-reissue (BUG-016). */
+  readonly canReissuePickupCode?: boolean;
   /** ordering.order.note: add an internal note. */
   readonly canNote: boolean;
   /** The internal notes; null when they did not load. */
@@ -125,12 +129,20 @@ export function OrderDetail({
                 index={index + 1}
                 count={order.sellerOrders.length}
                 action={
-                  <RefundButton
-                    order={order}
-                    part={part}
-                    canRefund={canRefund}
-                    csrfToken={csrfToken}
-                  />
+                  <div className="flex flex-wrap items-start gap-2">
+                    <RefundButton
+                      order={order}
+                      part={part}
+                      canRefund={canRefund}
+                      csrfToken={csrfToken}
+                    />
+                    <PickupCodeButton
+                      order={order}
+                      part={part}
+                      canReissue={canReissuePickupCode}
+                      csrfToken={csrfToken}
+                    />
+                  </div>
                 }
               />
             ))

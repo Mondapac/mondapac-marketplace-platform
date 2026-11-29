@@ -514,6 +514,7 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     // page server.
     'ordering/admin/orders/:id/cancel',
     'ordering/admin/orders/:id/seller-orders/:id/refunds',
+    'ordering/admin/orders/:id/seller-orders/:id/pickup-code/reissue',
     'ordering/admin/orders/:id/notes',
     // Review one seller certificate (certification): record a check or the scope, then decide.
     'certification/admin/seller-certificates/:id/checks',

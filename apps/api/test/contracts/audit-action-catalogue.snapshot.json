@@ -2768,6 +2768,18 @@
     }
   },
   {
+    "action": "ordering.pickup-code.reissued",
+    "targetType": "ordering.seller-order",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "orderId": "id",
+      "stepUpSessionId": "id",
+      "stepUpVerifiedAt": "instant"
+    }
+  },
+  {
     "action": "ordering.refund-limit.removed",
     "targetType": "ordering.seller-refund-limit",
     "targetId": "id",

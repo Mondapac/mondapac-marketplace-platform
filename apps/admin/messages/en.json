@@ -6833,6 +6833,23 @@
         "goodwill": "Goodwill",
         "other": "Other"
       },
+      "pickup": {
+        "open": "Issue a new pickup code…",
+        "title": "Issue a new pickup code?",
+        "body": "The current code stops working and any lock from wrong tries is lifted. The buyer reads the new code on their own order page. You won't see it.",
+        "confirm": "Issue new code",
+        "keep": "Keep the current code",
+        "done": "A new pickup code was issued. The buyer can see it on their order.",
+        "problem": {
+          "ordering-fulfilment-conflict": "This part is no longer waiting for pickup, so it has no code to renew.",
+          "ordering-order-not-found": "This order was not found.",
+          "ordering-seller-order-not-found": "This seller's part of the order was not found.",
+          "access-denied": "You don't have access to issue pickup codes.",
+          "access-unavailable": "Access could not be checked. Try again in a moment.",
+          "network": "The request did not reach the server. Try again.",
+          "unknown": "The code could not be issued. Try again."
+        }
+      },
       "cancel": {
         "open": "Cancel and refund",
         "title": "Cancel and refund this order?",

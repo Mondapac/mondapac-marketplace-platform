@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261129-pickup-code-reissue-buyer-notice",
+  "area": "orders",
+  "title": "Tell the buyer when an admin issues a new pickup code",
+  "desc": "BUG-016 lets an admin issue a new pickup code; the buyer only sees it on their order page. A notice (no code in it) would tell them the old code stopped working, and the order activity timeline could show the step.",
+  "src": "BUG-016 pickup code reissue (admin order page)",
+  "date": "2026-11-29",
+  "trig": "A buyer reports collecting with the old code, or support asks for it",
+  "prio": "پایین",
+  "status": "موکول"
+}

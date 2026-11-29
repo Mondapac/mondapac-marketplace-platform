@@ -29,9 +29,11 @@ import {
   MemoryPickupCodes,
   NO_AUDIT,
   NO_REFUNDS,
+  OrderingAuditWriter,
   TEST_DELIVERY_ADDRESS,
 } from '../../../../test/support/ordering-fakes';
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
+import { FakeStepUp } from '../../../../test/support/reviews-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
 import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
 import { loadMarketConfigs } from '../../../platform/market-config/market-config';
@@ -42,6 +44,7 @@ import { PICKUP_MAX_FAILED_ATTEMPTS } from '../domain/pickup-code';
 import type { OrderingDependencies } from './checkout-flow';
 import { ConfirmPayment } from './use-cases/confirm-payment.use-case';
 import { RecordShipments } from './use-cases/record-shipments.use-case';
+import { AdminReissuePickupCode } from './use-cases/admin-reissue-pickup-code.use-case';
 import { RegeneratePickupCode } from './use-cases/regenerate-pickup-code.use-case';
 import { SellerConfirmPickup } from './use-cases/seller-confirm-pickup.use-case';
 import { sellerListOrders } from '../../../../test/support/order-list-fakes';
@@ -594,6 +597,109 @@ describe.each([['AU'], ['ZZ']] as const)('pickup code in market %s', (code) => {
         err({ code: 'ordering.fulfilment-conflict' }),
       );
       expect(await regenerate('nope', SELLER_A)).toMatchObject({ ok: false });
+    });
+  });
+
+  describe('admin reissue (BUG-016)', () => {
+    const ACTION = 'ordering.pickup-code.reissue';
+    const adminOf = (n = 0x81) =>
+      testCallContext(
+        market,
+        testAuthenticatedActor(market, {
+          population: 'admin',
+          accountId: id<'Account'>(n),
+          sessionId: id<'Session'>(n + 0x100),
+          sellerId: null,
+        }),
+        `pickup-admin-${n}`,
+      );
+    let stepUp: FakeStepUp;
+    let audit: OrderingAuditWriter;
+    beforeEach(() => {
+      stepUp = new FakeStepUp();
+      audit = new OrderingAuditWriter();
+    });
+    const reissue = (orderId: string, sellerOrderId: string, context: CallContext = adminOf()) =>
+      new AdminReissuePickupCode(gate, { ...deps, audit, stepUp }).execute(context, {
+        orderId,
+        sellerOrderId,
+      });
+
+    it('gives the buyer a new code, unlocks, never shows it, and audits with the proof', async () => {
+      const { order, pickup } = await readyOrder();
+      for (let i = 0; i < PICKUP_MAX_FAILED_ATTEMPTS; i += 1) {
+        await confirmPickup(sellerA, pickup.id, wrong());
+      }
+      expect(codes.rows.get(pickup.id)!.lockedAt).not.toBeNull();
+      vault.next = ['5150'];
+
+      const done = await reissue(order.id, pickup.id);
+
+      expect(done).toEqual(
+        ok({
+          sellerOrderId: pickup.id,
+          issuedAt: T0.toString(),
+          attemptsLeft: 5,
+          locked: false,
+        }),
+      );
+      expect(JSON.stringify(done)).not.toContain('5150');
+      expect(codes.rows.get(pickup.id)).toMatchObject({ failedAttempts: 0, lockedAt: null });
+      // The buyer reads the new code on their own order; the old one no longer opens it.
+      const seen = await viewOwn(order.id);
+      expect(seen.ok && seen.value.pickupCodes[0]?.code).toBe('5150');
+      expect((await confirmPickup(sellerA, pickup.id, '0427')).ok).toBe(false);
+      expect((await confirmPickup(sellerA, pickup.id, '5150')).ok).toBe(true);
+      expect(stepUp.spent).toEqual([ACTION]);
+      expect(audit.rows).toHaveLength(1);
+      expect(audit.rows[0]).toMatchObject({
+        action: 'ordering.pickup-code.reissued',
+        targetId: pickup.id,
+        after: { orderId: order.id },
+      });
+      expect(JSON.stringify(audit.rows, bigint)).not.toContain('5150');
+      expect(JSON.stringify(written, bigint)).not.toContain('5150');
+    });
+
+    it('needs a fresh two-step code and changes nothing without it', async () => {
+      const { order, pickup } = await readyOrder();
+      const before = codes.rows.get(pickup.id);
+      stepUp.proofs = 0;
+
+      const refused = await reissue(order.id, pickup.id);
+
+      expect(refused).toEqual(err({ code: 'second-factor.required', actionKey: ACTION }));
+      expect(codes.rows.get(pickup.id)).toBe(before);
+      expect(audit.rows).toEqual([]);
+    });
+
+    it('is for an admin session only', async () => {
+      const { order, pickup } = await readyOrder();
+
+      const asSeller = await reissue(order.id, pickup.id, sellerA);
+      const asCustomer = await reissue(order.id, pickup.id, customer);
+
+      expect(asSeller).toEqual(err({ code: 'access.denied' }));
+      expect(asCustomer).toEqual(err({ code: 'access.denied' }));
+      expect(stepUp.spent).toEqual([]);
+    });
+
+    it('refuses a part that is not a ready, uncollected pickup, and unknown ids', async () => {
+      vault.next = ['0427'];
+      const { order, pickup } = await paid();
+      const conflict = err({ code: 'ordering.fulfilment-conflict' });
+      expect(await reissue(order.id, pickup.id)).toEqual(conflict);
+      const other = order.sellerOrders.find((s) => s.sellerId === SELLER_B)!;
+      expect(await reissue(order.id, other.id)).toEqual(conflict);
+      await ready(sellerA, pickup.id);
+      await confirmPickup(sellerA, pickup.id, '0427');
+      expect(await reissue(order.id, pickup.id)).toEqual(conflict);
+      expect(await reissue('nope', pickup.id)).toMatchObject({ ok: false });
+      expect(await reissue(order.id, id<'SellerOrder'>(0xee))).toEqual(
+        err({ code: 'ordering.seller-order-not-found' }),
+      );
+      expect(stepUp.spent).toEqual([]);
+      expect(audit.rows).toEqual([]);
     });
   });
 });

@@ -219,6 +219,21 @@ export const ShipToPurged = defineAuditAction({
   },
 });
 
+/**
+ * An admin gave the buyer of a ready pickup order a new pickup code (BUG-016), after a fresh
+ * two-step code. The target is the seller order. Never the code, never a hash.
+ */
+export const PickupCodeReissued = defineAuditAction({
+  action: 'ordering.pickup-code.reissued',
+  targetType: SELLER_ORDER_TARGET,
+  actors: ['authenticated'],
+  after: {
+    orderId: auditField.id(),
+    stepUpSessionId: auditField.id(),
+    stepUpVerifiedAt: auditField.instant(),
+  },
+});
+
 /** The audit target type of a customer's data an admin exported; the target id is the account id. */
 export const CUSTOMER_ACCOUNT_TARGET = 'ordering.customer-account';
 
@@ -252,4 +267,5 @@ export const ORDERING_AUDIT_ACTIONS = [
   ShipToRetentionChanged,
   ShipToPurged,
   CustomerRefundsExported,
+  PickupCodeReissued,
 ] as const;
