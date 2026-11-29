@@ -1,6 +1,7 @@
 import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Money, Result, Temporal } from '@mondapac/shared-kernel';
 import {
+  cardPaymentMayHoldMoney,
   isAcceptedCard,
   isConfirmationToken,
   parseExpectedTotal,
@@ -13,6 +14,7 @@ import {
   type StartCheckoutFailure,
   type StartCheckoutInput,
 } from './checkout-flow';
+import type { OrderState } from '../domain/order';
 import type { CardPaymentAnswer } from './ports/checkout-gateway';
 
 /**
@@ -69,7 +71,7 @@ export async function payByCard(
   try {
     const counted = await deps.attempts.count(`${context.market.marketId}:${accountId}`);
     if (counted.count > PAYMENT_ATTEMPTS_PER_WINDOW) {
-      return err({ code: 'request.throttled', retryAfterSeconds: counted.retryAfterSeconds });
+      return throttled(deps, context, accountId, counted.retryAfterSeconds);
     }
   } catch {
     return err({ code: 'access.unavailable' });
@@ -142,4 +144,36 @@ export async function payByCard(
     payBy,
     total: order.total,
   });
+}
+
+/**
+ * The answer to an attempt over the limit. The browser tells the buyer "nothing has been charged"
+ * for `request.throttled`, so that is said only when no earlier card payment of the customer may
+ * hold money (BUG-046: a second tab pressed Pay until the limit while the first payment was held).
+ * Otherwise, or when the orders cannot be read, the answer is `ordering.payment-in-progress` with
+ * the same wait: the buyer is told the payment is being confirmed and sent to their orders.
+ * Nothing is reserved, stored or sent to Stripe either way.
+ */
+async function throttled(
+  deps: OrderingDependencies,
+  context: CallContext,
+  accountId: Id<'Account'>,
+  retryAfterSeconds: number,
+): Promise<Result<never, StartCheckoutFailure>> {
+  let holding: boolean;
+  try {
+    const pending = await deps.unitOfWork.run<readonly OrderState[], never>(
+      context.market,
+      async () => ok(await deps.orders.findPending(context.market, accountId)),
+      { readOnly: true },
+    );
+    holding = !pending.ok || cardPaymentMayHoldMoney(pending.value, deps.clock.now()) !== null;
+  } catch {
+    holding = true;
+  }
+  return err(
+    holding
+      ? { code: 'ordering.payment-in-progress', retryAfterSeconds }
+      : { code: 'request.throttled', retryAfterSeconds },
+  );
 }

@@ -90,6 +90,31 @@ export function cardPaymentInFlight(
   );
 }
 
+/**
+ * The customer's pending order whose card payment may hold or take money, or null: one of
+ * {@link cardPaymentInFlight}, or a pending order linked to a PaymentIntent that is not voided,
+ * until its payment window ends (Stripe may hold the card while its signed event is on its way,
+ * or after a 3D Secure check). Wider than {@link cardPaymentInFlight} on purpose: it never starts
+ * or stops a payment, it only decides that a refusal must not say "nothing has been charged"
+ * (BUG-046).
+ */
+export function cardPaymentMayHoldMoney(
+  pending: readonly OrderState[],
+  now: Temporal.Instant,
+): OrderState | null {
+  return (
+    cardPaymentInFlight(pending, now) ??
+    pending.find(
+      (order) =>
+        order.status === 'pending-payment' &&
+        order.paymentState !== 'voided' &&
+        order.stripePaymentIntentId !== null &&
+        Temporal.Instant.compare(order.paymentExpiresAt, now) > 0,
+    ) ??
+    null
+  );
+}
+
 /** Whole seconds until an in-flight order leaves the window (at least 1). */
 export function secondsUntilSettled(order: OrderState, now: Temporal.Instant): number {
   const until = order.createdAt.add(CARD_PAYMENT_IN_FLIGHT);

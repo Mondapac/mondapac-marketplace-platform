@@ -270,7 +270,8 @@ export class OrdersController {
       'ordering.price-changed (details.total: the total now), ordering.stock-insufficient, ' +
       'ordering.cart-not-ready, ordering.delivery-quote-changed, conflict.retry or ' +
       'ordering.payment-in-progress (an earlier card payment of the customer may still be ' +
-      'running or holds the money; nothing was charged by this attempt; Retry-After)',
+      'running or holds the money; nothing was charged by this attempt; Retry-After; also the ' +
+      'answer over the attempt limit while such a payment may hold money, BUG-046)',
   })
   @ApiResponse({
     status: 402,
@@ -282,7 +283,12 @@ export class OrdersController {
     description:
       'ordering.card-not-accepted (Visa and Mastercard only) and the refusals of checkout',
   })
-  @ApiTooManyRequestsResponse({ ...ERROR, description: 'request.throttled (Retry-After)' })
+  @ApiTooManyRequestsResponse({
+    ...ERROR,
+    description:
+      'request.throttled (Retry-After): over the attempt limit and no earlier card payment of ' +
+      'the customer may hold money, so nothing has been charged',
+  })
   @ApiUnsupportedMediaTypeResponse({ ...ERROR, description: 'Not application/json' })
   @ApiServiceUnavailableResponse({
     ...ERROR,
