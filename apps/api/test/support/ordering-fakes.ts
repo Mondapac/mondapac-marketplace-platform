@@ -1394,9 +1394,12 @@ export class FakeGateway implements CheckoutGateway {
   cardPayments: PayByCardRequest[] = [];
   cardFails: CardPaymentFailure | null = null;
   cardStatus: 'authorised' | 'requires-action' = 'authorised';
-  payByCard(request: PayByCardRequest) {
+  /** Runs while a card payment is on its way to Stripe (a webhook landing in that moment). */
+  duringCardPayment: (() => Promise<void>) | null = null;
+  async payByCard(request: PayByCardRequest) {
     this.cardPayments.push(request);
-    if (this.cardFails !== null) return Promise.resolve(err(this.cardFails));
+    if (this.duringCardPayment !== null) await this.duringCardPayment();
+    if (this.cardFails !== null) return err(this.cardFails);
     const paymentIntentId = `pi_card_${this.cardPayments.length}`;
     return Promise.resolve(
       ok(

@@ -58,6 +58,8 @@ export type PayNotice =
   | { readonly kind: 'declined' }
   /** The card may have been charged: the buyer looks at their orders before paying again. */
   | { readonly kind: 'checking'; readonly retryAfterSeconds: number | null }
+  /** A unit of the cart was already paid for in that order; nothing was charged now. */
+  | { readonly kind: 'already-ordered'; readonly reference: string; readonly orderId: string }
   | { readonly kind: 'failed' };
 
 /** The Card tile's fields as the page holds them. */
@@ -318,6 +320,18 @@ function Notice({ notice }: { readonly notice: PayNotice }) {
         </p>
       ) : notice.kind === 'declined' ? (
         <p>{t.rich('notice-declined', { b })}</p>
+      ) : notice.kind === 'already-ordered' ? (
+        <>
+          <p>{t.rich('notice-already-ordered', { b, reference: notice.reference })}</p>
+          <span className="dwa">
+            <Link className="btn ghost sm" href={`/account/orders/${notice.orderId}`}>
+              {t('notice-already-ordered-order', { reference: notice.reference })}
+            </Link>
+            <Link className="btn ghost sm" href="/cart">
+              {t('review-cart')}
+            </Link>
+          </span>
+        </>
       ) : notice.kind === 'checking' ? (
         <>
           <p>{t.rich('notice-checking', { b })}</p>

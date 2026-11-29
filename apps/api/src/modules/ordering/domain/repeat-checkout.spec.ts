@@ -1,7 +1,7 @@
 import { Temporal } from '@mondapac/shared-kernel';
 import type { Id } from '@mondapac/shared-kernel';
 import type { OrderState } from './order';
-import { alreadyOrdered, oldestLineAddedAt, type CartUnit } from './repeat-checkout';
+import { alreadyOrdered, oldestLineAddedAt, paidByAnother, type CartUnit } from './repeat-checkout';
 
 // The repeat check of a checkout (FE-20261128-checkout-idempotency-key): a cart unit that was in
 // the cart when a paid order holding it was placed makes the checkout a repeat of that order.
@@ -70,5 +70,38 @@ describe('oldestLineAddedAt', () => {
       oldestLineAddedAt([unit('a', '2026-11-29T09:00:00Z'), unit('b', '2026-11-28T09:00:00Z')]),
     ).toEqual(at('2026-11-28T09:00:00Z'));
     expect(oldestLineAddedAt([])).toBeNull();
+  });
+});
+
+describe('paidByAnother', () => {
+  const placed = (orderId: string, createdAt: string, confirmedAt: string | null, offer = 'a') =>
+    ({
+      ...order(
+        orderId,
+        createdAt,
+        [[offer, 'v1']],
+        confirmedAt === null ? 'pending-payment' : 'confirmed',
+      ),
+      confirmedAt: confirmedAt === null ? null : at(confirmedAt),
+    }) as OrderState;
+  const waiting = placed('o2', '2026-11-29T10:00:00Z', null);
+
+  it('finds an order of the same unit confirmed after this one was placed', () => {
+    const first = placed('o1', '2026-11-29T09:59:00Z', '2026-11-29T10:00:30Z');
+    expect(paidByAnother(waiting, [first])).toBe(first);
+  });
+
+  it('ignores one confirmed before this one was placed, another unit, or itself', () => {
+    expect(
+      paidByAnother(waiting, [placed('o1', '2026-11-29T09:00:00Z', '2026-11-29T09:30:00Z')]),
+    ).toBeNull();
+    expect(
+      paidByAnother(waiting, [placed('o1', '2026-11-29T09:59:00Z', '2026-11-29T10:00:30Z', 'b')]),
+    ).toBeNull();
+    expect(
+      paidByAnother(waiting, [
+        { ...waiting, status: 'confirmed', confirmedAt: at('2026-11-29T10:01:00Z') },
+      ]),
+    ).toBeNull();
   });
 });

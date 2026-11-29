@@ -520,7 +520,7 @@ describe.each([['AU'], ['ZZ']] as const)('card payment in market %s', (code) => 
     gateway.payByCard = ((request) =>
       new Promise((resolve) => {
         release = () => resolve(original(request));
-      })) as typeof gateway.payByCard;
+      }));
     return {
       started: async () => {
         for (let n = 0; n < 50 && release === null; n += 1) await new Promise(setImmediate);
@@ -1034,6 +1034,66 @@ describe.each([['AU'], ['ZZ']] as const)('card payment in market %s', (code) => 
 
       expect(cart.cleared).toHaveLength(3);
       expect((await pay({ confirmationToken: 'ctoken_2SecondToken' })).ok).toBe(true);
+    });
+
+    it('voids, never captures, the second when the first was paid between its checks and its charge (Hassan M1)', async () => {
+      const first = await pay();
+      if (!first.ok) throw new Error('pay failed');
+      // While the second card is being charged, the buyer finishes the bank's check of the first
+      // in the other tab and its signed event confirms it.
+      let landed = false;
+      gateway.duringCardPayment = async () => {
+        if (landed) return;
+        landed = true;
+        clock.set(T0.add({ seconds: 5 }));
+        expect((await confirm(first.value.orderId)).ok).toBe(true);
+      };
+      const second = await pay({ confirmationToken: 'ctoken_2SecondToken' });
+      if (!second.ok) throw new Error('pay failed');
+
+      // The second payment's signed event: the same cart is paid already, so it is voided.
+      const settled = await new ConfirmPayment(gate, deps).execute(system, {
+        orderId: second.value.orderId,
+        paymentIntentId: 'pi_card_2',
+        sessionId: null,
+        amount: money(TOTAL, currency),
+        card: { methodType: 'card', brand: 'mastercard' },
+      });
+      expect(settled).toEqual({ ok: true, value: 'voided' });
+      expect(gateway.captured).toEqual([['pi_card_1', `capture-${first.value.orderId}`]]);
+      expect(gateway.voided).toContainEqual(['pi_card_2', 'void-pi_card_2']);
+      expect(orders.rows.get(second.value.orderId)).toMatchObject({
+        status: 'cancelled',
+        cancelReason: 'superseded',
+        paymentState: 'voided',
+      });
+    });
+
+    it('captures a new purchase of the same products placed after the first was paid', async () => {
+      const first = await paidFirst();
+      const second = await pay({ confirmationToken: 'ctoken_2SecondToken' });
+      if (!second.ok) throw new Error('pay failed');
+
+      const settled = await new ConfirmPayment(gate, deps).execute(system, {
+        orderId: second.value.orderId,
+        paymentIntentId: 'pi_card_2',
+        sessionId: null,
+        amount: money(TOTAL, currency),
+        card: { methodType: 'card', brand: 'mastercard' },
+      });
+      expect(settled).toEqual({ ok: true, value: 'confirmed' });
+      expect(gateway.captured.map(([pi]) => pi)).toEqual(['pi_card_1', 'pi_card_2']);
+      expect(orders.rows.get(first)).toMatchObject({ status: 'confirmed' });
+    });
+
+    it('retries, never captures, when the paid orders cannot be read at confirmation', async () => {
+      const paid = await pay();
+      if (!paid.ok) throw new Error('pay failed');
+      orders.findConfirmedSince = () => Promise.reject(new Error('down'));
+
+      expect(await confirm(paid.value.orderId)).toEqual(err({ code: 'ordering.try-again' }));
+      expect(gateway.captured).toEqual([]);
+      expect(inventory.calls).toEqual(['reserve']);
     });
 
     it('fails closed when the paid orders cannot be read', async () => {

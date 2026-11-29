@@ -140,6 +140,7 @@ it('maps every refusal code of the ordering use cases to its exact status', () =
     'ordering.card-not-accepted': 422,
     'ordering.card-declined': 402,
     'ordering.payment-in-progress': 409,
+    'ordering.already-ordered': 409,
     'ordering.seller-order-not-found': 404,
     'ordering.fulfilment-conflict': 409,
     'ordering.seller-order-refunded': 409,
@@ -994,7 +995,7 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
       gateway.payByCard = ((request) =>
         new Promise((resolve) => {
           release = () => resolve(original(request));
-        })) as typeof gateway.payByCard;
+        }));
       const first = pay(headers).then((res) => res);
       for (let n = 0; n < 200 && release === null; n += 1)
         await new Promise((resolve) => setTimeout(resolve, 5));

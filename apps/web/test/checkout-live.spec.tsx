@@ -332,6 +332,24 @@ describe('live checkout', () => {
     expect(push).not.toHaveBeenCalled();
   });
 
+  it('names the paid order when the cart repeats one, and never says this attempt was paid', async () => {
+    stubStripe({});
+    answers['POST orders/pay'] = {
+      status: 409,
+      body: { statusCode: 409, code: 'ordering.already-ordered', details: { orderId: ORDER } },
+    };
+    renderCard();
+    await readyToPay();
+    fireEvent.click(payButtons()[0]!);
+
+    expect(await screen.findByText('These items are already ordered.')).toBeTruthy();
+    const order = screen.getByRole('link', { name: /^View order / });
+    expect(order.getAttribute('href')).toBe(`/account/orders/${ORDER}`);
+    expect(screen.getByRole('link', { name: 'Review cart' }).getAttribute('href')).toBe('/cart');
+    expect(push).not.toHaveBeenCalled();
+    expect(posted('orders/pay')).toHaveLength(1);
+  });
+
   it('never says nothing was charged when the Pay answer was lost, and holds Pay (BUG-041)', async () => {
     stubStripe({});
     answers['POST orders/pay'] = { status: 504, body: { code: 'payment.outcome-unknown' } };

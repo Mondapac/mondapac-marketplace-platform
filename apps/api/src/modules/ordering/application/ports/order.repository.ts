@@ -185,8 +185,9 @@ export interface OrderRepository {
   findPending(market: MarketContext, accountId: Id<'Account'>): Promise<readonly OrderState[]>;
 
   /**
-   * The account's confirmed orders placed at or after `since`, newest first (at most 20): the
-   * orders that can hold a unit still in the cart (FE-20261128-checkout-idempotency-key).
+   * The account's confirmed orders placed at or after `since`, newest first, at most 20 (older ones
+   * are not read; the repeated order is the newest in practice): the orders that can hold a unit
+   * still in the cart, or that paid it already (FE-20261128-checkout-idempotency-key).
    */
   findConfirmedSince(
     market: MarketContext,

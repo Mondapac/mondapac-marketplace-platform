@@ -54,3 +54,34 @@ export function oldestLineAddedAt(cart: readonly CartUnit[]): Temporal.Instant |
   }
   return oldest;
 }
+
+/**
+ * How far back a confirmed order may have been placed and still be paid for the same cart as an
+ * order being confirmed now: wider than any payment window.
+ */
+export const SAME_CART_LOOKBACK = Temporal.Duration.from({ hours: 24 });
+
+/**
+ * The other confirmed order of the customer that already paid for a unit of `order` while `order`
+ * was waiting for its payment, or null (FE-20261128, Hassan M1). Such an order was confirmed after
+ * `order` was placed, so the unit was still in the cart when `order` was placed: the two are one
+ * purchase paid twice (Pay in a second tab while the first tab finished the bank's check). The
+ * order confirmed second is voided instead of captured. An order placed after the other one was
+ * confirmed (the unit cleared and added again) is a new purchase and never matches.
+ */
+export function paidByAnother(
+  order: OrderState,
+  confirmed: readonly OrderState[],
+): OrderState | null {
+  const units = new Set(order.lines.map((line) => `${line.offerId}:${line.variantId}`));
+  return (
+    confirmed.find(
+      (other) =>
+        other.id !== order.id &&
+        other.status === 'confirmed' &&
+        other.confirmedAt !== null &&
+        Temporal.Instant.compare(other.confirmedAt, order.createdAt) > 0 &&
+        other.lines.some((line) => units.has(`${line.offerId}:${line.variantId}`)),
+    ) ?? null
+  );
+}
