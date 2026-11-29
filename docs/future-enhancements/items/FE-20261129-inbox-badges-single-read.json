@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261129-inbox-badges-single-read",
+  "area": "admin",
+  "title": "One server read for all Inbox counters",
+  "desc": "The Inbox menu counters now use up to five small reads (work queue, issuer requests, first publications, held edits, post-publication reviews). A single API route that returns every Inbox count would cut the polling to one call per minute.",
+  "src": "BUG-053, apps/admin/src/inbox-badges",
+  "date": "2026-11-29",
+  "trig": "Admin polling load or Inbox counter latency becomes visible, or a new Inbox queue is added",
+  "prio": "پایین",
+  "status": "موکول"
+}
