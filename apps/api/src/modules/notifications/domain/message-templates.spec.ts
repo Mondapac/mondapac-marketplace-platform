@@ -18,14 +18,14 @@ describe('message templates', () => {
 
   it('leaves no unfilled slot in any template', () => {
     const mails = [
-      orderConfirmationMail({ orderId: 'o1', lines: [], orderUrl: 'https://s.test/o1' }),
-      sellerNewOrderMail({ sellerOrderId: 's1', lines: [] }),
-      orderShippedMail({ orderId: 'o1', carrier: 'AP', trackingRef: null, orderUrl: 'u' }),
+      orderConfirmationMail({ reference: 'o1', lines: [], orderUrl: 'https://s.test/o1' }),
+      sellerNewOrderMail({ reference: 's1', lines: [] }),
+      orderShippedMail({ reference: 'o1', carrier: 'AP', trackingRef: null, orderUrl: 'u' }),
     ];
     for (const mail of mails) expect(`${mail.subject}\n${mail.text}`).not.toMatch(/\{\w+\}/);
     // Seller text that looks like a slot or a replacement pattern stays inert.
     const odd = orderShippedMail({
-      orderId: 'o1',
+      reference: 'o1',
       carrier: '{orderId} $&',
       trackingRef: null,
       orderUrl: 'u',
@@ -34,7 +34,7 @@ describe('message templates', () => {
   });
 
   it('keeps the shipped mail layout with and without a tracking number', () => {
-    const base = { orderId: 'o1', carrier: 'Australia Post', orderUrl: 'https://s.test/o1' };
+    const base = { reference: 'o1', carrier: 'Australia Post', orderUrl: 'https://s.test/o1' };
     expect(orderShippedMail({ ...base, trackingRef: 'AP1' }).text).toBe(
       [
         'Shipped',

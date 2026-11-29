@@ -3,6 +3,11 @@ import type { Id, Money, Temporal } from '@mondapac/shared-kernel';
 import type { DeliveryAttention, DeliveryMethod } from './delivery-method';
 import { adminCancelledAt, linesTax, shippingTaxOf, type OrderViewCancelReason } from './order';
 import type { PickupStatus } from './pickup-code';
+import {
+  formatOrderReference,
+  formatSellerOrderReference,
+  type OrderReferenceCode,
+} from './order-reference';
 import type {
   Fulfilment,
   OrderLine,
@@ -35,8 +40,10 @@ export interface OrderLineView {
 }
 
 export interface SellerOrderView {
-  /** The seller order's own id (the reference in the order emails). */
+  /** The seller order's own id. */
   readonly sellerOrderId: Id<'SellerOrder'>;
+  /** The seller order's reference as people see it (`MP-7K3D-9QXA-2`): the order's plus its place. */
+  readonly reference: string;
   readonly sellerId: Id<'Seller'>;
   readonly subtotal: Money;
   readonly shipping: Money;
@@ -79,6 +86,8 @@ export interface SellerOrderView {
 
 export interface OrderView {
   readonly orderId: Id<'Order'>;
+  /** The order's reference as people see it (`MP-7K3D-9QXA`): unique in the Market, never changes. */
+  readonly reference: string;
   /**
    * The stored status. A paid order an admin cancelled stays `confirmed` (its money, ledger and
    * documents follow the refunds); `cancelReason` and `cancelledAt` say it was cancelled.
@@ -360,6 +369,7 @@ export interface SellerOrderPageView {
 export function sellerOrderDetailView(record: {
   readonly sellerOrder: SellerOrder;
   readonly orderId: Id<'Order'>;
+  readonly orderReference: OrderReferenceCode;
   readonly currency: string;
   readonly confirmedAt: Temporal.Instant;
   readonly lines: readonly OrderLine[];
@@ -368,6 +378,7 @@ export function sellerOrderDetailView(record: {
   const lines = record.lines.filter((line) => line.sellerOrderId === seller.id);
   return {
     sellerOrderId: seller.id,
+    reference: formatSellerOrderReference(record.orderReference, seller.position),
     orderId: record.orderId,
     paidAt: record.confirmedAt,
     sellerId: seller.sellerId,
@@ -399,6 +410,7 @@ export function orderView(order: OrderState): OrderView {
   const adminCancelled = adminCancelledAt(order);
   return {
     orderId: order.id,
+    reference: formatOrderReference(order.reference),
     status: order.status,
     cancelReason: adminCancelled === null ? order.cancelReason : 'admin-cancelled',
     paymentState: order.paymentState,
@@ -416,6 +428,7 @@ export function orderView(order: OrderState): OrderView {
       const lines = order.lines.filter((line) => line.sellerOrderId === seller.id);
       return {
         sellerOrderId: seller.id,
+        reference: formatSellerOrderReference(order.reference, seller.position),
         sellerId: seller.sellerId,
         subtotal: money(seller.subtotal),
         shipping: money(seller.shipping),

@@ -30,6 +30,7 @@ import {
   MemorySellerNotes,
   NO_REFUNDS,
   OrderingAuditWriter,
+  testReference,
 } from './support/ordering-fakes';
 import { FakeUnitOfWork } from './support/pricing-fakes';
 import { createTestApp } from './support/test-app';
@@ -78,6 +79,7 @@ describe.each(TEST_MARKETS)('seller notes and order activity over HTTP in market
   ): SellerOrder => ({
     id: sellerOrderId,
     sellerId,
+    position: 1,
     subtotal: 3000n,
     shipping: 500n,
     discount: 0n,
@@ -105,6 +107,7 @@ describe.each(TEST_MARKETS)('seller notes and order activity over HTTP in market
   });
   const order: OrderState = {
     id: ORDER,
+    reference: testReference(),
     marketId,
     accountId: CUSTOMER,
     status: 'confirmed',

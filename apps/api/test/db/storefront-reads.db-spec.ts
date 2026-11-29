@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import { testReference } from '../support/ordering-fakes';
 import { money, ok, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, MarketContext } from '@mondapac/shared-kernel';
 import {
@@ -172,6 +173,7 @@ describe.each(TEST_MARKETS)('storefront reads in market %s (database)', (code) =
       const targetCurrency = target.marketId === 'AU' ? 'AUD' : 'JPY';
       const state: OrderState = {
         id: orderId,
+        reference: testReference(),
         marketId: target.marketId,
         accountId: ids.next<'Account'>(),
         status: 'pending-payment',
@@ -193,6 +195,7 @@ describe.each(TEST_MARKETS)('storefront reads in market %s (database)', (code) =
           {
             id: sellerOrderId,
             sellerId: ids.next<'Seller'>(),
+            position: 1,
             subtotal: 1000n * BigInt(offerIds.length),
             shipping: 0n,
             discount: 0n,

@@ -19,6 +19,7 @@ import {
 import type { OrderingDependencies } from './checkout-flow';
 import { labelAdminOrders, labelOwnOrders } from './order-labels';
 import type { OrderFilter, OrderPage, OrderSort } from './ports/order.repository';
+import { parseOrderReferenceMatch, type OrderReferenceMatch } from '../domain/order-reference';
 import { openPickupCodes, storedPickupCodes } from './pickup-flow';
 
 export type ReadFailure =
@@ -129,11 +130,12 @@ function pageOf(
       status = input.status as OrderStatus;
     } else fields.push({ path: 'status', code: 'value' });
   }
-  let reference: string | null = null;
+  let reference: OrderReferenceMatch | null = null;
   if (input.q !== undefined) {
-    // Any id of the right shape; a trimmed, lower-cased copy is matched, never echoed.
-    const parsed = typeof input.q === 'string' ? parseId(input.q.trim().toLowerCase()) : null;
-    if (allowFilters && parsed !== null && parsed.ok) reference = parsed.value;
+    // An id of the right shape or an order reference (MP-XXXX-XXXX, seller part optional), as
+    // typed; the parsed copy is matched, never echoed.
+    const parsed = parseOrderReferenceMatch(input.q);
+    if (allowFilters && parsed !== null) reference = parsed;
     else fields.push({ path: 'q', code: 'format' });
   }
   let search: string | null = null;

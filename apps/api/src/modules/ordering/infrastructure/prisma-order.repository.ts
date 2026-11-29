@@ -13,6 +13,7 @@ import type {
 } from '../application/ports/order.repository';
 import { buyerFirstOf } from '../domain/buyer-first';
 import type { DeliveryAttention, DeliveryMethod } from '../domain/delivery-method';
+import { isOrderReferenceCode } from '../domain/order-reference';
 import type {
   CancelReason,
   Fulfilment,
@@ -49,9 +50,11 @@ interface OrderRow {
   readonly version: number;
   readonly taxStrategyId: string | null;
   readonly shipToCiphertext: string | null;
+  readonly reference: string;
   readonly sellerOrders: readonly {
     readonly id: string;
     readonly sellerId: string;
+    readonly position: number;
     readonly subtotalAmount: bigint;
     readonly shippingAmount: bigint;
     readonly discountAmount: bigint;
@@ -115,6 +118,7 @@ type LineRow = OrderRow['lines'][number];
 const toSellerOrder = (s: SellerOrderRow): SellerOrder => ({
   id: s.id as Id<'SellerOrder'>,
   sellerId: s.sellerId as Id<'Seller'>,
+  position: s.position,
   subtotal: s.subtotalAmount,
   shipping: s.shippingAmount,
   discount: s.discountAmount,
@@ -192,11 +196,13 @@ const byOffer = (a: { offerId: string; variantId: string }, b: typeof a): number
 
 function toOrder(row: OrderRow): OrderState {
   const sellerOrders: SellerOrder[] = [...row.sellerOrders]
-    .sort((a, b) => a.sellerId.localeCompare(b.sellerId))
+    .sort((a, b) => a.position - b.position)
     .map(toSellerOrder);
   const lines: OrderLine[] = [...row.lines].sort(byOffer).map((l) => toLine(l, row.currency));
+  if (!isOrderReferenceCode(row.reference)) throw new Error('A stored order reference is malformed');
   return {
     id: row.id as Id<'Order'>,
+    reference: row.reference,
     marketId: row.marketId as MarketId,
     accountId: row.accountId as Id<'Account'>,
     status: row.status as OrderStatus,
@@ -231,7 +237,19 @@ const filterWhere = (market: MarketContext, filter: OrderFilter) => ({
     : { accountId: filter.accountId }),
   ...(filter.reference === null
     ? {}
-    : { OR: [{ id: filter.reference }, { sellerOrders: { some: { id: filter.reference } } }] }),
+    : filter.reference.kind === 'id'
+      ? {
+          OR: [
+            { id: filter.reference.id },
+            { sellerOrders: { some: { id: filter.reference.id } } },
+          ],
+        }
+      : {
+          reference: filter.reference.code,
+          ...(filter.reference.position === null
+            ? {}
+            : { sellerOrders: { some: { position: filter.reference.position } } }),
+        }),
   ...(filter.sellerId === null && filter.fulfilment === null
     ? {}
     : {
@@ -293,38 +311,51 @@ const paidAtOf = (order: Pick<OrderState, 'status' | 'confirmedAt'>): Date | nul
 export class PrismaOrderRepository implements OrderRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  async insert(market: MarketContext, order: OrderState): Promise<void> {
+  async insert(
+    market: MarketContext,
+    order: OrderState,
+  ): Promise<'inserted' | 'reference-taken'> {
     const tx = this.prisma.tx(market);
     const scope = { marketId: market.marketId, tenantId: market.tenantId };
-    await tx.orderingOrder.create({
-      data: {
-        id: order.id,
-        ...scope,
-        accountId: order.accountId,
-        status: order.status,
-        cancelReason: order.cancelReason,
-        paymentState: order.paymentState,
-        currency: order.total.currency,
-        totalAmount: order.total.amount,
-        reservationId: order.reservationId,
-        stripeIdempotencyKey: order.stripeIdempotencyKey,
-        stripeSessionId: order.stripeSessionId,
-        stripePaymentIntentId: order.stripePaymentIntentId,
-        paymentExpiresAt: toDate(order.paymentExpiresAt),
-        createdAt: toDate(order.createdAt),
-        confirmedAt: order.confirmedAt === null ? null : toDate(order.confirmedAt),
-        cancelledAt: order.cancelledAt === null ? null : toDate(order.cancelledAt),
-        version: order.version,
-        taxStrategyId: order.taxStrategyId,
-        shipToCiphertext: order.shipToSealed,
-      },
+    // ON CONFLICT DO NOTHING keeps the unit usable when the reference is taken (a unique
+    // violation would abort the transaction). The id and the idempotency key are fresh, so the
+    // reference is the only key that can already exist; a caller that keeps getting
+    // `reference-taken` gives up after a few draws.
+    const created = await tx.orderingOrder.createMany({
+      data: [
+        {
+          id: order.id,
+          ...scope,
+          reference: order.reference,
+          accountId: order.accountId,
+          status: order.status,
+          cancelReason: order.cancelReason,
+          paymentState: order.paymentState,
+          currency: order.total.currency,
+          totalAmount: order.total.amount,
+          reservationId: order.reservationId,
+          stripeIdempotencyKey: order.stripeIdempotencyKey,
+          stripeSessionId: order.stripeSessionId,
+          stripePaymentIntentId: order.stripePaymentIntentId,
+          paymentExpiresAt: toDate(order.paymentExpiresAt),
+          createdAt: toDate(order.createdAt),
+          confirmedAt: order.confirmedAt === null ? null : toDate(order.confirmedAt),
+          cancelledAt: order.cancelledAt === null ? null : toDate(order.cancelledAt),
+          version: order.version,
+          taxStrategyId: order.taxStrategyId,
+          shipToCiphertext: order.shipToSealed,
+        },
+      ],
+      skipDuplicates: true,
     });
+    if (created.count === 0) return 'reference-taken';
     await tx.orderingSellerOrder.createMany({
       data: order.sellerOrders.map((s) => ({
         id: s.id,
         ...scope,
         orderId: order.id,
         sellerId: s.sellerId,
+        position: s.position,
         subtotalAmount: s.subtotal,
         shippingAmount: s.shipping,
         discountAmount: s.discount,
@@ -373,6 +404,7 @@ export class PrismaOrderRepository implements OrderRepository {
         taxCategoryCode: l.taxCategoryCode,
       })),
     });
+    return 'inserted';
   }
 
   async findById(market: MarketContext, orderId: Id<'Order'>) {
@@ -1194,11 +1226,15 @@ const sellerWhere = (market: MarketContext, sellerId: Id<'Seller'>, filter: Sell
   ...(filter.fulfilment === null ? {} : { fulfilment: filter.fulfilment }),
   // The To ship tab lists what is left to pack: admin-cancelled orders stay under All only.
   ...(filter.fulfilment === 'to-ship' ? { cancelledAt: null } : {}),
-  ...(filter.reference === undefined || filter.reference === null
-    ? {}
-    : { OR: [{ id: filter.reference }, { orderId: filter.reference }] }),
+  ...(filter.reference?.kind === 'id'
+    ? { OR: [{ id: filter.reference.id }, { orderId: filter.reference.id }] }
+    : {}),
+  ...(filter.reference?.kind === 'reference' && filter.reference.position !== null
+    ? { position: filter.reference.position }
+    : {}),
   order: {
     status: 'confirmed',
+    ...(filter.reference?.kind === 'reference' ? { reference: filter.reference.code } : {}),
     ...(filter.accountId == null ? {} : { accountId: filter.accountId }),
     ...(filter.from === null && filter.to === null
       ? {}
@@ -1227,6 +1263,7 @@ function toRecord(
     readonly orderId: string;
     readonly lines: readonly LineRow[];
     readonly order: {
+      readonly reference: string;
       readonly accountId: string;
       readonly currency: string;
       readonly confirmedAt: Date | null;
@@ -1235,9 +1272,13 @@ function toRecord(
   },
 ): SellerOrderRecord {
   if (row.order.confirmedAt === null) throw new Error('A paid order without its payment time');
+  if (!isOrderReferenceCode(row.order.reference)) {
+    throw new Error('A stored order reference is malformed');
+  }
   return {
     sellerOrder: toSellerOrder(row),
     orderId: row.orderId as Id<'Order'>,
+    orderReference: row.order.reference,
     accountId: row.order.accountId as Id<'Account'>,
     shipToSealed: row.order.shipToCiphertext,
     currency: row.order.currency,

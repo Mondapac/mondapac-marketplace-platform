@@ -34,6 +34,9 @@ import {
   NO_AUDIT,
   NO_REFUNDS,
   TEST_DELIVERY_ADDRESS,
+  FakeReferences,
+  fakeReference,
+  testReference,
 } from '../../../../test/support/ordering-fakes';
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
@@ -63,6 +66,7 @@ import { OwnOpenObligationsQuery } from './use-cases/own-open-obligations.use-ca
 import { ShipmentNoticeQuery } from './use-cases/shipment-notice.use-case';
 import { DeliveryQuotes } from './use-cases/delivery-quotes.use-case';
 import { StartCheckout } from './use-cases/start-checkout.use-case';
+import { formatOrderReference } from '../domain/order-reference';
 import { RecordCarrierProgress } from './use-cases/record-carrier-progress.use-case';
 import { RecordDeliveryAnchor } from './use-cases/record-delivery-anchor.use-case';
 import { RecordLedger } from './use-cases/record-ledger.use-case';
@@ -224,6 +228,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       deliveryMethods: new AllowAllDeliveryMethods(),
       pickupCodes: new MemoryPickupCodes(),
       pickupVault: new FakePickupVault(),
+      references: new FakeReferences(),
       attempts: new FakeAttemptLimits(),
     };
   });
@@ -249,6 +254,47 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
     });
 
   describe('start-checkout', () => {
+    describe('the order reference (owner decision 2026-11-29)', () => {
+      const references = () => deps.references as FakeReferences;
+      /** The first order, moved to another customer so the next checkout has no rival. */
+      const elsewhere = async () => {
+        const first = await placed();
+        orders.rows.clear();
+        const moved = {
+          ...first,
+          id: '01990000-0000-7000-8000-0000000000fe' as Id<'Order'>,
+          accountId: '01990000-0000-7000-8000-0000000000ff' as Id<'Account'>,
+        };
+        orders.rows.set(moved.id, moved);
+        return moved;
+      };
+
+      it('gives the order a reference and each seller order its place, in seller id order', async () => {
+        const order = await placed();
+        expect(order.reference).toBe(fakeReference(1));
+        expect(order.sellerOrders.map((s) => [s.sellerId, s.position])).toEqual([
+          [SELLER_A, 1],
+          [SELLER_B, 2],
+        ]);
+      });
+
+      it('draws again when the Market already has the reference', async () => {
+        const taken = await elsewhere();
+        references().repeatNext(taken.reference, 1);
+        const started = await start();
+        expect(started.ok).toBe(true);
+        if (!started.ok) return;
+        expect(orders.rows.get(started.value.orderId)!.reference).toBe(fakeReference(2));
+      });
+
+      it('gives up, places nothing and frees the stock when every draw is taken', async () => {
+        const taken = await elsewhere();
+        references().repeatNext(taken.reference, 3);
+        expect(await start()).toEqual(err({ code: 'ordering.check-unavailable' }));
+        expect([...orders.rows.keys()]).toEqual([taken.id]);
+      });
+    });
+
     it('splits the cart by seller, totals it, reserves the stock and opens the payment page', async () => {
       const started = await start();
 
@@ -1270,7 +1316,20 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       const byOrder = await find(result.value.orderId.toUpperCase());
       const bySellerOrder = await find(` ${sellerOrderId} `);
       const none = await find(id<'Order'>(0x999));
-      const bad = await find('654165CC');
+      const bad = await find('MP-7K3D');
+      // The order's reference as people type it, and one seller's part of it.
+      const reference = orders.rows.get(result.value.orderId)!.reference;
+      const byReference = await find(`mp-${reference.slice(0, 4)} ${reference.slice(4)}`.toLowerCase());
+      const byPart = await find(`MP-${reference.slice(0, 4)}-${reference.slice(4)}-2`);
+      const noPart = await find(`MP-${reference.slice(0, 4)}-${reference.slice(4)}-3`);
+      const otherCode = await find('MP-ZZZZ-ZZZZ');
+      for (const hit of [byReference, byPart]) {
+        expect(hit.ok && hit.value.orders.map((o) => [o.orderId, o.reference])).toEqual([
+          [result.value.orderId, `MP-${reference.slice(0, 4)}-${reference.slice(4)}`],
+        ]);
+      }
+      expect(noPart.ok && noPart.value.orders).toEqual([]);
+      expect(otherCode.ok && otherCode.value.orders).toEqual([]);
 
       expect(byOrder.ok && byOrder.value.orders.map((o) => o.orderId)).toEqual([
         result.value.orderId,
@@ -2645,6 +2704,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
         expect(await notice(system, { orderId: order.id, sellerOrderId: a })).toEqual(
           ok({
             orderId: order.id,
+            reference: formatOrderReference(order.reference),
             accountId: order.accountId,
             sellerOrderId: a,
             carrier: 'Mondapac Drive',
@@ -2655,6 +2715,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
         expect(await notice(system, { orderId: order.id, sellerOrderId: b })).toEqual(
           ok({
             orderId: order.id,
+            reference: formatOrderReference(order.reference),
             accountId: order.accountId,
             sellerOrderId: b,
             carrier: 'Mondapac Drive',

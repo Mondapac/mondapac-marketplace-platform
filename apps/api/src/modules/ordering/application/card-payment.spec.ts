@@ -30,6 +30,7 @@ import {
   NO_AUDIT,
   NO_REFUNDS,
   TEST_DELIVERY_ADDRESS,
+  FakeReferences,
 } from '../../../../test/support/ordering-fakes';
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
@@ -157,6 +158,7 @@ describe.each([['AU'], ['ZZ']] as const)('card payment in market %s', (code) => 
       deliveryMethods: new AllowAllDeliveryMethods(),
       pickupCodes: new MemoryPickupCodes(),
       pickupVault: new FakePickupVault(),
+      references: new FakeReferences(),
       attempts,
     };
   });

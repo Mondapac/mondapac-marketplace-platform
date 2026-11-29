@@ -150,6 +150,13 @@ export class OrderLineBody {
 }
 
 export class SellerOrderBody {
+  @ApiProperty({
+    description:
+      "The seller order's reference: the order's reference and the seller's place in the order. " +
+      'What the seller panel, the emails and support quote.',
+    example: 'MP-7K3D-9QXA-2',
+  })
+  reference!: string;
   @ApiProperty({ format: 'uuid' }) sellerId!: string;
   @ApiProperty({ type: MoneyView }) subtotal!: MoneyView;
   @ApiProperty({ type: MoneyView, description: "The seller's flat delivery fee at placement." })
@@ -233,6 +240,13 @@ export class SellerOrderBody {
 
 export class OrderBody {
   @ApiProperty({ format: 'uuid' }) orderId!: string;
+  @ApiProperty({
+    description:
+      "The order's reference: unique in the Market, set at placement, never changed. What the " +
+      'storefront, the emails and support quote. Not a secret and never an access key.',
+    example: 'MP-7K3D-9QXA',
+  })
+  reference!: string;
   @ApiProperty({ enum: ['pending-payment', 'confirmed', 'cancelled'] }) status!: string;
   @ApiProperty({
     enum: [
@@ -476,7 +490,7 @@ export class OwnSellerOrderBody extends SellerOrderBody {
 export class AdminSellerOrderBody extends SellerOrderBody {
   @ApiProperty({
     format: 'uuid',
-    description: "The seller order's id: the reference in the order emails and the refund routes.",
+    description: "The seller order's id: the one the refund routes take.",
   })
   sellerOrderId!: string;
   @ApiProperty({

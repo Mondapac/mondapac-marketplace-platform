@@ -1,4 +1,5 @@
 import { money, ok, Temporal } from '@mondapac/shared-kernel';
+import { testReference } from '../support/ordering-fakes';
 import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import { FixedClock } from '@mondapac/shared-kernel/testing';
 import { Client } from 'pg';
@@ -76,6 +77,7 @@ describe.each(TEST_MARKETS)('order repository in market %s (database)', (code) =
     const sellerOrderId = ids.next<'SellerOrder'>();
     return {
       id: orderId,
+      reference: testReference(),
       marketId: market.marketId,
       accountId,
       status: 'pending-payment',
@@ -97,6 +99,7 @@ describe.each(TEST_MARKETS)('order repository in market %s (database)', (code) =
         {
           id: sellerOrderId,
           sellerId: ids.next<'Seller'>(),
+          position: 1,
           subtotal: 2500n,
           shipping: 0n,
           discount: 0n,
@@ -367,7 +370,7 @@ describe.each(TEST_MARKETS)('order repository in market %s (database)', (code) =
     );
     expect(all.some((o) => o.id === order.id)).toBe(false);
     const byReference = await value(other, () =>
-      repository.listAll(other, filterOf({ reference: order.id }), { limit: 100, after: null }),
+      repository.listAll(other, filterOf({ reference: { kind: 'id', id: order.id } }), { limit: 100, after: null }),
     );
     expect(byReference).toEqual([]);
     const before = await value(market, () => repository.countAll(market));
@@ -385,7 +388,11 @@ describe.each(TEST_MARKETS)('order repository in market %s (database)', (code) =
     await value(market, () => repository.insert(market, unrelated));
     const find = (reference: string) =>
       value(market, () =>
-        repository.listAll(market, filterOf({ reference }), { limit: 100, after: null }),
+        repository.listAll(
+          market,
+          filterOf({ reference: { kind: 'id', id: reference } }),
+          { limit: 100, after: null },
+        ),
       );
 
     expect((await find(order.id)).map((o) => o.id)).toEqual([order.id]);
@@ -399,10 +406,98 @@ describe.each(TEST_MARKETS)('order repository in market %s (database)', (code) =
     const afterNewer = { createdAt: newer!.createdAt, id: newer!.id };
     const both = (reference: string, after: typeof afterNewer | null) =>
       value(market, () =>
-        repository.listAll(market, filterOf({ reference }), { limit: 100, after }),
+        repository.listAll(market, filterOf({ reference: { kind: 'id', id: reference } }), {
+          limit: 100,
+          after,
+        }),
       ).then((rows) => rows.map((o) => o.id));
     expect(await both(older!.id, afterNewer)).toEqual([older!.id]);
     expect(await both(newer!.id, afterNewer)).toEqual([]);
+  });
+
+  it('stores the reference and the positions, and finds an order by its reference', async () => {
+    const order = newOrder();
+    const unrelated = newOrder();
+    await value(market, () => repository.insert(market, order));
+    await value(market, () => repository.insert(market, unrelated));
+    const read = await value(market, () => repository.findById(market, order.id));
+    expect(read?.reference).toBe(order.reference);
+    expect(read?.sellerOrders.map((s) => s.position)).toEqual([1]);
+    const find = (position: number | null) =>
+      value(market, () =>
+        repository.listAll(
+          market,
+          filterOf({ reference: { kind: 'reference', code: order.reference, position } }),
+          { limit: 100, after: null },
+        ),
+      ).then((rows) => rows.map((o) => o.id));
+    expect(await find(null)).toEqual([order.id]);
+    expect(await find(1)).toEqual([order.id]);
+    expect(await find(2)).toEqual([]);
+    // Another Market never sees it.
+    expect(
+      await value(other, () =>
+        repository.listAll(
+          other,
+          filterOf({ reference: { kind: 'reference', code: order.reference, position: null } }),
+          { limit: 100, after: null },
+        ),
+      ),
+    ).toEqual([]);
+  });
+
+  it('answers reference-taken, writing nothing, when the Market already has the reference', async () => {
+    const first = newOrder();
+    await value(market, () => repository.insert(market, first));
+    const second = { ...newOrder(), reference: first.reference };
+    expect(await value(market, () => repository.insert(market, second))).toBe('reference-taken');
+    expect(await value(market, () => repository.findById(market, second.id))).toBeNull();
+    // The unit stays usable: a fresh reference goes in, in the same unit.
+    const again = await value(market, async () => {
+      expect(await repository.insert(market, second)).toBe('reference-taken');
+      return repository.insert(market, { ...second, reference: testReference() });
+    });
+    expect(again).toBe('inserted');
+    // Another Market may hold the same code.
+    const elsewhere = { ...newOrder(), marketId: other.marketId, reference: first.reference };
+    expect(await value(other, () => repository.insert(other, elsewhere))).toBe('inserted');
+  });
+
+  it('refuses a malformed reference, a repeated one and two seller orders at one position', async () => {
+    for (const bad of ['mp-lower', '7K3D9QXO', '7K3D9QX', null]) {
+      expect(await rawOrder({ reference: bad })).toBe(bad === null ? '23502' : CHECK);
+    }
+    const reference = testReference();
+    expect(await rawOrder({ reference })).toBeNull();
+    expect(await rawOrder({ reference })).toBe(UNIQUE);
+    const twice = newOrder();
+    const part = twice.sellerOrders[0]!;
+    const clash = {
+      ...twice,
+      sellerOrders: [part, { ...part, id: ids.next<'SellerOrder'>(), sellerId: ids.next<'Seller'>() }],
+    };
+    await expect(value(market, () => repository.insert(market, clash))).rejects.toThrow(
+      /seller_orders_market_id_order_id_position_key/,
+    );
+    // A position from 1 (CHECK).
+    const zeroId = ids.next<'Order'>();
+    const zeroPart = ids.next<'SellerOrder'>();
+    await expect(
+      value(market, () =>
+        repository.insert(market, {
+          ...twice,
+          id: zeroId,
+          reference: testReference(),
+          stripeIdempotencyKey: `checkout-${zeroId}`,
+          sellerOrders: [{ ...part, id: zeroPart, position: 0 }],
+          lines: twice.lines.map((line) => ({
+            ...line,
+            id: ids.next<'OrderLine'>(),
+            sellerOrderId: zeroPart,
+          })),
+        }),
+      ),
+    ).rejects.toThrow(/seller_orders_position_check/);
   });
 
   const rawOrder = async (overrides: Record<string, unknown>): Promise<string | null> => {
@@ -422,6 +517,7 @@ describe.each(TEST_MARKETS)('order repository in market %s (database)', (code) =
       payment_expires_at: T0.add({ minutes: 30 }).toString(),
       created_at: T0.toString(),
       version: 1,
+      reference: testReference(),
       ...overrides,
     };
     const columns = Object.keys(row);
@@ -660,8 +756,8 @@ describe.each(TEST_MARKETS)('order repository in market %s (database)', (code) =
 
     expect(
       await attempt(
-        `INSERT INTO ordering.seller_orders (id, market_id, tenant_id, order_id, seller_id, subtotal_amount, shipping_amount, total_amount, fulfilment, ledger_state, delivery_method)
-         VALUES ($1, $2, $3, $4, $5, 100, 0, 1, 'to-ship', 'pending', 'instant')`,
+        `INSERT INTO ordering.seller_orders (id, market_id, tenant_id, order_id, seller_id, position, subtotal_amount, shipping_amount, total_amount, fulfilment, ledger_state, delivery_method)
+         VALUES ($1, $2, $3, $4, $5, 2, 100, 0, 1, 'to-ship', 'pending', 'instant')`,
         [ids.next(), market.marketId, market.tenantId, order.id, ids.next()],
       ),
     ).toBe(CHECK);
@@ -782,10 +878,11 @@ describe.each(TEST_MARKETS)('order repository in market %s (database)', (code) =
           platformShare,
         ],
       );
+    let position = 1;
     const insertSeller = (discount: number, shippingDiscount: number, total: number) =>
       attempt(
-        `INSERT INTO ordering.seller_orders (id, market_id, tenant_id, order_id, seller_id, subtotal_amount, shipping_amount, discount_amount, shipping_discount_amount, total_amount, fulfilment, ledger_state, delivery_method)
-         VALUES ($1, $2, $3, $4, $5, 2500, 500, $6, $7, $8, 'to-ship', 'pending', 'instant')`,
+        `INSERT INTO ordering.seller_orders (id, market_id, tenant_id, order_id, seller_id, position, subtotal_amount, shipping_amount, discount_amount, shipping_discount_amount, total_amount, fulfilment, ledger_state, delivery_method)
+         VALUES ($1, $2, $3, $4, $5, $9, 2500, 500, $6, $7, $8, 'to-ship', 'pending', 'instant')`,
         [
           ids.next(),
           market.marketId,
@@ -795,6 +892,7 @@ describe.each(TEST_MARKETS)('order repository in market %s (database)', (code) =
           discount,
           shippingDiscount,
           total,
+          (position += 1),
         ],
       );
     expect(await insertLine(300, 200, 100)).toBeNull();
@@ -1129,6 +1227,7 @@ describe.each(TEST_MARKETS)('order repository in market %s (database)', (code) =
         sellerOrders: base.sellerOrders.map((part) => ({
           ...part,
           sellerId: seller,
+          position: 1,
           subtotal: amount,
           total: amount,
         })),
@@ -1220,17 +1319,17 @@ describe.each(TEST_MARKETS)('order repository in market %s (database)', (code) =
     expect(await count(window, other)).toBe(1);
     // An exact reference: the seller order's own id or its order id; another shop's id finds none.
     expect(
-      await idsOf({ ...window, reference: parts[2]!.id }, { key: 'paid', direction: 'asc' }),
+      await idsOf({ ...window, reference: { kind: 'id', id: parts[2]!.id } }, { key: 'paid', direction: 'asc' }),
     ).toEqual([parts[2]!.id]);
     const orderIdOf = await value(market, () =>
       repository.listForSeller(market, mine, window, { limit: 10, after: null }),
     ).then((rows) => rows.find((r) => r.sellerOrder.id === parts[1]!.id)!.orderId);
     expect(
-      await idsOf({ ...window, reference: orderIdOf }, { key: 'paid', direction: 'asc' }),
+      await idsOf({ ...window, reference: { kind: 'id', id: orderIdOf } }, { key: 'paid', direction: 'asc' }),
     ).toEqual([parts[1]!.id]);
-    expect(await count({ ...window, reference: orderIdOf })).toBe(1);
-    expect(await count({ ...window, reference: parts[2]!.id })).toBe(1);
-    expect(await count({ ...window, reference: parts[2]!.id }, market, rival)).toBe(0);
+    expect(await count({ ...window, reference: { kind: 'id', id: orderIdOf } })).toBe(1);
+    expect(await count({ ...window, reference: { kind: 'id', id: parts[2]!.id } })).toBe(1);
+    expect(await count({ ...window, reference: { kind: 'id', id: parts[2]!.id } }, market, rival)).toBe(0);
     // The cursor list takes the same range.
     const cursorList = await value(market, () =>
       repository.listForSeller(
@@ -1250,7 +1349,7 @@ describe.each(TEST_MARKETS)('order repository in market %s (database)', (code) =
         repository.listForSeller(
           market,
           mine,
-          { ...window, reference },
+          { ...window, reference: { kind: 'id', id: reference } },
           { limit: 10, after: afterNewest },
         ),
       ).then((rows) => rows.map((r) => r.sellerOrder.id));

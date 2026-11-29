@@ -81,6 +81,7 @@ import { ORDER_REPOSITORY } from './application/ports/order.repository';
 import { PAYMENT_ATTEMPT_LIMITS } from './application/ports/payment-attempt-limits';
 import { PICKUP_CODE_REPOSITORY } from './application/ports/pickup-code.repository';
 import { PICKUP_CODE_VAULT } from './application/ports/pickup-code-vault';
+import { ORDER_REFERENCE_SOURCE } from './application/ports/order-reference-source';
 import { REFUND_REPOSITORY } from './application/ports/refund.repository';
 import { ORDERING_POLICY } from './application/ports/ordering-policy';
 import { SHIP_TO_CIPHER } from './application/ports/ship-to-cipher';
@@ -270,6 +271,7 @@ const PORTS: readonly [keyof OrderingDependencies, InjectionToken][] = [
   ['outbox', OUTBOX_WRITER],
   ['audit', AUDIT_WRITER],
   ['ids', ID_GENERATOR],
+  ['references', ORDER_REFERENCE_SOURCE],
   ['clock', CLOCK],
   ['labels', ORDER_LABELS],
   ['deliveryMethods', DELIVERY_METHOD_POLICY],

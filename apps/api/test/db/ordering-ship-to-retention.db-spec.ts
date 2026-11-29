@@ -1,4 +1,5 @@
 import { money, ok, Temporal } from '@mondapac/shared-kernel';
+import { testReference } from '../support/ordering-fakes';
 import type { Id, MarketContext, Result } from '@mondapac/shared-kernel';
 import {
   FixedClock,
@@ -147,6 +148,7 @@ describe.each(TEST_MARKETS)('ship-to retention in market %s (database)', (code) 
   const sellerOrder = (): SellerOrder => ({
     id: ids.next<'SellerOrder'>(),
     sellerId: ids.next<'Seller'>(),
+    position: 1,
     subtotal: 1000n,
     shipping: 0n,
     discount: 0n,
@@ -182,9 +184,13 @@ describe.each(TEST_MARKETS)('ship-to retention in market %s (database)', (code) 
     target: MarketContext = market,
   ): Promise<Id<'Order'>> => {
     const orderId = ids.next<'Order'>();
-    const sellerOrders = spec.sellerOrders.map(() => sellerOrder());
+    const sellerOrders = spec.sellerOrders.map((_, index) => ({
+      ...sellerOrder(),
+      position: index + 1,
+    }));
     const state: OrderState = {
       id: orderId,
+      reference: testReference(),
       marketId: target.marketId,
       accountId: ids.next<'Account'>(),
       status: 'confirmed',

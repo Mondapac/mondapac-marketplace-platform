@@ -1,6 +1,7 @@
 import { err, ok, parseId } from '@mondapac/shared-kernel';
 import type { CallContext, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
+import { formatOrderReference } from '../../domain/order-reference';
 import type { ShipmentNotice, ShipmentNoticeFailure } from '../../contracts';
 import type { OrderingDependencies } from '../checkout-flow';
 
@@ -54,6 +55,7 @@ export class ShipmentNoticeQuery extends UseCase<
         }
         return ok({
           orderId: order.id,
+          reference: formatOrderReference(order.reference),
           accountId: order.accountId,
           sellerOrderId: sellerOrder.id,
           carrier: sellerOrder.carrier,

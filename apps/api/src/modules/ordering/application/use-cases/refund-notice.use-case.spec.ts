@@ -58,6 +58,7 @@ function query(
       findById: () =>
         Promise.resolve({
           id: id(ORDER),
+          reference: '7K3D9QXA',
           accountId: id(ACCOUNT),
           status: 'confirmed',
           lines: [{ quantity: options.orderUnits ?? 5 }],
@@ -90,6 +91,7 @@ describe.each([
     expect(result).toEqual(
       ok({
         orderId: ORDER,
+        reference: 'MP-7K3D-9QXA',
         accountId: ACCOUNT,
         refundId: REFUND,
         reason: 'item-unavailable',

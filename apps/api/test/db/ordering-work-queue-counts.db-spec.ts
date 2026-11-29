@@ -1,4 +1,5 @@
 import { money, ok, parseTenantId, Temporal } from '@mondapac/shared-kernel';
+import { testReference } from '../support/ordering-fakes';
 import { FixedClock, testMarketContext } from '@mondapac/shared-kernel/testing';
 import type { OrderState } from '../../src/modules/ordering/domain/order';
 import { PrismaOrderRepository } from '../../src/modules/ordering/infrastructure/prisma-order.repository';
@@ -70,6 +71,7 @@ describe.each(TEST_MARKETS)('ordering work-queue counts in market %s (database)'
     const sellerId = ids.next<'Seller'>();
     const order: OrderState = {
       id: orderId,
+      reference: testReference(),
       marketId: market.marketId,
       accountId: ids.next<'Account'>(),
       status: unpaid ? 'pending-payment' : 'confirmed',
@@ -91,6 +93,7 @@ describe.each(TEST_MARKETS)('ordering work-queue counts in market %s (database)'
         {
           id: sellerOrderId,
           sellerId,
+          position: 1,
           subtotal: 1000n,
           shipping: 0n,
           discount: 0n,
