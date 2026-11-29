@@ -30,6 +30,8 @@ interface Selected {
   readonly variant: ProductVariant | undefined;
   readonly offer: ProductOffer;
   readonly others: readonly ProductOffer[];
+  /** True when the offer on show is the one of the store the buyer came from (`?s=`). */
+  readonly fromStore: boolean;
   readonly select: (id: string) => void;
 }
 
@@ -41,15 +43,35 @@ export function useSelected(): Selected {
   return value;
 }
 
+/**
+ * The offers with the store the buyer came from first, when it sells this Variant and has stock;
+ * otherwise as given (lowest price first). The rest keep their order.
+ */
+function offersFor(
+  offers: readonly [ProductOffer, ...ProductOffer[]],
+  sellerId: string | undefined,
+): [ProductOffer, ...ProductOffer[]] {
+  const at =
+    sellerId === undefined
+      ? -1
+      : offers.findIndex((o) => o.seller.id === sellerId && o.lowStock !== 0);
+  if (at <= 0) return [...offers];
+  const [first] = offers.slice(at, at + 1) as [ProductOffer];
+  return [first, ...offers.filter((_, i) => i !== at)];
+}
+
 /** Keeps the chosen Variant of the page and shares it with the parts below. */
 export function SelectedOffer({
   product,
   initialVariantId,
+  initialSellerId,
   children,
 }: {
   readonly product: ProductDetail;
   /** The Variant named by `?v=`, already checked against the product's Variants. */
   readonly initialVariantId?: string | undefined;
+  /** The seller named by `?s=`, already checked against the product's sellers. */
+  readonly initialSellerId?: string | undefined;
   readonly children: ReactNode;
 }) {
   const [chosen, setChosen] = useState(initialVariantId);
@@ -69,9 +91,10 @@ export function SelectedOffer({
       variants === undefined
         ? undefined
         : (variants.find((v) => v.id === chosen) ?? defaultVariantOf(variants));
-    const [offer, ...others] = variant?.offers ?? product.offers;
-    return { product, variant, offer, others, select };
-  }, [product, chosen, select]);
+    const [offer, ...others] = offersFor(variant?.offers ?? product.offers, initialSellerId);
+    const fromStore = initialSellerId !== undefined && offer.seller.id === initialSellerId;
+    return { product, variant, offer, others, fromStore, select };
+  }, [product, chosen, initialSellerId, select]);
   return <SelectedContext.Provider value={value}>{children}</SelectedContext.Provider>;
 }
 
@@ -130,8 +153,8 @@ export function SelectedGallery() {
 }
 
 export function SelectedBuyBox() {
-  const { offer, others } = useSelected();
-  return <BuyBoxOf offer={offer} others={others} />;
+  const { offer, others, fromStore } = useSelected();
+  return <BuyBoxOf offer={offer} others={others} fromStore={fromStore} />;
 }
 
 export function SelectedCertificates() {
@@ -199,9 +222,11 @@ export function SelectedBuyBar() {
 function BuyBoxOf({
   offer,
   others,
+  fromStore,
 }: {
   readonly offer: ProductOffer;
   readonly others: readonly ProductOffer[];
+  readonly fromStore: boolean;
 }) {
   const t = useTranslations('product');
   const locale = useLocale();
@@ -213,6 +238,7 @@ function BuyBoxOf({
   return (
     <div className="bb">
       <VariantPicker />
+      {fromStore ? <p className="fromstore">{t('from-store')}</p> : null}
       <SellerBlock offer={offer} label={t('sold-by')} placement="box" />
       <div className="bprice num">
         {special ? <span className="badge">{t('special-price')}</span> : null}
@@ -246,7 +272,7 @@ function BuyBoxOf({
       )}
       {lowest ? (
         <a className="others" href="#others">
-          {t('other-sellers-link', {
+          {t(fromStore ? 'also-from-link' : 'other-sellers-link', {
             count: others.length,
             price: formatMoney(lowest.price, locale),
           })}

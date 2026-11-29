@@ -7,6 +7,7 @@ import {
   testCallContext,
   testMarketContext,
 } from '@mondapac/shared-kernel/testing';
+import { FakeStepUp } from '../../../../../test/support/step-up-fakes';
 import { fakeHashOf, IdentityFakes } from '../../../../../test/support/identity-fakes';
 import {
   realEffectiveKeys,
@@ -224,7 +225,9 @@ describe.each(TEST_MARKETS)('people reviews in market %s (System requests)', (co
       effectiveKeys,
     });
     const gate = createUseCaseGate(markets, authorisation);
+    const stepUp = new FakeStepUp();
     const common = {
+      stepUpConsumer: stepUp,
       unitOfWork: fakes.unitOfWork,
       accounts: fakes.accountRepository,
       roles: fakes.roleRepository,

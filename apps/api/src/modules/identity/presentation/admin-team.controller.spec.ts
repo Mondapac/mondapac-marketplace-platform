@@ -44,6 +44,8 @@ const EXPECTED: Readonly<Record<Code, number>> = {
   'invitation.rejected': 409,
   'system-requests.already-pending': 409,
   'second-factor.none': 409,
+  'second-factor.required': 403,
+  'second-factor.enrolment-required': 403,
   'request.throttled': 429,
   'access.unavailable': 503,
 };

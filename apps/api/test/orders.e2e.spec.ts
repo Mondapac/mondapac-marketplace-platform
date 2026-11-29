@@ -790,6 +790,45 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
     });
   });
 
+  describe('checkout summary (BUG-054)', () => {
+    const summary = (headers: Record<string, string>, payload: unknown = { addressId: ADDRESS }) =>
+      http()
+        .post('/orders/summary')
+        .set({ 'x-market-id': code, ...headers })
+        .send(payload as object);
+
+    it('answers what Pay would charge, with the discounts, no-store, and reserves nothing', async () => {
+      promotions.lineDiscount = () => ({ sellerShare: 100n, platformShare: 0n });
+
+      const res = await summary(customer());
+
+      expect(res.status).toBe(200);
+      expect(res.headers['cache-control']).toBe('no-store');
+      const body = res.body as { lines: { discount: { amount: string } }[] };
+      const lines = body.lines;
+      const off = 100 * lines.length;
+      expect(res.body).toMatchObject({
+        itemDiscount: { amount: String(off), currency },
+        deliveryDiscount: { amount: '0', currency },
+        total: { amount: String(3500 - off), currency },
+      });
+      expect(lines.every((line) => line.discount.amount === '100')).toBe(true);
+      expect(orders.rows.size).toBe(0);
+      expect(gateway.cardPayments).toEqual([]);
+      expect(promotions.redeems).toEqual([]);
+    });
+
+    it('needs a customer session and the CSRF token, and takes a closed body', async () => {
+      expect((await summary({})).status).toBe(401);
+      const noCsrf = Object.fromEntries(
+        Object.entries(customer()).filter(([name]) => name !== 'x-csrf-token'),
+      );
+      expect((await summary(noCsrf)).status).toBe(403);
+      const extra = await summary(customer(), { addressId: ADDRESS, expectedTotal: '1' });
+      expect(extra.status).toBe(400);
+    });
+  });
+
   describe('pay', () => {
     const TOKEN = 'ctoken_1UnitTestToken';
     const pay = (headers: Record<string, string>, payload: unknown = {}) =>

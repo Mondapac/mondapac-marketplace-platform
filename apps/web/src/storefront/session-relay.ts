@@ -65,6 +65,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // page (`pay`, a Stripe confirmation token, manual capture). The server prices the order.
     'orders/checkout',
     'orders/pay',
+    // What Pay would charge now, discounts included (BUG-054); nothing is reserved or charged.
+    'orders/summary',
     // The buyer writes a product review (reviews package 3).
     'reviews/products',
   ]),

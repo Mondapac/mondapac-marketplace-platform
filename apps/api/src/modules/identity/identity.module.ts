@@ -368,6 +368,7 @@ const PORT = {
   enrolmentTags: ENROLMENT_SECRET_TAGS,
   stepUp: STEP_UP_REPOSITORY,
   stepUpActions: StepUpActionRegistry,
+  stepUpConsumer: STEP_UP_CONSUMER_SOURCE,
   signInProviders: SIGN_IN_PROVIDERS_PORT,
   flowSecrets: SIGN_IN_PROVIDER_FLOW_SECRETS,
   externalIdentities: EXTERNAL_IDENTITY_REPOSITORY,
@@ -1678,6 +1679,7 @@ function useCaseProvider<D, U>(
       clock: true,
     }),
     useCaseProvider(CreatePlatformRole, {
+      stepUpConsumer: true,
       unitOfWork: true,
       accounts: true,
       roles: true,
@@ -1693,6 +1695,7 @@ function useCaseProvider<D, U>(
       ids: true,
     }),
     useCaseProvider(EditPlatformRole, {
+      stepUpConsumer: true,
       unitOfWork: true,
       accounts: true,
       roles: true,
@@ -1708,6 +1711,7 @@ function useCaseProvider<D, U>(
       ids: true,
     }),
     useCaseProvider(DeletePlatformRole, {
+      stepUpConsumer: true,
       unitOfWork: true,
       accounts: true,
       roles: true,
@@ -1726,6 +1730,7 @@ function useCaseProvider<D, U>(
     roleEditorProvider(EditSellerRole),
     roleEditorProvider(DeleteSellerRole),
     useCaseProvider(AssignAdminRole, {
+      stepUpConsumer: true,
       unitOfWork: true,
       accounts: true,
       roles: true,
@@ -1739,6 +1744,7 @@ function useCaseProvider<D, U>(
       clock: true,
     }),
     useCaseProvider(InviteAdmin, {
+      stepUpConsumer: true,
       review: true,
       proposer: true,
       unitOfWork: true,
@@ -1795,6 +1801,7 @@ function useCaseProvider<D, U>(
       clock: true,
     }),
     useCaseProvider(EnableAdminAccount, {
+      stepUpConsumer: true,
       unitOfWork: true,
       accounts: true,
       roles: true,
@@ -1855,6 +1862,7 @@ function useCaseProvider<D, U>(
       clock: true,
     }),
     useCaseProvider(ResetOtherAdminSecondFactor, {
+      stepUpConsumer: true,
       unitOfWork: true,
       accounts: true,
       roles: true,

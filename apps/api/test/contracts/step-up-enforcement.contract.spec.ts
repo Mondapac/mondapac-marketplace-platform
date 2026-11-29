@@ -5,7 +5,7 @@ import { BLOG_STEP_UP_ACTIONS } from '../../src/modules/blog/contracts/step-up';
 import { CATALOG_STEP_UP_ACTIONS } from '../../src/modules/catalog/contracts/step-up';
 import { COMMISSION_PAYOUTS_STEP_UP_ACTIONS } from '../../src/modules/commission-payouts/contracts/step-up';
 import { CUSTOMERS_STEP_UP_ACTIONS } from '../../src/modules/customers/contracts/step-up';
-import { IDENTITY_STEP_UP_ACTIONS } from '../../src/modules/identity/contracts/step-up';
+import * as IDENTITY_STEP_UP from '../../src/modules/identity/contracts/step-up';
 import { ORDERING_STEP_UP_ACTIONS } from '../../src/modules/ordering/contracts/step-up';
 import { PAYMENTS_STEP_UP_ACTIONS } from '../../src/modules/payments/contracts/step-up';
 import { PRICING_STEP_UP_ACTIONS } from '../../src/modules/pricing/contracts/step-up';
@@ -38,10 +38,11 @@ const ENFORCED_INSIDE_THE_FLOW = [
 
 /**
  * The step-up constants a decorator may name instead of a literal key (settings' controller uses
- * them): each exported string of these contracts files, by its name.
+ * and identity's admin team controller use them): each exported string of these contracts files,
+ * by its name.
  */
 const KEY_CONSTANTS: ReadonlyMap<string, string> = new Map(
-  [ASSISTANT_STEP_UP, SETTINGS_STEP_UP].flatMap((namespace) =>
+  [ASSISTANT_STEP_UP, IDENTITY_STEP_UP, SETTINGS_STEP_UP].flatMap((namespace) =>
     Object.entries(namespace as Readonly<Record<string, unknown>>).flatMap(([name, value]) =>
       typeof value === 'string' ? [[name, value] as const] : [],
     ),
@@ -65,7 +66,7 @@ describe('step-up enforcement contract', () => {
     ...CATALOG_STEP_UP_ACTIONS,
     ...COMMISSION_PAYOUTS_STEP_UP_ACTIONS,
     ...CUSTOMERS_STEP_UP_ACTIONS,
-    ...IDENTITY_STEP_UP_ACTIONS,
+    ...IDENTITY_STEP_UP.IDENTITY_STEP_UP_ACTIONS,
     ...ORDERING_STEP_UP_ACTIONS,
     ...PAYMENTS_STEP_UP_ACTIONS,
     ...PRICING_STEP_UP_ACTIONS,

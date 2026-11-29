@@ -3,6 +3,7 @@ import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Clock, Id, Result, Temporal } from '@mondapac/shared-kernel';
 import type { AuditWriter } from '../../../../platform/audit/audit-writer';
 import type { OutboxWriter } from '../../../../platform/events/outbox-writer';
+import type { StepUpProofConsumer } from '../../../../platform/authz';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import type { SystemRequestRecorder } from '../../../../platform/change-review/change-review';
 import type { Account, AccountStatusRefused } from '../../domain/account';
@@ -18,6 +19,11 @@ import {
   openPeopleReview,
   type ReviewRef,
 } from '../people/people-review';
+import {
+  spendAdminStepUp,
+  type AdminStepUpFailure,
+  type AdminStepUpSpend,
+} from '../step-up/admin-step-up-spend';
 import { readActingGrants, type GrantSubject } from '../roles/granting';
 import { statusChangeVerdict } from './admin-verdicts';
 
@@ -53,7 +59,9 @@ export type AccountStatusFailure =
       readonly code: 'validation.failed';
       readonly fields: readonly { readonly path: string; readonly code: string }[];
     }
-  | { readonly code: 'access.denied' };
+  | { readonly code: 'access.denied' }
+  /** An admin's enabling only: the fresh two-step code is missing (`change.stepUp`). */
+  | AdminStepUpFailure;
 
 export interface AccountStatusDependencies {
   readonly unitOfWork: UnitOfWork;
@@ -72,6 +80,8 @@ export interface AccountStatusDependencies {
 /** The ports of an admin's enabling, which opens its review (area people). */
 export interface AdminEnableDependencies extends AccountStatusDependencies {
   readonly review: SystemRequestRecorder;
+  /** Spends the admin's fresh two-step code in the change's unit (#491). */
+  readonly stepUpConsumer: StepUpProofConsumer;
 }
 
 const logger = new Logger('AccountStatus');
@@ -148,10 +158,16 @@ export async function changeAccountStatus(
     readonly ruleKey: string;
     /** An admin's enabling opens its review here (area people); nothing else does. */
     readonly review?: SystemRequestRecorder;
+    /** An admin's enabling spends the admin's fresh two-step code before the write (#491). */
+    readonly stepUp?: AdminStepUpSpend;
   },
 ): Promise<Result<AccountStatusOutput, AccountStatusFailure>> {
   const { market, actor } = context;
   if (actor.kind !== 'authenticated' || actor.population !== 'admin') {
+    return err({ code: 'access.denied' });
+  }
+  // An admin's enabling always spends the admin's fresh code (#491): without one it fails closed.
+  if (change.population === 'admin' && change.to === 'active' && change.stepUp === undefined) {
     return err({ code: 'access.denied' });
   }
   const self: GrantSubject = { accountId: actor.accountId, population: 'admin', sellerId: null };
@@ -194,6 +210,10 @@ export async function changeAccountStatus(
         holders: () => deps.assignments.activeHoldersOf(market, systemRoleId!),
       });
       if (!verdict.ok) return err(verdict.error);
+      if (change.stepUp !== undefined) {
+        const spent = await spendAdminStepUp(change.stepUp, context);
+        if (!spent.ok) return err(spent.error);
+      }
       const written = await writeAccountStatus(deps, context, account, change.to, now);
       if (!written.ok) {
         // A seller-side account never reaches here (population checked above).

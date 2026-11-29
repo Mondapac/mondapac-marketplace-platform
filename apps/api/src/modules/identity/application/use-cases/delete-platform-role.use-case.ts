@@ -2,7 +2,13 @@ import { Logger } from '@nestjs/common';
 import { ok } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import type { SystemActionProposer } from '../../../../platform/change-review/change-review';
-import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
+import {
+  UseCase,
+  type AccessDeclaration,
+  type StepUpProofConsumer,
+  type UseCaseGate,
+} from '../../../../platform/authz';
+import { PLATFORM_ROLES_CHANGE_STEP_UP } from '../../contracts/step-up';
 import { PLATFORM_ROLE_DELETE } from '../../contracts/permissions';
 import type { ReviewRef } from '../people/people-review';
 import {
@@ -38,6 +44,8 @@ export interface PlatformRoleDeleted {
 
 /** The ports of the platform delete: the role editor's and System requests' proposer. */
 export interface DeletePlatformRoleDependencies extends RoleEditorDependencies {
+  /** Spends the admin's fresh two-step code in the change's unit (#491). */
+  readonly stepUpConsumer: StepUpProofConsumer;
   readonly proposer: SystemActionProposer;
 }
 
@@ -78,6 +86,7 @@ export class DeletePlatformRole extends UseCase<
       context,
       input,
       this.deps.proposer,
+      { consumer: this.deps.stepUpConsumer, actionKey: PLATFORM_ROLES_CHANGE_STEP_UP },
     );
     if (!result.ok) return result;
     const { code, roleId, request } = result.value;

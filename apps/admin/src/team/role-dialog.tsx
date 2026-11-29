@@ -4,7 +4,8 @@ import { Banner, Button, Dialog, Select, TextField, toast } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { callApi, type ApiFailure } from '../api/client.ts';
+import type { ApiFailure } from '../api/client.ts';
+import { isStepUpCancelled, useGuardedCall } from '../step-up/step-up.tsx';
 import {
   isNoteFailure,
   requestOf,
@@ -81,6 +82,8 @@ export function ChangeRoleDialog({
   const router = useRouter();
   const messageFor = useMessageFor();
   const flight = useSingleFlight();
+  // Changing a role and inviting ask for the admin's two-step code in place (#491).
+  const callGuarded = useGuardedCall();
   const [roleId, setRoleId] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
   const [roleError, setRoleError] = useState<string | null>(null);
@@ -117,12 +120,14 @@ export function ChangeRoleDialog({
     }
     await flight.run(async () => {
       setProblem(null);
-      const result = await callApi(
+      const result = await callGuarded(
         'POST',
         `identity/admin/accounts/${accountId}/role`,
         sentNote === null ? { roleId } : { roleId, note: sentNote },
         csrfToken,
       );
+      // The admin closed the code dialog: the dialog stays as it was.
+      if (isStepUpCancelled(result)) return;
       if (result.ok) {
         onClose();
         toast.success(t('toast.change-role', { name }));
@@ -217,6 +222,8 @@ export function InviteAdminDialog({
   const router = useRouter();
   const messageFor = useMessageFor();
   const flight = useSingleFlight();
+  // Changing a role and inviting ask for the admin's two-step code in place (#491).
+  const callGuarded = useGuardedCall();
   const [email, setEmail] = useState('');
   const [roleId, setRoleId] = useState('');
   const [emailError, setEmailError] = useState<string | null>(null);
@@ -266,12 +273,14 @@ export function InviteAdminDialog({
       return;
     }
     await flight.run(async () => {
-      const result = await callApi(
+      const result = await callGuarded(
         'POST',
         'identity/admin/invitations',
         sentNote === null ? { email: address, roleId } : { email: address, roleId, note: sentNote },
         csrfToken,
       );
+      // The admin closed the code dialog: the dialog stays as it was.
+      if (isStepUpCancelled(result)) return;
       if (result.ok) {
         onClose();
         const body = result.body as { readonly code?: unknown } | null;

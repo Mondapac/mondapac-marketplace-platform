@@ -14,7 +14,8 @@ import { PLATFORM_TENANT_ID } from '../src/platform/market-context/tenant';
 import { fakeHashOf, IdentityFakes } from './support/identity-fakes';
 import { MarketRegistry } from '../src/platform/market-config/market-registry';
 import { withRoleLimit } from './support/role-limits';
-import { STEP_UP_SOURCE } from '../src/platform/authz';
+import { STEP_UP_CONSUMER_SOURCE, STEP_UP_SOURCE } from '../src/platform/authz';
+import { FakeStepUp } from './support/step-up-fakes';
 import { createTestApp, type LogLine } from './support/test-app';
 import { panelHeaders, TEST_MARKETS } from './support/test-config';
 
@@ -64,7 +65,10 @@ describe('role editor over HTTP (integration, slice 10)', () => {
           .overrideProvider(CLOCK)
           .useValue(clock)
           .overrideProvider(STEP_UP_SOURCE)
-          .useValue({ check: () => Promise.resolve(ok(undefined)) });
+          .useValue({ check: () => Promise.resolve(ok(undefined)) })
+          // The platform role changes also spend an admin proof in their unit (#491).
+          .overrideProvider(STEP_UP_CONSUMER_SOURCE)
+          .useValue(new FakeStepUp());
         return options.limit === undefined ? built : withRoleLimit(built, options.limit);
       },
     }));

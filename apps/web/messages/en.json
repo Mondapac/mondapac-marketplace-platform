@@ -37,7 +37,7 @@
     "specials": "Special prices",
     "best-sellers": "Best sellers",
     "new": "New this week",
-    "certified": "Halal",
+    "certified": "Certified products",
     "by-category": "Shop by Category",
     "see-all": "See all {name}"
   },
@@ -97,7 +97,7 @@
   "footer": {
     "trust": {
       "certificates": "Certificates checked",
-      "certificates-body": "Halal and other labels are reviewed by our team before they show.",
+      "certificates-body": "Certificates are reviewed by our team before they show.",
       "delivery": "Local sellers, clear delivery",
       "delivery-body": "Minimum orders are shown for each seller, and delivery is priced at checkout.",
       "gst": "Prices include GST",
@@ -105,7 +105,7 @@
       "secure": "Secure checkout",
       "secure-body": "Card details are handled by our payment provider, not stored by us."
     },
-    "about": "Mondapac is a Brisbane marketplace for local food sellers: halal butchers, bakers, pantry makers and more. Every product shows where it comes from, and certificates such as halal are checked by our team before a label appears. Prices include GST, each seller shows its own minimum order, and delivery is priced at checkout.",
+    "about": "Mondapac is a Brisbane marketplace for local food sellers: butchers, bakers, pantry makers and more. Every product shows where it comes from, and certificates are checked by our team before a label appears. Prices include GST, each seller shows its own minimum order, and delivery is priced at checkout.",
     "email": "support@mondapac.com.au",
     "delivering": "Delivering to {area}",
     "delivering-near": "Delivering near {area}",
@@ -119,7 +119,7 @@
       "express": "Express, same day",
       "sellers": "Sellers",
       "brands": "Brands",
-      "certified": "Halal products",
+      "certified": "Certified products",
       "saved": "Saved lists"
     },
     "help": "Help",
@@ -135,7 +135,7 @@
       "become": "Become a seller",
       "sign-in": "Seller sign in",
       "guidelines": "Seller guidelines",
-      "labels": "Halal and certificate labels"
+      "labels": "Certificate labels"
     },
     "company": "Mondapac",
     "company-links": {
@@ -807,6 +807,10 @@
     "only-left": "Only {count} left",
     "add-to-cart": "Add to cart",
     "add-offer": "Add to cart from {seller}",
+    "added-from": "Added from {seller}",
+    "view-cart": "View cart",
+    "from-store": "From the store you were browsing",
+    "also-from-link": "{count, plural, one {Also from # other seller from {price}} other {Also from # other sellers from {price}}}",
     "out-of-stock": "Out of stock",
     "quantity": "Quantity",
     "decrease": "Decrease",
@@ -916,6 +920,7 @@
     "discount-applied": "{percent}% off items",
     "discount-remove": "Remove discount code {code}",
     "summary-discount": "Discount ({code})",
+    "summary-discounts": "Discounts",
     "delivery-at-checkout": "Calculated at checkout",
     "total-before-delivery": "Total before delivery",
     "gst-included": "Includes GST"
@@ -1652,14 +1657,14 @@
       "best-sellers": "Best sellers",
       "new": "New this week",
       "express": "Express, same day",
-      "certified": "Halal products",
+      "certified": "Certified products",
       "recipes": "Recipes",
       "gift-cards": "Gift cards",
       "help": "Help and FAQs",
       "help-delivery": "Delivery and minimum orders",
       "help-returns": "Returns and refunds",
       "help-contact": "Contact support",
-      "help-certificates": "Halal and certificate labels",
+      "help-certificates": "Certificate labels",
       "delivery-area": "Delivery area",
       "about": "About us",
       "terms": "Terms of use",

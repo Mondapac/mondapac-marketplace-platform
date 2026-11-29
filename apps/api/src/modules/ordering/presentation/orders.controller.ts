@@ -42,6 +42,7 @@ import { DeliveryQuotes } from '../application/use-cases/delivery-quotes.use-cas
 import { ListOrders } from '../application/use-cases/list-orders.use-case';
 import { RegeneratePickupCode } from '../application/use-cases/regenerate-pickup-code.use-case';
 import { PayByCard } from '../application/use-cases/pay-by-card.use-case';
+import { CheckoutSummaryOf } from '../application/use-cases/checkout-summary.use-case';
 import { StartCheckout } from '../application/use-cases/start-checkout.use-case';
 import { ViewOrder } from '../application/use-cases/view-order.use-case';
 import { ViewOrderDocument } from '../application/use-cases/view-order-document.use-case';
@@ -51,6 +52,8 @@ import {
   CardPaymentStartedView,
   CheckoutRequest,
   CheckoutStartedView,
+  CheckoutSummaryRequest,
+  CheckoutSummaryView,
   DeliveryQuoteRequest,
   DeliveryQuotesView,
   deliveryQuotesBody,
@@ -90,6 +93,7 @@ export class OrdersController {
   constructor(
     private readonly start: StartCheckout,
     private readonly pay: PayByCard,
+    private readonly summary: CheckoutSummaryOf,
     private readonly quotes: DeliveryQuotes,
     private readonly view: ViewOrder,
     private readonly list: ListOrders,
@@ -238,6 +242,74 @@ export class OrdersController {
       checkoutUrl: result.value.checkoutUrl,
       payBy: result.value.payBy.toString(),
       total: moneyBody(result.value.total),
+    };
+  }
+
+  @Post('summary')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'What Pay would charge now: the priced checkout, with nothing reserved or charged',
+    description:
+      'Prices the cart exactly as POST /orders/pay does (the address, the delivery choices and ' +
+      'their quotes, the discounts promotions gives now, the tax) and stops before the stock ' +
+      'hold: nothing is reserved, stored or charged. Show these figures on the checkout page and ' +
+      'send `total` back as the expectedTotal of Pay (BUG-054: a discount the cart does not ' +
+      'show). Each ask counts on its own counter (30 per ten minutes), apart from the ' +
+      'attempts of Pay, so asking often never throttles Pay.',
+  })
+  @ApiHeader(CSRF)
+  @ApiBody({ type: CheckoutSummaryRequest })
+  @ApiOkResponse({ type: CheckoutSummaryView })
+  @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (the fields of checkout)' })
+  @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })
+  @ApiForbiddenResponse({ ...ERROR, description: 'access.denied or request.csrf' })
+  @ApiConflictResponse({
+    ...ERROR,
+    description:
+      'ordering.cart-not-ready, ordering.delivery-quote-changed, conflict.retry or ' +
+      'ordering.payment-in-progress (Retry-After)',
+  })
+  @ApiUnprocessableEntityResponse({ ...ERROR, description: 'The refusals of checkout' })
+  @ApiTooManyRequestsResponse({ ...ERROR, description: 'request.throttled (Retry-After)' })
+  @ApiUnsupportedMediaTypeResponse({ ...ERROR, description: 'Not application/json' })
+  @ApiServiceUnavailableResponse({
+    ...ERROR,
+    description: 'ordering.check-unavailable or access.unavailable',
+  })
+  async checkoutSummary(
+    @Call() context: CallContext,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Body() body: unknown,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    const invalid = closedBody(request, body, ['addressId', 'deliveryMethods', 'code']);
+    if (invalid !== null) throw this.refused(invalid, context);
+    const { addressId, deliveryMethods, code } = body as Record<string, unknown>;
+    const result = await this.summary.execute(context, { addressId, deliveryMethods, code });
+    this.log('ordering.checkout-summary-route', context, result.ok ? 'priced' : result.error.code);
+    if (!result.ok) {
+      if (
+        result.error.code === 'request.throttled' ||
+        result.error.code === 'ordering.payment-in-progress'
+      ) {
+        response.setHeader('Retry-After', String(result.error.retryAfterSeconds));
+      }
+      throw refusal(result.error, context, this.#logger);
+    }
+    const { lines, ...totals } = result.value;
+    return {
+      items: moneyBody(totals.items),
+      itemDiscount: moneyBody(totals.itemDiscount),
+      delivery: moneyBody(totals.delivery),
+      deliveryDiscount: moneyBody(totals.deliveryDiscount),
+      tax: moneyBody(totals.tax),
+      total: moneyBody(totals.total),
+      lines: lines.map((line) => ({
+        offerId: line.offerId,
+        variantId: line.variantId,
+        discount: moneyBody(line.discount),
+      })),
     };
   }
 

@@ -771,6 +771,56 @@ export function payByCard(
   );
 }
 
+/**
+ * What Pay would charge now (`POST orders/summary`, BUG-054): the server prices the cart as Pay
+ * does, discounts and delivery included, and reserves nothing. `total` goes back as Pay's
+ * expected total; the page shows these figures, never ones it worked out itself.
+ */
+export interface CheckoutSummary {
+  readonly items: Money;
+  /** Off the goods and off the delivery. */
+  readonly discount: Money;
+  readonly delivery: Money;
+  /** All the tax of the order. */
+  readonly tax: Money;
+  readonly total: Money;
+}
+
+function checkoutSummaryOf(json: Record<string, unknown>): CheckoutSummary | undefined {
+  const items = moneyOf(json.items);
+  const itemDiscount = moneyOf(json.itemDiscount);
+  const delivery = moneyOf(json.delivery);
+  const deliveryDiscount = moneyOf(json.deliveryDiscount);
+  const tax = moneyOf(json.tax);
+  const total = moneyOf(json.total);
+  if (!items || !itemDiscount || !delivery || !deliveryDiscount || !tax || !total) return undefined;
+  const currency = total.currency;
+  // One order, one currency: a summary in two is not one this page can show.
+  if ([items, itemDiscount, delivery, deliveryDiscount, tax].some((m) => m.currency !== currency))
+    return undefined;
+  return {
+    items,
+    discount: { amount: itemDiscount.amount + deliveryDiscount.amount, currency },
+    delivery,
+    tax,
+    total,
+  };
+}
+
+/** `POST orders/summary`: the order fields of Pay (no notes); nothing is reserved or charged. */
+export function readCheckoutSummary(order: OrderRequestBody): Promise<ApiResult<CheckoutSummary>> {
+  return call(
+    'POST',
+    'orders/summary',
+    {
+      addressId: order.addressId,
+      deliveryMethods: order.deliveryMethods,
+      ...(order.code === undefined ? {} : { code: order.code }),
+    },
+    checkoutSummaryOf,
+  );
+}
+
 /** What `orders/checkout` answered: the order and Stripe's hosted page to send the buyer to. */
 export interface HostedCheckoutStarted {
   readonly orderId: string;

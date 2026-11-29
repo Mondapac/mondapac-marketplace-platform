@@ -4,8 +4,15 @@ import type { CallContext, Clock, Id, Result } from '@mondapac/shared-kernel';
 import type { AuditWriter } from '../../../../platform/audit/audit-writer';
 import type { OutboxWriter } from '../../../../platform/events/outbox-writer';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
-import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
+import {
+  UseCase,
+  type AccessDeclaration,
+  type StepUpProofConsumer,
+  type UseCaseGate,
+} from '../../../../platform/authz';
 import { ADMIN_ACCOUNT_RESET_SECOND_FACTOR } from '../../contracts/permissions';
+import { ADMIN_RESET_SECOND_FACTOR_STEP_UP } from '../../contracts/step-up';
+import { spendAdminStepUp, type AdminStepUpFailure } from '../step-up/admin-step-up-spend';
 import { SecondFactorResetAudit } from '../../domain/audit';
 import type { SecondFactor } from '../../domain/second-factor';
 import type { EffectiveKeyResolver } from '../access/effective-keys';
@@ -37,9 +44,12 @@ export type ResetOtherAdminSecondFactorFailure =
   | { readonly code: 'second-factor.none' }
   | { readonly code: 'member.self' }
   | { readonly code: 'member.outranks-actor' }
-  | { readonly code: 'access.denied' };
+  | { readonly code: 'access.denied' }
+  | AdminStepUpFailure;
 
 export interface ResetOtherAdminSecondFactorDependencies {
+  /** Spends the admin's fresh two-step code in the change's unit (#491). */
+  readonly stepUpConsumer: StepUpProofConsumer;
   readonly unitOfWork: UnitOfWork;
   readonly accounts: AccountRepository;
   readonly roles: RoleRepository;
@@ -141,6 +151,12 @@ export class ResetOtherAdminSecondFactor extends UseCase<
           },
         });
         if (!verdict.ok) return err(verdict.error);
+        // The admin's fresh two-step code, spent right before the change (#491).
+        const spent = await spendAdminStepUp(
+          { consumer: this.deps.stepUpConsumer, actionKey: ADMIN_RESET_SECOND_FACTOR_STEP_UP },
+          context,
+        );
+        if (!spent.ok) return err(spent.error);
         const factor = loaded.factor!;
         const before = factor.state.state;
         factor.recordReset(now);

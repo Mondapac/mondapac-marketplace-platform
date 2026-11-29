@@ -38,10 +38,12 @@ import { loadMarketConfigs } from '../../../platform/market-config/market-config
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import type { CheckoutLine } from '../../cart';
 import { CARD_PAYMENT_IN_FLIGHT, PAYMENT_ATTEMPTS_PER_WINDOW } from '../domain/card-payment';
+import { SUMMARIES_PER_WINDOW } from './checkout-summary-flow';
 import { testOrderingPolicy } from '../../../../test/support/ordering-policy';
 import type { OrderingDependencies } from './checkout-flow';
 import { CancelPayment } from './use-cases/cancel-payment.use-case';
 import { ConfirmPayment } from './use-cases/confirm-payment.use-case';
+import { CheckoutSummaryOf } from './use-cases/checkout-summary.use-case';
 import { PayByCard } from './use-cases/pay-by-card.use-case';
 import { StartCheckout } from './use-cases/start-checkout.use-case';
 
@@ -88,6 +90,7 @@ describe.each([['AU'], ['ZZ']] as const)('card payment in market %s', (code) => 
   let gateway: FakeGateway;
   let inventory: FakeInventory;
   let attempts: FakeAttemptLimits;
+  let promotions: FakePromotions;
   let deps: OrderingDependencies;
   // 2 x 10.00 + 3 x 2.50 + 0.99 + A's 5.00 delivery (B delivers free).
   const TOTAL = 2000n + 750n + 99n + 500n;
@@ -98,6 +101,7 @@ describe.each([['AU'], ['ZZ']] as const)('card payment in market %s', (code) => 
     gateway = new FakeGateway();
     inventory = new FakeInventory();
     attempts = new FakeAttemptLimits();
+    promotions = new FakePromotions();
     const cart = new FakeCart();
     const shipping = new FakeShipping();
     const customers = new FakeCustomers();
@@ -140,7 +144,7 @@ describe.each([['AU'], ['ZZ']] as const)('card payment in market %s', (code) => 
       tax: new FakeTax(),
       taxCategories: new FakeTaxCategories(code === 'AU' ? 'taxable' : 'zz_standard'),
       products: new FakeOrderProducts(),
-      promotions: new FakePromotions(),
+      promotions,
       outbox: { append: () => Promise.resolve() },
       ids: new SequenceIdGenerator(clock),
       clock,
@@ -313,6 +317,100 @@ describe.each([['AU'], ['ZZ']] as const)('card payment in market %s', (code) => 
     expect(inventory.calls).toEqual([]);
     expect(gateway.cardPayments).toEqual([]);
     expect(orders.rows.size).toBe(0);
+  });
+
+  describe('checkout summary (BUG-054)', () => {
+    const summarise = (input: Record<string, unknown> = {}) =>
+      new CheckoutSummaryOf(gate, deps).execute(customer, { addressId: ADDRESS, ...input });
+    /** Seller A's 2 x 10.00 line: the seller funds 1.00 off. */
+    const sellerDiscountOnOffer1 = () => {
+      promotions.lineDiscount = (l) =>
+        l.productId === (OFFER_1 as string) ? { sellerShare: 100n, platformShare: 0n } : null;
+    };
+
+    it("answers Pay's own total and reserves, stores and charges nothing", async () => {
+      const summary = await summarise();
+
+      expect(summary.ok).toBe(true);
+      if (!summary.ok) return;
+      expect(summary.value).toMatchObject({
+        items: money(2000n + 750n + 99n, currency),
+        itemDiscount: money(0n, currency),
+        delivery: money(500n, currency),
+        deliveryDiscount: money(0n, currency),
+        total: money(TOTAL, currency),
+      });
+      expect(summary.value.tax.currency).toBe(currency);
+      expect(summary.value.lines).toHaveLength(3);
+      expect(inventory.calls).toEqual([]);
+      expect(orders.rows.size).toBe(0);
+      expect(gateway.tokenReads).toEqual([]);
+      expect(gateway.cardPayments).toEqual([]);
+      expect(promotions.redeems).toEqual([]);
+    });
+
+    it('shows a discount the cart does not know, and Pay takes the total it shows', async () => {
+      sellerDiscountOnOffer1();
+
+      const summary = await summarise();
+
+      expect(summary.ok).toBe(true);
+      if (!summary.ok) return;
+      expect(summary.value.itemDiscount).toEqual(money(100n, currency));
+      expect(summary.value.total).toEqual(money(TOTAL - 100n, currency));
+      expect(summary.value.lines).toContainEqual({
+        offerId: OFFER_1,
+        variantId: VARIANT,
+        discount: money(100n, currency),
+      });
+      // The cart's total without the discount is refused with the new total, as before ...
+      expect(await pay({ expectedTotal: { amount: TOTAL.toString(), currency } })).toEqual(
+        err({ code: 'ordering.price-changed', total: money(TOTAL - 100n, currency) }),
+      );
+      // ... and the summary's total is the one Pay charges: the buyer is no longer stuck.
+      const paid = await pay({
+        expectedTotal: { amount: summary.value.total.amount.toString(), currency },
+      });
+      expect(paid.ok).toBe(true);
+      if (!paid.ok) return;
+      expect(paid.value.total).toEqual(money(TOTAL - 100n, currency));
+    });
+
+    it("gives checkout's own refusal before the prices", async () => {
+      const summary = await summarise({ addressId: id<'CustomerAddress'>(0xae) });
+
+      expect(summary).toEqual(err({ code: 'ordering.address-not-found' }));
+      expect(inventory.calls).toEqual([]);
+    });
+
+    it("counts its asks apart from Pay's, so asking often never throttles Pay or its code", async () => {
+      promotions.codes.add('SPRING10');
+      promotions.lineDiscount = () => ({ sellerShare: 50n, platformShare: 0n });
+      for (let ask = 0; ask < SUMMARIES_PER_WINDOW; ask += 1) {
+        expect((await summarise({ code: 'SPRING10' })).ok).toBe(true);
+      }
+
+      const over = await summarise({ code: 'SPRING10' });
+
+      expect(over).toEqual(err({ code: 'request.throttled', retryAfterSeconds: 120 }));
+      expect([...attempts.counts.keys()].some((key) => key.startsWith('discount-code:'))).toBe(
+        false,
+      );
+      expect((await pay({ code: 'SPRING10' })).ok).toBe(true);
+    });
+
+    it('refuses the ask when its counter cannot be read (fail closed)', async () => {
+      attempts.breaks = true;
+
+      expect(await summarise()).toEqual(err({ code: 'access.unavailable' }));
+    });
+
+    it('refuses a code that gives nothing, as Pay does', async () => {
+      const summary = await summarise({ code: 'NOTHING10' });
+
+      expect(summary).toEqual(err({ code: 'ordering.discount-code-not-applied' }));
+      expect(inventory.calls).toEqual([]);
+    });
   });
 
   it.each([

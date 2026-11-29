@@ -9848,6 +9848,17 @@
         "request": {
           "decide-high": "decide a high-risk system request"
         }
+      },
+      "identity": {
+        "admin-team": {
+          "invite": "invite an admin",
+          "change-role": "change an admin's role",
+          "enable": "enable an admin again",
+          "reset-second-factor": "reset an admin's two-step verification"
+        },
+        "platform-roles": {
+          "change": "create, edit or delete a role"
+        }
       }
     },
     "label": {
@@ -15175,10 +15186,22 @@
       }
     },
     "task": {
-      "chat": { "label": "Chat", "about": "Conversations, such as the buyer assistant." },
-      "extract": { "label": "Extract", "about": "Reading text or files into fields." },
-      "write": { "label": "Write", "about": "Drafting text, such as product descriptions." },
-      "vision": { "label": "Vision", "about": "Reading images." }
+      "chat": {
+        "label": "Chat",
+        "about": "Conversations, such as the buyer assistant."
+      },
+      "extract": {
+        "label": "Extract",
+        "about": "Reading text or files into fields."
+      },
+      "write": {
+        "label": "Write",
+        "about": "Drafting text, such as product descriptions."
+      },
+      "vision": {
+        "label": "Vision",
+        "about": "Reading images."
+      }
     },
     "list": {
       "label": "Models for {task}, in the order to try",
