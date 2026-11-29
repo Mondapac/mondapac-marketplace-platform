@@ -202,4 +202,19 @@ describe('order page', () => {
     const adds = calls.filter((c) => c.method === 'POST' && c.path === 'cart/items');
     expect(adds[0]?.body).toEqual(expect.objectContaining({ offerId: OFFER, variantId: VARIANT }));
   });
+
+  it('Buy again sends a line of 2 once, with quantity 2, not once per unit', async () => {
+    renderLive([], <OrderDetails reference={ORDER} order={real()} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Buy again' }));
+    await waitFor(() =>
+      expect(calls.filter((c) => c.method === 'POST' && c.path === 'cart/items')).not.toEqual([]),
+    );
+    // Let any further queued sends run before counting.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    const adds = calls.filter((c) => c.method === 'POST' && c.path === 'cart/items');
+    expect(adds).toHaveLength(1);
+    expect(adds[0]?.body).toEqual(
+      expect.objectContaining({ offerId: OFFER, variantId: VARIANT, quantity: 2 }),
+    );
+  });
 });
