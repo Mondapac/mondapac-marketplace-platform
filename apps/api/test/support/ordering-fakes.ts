@@ -52,6 +52,7 @@ import type { PaymentAttemptLimits } from '../../src/modules/ordering/applicatio
 import type {
   CardPaymentFailure,
   CheckoutGateway,
+  CheckoutSessionState,
   ConfirmationTokenFacts,
   GatewayFailure,
   PayByCardRequest,
@@ -1336,6 +1337,26 @@ export class FakeGateway implements CheckoutGateway {
     this.intentReads.push(paymentIntentId);
     if (this.intentReadFails !== null) return Promise.resolve(err(this.intentReadFails));
     return Promise.resolve(ok(this.intentStates.get(paymentIntentId) ?? ('unpaid' as const)));
+  }
+  /**
+   * Where each Checkout session stands when read (BUG-056): `expired`, for the order it was made
+   * for and with no PaymentIntent, unless a test says otherwise.
+   */
+  sessionStates = new Map<string, Partial<CheckoutSessionState>>();
+  sessionReadFails: GatewayFailure | null = null;
+  sessionReads: string[] = [];
+  checkoutSessionState(sessionId: string) {
+    this.sessionReads.push(sessionId);
+    if (this.sessionReadFails !== null) return Promise.resolve(err(this.sessionReadFails));
+    const made = this.sessions[Number(sessionId.replace('cs_test_', '')) - 1];
+    const state: CheckoutSessionState = {
+      status: 'expired',
+      livemode: false,
+      orderId: made?.orderId ?? null,
+      intent: null,
+      ...this.sessionStates.get(sessionId),
+    };
+    return Promise.resolve(ok(state));
   }
   voidAuthorisation(paymentIntentId: string, key: string) {
     if (this.voidFails !== null) return Promise.resolve(err(this.voidFails));
