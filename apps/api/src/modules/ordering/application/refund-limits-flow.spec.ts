@@ -177,6 +177,38 @@ describe.each([['AU'], ['ZZ']] as const)('refund-limit changes in market %s', (c
     expect(stepUp.spent).toEqual([]);
   });
 
+  it('refuses an acting-as session before any code is spent, for a set and a removal', async () => {
+    expect((await set({ sellerId: SELLER })).ok).toBe(true);
+    const actingAs = {
+      ...adminCtx(),
+      actor: { ...adminCtx().actor, actingAs: { adminAccountId: ADMIN } },
+    } as unknown as CallContext;
+    expect(await set({}, actingAs)).toEqual(err({ code: 'access.denied' }));
+    expect(
+      await new AdminRemoveRefundLimit(gate, deps).execute(actingAs, {
+        sellerId: SELLER,
+        expectedVersion: 1,
+      }),
+    ).toEqual(err({ code: 'access.denied' }));
+    expect(stepUp.spent).toEqual([ACTION]);
+    expect(store.rows.has(SELLER)).toBe(true);
+  });
+
+  it('passes an admin without an enrolled second factor on to enrol, writing nothing', async () => {
+    deps = {
+      ...deps,
+      stepUp: {
+        consume: (_context, actionKey) =>
+          Promise.resolve(err({ code: 'second-factor.enrolment-required', actionKey } as const)),
+      },
+    };
+    expect(await set({})).toEqual(
+      err({ code: 'second-factor.enrolment-required', actionKey: ACTION }),
+    );
+    expect(store.rows.size).toBe(0);
+    expect(audit.rows).toEqual([]);
+  });
+
   it('answers a step-up the identity side could not check as unavailable, writing nothing', async () => {
     deps = {
       ...deps,

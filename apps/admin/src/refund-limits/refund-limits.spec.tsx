@@ -305,6 +305,21 @@ describe('two-step code (BUG-006)', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
+  it('keeps the seller own limit when the admin cancels the code for a removal', async () => {
+    card(limits({ own: limit({ version: 4 }), marketDefault: limit(), inForce: 'own' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Remove own limit' }));
+    call.mockResolvedValueOnce(codeRequired());
+    fireEvent.click(screen.getAllByRole('button', { name: 'Remove own limit' }).at(-1)!);
+    const dialog = await screen.findByRole('dialog', { name: 'Confirm it is you' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Confirm it is you' })).toBeNull(),
+    );
+    expect(call).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText("The seller's own limit is removed.")).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('asks for a code before a seller own limit is removed', async () => {
     card(limits({ own: limit({ version: 4 }), marketDefault: limit(), inForce: 'own' }));
     fireEvent.click(screen.getByRole('button', { name: 'Remove own limit' }));
