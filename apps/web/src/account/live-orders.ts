@@ -147,13 +147,14 @@ export function accountOrderOf(
     const found = pickupCodeOf(entry);
     if (found !== null) codes.set(found.sellerId, found.pickup);
   }
-  // The carrier's tracking pages of the shipped parts (`trackingLinks[]`), by seller order id. A
-  // malformed or non-https link is left out: the part still shows, without a Track link.
+  // The carrier's tracking pages of the shipped parts (`trackingLinks[]`), by seller id: an own
+  // order has one part per seller, and the API's own-order parts carry no seller order id (BUG-055).
+  // A malformed or non-https link is left out: the part still shows, without a Track link.
   const tracking = new Map<string, string>();
   for (const entry of Array.isArray(body.trackingLinks) ? body.trackingLinks : []) {
-    if (!isRecord(entry) || typeof entry.sellerOrderId !== 'string') continue;
+    if (!isRecord(entry) || typeof entry.sellerId !== 'string') continue;
     const url = trackingUrlOf(entry.url);
-    if (url !== null) tracking.set(entry.sellerOrderId.toLowerCase(), url);
+    if (url !== null) tracking.set(entry.sellerId.toLowerCase(), url);
   }
   const parts: OrderPart[] = [];
   for (const seller of body.sellerOrders) {
@@ -188,10 +189,7 @@ export function accountOrderOf(
       deliveryMethod === 'pickup' && status === 'confirmed'
         ? codes.get(sellerId.toLowerCase())
         : undefined;
-    const trackingUrl =
-      typeof seller.sellerOrderId === 'string'
-        ? tracking.get(seller.sellerOrderId.toLowerCase())
-        : undefined;
+    const trackingUrl = tracking.get(sellerId.toLowerCase());
     parts.push({
       sellerId,
       sellerName: text(seller.storeName) ?? labels.unnamedSeller,
