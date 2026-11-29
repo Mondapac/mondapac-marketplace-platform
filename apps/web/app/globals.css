@@ -11440,3 +11440,126 @@ button.login {
 .inv-invalid {
   margin-block-end: 12px;
 }
+
+/* Checkout order summary grouped by seller (multi-seller summary, part B). */
+.sgs {
+  display: grid;
+  gap: 12px;
+}
+.sgband {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 10px 12px;
+  background: var(--sf-mist);
+  border-radius: var(--sf-radius-tile);
+  color: var(--sf-ink);
+}
+.sgband span {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.sgband small {
+  color: var(--sf-slate);
+}
+.sgrp {
+  display: grid;
+  gap: 8px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--sf-line);
+}
+.sgh {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.sgh .lg {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  overflow: hidden;
+  flex: none;
+}
+.sgh div {
+  min-width: 0;
+}
+.sgh strong {
+  display: block;
+  font-size: calc(14px * var(--fs));
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+.sgh small {
+  color: var(--sf-slate);
+}
+.sgl {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sgl li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 12px;
+  align-items: center;
+}
+.sgl li.ph {
+  grid-template-columns: 48px minmax(0, 1fr) auto;
+}
+.sgl .cim {
+  width: 48px;
+  height: 48px;
+  grid-row: auto;
+}
+.sgl div {
+  min-width: 0;
+}
+.sgl b {
+  display: block;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.sgl li.ph b {
+  font-weight: 700;
+}
+.sgl small {
+  color: var(--sf-slate);
+}
+.sgl .num {
+  font-weight: 700;
+}
+.sgl .nw {
+  white-space: nowrap;
+}
+.sgf {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  font-size: calc(13px * var(--fs));
+}
+.sgf > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: center;
+}
+.sgf dt {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  color: var(--sf-slate);
+}
+.sgf .warn dt {
+  color: var(--sf-warn-ink, var(--sf-ink));
+  font-weight: 700;
+}
+.sgf .sub {
+  color: var(--sf-ink);
+  font-weight: 800;
+}
+.sgf .sub dt {
+  color: var(--sf-ink);
+}
