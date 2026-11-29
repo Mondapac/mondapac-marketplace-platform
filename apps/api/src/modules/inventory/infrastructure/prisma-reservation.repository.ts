@@ -147,6 +147,41 @@ export class PrismaReservationRepository implements ReservationRepository {
     return heldQuantitiesOf(this.prisma, market, ids, now);
   }
 
+  async countAbandonedByHolder(
+    market: MarketContext,
+    holderAccountId: Id<'Account'>,
+    keys: readonly SellUnitRef[],
+    since: Temporal.Instant,
+  ): Promise<ReadonlyMap<string, number>> {
+    if (keys.length === 0) return new Map();
+    const wanted = new Set(keys.map((key) => `${key.offerId}/${key.variantId}`));
+    const rows = await this.prisma.tx(market).inventoryReservation.findMany({
+      where: {
+        marketId: market.marketId,
+        holderAccountId,
+        status: { in: ['released', 'expired'] },
+        statusChangedAt: { gte: toDate(since) },
+        // `NOT cause = 'superseded'` would drop the NULL cause of an expired reservation.
+        OR: [{ releaseCause: null }, { releaseCause: { not: 'superseded' } }],
+        lines: {
+          some: {
+            offerId: { in: [...new Set(keys.map((key) => key.offerId))] },
+            variantId: { in: [...new Set(keys.map((key) => key.variantId))] },
+          },
+        },
+      },
+      select: { lines: { select: { offerId: true, variantId: true } } },
+    });
+    const counts = new Map<string, number>();
+    for (const row of rows) {
+      const own = new Set(row.lines.map((line) => `${line.offerId}/${line.variantId}`));
+      for (const key of own) {
+        if (wanted.has(key)) counts.set(key, (counts.get(key) ?? 0) + 1);
+      }
+    }
+    return counts;
+  }
+
   async purchaseLimits(
     market: MarketContext,
     offerIds: readonly Id<'Offer'>[],

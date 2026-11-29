@@ -725,6 +725,118 @@ describe.each(['AU', 'ZZ'] as const)('inventory reservations in market %s', (cod
     });
   });
 
+  describe('the anti-hoarding alerts (design 5.4)', () => {
+    const alertsOf = (warn: jest.SpyInstance, msg: string): Record<string, unknown>[] =>
+      (warn.mock.calls as unknown[][])
+        .map(([entry]) => entry as Record<string, unknown>)
+        .filter((entry) => entry.msg === msg);
+
+    it('warns large-share at 50% of the sellable and at least 5 units, ids only, and still holds', async () => {
+      const t = setUp();
+      const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+      // The cap keeps one hold under ceil(onlyLeft / 2) while low, so 5 of 10 is the most a Market
+      // with a cap of 5 or more lets through; a Market with a smaller cap never reaches 5 units.
+      const reachable = cap >= 5 && threshold >= 10;
+      const { units } = world(t, [
+        [10, 0],
+        [10, 0],
+        [high, high],
+      ]);
+      const [half, under, plenty] = units as [
+        (typeof units)[number],
+        (typeof units)[number],
+        (typeof units)[number],
+      ];
+
+      expect((await t.reserve.execute(customer(t), request(t, [half], 5))).ok).toBe(reachable);
+      expect((await t.reserve.execute(customer(t), request(t, [under], 4))).ok).toBe(true);
+      expect((await t.reserve.execute(customer(t), request(t, [plenty], cap))).ok).toBe(true);
+
+      const alerts = alertsOf(warn, 'inventory.reserve.large-share');
+      expect(alerts).toHaveLength(reachable ? 1 : 0);
+      if (!reachable) return;
+      const entry = alerts[0]!;
+      expect(entry).toMatchObject({
+        offerId: half.offerId,
+        quantity: 5,
+        sellableBefore: 10,
+        marketId: market.marketId,
+      });
+      expect(Object.keys(entry)).not.toContain('email');
+    });
+
+    /** The holder reserves the sell unit and then lets go of it, `times` times. */
+    async function abandon(
+      t: T,
+      holder: CallContext,
+      lines: readonly { offerId: Id<'Offer'>; variantId: Id<'Variant'> }[],
+      times: number,
+    ) {
+      for (let call = 0; call < times; call += 1) {
+        const placed = await t.reserve.execute(holder, request(t, lines));
+        if (!placed.ok) throw new Error('reserve');
+        await t.releaseOwn.execute(holder, { reservationId: placed.value.reservationId });
+      }
+    }
+
+    it('warns repeat-release on the hold that follows 3 released or expired ones in 24 hours', async () => {
+      const t = setUp();
+      const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+      const { units } = world(t, [[high, high]]);
+      const holder = customer(t);
+
+      await abandon(t, holder, units, 3);
+      expect(alertsOf(warn, 'inventory.reserve.repeat-release')).toHaveLength(0);
+      expect((await t.reserve.execute(holder, request(t, units))).ok).toBe(true);
+
+      const alerts = alertsOf(warn, 'inventory.reserve.repeat-release');
+      expect(alerts).toHaveLength(1);
+      expect(alerts[0]).toMatchObject({ offerId: units[0]!.offerId, abandonedIn24h: 3 });
+    });
+
+    it('does not count holds released as superseded (a changed cart)', async () => {
+      const t = setUp();
+      const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+      const { units } = world(t, [[high, high]]);
+      const holder = customer(t);
+
+      for (let call = 0; call < 5; call += 1) {
+        expect((await t.reserve.execute(holder, request(t, units))).ok).toBe(true);
+      }
+
+      expect(alertsOf(warn, 'inventory.reserve.repeat-release')).toHaveLength(0);
+    });
+
+    it('does not count holds older than 24 hours, other accounts or other items', async () => {
+      const t = setUp();
+      const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+      const { units } = world(t, [
+        [high, high],
+        [high, high],
+      ]);
+      const holder = customer(t);
+
+      await abandon(t, holder, [units[0]!], 3);
+      t.clock.advance(Temporal.Duration.from({ hours: 25 }));
+      await t.reserve.execute(holder, request(t, [units[0]!]));
+      await t.reserve.execute(holder, request(t, [units[1]!]));
+      await t.reserve.execute(customer(t), request(t, [units[0]!]));
+
+      expect(alertsOf(warn, 'inventory.reserve.repeat-release')).toHaveLength(0);
+    });
+
+    it('never refuses a reservation because an alert read failed', async () => {
+      const t = setUp();
+      jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+      jest
+        .spyOn(t.reservations, 'countAbandonedByHolder')
+        .mockRejectedValue(new Error('read failed'));
+      const { units } = world(t, [[high, high]]);
+
+      expect((await t.reserve.execute(customer(t), request(t, units))).ok).toBe(true);
+    });
+  });
+
   describe('the cap oracle fix (M1, design 5.1)', () => {
     it('limits an in-stock line with a large Offer limit to threshold + 1, so no refusal depends on the count', async () => {
       const t = setUp();

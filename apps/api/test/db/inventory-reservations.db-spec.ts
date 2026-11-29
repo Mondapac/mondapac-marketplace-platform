@@ -603,6 +603,41 @@ describe.each(TEST_MARKETS)('inventory reservations in market %s (database)', (c
     });
   });
 
+  describe('abandoned holds of a holder (anti-hoarding alert (b), design 5.4)', () => {
+    it('counts RELEASED and EXPIRED holds of the sell unit in the window, not superseded, other holders or old ones', async () => {
+      const s = await seller([[high, high]]);
+      const other = await seller([[high, high]]);
+      const who = customer();
+      const holder =
+        who.actor.kind === 'authenticated' ? who.actor.accountId : ('' as Id<'Account'>);
+      const repository = new PrismaReservationRepository(db.service);
+      const count = async (units: readonly Unit[], since: Temporal.Instant) => {
+        const done = await db.unitOfWork.run(market, async () =>
+          ok(await repository.countAbandonedByHolder(market, holder, units, since)),
+        );
+        if (!done.ok) throw new Error('count');
+        return done.value.get(`${units[0]!.offerId}/${units[0]!.variantId}`) ?? 0;
+      };
+      const longAgo = Temporal.Instant.from('2020-01-01T00:00:00Z');
+
+      // Two customer releases, one supersede (the third reserve replaces the second's successor).
+      for (let call = 0; call < 2; call += 1) {
+        const placed = await reserve.execute(who, cart(s.units));
+        if (!placed.ok) throw new Error('reserve');
+        await releaseOwn.execute(who, { reservationId: placed.value.reservationId });
+      }
+      await reserve.execute(who, cart(s.units));
+      await reserve.execute(who, cart(s.units)); // supersedes the one above
+      // One expired hold: the job marks the live one expired once its time has passed.
+      clock.advance(Temporal.Duration.from({ minutes }));
+      await expire.execute(testCallContext(market, 'system'), {});
+
+      expect(await count(s.units, longAgo)).toBe(3); // 2 customer + 1 expired, supersede left out
+      expect(await count(other.units, longAgo)).toBe(0);
+      expect(await count(s.units, clock.now().add({ hours: 1 }))).toBe(0);
+    });
+  });
+
   describe('releasing', () => {
     it('lets the holder release their own hold, the system release with a cause, and repeats change nothing', async () => {
       const s = await seller([[high, high]]);
