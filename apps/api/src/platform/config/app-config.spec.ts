@@ -1028,6 +1028,23 @@ describe('loadAppConfig', () => {
     },
   );
 
+  it('tells the operator how to start without MIGRATION_DATABASE_URL (BUG-002)', () => {
+    expect.assertions(2);
+    try {
+      loadAppConfig({
+        NODE_ENV: 'development',
+        HOSTED_MARKETS: 'AU',
+        MIGRATION_DATABASE_URL: 'postgresql://mondapac_migrator:secret@localhost:5432/mondapac',
+      });
+    } catch (error) {
+      const issue = (error as InvalidConfigError).issues.find((line) =>
+        line.startsWith('MIGRATION_DATABASE_URL'),
+      );
+      expect(issue).toContain('without node --env-file');
+      expect(issue).toContain('reads the local .env itself');
+    }
+  });
+
   describe('object store settings', () => {
     const s3 = {
       OBJECT_STORE_DRIVER: 's3',

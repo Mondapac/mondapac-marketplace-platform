@@ -932,7 +932,9 @@ export function loadAppConfig(env: Record<string, string | undefined>): AppConfi
   if (MIGRATION_DATABASE_URL in env) {
     issues.push(
       `${MIGRATION_DATABASE_URL}: must not be set for the application; it is for ` +
-        'pnpm db:*, pnpm test:db and pnpm verify only',
+        'pnpm db:*, pnpm test:db and pnpm verify only. The application reads the local .env ' +
+        'itself and leaves this variable out, so start it without node --env-file and unset ' +
+        'the variable in the shell (README, Operator commands)',
     );
   }
   // The worker writes the audit chain's anchors as info lines (LogAnchorSink, PA 8): a level
