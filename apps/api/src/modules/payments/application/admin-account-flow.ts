@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { err, ok, parseId } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel';
 import type { AccessDenied } from '../../../platform/authz';
@@ -66,7 +67,13 @@ function rowOf(
   };
 }
 
-/** The seller's store name; a name that cannot be read degrades to null (the panel shows the id). */
+const logger = new Logger('AdminConnectedAccount');
+
+/**
+ * The seller's store name; a name that cannot be read degrades to null (the panel shows the id).
+ * Call it OUTSIDE a unit of work: the sellers facade opens its own unit, and a unit inside a unit
+ * is refused (NestedUnitOfWorkError), which would turn every name into null.
+ */
 async function storeNameOf(
   deps: AdminAccountViewDependencies,
   context: CallContext,
@@ -74,8 +81,17 @@ async function storeNameOf(
 ): Promise<string | null> {
   try {
     const names = await deps.sellerNames.storeNames(context, [sellerId]);
-    return names === 'unavailable' ? null : (names.get(sellerId) ?? null);
-  } catch {
+    if (names === 'unavailable') {
+      logger.warn({ msg: 'payments.admin-account.store-name-unavailable', sellerId });
+      return null;
+    }
+    return names.get(sellerId) ?? null;
+  } catch (error) {
+    logger.warn({
+      msg: 'payments.admin-account.store-name-failed',
+      sellerId,
+      error: error instanceof Error ? error.name : 'unknown',
+    });
     return null;
   }
 }
@@ -91,16 +107,19 @@ export async function viewConnectedAccount(
     return err({ code: 'validation.failed', fields: [{ path: 'sellerId', code: 'format' }] });
   }
   const sellerId = parsed.value;
-  return deps.unitOfWork.run<ConnectedAccountDetail, AdminAccountFailure>(
+  const found = await deps.unitOfWork.run<ConnectedAccountDetail, AdminAccountFailure>(
     context.market,
     async () => {
       const record = await deps.accounts.find(context.market, sellerId);
       if (record === null) return err({ code: 'payments.connected-account.not-found' });
       return ok({
-        ...rowOf(record, deps.clock.now(), await storeNameOf(deps, context, sellerId)),
+        ...rowOf(record, deps.clock.now()),
         changes: await changesView(deps, context, sellerId),
       });
     },
     { readOnly: true },
   );
+  if (!found.ok) return found;
+  // After the unit has closed: the sellers facade opens a unit of its own.
+  return ok({ ...found.value, sellerName: await storeNameOf(deps, context, sellerId) });
 }

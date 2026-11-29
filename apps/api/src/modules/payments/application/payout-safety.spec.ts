@@ -669,6 +669,39 @@ describe.each(['AU', 'ZZ'] as const)('payout account safety in market %s', (code
       );
     });
 
+    it('reads the store name outside the unit of work, as the sellers facade opens a unit of its own', async () => {
+      await onboarded();
+      let open = false;
+      const base = deps.unitOfWork;
+      const strict = {
+        ...base,
+        run: async (...args: Parameters<typeof base.run>) => {
+          if (open) throw new Error('nested unit of work');
+          open = true;
+          try {
+            return await base.run(...args);
+          } finally {
+            open = false;
+          }
+        },
+      } as typeof base;
+      // Like the real sellers facade: reading names runs a unit of its own.
+      const facadeLike = {
+        storeNames: async () => {
+          await strict.run(market, () => Promise.resolve(ok(null)), { readOnly: true });
+          return new Map([[SELLER, 'Inala Spice House']]);
+        },
+        storesMatching: () => Promise.resolve({ sellerIds: [], capped: false }),
+      };
+      const one = new AdminViewConnectedAccount(gate, {
+        ...deps,
+        unitOfWork: strict,
+        sellerNames: facadeLike,
+      });
+      const named = await one.execute(admin, { sellerId: SELLER });
+      expect(named.ok && named.value.sellerName).toBe('Inala Spice House');
+    });
+
     it('names the seller on the one-account view and degrades to null when the name cannot be read', async () => {
       await onboarded();
       const one = new AdminViewConnectedAccount(gate, { ...deps, sellerNames: names });
