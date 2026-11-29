@@ -115,6 +115,25 @@ export function cardPaymentMayHoldMoney(
   );
 }
 
+/**
+ * The PaymentIntents of the customer's pending orders that no payment event has settled on the
+ * order yet (not authorised, not voided), inside the order's payment window: Stripe alone knows
+ * whether one holds the money (BUG-046).
+ */
+export function unconfirmedCardIntents(
+  pending: readonly OrderState[],
+  now: Temporal.Instant,
+): readonly string[] {
+  return pending.flatMap((order) =>
+    order.status === 'pending-payment' &&
+    order.paymentState === 'none' &&
+    order.stripePaymentIntentId !== null &&
+    Temporal.Instant.compare(order.paymentExpiresAt, now) > 0
+      ? [order.stripePaymentIntentId]
+      : [],
+  );
+}
+
 /** Whole seconds until an in-flight order leaves the window (at least 1). */
 export function secondsUntilSettled(order: OrderState, now: Temporal.Instant): number {
   const until = order.createdAt.add(CARD_PAYMENT_IN_FLIGHT);

@@ -44,7 +44,11 @@ import {
   type ShipTo,
 } from '../domain/order';
 import { orderCancelledEvent } from '../domain/events';
-import { cardPaymentInFlight, secondsUntilSettled } from '../domain/card-payment';
+import {
+  cardPaymentInFlight,
+  secondsUntilSettled,
+  unconfirmedCardIntents,
+} from '../domain/card-payment';
 import { NO_DISCOUNT } from '../domain/discounts';
 import {
   hasDiscounts,
@@ -437,6 +441,17 @@ export async function placeOrder<T>(
         running.paymentState === 'authorised'
           ? AUTHORISED_RETRY_SECONDS
           : secondsUntilSettled(running, deps.clock.now()),
+    });
+  }
+  // A card payment linked to its order may hold the money before Stripe's signed event reaches
+  // the order (BUG-046: the second tab was charged a declined card, then throttled, each answer
+  // saying "nothing was charged", while the first tab's card was held). Stripe is asked; one that
+  // holds, is taking or took the money stops this attempt before anything is reserved or charged.
+  // One Stripe cannot tell about stops it too (fail closed: it may hold money).
+  if (await linkedPaymentMayHoldMoney(deps, inFlight.value)) {
+    return err({
+      code: 'ordering.payment-in-progress',
+      retryAfterSeconds: AUTHORISED_RETRY_SECONDS,
     });
   }
   // Whether a code applies is an answer about the code, so trying codes is counted per account
@@ -967,6 +982,24 @@ async function saveCancelled(
     orderCancelledEvent({ id: cancelled.id, version: cancelled.version + 1 }, deps.clock.now()),
   ]);
   return true;
+}
+
+/**
+ * Whether a pending order of the customer has a PaymentIntent, not yet authorised on the order,
+ * that Stripe says holds, is taking or took the money, or whose state Stripe cannot tell now
+ * (BUG-046). Only orders inside their payment window are asked; one whose PaymentIntent never
+ * reached the money (a bank step left, a 3D Secure check failed) is not one: the new checkout
+ * supersedes it as before.
+ */
+async function linkedPaymentMayHoldMoney(
+  deps: OrderingDependencies,
+  pending: readonly OrderState[],
+): Promise<boolean> {
+  for (const intentId of unconfirmedCardIntents(pending, deps.clock.now())) {
+    const state = await deps.gateway.paymentIntentState(intentId);
+    if (!state.ok || state.value === 'money-moving') return true;
+  }
+  return false;
 }
 
 /** Cancels the stored order after a failure that follows its insert. */
