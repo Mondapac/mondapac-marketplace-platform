@@ -18,6 +18,7 @@ import { HmacRateCounterKeys } from '../../src/modules/sellers/infrastructure/hm
 import { MarketConfigMinimumOrderPolicy } from '../../src/modules/sellers/infrastructure/market-config-minimum-order-policy';
 import { PrismaSellerFileRepository } from '../../src/modules/sellers/infrastructure/prisma-seller-file.repository';
 import { PrismaStoreProfileRepository } from '../../src/modules/sellers/infrastructure/prisma-store-profile.repository';
+import { PrismaAdminStoreNamesReader } from '../../src/modules/sellers/infrastructure/prisma-admin-store-names.reader';
 import { AuditActionCatalogue } from '../../src/platform/audit/audit-action-catalogue';
 import {
   AuditReadRefusedError,
@@ -295,6 +296,27 @@ describe.each(TEST_MARKETS)('the seller minimum order in market %s', (code) => {
     );
 
     expect([...found]).toEqual([[approved, 'Shop']]);
+  });
+
+  it("reads the approved name and the file's store name for an admin, this Market only", async () => {
+    const reader = new PrismaAdminStoreNamesReader(db.service);
+    const approved = await newSeller(market, true);
+    const pending = await newSeller();
+    const blank = await newSeller();
+    const foreign = await newSeller(other, true);
+    await owner.query(
+      "UPDATE sellers.seller_files SET store_name = 'Draft Name', store_name_key = 'draft name' WHERE market_id = $1 AND seller_id = ANY($2)",
+      [market.marketId, [approved, pending]],
+    );
+
+    const found = await inUnit(() =>
+      reader.storeNames(market, [approved, pending, blank, foreign, randomUUID() as Id<'Seller'>]),
+    );
+
+    expect(found.get(approved)).toEqual({ approved: 'Shop', file: 'Draft Name' });
+    expect(found.get(pending)).toEqual({ approved: null, file: 'Draft Name' });
+    expect(found.get(blank)).toEqual({ approved: null, file: null });
+    expect(found.size).toBe(3);
   });
 
   it('searches approved store names by contained text, taking % and _ literally', async () => {

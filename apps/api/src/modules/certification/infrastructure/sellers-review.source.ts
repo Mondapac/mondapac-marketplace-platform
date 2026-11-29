@@ -1,10 +1,10 @@
 import type { CallContext, Id } from '@mondapac/shared-kernel';
-import type { SellersFacade } from '../../sellers';
+import { readAdminStoreNames, type SellersFacade } from '../../sellers';
 import type { BusinessDetailsAnswer, ReviewSellerSource } from '../application/ports/review.ports';
 
 /**
  * {@link ReviewSellerSource} on the `sellers` facade (certification design 8.5): the store names
- * of `sellerSummaries` for the queue and `reviewerBusinessDetails` for the review page, each
+ * of `readAdminStoreNames` for the queue and `reviewerBusinessDetails` for the review page, each
  * called with the caller's context unchanged. A refusal or a fault never throws: the queue shows
  * a row without a name, and the review page says why the business details are absent. The
  * business details are personal data and are returned, never logged.
@@ -20,10 +20,11 @@ export class SellersReviewSource implements ReviewSellerSource {
     const requested = [...new Set(sellerIds)].slice(0, 100);
     if (requested.length === 0) return names;
     try {
-      const answer = await this.sellers.sellerSummaries(context, requested);
-      if (!answer.ok) return names;
-      for (const summary of answer.value) {
-        if (typeof summary.storeName === 'string') names.set(summary.sellerId, summary.storeName);
+      // An admin also sees the file's store name of a seller not approved yet (BUG-043).
+      const answer = await readAdminStoreNames(this.sellers, context, requested);
+      if (answer === 'unavailable') return names;
+      for (const [sellerId, storeName] of answer) {
+        if (typeof storeName === 'string') names.set(sellerId, storeName);
       }
     } catch {
       return new Map();

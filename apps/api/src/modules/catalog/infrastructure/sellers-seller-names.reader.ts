@@ -1,10 +1,12 @@
 import type { CallContext, Id } from '@mondapac/shared-kernel';
-import type { SellersFacade } from '../../sellers';
+import { readAdminStoreNames, type SellersFacade } from '../../sellers';
 import type { SellerNamesReader } from '../application/ports/seller-names.reader';
 
 /**
- * {@link SellerNamesReader} on `sellers.sellerSummaries` (catalog design 9.6). A refusal or a
- * thrown error is an empty map: the review queue is still usable without store names.
+ * {@link SellerNamesReader} on the sellers facade (catalog design 9.6): the public store name and,
+ * for an admin, the file's store name of a seller that is not approved yet (BUG-043;
+ * `readAdminStoreNames`). A refusal or a thrown error is an empty map: the review queue is still
+ * usable without store names.
  */
 export class SellersSellerNamesReader implements SellerNamesReader {
   constructor(private readonly sellers: SellersFacade) {}
@@ -17,10 +19,10 @@ export class SellersSellerNamesReader implements SellerNamesReader {
     const requested = [...new Set(sellerIds)].slice(0, 100);
     if (requested.length === 0) return names;
     try {
-      const answer = await this.sellers.sellerSummaries(context, requested);
-      if (!answer.ok) return names;
-      for (const summary of answer.value) {
-        if (typeof summary.storeName === 'string') names.set(summary.sellerId, summary.storeName);
+      const answer = await readAdminStoreNames(this.sellers, context, requested);
+      if (answer === 'unavailable') return names;
+      for (const [sellerId, storeName] of answer) {
+        if (typeof storeName === 'string') names.set(sellerId, storeName);
       }
     } catch {
       return new Map();

@@ -73,6 +73,10 @@ import {
   type StoreProfileRepository,
 } from '../application/ports/store-profile.repository';
 import {
+  ADMIN_STORE_NAMES_READER,
+  type AdminStoreNamesReader,
+} from '../application/ports/admin-store-names.reader';
+import {
   PUBLISHED_STORE_REPOSITORY,
   type PublishedStoreRepository,
 } from '../application/ports/published-store.repository';
@@ -199,6 +203,7 @@ import { PrismaAdminFlagRepository } from './prisma-admin-flag.repository';
 import { MarketConfigMinimumOrderPolicy } from './market-config-minimum-order-policy';
 import { PrismaSellingFactsRepository } from './prisma-selling-facts.repository';
 import { PrismaStoreProfileRepository } from './prisma-store-profile.repository';
+import { PrismaAdminStoreNamesReader } from './prisma-admin-store-names.reader';
 import { IdentitySellerAccessDecider } from './identity-seller-access-decider';
 import { FAKE_REGISTER_ADAPTER, FakeRegisterLookup } from './register-lookups/fake';
 import { MarketConfigRegisterLookups, availableRegisterAdapterCodes } from './register-lookups';
@@ -541,6 +546,12 @@ export const sellerProviders: readonly FactoryProvider[] = [
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): StoreProfileRepository =>
       new PrismaStoreProfileRepository(prisma),
+  },
+  {
+    provide: ADMIN_STORE_NAMES_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): AdminStoreNamesReader =>
+      new PrismaAdminStoreNamesReader(prisma),
   },
   {
     provide: MINIMUM_ORDER_POLICY,
