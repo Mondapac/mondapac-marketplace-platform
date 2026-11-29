@@ -79,9 +79,10 @@ const REJECTED = Object.freeze({ code: 'invitation.rejected' as const });
  * request on `sign-in.origin` (HF3: token guesses are bounded per origin) and reads the
  * invitation by the hash of its token; anything but a dispatched, pending, unexpired `admin`
  * invitation with no inviter answers `invitation.rejected` and stays counted; a usable one gives
- * the count back. Then, outside any unit, the password's rules against the invited address and
- * the name (HF13, the same {@link checkNewPassword} as the acceptance; BUG-003): a refusal is
- * `password.rejected` with its rule and no secret. Then a new 160-bit secret and its tag (HMAC under a key
+ * the count back only once the password passes the rules against the invited address and the
+ * name (HF13, the same {@link checkNewPassword} as the acceptance; BUG-003): a refusal is
+ * `password.rejected` with its rule and no secret, and stays counted, so probing the rules is
+ * bounded by the per-origin limit. Then, outside any unit, a new 160-bit secret and its tag (HMAC under a key
  * derived from the stack secret, bound to the Market, the invitation, the secret and an expiry
  * {@link ENROLMENT_SECRET_MINUTES} minutes ahead) are returned. Nothing is stored; leaving here
  * creates nothing. The secret and the token are never logged.
@@ -132,9 +133,10 @@ export class StartAdminInvitationAcceptance extends UseCase<
     type Found = {
       readonly invitationId: string | null;
       readonly email: string | null;
-      readonly normalizedEmail: string | null;
       readonly throttled: number | null;
+      readonly passwordRejected: PasswordRejected | null;
     };
+    const none = { invitationId: null, email: null, passwordRejected: null };
     let found: Found;
     try {
       const run = await unitOfWork.run(market, async (): Promise<Result<Found, never>> => {
@@ -145,27 +147,32 @@ export class StartAdminInvitationAcceptance extends UseCase<
           now,
         );
         if (!verdict.allowed) {
-          return ok({
-            invitationId: null,
-            email: null,
-            normalizedEmail: null,
-            throttled: verdict.retryAfterSeconds,
-          });
+          return ok({ ...none, throttled: verdict.retryAfterSeconds });
         }
         const invitation =
           tokenHash === null
             ? null
             : await this.deps.invitations.findByTokenHash(market, tokenHash);
         if (!acceptableAdminInvitation(invitation, now)) {
-          return ok({ invitationId: null, email: null, normalizedEmail: null, throttled: null });
+          return ok({ ...none, throttled: null });
         }
-        // A usable token is not a guess.
+        // The password's rules, before the count is given back (Hassan, PR 1489): a refused
+        // password stays counted on `sign-in.origin` like a guessed token, so a holder of the
+        // invitation cannot probe the rules without bound. In-memory work only.
+        const checked = checkNewPassword(
+          input.password,
+          policy.passwordRules(market),
+          { email: invitation.state.email!.normalized, displayName: displayName.value },
+          (comparable) => this.deps.commonPasswords.isCommon(comparable),
+        );
+        if (!checked.ok) return ok({ ...none, throttled: null, passwordRejected: checked.error });
+        // A usable token with an acceptable password is not a guess.
         await throttles.release(market, [reservation!]);
         return ok({
           invitationId: invitation.state.id,
           email: invitation.state.email!.typed,
-          normalizedEmail: invitation.state.email!.normalized,
           throttled: null,
+          passwordRejected: null,
         });
       });
       if (!run.ok) return err({ code: 'access.unavailable' });
@@ -177,21 +184,15 @@ export class StartAdminInvitationAcceptance extends UseCase<
     if (found.throttled !== null) {
       return err({ code: 'request.throttled', retryAfterSeconds: found.throttled });
     }
-    if (found.invitationId === null || found.email === null || found.normalizedEmail === null) {
+    if (found.passwordRejected !== null) {
+      this.log('identity.invitation-acceptance.password-rejected', context, {
+        rule: found.passwordRejected.rule,
+      });
+      return err(found.passwordRejected);
+    }
+    if (found.invitationId === null || found.email === null) {
       this.log('identity.invitation-acceptance.rejected', context, {});
       return err(REJECTED);
-    }
-    const checked = checkNewPassword(
-      input.password,
-      policy.passwordRules(market),
-      { email: found.normalizedEmail, displayName: displayName.value },
-      (comparable) => this.deps.commonPasswords.isCommon(comparable),
-    );
-    if (!checked.ok) {
-      this.log('identity.invitation-acceptance.password-rejected', context, {
-        rule: checked.error.rule,
-      });
-      return err(checked.error);
     }
     const invitationId = found.invitationId as Parameters<EnrolmentSecretTags['tag']>[1];
     const expiresAt = this.deps.clock.now().add({ minutes: ENROLMENT_SECRET_MINUTES });

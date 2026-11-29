@@ -783,17 +783,40 @@ describe('admin second factor and invitations over HTTP (integration, slice 7b)'
       expect(ready.status).toBe(200);
     });
 
+    it('counts each refused password at step 1 on the per-origin limit (BUG-003, Hassan)', async () => {
+      await boot();
+      const token = await invited(code);
+      const start = (password: string) =>
+        app
+          .get(StartAdminInvitationAcceptance)
+          .execute(anonymousOf(code), { token, displayName: NAME, password, client: CLIENT });
+
+      // Good passwords give the count back: many in a row are never throttled.
+      for (let i = 0; i < 40; i += 1) {
+        expect((await start(PASSWORD)).ok).toBe(true);
+      }
+      // Refused passwords stay counted, so probing the rules ends at the limit.
+      const answers: string[] = [];
+      for (let i = 0; i < 200; i += 1) {
+        const result = await start('too short');
+        const answer = result.ok ? 'ok' : result.error.code;
+        answers.push(answer);
+        if (answer === 'request.throttled') break;
+      }
+      expect(answers.at(-1)).toBe('request.throttled');
+      expect(new Set(answers.slice(0, -1))).toEqual(new Set(['password.rejected']));
+      expect(fakes.accounts.size).toBe(0);
+    });
+
     it('refuses an acceptance after the enrolment secret expired (15 minutes)', async () => {
       await boot();
       const token = await invited(code);
-      const ready = await app
-        .get(StartAdminInvitationAcceptance)
-        .execute(anonymousOf(code), {
-          token,
-          displayName: NAME,
-          password: PASSWORD,
-          client: CLIENT,
-        });
+      const ready = await app.get(StartAdminInvitationAcceptance).execute(anonymousOf(code), {
+        token,
+        displayName: NAME,
+        password: PASSWORD,
+        client: CLIENT,
+      });
       if (!ready.ok) throw new Error(ready.error.code);
       clock.advance(Temporal.Duration.from({ minutes: 16 }));
 
@@ -815,23 +838,19 @@ describe('admin second factor and invitations over HTTP (integration, slice 7b)'
     it('refuses an acceptance whose secret was altered (the tag binds it)', async () => {
       await boot();
       const token = await invited(code);
-      const ready = await app
-        .get(StartAdminInvitationAcceptance)
-        .execute(anonymousOf(code), {
-          token,
-          displayName: NAME,
-          password: PASSWORD,
-          client: CLIENT,
-        });
+      const ready = await app.get(StartAdminInvitationAcceptance).execute(anonymousOf(code), {
+        token,
+        displayName: NAME,
+        password: PASSWORD,
+        client: CLIENT,
+      });
       if (!ready.ok) throw new Error(ready.error.code);
-      const other = await app
-        .get(StartAdminInvitationAcceptance)
-        .execute(anonymousOf(code), {
-          token,
-          displayName: NAME,
-          password: PASSWORD,
-          client: CLIENT,
-        });
+      const other = await app.get(StartAdminInvitationAcceptance).execute(anonymousOf(code), {
+        token,
+        displayName: NAME,
+        password: PASSWORD,
+        client: CLIENT,
+      });
       if (!other.ok) throw new Error(other.error.code);
 
       await expect(
@@ -924,14 +943,12 @@ describe('admin second factor and invitations over HTTP (integration, slice 7b)'
 
     /** Starts the acceptance now; `accept` sends it later with `expiresAt` as `shift` makes it. */
     async function acceptAt(token: string, shift: (expiresAt: string) => string) {
-      const ready = await app
-        .get(StartAdminInvitationAcceptance)
-        .execute(anonymousOf(code), {
-          token,
-          displayName: NAME,
-          password: PASSWORD,
-          client: CLIENT,
-        });
+      const ready = await app.get(StartAdminInvitationAcceptance).execute(anonymousOf(code), {
+        token,
+        displayName: NAME,
+        password: PASSWORD,
+        client: CLIENT,
+      });
       if (!ready.ok) throw new Error(ready.error.code);
       const value = ready.value;
       return {
@@ -1052,14 +1069,12 @@ describe('admin second factor and invitations over HTTP (integration, slice 7b)'
       fakes.reset();
       const token = await invited(code);
       await expect(
-        app
-          .get(StartAdminInvitationAcceptance)
-          .execute(anonymousOf(other), {
-            token,
-            displayName: NAME,
-            password: PASSWORD,
-            client: CLIENT,
-          }),
+        app.get(StartAdminInvitationAcceptance).execute(anonymousOf(other), {
+          token,
+          displayName: NAME,
+          password: PASSWORD,
+          client: CLIENT,
+        }),
       ).resolves.toEqual({ ok: false, error: { code: 'invitation.rejected' } });
     });
 
@@ -1108,14 +1123,12 @@ describe('admin second factor and invitations over HTTP (integration, slice 7b)'
         error: { code: 'invitation.rejected' },
       });
       await expect(
-        app
-          .get(StartAdminInvitationAcceptance)
-          .execute(anonymousOf(code), {
-            token,
-            displayName: NAME,
-            password: PASSWORD,
-            client: CLIENT,
-          }),
+        app.get(StartAdminInvitationAcceptance).execute(anonymousOf(code), {
+          token,
+          displayName: NAME,
+          password: PASSWORD,
+          client: CLIENT,
+        }),
       ).resolves.toEqual({ ok: false, error: { code: 'invitation.rejected' } });
       expect(fakes.accounts.size).toBe(0);
 
