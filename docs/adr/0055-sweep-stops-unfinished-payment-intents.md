@@ -29,8 +29,10 @@ payment events own those orders. That reason does not cover an intent that holds
    - `money-moving` (`requires_capture`, `processing`, `succeeded`, and any state Stripe adds
      later): nothing is cancelled and the order stays pending for its payment events; the sweep
      counts it as `waiting`, so the job logs a warning.
-2. The cancel uses the key `void-<paymentIntentId>`, the same key as every other void of that
-   intent, so a repeat (two runs at once, a retry) gets Stripe's first answer.
+2. The cancel uses a key of its own, `sweep-cancel-<paymentIntentId>`, so two runs at once or a retry
+   get Stripe's first answer. It is not the `void-<paymentIntentId>` key of the payment events:
+   Stripe keeps an answer under a key for 24 hours, and a refusal of the sweep's cancel must never be
+   replayed to a later real void of the same intent (Ali, review finding 3).
 3. A read or a cancel that cannot reach Stripe leaves the order pending and counts as `failed`;
    the next run (15 minutes) tries again. A cancel Stripe refuses means the intent moved on
    between the read and the cancel (the bank step finished meanwhile): nothing is expired, the
@@ -40,13 +42,23 @@ payment events own those orders. That reason does not cover an intent that holds
 5. Orders with `paymentState` other than `none` are still never touched by the sweep (unchanged).
 
 ## Consequences
-- No PaymentIntent of an expired order can be completed afterwards; no paid, held or processing
-  payment is ever cancelled by the sweep.
+- No PaymentIntent of an expired order can be completed afterwards. The sweep never cancels an
+  intent it read as holding, taking or having taken the money, and never takes money (see the
+  race below for a hold that appears after the read).
 - The sweep makes one more Stripe read per expired card order (few orders: the index on
   `(market, status, created_at)` narrows them).
-- If the buyer finishes 3DS in the instant between the read and the cancel, Stripe either refuses
-  the cancel (handled in decision 3) or cancels a fresh hold: the money is released, never taken,
-  and the late `amount_capturable_updated` event finds the order cancelled and voids it (existing
-  `confirmPayment` rule).
+- The read and the cancel are two calls, and Stripe can cancel a `requires_capture` intent. If the
+  buyer finishes 3DS in the instant between them, the sweep's cancel succeeds and voids that fresh
+  hold: the money is released, never taken, and the order expires. The late
+  `amount_capturable_updated` event re-reads the intent as `canceled` and does nothing. So the sweep
+  never takes or keeps money for an expired order, but in this race it can release a hold it did not
+  read (Hassan, review finding 1). The buyer sees the order as expired and can order again.
+- A refused cancel stays under the sweep's key for 24 hours: should the intent then fall back to an
+  unpaid state, the order waits up to a day before the sweep can stop it (fails safe: nothing is
+  cancelled or taken; Hassan, finding 2).
+- An order whose intent holds or took the money but whose payment event was lost, or whose intent
+  Stripe never finds (a rotated key, a 404), stays pending and is reported every run as `waiting` or
+  `failed`. Alerting and a reconcile from Stripe are recorded as
+  FE-20261129-ordering-sweep-stuck-payment-reconcile (with FE-20261127-payments-stripe-failed-event-alert).
 - Out of scope: the checkout idempotency key (FE-20261128-checkout-idempotency-key), a separate
   decision.

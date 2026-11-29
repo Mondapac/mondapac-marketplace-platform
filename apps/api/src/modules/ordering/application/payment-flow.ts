@@ -322,6 +322,9 @@ export async function cancelPayment(
   return settled.ok ? ok('cancelled') : settled;
 }
 
+/** The idempotency key prefix of the sweep's own cancel of an unfinished PaymentIntent. */
+export const SWEEP_CANCEL_KEY = 'sweep-cancel-';
+
 /** What the sweep's expiry did with one order. */
 export type ExpireOutcome =
   | CancelOutcome
@@ -334,8 +337,9 @@ export type ExpireOutcome =
 /**
  * Stops the PaymentIntent of an order the sweep is about to expire, only while it has moved no
  * money (BUG-045, ADR-0055). Stripe is asked where the intent stands first: one that holds, is
- * taking or took the money is never cancelled. The cancel uses the same key as every other void
- * of that intent, so a repeat is answered with the first answer.
+ * taking or took the money is never cancelled. The cancel has a key of its own (`sweep-cancel-`),
+ * not the `void-` key of the payment events: Stripe keeps an answer under a key for 24 hours, so a
+ * refusal here must never be replayed to a later real void of the same intent (Ali, finding 3).
  */
 async function stopUnpaidIntent(
   deps: OrderingDependencies,
@@ -347,11 +351,14 @@ async function stopUnpaidIntent(
   if (state.value === 'money-moving') return 'money-moving';
   const cancelled = await deps.gateway.voidAuthorisation(
     paymentIntentId,
-    `void-${paymentIntentId}`,
+    `${SWEEP_CANCEL_KEY}${paymentIntentId}`,
   );
+  // Stopped. If the buyer finished the bank step in the instant between the read and this
+  // cancel, Stripe cancels the fresh hold too: the money is released, never taken, and the late
+  // hold event re-reads the intent as cancelled and does nothing (ADR-0055, Hassan finding 1).
   if (cancelled.ok) return 'stopped';
-  // Refused: the intent moved on between the read and the cancel (the buyer finished the bank
-  // step, or it was cancelled elsewhere). The next run reads it again; nothing is cancelled now.
+  // Refused: the intent moved to a state Stripe cannot cancel (it is taking or took the money, or
+  // it was cancelled elsewhere). Nothing is expired now; the next run reads it again.
   return cancelled.error.code === 'payment.provider-rejected' ? 'money-moving' : 'retry';
 }
 

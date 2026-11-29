@@ -4098,8 +4098,9 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
           ok({ confirmed: 0, released: 0, expired: 1, waiting: 0, failed: 0 }),
         );
         expect(gateway.intentReads).toEqual(['pi_3ds_1']);
-        // The same key as every other void of this intent: a repeat gets Stripe's first answer.
-        expect(gateway.voided).toEqual([['pi_3ds_1', 'void-pi_3ds_1']]);
+        // A key of its own: a repeat gets Stripe's first answer, and a refusal is never replayed
+        // to a later real void, which uses `void-<id>`.
+        expect(gateway.voided).toEqual([['pi_3ds_1', 'sweep-cancel-pi_3ds_1']]);
         expect(orders.rows.get(order.id)).toMatchObject({
           status: 'cancelled',
           cancelReason: 'expired',
@@ -4175,6 +4176,80 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
           ok({ confirmed: 0, released: 0, expired: 0, waiting: 1, failed: 0 }),
         );
         expect(orders.rows.get(order.id)?.status).toBe('pending-payment');
+
+        // The next run reads it again: here Stripe cancelled it meanwhile, so the order expires.
+        gateway.voidFails = null;
+        gateway.intentStates.set('pi_3ds_5', 'cancelled');
+        expect(await sweep()).toEqual(
+          ok({ confirmed: 0, released: 0, expired: 1, waiting: 0, failed: 0 }),
+        );
+        expect(gateway.intentReads).toEqual(['pi_3ds_5', 'pi_3ds_5']);
+        expect(orders.rows.get(order.id)?.status).toBe('cancelled');
+      });
+
+      it('stops the intent before it releases the stock', async () => {
+        await unfinished('pi_3ds_7');
+        const steps: string[] = [];
+        const voidAuthorisation = gateway.voidAuthorisation.bind(gateway);
+        gateway.voidAuthorisation = (id, key) => {
+          steps.push('cancel-intent');
+          return voidAuthorisation(id, key);
+        };
+        const releaseReservation = inventory.releaseReservation.bind(inventory);
+        inventory.releaseReservation = (c, request) => {
+          steps.push('release-stock');
+          return releaseReservation(c, request);
+        };
+
+        await sweep();
+        expect(steps).toEqual(['cancel-intent', 'release-stock']);
+      });
+
+      it('retries an order whose intent was stopped but whose stock could not be released yet', async () => {
+        const order = await unfinished('pi_3ds_8');
+        inventory.releaseCommitted = true;
+
+        expect(await sweep()).toEqual(
+          ok({ confirmed: 0, released: 0, expired: 0, waiting: 0, failed: 1 }),
+        );
+        expect(orders.rows.get(order.id)?.status).toBe('pending-payment');
+
+        // The next run reads the intent as cancelled and expires the order with no second cancel.
+        inventory.releaseCommitted = false;
+        gateway.intentStates.set('pi_3ds_8', 'cancelled');
+        expect(await sweep()).toEqual(
+          ok({ confirmed: 0, released: 0, expired: 1, waiting: 0, failed: 0 }),
+        );
+        expect(gateway.voided).toHaveLength(1);
+        expect(orders.rows.get(order.id)?.status).toBe('cancelled');
+      });
+
+      it('reads nothing from Stripe for an order with no PaymentIntent', async () => {
+        const plain = await placed();
+        clock.advance(Temporal.Duration.from({ minutes: 30 + 61 }));
+
+        expect(await sweep()).toEqual(
+          ok({ confirmed: 0, released: 0, expired: 1, waiting: 0, failed: 0 }),
+        );
+        expect(gateway.intentReads).toEqual([]);
+        expect(orders.rows.get(plain.id)?.status).toBe('cancelled');
+      });
+
+      it('reads nothing from Stripe for an order with a payment held', async () => {
+        const held = await placed();
+        orders.rows.set(held.id, {
+          ...held,
+          paymentState: 'authorised',
+          stripePaymentIntentId: 'pi_held_2',
+        });
+        clock.advance(Temporal.Duration.from({ minutes: 30 + 61 }));
+
+        expect(await sweep()).toEqual(
+          ok({ confirmed: 0, released: 0, expired: 0, waiting: 0, failed: 0 }),
+        );
+        expect(gateway.intentReads).toEqual([]);
+        expect(gateway.voided).toEqual([]);
+        expect(orders.rows.get(held.id)?.status).toBe('pending-payment');
       });
 
       it('is idempotent: a second run finds the order settled and calls Stripe no more', async () => {
