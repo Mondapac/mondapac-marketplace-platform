@@ -7,8 +7,18 @@ import type { WorkQueueAnswer } from '@mondapac/ui';
 
 /** The work queue's read, relayed by the panel server. */
 export const WORK_QUEUE_BADGE_PATH = 'dashboard/admin/work-queue';
-/** One row of the Offer review list is enough: the answer carries the open total. */
+/**
+ * The Offer review page has three tabs, so its badge adds three reads. One row of each is enough:
+ * the answer carries the total (BUG-053).
+ */
 export const OFFER_REVIEWS_PATH = 'catalog/admin/offer-post-reviews?pageSize=1';
+export const OFFER_FIRST_PATH =
+  'catalog/admin/review-queue?kind=offer-first-publication&pageSize=1';
+export const OFFER_EDITS_PATH = 'catalog/admin/offer-changes?paging=pages&pageSize=1';
+/** The open "my issuer is not listed" requests: the Certification page's second queue. */
+export const ISSUER_REQUESTS_PATH =
+  'certification/admin/issuer-requests/list?paging=pages&pageSize=1';
+export const ISSUER_REQUESTS_PERMISSION = 'certification.issuer.view';
 
 /** The keys that open a work-queue read for the Inbox: one per queue behind a badge. */
 export const INBOX_QUEUE_KEYS = [
@@ -77,4 +87,35 @@ export function inboxBadgesFromQueues(answer: WorkQueueAnswer): Record<string, I
 export function offerReviewsBadge(body: { readonly totalOpen?: unknown }): InboxBadge | null {
   const open = body.totalOpen;
   return isCount(open) && open > 0 ? { count: open, overdue: 0 } : null;
+}
+
+/** The counts of the Offer review tabs: first publications, held edits and post-publication. */
+export interface OfferReviewBodies {
+  readonly first?: { readonly totals?: Record<string, unknown> } | null;
+  readonly edits?: { readonly totalPending?: unknown } | null;
+  readonly after?: { readonly totalOpen?: unknown } | null;
+}
+
+/**
+ * The Offer review badge: every item the page's three tabs wait on. A tab whose read failed or is
+ * malformed adds nothing, so the badge never claims more than was counted; none for a sum of 0.
+ */
+export function offerReviewsTotalBadge(bodies: OfferReviewBodies): InboxBadge | null {
+  const parts = [
+    bodies.first?.totals?.['offer-first-publication'],
+    bodies.edits?.totalPending,
+    bodies.after?.totalOpen,
+  ];
+  const count = parts.reduce<number>((sum, part) => sum + (isCount(part) ? part : 0), 0);
+  return count > 0 ? { count, overdue: 0 } : null;
+}
+
+/** Adds the open issuer requests (`total`, in pages mode) to the Certification badge. */
+export function withIssuerRequests(
+  badge: InboxBadge | undefined,
+  body: { readonly total?: unknown } | null | undefined,
+): InboxBadge | null {
+  const total = body?.total;
+  const count = (badge?.count ?? 0) + (isCount(total) ? total : 0);
+  return count > 0 ? { count, overdue: badge?.overdue ?? 0 } : null;
 }

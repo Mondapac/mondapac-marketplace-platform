@@ -9,7 +9,13 @@ vi.mock('../api/client.ts', () => ({ callApi: vi.fn() }));
 
 import { callApi } from '../api/client.ts';
 import { adminNav } from '../nav.ts';
-import { INBOX_BADGE_SOURCES, inboxBadgesFromQueues, offerReviewsBadge } from './inbox-badges.ts';
+import {
+  INBOX_BADGE_SOURCES,
+  inboxBadgesFromQueues,
+  offerReviewsBadge,
+  offerReviewsTotalBadge,
+  withIssuerRequests,
+} from './inbox-badges.ts';
 import { InboxNavBadges } from './inbox-badges.tsx';
 
 const call = vi.mocked(callApi);
@@ -38,11 +44,15 @@ function Show() {
   );
 }
 
-function mount(workQueue: boolean, offerReviews: boolean) {
+function mount(workQueue: boolean, offerReviews: boolean, issuerRequests = false) {
   return render(
     <NextIntlClientProvider locale="en-AU" messages={messages}>
       <NavBadgeProvider>
-        <InboxNavBadges workQueue={workQueue} offerReviews={offerReviews} />
+        <InboxNavBadges
+          workQueue={workQueue}
+          offerReviews={offerReviews}
+          issuerRequests={issuerRequests}
+        />
         <Show />
       </NavBadgeProvider>
     </NextIntlClientProvider>,
@@ -93,7 +103,68 @@ describe('offerReviewsBadge', () => {
   });
 });
 
+describe('offerReviewsTotalBadge', () => {
+  it('adds first publications, held edits and post-publication reviews', () => {
+    expect(
+      offerReviewsTotalBadge({
+        first: { totals: { 'offer-first-publication': 3 } },
+        edits: { totalPending: 26 },
+        after: { totalOpen: 2 },
+      }),
+    ).toEqual({ count: 31, overdue: 0 });
+  });
+
+  it('counts held edits alone and ignores a failed or malformed tab', () => {
+    expect(
+      offerReviewsTotalBadge({ first: null, edits: { totalPending: 26 }, after: null }),
+    ).toEqual({
+      count: 26,
+      overdue: 0,
+    });
+    expect(
+      offerReviewsTotalBadge({ edits: { totalPending: '26' }, after: { totalOpen: -1 } }),
+    ).toBeNull();
+    expect(offerReviewsTotalBadge({})).toBeNull();
+  });
+});
+
+describe('withIssuerRequests', () => {
+  it('adds the open issuer requests to the certificate queue and keeps its overdue', () => {
+    expect(withIssuerRequests({ count: 2, overdue: 1 }, { total: 4 })).toEqual({
+      count: 6,
+      overdue: 1,
+    });
+  });
+
+  it('shows the issuer requests when no certificate waits, and nothing for 0 or a bad body', () => {
+    expect(withIssuerRequests(undefined, { total: 4 })).toEqual({ count: 4, overdue: 0 });
+    expect(withIssuerRequests(undefined, { total: 0 })).toBeNull();
+    expect(withIssuerRequests(undefined, { total: null })).toBeNull();
+    expect(withIssuerRequests(undefined, null)).toBeNull();
+  });
+});
+
 describe('InboxNavBadges', () => {
+  it('counts issuer requests and held edits in their menu items (BUG-053)', async () => {
+    call.mockImplementation((_m, path) => {
+      if (path.startsWith('dashboard/')) return Promise.resolve(ok(answer([])));
+      if (path.startsWith('certification/')) return Promise.resolve(ok({ total: 4 }));
+      if (path.startsWith('catalog/admin/offer-changes')) {
+        return Promise.resolve(ok({ totalPending: 26 }));
+      }
+      if (path.startsWith('catalog/admin/review-queue')) {
+        return Promise.resolve(ok({ totals: { 'offer-first-publication': 0 } }));
+      }
+      return Promise.resolve(ok({ totalOpen: 0 }));
+    });
+    mount(true, true, true);
+    await waitFor(() =>
+      expect(screen.getByRole('status').textContent).toBe(
+        'inbox-seller-requests=-/-;inbox-certificates=4/info;inbox-review-queue=-/-;inbox-price-holds=-/-;inbox-offer-reviews=26/info',
+      ),
+    );
+  });
+
   it('never calls the API without a permission', () => {
     mount(false, false);
     expect(call).not.toHaveBeenCalled();
@@ -123,7 +194,7 @@ describe('InboxNavBadges', () => {
       failure: { status: 500, code: 'x' },
     });
     mount(true, true);
-    await waitFor(() => expect(call).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(call).toHaveBeenCalledTimes(4));
     expect(screen.getByRole('status').textContent).not.toMatch(/=\d/);
   });
 });

@@ -6,10 +6,14 @@ import { useEffect, useRef } from 'react';
 import { callApi } from '../api/client.ts';
 import {
   INBOX_BADGE_SOURCES,
+  ISSUER_REQUESTS_PATH,
+  OFFER_EDITS_PATH,
+  OFFER_FIRST_PATH,
   OFFER_REVIEWS_PATH,
   WORK_QUEUE_BADGE_PATH,
   inboxBadgesFromQueues,
-  offerReviewsBadge,
+  offerReviewsTotalBadge,
+  withIssuerRequests,
   type InboxBadge,
 } from './inbox-badges.ts';
 
@@ -28,11 +32,14 @@ const FOCUS_GAP_MS = 10_000;
 export function InboxNavBadges({
   workQueue,
   offerReviews,
+  issuerRequests,
 }: {
   /** The session may read the work queue (it holds the key of at least one Inbox queue). */
   readonly workQueue: boolean;
   /** The session may read the post-publication Offer review list. */
   readonly offerReviews: boolean;
+  /** The session may read the issuer requests list (`certification.issuer.view`). */
+  readonly issuerRequests: boolean;
 }) {
   const t = useTranslations('inbox-badges');
   const setBadge = useSetNavBadge();
@@ -40,7 +47,7 @@ export function InboxNavBadges({
   words.current = t;
 
   useEffect(() => {
-    if (!workQueue && !offerReviews) {
+    if (!workQueue && !offerReviews && !issuerRequests) {
       for (const source of INBOX_BADGE_SOURCES) setBadge(source, null);
       return undefined;
     }
@@ -60,22 +67,43 @@ export function InboxNavBadges({
     };
     const refresh = async () => {
       last = Date.now();
-      const [queues, reviews] = await Promise.all([
-        workQueue ? callApi<WorkQueueAnswer>('GET', WORK_QUEUE_BADGE_PATH) : Promise.resolve(null),
+      const none = Promise.resolve(null);
+      const [queues, first, edits, after, issuers] = await Promise.all([
+        workQueue ? callApi<WorkQueueAnswer>('GET', WORK_QUEUE_BADGE_PATH) : none,
         offerReviews
-          ? callApi<{ totalOpen?: unknown }>('GET', OFFER_REVIEWS_PATH)
-          : Promise.resolve(null),
+          ? callApi<{ totals?: Record<string, unknown> }>('GET', OFFER_FIRST_PATH)
+          : none,
+        offerReviews ? callApi<{ totalPending?: unknown }>('GET', OFFER_EDITS_PATH) : none,
+        offerReviews ? callApi<{ totalOpen?: unknown }>('GET', OFFER_REVIEWS_PATH) : none,
+        issuerRequests ? callApi<{ total?: unknown }>('GET', ISSUER_REQUESTS_PATH) : none,
       ]);
       if (!live) return;
+      const found = workQueue && queues?.ok === true ? inboxBadgesFromQueues(queues.body) : {};
       if (workQueue) {
-        const found = queues?.ok === true ? inboxBadgesFromQueues(queues.body) : {};
         for (const source of INBOX_BADGE_SOURCES) {
-          if (source === 'inbox-offer-reviews') continue;
+          if (source === 'inbox-offer-reviews' || source === 'inbox-certificates') continue;
           show(source, found[source] ?? null);
         }
       }
+      if (workQueue || issuerRequests) {
+        // Certification: the seller certificates to review plus the open issuer requests.
+        show(
+          'inbox-certificates',
+          withIssuerRequests(
+            found['inbox-certificates'],
+            issuers?.ok === true ? issuers.body : null,
+          ),
+        );
+      }
       if (offerReviews) {
-        show('inbox-offer-reviews', reviews?.ok === true ? offerReviewsBadge(reviews.body) : null);
+        show(
+          'inbox-offer-reviews',
+          offerReviewsTotalBadge({
+            first: first?.ok === true ? first.body : null,
+            edits: edits?.ok === true ? edits.body : null,
+            after: after?.ok === true ? after.body : null,
+          }),
+        );
       }
     };
     void refresh();
@@ -91,7 +119,7 @@ export function InboxNavBadges({
       clearInterval(timer);
       window.removeEventListener('focus', onFocus);
     };
-  }, [workQueue, offerReviews, setBadge]);
+  }, [workQueue, offerReviews, issuerRequests, setBadge]);
 
   return null;
 }
