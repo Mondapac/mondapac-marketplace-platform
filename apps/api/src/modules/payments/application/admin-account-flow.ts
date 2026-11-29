@@ -1,11 +1,12 @@
 import { err, ok, parseId } from '@mondapac/shared-kernel';
-import type { CallContext, Result, Temporal } from '@mondapac/shared-kernel';
+import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel';
 import type { AccessDenied } from '../../../platform/authz';
 import { isPayoutReady, type AccountStatus } from '../domain/connected-account';
 import { isCoolingOff } from '../domain/payout-change';
 import { changesView, type PayoutChangeView } from './connect-flow';
 import type { PaymentsDependencies } from './payments-dependencies';
 import type { ConnectedAccountRecord } from './ports/connected-account-store';
+import type { SellerNames } from './ports/seller-names';
 
 // The admin's read-only view of the Market's connected accounts: state, waiting period and the
 // kind and time of each bank change. No Stripe id, bank detail or requirement content.
@@ -13,7 +14,7 @@ import type { ConnectedAccountRecord } from './ports/connected-account-store';
 /** One connected account for the admin list and view. */
 export interface ConnectedAccountRow {
   readonly sellerId: string;
-  /** Null: no module offers the display name of a seller to payments yet. */
+  /** The public store name; null when the seller has none or it could not be read (the panel shows the id). */
   readonly sellerName: string | null;
   readonly status: AccountStatus;
   readonly ready: boolean;
@@ -30,6 +31,11 @@ export interface ConnectedAccountDetail extends ConnectedAccountRow {
   readonly changes: readonly PayoutChangeView[];
 }
 
+/** The payments dependencies plus the store-name read, for the one-account view. */
+export interface AdminAccountViewDependencies extends PaymentsDependencies {
+  readonly sellerNames: SellerNames;
+}
+
 export type AdminAccountFailure =
   | AccessDenied
   | {
@@ -41,10 +47,14 @@ export type AdminAccountFailure =
 const isAdmin = (context: CallContext): boolean =>
   context.actor.kind === 'authenticated' && context.actor.population === 'admin';
 
-function rowOf(record: ConnectedAccountRecord, now: Temporal.Instant): ConnectedAccountRow {
+function rowOf(
+  record: ConnectedAccountRecord,
+  now: Temporal.Instant,
+  sellerName: string | null = null,
+): ConnectedAccountRow {
   return {
     sellerId: record.sellerId,
-    sellerName: null,
+    sellerName,
     status: record.status,
     ready: isPayoutReady(record.status, record.coolingOffUntil, now),
     requirementsDue: record.requirementsDue,
@@ -56,8 +66,22 @@ function rowOf(record: ConnectedAccountRecord, now: Temporal.Instant): Connected
   };
 }
 
+/** The seller's store name; a name that cannot be read degrades to null (the panel shows the id). */
+async function storeNameOf(
+  deps: AdminAccountViewDependencies,
+  context: CallContext,
+  sellerId: Id<'Seller'>,
+): Promise<string | null> {
+  try {
+    const names = await deps.sellerNames.storeNames(context, [sellerId]);
+    return names === 'unavailable' ? null : (names.get(sellerId) ?? null);
+  } catch {
+    return null;
+  }
+}
+
 export async function viewConnectedAccount(
-  deps: PaymentsDependencies,
+  deps: AdminAccountViewDependencies,
   context: CallContext,
   input: { readonly sellerId?: unknown },
 ): Promise<Result<ConnectedAccountDetail, AdminAccountFailure>> {
@@ -73,7 +97,7 @@ export async function viewConnectedAccount(
       const record = await deps.accounts.find(context.market, sellerId);
       if (record === null) return err({ code: 'payments.connected-account.not-found' });
       return ok({
-        ...rowOf(record, deps.clock.now()),
+        ...rowOf(record, deps.clock.now(), await storeNameOf(deps, context, sellerId)),
         changes: await changesView(deps, context, sellerId),
       });
     },

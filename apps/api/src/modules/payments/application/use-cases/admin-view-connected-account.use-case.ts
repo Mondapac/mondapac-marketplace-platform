@@ -4,9 +4,9 @@ import { PAYMENTS_CONNECTED_ACCOUNT_VIEW } from '../../contracts/permissions';
 import {
   viewConnectedAccount,
   type AdminAccountFailure,
+  type AdminAccountViewDependencies,
   type ConnectedAccountDetail,
 } from '../admin-account-flow';
-import type { PaymentsDependencies } from '../payments-dependencies';
 
 export type { ConnectedAccountDetail } from '../admin-account-flow';
 
@@ -23,7 +23,7 @@ export class AdminViewConnectedAccount extends UseCase<
 
   constructor(
     gate: UseCaseGate,
-    private readonly deps: PaymentsDependencies,
+    private readonly deps: AdminAccountViewDependencies,
   ) {
     super(gate);
   }
