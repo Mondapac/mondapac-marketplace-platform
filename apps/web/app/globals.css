@@ -11408,7 +11408,7 @@ button.login {
 .sgband small {
   color: var(--sf-slate);
 }
-.sg {
+.sgrp {
   display: grid;
   gap: 8px;
   padding-bottom: 12px;

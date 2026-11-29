@@ -1,4 +1,5 @@
 import { useLocale, useTranslations } from 'next-intl';
+import { useId } from 'react';
 import type { CartGroup, CartView } from '../cart/cart.ts';
 import { ItemThumb } from '../cart/cart-parts.tsx';
 import { formatMoney } from '../format/money.ts';
@@ -24,6 +25,7 @@ export function SellerGroups({
   const t = useTranslations('checkout');
   const locale = useLocale();
   const many = view.groups.length >= 2;
+  const uid = useId();
   const money = (m: CartGroup['subtotal']) => formatMoney(m, locale);
   return (
     <div className="sgs">
@@ -39,14 +41,14 @@ export function SellerGroups({
       {view.groups.map((g) => (
         <section
           key={g.seller.id}
-          className="sg"
-          aria-labelledby={many ? `sg-${g.seller.id}` : undefined}
+          className="sgrp"
+          aria-labelledby={many ? `${uid}-${g.seller.id}` : undefined}
         >
           {many ? (
             <header className="sgh">
               <SellerLogo logo={g.seller.logo} />
               <div>
-                <strong id={`sg-${g.seller.id}`}>{g.seller.name}</strong>
+                <strong id={`${uid}-${g.seller.id}`}>{g.seller.name}</strong>
                 <small>
                   {t('summary-items', { count: g.lines.reduce((n, l) => n + l.quantity, 0) })}
                 </small>

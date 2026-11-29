@@ -124,7 +124,11 @@ export function SummaryTotals({
             {deliveryLoading ? (
               <i className="sk" aria-hidden="true" />
             ) : view.deliveryPending ? (
-              t('delivery-at-checkout')
+              progress && view.groups.length > 1 ? (
+                t('delivery-to-choose')
+              ) : (
+                t('delivery-at-checkout')
+              )
             ) : (
               money(view.delivery)
             )}
