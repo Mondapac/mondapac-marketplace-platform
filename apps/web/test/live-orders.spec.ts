@@ -181,24 +181,29 @@ describe.each(['AUD', 'JPY'])('a paid order in %s', (currency) => {
     }
   });
 
-  it('puts the carrier tracking link on its shipped part, https only (tracking link)', () => {
+  it('puts the carrier tracking link on its shipped part, https only (BUG-055)', () => {
     const base = orderBody(currency);
-    const SO = '9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d';
+    // The shape GET /orders/:id really answers: a part has no seller order id, a link carries its
+    // seller order id and the seller id.
     const shipped = {
       ...base.sellerOrders[0]!,
-      sellerOrderId: SO.toUpperCase(),
+      sellerId: SELLER.toUpperCase(),
       fulfilment: 'shipped',
-      deliveredAt: null,
     };
+    expect(shipped).not.toHaveProperty('sellerOrderId');
     const urlOf = (trackingLinks: unknown, part: object = shipped) =>
       accountOrderOf({ ...base, sellerOrders: [part], trackingLinks }, LABELS)?.parts.map(
         (p) => p.trackingUrl,
       );
-    const link = { sellerOrderId: SO, sellerId: SELLER, url: 'https://track.example.com/d/1' };
+    const link = {
+      sellerOrderId: '9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d',
+      sellerId: SELLER,
+      url: 'https://track.example.com/d/1',
+    };
     expect(urlOf([link])).toEqual(['https://track.example.com/d/1']);
-    // No links (the orders list), another part's link, or an unsafe or malformed one: none.
+    // No links (the orders list) or another seller's link: none.
     expect(urlOf(undefined)).toEqual([undefined]);
-    expect(urlOf([{ ...link, sellerOrderId: ORDER }])).toEqual([undefined]);
+    expect(urlOf([{ ...link, sellerId: SELLER_B }])).toEqual([undefined]);
     for (const url of [
       'http://track.example.com/d/1',
       'javascript:alert(1)',
@@ -209,7 +214,7 @@ describe.each(['AUD', 'JPY'])('a paid order in %s', (currency) => {
     ]) {
       expect(urlOf([{ ...link, url }])).toEqual([undefined]);
     }
-    expect(urlOf([null, 'x'])).toEqual([undefined]);
+    expect(urlOf([null, 'x', { ...link, sellerId: 7 }])).toEqual([undefined]);
   });
 
   it('shows a paid order an admin cancelled as cancelled, though its status stays confirmed', () => {
