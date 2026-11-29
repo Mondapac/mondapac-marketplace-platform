@@ -6,13 +6,14 @@ import { useId, type ReactNode, type RefObject } from 'react';
 import type { CartView } from '../cart/cart.ts';
 import { formatMoney } from '../format/money.ts';
 import { Icon } from '../icons/icon.tsx';
-import type { CardSetup, Money, PaymentMethod, PayRefusal } from '../storefront/types.ts';
+import type { CardSetup, Money, PayRefusal } from '../storefront/types.ts';
 import { Field } from './address-section.tsx';
 import type { CardFieldsState } from './stripe-card.ts';
 
-// The Payment method section of the approved design (cart-a-teal): two tiles, Card (default;
-// Visa and Mastercard, and Apple Pay or Google Pay where the browser offers them, in Stripe's
-// fields on the page) and Stripe (its hosted page). Above the tiles, what Pay found when it checked the order again.
+// The Payment method section of the approved design (cart-a-teal): Stripe's fields on the page,
+// with the card (Visa and Mastercard) and Apple Pay or Google Pay where the browser offers them.
+// Stripe's hosted page takes no new orders (hold-without-card option 1A), so there is no second
+// tile. Above the tiles, what Pay found when it checked the order again.
 
 /** Why Pay is off, for the line under it; null when the buyer can pay. */
 export type PayBlock =
@@ -79,8 +80,6 @@ export interface CardForm {
 
 export function PaymentSection({
   view,
-  method,
-  onMethod,
   card,
   notice,
   block,
@@ -89,8 +88,6 @@ export function PaymentSection({
   reasonId,
 }: {
   readonly view: CartView;
-  readonly method: PaymentMethod;
-  readonly onMethod: (method: PaymentMethod) => void;
   readonly card: CardForm;
   readonly notice: PayNotice | null;
   readonly block: PayBlock;
@@ -105,54 +102,21 @@ export function PaymentSection({
       <h2 id={heading} tabIndex={-1}>
         {t('payment-method')}
       </h2>
-      {notice && (notice.kind !== 'declined' || method === 'card') ? (
-        <Notice notice={notice} />
-      ) : null}
+      {notice ? <Notice notice={notice} /> : null}
       <p className="sr-only" role="status">
-        {paying ? t(method === 'card' ? 'paying-card' : 'paying-stripe') : ''}
+        {paying ? t('paying-card') : ''}
       </p>
-      <div className="ptl" role="radiogroup" aria-label={t('payment-method')} inert={paying}>
-        <MethodTile
-          value="card"
-          method={method}
-          onMethod={onMethod}
-          icon="card"
-          label={t('method-card')}
-          note={t('method-card-note')}
-        />
-        <MethodTile
-          value="stripe"
-          method={method}
-          onMethod={onMethod}
-          icon="lock"
-          label={t('method-stripe')}
-          note={t('method-stripe-note')}
-        />
-      </div>
-      {method === 'card' ? (
-        <CardFields card={card} />
-      ) : (
-        <div className="paybox">
-          <div className="payhd">
-            <Icon name="lock" />
-            {t('pay-title')}
-          </div>
-          <p>{t('pay-body')}</p>
-        </div>
-      )}
+      <p className="legal ckl">
+        <Icon name="card" />
+        {t('method-card-note')}
+      </p>
+      <CardFields card={card} />
       <p className="legal ckl">
         <Icon name="info" />
         {t('full-charge')}
       </p>
       <div className="ckpm">
-        <PayButton
-          view={view}
-          method={method}
-          block={block}
-          paying={paying}
-          onPay={onPay}
-          reasonId={reasonId}
-        />
+        <PayButton view={view} block={block} paying={paying} onPay={onPay} reasonId={reasonId} />
         {block !== null && block !== 'stock' ? (
           <p className="legal" id={reasonId}>
             {t(`pay-block-${block}-above`)}
@@ -168,39 +132,6 @@ export const legalLinks = {
   terms: (chunks: ReactNode) => <Link href="/terms">{chunks}</Link>,
   privacy: (chunks: ReactNode) => <Link href="/privacy">{chunks}</Link>,
 };
-
-function MethodTile({
-  value,
-  method,
-  onMethod,
-  icon,
-  label,
-  note,
-}: {
-  readonly value: PaymentMethod;
-  readonly method: PaymentMethod;
-  readonly onMethod: (method: PaymentMethod) => void;
-  readonly icon: 'card' | 'lock';
-  readonly label: string;
-  readonly note: string;
-}) {
-  return (
-    <label className="pt">
-      <input
-        type="radio"
-        name="payment-method"
-        value={value}
-        checked={method === value}
-        onChange={() => onMethod(value)}
-      />
-      <span className="pti">
-        <Icon name={icon} />
-      </span>
-      <b>{label}</b>
-      <small>{note}</small>
-    </label>
-  );
-}
 
 /** Stripe's card fields with the name on the card (not for a wallet), or the sample's note when no key is set. */
 function CardFields({ card }: { readonly card: CardForm }) {
@@ -354,7 +285,6 @@ function Notice({ notice }: { readonly notice: PayNotice }) {
 
 export function PayButton({
   view,
-  method,
   block,
   paying,
   onPay,
@@ -362,7 +292,6 @@ export function PayButton({
   reasonId,
 }: {
   readonly view: CartView;
-  readonly method: PaymentMethod;
   readonly block: PayBlock;
   readonly paying: boolean;
   readonly onPay: () => void;
@@ -384,15 +313,11 @@ export function PayButton({
       onClick={onPay}
     >
       {paying ? (
-        method === 'card' ? (
-          t('paying-card')
-        ) : (
-          t('paying-stripe')
-        )
+        t('paying-card')
       ) : (
         <>
           <Icon name="lock" />
-          {method === 'card' ? t('pay-card', { amount }) : t('pay', { amount })}
+          {t('pay-card', { amount })}
         </>
       )}
     </button>

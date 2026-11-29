@@ -53,4 +53,8 @@ export class ConfigOrderingPolicy implements OrderingPolicy {
   invoicesEnabled(market: MarketContext): boolean {
     return this.markets.get(market.marketId).tax?.invoice?.enabled === true;
   }
+
+  hostedCheckoutEnabled(market: MarketContext): boolean {
+    return this.markets.get(market.marketId).ordering?.hostedCheckout?.enabled === true;
+  }
 }

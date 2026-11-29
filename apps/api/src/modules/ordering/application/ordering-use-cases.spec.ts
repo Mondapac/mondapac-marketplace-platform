@@ -294,6 +294,18 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       });
     });
 
+    it("is refused under the Market's own settings, which keep Stripe's hosted page closed, before anything is read or held", async () => {
+      // The real Market files: no Market opens the hosted page for new orders (option 1A).
+      deps = { ...deps, policy: new ConfigOrderingPolicy(markets, testAreas) };
+
+      const started = await start();
+
+      expect(started).toEqual({ ok: false, error: { code: 'ordering.hosted-checkout-closed' } });
+      expect(inventory.calls).toEqual([]);
+      expect(gateway.sessions).toEqual([]);
+      expect(orders.rows.size).toBe(0);
+    });
+
     it('splits the cart by seller, totals it, reserves the stock and opens the payment page', async () => {
       const started = await start();
 

@@ -38,6 +38,7 @@ import { SHIP_TO_RETENTION_REPOSITORY } from '../src/modules/ordering/applicatio
 import { PICKUP_CODE_VAULT } from '../src/modules/ordering/application/ports/pickup-code-vault';
 import { SHIP_TO_CIPHER } from '../src/modules/ordering/application/ports/ship-to-cipher';
 import { ORDERING_STATUS } from '../src/modules/ordering/presentation/http-answers';
+import { ConfigOrderingPolicy } from '../src/modules/ordering/infrastructure/config-ordering-policy';
 import { COMMISSION_PAYOUTS_FACADE } from '../src/modules/commission-payouts';
 import { SHIPPING_FACADE } from '../src/modules/shipping';
 import { ORDER_TAX_CATEGORIES } from '../src/modules/ordering/application/ports/order-tax-categories';
@@ -150,6 +151,7 @@ it('maps every refusal code of the ordering use cases to its exact status', () =
     'ordering.pickup-code-invalid': 422,
     'ordering.pickup-code-locked': 423,
     'ordering.payment-unavailable': 503,
+    'ordering.hosted-checkout-closed': 410,
     'ordering.refund-disabled': 409,
     'ordering.refund-not-allowed': 409,
     'ordering.refund-in-progress': 409,
@@ -201,7 +203,16 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
   const http = () => request(app.getHttpServer());
   const marketOf = () => testMarketContext(code, PLATFORM_TENANT_ID);
 
+  // No real Market opens Stripe's hosted page for new orders (option 1A, 2026-11-29); the hosted
+  // route still has its tests until it is removed, so it is opened here, and one test closes it.
+  let hostedOpen: jest.SpyInstance<
+    boolean,
+    Parameters<ConfigOrderingPolicy['hostedCheckoutEnabled']>
+  >;
   beforeEach(async () => {
+    hostedOpen = jest
+      .spyOn(ConfigOrderingPolicy.prototype, 'hostedCheckoutEnabled')
+      .mockReturnValue(true);
     fakes.reset();
     orders = new MemoryOrders();
     gateway = new FakeGateway();
@@ -321,6 +332,7 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
     }));
   });
   afterEach(async () => {
+    hostedOpen.mockRestore();
     await app?.close();
   });
 
@@ -517,6 +529,17 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
   });
 
   describe('checkout', () => {
+    it("refuses a new order on Stripe's hosted page when the Market keeps it closed, before anything is held", async () => {
+      hostedOpen.mockRestore();
+      const res = await checkout(customer());
+
+      expect(res.status).toBe(410);
+      expect(res.body).toEqual({ statusCode: 410, code: 'ordering.hosted-checkout-closed' });
+      expect(inventory.calls).toEqual([]);
+      expect(orders.rows.size).toBe(0);
+      expect(gateway.sessions).toEqual([]);
+    });
+
     it('opens the payment page for a signed-in customer and answers no-store', async () => {
       const res = await checkout(customer());
 

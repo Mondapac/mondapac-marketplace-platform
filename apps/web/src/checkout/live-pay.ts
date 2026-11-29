@@ -2,15 +2,14 @@ import {
   PAYMENT_OUTCOME_UNKNOWN,
   type ApiResult,
   type CardPaymentStarted,
-  type HostedCheckoutStarted,
   type OrderRequestBody,
 } from '../account/customer-api.ts';
 import { orderReference } from '../account/live-orders.ts';
 import type { Money, PayAnswer, PayRequest, SellerDeliveryOptions } from '../storefront/types.ts';
 
 // Pay on the real API, from the browser through the same-origin session relay (the CSRF token and
-// the session cookie go with it). The Card tile calls `POST orders/pay` with Stripe's confirmation
-// token; the Stripe tile calls `POST orders/checkout` and the buyer goes to Stripe's hosted page.
+// the session cookie go with it). Pay calls `POST orders/pay` with Stripe's confirmation token (a
+// card, or Apple Pay or Google Pay); Stripe's hosted page takes no new orders.
 // The server prices the order again and never takes a price from here: the delivery quote ids and
 // the total the buyer saw are only compared with its own. Nothing of the card reaches this site.
 
@@ -21,9 +20,6 @@ export interface LivePayDeps {
     confirmationToken: string,
     expectedTotal: Money,
   ) => Promise<ApiResult<CardPaymentStarted>>;
-  readonly startHostedCheckout: (
-    order: OrderRequestBody,
-  ) => Promise<ApiResult<HostedCheckoutStarted>>;
   /** The bank's check (3D Secure) in Stripe's own frame; `ok` once the card holds the money. */
   readonly handleNextAction: (clientSecret: string) => Promise<'ok' | 'declined' | 'failed'>;
   /** The basket's delivery options for the address again, after a quote moved. */
@@ -92,15 +88,6 @@ export async function payLive(
 ): Promise<PayAnswer> {
   const order = orderBody(request, notes);
   if (order === null) return { kind: 'failed' };
-  if (request.method === 'stripe') {
-    let started = await deps.startHostedCheckout(order);
-    // A write that met another one (conflict.retry) is asked once more: nothing was made. Only
-    // the hosted page: a card's confirmation token is single use.
-    if (started.kind === 'invalid' && started.code === 'conflict.retry')
-      started = await deps.startHostedCheckout(order);
-    if (started.kind === 'ok') return { kind: 'redirect', url: started.value.checkoutUrl };
-    return refused(started, request, order.addressId, deps);
-  }
   if (request.confirmationToken === null) return { kind: 'failed' };
   const paid = await deps.payByCard(order, request.confirmationToken, request.total);
   if (paid.kind !== 'ok') return refused(paid, request, order.addressId, deps);

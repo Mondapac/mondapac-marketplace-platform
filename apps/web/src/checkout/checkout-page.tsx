@@ -10,13 +10,7 @@ import { addressLine as savedLine, recipientName } from '../account/address-line
 import { formatMoney } from '../format/money.ts';
 import { Icon } from '../icons/icon.tsx';
 import { useStore } from '../shell/store-context.tsx';
-import type {
-  CheckoutSource,
-  PayAnswer,
-  PaymentMethod,
-  PayRequest,
-  QuoteAddress,
-} from '../storefront/types.ts';
+import type { CheckoutSource, PayAnswer, PayRequest, QuoteAddress } from '../storefront/types.ts';
 import {
   AddressSection,
   EMPTY_ADDRESS,
@@ -99,10 +93,8 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
     cartSource,
     discount,
     deliveryWish,
-    setDelivery,
     customer,
     setCustomer,
-    setDeliveryAddress,
     online,
     notes,
     limitLines,
@@ -177,7 +169,6 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
   const summary = useCheckoutSummary(summaryOrder, cartKey(cart), api.readCheckoutSummary);
   const view =
     priced && summary.state.kind === 'ready' ? withSummary(priced, summary.state.summary) : priced;
-  const [method, setMethod] = useState<PaymentMethod>('card');
   const [cardName, setCardName] = useState('');
   const [nameError, setNameError] = useState(false);
   const [notice, setNotice] = useState<PayNotice | null>(null);
@@ -191,8 +182,7 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
     const timer = window.setTimeout(() => setCheckingHold(null), checkingHold);
     return () => window.clearTimeout(timer);
   }, [checkingHold]);
-  const stripeKey =
-    customer && method === 'card' && source.card.kind === 'stripe' ? source.card : null;
+  const stripeKey = customer && source.card.kind === 'stripe' ? source.card : null;
   const stripeCard = useStripeCard(stripeKey, view?.total ?? null);
 
   // Back from Stripe's page through the browser's cache: the page is not still paying.
@@ -271,19 +261,6 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
       router.push('/checkout/confirmation');
       return;
     }
-    if (answer.kind === 'redirect') {
-      // Only Stripe's hosted page or a page of this site; anything else is refused. The URL is
-      // parsed as the browser would (a `/\host` or a tab in the path would leave the site).
-      const to = safeRedirect(answer.url, window.location.origin);
-      if (to !== null) {
-        setDelivery(choices);
-        setDeliveryAddress(addressLine);
-        if (to.own) router.push(to.href);
-        else window.location.assign(to.href);
-        return;
-      }
-      answer = { kind: 'failed' };
-    }
     setBusy(false);
     if (answer.kind === 'price-changed') {
       replace(answer.options);
@@ -348,7 +325,7 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
     if (paying || payingNow.current) return;
     if (block === null && quoteAddress !== null) {
       let token: string | null = null;
-      if (method === 'card' && source.card.kind === 'stripe') {
+      if (source.card.kind === 'stripe') {
         if (!stripeCard.wallet && cardName.trim() === '') {
           setNameError(true);
           const nameField = document.querySelector<HTMLElement>('#checkout-payment .cfm input');
@@ -371,7 +348,7 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
       setBusy(true);
       setNotice(null);
       const request: PayRequest = {
-        method,
+        method: 'card',
         confirmationToken: token,
         address: quoteAddress,
         lines: Object.fromEntries(Object.entries(cart).map(([id, line]) => [id, line.quantity])),
@@ -382,7 +359,6 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
       const answer = live
         ? payLive(request, notes, {
             payByCard: api.payByCard,
-            startHostedCheckout: api.startHostedCheckout,
             handleNextAction: stripeCard.handleNextAction,
             readDeliveryOptions: api.readDeliveryOptions,
             readStockLeft,
@@ -488,11 +464,6 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
           </div>
           <PaymentSection
             view={view}
-            method={method}
-            onMethod={(next) => {
-              setMethod(next);
-              if (notice?.kind === 'declined') setNotice(null);
-            }}
             card={{
               setup: source.card,
               target: stripeCard.target,
@@ -525,7 +496,6 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
             <SummaryTotals view={view} deliveryLoading={ready === 'loading'} progress />
             <PayButton
               view={view}
-              method={method}
               block={block}
               paying={paying}
               onPay={() => void pay()}
@@ -542,7 +512,6 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
       </div>
       <PayBar
         view={view}
-        method={method}
         block={block}
         paying={paying}
         onPay={() => void pay()}
@@ -594,14 +563,12 @@ function SummaryDisclosure({ view }: { readonly view: CartView }) {
 /** The sticky Pay bar of phone and tablet: the same Pay button (one action, `pay`), always in reach. */
 function PayBar({
   view,
-  method,
   block,
   paying,
   onPay,
   reasonId,
 }: {
   readonly view: CartView;
-  readonly method: PaymentMethod;
   readonly block: PayBlock;
   readonly paying: boolean;
   readonly onPay: () => void;
@@ -613,14 +580,7 @@ function PayBar({
       {block !== null && block !== 'stock' ? (
         <small id={reasonId}>{t(`pay-block-${block}`)}</small>
       ) : null}
-      <PayButton
-        view={view}
-        method={method}
-        block={block}
-        paying={paying}
-        onPay={onPay}
-        reasonId={reasonId}
-      />
+      <PayButton view={view} block={block} paying={paying} onPay={onPay} reasonId={reasonId} />
       <small className="legal">{t.rich('agree-order', legalLinks)}</small>
     </div>
   );
@@ -799,26 +759,6 @@ function AccountStep({ onSignedIn }: { readonly onSignedIn: () => void }) {
       </div>
     </section>
   );
-}
-
-/**
- * Where Pay's redirect may go: Stripe's hosted page, or a page of this site (pushed as its path).
- * Parsed with the browser's own rules, so `/\host`, a tab or `//host` cannot leave the site.
- */
-export function safeRedirect(
-  url: string,
-  origin: string,
-): { readonly own: boolean; readonly href: string } | null {
-  let parsed: URL;
-  try {
-    parsed = new URL(url, origin);
-  } catch {
-    return null;
-  }
-  if (parsed.origin === origin && url.startsWith('/'))
-    return { own: true, href: `${parsed.pathname}${parsed.search}${parsed.hash}` };
-  if (parsed.origin === 'https://checkout.stripe.com') return { own: false, href: parsed.href };
-  return null;
 }
 
 /** How many of each cart item can be bought now, from a fresh read of the API's cart. */

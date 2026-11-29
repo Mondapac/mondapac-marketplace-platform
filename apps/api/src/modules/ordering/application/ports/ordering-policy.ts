@@ -30,6 +30,12 @@ export interface OrderingPolicy {
    * to true (tax step 4). Off, it is an order confirmation without a number.
    */
   invoicesEnabled(market: MarketContext): boolean;
+  /**
+   * Whether a new order may start on Stripe's hosted Checkout page: `ordering.hostedCheckout.enabled`,
+   * off unless set to true. Off, `POST /orders/checkout` is refused before anything is read or
+   * held; orders already on a hosted page settle as before.
+   */
+  hostedCheckoutEnabled(market: MarketContext): boolean;
 }
 
 export const ORDERING_POLICY = Symbol('ORDERING_POLICY');
