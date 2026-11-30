@@ -94,3 +94,38 @@ export async function payAmount(page: Page): Promise<number> {
   }
   return Number(dollars.replaceAll(',', '')) * 100 + Number(cents);
 }
+
+/**
+ * Answers Stripe's test 3D Secure page (its own frames, opened by the page's handleNextAction):
+ * `Complete` approves the payment, `Fail` refuses it, as the bank's check would.
+ */
+export async function answerThreeDSecure(page: Page, answer: 'Complete' | 'Fail'): Promise<void> {
+  const deadline = Date.now() + 60_000;
+  while (Date.now() < deadline) {
+    for (const frame of page.frames()) {
+      const button = frame.getByRole('button', { name: answer, exact: true });
+      if ((await button.count().catch(() => 0)) > 0 && (await button.first().isVisible())) {
+        await button.first().click();
+        return;
+      }
+    }
+    await page.waitForTimeout(500);
+  }
+  throw new Error(`Stripe's 3D Secure page with ${answer} did not open`);
+}
+
+/** Everything up to Pay: logged in, one product in the cart, Pickup, the card typed in. */
+export async function readyToPay(
+  page: Page,
+  buyer: Buyer,
+  card: string,
+  product = { query: 'sourdough', name: 'Sourdough loaf, 800 g' },
+): Promise<number> {
+  await logIn(page, buyer);
+  await addFromSearch(page, product.query, product.name);
+  await openCheckout(page);
+  await choosePickup(page);
+  await enterCard(page, card);
+  await expect(payButton(page)).toBeEnabled();
+  return payAmount(page);
+}

@@ -1,0 +1,62 @@
+import { expect, test } from '@playwright/test';
+import {
+  buyerOrders,
+  cartLines,
+  chargedAmount,
+  newBuyer,
+  onlyOrder,
+  replayPayment,
+} from './support/backend.mjs';
+import { CARDS, answerThreeDSecure, aud, payButton, readyToPay } from './support/storefront.ts';
+
+// Cards the bank refuses or checks (ops test plan G-36, W-12; BUG-040, BUG-041): Stripe's test
+// card 0002 is declined; 3155 asks for 3D Secure, which the buyer completes or fails on Stripe's
+// own test page. A refused card leaves no paid order and the cart as it was.
+
+test('a declined card (0002) says so, charges nothing and keeps the cart', async ({ page }) => {
+  const buyer = await newBuyer('declined');
+  await readyToPay(page, buyer, CARDS.declined);
+  await payButton(page).click();
+
+  await expect(page.getByText('Your card was declined.')).toBeVisible();
+  await expect(page.getByText('Nothing was charged.').first()).toBeVisible();
+  expect(page.url()).toMatch(/\/checkout$/);
+  expect(await cartLines(buyer.session)).toHaveLength(1);
+  for (const order of await buyerOrders(buyer.session)) {
+    expect(order.paymentState).not.toBe('captured');
+    expect(order.status).not.toBe('confirmed');
+  }
+});
+
+test('a 3D Secure card (3155) completed on the bank page is paid', async ({ page }) => {
+  const buyer = await newBuyer('3ds-ok');
+  const shown = await readyToPay(page, buyer, CARDS.threeDSecure);
+  await payButton(page).click();
+
+  await answerThreeDSecure(page, 'Complete');
+  await page.waitForURL('**/checkout/confirmation');
+  const status = page.getByRole('status').filter({ hasText: aud(shown) });
+  await expect(status).toBeVisible();
+
+  const placed = await onlyOrder(buyer.session);
+  const order = await replayPayment(buyer.session, placed.orderId);
+  expect(order.status).toBe('confirmed');
+  expect(await chargedAmount(placed.orderId)).toEqual({ amount: shown, currency: 'AUD' });
+  await expect(status).toContainText(`${aud(shown)} paid`);
+});
+
+test('a 3D Secure check the buyer fails is declined and nothing is paid', async ({ page }) => {
+  const buyer = await newBuyer('3ds-fail');
+  await readyToPay(page, buyer, CARDS.threeDSecure);
+  await payButton(page).click();
+
+  await answerThreeDSecure(page, 'Fail');
+  await expect(page.getByText('Your card was declined.')).toBeVisible();
+  expect(page.url()).toMatch(/\/checkout$/);
+  expect(await cartLines(buyer.session)).toHaveLength(1);
+  // The order the 3D Secure step was for, if one was opened, is not paid.
+  for (const order of await buyerOrders(buyer.session)) {
+    expect(order.paymentState).not.toBe('captured');
+    expect(order.status).not.toBe('confirmed');
+  }
+});
