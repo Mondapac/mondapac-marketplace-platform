@@ -128,6 +128,62 @@ describe('SellerNotifications sound', () => {
     expect(window.localStorage.getItem('mp.seller.notices.heard')).toBe(NEW);
   });
 
+  it('rings its own sound for the answer-soon reminder, and the order sound for a new order', async () => {
+    const reminder = (id: string) =>
+      notice(id, { kind: 'seller.order-answer-soon', params: { sellerOrderId: ORDER } });
+    counts = [
+      { unread: 1, newest: notice(OLD) },
+      { unread: 2, newest: reminder(NEW) },
+    ];
+    mount();
+    await waitFor(() => expect(unreadCalls()).toHaveLength(1));
+    await act(() => vi.advanceTimersByTimeAsync(30_000));
+    await waitFor(() => expect(chime.play).toHaveBeenCalledTimes(1));
+    expect(chime.play).toHaveBeenLastCalledWith('reminder');
+    // A new order keeps the default sound: no argument.
+    const NEWER = '0190a000-0000-7000-8000-000000000003';
+    counts = [{ unread: 3, newest: notice(NEWER) }];
+    await act(() => vi.advanceTimersByTimeAsync(30_000));
+    await waitFor(() => expect(chime.play).toHaveBeenCalledTimes(2));
+    expect(chime.play).toHaveBeenLastCalledWith();
+  });
+
+  it('does not ring a reminder already waiting when the panel opens, and says what it is', async () => {
+    counts = [
+      {
+        unread: 1,
+        newest: notice(NEW, { kind: 'seller.order-answer-soon', params: { sellerOrderId: ORDER } }),
+      },
+    ];
+    call.mockImplementation((method, path) =>
+      Promise.resolve(
+        path.endsWith('/unread-count') || method === 'POST'
+          ? answer(path, method)
+          : {
+              ok: true as const,
+              status: 200,
+              body: {
+                items: [
+                  notice(NEW, {
+                    kind: 'seller.order-answer-soon',
+                    params: { sellerOrderId: ORDER },
+                  }),
+                ],
+                next: null,
+              },
+            },
+      ),
+    );
+    mount();
+    await waitFor(() => expect(unreadCalls()).toHaveLength(1));
+    expect(chime.play).not.toHaveBeenCalled();
+    fireEvent.click(await screen.findByRole('button', { name: 'Notifications, 1 unread' }));
+    const row = await screen.findByText(/Answer soon/);
+    expect(screen.getByText(/still waiting for you to accept or reject it/)).toBeTruthy();
+    fireEvent.click(row);
+    await waitFor(() => expect(push).toHaveBeenCalledWith(`/orders/${ORDER}`));
+  });
+
   it('does not ring when an older unread notice becomes the newest after a read', async () => {
     window.localStorage.setItem('mp.seller.notices.heard', NEW);
     counts = [{ unread: 1, newest: notice(OLD) }];

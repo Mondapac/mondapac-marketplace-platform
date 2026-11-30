@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { Chime } from './chime.ts';
+import type { Chime, ChimeSound } from './chime.ts';
 import { laterNotice, shouldRing, type NoticeFilter } from './notices.ts';
 
 /** The fields of a notice the bell reads; each panel's notices carry their own params. */
@@ -44,6 +44,11 @@ export interface NoticeFeedOptions {
   /** Whether the sound is on on a device that never set the switch (seller on, admin off). */
   readonly soundByDefault: boolean;
   readonly chime: Chime;
+  /**
+   * The sound a ringing kind plays when it is the newest; a kind it does not name (or no function)
+   * plays the chime's default, the new-order sound.
+   */
+  readonly soundOf?: (kind: string) => ChimeSound | undefined;
   /** The live region's text when the count rises, e.g. "3 unread notifications". */
   readonly announce: (count: number) => string;
 }
@@ -117,8 +122,16 @@ async function exclusive(lock: string, task: () => void): Promise<void> {
  * opens, and never as the only signal: the badge changes and a polite live region says so.
  */
 export function useNoticeFeed<N extends FeedNotice>(options: NoticeFeedOptions): NoticeFeed<N> {
-  const { base, csrfToken, pollMilliseconds, storageName, ringingKinds, soundByDefault, chime } =
-    options;
+  const {
+    base,
+    csrfToken,
+    pollMilliseconds,
+    storageName,
+    ringingKinds,
+    soundByDefault,
+    chime,
+    soundOf,
+  } = options;
   // The panel's call and text may be new functions on each render; the effects read the latest.
   const latest = useRef(options);
   latest.current = options;
@@ -188,9 +201,11 @@ export function useNoticeFeed<N extends FeedNotice>(options: NoticeFeedOptions):
       });
       if (!rang) return;
       channel.current?.postMessage('rang');
-      if (soundOnRef.current && !(await chime.play())) setSoundBlocked(true);
+      if (!soundOnRef.current) return;
+      const sound = newest === null ? undefined : soundOf?.(newest.kind);
+      if (!(await (sound === undefined ? chime.play() : chime.play(sound)))) setSoundBlocked(true);
     },
-    [chime, heardKey, soundKey, ringingKinds],
+    [chime, heardKey, soundKey, ringingKinds, soundOf],
   );
 
   // The badge: poll while the tab is visible; pause while hidden; ask at once on return.
