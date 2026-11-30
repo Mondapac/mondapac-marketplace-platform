@@ -1179,7 +1179,7 @@ export class AdminSettingsController {
       'order-acceptance-business-minutes (120, Scheduled and Pickup), ' +
       'order-acceptance-business-days (1,2,3,4,5,6: ISO weekdays, Monday 1), ' +
       'order-acceptance-opens (09:00) and order-acceptance-closes (18:00) in the seller own zone, ' +
-      'and order-ready-grace-hours (24), each with its version (0 while the default is in force). ' +
+      'order-ready-grace-hours (24) and order-acceptance-reminder-minutes (10, 0 = off), each with its version (0 while the default is in force). ' +
       'Numbers are decimal text.',
   })
   @ApiOkResponse({ type: SettingsListBody })

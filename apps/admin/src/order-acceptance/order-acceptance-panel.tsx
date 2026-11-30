@@ -28,7 +28,12 @@ import {
   trimmedNote,
   useSentForReview,
 } from '../shared/review-note.tsx';
-import { isHoursOrderFailure, isTargetFailure, orderAcceptanceProblemOf } from './errors.ts';
+import {
+  isHoursOrderFailure,
+  isReminderFailure,
+  isTargetFailure,
+  orderAcceptanceProblemOf,
+} from './errors.ts';
 import {
   BUSINESS_CODE,
   BUSINESS_TARGET_CODE,
@@ -47,6 +52,7 @@ import {
   OPENS_CODE,
   ORDER_ACCEPTANCE_PATH,
   orderAcceptanceAnswerOf,
+  REMINDER_CODE,
   settingOf,
   TARGET_TIMES,
   timeValueOf,
@@ -68,6 +74,7 @@ const CODES = [
   OPENS_CODE,
   CLOSES_CODE,
   GRACE_CODE,
+  REMINDER_CODE,
 ] as const;
 type Code = (typeof CODES)[number];
 type Draft = Readonly<Record<Code, string>>;
@@ -81,6 +88,7 @@ type Problem =
   | typeof OPENS_CODE
   | typeof CLOSES_CODE
   | 'hours'
+  | 'reminder'
   | `over:${TargetCode}`;
 const TARGET_CODES = Object.keys(TARGET_TIMES) as readonly TargetCode[];
 
@@ -159,6 +167,21 @@ export function OrderAcceptancePanel({
   const moved = (code: Code) => form.draft[code].trim() !== settingOf(baseline, code).value;
   const opens = timeValueOf(form.draft[OPENS_CODE]);
   const closes = timeValueOf(form.draft[CLOSES_CODE]);
+  // The reminder must be shorter than both acceptance times, as the API checks (0 is off).
+  const sentMinutes = (code: NumberCode) => {
+    const value = numberValueOf(code, form.draft[code]);
+    return value === null ? null : Number(value);
+  };
+  const reminderMinutes = sentMinutes(REMINDER_CODE);
+  const fastMinutes = sentMinutes(FAST_CODE);
+  const businessMinutes = sentMinutes(BUSINESS_CODE);
+  const reminderTooLong =
+    (moved(REMINDER_CODE) || moved(FAST_CODE) || moved(BUSINESS_CODE)) &&
+    reminderMinutes !== null &&
+    fastMinutes !== null &&
+    businessMinutes !== null &&
+    reminderMinutes > 0 &&
+    reminderMinutes >= Math.min(fastMinutes, businessMinutes);
   const failing: readonly Problem[] = [
     ...NUMBER_CODES.filter((code) => moved(code) && numberValueOf(code, form.draft[code]) === null),
     ...(moved(DAYS_CODE) && daysValueOf(daysOf(form.draft[DAYS_CODE])) === null
@@ -172,6 +195,7 @@ export function OrderAcceptancePanel({
     opens >= closes
       ? (['hours'] as const)
       : []),
+    ...(reminderTooLong ? (['reminder'] as const) : []),
     ...TARGET_CODES.flatMap((target): readonly Problem[] => {
       const time = TARGET_TIMES[target];
       if (!moved(target) && !moved(time)) return [];
@@ -248,6 +272,7 @@ export function OrderAcceptancePanel({
       if (answer.failure.status === 401) window.location.assign('/session-ended');
       else if (isNoteFailure(answer.failure)) setNoteError('rejected');
       else if (isHoursOrderFailure(answer.failure)) setProblem('hours');
+      else if (isReminderFailure(answer.failure)) setProblem('reminder');
       else if (isTargetFailure(answer.failure)) setProblem('target');
       else if (orderAcceptanceProblemOf(answer.failure) === 'conflict') {
         return { status: 'conflict' };
@@ -266,12 +291,14 @@ export function OrderAcceptancePanel({
     if (key === DAYS_CODE) return t(`${P}.error.no-days`);
     if (key === OPENS_CODE || key === CLOSES_CODE) return t(`${P}.error.time`);
     if (key === 'hours') return t(`${P}.error.hours`);
+    if (key === 'reminder') return t(`${P}.error.reminder`);
     if (key.startsWith('over:')) return t(`${P}.error.target`);
     return t(`${P}.invalid-number`, NUMBER_BOUNDS[key as NumberCode]);
   };
   /** The row an error belongs to (the hours pair on the closing time, an overlong target on itself). */
   const rowOf = (key: Problem): Code => {
     if (key === 'hours') return CLOSES_CODE;
+    if (key === 'reminder') return REMINDER_CODE;
     if (key.startsWith('over:')) return key.slice('over:'.length) as TargetCode;
     return key as Code;
   };
@@ -316,7 +343,7 @@ export function OrderAcceptancePanel({
       settingId={code}
       label={t(`${P}.${code}.label`)}
       help={t(`${P}.${code}.help`, NUMBER_BOUNDS[code])}
-      error={numberErrorOf(code)}
+      error={numberErrorOf(code) ?? (code === REMINDER_CODE ? errorOf('reminder') : undefined)}
       changed={form.draft[code].trim() !== settingOf(form.saved, code).value}
       disabled={!canManage}
     >
@@ -328,7 +355,10 @@ export function OrderAcceptancePanel({
         className="md:max-w-48"
         value={form.draft[code]}
         onChange={(event) => setValue(code, event.target.value)}
-        onBlur={() => live.touch(code)}
+        onBlur={() => {
+          live.touch(code);
+          if (code !== GRACE_CODE) live.touch('reminder');
+        }}
       />
     </SettingRow>
   );
@@ -414,6 +444,7 @@ export function OrderAcceptancePanel({
       <SettingsSection title={t(`${P}.section.times`)} description={t(`${P}.times-intro`)}>
         {numberRow(FAST_CODE)}
         {numberRow(BUSINESS_CODE)}
+        {numberRow(REMINDER_CODE)}
       </SettingsSection>
       <SettingsSection title={t(`${P}.section.targets`)} description={t(`${P}.targets-intro`)}>
         {numberRow(FAST_TARGET_CODE)}

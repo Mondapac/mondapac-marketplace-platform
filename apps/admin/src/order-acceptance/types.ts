@@ -16,6 +16,7 @@ export const DAYS_CODE = 'order-acceptance-business-days';
 export const OPENS_CODE = 'order-acceptance-opens';
 export const CLOSES_CODE = 'order-acceptance-closes';
 export const GRACE_CODE = 'order-ready-grace-hours';
+export const REMINDER_CODE = 'order-acceptance-reminder-minutes';
 
 export const MODE_VALUES = ['manual', 'automatic'] as const;
 /** ISO weekdays, Monday 1 to Sunday 7, in the order the page lists them. */
@@ -26,7 +27,8 @@ export type NumberCode =
   | typeof BUSINESS_CODE
   | typeof FAST_TARGET_CODE
   | typeof BUSINESS_TARGET_CODE
-  | typeof GRACE_CODE;
+  | typeof GRACE_CODE
+  | typeof REMINDER_CODE;
 export type TargetCode = typeof FAST_TARGET_CODE | typeof BUSINESS_TARGET_CODE;
 /** Each target and the acceptance time it may not exceed. */
 export const TARGET_TIMES: Readonly<Record<TargetCode, typeof FAST_CODE | typeof BUSINESS_CODE>> = {
@@ -42,6 +44,7 @@ export const NUMBER_BOUNDS: Readonly<Record<NumberCode, { min: number; max: numb
   [FAST_TARGET_CODE]: { min: 1, max: 1440 },
   [BUSINESS_TARGET_CODE]: { min: 1, max: 2880 },
   [GRACE_CODE]: { min: 1, max: 168 },
+  [REMINDER_CODE]: { min: 0, max: 1439 },
 };
 
 export const NUMBER_CODES = Object.keys(NUMBER_BOUNDS) as readonly NumberCode[];
@@ -71,6 +74,7 @@ const DEFAULTS: Readonly<Record<string, string>> = {
   [OPENS_CODE]: '09:00',
   [CLOSES_CODE]: '18:00',
   [GRACE_CODE]: '24',
+  [REMINDER_CODE]: '10',
 };
 
 /** One row of an answer, or its launch default when the API did not name it. */

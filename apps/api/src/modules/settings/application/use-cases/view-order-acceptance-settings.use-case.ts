@@ -7,7 +7,7 @@ import { viewSettings, type SettingsFailure, type SettingView } from '../setting
 
 /**
  * `settings.view-order-acceptance-settings`: an admin reads the Market's Order acceptance settings
- * (manual or automatic, the two acceptance times, the business days and hours, the ready grace)
+ * (manual or automatic, the two acceptance times, the business days and hours, the ready grace, the reminder lead time)
  * with their versions (seller accept flow, phase 2).
  */
 export class ViewOrderAcceptanceSettings extends UseCase<
