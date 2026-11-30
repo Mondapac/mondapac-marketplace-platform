@@ -5,8 +5,10 @@ SET lock_timeout = '5s';
 -- seller did not accept or reject it by `accept_by` is cancelled by the platform (the deadline job)
 -- and refunded in full, the loss on the seller. `cancel_kind` gains `expired`, set only on an order
 -- never accepted (like a rejection), with no reject reason.
--- Swapping a CHECK: dropped, then added NOT VALID (no scan under the ACCESS EXCLUSIVE lock), then
--- validated under a lock that lets writes through (one migration transaction).
+-- Swapping a CHECK: dropped, then added NOT VALID, then validated, in one migration transaction.
+-- The DROP takes an ACCESS EXCLUSIVE lock held to commit, so the VALIDATE scan runs under it too
+-- (review, Mojtaba): fine for these small tables, with lock_timeout failing fast. A large table
+-- would take the VALIDATE in a transaction of its own.
 ALTER TABLE "ordering"."seller_orders"
   DROP CONSTRAINT "seller_orders_cancel_kind_check";
 ALTER TABLE "ordering"."seller_orders"

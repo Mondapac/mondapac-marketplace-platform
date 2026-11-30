@@ -1244,7 +1244,9 @@ export class PrismaOrderRepository implements OrderRepository {
 
   async findAcceptanceExpired(market: MarketContext, now: Temporal.Instant, limit: number) {
     // The partial index seller_orders_market_id_accept_by_open_idx holds exactly the unanswered
-    // seller orders, by deadline.
+    // seller orders, by deadline. Only those the core can refund (the order confirmed, captured,
+    // with its PaymentIntent, as planPartCancel asks): one it would always refuse would otherwise
+    // come back every run at the head of the queue and starve the rest of the batch (review, Sajad).
     const rows = await this.prisma.tx(market).orderingSellerOrder.findMany({
       where: {
         marketId: market.marketId,
@@ -1254,6 +1256,11 @@ export class PrismaOrderRepository implements OrderRepository {
         fulfilment: 'to-ship',
         readyAt: null,
         paidAt: { not: null },
+        order: {
+          status: 'confirmed',
+          paymentState: 'captured',
+          stripePaymentIntentId: { not: null },
+        },
       },
       select: { orderId: true, id: true },
       orderBy: [{ acceptBy: 'asc' }, { id: 'asc' }],

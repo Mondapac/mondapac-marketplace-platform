@@ -1907,6 +1907,29 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
           expect(gateway.refunds).toHaveLength(0);
         });
 
+        it('leaves out of the queue an order the core could never refund, so it cannot starve the batch', async () => {
+          const o = await waiting();
+          const queued = async () => {
+            const due = await db.unitOfWork.run(
+              market,
+              async () =>
+                ok(await deps.orders.findAcceptanceExpired(market, after().clock.now(), 100_000)),
+              { readOnly: true },
+            );
+            return due.ok && due.value.some((r) => r.sellerOrderId === o.sellerOrderId);
+          };
+          expect(await queued()).toBe(true);
+          await sql.query(
+            'UPDATE ordering.orders SET stripe_payment_intent_id = NULL WHERE market_id = $1 AND id = $2',
+            [market.marketId, o.orderId],
+          );
+          expect(await queued()).toBe(false);
+          expect(await expire(o)).toEqual({
+            ok: false,
+            error: { code: 'ordering.refund-not-allowed' },
+          });
+        });
+
         it('lets the acceptance win when the seller accepts between the read and the write', async () => {
           const o = await waiting();
           const late = Object.create(deps.refunds) as PrismaRefundRepository;
