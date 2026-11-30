@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261130-accepted-at-index",
+  "area": "orders",
+  "title": "ایندکس جزئی روی accepted_at برای شمارش دیرکرد",
+  "desc": "از فاز ۱ جریان پذیرش (PR 1555)، شمارش دیرکرد و «ارسال امروز» سفارش‌های Instant، Same day و Pickup روی accepted_at فیلتر می‌کند. فعلاً همان ایندکس جزئی to-ship (market_id, paid_at) خوانده می‌شود چون مجموعه‌ی to-ship کوچک است. اگر حجم سفارش‌های باز رشد کرد، یک ایندکس جزئی (market_id, accepted_at) روی سفارش‌های to-ship آماده‌نشده (مجتبی).",
+  "src": "apps/api/src/modules/ordering/infrastructure/prisma-work-queue-count.reader.ts; PR 1555 review (Mojtaba)",
+  "date": "2026-11-30",
+  "trig": "وقتی پرس‌وجوی شمارش دیرکرد در داشبورد کند شود یا سفارش‌های to-ship یک Market از چند هزار بگذرد",
+  "prio": "پایین",
+  "status": "موکول"
+}

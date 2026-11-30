@@ -22,12 +22,14 @@ const earliest = (instants: readonly (Temporal.Instant | null)[]): Temporal.Inst
 /**
  * {@link WorkQueueCountReader} over Prisma (the late rule is documented on the port). The
  * not-ready orders read the to-ship partial index (`fulfilment = 'to-ship'`, small by nature);
- * their ready-by time is `accepted_at` plus the frozen minutes (seller accept flow: `paid_at` while
- * the Market's acceptance step is off), so they are counted once per distinct number of minutes;
- * an order still waiting for its seller has no ready-by time yet and is not counted. Kept in Prisma rather than one raw statement (ADR-0030's reviewed list): the
- * distinct values among open orders are a handful per Market (one per delivery method's setting,
- * plus the values a setting held before it changed), and a read-only unit opens no transaction
- * (ADR-0025), so those counts run side by side. The scheduled orders not delivered read the
+ * their ready-by time is `accepted_at` plus the frozen minutes (seller accept flow: `paid_at`
+ * while the Market's acceptance step is off), so they are counted once per distinct number of
+ * minutes; an order still waiting for its seller has no ready-by time yet and is not counted.
+ * Kept in Prisma rather than one raw statement (ADR-0030's reviewed list): the distinct values
+ * among open orders are a handful per Market (one per delivery method's setting, plus the values
+ * a setting held before it changed), and a read-only unit opens no transaction (ADR-0025), so
+ * those counts run side by side. `accepted_at` filters the same small to-ship set; an index on it
+ * waits for the to-ship volume to need one (FE-20261130-accepted-at-index). The scheduled orders not delivered read the
  * partial index on (market_id, delivery_window_end) of the open scheduled orders.
  *
  * The seller tasks (dashboards upgrade, phase 1, PR 6) add the seller id to the same statements
