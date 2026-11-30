@@ -100,21 +100,46 @@ export async function payAmount(page: Page): Promise<number> {
 
 /**
  * Answers Stripe's test 3D Secure page (its own frames, opened by the page's handleNextAction):
- * `Complete` approves the payment, `Fail` refuses it, as the bank's check would.
+ * `Complete` approves the payment, `Fail` refuses it, as the bank's check would. Returns once the
+ * page has closed.
  */
 export async function answerThreeDSecure(page: Page, answer: 'Complete' | 'Fail'): Promise<void> {
   const deadline = Date.now() + 60_000;
+  let clicked = false;
   while (Date.now() < deadline) {
+    let open = false;
     for (const frame of page.frames()) {
       const button = frame.getByRole('button', { name: answer, exact: true });
-      if ((await button.count().catch(() => 0)) > 0 && (await button.first().isVisible())) {
-        await button.first().click();
-        return;
-      }
+      if ((await button.count().catch(() => 0)) === 0) continue;
+      if (
+        !(await button
+          .first()
+          .isVisible()
+          .catch(() => false))
+      )
+        continue;
+      open = true;
+      // Stripe's test page can show the button before it listens: a click it missed leaves the
+      // page open, so it is clicked again until the page closes.
+      await button
+        .first()
+        .click({ timeout: 5_000 })
+        .then(() => (clicked = true))
+        .catch(() => undefined);
+      await button
+        .first()
+        .waitFor({ state: 'hidden', timeout: 5_000 })
+        .catch(() => undefined);
+      break;
     }
+    if (clicked && !open) return;
     await page.waitForTimeout(500);
   }
-  throw new Error(`Stripe's 3D Secure page with ${answer} did not open`);
+  throw new Error(
+    clicked
+      ? `Stripe's 3D Secure page stayed open after ${answer}`
+      : `Stripe's 3D Secure page with ${answer} did not open`,
+  );
 }
 
 /** Everything up to Pay: logged in, one product in the cart, Pickup, the card typed in. */
