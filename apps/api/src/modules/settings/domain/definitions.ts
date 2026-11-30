@@ -142,6 +142,14 @@ export const ORDER_ACCEPTANCE_FAST_MINUTES_CODE = 'order-acceptance-fast-minutes
 /** Business minutes a `scheduled` or `pickup` order waits, counted inside the business hours. */
 export const ORDER_ACCEPTANCE_BUSINESS_MINUTES_CODE = 'order-acceptance-business-minutes';
 /**
+ * The target times inside those, on the same clocks (seller health, late acceptance; owner
+ * decision of 30 Nov 2026): an order accepted after its target, or never, counts against the
+ * seller's health. Never longer than the acceptance time (checked on save).
+ */
+export const ORDER_ACCEPTANCE_FAST_TARGET_MINUTES_CODE = 'order-acceptance-fast-target-minutes';
+export const ORDER_ACCEPTANCE_BUSINESS_TARGET_MINUTES_CODE =
+  'order-acceptance-business-target-minutes';
+/**
  * The business days (ISO weekdays, 1 Monday to 7 Sunday, ascending, comma-separated) and the
  * opening and closing time (local `HH:MM`, in the seller's own zone) the business minutes count in.
  */
@@ -168,6 +176,8 @@ export const ORDER_ACCEPTANCE_CODES: readonly string[] = Object.freeze([
   ORDER_ACCEPTANCE_MODE_CODE,
   ORDER_ACCEPTANCE_FAST_MINUTES_CODE,
   ORDER_ACCEPTANCE_BUSINESS_MINUTES_CODE,
+  ORDER_ACCEPTANCE_FAST_TARGET_MINUTES_CODE,
+  ORDER_ACCEPTANCE_BUSINESS_TARGET_MINUTES_CODE,
   ORDER_ACCEPTANCE_BUSINESS_DAYS_CODE,
   ORDER_ACCEPTANCE_OPENS_CODE,
   ORDER_ACCEPTANCE_CLOSES_CODE,
@@ -884,6 +894,22 @@ export const SETTING_DEFINITIONS: readonly SettingDefinition[] = Object.freeze([
     integer: { min: 15, max: 2880 },
     defaultValue: '120',
     safeValue: '120',
+  },
+  {
+    code: ORDER_ACCEPTANCE_FAST_TARGET_MINUTES_CODE,
+    label: 'Acceptance target for Instant and Same day orders (minutes)',
+    values: [],
+    integer: { min: 1, max: 1440 },
+    defaultValue: '10',
+    safeValue: '10',
+  },
+  {
+    code: ORDER_ACCEPTANCE_BUSINESS_TARGET_MINUTES_CODE,
+    label: 'Acceptance target for Scheduled and Pickup orders (business minutes)',
+    values: [],
+    integer: { min: 1, max: 2880 },
+    defaultValue: '60',
+    safeValue: '60',
   },
   {
     code: ORDER_ACCEPTANCE_BUSINESS_DAYS_CODE,

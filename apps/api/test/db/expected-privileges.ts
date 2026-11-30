@@ -562,11 +562,12 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     // are written once, by the unit that confirms the payment. An admin's cancellation stamps
     // cancelled_at, and the worker stock_released_at once inventory released the lines (BUG-017).
     // A seller's rejection or a buyer's cancel stamps it too, with cancel_kind and reject_reason
-    // (seller accept flow, phase 1).
+    // (seller accept flow, phase 1). The late-acceptance target is written at payment (phase 2).
     'ordering.seller_orders': {
       table: ['INSERT', 'SELECT'],
       columnUpdate: [
         'accept_by',
+        'accept_target_at',
         'accept_reminded_at',
         'accepted_at',
         'buyer_first_order',

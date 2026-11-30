@@ -16,6 +16,13 @@ export interface AcceptanceRules {
   readonly fastMinutes: number;
   /** The business minutes a `scheduled` or `pickup` order waits for an answer. */
   readonly businessMinutes: number;
+  /**
+   * The target times inside those (seller health, late acceptance; owner decision of 30 Nov 2026):
+   * an order accepted after its target, or never, counts against the seller's health. Same clocks
+   * as the deadlines; a target longer than its deadline is cut to the deadline.
+   */
+  readonly fastTargetMinutes: number;
+  readonly businessTargetMinutes: number;
   readonly businessHours: BusinessHours;
   /**
    * The hours an accepted seller order may stay not ready past its ready-by promise before the
@@ -151,4 +158,34 @@ export function readyDeadlineOf(
         : accepted
       : accepted.add({ minutes: sellerOrder.readyPrepMinutes ?? 0 });
   return promise.add({ hours: graceHours });
+}
+
+/**
+ * The time by which the seller should have accepted a seller order paid at `paidAt` (seller health,
+ * late acceptance): {@link acceptByOf} with the target minutes, never after the deadline `acceptBy`.
+ * Null when there is no deadline (the step is off, or it could not be worked out).
+ */
+export function acceptTargetOf(
+  rules: AcceptanceRules,
+  sellerOrder: {
+    readonly deliveryMethod: DeliveryMethod;
+    readonly deliveryWindow: { readonly start: Temporal.Instant } | null;
+  },
+  paidAt: Temporal.Instant,
+  sellerZone: string,
+  acceptBy: Temporal.Instant | null,
+): Temporal.Instant | null {
+  if (acceptBy === null) return null;
+  const target = acceptByOf(
+    {
+      ...rules,
+      fastMinutes: rules.fastTargetMinutes,
+      businessMinutes: rules.businessTargetMinutes,
+    },
+    sellerOrder,
+    paidAt,
+    sellerZone,
+  );
+  if (target === null) return null;
+  return Temporal.Instant.compare(target, acceptBy) > 0 ? acceptBy : target;
 }

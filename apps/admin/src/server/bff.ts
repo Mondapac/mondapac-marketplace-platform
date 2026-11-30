@@ -2409,8 +2409,8 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     direction: /^(asc|desc)$/,
   },
   'sellers/admin/health-queue/list': {
-    view: /^(all|seller-cancellations|late-ready|customer-rating|lost-disputes|reports)$/,
-    metric: /^(seller-cancellations|late-ready|customer-rating|lost-disputes|reports)$/,
+    view: /^(all|seller-cancellations|late-ready|late-accept|customer-rating|lost-disputes|reports)$/,
+    metric: /^(seller-cancellations|late-ready|late-accept|customer-rating|lost-disputes|reports)$/,
     // A store name or slug prefix: 2 to 100 characters.
     q: /^[\s\S]{2,100}$/,
     sellerId: UUID,
@@ -2426,8 +2426,8 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     format: /^(csv|xlsx)$/,
     columns: /^(seller-id|day)(,(seller-id|day)){0,1}$/,
     ids: UUID_LIST_200,
-    view: /^(all|seller-cancellations|late-ready|customer-rating|lost-disputes|reports)$/,
-    metric: /^(seller-cancellations|late-ready|customer-rating|lost-disputes|reports)$/,
+    view: /^(all|seller-cancellations|late-ready|late-accept|customer-rating|lost-disputes|reports)$/,
+    metric: /^(seller-cancellations|late-ready|late-accept|customer-rating|lost-disputes|reports)$/,
     q: /^[\s\S]{2,100}$/,
     sellerId: UUID,
     minScore: /^(100|[1-9]?[0-9])$/,

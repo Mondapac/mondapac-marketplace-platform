@@ -53,6 +53,7 @@ const INPUT: SellerHealthInput = {
   orders: 40,
   sellerCancellations: { count: 0, base: 0 },
   lateReady: { count: 2, base: 40 },
+  lateAccept: { count: 0, base: 0 },
   lostDisputes: { count: 0, base: 40 },
   customerRating: { count: 8, averageHundredths: 460 },
   reports: null,
@@ -290,7 +291,7 @@ describe('admin seller health card over HTTP (integration, seller health 5a)', (
       };
       expect(body.sellerId).toBe(SELLER);
       expect(body.current).toMatchObject({ kind: 'scored', orders: 40 });
-      expect(body.current.metrics).toHaveLength(5);
+      expect(body.current.metrics).toHaveLength(6);
       expect(body.trend.map((p) => p.day)).toEqual(['2026-11-10']);
     });
 

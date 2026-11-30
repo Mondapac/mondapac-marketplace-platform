@@ -7,6 +7,13 @@ export interface SellerOrderDayCount {
   readonly ready: number;
   /** Of those, the ones marked ready after the ready-by time. */
   readonly lateReady: number;
+  /**
+   * Orders measured against their acceptance target that day: accepted that day, or cancelled
+   * that day for want of an answer. Orders accepted at payment (Automatic) have no target.
+   */
+  readonly accepted: number;
+  /** Of those, the ones accepted after the target time or never answered. */
+  readonly lateAccept: number;
 }
 
 /**

@@ -84,6 +84,7 @@ interface OrderRow {
     readonly deliveryWindowEnd: Date | null;
     readonly acceptedAt: Date | null;
     readonly acceptBy: Date | null;
+    readonly acceptTargetAt: Date | null;
     readonly readyAt: Date | null;
     readonly readyPrepMinutes: number | null;
     readonly cancelledAt: Date | null;
@@ -154,6 +155,7 @@ const toSellerOrder = (s: SellerOrderRow): SellerOrder => ({
       : { start: toInstant(s.deliveryWindowStart), end: toInstant(s.deliveryWindowEnd) },
   acceptedAt: optionalInstant(s.acceptedAt),
   acceptBy: optionalInstant(s.acceptBy),
+  acceptTargetAt: optionalInstant(s.acceptTargetAt),
   readyAt: optionalInstant(s.readyAt),
   readyPrepMinutes: s.readyPrepMinutes,
   cancelledAt: optionalInstant(s.cancelledAt),
@@ -381,6 +383,7 @@ export class PrismaOrderRepository implements OrderRepository {
         paidAt: paidAtOf(order),
         acceptedAt: s.acceptedAt === null ? null : toDate(s.acceptedAt),
         acceptBy: s.acceptBy === null ? null : toDate(s.acceptBy),
+        acceptTargetAt: s.acceptTargetAt === null ? null : toDate(s.acceptTargetAt),
         ledgerState: s.ledgerState,
         deliveryMethod: s.deliveryMethod,
         deliveryWindowStart: s.deliveryWindow === null ? null : toDate(s.deliveryWindow.start),
@@ -751,6 +754,7 @@ export class PrismaOrderRepository implements OrderRepository {
             paidAt,
             acceptedAt: seller.acceptedAt === null ? null : toDate(seller.acceptedAt),
             acceptBy: seller.acceptBy === null ? null : toDate(seller.acceptBy),
+            acceptTargetAt: seller.acceptTargetAt === null ? null : toDate(seller.acceptTargetAt),
           },
         });
       }
@@ -1055,8 +1059,19 @@ export class PrismaOrderRepository implements OrderRepository {
       },
       take: limit + 1,
     });
+    const span = { gte: toDate(from), lt: toDate(to) };
+    const answered = await tx.orderingSellerOrder.findMany({
+      where: {
+        marketId: market.marketId,
+        sellerId,
+        acceptTargetAt: { not: null },
+        OR: [{ acceptedAt: span }, { cancelKind: 'expired', cancelledAt: span }],
+      },
+      select: { acceptedAt: true, cancelledAt: true, acceptTargetAt: true },
+      take: limit + 1,
+    });
     // A cut-off count would be a wrong score, so a seller past the limit fails the read instead.
-    if (paid.length > limit || ready.length > limit) {
+    if (paid.length > limit || ready.length > limit || answered.length > limit) {
       throw new RangeError('ordering.seller-health: too many seller orders in the span');
     }
     return {
@@ -1083,6 +1098,19 @@ export class PrismaOrderRepository implements OrderRepository {
               },
             ],
       ),
+      // An expired order was never accepted (CHECK seller_orders_expired_unaccepted_check).
+      accept: answered.flatMap((row) => {
+        const answeredAt = row.acceptedAt ?? row.cancelledAt;
+        return answeredAt === null || row.acceptTargetAt === null
+          ? []
+          : [
+              {
+                answeredAt: toInstant(answeredAt),
+                acceptedAt: row.acceptedAt === null ? null : toInstant(row.acceptedAt),
+                acceptTargetAt: toInstant(row.acceptTargetAt),
+              },
+            ];
+      }),
     };
   }
 

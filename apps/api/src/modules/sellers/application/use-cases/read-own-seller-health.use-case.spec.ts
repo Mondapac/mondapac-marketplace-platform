@@ -44,6 +44,7 @@ const INPUT: SellerHealthInput = {
   orders: 40,
   sellerCancellations: { count: 0, base: 0 },
   lateReady: { count: 2, base: 40 },
+  lateAccept: { count: 0, base: 0 },
   lostDisputes: { count: 0, base: 40 },
   customerRating: { count: 8, averageHundredths: 460 },
   reports: null,
