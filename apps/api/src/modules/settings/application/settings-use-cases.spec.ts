@@ -95,6 +95,8 @@ class MemorySettings implements MarketSettingRepository {
   readonly written: MarketSettingChange[] = [];
   /** The Market of each row of {@link written}. */
   readonly writtenIn: string[] = [];
+  /** The page locks taken, in order. */
+  readonly locked: string[] = [];
   failReads = false;
   private key = (market: MarketContext, code: string) => `${market.marketId}/${code}`;
 
@@ -109,6 +111,10 @@ class MemorySettings implements MarketSettingRepository {
   find(market: MarketContext, code: string): Promise<MarketSettingRecord | null> {
     if (this.failReads) return Promise.reject(new Error('store down'));
     return Promise.resolve(this.rows.get(this.key(market, code)) ?? null);
+  }
+  lockPage(market: MarketContext, page: string): Promise<void> {
+    this.locked.push(`${market.marketId}/${page}`);
+    return Promise.resolve();
   }
   apply(market: MarketContext, change: MarketSettingChange): Promise<boolean> {
     const current = this.rows.get(this.key(market, change.code));
@@ -2823,6 +2829,8 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
         ['order-ready-grace-hours', '48'],
       ]);
       expect(spentProofs).toEqual(['settings.order-acceptance.change']);
+      // Every save of the page holds its lock, so a parallel save checks the hours it commits.
+      expect(store.locked).toEqual([`${market.marketId}/order-acceptance`]);
       expect(audit.entries.map((entry) => entry.targetId)).toEqual([
         'order-acceptance-mode',
         'order-acceptance-fast-minutes',

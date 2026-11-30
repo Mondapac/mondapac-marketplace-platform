@@ -127,6 +127,11 @@ expectedVersion}]`, each code once, all or nothing (every version checked before
   ascending distinct ISO weekdays), `order-acceptance-opens` and `-closes` (`09:00`, `18:00`, local
   `HH:MM` in the seller's zone; opens must be before closes, counting the stored value of the one
   not changed) and `order-ready-grace-hours` (24, 1 to 168).
+- The hours check runs in the change's unit, after the transaction advisory lock of the page
+  (named statement `settings.lock-page`, class 1708, page `order-acceptance` only): two admins
+  saving the opening and the closing time at once run one after the other, and the second checks
+  what the first committed, so the stored hours never cross (a crossed pair would make `ordering`
+  retry every payment confirmation until fixed).
 - `GET` and `PUT settings/admin/order-acceptance`, the same `changes` list as Offer review. Keys
   `settings.order-acceptance.view` (Viewer role, seed 40) and `.manage` (protected); every change
   spends a fresh two-step code (`settings.order-acceptance.change`).
