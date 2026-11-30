@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import messages from '../messages/en.json';
 import { forgetCsrfToken } from '../src/account/customer-api.ts';
 import { CartPage } from '../src/cart/cart-page.tsx';
+import { Header } from '../src/shell/header.tsx';
 import { liveCartOf, type LiveCart } from '../src/cart/live-cart.ts';
 import { BuyControl } from '../src/product/buy-control.tsx';
 import { StoreProvider } from '../src/shell/store-context.tsx';
@@ -167,6 +168,34 @@ describe('the real cart', () => {
 
       await waitFor(() => expect(shownQuantity()).toBe('3'));
       await waitFor(() => expect(called('POST', 'orders/summary').length).toBe(before + 1));
+    });
+
+    it("shows the server's total on the header cart button, the same as the cart", async () => {
+      answers['GET identity/customer/session'] = session;
+      answers['GET customers/me/addresses'] = ok({ addresses: [], limit: 10 });
+      answers['POST orders/summary'] = summary('250', '2250');
+      renderLive(
+        liveCartOf(cartBody(line(2)), null),
+        <>
+          <Header delivery={{ label: 'Brisbane', postcode: '4000' } as never} />
+          <CartPage />
+        </>,
+      );
+
+      const pill = () => document.querySelector('.cartpill .ct')?.textContent;
+      // Until the server answers the button shows the cart's own sum, then the discounted total.
+      await waitFor(() => expect(pill()).toBe('A$22.50'));
+    });
+
+    it('keeps the header button at the undiscounted sum for a guest', async () => {
+      renderLive(
+        liveCartOf(cartBody(line(2)), null),
+        <Header delivery={{ label: 'Brisbane', postcode: '4000' } as never} />,
+      );
+
+      await new Promise((resolve) => setTimeout(resolve, 600));
+      expect(document.querySelector('.cartpill .ct')?.textContent).toBe('A$25.00');
+      expect(called('POST', 'orders/summary')).toHaveLength(0);
     });
 
     it('shows no discount for a guest and does not ask the server', async () => {
