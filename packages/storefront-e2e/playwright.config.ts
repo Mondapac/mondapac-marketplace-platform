@@ -8,7 +8,7 @@ import { defineConfig, devices } from '@playwright/test';
 export default defineConfig({
   testDir: '.',
   testMatch: '**/*.e2e.ts',
-  outputDir: '../../../.local/e2e/results',
+  outputDir: '../../.local/e2e/results',
   workers: 1,
   retries: 0,
   forbidOnly: !!process.env.CI,
@@ -16,7 +16,7 @@ export default defineConfig({
   timeout: 120_000,
   expect: { timeout: 15_000 },
   reporter: process.env.CI
-    ? [['list'], ['html', { outputFolder: '../../../.local/e2e/report', open: 'never' }]]
+    ? [['list'], ['html', { outputFolder: '../../.local/e2e/report', open: 'never' }]]
     : 'list',
   use: {
     baseURL: process.env.STOREFRONT_URL ?? 'http://storefront.localhost:3003',
