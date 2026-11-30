@@ -3,7 +3,6 @@ import {
   accountOrderOf,
   accountOrdersOf,
   isOrderId,
-  orderReference,
   shipToLine,
 } from '../src/account/live-orders.ts';
 import { orderTotals } from '../src/account/account-state.tsx';
@@ -33,6 +32,7 @@ function orderBody(currency: string, extra: object = {}) {
   });
   return {
     orderId: ORDER,
+    reference: 'MP-7K3D-9QXA',
     status: 'confirmed',
     confirmedAt: '2026-10-20T23:30:00.000Z',
     tax: money('341', currency),
@@ -40,6 +40,7 @@ function orderBody(currency: string, extra: object = {}) {
     sellerOrders: [
       {
         sellerId: SELLER,
+        reference: 'MP-7K3D-9QXA-1',
         storeName: 'Halal Corner',
         fulfilment: 'delivered',
         deliveredAt: '2026-10-22T02:00:00.000Z',
@@ -49,6 +50,7 @@ function orderBody(currency: string, extra: object = {}) {
       },
       {
         sellerId: SELLER_B,
+        reference: 'MP-7K3D-9QXA-2',
         storeName: null,
         fulfilment: 'to-ship',
         deliveredAt: null,
@@ -66,7 +68,7 @@ describe.each(['AUD', 'JPY'])('a paid order in %s', (currency) => {
     const order = accountOrderOf(orderBody(currency), LABELS, 'Jo Smith: 1 Main St, Kedron 4031');
     expect(order).toEqual({
       id: ORDER.toLowerCase(),
-      reference: '3F2504E0',
+      reference: 'MP-7K3D-9QXA',
       placedOn: '2026-10-20',
       status: 'in-progress',
       deliveredTo: 'Jo Smith: 1 Main St, Kedron 4031',
@@ -74,6 +76,7 @@ describe.each(['AUD', 'JPY'])('a paid order in %s', (currency) => {
       parts: [
         {
           sellerId: SELLER,
+          reference: 'MP-7K3D-9QXA-1',
           sellerName: 'Halal Corner',
           status: 'delivered',
           deliveryMethod: 'instant',
@@ -92,6 +95,7 @@ describe.each(['AUD', 'JPY'])('a paid order in %s', (currency) => {
         },
         {
           sellerId: SELLER_B,
+          reference: 'MP-7K3D-9QXA-2',
           sellerName: 'Seller',
           status: 'paid',
           deliveryMethod: 'pickup',
@@ -306,20 +310,37 @@ describe('orders that are not shown', () => {
     badMoney.sellerOrders[0]!.shipping = money('-1', 'AUD');
     expect(accountOrderOf(badMoney, LABELS)).toBeNull();
     expect(accountOrderOf('junk', LABELS)).toBeNull();
+    // An order is never shown under a reference the site made up or the API did not write.
+    expect(accountOrderOf({ ...body, reference: undefined }, LABELS)).toBeNull();
+    expect(accountOrderOf({ ...body, reference: '3F2504E0' }, LABELS)).toBeNull();
+    expect(accountOrderOf({ ...body, reference: 'MP-7K3D-9QXI' }, LABELS)).toBeNull();
+    const badPart = orderBody('AUD');
+    badPart.sellerOrders[1]!.reference = 'MP-7K3D-9QXA';
+    expect(accountOrderOf(badPart, LABELS)).toBeNull();
+  });
+
+  it('shows distinct references for orders whose ids start the same', () => {
+    const second = {
+      ...orderBody('AUD'),
+      orderId: ORDER.replace(/..$/u, '02'),
+      reference: 'MP-B2C4-D6F8',
+    };
+    const page = { orders: [orderBody('AUD'), second], nextCursor: null };
+    const shown = accountOrdersOf(page, LABELS)?.map((o) => o.reference);
+    expect(shown).toEqual(['MP-7K3D-9QXA', 'MP-B2C4-D6F8']);
   });
 
   it('keeps the readable orders of a page and refuses a body that is not a page', () => {
     const page = { orders: [orderBody('AUD'), { orderId: 'junk' }], nextCursor: null };
-    expect(accountOrdersOf(page, LABELS)?.map((o) => o.reference)).toEqual(['3F2504E0']);
+    expect(accountOrdersOf(page, LABELS)?.map((o) => o.reference)).toEqual(['MP-7K3D-9QXA']);
     expect(accountOrdersOf({ items: [] }, LABELS)).toBeNull();
   });
 });
 
 describe('ids and addresses', () => {
-  it('checks order ids and gives the short reference', () => {
+  it('checks order ids', () => {
     expect(isOrderId(ORDER)).toBe(true);
     expect(isOrderId('MP-20481')).toBe(false);
-    expect(orderReference(ORDER.toLowerCase())).toBe('3F2504E0');
   });
 
   it('writes the delivery address as one line, empty when it is missing or incomplete', () => {

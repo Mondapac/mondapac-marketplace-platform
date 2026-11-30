@@ -12,6 +12,8 @@ import type {
 } from '../domain/admin-shipment-list';
 import type { DeliveryAttention, DeliveryMethod } from '../domain/delivery-method';
 import type { Fulfilment } from '../domain/order';
+import { formatSellerOrderReference, type OrderReferenceCode } from '../domain/order-reference';
+import { sellerOrderReferenceWhere } from './order-reference-where';
 
 const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMilliseconds);
 const toInstant = (date: Date): Temporal.Instant =>
@@ -39,7 +41,8 @@ const SELECT = {
   shippingTaxInclusive: true,
   totalAmount: true,
   refundedAmount: true,
-  order: { select: { accountId: true, currency: true } },
+  position: true,
+  order: { select: { accountId: true, currency: true, reference: true } },
 } as const;
 
 /**
@@ -81,6 +84,7 @@ function where(market: MarketContext, filter: ShipmentListFilter) {
   if (filter.reference !== null) {
     and.push({ OR: [{ id: filter.reference }, { orderId: filter.reference }] });
   }
+  if (filter.orderReference != null) and.push(sellerOrderReferenceWhere(filter.orderReference));
   if (filter.attention !== null) {
     and.push({
       deliveryAttention: filter.attention === 'any' ? { not: null } : filter.attention,
@@ -193,6 +197,10 @@ export class PrismaAdminShipmentListReader implements AdminShipmentListReader {
       return {
         sellerOrderId: row.id as Id<'SellerOrder'>,
         orderId: row.orderId as Id<'Order'>,
+        reference: formatSellerOrderReference(
+          row.order.reference as OrderReferenceCode,
+          row.position,
+        ),
         sellerId: row.sellerId as Id<'Seller'>,
         accountId: row.order.accountId as Id<'Account'>,
         paidAt: toInstant(row.paidAt),

@@ -11,6 +11,7 @@ import type {
   ShipmentSort,
 } from '../../src/modules/ordering/domain/admin-shipment-list';
 import type { OrderState } from '../../src/modules/ordering/domain/order';
+import { parseOrderReference } from '../../src/modules/ordering/domain/order-reference';
 import { PrismaAdminShipmentListReader } from '../../src/modules/ordering/infrastructure/prisma-admin-shipment-list.reader';
 import { PrismaOrderRepository } from '../../src/modules/ordering/infrastructure/prisma-order.repository';
 import { createUseCaseGate } from '../../src/platform/authz/use-case-gate';
@@ -366,6 +367,33 @@ describe.each(TEST_MARKETS)('admin shipment list in market %s (database)', (code
     expect(await idsOf({ sellerId, trackingRef: `JD ${sellerId.slice(0, 8)}` })).toEqual([
       spaced.sellerOrderId,
     ]);
+  });
+
+  it('finds a shipment by the order reference people type, and shows its seller order reference', async () => {
+    const sellerId = ids.next<'Seller'>();
+    const target = await shipment(sellerId, 'ready');
+    await shipment(sellerId, 'ready');
+    const rows = await db.unitOfWork.run(
+      market,
+      async () =>
+        ok(
+          await reader.page(
+            market,
+            { ...NO_FILTER, reference: target.sellerOrderId },
+            NEWEST,
+            0,
+            5,
+          ),
+        ),
+      { readOnly: true },
+    );
+    if (!rows.ok) throw new Error('read failed');
+    const shown = rows.value[0]!.reference;
+    expect(shown).toMatch(/^MP-[0-9A-Z]{4}-[0-9A-Z]{4}-1$/);
+    expect(await idsOf({ orderReference: parseOrderReference(shown.toLowerCase()) })).toEqual([
+      target.sellerOrderId,
+    ]);
+    expect(await idsOf({ orderReference: parseOrderReference('MP-0000-0000') })).toEqual([]);
   });
 
   it('matches the search by customer account or by store', async () => {

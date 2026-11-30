@@ -10,7 +10,7 @@ export const TONE: Record<Fulfilment | 'ready' | 'cancelled', BadgeTone> = {
   cancelled: 'neutral',
 };
 
-/** The end of an id in capitals: the order reference the seller reads out (a search needs the whole id). */
+/** The end of an id in capitals: a short label for an offer or line (an order shows its reference). */
 export const shortId = (id: string): string => id.slice(-8).toUpperCase();
 
 /**

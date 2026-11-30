@@ -1,3 +1,4 @@
+import type { ParsedOrderReference } from './order-reference';
 import type { Id, Money, Temporal } from '@mondapac/shared-kernel';
 import type { LossBearer, LossReasonCode } from './reason-codes';
 import type { OrderCustomerView } from './order-views';
@@ -35,6 +36,8 @@ export interface RefundListFilter {
   readonly state: RefundState | null;
   /** An id the admin pasted: the refund's, its order's or its seller order's. */
   readonly reference: string | null;
+  /** An order reference typed as `MP-XXXX-XXXX` (seller part optional); matches the order's rows. */
+  readonly orderReference?: ParsedOrderReference | null;
   /** A Stripe refund id (`re_…`), exact. */
   readonly stripeRefundId: string | null;
   readonly reason: RefundReason | null;
@@ -63,6 +66,8 @@ export interface RefundListRecord {
   readonly refundId: Id<'Refund'>;
   readonly orderId: Id<'Order'>;
   readonly sellerOrderId: Id<'SellerOrder'>;
+  /** The seller order's reference as people see it (`MP-7K3D-9QXA-2`). */
+  readonly reference: string;
   readonly sellerId: Id<'Seller'>;
   /** The order's customer account (for the name lookup only). */
   readonly accountId: Id<'Account'>;

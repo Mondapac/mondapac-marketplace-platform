@@ -3,7 +3,6 @@
 import { toast, type MenuItem } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
-import { shortId } from '../shared/short-id.ts';
 import { orderHref, type CustomerOrigin } from './order-href.ts';
 import { ROW_ACTIONS, type AdminOrderRow } from './types.ts';
 
@@ -60,7 +59,7 @@ export function useOrderRowActions(
         case 'cancel':
           return {
             id: action,
-            label: t('cancel', { id: shortId(row.orderId) }),
+            label: t('cancel', { id: row.reference }),
             tone: 'critical',
             onSelect: () => router.push(withQuery('do=cancel')),
           };

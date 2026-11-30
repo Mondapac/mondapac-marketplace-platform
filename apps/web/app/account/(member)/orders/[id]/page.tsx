@@ -1,7 +1,7 @@
 import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
+import { cache } from 'react';
 import { OrderDetails } from '../../../../../src/account/order-details.tsx';
-import { orderReference } from '../../../../../src/account/live-orders.ts';
 import { pageMetadata, seoDescription } from '../../../../../src/seo/metadata.ts';
 import {
   loadAccount,
@@ -9,14 +9,18 @@ import {
   loadUpcomingCashback,
 } from '../../../../../src/storefront/source.ts';
 
+// One read of the order serves the page's title and its body.
+const loadOrder = cache(loadAccountOrder);
+
 interface Props {
   readonly params: Promise<{ id: string }>;
 }
 
 export async function generateMetadata({ params }: Props) {
   const [{ id }, t] = await Promise.all([params, getTranslations('account.order')]);
-  // A real order's page key is its id; the buyer knows it by its reference.
-  const reference = /^[0-9a-f]{8}-/iu.test(id) ? orderReference(id) : id;
+  // A real order's page key is its id; the buyer knows it by the reference the API gave it.
+  const order = await loadOrder(id);
+  const reference = order !== null && order !== 'sample' ? order.reference : id;
   return pageMetadata({
     name: t('title', { reference }),
     description: await seoDescription('account-order', { reference }),
@@ -27,7 +31,7 @@ export async function generateMetadata({ params }: Props) {
 
 export default async function OrderDetailsPage({ params }: Props) {
   const { id } = await params;
-  const [order, cashback] = await Promise.all([loadAccountOrder(id), loadUpcomingCashback(id)]);
+  const [order, cashback] = await Promise.all([loadOrder(id), loadUpcomingCashback(id)]);
   if (order === 'sample') {
     const account = await loadAccount();
     if (!account.orders.some((o) => o.reference === id)) notFound();

@@ -278,6 +278,10 @@ describe('live checkout', () => {
       status: 200,
       body: { orderId: ORDER, status: 'requires-action', clientSecret: 'pi_1_secret_2' },
     };
+    answers[`GET orders/${ORDER}`] = {
+      status: 200,
+      body: { orderId: ORDER, reference: 'MP-7K3D-9QXA', sellerOrders: [] },
+    };
     renderCard();
     await readyToPay();
     const pay = payButtons()[0]!;
@@ -312,12 +316,16 @@ describe('live checkout', () => {
       status: 409,
       body: { statusCode: 409, code: 'ordering.already-ordered', details: { orderId: ORDER } },
     };
+    answers[`GET orders/${ORDER}`] = {
+      status: 200,
+      body: { orderId: ORDER, reference: 'MP-7K3D-9QXA', sellerOrders: [] },
+    };
     renderCard();
     await readyToPay();
     fireEvent.click(payButtons()[0]!);
 
     expect(await screen.findByText('These items are already ordered.')).toBeTruthy();
-    const order = screen.getByRole('link', { name: /^View order / });
+    const order = screen.getByRole('link', { name: 'View order MP-7K3D-9QXA' });
     expect(order.getAttribute('href')).toBe(`/account/orders/${ORDER}`);
     expect(screen.getByRole('link', { name: 'Review cart' }).getAttribute('href')).toBe('/cart');
     expect(push).not.toHaveBeenCalled();

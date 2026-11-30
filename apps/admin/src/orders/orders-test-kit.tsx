@@ -5,6 +5,7 @@ import type { AdminOrderDetail, SellerPart } from './types.ts';
 export const money = (amount: string) => ({ amount, currency: 'AUD' });
 export const part = (over: Partial<SellerPart> = {}): SellerPart => ({
   sellerOrderId: '0190a000-0000-7000-8000-0000000000b1',
+  reference: 'MP-7K3D-9QXA-1',
   sellerId: '0190a000-0000-7000-8000-0000000000a1',
   storeName: null,
   subtotal: money('2000'),
@@ -45,6 +46,7 @@ export const part = (over: Partial<SellerPart> = {}): SellerPart => ({
 });
 export const order = (over: Partial<AdminOrderDetail> = {}): AdminOrderDetail => ({
   orderId: '0190a000-0000-7000-8000-000000000001',
+  reference: 'MP-7K3D-9QXA',
   status: 'confirmed',
   cancelReason: null,
   paymentState: 'captured',

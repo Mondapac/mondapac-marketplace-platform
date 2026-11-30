@@ -6,7 +6,6 @@ import { useRouter } from 'next/navigation';
 import { useRef, useState, type ReactNode } from 'react';
 import { callApi } from '../api/client.ts';
 import { orderProblemOf } from './errors.ts';
-import { shortId } from './status.ts';
 import { UnavailableDialog } from './unavailable-dialog.tsx';
 import { ROW_ACTIONS, type SellerOrderRow } from './types.ts';
 
@@ -63,7 +62,7 @@ export function useOrderRowActions(
     setRunning(false);
     if (result.ok) {
       setPending(null);
-      toast.success(t(`done.${current.step}`, { id: shortId(current.row.sellerOrderId) }));
+      toast.success(t(`done.${current.step}`, { id: current.row.reference }));
       onChanged();
       return;
     }
@@ -90,7 +89,7 @@ export function useOrderRowActions(
           return {
             id: action,
             label: t('copy-number'),
-            onSelect: () => void copy(row.sellerOrderId),
+            onSelect: () => void copy(row.reference),
           };
         case 'ready':
           return {
@@ -129,12 +128,10 @@ export function useOrderRowActions(
         open={pending !== null}
         level={2}
         title={
-          pending === null
-            ? ''
-            : t(`confirm.${pending.step}.title`, { id: shortId(pending.row.sellerOrderId) })
+          pending === null ? '' : t(`confirm.${pending.step}.title`, { id: pending.row.reference })
         }
         body={pending === null ? '' : t(`confirm.${pending.step}.body`)}
-        rowName={pending === null ? '' : shortId(pending.row.sellerOrderId)}
+        rowName={pending === null ? '' : pending.row.reference}
         confirmLabel={pending === null ? '' : t(`confirm.${pending.step}.confirm`)}
         cancelLabel={t('confirm.cancel')}
         pending={running}

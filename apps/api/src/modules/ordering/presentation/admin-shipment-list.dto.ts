@@ -52,6 +52,11 @@ export class ShipmentCarrierProgressBody {
 export class ShipmentListRowBody {
   @ApiProperty({ format: 'uuid' }) sellerOrderId!: string;
   @ApiProperty({ format: 'uuid' }) orderId!: string;
+  @ApiProperty({
+    example: 'MP-7K3D-9QXA-2',
+    description: "The seller order's reference, as shown to people: the order's plus its place.",
+  })
+  reference!: string;
   @ApiProperty({ format: 'uuid' }) sellerId!: string;
   @ApiProperty({
     type: String,
@@ -195,6 +200,7 @@ export function shipmentListPageBody(page: ShipmentListPage): ShipmentListPageBo
     shipments: page.rows.map((row) => ({
       sellerOrderId: row.sellerOrderId,
       orderId: row.orderId,
+      reference: row.reference,
       sellerId: row.sellerId,
       storeName: row.storeName,
       accountId: row.accountId,

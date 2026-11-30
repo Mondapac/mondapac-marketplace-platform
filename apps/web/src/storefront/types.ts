@@ -487,7 +487,14 @@ export type PayAnswer =
    * Stripe's signed event a moment later, so a live order (`orderId`) is read again before the
    * page says it is paid (BUG-044). `orderId` is null on sample data.
    */
-  | { readonly kind: 'paid'; readonly reference: string; readonly orderId: string | null }
+  | {
+      readonly kind: 'paid';
+      /** The order's reference from the API; null when it could not be read just now (sample data has its own). */
+      readonly reference: string | null;
+      /** Each seller part's reference by seller id (`MP-7K3D-9QXA-2`); empty when not read. */
+      readonly parts: Readonly<Record<string, string>>;
+      readonly orderId: string | null;
+    }
   | {
       readonly kind: 'price-changed';
       readonly changes: readonly {
@@ -533,7 +540,11 @@ export type PayAnswer =
    * yet, or a line came back with its old date): nothing was reserved or charged now. Never shown
    * as a payment of this attempt; the buyer looks at that order or removes the items.
    */
-  | { readonly kind: 'already-ordered'; readonly reference: string; readonly orderId: string }
+  | {
+      readonly kind: 'already-ordered';
+      readonly reference: string | null;
+      readonly orderId: string;
+    }
   | { readonly kind: 'failed' };
 
 /** Why the API refused an order Pay again cannot fix. */
@@ -876,6 +887,8 @@ export interface PickupCode {
 /** One seller's part of an order: each seller prepares and delivers its own part. */
 export interface OrderPart {
   readonly sellerId: string;
+  /** The part's own reference from the API (`MP-7K3D-9QXA-2`). */
+  readonly reference: string;
   readonly sellerName: string;
   readonly status: OrderPartStatus;
   /** How the part is delivered, as the buyer chose it. */

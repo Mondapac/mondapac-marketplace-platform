@@ -334,6 +334,7 @@ describe('account reviews page', () => {
   const order = accountOrderOf(
     {
       orderId: '3f2504e0-4f89-41d3-9a0c-0305e82c3302',
+      reference: 'MP-7K3D-9QXA',
       status: 'confirmed',
       confirmedAt: '2026-10-20T23:30:00.000Z',
       tax: aud('341'),
@@ -341,6 +342,7 @@ describe('account reviews page', () => {
       sellerOrders: [
         {
           sellerId: SELLER,
+          reference: 'MP-7K3D-9QXA-1',
           storeName: 'Halal Corner',
           fulfilment: 'delivered',
           deliveredAt: '2026-10-25T00:00:00.000Z',

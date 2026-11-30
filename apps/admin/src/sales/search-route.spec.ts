@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isUuid, routeSearch, toId } from './search-route.ts';
+import { isOrderReference, isUuid, routeSearch, toId } from './search-route.ts';
 
 const ID = '0190A000-0000-7000-8000-000000000001';
 
@@ -58,5 +58,34 @@ describe('routeSearch code points', () => {
     expect(route.kind).toBe('search');
     expect(route.kind === 'search' ? Array.from(route.value).length : 0).toBe(80);
     expect(route.kind === 'search' ? route.value.endsWith('😀') : false).toBe(true);
+  });
+});
+
+describe('routeSearch order references', () => {
+  it.each([
+    'MP-7K3D-9QXA',
+    'mp-7k3d-9qxa-2',
+    'MP 7K3D 9QXA',
+    'MP7K3D9QXA',
+    '7K3D-9QXA',
+    '7k3d-9qxa 2',
+  ])('sends %s as q', (text) => {
+    expect(routeSearch(text)).toEqual({ kind: 'q', value: text });
+    expect(isOrderReference(text)).toBe(true);
+  });
+
+  it('keeps a name or a bare 8-character word as a name search', () => {
+    expect(routeSearch('Kedron01')).toEqual({ kind: 'search', value: 'Kedron01' });
+    expect(isOrderReference('Cedar Lane')).toBe(false);
+    expect(isOrderReference('MP-7K3D')).toBe(false);
+    expect(routeSearch('Jean-Paul')).toEqual({ kind: 'search', value: 'Jean-Paul' });
+    expect(routeSearch('Anna-Lena')).toEqual({ kind: 'search', value: 'Anna-Lena' });
+  });
+
+  it('leaves the exact Tracking reference box as typed', () => {
+    expect(routeSearch('MP-7K3D-9QXA', { exact: true })).toEqual({
+      kind: 'q',
+      value: 'MP-7K3D-9QXA',
+    });
   });
 });

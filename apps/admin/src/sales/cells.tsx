@@ -6,19 +6,21 @@ import { FallbackId } from '../orders/fallback-id.tsx';
 import type { Money } from '../orders/types.ts';
 import { formatMoney } from '../pricing/format.ts';
 import { shortInstantInZone } from '../shared/format.ts';
-import { shortId } from '../shared/short-id.ts';
 
 /** A value that is missing, said in words and muted: never a bare dash (spec 0.7). */
 export function EmptyWord({ children }: { readonly children: ReactNode }) {
   return <span className="text-fg-muted">{children}</span>;
 }
 
-/** "Order 654165CC", linking to the order; the full id is the tooltip. */
+/** "Order MP-7K3D-9QXA", linking to the order; the full id is the tooltip. */
 export function OrderLink({
   orderId,
+  reference,
   href,
 }: {
   readonly orderId: string;
+  /** The reference people read out (`MP-7K3D-9QXA`); it is the link text. */
+  readonly reference: string;
   /** Where the link goes; the order page by default. */
   readonly href?: string;
 }) {
@@ -29,7 +31,7 @@ export function OrderLink({
       href={href ?? `/orders/${encodeURIComponent(orderId)}`}
       title={orderId}
     >
-      {t('reference', { id: shortId(orderId) })}
+      {t('reference', { id: reference })}
     </a>
   );
 }
@@ -53,8 +55,8 @@ export function StoreCell({
 }
 
 /** An id as a short muted value, the full id in the tooltip. */
-export function ShortIdCell({ id }: { readonly id: string }) {
-  return <FallbackId id={id} />;
+export function ShortIdCell({ id, label }: { readonly id: string; readonly label?: string }) {
+  return <FallbackId id={id} label={label} />;
 }
 
 /** An instant in the list's zone, or the page's word for none (muted). */

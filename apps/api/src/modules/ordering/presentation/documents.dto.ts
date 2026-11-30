@@ -44,6 +44,12 @@ export class OrderDocumentBody {
   @ApiProperty({ nullable: true, type: String, description: 'Always null for now (AG-11).' })
   documentNumber!: null;
   @ApiProperty({ format: 'uuid' }) orderId!: string;
+  @ApiProperty({
+    example: 'MP-7K3D-9QXA',
+    description:
+      "The order's reference as people see it; a seller's document shows the seller order's (`MP-7K3D-9QXA-2`).",
+  })
+  reference!: string;
   @ApiProperty({ format: 'uuid', nullable: true, type: String }) sellerOrderId!: string | null;
   @ApiProperty({ format: 'date-time' }) paidAt!: string;
   @ApiProperty({ type: [OrderDocumentPartBody] }) parts!: OrderDocumentPartBody[];
@@ -57,6 +63,7 @@ export const orderDocumentBody = (document: OrderDocumentView): OrderDocumentBod
   kind: document.kind,
   documentNumber: document.documentNumber,
   orderId: document.orderId,
+  reference: document.reference,
   sellerOrderId: document.sellerOrderId,
   paidAt: document.paidAt.toString(),
   parts: document.parts.map((part) => ({
