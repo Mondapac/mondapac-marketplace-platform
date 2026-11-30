@@ -1802,6 +1802,29 @@ svg {
   text-align: center;
   font-weight: 700;
 }
+/* Touch screens (and narrow phones): the add button and the stepper are at least 44 by 44 CSS
+   pixels, the minimum touch target. The icon keeps its size; only the control grows. */
+@media (max-width: 520px), (pointer: coarse) {
+  .addb {
+    height: 44px;
+    border-radius: 22px;
+  }
+  .addb.one {
+    width: 44px;
+  }
+  /* The stepper has a 1px border all round, so its buttons are 44 inside a 46px bar. */
+  .addb.step {
+    height: 46px;
+    border-radius: 23px;
+  }
+  .addb.step button {
+    width: 44px;
+    height: 44px;
+  }
+  .addb.step output {
+    min-width: 24px;
+  }
+}
 .badge {
   display: inline-flex;
   align-items: center;
