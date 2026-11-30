@@ -605,7 +605,7 @@ function MiniSummary({
       <SellerGroups view={view} delivery={signedIn} photos={false} />
       {discount ? <DiscountBox /> : null}
       <SummaryTotals view={view} progress={signedIn} />
-      <TrustLines />
+      <TrustLines sellerCount={view.groups.length} />
     </>
   );
 }

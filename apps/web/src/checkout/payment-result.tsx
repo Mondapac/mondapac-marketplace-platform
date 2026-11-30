@@ -207,10 +207,21 @@ function PlacedConfirmation({
                 : t('placed', { has, reference, total, email })}
           </p>
         </div>
-        <div className="infob">
-          <Icon name="truck" />
-          <span>{t('split-done')}</span>
-        </div>
+        {order.view.groups.length >= 2 ? (
+          <div className="infob">
+            <Icon name="truck" />
+            <span>
+              {t('split-done', {
+                count: order.view.groups.length,
+                kind: order.view.groups.every((g) => g.delivery?.method === 'pickup')
+                  ? 'pickup'
+                  : order.view.groups.some((g) => g.delivery?.method === 'pickup')
+                    ? 'mixed'
+                    : 'delivery',
+              })}
+            </span>
+          </div>
+        ) : null}
         {order.view.groups.map((g, n) => (
           <article className="dord" key={g.seller.id}>
             <header>

@@ -256,7 +256,7 @@ export function DiscountBox({ startOpen = false }: { readonly startOpen?: boolea
 }
 
 /** The two reassurance lines under the summary. */
-export function TrustLines() {
+export function TrustLines({ sellerCount }: { readonly sellerCount: number }) {
   const t = useTranslations('cart');
   return (
     <div className="ctr">
@@ -264,10 +264,12 @@ export function TrustLines() {
         <Icon name="lock" />
         {t('trust-card')}
       </span>
-      <span>
-        <Icon name="truck" />
-        {t('trust-split')}
-      </span>
+      {sellerCount >= 2 ? (
+        <span>
+          <Icon name="truck" />
+          {t('trust-split', { count: sellerCount })}
+        </span>
+      ) : null}
     </div>
   );
 }

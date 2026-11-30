@@ -229,7 +229,7 @@ export function DeliverySection({
       <h2 id={heading}>{t('delivery-method')}</h2>
       <div className="infob">
         <Icon name="truck" />
-        <span>{t('delivery-method-note')}</span>
+        <span>{t('delivery-method-note', { count: view.groups.length })}</span>
       </div>
       {view.groups.map((g) => (
         <DeliveryCard
