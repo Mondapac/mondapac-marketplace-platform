@@ -15,7 +15,7 @@ export function ProductCard({
   readonly product: ShelfCard;
   /**
    * The store the card is listed in: the product page then opens on this seller's offer. Without
-   * it, the card opens on the seller of the Offer it shows (the card's own `sellerId`).
+   * it, the card opens on the seller of the Offer it shows (the card's own `sellerId`, `?o=`).
    */
   readonly sellerId?: string | undefined;
 }) {
@@ -27,7 +27,8 @@ export function ProductCard({
   // A search result a filter narrowed to one variant opens on it (variants V8).
   const href = `${productHref(product.id, product.name)}${productQuery({
     variantId: product.variantId,
-    sellerId: sellerId ?? product.sellerId,
+    sellerId,
+    offerSellerId: product.sellerId,
   })}`;
   return (
     <article className="pc">

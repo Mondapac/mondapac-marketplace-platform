@@ -49,16 +49,21 @@ export function sellerHref(slug: string | undefined): string | undefined {
 }
 
 /**
- * The query a product link carries: `?v=` names the Variant to open on and `?s=` the seller the
- * buyer came from (a store page), whose offer the buy box then shows. Empty when neither is given.
+ * The query a product link carries: `?v=` names the Variant to open on, `?s=` the seller the buyer
+ * came from (a store page) and `?o=` the seller of the Offer a product card showed; the buy box
+ * then shows that seller's offer (only `?s=` adds the "store you were browsing" note). Empty when
+ * none is given.
  */
 export function productQuery(options: {
   readonly variantId?: string | undefined;
   readonly sellerId?: string | undefined;
+  readonly offerSellerId?: string | undefined;
 }): string {
   const parts: string[] = [];
   if (options.variantId !== undefined) parts.push(`v=${encodeURIComponent(options.variantId)}`);
   if (options.sellerId !== undefined) parts.push(`s=${encodeURIComponent(options.sellerId)}`);
+  else if (options.offerSellerId !== undefined)
+    parts.push(`o=${encodeURIComponent(options.offerSellerId)}`);
   return parts.length === 0 ? '' : `?${parts.join('&')}`;
 }
 

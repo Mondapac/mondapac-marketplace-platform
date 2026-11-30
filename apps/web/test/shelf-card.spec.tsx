@@ -138,7 +138,7 @@ describe('shelf card from the API', () => {
     it('opens the product page on the Offer the card shows (its seller)', () => {
       const SELLER = '01990000-0000-7000-8000-0000000000aa';
       show({ ...priced, sellerId: SELLER }, true);
-      const href = `http://localhost:3000/p/p1?s=${SELLER}`;
+      const href = `http://localhost:3000/p/p1?o=${SELLER}`;
       expect(screen.getByRole('link', { name: 'Lamb shoulder, 1 kg' })).toHaveProperty(
         'href',
         href,
