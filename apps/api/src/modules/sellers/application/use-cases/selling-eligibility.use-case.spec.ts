@@ -211,6 +211,7 @@ describe.each([
       pickupPostcodes: undefined as never,
       pickupPostcodesSystem: undefined as never,
       operatingZones: undefined as never,
+      operatingZonesSystem: undefined as never,
       applySignupCultures: undefined as never,
       cultureApprovedMembers: undefined as never,
       sellerApprovedCultures: undefined as never,

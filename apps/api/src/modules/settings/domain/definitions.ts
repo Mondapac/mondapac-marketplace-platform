@@ -128,6 +128,64 @@ export const OFFER_REVIEW_CODES: readonly string[] = Object.freeze([
 ]);
 
 /**
+ * How the Market's paid seller orders are accepted (seller accept flow, owner decisions of 30 Nov
+ * 2026). `manual`: each seller accepts or rejects its part within the acceptance time, else the
+ * platform cancels and refunds it. `automatic`: the platform accepts every part at payment, through
+ * the same accepted event, so the rest of the flow is one process. Changed only with the admin's
+ * fresh two-step code. `ordering` reads it, with the times below, through the settings facade.
+ */
+export const ORDER_ACCEPTANCE_MODE_CODE = 'order-acceptance-mode';
+export const ORDER_ACCEPTANCE_MODE_VALUES = ['manual', 'automatic'] as const;
+export type OrderAcceptanceMode = (typeof ORDER_ACCEPTANCE_MODE_VALUES)[number];
+/** Minutes an `instant` or `same_day` order waits for its seller's answer. */
+export const ORDER_ACCEPTANCE_FAST_MINUTES_CODE = 'order-acceptance-fast-minutes';
+/** Business minutes a `scheduled` or `pickup` order waits, counted inside the business hours. */
+export const ORDER_ACCEPTANCE_BUSINESS_MINUTES_CODE = 'order-acceptance-business-minutes';
+/**
+ * The target times inside those, on the same clocks (seller health, late acceptance; owner
+ * decision of 30 Nov 2026): an order accepted after its target, or never, counts against the
+ * seller's health. Never longer than the acceptance time (checked on save).
+ */
+export const ORDER_ACCEPTANCE_FAST_TARGET_MINUTES_CODE = 'order-acceptance-fast-target-minutes';
+export const ORDER_ACCEPTANCE_BUSINESS_TARGET_MINUTES_CODE =
+  'order-acceptance-business-target-minutes';
+/**
+ * The business days (ISO weekdays, 1 Monday to 7 Sunday, ascending, comma-separated) and the
+ * opening and closing time (local `HH:MM`, in the seller's own zone) the business minutes count in.
+ */
+export const ORDER_ACCEPTANCE_BUSINESS_DAYS_CODE = 'order-acceptance-business-days';
+export const ORDER_ACCEPTANCE_OPENS_CODE = 'order-acceptance-opens';
+export const ORDER_ACCEPTANCE_CLOSES_CODE = 'order-acceptance-closes';
+/** Hours past its ready-by promise an accepted order may stay not ready before it is cancelled. */
+export const ORDER_READY_GRACE_HOURS_CODE = 'order-ready-grace-hours';
+
+/**
+ * Minutes before its acceptance deadline a seller whose order is still unanswered gets one
+ * reminder (seller accept flow, reminder; owner decision of 30 Nov 2026). 0 turns the reminder off.
+ * Must stay below both acceptance times (checked when the page is saved).
+ */
+export const ORDER_ACCEPTANCE_REMINDER_MINUTES_CODE = 'order-acceptance-reminder-minutes';
+
+/** Ascending distinct ISO weekdays, such as `1,2,3,4,5,6`. */
+const BUSINESS_DAYS_VALUE = /^(?=[1-7](,[1-7])*$)(?!.*(\d).*\2)1?,?2?,?3?,?4?,?5?,?6?,?7?$/;
+/** A local time of day, `00:00` to `23:59`. */
+const LOCAL_TIME_VALUE = /^([01][0-9]|2[0-3]):[0-5][0-9]$/;
+
+/** Every code of the Order acceptance settings, as one page shows and saves them. */
+export const ORDER_ACCEPTANCE_CODES: readonly string[] = Object.freeze([
+  ORDER_ACCEPTANCE_MODE_CODE,
+  ORDER_ACCEPTANCE_FAST_MINUTES_CODE,
+  ORDER_ACCEPTANCE_BUSINESS_MINUTES_CODE,
+  ORDER_ACCEPTANCE_FAST_TARGET_MINUTES_CODE,
+  ORDER_ACCEPTANCE_BUSINESS_TARGET_MINUTES_CODE,
+  ORDER_ACCEPTANCE_BUSINESS_DAYS_CODE,
+  ORDER_ACCEPTANCE_OPENS_CODE,
+  ORDER_ACCEPTANCE_CLOSES_CODE,
+  ORDER_READY_GRACE_HOURS_CODE,
+  ORDER_ACCEPTANCE_REMINDER_MINUTES_CODE,
+]);
+
+/**
  * The Market's AI emergency stop (AI Gateway page, docs/design/domain/platform-ai.md section 8):
  * while `on`, every AI capability of the Market is off. Switching it on never needs the admin's
  * two-step code; switching it off (AI on again) does. A store that cannot be read is AI off.
@@ -811,6 +869,89 @@ export const SETTING_DEFINITIONS: readonly SettingDefinition[] = Object.freeze([
     defaultValue: '200',
     // The smallest sample: the rates are judged soonest.
     safeValue: '100',
+  },
+  {
+    code: ORDER_ACCEPTANCE_MODE_CODE,
+    label: 'Order acceptance',
+    values: ORDER_ACCEPTANCE_MODE_VALUES,
+    // Owner decision of 30 Nov 2026: sellers accept by hand by default.
+    defaultValue: 'manual',
+    // Never acted on: ordering reads these strictly and retries or waits on an unreadable store.
+    safeValue: 'manual',
+  },
+  {
+    code: ORDER_ACCEPTANCE_FAST_MINUTES_CODE,
+    label: 'Acceptance time for Instant and Same day orders (minutes)',
+    values: [],
+    integer: { min: 5, max: 1440 },
+    defaultValue: '30',
+    safeValue: '30',
+  },
+  {
+    code: ORDER_ACCEPTANCE_BUSINESS_MINUTES_CODE,
+    label: 'Acceptance time for Scheduled and Pickup orders (business minutes)',
+    values: [],
+    integer: { min: 15, max: 2880 },
+    defaultValue: '120',
+    safeValue: '120',
+  },
+  {
+    code: ORDER_ACCEPTANCE_FAST_TARGET_MINUTES_CODE,
+    label: 'Acceptance target for Instant and Same day orders (minutes)',
+    values: [],
+    integer: { min: 1, max: 1440 },
+    defaultValue: '10',
+    safeValue: '10',
+  },
+  {
+    code: ORDER_ACCEPTANCE_BUSINESS_TARGET_MINUTES_CODE,
+    label: 'Acceptance target for Scheduled and Pickup orders (business minutes)',
+    values: [],
+    integer: { min: 1, max: 2880 },
+    defaultValue: '60',
+    safeValue: '60',
+  },
+  {
+    code: ORDER_ACCEPTANCE_BUSINESS_DAYS_CODE,
+    label: 'Acceptance business days',
+    values: [],
+    pattern: BUSINESS_DAYS_VALUE,
+    // Monday to Saturday (owner decision of 30 Nov 2026).
+    defaultValue: '1,2,3,4,5,6',
+    safeValue: '1,2,3,4,5,6',
+  },
+  {
+    code: ORDER_ACCEPTANCE_OPENS_CODE,
+    label: 'Acceptance business hours open',
+    values: [],
+    pattern: LOCAL_TIME_VALUE,
+    defaultValue: '09:00',
+    safeValue: '09:00',
+  },
+  {
+    code: ORDER_ACCEPTANCE_CLOSES_CODE,
+    label: 'Acceptance business hours close',
+    values: [],
+    pattern: LOCAL_TIME_VALUE,
+    defaultValue: '18:00',
+    safeValue: '18:00',
+  },
+  {
+    code: ORDER_READY_GRACE_HOURS_CODE,
+    label: 'Hours past the ready-by time before a not-ready order is cancelled',
+    values: [],
+    integer: { min: 1, max: 168 },
+    defaultValue: '24',
+    safeValue: '24',
+  },
+  {
+    code: ORDER_ACCEPTANCE_REMINDER_MINUTES_CODE,
+    label: 'Minutes before the acceptance deadline to remind the seller (0 = off)',
+    values: [],
+    integer: { min: 0, max: 1439 },
+    defaultValue: '10',
+    // Never acted on: ordering reads these strictly.
+    safeValue: '10',
   },
   {
     code: MONTHLY_REVENUE_TARGET_CODE,

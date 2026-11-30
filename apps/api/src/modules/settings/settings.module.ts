@@ -74,6 +74,10 @@ import { ViewCartModeSetting } from './application/use-cases/view-cart-mode-sett
 import { ViewListPagingSetting } from './application/use-cases/view-list-paging-setting.use-case';
 import { SETTINGS_AUDIT_ACTIONS, SETTINGS_FACADE, SETTINGS_PERMISSIONS } from './contracts';
 import { SettingsFacadeImplementation } from './presentation/settings.facade';
+import { ViewOrderAcceptanceSettings } from './application/use-cases/view-order-acceptance-settings.use-case';
+import { ChangeOrderAcceptanceSettings } from './application/use-cases/change-order-acceptance-settings.use-case';
+import { ReadOrderAcceptance } from './application/use-cases/read-order-acceptance.use-case';
+import { ReadPublicOrderAcceptance } from './application/use-cases/read-public-order-acceptance.use-case';
 import { settingsProviders } from './infrastructure/settings-providers';
 import {
   AdminSettingsController,
@@ -147,6 +151,10 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       ReadAiDescriptionWriter,
       ReadCartMode,
       ReadOfferQueueBacklogLimits,
+      ViewOrderAcceptanceSettings,
+      ChangeOrderAcceptanceSettings,
+      ReadOrderAcceptance,
+      ReadPublicOrderAcceptance,
       ViewMonthlyRevenueTargetSetting,
       ReadMonthlyRevenueTarget,
     ].map((type) => useCaseProvider(type as UseCaseClass<unknown>)),
@@ -278,6 +286,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         ReadMonthlyRevenueTarget,
         ReadOfferReviewPolicy,
         ReadOfferQueueBacklogLimits,
+        ReadOrderAcceptance,
+        ReadPublicOrderAcceptance,
       ],
       useFactory: (
         read: ReadAiDescriptionWriter,
@@ -285,7 +295,18 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         target: ReadMonthlyRevenueTarget,
         offerReview: ReadOfferReviewPolicy,
         backlogLimits: ReadOfferQueueBacklogLimits,
-      ) => new SettingsFacadeImplementation(read, cartMode, target, offerReview, backlogLimits),
+        orderAcceptance: ReadOrderAcceptance,
+        publicOrderAcceptance: ReadPublicOrderAcceptance,
+      ) =>
+        new SettingsFacadeImplementation(
+          read,
+          cartMode,
+          target,
+          offerReview,
+          backlogLimits,
+          orderAcceptance,
+          publicOrderAcceptance,
+        ),
     },
   ],
   exports: [SETTINGS_FACADE, AI_GATEWAY_CONTROLS, AI_IN_HOUSE_ROLLBACK_NOTICES],

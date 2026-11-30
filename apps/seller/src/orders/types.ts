@@ -20,6 +20,31 @@ export const isPositive = (money: Money | undefined): money is Money =>
 
 export type Fulfilment = 'to-ship' | 'shipped' | 'delivered';
 
+/**
+ * Where a seller order stands (the API derives it from the order's times): it waits for the shop's
+ * answer, is prepared once accepted, then ready, shipped and delivered. Rejected (the shop said
+ * no), expired (the shop did not answer or did not get it ready in time) and cancelled (the
+ * customer or an admin) are final.
+ */
+export const ORDER_STAGES = [
+  'awaiting-acceptance',
+  'preparing',
+  'ready',
+  'shipped',
+  'delivered',
+  'rejected',
+  'expired',
+  'cancelled',
+] as const;
+export type OrderStage = (typeof ORDER_STAGES)[number];
+
+/** Who cancelled a cancelled order. */
+export type CancelKind = 'admin' | 'seller-rejected' | 'customer' | 'expired' | 'not-ready';
+
+/** The reasons a shop may give when it rejects an order (the API's fixed list). */
+export const REJECT_REASONS = ['unavailable', 'closed', 'over-capacity', 'other'] as const;
+export type RejectReason = (typeof REJECT_REASONS)[number];
+
 /** What the customer chose at checkout; the seller cannot change it. */
 export type DeliveryMethod = 'pickup' | 'instant' | 'same_day' | 'scheduled';
 
@@ -93,8 +118,16 @@ export interface SellerOrderView {
   readonly deliveryWindowEnd: string | null;
   /** When this shop said the order is ready; null until then. */
   readonly readyAt: string | null;
-  /** When an admin cancelled the order and refunded the customer; null otherwise. Final. */
+  /** When the shop accepted the order; null while it waits for the answer. */
+  readonly acceptedAt: string | null;
+  /** The shop's deadline to accept or reject; null where the Market has no acceptance step. */
+  readonly acceptBy: string | null;
+  readonly stage: OrderStage;
+  /** When the order was cancelled (`cancelKind` says by whom) and the customer refunded; null otherwise. Final. */
   readonly cancelledAt: string | null;
+  readonly cancelKind: CancelKind | null;
+  /** The shop's reason, set only when `cancelKind` is `seller-rejected`. */
+  readonly rejectReason: RejectReason | null;
   /** Set when the platform must arrange the delivery itself; the shop does nothing. */
   readonly deliveryAttention: 'no-carrier' | 'carrier-unknown' | 'cancel-unknown' | null;
   /** Tries left and the lock of a ready pickup order; null for any other order. */
@@ -113,6 +146,7 @@ export const ROW_ACTIONS = [
   'open',
   'packing-slip',
   'copy-number',
+  'accept',
   'ready',
   'hand-over',
   'mark-delivered',

@@ -107,6 +107,8 @@ function setUp(entries: readonly SellerHealthRosterEntry[], options: { unitFails
           paidOrders: 12,
           readyOrders: 12,
           lateReadyOrders: 0,
+          acceptOrders: 0,
+          lateAcceptOrders: 0,
           lostDisputes: 0,
           reviewsApproved: 0,
           ratingStarsSum: 0,

@@ -40,6 +40,7 @@ const COUNTS = {
   all: 7,
   'seller-cancellations': 1,
   'late-ready': 3,
+  'late-accept': 0,
   'customer-rating': 1,
   'lost-disputes': 1,
   reports: 1,

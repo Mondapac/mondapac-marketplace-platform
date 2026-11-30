@@ -1,8 +1,13 @@
 import { Temporal } from '@mondapac/shared-kernel';
 import {
   acceptByOf,
+  acceptTargetOf,
   acceptanceClockOf,
+  acceptanceRefusalOf,
   addBusinessMinutes,
+  earliestScheduledStartOf,
+  fastMethodsOpen,
+  isWithinBusinessHours,
   readyDeadlineOf,
   type AcceptanceRules,
 } from './acceptance';
@@ -16,15 +21,21 @@ const AU: AcceptanceRules = {
   enabled: true,
   fastMinutes: 30,
   businessMinutes: 120,
+  fastTargetMinutes: 10,
+  businessTargetMinutes: 60,
   businessHours: { days: [1, 2, 3, 4, 5, 6], open: '09:00', close: '18:00' },
   readyGraceHours: 24,
+  reminderMinutes: 10,
 };
 const ZZ: AcceptanceRules = {
   enabled: true,
   fastMinutes: 20,
   businessMinutes: 90,
+  fastTargetMinutes: 5,
+  businessTargetMinutes: 45,
   businessHours: { days: [1, 2, 3, 4, 5], open: '08:30', close: '17:00' },
   readyGraceHours: 36,
+  reminderMinutes: 0,
 };
 const at = (text: string) => Temporal.Instant.from(text);
 const local = (text: string, zone: string) =>
@@ -187,5 +198,139 @@ describe('readyDeadlineOf (phase 2, decision Q4)', () => {
 
   it('has no deadline before the order is accepted', () => {
     expect(readyDeadlineOf(order({ acceptedAt: null }), 24)).toBeNull();
+  });
+});
+
+describe('acceptTargetOf (seller health, late acceptance)', () => {
+  it.each([
+    ['AU', AU, 10],
+    ['ZZ', ZZ, 5],
+  ] as const)('gives an instant order of %s its target clock minutes', (_m, rules, mins) => {
+    const paid = at('2026-11-29T15:59:00Z');
+    const instant = { deliveryMethod: 'instant' as const, deliveryWindow: null };
+    const by = acceptByOf(rules, instant, paid, 'UTC');
+    expect(acceptTargetOf(rules, instant, paid, 'UTC', by)).toEqual(paid.add({ minutes: mins }));
+  });
+
+  it('counts a pickup target in business time, like its deadline (AU, Brisbane)', () => {
+    const zone = 'Australia/Brisbane';
+    // Monday 22:00 (closed): an hour from Tuesday's opening; the deadline is 11:00.
+    const paid = local('2026-11-30T22:00', zone);
+    const by = acceptByOf(AU, pickup, paid, zone);
+    expect(acceptTargetOf(AU, pickup, paid, zone, by)).toEqual(local('2026-12-01T10:00', zone));
+  });
+
+  it('is never after the deadline, and has none without a deadline', () => {
+    const paid = at('2026-11-30T03:00:00Z');
+    const instant = { deliveryMethod: 'instant' as const, deliveryWindow: null };
+    const longer = { ...AU, fastTargetMinutes: 45 };
+    const by = acceptByOf(longer, instant, paid, 'UTC');
+    expect(acceptTargetOf(longer, instant, paid, 'UTC', by)).toEqual(by);
+    // A scheduled window that opens before the target: the target is the window too.
+    const window = { start: paid.add({ minutes: 20 }) };
+    const scheduled = { deliveryMethod: 'scheduled' as const, deliveryWindow: window };
+    const zone = 'UTC';
+    const scheduledBy = acceptByOf(AU, scheduled, paid, zone);
+    expect(acceptTargetOf(AU, scheduled, paid, zone, scheduledBy)).toEqual(scheduledBy);
+    expect(acceptTargetOf(AU, instant, paid, 'UTC', null)).toBeNull();
+  });
+});
+
+describe('what checkout may offer while acceptance is Manual (owner decisions of 30 Nov 2026)', () => {
+  const brisbane = 'Australia/Brisbane';
+  const tokyo = 'Asia/Tokyo';
+  const off = { ...AU, enabled: false };
+
+  it.each([
+    [
+      'AU',
+      AU,
+      brisbane,
+      '2026-11-30T09:00',
+      '2026-11-30T17:59',
+      '2026-11-30T18:00',
+      '2026-12-06T12:00',
+    ],
+    [
+      'ZZ',
+      ZZ,
+      tokyo,
+      '2026-11-30T08:30',
+      '2026-11-30T16:59',
+      '2026-11-30T17:00',
+      '2026-12-05T12:00',
+    ],
+  ] as const)(
+    'opens instant and same day only inside the business hours of %s, in the seller zone',
+    (_m, rules, zone, opens, lastMinute, closes, closedDay) => {
+      expect(fastMethodsOpen(rules, local(opens, zone), zone)).toBe(true);
+      expect(fastMethodsOpen(rules, local(lastMinute, zone), zone)).toBe(true);
+      expect(fastMethodsOpen(rules, local(closes, zone), zone)).toBe(false);
+      expect(fastMethodsOpen(rules, local('2026-11-30T07:00', zone), zone)).toBe(false);
+      expect(fastMethodsOpen(rules, local(closedDay, zone), zone)).toBe(false);
+      // The same instant in another zone is judged on that zone's clock.
+      expect(isWithinBusinessHours(local(opens, zone), rules.businessHours, 'UTC')).toBe(false);
+    },
+  );
+
+  it('keeps every choice open while acceptance is Automatic', () => {
+    const night = local('2026-11-30T23:00', brisbane);
+    expect(fastMethodsOpen(off, night, brisbane)).toBe(true);
+    expect(earliestScheduledStartOf(off, night, brisbane)).toBeNull();
+    expect(
+      acceptanceRefusalOf(
+        off,
+        { method: 'scheduled', window: { start: local('2026-12-01T09:00', brisbane) } },
+        night,
+        brisbane,
+      ),
+    ).toBeNull();
+  });
+
+  it('offers a scheduled window only once the whole business acceptance time has passed', () => {
+    // Monday 22:00 in Brisbane: two business hours from Tuesday 09:00 end at 11:00.
+    const night = local('2026-11-30T22:00', brisbane);
+    expect(earliestScheduledStartOf(AU, night, brisbane)).toEqual(
+      local('2026-12-01T11:00', brisbane),
+    );
+    const window = (start: string) => ({
+      method: 'scheduled' as const,
+      window: { start: local(start, brisbane) },
+    });
+    expect(acceptanceRefusalOf(AU, window('2026-12-01T09:00'), night, brisbane)).toBe(
+      'window-before-acceptance',
+    );
+    expect(acceptanceRefusalOf(AU, window('2026-12-01T11:00'), night, brisbane)).toBeNull();
+    // ZZ: 90 business minutes from Tuesday 08:30 in Tokyo end at 10:00.
+    expect(earliestScheduledStartOf(ZZ, local('2026-11-30T22:00', tokyo), tokyo)).toEqual(
+      local('2026-12-01T10:00', tokyo),
+    );
+  });
+
+  it('refuses a fast method outside the hours, and leaves a pickup to its own deadline', () => {
+    const night = local('2026-11-30T22:00', brisbane);
+    const day = local('2026-11-30T10:00', brisbane);
+    for (const method of ['instant', 'same_day'] as const) {
+      expect(acceptanceRefusalOf(AU, { method, window: null }, night, brisbane)).toBe(
+        'outside-business-hours',
+      );
+      expect(acceptanceRefusalOf(AU, { method, window: null }, day, brisbane)).toBeNull();
+    }
+    expect(acceptanceRefusalOf(AU, { method: 'pickup', window: null }, night, brisbane)).toBeNull();
+  });
+
+  it('offers nothing it cannot work out: malformed hours close every fast and scheduled choice', () => {
+    const broken = { ...AU, businessHours: { days: [], open: '09:00', close: '18:00' } };
+    const day = local('2026-11-30T10:00', brisbane);
+    expect(fastMethodsOpen(broken, day, brisbane)).toBe(false);
+    expect(earliestScheduledStartOf(broken, day, brisbane)).toBeUndefined();
+    expect(
+      acceptanceRefusalOf(
+        broken,
+        { method: 'scheduled', window: { start: local('2026-12-03T10:00', brisbane) } },
+        day,
+        brisbane,
+      ),
+    ).toBe('window-before-acceptance');
   });
 });

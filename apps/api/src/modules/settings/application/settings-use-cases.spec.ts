@@ -61,6 +61,10 @@ import { RevertAiModelsSetting } from './use-cases/revert-ai-models-setting.use-
 import { ViewAiGatewayHistory } from './use-cases/view-ai-gateway-history.use-case';
 import { ViewAiModelsHistory } from './use-cases/view-ai-models-history.use-case';
 import { ViewAiModels } from './use-cases/view-ai-models.use-case';
+import { ChangeOrderAcceptanceSettings } from './use-cases/change-order-acceptance-settings.use-case';
+import { ReadOrderAcceptance } from './use-cases/read-order-acceptance.use-case';
+import { ReadPublicOrderAcceptance } from './use-cases/read-public-order-acceptance.use-case';
+import { ViewOrderAcceptanceSettings } from './use-cases/view-order-acceptance-settings.use-case';
 
 // The settings store in memory on both Market fixtures: the default in force before any change,
 // a change with its version, history and one audit row, a stale version, a repeat that changes
@@ -92,6 +96,8 @@ class MemorySettings implements MarketSettingRepository {
   readonly written: MarketSettingChange[] = [];
   /** The Market of each row of {@link written}. */
   readonly writtenIn: string[] = [];
+  /** The page locks taken, in order. */
+  readonly locked: string[] = [];
   failReads = false;
   private key = (market: MarketContext, code: string) => `${market.marketId}/${code}`;
 
@@ -106,6 +112,10 @@ class MemorySettings implements MarketSettingRepository {
   find(market: MarketContext, code: string): Promise<MarketSettingRecord | null> {
     if (this.failReads) return Promise.reject(new Error('store down'));
     return Promise.resolve(this.rows.get(this.key(market, code)) ?? null);
+  }
+  lockPage(market: MarketContext, page: string): Promise<void> {
+    this.locked.push(`${market.marketId}/${page}`);
+    return Promise.resolve();
   }
   apply(market: MarketContext, change: MarketSettingChange): Promise<boolean> {
     const current = this.rows.get(this.key(market, change.code));
@@ -2760,6 +2770,290 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
       await change({ changes: [set('ai-in-house-rollback-sample', '400')] });
       expect(await reviewRevert('ai-in-house-rollback-sample', '200', '400')).toBe('reverted');
       expect(stored().get('ai-in-house-rollback-sample')).toBe('200');
+    });
+  });
+
+  describe('Order acceptance (seller accept flow, phase 2)', () => {
+    const saveAcceptance = (input: Record<string, unknown>, context = adminCtx()) =>
+      new ChangeOrderAcceptanceSettings(gate, deps).execute(context, input);
+    const system = () => testCallContext(market, 'system', 'settings-sys-acpt');
+    const facade = () =>
+      new SettingsFacadeImplementation(
+        new ReadAiDescriptionWriter(gate, deps),
+        new ReadCartMode(gate, deps),
+        new ReadMonthlyRevenueTarget(gate, deps),
+        undefined,
+        undefined,
+        new ReadOrderAcceptance(gate, deps),
+        new ReadPublicOrderAcceptance(gate, deps),
+      );
+
+    it('shows Manual and the launch times with version 0 before any change', async () => {
+      const view = await new ViewOrderAcceptanceSettings(gate, deps).execute(adminCtx(), {});
+      expect(
+        view.ok && view.value.map(({ code, value, version }) => [code, value, version]),
+      ).toEqual([
+        ['order-acceptance-mode', 'manual', 0],
+        ['order-acceptance-fast-minutes', '30', 0],
+        ['order-acceptance-business-minutes', '120', 0],
+        ['order-acceptance-fast-target-minutes', '10', 0],
+        ['order-acceptance-business-target-minutes', '60', 0],
+        ['order-acceptance-business-days', '1,2,3,4,5,6', 0],
+        ['order-acceptance-opens', '09:00', 0],
+        ['order-acceptance-closes', '18:00', 0],
+        ['order-ready-grace-hours', '24', 0],
+        ['order-acceptance-reminder-minutes', '10', 0],
+      ]);
+    });
+
+    it('hands the defaults to the system actor through the facade', async () => {
+      expect(await facade().orderAcceptance(system())).toEqual({
+        mode: 'manual',
+        fastMinutes: 30,
+        businessMinutes: 120,
+        fastTargetMinutes: 10,
+        businessTargetMinutes: 60,
+        businessHours: { days: [1, 2, 3, 4, 5, 6], open: '09:00', close: '18:00' },
+        readyGraceHours: 24,
+        reminderMinutes: 10,
+      });
+    });
+
+    it('hands the same answer to a buyer or a visitor at checkout through the public twin', async () => {
+      const forSystem = await facade().orderAcceptance(system());
+      expect(forSystem).not.toBeNull();
+      for (const context of [anonymous, sellerCtx(), adminCtx()]) {
+        expect(await facade().orderAcceptance(context)).toEqual(forSystem);
+      }
+      expect(ReadOrderAcceptance.access.rule).toEqual({ kind: 'system' });
+      expect(ReadPublicOrderAcceptance.access.rule).toEqual({ kind: 'anonymous' });
+    });
+
+    it('saves a page with a fresh two-step code, audited per setting, and the facade reads it', async () => {
+      const saved = await saveAcceptance({
+        changes: [
+          { code: 'order-acceptance-mode', value: 'automatic', expectedVersion: 0 },
+          { code: 'order-acceptance-fast-minutes', value: 15, expectedVersion: 0 },
+          { code: 'order-acceptance-business-days', value: '1,2,3,4,5', expectedVersion: 0 },
+          { code: 'order-acceptance-opens', value: '08:30', expectedVersion: 0 },
+          { code: 'order-ready-grace-hours', value: '48', expectedVersion: 0 },
+          { code: 'order-acceptance-reminder-minutes', value: 5, expectedVersion: 0 },
+        ],
+      });
+      expect(saved.ok && saved.value.map(({ code, value }) => [code, value])).toEqual([
+        ['order-acceptance-mode', 'automatic'],
+        ['order-acceptance-fast-minutes', '15'],
+        ['order-acceptance-business-days', '1,2,3,4,5'],
+        ['order-acceptance-opens', '08:30'],
+        ['order-ready-grace-hours', '48'],
+        ['order-acceptance-reminder-minutes', '5'],
+      ]);
+      expect(spentProofs).toEqual(['settings.order-acceptance.change']);
+      // Every save of the page holds its lock, so a parallel save checks the hours it commits.
+      expect(store.locked).toEqual([`${market.marketId}/order-acceptance`]);
+      expect(audit.entries.map((entry) => entry.targetId)).toEqual([
+        'order-acceptance-mode',
+        'order-acceptance-fast-minutes',
+        'order-acceptance-business-days',
+        'order-acceptance-opens',
+        'order-ready-grace-hours',
+        'order-acceptance-reminder-minutes',
+      ]);
+      expect(await facade().orderAcceptance(system())).toEqual({
+        mode: 'automatic',
+        fastMinutes: 15,
+        businessMinutes: 120,
+        fastTargetMinutes: 10,
+        businessTargetMinutes: 60,
+        businessHours: { days: [1, 2, 3, 4, 5], open: '08:30', close: '18:00' },
+        readyGraceHours: 48,
+        reminderMinutes: 5,
+      });
+    });
+
+    it('saves nothing without a fresh two-step code', async () => {
+      proofLeft = false;
+      expect(
+        await saveAcceptance({
+          changes: [{ code: 'order-acceptance-mode', value: 'automatic', expectedVersion: 0 }],
+        }),
+      ).toEqual({
+        ok: false,
+        error: { code: 'second-factor.required', actionKey: 'settings.order-acceptance.change' },
+      });
+      expect(store.written).toHaveLength(0);
+    });
+
+    it.each([
+      ['a mode outside the list', { code: 'order-acceptance-mode', value: 'sometimes' }],
+      ['fast minutes below 5', { code: 'order-acceptance-fast-minutes', value: '4' }],
+      ['fast minutes above a day', { code: 'order-acceptance-fast-minutes', value: '1441' }],
+      ['business minutes below 15', { code: 'order-acceptance-business-minutes', value: '14' }],
+      ['a target of 0 minutes', { code: 'order-acceptance-fast-target-minutes', value: '0' }],
+      ['a fractional target', { code: 'order-acceptance-business-target-minutes', value: '1.5' }],
+      ['a grace of 0 hours', { code: 'order-ready-grace-hours', value: '0' }],
+      ['a grace above a week', { code: 'order-ready-grace-hours', value: '169' }],
+      ['a negative reminder', { code: 'order-acceptance-reminder-minutes', value: '-1' }],
+      ['a reminder above a day', { code: 'order-acceptance-reminder-minutes', value: '1440' }],
+      ['days out of order', { code: 'order-acceptance-business-days', value: '3,1' }],
+      ['a day named twice', { code: 'order-acceptance-business-days', value: '1,1' }],
+      ['a day 8', { code: 'order-acceptance-business-days', value: '1,8' }],
+      ['an empty day list', { code: 'order-acceptance-business-days', value: '' }],
+      ['a doubled comma', { code: 'order-acceptance-business-days', value: '1,,3' }],
+      ['a time without minutes', { code: 'order-acceptance-opens', value: '9' }],
+      ['a time past midnight', { code: 'order-acceptance-closes', value: '24:00' }],
+      ['a setting of another page', { code: 'list-paging', value: 'prev-next' }],
+    ])('refuses %s and saves nothing', async (_name, change) => {
+      const refused = await saveAcceptance({ changes: [{ ...change, expectedVersion: 0 }] });
+      expect(!refused.ok && refused.error.code).toBe('validation.failed');
+      expect(store.written).toHaveLength(0);
+      expect(spentProofs).toEqual([]);
+    });
+
+    it('accepts every day of the week and the bounds themselves', async () => {
+      const saved = await saveAcceptance({
+        changes: [
+          { code: 'order-acceptance-business-days', value: '1,2,3,4,5,6,7', expectedVersion: 0 },
+          { code: 'order-acceptance-fast-minutes', value: '1440', expectedVersion: 0 },
+          { code: 'order-acceptance-business-minutes', value: 15, expectedVersion: 0 },
+          { code: 'order-acceptance-fast-target-minutes', value: '1', expectedVersion: 0 },
+          { code: 'order-acceptance-business-target-minutes', value: '15', expectedVersion: 0 },
+          { code: 'order-ready-grace-hours', value: '168', expectedVersion: 0 },
+        ],
+      });
+      expect(saved.ok).toBe(true);
+    });
+
+    it('refuses a target longer than its acceptance time, counting the stored one', async () => {
+      // The fast time in force is 30 minutes: a target of 31 is refused on its own field.
+      const target = await saveAcceptance({
+        changes: [
+          { code: 'order-acceptance-fast-target-minutes', value: '31', expectedVersion: 0 },
+        ],
+      });
+      expect(!target.ok && target.error).toEqual({
+        code: 'validation.failed',
+        fields: [{ path: 'order-acceptance-fast-target-minutes', code: 'target-within-time' }],
+      });
+      // The business target in force is 60: a time of 45 alone is refused on the time's field.
+      const time = await saveAcceptance({
+        changes: [{ code: 'order-acceptance-business-minutes', value: '45', expectedVersion: 0 }],
+      });
+      expect(!time.ok && time.error).toEqual({
+        code: 'validation.failed',
+        fields: [{ path: 'order-acceptance-business-minutes', code: 'target-within-time' }],
+      });
+      expect(store.written).toHaveLength(0);
+      expect(spentProofs).toEqual([]);
+      // Equal is allowed.
+      const equal = await saveAcceptance({
+        changes: [
+          { code: 'order-acceptance-fast-target-minutes', value: '30', expectedVersion: 0 },
+        ],
+      });
+      expect(equal.ok).toBe(true);
+    });
+
+    it('refuses hours that do not open before they close, counting the stored one', async () => {
+      const same = await saveAcceptance({
+        changes: [
+          { code: 'order-acceptance-opens', value: '12:00', expectedVersion: 0 },
+          { code: 'order-acceptance-closes', value: '12:00', expectedVersion: 0 },
+        ],
+      });
+      expect(!same.ok && same.error).toEqual({
+        code: 'validation.failed',
+        fields: [{ path: 'order-acceptance-closes', code: 'opens-before-closes' }],
+      });
+      // The closing time in force is 18:00: opening at 19:00 alone is refused on its own field.
+      const late = await saveAcceptance({
+        changes: [{ code: 'order-acceptance-opens', value: '19:00', expectedVersion: 0 }],
+      });
+      expect(!late.ok && late.error).toEqual({
+        code: 'validation.failed',
+        fields: [{ path: 'order-acceptance-opens', code: 'opens-before-closes' }],
+      });
+      expect(store.written).toHaveLength(0);
+      expect(spentProofs).toEqual([]);
+    });
+
+    it('refuses a reminder that is not shorter than both acceptance times, counting the stored ones', async () => {
+      // Stored: fast 30, business 120. A reminder of 30 is not shorter than the fast time.
+      const long = await saveAcceptance({
+        changes: [{ code: 'order-acceptance-reminder-minutes', value: '30', expectedVersion: 0 }],
+      });
+      expect(!long.ok && long.error).toEqual({
+        code: 'validation.failed',
+        fields: [{ path: 'order-acceptance-reminder-minutes', code: 'reminder-after-deadline' }],
+      });
+      // Shortening the fast time under the stored reminder (10) is refused on the reminder too.
+      const short = await saveAcceptance({
+        changes: [{ code: 'order-acceptance-fast-minutes', value: '10', expectedVersion: 0 }],
+      });
+      expect(!short.ok && short.error).toEqual({
+        code: 'validation.failed',
+        fields: [{ path: 'order-acceptance-reminder-minutes', code: 'reminder-after-deadline' }],
+      });
+      expect(store.written).toHaveLength(0);
+      expect(spentProofs).toEqual([]);
+      // 0 turns the reminder off and is always allowed; so is lowering both together.
+      const off = await saveAcceptance({
+        changes: [
+          { code: 'order-acceptance-fast-minutes', value: '10', expectedVersion: 0 },
+          { code: 'order-acceptance-reminder-minutes', value: '0', expectedVersion: 0 },
+        ],
+      });
+      expect(off.ok).toBe(true);
+    });
+
+    it('refuses a change by anyone but an admin acting as themselves', async () => {
+      const changes = [{ code: 'order-acceptance-mode', value: 'automatic', expectedVersion: 0 }];
+      for (const context of [sellerCtx(), actingAs(adminCtx())]) {
+        const refused = await saveAcceptance({ changes }, context);
+        expect(!refused.ok && refused.error.code).toBe('access.denied');
+      }
+      expect(store.written).toHaveLength(0);
+    });
+
+    it('answers nothing, never a guess, when unreadable', async () => {
+      // Without the public twin wired, a caller other than the system actor gets nothing.
+      expect(
+        await new SettingsFacadeImplementation(
+          new ReadAiDescriptionWriter(gate, deps),
+          new ReadCartMode(gate, deps),
+          new ReadMonthlyRevenueTarget(gate, deps),
+          undefined,
+          undefined,
+          new ReadOrderAcceptance(gate, deps),
+        ).orderAcceptance(adminCtx()),
+      ).toBeNull();
+      const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+      try {
+        store.failReads = true;
+        expect(await facade().orderAcceptance(system())).toBeNull();
+        store.failReads = false;
+        // A row changed by hand to a value the definition does not allow is never passed on.
+        store.rows.set(`${market.marketId}/order-acceptance-mode`, {
+          code: 'order-acceptance-mode',
+          value: 'off',
+          version: 1,
+          updatedAt: T0,
+          updatedBy: ADMIN,
+        });
+        expect(await facade().orderAcceptance(system())).toBeNull();
+        store.rows.delete(`${market.marketId}/order-acceptance-mode`);
+        // Hours stored by hand that close before they open are never passed on either.
+        store.rows.set(`${market.marketId}/order-acceptance-opens`, {
+          code: 'order-acceptance-opens',
+          value: '20:00',
+          version: 1,
+          updatedAt: T0,
+          updatedBy: ADMIN,
+        });
+        expect(await facade().orderAcceptance(system())).toBeNull();
+      } finally {
+        warn.mockRestore();
+      }
     });
   });
 });

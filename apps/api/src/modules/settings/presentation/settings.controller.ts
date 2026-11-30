@@ -70,10 +70,13 @@ import { ViewCartModeSetting } from '../application/use-cases/view-cart-mode-set
 import { ViewListPagingSetting } from '../application/use-cases/view-list-paging-setting.use-case';
 import { ChangeMonthlyRevenueTargetSetting } from '../application/use-cases/change-monthly-revenue-target-setting.use-case';
 import { ViewMonthlyRevenueTargetSetting } from '../application/use-cases/view-monthly-revenue-target-setting.use-case';
+import { ViewOrderAcceptanceSettings } from '../application/use-cases/view-order-acceptance-settings.use-case';
+import { ChangeOrderAcceptanceSettings } from '../application/use-cases/change-order-acceptance-settings.use-case';
 import {
   SETTINGS_AI_EVALUATION_STEP_UP,
   SETTINGS_EMERGENCY_STOP_STEP_UP,
   SETTINGS_OFFER_REVIEW_STEP_UP,
+  SETTINGS_ORDER_ACCEPTANCE_STEP_UP,
 } from '../contracts/step-up';
 import { closedBody, refusal } from './http-answers';
 import { CART_MODE_CODE } from '../domain/definitions';
@@ -195,6 +198,8 @@ export class AdminSettingsController {
     private readonly revertAiModels: RevertAiModelsSetting,
     private readonly viewAiInHouse: ViewAiInHouse,
     private readonly changeAiInHouse: ChangeAiInHouse,
+    private readonly viewOrderAcceptance: ViewOrderAcceptanceSettings,
+    private readonly changeOrderAcceptance: ChangeOrderAcceptanceSettings,
   ) {}
 
   // AI Gateway G4c: evaluation runs and the playground (design section 8, Tab 1). The fixed paths
@@ -1158,6 +1163,80 @@ export class AdminSettingsController {
     logRoute(
       this.#logger,
       'settings.change-offer-review-settings-route',
+      context,
+      result.ok ? 'set' : result.error.code,
+    );
+    if (!result.ok) throw refusal(result.error, context, this.#logger);
+    return settingsChangeListBody(result.value);
+  }
+
+  @Get('order-acceptance')
+  @ApiOperation({
+    summary: 'The Order acceptance settings of the Market (admin)',
+    description:
+      'Needs settings.order-acceptance.view (seller accept flow, phase 2). order-acceptance-mode ' +
+      '(manual by default, or automatic), order-acceptance-fast-minutes (30, Instant and Same day), ' +
+      'order-acceptance-business-minutes (120, Scheduled and Pickup), ' +
+      'order-acceptance-business-days (1,2,3,4,5,6: ISO weekdays, Monday 1), ' +
+      'order-acceptance-opens (09:00) and order-acceptance-closes (18:00) in the seller own zone, ' +
+      'order-ready-grace-hours (24) and order-acceptance-reminder-minutes (10, 0 = off), each with its version (0 while the default is in force). ' +
+      'Numbers are decimal text.',
+  })
+  @ApiOkResponse({ type: SettingsListBody })
+  @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })
+  @ApiForbiddenResponse({ ...ERROR, description: 'access.denied' })
+  async orderAcceptanceSettings(
+    @Call() context: CallContext,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    const result = await this.viewOrderAcceptance.execute(context, {});
+    logRoute(
+      this.#logger,
+      'settings.view-order-acceptance-settings-route',
+      context,
+      result.ok ? 'read' : result.error.code,
+    );
+    if (!result.ok) throw refusal(result.error, context, this.#logger);
+    return settingsListBody(result.value);
+  }
+
+  @Put('order-acceptance')
+  @HttpCode(200)
+  @RequiresStepUp(SETTINGS_ORDER_ACCEPTANCE_STEP_UP)
+  @ApiOperation({
+    summary: 'Change the Order acceptance settings of the Market (admin)',
+    description:
+      'Needs settings.order-acceptance.manage (protected) and a fresh two-step proof of this admin ' +
+      '(`POST identity/admin/step-up/verify` for settings.order-acceptance.change; without it 403 ' +
+      'second-factor.required with details.actionKey); refused in an acting-as session. `changes` ' +
+      'lists each changed setting once with the version the admin saw. All or nothing: a stale ' +
+      'version of any of them is 409 settings.conflict and nothing is saved. The business hours ' +
+      'must open before they close (validation.failed, code opens-before-closes). Each change is ' +
+      'audited and, where reviewed, opens its own review request. ' +
+      REVIEWED,
+  })
+  @ApiHeader(CSRF)
+  @ApiBody({ type: ChangeOfferReviewRequest })
+  @ApiOkResponse({ type: SettingsChangeListBody })
+  @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })
+  @ApiForbiddenResponse({ ...ERROR, description: STEP_UP_FORBIDDEN })
+  @ApiConflictResponse({ ...ERROR, description: 'settings.conflict' })
+  async putOrderAcceptance(
+    @Call() context: CallContext,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Body() requestBody: unknown,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    const invalid = closedBody(request, requestBody, ['changes', 'note']);
+    if (invalid !== null) throw invalid;
+    const { changes, note } = requestBody as { changes?: unknown; note?: unknown };
+    const result = await this.changeOrderAcceptance.execute(context, { changes, note });
+    logRoute(
+      this.#logger,
+      'settings.change-order-acceptance-settings-route',
       context,
       result.ok ? 'set' : result.error.code,
     );

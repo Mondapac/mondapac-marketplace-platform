@@ -82,6 +82,8 @@ import {
 } from '../application/ports/order-reference-source';
 import { CryptoOrderReferenceSource } from './crypto-order-reference-source';
 import { ConfigOrderingPolicy } from './config-ordering-policy';
+import { FacadeAcceptanceRules } from './facade-acceptance-rules';
+import { SETTINGS_FACADE, type SettingsFacade } from '../../settings';
 import { FacadeOrderLabels } from './facade-order-labels';
 import { FacadeCarrierProgressReader } from './facade-carrier-progress.reader';
 import {
@@ -280,9 +282,13 @@ export const orderingProviders: readonly FactoryProvider[] = [
   },
   {
     provide: ORDERING_POLICY,
-    inject: [MarketRegistry, ServiceAreaDirectory],
-    useFactory: (markets: MarketRegistry, areas: ServiceAreaDirectory): OrderingPolicy =>
-      new ConfigOrderingPolicy(markets, areas),
+    inject: [MarketRegistry, ServiceAreaDirectory, SETTINGS_FACADE],
+    useFactory: (
+      markets: MarketRegistry,
+      areas: ServiceAreaDirectory,
+      settings: SettingsFacade,
+    ): OrderingPolicy =>
+      new ConfigOrderingPolicy(markets, areas, new FacadeAcceptanceRules(settings)),
   },
   {
     provide: DELIVERY_METHOD_POLICY,

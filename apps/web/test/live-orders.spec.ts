@@ -141,6 +141,58 @@ describe.each(['AUD', 'JPY'])('a paid order in %s', (currency) => {
     expect(statusOf('2026-10-21T01:00:00.000Z')).toEqual(['confirmed']);
   });
 
+  it('tells where an accepted flow part is from its stage, and keeps the old reading without one', () => {
+    const base = orderBody(currency);
+    const SELLER_ORDER = '6f1c2f4e-0d1b-4b43-9a53-2d2c5f2b9a10';
+    const statusOf = (extra: object) =>
+      accountOrderOf(
+        {
+          ...base,
+          sellerOrders: [{ ...base.sellerOrders[1]!, sellerOrderId: SELLER_ORDER, ...extra }],
+        },
+        LABELS,
+      )?.parts[0];
+    expect(statusOf({ stage: 'awaiting-acceptance' })?.status).toBe('awaiting-acceptance');
+    expect(statusOf({ stage: 'preparing', readyAt: null })?.status).toBe('preparing');
+    expect(statusOf({ stage: 'ready', readyAt: '2026-10-21T01:00:00.000Z' })?.status).toBe(
+      'confirmed',
+    );
+    // A stage the page does not know is read from readyAt, as before.
+    expect(statusOf({ stage: 'unheard-of' })?.status).toBe('paid');
+    // The part's id (the key of the buyer's cancel route) is kept; a malformed one is dropped.
+    expect(statusOf({ stage: 'preparing' })?.sellerOrderId).toBe(SELLER_ORDER);
+    expect(statusOf({ sellerOrderId: 'nope' })).not.toHaveProperty('sellerOrderId');
+  });
+
+  it('tells a rejected, an expired and a buyer-cancelled part apart', () => {
+    const base = orderBody(currency);
+    const cancelled = (cancelKind: unknown) =>
+      accountOrderOf(
+        {
+          ...base,
+          sellerOrders: [
+            {
+              ...base.sellerOrders[1]!,
+              cancelledAt: '2026-10-21T01:00:00.000Z',
+              cancelKind,
+              stage: 'cancelled',
+            },
+          ],
+        },
+        LABELS,
+      )?.parts[0];
+    expect(cancelled('seller-rejected')).toMatchObject({
+      status: 'rejected',
+      cancelKind: 'seller-rejected',
+    });
+    expect(cancelled('expired')).toMatchObject({ status: 'expired', cancelKind: 'expired' });
+    expect(cancelled('not-ready')).toMatchObject({ status: 'expired', cancelKind: 'not-ready' });
+    expect(cancelled('customer')).toMatchObject({ status: 'cancelled', cancelKind: 'customer' });
+    expect(cancelled('admin')?.status).toBe('cancelled');
+    expect(cancelled('something-new')).toMatchObject({ status: 'cancelled' });
+    expect(cancelled('something-new')).not.toHaveProperty('cancelKind');
+  });
+
   it("puts the buyer's own pickup code on its ready pickup part only (BUG-050)", () => {
     const base = orderBody(currency);
     const ready = {

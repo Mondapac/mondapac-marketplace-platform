@@ -223,7 +223,7 @@ export async function cancelOverdueSellerOrder(
 > {
   if (context.actor.kind !== 'system') return err({ code: 'access.denied' });
   if (!deps.policy.refundsEnabled(context.market)) return err({ code: 'ordering.refund-disabled' });
-  const rules = deps.policy.acceptanceRules(context.market);
+  const rules = await deps.policy.acceptanceRules(context);
   if (rules === null) return err({ code: 'ordering.ready-not-due' });
   const { orderId, sellerOrderId } = input;
   const now = deps.clock.now();
@@ -553,15 +553,15 @@ export async function expireUnansweredSellerOrders(
  * The second deadline job's side (`ordering.cancel-unready-orders`, seller accept flow, phase 2;
  * owner decision Q4): every accepted seller order still not ready `readyGraceHours` past its
  * ready-by promise is cancelled and refunded in full, one unit each (`cancelOverdueSellerOrder`).
- * Every accepted order, by its seller or at payment (one process). Off (`tax.refundCredit.enabled`), or a
- * Market without acceptance rules: does nothing.
+ * Every accepted order, by its seller or at payment (one process). Off (`tax.refundCredit.enabled`), or
+ * acceptance settings that cannot be read: does nothing this run.
  */
 export async function cancelOverdueSellerOrders(
   deps: OrderingDependencies,
   context: CallContext,
 ): Promise<Result<AcceptanceExpiry, never>> {
   const none: AcceptanceExpiry = { expired: 0, answered: 0, skipped: [] };
-  const rules = deps.policy.acceptanceRules(context.market);
+  const rules = await deps.policy.acceptanceRules(context);
   if (!deps.policy.refundsEnabled(context.market) || rules === null) return ok(none);
   const due = await deps.unitOfWork.run<
     Awaited<ReturnType<typeof deps.orders.findReadyOverdue>>,

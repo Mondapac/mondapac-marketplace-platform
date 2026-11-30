@@ -1716,6 +1716,7 @@
       "metric": {
         "seller-cancellations": "Cancellations by the seller",
         "late-ready": "Orders ready late",
+        "late-accept": "Orders accepted late",
         "customer-rating": "Customer rating",
         "lost-disputes": "Disputes lost",
         "reports": "Reports"
@@ -1729,6 +1730,7 @@
           "all": "No seller needs a look",
           "seller-cancellations": "No seller is unhealthy because of cancellations by the seller",
           "late-ready": "No seller is unhealthy because of orders ready late",
+          "late-accept": "No seller is unhealthy because of orders accepted late",
           "customer-rating": "No seller is unhealthy because of the customer rating",
           "lost-disputes": "No seller is unhealthy because of disputes lost",
           "reports": "No seller is unhealthy because of reports"
@@ -1837,6 +1839,7 @@
       "metric": {
         "seller-cancellations": "Cancellations by the seller",
         "late-ready": "Orders ready late",
+        "late-accept": "Orders accepted late",
         "customer-rating": "Customer rating",
         "lost-disputes": "Disputes lost",
         "reports": "Reports"
@@ -4335,6 +4338,7 @@
       "no-access-body": "Your role doesn't include any settings page. Ask an admin who manages roles to add one.",
       "group": {
         "general": "General",
+        "orders": "Orders",
         "delivery": "Delivery",
         "catalogue": "Catalogue",
         "money": "Money & tax",
@@ -4363,6 +4367,7 @@
         "promotions": "Promotion rules",
         "review-policy": "Approval rules",
         "offer-review": "Offer review",
+        "order-acceptance": "Order acceptance",
         "emergency-stop": "Emergency stop"
       },
       "words": {
@@ -4376,6 +4381,7 @@
         "promotions": "Promotions,discounts,free delivery,first order",
         "review-policy": "Review policy,System requests,second admin,review",
         "offer-review": "Offers,approval,probation,new sellers,price check,sampling,Approval required,queue alert,backlog",
+        "order-acceptance": "accept orders,automatic acceptance,manual acceptance,business hours,acceptance time,not ready",
         "emergency-stop": "Emergency,stop,freeze,incident,fraud,offers,review,R0"
       },
       "about": {
@@ -4398,6 +4404,7 @@
         "roles": "Sets of permissions to give admins",
         "review-policy": "Which changes a second admin must review",
         "offer-review": "Which new offers wait for an admin, and the numbers the checks use",
+        "order-acceptance": "Whether sellers accept each order by hand, and how long they have",
         "emergency-stop": "Send every new offer to review at once, for a fraud wave or an incident"
       }
     },
@@ -9739,6 +9746,9 @@
         },
         "offer-review": {
           "change": "change the Offer review policy"
+        },
+        "order-acceptance": {
+          "change": "change the Order acceptance settings"
         }
       },
       "assistant": {
@@ -18455,6 +18465,16 @@
         ],
         "related": []
       },
+      "settings-order-acceptance": {
+        "title": "Order acceptance",
+        "about": "Whether sellers accept each paid order by hand (Manual) or it is accepted at payment (Automatic), how long sellers have to answer, and the business hours those minutes count in.",
+        "good": [
+          "Saving asks for a fresh two-step code.",
+          "An order a seller doesn't accept in time is cancelled and the buyer is refunded.",
+          "Each change is kept in the history and the audit log."
+        ],
+        "related": []
+      },
       "settings-offer-review": {
         "title": "Offer review",
         "about": "Which new offers on catalogue products wait for an admin, and the numbers the automatic checks use.",
@@ -19303,6 +19323,98 @@
       "unknown": "Something went wrong. Try again."
     },
     "categories-link": "Flagged categories"
+  },
+  "order-acceptance-settings": {
+    "title": "Order acceptance",
+    "permission-view": "Order acceptance: view",
+    "load-failed": "Couldn't load the order acceptance settings.",
+    "read-only": "You can view these settings but not change them.",
+    "intro": "Manual: each paid order waits for its seller to accept it, and is cancelled and refunded if the seller doesn't answer in time. Automatic: each paid order is accepted at payment. Everything after acceptance is the same either way.",
+    "version-defaults": "Not changed yet. The launch values are in force.",
+    "changed-before": "Changed by an admin. Each change is in the audit log.",
+    "saved": "Saved.",
+    "review-section": "Review",
+    "invalid-number": "Enter a whole number from {min} to {max}.",
+    "times-intro": "Used only when acceptance is Manual.",
+    "targets-intro": "Used only when acceptance is Manual. A seller who accepts later than this, or doesn't answer, gets a late acceptance in their health score. Same clocks as the time to accept, and never longer than it.",
+    "hours-intro": "Business minutes count only on these days, between these times, in each seller's own time zone.",
+    "open-day": "Open",
+    "closed-day": "Closed",
+    "no-days": "No days",
+    "day": {
+      "1": "Monday",
+      "2": "Tuesday",
+      "3": "Wednesday",
+      "4": "Thursday",
+      "5": "Friday",
+      "6": "Saturday",
+      "7": "Sunday"
+    },
+    "section": {
+      "acceptance": "Acceptance",
+      "times": "Time to accept",
+      "targets": "Target to accept",
+      "hours": "Business hours",
+      "ready": "Orders not ready"
+    },
+    "order-acceptance-mode": {
+      "label": "Order acceptance",
+      "help": "Who accepts a paid order. Automatic suits a Market where sellers can't answer each order yet.",
+      "option": {
+        "manual": "Manual",
+        "automatic": "Automatic"
+      }
+    },
+    "order-acceptance-fast-minutes": {
+      "label": "Instant and Same day orders (minutes)",
+      "help": "How long a seller has to accept an Instant or Same day order. From {min} to {max}."
+    },
+    "order-acceptance-business-minutes": {
+      "label": "Scheduled and Pickup orders (business minutes)",
+      "help": "How long a seller has to accept a Scheduled or Pickup order, counted in business hours only. From {min} to {max}."
+    },
+    "order-acceptance-fast-target-minutes": {
+      "label": "Instant and Same day target (minutes)",
+      "help": "Accepting an Instant or Same day order later than this counts as late. From {min} to {max}."
+    },
+    "order-acceptance-business-target-minutes": {
+      "label": "Scheduled and Pickup target (business minutes)",
+      "help": "Accepting a Scheduled or Pickup order later than this, in business hours, counts as late. From {min} to {max}."
+    },
+    "order-acceptance-reminder-minutes": {
+      "label": "Reminder before the deadline (minutes)",
+      "help": "A seller who hasn't answered a new order gets one reminder this many minutes before the time to accept runs out, with a different sound. 0 turns the reminder off. From {min} to {max}; shorter than both times above."
+    },
+    "order-acceptance-business-days": {
+      "label": "Business days"
+    },
+    "order-acceptance-opens": {
+      "label": "Opens",
+      "help": "When business hours start each business day."
+    },
+    "order-acceptance-closes": {
+      "label": "Closes",
+      "help": "When business hours end each business day. Must be later than the opening time."
+    },
+    "order-ready-grace-hours": {
+      "label": "Hours past ready-by before cancelling",
+      "help": "An accepted order that is still not ready this many hours after its ready-by time is cancelled and refunded. From {min} to {max}."
+    },
+    "error": {
+      "invalid": "One of these values isn't allowed.",
+      "conflict": "Someone changed these settings. Reload the page and try again.",
+      "denied": "You don't have permission to change these settings.",
+      "acting-as": "You can't change settings while acting as someone else.",
+      "csrf": "Your session expired. Reload the page.",
+      "throttled": "Too many attempts. Wait a moment and try again.",
+      "unavailable": "The service isn't available right now. Try again.",
+      "unknown": "Something went wrong. Try again.",
+      "no-days": "Choose at least one business day.",
+      "time": "Enter a time such as 09:00.",
+      "hours": "Business hours must close after they open.",
+      "reminder": "The reminder must be shorter than both times to accept. Use 0 to turn it off.",
+      "target": "A target can't be longer than its time to accept."
+    }
   },
   "emergency-stop": {
     "banner": {

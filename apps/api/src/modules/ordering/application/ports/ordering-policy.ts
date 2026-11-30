@@ -1,4 +1,4 @@
-import type { MarketContext } from '@mondapac/shared-kernel';
+import type { CallContext, MarketContext } from '@mondapac/shared-kernel';
 import type { AcceptanceRules } from '../../domain/acceptance';
 
 /** The Market settings ordering reads. */
@@ -33,11 +33,13 @@ export interface OrderingPolicy {
    */
   invoicesEnabled(market: MarketContext): boolean;
   /**
-   * The Market's seller acceptance rules (`ordering.acceptance`): whether paid seller orders wait
-   * for their seller, and the deadlines. Null when the Market has none: the step is off (a paid
-   * seller order is accepted at payment).
+   * The Market's acceptance rules (seller accept flow), from the admin's Order acceptance settings
+   * (phase 2): whether sellers accept by hand (`enabled`) or the platform accepts at payment, the
+   * deadlines, the business hours and the ready grace. Null when they cannot be read: the caller
+   * acts on no guess (the payment confirmation retries; the deadline jobs wait for the next run).
+   * Read by the system actor (the confirmation and the jobs).
    */
-  acceptanceRules(market: MarketContext): AcceptanceRules | null;
+  acceptanceRules(context: CallContext): Promise<AcceptanceRules | null>;
 }
 
 export const ORDERING_POLICY = Symbol('ORDERING_POLICY');

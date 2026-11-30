@@ -47,6 +47,9 @@ import { TAX_FACADE } from '../src/modules/tax';
 import { AUDIT_WRITER } from '../src/platform/audit/audit-writer';
 import { csrfTokenFor } from '../src/platform/call-context/csrf';
 import { CLOCK } from '../src/platform/clock/clock.module';
+import { MARKET_SETTING_REPOSITORY } from '../src/modules/settings/application/ports/market-setting.repository';
+import { MemoryMarketSetting } from './support/wallet-fakes';
+import { SELLER_ZONES } from '../src/modules/ordering/application/ports/seller-zones';
 import { OUTBOX_WRITER } from '../src/platform/events/outbox-writer';
 import { PLATFORM_TENANT_ID } from '../src/platform/market-context/tenant';
 import { UNIT_OF_WORK } from '../src/platform/unit-of-work/unit-of-work';
@@ -68,6 +71,7 @@ import {
   MemoryShipToRetention,
   TEST_DELIVERY_ADDRESS,
   FakeAdminNoteCipher,
+  FakeSellerZones,
   MemoryAdminNotes,
   OrderingAuditWriter,
 } from './support/ordering-fakes';
@@ -343,7 +347,13 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
           .overrideProvider(PROMOTIONS_FACADE)
           .useValue(promotions)
           .overrideProvider(ORDER_PRODUCTS)
-          .useValue(new FakeOrderProducts()),
+          .useValue(new FakeOrderProducts())
+          // No stored Order acceptance settings: the defaults (checkout reads them).
+          .overrideProvider(MARKET_SETTING_REPOSITORY)
+          .useValue(new MemoryMarketSetting())
+          // Sellers in UTC, where START (10:00 on a Wednesday) is inside the business hours.
+          .overrideProvider(SELLER_ZONES)
+          .useValue(new FakeSellerZones('UTC')),
     }));
   });
   afterEach(async () => {
@@ -1170,6 +1180,8 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
       // Each seller part and line carries its names (null here: no catalog or sellers fake).
       const part = (one.body as { sellerOrders: Record<string, unknown>[] }).sellerOrders[0]!;
       expect(part).toHaveProperty('storeName');
+      // The buyer's own cancel route is keyed by it (seller accept flow, phase 4).
+      expect(part.sellerOrderId).toMatch(/^[0-9a-f-]{36}$/u);
       expect((part.lines as Record<string, unknown>[])[0]).toHaveProperty('productName');
       // The address chosen at checkout, as copied onto the order.
       expect(one.body).toMatchObject({ shipTo: TEST_DELIVERY_ADDRESS });

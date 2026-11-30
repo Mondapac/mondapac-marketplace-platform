@@ -17,6 +17,8 @@ const day = (iso: string, patch: Partial<SellerHealthDay> = {}): SellerHealthDay
   paidOrders: 0,
   readyOrders: 0,
   lateReadyOrders: 0,
+  acceptOrders: 0,
+  lateAcceptOrders: 0,
   lostDisputes: 0,
   reviewsApproved: 0,
   ratingStarsSum: 0,
@@ -38,11 +40,25 @@ describe('sellerHealthInputFromDays', () => {
           paidOrders: 4,
           readyOrders: 3,
           lateReadyOrders: 1,
+          acceptOrders: 4,
+          lateAcceptOrders: 1,
           reviewsApproved: 2,
           ratingStarsSum: 9,
         }),
-        day('2026-10-12', { paidOrders: 6, readyOrders: 5, lateReadyOrders: 0, lostDisputes: 1 }), // first day of 30
-        day('2026-10-11', { paidOrders: 10, readyOrders: 9, lateReadyOrders: 9 }), // 31st day back: long only
+        day('2026-10-12', {
+          paidOrders: 6,
+          readyOrders: 5,
+          lateReadyOrders: 0,
+          acceptOrders: 6,
+          lostDisputes: 1,
+        }), // first day of 30
+        day('2026-10-11', {
+          paidOrders: 10,
+          readyOrders: 9,
+          lateReadyOrders: 9,
+          acceptOrders: 10,
+          lateAcceptOrders: 10,
+        }), // 31st day back: long only
         day('2026-08-13', { paidOrders: 50, reviewsApproved: 1, ratingStarsSum: 1 }), // first day of 90
         day('2026-08-12', {
           paidOrders: 999,
@@ -57,6 +73,7 @@ describe('sellerHealthInputFromDays', () => {
     );
     expect(input.orders).toBe(4 + 6 + 10 + 50);
     expect(input.lateReady).toEqual({ count: 1, base: 8 });
+    expect(input.lateAccept).toEqual({ count: 1, base: 10 });
     expect(input.lostDisputes).toEqual({ count: 1, base: 70 });
     expect(input.customerRating).toEqual({ count: 3, averageHundredths: 333 });
     expect(input.sellerCancellations).toEqual({ count: 0, base: 0 });
@@ -66,14 +83,27 @@ describe('sellerHealthInputFromDays', () => {
   it('uses the Market windows, not 30 and 90', () => {
     const days = [
       day('2026-11-10', { paidOrders: 2, readyOrders: 2 }),
-      day('2026-11-04', { paidOrders: 3, readyOrders: 3, lateReadyOrders: 3 }), // 7th day back
-      day('2026-11-03', { paidOrders: 5, readyOrders: 5, lateReadyOrders: 5 }), // short: outside
+      day('2026-11-04', {
+        paidOrders: 3,
+        readyOrders: 3,
+        lateReadyOrders: 3,
+        acceptOrders: 3,
+        lateAcceptOrders: 2,
+      }), // 7th day back
+      day('2026-11-03', {
+        paidOrders: 5,
+        readyOrders: 5,
+        lateReadyOrders: 5,
+        acceptOrders: 5,
+        lateAcceptOrders: 5,
+      }), // short: outside
       day('2026-10-28', { paidOrders: 7 }), // long: first day of 14
       day('2026-10-27', { paidOrders: 100 }), // outside
     ];
     const input = sellerHealthInputFromDays(days, TODAY, OTHER_WINDOWS);
     expect(input.orders).toBe(2 + 3 + 5 + 7);
     expect(input.lateReady).toEqual({ count: 3, base: 5 });
+    expect(input.lateAccept).toEqual({ count: 2, base: 3 });
   });
 
   it('is empty without days', () => {
@@ -81,6 +111,7 @@ describe('sellerHealthInputFromDays', () => {
       orders: 0,
       sellerCancellations: { count: 0, base: 0 },
       lateReady: { count: 0, base: 0 },
+      lateAccept: { count: 0, base: 0 },
       lostDisputes: { count: 0, base: 0 },
       customerRating: { count: 0, averageHundredths: 0 },
       reports: null,
@@ -94,6 +125,13 @@ describe('sellerHealthInputFromDays', () => {
     expect(() =>
       sellerHealthInputFromDays(
         [day('2026-11-10', { readyOrders: 1, lateReadyOrders: 2 })],
+        TODAY,
+        AU_WINDOWS,
+      ),
+    ).toThrow(RangeError);
+    expect(() =>
+      sellerHealthInputFromDays(
+        [day('2026-11-10', { acceptOrders: 1, lateAcceptOrders: 2 })],
         TODAY,
         AU_WINDOWS,
       ),
@@ -122,6 +160,7 @@ describe('sellerHealthInputFromDays', () => {
       minReviews: 5,
       sellerCancellations: { healthyBelow: 250, atRiskUpTo: 500, zeroAt: 1000 },
       lateReady: { healthyBelow: 400, atRiskUpTo: 1000, zeroAt: 2000 },
+      lateAccept: { healthyBelow: 400, atRiskUpTo: 1000, zeroAt: 2000 },
       lostDisputes: { healthyBelow: 50, atRiskUpTo: 100, zeroAt: 200 },
       customerRating: { healthyFrom: 400, atRiskFrom: 350, best: 500, zeroAt: 100 },
       reports: { healthyBelow: 1, atRiskUpTo: 2, zeroAt: 5 },

@@ -9,10 +9,15 @@ import {
   type PaidAcceptance,
   type PaymentState,
 } from '../domain/order';
-import { acceptByOf, acceptanceClockOf } from '../domain/acceptance';
+import { acceptByOf, acceptTargetOf, acceptanceClockOf } from '../domain/acceptance';
 import type { AuthorisedPayment, PaymentFailure } from '../contracts';
 import { OutboxWriteRefusedError } from '../../../platform/events/outbox-writer';
-import { OrderPaid, orderCancelledEvent } from '../domain/events';
+import {
+  OrderPaid,
+  orderCancelledEvent,
+  SELLER_ORDER_EVENT_VERSION,
+  SellerOrderAccepted,
+} from '../domain/events';
 import type { OrderingDependencies } from './checkout-flow';
 
 // The internal path package 2 (the Stripe webhook receiver) calls, as the system actor, after it
@@ -34,17 +39,19 @@ const RETRY: Result<never, PaymentFailure> = err({ code: 'ordering.try-again' })
 
 /**
  * How the seller orders of an order start once paid (seller accept flow): read before any money
- * or stock moves, because the business deadline needs each seller's zone. `undefined` when a zone
- * could not be read: the confirmation is retried (fail closed, never a guessed deadline). The
- * deadline itself is worked out from the confirmation time, in the confirming unit.
+ * or stock moves, because the business deadline needs each seller's zone. `undefined` when the
+ * acceptance settings or a zone could not be read: the confirmation is retried (fail closed, never
+ * a guessed deadline). The deadline itself is worked out from the confirmation time, in the confirming unit.
  */
 async function acceptanceAtPayment(
   deps: OrderingDependencies,
   context: CallContext,
   order: OrderState,
 ): Promise<((paidAt: Temporal.Instant) => PaidAcceptance) | undefined> {
-  const rules = deps.policy.acceptanceRules(context.market);
-  if (rules === null || !rules.enabled) return () => ({ kind: 'accepted-at-payment' });
+  // The admin's Order acceptance settings; unreadable, the confirmation is retried (no guess).
+  const rules = await deps.policy.acceptanceRules(context);
+  if (rules === null) return undefined;
+  if (!rules.enabled) return () => ({ kind: 'accepted-at-payment' });
   const zones = new Map<string, string>();
   try {
     for (const seller of order.sellerOrders) {
@@ -56,15 +63,27 @@ async function acceptanceAtPayment(
   } catch {
     return undefined;
   }
-  return (paidAt) => ({
-    kind: 'awaiting',
-    acceptBy: new Map(
+  return (paidAt) => {
+    const acceptBy = new Map(
       order.sellerOrders.map((seller) => [
         seller.id,
         acceptByOf(rules, seller, paidAt, zones.get(seller.sellerId) ?? 'UTC'),
       ]),
-    ),
-  });
+    );
+    const acceptTarget = new Map(
+      order.sellerOrders.map((seller) => [
+        seller.id,
+        acceptTargetOf(
+          rules,
+          seller,
+          paidAt,
+          zones.get(seller.sellerId) ?? 'UTC',
+          acceptBy.get(seller.id) ?? null,
+        ),
+      ]),
+    );
+    return { kind: 'awaiting', acceptBy, acceptTarget };
+  };
 }
 
 const isoId = (value: unknown): Id<'Order'> | null => {
@@ -257,7 +276,11 @@ export async function confirmPayment(
       return confirmOrder(o, paidAt, acceptance(paidAt));
     },
     // Written with the confirmation, so a paid order always has its event (and only once: a
-    // repeat finds the order confirmed and changes nothing).
+    // repeat finds the order confirmed and changes nothing). One process (owner decision of 30
+    // Nov 2026): where the Market accepts automatically (the acceptance step off), each seller
+    // order accepted at payment also gets the `seller-order-accepted` event a seller's Accept
+    // writes, so the rest of the flow (the scheduled courier booked by
+    // `ordering.book-accepted-carrier-delivery`) runs on the same path.
     (paid) => [
       OrderPaid.record({
         aggregateId: paid.id,
@@ -269,6 +292,22 @@ export async function confirmPayment(
           sellerIds: paid.sellerOrders.map((sellerOrder) => sellerOrder.sellerId),
         },
       }),
+      ...paid.sellerOrders.flatMap((sellerOrder) =>
+        sellerOrder.acceptedAt === null
+          ? []
+          : [
+              SellerOrderAccepted.record({
+                aggregateId: sellerOrder.id,
+                aggregateVersion: SELLER_ORDER_EVENT_VERSION.accepted,
+                occurredAt: sellerOrder.acceptedAt,
+                payload: {
+                  orderId: paid.id,
+                  sellerOrderId: sellerOrder.id,
+                  sellerId: sellerOrder.sellerId,
+                },
+              }),
+            ],
+      ),
     ],
     // The buyer's first-order claims and the two flags (dashboards v2), in the confirming unit so
     // that a paid order always has them and two concurrent first payments cannot both be first.

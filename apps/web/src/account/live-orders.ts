@@ -2,6 +2,7 @@ import { isOrderReference, isPartReference } from './order-reference.ts';
 import { unitKey, type Departments } from '../cart/live-cart.ts';
 import type {
   DeliveryMethod,
+  PartCancelKind,
   AccountOrder,
   Money,
   OrderLine,
@@ -92,17 +93,42 @@ function trackingUrlOf(value: unknown): string | null {
 const dayOf = (value: unknown): string | null =>
   typeof value === 'string' && INSTANT.test(value) ? value.slice(0, 10) : null;
 
+const CANCEL_KINDS: ReadonlySet<unknown> = new Set<PartCancelKind>([
+  'admin',
+  'customer',
+  'seller-rejected',
+  'expired',
+  'not-ready',
+]);
+
+/** Who cancelled a part: the API's `cancelKind`, or undefined when it is absent or unknown. */
+const cancelKindOf = (value: unknown): PartCancelKind | undefined =>
+  CANCEL_KINDS.has(value) ? (value as PartCancelKind) : undefined;
+
+/**
+ * Where one part is. The API's `stage` (derived from the part's times, seller accept flow) says it
+ * when it is there; a cancelled part is rejected or expired when the seller or the deadline did
+ * it, else cancelled (the buyer or an admin). Without a stage (an older API) the part is told
+ * from its fulfilment and `readyAt` as before: ready once the seller said so, else only paid.
+ */
 function partStatus(
   cancelled: boolean,
   fulfilment: unknown,
   readyAt: unknown,
+  stage: unknown,
+  cancelKind: PartCancelKind | undefined,
 ): OrderPartStatus | null {
-  if (cancelled) return 'cancelled';
+  if (cancelled) {
+    if (cancelKind === 'seller-rejected') return 'rejected';
+    if (cancelKind === 'expired' || cancelKind === 'not-ready') return 'expired';
+    return 'cancelled';
+  }
   if (fulfilment === 'delivered') return 'delivered';
   if (fulfilment === 'shipped') return 'out-for-delivery';
-  // Paid and not shipped yet: there is no separate accept step, so the seller has only said the
-  // order is ready (`readyAt`) once it is 'confirmed'; until then it is only paid.
   if (fulfilment !== 'to-ship') return null;
+  if (stage === 'awaiting-acceptance') return 'awaiting-acceptance';
+  if (stage === 'preparing') return 'preparing';
+  if (stage === 'ready') return 'confirmed';
   return typeof readyAt === 'string' && INSTANT.test(readyAt) ? 'confirmed' : 'paid';
 }
 
@@ -174,11 +200,18 @@ export function accountOrderOf(
   for (const seller of body.sellerOrders) {
     if (!isRecord(seller) || !Array.isArray(seller.lines)) return null;
     const sellerId = typeof seller.sellerId === 'string' ? seller.sellerId : null;
+    const cancelKind = cancelKindOf(seller.cancelKind);
     const status = partStatus(
       cancelled || (typeof seller.cancelledAt === 'string' && INSTANT.test(seller.cancelledAt)),
       seller.fulfilment,
       seller.readyAt,
+      seller.stage,
+      cancelKind,
     );
+    const sellerOrderId =
+      typeof seller.sellerOrderId === 'string' && UUID.test(seller.sellerOrderId)
+        ? seller.sellerOrderId.toLowerCase()
+        : undefined;
     const deliveryMethod = METHODS.find((method) => method === seller.deliveryMethod) ?? null;
     const deliveryFee = moneyOf(seller.shipping);
     const discount = optionalMoney(seller.discount);
@@ -207,6 +240,8 @@ export function accountOrderOf(
     const trackingUrl = tracking.get(sellerId.toLowerCase());
     parts.push({
       sellerId,
+      ...(sellerOrderId === undefined ? {} : { sellerOrderId }),
+      ...(cancelKind === undefined ? {} : { cancelKind }),
       reference: seller.reference,
       sellerName: text(seller.storeName) ?? labels.unnamedSeller,
       status,
