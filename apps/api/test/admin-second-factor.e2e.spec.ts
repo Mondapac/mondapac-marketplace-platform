@@ -91,6 +91,11 @@ function adminConfigOf(code: string) {
 }
 
 const fakes = new IdentityFakes();
+// Each test boots the whole application (about 0.7 s alone, 36 boots in this file); under a loaded
+// full-suite run that alone can pass Jest's 5 s default (CI already gives 30 s). Same budget as the
+// other specs that boot an application per test.
+jest.setTimeout(30_000);
+
 let clock: FixedClock;
 let deliveries = 0;
 
