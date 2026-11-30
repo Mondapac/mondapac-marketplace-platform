@@ -499,6 +499,9 @@ function AddressSearch({
       if (chosen) pick(chosen);
     } else if (event.key === 'Escape') {
       setActive(-1);
+      // Escape closes the list, then clears the text; only then it reaches the dialog around the
+      // field (which goes back to the address list).
+      if (expanded || value.query !== '') event.stopPropagation();
       if (expanded) setClosed(true);
       else onChange({ ...value, query: '' });
     }
