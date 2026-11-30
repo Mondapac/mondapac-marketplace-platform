@@ -70,7 +70,10 @@ export async function enterCard(page: Page, number: string): Promise<void> {
   await frame.locator('[name="number"]').fill(number);
   await frame.locator('[name="expiry"]').fill('12 / 34');
   await frame.locator('[name="cvc"]').fill('123');
-  // Stripe asks a postcode for some countries only; the Market's is Australia.
+  // Stripe guesses the billing country from the network (a CI runner is in the US, which asks a
+  // ZIP code): the buyer's is the Market's, Australia, which asks no postcode.
+  const country = frame.locator('[name="country"]');
+  if (await country.isVisible()) await country.selectOption('AU');
   const postal = frame.locator('[name="postalCode"]');
   if (await postal.isVisible()) await postal.fill('4000');
   await page.getByLabel('Name on card').fill('Eve Tester');
