@@ -6,7 +6,6 @@ import type { ReactNode } from 'react';
 import { CustomerCell } from '../sales/customer-cell.tsx';
 import { MoneyCell, OrderLink, TimeCell } from '../sales/cells.tsx';
 import { known } from '../sellers/format.ts';
-import { shortId } from '../shared/short-id.ts';
 import { FallbackId } from './fallback-id.tsx';
 import type { OrderColumn } from './orders-columns.ts';
 import { orderHref, type CustomerOrigin } from './order-href.ts';
@@ -80,7 +79,11 @@ export function OrdersTable({
       header: t('col.order'),
       primary: true,
       cell: (order) => (
-        <OrderLink orderId={order.orderId} href={orderHref(order.orderId, fromCustomer)} />
+        <OrderLink
+          orderId={order.orderId}
+          reference={order.reference}
+          href={orderHref(order.orderId, fromCustomer)}
+        />
       ),
     },
     {
@@ -103,7 +106,7 @@ export function OrdersTable({
       caption={t('title')}
       rows={rows}
       rowId={(order) => order.orderId}
-      rowName={(order) => t('row-name', { id: shortId(order.orderId) })}
+      rowName={(order) => t('row-name', { id: order.reference })}
       columns={defs}
       selection={{
         state: selection,

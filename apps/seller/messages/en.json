@@ -3441,13 +3441,13 @@
       "body": "This order does not exist, or it belongs to another store."
     },
     "optional": "optional",
-    "ref": "#{id}",
-    "detail-title": "Order #{id}",
+    "ref": "{id}",
+    "detail-title": "Order {id}",
     "cancelled-notice": "An admin cancelled this order and refunded the customer. There is nothing to prepare, and its units go back to your stock.",
     "next-step": "Next step",
-    "copy-id": "Copy order ID",
-    "copy-id-done": "Order ID copied.",
-    "copy-id-failed": "Could not copy. Select the ID in the title instead.",
+    "copy-id": "Copy order reference",
+    "copy-id-done": "Order reference copied.",
+    "copy-id-failed": "Could not copy. Select the reference in the title instead.",
     "back": "Back to orders",
     "not-given": "Not given",
     "columns": {
@@ -3794,8 +3794,8 @@
       },
       "search": {
         "label": "Search orders",
-        "placeholder": "Search by order ID",
-        "not-an-id": "Type a whole order ID. Orders can't be searched by other text yet."
+        "placeholder": "Search by order reference",
+        "not-an-id": "Type a whole order reference, like MP-7K3D-9QXA. Orders can't be searched by other text yet."
       },
       "filter": {
         "button": "Filter",
@@ -3864,7 +3864,7 @@
       "for": "Actions for {name}",
       "open": "Open",
       "packing-slip": "Print packing slip",
-      "copy-number": "Copy order ID",
+      "copy-number": "Copy order reference",
       "ready": "Mark ready…",
       "hand-over": "Hand over…",
       "mark-delivered": "Mark as delivered…",

@@ -36,6 +36,7 @@ const confirmation = (over: Partial<DocumentRow> = {}): DocumentRow => ({
   documentNumber: null,
   orderId: ORDER,
   sellerOrderId: SELLER_ORDER,
+  reference: 'MP-7K3D-9QXA-1',
   sellerId: SELLER,
   storeName: 'Cedar Lane Halal Meats',
   accountId: ACCOUNT,
@@ -161,7 +162,7 @@ describe('Invoices tabs and page numbers', () => {
   it('asks for order confirmations, page 1, Issued newest first, and shows the header and sorted line', async () => {
     serve(() => pageOf([confirmation()], { total: 143 }));
     mount();
-    expect(await screen.findByRole('link', { name: 'Order 00000001' })).toBeTruthy();
+    expect(await screen.findByRole('link', { name: 'Order MP-7K3D-9QXA-1' })).toBeTruthy();
     expect(urls()[0]).toBe(
       'ordering/admin/documents?kind=order-confirmation&page=1&pageSize=25&sort=issued&direction=desc',
     );
@@ -374,7 +375,7 @@ describe('Invoices search', () => {
     mount();
     await screen.findByText('Cedar Lane Halal Meats');
     expect(box().getAttribute('placeholder')).toBe(
-      'Customer, store, or order, credit note or refund ID',
+      'Customer, store, order reference, credit note or refund ID',
     );
     fireEvent.change(box(), { target: { value: ` ${ID} ` } });
     fireEvent.keyDown(box(), { key: 'Enter' });
@@ -671,7 +672,7 @@ describe('Invoices rows', () => {
     expect(within(second).getByText(/480\.00/)).toBeTruthy();
     expect(within(second).getByText(/40\.00/)).toBeTruthy();
     expect(within(second).queryByText('$480.00')).toBeNull();
-    const link = within(first).getByRole('link', { name: 'Order 00000001' });
+    const link = within(first).getByRole('link', { name: 'Order MP-7K3D-9QXA-1' });
     expect(link.getAttribute('href')).toBe(`/orders/${ORDER}`);
     expect(link.getAttribute('title')).toBe(ORDER);
   });
@@ -738,7 +739,7 @@ describe('Invoices rows', () => {
     await screen.findByText('$9.90');
     // On the confirmations tab the credit-note-only columns are skipped.
     expect(headers()).toEqual(['', 'Order', 'Delivery (incl. tax)', 'Seller order ID', 'Actions']);
-    expect(screen.getByText('000000D1')).toBeTruthy();
+    expect(screen.getByText('MP-7K3D-9QXA-1')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /^Credit notes/ }));
     await screen.findByText('$0.00');
     expect(headers()).toEqual([
@@ -799,7 +800,7 @@ describe('Invoices row actions', () => {
     serve(() => pageOf([confirmation()]));
     mount();
     await screen.findByText('Cedar Lane Halal Meats');
-    fireEvent.click(OPEN('Actions for order 00000001'));
+    fireEvent.click(OPEN('Actions for order MP-7K3D-9QXA-1'));
     const menu = await screen.findByRole('menu');
     expect(
       within(menu)
@@ -814,7 +815,7 @@ describe('Invoices row actions', () => {
     serve(() => pageOf([confirmation()]));
     mount();
     await screen.findByText('Cedar Lane Halal Meats');
-    fireEvent.click(OPEN('Actions for order 00000001'));
+    fireEvent.click(OPEN('Actions for order MP-7K3D-9QXA-1'));
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Open order confirmation' }));
     expect(push).toHaveBeenCalledWith(`/orders/${ORDER}/document`);
   });
@@ -825,7 +826,7 @@ describe('Invoices row actions', () => {
     await screen.findByText('No order confirmations yet');
     fireEvent.click(screen.getByRole('button', { name: /^Credit notes/ }));
     await screen.findByText('Damaged');
-    fireEvent.click(OPEN('Actions for order 00000001'));
+    fireEvent.click(OPEN('Actions for order MP-7K3D-9QXA-1'));
     const menu = await screen.findByRole('menu');
     expect(
       within(menu)
@@ -845,7 +846,7 @@ describe('Invoices row actions', () => {
     mount();
     await screen.findAllByText('Cedar Lane Halal Meats');
     expect(screen.getAllByRole('button', { name: /^Actions for order/ })).toHaveLength(1);
-    fireEvent.click(OPEN('Actions for order 00000001'));
+    fireEvent.click(OPEN('Actions for order MP-7K3D-9QXA-1'));
     const menu = await screen.findByRole('menu');
     expect(
       within(menu)
@@ -1320,7 +1321,7 @@ describe('Invoices Export', () => {
     mount();
     await screen.findAllByText('Cedar Lane Halal Meats');
     expect(bulk()).toHaveProperty('disabled', true);
-    fireEvent.click(screen.getAllByRole('checkbox', { name: 'Select order 00000001' })[0]!);
+    fireEvent.click(screen.getAllByRole('checkbox', { name: 'Select order MP-7K3D-9QXA-1' })[0]!);
     expect(bulk()).toHaveProperty('disabled', false);
     fireEvent.click(bulk());
     const menu = await screen.findByRole('menu', { name: 'Bulk action' });
@@ -1539,7 +1540,7 @@ describe('Invoices Export', () => {
     );
     mount();
     await screen.findAllByText('Cedar Lane Halal Meats');
-    fireEvent.click(screen.getAllByRole('checkbox', { name: 'Select order 00000001' })[0]!);
+    fireEvent.click(screen.getAllByRole('checkbox', { name: 'Select order MP-7K3D-9QXA-1' })[0]!);
     const dialog = await openExport();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());

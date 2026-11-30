@@ -136,7 +136,7 @@ export function OrderDetail({
     order.deliveryWindowEnd !== null
       ? windowRange(order.deliveryWindowStart, order.deliveryWindowEnd, locale, zone)
       : null;
-  const reference = shortId(order.sellerOrderId);
+  const reference = order.reference;
   // The card shows only when it has something to say: delivered orders and shipped orders the
   // person cannot deliver would leave it empty.
   const cancelled = order.cancelledAt !== null;

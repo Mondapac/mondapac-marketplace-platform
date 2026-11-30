@@ -105,6 +105,7 @@ describe.each(['AU', 'ZZ'] as const)('admin refund list in market %s', (code) =>
     refundId: ids.next<'Refund'>(),
     orderId: ids.next<'Order'>(),
     sellerOrderId: ids.next<'SellerOrder'>(),
+    reference: 'MP-0000-0000-1',
     sellerId: ids.next<'Seller'>(),
     accountId: ids.next<'Account'>(),
     gross: { amount: 1100n, currency },
@@ -158,6 +159,17 @@ describe.each(['AU', 'ZZ'] as const)('admin refund list in market %s', (code) =>
     });
   });
 
+  it('reads an order reference typed in q, with or without the seller part', async () => {
+    const { list, reader, context } = setup();
+    const result = await list.execute(context, { q: ' mp-7k3d-9qxa-2 ' });
+    expect(result.ok).toBe(true);
+    expect(reader.asked[0]!.filter).toMatchObject({
+      reference: null,
+      stripeRefundId: null,
+      orderReference: { code: '7K3D9QXA', position: 2 },
+    });
+  });
+
   it('passes every filter to the reader, parsed', async () => {
     const { list, reader, context } = setup();
     const sellerId = ids.next<'Seller'>();
@@ -185,6 +197,7 @@ describe.each(['AU', 'ZZ'] as const)('admin refund list in market %s', (code) =>
         ids: null,
         state: 'pending',
         reference,
+        orderReference: null,
         stripeRefundId: null,
         reason: 'item-unavailable',
         actor: 'seller',

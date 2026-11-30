@@ -7037,7 +7037,7 @@
     },
     "search": {
       "label": "Search",
-      "placeholder": "Customer, store, or order ID",
+      "placeholder": "Customer, store, or order reference",
       "too-short": "Type at least 2 characters."
     },
     "chip-search": "Search: \"{text}\"",
@@ -16857,7 +16857,7 @@
       "scope": "Search by",
       "scope-name": "Name or ID",
       "scope-tracking": "Tracking reference",
-      "placeholder-name": "Customer, store, or order ID",
+      "placeholder-name": "Customer, store, or order reference",
       "placeholder-tracking": "Tracking reference, exact",
       "too-short": "Type at least 2 characters.",
       "tracking-invalid": "Tracking references use letters, digits, spaces and . _ # -."
@@ -17027,7 +17027,7 @@
     },
     "search": {
       "label": "Search",
-      "placeholder": "Customer, store, order or refund ID, or Stripe ID",
+      "placeholder": "Customer, store, order reference or refund ID, or Stripe ID",
       "too-short": "Type at least 2 characters."
     },
     "chip-search": "Search: \"{text}\"",
@@ -17151,7 +17151,7 @@
     },
     "search": {
       "label": "Search",
-      "placeholder": "Customer, store, or order, credit note or refund ID",
+      "placeholder": "Customer, store, order reference, credit note or refund ID",
       "too-short": "Type at least 2 characters."
     },
     "chip-search": "Search: \"{text}\"",

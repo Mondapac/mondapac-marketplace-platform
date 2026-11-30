@@ -13,6 +13,7 @@ import {
 } from '../domain/admin-refund-list';
 import { LOSS_BEARERS, type LossBearer } from '../domain/reason-codes';
 import { REFUND_REASONS, type RefundReason, type RefundState } from '../domain/refund';
+import { parseOrderReference, type ParsedOrderReference } from '../domain/order-reference';
 import type { UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
 import { settled } from './order-labels';
 import type { AdminRefundListReader } from './ports/admin-refund-list.reader';
@@ -150,6 +151,7 @@ function parse(input: RefundListInput): Result<Parsed, ReadFailure> {
   const ledger = oneOf('ledger', input.ledger, LEDGER);
 
   let reference: string | null = null;
+  let orderReference: ParsedOrderReference | null = null;
   let stripeRefundId: string | null = null;
   if (input.q !== undefined) {
     const text = typeof input.q === 'string' ? input.q.trim() : '';
@@ -157,6 +159,7 @@ function parse(input: RefundListInput): Result<Parsed, ReadFailure> {
     // Matched, never echoed or logged.
     if (STRIPE_REFUND_ID.test(text)) stripeRefundId = text;
     else if (id.ok) reference = id.value;
+    else if (parseOrderReference(text) !== null) orderReference = parseOrderReference(text);
     else fields.push({ path: 'q', code: 'format' });
   }
   let search: string | null = null;
@@ -213,6 +216,7 @@ function parse(input: RefundListInput): Result<Parsed, ReadFailure> {
       ids: null,
       state,
       reference,
+      orderReference,
       stripeRefundId,
       reason,
       actor,

@@ -66,7 +66,7 @@ describe('order detail', () => {
 
   it('shows the summary, the seller part, its lines and totals', () => {
     render(wrap(<OrderDetail {...DETAIL_PROPS} canViewCustomer={false} order={order()} />));
-    expect(screen.getByRole('heading', { name: 'Order 00000001' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Order MP-7K3D-9QXA' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Back to orders' }).getAttribute('href')).toBe(
       '/orders',
     );

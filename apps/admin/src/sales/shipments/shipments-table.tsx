@@ -13,7 +13,6 @@ import { useLocale, useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 import { shortInstantInZone } from '../../shared/format.ts';
 import { known } from '../../sellers/format.ts';
-import { shortId } from '../../shared/short-id.ts';
 import { FallbackId } from '../../orders/fallback-id.tsx';
 import { EmptyWord, MoneyCell, OrderLink, StoreCell, TimeCell } from '../cells.tsx';
 import { CustomerCell } from '../customer-cell.tsx';
@@ -245,7 +244,7 @@ export function ShipmentsTable({
       case 'refunded':
         return <MoneyCell money={row.refunded} zeroWord={t('none')} />;
       case 'seller-order':
-        return <FallbackId id={row.sellerOrderId} />;
+        return <FallbackId id={row.sellerOrderId} label={row.reference} />;
     }
   };
 
@@ -254,7 +253,7 @@ export function ShipmentsTable({
       id: 'order',
       header: t('col.order'),
       primary: true,
-      cell: (row) => <OrderLink orderId={row.orderId} />,
+      cell: (row) => <OrderLink orderId={row.orderId} reference={row.reference} />,
     },
     {
       id: 'stage',
@@ -278,7 +277,7 @@ export function ShipmentsTable({
       caption={t('title')}
       rows={rows}
       rowId={(row) => row.sellerOrderId}
-      rowName={(row) => t('row-name', { id: shortId(row.orderId) })}
+      rowName={(row) => t('row-name', { id: row.reference })}
       columns={defs}
       selection={{
         state: selection,

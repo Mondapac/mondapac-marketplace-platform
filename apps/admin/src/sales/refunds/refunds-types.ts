@@ -56,6 +56,8 @@ export interface RefundRow {
   readonly refundId: string;
   readonly orderId: string;
   readonly sellerOrderId: string;
+  /** The seller order's reference (`MP-7K3D-9QXA-2`). */
+  readonly reference: string;
   readonly sellerId: string;
   /** Seller text. */
   readonly storeName: string | null;

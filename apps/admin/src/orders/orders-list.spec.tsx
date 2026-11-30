@@ -95,6 +95,7 @@ describe('orders list', () => {
         row(),
         row({
           orderId: '0190a000-0000-7000-8000-000000000002',
+          reference: 'MP-2B4C-6DEF',
           status: 'pending-payment',
           confirmedAt: null,
           sellerOrders: [
@@ -111,7 +112,7 @@ describe('orders list', () => {
     );
     mount();
     const table = await screen.findByRole('table');
-    const link = within(table).getByRole('link', { name: 'Order 00000001' });
+    const link = within(table).getByRole('link', { name: 'Order MP-7K3D-9QXA' });
     expect(link.getAttribute('href')).toBe('/orders/0190a000-0000-7000-8000-000000000001');
     // "Paid" is the status badge: the Paid column is off until the admin shows it.
     expect(within(table).getAllByText('Paid')).toHaveLength(1);
@@ -166,21 +167,29 @@ describe('orders list', () => {
 
   it('pages with Previous and Next from the API hasNext, no total', async () => {
     serve((url) =>
-      pageOf([row({ orderId: `0190a000-0000-7000-8000-00000000000${paramsOf(url)['page']}` })], {
-        hasNext: paramsOf(url)['page'] === '1',
-        page: Number(paramsOf(url)['page']),
-      }),
+      pageOf(
+        [
+          row({
+            orderId: `0190a000-0000-7000-8000-00000000000${paramsOf(url)['page']}`,
+            reference: paramsOf(url)['page'] === '1' ? 'MP-7K3D-9QXA' : 'MP-2B4C-6DEF',
+          }),
+        ],
+        {
+          hasNext: paramsOf(url)['page'] === '1',
+          page: Number(paramsOf(url)['page']),
+        },
+      ),
     );
     mount();
-    await screen.findByRole('link', { name: 'Order 00000001' });
+    await screen.findByRole('link', { name: 'Order MP-7K3D-9QXA' });
     expect(screen.queryByText(/ of /)).toBeNull();
     expect(screen.getByText('Sorted by Placed: Newest first')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
-    expect(await screen.findByRole('link', { name: 'Order 00000002' })).toBeTruthy();
+    expect(await screen.findByRole('link', { name: 'Order MP-2B4C-6DEF' })).toBeTruthy();
     expect(paramsOf(lastUrl())['page']).toBe('2');
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Next' }).disabled).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'Previous' }));
-    await screen.findByRole('link', { name: 'Order 00000001' });
+    await screen.findByRole('link', { name: 'Order MP-7K3D-9QXA' });
     expect(paramsOf(lastUrl())['page']).toBe('1');
   });
 
@@ -384,7 +393,7 @@ describe('orders list selection, actions and bulk', () => {
     await screen.findByRole('table');
     // No action button sits in the row itself: only the menu button.
     expect(screen.getAllByRole('button', { name: /^Actions for order/ })).toHaveLength(1);
-    fireEvent.click(OPEN('Actions for order 00000001'));
+    fireEvent.click(OPEN('Actions for order MP-7K3D-9QXA'));
     const menu = await screen.findByRole('menu');
     expect(
       within(menu)
@@ -406,7 +415,7 @@ describe('orders list selection, actions and bulk', () => {
     serve(() => pageOf([row({}, ['open'])]));
     mount();
     await screen.findByRole('table');
-    fireEvent.click(OPEN('Actions for order 00000001'));
+    fireEvent.click(OPEN('Actions for order MP-7K3D-9QXA'));
     const menu = await screen.findByRole('menu');
     expect(within(menu).getAllByRole('menuitem')).toHaveLength(1);
     fireEvent.click(within(menu).getByRole('menuitem', { name: 'Open order' }));
@@ -426,7 +435,7 @@ describe('orders list selection, actions and bulk', () => {
       ),
     );
     await screen.findByRole('table');
-    fireEvent.click(OPEN('Actions for order 00000001'));
+    fireEvent.click(OPEN('Actions for order MP-7K3D-9QXA'));
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Copy order number' }));
     await waitFor(() =>
       expect(writeText).toHaveBeenCalledWith('0190a000-0000-7000-8000-000000000001'),

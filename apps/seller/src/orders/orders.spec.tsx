@@ -55,6 +55,7 @@ const line = (over: Partial<OrderLineView> = {}): OrderLineView => ({
 });
 const order = (over: Partial<SellerOrderView> = {}): SellerOrderView => ({
   sellerOrderId: '0190a000-0000-7000-8000-0000000000a1',
+  reference: 'MP-7K3D-9QXA-1',
   orderId: '0190a000-0000-7000-8000-0000000000b1',
   paidAt: '2026-10-14T10:00:00.000Z',
   subtotal: aud('3000'),
@@ -116,7 +117,7 @@ const shippedOrder = (over: Partial<SellerOrderView> = {}) =>
 describe('OrderDetail', () => {
   it('shows the product name and variant for a line, its money and the totals', () => {
     mountDetail();
-    expect(screen.getByRole('heading', { level: 1, name: /Order #000000A1/ })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1, name: /Order MP-7K3D-9QXA-1/ })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Back to orders' }).getAttribute('href')).toBe(
       '/orders',
     );
@@ -242,9 +243,9 @@ describe('OrderDetail', () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
     mountDetail();
-    fireEvent.click(screen.getByRole('button', { name: 'Copy order ID' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Copy order reference' }));
     await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
-    expect(writeText.mock.calls[0]?.[0]).toMatch(/^[0-9A-F]{8}$/);
+    expect(writeText.mock.calls[0]?.[0]).toBe('MP-7K3D-9QXA-1');
   });
 
   it('shows an order an admin cancelled as Cancelled, with nothing to prepare', () => {
@@ -552,10 +553,12 @@ describe('Pickup handover', () => {
 describe('SellerOrders board', () => {
   const shipped = order({
     sellerOrderId: '0190a000-0000-7000-8000-0000000000a2',
+    reference: 'MP-7K3D-9QXA-2',
     fulfilment: 'shipped',
   });
   const readyOne = order({
     sellerOrderId: '0190a000-0000-7000-8000-0000000000a3',
+    reference: 'MP-7K3D-9QXA-3',
     readyAt: '2026-10-14T11:00:00.000Z',
   });
   const answer = (status: string): SellerOrderPage => {
@@ -577,7 +580,7 @@ describe('SellerOrders board', () => {
     mockApi();
     mountList();
     fireEvent.click(screen.getByRole('button', { name: 'Board' }));
-    await waitFor(() => expect(screen.getAllByRole('link', { name: /^#/ })).toHaveLength(3));
+    await waitFor(() => expect(screen.getAllByRole('link', { name: /^MP-/ })).toHaveLength(3));
     const asked = call.mock.calls.map((c) => c[1]).sort();
     expect(asked).toEqual([
       'ordering/seller/orders?limit=20&status=delivered',
@@ -591,13 +594,13 @@ describe('SellerOrders board', () => {
     mockApi();
     mountList();
     fireEvent.click(screen.getByRole('button', { name: 'Board' }));
-    await waitFor(() => expect(screen.getAllByRole('link', { name: /^#/ })).toHaveLength(3));
+    await waitFor(() => expect(screen.getAllByRole('link', { name: /^MP-/ })).toHaveLength(3));
     const column = (stage: string) =>
       document.querySelector(`section[data-stage="${stage}"]`) as HTMLElement;
-    expect(column('to-ship').textContent).toContain('000000A1');
-    expect(column('to-ship').textContent).not.toContain('000000A3');
-    expect(column('ready').textContent).toContain('000000A3');
-    expect(column('shipped').textContent).toContain('000000A2');
+    expect(column('to-ship').textContent).toContain('MP-7K3D-9QXA-1');
+    expect(column('to-ship').textContent).not.toContain('MP-7K3D-9QXA-3');
+    expect(column('ready').textContent).toContain('MP-7K3D-9QXA-3');
+    expect(column('shipped').textContent).toContain('MP-7K3D-9QXA-2');
     expect(column('delivered').textContent).toContain('No orders at this stage.');
   });
 
@@ -605,7 +608,7 @@ describe('SellerOrders board', () => {
     mockApi();
     mountList();
     fireEvent.click(screen.getByRole('button', { name: 'Board' }));
-    await waitFor(() => expect(screen.getAllByRole('link', { name: /^#/ })).toHaveLength(3));
+    await waitFor(() => expect(screen.getAllByRole('link', { name: /^MP-/ })).toHaveLength(3));
     call.mockClear();
     fireEvent.click(screen.getAllByRole('button', { name: 'Show more' })[0]!);
     await waitFor(() =>
@@ -631,7 +634,7 @@ describe('SellerOrders board', () => {
   it('shows one stage at a time on a phone, from the stage buttons', async () => {
     mockApi();
     render(wrap(<SellerOrders initial={page([order()])} initialView="board" />));
-    await waitFor(() => expect(screen.getAllByRole('link', { name: /^#/ })).toHaveLength(3));
+    await waitFor(() => expect(screen.getAllByRole('link', { name: /^MP-/ })).toHaveLength(3));
     const stages = screen.getByRole('group', { name: 'Order stages' });
     expect(within(stages).getAllByRole('button')).toHaveLength(4);
     const shippedButton = within(stages).getByRole('button', { name: /^Shipped/ });
@@ -648,7 +651,10 @@ describe('SellerOrders board', () => {
   });
 
   it('appends the next page of a stage under the first', async () => {
-    const more = order({ sellerOrderId: '0190a000-0000-7000-8000-0000000000a9' });
+    const more = order({
+      sellerOrderId: '0190a000-0000-7000-8000-0000000000a9',
+      reference: 'MP-7K3D-9QXA-9',
+    });
     call.mockImplementation((_method, path) => {
       const url = new URL(path, 'http://x').searchParams;
       const status = url.get('status') ?? '';
@@ -659,12 +665,12 @@ describe('SellerOrders board', () => {
     });
     mountList();
     fireEvent.click(screen.getByRole('button', { name: 'Board' }));
-    await waitFor(() => expect(screen.getAllByRole('link', { name: /^#/ })).toHaveLength(3));
+    await waitFor(() => expect(screen.getAllByRole('link', { name: /^MP-/ })).toHaveLength(3));
     fireEvent.click(screen.getAllByRole('button', { name: 'Show more' })[0]!);
-    await waitFor(() => expect(screen.getAllByRole('link', { name: /^#/ })).toHaveLength(4));
+    await waitFor(() => expect(screen.getAllByRole('link', { name: /^MP-/ })).toHaveLength(4));
     const toShip = document.querySelector('section[data-stage="to-ship"]') as HTMLElement;
-    expect(toShip.textContent).toContain('000000A1');
-    expect(toShip.textContent).toContain('000000A9');
+    expect(toShip.textContent).toContain('MP-7K3D-9QXA-1');
+    expect(toShip.textContent).toContain('MP-7K3D-9QXA-9');
     expect(screen.queryByRole('button', { name: 'Show more' })).toBeNull();
   });
 
@@ -679,7 +685,7 @@ describe('SellerOrders board', () => {
     });
     mountList();
     fireEvent.click(screen.getByRole('button', { name: 'Board' }));
-    await waitFor(() => expect(screen.getAllByRole('link', { name: /^#/ })).toHaveLength(1));
+    await waitFor(() => expect(screen.getAllByRole('link', { name: /^MP-/ })).toHaveLength(1));
     const ready = document.querySelector('section[data-stage="ready"]') as HTMLElement;
     expect(ready.textContent).not.toContain('No orders at this stage.');
     const shipped = document.querySelector('section[data-stage="shipped"]') as HTMLElement;
@@ -687,7 +693,10 @@ describe('SellerOrders board', () => {
   });
 
   it('retries a failed Show more with the same cursor and keeps the rows shown', async () => {
-    const more = order({ sellerOrderId: '0190a000-0000-7000-8000-0000000000a9' });
+    const more = order({
+      sellerOrderId: '0190a000-0000-7000-8000-0000000000a9',
+      reference: 'MP-7K3D-9QXA-9',
+    });
     let failNext = true;
     call.mockImplementation((_method, path) => {
       const url = new URL(path, 'http://x').searchParams;
@@ -706,13 +715,13 @@ describe('SellerOrders board', () => {
     });
     mountList();
     fireEvent.click(screen.getByRole('button', { name: 'Board' }));
-    await waitFor(() => expect(screen.getAllByRole('link', { name: /^#/ })).toHaveLength(3));
+    await waitFor(() => expect(screen.getAllByRole('link', { name: /^MP-/ })).toHaveLength(3));
     fireEvent.click(screen.getAllByRole('button', { name: 'Show more' })[0]!);
     await waitFor(() => screen.getAllByRole('button', { name: 'Try again' }));
-    expect(screen.getAllByRole('link', { name: /^#/ })).toHaveLength(3);
+    expect(screen.getAllByRole('link', { name: /^MP-/ })).toHaveLength(3);
     call.mockClear();
     fireEvent.click(screen.getAllByRole('button', { name: 'Try again' })[0]!);
-    await waitFor(() => expect(screen.getAllByRole('link', { name: /^#/ })).toHaveLength(4));
+    await waitFor(() => expect(screen.getAllByRole('link', { name: /^MP-/ })).toHaveLength(4));
     expect(call.mock.calls[0]?.[1]).toContain('cursor=1.more');
   });
 
@@ -741,7 +750,7 @@ describe('SellerOrders board', () => {
       return Promise.resolve({ ok: true, status: 200, body: answer(status) });
     });
     render(wrap(<SellerOrders initial={page([order()])} initialView="board" />));
-    await waitFor(() => expect(screen.getAllByRole('link', { name: /^#/ })).toHaveLength(2));
+    await waitFor(() => expect(screen.getAllByRole('link', { name: /^MP-/ })).toHaveLength(2));
     const shipped = document.querySelector('section[data-stage="shipped"]') as HTMLElement;
     expect(shipped.textContent).toContain('not available right now');
     expect(screen.getAllByText(/not available right now/)).toHaveLength(1);

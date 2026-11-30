@@ -15,6 +15,7 @@ import {
 } from '../domain/admin-shipment-list';
 import { DELIVERY_METHODS, type DeliveryAttention } from '../domain/delivery-method';
 import { TRACKING } from '../domain/order';
+import { parseOrderReference, type ParsedOrderReference } from '../domain/order-reference';
 import type { UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
 import { settled } from './order-labels';
 import type { AdminShipmentListReader } from './ports/admin-shipment-list.reader';
@@ -152,13 +153,19 @@ function parse(input: ShipmentListInput): Result<Parsed, ReadFailure> {
   const attention = oneOf('attention', input.attention, ATTENTION);
 
   let reference: string | null = null;
+  let orderReference: ParsedOrderReference | null = null;
   let trackingRef: string | null = null;
   if (input.q !== undefined) {
     const text = typeof input.q === 'string' ? input.q.trim() : '';
     const id = parseId(text.toLowerCase());
     // Matched, never echoed or logged. An id-shaped text is read as an id.
+    // A text that starts with the MP prefix is an order reference even where it also looks like a
+    // tracking reference; a bare code is read as the tracking reference the seller typed.
+    const typed = parseOrderReference(text);
     if (id.ok) reference = id.value;
+    else if (typed !== null && /^MP[\s-]/iu.test(text)) orderReference = typed;
     else if (TRACKING.test(text)) trackingRef = text;
+    else if (typed !== null) orderReference = typed;
     else fields.push({ path: 'q', code: 'format' });
   }
   let search: string | null = null;
@@ -219,6 +226,7 @@ function parse(input: ShipmentListInput): Result<Parsed, ReadFailure> {
       ids: null,
       stage,
       reference,
+      orderReference,
       trackingRef,
       deliveryMethod,
       attention,

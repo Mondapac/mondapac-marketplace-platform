@@ -31,7 +31,7 @@ function SlipSheet({
     <>
       <header className="flex flex-col gap-1 border-b border-line pb-4">
         <Title className="text-2xl font-semibold">{t('title')}</Title>
-        <p className="text-lg">{to('detail-title', { id: shortId(order.sellerOrderId) })}</p>
+        <p className="text-lg">{to('detail-title', { id: order.reference })}</p>
         <p className="text-sm text-fg-muted">
           {t('paid', { when: shortInstant(order.paidAt, locale, zone) })}
           {' · '}

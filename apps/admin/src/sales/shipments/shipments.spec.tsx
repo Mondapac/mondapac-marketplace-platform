@@ -36,6 +36,7 @@ const money = (amount: string, currency = 'AUD') => ({ amount, currency });
 
 const row = (over: Partial<ShipmentRow> = {}): ShipmentRow => ({
   sellerOrderId: '0190a000-0000-7000-8000-0000000000d1',
+  reference: 'MP-7K3D-9QXA-1',
   orderId: ORDER,
   sellerId: SELLER,
   storeName: 'Cedar Lane Halal Meats',
@@ -153,7 +154,7 @@ describe('Shipments page numbers', () => {
   it('asks for page 1, Paid newest first, and shows the header, tabs and sorted line', async () => {
     serve(() => pageOf([row()], { total: 143 }));
     mount();
-    expect(await screen.findByRole('link', { name: /Order 000000D1|Order 00000001/ })).toBeTruthy();
+    expect(await screen.findByRole('link', { name: 'Order MP-7K3D-9QXA-1' })).toBeTruthy();
     expect(urls()[0]).toBe('ordering/admin/shipments?page=1&pageSize=25&sort=paid&direction=desc');
     expect(screen.queryByText(/One row for each seller in each paid order\./u)).toBeNull();
     // The zone is no longer written on the page: it is in the Help panel, the account menu and the row times.
@@ -845,7 +846,7 @@ describe('Shipments rows', () => {
     expect(within(second).getByText(/480\.00/)).toBeTruthy();
     expect(within(second).queryByText('$480.00')).toBeNull();
     // The reference links to the order, with the full id as its title.
-    const link = within(first).getByRole('link', { name: 'Order 00000001' });
+    const link = within(first).getByRole('link', { name: 'Order MP-7K3D-9QXA-1' });
     expect(link.getAttribute('href')).toBe(`/orders/${ORDER}`);
     expect(link.getAttribute('title')).toBe(ORDER);
   });
@@ -1002,7 +1003,9 @@ describe('Shipments rows', () => {
     expect(within(second!).getByText('swift')).toBeTruthy();
     expect(within(second!).getByText(/9\.90/)).toBeTruthy();
     expect(within(second!).getByText(/25\.00/)).toBeTruthy();
-    expect(within(first!).getByText('000000D1').title).toBe('0190a000-0000-7000-8000-0000000000d1');
+    expect(within(first!).getByText('MP-7K3D-9QXA-1').title).toBe(
+      '0190a000-0000-7000-8000-0000000000d1',
+    );
   });
 
   it('shows the id of the seller and the account where a name is missing, never raw text as HTML', async () => {
@@ -1024,7 +1027,7 @@ describe('Shipments row actions', () => {
     serve(() => pageOf([row()]));
     mount();
     await screen.findByText('Cedar Lane Halal Meats');
-    fireEvent.click(OPEN('Actions for order 00000001'));
+    fireEvent.click(OPEN('Actions for order MP-7K3D-9QXA-1'));
     const menu = await screen.findByRole('menu');
     expect(
       within(menu)
@@ -1049,7 +1052,7 @@ describe('Shipments row actions', () => {
     mount();
     await screen.findAllByText('Cedar Lane Halal Meats');
     expect(screen.getAllByRole('button', { name: /^Actions for order/ })).toHaveLength(1);
-    fireEvent.click(OPEN('Actions for order 00000001'));
+    fireEvent.click(OPEN('Actions for order MP-7K3D-9QXA-1'));
     const menu = await screen.findByRole('menu');
     expect(
       within(menu)
@@ -1064,7 +1067,7 @@ describe('Shipments row actions', () => {
     serve(() => pageOf([row()]));
     mount();
     await screen.findByText('Cedar Lane Halal Meats');
-    fireEvent.click(OPEN('Actions for order 00000001'));
+    fireEvent.click(OPEN('Actions for order MP-7K3D-9QXA-1'));
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Copy tracking reference' }));
     await waitFor(() => expect(writeText).toHaveBeenCalledWith('SC 4471 99'));
     expect(await screen.findByText('Copied')).toBeTruthy();
@@ -1078,7 +1081,7 @@ describe('Shipments row actions', () => {
     serve(() => pageOf([row()]));
     mount();
     await screen.findByText('Cedar Lane Halal Meats');
-    fireEvent.click(OPEN('Actions for order 00000001'));
+    fireEvent.click(OPEN('Actions for order MP-7K3D-9QXA-1'));
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Copy tracking reference' }));
     expect(await screen.findByText("Couldn't copy. Select the text and copy it.")).toBeTruthy();
   });
@@ -1087,7 +1090,7 @@ describe('Shipments row actions', () => {
     serve(() => pageOf([row({ trackingRef: null })]));
     mount();
     await screen.findByText('Cedar Lane Halal Meats');
-    fireEvent.click(OPEN('Actions for order 00000001'));
+    fireEvent.click(OPEN('Actions for order MP-7K3D-9QXA-1'));
     const menu = await screen.findByRole('menu');
     expect(within(menu).queryByRole('menuitem', { name: 'Copy tracking reference' })).toBeNull();
   });
@@ -1395,7 +1398,7 @@ describe('Shipments Export', () => {
     mount();
     await screen.findAllByText('Cedar Lane Halal Meats');
     expect(bulk()).toHaveProperty('disabled', true);
-    fireEvent.click(screen.getAllByRole('checkbox', { name: 'Select order 00000001' })[0]!);
+    fireEvent.click(screen.getAllByRole('checkbox', { name: 'Select order MP-7K3D-9QXA-1' })[0]!);
     expect(bulk()).toHaveProperty('disabled', false);
     fireEvent.click(bulk());
     const menu = await screen.findByRole('menu', { name: 'Bulk action' });
@@ -1572,7 +1575,7 @@ describe('Shipments Export', () => {
     serve(() => pageOf([row(), row({ sellerOrderId: '0190a000-0000-7000-8000-0000000000d2' })]));
     mount();
     await screen.findAllByText('Cedar Lane Halal Meats');
-    fireEvent.click(screen.getAllByRole('checkbox', { name: 'Select order 00000001' })[0]!);
+    fireEvent.click(screen.getAllByRole('checkbox', { name: 'Select order MP-7K3D-9QXA-1' })[0]!);
     const dialog = await openExport();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());

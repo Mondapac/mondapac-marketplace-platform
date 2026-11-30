@@ -15,6 +15,7 @@ import type {
 import { AdminListRefunds } from '../../src/modules/ordering/application/use-cases/admin-list-refunds.use-case';
 import { AdminRefundOrder } from '../../src/modules/ordering/application/use-cases/admin-refund-order.use-case';
 import { ConfirmPayment } from '../../src/modules/ordering/application/use-cases/confirm-payment.use-case';
+import { parseOrderReference } from '../../src/modules/ordering/domain/order-reference';
 import { ORDERING_AUDIT_ACTIONS } from '../../src/modules/ordering/domain/audit';
 import type { OrderState } from '../../src/modules/ordering/domain/order';
 import { ConfigOrderingPolicy } from '../../src/modules/ordering/infrastructure/config-ordering-policy';
@@ -426,6 +427,23 @@ describe.each(TEST_MARKETS)('admin refund list in market %s (database)', (code) 
       target.refundId,
     ]);
     expect(await idsOf({ reference: ids.next<'Order'>() })).toEqual([]);
+  });
+
+  it('finds a refund by the order reference people type, with or without the seller part', async () => {
+    const sellerId = ids.next<'Seller'>();
+    const target = await refunded(sellerId, 1, 'succeeded');
+    await refunded(sellerId, 1, 'succeeded');
+    const rows = await read({ reference: target.refundId });
+    if (!rows.ok) throw new Error('read failed');
+    const shown = rows.value[0]!.reference;
+    expect(shown).toMatch(/^MP-[0-9A-Z]{4}-[0-9A-Z]{4}-1$/);
+    const typed = parseOrderReference(shown.toLowerCase());
+    expect(typed).not.toBeNull();
+    expect(await idsOf({ orderReference: typed })).toEqual([target.refundId]);
+    const whole = parseOrderReference(shown.slice(0, -2));
+    expect(await idsOf({ orderReference: whole })).toEqual([target.refundId]);
+    const elsewhere = parseOrderReference(`${shown.slice(0, -1)}9`);
+    expect(await idsOf({ orderReference: elsewhere })).toEqual([]);
   });
 
   it('matches the search by customer account or by store, and nothing for empty lists', async () => {

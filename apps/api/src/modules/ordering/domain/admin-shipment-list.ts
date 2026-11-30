@@ -1,3 +1,4 @@
+import type { ParsedOrderReference } from './order-reference';
 import type { Id, Money, Temporal } from '@mondapac/shared-kernel';
 import type { DeliveryAttention, DeliveryMethod } from './delivery-method';
 import type { Fulfilment } from './order';
@@ -41,6 +42,8 @@ export interface ShipmentListFilter {
   readonly stage: ShipmentStage | null;
   /** A seller order id or an order id, exact. */
   readonly reference: string | null;
+  /** An order reference typed as `MP-XXXX-XXXX` (seller part optional); matches the order's rows. */
+  readonly orderReference?: ParsedOrderReference | null;
   /** A tracking reference the seller typed, exact. */
   readonly trackingRef: string | null;
   readonly deliveryMethod: DeliveryMethod | null;
@@ -63,6 +66,8 @@ export interface ShipmentListFilter {
 
 export interface ShipmentListRecord {
   readonly sellerOrderId: Id<'SellerOrder'>;
+  /** The seller order's reference as people see it (`MP-7K3D-9QXA-2`). */
+  readonly reference: string;
   readonly orderId: Id<'Order'>;
   readonly sellerId: Id<'Seller'>;
   readonly accountId: Id<'Account'>;

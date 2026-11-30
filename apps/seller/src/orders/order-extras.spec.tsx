@@ -32,6 +32,7 @@ const L1 = '0190a000-0000-7000-8000-0000000000c1';
 const L2 = '0190a000-0000-7000-8000-0000000000c2';
 const order = (over: Partial<SellerOrderView> = {}): SellerOrderView => ({
   sellerOrderId: ID,
+  reference: 'MP-7K3D-9QXA-1',
   orderId: '0190a000-0000-7000-8000-0000000000b1',
   paidAt: '2026-10-14T10:00:00.000Z',
   subtotal: aud('4500'),

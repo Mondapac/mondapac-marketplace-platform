@@ -4,7 +4,6 @@ import { SuperTable, type MenuItem, type RowSelectionState, type SuperColumn } f
 import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 import { known } from '../../sellers/format.ts';
-import { shortId } from '../../shared/short-id.ts';
 import { EmptyWord, MoneyCell, OrderLink, ShortIdCell, StoreCell, TimeCell } from '../cells.tsx';
 import { CustomerCell } from '../customer-cell.tsx';
 import { MONEY_COLUMNS, columnsOnTab, type OptionalColumn } from './invoices-columns.ts';
@@ -79,7 +78,7 @@ export function InvoicesTable({
       case 'shipping':
         return <MoneyCell money={row.shipping} />;
       case 'sellerOrderId':
-        return <ShortIdCell id={row.sellerOrderId} />;
+        return <ShortIdCell id={row.sellerOrderId} label={row.reference} />;
       case 'documentId':
         return <ShortIdCell id={row.documentId} />;
       case 'refundId':
@@ -96,7 +95,7 @@ export function InvoicesTable({
       id: 'order',
       header: t('col.order'),
       primary: true,
-      cell: (row) => <OrderLink orderId={row.orderId} />,
+      cell: (row) => <OrderLink orderId={row.orderId} reference={row.reference} />,
     },
     ...columnsOnTab(columns, tab).map((column): SuperColumn<DocumentRow> => ({
       id: column,
@@ -112,7 +111,7 @@ export function InvoicesTable({
       caption={t('title')}
       rows={rows}
       rowId={(row) => row.documentId}
-      rowName={(row) => t('row-name', { id: shortId(row.orderId) })}
+      rowName={(row) => t('row-name', { id: row.reference })}
       columns={defs}
       selection={{
         state: selection,
