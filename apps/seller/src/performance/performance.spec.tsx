@@ -53,7 +53,7 @@ describe('seller performance page', () => {
   beforeEach(() => vi.clearAllMocks());
   afterEach(cleanup);
 
-  it('shows the score, the lowest measure in plain words, and all five measures', () => {
+  it('shows the score, the lowest measure in plain words, and all six measures', () => {
     mount(health());
 
     // The headline and the lowest measure show the same band and score.
