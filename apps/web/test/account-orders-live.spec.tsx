@@ -236,6 +236,64 @@ describe('order page', () => {
     );
   });
 
+  describe('seller accept flow states', () => {
+    const SELLER_ORDER = '6f1c2f4e-0d1b-4b43-9a53-2d2c5f2b9a10';
+    const part = (extra: object) =>
+      body({
+        sellerOrders: [
+          {
+            ...body().sellerOrders[0]!,
+            fulfilment: 'to-ship',
+            sellerOrderId: SELLER_ORDER,
+            ...extra,
+          },
+        ],
+      });
+    const show = async (extra: object) => {
+      const order = accountOrderOf(part(extra), LABELS, '') as AccountOrder;
+      renderLive([], <OrderDetails reference={ORDER} order={order} />);
+      return screen.findByRole('main');
+    };
+    const stepsOf = (page: HTMLElement) =>
+      within(within(page).getByRole('list', { name: 'Delivery progress' }))
+        .getAllByRole('listitem')
+        .filter((li) => li.className === 'on')
+        .map((li) => li.textContent);
+
+    it('says it waits for the seller, with what happens if it never answers', async () => {
+      const page = await show({ stage: 'awaiting-acceptance' });
+      expect(within(page).getByText('Waiting for the seller to accept')).toBeTruthy();
+      expect(within(page).getByText(/refunded in full/u)).toBeTruthy();
+      expect(stepsOf(page)).toEqual(['Placed']);
+    });
+
+    it('moves to Accepted once the seller accepts', async () => {
+      const page = await show({ stage: 'preparing' });
+      expect(within(page).getByText('The seller is preparing it')).toBeTruthy();
+      expect(stepsOf(page)).toEqual(['Placed', 'Accepted']);
+    });
+
+    it.each([
+      ['seller-rejected', 'Declined by the seller, refunded', /could not fill this part/u],
+      ['expired', 'Not fulfilled in time, refunded', /did not answer in time/u],
+      ['not-ready', 'Not fulfilled in time, refunded', /did not get this part ready in time/u],
+      ['uncollected', 'Not fulfilled in time, refunded', /was not collected from .* in time/u],
+      ['customer', 'Cancelled', /You cancelled this part/u],
+    ])(
+      'shows a %s part as over, with its refund sentence and no progress line',
+      async (kind, badge, sentence) => {
+        const page = await show({
+          stage: 'cancelled',
+          cancelledAt: '2026-10-21T01:00:00.000Z',
+          cancelKind: kind,
+        });
+        expect(within(page).getAllByText(badge).length).toBeGreaterThan(0);
+        expect(within(page).getByText(sentence)).toBeTruthy();
+        expect(within(page).queryByRole('list', { name: 'Delivery progress' })).toBeNull();
+      },
+    );
+  });
+
   describe('pickup code (BUG-050)', () => {
     const pickupBody = (code: object) =>
       body({
@@ -264,25 +322,25 @@ describe('order page', () => {
       expect(shownCode(page)).toBe('0 4 2 7');
     });
 
-    it('shows pickup progress as Placed, Ready, Collected, with no delivery step', async () => {
+    it('shows pickup progress as Placed, Accepted, Ready, Collected, with no delivery step', async () => {
       const order = accountOrderOf(pickupBody({}), LABELS, '') as AccountOrder;
       renderLive([], <OrderDetails reference={ORDER} order={order} />);
       const page = await screen.findByRole('main');
       const steps = within(within(page).getByRole('list', { name: 'Delivery progress' }))
         .getAllByRole('listitem')
         .map((li) => li.textContent);
-      expect(steps).toEqual(['Placed', 'Ready', 'Collected']);
+      expect(steps).toEqual(['Placed', 'Accepted', 'Ready', 'Collected']);
       expect(within(page).queryByText('Out for delivery')).toBeNull();
     });
 
-    it('keeps the four delivery steps for a courier part', async () => {
+    it('shows the five delivery steps for a courier part', async () => {
       const order = accountOrderOf(body(), LABELS, '') as AccountOrder;
       renderLive([], <OrderDetails reference={ORDER} order={order} />);
       const page = await screen.findByRole('main');
       const steps = within(within(page).getByRole('list', { name: 'Delivery progress' }))
         .getAllByRole('listitem')
         .map((li) => li.textContent);
-      expect(steps).toEqual(['Placed', 'Ready', 'Out for delivery', 'Delivered']);
+      expect(steps).toEqual(['Placed', 'Accepted', 'Ready', 'Out for delivery', 'Delivered']);
     });
 
     it('shows a locked code with the lock, and Get a new code shows the code the API answered', async () => {

@@ -537,6 +537,7 @@ function optionsOf(
     const days = seller.scheduledDaysAhead;
     const minutes = seller.scheduledWindowMinutes;
     const pickup = seller.pickupPostcode;
+    const earliest = seller.earliestWindowStart ?? null;
     if (
       id === undefined ||
       zone === undefined ||
@@ -548,6 +549,10 @@ function optionsOf(
       !Number.isSafeInteger(minutes) ||
       minutes <= 0 ||
       !(pickup === null || typeof pickup === 'string') ||
+      !(
+        earliest === null ||
+        (typeof earliest === 'string' && !Number.isNaN(Date.parse(earliest)))
+      ) ||
       !Array.isArray(seller.methods)
     )
       return undefined;
@@ -559,6 +564,7 @@ function optionsOf(
       scheduledDaysAhead: days,
       scheduledWindowMinutes: minutes,
       pickupPostcode: pickup,
+      earliestWindowStart: earliest,
       methods,
     };
   }

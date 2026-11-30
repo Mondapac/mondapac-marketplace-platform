@@ -29,6 +29,11 @@ export interface AcceptanceRules {
    * platform cancels and refunds it (phase 2, owner decision Q4; AU 24).
    */
   readonly readyGraceHours: number;
+  /**
+   * The minutes before its acceptance deadline an unanswered order's seller is reminded once;
+   * 0 is off. Always below the acceptance times (the admin page checks it).
+   */
+  readonly reminderMinutes: number;
 }
 
 /** Opening hours in the seller's zone: ISO weekdays (1 Monday .. 7 Sunday), local `HH:MM`. */
@@ -95,6 +100,81 @@ export function addBusinessMinutes(
     day = day.add({ days: 1 });
   }
   return null;
+}
+
+/**
+ * Whether `at` falls inside the open hours of `hours` in `zone` (from opening, before closing).
+ * False when the hours are malformed: no open day, or open not before close.
+ */
+export function isWithinBusinessHours(
+  at: Temporal.Instant,
+  hours: BusinessHours,
+  zone: string,
+): boolean {
+  const open = timeOf(hours.open);
+  const close = timeOf(hours.close);
+  if (hours.days.length === 0 || Temporal.PlainTime.compare(open, close) >= 0) return false;
+  const local = at.toZonedDateTimeISO(zone);
+  if (!hours.days.includes(local.dayOfWeek)) return false;
+  const time = local.toPlainTime();
+  return Temporal.PlainTime.compare(time, open) >= 0 && Temporal.PlainTime.compare(time, close) < 0;
+}
+
+/**
+ * Whether a buyer may choose `instant` or `same_day` from this seller at `at` (owner decision of
+ * 30 Nov 2026): always when the step is off (Automatic acceptance), otherwise only inside the
+ * business hours in the seller's zone, so no fast order waits overnight for an answer and expires.
+ */
+export function fastMethodsOpen(
+  rules: AcceptanceRules,
+  at: Temporal.Instant,
+  sellerZone: string,
+): boolean {
+  return !rules.enabled || isWithinBusinessHours(at, rules.businessHours, sellerZone);
+}
+
+/**
+ * The earliest start of a scheduled window a buyer may choose at `at` (owner decision of 30 Nov
+ * 2026): the end of the seller's full business-time acceptance counted from now, so the seller
+ * always has the whole acceptance time before the window opens. Null when the step is off
+ * (Automatic acceptance: no limit); undefined when the business clock cannot be worked out, which
+ * a caller treats as no window on offer (fail closed).
+ */
+export function earliestScheduledStartOf(
+  rules: AcceptanceRules,
+  at: Temporal.Instant,
+  sellerZone: string,
+): Temporal.Instant | null | undefined {
+  if (!rules.enabled) return null;
+  return (
+    addBusinessMinutes(at, rules.businessMinutes, rules.businessHours, sellerZone) ?? undefined
+  );
+}
+
+/**
+ * Why the acceptance step refuses a buyer's delivery choice at checkout, or null: a fast method
+ * outside the seller's business hours, or a scheduled window that opens before the seller's
+ * acceptance time would end.
+ */
+export function acceptanceRefusalOf(
+  rules: AcceptanceRules,
+  choice: {
+    readonly method: DeliveryMethod;
+    readonly window: { readonly start: Temporal.Instant } | null;
+  },
+  at: Temporal.Instant,
+  sellerZone: string,
+): 'outside-business-hours' | 'window-before-acceptance' | null {
+  if (acceptanceClockOf(choice.method) === 'clock') {
+    return fastMethodsOpen(rules, at, sellerZone) ? null : 'outside-business-hours';
+  }
+  if (choice.method !== 'scheduled' || choice.window === null) return null;
+  const earliest = earliestScheduledStartOf(rules, at, sellerZone);
+  if (earliest === null) return null;
+  if (earliest === undefined) return 'window-before-acceptance';
+  return Temporal.Instant.compare(choice.window.start, earliest) < 0
+    ? 'window-before-acceptance'
+    : null;
 }
 
 /**

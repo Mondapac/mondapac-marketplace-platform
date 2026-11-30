@@ -92,6 +92,8 @@ export interface ScheduleFacts {
   readonly zone: string;
   readonly daysAhead: number;
   readonly windowMinutes: number;
+  /** ISO instant: no window may start before it (the seller's acceptance time); null: no limit. */
+  readonly earliestStart?: string | null;
 }
 
 /** The days a window may be picked for: today to `daysAhead` days ahead, with the windows left. */
@@ -100,7 +102,11 @@ export function scheduleDays(
   now: Date,
 ): readonly { readonly day: string; readonly starts: readonly string[] }[] {
   const today = localDay(facts.zone, now);
-  const earliest = now.getTime() + LEAD_MINUTES * 60_000;
+  const limit = facts.earliestStart == null ? Number.NaN : Date.parse(facts.earliestStart);
+  const earliest = Math.max(
+    now.getTime() + LEAD_MINUTES * 60_000,
+    Number.isNaN(limit) ? Number.NEGATIVE_INFINITY : limit,
+  );
   const days: { day: string; starts: readonly string[] }[] = [];
   for (let n = 0; n <= facts.daysAhead; n += 1) {
     const day = addDays(today, n);
