@@ -4,6 +4,7 @@ import {
   acceptTargetOf,
   acceptanceClockOf,
   addBusinessMinutes,
+  collectDeadlineOf,
   readyDeadlineOf,
   type AcceptanceRules,
 } from './acceptance';
@@ -227,5 +228,37 @@ describe('acceptTargetOf (seller health, late acceptance)', () => {
     const scheduledBy = acceptByOf(AU, scheduled, paid, zone);
     expect(acceptTargetOf(AU, scheduled, paid, zone, scheduledBy)).toEqual(scheduledBy);
     expect(acceptTargetOf(AU, instant, paid, 'UTC', null)).toBeNull();
+  });
+});
+
+describe('collectDeadlineOf (phase 2, part B2)', () => {
+  const ready = at('2026-11-30T03:00:00Z');
+  const pickup = (over: Partial<Parameters<typeof collectDeadlineOf>[0]> = {}) => ({
+    deliveryMethod: 'pickup' as const,
+    fulfilment: 'to-ship',
+    readyAt: ready,
+    cancelledAt: null,
+    ...over,
+  });
+
+  it.each([
+    ['AU', AU],
+    ['ZZ', ZZ],
+  ] as const)(
+    'gives a ready pickup the grace of market %s after its ready mark',
+    (_code, rules) => {
+      expect(collectDeadlineOf(pickup(), rules.readyGraceHours)).toEqual(
+        ready.add({ hours: rules.readyGraceHours }),
+      );
+    },
+  );
+
+  it('has no deadline for anything not waiting for its buyer', () => {
+    expect(collectDeadlineOf(pickup({ readyAt: null }), 24)).toBeNull();
+    expect(collectDeadlineOf(pickup({ fulfilment: 'delivered' }), 24)).toBeNull();
+    expect(collectDeadlineOf(pickup({ cancelledAt: ready }), 24)).toBeNull();
+    for (const method of ['instant', 'same_day', 'scheduled'] as const) {
+      expect(collectDeadlineOf(pickup({ deliveryMethod: method }), 24)).toBeNull();
+    }
   });
 });

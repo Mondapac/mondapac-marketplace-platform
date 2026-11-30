@@ -50,9 +50,16 @@ export const ACCEPTANCE_EXPIRED_REASON = 'acceptance-expired';
 export const NOT_READY_REASON = 'not-ready-in-time';
 
 /**
+ * The reason of the full refund of a ready pickup seller order the platform cancelled because the
+ * buyer did not collect it long after it was ready (seller accept flow, phase 2, part B2; the loss
+ * is the seller's by the owner's decision).
+ */
+export const NOT_COLLECTED_REASON = 'not-collected';
+
+/**
  * Every stored reason (database CHECK): an admin's; the seller's `item-unavailable` and
- * `seller-rejected`; the buyer's `customer-cancelled`; the platform's `acceptance-expired` and
- * `not-ready-in-time`.
+ * `seller-rejected`; the buyer's `customer-cancelled`; the platform's `acceptance-expired`,
+ * `not-ready-in-time` and `not-collected`.
  */
 export const REFUND_REASONS = [
   ...ADMIN_REFUND_REASONS,
@@ -61,14 +68,15 @@ export const REFUND_REASONS = [
   CUSTOMER_CANCELLED_REASON,
   ACCEPTANCE_EXPIRED_REASON,
   NOT_READY_REASON,
+  NOT_COLLECTED_REASON,
 ] as const;
 export type RefundReason = (typeof REFUND_REASONS)[number];
 
 /**
  * Who asked for a refund: an admin; the seller of the seller order (unavailable units, or its
  * rejection); the buyer cancelling it before it was ready; or the platform itself (`system`, no
- * account) when the seller did not answer by the acceptance deadline or did not get the accepted
- * order ready in time.
+ * account) when the seller did not answer by the acceptance deadline, did not get the accepted
+ * order ready in time, or a ready pickup order was not collected in time.
  */
 export type RefundActor =
   | {

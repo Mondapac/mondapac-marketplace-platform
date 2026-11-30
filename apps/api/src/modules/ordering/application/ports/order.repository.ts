@@ -417,7 +417,8 @@ export interface OrderRepository {
    * One seller order cancelled on its own (seller accept flow): its seller rejecting it, the
    * buyer cancelling it, or the platform at the acceptance deadline. Guarded: only a paid seller
    * order still `to-ship`, not ready and not cancelled; for a rejection or an expiry one never
-   * accepted, and for `not-ready` one accepted; anything else is `stale`. The write takes
+   * accepted, and for `not-ready` one accepted; for `uncollected` (part B2) instead an accepted
+   * pickup that IS ready; anything else is `stale`. The write takes
    * the row lock, so it and a ready mark or an acceptance never both commit.
    */
   markSellerOrderCancelled(
@@ -460,6 +461,22 @@ export interface OrderRepository {
     readonly { readonly orderId: Id<'Order'>; readonly sellerOrderId: Id<'SellerOrder'> }[]
   >;
 
+  /**
+   * Ready pickup seller orders whose buyer has not collected them (seller accept flow, phase 2, part
+   * B2): pickup, accepted, ready at or before `now - graceHours`, still `to-ship` and not cancelled,
+   * paid and refundable (confirmed, captured, with its PaymentIntent). Oldest ready mark first, at
+   * most `limit`. Read without a lock: the cancelling unit's guarded stamp and the domain's
+   * `collectDeadlineOf` decide each one again.
+   */
+  findPickupUncollected(
+    market: MarketContext,
+    now: Temporal.Instant,
+    graceHours: number,
+    limit: number,
+  ): Promise<
+    readonly { readonly orderId: Id<'Order'>; readonly sellerOrderId: Id<'SellerOrder'> }[]
+  >;
+
   /** Cancelled seller orders whose stock inventory has not released yet, oldest cancel first. */
   findStockToRelease(market: MarketContext, limit: number): Promise<readonly SellerOrderRecord[]>;
 
@@ -487,4 +504,7 @@ export type SellerOrderCancellation =
       readonly rejectReason: RejectReason;
       readonly at: Temporal.Instant;
     }
-  | { readonly kind: 'customer' | 'expired' | 'not-ready'; readonly at: Temporal.Instant };
+  | {
+      readonly kind: 'customer' | 'expired' | 'not-ready' | 'uncollected';
+      readonly at: Temporal.Instant;
+    };

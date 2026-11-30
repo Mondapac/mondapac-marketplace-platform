@@ -105,7 +105,10 @@ export const SELLER_ORDER_ACTION_RULES: readonly RowActionRule<SellerOrderRowSta
     id: 'hand-over',
     permission: ORDERING_SELLER_ORDER_CONFIRM_PICKUP.key,
     when: (row) =>
-      row.deliveryMethod === 'pickup' && row.fulfilment === 'to-ship' && row.readyAt !== null,
+      row.deliveryMethod === 'pickup' &&
+      row.fulfilment === 'to-ship' &&
+      row.readyAt !== null &&
+      row.cancelledAt === null,
   },
   {
     id: 'mark-delivered',

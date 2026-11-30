@@ -188,6 +188,8 @@ const REASON_WORDS: Readonly<Record<string, string>> = {
   // Seller accept flow, phase 2: the shop did not answer by its deadline.
   'acceptance-expired': 'the shop did not confirm your order in time',
   'not-ready-in-time': 'the shop did not get your order ready in time',
+  // Part B2: the ready pickup order was not collected in time.
+  'not-collected': 'the order was not collected from the shop in time',
   other: 'a refund was agreed',
 };
 

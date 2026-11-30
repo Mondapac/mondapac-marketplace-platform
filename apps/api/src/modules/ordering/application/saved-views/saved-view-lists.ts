@@ -281,6 +281,7 @@ const LISTS: readonly SavedFilterListDefinition[] = [
             'customer-cancelled',
             'acceptance-expired',
             'not-ready-in-time',
+            'not-collected',
             'other',
           ],
         ],

@@ -1265,7 +1265,7 @@ export class PrismaOrderRepository implements OrderRepository {
     cancellation: SellerOrderCancellation,
   ): Promise<'saved' | 'stale'> {
     // Guarded like the whole-order stamp: only a seller order still to ship, not ready and not
-    // cancelled; a rejection or an expiry also only one never accepted. The update takes the row lock first,
+    // cancelled (an uncollected pickup: ready); a rejection or an expiry also only one never accepted. The update takes the row lock first,
     // so a ready mark or an acceptance that committed before it makes it match nothing, and none
     // can commit after it until the unit ends.
     const updated = await this.prisma.tx(market).orderingSellerOrder.updateMany({
@@ -1274,8 +1274,12 @@ export class PrismaOrderRepository implements OrderRepository {
         id: sellerOrderId,
         fulfilment: 'to-ship',
         paidAt: { not: null },
-        readyAt: null,
         cancelledAt: null,
+        // An uncollected pickup is the one cancel of a ready order: an accepted pickup, ready and
+        // still waiting for its buyer (a handover that committed first moved it off to-ship).
+        ...(cancellation.kind === 'uncollected'
+          ? { readyAt: { not: null }, deliveryMethod: 'pickup', acceptedAt: { not: null } }
+          : { readyAt: null }),
         ...(cancellation.kind === 'seller-rejected' || cancellation.kind === 'expired'
           ? { acceptedAt: null }
           : {}),
@@ -1391,6 +1395,41 @@ export class PrismaOrderRepository implements OrderRepository {
         orderId: row.orderId as Id<'Order'>,
         sellerOrderId: row.id as Id<'SellerOrder'>,
       }));
+  }
+
+  async findPickupUncollected(
+    market: MarketContext,
+    now: Temporal.Instant,
+    graceHours: number,
+    limit: number,
+  ) {
+    // Due exactly when the ready mark is at or before now - grace (collectDeadlineOf). The partial
+    // index seller_orders_market_id_pickup_ready_open_idx holds the ready pickups still waiting for
+    // their buyer, by ready time. Only orders the core can refund, so one it always refuses never
+    // starves the batch (as findReadyOverdue). No raw SQL (ADR-0030).
+    const rows = await this.prisma.tx(market).orderingSellerOrder.findMany({
+      where: {
+        marketId: market.marketId,
+        deliveryMethod: 'pickup',
+        fulfilment: 'to-ship',
+        readyAt: { not: null, lte: toDate(now.subtract({ hours: graceHours })) },
+        cancelledAt: null,
+        acceptedAt: { not: null },
+        paidAt: { not: null },
+        order: {
+          status: 'confirmed',
+          paymentState: 'captured',
+          stripePaymentIntentId: { not: null },
+        },
+      },
+      select: { orderId: true, id: true },
+      orderBy: [{ readyAt: 'asc' }, { id: 'asc' }],
+      take: limit,
+    });
+    return rows.map((row) => ({
+      orderId: row.orderId as Id<'Order'>,
+      sellerOrderId: row.id as Id<'SellerOrder'>,
+    }));
   }
 
   async findStockToRelease(market: MarketContext, limit: number) {

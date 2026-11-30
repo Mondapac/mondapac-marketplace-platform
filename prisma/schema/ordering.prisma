@@ -144,13 +144,15 @@ model OrderingSellerOrder {
   readyPrepMinutes       Int?                            @map("ready_prep_minutes")
   /// When the seller order was cancelled (an admin's Cancel and refund, the seller's rejection or
   /// the buyer's cancel), set in the cancellation's unit while the seller order is to-ship and not
-  /// ready (CHECK: only on a to-ship order). Final: it can no longer be marked ready, and its stock
-  /// goes back to inventory.
+  /// ready (CHECK: only on a to-ship order; ready only for an uncollected pickup). Final: it can no
+  /// longer be marked ready or collected, and its stock goes back to inventory.
   cancelledAt            DateTime?                       @map("cancelled_at") @db.Timestamptz(6)
   /// Who cancelled it: admin, seller-rejected, customer, expired (the platform, when the seller
   /// did not answer by `accept_by`; only on an order never accepted) or not-ready (the platform,
-  /// when the accepted order was not ready long after its promise; only on an accepted order)
-  /// (CHECK: exactly when `cancelled_at` is set). Written with `cancelled_at`.
+  /// when the accepted order was not ready long after its promise; only on an accepted order) or
+  /// uncollected (the platform, when the buyer did not collect a ready pickup in time; only on an
+  /// accepted ready pickup, the one cancel of a ready order) (CHECK: exactly when `cancelled_at` is
+  /// set). Written with `cancelled_at`.
   cancelKind             String?                         @map("cancel_kind")
   /// The seller's reason for rejecting it: unavailable, closed, over-capacity or other (CHECK:
   /// exactly when `cancel_kind` is seller-rejected, and only on an order never accepted).
@@ -203,7 +205,8 @@ model OrderingSellerOrder {
   /// refunded in full (the dashboard's seller tasks), and the partial index (market_id, accept_by)
   /// of the seller orders still waiting for their seller's answer (the acceptance deadline job),
   /// and the partial index (market_id, accepted_at) of the accepted ones still open (the ready
-  /// deadline job).
+  /// deadline job), and the partial index (market_id, ready_at) of the ready pickups still waiting
+  /// for their buyer (the pickup deadline job).
   @@map("seller_orders")
   @@schema("ordering")
 }
@@ -289,7 +292,7 @@ model OrderingRefund {
   shippingTaxInclusive Boolean?             @map("shipping_tax_inclusive")
   /// not-received, damaged, wrong-item, not-as-described, seller-cancelled or other for an admin;
   /// item-unavailable or seller-rejected for a seller; customer-cancelled for the buyer;
-  /// acceptance-expired or not-ready-in-time for the system (CHECK).
+  /// acceptance-expired, not-ready-in-time or not-collected for the system (CHECK).
   reason               String
   /// admin; seller (units marked unavailable, or its rejection); customer (the buyer's cancel); or
   /// system (the platform, when the seller did not answer by the acceptance deadline). A seller,

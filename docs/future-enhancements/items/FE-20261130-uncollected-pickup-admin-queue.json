@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261130-uncollected-pickup-admin-queue",
+  "area": "orders",
+  "title": "صف ادمین برای Pickupهای تحویل‌نگرفته",
+  "desc": "از بخش B2 فاز ۲ جریان پذیرش، جاب ordering.cancel-uncollected-pickups سفارش Pickup آماده‌ای را که خریدار تا readyGraceHours (AU ۲۴ ساعت) پس از آماده شدن تحویل نگرفته خودکار لغو و کامل بازپرداخت می‌کند (زیان با فروشنده). ادمین هنوز صفی برای دیدن Pickupهای در خطر لغو یا لغوشده با این دلیل (cancelKind = uncollected، دلیل بازپرداخت not-collected) و برچسب این دلیل در فهرست بازپرداخت‌ها ندارد. ساخت با فاز ۵ (صف‌های ادمین).",
+  "src": "apps/api/src/modules/ordering/application/part-cancel-flow.ts (cancelUncollectedPickups); seller accept flow phase 2 part B2",
+  "date": "2026-11-30",
+  "trig": "فاز ۵ جریان پذیرش فروشنده (صف‌های ادمین)",
+  "prio": "متوسط",
+  "status": "موکول"
+}

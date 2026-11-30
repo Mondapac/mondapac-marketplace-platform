@@ -22,11 +22,16 @@ export type PickupFailure =
   /** The part is not a pickup, not ready, or already collected: there is no code to renew. */
   | { readonly code: 'ordering.fulfilment-conflict' };
 
-/** A pickup part that is ready and not collected yet: the only state in which a code is live. */
+/**
+ * A pickup part that is ready, not collected yet and not cancelled: the only state in which a code
+ * is live. A ready pickup the platform cancelled because its buyer did not come (part B2) has a
+ * dead code: never shown, regenerated, reissued or accepted.
+ */
 export const awaitsHandover = (sellerOrder: SellerOrder): boolean =>
   sellerOrder.deliveryMethod === 'pickup' &&
   sellerOrder.fulfilment === 'to-ship' &&
-  sellerOrder.readyAt !== null;
+  sellerOrder.readyAt !== null &&
+  sellerOrder.cancelledAt === null;
 
 /**
  * The seller panel's view of a pickup order's code, read in the open unit: the tries left and the

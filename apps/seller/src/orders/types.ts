@@ -23,7 +23,8 @@ export type Fulfilment = 'to-ship' | 'shipped' | 'delivered';
 /**
  * Where a seller order stands (the API derives it from the order's times): it waits for the shop's
  * answer, is prepared once accepted, then ready, shipped and delivered. Rejected (the shop said
- * no), expired (the shop did not answer or did not get it ready in time) and cancelled (the
+ * no), expired (the shop did not answer, did not get it ready in time, or the customer did not
+ * collect a ready pickup in time) and cancelled (the
  * customer or an admin) are final.
  */
 export const ORDER_STAGES = [
@@ -39,7 +40,8 @@ export const ORDER_STAGES = [
 export type OrderStage = (typeof ORDER_STAGES)[number];
 
 /** Who cancelled a cancelled order. */
-export type CancelKind = 'admin' | 'seller-rejected' | 'customer' | 'expired' | 'not-ready';
+export type CancelKind =
+  'admin' | 'seller-rejected' | 'customer' | 'expired' | 'not-ready' | 'uncollected';
 
 /** The reasons a shop may give when it rejects an order (the API's fixed list). */
 export const REJECT_REASONS = ['unavailable', 'closed', 'over-capacity', 'other'] as const;

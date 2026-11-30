@@ -245,6 +245,7 @@ describe.each(['AUD', 'JPY'])('a paid order in %s', (currency) => {
       'customer-cancelled',
       'acceptance-expired',
       'not-ready-in-time',
+      'not-collected',
       'cancelled-in-parts',
     ]) {
       const body = {

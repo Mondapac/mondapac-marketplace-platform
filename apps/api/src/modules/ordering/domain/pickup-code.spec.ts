@@ -134,4 +134,8 @@ describe('markCollected', () => {
     expect(markCollected({ ...base, fulfilment: 'delivered' }, NOW)).toBeNull();
     expect(markCollected({ ...base, fulfilment: 'shipped', carrier: 'X' }, NOW)).toBeNull();
   });
+
+  it('refuses a ready pickup the platform cancelled as uncollected: its code is dead (part B2)', () => {
+    expect(markCollected({ ...base, cancelledAt: NOW, cancelKind: 'uncollected' }, NOW)).toBeNull();
+  });
 });

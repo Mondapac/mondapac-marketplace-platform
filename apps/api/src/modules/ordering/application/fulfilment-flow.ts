@@ -36,7 +36,7 @@ import { labelSellerOrders, settled } from './order-labels';
 import type { SellerOrderPage, SellerOrderRecord, SellerOrderSort } from './ports/order.repository';
 import { parseOrderReferenceMatch, type OrderReferenceMatch } from '../domain/order-reference';
 import type { IssuedPickupCode } from './ports/pickup-code-vault';
-import { pickupStatusFor } from './pickup-flow';
+import { awaitsHandover, pickupStatusFor } from './pickup-flow';
 import { linesRefundedInFull, refundedInFull } from '../domain/refund';
 import { sellerMaySeeShipTo } from '../domain/ship-to-retention';
 import { DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, MAX_PAGED_ROWS, openShipTo } from './read-flow';
@@ -707,6 +707,12 @@ export async function confirmSellerPickup(
     log('already-collected');
     return labelled(deps, context, detailed(seen));
   }
+  if (seen.sellerOrder.cancelledAt !== null) {
+    // The platform cancelled it (the buyer did not come in time, part B2): the code is dead, and a
+    // wrong try is not even counted.
+    log('ordering.fulfilment-conflict', { reason: 'cancelled' });
+    return err({ code: 'ordering.fulfilment-conflict' });
+  }
   if (seen.sellerOrder.fulfilment !== 'to-ship' || seen.sellerOrder.readyAt === null) {
     log('ordering.fulfilment-conflict', { reason: 'not-ready' });
     return err({ code: 'ordering.fulfilment-conflict' });
@@ -727,7 +733,8 @@ export async function confirmSellerPickup(
       return ok({ kind: 'already', record } as const);
     }
     const stored = await deps.pickupCodes.find(market, record.sellerOrder.id);
-    if (stored === null || record.sellerOrder.readyAt === null) {
+    // `awaitsHandover`: ready, to ship and not cancelled (a cancel that committed meanwhile wins).
+    if (stored === null || !awaitsHandover(record.sellerOrder)) {
       return err({ code: 'ordering.fulfilment-conflict' } as const);
     }
     if (pickupStatusOf(stored).locked) return ok({ kind: 'locked' } as const);

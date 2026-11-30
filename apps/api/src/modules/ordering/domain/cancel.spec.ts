@@ -164,8 +164,8 @@ describe('planCancel', () => {
 describe('planPartCancel (seller accept flow, phase 1)', () => {
   const one = (
     over: Partial<RefundTarget> = {},
-    more: Partial<CancelPart & { accepted: boolean; cancelled: boolean }> = {},
-  ) => ({ ...part(over), accepted: false, cancelled: false, ...more });
+    more: Partial<CancelPart & { accepted: boolean; cancelled: boolean; pickup: boolean }> = {},
+  ) => ({ ...part(over), accepted: false, cancelled: false, pickup: false, ...more });
   const all = {
     lines: [
       { orderLineId: 'l1', quantity: 2 },
@@ -230,6 +230,44 @@ describe('planPartCancel (seller accept flow, phase 1)', () => {
       ok: false,
       error: { code: 'ordering.seller-order-not-accepted' },
     });
+  });
+
+  it('cancels as uncollected only an accepted ready pickup still to ship, on the seller (part B2)', () => {
+    const waiting = { accepted: true, ready: true, pickup: true };
+    expect(planPartCancel(one({}, waiting), 'uncollected')).toEqual({
+      ok: true,
+      request: { ...all, reason: 'not-collected', lossBearer: 'seller', lossReasonCode: null },
+    });
+    // Collected with the buyer's code first (delivered): too late.
+    expect(planPartCancel(one({}, { ...waiting, fulfilment: 'delivered' }), 'uncollected')).toEqual(
+      { ok: false, error: { code: 'ordering.cancel-too-late' } },
+    );
+    expect(planPartCancel(one({}, { ...waiting, cancelled: true }), 'uncollected')).toEqual({
+      ok: false,
+      error: { code: 'ordering.seller-order-cancelled' },
+    });
+    // Not ready, not a pickup, or never accepted: nothing waits for a buyer.
+    for (const over of [{ ready: false }, { pickup: false }, { accepted: false }]) {
+      expect(planPartCancel(one({}, { ...waiting, ...over }), 'uncollected')).toEqual({
+        ok: false,
+        error: { code: 'ordering.pickup-not-waiting' },
+      });
+    }
+    expect(planPartCancel(one({ pending: true }, waiting), 'uncollected')).toEqual({
+      ok: false,
+      error: { code: 'ordering.refund-in-progress' },
+    });
+    expect(planPartCancel(one({ paymentState: 'none' }, waiting), 'uncollected')).toEqual({
+      ok: false,
+      error: { code: 'ordering.refund-not-allowed' },
+    });
+    // Every other kind still refuses a ready pickup.
+    for (const kind of ['seller-rejected', 'customer', 'expired', 'not-ready'] as const) {
+      expect(planPartCancel(one({}, waiting), kind)).toEqual({
+        ok: false,
+        error: { code: 'ordering.cancel-too-late' },
+      });
+    }
   });
 
   it('expires only an order not accepted, on the seller, with the reason acceptance-expired (phase 2)', () => {

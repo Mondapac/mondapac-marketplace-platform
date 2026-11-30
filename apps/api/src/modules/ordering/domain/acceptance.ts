@@ -184,3 +184,29 @@ export function acceptTargetOf(
   if (target === null) return null;
   return Temporal.Instant.compare(target, acceptBy) > 0 ? acceptBy : target;
 }
+
+/**
+ * When the platform gives up on a ready pickup order its buyer has not collected (seller accept
+ * flow, phase 2, part B2): `graceHours` (the same Market setting as the ready deadline,
+ * `order-ready-grace-hours`, AU 24) after it was marked ready. Null for any other order: not a
+ * pickup, not ready, or no longer waiting (collected or cancelled). Pure.
+ */
+export function collectDeadlineOf(
+  sellerOrder: {
+    readonly deliveryMethod: DeliveryMethod;
+    readonly fulfilment: string;
+    readonly readyAt: Temporal.Instant | null;
+    readonly cancelledAt: Temporal.Instant | null;
+  },
+  graceHours: number,
+): Temporal.Instant | null {
+  if (
+    sellerOrder.deliveryMethod !== 'pickup' ||
+    sellerOrder.fulfilment !== 'to-ship' ||
+    sellerOrder.readyAt === null ||
+    sellerOrder.cancelledAt !== null
+  ) {
+    return null;
+  }
+  return sellerOrder.readyAt.add({ hours: graceHours });
+}
