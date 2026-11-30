@@ -274,6 +274,30 @@ describe.each(TEST_MARKETS)('dashboard seller tasks in market %s (database)', (c
     });
   });
 
+  it('counts the orders waiting for the seller, overdue past their acceptance deadline', async () => {
+    const seller = ids.next<'Seller'>();
+    const waiting = (paidAt: Temporal.Instant, deadline: Temporal.Instant | null) =>
+      sellerOrder(seller, paidAt, {
+        later: { acceptedAt: null, ...(deadline === null ? {} : { acceptBy: date(deadline) }) },
+      });
+    const oldest = NOW.subtract({ hours: 30 });
+    await waiting(oldest, NOW.subtract({ hours: 1 })); // overdue, the oldest
+    await waiting(NOW.subtract({ hours: 5 }), NOW); // overdue: the deadline is now
+    await waiting(NOW.subtract({ hours: 2 }), NOW.add({ hours: 1 })); // counted, not overdue
+    await waiting(NOW.subtract({ hours: 1 }), null); // no deadline: counted, not overdue
+    await sellerOrder(seller, oldest, {}); // accepted: not counted
+    await sellerOrder(seller, oldest, {
+      later: { acceptedAt: null, cancelledAt: date(NOW) },
+    }); // cancelled (rejected or expired): not counted
+    await sellerOrder(ids.next<'Seller'>(), oldest, { later: { acceptedAt: null } }); // another seller
+
+    expect(await read(() => ordering.sellerAwaitingAcceptance(market, seller, NOW))).toEqual({
+      count: 4,
+      overdue: 2,
+      oldestAt: oldest,
+    });
+  });
+
   it("answers 1 for the seller's restricted or not-paying account, 0 otherwise", async () => {
     const snapshot = (ref: string, payoutsEnabled: boolean): AccountSnapshot => ({
       id: ref,

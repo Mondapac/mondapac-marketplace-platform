@@ -437,6 +437,7 @@
     "queue": {
       "ordering": {
         "late-orders": "Orders past their delivery promise",
+        "awaiting-acceptance": "Orders waiting for your answer",
         "to-ship-today": "Orders to ship today",
         "pickups-uncollected": "Pickups ready, not collected"
       },

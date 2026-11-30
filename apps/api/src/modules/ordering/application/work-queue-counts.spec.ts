@@ -88,6 +88,7 @@ describe.each(TEST_MARKETS)('ordering work-queue counts in market %s', (code) =>
     sellerLateOrders: () => Promise.reject(new Error('not an admin count')),
     sellerToShipToday: () => Promise.reject(new Error('not an admin count')),
     sellerPickupsUncollected: () => Promise.reject(new Error('not an admin count')),
+    sellerAwaitingAcceptance: () => Promise.reject(new Error('not an admin count')),
   };
   const late = new CountLateDeliveries(gate, { unitOfWork, counts });
   const refunds = new CountPendingRefunds(gate, { unitOfWork, counts });

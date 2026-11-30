@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261130-seller-dashboard-awaiting-link",
+  "area": "seller",
+  "title": "Dashboard task opens the orders list on Needs your answer",
+  "desc": "The dashboard task Orders waiting for your answer links to /orders. The orders page reads only the view parameter from the address, so it cannot open on the awaiting-acceptance tab; make it read a status or tab parameter and point the task there.",
+  "src": "Seller accept flow phase 3, dashboard counter PR",
+  "date": "2026-11-30",
+  "trig": "When the orders page reads its tab from the address (FE-124 style)",
+  "prio": "پایین",
+  "status": "موکول"
+}
