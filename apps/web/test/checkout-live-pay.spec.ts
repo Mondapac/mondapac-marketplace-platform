@@ -316,6 +316,28 @@ describe('live Pay: the bank check and the refusals', () => {
     });
   });
 
+  it('says the item is in high demand, with no count, when other buyers hold it unpaid', async () => {
+    const refusal =
+      (...reasons: string[]) =>
+      () =>
+        Promise.resolve(
+          invalid('ordering.stock-insufficient', {
+            lines: reasons.map((reason) => ({ offerId: OFFER, variantId: VARIANT, reason })),
+          }),
+        );
+    const held = deps({
+      payByCard: refusal('held'),
+      readStockLeft: () => Promise.resolve({ [KEY]: 1 }),
+    });
+    expect(await payLive(request(), {}, held)).toEqual({ kind: 'refused', reason: 'in-demand' });
+    // With another refusal beside it, the usual stock notice.
+    const mixed = deps({
+      payByCard: refusal('held', 'not-enough'),
+      readStockLeft: () => Promise.resolve(null),
+    });
+    expect(await payLive(request(), {}, mixed)).toEqual({ kind: 'refused', reason: 'stock' });
+  });
+
   it('answers failed for an unknown refusal or a broken answer', async () => {
     const answers: ApiResult<never>[] = [
       invalid('ordering.something-new'),

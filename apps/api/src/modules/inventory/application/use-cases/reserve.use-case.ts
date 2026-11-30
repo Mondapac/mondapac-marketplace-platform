@@ -26,6 +26,7 @@ import {
   type LineFailure,
 } from '../../domain/allocation-policy';
 import { CustomerCapPolicy } from '../../domain/customer-cap-policy';
+import { UnpaidHoldCapPolicy } from '../../domain/unpaid-hold-cap-policy';
 import { Reservation } from '../../domain/reservation';
 import { SellableCalculator } from '../../domain/sellable-calculator';
 import { availabilityOf, MAX_STOCK_LEVEL } from '../../domain/stock';
@@ -89,7 +90,8 @@ interface CheckedLine {
  * same checkout and lines returns it, nothing else happens); one `FOR NO KEY UPDATE` statement over
  * every non-retired item of every requested sell unit and of the previous reservation's, in
  * ascending id order; the previous reservation released as `superseded`; the held sums (a new
- * statement); per line the cap (before allocation, finding 1) and the allocation; the new
+ * statement); per line the cap (before allocation, finding 1), for a low sell unit the cross-account cap on
+ * unpaid holds (gap 5, option 5A: reason `held`) and the allocation; the new
  * reservation; the signals. An `err` commits nothing, so the release is undone with it.
  */
 export class Reserve extends UseCase<ReserveRequest, ReserveResult, ReserveFailure> {
@@ -327,6 +329,33 @@ export class Reserve extends UseCase<ReserveRequest, ReserveResult, ReserveFailu
     );
     const priorities = await sellerPriorities(this.deps.inventories, market, locked);
     const defaultThreshold = policies.defaultLowStockThreshold(market);
+    // A hold counts towards the cross-account cap only in its first minutes (5A): a line counts
+    // while it expires after `now + (duration - window)`. Read only for low sell units, in a new
+    // statement under the locks (L3), like the held sum.
+    const countedAfter = now.add({
+      minutes: Math.max(
+        0,
+        policies.reservationMinutes(market) - policies.unpaidHoldCountMinutes(market),
+      ),
+    });
+    const unpaidOf = async (items: readonly (typeof locked)[number][]) => {
+      const holds = await reservations.unpaidHolds(
+        market,
+        items.map((item) => item.id),
+        now,
+        countedAfter,
+      );
+      let base = 0;
+      let counted = 0;
+      for (const item of items) {
+        const unpaid = holds.get(item.id) ?? { live: 0, counted: 0 };
+        // Not yet paid for: on hand minus COMMITTED (the held sum less its live ACTIVE part).
+        const committed = Math.max(0, (held.get(item.id) ?? 0) - unpaid.live);
+        base += Math.max(0, item.onHand - committed);
+        counted += unpaid.counted;
+      }
+      return { base, counted };
+    };
     const failures: LineFailure[] = [];
     const requests: AllocationRequest[] = [];
     for (const line of input.lines) {
@@ -356,9 +385,10 @@ export class Reserve extends UseCase<ReserveRequest, ReserveResult, ReserveFailu
       // The cap reads only public data: the status and `onlyLeft` (design 5.1), checked before the
       // allocation (Hassan finding 1).
       const threshold = priorities.thresholdOf(items[0]!.sellerId) ?? defaultThreshold;
+      const availability = availabilityOf(sellable, threshold);
       const cap = CustomerCapPolicy.capOf({
         purchaseLimit: limits.get(line.offerId) ?? null,
-        availability: availabilityOf(sellable, threshold),
+        availability,
         lowStockThreshold: threshold,
         defaultCap: policies.defaultCustomerCap(market),
         lineCeiling: policies.maxLineQuantity(market),
@@ -366,6 +396,22 @@ export class Reserve extends UseCase<ReserveRequest, ReserveResult, ReserveFailu
       if (line.quantity > cap) {
         failures.push({ offerId: line.offerId, variantId: line.variantId, reason: 'over-limit' });
         continue;
+      }
+      // The cross-account cap of a low sell unit (gap 5, option 5A), after the customer's own cap.
+      if (availability.status === 'low') {
+        const unpaid = await unpaidOf(items);
+        if (
+          !UnpaidHoldCapPolicy.allows({
+            availability,
+            unpaidBase: unpaid.base,
+            countedUnpaid: unpaid.counted,
+            requested: line.quantity,
+            sharePercent: policies.unpaidHoldSharePercent(market),
+          })
+        ) {
+          failures.push({ offerId: line.offerId, variantId: line.variantId, reason: 'held' });
+          continue;
+        }
       }
       requests.push({
         offerId: line.offerId,

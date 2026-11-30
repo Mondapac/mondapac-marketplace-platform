@@ -7,6 +7,7 @@ import type {
   CommittedLineRow,
   ReservationRepository,
   SellUnitRef,
+  UnpaidHolds,
 } from '../ports/reservation.repository';
 import type { StockItemRow } from '../ports/stock.repository';
 
@@ -59,6 +60,30 @@ export class InMemoryReservations implements ReservationRepository {
     );
     const held = heldByItem(lines, now);
     return Promise.resolve(new Map(ids.map((id) => [id, held.get(id) ?? 0] as const)));
+  }
+
+  unpaidHolds(
+    _m: MarketContext,
+    ids: readonly Id<'StockItem'>[],
+    now: Temporal.Instant,
+    countedAfter: Temporal.Instant,
+  ) {
+    const result = new Map<Id<'StockItem'>, UnpaidHolds>(
+      ids.map((id) => [id, { live: 0, counted: 0 }] as const),
+    );
+    for (const r of this.stored.values()) {
+      for (const line of r.state.lines) {
+        const at = result.get(line.stockItemId);
+        if (at === undefined || line.status !== 'active') continue;
+        if (Temporal.Instant.compare(r.state.expiresAt, now) <= 0) continue;
+        const counted = Temporal.Instant.compare(r.state.expiresAt, countedAfter) > 0;
+        result.set(line.stockItemId, {
+          live: at.live + line.quantity,
+          counted: at.counted + (counted ? line.quantity : 0),
+        });
+      }
+    }
+    return Promise.resolve(result as ReadonlyMap<Id<'StockItem'>, UnpaidHolds>);
   }
 
   purchaseLimits(_m: MarketContext, offerIds: readonly Id<'Offer'>[]) {
