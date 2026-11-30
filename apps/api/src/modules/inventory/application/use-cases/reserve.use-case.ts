@@ -26,6 +26,7 @@ import {
   type LineFailure,
 } from '../../domain/allocation-policy';
 import { CustomerCapPolicy } from '../../domain/customer-cap-policy';
+import { isLargeShare, isRepeatRelease, REPEAT_RELEASE_HOURS } from '../../domain/hoarding-alerts';
 import { Reservation } from '../../domain/reservation';
 import { SellableCalculator } from '../../domain/sellable-calculator';
 import { availabilityOf, MAX_STOCK_LEVEL } from '../../domain/stock';
@@ -160,6 +161,11 @@ export class Reserve extends UseCase<ReserveRequest, ReserveResult, ReserveFailu
       marketId: market.marketId,
       correlationId: context.correlationId,
     });
+    // After the commit and outside its transaction: an alert read that fails can never abort the
+    // reservation (design 5.4: alerts only log).
+    if (result.value.hoarding !== undefined) {
+      await this.warnOfHoarding(context, result.value.reservationId, result.value.hoarding);
+    }
     return ok({
       reservationId: result.value.reservationId,
       expiresAt: result.value.expiresAt,
@@ -222,6 +228,75 @@ export class Reserve extends UseCase<ReserveRequest, ReserveResult, ReserveFailu
         correlationId: context.correlationId,
       });
       return { refused: UNAVAILABLE, uncounted: false };
+    }
+  }
+
+  /**
+   * The two anti-hoarding alerts (design 5.4): structured warnings, ids only, never a refusal.
+   * They run after the reservation committed, and the history read has a read-only unit of its own,
+   * so a failure is logged and swallowed and cannot touch the reservation or its transaction.
+   */
+  private async warnOfHoarding(
+    context: CallContext,
+    reservationId: Id<'Reservation'>,
+    { holder, lines, sellableBefore, now }: HoardingFacts,
+  ): Promise<void> {
+    const { market } = context;
+    try {
+      for (const line of lines) {
+        const sellable = sellableBefore.get(`${line.offerId}/${line.variantId}`);
+        if (sellable !== undefined && isLargeShare(line.quantity, sellable)) {
+          this.#logger.warn({
+            msg: 'inventory.reserve.large-share',
+            metric: 'inventory.reserve.large-share',
+            reservationId,
+            holderAccountId: holder,
+            offerId: line.offerId,
+            variantId: line.variantId,
+            quantity: line.quantity,
+            sellableBefore: sellable,
+            marketId: market.marketId,
+            correlationId: context.correlationId,
+          });
+        }
+      }
+      const history = await this.deps.unitOfWork.run(
+        market,
+        async () =>
+          ok(
+            await this.deps.reservations.countAbandonedByHolder(
+              market,
+              holder,
+              lines,
+              now.subtract({ hours: REPEAT_RELEASE_HOURS }),
+            ),
+          ),
+        { readOnly: true },
+      );
+      if (!history.ok) throw new Error('alert history unavailable');
+      const counts = history.value;
+      for (const line of lines) {
+        const count = counts.get(`${line.offerId}/${line.variantId}`) ?? 0;
+        if (isRepeatRelease(count)) {
+          this.#logger.warn({
+            msg: 'inventory.reserve.repeat-release',
+            metric: 'inventory.reserve.repeat-release',
+            reservationId,
+            holderAccountId: holder,
+            offerId: line.offerId,
+            variantId: line.variantId,
+            abandonedIn24h: count,
+            marketId: market.marketId,
+            correlationId: context.correlationId,
+          });
+        }
+      }
+    } catch {
+      this.#logger.error({
+        msg: 'inventory.reserve.alert-failed',
+        marketId: market.marketId,
+        correlationId: context.correlationId,
+      });
     }
   }
 
@@ -328,6 +403,7 @@ export class Reserve extends UseCase<ReserveRequest, ReserveResult, ReserveFailu
     const priorities = await sellerPriorities(this.deps.inventories, market, locked);
     const defaultThreshold = policies.defaultLowStockThreshold(market);
     const failures: LineFailure[] = [];
+    const sellableBefore = new Map<string, number>();
     const requests: AllocationRequest[] = [];
     for (const line of input.lines) {
       const items = locked.filter(
@@ -353,6 +429,7 @@ export class Reserve extends UseCase<ReserveRequest, ReserveResult, ReserveFailu
           retired: false,
         })),
       );
+      sellableBefore.set(`${line.offerId}/${line.variantId}`, sellable);
       // The cap reads only public data: the status and `onlyLeft` (design 5.1), checked before the
       // allocation (Hassan finding 1).
       const threshold = priorities.thresholdOf(items[0]!.sellerId) ?? defaultThreshold;
@@ -404,11 +481,26 @@ export class Reserve extends UseCase<ReserveRequest, ReserveResult, ReserveFailu
       return err(CONFLICT_RETRY);
     }
     await recomputeSellUnitSignals(this.deps, context, market, locked, sellUnits, now);
-    return ok(viewOf(reservation, false));
+    return ok({
+      ...viewOf(reservation, false),
+      hoarding: { holder, lines: input.lines, sellableBefore, now },
+    });
   }
 }
 
-type Placed = ReserveResult & { readonly replayed: boolean };
+/** What the alerts need after the commit: the lines asked for and the sellable before them. */
+interface HoardingFacts {
+  readonly holder: Id<'Account'>;
+  readonly lines: readonly CheckedLine[];
+  readonly sellableBefore: ReadonlyMap<string, number>;
+  readonly now: Temporal.Instant;
+}
+
+type Placed = ReserveResult & {
+  readonly replayed: boolean;
+  /** Set only for a new reservation, never for a replay. */
+  readonly hoarding?: HoardingFacts;
+};
 
 function viewOf(reservation: Reservation, replayed: boolean): Placed {
   return {

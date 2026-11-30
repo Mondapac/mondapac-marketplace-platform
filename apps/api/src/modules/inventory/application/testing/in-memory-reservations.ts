@@ -61,6 +61,26 @@ export class InMemoryReservations implements ReservationRepository {
     return Promise.resolve(new Map(ids.map((id) => [id, held.get(id) ?? 0] as const)));
   }
 
+  countAbandonedByHolder(
+    _m: MarketContext,
+    holder: Id<'Account'>,
+    keys: readonly SellUnitRef[],
+    since: Temporal.Instant,
+  ) {
+    const wanted = new Set(keys.map((k) => `${k.offerId}/${k.variantId}`));
+    const counts = new Map<string, number>();
+    for (const r of this.stored.values()) {
+      const { status, holderAccountId, statusChangedAt } = r.state;
+      if (holderAccountId !== holder || (status !== 'released' && status !== 'expired')) continue;
+      if (Temporal.Instant.compare(statusChangedAt, since) < 0) continue;
+      if (r.state.releaseCause === 'superseded') continue;
+      for (const key of new Set(r.state.lines.map((l) => `${l.offerId}/${l.variantId}`))) {
+        if (wanted.has(key)) counts.set(key, (counts.get(key) ?? 0) + 1);
+      }
+    }
+    return Promise.resolve(counts as ReadonlyMap<string, number>);
+  }
+
   purchaseLimits(_m: MarketContext, offerIds: readonly Id<'Offer'>[]) {
     return Promise.resolve(
       new Map(

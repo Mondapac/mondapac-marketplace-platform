@@ -64,6 +64,19 @@ export interface ReservationRepository {
     now: Temporal.Instant,
   ): Promise<ReadonlyMap<Id<'StockItem'>, number>>;
 
+  /**
+   * For each sell unit, how many of the holder's reservations that hold a line on it ended
+   * RELEASED or EXPIRED at or after `since` (anti-hoarding alert (b), design 5.4), not counting
+   * those released as `superseded` (a changed cart is not abandonment). A reservation counts once
+   * per sell unit; the query is general so a later rule can reuse it. A plain read, no lock; sell units with none are absent.
+   */
+  countAbandonedByHolder(
+    market: MarketContext,
+    holderAccountId: Id<'Account'>,
+    keys: readonly SellUnitRef[],
+    since: Temporal.Instant,
+  ): Promise<ReadonlyMap<string, number>>;
+
   /** The seller's per-customer limit of each Offer that has one. */
   purchaseLimits(
     market: MarketContext,
