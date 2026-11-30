@@ -34,6 +34,7 @@ import {
   parseDeliveryChoices,
   type DeliveryChoice,
 } from '../domain/delivery-method';
+import { acceptanceRefusalOf } from '../domain/acceptance';
 import {
   addShipping,
   cancelOrder,
@@ -284,6 +285,19 @@ export interface StartCheckoutInput {
   readonly clientOrigin?: string | null;
 }
 
+/** The seller's zone for the acceptance checks; null when it cannot be read (fail closed). */
+export async function sellerZoneOf(
+  deps: Pick<OrderingDependencies, 'sellerZones'>,
+  context: CallContext,
+  sellerId: Id<'Seller'>,
+): Promise<string | null> {
+  try {
+    return await deps.sellerZones.zoneOf(context, sellerId);
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Reads the chosen address from the customer's address book and checks that the Market delivers
  * there, before anything is reserved: no order is ever placed without an address in the
@@ -499,11 +513,24 @@ export async function placeOrder<T>(
   const refused: Id<'Seller'>[] = [];
   // The preparation minutes the Market gives each seller, frozen on its seller order.
   const prepMinutes = new Map<Id<'Seller'>, number | null>();
+  // The seller's acceptance step limits the choice too (owner decisions of 30 Nov 2026): no fast
+  // method outside the seller's business hours, no scheduled window that opens before the seller's
+  // acceptance time would end. Unreadable settings refuse the checkout (no guess).
+  const acceptanceRules = goodsOnly ? null : await deps.policy.acceptanceRules(context);
+  if (!goodsOnly && acceptanceRules === null) return err({ code: 'ordering.check-unavailable' });
+  const checkedAt = deps.clock.now();
   for (const { sellerId } of goodsOnly ? [] : planned.plan.sellers) {
     const choice = choiceOf(sellerId);
     if (!(await deps.deliveryMethods.allows(context, sellerId, choice.method, choice.window))) {
       refused.push(sellerId);
       continue;
+    }
+    if (acceptanceRules !== null && acceptanceRules.enabled && choice.method !== 'pickup') {
+      const zone = await sellerZoneOf(deps, context, sellerId);
+      if (zone === null || acceptanceRefusalOf(acceptanceRules, choice, checkedAt, zone) !== null) {
+        refused.push(sellerId);
+        continue;
+      }
     }
     prepMinutes.set(
       sellerId,

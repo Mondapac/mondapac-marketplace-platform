@@ -77,6 +77,7 @@ import { SettingsFacadeImplementation } from './presentation/settings.facade';
 import { ViewOrderAcceptanceSettings } from './application/use-cases/view-order-acceptance-settings.use-case';
 import { ChangeOrderAcceptanceSettings } from './application/use-cases/change-order-acceptance-settings.use-case';
 import { ReadOrderAcceptance } from './application/use-cases/read-order-acceptance.use-case';
+import { ReadPublicOrderAcceptance } from './application/use-cases/read-public-order-acceptance.use-case';
 import { settingsProviders } from './infrastructure/settings-providers';
 import {
   AdminSettingsController,
@@ -153,6 +154,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       ViewOrderAcceptanceSettings,
       ChangeOrderAcceptanceSettings,
       ReadOrderAcceptance,
+      ReadPublicOrderAcceptance,
       ViewMonthlyRevenueTargetSetting,
       ReadMonthlyRevenueTarget,
     ].map((type) => useCaseProvider(type as UseCaseClass<unknown>)),
@@ -285,6 +287,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         ReadOfferReviewPolicy,
         ReadOfferQueueBacklogLimits,
         ReadOrderAcceptance,
+        ReadPublicOrderAcceptance,
       ],
       useFactory: (
         read: ReadAiDescriptionWriter,
@@ -293,6 +296,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         offerReview: ReadOfferReviewPolicy,
         backlogLimits: ReadOfferQueueBacklogLimits,
         orderAcceptance: ReadOrderAcceptance,
+        publicOrderAcceptance: ReadPublicOrderAcceptance,
       ) =>
         new SettingsFacadeImplementation(
           read,
@@ -301,6 +305,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
           offerReview,
           backlogLimits,
           orderAcceptance,
+          publicOrderAcceptance,
         ),
     },
   ],

@@ -301,10 +301,14 @@
     "part-status": {
       "waiting": "Waiting for the seller to confirm",
       "paid": "Paid, waiting for the seller",
+      "awaiting-acceptance": "Waiting for the seller to accept",
+      "preparing": "The seller is preparing it",
       "confirmed": "Ready, confirmed by the seller",
       "out-for-delivery": "Out for delivery",
       "delivered": "Delivered",
-      "cancelled": "Cancelled"
+      "cancelled": "Cancelled",
+      "rejected": "Declined by the seller, refunded",
+      "expired": "Not fulfilled in time, refunded"
     },
     "order": {
       "back": "Back to orders",
@@ -314,11 +318,33 @@
       "part": "Order {reference}",
       "delivered-on": "Delivered {date}",
       "cancelled-part": "Cancelled",
+      "awaiting-note": "{seller} has to accept this order first. If it does not answer in time, the order is cancelled and you are refunded in full.",
+      "cancel-part": "Cancel this part",
+      "cancel-part-note": "Free until the seller marks it ready. You get everything back, delivery included.",
+      "cancel-part-title": "Cancel part {reference}?",
+      "cancel-part-body": "{seller}'s part is cancelled and its price, delivery included, goes back to your card in full. {count, plural, one {} other {The other sellers' parts of this order go on.}}",
+      "cancel-part-yes": "Yes, cancel this part",
+      "cancel-part-no": "Keep it",
+      "cancel-part-problem": {
+        "too-late": "The seller has just marked this part ready, so you can no longer cancel it here. Use \"Get help with this order\".",
+        "already": "This part was already cancelled. Reload the page to see where it stands.",
+        "gone": "We could not find this order. Reload the page.",
+        "unavailable": "We cannot cancel it right now. Please try again in a few minutes, or use \"Get help with this order\".",
+        "failed": "We could not cancel it. Check your connection and try again."
+      },
+      "ended": {
+        "cancelled": "This part was cancelled. If you paid for it, the money goes back to your card.",
+        "customer": "You cancelled this part. Its price, delivery included, goes back to your card in full.",
+        "rejected": "{seller} could not fill this part, so it was cancelled and you are refunded in full.",
+        "expired": "{seller} did not answer in time, so this part was cancelled and you are refunded in full.",
+        "not-ready": "{seller} did not get this part ready in time, so it was cancelled and you are refunded in full."
+      },
       "progress": "Delivery progress",
       "track": "Track delivery",
       "track-new-tab": "(opens the delivery partner's page in a new tab)",
       "steps": {
         "placed": "Placed",
+        "accepted": "Accepted",
         "confirmed": "Ready",
         "out-for-delivery": "Out for delivery",
         "collected": "Collected",
@@ -345,7 +371,7 @@
       "cancel-body": "Nothing has been confirmed yet, so your card is not charged.",
       "cancel-yes": "Yes, cancel order",
       "cancel-no": "Keep order",
-      "cancel-late": "An order can be cancelled only until a seller confirms it. After that, use \"Get help with this order\".",
+      "cancel-late": "A seller's part can be cancelled here only until that seller marks it ready. After that, use \"Get help with this order\".",
       "pickup": {
         "title": "Pickup code for {seller}",
         "hint": "You collect this part in person. Show this code to the seller when you pick it up, and not before. MondaPac never asks for it.",

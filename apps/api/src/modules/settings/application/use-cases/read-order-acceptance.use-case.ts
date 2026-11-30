@@ -45,7 +45,8 @@ export interface OrderAcceptanceSettings {
 /**
  * `settings.read-order-acceptance`: the ten Order acceptance settings of the Market, for
  * `ordering` through the settings facade. Rule `system`: the payment confirmation and the two
- * deadline jobs run as the Market's system actor. A missing row is the default; an unreadable store,
+ * deadline jobs run as the Market's system actor (`ReadPublicOrderAcceptance` is the twin for
+ * checkout). A missing row is the default; an unreadable store,
  * an invalid stored value or hours that do not open before they close is `settings.unavailable`,
  * never a guess: ordering then retries the confirmation or leaves the deadlines for the next run.
  */
@@ -66,47 +67,55 @@ export class ReadOrderAcceptance extends UseCase<
     super(gate);
   }
 
-  protected async handle(
+  protected handle(
     context: CallContext,
   ): Promise<Result<OrderAcceptanceSettings, { readonly code: 'settings.unavailable' }>> {
-    const read = (code: string) => readSettingValue(this.deps, context, code, { strict: true });
-    const [mode, fast, business, fastTarget, businessTarget, days, open, close, grace, reminder] =
-      await Promise.all([
-        read(ORDER_ACCEPTANCE_MODE_CODE),
-        read(ORDER_ACCEPTANCE_FAST_MINUTES_CODE),
-        read(ORDER_ACCEPTANCE_BUSINESS_MINUTES_CODE),
-        read(ORDER_ACCEPTANCE_FAST_TARGET_MINUTES_CODE),
-        read(ORDER_ACCEPTANCE_BUSINESS_TARGET_MINUTES_CODE),
-        read(ORDER_ACCEPTANCE_BUSINESS_DAYS_CODE),
-        read(ORDER_ACCEPTANCE_OPENS_CODE),
-        read(ORDER_ACCEPTANCE_CLOSES_CODE),
-        read(ORDER_READY_GRACE_HOURS_CODE),
-        read(ORDER_ACCEPTANCE_REMINDER_MINUTES_CODE),
-      ]);
-    if (
-      mode === null ||
-      fast === null ||
-      business === null ||
-      fastTarget === null ||
-      businessTarget === null ||
-      days === null ||
-      open === null ||
-      close === null ||
-      grace === null ||
-      reminder === null ||
-      open >= close
-    ) {
-      return err({ code: 'settings.unavailable' });
-    }
-    return ok({
-      mode: mode as OrderAcceptanceMode,
-      fastMinutes: Number(fast),
-      businessMinutes: Number(business),
-      fastTargetMinutes: Math.min(Number(fastTarget), Number(fast)),
-      businessTargetMinutes: Math.min(Number(businessTarget), Number(business)),
-      businessHours: { days: days.split(',').map(Number), open, close },
-      readyGraceHours: Number(grace),
-      reminderMinutes: Number(reminder),
-    });
+    return readOrderAcceptance(this.deps, context);
   }
+}
+
+/** The settings read in one go, for both twins. */
+export async function readOrderAcceptance(
+  deps: SettingsDependencies,
+  context: CallContext,
+): Promise<Result<OrderAcceptanceSettings, { readonly code: 'settings.unavailable' }>> {
+  const read = (code: string) => readSettingValue(deps, context, code, { strict: true });
+  const [mode, fast, business, fastTarget, businessTarget, days, open, close, grace, reminder] =
+    await Promise.all([
+      read(ORDER_ACCEPTANCE_MODE_CODE),
+      read(ORDER_ACCEPTANCE_FAST_MINUTES_CODE),
+      read(ORDER_ACCEPTANCE_BUSINESS_MINUTES_CODE),
+      read(ORDER_ACCEPTANCE_FAST_TARGET_MINUTES_CODE),
+      read(ORDER_ACCEPTANCE_BUSINESS_TARGET_MINUTES_CODE),
+      read(ORDER_ACCEPTANCE_BUSINESS_DAYS_CODE),
+      read(ORDER_ACCEPTANCE_OPENS_CODE),
+      read(ORDER_ACCEPTANCE_CLOSES_CODE),
+      read(ORDER_READY_GRACE_HOURS_CODE),
+      read(ORDER_ACCEPTANCE_REMINDER_MINUTES_CODE),
+    ]);
+  if (
+    mode === null ||
+    fast === null ||
+    business === null ||
+    fastTarget === null ||
+    businessTarget === null ||
+    days === null ||
+    open === null ||
+    close === null ||
+    grace === null ||
+    reminder === null ||
+    open >= close
+  ) {
+    return err({ code: 'settings.unavailable' });
+  }
+  return ok({
+    mode: mode as OrderAcceptanceMode,
+    fastMinutes: Number(fast),
+    businessMinutes: Number(business),
+    fastTargetMinutes: Math.min(Number(fastTarget), Number(fast)),
+    businessTargetMinutes: Math.min(Number(businessTarget), Number(business)),
+    businessHours: { days: days.split(',').map(Number), open, close },
+    readyGraceHours: Number(grace),
+    reminderMinutes: Number(reminder),
+  });
 }

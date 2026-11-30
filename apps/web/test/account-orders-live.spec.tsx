@@ -236,6 +236,135 @@ describe('order page', () => {
     );
   });
 
+  describe('seller accept flow states', () => {
+    const SELLER_ORDER = '6f1c2f4e-0d1b-4b43-9a53-2d2c5f2b9a10';
+    const part = (extra: object) =>
+      body({
+        sellerOrders: [
+          {
+            ...body().sellerOrders[0]!,
+            fulfilment: 'to-ship',
+            sellerOrderId: SELLER_ORDER,
+            ...extra,
+          },
+        ],
+      });
+    const show = async (extra: object) => {
+      const order = accountOrderOf(part(extra), LABELS, '') as AccountOrder;
+      renderLive([], <OrderDetails reference={ORDER} order={order} />);
+      return screen.findByRole('main');
+    };
+    const stepsOf = (page: HTMLElement) =>
+      within(within(page).getByRole('list', { name: 'Delivery progress' }))
+        .getAllByRole('listitem')
+        .filter((li) => li.className === 'on')
+        .map((li) => li.textContent);
+
+    it('says it waits for the seller, with what happens if it never answers', async () => {
+      const page = await show({ stage: 'awaiting-acceptance' });
+      expect(within(page).getByText('Waiting for the seller to accept')).toBeTruthy();
+      expect(within(page).getByText(/refunded in full/u)).toBeTruthy();
+      expect(stepsOf(page)).toEqual(['Placed']);
+    });
+
+    it('moves to Accepted once the seller accepts', async () => {
+      const page = await show({ stage: 'preparing' });
+      expect(within(page).getByText('The seller is preparing it')).toBeTruthy();
+      expect(stepsOf(page)).toEqual(['Placed', 'Accepted']);
+    });
+
+    it.each([
+      ['seller-rejected', 'Declined by the seller, refunded', /could not fill this part/u],
+      ['expired', 'Not fulfilled in time, refunded', /did not answer in time/u],
+      ['not-ready', 'Not fulfilled in time, refunded', /did not get this part ready in time/u],
+      ['customer', 'Cancelled', /You cancelled this part/u],
+    ])(
+      'shows a %s part as over, with its refund sentence and no progress line',
+      async (kind, badge, sentence) => {
+        const page = await show({
+          stage: 'cancelled',
+          cancelledAt: '2026-10-21T01:00:00.000Z',
+          cancelKind: kind,
+        });
+        expect(within(page).getAllByText(badge).length).toBeGreaterThan(0);
+        expect(within(page).getByText(sentence)).toBeTruthy();
+        expect(within(page).queryByRole('list', { name: 'Delivery progress' })).toBeNull();
+      },
+    );
+  });
+
+  describe('buyer cancel of one part', () => {
+    const SELLER_ORDER = '6f1c2f4e-0d1b-4b43-9a53-2d2c5f2b9a10';
+    const route = `POST orders/${ORDER}/seller-orders/${SELLER_ORDER}/cancel`;
+    const open = async (stage: string) => {
+      const order = real({
+        sellerOrders: [
+          { ...body().sellerOrders[0]!, fulfilment: 'to-ship', sellerOrderId: SELLER_ORDER, stage },
+        ],
+      });
+      renderLive([order], <OrderDetails reference={ORDER} order={order} />);
+      return screen.findByRole('main');
+    };
+
+    it.each(['awaiting-acceptance', 'preparing'])(
+      'offers Cancel this part while the part is %s, and only after asking',
+      async (stage) => {
+        const page = await open(stage);
+        fireEvent.click(within(page).getByRole('button', { name: 'Cancel this part' }));
+        expect(within(page).getByRole('alertdialog')).toBeTruthy();
+        expect(calls.some((c) => c.path.includes('/cancel'))).toBe(false);
+        fireEvent.click(within(page).getByRole('button', { name: 'Keep it' }));
+        expect(within(page).queryByRole('alertdialog')).toBeNull();
+        expect(calls.some((c) => c.path.includes('/cancel'))).toBe(false);
+      },
+    );
+
+    it('has no Cancel button once the part is ready, shipped, over, or has no id', async () => {
+      for (const stage of ['ready', 'shipped']) {
+        const page = await open(stage);
+        expect(within(page).queryByRole('button', { name: 'Cancel this part' })).toBeNull();
+        cleanup();
+      }
+      const order = real({
+        sellerOrders: [{ ...body().sellerOrders[0]!, fulfilment: 'to-ship', stage: 'preparing' }],
+      });
+      renderLive([order], <OrderDetails reference={ORDER} order={order} />);
+      expect(screen.queryByRole('button', { name: 'Cancel this part' })).toBeNull();
+    });
+
+    it('posts the cancel to the API and shows the part cancelled only after it answered', async () => {
+      answers[route] = { status: 200, body: { orderId: ORDER, cancelKind: 'customer' } };
+      const page = await open('preparing');
+      fireEvent.click(within(page).getByRole('button', { name: 'Cancel this part' }));
+      fireEvent.click(within(page).getByRole('button', { name: 'Yes, cancel this part' }));
+      await waitFor(() => expect(within(page).getByText(/You cancelled this part/u)).toBeTruthy());
+      expect(calls.filter((c) => c.path === route.slice(5))).toHaveLength(1);
+      expect(within(page).queryByRole('button', { name: 'Cancel this part' })).toBeNull();
+    });
+
+    it.each([
+      [409, 'ordering.cancel-too-late', /just marked this part ready/u],
+      [409, 'ordering.seller-order-cancelled', /already cancelled/u],
+      [409, 'ordering.refund-disabled', /cannot cancel it right now/u],
+      [404, 'ordering.order-not-found', /could not find this order/u],
+    ])('says why on a %s %s and leaves the part as it was', async (status, code, sentence) => {
+      answers[route] = { status, body: { code } };
+      const page = await open('awaiting-acceptance');
+      fireEvent.click(within(page).getByRole('button', { name: 'Cancel this part' }));
+      fireEvent.click(within(page).getByRole('button', { name: 'Yes, cancel this part' }));
+      await waitFor(() => expect(within(page).getByText(sentence)).toBeTruthy());
+      expect(within(page).getByText('Waiting for the seller to accept')).toBeTruthy();
+    });
+
+    it('says it could not cancel when the request fails', async () => {
+      answers[route] = { status: 503, body: {} };
+      const page = await open('preparing');
+      fireEvent.click(within(page).getByRole('button', { name: 'Cancel this part' }));
+      fireEvent.click(within(page).getByRole('button', { name: 'Yes, cancel this part' }));
+      await waitFor(() => expect(within(page).getByText(/could not cancel it/u)).toBeTruthy());
+    });
+  });
+
   describe('pickup code (BUG-050)', () => {
     const pickupBody = (code: object) =>
       body({
@@ -264,25 +393,25 @@ describe('order page', () => {
       expect(shownCode(page)).toBe('0 4 2 7');
     });
 
-    it('shows pickup progress as Placed, Ready, Collected, with no delivery step', async () => {
+    it('shows pickup progress as Placed, Accepted, Ready, Collected, with no delivery step', async () => {
       const order = accountOrderOf(pickupBody({}), LABELS, '') as AccountOrder;
       renderLive([], <OrderDetails reference={ORDER} order={order} />);
       const page = await screen.findByRole('main');
       const steps = within(within(page).getByRole('list', { name: 'Delivery progress' }))
         .getAllByRole('listitem')
         .map((li) => li.textContent);
-      expect(steps).toEqual(['Placed', 'Ready', 'Collected']);
+      expect(steps).toEqual(['Placed', 'Accepted', 'Ready', 'Collected']);
       expect(within(page).queryByText('Out for delivery')).toBeNull();
     });
 
-    it('keeps the four delivery steps for a courier part', async () => {
+    it('shows the five delivery steps for a courier part', async () => {
       const order = accountOrderOf(body(), LABELS, '') as AccountOrder;
       renderLive([], <OrderDetails reference={ORDER} order={order} />);
       const page = await screen.findByRole('main');
       const steps = within(within(page).getByRole('list', { name: 'Delivery progress' }))
         .getAllByRole('listitem')
         .map((li) => li.textContent);
-      expect(steps).toEqual(['Placed', 'Ready', 'Out for delivery', 'Delivered']);
+      expect(steps).toEqual(['Placed', 'Accepted', 'Ready', 'Out for delivery', 'Delivered']);
     });
 
     it('shows a locked code with the lock, and Get a new code shows the code the API answered', async () => {

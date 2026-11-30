@@ -8,7 +8,15 @@ import { Icon } from '../icons/icon.tsx';
 import { TAX_INVOICE_SHOWN } from '../storefront/features.ts';
 import type { AccountOrder, OrderPart, PickupCode, UpcomingCashback } from '../storefront/types.ts';
 import { AccountFrame, LineThumb, OrderBadge, PartBadge, useDay } from './account-area.tsx';
-import { cancellable, orderTotals, useAccount, type RenewOutcome } from './account-state.tsx';
+import {
+  cancellable,
+  orderTotals,
+  partCancellable,
+  useAccount,
+  withPartCancelled,
+  type CancelPartOutcome,
+  type RenewOutcome,
+} from './account-state.tsx';
 import { BuyAgain } from './orders.tsx';
 
 /** The tracking link as it may be shown: an absolute https URL, else null (never rendered). */
@@ -27,19 +35,30 @@ export function safeTrackingHref(value: string | undefined): string | null {
 /** The tracking link is useful while the part is confirmed or on its way, not once it is over. */
 const TRACKABLE: ReadonlySet<OrderPart['status']> = new Set([
   'paid',
+  'preparing',
   'confirmed',
   'out-for-delivery',
 ]);
 
-const STEPS = ['placed', 'confirmed', 'out-for-delivery', 'delivered'] as const;
-/** Handover in person has no courier leg: placed, ready, collected. */
-const PICKUP_STEPS = ['placed', 'confirmed', 'collected'] as const;
-const STEP_OF: Record<Exclude<OrderPart['status'], 'cancelled'>, number> = {
+/** The parts that are over without being delivered: no progress line, a plain sentence instead. */
+type EndedStatus = 'cancelled' | 'rejected' | 'expired';
+const ENDED: ReadonlySet<OrderPart['status']> = new Set<OrderPart['status']>([
+  'cancelled',
+  'rejected',
+  'expired',
+]);
+
+const STEPS = ['placed', 'accepted', 'confirmed', 'out-for-delivery', 'delivered'] as const;
+/** Handover in person has no courier leg: placed, accepted, ready, collected. */
+const PICKUP_STEPS = ['placed', 'accepted', 'confirmed', 'collected'] as const;
+const STEP_OF: Record<Exclude<OrderPart['status'], EndedStatus>, number> = {
   waiting: 0,
   paid: 0,
-  confirmed: 1,
-  'out-for-delivery': 2,
-  delivered: 3,
+  'awaiting-acceptance': 0,
+  preparing: 1,
+  confirmed: 2,
+  'out-for-delivery': 3,
+  delivered: 4,
 };
 
 /**
@@ -64,8 +83,11 @@ export function OrderDetails({
   const tc = useTranslations('checkout');
   const locale = useLocale();
   const day = useDay();
-  const { orders, cancelOrder, renewPickupCode } = useAccount();
+  const { orders, cancelOrder, cancelPart, renewPickupCode } = useAccount();
   const [asking, setAsking] = useState(false);
+  // The parts this buyer cancelled on this page: the page's order was read on the server, so it
+  // shows them as cancelled at once, before any reload.
+  const [cancelledHere, setCancelledHere] = useState<readonly string[]>([]);
   const cancelButton = useRef<HTMLButtonElement>(null);
   const wasAsking = useRef(false);
   // "Keep order" gives focus back to Cancel order.
@@ -75,8 +97,9 @@ export function OrderDetails({
       (cancelButton.current ?? document.getElementById('order-title'))?.focus();
     wasAsking.current = asking;
   }, [asking]);
-  const order = given ?? orders.find((o) => (o.id ?? o.reference) === reference);
-  if (!order) return null;
+  const found = given ?? orders.find((o) => (o.id ?? o.reference) === reference);
+  if (!found) return null;
+  const order = cancelledHere.reduce((current, id) => withPartCancelled(current, id), found);
   const totals = orderTotals(order);
   const money = (m: Parameters<typeof formatMoney>[0]) => formatMoney(m, locale);
   const canCancel = cancellable(order);
@@ -121,15 +144,44 @@ export function OrderDetails({
           </div>
           <small className="ac-sub">
             {t('order.part', { reference: part.reference })} ·{' '}
-            {part.status === 'cancelled'
+            {ENDED.has(part.status)
               ? t('order.cancelled-part')
               : part.deliveredOn
                 ? t('order.delivered-on', { date: day(part.deliveredOn, false) })
                 : tc('method-label', { method: part.deliveryMethod })}
           </small>
-          {part.status === 'cancelled' ? null : (
-            <Progress status={part.status} pickup={part.deliveryMethod === 'pickup'} />
+          {ENDED.has(part.status) ? (
+            <p className="ac-note" role="status">
+              <Icon name="info" />
+              <span>{t(`order.ended.${endedKey(part)}`, { seller: part.sellerName })}</span>
+            </p>
+          ) : (
+            <Progress
+              status={part.status as Exclude<OrderPart['status'], EndedStatus>}
+              pickup={part.deliveryMethod === 'pickup'}
+            />
           )}
+          {part.status === 'awaiting-acceptance' ? (
+            <p className="ac-note">
+              <Icon name="info" />
+              <span>{t('order.awaiting-note', { seller: part.sellerName })}</span>
+            </p>
+          ) : null}
+          {partCancellable(part) ? (
+            <CancelPart
+              order={order}
+              part={part}
+              onCancel={async () => {
+                const outcome = await cancelPart(order, part);
+                if (outcome.ok && part.sellerOrderId !== undefined) {
+                  setCancelledHere((now) => [...now, part.sellerOrderId as string]);
+                  // The dialog is gone: focus goes to the order's heading, so the place is kept.
+                  document.getElementById('order-title')?.focus();
+                }
+                return outcome;
+              }}
+            />
+          ) : null}
           {!TRACKABLE.has(part.status) || safeTrackingHref(part.trackingUrl) === null ? null : (
             <p className="ac-track">
               <a
@@ -298,7 +350,7 @@ export function OrderDetails({
           </div>
         </div>
       ) : null}
-      {order.status === 'in-progress' && !canCancel ? (
+      {order.status === 'in-progress' && !canCancel && !order.parts.some(partCancellable) ? (
         <p className="ac-note">
           <Icon name="info" />
           <span>{t('order.cancel-late')}</span>
@@ -308,19 +360,111 @@ export function OrderDetails({
   );
 }
 
+/**
+ * "Cancel this part": free until the seller marks it ready, with a full refund. Asks first (a
+ * confirmation that takes the focus), says why when the answer is no, and never claims the part is
+ * cancelled before the API said so.
+ */
+function CancelPart({
+  order,
+  part,
+  onCancel,
+}: {
+  readonly order: AccountOrder;
+  readonly part: OrderPart;
+  readonly onCancel: () => Promise<CancelPartOutcome>;
+}) {
+  const t = useTranslations('account.order');
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<Exclude<CancelPartOutcome, { ok: true }>['reason'] | null>(
+    null,
+  );
+  const button = useRef<HTMLButtonElement>(null);
+  if (asking) {
+    return (
+      <div
+        className="ac-confirm"
+        role="alertdialog"
+        aria-labelledby={`cancel-part-title-${part.reference}`}
+        aria-describedby={`cancel-part-body-${part.reference}`}
+      >
+        <b id={`cancel-part-title-${part.reference}`}>
+          {t('cancel-part-title', { reference: part.reference })}
+        </b>
+        <span id={`cancel-part-body-${part.reference}`}>
+          {t('cancel-part-body', { seller: part.sellerName, count: order.parts.length })}
+        </span>
+        <div className="ac-acts">
+          <button
+            className="btn ghost ac-danger"
+            type="button"
+            aria-disabled={busy}
+            aria-busy={busy}
+            onClick={() => {
+              if (busy) return;
+              setBusy(true);
+              setProblem(null);
+              void onCancel()
+                .then((outcome) => {
+                  if (!outcome.ok) setProblem(outcome.reason);
+                })
+                .catch(() => setProblem('failed'))
+                .finally(() => {
+                  setBusy(false);
+                  setAsking(false);
+                });
+            }}
+          >
+            {t('cancel-part-yes')}
+          </button>
+          <button className="btn" type="button" autoFocus onClick={() => setAsking(false)}>
+            {t('cancel-part-no')}
+          </button>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className="ac-acts">
+      <button
+        ref={button}
+        className="btn ghost ac-danger"
+        type="button"
+        onClick={() => {
+          setProblem(null);
+          setAsking(true);
+        }}
+      >
+        {t('cancel-part')}
+      </button>
+      <small className="ac-sub" role="status" aria-live="polite">
+        {problem === null ? t('cancel-part-note') : t(`cancel-part-problem.${problem}`)}
+      </small>
+    </div>
+  );
+}
+
+/** The sentence for a part that is over: who ended it (the buyer, an admin, the seller or the clock). */
+function endedKey(part: OrderPart): string {
+  if (part.status === 'rejected') return 'rejected';
+  if (part.status === 'expired') return part.cancelKind === 'not-ready' ? 'not-ready' : 'expired';
+  return part.cancelKind === 'customer' ? 'customer' : 'cancelled';
+}
+
 /** The delivery steps of a seller's part (three for pickup), done up to the current one. */
 function Progress({
   status,
   pickup,
 }: {
-  readonly status: Exclude<OrderPart['status'], 'cancelled'>;
+  readonly status: Exclude<OrderPart['status'], EndedStatus>;
   readonly pickup: boolean;
 }) {
   const t = useTranslations('account.order');
   const steps: readonly string[] = pickup ? PICKUP_STEPS : STEPS;
   // A pickup part never goes out for delivery: should the API say so, it is still just ready.
   const at = pickup
-    ? Math.min(status === 'delivered' ? 2 : status === 'out-for-delivery' ? 1 : STEP_OF[status], 2)
+    ? Math.min(status === 'delivered' ? 3 : status === 'out-for-delivery' ? 2 : STEP_OF[status], 3)
     : STEP_OF[status];
   return (
     <ol className="ac-tl" aria-label={t('progress')}>

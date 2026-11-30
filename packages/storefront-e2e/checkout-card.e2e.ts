@@ -56,12 +56,13 @@ test('a buyer pays by card (4242) with pickup and the order is paid', async ({ p
   await expect(status).toContainText(`${aud(shown)} paid`);
   expect(await cartLines(buyer.session)).toHaveLength(0);
 
-  // The buyer's orders list shows the order, paid and waiting for the store.
+  // The buyer's orders list shows the order, paid and waiting for the seller to accept it
+  // (the Market's acceptance mode defaults to Manual).
   await page.goto('/account/orders');
   const row = page.locator('main article', {
     has: page.locator(`a[href="/account/orders/${placed.orderId}"]`),
   });
   await expect(row).toContainText('Paddington Bakehouse');
-  await expect(row).toContainText('Paid, waiting for the seller');
+  await expect(row).toContainText('Waiting for the seller to accept');
   await expect(row).toContainText(aud(shown));
 });
