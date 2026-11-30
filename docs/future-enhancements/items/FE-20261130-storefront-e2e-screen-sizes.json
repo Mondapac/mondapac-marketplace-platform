@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261130-storefront-e2e-screen-sizes",
+  "area": "infra",
+  "title": "آزمون صفحه‌ها در عرض ۱۲۸۰ و ۳۷۵",
+  "desc": "صفحه‌های اصلی بدون اسکرول افقی و بدون خطای کنسول در دو عرض (بیشتر بازآزمون‌های دیداری؛ نامزد ۹).",
+  "src": "packages/storefront-e2e/README.md؛ handoffs/ops-test/ci-automation-candidates.md",
+  "date": "2026-11-30",
+  "trig": "پس از ادغام چهار PR آزمون E2E (#1537، #1543، #1545، #1546)",
+  "prio": "متوسط",
+  "status": "موکول"
+}

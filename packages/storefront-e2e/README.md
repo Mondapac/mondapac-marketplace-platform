@@ -11,6 +11,7 @@ decision of 30 Nov 2026. CI runs them in `.github/workflows/storefront-e2e.yml`.
 | `checkout-card.e2e.ts` | Checkout with Pickup, test card 4242 in the Payment Element, the confirmation page, Stripe's events delivered, the order paid in the account; Stripe holds exactly the total shown on Pay | G-35, BUG-040, 041, 044 |
 | `checkout-card-refused.e2e.ts` | Declined card 0002 (message, nothing charged, cart kept); 3D Secure card 3155 completed (paid, amount held = shown) and failed (declined, nothing paid) on Stripe's test page | G-36, W-12 |
 | `checkout-total.e2e.ts` | A seller's 10% sale shows as Discounts in the checkout summary and Pay charges that total; a price the seller raises while checkout is open is refused once ("Your total changed.", 409 `ordering.price-changed`), then Pay works at the new total. Each test puts its product back | BUG-054 |
+| `pickup-code.e2e.ts` | Two Pickup orders of one buyer within a minute: the orders list shows each under its own reference; five wrong codes lock the first (423), "Get a new code" on its order page shows the new code and leaves the second order's code and tries as they were; the seller hands both over | R44, CI candidate 4 |
 
 ## How it works
 
@@ -44,3 +45,20 @@ STRIPE_SECRET_KEY=sk_test_... pnpm --filter @mondapac/storefront-e2e e2e
 
 The database must be a fresh one (the loader's marker and state); logs and failure screenshots are
 in `.local/e2e/`. Behind an HTTPS proxy, add `NODE_USE_ENV_PROXY=1`.
+
+## Real Stripe, not a fake gateway
+
+The ops candidate list asked for a fake Stripe gateway. These tests use Stripe's real test mode
+instead, on purpose: the Payment Element, 3D Secure and the PaymentIntent amounts are Stripe's own,
+which a fake cannot show. The cost is a network dependency on Stripe in CI (one worker, no
+retries, a handful of PaymentIntents per run).
+
+## Not covered yet
+
+The other candidates of the ops test list are recorded in the future-enhancements register
+(`docs/future-enhancements/items/FE-20261130-*.json`): storefront parser contract tests (BUG-055),
+product cards on seller, brand and search pages (R45), Admin Inbox counters (BUG-053), buy again
+(BUG-042), a database test of the payment sweep (BUG-056) and the main pages at 1280 and 375
+pixels. Stays manual: Stripe's own hosted pages (S-09) and one real Payment Element check per
+release. The tests need js.stripe.com, so they run in CI and on a developer machine, not in a
+sandbox that blocks it.

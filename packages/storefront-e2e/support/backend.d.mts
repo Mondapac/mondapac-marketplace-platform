@@ -75,3 +75,15 @@ export function paidOrderByApi(
   lines: readonly OrderLine[],
   paymentMethod?: string,
 ): Promise<BuyerOrder>;
+export function markReady(sellerKey: string, orderId: string): Promise<string>;
+export function confirmPickup(
+  sellerKey: string,
+  sellerOrderId: string,
+  code: string,
+): Promise<{ status: number; code: string | null }>;
+export interface PickupCode {
+  readonly code: string;
+  readonly attemptsLeft: number;
+  readonly locked: boolean;
+}
+export function pickupCodeOf(session: ApiSession, orderId: string): Promise<PickupCode>;

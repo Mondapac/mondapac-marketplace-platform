@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261130-storefront-e2e-api-contract",
+  "area": "infra",
+  "title": "آزمون قرارداد پارسرهای سایت فروشگاه",
+  "desc": "پارسرهای سایت (سفارش‌ها، صفحه سفارش، سبد، خلاصه پرداخت) با بدنه‌هایی که توابع DTO خود API می‌سازند آزموده شوند (BUG-055؛ نامزد ۳).",
+  "src": "packages/storefront-e2e/README.md؛ handoffs/ops-test/ci-automation-candidates.md",
+  "date": "2026-11-30",
+  "trig": "پس از ادغام چهار PR آزمون E2E (#1537، #1543، #1545، #1546)",
+  "prio": "بالا",
+  "status": "موکول"
+}

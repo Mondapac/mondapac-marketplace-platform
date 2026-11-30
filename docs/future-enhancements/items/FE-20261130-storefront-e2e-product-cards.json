@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261130-storefront-e2e-product-cards",
+  "area": "infra",
+  "title": "آزمون E2E کارت محصول در صفحه فروشنده، برند و جستجو",
+  "desc": "قیمت، متن GST و افزودن؛ خط سبد فروشنده همان کارت را نگه دارد (R45؛ نامزد ۵).",
+  "src": "packages/storefront-e2e/README.md؛ handoffs/ops-test/ci-automation-candidates.md",
+  "date": "2026-11-30",
+  "trig": "پس از ادغام چهار PR آزمون E2E (#1537، #1543، #1545، #1546)",
+  "prio": "متوسط",
+  "status": "موکول"
+}

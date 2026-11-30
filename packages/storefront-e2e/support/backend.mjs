@@ -300,3 +300,37 @@ export async function paidOrderByApi(buyer, lines, paymentMethod = 'pm_card_visa
   }
   return replayPayment(buyer.session, paid.body.orderId);
 }
+
+/**
+ * A store's part of an order, accepted and marked ready by the seller as in the panel; answers
+ * its id. Accept is idempotent and answers the current state, so it also holds where the
+ * Market's acceptance step is off (every paid order is accepted at payment).
+ */
+export async function markReady(sellerKey, orderId) {
+  const seller = await sellerSession(sellerKey);
+  const page = await seller.ok('GET', `/ordering/seller/orders?q=${orderId}`);
+  const part = (page.sellerOrders ?? []).find((entry) => entry.orderId === orderId);
+  if (!part) throw new Error(`${sellerKey} does not see order ${orderId}`);
+  await seller.ok('POST', `/ordering/seller/orders/${part.sellerOrderId}/accept`, {});
+  await seller.ok('POST', `/ordering/seller/orders/${part.sellerOrderId}/ready`, {});
+  return part.sellerOrderId;
+}
+
+/** The seller types a pickup code at the handover; answers the API's status and code. */
+export async function confirmPickup(sellerKey, sellerOrderId, code) {
+  const seller = await sellerSession(sellerKey);
+  const answer = await seller.request(
+    'POST',
+    `/ordering/seller/orders/${sellerOrderId}/confirm-pickup`,
+    { code },
+  );
+  return { status: answer.status, code: answer.body?.code ?? null };
+}
+
+/** The buyer's pickup code of the order's one pickup part (GET orders/:id, own order only). */
+export async function pickupCodeOf(buyerSession, orderId) {
+  const order = await buyerSession.ok('GET', `/orders/${orderId}`);
+  const [pickup] = order.pickupCodes ?? [];
+  if (!pickup) throw new Error(`Order ${orderId} has no pickup code`);
+  return { code: pickup.code, attemptsLeft: pickup.attemptsLeft, locked: pickup.locked };
+}
