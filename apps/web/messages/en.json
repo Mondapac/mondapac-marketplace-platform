@@ -310,7 +310,7 @@
       "back": "Back to orders",
       "title": "Order {reference}",
       "placed": "Placed {date}",
-      "parts-note": "This order comes from {count} sellers. Each seller handles its own part, so it can arrive in separate deliveries or be ready for pickup at different times.",
+      "parts-note": "This order comes from {count} sellers. {kind, select, pickup {You collect each part from its seller, so they may be ready at different times.} mixed {Each seller handles its own part, so some arrive as separate deliveries and some are for pickup.} other {It arrives in {count} separate deliveries.}}",
       "part": "Order {reference}",
       "delivered-on": "Delivered {date}",
       "cancelled-part": "Cancelled",

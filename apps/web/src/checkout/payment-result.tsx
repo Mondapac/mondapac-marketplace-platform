@@ -253,10 +253,12 @@ function PlacedConfirmation({
           <h2>{confirmed ? t('paid-summary') : t('order-summary')}</h2>
           <SummaryTotals view={order.view} discountCode={order.discountCode} />
         </div>
-        <div className="dord">
-          <h2>{t('delivering-to')}</h2>
-          <span>{order.address}</span>
-        </div>
+        {order.view.groups.every((g) => g.delivery?.method === 'pickup') ? null : (
+          <div className="dord">
+            <h2>{t('delivering-to')}</h2>
+            <span>{order.address}</span>
+          </div>
+        )}
         <div className="dact">
           {state === 'slow' ? (
             <button className="btn" type="button" onClick={checkAgain}>

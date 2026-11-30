@@ -100,7 +100,16 @@ export function OrderDetails({
         {order.parts.length > 1 ? (
           <p className="ac-note">
             <Icon name="info" />
-            <span>{t('order.parts-note', { count: order.parts.length })}</span>
+            <span>
+              {t('order.parts-note', {
+                count: order.parts.length,
+                kind: order.parts.every((x) => x.deliveryMethod === 'pickup')
+                  ? 'pickup'
+                  : order.parts.some((x) => x.deliveryMethod === 'pickup')
+                    ? 'mixed'
+                    : 'delivery',
+              })}
+            </span>
           </p>
         ) : null}
       </section>
