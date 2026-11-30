@@ -35,6 +35,8 @@ import {
   FakeTaxCategories,
   NO_AUDIT,
   NO_REFUNDS,
+  FakeReferences,
+  testReference,
 } from '../support/ordering-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS, TEST_MARKETS } from '../support/test-config';
 import { createPersistence, marketOf, modelMap, type Persistence } from './persistence-support';
@@ -139,6 +141,7 @@ describe.each(TEST_MARKETS)('buyer-first flags in market %s (database)', (code) 
       deliveryMethods: new AllowAllDeliveryMethods(),
       pickupCodes: new PrismaPickupCodeRepository(db.service),
       pickupVault: new FakePickupVault(),
+      references: new FakeReferences(),
       attempts: new FakeAttemptLimits(),
     };
   });
@@ -165,6 +168,7 @@ describe.each(TEST_MARKETS)('buyer-first flags in market %s (database)', (code) 
     const sellerOrderIds = sellerIds.map(() => ids.next<'SellerOrder'>());
     return {
       id: orderId,
+      reference: testReference(),
       marketId: target.marketId,
       accountId,
       status: paidAt === null ? 'pending-payment' : 'confirmed',
@@ -185,6 +189,7 @@ describe.each(TEST_MARKETS)('buyer-first flags in market %s (database)', (code) 
       sellerOrders: sellerOrderIds.map((id, index) => ({
         id,
         sellerId: sellerIds[index]!,
+        position: index + 1,
         subtotal: 1250n,
         shipping: 0n,
         discount: 0n,

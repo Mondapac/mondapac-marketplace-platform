@@ -34,6 +34,8 @@ import {
   NO_AUDIT,
   NO_REFUNDS,
   TEST_DELIVERY_ADDRESS,
+  FakeReferences,
+  fakeReference,
 } from '../../../../test/support/ordering-fakes';
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
@@ -63,6 +65,7 @@ import { OwnOpenObligationsQuery } from './use-cases/own-open-obligations.use-ca
 import { ShipmentNoticeQuery } from './use-cases/shipment-notice.use-case';
 import { DeliveryQuotes } from './use-cases/delivery-quotes.use-case';
 import { StartCheckout } from './use-cases/start-checkout.use-case';
+import { formatOrderReference } from '../domain/order-reference';
 import { RecordCarrierProgress } from './use-cases/record-carrier-progress.use-case';
 import { RecordDeliveryAnchor } from './use-cases/record-delivery-anchor.use-case';
 import { RecordLedger } from './use-cases/record-ledger.use-case';
@@ -224,6 +227,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       deliveryMethods: new AllowAllDeliveryMethods(),
       pickupCodes: new MemoryPickupCodes(),
       pickupVault: new FakePickupVault(),
+      references: new FakeReferences(),
       attempts: new FakeAttemptLimits(),
     };
   });
@@ -249,6 +253,47 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
     });
 
   describe('start-checkout', () => {
+    describe('the order reference (owner decision 2026-11-29)', () => {
+      const references = () => deps.references as FakeReferences;
+      /** The first order, moved to another customer so the next checkout has no rival. */
+      const elsewhere = async () => {
+        const first = await placed();
+        orders.rows.clear();
+        const moved = {
+          ...first,
+          id: '01990000-0000-7000-8000-0000000000fe' as Id<'Order'>,
+          accountId: '01990000-0000-7000-8000-0000000000ff' as Id<'Account'>,
+        };
+        orders.rows.set(moved.id, moved);
+        return moved;
+      };
+
+      it('gives the order a reference and each seller order its place, in seller id order', async () => {
+        const order = await placed();
+        expect(order.reference).toBe(fakeReference(1));
+        expect(order.sellerOrders.map((s) => [s.sellerId, s.position])).toEqual([
+          [SELLER_A, 1],
+          [SELLER_B, 2],
+        ]);
+      });
+
+      it('draws again when the Market already has the reference', async () => {
+        const taken = await elsewhere();
+        references().repeatNext(taken.reference, 1);
+        const started = await start();
+        expect(started.ok).toBe(true);
+        if (!started.ok) return;
+        expect(orders.rows.get(started.value.orderId)!.reference).toBe(fakeReference(2));
+      });
+
+      it('gives up, places nothing and frees the stock when every draw is taken', async () => {
+        const taken = await elsewhere();
+        references().repeatNext(taken.reference, 3);
+        expect(await start()).toEqual(err({ code: 'ordering.check-unavailable' }));
+        expect([...orders.rows.keys()]).toEqual([taken.id]);
+      });
+    });
+
     it('splits the cart by seller, totals it, reserves the stock and opens the payment page', async () => {
       const started = await start();
 
@@ -1270,7 +1315,22 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       const byOrder = await find(result.value.orderId.toUpperCase());
       const bySellerOrder = await find(` ${sellerOrderId} `);
       const none = await find(id<'Order'>(0x999));
-      const bad = await find('654165CC');
+      const bad = await find('MP-7K3D');
+      // The order's reference as people type it, and one seller's part of it.
+      const reference = orders.rows.get(result.value.orderId)!.reference;
+      const byReference = await find(
+        `mp-${reference.slice(0, 4)} ${reference.slice(4)}`.toLowerCase(),
+      );
+      const byPart = await find(`MP-${reference.slice(0, 4)}-${reference.slice(4)}-2`);
+      const noPart = await find(`MP-${reference.slice(0, 4)}-${reference.slice(4)}-3`);
+      const otherCode = await find('MP-ZZZZ-ZZZZ');
+      for (const hit of [byReference, byPart]) {
+        expect(hit.ok && hit.value.orders.map((o) => [o.orderId, o.reference])).toEqual([
+          [result.value.orderId, `MP-${reference.slice(0, 4)}-${reference.slice(4)}`],
+        ]);
+      }
+      expect(noPart.ok && noPart.value.orders).toEqual([]);
+      expect(otherCode.ok && otherCode.value.orders).toEqual([]);
 
       expect(byOrder.ok && byOrder.value.orders.map((o) => o.orderId)).toEqual([
         result.value.orderId,
@@ -2645,6 +2705,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
         expect(await notice(system, { orderId: order.id, sellerOrderId: a })).toEqual(
           ok({
             orderId: order.id,
+            reference: formatOrderReference(order.reference),
             accountId: order.accountId,
             sellerOrderId: a,
             carrier: 'Mondapac Drive',
@@ -2655,6 +2716,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
         expect(await notice(system, { orderId: order.id, sellerOrderId: b })).toEqual(
           ok({
             orderId: order.id,
+            reference: formatOrderReference(order.reference),
             accountId: order.accountId,
             sellerOrderId: b,
             carrier: 'Mondapac Drive',
@@ -3990,7 +4052,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
 
     it('asks for redemptions older than the payment window plus an hour, 50 at a time', async () => {
       expect(await sweep()).toEqual(
-        ok({ confirmed: 0, released: 0, expired: 0, waiting: 0, failed: 0 }),
+        ok({ confirmed: 0, released: 0, expired: 0, waiting: 0, paid: 0, failed: 0 }),
       );
       expect(promotions.staleRequests).toEqual([
         { before: T0.subtract({ minutes: 30 }).subtract({ hours: 1 }), limit: 50 },
@@ -4009,7 +4071,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       promotions.stale.push(paid.id, cancelled.id, unknown);
 
       expect(await sweep()).toEqual(
-        ok({ confirmed: 1, released: 2, expired: 0, waiting: 0, failed: 0 }),
+        ok({ confirmed: 1, released: 2, expired: 0, waiting: 0, paid: 0, failed: 0 }),
       );
       // promotions lists them in order id order.
       expect(promotions.settlements).toHaveLength(3);
@@ -4028,13 +4090,13 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
 
       clock.advance(Temporal.Duration.from({ minutes: 30 + 59 }));
       expect(await sweep()).toEqual(
-        ok({ confirmed: 0, released: 0, expired: 0, waiting: 1, failed: 0 }),
+        ok({ confirmed: 0, released: 0, expired: 0, waiting: 1, paid: 0, failed: 0 }),
       );
       expect(orders.rows.get(order.id)?.status).toBe('pending-payment');
 
       clock.advance(Temporal.Duration.from({ minutes: 2 }));
       expect(await sweep()).toEqual(
-        ok({ confirmed: 0, released: 1, expired: 1, waiting: 0, failed: 0 }),
+        ok({ confirmed: 0, released: 1, expired: 1, waiting: 0, paid: 0, failed: 0 }),
       );
       expect(orders.rows.get(order.id)).toMatchObject({
         status: 'cancelled',
@@ -4055,7 +4117,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       clock.advance(Temporal.Duration.from({ minutes: 30 + 61 }));
 
       expect(await sweep()).toEqual(
-        ok({ confirmed: 0, released: 0, expired: 1, waiting: 0, failed: 0 }),
+        ok({ confirmed: 0, released: 0, expired: 1, waiting: 0, paid: 0, failed: 0 }),
       );
       expect(orders.rows.get(order.id)).toMatchObject({
         status: 'cancelled',
@@ -4076,7 +4138,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       clock.advance(Temporal.Duration.from({ hours: 5 }));
 
       expect(await sweep()).toEqual(
-        ok({ confirmed: 0, released: 0, expired: 0, waiting: 1, failed: 0 }),
+        ok({ confirmed: 0, released: 0, expired: 0, waiting: 1, paid: 0, failed: 0 }),
       );
       expect(orders.rows.get(order.id)).toMatchObject({
         status: 'pending-payment',
@@ -4101,7 +4163,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
         const order = await unfinished('pi_3ds_1');
 
         expect(await sweep()).toEqual(
-          ok({ confirmed: 0, released: 0, expired: 1, waiting: 0, failed: 0 }),
+          ok({ confirmed: 0, released: 0, expired: 1, waiting: 0, paid: 0, failed: 0 }),
         );
         expect(gateway.intentReads).toEqual(['pi_3ds_1']);
         // A key of its own: a repeat gets Stripe's first answer, and a refusal is never replayed
@@ -4120,7 +4182,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
         gateway.intentStates.set('pi_3ds_2', 'cancelled');
 
         expect(await sweep()).toEqual(
-          ok({ confirmed: 0, released: 0, expired: 1, waiting: 0, failed: 0 }),
+          ok({ confirmed: 0, released: 0, expired: 1, waiting: 0, paid: 0, failed: 0 }),
         );
         expect(gateway.voided).toEqual([]);
         expect(orders.rows.get(order.id)?.status).toBe('cancelled');
@@ -4131,7 +4193,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
         gateway.intentStates.set('pi_paid_1', 'money-moving');
 
         expect(await sweep()).toEqual(
-          ok({ confirmed: 0, released: 0, expired: 0, waiting: 1, failed: 0 }),
+          ok({ confirmed: 0, released: 0, expired: 0, waiting: 1, paid: 0, failed: 0 }),
         );
         expect(gateway.voided).toEqual([]);
         expect(orders.rows.get(order.id)).toMatchObject({
@@ -4151,14 +4213,14 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
         gateway.intentReadFails = { code: 'payment.provider-unavailable' };
 
         expect(await sweep()).toEqual(
-          ok({ confirmed: 0, released: 0, expired: 0, waiting: 0, failed: 1 }),
+          ok({ confirmed: 0, released: 0, expired: 0, waiting: 0, paid: 0, failed: 1 }),
         );
         expect(gateway.voided).toEqual([]);
         expect(orders.rows.get(order.id)?.status).toBe('pending-payment');
 
         gateway.intentReadFails = null;
         expect(await sweep()).toEqual(
-          ok({ confirmed: 0, released: 0, expired: 1, waiting: 0, failed: 0 }),
+          ok({ confirmed: 0, released: 0, expired: 1, waiting: 0, paid: 0, failed: 0 }),
         );
         expect(orders.rows.get(order.id)?.status).toBe('cancelled');
       });
@@ -4168,7 +4230,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
         gateway.voidFails = { code: 'payment.provider-unavailable' };
 
         expect(await sweep()).toEqual(
-          ok({ confirmed: 0, released: 0, expired: 0, waiting: 0, failed: 1 }),
+          ok({ confirmed: 0, released: 0, expired: 0, waiting: 0, paid: 0, failed: 1 }),
         );
         expect(orders.rows.get(order.id)?.status).toBe('pending-payment');
         expect(inventory.calls).not.toContain('release:cancelled');
@@ -4179,7 +4241,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
         gateway.voidFails = { code: 'payment.provider-rejected' };
 
         expect(await sweep()).toEqual(
-          ok({ confirmed: 0, released: 0, expired: 0, waiting: 1, failed: 0 }),
+          ok({ confirmed: 0, released: 0, expired: 0, waiting: 1, paid: 0, failed: 0 }),
         );
         expect(orders.rows.get(order.id)?.status).toBe('pending-payment');
 
@@ -4187,7 +4249,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
         gateway.voidFails = null;
         gateway.intentStates.set('pi_3ds_5', 'cancelled');
         expect(await sweep()).toEqual(
-          ok({ confirmed: 0, released: 0, expired: 1, waiting: 0, failed: 0 }),
+          ok({ confirmed: 0, released: 0, expired: 1, waiting: 0, paid: 0, failed: 0 }),
         );
         expect(gateway.intentReads).toEqual(['pi_3ds_5', 'pi_3ds_5']);
         expect(orders.rows.get(order.id)?.status).toBe('cancelled');
@@ -4216,7 +4278,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
         inventory.releaseCommitted = true;
 
         expect(await sweep()).toEqual(
-          ok({ confirmed: 0, released: 0, expired: 0, waiting: 0, failed: 1 }),
+          ok({ confirmed: 0, released: 0, expired: 0, waiting: 0, paid: 0, failed: 1 }),
         );
         expect(orders.rows.get(order.id)?.status).toBe('pending-payment');
 
@@ -4224,7 +4286,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
         inventory.releaseCommitted = false;
         gateway.intentStates.set('pi_3ds_8', 'cancelled');
         expect(await sweep()).toEqual(
-          ok({ confirmed: 0, released: 0, expired: 1, waiting: 0, failed: 0 }),
+          ok({ confirmed: 0, released: 0, expired: 1, waiting: 0, paid: 0, failed: 0 }),
         );
         expect(gateway.voided).toHaveLength(1);
         expect(orders.rows.get(order.id)?.status).toBe('cancelled');
@@ -4235,7 +4297,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
         clock.advance(Temporal.Duration.from({ minutes: 30 + 61 }));
 
         expect(await sweep()).toEqual(
-          ok({ confirmed: 0, released: 0, expired: 1, waiting: 0, failed: 0 }),
+          ok({ confirmed: 0, released: 0, expired: 1, waiting: 0, paid: 0, failed: 0 }),
         );
         expect(gateway.intentReads).toEqual([]);
         expect(orders.rows.get(plain.id)?.status).toBe('cancelled');
@@ -4251,7 +4313,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
         clock.advance(Temporal.Duration.from({ minutes: 30 + 61 }));
 
         expect(await sweep()).toEqual(
-          ok({ confirmed: 0, released: 0, expired: 0, waiting: 0, failed: 0 }),
+          ok({ confirmed: 0, released: 0, expired: 0, waiting: 0, paid: 0, failed: 0 }),
         );
         expect(gateway.intentReads).toEqual([]);
         expect(gateway.voided).toEqual([]);
@@ -4264,10 +4326,190 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
         const reads = gateway.intentReads.length;
 
         expect(await sweep()).toEqual(
-          ok({ confirmed: 0, released: 0, expired: 0, waiting: 0, failed: 0 }),
+          ok({ confirmed: 0, released: 0, expired: 0, waiting: 0, paid: 0, failed: 0 }),
         );
         expect(gateway.intentReads).toHaveLength(reads);
         expect(gateway.voided).toHaveLength(1);
+      });
+    });
+
+    describe('a hosted payment whose event is late (BUG-056)', () => {
+      // A Stripe Checkout order: the PaymentIntent id reaches the order only with
+      // `checkout.session.completed`. Here that event has not arrived over an hour after the
+      // payment window, so the sweep must ask Stripe before it expires the order.
+      const late = async () => {
+        const order = await placed();
+        clock.advance(Temporal.Duration.from({ minutes: 30 + 61 }));
+        return order;
+      };
+      const held = (amount: bigint) => ({
+        status: 'complete' as const,
+        intent: {
+          id: 'pi_late_1',
+          state: 'money-moving' as const,
+          heldAmount: amount,
+          currency: currency.toLowerCase(),
+        },
+      });
+
+      it('applies the payment of a paid session instead of cancelling the order', async () => {
+        const order = await late();
+        promotions.stale.push(order.id);
+        gateway.sessionStates.set('cs_test_1', held(order.total.amount));
+
+        expect(await sweep()).toEqual(
+          ok({ confirmed: 1, released: 0, expired: 0, waiting: 0, paid: 1, failed: 0 }),
+        );
+        expect(gateway.sessionReads).toEqual(['cs_test_1']);
+        expect(orders.rows.get(order.id)).toMatchObject({
+          status: 'confirmed',
+          paymentState: 'captured',
+          stripePaymentIntentId: 'pi_late_1',
+        });
+        expect(gateway.captured).toEqual([['pi_late_1', `capture-${order.id}`]]);
+        expect(gateway.voided).toEqual([]);
+        expect(inventory.calls).not.toContain('release:cancelled');
+        expect(written.map((e) => e.type)).toContain('ordering.order-paid.v1');
+        expect(written.map((e) => e.type)).not.toContain('ordering.order-cancelled.v1');
+        expect(promotions.settlements).toEqual([{ orderId: order.id, outcome: 'paid' }]);
+      });
+
+      it('changes nothing when the late event arrives after the sweep applied the payment', async () => {
+        const order = await late();
+        gateway.sessionStates.set('cs_test_1', held(order.total.amount));
+        await sweep();
+
+        const again = await confirm(order.id, order.total.amount, 'pi_late_1');
+        expect(again).toEqual(ok('already-confirmed'));
+        expect(gateway.captured).toHaveLength(1);
+        expect(gateway.voided).toEqual([]);
+      });
+
+      it('expires the order when Stripe reports the session expired', async () => {
+        const order = await late();
+
+        expect(await sweep()).toEqual(
+          ok({ confirmed: 0, released: 0, expired: 1, waiting: 0, paid: 0, failed: 0 }),
+        );
+        expect(gateway.sessionReads).toEqual(['cs_test_1']);
+        expect(orders.rows.get(order.id)).toMatchObject({
+          status: 'cancelled',
+          cancelReason: 'expired',
+        });
+      });
+
+      it('keeps the order pending when Stripe cannot be read, and tries again on the next run', async () => {
+        const order = await late();
+        gateway.sessionReadFails = { code: 'payment.provider-unavailable' };
+
+        expect(await sweep()).toEqual(
+          ok({ confirmed: 0, released: 0, expired: 0, waiting: 0, paid: 0, failed: 1 }),
+        );
+        expect(orders.rows.get(order.id)?.status).toBe('pending-payment');
+        expect(inventory.calls).not.toContain('release:cancelled');
+
+        gateway.sessionReadFails = null;
+        gateway.sessionStates.set('cs_test_1', held(order.total.amount));
+        expect(await sweep()).toEqual(
+          ok({ confirmed: 0, released: 0, expired: 0, waiting: 0, paid: 1, failed: 0 }),
+        );
+        expect(orders.rows.get(order.id)?.status).toBe('confirmed');
+      });
+
+      it('expires a session Stripe still shows open and leaves the order for the next run', async () => {
+        const order = await late();
+        gateway.sessionStates.set('cs_test_1', { status: 'open' });
+
+        expect(await sweep()).toEqual(
+          ok({ confirmed: 0, released: 0, expired: 0, waiting: 1, paid: 0, failed: 0 }),
+        );
+        expect(gateway.expired).toEqual(['cs_test_1']);
+        expect(orders.rows.get(order.id)?.status).toBe('pending-payment');
+
+        gateway.sessionStates.set('cs_test_1', { status: 'expired' });
+        expect(await sweep()).toEqual(
+          ok({ confirmed: 0, released: 0, expired: 1, waiting: 0, paid: 0, failed: 0 }),
+        );
+      });
+
+      it('leaves a complete session whose payment is still moving, never expiring it', async () => {
+        const order = await late();
+        gateway.sessionStates.set('cs_test_1', {
+          status: 'complete',
+          intent: {
+            id: 'pi_late_2',
+            state: 'money-moving',
+            heldAmount: null,
+            currency: currency.toLowerCase(),
+          },
+        });
+
+        expect(await sweep()).toEqual(
+          ok({ confirmed: 0, released: 0, expired: 0, waiting: 1, paid: 0, failed: 0 }),
+        );
+        expect(orders.rows.get(order.id)?.status).toBe('pending-payment');
+        expect(gateway.captured).toEqual([]);
+        expect(gateway.voided).toEqual([]);
+      });
+
+      it('leaves a complete session without a PaymentIntent pending', async () => {
+        const order = await late();
+        gateway.sessionStates.set('cs_test_1', { status: 'complete' });
+
+        expect(await sweep()).toEqual(
+          ok({ confirmed: 0, released: 0, expired: 0, waiting: 1, paid: 0, failed: 0 }),
+        );
+        expect(orders.rows.get(order.id)?.status).toBe('pending-payment');
+      });
+
+      it("expires the order when the session's PaymentIntent was cancelled", async () => {
+        const order = await late();
+        gateway.sessionStates.set('cs_test_1', {
+          status: 'complete',
+          intent: {
+            id: 'pi_late_3',
+            state: 'cancelled',
+            heldAmount: null,
+            currency: currency.toLowerCase(),
+          },
+        });
+
+        expect(await sweep()).toEqual(
+          ok({ confirmed: 0, released: 0, expired: 1, waiting: 0, paid: 0, failed: 0 }),
+        );
+        expect(orders.rows.get(order.id)?.status).toBe('cancelled');
+        expect(gateway.captured).toEqual([]);
+      });
+
+      it('voids a held amount that differs from the order total, and cancels the order', async () => {
+        const order = await late();
+        gateway.sessionStates.set('cs_test_1', held(order.total.amount - 1n));
+
+        expect(await sweep()).toEqual(
+          ok({ confirmed: 0, released: 0, expired: 1, waiting: 0, paid: 0, failed: 0 }),
+        );
+        expect(gateway.captured).toEqual([]);
+        expect(gateway.voided).toEqual([['pi_late_1', 'void-pi_late_1']]);
+        expect(orders.rows.get(order.id)?.status).toBe('cancelled');
+      });
+
+      it('never acts on a session of another order or of live mode', async () => {
+        const order = await late();
+        gateway.sessionStates.set('cs_test_1', {
+          ...held(order.total.amount),
+          orderId: '01JOTHER0RDER000000000000',
+        });
+
+        expect(await sweep()).toEqual(
+          ok({ confirmed: 0, released: 0, expired: 0, waiting: 0, paid: 0, failed: 1 }),
+        );
+        gateway.sessionStates.set('cs_test_1', { ...held(order.total.amount), livemode: true });
+        expect(await sweep()).toEqual(
+          ok({ confirmed: 0, released: 0, expired: 0, waiting: 0, paid: 0, failed: 1 }),
+        );
+        expect(orders.rows.get(order.id)?.status).toBe('pending-payment');
+        expect(gateway.captured).toEqual([]);
+        expect(gateway.voided).toEqual([]);
       });
     });
 
@@ -4282,7 +4524,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       promotions.stale.push(waiting.id, ...unknown);
 
       expect(await sweep()).toEqual(
-        ok({ confirmed: 0, released: 54, expired: 0, waiting: 1, failed: 0 }),
+        ok({ confirmed: 0, released: 54, expired: 0, waiting: 1, paid: 0, failed: 0 }),
       );
       expect(promotions.staleRequests.map((r) => r.after ?? null)).toEqual([
         null,

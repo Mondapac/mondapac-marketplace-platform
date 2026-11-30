@@ -9,6 +9,7 @@ import type {
 } from '../../domain/order';
 import type { OrderStatusCounts, SellerOrderCounts } from '../../domain/order-views';
 import type { ReadyRecord } from '../../domain/seller-health-counts';
+import type { OrderReferenceCode, OrderReferenceMatch } from '../../domain/order-reference';
 
 /** Newest first; the cursor is the last row of the previous page. */
 export interface OrderPage {
@@ -19,8 +20,11 @@ export interface OrderPage {
 /** The admin list's filters; null keeps every order. */
 export interface OrderFilter {
   readonly status: OrderStatus | null;
-  /** An order id or a seller order id, matched exactly. */
-  readonly reference: string | null;
+  /**
+   * An order id or a seller order id, matched exactly, or an order reference (with a seller part,
+   * the order holding that part).
+   */
+  readonly reference: OrderReferenceMatch | null;
   readonly paymentState: PaymentState | null;
   /** Keeps orders that have a seller order of this seller (and this fulfilment, when set). */
   readonly sellerId: Id<'Seller'> | null;
@@ -50,8 +54,8 @@ export interface OrderSort {
 /** The seller list's filter; null keeps every paid seller order. */
 export interface SellerOrderFilter {
   readonly fulfilment: Fulfilment | null;
-  /** A seller order id or its order id, matched exactly (the reference in the order emails). */
-  readonly reference?: string | null;
+  /** A seller order id or its order id, matched exactly, or an order reference (seller part optional). */
+  readonly reference?: OrderReferenceMatch | null;
   /** Only the seller orders of this customer (the seller's customer page); absent or null: every customer. */
   readonly accountId?: Id<'Account'> | null;
   /** Paid at or after `from` and before `to`; null keeps every payment time. */
@@ -75,6 +79,8 @@ export interface SellerOrderPage {
 export interface SellerOrderRecord {
   readonly sellerOrder: SellerOrder;
   readonly orderId: Id<'Order'>;
+  /** The order's reference: with the seller order's position it makes the seller order's. */
+  readonly orderReference: OrderReferenceCode;
   /** The customer's account, whose key seals {@link shipToSealed}. */
   readonly accountId: Id<'Account'>;
   /** The order's sealed delivery address; null on orders placed before it was recorded. */
@@ -157,8 +163,12 @@ export interface OrderRepository {
     limit: number,
   ): Promise<readonly Id<'Account'>[]>;
 
-  /** Inserts the order with its seller orders and lines. */
-  insert(market: MarketContext, order: OrderState): Promise<void>;
+  /**
+   * Inserts the order with its seller orders and lines. Answers `reference-taken`, having written
+   * nothing, when another order of the Market already has the order's reference: the caller draws
+   * a new one and tries again in the same unit.
+   */
+  insert(market: MarketContext, order: OrderState): Promise<'inserted' | 'reference-taken'>;
 
   findById(market: MarketContext, orderId: Id<'Order'>): Promise<OrderState | null>;
 
@@ -223,8 +233,7 @@ export interface OrderRepository {
 
   /**
    * The Market's orders, newest first. `status` keeps one status; `reference` keeps the order
-   * whose id, or one of whose seller orders' ids, is exactly that id (the reference in the
-   * order emails).
+   * whose id, or one of whose seller orders' ids, is exactly that id, or whose reference it is.
    */
   listAll(
     market: MarketContext,

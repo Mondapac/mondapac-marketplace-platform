@@ -101,12 +101,15 @@ const MEMBER_1 = id<'Account'>(0xa1);
 const MEMBER_2 = id<'Account'>(0xa2);
 const MEMBER_B = id<'Account'>(0xb1);
 const ORDER = '01990000-0000-7000-8000-0000000000d1';
+const REFERENCE = 'MP-7K3D-9QXA';
 const NOTICE: OrderNotice = {
   orderId: ORDER,
+  reference: REFERENCE,
   accountId: id<'Account'>(0xc1),
   sellerOrders: [
     {
       sellerOrderId: id<'SellerOrder'>(0x21),
+      reference: `${REFERENCE}-1`,
       sellerId: SELLER_A,
       deliveryMethod: 'pickup' as const,
       lines: [
@@ -116,6 +119,7 @@ const NOTICE: OrderNotice = {
     },
     {
       sellerOrderId: id<'SellerOrder'>(0x22),
+      reference: `${REFERENCE}-2`,
       sellerId: SELLER_B,
       deliveryMethod: 'pickup' as const,
       lines: [{ offerId: id<'Offer'>(0x33), quantity: 4 }],

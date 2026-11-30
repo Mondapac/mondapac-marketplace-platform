@@ -349,14 +349,14 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
     if (block === null && quoteAddress !== null) {
       let token: string | null = null;
       if (method === 'card' && source.card.kind === 'stripe') {
-        if (cardName.trim() === '') {
+        if (!stripeCard.wallet && cardName.trim() === '') {
           setNameError(true);
           const nameField = document.querySelector<HTMLElement>('#checkout-payment .cfm input');
           if (nameField) revealField(nameField);
           return;
         }
         setBusy(true);
-        const made = await stripeCard.tokenize(cardName.trim());
+        const made = await stripeCard.tokenize(stripeCard.wallet ? null : cardName.trim());
         if (made.kind !== 'token') {
           setBusy(false);
           if (made.kind === 'invalid') stripeCard.focus();
@@ -497,6 +497,7 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
               setup: source.card,
               target: stripeCard.target,
               state: stripeCard.state,
+              wallet: stripeCard.wallet,
               onRetry: stripeCard.retry,
               name: cardName,
               onName: setCardName,

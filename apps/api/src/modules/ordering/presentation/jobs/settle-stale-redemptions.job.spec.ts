@@ -26,7 +26,7 @@ describe.each(['AU', 'ZZ'] as const)(
       } as unknown as SettleStaleRedemptions;
       return { definition: settleStaleRedemptionsJob(useCase), calls };
     };
-    const counts = { confirmed: 0, released: 0, expired: 0, waiting: 0, failed: 0 };
+    const counts = { confirmed: 0, released: 0, expired: 0, waiting: 0, paid: 0, failed: 0 };
     let log: jest.SpyInstance;
     let warn: jest.SpyInstance;
     beforeEach(() => {

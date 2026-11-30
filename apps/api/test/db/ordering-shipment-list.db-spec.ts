@@ -17,7 +17,7 @@ import { createUseCaseGate } from '../../src/platform/authz/use-case-gate';
 import { UuidV7IdGenerator } from '../../src/platform/ids/uuid-v7-id-generator';
 import { loadMarketConfigs } from '../../src/platform/market-config/market-config';
 import { MarketRegistry } from '../../src/platform/market-config/market-registry';
-import { FakeCarrierProgress, FakeLabels } from '../support/ordering-fakes';
+import { FakeCarrierProgress, FakeLabels, testReference } from '../support/ordering-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS, TEST_MARKETS } from '../support/test-config';
 import { createPersistence, marketOf, type Persistence } from './persistence-support';
 
@@ -117,6 +117,7 @@ describe.each(TEST_MARKETS)('admin shipment list in market %s (database)', (code
     const feeTax = options.fee !== undefined && options.fee.tax !== null ? options.fee : null;
     const order: OrderState = {
       id: orderId,
+      reference: testReference(),
       marketId: market.marketId,
       accountId: options.accountId ?? ids.next<'Account'>(),
       status: paid ? 'confirmed' : 'pending-payment',
@@ -138,6 +139,7 @@ describe.each(TEST_MARKETS)('admin shipment list in market %s (database)', (code
         {
           id: sellerOrderId,
           sellerId,
+          position: 1,
           subtotal,
           shipping: options.fee?.amount ?? 0n,
           discount: 0n,

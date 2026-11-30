@@ -1,4 +1,5 @@
 import { money, ok, Temporal } from '@mondapac/shared-kernel';
+import { testReference } from '../support/ordering-fakes';
 import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import { FixedClock } from '@mondapac/shared-kernel/testing';
 import { Client } from 'pg';
@@ -60,6 +61,7 @@ describe.each(TEST_MARKETS)('pickup code store in market %s (database)', (code) 
     const sellerOrderId = ids.next<'SellerOrder'>();
     return {
       id: orderId,
+      reference: testReference(),
       marketId: market.marketId,
       accountId,
       status: 'pending-payment',
@@ -81,6 +83,7 @@ describe.each(TEST_MARKETS)('pickup code store in market %s (database)', (code) 
         {
           id: sellerOrderId,
           sellerId: ids.next<'Seller'>(),
+          position: 1,
           subtotal: 2500n,
           shipping: 0n,
           discount: 0n,

@@ -36,7 +36,7 @@ import { MarketRegistry } from '../src/platform/market-config/market-registry';
 import { PLATFORM_TENANT_ID } from '../src/platform/market-context/tenant';
 import { fakeHashOf, IdentityFakes } from './support/identity-fakes';
 import { ORDER_REPOSITORY } from '../src/modules/ordering/application/ports/order.repository';
-import { MemoryOrders } from './support/ordering-fakes';
+import { MemoryOrders, testReference } from './support/ordering-fakes';
 import { PROMOTION_REPOSITORY } from '../src/modules/promotions/application/ports/promotion.repository';
 import { MemoryPromotions } from './support/promotions-fakes';
 import { createTestApp } from './support/test-app';
@@ -317,6 +317,7 @@ describe.each(TEST_MARKETS)('customers management routes over HTTP in market %s'
     const orderId = id<'Order'>(0xb001);
     orders.rows.set(orderId, {
       id: orderId,
+      reference: testReference(),
       marketId: code as AccountState['marketId'],
       accountId: BUYER,
       status: 'confirmed',

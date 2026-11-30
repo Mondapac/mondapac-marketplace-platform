@@ -41,6 +41,13 @@ export interface CheckoutGateway {
    */
   paymentIntentState(paymentIntentId: string): Promise<Result<PaymentIntentState, GatewayFailure>>;
 
+  /**
+   * Where a Checkout session stands now, with its PaymentIntent, read from the provider (BUG-056):
+   * the safety sweep asks before it expires a hosted order, because the PaymentIntent id reaches
+   * the order only with the payment event, which may be late.
+   */
+  checkoutSessionState(sessionId: string): Promise<Result<CheckoutSessionState, GatewayFailure>>;
+
   /** Releases the authorisation (a void): the card is not charged. */
   voidAuthorisation(
     paymentIntentId: string,
@@ -84,6 +91,31 @@ export interface CheckoutGateway {
  * - `cancelled`: Stripe's `canceled`.
  */
 export type PaymentIntentState = 'unpaid' | 'money-moving' | 'cancelled';
+
+/**
+ * A Checkout session, narrowed to what the safety sweep decides on (BUG-056). `status` is Stripe's
+ * `open`, `expired` or `complete`; the order reference is set only when the session's
+ * `metadata.order_id` and `client_reference_id` agree.
+ */
+export interface CheckoutSessionState {
+  readonly status: 'open' | 'expired' | 'complete';
+  readonly livemode: boolean;
+  readonly orderId: string | null;
+  readonly intent: CheckoutSessionIntent | null;
+}
+
+/** The session's PaymentIntent: where it stands and, while it holds or took the money, how much. */
+export interface CheckoutSessionIntent {
+  readonly id: string;
+  readonly state: PaymentIntentState;
+  /**
+   * What the card holds (`requires_capture`: the capturable amount) or what was taken
+   * (`succeeded`: the amount received), in minor units; null in any other state.
+   */
+  readonly heldAmount: bigint | null;
+  /** Lowercase ISO 4217, as Stripe answers it. */
+  readonly currency: string;
+}
 
 /** The facts of a ConfirmationToken that ordering decides on. */
 export interface ConfirmationTokenFacts {

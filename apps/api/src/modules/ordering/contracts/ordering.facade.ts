@@ -42,9 +42,13 @@ export type PaymentFailure =
  */
 export interface OrderNotice {
   readonly orderId: string;
+  /** The order's reference as people see it (`MP-7K3D-9QXA`): what the emails quote. */
+  readonly reference: string;
   readonly accountId: Id<'Account'>;
   readonly sellerOrders: readonly {
     readonly sellerOrderId: Id<'SellerOrder'>;
+    /** The seller order's reference (`MP-7K3D-9QXA-2`): what the seller's emails quote. */
+    readonly reference: string;
     readonly sellerId: Id<'Seller'>;
     /** The buyer's delivery method; only a `pickup` order gets the "ready for pickup" mail. */
     readonly deliveryMethod: 'pickup' | 'instant' | 'same_day' | 'scheduled';
@@ -67,6 +71,8 @@ export type OrderNoticeFailure =
  */
 export interface ShipmentNotice {
   readonly orderId: string;
+  /** The order's reference as people see it (`MP-7K3D-9QXA`). */
+  readonly reference: string;
   readonly accountId: Id<'Account'>;
   readonly sellerOrderId: Id<'SellerOrder'>;
   readonly carrier: string;
@@ -85,6 +91,8 @@ export type ShipmentNoticeFailure = OrderNoticeFailure;
  */
 export interface RefundNotice {
   readonly orderId: string;
+  /** The order's reference as people see it (`MP-7K3D-9QXA`). */
+  readonly reference: string;
   readonly accountId: Id<'Account'>;
   readonly refundId: Id<'Refund'>;
   /** `SELLER_UNAVAILABLE_REASON` when the seller marked the units unavailable (decision 6). */

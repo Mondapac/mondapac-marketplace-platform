@@ -169,7 +169,7 @@ export async function sendOrderConfirmation(
     })),
   );
   const composed = orderConfirmationMail({
-    orderId: order.value.orderId,
+    reference: order.value.reference,
     lines,
     orderUrl: url,
     locale: deps.policy.defaultLocale(context.market),
@@ -213,7 +213,7 @@ export async function sendSellerNewOrders(
       });
       if (to === null) continue;
       const composed = sellerNewOrderMail({
-        sellerOrderId: sellerOrder.sellerOrderId,
+        reference: sellerOrder.reference,
         lines: sellerOrder.lines.map((line) => ({
           name: names.get(line.offerId) ?? null,
           quantity: line.quantity,
@@ -255,8 +255,16 @@ export async function sendSellerOrderDisputed(
     sellerId: input.sellerId as Id<'Seller'>,
   });
   if (to === null) return finish(deps, context, input, name, { skipped: 'recipient.none' });
+  // The order's reference, as the seller panel shows it. A disputed order is a paid one, so it is
+  // always readable; a fault throws and the delivery is retried.
+  const order = await readOrder(deps, context, input.orderId);
+  if (!order.ok) return order;
+  if (order.value === null) return finish(deps, context, input, name, { skipped: 'order.gone' });
+  const part = order.value.sellerOrders.find(
+    (sellerOrder) => sellerOrder.sellerId === input.sellerId,
+  );
   const composed = sellerOrderDisputedMail({
-    orderId: input.orderId,
+    reference: part?.reference ?? order.value.reference,
     locale: deps.policy.defaultLocale(context.market),
   });
   // A send failure throws: the outbox retries the delivery; the hold is already placed.
@@ -295,7 +303,7 @@ export async function sendOrderShipped(
   });
   if (to === null) return finish(deps, context, input, name, { skipped: 'recipient.none' });
   const composed = orderShippedMail({
-    orderId: notice.value.orderId,
+    reference: notice.value.reference,
     carrier: notice.value.carrier,
     trackingRef: notice.value.trackingRef,
     trackingUrl: notice.value.trackingUrl,
@@ -351,7 +359,7 @@ export async function sendItemUnavailableRefund(
   const composed =
     notice.value.reason === SELLER_UNAVAILABLE_REASON
       ? itemUnavailableRefundMail({
-          orderId: notice.value.orderId,
+          reference: notice.value.reference,
           units: notice.value.units,
           amount: notice.value.amount,
           orderUrl: url,
@@ -359,13 +367,13 @@ export async function sendItemUnavailableRefund(
         })
       : cancelled
         ? orderCancelledMail({
-            orderId: notice.value.orderId,
+            reference: notice.value.reference,
             amount: notice.value.refundedTotal,
             orderUrl: url,
             locale,
           })
         : orderRefundedMail({
-            orderId: notice.value.orderId,
+            reference: notice.value.reference,
             reason: notice.value.reason,
             amount: notice.value.amount,
             orderUrl: url,
@@ -408,7 +416,7 @@ export async function sendOrderReadyForPickup(
   });
   if (to === null) return finish(deps, context, input, name, { skipped: 'recipient.none' });
   const composed = orderReadyPickupMail({
-    orderId: order.value.orderId,
+    reference: order.value.reference,
     orderUrl: url,
     locale: deps.policy.defaultLocale(context.market),
   });

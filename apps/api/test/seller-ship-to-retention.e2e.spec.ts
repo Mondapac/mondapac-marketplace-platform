@@ -27,6 +27,7 @@ import {
   MemoryOrders,
   NO_REFUNDS,
   TEST_DELIVERY_ADDRESS,
+  testReference,
 } from './support/ordering-fakes';
 import { FakeUnitOfWork } from './support/pricing-fakes';
 import { createTestApp } from './support/test-app';
@@ -67,6 +68,7 @@ describe.each(TEST_MARKETS)('seller ship-to retention over HTTP in market %s', (
   const sellerOrder = (patch: Partial<SellerOrder>): SellerOrder => ({
     id: SELLER_ORDER,
     sellerId: SELLER,
+    position: 1,
     subtotal: 3000n,
     shipping: 500n,
     discount: 0n,
@@ -94,6 +96,7 @@ describe.each(TEST_MARKETS)('seller ship-to retention over HTTP in market %s', (
   });
   const orderWith = (patch: Partial<SellerOrder>): OrderState => ({
     id: ORDER,
+    reference: testReference(),
     marketId,
     accountId: CUSTOMER,
     status: 'confirmed',

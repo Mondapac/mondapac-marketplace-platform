@@ -42,6 +42,8 @@ import {
   NO_REFUNDS,
   FakeAttemptLimits,
   FakePickupVault,
+  FakeReferences,
+  testReference,
 } from '../support/ordering-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS, TEST_MARKETS } from '../support/test-config';
 import { createPersistence, marketOf, modelMap, type Persistence } from './persistence-support';
@@ -107,6 +109,7 @@ describe.each(TEST_MARKETS)(
         deliveryMethods: new AllowAllDeliveryMethods(),
         pickupCodes: new PrismaPickupCodeRepository(db.service),
         pickupVault: new FakePickupVault(),
+        references: new FakeReferences(),
         attempts: new FakeAttemptLimits(),
       };
       system = testCallContext(market, 'system', `order-paid-${ids.next()}`);
@@ -122,6 +125,7 @@ describe.each(TEST_MARKETS)(
       const sellerIds = [ids.next<'Seller'>(), ids.next<'Seller'>()];
       const order: OrderState = {
         id: orderId,
+        reference: testReference(),
         marketId: market.marketId,
         accountId: ids.next<'Account'>(),
         status: 'pending-payment',
@@ -142,6 +146,7 @@ describe.each(TEST_MARKETS)(
         sellerOrders: sellerOrderIds.map((id, index) => ({
           id,
           sellerId: sellerIds[index]!,
+          position: index + 1,
           subtotal: 1250n,
           shipping: 0n,
           discount: 0n,

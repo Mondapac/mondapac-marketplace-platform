@@ -140,7 +140,7 @@ export class SellerOrdersController {
     name: 'q',
     required: false,
     description:
-      'A seller order id or an order id (the reference in the order emails), exact: trimmed and case-insensitive; any other text is 422 `format` on `q`.',
+      'A seller order id or an order id, exact, or an order reference (`MP-7K3D-9QXA`, a seller part `-2` optional; case, spaces, dashes and the `MP` prefix do not matter); any other text is 422 `format` on `q`.',
   })
   @ApiQuery({ name: 'from', required: false, description: 'ISO instant: paid at or after it.' })
   @ApiQuery({ name: 'to', required: false, description: 'ISO instant: paid before it.' })
