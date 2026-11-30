@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261130-e2e-admin-inbox-counters",
+  "area": "infra",
+  "title": "آزمون شمارنده‌های صندوق ادمین",
+  "desc": "شمارنده‌های Admin Inbox با جمع فهرست‌هایشان برابر باشند (BUG-053؛ نامزد ۶).",
+  "src": "packages/storefront-e2e/README.md؛ handoffs/ops-test/ci-automation-candidates.md",
+  "date": "2026-11-30",
+  "trig": "پس از ادغام چهار PR آزمون E2E (#1537، #1543، #1545، #1546)",
+  "prio": "متوسط",
+  "status": "موکول"
+}

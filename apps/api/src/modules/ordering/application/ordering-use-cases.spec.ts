@@ -78,6 +78,7 @@ import type { OrderState } from '../domain/order';
 import { SellerMarkOrderReady } from './use-cases/seller-mark-order-ready.use-case';
 import { SellerHealthCountsQuery } from './use-cases/seller-health-counts.use-case';
 import { BookReadyCarrierDelivery } from './use-cases/book-ready-carrier-delivery.use-case';
+import { BookAcceptedCarrierDelivery } from './use-cases/book-accepted-carrier-delivery.use-case';
 import { DeliveredSellerOrderFactsQuery } from './use-cases/delivered-seller-order-facts.use-case';
 import { MyDeliveredSellerOrders } from './use-cases/my-delivered-seller-orders.use-case';
 import { SellerOrderCustomerNames } from './use-cases/seller-order-customer-names.use-case';
@@ -3094,7 +3095,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
           sellerOrderId,
         });
 
-      it('books each scheduled seller order at payment, with the opened address and the window, once', async () => {
+      it('books each scheduled seller order accepted at payment, with the opened address and the window, once', async () => {
         const order = await paidScheduled();
         const a = sellerOrderIdOf(order.id, SELLER_A);
         shipping.carrierBookings.set(a, ok('booked'));
@@ -3335,6 +3336,187 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
             'no-carrier',
             'no-carrier',
           ]);
+        });
+      });
+
+      describe('when the seller accepts (seller accept flow, phase 1)', () => {
+        class AcceptanceOn extends ConfigOrderingPolicy {
+          override acceptanceRules(m: MarketContext): AcceptanceRules | null {
+            const rules = super.acceptanceRules(m);
+            return rules === null ? null : { ...rules, enabled: true };
+          }
+        }
+        const turnOn = () => {
+          deps = { ...deps, policy: new AcceptanceOn(markets, testAreas) };
+        };
+        const accept = (context: CallContext, sellerOrderId: string) =>
+          new SellerAcceptOrder(gate, deps).execute(context, { sellerOrderId });
+        const bookAccepted = (orderId: unknown, sellerOrderId: unknown, n = 1) =>
+          new BookAcceptedCarrierDelivery(gate, deps).execute(system, {
+            delivery: delivery(n, 'ordering.book-accepted-carrier-delivery'),
+            orderId: orderId as string,
+            sellerOrderId: sellerOrderId as string,
+          });
+        const cancelPart = (orderId: string, sellerOrderId: string) => {
+          const current = orders.rows.get(orderId)!;
+          orders.rows.set(orderId, {
+            ...current,
+            sellerOrders: current.sellerOrders.map((s) =>
+              s.id === sellerOrderId ? { ...s, cancelledAt: T0, cancelKind: 'customer' } : s,
+            ),
+          });
+        };
+
+        it('books nothing at payment while the order waits, then only the accepted part, once', async () => {
+          turnOn();
+          const order = await paidScheduled();
+          const a = sellerOrderIdOf(order.id, SELLER_A);
+          const b = sellerOrderIdOf(order.id, SELLER_B);
+          shipping.carrierBookings.set(a, ok('booked'));
+          shipping.carrierBookings.set(b, ok('booked'));
+
+          // Paid but not accepted: the payment's booking leaves both parts alone.
+          expect(await book(order.id)).toEqual(ok({ code: 'ordering.carrier.not-applicable' }));
+          expect(shipping.carrierRequests).toEqual([]);
+
+          expect((await accept(sellerA, a)).ok).toBe(true);
+          expect(await bookAccepted(order.id, a)).toEqual(ok({ code: 'ordering.carrier.handled' }));
+          expect(shipping.carrierRequests).toHaveLength(1);
+          expect(shipping.carrierRequests[0]).toMatchObject({
+            orderId: order.id,
+            sellerOrderId: a,
+            sellerId: SELLER_A,
+            service: {
+              method: 'scheduled',
+              window: { start: WINDOW_START.toString(), end: WINDOW_END.toString() },
+            },
+            dropoff: { contactName: 'Aisha Rahman', postcode: '4109' },
+          });
+          // The same delivery again is taken once (shipping keeps one booking per seller order).
+          shipping.carrierBookings.set(a, ok('already-booked'));
+          expect(await bookAccepted(order.id, a)).toEqual(
+            ok({ code: 'ordering.carrier.already-handled' }),
+          );
+          // An event for the part not accepted yet (never written today) books nothing: the
+          // other seller still waits for its own answer.
+          expect(await bookAccepted(order.id, b, 2)).toEqual(
+            ok({ code: 'ordering.carrier.not-applicable' }),
+          );
+          expect(shipping.carrierRequests.map((r) => r.sellerOrderId)).not.toContain(b);
+        });
+
+        it('books the parts accepted at payment while the Market keeps the step off', async () => {
+          const order = await paidScheduled();
+          expect(orders.rows.get(order.id)!.sellerOrders.every((s) => s.acceptedAt !== null)).toBe(
+            true,
+          );
+          shipping.carrierBookings.set(sellerOrderIdOf(order.id, SELLER_A), ok('booked'));
+
+          expect(await book(order.id)).toEqual(ok({ code: 'ordering.carrier.handled' }));
+          expect(shipping.carrierRequests).toHaveLength(order.sellerOrders.length);
+        });
+
+        it('never books a part cancelled before its seller accepted it, nor one cancelled after', async () => {
+          turnOn();
+          const order = await paidScheduled();
+          const a = sellerOrderIdOf(order.id, SELLER_A);
+          const b = sellerOrderIdOf(order.id, SELLER_B);
+          shipping.carrierBookings.set(a, ok('booked'));
+          shipping.carrierBookings.set(b, ok('booked'));
+
+          // Rejected or cancelled by the buyer first: it can no longer be accepted.
+          cancelPart(order.id, b);
+          expect(await accept(sellerB, b)).toEqual(err({ code: 'ordering.seller-order-refunded' }));
+          expect(await book(order.id)).toEqual(ok({ code: 'ordering.carrier.not-applicable' }));
+
+          // Accepted, then cancelled before the event was handled: still never handed over.
+          expect((await accept(sellerA, a)).ok).toBe(true);
+          cancelPart(order.id, a);
+          expect(await bookAccepted(order.id, a)).toEqual(
+            ok({ code: 'ordering.carrier.not-applicable' }),
+          );
+          expect(shipping.carrierRequests).toEqual([]);
+        });
+
+        it('hands no accepted part refunded in full to the carrier (Hassan H1)', async () => {
+          turnOn();
+          const order = await paidScheduled();
+          const a = sellerOrderIdOf(order.id, SELLER_A);
+          const line = id<'OrderLine'>(0x0e3);
+          expect((await accept(sellerA, a)).ok).toBe(true);
+          // Refunded in full after the acceptance, before its event was handled.
+          refundTargets.set(a, {
+            lines: [{ id: line, quantity: 1 }],
+            refundedUnits: new Map([[line, 1]]),
+            succeededUnits: new Map(),
+          });
+          expect(await bookAccepted(order.id, a)).toEqual(
+            ok({ code: 'ordering.carrier.not-applicable' }),
+          );
+          expect(shipping.carrierRequests).toEqual([]);
+        });
+
+        it('leaves instant, same-day and pickup parts to the ready step or to no carrier', async () => {
+          turnOn();
+          const order = await paidWith(methodsOf({ method: 'instant' }, { method: 'pickup' }));
+          const a = sellerOrderIdOf(order.id, SELLER_A);
+          const b = sellerOrderIdOf(order.id, SELLER_B);
+          shipping.carrierBookings.set(a, ok('booked'));
+          expect((await accept(sellerA, a)).ok).toBe(true);
+          expect((await accept(sellerB, b)).ok).toBe(true);
+          expect(await bookAccepted(order.id, a)).toEqual(
+            ok({ code: 'ordering.carrier.not-applicable' }),
+          );
+          expect(await bookAccepted(order.id, b, 2)).toEqual(
+            ok({ code: 'ordering.carrier.not-applicable' }),
+          );
+          const same = await paidWith(methodsOf({ method: 'same_day' }));
+          const c = sellerOrderIdOf(same.id, SELLER_A);
+          expect((await accept(sellerA, c)).ok).toBe(true);
+          expect(await bookAccepted(same.id, c, 3)).toEqual(
+            ok({ code: 'ordering.carrier.not-applicable' }),
+          );
+          expect(shipping.carrierRequests).toEqual([]);
+        });
+
+        it('still books a part accepted after the window opened, for an admin to follow up', async () => {
+          turnOn();
+          const order = await paidScheduled();
+          const a = sellerOrderIdOf(order.id, SELLER_A);
+          shipping.carrierBookings.set(a, ok('booked'));
+          clock.set(WINDOW_START.add({ minutes: 5 }));
+          try {
+            expect((await accept(sellerA, a)).ok).toBe(true);
+            expect(await bookAccepted(order.id, a)).toEqual(
+              ok({ code: 'ordering.carrier.handled' }),
+            );
+            expect(shipping.carrierRequests.map((r) => r.sellerOrderId)).toEqual([a]);
+          } finally {
+            clock.set(T0);
+          }
+        });
+
+        it('retries only a temporary carrier fault, refuses malformed ids and any actor but the system', async () => {
+          turnOn();
+          const order = await paidScheduled();
+          const a = sellerOrderIdOf(order.id, SELLER_A);
+          expect((await accept(sellerA, a)).ok).toBe(true);
+          shipping.carrierBookings.set(a, err({ code: 'shipping.carrier-unavailable' }));
+          expect(await bookAccepted(order.id, a)).toEqual(err({ code: 'ordering.try-again' }));
+          shipping.carrierBookings.set(a, ok('booked'));
+          expect(await bookAccepted(order.id, a)).toEqual(ok({ code: 'ordering.carrier.handled' }));
+
+          expect(await bookAccepted('not-an-id', a, 2)).toEqual(err({ code: 'validation.failed' }));
+          expect(await bookAccepted(order.id, 'not-an-id', 3)).toEqual(
+            err({ code: 'validation.failed' }),
+          );
+          expect(
+            await new BookAcceptedCarrierDelivery(gate, deps).execute(sellerA, {
+              delivery: delivery(4, 'ordering.book-accepted-carrier-delivery'),
+              orderId: order.id,
+              sellerOrderId: a,
+            }),
+          ).toMatchObject({ ok: false, error: { code: 'access.denied' } });
         });
       });
 

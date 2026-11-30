@@ -222,6 +222,7 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'notifications.seller-tag-removed-notice',
       'notifications.seller-tag-restored-notice',
       'notifications.seller-tag-suspended-notice',
+      'ordering.book-accepted-carrier-delivery',
       'ordering.book-carrier-deliveries',
       'ordering.book-ready-carrier-delivery',
       'ordering.cancel-carrier-after-refund',
@@ -298,6 +299,9 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'ordering.book-carrier-deliveries',
       'promotions.confirm-redemptions',
       'reporting.order-paid',
+    ]);
+    expect(subscriptions.subscribersOf('ordering.seller-order-accepted.v1')).toEqual([
+      'ordering.book-accepted-carrier-delivery',
     ]);
     expect(subscriptions.subscribersOf('ordering.seller-order-ready.v1')).toEqual([
       'notifications.order-ready-mail',

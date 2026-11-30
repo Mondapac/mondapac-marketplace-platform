@@ -361,7 +361,7 @@ export async function viewSellerOrder(
  * it picks no delivery method and no provider and never delivers (owner decision). The buyer's
  * method and the fleet decide what happens next, in the subscriber of `SellerOrderReady`:
  * instant and same-day orders are booked with a carrier, a pickup waits for the buyer, a
- * scheduled order was booked at payment. Ownership: only the session's own seller orders are
+ * scheduled order was booked once accepted. Ownership: only the session's own seller orders are
  * found (another shop's id answers exactly as an unknown one). Idempotent: a repeat answers the
  * current state and writes no second event.
  */

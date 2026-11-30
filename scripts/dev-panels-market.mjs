@@ -20,6 +20,15 @@
 // counts as a sign-in): the loader's orders pack signs in thirty buyers after the sellers. The
 // per-account and per-account-and-address limits stay as committed. Unset, nothing changes.
 //
+// LOCAL_REQUEST_ORIGIN_LIMIT (opt-in, 1 to 100000) raises, the same way and for the same reason,
+// the per-address limits of the generic rate limiter (requestLimits: every class, each to the
+// given value or kept where the committed one is higher): the storefront end-to-end tests
+// (scripts/e2e/start-stack.sh) drive a browser whose every server-side page read, sign-in and
+// the tests' own API calls come from 127.0.0.1, so a fast runner passed 300 a minute (`default`,
+// Pay answered 429) or 20 a minute (`anonymous-identity`, the log-in page said "Too many
+// attempts"). The identity, ordering and inventory limits stay as committed. Unset, nothing
+// changes.
+//
 // LOCAL_REFUND_CREDIT=1 (opt-in, owner decision of 22 Nov 2026) switches on tax.refundCredit.enabled
 // in the local Market file only, so the loader's orders pack can cancel and refund test-mode
 // orders and the refund screens can be tried. The committed AU file has it on since 30 Nov 2026
@@ -46,6 +55,7 @@ const storefrontOrigin = process.env.STOREFRONT_ORIGIN;
 const mailOriginLimit = process.env.LOCAL_MAIL_ORIGIN_LIMIT;
 const signInOriginLimit = process.env.LOCAL_SIGN_IN_ORIGIN_LIMIT;
 const refundCredit = process.env.LOCAL_REFUND_CREDIT;
+const requestOriginLimit = process.env.LOCAL_REQUEST_ORIGIN_LIMIT;
 const given = (value) => value !== undefined && value !== '';
 if (given(refundCredit) && refundCredit !== '1') {
   console.error('LOCAL_REFUND_CREDIT must be 1 (or unset)');
@@ -79,6 +89,13 @@ for (const [name, value] of [
     process.exit(1);
   }
 }
+if (
+  given(requestOriginLimit) &&
+  !(/^[1-9]\d{0,5}$/.test(requestOriginLimit) && Number(requestOriginLimit) <= 100000)
+) {
+  console.error('LOCAL_REQUEST_ORIGIN_LIMIT must be a whole number from 1 to 100000');
+  process.exit(1);
+}
 // Only for panels on this machine: a shared session (.devcontainer/share.sh, tunnel origins)
 // keeps the committed limits even when a variable is left set in the shell.
 const onThisMachine = (origin) => {
@@ -86,11 +103,14 @@ const onThisMachine = (origin) => {
   return ['localhost', '127.0.0.1', '[::1]'].includes(hostname) || hostname.endsWith('.localhost');
 };
 if (
-  (given(mailOriginLimit) || given(signInOriginLimit) || given(refundCredit)) &&
+  (given(mailOriginLimit) ||
+    given(signInOriginLimit) ||
+    given(requestOriginLimit) ||
+    given(refundCredit)) &&
   ![sellerOrigin, adminOrigin, ...(storefrontOrigin ? [storefrontOrigin] : [])].every(onThisMachine)
 ) {
   console.error(
-    'LOCAL_MAIL_ORIGIN_LIMIT, LOCAL_SIGN_IN_ORIGIN_LIMIT and LOCAL_REFUND_CREDIT are refused: a panel or site origin is not on this machine',
+    'LOCAL_MAIL_ORIGIN_LIMIT, LOCAL_SIGN_IN_ORIGIN_LIMIT, LOCAL_REQUEST_ORIGIN_LIMIT and LOCAL_REFUND_CREDIT are refused: a panel or site origin is not on this machine',
   );
   process.exit(1);
 }
@@ -130,6 +150,14 @@ if (given(mailOriginLimit)) {
 }
 if (given(signInOriginLimit)) {
   config.identity.signInThrottles.origin.limit = Number(signInOriginLimit);
+}
+if (given(requestOriginLimit)) {
+  config.requestLimits = Object.fromEntries(
+    Object.entries(config.requestLimits).map(([name, committed]) => [
+      name,
+      Math.max(committed, Number(requestOriginLimit)),
+    ]),
+  );
 }
 if (given(refundCredit)) {
   config.tax = { ...config.tax, refundCredit: { ...config.tax?.refundCredit, enabled: true } };

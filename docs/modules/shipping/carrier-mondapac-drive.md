@@ -8,7 +8,11 @@ Market's carrier serves is booked with Mondapac Drive (repository `Mondapac/mond
 method or the provider: it only tells the platform an order is ready. The buyer chooses a method per
 seller order (`pickup`, `instant`, `same_day`, `scheduled`; stored on `ordering.seller_orders`, with the
 scheduled window as UTC instants; orders from before the column are backfilled `instant`). Booking
-time: `scheduled` is booked at payment for the buyer's window (`ordering.order-paid.v1`);
+time: `scheduled` is booked for the buyer's window once its seller accepts the order (seller accept
+flow, 30 Nov 2026: `ordering.seller-order-accepted.v1`, subscriber
+`ordering.book-accepted-carrier-delivery`, one seller order at a time; where the Market's
+acceptance step is off the order is accepted at payment and booked from `ordering.order-paid.v1`,
+so a rejected or cancelled order never books a courier);
 `instant` and `same_day` are booked when the seller marks ready (`ordering.seller-order-ready.v1`,
 subscriber `ordering.book-ready-carrier-delivery`); `pickup` never books a carrier. When no carrier
 can serve (`no-carrier`) or Drive refuses, shipping answers `no-carrier` or `refused` and ordering

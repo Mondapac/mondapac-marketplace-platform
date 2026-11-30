@@ -1666,6 +1666,82 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
         expect(gateway.refunds).toHaveLength(1);
       });
 
+      /**
+       * Dependencies whose first read of the seller order or its refund target stops until the
+       * test says go: the other action runs to the end in that gap, so the loser's two reads see
+       * different states, the interleaving the race above meets only now and then.
+       */
+      const pausedAfterFirstRead = (base: OrderingDependencies) => {
+        let reached!: () => void;
+        let go!: () => void;
+        const atGap = new Promise<void>((resolve) => (reached = resolve));
+        const resume = new Promise<void>((resolve) => (go = resolve));
+        let first = true;
+        const hook = <T extends object>(target: T, names: readonly string[]): T =>
+          new Proxy(target, {
+            get(t, key, receiver) {
+              const value: unknown = Reflect.get(t, key, receiver);
+              if (typeof value !== 'function') return value;
+              const fn = value as (...args: unknown[]) => Promise<unknown>;
+              if (!names.includes(key as string)) return fn.bind(t);
+              return async (...args: unknown[]) => {
+                const out = await fn.apply(t, args);
+                if (first) {
+                  first = false;
+                  reached();
+                  await resume;
+                }
+                return out;
+              };
+            },
+          });
+        return {
+          deps: {
+            ...base,
+            orders: hook(base.orders, ['findById', 'findForSeller']),
+            refunds: hook(base.refunds, ['findTarget', 'findSellerTarget']),
+          },
+          atGap,
+          go,
+        };
+      };
+
+      it.each([
+        ['a rejection lands', 'the buyer', 'ordering.seller-order-cancelled'],
+        ['the buyer cancels', 'the seller', 'ordering.seller-order-cancelled'],
+        ['the buyer cancels', 'the buyer again', 'the same answer'],
+      ] as const)(
+        'when %s between the two reads of %s, answers the loser cancelled, never refund-in-progress',
+        async (winner, loser, expected) => {
+          const o = await waiting();
+          // Stripe holds the winner's refund pending: the loser's second read meets it so, as it
+          // does on any refund in the moment between the winner's unit and Stripe's answer.
+          gateway.refundAnswers = 'pending';
+          const paused = pausedAfterFirstRead(deps);
+          const late =
+            loser === 'the seller'
+              ? reject(o, 'closed', sellerOf(o.sellerId), paused.deps)
+              : cancel(o, customerOf(o.accountId), paused.deps);
+          await paused.atGap;
+          expect((winner === 'a rejection lands' ? await reject(o) : await cancel(o)).ok).toBe(
+            true,
+          );
+          paused.go();
+          const answer = await late;
+
+          if (expected === 'the same answer') {
+            expect(answer.ok && answer.value).toMatchObject({
+              cancelKind: 'customer',
+              refund: null,
+            });
+          } else {
+            expect(answer).toEqual({ ok: false, error: { code: expected } });
+          }
+          expect(await refundRowOf(o.sellerOrderId)).toHaveLength(1);
+          expect(gateway.refunds).toHaveLength(1);
+        },
+      );
+
       it('is closed in the database: who cancelled, the reason, and the refund actor', async () => {
         const o = await waiting();
         const set = (assignments: string) =>

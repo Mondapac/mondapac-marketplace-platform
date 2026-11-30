@@ -9,11 +9,15 @@ import {
 import { Client } from 'pg';
 import { SellerMarkOrderReady } from '../../src/modules/ordering/application/use-cases/seller-mark-order-ready.use-case';
 import { ConfirmPayment } from '../../src/modules/ordering/application/use-cases/confirm-payment.use-case';
-import { recordCarrierProgress } from '../../src/modules/ordering/application/carrier-flow';
+import {
+  bookAcceptedCarrierDelivery,
+  bookCarrierDeliveries,
+  recordCarrierProgress,
+} from '../../src/modules/ordering/application/carrier-flow';
 import { issueDelivery } from '../../src/platform/persistence/outbox/delivery-ledger';
 import type { OrderingDependencies } from '../../src/modules/ordering/application/checkout-flow';
 import { ORDERING_EVENTS } from '../../src/modules/ordering/domain/events';
-import type { OrderState } from '../../src/modules/ordering/domain/order';
+import type { OrderState, ShipTo } from '../../src/modules/ordering/domain/order';
 import { testAreas, testOrderingPolicy } from '../support/ordering-policy';
 import { ConfigOrderingPolicy } from '../../src/modules/ordering/infrastructure/config-ordering-policy';
 import type { AcceptanceRules } from '../../src/modules/ordering/domain/acceptance';
@@ -61,6 +65,8 @@ import { testDatabaseUrl } from './test-database';
 // paid without its event).
 
 const T0 = Temporal.Instant.from('2026-10-14T10:00:00Z');
+const WINDOW_START = T0.add({ hours: 24 });
+const WINDOW_END = T0.add({ hours: 26 });
 const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
 
 describe.each(TEST_MARKETS)(
@@ -126,15 +132,30 @@ describe.each(TEST_MARKETS)(
       await sql.end();
     });
 
-    const placeOrder = async (): Promise<OrderState> => {
+    /** The address every sealed address of these tests opens to. */
+    const openedShipTo: ShipTo = {
+      recipientFirstName: 'Aisha',
+      recipientLastName: 'Rahman',
+      phone: '0412345678',
+      line1: '12 Example Street',
+      line2: null,
+      suburb: 'Sunnybank',
+      region: 'QLD',
+      postcode: '4109',
+      deliveryNotes: null,
+      countryCode: 'AU',
+    };
+    /** A paid-to-be order of two sellers, `instant` with no address unless `scheduled` is asked. */
+    const placeOrder = async (scheduled = false): Promise<OrderState> => {
       const orderId = ids.next<'Order'>();
       const sellerOrderIds = [ids.next<'SellerOrder'>(), ids.next<'SellerOrder'>()];
       const sellerIds = [ids.next<'Seller'>(), ids.next<'Seller'>()];
+      const accountId = ids.next<'Account'>();
       const order: OrderState = {
         id: orderId,
         reference: testReference(),
         marketId: market.marketId,
-        accountId: ids.next<'Account'>(),
+        accountId,
         status: 'pending-payment',
         cancelReason: null,
         paymentState: 'none',
@@ -148,7 +169,8 @@ describe.each(TEST_MARKETS)(
         cancelledAt: null,
         version: 1,
         taxStrategyId: null,
-        shipToSealed: null,
+        // A ciphertext the database accepts; the carrier test opens it with {@link openedShipTo}.
+        shipToSealed: scheduled ? `v1.ship-to-of-${orderId}` : null,
         sellerOrders: sellerOrderIds.map((id, index) => ({
           id,
           sellerId: sellerIds[index]!,
@@ -169,8 +191,8 @@ describe.each(TEST_MARKETS)(
           inventoryRecordedAt: null,
           cancelledAt: null,
           ledgerState: 'pending' as const,
-          deliveryMethod: 'instant' as const,
-          deliveryWindow: null,
+          deliveryMethod: scheduled ? ('scheduled' as const) : ('instant' as const),
+          deliveryWindow: scheduled ? { start: WINDOW_START, end: WINDOW_END } : null,
           readyAt: null,
           readyPrepMinutes: null,
           acceptedAt: null,
@@ -518,6 +540,60 @@ describe.each(TEST_MARKETS)(
           ]),
         );
         expect(await versionsOf(sellerOrder.id)).toHaveLength(2);
+      });
+
+      it('books a scheduled courier only for the part its seller accepted, once per delivery', async () => {
+        const shipping = new FakeShipping();
+        const carried: OrderingDependencies = {
+          ...on,
+          shipping,
+          shipTo: {
+            seal: () => Promise.reject(new Error('not sealed here')),
+            open: () => Promise.resolve(ok(openedShipTo)),
+          },
+        };
+        const order = await placeOrder(true);
+        expect(await confirm(carried, order)).toEqual(ok('confirmed'));
+        const [first, second] = order.sellerOrders;
+        for (const part of order.sellerOrders) shipping.carrierBookings.set(part.id, ok('booked'));
+        const deliveryOf = (subscriber: string) =>
+          issueDelivery({ eventId: ids.next<'event'>(), subscriber, attempt: 1 }, market, () =>
+            clock.now(),
+          );
+
+        // Paid, waiting for both sellers: the payment's booking hands nothing over.
+        expect(
+          await bookCarrierDeliveries(carried, system, {
+            delivery: deliveryOf('ordering.book-carrier-deliveries'),
+            orderId: order.id,
+          }),
+        ).toEqual(ok({ code: 'ordering.carrier.not-applicable' }));
+        expect(shipping.carrierRequests).toEqual([]);
+
+        expect((await acceptAs(carried, first!)).ok).toBe(true);
+        const accepted = deliveryOf('ordering.book-accepted-carrier-delivery');
+        const bookFirst = () =>
+          bookAcceptedCarrierDelivery(carried, system, {
+            delivery: accepted,
+            orderId: order.id,
+            sellerOrderId: first!.id,
+          });
+        expect(await bookFirst()).toEqual(ok({ code: 'ordering.carrier.handled' }));
+        expect(shipping.carrierRequests).toHaveLength(1);
+        expect(shipping.carrierRequests[0]).toMatchObject({
+          sellerOrderId: first!.id,
+          dropoff: { contactName: 'Aisha Rahman', postcode: '4109' },
+          service: {
+            method: 'scheduled',
+            window: { start: WINDOW_START.toString(), end: WINDOW_END.toString() },
+          },
+        });
+        // The inbox keeps the delivery taken once.
+        shipping.carrierBookings.set(first!.id, ok('already-booked'));
+        expect(await bookFirst()).toEqual(ok({ code: 'ordering.carrier.already-handled' }));
+        // The other part still waits for its seller.
+        expect((await rowOf(second!.id)).accepted_at).toBeNull();
+        expect(shipping.carrierRequests.map((r) => r.sellerOrderId)).not.toContain(second!.id);
       });
 
       it('loses to a cancellation that committed first, and writes nothing', async () => {
