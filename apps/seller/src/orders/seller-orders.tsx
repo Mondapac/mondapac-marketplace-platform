@@ -83,6 +83,12 @@ function countOf(counts: SellerOrderCounts, tab: FulfilmentFilter): number {
       return counts.toShip + counts.cancelled + counts.shipped + counts.delivered;
     case 'awaiting-acceptance':
       return counts.awaitingAcceptance;
+    case 'preparing':
+      return counts.preparing;
+    case 'ready':
+      return counts.ready;
+    case 'closed':
+      return counts.cancelled;
     case 'to-ship':
       return counts.toShip;
     case 'shipped':
@@ -317,7 +323,7 @@ export function SellerOrders({
   const clearAll = () => reset({ q: '', filters: {}, days: null });
   const tabLabel = (id: FulfilmentFilter) =>
     t(
-      id === 'all' || id === 'awaiting-acceptance' || id === 'to-ship'
+      id === 'all' || id === 'awaiting-acceptance' || id === 'to-ship' || id === 'closed'
         ? `filter.${id}`
         : `status.${id}`,
     );
@@ -365,9 +371,10 @@ export function SellerOrders({
     answer !== null &&
     failure === null &&
     !filtered &&
-    query.tab === 'all' &&
+    savedId === null &&
     answer.sellerOrders.length === 0 &&
-    (counts === null || countOf(counts, 'all') === 0);
+    // Any tab of a shop with no paid order at all; without the counts, only All can tell.
+    (counts === null ? query.tab === 'all' : countOf(counts, 'all') === 0);
   const empty = shopEmpty ? (
     <EmptyState icon="clipboard" title={t('empty-state.title')} body={t('empty-state.body')} />
   ) : (

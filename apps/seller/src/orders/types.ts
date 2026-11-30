@@ -164,6 +164,11 @@ export interface SellerOrderCounts {
   readonly toShip: number;
   /** The part of To ship that waits for the shop's answer. */
   readonly awaitingAcceptance: number;
+  /** The part of To ship accepted and not ready yet. */
+  readonly preparing: number;
+  /** The part of To ship marked ready and not handed over yet. */
+  readonly ready: number;
+  /** Rejected, expired or cancelled orders: the Closed tab. */
   readonly cancelled: number;
   readonly shipped: number;
   readonly delivered: number;
@@ -189,14 +194,25 @@ export interface SellerOrderPage {
   readonly pageSize?: number | null;
 }
 
+/**
+ * The list's tabs, one per stage of the accept flow, in the order an order moves through them:
+ * New orders (waiting for the shop's answer; the tab the list opens on), Preparing, Ready,
+ * Shipped, Delivered, then Closed (rejected, expired or cancelled) and All last.
+ */
 export const FULFILMENT_FILTERS = [
-  'all',
   'awaiting-acceptance',
-  'to-ship',
+  'preparing',
+  'ready',
   'shipped',
   'delivered',
+  'closed',
+  'all',
 ] as const;
-export type FulfilmentFilter = (typeof FULFILMENT_FILTERS)[number];
+/**
+ * A tab, or `to-ship` (the API's fulfilment step, which a filter saved before the stage tabs may
+ * still name: it opens and lists as before, with no tab of its own).
+ */
+export type FulfilmentFilter = (typeof FULFILMENT_FILTERS)[number] | 'to-ship';
 
 /** A note of the shop's team on one order (GET ordering/seller/orders/:id/notes, newest first). */
 export interface SellerNote {

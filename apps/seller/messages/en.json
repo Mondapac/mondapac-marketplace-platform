@@ -3525,8 +3525,9 @@
     "filter": {
       "label": "Filter orders by fulfilment",
       "all": "All",
-      "awaiting-acceptance": "Needs your answer",
+      "awaiting-acceptance": "New orders",
       "to-ship": "To ship",
+      "closed": "Closed",
       "empty": {
         "title": "No orders in this state",
         "body": "Orders appear here as they move on."
@@ -3931,7 +3932,8 @@
         "hours": "{hours} h {minutes} min left",
         "minutes": "{minutes} min left",
         "soon": "Less than a minute left",
-        "overdue": "Overdue. MondaPac cancels and refunds the order if you do not answer."
+        "overdue": "Overdue. MondaPac cancels and refunds the order if you do not answer.",
+        "overdue-short": "Overdue"
       }
     },
     "reject": {
