@@ -170,6 +170,24 @@ describe('checkout address picker', () => {
     expect(document.querySelector('[inert]')).toBeNull();
   });
 
+  it('lets Escape close the place suggestions before it leaves the add view', () => {
+    renderCheckout(book(2));
+    fireEvent.click(screen.getByRole('button', { name: 'Change' }));
+    fireEvent.click(within(dialog()).getByRole('button', { name: 'Add a new address' }));
+    const box = screen.getByRole('dialog', { name: 'Add a new address' });
+    const search = within(box).getByRole('combobox', { name: 'Address' });
+    fireEvent.change(search, { target: { value: '403' } });
+    expect(search.getAttribute('aria-expanded')).toBe('true');
+    fireEvent.keyDown(search, { key: 'Escape' });
+    expect(search.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.getByRole('dialog', { name: 'Add a new address' })).toBeTruthy();
+    fireEvent.keyDown(search, { key: 'Escape' });
+    expect(search).toHaveProperty('value', '');
+    expect(screen.getByRole('dialog', { name: 'Add a new address' })).toBeTruthy();
+    fireEvent.keyDown(search, { key: 'Escape' });
+    expect(dialog()).toBeTruthy();
+  });
+
   it('keeps the plain form for a buyer with no saved address', () => {
     renderCheckout([]);
     expect(screen.queryByRole('button', { name: 'Change' })).toBeNull();
