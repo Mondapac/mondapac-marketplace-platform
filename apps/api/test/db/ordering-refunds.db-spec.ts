@@ -26,6 +26,7 @@ import { SellerMarkUnavailable } from '../../src/modules/ordering/application/us
 import { SellerRejectOrder } from '../../src/modules/ordering/application/use-cases/seller-reject-order.use-case';
 import { CustomerCancelSellerOrder } from '../../src/modules/ordering/application/use-cases/customer-cancel-seller-order.use-case';
 import { SellerAcceptOrder } from '../../src/modules/ordering/application/use-cases/seller-accept-order.use-case';
+import { RemindUnansweredOrders } from '../../src/modules/ordering/application/use-cases/remind-unanswered-orders.use-case';
 import { ExpireUnansweredOrders } from '../../src/modules/ordering/application/use-cases/expire-unanswered-orders.use-case';
 import {
   cancelOverdueSellerOrder,
@@ -1405,8 +1406,10 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
             reject_reason: string | null;
             accepted_at: Date | null;
             accept_by: Date | null;
+            auto_cancel_applies: boolean;
           }>(
-            `SELECT cancelled_at, cancel_kind, reject_reason, accepted_at, accept_by FROM ordering.seller_orders
+            `SELECT cancelled_at, cancel_kind, reject_reason, accepted_at, accept_by, auto_cancel_applies
+               FROM ordering.seller_orders
               WHERE market_id = $1 AND id = $2`,
             [market.marketId, sellerOrderId],
           )
@@ -1992,6 +1995,81 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
           expect(await refundRowOf(answered.sellerOrderId)).toEqual([]);
         });
 
+        describe('the acceptance reminder', () => {
+          /** `minutes` after payment: an instant order waits 30, and the reminder lead is 10. */
+          const at = (minutes: number) => ({
+            ...deps,
+            clock: new FixedClock(T0.add({ minutes })),
+          });
+          const dueSoon = () =>
+            written.filter((e) => e.type === 'ordering.seller-order-acceptance-due-soon.v1');
+          const remindedAtOf = async (sellerOrderId: string) =>
+            (
+              await sql.query<{ accept_reminded_at: Date | null }>(
+                'SELECT accept_reminded_at FROM ordering.seller_orders WHERE market_id = $1 AND id = $2',
+                [market.marketId, sellerOrderId],
+              )
+            ).rows[0]!.accept_reminded_at;
+
+          it('reminds an unanswered order once, inside the lead time, with ids only', async () => {
+            const o = await waiting();
+            await new RemindUnansweredOrders(gate, at(5)).execute(system, {});
+            expect(dueSoon()).toHaveLength(0);
+            expect(await remindedAtOf(o.sellerOrderId)).toBeNull();
+
+            await new RemindUnansweredOrders(gate, at(21)).execute(system, {});
+            const mine = dueSoon().filter((e) => e.aggregateId === o.sellerOrderId);
+            expect(mine).toHaveLength(1);
+            expect(mine[0]).toMatchObject({
+              aggregateVersion: 6,
+              payload: { orderId: o.orderId, sellerOrderId: o.sellerOrderId, sellerId: o.sellerId },
+            });
+            expect(await remindedAtOf(o.sellerOrderId)).not.toBeNull();
+
+            // Later runs, even two at once, say nothing more.
+            await Promise.all([
+              new RemindUnansweredOrders(gate, at(22)).execute(system, {}),
+              new RemindUnansweredOrders(gate, at(22)).execute(system, {}),
+            ]);
+            expect(dueSoon().filter((e) => e.aggregateId === o.sellerOrderId)).toHaveLength(1);
+          });
+
+          it('never reminds an answered order, or one whose deadline has passed', async () => {
+            const accepted = await waiting();
+            expect((await accept(accepted)).ok).toBe(true);
+            const late = await waiting();
+            await new RemindUnansweredOrders(gate, at(21)).execute(system, {});
+            await new RemindUnansweredOrders(gate, at(60)).execute(system, {});
+            const ids = dueSoon().map((e) => e.aggregateId);
+            expect(ids).not.toContain(accepted.sellerOrderId);
+            // The first run (minute 21) reminded the one still waiting; minute 60 is past its deadline.
+            expect(ids.filter((id) => id === late.sellerOrderId)).toHaveLength(1);
+            expect(await remindedAtOf(accepted.sellerOrderId)).toBeNull();
+          });
+
+          it('is off at 0 minutes, and an order with no deadline is never reminded (CHECK)', async () => {
+            const off = {
+              ...at(21),
+              policy: new (class extends AcceptanceOn {
+                override async acceptanceRules(c: CallContext) {
+                  const rules = await super.acceptanceRules(c);
+                  return rules === null ? null : { ...rules, reminderMinutes: 0 };
+                }
+              })(markets, testAreas, testAcceptance),
+            };
+            const o = await waiting();
+            await new RemindUnansweredOrders(gate, off).execute(system, {});
+            expect(await remindedAtOf(o.sellerOrderId)).toBeNull();
+            await expect(
+              sql.query(
+                `UPDATE ordering.seller_orders SET accept_by = NULL, accept_reminded_at = now()
+                  WHERE market_id = $1 AND id = $2`,
+                [market.marketId, o.sellerOrderId],
+              ),
+            ).rejects.toThrow(/seller_orders_accept_reminded_check/);
+          });
+        });
+
         it('does nothing while the refund switch is off, and refuses any caller but the system', async () => {
           const o = await waiting();
           const off = { ...after(), policy: new RefundsOff(markets, testAreas, testAcceptance) };
@@ -2215,6 +2293,72 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
           expect(again.ok).toBe(true);
           expect(await partOf(inTime.sellerOrderId)).toMatchObject({ cancelled_at: null });
           expect(await refundRowOf(o.sellerOrderId)).toHaveLength(1);
+        });
+
+        /**
+         * A seller order paid before the automatic cancels existed, as 20261130100000 left it:
+         * accepted at its payment time, no deadline, and not marked.
+         */
+        const paidBeforeAutoCancel = async () => {
+          const o = await accepted();
+          expect(await partOf(o.sellerOrderId)).toMatchObject({ auto_cancel_applies: true });
+          await sql.query(
+            `UPDATE ordering.seller_orders
+                SET accepted_at = paid_at, accept_by = NULL, accept_target_at = NULL,
+                    accept_reminded_at = NULL, auto_cancel_applies = false
+              WHERE market_id = $1 AND id = $2`,
+            [market.marketId, o.sellerOrderId],
+          );
+          return o;
+        };
+
+        it('never cancels a seller order paid before the automatic cancels existed (owner decision: only new orders)', async () => {
+          const old = await paidBeforeAutoCancel();
+          const fresh = await accepted();
+
+          for (let run = 0; run < 40; run += 1) {
+            const result = await new CancelUnreadyOrders(gate, late()).execute(system, {});
+            expect(result.ok).toBe(true);
+            if ((await partOf(fresh.sellerOrderId)).cancelled_at !== null) break;
+            if (result.ok && result.value.expired === 0 && result.value.answered === 0) break;
+          }
+          // The new order is held to its deadline; the old one, past it by far, is left alone.
+          expect(await partOf(fresh.sellerOrderId)).toMatchObject({ cancel_kind: 'not-ready' });
+          expect(await partOf(old.sellerOrderId)).toMatchObject({
+            cancelled_at: null,
+            cancel_kind: null,
+          });
+          const calls = gateway.refunds.length;
+          const forced = await overdue(old);
+          expect(forced.ok).toBe(false);
+          expect(gateway.refunds).toHaveLength(calls);
+          expect(await partOf(old.sellerOrderId)).toMatchObject({ cancelled_at: null });
+          expect(await refundRowOf(old.sellerOrderId)).toEqual([]);
+          // Closed in the database too: the platform's cancel kinds only on a marked order.
+          for (const kind of ['not-ready', 'expired']) {
+            await expect(
+              sql.query(
+                `UPDATE ordering.seller_orders
+                    SET cancelled_at = now(), cancel_kind = $3,
+                        accepted_at = CASE WHEN $3 = 'expired' THEN NULL ELSE accepted_at END
+                  WHERE market_id = $1 AND id = $2`,
+                [market.marketId, old.sellerOrderId, kind],
+              ),
+            ).rejects.toThrow(/seller_orders_auto_cancel_applies_check/);
+          }
+        });
+
+        it('marks a seller order for the automatic cancels only once it is paid', async () => {
+          const o = await waiting();
+          expect(await partOf(o.sellerOrderId)).toMatchObject({ auto_cancel_applies: true });
+          await expect(
+            sql.query(
+              `UPDATE ordering.seller_orders SET paid_at = NULL, accepted_at = NULL, accept_by = NULL,
+                      accept_target_at = NULL, accept_reminded_at = NULL
+                WHERE market_id = $1 AND id = $2`,
+              [market.marketId, o.sellerOrderId],
+            ),
+          ).rejects.toThrow(/seller_orders_auto_cancel_paid_check/);
         });
 
         it('is closed in the database: only an accepted order, and the reason only for the platform', async () => {

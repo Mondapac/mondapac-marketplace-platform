@@ -381,6 +381,8 @@ export class PrismaOrderRepository implements OrderRepository {
         totalAmount: s.total,
         fulfilment: s.fulfilment,
         paidAt: paidAtOf(order),
+        // Paid by this release: the automatic cancels apply (see `save`).
+        autoCancelApplies: paidAtOf(order) !== null,
         acceptedAt: s.acceptedAt === null ? null : toDate(s.acceptedAt),
         acceptBy: s.acceptBy === null ? null : toDate(s.acceptBy),
         acceptTargetAt: s.acceptTargetAt === null ? null : toDate(s.acceptTargetAt),
@@ -746,12 +748,14 @@ export class PrismaOrderRepository implements OrderRepository {
     if (paidAt !== null) {
       // The payment time on the seller orders (admin Shipments and Invoices lists), in the unit
       // that confirms the order, with each seller order's acceptance (accepted at payment, or its
-      // deadline); written once, so later saves match no row.
+      // deadline); written once, so later saves match no row. Paid now, so the platform's automatic
+      // cancels apply to it, unlike seller orders paid before they existed (`auto_cancel_applies`).
       for (const seller of order.sellerOrders) {
         await this.prisma.tx(market).orderingSellerOrder.updateMany({
           where: { marketId: market.marketId, orderId: order.id, id: seller.id, paidAt: null },
           data: {
             paidAt,
+            autoCancelApplies: true,
             acceptedAt: seller.acceptedAt === null ? null : toDate(seller.acceptedAt),
             acceptBy: seller.acceptBy === null ? null : toDate(seller.acceptBy),
             acceptTargetAt: seller.acceptTargetAt === null ? null : toDate(seller.acceptTargetAt),
@@ -1284,6 +1288,10 @@ export class PrismaOrderRepository implements OrderRepository {
           ? { acceptedAt: null }
           : {}),
         ...(cancellation.kind === 'not-ready' ? { acceptedAt: { not: null } } : {}),
+        // The platform's own cancels only where they apply (seller orders paid before them never).
+        ...(cancellation.kind === 'expired' || cancellation.kind === 'not-ready'
+          ? { autoCancelApplies: true }
+          : {}),
       },
       data: {
         cancelledAt: toDate(cancellation.at),
@@ -1308,6 +1316,7 @@ export class PrismaOrderRepository implements OrderRepository {
         fulfilment: 'to-ship',
         readyAt: null,
         paidAt: { not: null },
+        autoCancelApplies: true,
         order: {
           status: 'confirmed',
           paymentState: 'captured',
@@ -1322,6 +1331,60 @@ export class PrismaOrderRepository implements OrderRepository {
       orderId: row.orderId as Id<'Order'>,
       sellerOrderId: row.id as Id<'SellerOrder'>,
     }));
+  }
+
+  async findAcceptanceDueSoon(
+    market: MarketContext,
+    now: Temporal.Instant,
+    leadMinutes: number,
+    limit: number,
+  ) {
+    // The partial index seller_orders_market_id_accept_by_open_idx holds exactly the unanswered
+    // seller orders, by deadline: this reads the few whose deadline falls in the next lead minutes.
+    const rows = await this.prisma.tx(market).orderingSellerOrder.findMany({
+      where: {
+        marketId: market.marketId,
+        acceptBy: { gt: toDate(now), lte: toDate(now.add({ minutes: leadMinutes })) },
+        acceptedAt: null,
+        acceptRemindedAt: null,
+        cancelledAt: null,
+        fulfilment: 'to-ship',
+        readyAt: null,
+        paidAt: { not: null },
+      },
+      select: { orderId: true, id: true, sellerId: true },
+      orderBy: [{ acceptBy: 'asc' }, { id: 'asc' }],
+      take: limit,
+    });
+    return rows.map((row) => ({
+      orderId: row.orderId as Id<'Order'>,
+      sellerOrderId: row.id as Id<'SellerOrder'>,
+      sellerId: row.sellerId as Id<'Seller'>,
+    }));
+  }
+
+  async markAcceptReminded(
+    market: MarketContext,
+    sellerOrderId: Id<'SellerOrder'>,
+    now: Temporal.Instant,
+  ) {
+    // Guarded, so one run reminds a seller order once and an order answered or expired meanwhile
+    // matches no row; the update holds the row lock until the unit (and its event) commits.
+    const updated = await this.prisma.tx(market).orderingSellerOrder.updateMany({
+      where: {
+        marketId: market.marketId,
+        id: sellerOrderId,
+        fulfilment: 'to-ship',
+        paidAt: { not: null },
+        acceptBy: { gt: toDate(now) },
+        acceptedAt: null,
+        acceptRemindedAt: null,
+        cancelledAt: null,
+        readyAt: null,
+      },
+      data: { acceptRemindedAt: toDate(now) },
+    });
+    return updated.count === 0 ? ('stale' as const) : ('saved' as const);
   }
 
   async findReadyOverdue(
@@ -1344,6 +1407,10 @@ export class PrismaOrderRepository implements OrderRepository {
       cancelledAt: null,
       fulfilment: 'to-ship',
       paidAt: { not: null },
+      // Never a seller order paid before the automatic cancels existed: 20261130100000 gave it its
+      // payment time as `accepted_at`, so it would read as accepted long ago (owner decision of
+      // 30 Nov 2026, only new orders).
+      autoCancelApplies: true,
       // Only orders the core can refund, so one it always refuses never starves the batch.
       order: {
         status: 'confirmed',

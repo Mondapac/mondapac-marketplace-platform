@@ -102,4 +102,16 @@ export interface WorkQueueCountReader {
     sellerId: Id<'Seller'>,
     staleBefore: Temporal.Instant,
   ): Promise<WorkQueueCount>;
+
+  /**
+   * Seller tasks: one seller's paid orders still waiting for the seller's answer (seller accept
+   * flow: confirmed, `to-ship`, not cancelled, not accepted, not refunded in full). They have no
+   * ready-by time yet, so none is also in {@link sellerLateOrders}. Overdue: the acceptance
+   * deadline (`accept_by`) is at or before `now`; `oldestAt` the earliest payment time.
+   */
+  sellerAwaitingAcceptance(
+    market: MarketContext,
+    sellerId: Id<'Seller'>,
+    now: Temporal.Instant,
+  ): Promise<WorkQueueCount>;
 }

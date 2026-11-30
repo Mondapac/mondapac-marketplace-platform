@@ -50,12 +50,14 @@ import {
   type CartReminderDependencies,
 } from './application/use-cases/send-cart-reminders.use-case';
 import { SendOrderConfirmationMail } from './application/use-cases/send-order-confirmation-mail.use-case';
+import { SendOrderAcceptedMail } from './application/use-cases/send-order-accepted-mail.use-case';
 import { SendOrderReadyMail } from './application/use-cases/send-order-ready-mail.use-case';
 import { SendOrderShippedMail } from './application/use-cases/send-order-shipped-mail.use-case';
 import { SendItemUnavailableRefundMail } from './application/use-cases/send-item-unavailable-refund-mail.use-case';
 import { SendSellerNewOrderMail } from './application/use-cases/send-seller-new-order-mail.use-case';
 import { SendSellerOrderDisputedMail } from './application/use-cases/send-seller-order-disputed-mail.use-case';
 import { disputeNoticeSubscriptions } from './presentation/subscribers/dispute-notice.subscriptions';
+import { acceptanceReminderNoticeSubscriptions } from './presentation/subscribers/acceptance-reminder-notice.subscriptions';
 import { SetSupportContact } from './application/use-cases/set-support-contact.use-case';
 import { UnsubscribeMarketingEmail } from './application/use-cases/unsubscribe-marketing-email.use-case';
 import { ViewPublicSupportContact } from './application/use-cases/view-public-support-contact.use-case';
@@ -276,6 +278,7 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
     orderMailProvider(SendOrderShippedMail),
     orderMailProvider(SendItemUnavailableRefundMail),
     orderMailProvider(SendOrderReadyMail),
+    orderMailProvider(SendOrderAcceptedMail),
     orderMailProvider(SendSellerOrderDisputedMail),
     marketingProvider(ViewUnsubscribeLink),
     marketingProvider(UnsubscribeMarketingEmail),
@@ -302,6 +305,7 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
         SendOrderShippedMail,
         SendItemUnavailableRefundMail,
         SendOrderReadyMail,
+        SendOrderAcceptedMail,
       ],
       (
         confirmation: SendOrderConfirmationMail,
@@ -309,7 +313,9 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
         shipped: SendOrderShippedMail,
         unavailable: SendItemUnavailableRefundMail,
         ready: SendOrderReadyMail,
-      ) => orderMailSubscriptions(confirmation, sellerNewOrder, shipped, unavailable, ready),
+        accepted: SendOrderAcceptedMail,
+      ) =>
+        orderMailSubscriptions(confirmation, sellerNewOrder, shipped, unavailable, ready, accepted),
     ),
     registerSubscriptionsFrom(
       'notifications',
@@ -326,6 +332,10 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
       [RecordSellerNotice, SendSellerOrderDisputedMail],
       (notice: RecordSellerNotice, mail: SendSellerOrderDisputedMail) =>
         disputeNoticeSubscriptions(notice, mail),
+    ),
+    // Seller accept flow, acceptance reminder: "Answer soon" when an unanswered order's deadline is close.
+    registerSubscriptionsFrom('notifications', [RecordSellerNotice], (notice: RecordSellerNotice) =>
+      acceptanceReminderNoticeSubscriptions(notice),
     ),
     // Package 6d: a change of payout terms, a reinstated seller whose payouts stay on hold.
     registerSubscriptionsFrom(

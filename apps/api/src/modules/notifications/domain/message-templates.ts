@@ -6,6 +6,10 @@
 
 export type TemplateId =
   | 'order-confirmation'
+  | 'order-confirmation-accepted'
+  | 'order-confirmation-awaiting'
+  | 'order-accepted'
+  | 'order-ready'
   | 'seller-new-order'
   | 'seller-order-disputed'
   | 'order-shipped'
@@ -42,6 +46,88 @@ const TEMPLATES: Readonly<Record<TemplateId, TemplateSet>> = {
         '',
         'Items:',
         '{items}',
+        '',
+        'View your order (you will be asked to sign in):',
+        '{orderUrl}',
+        '',
+      ),
+    },
+  },
+  // The Market accepts at payment: one mail confirms the payment and says the seller has the order.
+  'order-confirmation-accepted': {
+    en: {
+      subject: 'Order confirmation',
+      body: lines(
+        'Order confirmation',
+        '',
+        'Thank you. Your payment was received and your order is confirmed. The seller has accepted it and will start preparing it now.',
+        '',
+        'Order reference: {reference}',
+        '',
+        'Items:',
+        '{items}',
+        '',
+        'View your order (you will be asked to sign in):',
+        '{orderUrl}',
+        '',
+      ),
+    },
+  },
+  // The Market needs each seller to accept: the buyer is told what happens next, and that the
+  // money comes back in full if the seller does not.
+  'order-confirmation-awaiting': {
+    en: {
+      subject: 'Order confirmation',
+      body: lines(
+        'Order confirmation',
+        '',
+        'Thank you. Your payment was received. Each seller now has to accept its part of your order, and we will email you when it does.',
+        'If a seller cannot or does not accept in time, that part is cancelled and you are refunded in full. Until a seller marks its part ready, you can also cancel that part yourself from your order page.',
+        '',
+        'Order reference: {reference}',
+        '',
+        'Items:',
+        '{items}',
+        '',
+        'View your order (you will be asked to sign in):',
+        '{orderUrl}',
+        '',
+      ),
+    },
+  },
+  // A seller accepted its part (the seller was asked to). Not sent when the order was accepted at
+  // payment: the confirmation says so.
+  'order-accepted': {
+    en: {
+      subject: 'A seller accepted your order',
+      body: lines(
+        'A seller accepted your order',
+        '',
+        'Good news: a seller has accepted its part of your order and is preparing it now. We will email you when it is ready.',
+        '',
+        'Order reference: {reference}',
+        '',
+        'Until the seller marks it ready you can still cancel that part from your order page.',
+        '',
+        'View your order (you will be asked to sign in):',
+        '{orderUrl}',
+        '',
+      ),
+    },
+  },
+  // The seller said a delivered order (instant, same day or scheduled) is ready; the courier takes
+  // it from here and the Shipped mail follows. Pickup has its own text.
+  'order-ready': {
+    en: {
+      subject: 'Your order is ready',
+      body: lines(
+        'Your order is ready',
+        '',
+        'Good news: a seller has prepared part of your order. It is ready for the delivery partner to collect for your delivery. We will email you again when it is on its way.',
+        '',
+        'Order reference: {reference}',
+        '',
+        'From now on this part can no longer be cancelled on the site. If you need help, use "Get help with this order".',
         '',
         'View your order (you will be asked to sign in):',
         '{orderUrl}',

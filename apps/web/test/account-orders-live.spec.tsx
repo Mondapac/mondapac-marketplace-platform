@@ -122,6 +122,14 @@ function renderLive(orders: readonly AccountOrder[], children: ReactNode) {
   );
 }
 
+// The page mounts its <main> first and fills it once the account is read, so a test that takes
+// <main> as soon as it exists can run on an empty page under load: wait for its content.
+const mainWithContent = async (): Promise<HTMLElement> => {
+  const page = await screen.findByRole('main');
+  await waitFor(() => expect(page.childElementCount).toBeGreaterThan(0));
+  return page;
+};
+
 describe('orders list', () => {
   it('shows two orders placed together under their own references, with no duplicate-key error', async () => {
     // Order ids are time-ordered: orders placed within about a minute share their first eight
@@ -149,7 +157,7 @@ describe('orders list', () => {
 describe('order page', () => {
   it('shows the parts, address and GST of the order the server read, and no cancel', async () => {
     renderLive([], <OrderDetails reference={ORDER} order={real()} />);
-    const page = await screen.findByRole('main');
+    const page = await mainWithContent();
     expect(await within(page).findByText('Order MP-7K3D-9QXA')).toBeTruthy();
     expect(within(page).getByText('Halal Corner')).toBeTruthy();
     expect(within(page).getByText('Lamb mince, 500 g')).toBeTruthy();
@@ -167,7 +175,7 @@ describe('order page', () => {
     };
     const order = accountOrderOf(discounted, LABELS, '') as AccountOrder;
     renderLive([], <OrderDetails reference={ORDER} order={order} />);
-    const page = await screen.findByRole('main');
+    const page = await mainWithContent();
     const summary = await within(page).findByRole('region', { name: 'Summary' });
     expect(within(summary).getByText('Discount')).toBeTruthy();
     expect(within(summary).getByText('−A$5.00')).toBeTruthy();
@@ -190,7 +198,7 @@ describe('order page', () => {
         ]}
       />,
     );
-    const page = await screen.findByRole('main');
+    const page = await mainWithContent();
     expect(
       await within(page).findByText(
         'Cashback of A$4.00 will be added to your wallet on Dec 1, 2026.',
@@ -204,7 +212,7 @@ describe('order page', () => {
       [],
       <OrderDetails reference={ORDER} order={real({ status: 'cancelled', tax: null }, '')} />,
     );
-    const page = await screen.findByRole('main');
+    const page = await mainWithContent();
     expect(await within(page).findByText('Order MP-7K3D-9QXA')).toBeTruthy();
     expect(within(page).queryByText(/Your card was not charged/)).toBeNull();
     expect(within(page).queryByText(/Includes .* GST/)).toBeNull();
@@ -252,7 +260,7 @@ describe('order page', () => {
     const show = async (extra: object) => {
       const order = accountOrderOf(part(extra), LABELS, '') as AccountOrder;
       renderLive([], <OrderDetails reference={ORDER} order={order} />);
-      return screen.findByRole('main');
+      return mainWithContent();
     };
     const stepsOf = (page: HTMLElement) =>
       within(within(page).getByRole('list', { name: 'Delivery progress' }))
@@ -294,6 +302,78 @@ describe('order page', () => {
     );
   });
 
+  describe('buyer cancel of one part', () => {
+    const SELLER_ORDER = '6f1c2f4e-0d1b-4b43-9a53-2d2c5f2b9a10';
+    const route = `POST orders/${ORDER}/seller-orders/${SELLER_ORDER}/cancel`;
+    const open = async (stage: string) => {
+      const order = real({
+        sellerOrders: [
+          { ...body().sellerOrders[0]!, fulfilment: 'to-ship', sellerOrderId: SELLER_ORDER, stage },
+        ],
+      });
+      renderLive([order], <OrderDetails reference={ORDER} order={order} />);
+      return mainWithContent();
+    };
+
+    it.each(['awaiting-acceptance', 'preparing'])(
+      'offers Cancel this part while the part is %s, and only after asking',
+      async (stage) => {
+        const page = await open(stage);
+        fireEvent.click(within(page).getByRole('button', { name: 'Cancel this part' }));
+        expect(within(page).getByRole('alertdialog')).toBeTruthy();
+        expect(calls.some((c) => c.path.includes('/cancel'))).toBe(false);
+        fireEvent.click(within(page).getByRole('button', { name: 'Keep it' }));
+        expect(within(page).queryByRole('alertdialog')).toBeNull();
+        expect(calls.some((c) => c.path.includes('/cancel'))).toBe(false);
+      },
+    );
+
+    it('has no Cancel button once the part is ready, shipped, over, or has no id', async () => {
+      for (const stage of ['ready', 'shipped']) {
+        const page = await open(stage);
+        expect(within(page).queryByRole('button', { name: 'Cancel this part' })).toBeNull();
+        cleanup();
+      }
+      const order = real({
+        sellerOrders: [{ ...body().sellerOrders[0]!, fulfilment: 'to-ship', stage: 'preparing' }],
+      });
+      renderLive([order], <OrderDetails reference={ORDER} order={order} />);
+      expect(screen.queryByRole('button', { name: 'Cancel this part' })).toBeNull();
+    });
+
+    it('posts the cancel to the API and shows the part cancelled only after it answered', async () => {
+      answers[route] = { status: 200, body: { orderId: ORDER, cancelKind: 'customer' } };
+      const page = await open('preparing');
+      fireEvent.click(within(page).getByRole('button', { name: 'Cancel this part' }));
+      fireEvent.click(within(page).getByRole('button', { name: 'Yes, cancel this part' }));
+      await waitFor(() => expect(within(page).getByText(/You cancelled this part/u)).toBeTruthy());
+      expect(calls.filter((c) => c.path === route.slice(5))).toHaveLength(1);
+      expect(within(page).queryByRole('button', { name: 'Cancel this part' })).toBeNull();
+    });
+
+    it.each([
+      [409, 'ordering.cancel-too-late', /just marked this part ready/u],
+      [409, 'ordering.seller-order-cancelled', /already cancelled/u],
+      [409, 'ordering.refund-disabled', /cannot cancel it right now/u],
+      [404, 'ordering.order-not-found', /could not find this order/u],
+    ])('says why on a %s %s and leaves the part as it was', async (status, code, sentence) => {
+      answers[route] = { status, body: { code } };
+      const page = await open('awaiting-acceptance');
+      fireEvent.click(within(page).getByRole('button', { name: 'Cancel this part' }));
+      fireEvent.click(within(page).getByRole('button', { name: 'Yes, cancel this part' }));
+      await waitFor(() => expect(within(page).getByText(sentence)).toBeTruthy());
+      expect(within(page).getByText('Waiting for the seller to accept')).toBeTruthy();
+    });
+
+    it('says it could not cancel when the request fails', async () => {
+      answers[route] = { status: 503, body: {} };
+      const page = await open('preparing');
+      fireEvent.click(within(page).getByRole('button', { name: 'Cancel this part' }));
+      fireEvent.click(within(page).getByRole('button', { name: 'Yes, cancel this part' }));
+      await waitFor(() => expect(within(page).getByText(/could not cancel it/u)).toBeTruthy());
+    });
+  });
+
   describe('pickup code (BUG-050)', () => {
     const pickupBody = (code: object) =>
       body({
@@ -317,7 +397,7 @@ describe('order page', () => {
     it('shows the code the API answered for a ready pickup part', async () => {
       const order = accountOrderOf(pickupBody({}), LABELS, '') as AccountOrder;
       renderLive([], <OrderDetails reference={ORDER} order={order} />);
-      const page = await screen.findByRole('main');
+      const page = await mainWithContent();
       expect(await within(page).findByText('Pickup code for Halal Corner')).toBeTruthy();
       expect(shownCode(page)).toBe('0 4 2 7');
     });
@@ -325,7 +405,7 @@ describe('order page', () => {
     it('shows pickup progress as Placed, Accepted, Ready, Collected, with no delivery step', async () => {
       const order = accountOrderOf(pickupBody({}), LABELS, '') as AccountOrder;
       renderLive([], <OrderDetails reference={ORDER} order={order} />);
-      const page = await screen.findByRole('main');
+      const page = await mainWithContent();
       const steps = within(within(page).getByRole('list', { name: 'Delivery progress' }))
         .getAllByRole('listitem')
         .map((li) => li.textContent);
@@ -336,7 +416,7 @@ describe('order page', () => {
     it('shows the five delivery steps for a courier part', async () => {
       const order = accountOrderOf(body(), LABELS, '') as AccountOrder;
       renderLive([], <OrderDetails reference={ORDER} order={order} />);
-      const page = await screen.findByRole('main');
+      const page = await mainWithContent();
       const steps = within(within(page).getByRole('list', { name: 'Delivery progress' }))
         .getAllByRole('listitem')
         .map((li) => li.textContent);
@@ -354,7 +434,7 @@ describe('order page', () => {
         '',
       ) as AccountOrder;
       renderLive([], <OrderDetails reference={ORDER} order={order} />);
-      const page = await screen.findByRole('main');
+      const page = await mainWithContent();
       expect(await within(page).findByText(/this code is locked/)).toBeTruthy();
       fireEvent.click(within(page).getByRole('button', { name: 'Get a new code' }));
       expect(
@@ -375,7 +455,7 @@ describe('order page', () => {
         answers[renew] = { status, body: { code } };
         const order = accountOrderOf(pickupBody({}), LABELS, '') as AccountOrder;
         renderLive([], <OrderDetails reference={ORDER} order={order} />);
-        const page = await screen.findByRole('main');
+        const page = await mainWithContent();
         fireEvent.click(await within(page).findByRole('button', { name: 'Get a new code' }));
         expect(await within(page).findByText(/no code to renew any more/)).toBeTruthy();
         expect(within(page).queryByRole('img', { name: /^\d \d \d \d$/ })).toBeNull();
@@ -387,7 +467,7 @@ describe('order page', () => {
       answers[renew] = { status: 403, body: { code: 'access.denied' } };
       const order = accountOrderOf(pickupBody({}), LABELS, '') as AccountOrder;
       renderLive([], <OrderDetails reference={ORDER} order={order} />);
-      const page = await screen.findByRole('main');
+      const page = await mainWithContent();
       fireEvent.click(await within(page).findByRole('button', { name: 'Get a new code' }));
       expect(
         await within(page).findByText("We couldn't get a new code. Try again in a moment."),
@@ -399,7 +479,7 @@ describe('order page', () => {
       answers[renew] = { status: 503, body: {} };
       const order = accountOrderOf(pickupBody({}), LABELS, '') as AccountOrder;
       renderLive([], <OrderDetails reference={ORDER} order={order} />);
-      const page = await screen.findByRole('main');
+      const page = await mainWithContent();
       fireEvent.click(await within(page).findByRole('button', { name: 'Get a new code' }));
       expect(
         await within(page).findByText("We couldn't get a new code. Try again in a moment."),
@@ -410,7 +490,7 @@ describe('order page', () => {
     it('shows the new code an admin issued when the page reads the order again', async () => {
       const first = accountOrderOf(pickupBody({}), LABELS, '') as AccountOrder;
       const view = renderLive([], <OrderDetails reference={ORDER} order={first} />);
-      const page = await screen.findByRole('main');
+      const page = await mainWithContent();
       expect(shownCode(page)).toBe('0 4 2 7');
       const reissued = accountOrderOf(pickupBody({ code: '9031' }), LABELS, '') as AccountOrder;
       view.rerender(
@@ -447,7 +527,7 @@ describe('order page', () => {
           order={accountOrderOf(collected, LABELS, '') as AccountOrder}
         />,
       );
-      const page = await screen.findByRole('main');
+      const page = await mainWithContent();
       expect(await within(page).findByText('Order MP-7K3D-9QXA')).toBeTruthy();
       expect(within(page).queryByText(/Pickup code for/)).toBeNull();
     });

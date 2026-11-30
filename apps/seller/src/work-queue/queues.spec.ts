@@ -23,7 +23,7 @@ describe('the seller tasks against the API', () => {
       .filter((match) => match[2] === 'seller')
       .map((match) => `${match[1]}:${match[3]}:${match[4]}`);
     expect(bound.length).toBeGreaterThan(0);
-    const levelOf = (index: number) => (index < 3 ? 'critical' : index < 6 ? 'today' : 'review');
+    const levelOf = (index: number) => (index < 4 ? 'critical' : index < 7 ? 'today' : 'review');
     expect(
       SELLER_QUEUES.map(
         (queue, index) => `${queue.key}:${levelOf(index)}:${constantOf(queue.requires)}`,

@@ -430,7 +430,8 @@ export interface OrderRepository {
   /**
    * Paid seller orders whose seller has not answered by their acceptance deadline (seller accept
    * flow, phase 2): `accept_by` at or before `now`, not accepted, still `to-ship`, not ready and
-   * not cancelled. Oldest deadline first, at most `limit`. Read without a lock: the cancelling
+   * not cancelled, and marked for the automatic cancels (`auto_cancel_applies`). Oldest deadline
+   * first, at most `limit`. Read without a lock: the cancelling
    * unit's guarded stamp decides each one again.
    */
   findAcceptanceExpired(
@@ -442,12 +443,46 @@ export interface OrderRepository {
   >;
 
   /**
+   * Paid seller orders still waiting for their seller's answer whose deadline is within the next
+   * `leadMinutes` and not passed yet (seller accept flow, acceptance reminder): `accept_by` after
+   * `now` and at or before `now + leadMinutes`, not accepted, not cancelled, still `to-ship`, not
+   * ready and not reminded. Earliest deadline first, at most `limit`. Read without a lock: the
+   * reminding unit's guarded stamp decides each one again.
+   */
+  findAcceptanceDueSoon(
+    market: MarketContext,
+    now: Temporal.Instant,
+    leadMinutes: number,
+    limit: number,
+  ): Promise<
+    readonly {
+      readonly orderId: Id<'Order'>;
+      readonly sellerOrderId: Id<'SellerOrder'>;
+      readonly sellerId: Id<'Seller'>;
+    }[]
+  >;
+
+  /**
+   * Stamps a seller order as reminded at `now` (once): only while it is still to-ship, paid,
+   * waiting for its seller's answer (not accepted, not cancelled, not ready), not reminded, and its
+   * deadline is still ahead. `stale` when any of that no longer holds (the order was answered,
+   * expired, reminded by another run, or the deadline passed).
+   */
+  markAcceptReminded(
+    market: MarketContext,
+    sellerOrderId: Id<'SellerOrder'>,
+    now: Temporal.Instant,
+  ): Promise<'saved' | 'stale'>;
+
+  /**
    * Accepted seller orders that may be past their ready deadline (seller accept flow, phase 2;
    * owner decision Q4): accepted, by their seller or at payment while the acceptance step is off
    * (one process), paid and refundable (confirmed, captured, with its PaymentIntent), still
    * `to-ship`, not ready and not cancelled, and their ready-by promise (the window start of a
    * scheduled one, else the acceptance plus the frozen prep minutes) plus `graceHours` at or before
-   * `now`. Oldest acceptance first, at most `limit`; a non-scheduled order is looked for among the
+   * `now`, and only where the automatic cancels apply (`auto_cancel_applies`: paid by a release that
+   * has them, never a seller order paid before; owner decision of 30 Nov 2026). Oldest acceptance
+   * first, at most `limit`; a non-scheduled order is looked for among the
    * oldest few batches, so one behind many long-prep orders not due yet waits a run or two (they
    * fall due within their at most 2880 prep minutes). Read without a lock: the cancelling unit's
    * guarded stamp and the domain's `readyDeadlineOf` decide each one again.

@@ -23,8 +23,19 @@ export const REVIEW_HIDDEN = 'seller.review-hidden';
 export const REVIEW_RESTORED = 'seller.review-restored';
 export const DELIVERY_PROBLEM = 'seller.delivery-problem';
 
-/** The kinds that play the new-order sound (plan 6b): orders only. */
-export const RINGING_KINDS: ReadonlySet<string> = new Set([ORDER_PAID]);
+/**
+ * A new order still waiting for the seller's answer, close to its acceptance deadline (seller accept
+ * flow, acceptance reminder): the seller order id only.
+ */
+export const ORDER_ANSWER_SOON = 'seller.order-answer-soon';
+
+/** The kinds that play a sound (plan 6b): orders only, a new order and its answer reminder. */
+export const RINGING_KINDS: ReadonlySet<string> = new Set([ORDER_PAID, ORDER_ANSWER_SOON]);
+
+/** The reminder rings its own sound, not the new-order one; every other ringing kind keeps that. */
+export function soundOf(kind: string): 'reminder' | undefined {
+  return kind === ORDER_ANSWER_SOON ? 'reminder' : undefined;
+}
 
 /**
  * The permission behind each group of kinds: the API lists a notice only to a member who holds
@@ -47,7 +58,8 @@ export function showsNoticeBell(permissionKeys: readonly string[]): boolean {
 }
 
 export interface NoticeParams {
-  /** seller.order-paid: the seller order and its number of items. No customer data. */
+  /** seller.order-paid: the seller order and its number of items. No customer data. The reminder
+   * seller.order-answer-soon holds the seller order only. */
   readonly sellerOrderId?: string;
   readonly items?: number;
   /** Offer, product and price kinds. */

@@ -128,6 +128,7 @@ import type { PickupReissueDependencies } from './application/pickup-reissue-flo
 import { AdminSetRefundLimit } from './application/use-cases/admin-set-refund-limit.use-case';
 import { AdminViewRefundLimits } from './application/use-cases/admin-view-refund-limits.use-case';
 import { SettleRefunds } from './application/use-cases/settle-refunds.use-case';
+import { RemindUnansweredOrders } from './application/use-cases/remind-unanswered-orders.use-case';
 import { ExpireUnansweredOrders } from './application/use-cases/expire-unanswered-orders.use-case';
 import { CancelUnreadyOrders } from './application/use-cases/cancel-unready-orders.use-case';
 import { CancelUncollectedPickups } from './application/use-cases/cancel-uncollected-pickups.use-case';
@@ -206,6 +207,7 @@ import { CountLateDeliveries } from './application/use-cases/count-late-deliveri
 import { CountPendingRefunds } from './application/use-cases/count-pending-refunds.use-case';
 import { CountFailedPayments } from './application/use-cases/count-failed-payments.use-case';
 import { CountSellerLateOrders } from './application/use-cases/count-seller-late-orders.use-case';
+import { CountSellerAwaitingAcceptance } from './application/use-cases/count-seller-awaiting-acceptance.use-case';
 import { CountSellerPickupsUncollected } from './application/use-cases/count-seller-pickups-uncollected.use-case';
 import { CountSellerToShipToday } from './application/use-cases/count-seller-to-ship-today.use-case';
 import { SELLER_ZONES, type SellerZones } from './application/ports/seller-zones';
@@ -246,6 +248,7 @@ import { recordLedgerJob } from './presentation/jobs/record-ledger.job';
 import { recordRefundLedgerJob } from './presentation/jobs/record-refund-ledger.job';
 import { recordShipmentsJob } from './presentation/jobs/record-shipments.job';
 import { settleRefundsJob } from './presentation/jobs/settle-refunds.job';
+import { remindUnansweredOrdersJob } from './presentation/jobs/remind-unanswered-orders.job';
 import { expireUnansweredOrdersJob } from './presentation/jobs/expire-unanswered-orders.job';
 import { cancelUnreadyOrdersJob } from './presentation/jobs/cancel-unready-orders.job';
 import { cancelUncollectedPickupsJob } from './presentation/jobs/cancel-uncollected-pickups.job';
@@ -594,6 +597,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       AdminOrderAccountOf,
       SettleRefunds,
       ExpireUnansweredOrders,
+      RemindUnansweredOrders,
       CancelUnreadyOrders,
       CancelUncollectedPickups,
       SettleStaleRedemptions,
@@ -949,6 +953,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       CountFailedPayments,
       CountSellerLateOrders,
       CountSellerPickupsUncollected,
+      CountSellerAwaitingAcceptance,
     ].map((type) => ({
       provide: type,
       inject: [USE_CASE_GATE, UNIT_OF_WORK, WORK_QUEUE_COUNT_READER],
@@ -974,6 +979,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         CountSellerLateOrders,
         CountSellerToShipToday,
         CountSellerPickupsUncollected,
+        CountSellerAwaitingAcceptance,
       ],
       useFactory: (
         late: CountLateDeliveries,
@@ -982,6 +988,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         sellerLate: CountSellerLateOrders,
         sellerToShip: CountSellerToShipToday,
         sellerPickups: CountSellerPickupsUncollected,
+        sellerAwaiting: CountSellerAwaitingAcceptance,
       ) =>
         new OrderingWorkQueueFacadeImplementation(
           late,
@@ -990,6 +997,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
           sellerLate,
           sellerToShip,
           sellerPickups,
+          sellerAwaiting,
         ),
     },
     // Dashboards upgrade phase 3: what reporting reads of ordering (ids and money, rule `system`).
@@ -1043,6 +1051,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         PurgeSettledShipTo,
         SettleStaleRedemptions,
         ExpireUnansweredOrders,
+        RemindUnansweredOrders,
         CancelUnreadyOrders,
         CancelUncollectedPickups,
       ],
@@ -1055,6 +1064,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         purgeShipTo: PurgeSettledShipTo,
         staleRedemptions: SettleStaleRedemptions,
         expireUnanswered: ExpireUnansweredOrders,
+        remindUnanswered: RemindUnansweredOrders,
         cancelUnready: CancelUnreadyOrders,
         cancelUncollected: CancelUncollectedPickups,
       ) => [
@@ -1066,6 +1076,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         purgeSettledShipToJob(purgeShipTo),
         settleStaleRedemptionsJob(staleRedemptions),
         expireUnansweredOrdersJob(expireUnanswered),
+        remindUnansweredOrdersJob(remindUnanswered),
         cancelUnreadyOrdersJob(cancelUnready),
         cancelUncollectedPickupsJob(cancelUncollected),
       ],

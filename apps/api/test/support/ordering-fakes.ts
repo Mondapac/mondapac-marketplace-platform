@@ -1090,6 +1090,66 @@ export class MemoryOrders implements OrderRepository {
       due.slice(0, limit).map(({ orderId, sellerOrderId }) => ({ orderId, sellerOrderId })),
     );
   }
+  /** Seller orders reminded of their acceptance deadline (not a domain field). */
+  readonly reminded = new Map<string, Temporal.Instant>();
+  findAcceptanceDueSoon(
+    _m: MarketContext,
+    now: Temporal.Instant,
+    leadMinutes: number,
+    limit: number,
+  ) {
+    const until = now.add({ minutes: leadMinutes });
+    const due = [...this.rows.values()].flatMap((order) =>
+      order.confirmedAt === null
+        ? []
+        : order.sellerOrders
+            .filter(
+              (s) =>
+                s.acceptBy !== null &&
+                Temporal.Instant.compare(s.acceptBy, now) > 0 &&
+                Temporal.Instant.compare(s.acceptBy, until) <= 0 &&
+                s.acceptedAt === null &&
+                s.cancelledAt === null &&
+                s.fulfilment === 'to-ship' &&
+                s.readyAt === null &&
+                !this.reminded.has(s.id),
+            )
+            .map((s) => ({
+              orderId: order.id,
+              sellerOrderId: s.id,
+              sellerId: s.sellerId,
+              acceptBy: s.acceptBy!,
+            })),
+    );
+    due.sort(
+      (a, b) =>
+        Temporal.Instant.compare(a.acceptBy, b.acceptBy) ||
+        (a.sellerOrderId < b.sellerOrderId ? -1 : 1),
+    );
+    return Promise.resolve(
+      due
+        .slice(0, limit)
+        .map(({ orderId, sellerOrderId, sellerId }) => ({ orderId, sellerOrderId, sellerId })),
+    );
+  }
+  markAcceptReminded(_m: MarketContext, sellerOrderId: Id<'SellerOrder'>, now: Temporal.Instant) {
+    const sellerOrder = [...this.rows.values()]
+      .flatMap((order) => order.sellerOrders)
+      .find((s) => s.id === sellerOrderId);
+    if (
+      sellerOrder === undefined ||
+      sellerOrder.acceptBy === null ||
+      Temporal.Instant.compare(sellerOrder.acceptBy, now) <= 0 ||
+      sellerOrder.acceptedAt !== null ||
+      sellerOrder.cancelledAt !== null ||
+      sellerOrder.readyAt !== null ||
+      this.reminded.has(sellerOrderId)
+    ) {
+      return Promise.resolve('stale' as const);
+    }
+    this.reminded.set(sellerOrderId, now);
+    return Promise.resolve('saved' as const);
+  }
   findReadyOverdue(_m: MarketContext, now: Temporal.Instant, graceHours: number, limit: number) {
     const due = [...this.rows.values()].flatMap((order) =>
       order.confirmedAt === null

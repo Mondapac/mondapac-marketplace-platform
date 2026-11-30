@@ -13,7 +13,10 @@ export function ProductCard({
   sellerId,
 }: {
   readonly product: ShelfCard;
-  /** The store the card is listed in: the product page then opens on this seller's offer. */
+  /**
+   * The store the card is listed in: the product page then opens on this seller's offer. Without
+   * it, the card opens on the seller of the Offer it shows (the card's own `sellerId`, `?o=`).
+   */
   readonly sellerId?: string | undefined;
 }) {
   const t = useTranslations('home');
@@ -25,6 +28,7 @@ export function ProductCard({
   const href = `${productHref(product.id, product.name)}${productQuery({
     variantId: product.variantId,
     sellerId,
+    offerSellerId: product.sellerId,
   })}`;
   return (
     <article className="pc">

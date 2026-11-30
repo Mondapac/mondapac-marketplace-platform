@@ -32,100 +32,136 @@ function fillSignIn(email: string, password: string) {
   fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
 }
 
-describe('SignInForm second step', () => {
-  it('puts focus in the code field on arrival, described by the step instructions', async () => {
-    call.mockResolvedValueOnce({
-      ok: true,
-      status: 200,
-      body: { code: 'second-factor-required', challengeToken: 'chal' },
-    });
-    render(wrap(<SignInForm notice={null} />));
-    fillSignIn('a@example.com', 'right password');
-    await screen.findByText('Enter your 6-digit code');
-    const field = screen.getByLabelText('6-digit code');
-    await waitFor(() => expect(document.activeElement).toBe(field));
-    // The heading's effect must not take focus back after the field got it.
+function typeCode(digits: string) {
+  digits.split('').forEach((digit, index) => {
+    fireEvent.keyDown(screen.getByLabelText(`Digit ${index + 1} of 6`), { key: digit });
+  });
+}
+const box = (position: number) => screen.getByLabelText<HTMLInputElement>(`Digit ${position} of 6`);
+const secondFactorCalls = () =>
+  call.mock.calls.filter(([, path]) => path === 'identity/seller/sign-in/second-factor');
+
+async function toCodeStep(options: { keepSignedIn?: boolean } = {}) {
+  call.mockResolvedValueOnce({
+    ok: true,
+    status: 200,
+    body: { code: 'second-factor-required', challengeToken: 'chal' },
+  });
+  render(wrap(<SignInForm notice={null} />));
+  if (options.keepSignedIn) {
+    fireEvent.click(screen.getByLabelText('Keep me signed in on this device'));
+  }
+  fillSignIn('a@example.com', 'right password');
+  await screen.findByText('Enter your 6-digit code');
+  // The first box takes focus on arrival (owner request 2026-11-21).
+  await waitFor(() => expect(document.activeElement).toBe(box(1)));
+}
+
+describe('SignInForm code step (six boxes, as on the admin panel)', () => {
+  it('puts focus in the first box on arrival and keeps it there, not on the heading', async () => {
+    await toCodeStep();
+    // The heading's effect must not take focus back after the box got it.
     await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(document.activeElement).toBe(field);
-    const first = (field.getAttribute('aria-describedby') ?? '').split(' ')[0] ?? '';
-    expect(document.getElementById(first)?.textContent).toContain('authenticator app');
+    expect(document.activeElement).toBe(box(1));
   });
 
-  it('asks for the code after the password and signs in with it', async () => {
-    call
-      .mockResolvedValueOnce({
-        ok: true,
-        status: 200,
-        body: { code: 'second-factor-required', challengeToken: 'chal' },
-      })
-      .mockResolvedValueOnce({ ok: true, status: 200, body: { code: 'signed-in' } });
-    render(wrap(<SignInForm notice={null} />));
-    fireEvent.click(screen.getByLabelText('Keep me signed in on this device'));
-    fillSignIn('a@example.com', 'right password');
-    expect(await screen.findByText('Enter your 6-digit code')).toBeTruthy();
-    fireEvent.change(screen.getByLabelText('6-digit code'), { target: { value: '123 456' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Verify' }));
+  it('describes the boxes with the step instructions and labels every box', async () => {
+    await toCodeStep();
+    const group = screen.getByRole('group', { name: '6-digit code' });
+    const first = (group.getAttribute('aria-describedby') ?? '').split(' ')[0] ?? '';
+    expect(document.getElementById(first)?.textContent).toContain('authenticator app');
+    expect(screen.getAllByLabelText(/^Digit \d of 6$/)).toHaveLength(6);
+  });
+
+  it('lines up the Verify button and the links with the row of boxes', async () => {
+    await toCodeStep();
+    const column = screen.getByRole('button', { name: 'Verify' }).parentElement as HTMLElement;
+    expect(column.style.maxWidth).toBe('20.5rem');
+    expect(column.contains(screen.getByRole('group', { name: '6-digit code' }))).toBe(true);
+    for (const name of ['Use a backup code instead', 'Use a different account']) {
+      expect(column.contains(screen.getByRole('button', { name }))).toBe(true);
+    }
+  });
+
+  it('signs in once the sixth digit is typed, with "keep me signed in"', async () => {
+    await toCodeStep({ keepSignedIn: true });
+    call.mockResolvedValueOnce({ ok: true, status: 200, body: { code: 'signed-in' } });
+    typeCode('12345');
+    expect(secondFactorCalls()).toHaveLength(0);
+    typeCode('123456');
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/'));
-    expect(call).toHaveBeenLastCalledWith('POST', 'identity/seller/sign-in/second-factor', {
-      challengeToken: 'chal',
-      code: '123456',
-      keepSignedIn: true,
-    });
+    expect(secondFactorCalls()).toEqual([
+      [
+        'POST',
+        'identity/seller/sign-in/second-factor',
+        { challengeToken: 'chal', code: '123456', keepSignedIn: true },
+      ],
+    ]);
+  });
+
+  it('fills every box from a pasted code and submits once', async () => {
+    await toCodeStep();
+    call.mockResolvedValueOnce({ ok: true, status: 200, body: { code: 'signed-in' } });
+    fireEvent.paste(box(3), { clipboardData: { getData: () => '123 456' } });
+    await waitFor(() => expect(router.replace).toHaveBeenCalled());
+    expect([1, 2, 3, 4, 5, 6].map((n) => box(n).value).join('')).toBe('123456');
+    expect(secondFactorCalls()).toHaveLength(1);
   });
 
   it('goes back to the password step when the challenge has ended', async () => {
-    call
-      .mockResolvedValueOnce({
-        ok: true,
-        status: 200,
-        body: { code: 'second-factor-required', challengeToken: 'chal' },
-      })
-      .mockResolvedValueOnce({ ok: false, failure: { status: 400, code: 'challenge.rejected' } });
-    render(wrap(<SignInForm notice={null} />));
-    fillSignIn('a@example.com', 'right password');
-    await screen.findByText('Enter your 6-digit code');
-    fireEvent.change(screen.getByLabelText('6-digit code'), { target: { value: '000000' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Verify' }));
+    await toCodeStep();
+    call.mockResolvedValueOnce({ ok: false, failure: { status: 400, code: 'challenge.rejected' } });
+    typeCode('000000');
     expect((await screen.findByRole('alert')).textContent).toBe(
       'Too many wrong codes. Sign in again to try once more.',
     );
     expect(screen.getByLabelText('Email')).toBeTruthy();
   });
 
-  it('keeps the code step on a wrong code and offers a backup code', async () => {
-    call
-      .mockResolvedValueOnce({
-        ok: true,
-        status: 200,
-        body: { code: 'second-factor-required', challengeToken: 'chal' },
-      })
-      .mockResolvedValueOnce({
-        ok: false,
-        failure: { status: 400, code: 'second-factor.invalid' },
-      });
-    render(wrap(<SignInForm notice={null} />));
-    fillSignIn('a@example.com', 'right password');
-    await screen.findByText('Enter your 6-digit code');
-    fireEvent.change(screen.getByLabelText('6-digit code'), { target: { value: '111111' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Verify' }));
+  it('clears the boxes and refocuses the first after a wrong code, then offers a backup code', async () => {
+    await toCodeStep();
+    call.mockResolvedValueOnce({
+      ok: false,
+      failure: { status: 400, code: 'second-factor.invalid' },
+    });
+    typeCode('111111');
     expect((await screen.findByRole('alert')).textContent).toBe(
       "That code didn't work. Enter the newest code from your app.",
     );
+    await waitFor(() => expect(box(1).value).toBe(''));
+    expect([2, 3, 4, 5, 6].every((n) => box(n).value === '')).toBe(true);
+    expect(document.activeElement).toBe(box(1));
     fireEvent.click(screen.getByRole('button', { name: 'Use a backup code instead' }));
-    expect(screen.getByLabelText('Backup code')).toBeTruthy();
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Backup code')));
   });
-});
 
-describe('SignInForm code step exit', () => {
+  it('signs in with a backup code typed with hyphens', async () => {
+    await toCodeStep();
+    fireEvent.click(screen.getByRole('button', { name: 'Use a backup code instead' }));
+    call.mockResolvedValueOnce({ ok: true, status: 200, body: { code: 'signed-in' } });
+    fireEvent.change(screen.getByLabelText('Backup code'), { target: { value: 'abcd-efgh' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Verify' }));
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/'));
+    expect(secondFactorCalls()[0]?.[2]).toMatchObject({ code: 'abcdefgh' });
+  });
+
+  it('logs no duplicate-key warning on arrival or when switching between app and backup code', async () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      await toCodeStep();
+      fireEvent.click(screen.getByRole('button', { name: 'Use a backup code instead' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Use your authenticator app instead' }));
+      const keyWarnings = errors.mock.calls.filter((args) =>
+        args.some((arg) => typeof arg === 'string' && arg.includes('the same key')),
+      );
+      expect(keyWarnings).toEqual([]);
+    } finally {
+      errors.mockRestore();
+    }
+  });
+
   it('goes back to the password step with "Use a different account"', async () => {
-    call.mockResolvedValueOnce({
-      ok: true,
-      status: 200,
-      body: { code: 'second-factor-required', challengeToken: 'chal' },
-    });
-    render(wrap(<SignInForm notice={null} />));
-    fillSignIn('a@example.com', 'right password');
-    await screen.findByText('Enter your 6-digit code');
+    await toCodeStep();
     fireEvent.click(screen.getByRole('button', { name: 'Use a different account' }));
     expect(screen.getByLabelText('Email')).toBeTruthy();
   });

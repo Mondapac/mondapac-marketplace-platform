@@ -1,5 +1,11 @@
 import { fill, templateFor } from './message-templates';
-import { orderConfirmationMail, orderShippedMail, sellerNewOrderMail } from './order-mail';
+import {
+  orderAcceptedMail,
+  orderConfirmationMail,
+  orderReadyMail,
+  orderShippedMail,
+  sellerNewOrderMail,
+} from './order-mail';
 
 describe('message templates', () => {
   it('picks the exact locale, then its language, then English', () => {
@@ -21,6 +27,10 @@ describe('message templates', () => {
       orderConfirmationMail({ reference: 'o1', lines: [], orderUrl: 'https://s.test/o1' }),
       sellerNewOrderMail({ reference: 's1', lines: [] }),
       orderShippedMail({ reference: 'o1', carrier: 'AP', trackingRef: null, orderUrl: 'u' }),
+      orderConfirmationMail({ reference: 'o1', lines: [], orderUrl: 'u', acceptance: 'accepted' }),
+      orderConfirmationMail({ reference: 'o1', lines: [], orderUrl: 'u', acceptance: 'awaiting' }),
+      orderAcceptedMail({ reference: 'o1', orderUrl: 'u' }),
+      orderReadyMail({ reference: 'o1', orderUrl: 'u' }),
     ];
     for (const mail of mails) expect(`${mail.subject}\n${mail.text}`).not.toMatch(/\{\w+\}/);
     // Seller text that looks like a slot or a replacement pattern stays inert.

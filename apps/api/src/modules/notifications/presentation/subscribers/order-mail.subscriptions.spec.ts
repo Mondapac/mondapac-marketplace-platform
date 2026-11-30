@@ -2,6 +2,7 @@ import { err, ok } from '@mondapac/shared-kernel';
 import type { EventDelivery } from '../../../../platform/events/event-delivery';
 import type { SubscriberContext } from '../../../../platform/events/event-subscriptions';
 import type { SendItemUnavailableRefundMail } from '../../application/use-cases/send-item-unavailable-refund-mail.use-case';
+import type { SendOrderAcceptedMail } from '../../application/use-cases/send-order-accepted-mail.use-case';
 import type { SendOrderConfirmationMail } from '../../application/use-cases/send-order-confirmation-mail.use-case';
 import type { SendOrderReadyMail } from '../../application/use-cases/send-order-ready-mail.use-case';
 import type { SendOrderShippedMail } from '../../application/use-cases/send-order-shipped-mail.use-case';
@@ -27,6 +28,7 @@ describe('order mail subscriptions', () => {
       refusing as unknown as SendOrderShippedMail,
       refusing as unknown as SendItemUnavailableRefundMail,
       refusing as unknown as SendOrderReadyMail,
+      refusing as unknown as SendOrderAcceptedMail,
     );
     expect(subscriptions.map((s) => s.name)).toContain('notifications.order-shipped-mail');
     expect(subscriptions.map((s) => s.name)).toContain(
@@ -44,6 +46,7 @@ describe('order mail subscriptions', () => {
       accepting as unknown as SendOrderShippedMail,
       accepting as unknown as SendItemUnavailableRefundMail,
       accepting as unknown as SendOrderReadyMail,
+      accepting as unknown as SendOrderAcceptedMail,
     );
     for (const subscription of subscriptions) {
       await expect(subscription.handle(envelope, delivery, context)).resolves.toBeUndefined();
