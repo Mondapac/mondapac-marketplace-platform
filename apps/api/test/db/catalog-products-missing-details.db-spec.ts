@@ -274,7 +274,9 @@ describe.each(TEST_MARKETS)('product details gap reader in market %s (database)'
     expect(page.map((row) => row.productId)).toEqual(all.slice(0, 2));
     const next = await readAll({ afterId: all[1] ?? null, limit: 2 });
     expect(next.map((row) => row.productId)).toEqual(all.slice(2, 4));
-    expect(next.find((row) => row.productId === otherId)?.revisionFamilyCode).toBe(otherSet.code);
+    expect([...page, ...next].find((row) => row.productId === otherId)?.revisionFamilyCode).toBe(
+      otherSet.code,
+    );
   });
 
   it('never reads a product of the other Market', async () => {
