@@ -1,5 +1,5 @@
 import { Logger } from '@nestjs/common';
-import { err, ok, parseId } from '@mondapac/shared-kernel';
+import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import { HANDLER_BUDGET_MS, type EventDelivery } from '../../../platform/events/event-delivery';
 import { bookingMomentOf, type DeliveryAttention } from '../domain/delivery-method';
@@ -17,8 +17,8 @@ import type { OrderingDependencies } from './checkout-flow';
 import { deliveredEvent } from './delivery-event';
 import { openShipTo } from './read-flow';
 
-// Ordering's side of the real-time carrier (SHP-02/03): once an order is paid, each seller order
-// is offered to shipping's `real_time_delivery` strategy; when the carrier reports progress,
+// Ordering's side of the real-time carrier (SHP-02/03): once an order is paid and accepted (or
+// made ready, by method), each seller order is offered to shipping's `real_time_delivery` strategy; when the carrier reports progress,
 // the shipment and the delivery are recorded as a seller would record them (SHP-01), so the
 // "Shipped" email, inventory's shipment record and the ledger work unchanged. The customer's
 // address is opened here and passed to shipping in process only: it is never logged or stored
@@ -214,10 +214,12 @@ async function recordAttention(
 
 /**
  * `book-carrier-deliveries`, for `ordering.order-paid.v1`: only the seller orders whose buyer
- * chose `scheduled` are booked now, for the buyer's window. Instant and same-day orders wait for
- * the seller to mark them ready ({@link bookReadyCarrierDelivery}); a pickup never books a
- * carrier. A temporary fault for any seller order fails the whole delivery, which comes due
- * again. The inbox mark is written last.
+ * chose `scheduled` and that were accepted at payment (the Market's acceptance step is off) are
+ * booked now, for the buyer's window. One still waiting for its seller is booked when the seller
+ * accepts it ({@link bookAcceptedCarrierDelivery}), so a rejected or cancelled one never books a
+ * courier. Instant and same-day orders wait for the seller to mark them ready
+ * ({@link bookReadyCarrierDelivery}); a pickup never books a carrier. A temporary fault for any
+ * seller order fails the whole delivery, which comes due again. The inbox mark is written last.
  */
 export async function bookCarrierDeliveries(
   deps: OrderingDependencies,
@@ -237,7 +239,10 @@ export async function bookCarrierDeliveries(
   let booked = 0;
   const due =
     order?.sellerOrders.filter(
-      (s) => s.fulfilment === 'to-ship' && bookingMomentOf(s.deliveryMethod) === 'payment',
+      (s) =>
+        s.fulfilment === 'to-ship' &&
+        s.acceptedAt !== null &&
+        bookingMomentOf(s.deliveryMethod) === 'acceptance',
     ) ?? [];
   if (order !== null && order.status === 'confirmed' && due.length > 0) {
     const done = await bookSellerOrders(deps, context, order, due);
@@ -254,7 +259,7 @@ export async function bookCarrierDeliveries(
 /**
  * `book-ready-carrier-delivery`, for `ordering.seller-order-ready.v1`: the seller said the order
  * is ready, so an `instant` or `same_day` seller order is booked with the carrier now. `scheduled`
- * was booked at payment and a pickup never books a carrier, so those are `not-applicable`. The
+ * was booked once accepted and a pickup never books a carrier, so those are `not-applicable`. The
  * inbox mark is written last; a temporary fault retries the delivery.
  */
 export async function bookReadyCarrierDelivery(
@@ -290,6 +295,73 @@ export async function bookReadyCarrierDelivery(
     sellerOrder.readyAt !== null &&
     bookingMomentOf(sellerOrder.deliveryMethod) === 'ready'
   ) {
+    const done = await bookSellerOrders(deps, context, order, [sellerOrder]);
+    if (!done.ok) return done;
+    booked = done.value;
+  }
+  const marked = await deps.unitOfWork.runOnce(market, input.delivery, () =>
+    Promise.resolve(ok(undefined)),
+  );
+  if (!marked.ok) return err({ code: 'ordering.try-again' });
+  return ok(output(marked.value.handled, booked > 0));
+}
+
+/**
+ * `book-accepted-carrier-delivery`, for `ordering.seller-order-accepted.v1` (seller accept flow,
+ * owner decision of 30 Nov 2026): the seller accepted its part of the order, so a `scheduled`
+ * seller order is booked with the carrier now, for the buyer's window. Only that seller order:
+ * the other parts of the order wait for their own sellers. One cancelled meanwhile (the buyer
+ * cancelled it, an admin refunded it) or no longer to ship is `not-applicable`; any other method
+ * is booked when ready or never. Shipping books once per seller order, so a repeated delivery, or
+ * one racing the payment's booking, answers `already-booked`. Accepted after the buyer's window
+ * opened (the deadline job of phase 2 cancels such an order first, whichever commits first), it is
+ * still booked, since the buyer paid and the seller said yes, and a warn line with ids only lets an
+ * admin follow the late window up. The inbox mark is written last; a temporary fault retries the
+ * delivery.
+ */
+export async function bookAcceptedCarrierDelivery(
+  deps: OrderingDependencies,
+  context: CallContext,
+  input: {
+    readonly delivery: EventDelivery;
+    readonly orderId: unknown;
+    readonly sellerOrderId: unknown;
+  },
+): Promise<Result<CarrierStepOutput, CarrierStepFailure>> {
+  const orderId = typeof input?.orderId === 'string' ? parseId<'Order'>(input.orderId) : null;
+  const sellerOrderId =
+    typeof input?.sellerOrderId === 'string' ? parseId<'SellerOrder'>(input.sellerOrderId) : null;
+  if (orderId === null || !orderId.ok || sellerOrderId === null || !sellerOrderId.ok) {
+    return err({ code: 'validation.failed' });
+  }
+  const { market } = context;
+  const read = await deps.unitOfWork.run(
+    market,
+    async () => ok(await deps.orders.findById(market, orderId.value)),
+    { readOnly: true },
+  );
+  if (!read.ok) return err({ code: 'ordering.try-again' });
+  const order = read.value;
+  const sellerOrder = order?.sellerOrders.find((s) => s.id === sellerOrderId.value);
+  let booked = 0;
+  if (
+    order !== null &&
+    sellerOrder !== undefined &&
+    order.status === 'confirmed' &&
+    sellerOrder.fulfilment === 'to-ship' &&
+    sellerOrder.acceptedAt !== null &&
+    bookingMomentOf(sellerOrder.deliveryMethod) === 'acceptance'
+  ) {
+    const window = sellerOrder.deliveryWindow;
+    if (window !== null && Temporal.Instant.compare(sellerOrder.acceptedAt, window.start) >= 0) {
+      logger.warn({
+        msg: 'ordering.carrier-booking-after-window-opened',
+        orderId: order.id,
+        sellerOrderId: sellerOrder.id,
+        marketId: market.marketId,
+        correlationId: context.correlationId,
+      });
+    }
     const done = await bookSellerOrders(deps, context, order, [sellerOrder]);
     if (!done.ok) return done;
     booked = done.value;

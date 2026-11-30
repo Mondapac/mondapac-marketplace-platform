@@ -81,7 +81,8 @@ export const SellerOrderReady = defineEvent({
  * A seller accepted its part of a paid order (seller accept flow, owner decisions of 30 Nov 2026),
  * once per seller order, in the unit that records it; never written where the Market's acceptance
  * step is off (the order is accepted at payment). Ids only. Notifications mails the buyer
- * (phase 4); shipping books a scheduled courier once it is accepted (phase 1, next PR).
+ * (phase 4); ordering books a scheduled courier once it is accepted
+ * (`ordering.book-accepted-carrier-delivery`).
  */
 export const SellerOrderAccepted = defineEvent({
   type: 'ordering.seller-order-accepted.v1',
