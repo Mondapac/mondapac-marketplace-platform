@@ -1,6 +1,6 @@
 import { FakeOrderProducts, FakePromotions } from '../support/ordering-promotions-fakes';
 import { err, money, ok, Temporal } from '@mondapac/shared-kernel';
-import type { CallContext, Id, MarketContext } from '@mondapac/shared-kernel';
+import type { CallContext, Id } from '@mondapac/shared-kernel';
 import {
   FixedClock,
   testAuthenticatedActor,
@@ -17,7 +17,7 @@ import { issueDelivery } from '../../src/platform/persistence/outbox/delivery-le
 import type { OrderingDependencies } from '../../src/modules/ordering/application/checkout-flow';
 import { ORDERING_EVENTS } from '../../src/modules/ordering/domain/events';
 import type { OrderState, ShipTo } from '../../src/modules/ordering/domain/order';
-import { testAreas, testOrderingPolicy } from '../support/ordering-policy';
+import { testAreas, testOrderingPolicy, testAcceptance } from '../support/ordering-policy';
 import { ConfigOrderingPolicy } from '../../src/modules/ordering/infrastructure/config-ordering-policy';
 import type { AcceptanceRules } from '../../src/modules/ordering/domain/acceptance';
 import { SellerAcceptOrder } from '../../src/modules/ordering/application/use-cases/seller-accept-order.use-case';
@@ -462,14 +462,14 @@ describe.each(TEST_MARKETS)(
     });
     describe("the seller's acceptance (seller accept flow, phase 1)", () => {
       class AcceptanceOn extends ConfigOrderingPolicy {
-        override acceptanceRules(m: MarketContext): AcceptanceRules | null {
-          const rules = super.acceptanceRules(m);
+        override async acceptanceRules(c: CallContext): Promise<AcceptanceRules | null> {
+          const rules = await super.acceptanceRules(c);
           return rules === null ? null : { ...rules, enabled: true };
         }
       }
       let on: OrderingDependencies;
       beforeAll(() => {
-        on = { ...deps, policy: new AcceptanceOn(markets, testAreas) };
+        on = { ...deps, policy: new AcceptanceOn(markets, testAreas, testAcceptance) };
       });
       const sellerFor = (sellerId: Id<'Seller'>) =>
         testCallContext(
@@ -542,7 +542,7 @@ describe.each(TEST_MARKETS)(
         const order = await placeOrder();
         expect(await confirm(on, order)).toEqual(ok('confirmed'));
         const sellerOrder = order.sellerOrders[0]!;
-        const fast = on.policy.acceptanceRules(market)!.fastMinutes;
+        const fast = (await on.policy.acceptanceRules(system))!.fastMinutes;
         expect(await rowOf(sellerOrder.id)).toMatchObject({
           accepted_at: null,
           accept_by: new Date(T0.add({ minutes: fast }).epochMilliseconds),

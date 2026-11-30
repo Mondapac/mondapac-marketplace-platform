@@ -9739,6 +9739,9 @@
         },
         "offer-review": {
           "change": "change the Offer review policy"
+        },
+        "order-acceptance": {
+          "change": "change the Order acceptance settings"
         }
       },
       "assistant": {

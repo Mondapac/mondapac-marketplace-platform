@@ -2,11 +2,15 @@ import {
   FakeOrderProducts,
   FakePromotions,
 } from '../../../../test/support/ordering-promotions-fakes';
-import { testAreas, testOrderingPolicy } from '../../../../test/support/ordering-policy';
+import {
+  testAreas,
+  testOrderingPolicy,
+  testAcceptance,
+} from '../../../../test/support/ordering-policy';
 import { addBusinessMinutes, type AcceptanceRules } from '../domain/acceptance';
 import { SellerAcceptOrder } from './use-cases/seller-accept-order.use-case';
 import { err, money, ok, parseId, Temporal } from '@mondapac/shared-kernel';
-import type { CallContext, Id, MarketContext, PendingEvent } from '@mondapac/shared-kernel';
+import type { CallContext, Id, PendingEvent } from '@mondapac/shared-kernel';
 import type { RefundRepository } from './ports/refund.repository';
 import type { Refund } from '../domain/refund';
 import type { QuoteRequest } from '../../promotions';
@@ -1936,12 +1940,12 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
 
     it('judges late-ready from the acceptance, not the payment (seller accept flow)', async () => {
       class AcceptanceOn extends ConfigOrderingPolicy {
-        override acceptanceRules(m: MarketContext): AcceptanceRules | null {
-          const rules = super.acceptanceRules(m);
+        override async acceptanceRules(c: CallContext): Promise<AcceptanceRules | null> {
+          const rules = await super.acceptanceRules(c);
           return rules === null ? null : { ...rules, enabled: true };
         }
       }
-      deps = { ...deps, policy: new AcceptanceOn(markets, testAreas) };
+      deps = { ...deps, policy: new AcceptanceOn(markets, testAreas, testAcceptance) };
       const order = await placed();
       expect(await confirm(order.id)).toEqual(ok('confirmed'));
       const idOf = (sellerId: Id<'Seller'>) =>
@@ -3377,13 +3381,13 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
 
       describe('when the seller accepts (seller accept flow, phase 1)', () => {
         class AcceptanceOn extends ConfigOrderingPolicy {
-          override acceptanceRules(m: MarketContext): AcceptanceRules | null {
-            const rules = super.acceptanceRules(m);
+          override async acceptanceRules(c: CallContext): Promise<AcceptanceRules | null> {
+            const rules = await super.acceptanceRules(c);
             return rules === null ? null : { ...rules, enabled: true };
           }
         }
         const turnOn = () => {
-          deps = { ...deps, policy: new AcceptanceOn(markets, testAreas) };
+          deps = { ...deps, policy: new AcceptanceOn(markets, testAreas, testAcceptance) };
         };
         const accept = (context: CallContext, sellerOrderId: string) =>
           new SellerAcceptOrder(gate, deps).execute(context, { sellerOrderId });
@@ -3894,15 +3898,15 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
         new SellerAcceptOrder(gate, deps).execute(context, { sellerOrderId });
       const fastMinutes = code === 'AU' ? 30 : 20;
       class AcceptanceOn extends ConfigOrderingPolicy {
-        override acceptanceRules(m: MarketContext): AcceptanceRules | null {
-          const rules = super.acceptanceRules(m);
+        override async acceptanceRules(c: CallContext): Promise<AcceptanceRules | null> {
+          const rules = await super.acceptanceRules(c);
           return rules === null ? null : { ...rules, enabled: true };
         }
       }
       const stored = (orderId: string, sellerOrderId: string) =>
         orders.rows.get(orderId)!.sellerOrders.find((s) => s.id === sellerOrderId)!;
       const turnOn = () => {
-        deps = { ...deps, policy: new AcceptanceOn(markets, testAreas) };
+        deps = { ...deps, policy: new AcceptanceOn(markets, testAreas, testAcceptance) };
       };
 
       it('is accepted at payment while the Market keeps the step off (the default)', async () => {
@@ -4016,7 +4020,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
         expect(await confirm(orderId)).toEqual(ok('confirmed'));
         const a = sellerOrderIdOf(orderId, SELLER_A);
         const b = sellerOrderIdOf(orderId, SELLER_B);
-        const rules = deps.policy.acceptanceRules(market)!;
+        const rules = (await deps.policy.acceptanceRules(system))!;
         expect(stored(orderId, a).acceptBy).toEqual(
           addBusinessMinutes(
             T0,
@@ -5634,7 +5638,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
             return true;
           }
         }
-        deps = { ...deps, policy: new InvoicesOn(markets, testAreas) };
+        deps = { ...deps, policy: new InvoicesOn(markets, testAreas, testAcceptance) };
         expect(await bulk(sellerA, [mine])).toEqual(
           err({ code: 'ordering.invoice-numbering-unavailable' }),
         );
@@ -5649,7 +5653,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
           return true;
         }
       }
-      deps = { ...deps, policy: new InvoicesOn(markets, testAreas) };
+      deps = { ...deps, policy: new InvoicesOn(markets, testAreas, testAcceptance) };
       const numbering = err({ code: 'ordering.invoice-numbering-unavailable' });
       expect(await own(customer, order.id)).toEqual(numbering);
       expect(await any(order.id)).toEqual(numbering);

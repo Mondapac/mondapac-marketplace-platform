@@ -53,6 +53,7 @@ export const STEP_UP_ACTION_KEYS = [
   'settings.ai-settings.revert',
   'settings.offer-review-emergency-stop.change',
   'settings.offer-review.change',
+  'settings.order-acceptance.change',
   'storefront.seo.change-protected',
   'system-requests.policy.change',
   'system-requests.request.decide-high',
