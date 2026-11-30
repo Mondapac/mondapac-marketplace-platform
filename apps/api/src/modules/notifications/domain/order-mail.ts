@@ -187,6 +187,7 @@ const REASON_WORDS: Readonly<Record<string, string>> = {
   'customer-cancelled': 'you cancelled it',
   // Seller accept flow, phase 2: the shop did not answer by its deadline.
   'acceptance-expired': 'the shop did not confirm your order in time',
+  'not-ready-in-time': 'the shop did not get your order ready in time',
   other: 'a refund was agreed',
 };
 

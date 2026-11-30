@@ -3,6 +3,7 @@ import {
   acceptByOf,
   acceptanceClockOf,
   addBusinessMinutes,
+  readyDeadlineOf,
   type AcceptanceRules,
 } from './acceptance';
 
@@ -16,12 +17,14 @@ const AU: AcceptanceRules = {
   fastMinutes: 30,
   businessMinutes: 120,
   businessHours: { days: [1, 2, 3, 4, 5, 6], open: '09:00', close: '18:00' },
+  readyGraceHours: 24,
 };
 const ZZ: AcceptanceRules = {
   enabled: true,
   fastMinutes: 20,
   businessMinutes: 90,
   businessHours: { days: [1, 2, 3, 4, 5], open: '08:30', close: '17:00' },
+  readyGraceHours: 36,
 };
 const at = (text: string) => Temporal.Instant.from(text);
 const local = (text: string, zone: string) =>
@@ -140,5 +143,49 @@ describe('acceptance deadline', () => {
     // Zero minutes inside open hours is the start itself.
     const open = local('2026-11-30T10:00', 'UTC');
     expect(addBusinessMinutes(open, 0, AU.businessHours, 'UTC')).toEqual(open);
+  });
+});
+
+describe('readyDeadlineOf (phase 2, decision Q4)', () => {
+  const accepted = at('2026-11-30T01:00:00Z');
+  const order = (over: Partial<Parameters<typeof readyDeadlineOf>[0]> = {}) => ({
+    acceptedAt: accepted,
+    deliveryMethod: 'instant' as const,
+    deliveryWindow: null,
+    readyPrepMinutes: 45,
+    ...over,
+  });
+
+  it.each([
+    ['AU', AU],
+    ['ZZ', ZZ],
+  ] as const)('gives the grace of market %s after the ready-by promise', (_code, rules) => {
+    const grace = rules.readyGraceHours;
+    expect(readyDeadlineOf(order(), grace)).toEqual(accepted.add({ minutes: 45, hours: grace }));
+    expect(readyDeadlineOf(order({ readyPrepMinutes: null }), grace)).toEqual(
+      accepted.add({ hours: grace }),
+    );
+    // A scheduled order is promised for its window start, never before the acceptance.
+    const start = accepted.add({ hours: 50 });
+    expect(
+      readyDeadlineOf(order({ deliveryMethod: 'scheduled', deliveryWindow: { start } }), grace),
+    ).toEqual(start.add({ hours: grace }));
+    expect(
+      readyDeadlineOf(
+        order({
+          deliveryMethod: 'scheduled',
+          deliveryWindow: { start: accepted.subtract({ hours: 2 }) },
+        }),
+        grace,
+      ),
+    ).toEqual(accepted.add({ hours: grace }));
+    // A pickup's window (none) and prep minutes count like an instant order's.
+    expect(readyDeadlineOf(order({ deliveryMethod: 'pickup' }), grace)).toEqual(
+      accepted.add({ minutes: 45, hours: grace }),
+    );
+  });
+
+  it('has no deadline before the order is accepted', () => {
+    expect(readyDeadlineOf(order({ acceptedAt: null }), 24)).toBeNull();
   });
 });

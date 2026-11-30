@@ -44,8 +44,15 @@ export const CUSTOMER_CANCELLED_REASON = 'customer-cancelled';
 export const ACCEPTANCE_EXPIRED_REASON = 'acceptance-expired';
 
 /**
+ * The reason of the full refund of an accepted seller order the platform cancelled because it was
+ * still not ready long after its ready-by promise (seller accept flow, phase 2; owner decision Q4).
+ */
+export const NOT_READY_REASON = 'not-ready-in-time';
+
+/**
  * Every stored reason (database CHECK): an admin's; the seller's `item-unavailable` and
- * `seller-rejected`; the buyer's `customer-cancelled`; the platform's `acceptance-expired`.
+ * `seller-rejected`; the buyer's `customer-cancelled`; the platform's `acceptance-expired` and
+ * `not-ready-in-time`.
  */
 export const REFUND_REASONS = [
   ...ADMIN_REFUND_REASONS,
@@ -53,13 +60,15 @@ export const REFUND_REASONS = [
   SELLER_REJECTED_REASON,
   CUSTOMER_CANCELLED_REASON,
   ACCEPTANCE_EXPIRED_REASON,
+  NOT_READY_REASON,
 ] as const;
 export type RefundReason = (typeof REFUND_REASONS)[number];
 
 /**
  * Who asked for a refund: an admin; the seller of the seller order (unavailable units, or its
  * rejection); the buyer cancelling it before it was ready; or the platform itself (`system`, no
- * account) when the seller did not answer by the acceptance deadline.
+ * account) when the seller did not answer by the acceptance deadline or did not get the accepted
+ * order ready in time.
  */
 export type RefundActor =
   | {

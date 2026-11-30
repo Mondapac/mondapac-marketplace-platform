@@ -27,7 +27,11 @@ import { SellerRejectOrder } from '../../src/modules/ordering/application/use-ca
 import { CustomerCancelSellerOrder } from '../../src/modules/ordering/application/use-cases/customer-cancel-seller-order.use-case';
 import { SellerAcceptOrder } from '../../src/modules/ordering/application/use-cases/seller-accept-order.use-case';
 import { ExpireUnansweredOrders } from '../../src/modules/ordering/application/use-cases/expire-unanswered-orders.use-case';
-import { expireUnansweredSellerOrder } from '../../src/modules/ordering/application/part-cancel-flow';
+import {
+  cancelOverdueSellerOrder,
+  expireUnansweredSellerOrder,
+} from '../../src/modules/ordering/application/part-cancel-flow';
+import { CancelUnreadyOrders } from '../../src/modules/ordering/application/use-cases/cancel-unready-orders.use-case';
 import type { AcceptanceRules } from '../../src/modules/ordering/domain/acceptance';
 import type { AdminNoteDependencies } from '../../src/modules/ordering/application/admin-note-flow';
 import { AdminAddOrderNote } from '../../src/modules/ordering/application/use-cases/admin-add-order-note.use-case';
@@ -1394,8 +1398,9 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
             cancel_kind: string | null;
             reject_reason: string | null;
             accepted_at: Date | null;
+            accept_by: Date | null;
           }>(
-            `SELECT cancelled_at, cancel_kind, reject_reason, accepted_at FROM ordering.seller_orders
+            `SELECT cancelled_at, cancel_kind, reject_reason, accepted_at, accept_by FROM ordering.seller_orders
               WHERE market_id = $1 AND id = $2`,
             [market.marketId, sellerOrderId],
           )
@@ -2059,6 +2064,193 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
           await expect(insert('seller', 'acceptance-expired', 'some')).rejects.toThrow(
             /refunds_seller_actor_check/,
           );
+        });
+      });
+
+      describe('the ready deadline (seller accept flow, phase 2, decision Q4)', () => {
+        /** Past every Market's grace (AU 24 hours, ZZ 36) after an acceptance at T0. */
+        const late = () => ({ ...deps, clock: new FixedClock(T0.add({ hours: 37 })) });
+        const overdue = (
+          o: { orderId: Id<'Order'>; sellerOrderId: Id<'SellerOrder'> },
+          use: OrderingDependencies = late(),
+        ) =>
+          cancelOverdueSellerOrder(use, system, {
+            orderId: o.orderId,
+            sellerOrderId: o.sellerOrderId,
+          });
+        /** An accepted order not ready yet. */
+        const accepted = async () => {
+          const o = await waiting();
+          expect((await accept(o)).ok).toBe(true);
+          written.length = 0;
+          events.length = 0;
+          return o;
+        };
+
+        it('cancels an accepted order still not ready past its grace: all of it back, on the seller, by the platform', async () => {
+          const o = await accepted();
+
+          const result = await overdue(o);
+
+          expect(result.ok && result.value).toMatchObject({
+            cancelKind: 'not-ready',
+            rejectReason: null,
+            refund: {
+              state: 'succeeded',
+              reason: 'not-ready-in-time',
+              lossBearer: 'seller',
+              lossReasonCode: null,
+            },
+          });
+          expect(await partOf(o.sellerOrderId)).toMatchObject({ cancel_kind: 'not-ready' });
+          expect((await partOf(o.sellerOrderId)).accepted_at).not.toBeNull();
+          expect(await refundRowOf(o.sellerOrderId)).toEqual([
+            {
+              actor_population: 'system',
+              reason: 'not-ready-in-time',
+              loss_bearer: 'seller',
+              loss_reason_code: null,
+              gross_amount: total.toString(),
+              shipping_gross_amount: (shipping + (inclusive ? 0n : shippingTax)).toString(),
+            },
+          ]);
+          expect(events.map((e) => e.payload)).toEqual([
+            {
+              orderId: o.orderId,
+              sellerOrderId: o.sellerOrderId,
+              sellerId: o.sellerId,
+              kind: 'not-ready',
+            },
+          ]);
+        });
+
+        it('never cancels before the grace has passed, an order never accepted, or one that is ready', async () => {
+          const o = await accepted();
+          const early = { ...deps, clock: new FixedClock(T0.add({ hours: 23 })) };
+          expect(await overdue(o, early)).toEqual({
+            ok: false,
+            error: { code: 'ordering.ready-not-due' },
+          });
+          const unanswered = await waiting();
+          expect(await overdue(unanswered)).toEqual({
+            ok: false,
+            error: { code: 'ordering.ready-not-due' },
+          });
+          await sql.query(
+            'UPDATE ordering.seller_orders SET ready_at = now() WHERE market_id = $1 AND id = $2',
+            [market.marketId, o.sellerOrderId],
+          );
+          expect(await overdue(o)).toEqual({
+            ok: false,
+            error: { code: 'ordering.cancel-too-late' },
+          });
+          expect(await refundRowOf(o.sellerOrderId)).toEqual([]);
+          expect(await refundRowOf(unanswered.sellerOrderId)).toEqual([]);
+          expect(gateway.refunds).toHaveLength(0);
+        });
+
+        it('holds an order accepted at payment, the acceptance step off, to the same deadline (one process)', async () => {
+          const on = deps;
+          deps = { ...deps, policy: new RefundsOn(markets, testAreas) };
+          const o = await paidOrder();
+          deps = on;
+          written.length = 0;
+          events.length = 0;
+          expect(await partOf(o.sellerOrderId)).toMatchObject({ accept_by: null });
+          expect((await partOf(o.sellerOrderId)).accepted_at).not.toBeNull();
+          const early = { ...deps, clock: new FixedClock(T0.add({ hours: 23 })) };
+          expect(await overdue(o, early)).toEqual({
+            ok: false,
+            error: { code: 'ordering.ready-not-due' },
+          });
+
+          const result = await overdue(o);
+
+          expect(result.ok && result.value).toMatchObject({ cancelKind: 'not-ready' });
+          expect(await partOf(o.sellerOrderId)).toMatchObject({ cancel_kind: 'not-ready' });
+          expect(await refundRowOf(o.sellerOrderId)).toHaveLength(1);
+        });
+
+        it('lets the ready mark win when the seller marks ready between the read and the write', async () => {
+          const o = await accepted();
+          const racing = Object.create(deps.refunds) as PrismaRefundRepository;
+          racing.findTarget = async (m, so, order) => {
+            const target = await deps.refunds.findTarget(m, so, order);
+            await sql.query(
+              'UPDATE ordering.seller_orders SET ready_at = now() WHERE market_id = $1 AND id = $2',
+              [market.marketId, o.sellerOrderId],
+            );
+            return target;
+          };
+
+          expect(await overdue(o, { ...late(), refunds: racing })).toEqual({
+            ok: false,
+            error: { code: 'ordering.cancel-too-late' },
+          });
+          expect(await partOf(o.sellerOrderId)).toMatchObject({ cancelled_at: null });
+          expect(await refundRowOf(o.sellerOrderId)).toEqual([]);
+          expect(events).toEqual([]);
+        });
+
+        it('is the job: cancels every overdue order once, and leaves the ones still in time', async () => {
+          const o = await accepted();
+          for (let run = 0; run < 40; run += 1) {
+            const result = await new CancelUnreadyOrders(gate, late()).execute(system, {});
+            expect(result.ok).toBe(true);
+            if ((await partOf(o.sellerOrderId)).cancelled_at !== null) break;
+            if (result.ok && result.value.expired === 0 && result.value.answered === 0) break;
+          }
+          expect(await partOf(o.sellerOrderId)).toMatchObject({ cancel_kind: 'not-ready' });
+          const inTime = await accepted();
+          const again = await new CancelUnreadyOrders(gate, {
+            ...deps,
+            clock: new FixedClock(T0.add({ hours: 1 })),
+          }).execute(system, {});
+          expect(again.ok).toBe(true);
+          expect(await partOf(inTime.sellerOrderId)).toMatchObject({ cancelled_at: null });
+          expect(await refundRowOf(o.sellerOrderId)).toHaveLength(1);
+        });
+
+        it('is closed in the database: only an accepted order, and the reason only for the platform', async () => {
+          const o = await waiting();
+          await expect(
+            sql.query(
+              `UPDATE ordering.seller_orders SET cancelled_at = now(), cancel_kind = 'not-ready'
+                WHERE market_id = $1 AND id = $2`,
+              [market.marketId, o.sellerOrderId],
+            ),
+          ).rejects.toThrow(/seller_orders_not_ready_accepted_check/);
+          const a = await accepted();
+          expect((await overdue(a)).ok).toBe(true);
+          const [stored] = (
+            await sql.query<{ id: string }>(
+              'SELECT id FROM ordering.refunds WHERE market_id = $1 AND seller_order_id = $2',
+              [market.marketId, a.sellerOrderId],
+            )
+          ).rows;
+          const insert = (actor: string, bearer: string) =>
+            sql.query(
+              `INSERT INTO ordering.refunds (id, market_id, tenant_id, order_id, seller_order_id, seller_id,
+                 currency, gross_amount, tax_amount, shipping_gross_amount, shipping_tax_amount, reason,
+                 actor_population, actor_account_id, state, stripe_idempotency_key, requested_at,
+                 loss_bearer, loss_reason_code)
+               SELECT $1, market_id, tenant_id, order_id, seller_order_id, seller_id, currency, 1, 0, 0, 0,
+                      'not-ready-in-time', $2, $3::uuid, 'failed', $4, now(), $5,
+                      CASE WHEN $5 = 'platform' THEN 'goodwill' END
+                 FROM ordering.refunds WHERE market_id = $6 AND id = $7`,
+              [
+                ids.next(),
+                actor,
+                actor === 'system' ? null : ids.next(),
+                `k-${ids.next()}`,
+                bearer,
+                market.marketId,
+                stored!.id,
+              ],
+            );
+          await expect(insert('admin', 'seller')).rejects.toThrow(/refunds_seller_actor_check/);
+          await expect(insert('seller', 'seller')).rejects.toThrow(/refunds_seller_actor_check/);
+          await expect(insert('system', 'platform')).rejects.toThrow(/refunds_seller_actor_check/);
         });
       });
     });

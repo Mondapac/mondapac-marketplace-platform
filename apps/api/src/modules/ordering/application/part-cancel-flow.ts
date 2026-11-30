@@ -10,6 +10,7 @@ import {
 import { RefundRequested } from '../domain/audit';
 import { SELLER_ORDER_EVENT_VERSION, SellerOrderCancelled } from '../domain/events';
 import { REJECT_REASONS, type RejectReason, type SellerOrder } from '../domain/order';
+import { readyDeadlineOf } from '../domain/acceptance';
 import {
   planRefund,
   priceRefund,
@@ -201,6 +202,55 @@ export async function expireUnansweredSellerOrder(
     notFound: { code: 'ordering.seller-order-not-found' },
   });
   return notDue ? err({ code: 'ordering.acceptance-not-due' }) : result;
+}
+
+/**
+ * The platform cancels one accepted seller order that is still not ready long after its ready-by
+ * promise (seller accept flow, phase 2; owner decision Q4): `readyGraceHours` past it, by the
+ * Market's acceptance rules (`readyDeadlineOf`). The same core as a rejection, with the kind
+ * `not-ready`, the refund reason `not-ready-in-time`, the loss on the seller and the system as the
+ * actor. Only the deadline job calls it. A ready mark that commits first wins under the row lock
+ * (`ordering.cancel-too-late`), and a deadline still ahead is refused before anything is written
+ * (`ordering.ready-not-due`). One process (owner decision of 30 Nov 2026): an order accepted at
+ * payment, while the Market's acceptance step is off, is held to the same deadline.
+ */
+export async function cancelOverdueSellerOrder(
+  deps: OrderingDependencies,
+  context: CallContext,
+  input: { readonly orderId: Id<'Order'>; readonly sellerOrderId: Id<'SellerOrder'> },
+): Promise<
+  Result<PartCancelView, PartCancelFailure | { readonly code: 'ordering.ready-not-due' }>
+> {
+  if (context.actor.kind !== 'system') return err({ code: 'access.denied' });
+  if (!deps.policy.refundsEnabled(context.market)) return err({ code: 'ordering.refund-disabled' });
+  const rules = deps.policy.acceptanceRules(context.market);
+  if (rules === null) return err({ code: 'ordering.ready-not-due' });
+  const { orderId, sellerOrderId } = input;
+  const now = deps.clock.now();
+  let notDue = false;
+  const result = await cancelPart(deps, context, {
+    kind: 'not-ready',
+    rejectReason: null,
+    actor: { population: 'system', accountId: null },
+    // The refund target first, then the order (see `PartRead`).
+    read: async () => {
+      const target = await deps.refunds.findTarget(context.market, sellerOrderId, orderId);
+      if (target === null) return null;
+      const order = await deps.orders.findById(context.market, orderId);
+      const sellerOrder = order?.sellerOrders.find((s) => s.id === sellerOrderId);
+      if (sellerOrder === undefined) return null;
+      if (sellerOrder.cancelledAt === null && sellerOrder.readyAt === null) {
+        const deadline = readyDeadlineOf(sellerOrder, rules.readyGraceHours);
+        if (deadline === null || Temporal.Instant.compare(deadline, now) > 0) {
+          notDue = true;
+          return null;
+        }
+      }
+      return { orderId, sellerOrder, target };
+    },
+    notFound: { code: 'ordering.seller-order-not-found' },
+  });
+  return notDue ? err({ code: 'ordering.ready-not-due' }) : result;
 }
 
 /**
@@ -423,6 +473,9 @@ async function whyNotCancelled(
   if (cancelsOnlyUnaccepted(kind) && current.acceptedAt !== null) {
     return { code: 'ordering.seller-order-accepted' };
   }
+  if (kind === 'not-ready' && current.acceptedAt === null) {
+    return { code: 'ordering.seller-order-not-accepted' };
+  }
   return { code: 'conflict.retry' };
 }
 
@@ -450,7 +503,7 @@ export const EXPIRE_BATCH = 25;
 export interface AcceptanceExpiry {
   /** Seller orders cancelled and refunded (or with nothing left to refund). */
   readonly expired: number;
-  /** Seller orders accepted (or cancelled another way) between the read and the stamp. */
+  /** Seller orders answered (accepted, ready, or cancelled another way) between the read and the stamp. */
   readonly answered: number;
   /** Seller orders left for the next run, with why (a refund in progress, a conflict, ...). */
   readonly skipped: readonly { readonly sellerOrderId: string; readonly code: string }[];
@@ -487,6 +540,53 @@ export async function expireUnansweredSellerOrders(
     if (result.ok) expired += 1;
     else if (
       result.error.code === 'ordering.seller-order-accepted' ||
+      result.error.code === 'ordering.seller-order-cancelled' ||
+      result.error.code === 'ordering.cancel-too-late'
+    ) {
+      answered += 1;
+    } else skipped.push({ sellerOrderId: entry.sellerOrderId, code: result.error.code });
+  }
+  return ok({ expired, answered, skipped });
+}
+
+/**
+ * The second deadline job's side (`ordering.cancel-unready-orders`, seller accept flow, phase 2;
+ * owner decision Q4): every accepted seller order still not ready `readyGraceHours` past its
+ * ready-by promise is cancelled and refunded in full, one unit each (`cancelOverdueSellerOrder`).
+ * Every accepted order, by its seller or at payment (one process). Off (`tax.refundCredit.enabled`), or a
+ * Market without acceptance rules: does nothing.
+ */
+export async function cancelOverdueSellerOrders(
+  deps: OrderingDependencies,
+  context: CallContext,
+): Promise<Result<AcceptanceExpiry, never>> {
+  const none: AcceptanceExpiry = { expired: 0, answered: 0, skipped: [] };
+  const rules = deps.policy.acceptanceRules(context.market);
+  if (!deps.policy.refundsEnabled(context.market) || rules === null) return ok(none);
+  const due = await deps.unitOfWork.run<
+    Awaited<ReturnType<typeof deps.orders.findReadyOverdue>>,
+    never
+  >(
+    context.market,
+    async () =>
+      ok(
+        await deps.orders.findReadyOverdue(
+          context.market,
+          deps.clock.now(),
+          rules.readyGraceHours,
+          EXPIRE_BATCH,
+        ),
+      ),
+    { readOnly: true },
+  );
+  if (!due.ok) return ok(none);
+  let expired = 0;
+  let answered = 0;
+  const skipped: { sellerOrderId: string; code: string }[] = [];
+  for (const entry of due.value) {
+    const result = await cancelOverdueSellerOrder(deps, context, entry);
+    if (result.ok) expired += 1;
+    else if (
       result.error.code === 'ordering.seller-order-cancelled' ||
       result.error.code === 'ordering.cancel-too-late'
     ) {

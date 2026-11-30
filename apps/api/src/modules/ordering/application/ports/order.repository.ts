@@ -409,8 +409,8 @@ export interface OrderRepository {
   /**
    * One seller order cancelled on its own (seller accept flow): its seller rejecting it, the
    * buyer cancelling it, or the platform at the acceptance deadline. Guarded: only a paid seller
-   * order still `to-ship`, not ready and not cancelled, and for a rejection or an expiry one never
-   * accepted; anything else is `stale`. The write takes
+   * order still `to-ship`, not ready and not cancelled; for a rejection or an expiry one never
+   * accepted, and for `not-ready` one accepted; anything else is `stale`. The write takes
    * the row lock, so it and a ready mark or an acceptance never both commit.
    */
   markSellerOrderCancelled(
@@ -428,6 +428,26 @@ export interface OrderRepository {
   findAcceptanceExpired(
     market: MarketContext,
     now: Temporal.Instant,
+    limit: number,
+  ): Promise<
+    readonly { readonly orderId: Id<'Order'>; readonly sellerOrderId: Id<'SellerOrder'> }[]
+  >;
+
+  /**
+   * Accepted seller orders that may be past their ready deadline (seller accept flow, phase 2;
+   * owner decision Q4): accepted, by their seller or at payment while the acceptance step is off
+   * (one process), paid and refundable (confirmed, captured, with its PaymentIntent), still
+   * `to-ship`, not ready and not cancelled, and their ready-by promise (the window start of a
+   * scheduled one, else the acceptance plus the frozen prep minutes) plus `graceHours` at or before
+   * `now`. Oldest acceptance first, at most `limit`; a non-scheduled order is looked for among the
+   * oldest few batches, so one behind many long-prep orders not due yet waits a run or two (they
+   * fall due within their at most 2880 prep minutes). Read without a lock: the cancelling unit's
+   * guarded stamp and the domain's `readyDeadlineOf` decide each one again.
+   */
+  findReadyOverdue(
+    market: MarketContext,
+    now: Temporal.Instant,
+    graceHours: number,
     limit: number,
   ): Promise<
     readonly { readonly orderId: Id<'Order'>; readonly sellerOrderId: Id<'SellerOrder'> }[]
@@ -460,4 +480,4 @@ export type SellerOrderCancellation =
       readonly rejectReason: RejectReason;
       readonly at: Temporal.Instant;
     }
-  | { readonly kind: 'customer' | 'expired'; readonly at: Temporal.Instant };
+  | { readonly kind: 'customer' | 'expired' | 'not-ready'; readonly at: Temporal.Instant };

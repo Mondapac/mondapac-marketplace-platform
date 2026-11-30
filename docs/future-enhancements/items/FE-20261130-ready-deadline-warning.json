@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261130-ready-deadline-warning",
+  "area": "orders",
+  "title": "هشدار پیش از لغو خودکار سفارش آماده‌نشده",
+  "desc": "از فاز ۲ جریان پذیرش (بخش ب)، سفارشی که پس از پذیرش (یا پذیرش خودکار هنگام پرداخت) تا readyGraceHours پس از موعد «آماده تا» آماده نشود، خودکار لغو و بازپرداخت می‌شود. تصمیم Q4 هشدار پیش از لغو را هم می‌خواهد: اعلان به فروشنده (و صف ادمین) چند ساعت پیش از لغو. ساخت با فاز ۴ (ایمیل‌ها) و فاز ۵ (صف‌های ادمین).",
+  "src": "apps/api/src/modules/ordering/application/part-cancel-flow.ts (cancelOverdueSellerOrders); seller accept flow phase 2 part B",
+  "date": "2026-11-30",
+  "trig": "فاز ۴ یا ۵ جریان پذیرش فروشنده",
+  "prio": "متوسط",
+  "status": "موکول"
+}

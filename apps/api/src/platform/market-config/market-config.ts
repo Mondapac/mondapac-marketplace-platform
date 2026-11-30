@@ -1814,7 +1814,9 @@ const marketSchema = z
      * `pickup` order waits (AU 120), counted only inside `businessHours` in the seller's own zone:
      * `days` (ISO weekdays, 1 Monday to 7 Sunday) from `open` to `close` (local `HH:MM`, open
      * before close). The deadline is fixed at payment; an admin setting replaces these defaults
-     * in phase 2.
+     * in phase 2. `readyGraceHours` (phase 2, owner decision Q4): how long past its ready-by
+     * promise an accepted seller order may stay not ready before the platform cancels and refunds
+     * it (AU 24).
      */
     ordering: z
       .strictObject({
@@ -1823,6 +1825,7 @@ const marketSchema = z
             enabled: z.boolean(),
             fastMinutes: z.number().int().min(5).max(1440),
             businessMinutes: z.number().int().min(15).max(2880),
+            readyGraceHours: z.number().int().min(1).max(168),
             businessHours: z
               .strictObject({
                 days: z
