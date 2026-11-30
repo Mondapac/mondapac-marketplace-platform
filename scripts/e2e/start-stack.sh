@@ -75,6 +75,7 @@ if [ -n "${GITHUB_ENV:-}" ]; then
   } >> "$GITHUB_ENV"
 fi
 umask 077
+rm -f "$LOGS/run.env"
 printf 'STRIPE_WEBHOOK_SECRET=%s\nSTRIPE_PAYMENT_METHOD_CONFIGURATION=%s\n' \
   "$STRIPE_WEBHOOK_SECRET" "$STRIPE_PAYMENT_METHOD_CONFIGURATION" > "$LOGS/run.env"
 umask 022
