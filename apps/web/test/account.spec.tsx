@@ -359,7 +359,7 @@ describe('order details', () => {
   it('shows each seller part, the GST line and no cancel once a seller confirmed', () => {
     renderStore(<OrderDetails reference="MP-20481" />);
     const page = main();
-    expect(within(page).getByText(/This order has 2 parts/)).toBeTruthy();
+    expect(within(page).getByText(/This order comes from 2 sellers/)).toBeTruthy();
     expect(within(page).getByText('Prices include GST. Includes A$8.46 GST.')).toBeTruthy();
     expect(within(page).getByText('Please ring the bell twice.')).toBeTruthy();
     expect(within(page).queryByRole('button', { name: 'Cancel order' })).toBeNull();
