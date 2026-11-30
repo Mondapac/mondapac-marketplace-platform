@@ -624,7 +624,7 @@ describe.each(['AU', 'ZZ'] as const)('inventory reservations in market %s', (cod
         });
       });
 
-      it('does not count holds released because the card was declined', async () => {
+      it('counts holds released because the payment failed (Hassan M1)', async () => {
         const t = setUp();
         const { units } = world(t, [[high, high]]);
         const who = customer(t);
@@ -636,6 +636,23 @@ describe.each(['AU', 'ZZ'] as const)('inventory reservations in market %s', (cod
             cause: 'payment-failed',
           });
           expect(released.ok).toBe(true);
+        }
+
+        expect(await t.reserve.execute(who, request(t, units, 1))).toMatchObject({
+          error: { details: { lines: [{ reason: 'cooling-down' }] } },
+        });
+      });
+
+      it("does not count ordering's back-out of a checkout that failed on the platform's side (Hassan M2)", async () => {
+        const t = setUp();
+        const { units } = world(t, [[high, high]]);
+        const who = customer(t);
+        for (let i = 0; i < count; i += 1) {
+          const held = await t.reserve.execute(who, request(t, units, 1));
+          if (!held.ok) throw new Error('reserve');
+          expect(
+            (await t.releaseOwn.execute(who, { reservationId: held.value.reservationId })).ok,
+          ).toBe(true);
         }
 
         expect((await t.reserve.execute(who, request(t, units, 1))).ok).toBe(true);

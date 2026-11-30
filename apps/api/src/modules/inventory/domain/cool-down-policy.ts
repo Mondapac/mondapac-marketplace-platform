@@ -15,13 +15,16 @@ export interface EndedHold {
 }
 
 /**
- * Which ended holds count as abandoned: an expiry, the buyer's own release (otherwise releasing
- * instead of waiting would dodge the rule) and a superseded hold, which is the same sell unit held
- * again (the refresh loop that keeps the 5A window full; Mohammad, review of PR 1527). Never a
- * declined card (`payment-failed`), an order cancelled by the platform (`cancelled`) or a moved
- * Offer (`offer-moved`).
+ * Which ended holds count as abandoned: an expiry, a superseded hold, which is the same sell unit
+ * held again (the refresh loop that keeps the 5A window full; Mohammad, review of PR 1527), and a
+ * failed payment (`payment-failed`: the buyer can fail their own card or 3DS step on purpose, so
+ * leaving it out would let the hold be refreshed every few minutes; Hassan M1, review of PR 1531).
+ * Never cause `customer`: only ordering records it, when it backs out of a checkout that failed on
+ * the platform's side (provider down, order insert failed, discount changed, a payment already in
+ * flight), and a buyer must not be cooled down by an outage (Hassan M2). Nor an order cancelled by
+ * the platform (`cancelled`) or a moved Offer (`offer-moved`).
  */
-const ABANDONED_CAUSES: ReadonlySet<ReleaseCause> = new Set(['customer', 'superseded']);
+const ABANDONED_CAUSES: ReadonlySet<ReleaseCause> = new Set(['superseded', 'payment-failed']);
 
 export function isAbandoned(hold: EndedHold): boolean {
   if (hold.status === 'expired') return true;

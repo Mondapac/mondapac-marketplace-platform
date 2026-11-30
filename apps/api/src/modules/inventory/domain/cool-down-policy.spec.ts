@@ -35,21 +35,19 @@ describe.each([
     expect(cooling(spread)).toBe(false);
   });
 
-  it('counts expiries, own releases and superseded holds, not declines or platform cancels', () => {
+  it('counts expiries, superseded holds and failed payments, not checkout back-outs or platform cancels', () => {
     const released = (cause: EndedHold['cause']): EndedHold => ({
       status: 'released',
       cause,
       at: NOW.subtract({ minutes: 10 }),
     });
     expect(isAbandoned(ago(1))).toBe(true);
-    expect(isAbandoned(released('customer'))).toBe(true);
+    expect(isAbandoned(released('customer'))).toBe(false);
     expect(isAbandoned(released('superseded'))).toBe(true);
-    expect(isAbandoned(released('payment-failed'))).toBe(false);
+    expect(isAbandoned(released('payment-failed'))).toBe(true);
     expect(isAbandoned(released('cancelled'))).toBe(false);
     expect(isAbandoned(released('offer-moved'))).toBe(false);
-    expect(cooling(Array.from({ length: market.count }, () => released('payment-failed')))).toBe(
-      false,
-    );
+    expect(cooling(Array.from({ length: market.count }, () => released('customer')))).toBe(false);
   });
 
   it('is order-independent', () => {

@@ -211,11 +211,15 @@ export class PrismaReservationRepository implements ReservationRepository {
     const wanted = new Set(keys.map((key) => `${key.offerId}/${key.variantId}`));
     const offerIds = [...new Set(keys.map((key) => key.offerId))];
     const variantIds = [...new Set(keys.map((key) => key.variantId))];
-    // The partial index (market_id, holder_account_id, status_changed_at) WHERE status IN
-    // ('released', 'expired') serves the header range; the lines come through their unique key
-    // prefix (market_id, reservation_id). The two IN lists allow mismatched pairs, so the exact
-    // pair is checked below.
-    const rows = await this.prisma.tx(market).inventoryReservation.findMany({
+    // Two bounded reads (Mojtaba F1, review of PR 1531). The headers come through the partial
+    // index (market_id, holder_account_id, status_changed_at) WHERE status IN ('released',
+    // 'expired'): at most the holder's reserves in 2 x hours, capped by the reserve rate limits.
+    // The lines are then read by their unique key prefix (market_id, reservation_id) in one
+    // statement; a nested select would repeat the composite relation key as parallel IN lists,
+    // which PostgreSQL turns into a sequential scan of the lines table past about 60 headers. The
+    // two offer/variant IN lists allow mismatched pairs, so the exact pair is checked below.
+    const tx = this.prisma.tx(market);
+    const rows = await tx.inventoryReservation.findMany({
       where: {
         marketId: market.marketId,
         holderAccountId,
@@ -224,16 +228,24 @@ export class PrismaReservationRepository implements ReservationRepository {
         lines: { some: { offerId: { in: offerIds }, variantId: { in: variantIds } } },
       },
       orderBy: { statusChangedAt: 'asc' },
-      select: {
-        status: true,
-        releaseCause: true,
-        statusChangedAt: true,
-        lines: {
-          where: { offerId: { in: offerIds }, variantId: { in: variantIds } },
-          select: { offerId: true, variantId: true },
-        },
-      },
+      select: { id: true, status: true, releaseCause: true, statusChangedAt: true },
     });
+    if (rows.length === 0) return new Map();
+    const lines = await tx.inventoryReservationLine.findMany({
+      where: {
+        marketId: market.marketId,
+        reservationId: { in: rows.map((row) => row.id) },
+        offerId: { in: offerIds },
+        variantId: { in: variantIds },
+      },
+      select: { reservationId: true, offerId: true, variantId: true },
+    });
+    const keysOf = new Map<string, Set<string>>();
+    for (const line of lines) {
+      const key = `${line.offerId}/${line.variantId}`;
+      if (!wanted.has(key)) continue;
+      keysOf.set(line.reservationId, (keysOf.get(line.reservationId) ?? new Set()).add(key));
+    }
     const ended = new Map<string, EndedHold[]>();
     for (const row of rows) {
       const hold: EndedHold = {
@@ -241,8 +253,8 @@ export class PrismaReservationRepository implements ReservationRepository {
         cause: row.releaseCause as ReleaseCause | null,
         at: toInstant(row.statusChangedAt),
       };
-      for (const key of new Set(row.lines.map((line) => `${line.offerId}/${line.variantId}`))) {
-        if (wanted.has(key)) ended.set(key, [...(ended.get(key) ?? []), hold]);
+      for (const key of keysOf.get(row.id) ?? []) {
+        ended.set(key, [...(ended.get(key) ?? []), hold]);
       }
     }
     return ended;

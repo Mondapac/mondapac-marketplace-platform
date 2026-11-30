@@ -103,8 +103,9 @@ export interface ReservationRepository {
    * The holder's reservations that ended (RELEASED, any cause, or EXPIRED) at or after `since` and
    * had a line on each sell unit, oldest first, keyed `offerId/variantId` (gap 5, option 5B; the
    * domain decides which count as abandoned). Read inside the reserve unit before the stock locks;
-   * served by the partial index `reservations_market_id_holder_terminal_idx`. Sell units with none
-   * are absent.
+   * served by the partial index `reservations_market_id_holder_terminal_idx`, then one lines read
+   * by reservation id. Bounded by the holder's reserves in the window, which the reserve rate
+   * limits cap. Sell units with none are absent.
    */
   endedHoldsOf(
     market: MarketContext,

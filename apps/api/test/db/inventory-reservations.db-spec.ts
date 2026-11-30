@@ -745,26 +745,27 @@ describe.each(TEST_MARKETS)('inventory reservations in market %s (database)', (c
   });
 
   describe('the cool-down of a repeat abandoner (gap 5, option 5B)', () => {
-    it('refuses cooling-down after the count-th abandonment, ignores declined cards, and ends after the hours', async () => {
+    it('refuses cooling-down after the count-th failed payment, ignores checkout back-outs, and ends after the hours', async () => {
       const s = await seller([[high, high]]);
       const who = customer();
-      const declined = customer();
+      const backedOut = customer();
       for (let call = 0; call < config.holdCoolDownAbandonCount; call += 1) {
         const placed = await reserve.execute(who, cart(s.units));
         if (!placed.ok) throw new Error('reserve');
-        await releaseOwn.execute(who, { reservationId: placed.value.reservationId });
-        const other = await reserve.execute(declined, cart(s.units));
-        if (!other.ok) throw new Error('reserve');
         await release.execute(testCallContext(market, 'system'), {
-          reservationId: other.value.reservationId,
+          reservationId: placed.value.reservationId,
           cause: 'payment-failed',
         });
+        // Ordering's back-out of a checkout that failed on the platform's side (cause `customer`).
+        const other = await reserve.execute(backedOut, cart(s.units));
+        if (!other.ok) throw new Error('reserve');
+        await releaseOwn.execute(backedOut, { reservationId: other.value.reservationId });
       }
 
       expect(await reserve.execute(who, cart(s.units))).toMatchObject({
         error: { code: 'inventory.insufficient', details: { lines: [{ reason: 'cooling-down' }] } },
       });
-      expect((await reserve.execute(declined, cart(s.units))).ok).toBe(true);
+      expect((await reserve.execute(backedOut, cart(s.units))).ok).toBe(true);
       clock.advance(Temporal.Duration.from({ hours: config.holdCoolDownHours, seconds: 1 }));
       expect((await reserve.execute(who, cart(s.units))).ok).toBe(true);
     });
@@ -1408,10 +1409,19 @@ describe.each(TEST_MARKETS)('inventory reservations in market %s (database)', (c
             AND status_changed_at >= $3 ORDER BY status_changed_at`,
         [code, ids.next<'Account'>(), new Date(T0.epochMilliseconds)],
       );
+      const endedLines = await plan(
+        `SELECT reservation_id, offer_id, variant_id FROM inventory.reservation_lines
+          WHERE market_id = $1 AND reservation_id = ANY($2::uuid[])`,
+        [code, [ids.next<'Reservation'>(), ids.next<'Reservation'>()]],
+      );
 
       expect(held).toContain('reservation_lines_market_id_stock_item_id_state_idx');
-      // The 5B cool-down read (endedHoldsOf) uses the partial holder index.
+      // The header read of the 5B cool-down (endedHoldsOf) uses the partial holder index, and its
+      // separate lines read uses the lines' unique key prefix (Mojtaba F1/F2, review of PR 1531).
       expect(ended).toContain('reservations_market_id_holder_terminal_idx');
+      expect(endedLines).toContain(
+        'reservation_lines_market_id_reservation_id_offer_id_variant_key',
+      );
       // The 5A window read (countedUnpaid) rides the same index; state_changed_at is a filter.
       expect(counted).toContain('reservation_lines_market_id_stock_item_id_state_idx');
       expect(terminal).toContain('reservations_market_id_status_changed_at_terminal_idx');
