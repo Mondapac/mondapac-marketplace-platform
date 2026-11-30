@@ -51,8 +51,8 @@ wait_ready() { # url label seconds log
 
 echo "[1/5] Operational test marker and the local Market file"
 node scripts/ops-data/mark-database.mjs
-LOCAL_MAIL_ORIGIN_LIMIT=200 LOCAL_SIGN_IN_ORIGIN_LIMIT=300 LOCAL_REFUND_CREDIT=1 \
-  node scripts/dev-panels-market.mjs AU
+LOCAL_MAIL_ORIGIN_LIMIT=200 LOCAL_SIGN_IN_ORIGIN_LIMIT=300 LOCAL_REQUEST_ORIGIN_LIMIT=3000 \
+  LOCAL_REFUND_CREDIT=1 node scripts/dev-panels-market.mjs AU
 
 echo "[2/5] Cards-only payment method configuration (Stripe test mode)"
 STRIPE_PAYMENT_METHOD_CONFIGURATION="$(GITHUB_ENV= node scripts/stripe-test/ensure-card-only-config.mjs \

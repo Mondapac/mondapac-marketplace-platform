@@ -67,6 +67,10 @@ STOREFRONT_ORIGIN=http://storefront.localhost:3003 LOCAL_MAIL_ORIGIN_LIMIT=200 \
 - `LOCAL_SIGN_IN_ORIGIN_LIMIT`: like the mail limit, the per-address sign-in limit (30 in 15
   minutes) would stop the pack, which signs in the admins, the stores and thirty buyers from
   127.0.0.1; the per-account limits stay as committed;
+- `LOCAL_REQUEST_ORIGIN_LIMIT` (optional, 1 to 100000): the per-address limit of the rate
+  limiter's `default` class (300 a minute in AU). The storefront end-to-end stack sets 3000,
+  because the browser's server-side page reads and the tests' API calls all come from 127.0.0.1;
+  the other classes stay as committed;
 - `LOCAL_REFUND_CREDIT=1`: switches refunds and cancellations (`tax.refundCredit.enabled`) on in
   the local file only. The committed AU file has them on since 30 Nov 2026 (owner decision, Stripe
   test mode only), so for AU it changes nothing; it is kept for a Market whose committed file is
