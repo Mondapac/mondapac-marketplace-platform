@@ -178,6 +178,8 @@ import { SellerConfirmPickup } from './application/use-cases/seller-confirm-pick
 import { SellerDeliverOrder } from './application/use-cases/seller-deliver-order.use-case';
 import { SellerListOrders } from './application/use-cases/seller-list-orders.use-case';
 import { SellerAcceptOrder } from './application/use-cases/seller-accept-order.use-case';
+import { SellerRejectOrder } from './application/use-cases/seller-reject-order.use-case';
+import { CustomerCancelSellerOrder } from './application/use-cases/customer-cancel-seller-order.use-case';
 import { SellerMarkOrderReady } from './application/use-cases/seller-mark-order-ready.use-case';
 import { SellerMarkUnavailable } from './application/use-cases/seller-mark-unavailable.use-case';
 import { BookReadyCarrierDelivery } from './application/use-cases/book-ready-carrier-delivery.use-case';
@@ -545,6 +547,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       SellerViewOrderDocument,
       SellerViewOrderDocuments,
       SellerAcceptOrder,
+      SellerRejectOrder,
+      CustomerCancelSellerOrder,
       SellerMarkOrderReady,
       SellerMarkUnavailable,
       SellerConfirmPickup,

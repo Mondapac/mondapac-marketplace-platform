@@ -121,6 +121,8 @@ describe.each(TEST_MARKETS)('order repository in market %s (database)', (code) =
           readyPrepMinutes: null,
           acceptedAt: null,
           acceptBy: null,
+          cancelKind: null,
+          rejectReason: null,
           deliveryAttention: null,
           buyerFirst: null,
           deliveryQuote: null,
@@ -1525,10 +1527,10 @@ describe.each(TEST_MARKETS)('order repository in market %s (database)', (code) =
 
       // A cancelled seller order is never accepted.
       const second = await awaitingAcceptance();
-      await sql.query('UPDATE ordering.seller_orders SET cancelled_at = $2 WHERE id = $1', [
-        second.seller.id,
-        new Date(T0.epochMilliseconds),
-      ]);
+      await sql.query(
+        "UPDATE ordering.seller_orders SET cancelled_at = $2, cancel_kind = 'admin' WHERE id = $1",
+        [second.seller.id, new Date(T0.epochMilliseconds)],
+      );
       expect(
         await value(market, () =>
           repository.saveAccepted(market, { ...second.seller, acceptedAt: T0 }),

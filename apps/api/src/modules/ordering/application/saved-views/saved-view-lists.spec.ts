@@ -276,7 +276,7 @@ describe('the admin Sales lists that keep saved filters', () => {
       expect(parse({ v: 1, filters: { reason: 'broken' } })).toEqual(
         refused('payload.filters.reason', 'value'),
       );
-      expect(parse({ v: 1, filters: { actor: 'customer' } })).toEqual(
+      expect(parse({ v: 1, filters: { actor: 'robot' } })).toEqual(
         refused('payload.filters.actor', 'value'),
       );
       expect(parse({ v: 1, filters: { lossBearer: 'customer' } })).toEqual(

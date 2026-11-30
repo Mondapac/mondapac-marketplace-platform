@@ -132,6 +132,8 @@ describe.each(TEST_MARKETS)('offer pairs in market %s (database)', (code) => {
           readyPrepMinutes: null,
           acceptedAt: null,
           acceptBy: null,
+          cancelKind: null,
+          rejectReason: null,
           deliveryAttention: null,
           buyerFirst: null,
           deliveryQuote: null,

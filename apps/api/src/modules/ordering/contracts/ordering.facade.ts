@@ -95,7 +95,7 @@ export interface RefundNotice {
   readonly refundId: Id<'Refund'>;
   /** `SELLER_UNAVAILABLE_REASON` when the seller marked the units unavailable (decision 6). */
   readonly reason: RefundReason;
-  readonly requestedBy: 'admin' | 'seller';
+  readonly requestedBy: 'admin' | 'seller' | 'customer';
   readonly amount: Money;
   readonly units: number;
   /** Whether every unit of the order is now refunded (this refund and the succeeded ones before it). */

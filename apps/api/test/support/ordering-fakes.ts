@@ -83,6 +83,7 @@ import type {
   SellerOrderFilter,
   SellerOrderSort,
   SellerOrderPage,
+  SellerOrderCancellation,
   SellerOrderRecord,
 } from '../../src/modules/ordering/application/ports/order.repository';
 import type {
@@ -988,10 +989,40 @@ export class MemoryOrders implements OrderRepository {
         return seller;
       }
       stamped += 1;
-      return { ...seller, cancelledAt: at };
+      return { ...seller, cancelledAt: at, cancelKind: 'admin' as const };
     });
     this.rows.set(orderId, { ...order, sellerOrders });
     return Promise.resolve(stamped);
+  }
+  markSellerOrderCancelled(
+    _m: MarketContext,
+    sellerOrderId: Id<'SellerOrder'>,
+    cancellation: SellerOrderCancellation,
+  ): Promise<'saved' | 'stale'> {
+    const order = [...this.rows.values()].find((o) =>
+      o.sellerOrders.some((s) => s.id === sellerOrderId),
+    );
+    if (order === undefined || order.confirmedAt === null) return Promise.resolve('stale');
+    const seller = order.sellerOrders.find((s) => s.id === sellerOrderId)!;
+    if (
+      seller.fulfilment !== 'to-ship' ||
+      seller.readyAt !== null ||
+      seller.cancelledAt !== null ||
+      (cancellation.kind === 'seller-rejected' && seller.acceptedAt !== null)
+    ) {
+      return Promise.resolve('stale');
+    }
+    const cancelled: SellerOrder = {
+      ...seller,
+      cancelledAt: cancellation.at,
+      cancelKind: cancellation.kind,
+      rejectReason: cancellation.kind === 'seller-rejected' ? cancellation.rejectReason : null,
+    };
+    this.rows.set(order.id, {
+      ...order,
+      sellerOrders: order.sellerOrders.map((s) => (s.id === sellerOrderId ? cancelled : s)),
+    });
+    return Promise.resolve('saved');
   }
   /** Seller orders whose stock the worker released (not a domain field). */
   readonly stockReleased = new Map<string, Temporal.Instant>();
