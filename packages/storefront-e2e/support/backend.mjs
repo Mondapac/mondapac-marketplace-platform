@@ -214,7 +214,7 @@ export async function setRegularPrice(sellerKey, productName, amount) {
   if (!price?.inForce) throw new Error(`${productName} has no price in force`);
   await seller.ok('PUT', `/pricing/seller/offers/${offerId}/variants/${variantId}/regular-price`, {
     amount: String(amount),
-    currency: price.inForce.currency,
+    currency: SCENARIO.currency,
     expectedVersion: price.seriesVersion,
   });
   const after = await seller.ok('GET', `/pricing/seller/offers/${offerId}/prices`);
@@ -252,7 +252,7 @@ export async function sellerSale(sellerKey, productName, bps) {
     await seller.request('POST', `/promotions/seller/promotions/${created.id}/pause`, {});
   };
   try {
-    if (created.status === 'PENDING_REVIEW') {
+    if (created.status === 'PENDING_APPROVAL') {
       const queue = await (await admin()).ok('GET', '/promotions/admin/reviews');
       const item = queue.items.find((entry) => entry.promotion.id === created.id);
       if (!item) throw new Error(`The sale ${created.id} is not in the admin review queue`);
