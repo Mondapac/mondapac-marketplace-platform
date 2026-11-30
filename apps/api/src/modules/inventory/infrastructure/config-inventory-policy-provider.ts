@@ -46,6 +46,14 @@ export class ConfigInventoryPolicyProvider implements InventoryPolicyProvider {
     return this.section(market).unpaidHoldCountMinutes;
   }
 
+  holdCoolDownAbandonCount(market: MarketContext): number {
+    return this.section(market).holdCoolDownAbandonCount;
+  }
+
+  holdCoolDownHours(market: MarketContext): number {
+    return this.section(market).holdCoolDownHours;
+  }
+
   private section(market: MarketContext) {
     const section = this.markets.get(market.marketId).inventory;
     if (section === undefined) {

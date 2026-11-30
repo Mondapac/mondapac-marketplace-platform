@@ -66,9 +66,9 @@ export async function heldByStateOf(
  * The units of each item's ACTIVE lines, not yet expired at `now`, that were placed after
  * `placedAfter` (gap 5, option 5A: the lines still in the counting window). An ACTIVE line's
  * `state_changed_at` is its placement instant and never moves while it stays ACTIVE, so a change
- * of the Market's reservation duration does not shift the window. `state = 'active'` and the
- * `expires_at` range are the held index's conditions; `state_changed_at` is a filter on the few
- * live lines of a low item. Items with none answer 0.
+ * of the Market's reservation duration does not shift the window. `state = 'active'` is the held
+ * index's condition; `expires_at` and `state_changed_at` are filters on the few live lines of a
+ * low item. Items with none answer 0.
  */
 export async function countedUnpaidOf(
   prisma: PrismaService,

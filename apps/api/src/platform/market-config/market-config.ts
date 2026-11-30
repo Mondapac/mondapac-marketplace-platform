@@ -1140,6 +1140,14 @@ const inventorySchema = z
      * `reservationMinutes`.
      */
     unpaidHoldCountMinutes: z.number().int().min(1).max(240),
+    /**
+     * The cool-down of a repeat abandoner (gap 5, option 5B; AU 3): this many abandoned holds of the
+     * same sell unit by one account within `holdCoolDownHours` stop that account from holding it for
+     * `holdCoolDownHours` from the last of them. Required. 1 to 20.
+     */
+    holdCoolDownAbandonCount: z.number().int().min(1).max(20),
+    /** The window and the length of that cool-down, in hours (AU 24). Required. 1 to 48. */
+    holdCoolDownHours: z.number().int().min(1).max(48),
   })
   .refine((inventory) => inventory.unpaidHoldCountMinutes <= inventory.reservationMinutes, {
     message: 'unpaidHoldCountMinutes must not exceed reservationMinutes',
@@ -1794,6 +1802,18 @@ const marketSchema = z
         maxTransferAmount: transferAmountSchema,
         dailyTransferAlertThreshold: transferAmountSchema,
         transferSendLeaseSeconds: z.number().int().min(30).max(900),
+      })
+      .optional(),
+    /**
+     * Ordering settings. `hostedCheckout.enabled`: new orders may still start on Stripe's hosted
+     * Checkout page (`POST /orders/checkout`). Off (false or absent) since the wallets moved into
+     * the card fields on the page (hold-without-card option 1A, 2026-11-29): a hosted session held
+     * stock for 15 minutes with no card. Orders already on a hosted page still settle through the
+     * webhook and the unpaid sweep either way.
+     */
+    ordering: z
+      .strictObject({
+        hostedCheckout: z.strictObject({ enabled: z.boolean() }).optional(),
       })
       .optional(),
     /**

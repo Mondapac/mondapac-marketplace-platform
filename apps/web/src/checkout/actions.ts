@@ -105,10 +105,9 @@ function payRequest(raw: unknown): PayRequest | null {
   if (typeof raw !== 'object' || raw === null) return null;
   const r = raw as Record<string, unknown>;
   const method = r.method;
-  if (method !== 'card' && method !== 'stripe') return null;
+  if (method !== 'card') return null;
   const token = r.confirmationToken;
-  if (token !== null && !(method === 'card' && typeof token === 'string' && TOKEN.test(token)))
-    return null;
+  if (token !== null && !(typeof token === 'string' && TOKEN.test(token))) return null;
   const address = quoteAddress(r.address);
   const total = money(r.total);
   const code = r.discountCode;

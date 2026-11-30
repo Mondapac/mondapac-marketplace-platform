@@ -39,6 +39,7 @@ export const ORDERING_STATUS: Readonly<Record<string, number>> = Object.freeze({
   'ordering.pickup-code-invalid': 422,
   'ordering.pickup-code-locked': 423,
   'ordering.payment-unavailable': 503,
+  'ordering.hosted-checkout-closed': 410,
   'ordering.refund-disabled': 409,
   'ordering.refund-not-allowed': 409,
   'ordering.refund-in-progress': 409,

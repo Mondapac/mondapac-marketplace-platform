@@ -27,15 +27,11 @@ function request(over: Record<string, unknown> = {}) {
 }
 
 describe('Pay (server action, sample ordering)', () => {
-  it('places a sample order for the card tile and sends the Stripe tile to its page', async () => {
+  it('places a sample order for the card', async () => {
     expect(await payOrder(request())).toEqual({
       kind: 'paid',
       reference: 'MP-20481',
       orderId: null,
-    });
-    expect(await payOrder(request({ method: 'stripe' }))).toEqual({
-      kind: 'redirect',
-      url: '/checkout/payment',
     });
   });
 
@@ -69,6 +65,8 @@ describe('Pay (server action, sample ordering)', () => {
     for (const raw of [
       null,
       request({ method: 'paypal' }),
+      // Stripe's hosted page takes no new orders (hold-without-card option 1A).
+      request({ method: 'stripe' }),
       request({ method: 'stripe', confirmationToken: 'ctoken_1Abc' }),
       request({ confirmationToken: 'tok_visa' }),
       request({ address: { kind: 'saved', id: 'a b' } }),

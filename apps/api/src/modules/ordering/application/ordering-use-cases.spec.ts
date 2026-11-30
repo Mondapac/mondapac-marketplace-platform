@@ -234,7 +234,11 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
 
   const start = (
     context: CallContext = customer,
-    input: { readonly addressId: unknown; readonly deliveryMethods?: unknown } = {
+    input: {
+      readonly addressId: unknown;
+      readonly deliveryMethods?: unknown;
+      readonly clientOrigin?: string | null;
+    } = {
       addressId: ADDRESS,
     },
   ) => new StartCheckout(gate, deps).execute(context, input);
@@ -253,6 +257,13 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
     });
 
   describe('start-checkout', () => {
+    it('hands the client origin to the stock hold, for the per-origin limit (inventory design 5.4)', async () => {
+      const started = await start(customer, { addressId: ADDRESS, clientOrigin: '192.0.2.9' });
+
+      expect(started.ok).toBe(true);
+      expect(inventory.reserved[0]?.clientOrigin).toBe('192.0.2.9');
+    });
+
     describe('the order reference (owner decision 2026-11-29)', () => {
       const references = () => deps.references as FakeReferences;
       /** The first order, moved to another customer so the next checkout has no rival. */
@@ -294,6 +305,18 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       });
     });
 
+    it("is refused under the Market's own settings, which keep Stripe's hosted page closed, before anything is read or held", async () => {
+      // The real Market files: no Market opens the hosted page for new orders (option 1A).
+      deps = { ...deps, policy: new ConfigOrderingPolicy(markets, testAreas) };
+
+      const started = await start();
+
+      expect(started).toEqual({ ok: false, error: { code: 'ordering.hosted-checkout-closed' } });
+      expect(inventory.calls).toEqual([]);
+      expect(gateway.sessions).toEqual([]);
+      expect(orders.rows.size).toBe(0);
+    });
+
     it('splits the cart by seller, totals it, reserves the stock and opens the payment page', async () => {
       const started = await start();
 
@@ -323,6 +346,8 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       // The reservation is made for the order id and covers every line; nothing is committed yet.
       expect(inventory.reserved[0]?.checkoutRef).toBe(order.id);
       expect(inventory.reserved[0]?.lines).toHaveLength(3);
+      // No origin in the input: inventory is told so (null) and fails closed itself.
+      expect(inventory.reserved[0]?.clientOrigin).toBeNull();
       expect(inventory.calls).toEqual(['reserve']);
       // The page: manual capture is the adapter's job; here, one package per seller, return pages.
       const session = gateway.sessions[0]!;
