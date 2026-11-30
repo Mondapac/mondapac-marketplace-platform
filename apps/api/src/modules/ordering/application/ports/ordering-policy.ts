@@ -1,4 +1,5 @@
 import type { MarketContext } from '@mondapac/shared-kernel';
+import type { AcceptanceRules } from '../../domain/acceptance';
 
 /** The Market settings ordering reads. */
 export interface OrderingPolicy {
@@ -31,6 +32,12 @@ export interface OrderingPolicy {
    * to true (tax step 4). Off, it is an order confirmation without a number.
    */
   invoicesEnabled(market: MarketContext): boolean;
+  /**
+   * The Market's seller acceptance rules (`ordering.acceptance`): whether paid seller orders wait
+   * for their seller, and the deadlines. Null when the Market has none: the step is off (a paid
+   * seller order is accepted at payment).
+   */
+  acceptanceRules(market: MarketContext): AcceptanceRules | null;
 }
 
 export const ORDERING_POLICY = Symbol('ORDERING_POLICY');

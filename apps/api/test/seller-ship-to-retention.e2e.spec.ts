@@ -89,6 +89,8 @@ describe.each(TEST_MARKETS)('seller ship-to retention over HTTP in market %s', (
     deliveryWindow: null,
     readyAt: START.add({ minutes: 10 }),
     readyPrepMinutes: null,
+    acceptedAt: null,
+    acceptBy: null,
     deliveryAttention: null,
     buyerFirst: null,
     deliveryQuote: null,

@@ -88,6 +88,7 @@ import {
   FakeTaxCategories,
   FakeAttemptLimits,
   FakePickupVault,
+  FakeSellerZones,
   FakeReferences,
   testReference,
 } from '../support/ordering-fakes';
@@ -263,6 +264,7 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
       deliveryMethods: new AllowAllDeliveryMethods(),
       pickupCodes: new PrismaPickupCodeRepository(db.service),
       pickupVault: new FakePickupVault(),
+      sellerZones: new FakeSellerZones(),
       references: new FakeReferences(),
       attempts: new FakeAttemptLimits(),
     };
@@ -332,6 +334,8 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
           deliveryWindow: null,
           readyAt: null,
           readyPrepMinutes: null,
+          acceptedAt: null,
+          acceptBy: null,
           deliveryAttention: null,
           buyerFirst: null,
           deliveryQuote: null,

@@ -3,8 +3,10 @@ import {
   FakePromotions,
 } from '../../../../test/support/ordering-promotions-fakes';
 import { testAreas, testOrderingPolicy } from '../../../../test/support/ordering-policy';
+import { addBusinessMinutes, type AcceptanceRules } from '../domain/acceptance';
+import { SellerAcceptOrder } from './use-cases/seller-accept-order.use-case';
 import { err, money, ok, parseId, Temporal } from '@mondapac/shared-kernel';
-import type { CallContext, Id, PendingEvent } from '@mondapac/shared-kernel';
+import type { CallContext, Id, MarketContext, PendingEvent } from '@mondapac/shared-kernel';
 import type { RefundRepository } from './ports/refund.repository';
 import type { Refund } from '../domain/refund';
 import type { QuoteRequest } from '../../promotions';
@@ -24,6 +26,7 @@ import {
   FakeLabels,
   FakeAttemptLimits,
   FakePickupVault,
+  FakeSellerZones,
   AllowAllDeliveryMethods,
   FakeShipping,
   FakeShipToCipher,
@@ -231,6 +234,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       deliveryMethods: new AllowAllDeliveryMethods(),
       pickupCodes: new MemoryPickupCodes(),
       pickupVault: new FakePickupVault(),
+      sellerZones: new FakeSellerZones(),
       references: new FakeReferences(),
       // The card payment's own attempt limit is tested in card-payment.spec.ts and never reached
       // here; the discount-code attempts are counted as they are in production.
@@ -3614,6 +3618,147 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
           error: { code: 'access.denied' },
         });
         expect(commission.delivered).toEqual([]);
+      });
+    });
+
+    describe("the seller's acceptance (seller accept flow, phase 1)", () => {
+      const accept = (context: CallContext, sellerOrderId: string) =>
+        new SellerAcceptOrder(gate, deps).execute(context, { sellerOrderId });
+      const fastMinutes = code === 'AU' ? 30 : 20;
+      class AcceptanceOn extends ConfigOrderingPolicy {
+        override acceptanceRules(m: MarketContext): AcceptanceRules | null {
+          const rules = super.acceptanceRules(m);
+          return rules === null ? null : { ...rules, enabled: true };
+        }
+      }
+      const stored = (orderId: string, sellerOrderId: string) =>
+        orders.rows.get(orderId)!.sellerOrders.find((s) => s.id === sellerOrderId)!;
+      const turnOn = () => {
+        deps = { ...deps, policy: new AcceptanceOn(markets, testAreas) };
+      };
+
+      it('is accepted at payment while the Market keeps the step off (the default)', async () => {
+        const order = await paid();
+        const a = sellerOrderIdOf(order.id, SELLER_A);
+
+        expect(stored(order.id, a)).toMatchObject({ acceptedAt: T0, acceptBy: null });
+        const listed = await list(sellerA, {});
+        expect(listed.ok && listed.value.sellerOrders[0]!.stage).toBe('preparing');
+        expect(listed.ok && listed.value.sellerOrders[0]!.actions).not.toContain('accept');
+      });
+
+      it('waits for the seller with a clock deadline fixed at payment, and refuses ready until then', async () => {
+        turnOn();
+        const order = await paid();
+        const a = sellerOrderIdOf(order.id, SELLER_A);
+
+        expect(stored(order.id, a)).toMatchObject({
+          acceptedAt: null,
+          acceptBy: T0.add({ minutes: fastMinutes }),
+        });
+        const listed = await list(sellerA, {});
+        expect(listed.ok && listed.value.sellerOrders[0]).toMatchObject({
+          stage: 'awaiting-acceptance',
+          acceptedAt: null,
+          acceptBy: T0.add({ minutes: fastMinutes }),
+          actions: ['open', 'packing-slip', 'copy-number', 'accept'],
+        });
+        written.length = 0;
+        expect(await ready(sellerA, a)).toEqual(
+          err({ code: 'ordering.seller-order-not-accepted' }),
+        );
+        expect(stored(order.id, a).readyAt).toBeNull();
+        expect(written).toEqual([]);
+      });
+
+      it('accepts once, writes one event with ids only, and answers a repeat with the same state', async () => {
+        turnOn();
+        const order = await paid();
+        const a = sellerOrderIdOf(order.id, SELLER_A);
+        written.length = 0;
+
+        expect(await accept(sellerB, a)).toEqual(err({ code: 'ordering.seller-order-not-found' }));
+        expect(await accept(sellerA, 'not-an-id')).toMatchObject({ ok: false });
+        expect(written).toEqual([]);
+
+        const first = await accept(sellerA, a);
+        expect(first.ok && first.value).toMatchObject({ acceptedAt: T0, stage: 'preparing' });
+        const again = await accept(sellerA, a);
+        expect(again.ok && again.value.acceptedAt).toEqual(T0);
+        expect(written).toHaveLength(1);
+        expect(written[0]).toMatchObject({
+          type: 'ordering.seller-order-accepted.v1',
+          aggregateId: a,
+          aggregateVersion: 1,
+        });
+        expect(written[0]!.payload).toEqual({
+          orderId: order.id,
+          sellerOrderId: a,
+          sellerId: SELLER_A,
+        });
+        // The other seller's part of the order still waits for its own answer.
+        const b = sellerOrderIdOf(order.id, SELLER_B);
+        expect(stored(order.id, b).acceptedAt).toBeNull();
+
+        // Accepted, the order can be made ready: a later version than the acceptance.
+        const done = await ready(sellerA, a);
+        expect(done.ok && done.value.readyAt).toEqual(T0);
+        expect(written[1]).toMatchObject({
+          type: 'ordering.seller-order-ready.v1',
+          aggregateVersion: 2,
+        });
+      });
+
+      it('refuses to accept a cancelled seller order and writes nothing', async () => {
+        turnOn();
+        const order = await paid();
+        const a = sellerOrderIdOf(order.id, SELLER_A);
+        const current = orders.rows.get(order.id)!;
+        orders.rows.set(order.id, {
+          ...current,
+          sellerOrders: current.sellerOrders.map((s) =>
+            s.id === a ? { ...s, cancelledAt: T0 } : s,
+          ),
+        });
+        written.length = 0;
+
+        expect(await accept(sellerA, a)).toEqual(err({ code: 'ordering.seller-order-refunded' }));
+        expect(stored(order.id, a).acceptedAt).toBeNull();
+        expect(written).toEqual([]);
+      });
+
+      it('counts business time in the seller zone for pickup, and retries before money moves when the zone cannot be read', async () => {
+        turnOn();
+        const zones = deps.sellerZones as FakeSellerZones;
+        zones.zones.set(SELLER_A, code === 'AU' ? 'Australia/Brisbane' : 'Asia/Tokyo');
+        const started = await start(customer, {
+          addressId: ADDRESS,
+          deliveryMethods: { [SELLER_A]: { method: 'pickup' } },
+        });
+        if (!started.ok) throw new Error('checkout failed');
+        const orderId = started.value.orderId;
+
+        zones.down = true;
+        expect(await confirm(orderId)).toEqual(err({ code: 'ordering.try-again' }));
+        expect(gateway.captured).toEqual([]);
+        expect(inventory.committed).toEqual([]);
+        expect(orders.rows.get(orderId)!.status).toBe('pending-payment');
+
+        zones.down = false;
+        expect(await confirm(orderId)).toEqual(ok('confirmed'));
+        const a = sellerOrderIdOf(orderId, SELLER_A);
+        const b = sellerOrderIdOf(orderId, SELLER_B);
+        const rules = deps.policy.acceptanceRules(market)!;
+        expect(stored(orderId, a).acceptBy).toEqual(
+          addBusinessMinutes(
+            T0,
+            rules.businessMinutes,
+            rules.businessHours,
+            zones.zones.get(SELLER_A)!,
+          ),
+        );
+        // Seller B kept its clock-time method.
+        expect(stored(orderId, b).acceptBy).toEqual(T0.add({ minutes: fastMinutes }));
       });
     });
   });

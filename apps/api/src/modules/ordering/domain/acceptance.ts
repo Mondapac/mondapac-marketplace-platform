@@ -1,0 +1,116 @@
+import { Temporal } from '@mondapac/shared-kernel';
+import type { DeliveryMethod } from './delivery-method';
+
+// The seller's acceptance step (seller accept flow, owner decisions of 30 Nov 2026): after payment
+// each seller order waits for its seller to accept or reject it, within a deadline fixed at payment.
+// `instant` and `same_day` orders wait a short clock time (AU 30 minutes); `scheduled` and `pickup`
+// orders wait business time (AU 2 hours) counted only inside the Market's business hours, in the
+// seller's own zone (ADR-0005: the owning party's zone). What happens when the deadline passes is
+// phase 2 (the deadline job); this file only works the deadline out. Pure: no clock, no I/O.
+
+/** The Market's acceptance settings (`ordering.acceptance` of the Market config). */
+export interface AcceptanceRules {
+  /** Off: a paid seller order is accepted at payment (the step does not exist for the Market). */
+  readonly enabled: boolean;
+  /** The clock minutes an `instant` or `same_day` order waits for an answer. */
+  readonly fastMinutes: number;
+  /** The business minutes a `scheduled` or `pickup` order waits for an answer. */
+  readonly businessMinutes: number;
+  readonly businessHours: BusinessHours;
+}
+
+/** Opening hours in the seller's zone: ISO weekdays (1 Monday .. 7 Sunday), local `HH:MM`. */
+export interface BusinessHours {
+  readonly days: readonly number[];
+  readonly open: string;
+  readonly close: string;
+}
+
+/** Which clock a delivery method's acceptance runs on. */
+export function acceptanceClockOf(method: DeliveryMethod): 'clock' | 'business' {
+  switch (method) {
+    case 'instant':
+    case 'same_day':
+      return 'clock';
+    case 'scheduled':
+    case 'pickup':
+      return 'business';
+  }
+}
+
+/**
+ * The most calendar days the business clock walks. Business minutes are at most 2880 (two days)
+ * and a week holds at least one open day, so 21 days always reaches the deadline; past it the
+ * answer is null (no deadline) rather than a guess.
+ */
+const MAX_DAYS = 21;
+
+const timeOf = (text: string): Temporal.PlainTime => Temporal.PlainTime.from(text);
+
+/**
+ * The instant at which `minutes` of business time have passed since `from`, counting only the
+ * open hours of `hours` in `zone`. A day saving change inside an open period counts its real
+ * length (the walk is on zoned date-times). Null when the hours are malformed (no open day, or
+ * open not before close) or the walk does not reach the deadline within {@link MAX_DAYS}.
+ */
+export function addBusinessMinutes(
+  from: Temporal.Instant,
+  minutes: number,
+  hours: BusinessHours,
+  zone: string,
+): Temporal.Instant | null {
+  if (!Number.isSafeInteger(minutes) || minutes < 0) return null;
+  const open = timeOf(hours.open);
+  const close = timeOf(hours.close);
+  if (hours.days.length === 0 || Temporal.PlainTime.compare(open, close) >= 0) return null;
+  let left = minutes * 60_000;
+  const start = from.toZonedDateTimeISO(zone);
+  let day = start.toPlainDate();
+  for (let walked = 0; walked < MAX_DAYS; walked += 1) {
+    if (hours.days.includes(day.dayOfWeek)) {
+      const opensAt = day.toZonedDateTime({ timeZone: zone, plainTime: open });
+      const closesAt = day.toZonedDateTime({ timeZone: zone, plainTime: close });
+      // Today's open period from the later of its opening and `from`.
+      const begin = Temporal.ZonedDateTime.compare(start, opensAt) > 0 ? start : opensAt;
+      if (Temporal.ZonedDateTime.compare(begin, closesAt) < 0) {
+        const available = closesAt.epochMilliseconds - begin.epochMilliseconds;
+        if (left <= available) {
+          return Temporal.Instant.fromEpochMilliseconds(begin.epochMilliseconds + left);
+        }
+        left -= available;
+      }
+    }
+    day = day.add({ days: 1 });
+  }
+  return null;
+}
+
+/**
+ * The seller's acceptance deadline of a seller order paid at `paidAt`: `fastMinutes` of clock
+ * time for `instant` and `same_day`, `businessMinutes` of business time in the seller's zone for
+ * `scheduled` and `pickup`. A scheduled order is never given a deadline after its window opens:
+ * the courier is booked once it is accepted, so the answer must come before the window. Null
+ * when the step is off for the Market or the business clock cannot be worked out.
+ */
+export function acceptByOf(
+  rules: AcceptanceRules,
+  sellerOrder: {
+    readonly deliveryMethod: DeliveryMethod;
+    readonly deliveryWindow: { readonly start: Temporal.Instant } | null;
+  },
+  paidAt: Temporal.Instant,
+  sellerZone: string,
+): Temporal.Instant | null {
+  if (!rules.enabled) return null;
+  if (acceptanceClockOf(sellerOrder.deliveryMethod) === 'clock') {
+    return paidAt.add({ minutes: rules.fastMinutes });
+  }
+  const by = addBusinessMinutes(paidAt, rules.businessMinutes, rules.businessHours, sellerZone);
+  if (by === null) return null;
+  const window = sellerOrder.deliveryMethod === 'scheduled' ? sellerOrder.deliveryWindow : null;
+  if (window !== null && Temporal.Instant.compare(window.start, by) < 0) {
+    // Never before payment: a window that already opened leaves the deadline at payment time.
+    return Temporal.Instant.compare(window.start, paidAt) > 0 ? window.start : paidAt;
+  }
+  return by;
+}

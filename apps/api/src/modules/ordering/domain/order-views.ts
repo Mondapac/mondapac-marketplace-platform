@@ -1,7 +1,14 @@
 import { money as makeMoney } from '@mondapac/shared-kernel';
 import type { Id, Money, Temporal } from '@mondapac/shared-kernel';
 import type { DeliveryAttention, DeliveryMethod } from './delivery-method';
-import { adminCancelledAt, linesTax, shippingTaxOf, type OrderViewCancelReason } from './order';
+import {
+  adminCancelledAt,
+  linesTax,
+  sellerOrderStage,
+  shippingTaxOf,
+  type OrderViewCancelReason,
+  type SellerOrderStage,
+} from './order';
 import type { PickupStatus } from './pickup-code';
 import {
   formatOrderReference,
@@ -75,6 +82,12 @@ export interface SellerOrderView {
     readonly start: Temporal.Instant;
     readonly end: Temporal.Instant;
   } | null;
+  /** When the seller accepted the paid order; null while it waits for the seller's answer. */
+  readonly acceptedAt: Temporal.Instant | null;
+  /** The seller's deadline to accept or reject; null where the Market has no acceptance step. */
+  readonly acceptBy: Temporal.Instant | null;
+  /** Where the seller order stands, derived from its times (seller accept flow). */
+  readonly stage: SellerOrderStage;
   /** When the seller said the order is ready; null until then. */
   readonly readyAt: Temporal.Instant | null;
   /** Set when the platform must look at the delivery (no carrier could take it). */
@@ -397,6 +410,9 @@ export function sellerOrderDetailView(record: {
     deliveredAt: seller.deliveredAt,
     deliveryMethod: seller.deliveryMethod,
     deliveryWindow: seller.deliveryWindow,
+    acceptedAt: seller.acceptedAt,
+    acceptBy: seller.acceptBy,
+    stage: sellerOrderStage(seller),
     readyAt: seller.readyAt,
     deliveryAttention: seller.deliveryAttention,
     cancelledAt: seller.cancelledAt,
@@ -445,6 +461,9 @@ export function orderView(order: OrderState): OrderView {
         deliveredAt: seller.deliveredAt,
         deliveryMethod: seller.deliveryMethod,
         deliveryWindow: seller.deliveryWindow,
+        acceptedAt: seller.acceptedAt,
+        acceptBy: seller.acceptBy,
+        stage: sellerOrderStage(seller),
         readyAt: seller.readyAt,
         deliveryAttention: seller.deliveryAttention,
         cancelledAt: seller.cancelledAt,

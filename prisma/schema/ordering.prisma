@@ -126,6 +126,13 @@ model OrderingSellerOrder {
   /// is scheduled, and the end is after the start (CHECK).
   deliveryWindowStart    DateTime?                       @map("delivery_window_start") @db.Timestamptz(6)
   deliveryWindowEnd      DateTime?                       @map("delivery_window_end") @db.Timestamptz(6)
+  /// When the seller accepted the paid order (seller accept flow); set once, while the order is
+  /// to-ship and not cancelled. The payment time where the Market's acceptance step is off, and on
+  /// seller orders paid before it existed (backfill). CHECK: only once paid; ready needs it.
+  acceptedAt             DateTime?                       @map("accepted_at") @db.Timestamptz(6)
+  /// The seller's deadline to accept or reject, fixed at payment (CHECK: only once paid, and not
+  /// before the payment). Null where the step is off and on seller orders paid before it existed.
+  acceptBy               DateTime?                       @map("accept_by") @db.Timestamptz(6)
   /// When the seller told the platform the order is ready; set once, while the order is to-ship.
   readyAt                DateTime?                       @map("ready_at") @db.Timestamptz(6)
   /// The minutes the Market gave the seller to get the order ready, frozen at placement (5 to

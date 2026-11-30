@@ -150,6 +150,14 @@
       "monthlyBudgetMinor": 100000
     }
   },
+  "ordering": {
+    "acceptance": {
+      "enabled": false,
+      "fastMinutes": 30,
+      "businessMinutes": 120,
+      "businessHours": { "days": [1, 2, 3, 4, 5, 6], "open": "09:00", "close": "18:00" }
+    }
+  },
   "tax": {
     "defaultRateBps": 1000,
     "refundCredit": { "enabled": true },

@@ -33,6 +33,7 @@ export const ORDERING_STATUS: Readonly<Record<string, number>> = Object.freeze({
   'ordering.seller-order-not-found': 404,
   'ordering.fulfilment-conflict': 409,
   'ordering.seller-order-refunded': 409,
+  'ordering.seller-order-not-accepted': 409,
   'ordering.cancel-too-late': 409,
   'ordering.cancel-nothing-left': 409,
   'ordering.customer-erased': 409,

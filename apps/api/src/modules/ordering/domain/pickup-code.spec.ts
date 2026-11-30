@@ -108,6 +108,8 @@ describe('markCollected', () => {
     deliveryWindow: null,
     readyAt: NOW,
     readyPrepMinutes: null,
+    acceptedAt: null,
+    acceptBy: null,
     deliveryAttention: null,
     buyerFirst: null,
     deliveryQuote: null,
