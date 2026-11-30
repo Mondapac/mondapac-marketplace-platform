@@ -1,0 +1,171 @@
+name: Storefront E2E
+
+# The buyer's purchase path in a real browser (apps/web/e2e, Playwright): cart, checkout and card
+# payment on the MondaPac page with Stripe's Payment Element in TEST MODE, against the real API,
+# worker and database the operational test data loader fills (ci profile). It replaces the
+# repeated manual browser retests of the ops test plan (owner decision 2026-11-30).
+#
+# Runs on a pull request that touches the purchase path or these tests, on every push to main that
+# does, and by hand. Never on a fork's pull request: it has no access to the secrets.
+#
+# Secrets (repository, Actions), the same ones as stripe-test.yml: SK_TEST, the Stripe test-mode
+# secret key (sk_test_ or rk_test_), and PK_TEST, the test-mode publishable key (pk_test_). A
+# live key is refused by scripts/e2e/start-stack.sh, the loader's guards and the API's start-up
+# check. The webhook signing secret is made for each run and masked.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: &purchase-path
+      - .github/workflows/storefront-e2e.yml
+      - scripts/e2e/**
+      - scripts/ops-data/**
+      - scripts/stripe-test/ensure-card-only-config.mjs
+      - apps/web/**
+      - packages/panel-server/**
+      - packages/ui/**
+      - apps/api/src/modules/cart/**
+      - apps/api/src/modules/ordering/**
+      - apps/api/src/modules/payments/**
+      - apps/api/src/modules/pricing/**
+      - apps/api/src/modules/promotions/**
+      - apps/api/src/modules/inventory/**
+      - apps/api/src/modules/shipping/**
+      - apps/api/src/modules/identity/**
+      - pnpm-lock.yaml
+  push:
+    branches: [main]
+    paths: *purchase-path
+
+# A newer push to a pull request cancels its older run; on main every commit gets its own run.
+concurrency:
+  group: storefront-e2e-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  storefront-e2e:
+    name: Storefront E2E (region au, Stripe test mode)
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    # Same images and roles as ci.yml.
+    services:
+      postgres:
+        image: mirror.gcr.io/library/postgres:17-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: mondapac
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U postgres -d mondapac"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+
+      # ADR-0054: the Redis of the rate-limit counters (Valkey 8, as docker-compose.yml).
+      redis:
+        image: mirror.gcr.io/valkey/valkey:8-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "valkey-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+
+    env:
+      REDIS_URL: redis://127.0.0.1:6379
+      DATABASE_URL: postgresql://mondapac_api:mondapac_api@localhost:5432/mondapac
+      HOSTED_MARKETS: AU
+      NODE_ENV: test
+      MAIL_CATCHER_URL: http://localhost:8025
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the Stripe test key secrets
+        env:
+          STRIPE_SECRET_KEY: ${{ secrets.SK_TEST }}
+          STRIPE_TEST_PUBLISHABLE_KEY: ${{ secrets.PK_TEST }}
+        run: |
+          case "$STRIPE_SECRET_KEY" in
+            sk_test_*|rk_test_*) echo "SK_TEST is a test-mode key." ;;
+            '') echo "The SK_TEST secret is not set for this repository." >&2; exit 1 ;;
+            *) echo "SK_TEST is not a Stripe test-mode key (sk_test_ or rk_test_)." >&2; exit 1 ;;
+          esac
+          case "$STRIPE_TEST_PUBLISHABLE_KEY" in
+            pk_test_*) echo "PK_TEST is a test-mode publishable key." ;;
+            '') echo "The PK_TEST secret is not set for this repository." >&2; exit 1 ;;
+            *) echo "PK_TEST is not a Stripe test-mode publishable key (pk_test_)." >&2; exit 1 ;;
+          esac
+
+      - name: Create database roles (cluster bootstrap)
+        run: docker exec -i "${{ job.services.postgres.id }}" psql -U postgres -d mondapac < scripts/db/bootstrap-dev.sql
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # The API, the buyer site and their packages; the panels are not part of these tests.
+      - name: Build the API and the buyer site
+        run: pnpm db:generate && pnpm --filter "@mondapac/api..." --filter "@mondapac/web..." build
+
+      - name: Install the Playwright browser
+        run: pnpm --filter @mondapac/web exec playwright install --with-deps chromium
+
+      - name: Apply migrations
+        run: pnpm db:migrate
+        env:
+          MIGRATION_DATABASE_URL: postgresql://mondapac_migrator:mondapac_migrator@localhost:5432/mondapac
+
+      # The mail catcher the loader and the tests read the sign-up links from.
+      - name: Start the mail catcher
+        run: |
+          docker run -d --name mailpit -p 127.0.0.1:1025:1025 -p 127.0.0.1:8025:8025 \
+            mirror.gcr.io/axllent/mailpit:v1.27 || \
+          docker run -d --name mailpit -p 127.0.0.1:1025:1025 -p 127.0.0.1:8025:8025 \
+            axllent/mailpit:v1.27
+
+      - name: Start the stack (API, worker, test data, buyer site)
+        run: scripts/e2e/start-stack.sh
+        timeout-minutes: 12
+        env:
+          STRIPE_SECRET_KEY: ${{ secrets.SK_TEST }}
+          STRIPE_TEST_PUBLISHABLE_KEY: ${{ secrets.PK_TEST }}
+          MIGRATION_DATABASE_URL: postgresql://mondapac_migrator:mondapac_migrator@localhost:5432/mondapac
+          OPS_SUPERUSER_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/mondapac
+
+      - name: Storefront E2E tests
+        run: pnpm --filter @mondapac/web e2e
+        timeout-minutes: 12
+        env:
+          STRIPE_SECRET_KEY: ${{ secrets.SK_TEST }}
+
+      - name: Show the logs
+        if: failure()
+        run: |
+          for log in api worker web; do
+            echo "--- $log.log (last 120 lines)"; tail -n 120 ".local/e2e/$log.log" || true
+          done
+
+      # Screenshots of failed tests and the HTML report; no trace or video is recorded.
+      - name: Keep the test report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: storefront-e2e-report
+          path: |
+            .local/e2e/report
+            .local/e2e/results
+          retention-days: 7

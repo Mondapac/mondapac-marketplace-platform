@@ -1,0 +1,204 @@
+// The server side of the storefront end-to-end tests: what a test sets up or checks through the
+// API instead of the browser (a fresh buyer, the admin's view of an order) and Stripe's webhook
+// delivery, which cannot reach the test machine. It reuses the operational test data loader's
+// client (scripts/ops-data), so every call goes through the real API as the panels make it.
+//
+// Stripe: the tests pay in the real Payment Element with Stripe's test cards, in test mode only.
+// Stripe writes its events for the PaymentIntent; `replayPayment` reads them back from Stripe and
+// posts each one, unchanged, to the local webhook route, signed with this run's signing secret as
+// Stripe signs (scripts/ops-data/stripe.mjs). The API reads the PaymentIntent again from Stripe
+// before it confirms anything, so a replayed event is only a nudge. Never prints a key or secret.
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { adminSignIn, sleep } from '../../../../scripts/ops-data/lib.mjs';
+import { ensureAddresses, signedInBuyer } from '../../../../scripts/ops-data/packs/orders.mjs';
+import { ROOT } from '../../../../scripts/ops-data/guard.mjs';
+import { readState } from '../../../../scripts/ops-data/state.mjs';
+import { sellerSignIn } from '../../../../scripts/ops-data/packs/sellers.mjs';
+import { SCENARIO } from '../../../../scripts/ops-data/scenarios/AU/index.mjs';
+import {
+  StripeTestMode,
+  deliverEvent,
+  webhookSecretOf,
+} from '../../../../scripts/ops-data/stripe.mjs';
+
+export const MARKET = 'AU';
+/** The one password of the loader's sample accounts (local machine only), as index.mjs. */
+const OPS_PASSWORD = process.env.OPS_PASSWORD ?? 'Mondapac-Ops-2026-Passw0rd!';
+/** Every buyer the tests make has this password (at least 15 characters, as the API asks). */
+export const BUYER_PASSWORD = 'E2e-Buyer-Passw0rd-2026';
+
+/** A value of this run (scripts/e2e/start-stack.sh): the environment first, then .local/e2e/run.env. */
+function runValue(name) {
+  const given = process.env[name];
+  if (given) return given;
+  let text = '';
+  try {
+    text = readFileSync(resolve(ROOT, '.local/e2e/run.env'), 'utf8');
+  } catch {
+    // Not started by start-stack.sh: the error below names the variable.
+  }
+  const line = text.split('\n').find((entry) => entry.startsWith(`${name}=`));
+  const value = line?.slice(name.length + 1).trim();
+  if (!value)
+    throw new Error(`${name} is not set: start the stack with scripts/e2e/start-stack.sh`);
+  return value;
+}
+
+let buyerCount = 0;
+
+/**
+ * A new buyer: signed up, address confirmed from Mailpit, one Brisbane address in the book. Each
+ * test gets its own, so no test sees another's cart or orders.
+ */
+export async function newBuyer(tag) {
+  buyerCount += 1;
+  const stamp = `${Date.now().toString(36)}${buyerCount}`;
+  const buyer = {
+    key: `e2e-${tag}`,
+    email: `e2e-${tag}-${stamp}@buyers.example`,
+    firstName: 'Eve',
+    lastName: 'Tester',
+    phone: '+61400000001',
+    addresses: [{ line1: '12 Queen Street', suburb: 'Brisbane City', postcode: '4000' }],
+  };
+  const { session } = await signedInBuyer(buyer, BUYER_PASSWORD, MARKET, false);
+  const [addressId] = await ensureAddresses(session, buyer, { buyerRegion: 'QLD' });
+  return { email: buyer.email, password: BUYER_PASSWORD, session, addressId };
+}
+
+let adminSession = null;
+
+/** The loader's platform admin, signed in once per test process (TOTP from the loader's state). */
+export async function admin() {
+  if (adminSession === null) {
+    const state = readState(MARKET);
+    if (!state?.admin?.secret) throw new Error('No loader state: run the ci profile loader first');
+    adminSession = await adminSignIn(state.admin.email, OPS_PASSWORD, state.admin.secret, MARKET);
+  }
+  return adminSession;
+}
+
+/** Every line of the buyer's cart (`GET /cart` groups them by seller). */
+export async function cartLines(buyerSession) {
+  const cart = await buyerSession.ok('GET', '/cart');
+  return (cart.groups ?? []).flatMap((group) => group.lines ?? []);
+}
+
+/** The buyer's order with this reference, from `GET /orders` (newest first). */
+export async function orderByReference(buyerSession, reference) {
+  const list = await buyerSession.ok('GET', '/orders');
+  const order = (list.orders ?? []).find((entry) => entry.reference === reference);
+  if (!order) throw new Error(`The buyer has no order ${reference}`);
+  return order;
+}
+
+/** The admin's view of an order: its PaymentIntent and Stripe's amount for it. */
+export async function adminOrder(orderId) {
+  return (await admin()).ok('GET', `/ordering/admin/orders/${orderId}`);
+}
+
+/** Stripe in test mode, with the run's key (STRIPE_SECRET_KEY, sk_test_ or rk_test_ only). */
+export function stripe() {
+  return new StripeTestMode(process.env.STRIPE_SECRET_KEY, MARKET);
+}
+
+/**
+ * Delivers Stripe's card events of the order's PaymentIntent to the local webhook, as Stripe
+ * would, then waits until the order has left `pending-payment`. Returns the buyer's order.
+ */
+export async function replayPayment(buyerSession, orderId) {
+  const view = await adminOrder(orderId);
+  if (typeof view.paymentIntentId !== 'string') {
+    throw new Error(`Order ${orderId} has no PaymentIntent (${view.paymentState})`);
+  }
+  const test = stripe();
+  await test.assertOwnPaymentIntent(view.paymentIntentId, orderId);
+  const since = Math.floor(Date.parse(view.createdAt) / 1000) - 120;
+  const events = await test.eventsOf(view.paymentIntentId, since);
+  if (events.length === 0) throw new Error(`Stripe wrote no event for order ${orderId}`);
+  const secret = webhookSecretOf(runValue('STRIPE_WEBHOOK_SECRET'), MARKET);
+  for (const event of events) {
+    const status = await deliverEvent(event, secret, MARKET);
+    if (status < 200 || status > 299)
+      throw new Error(`The webhook refused ${event.type} (${status})`);
+  }
+  for (let waited = 0; waited <= 90; waited += 1) {
+    const order = await buyerSession.ok('GET', `/orders/${orderId}`);
+    if (order.status !== 'pending-payment') return order;
+    await sleep(1000);
+  }
+  throw new Error(`Order ${orderId} stayed pending-payment (is the worker running?)`);
+}
+
+/**
+ * What Stripe holds for an order's PaymentIntent: the amount (minor units) and currency, read from
+ * Stripe itself, so a test can check that the total the page showed is the total charged.
+ */
+export async function chargedAmount(orderId) {
+  const view = await adminOrder(orderId);
+  const id = view.paymentIntentId;
+  if (typeof id !== 'string' || !/^pi_[A-Za-z0-9]{1,100}$/.test(id)) {
+    throw new Error(`Order ${orderId} has no PaymentIntent`);
+  }
+  await stripe().assertOwnPaymentIntent(id, orderId);
+  const response = await fetch(`https://api.stripe.com/v1/payment_intents/${id}`, {
+    headers: { authorization: `Bearer ${process.env.STRIPE_SECRET_KEY}` },
+  });
+  const intent = await response.json();
+  if (!response.ok || intent.livemode !== false) {
+    throw new Error(`Stripe did not answer the test-mode PaymentIntent (${response.status})`);
+  }
+  return { amount: intent.amount, currency: String(intent.currency).toUpperCase() };
+}
+
+/** A store of the ci profile (kedron, paddington), signed in as its owner. */
+export async function sellerSession(key) {
+  const seller = SCENARIO.sellers.find((entry) => entry.key === key);
+  if (!seller) throw new Error(`No seller ${key} in the scenario`);
+  const signedIn = await sellerSignIn(seller, OPS_PASSWORD, MARKET);
+  if (!signedIn) throw new Error(`Seller ${key} could not sign in`);
+  return signedIn.session;
+}
+
+/** The cart line of one product of a store: its offer and first variant (loader state). */
+export async function offerLine(sellerKey, productName, quantity = 1) {
+  const seller = await sellerSession(sellerKey);
+  const listed = await seller.ok('GET', '/catalog/seller/offers?limit=50');
+  const offer = listed.items.find((item) => item.product?.name === productName);
+  if (!offer) throw new Error(`${sellerKey} has no offer of ${productName}`);
+  const product = Object.values(readState(MARKET)?.products ?? {}).find(
+    (entry) => entry.productId === offer.productId,
+  );
+  const variantId = product?.variantIds?.[0];
+  if (!variantId) throw new Error(`No variant of ${productName} in the loader state`);
+  return { offerId: offer.offerId, variantId, quantity };
+}
+
+/**
+ * An order placed and paid through the API alone (no browser): the cart holds `lines`, Pickup for
+ * every store, a Stripe test payment method (pm_card_*) made into a ConfirmationToken, and
+ * Stripe's events replayed. For tests whose subject is what comes after the payment.
+ */
+export async function paidOrderByApi(buyer, lines, paymentMethod = 'pm_card_visa') {
+  for (const line of await cartLines(buyer.session)) {
+    await buyer.session.ok('DELETE', `/cart/items/${line.lineId}`);
+  }
+  for (const line of lines) await buyer.session.ok('POST', '/cart/items', line);
+  const quotes = await buyer.session.ok('POST', '/orders/delivery-quotes', {
+    addressId: buyer.addressId,
+  });
+  const deliveryMethods = Object.fromEntries(
+    (quotes.sellers ?? []).map((seller) => [seller.sellerId, { method: 'pickup' }]),
+  );
+  const confirmationToken = await stripe().confirmationToken(paymentMethod);
+  const paid = await buyer.session.request('POST', '/orders/pay', {
+    addressId: buyer.addressId,
+    deliveryMethods,
+    confirmationToken,
+  });
+  if (paid.status !== 200 || paid.body?.status !== 'authorised') {
+    throw new Error(`POST /orders/pay -> ${paid.status} ${paid.body?.code ?? paid.body?.status}`);
+  }
+  return replayPayment(buyer.session, paid.body.orderId);
+}
