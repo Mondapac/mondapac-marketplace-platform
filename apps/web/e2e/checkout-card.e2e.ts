@@ -16,6 +16,7 @@ import {
   openCheckout,
   payAmount,
   payButton,
+  pressPay,
 } from './support/storefront.ts';
 
 // Card payment on the MondaPac page (ops test plan G-35; BUG-040, BUG-041, BUG-044): cart, checkout
@@ -36,7 +37,7 @@ test('a buyer pays by card (4242) with pickup and the order is paid', async ({ p
   const pay = payButton(page);
   await expect(pay).toBeEnabled();
   const shown = await payAmount(page);
-  await pay.click();
+  expect(await pressPay(page)).toEqual({ status: 200, code: null });
 
   // The order is placed; the page waits for the payment's confirmation, which Stripe's webhook
   // brings (replayed here, as Stripe cannot reach the test machine).

@@ -94,3 +94,23 @@ export async function payAmount(page: Page): Promise<number> {
   }
   return Number(dollars.replaceAll(',', '')) * 100 + Number(cents);
 }
+
+/**
+ * Presses Pay and waits for the API's answer to `POST orders/pay` (through the site's relay).
+ * Returns its status and code, so a refusal is named in the test's failure, not a timeout.
+ */
+export async function pressPay(page: Page): Promise<{ status: number; code: string | null }> {
+  const answer = page.waitForResponse(
+    (response) =>
+      response.url().endsWith('/api/orders/pay') && response.request().method() === 'POST',
+    { timeout: 60_000 },
+  );
+  await payButton(page).click();
+  const response = await answer;
+  const body: unknown = await response.json().catch(() => null);
+  const code =
+    typeof body === 'object' && body !== null && 'code' in body && typeof body.code === 'string'
+      ? body.code
+      : null;
+  return { status: response.status(), code };
+}
