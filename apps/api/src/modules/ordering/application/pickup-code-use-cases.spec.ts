@@ -20,6 +20,7 @@ import {
   FakeLabels,
   FakeAttemptLimits,
   FakePickupVault,
+  FakeSellerZones,
   AllowAllDeliveryMethods,
   FakeShipping,
   FakeShipToCipher,
@@ -182,6 +183,7 @@ describe.each([['AU'], ['ZZ']] as const)('pickup code in market %s', (code) => {
       deliveryMethods: new AllowAllDeliveryMethods(),
       pickupCodes: codes,
       pickupVault: vault,
+      sellerZones: new FakeSellerZones(),
       references: new FakeReferences(),
       attempts: new FakeAttemptLimits(),
     };

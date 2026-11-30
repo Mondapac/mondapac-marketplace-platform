@@ -100,6 +100,8 @@ describe.each(TEST_MARKETS)('seller notes and order activity over HTTP in market
     deliveryWindow: null,
     readyAt: START.add({ minutes: 10 }),
     readyPrepMinutes: null,
+    acceptedAt: null,
+    acceptBy: null,
     deliveryAttention: null,
     buyerFirst: null,
     deliveryQuote: null,

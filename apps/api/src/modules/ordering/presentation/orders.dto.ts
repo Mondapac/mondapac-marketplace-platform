@@ -210,6 +210,30 @@ export class SellerOrderBody {
   @ApiProperty({
     format: 'date-time',
     nullable: true,
+    description:
+      'When the seller accepted the paid order; null while it waits for the answer. Where the ' +
+      'Market has no acceptance step it is the payment time.',
+  })
+  acceptedAt!: string | null;
+  @ApiProperty({
+    format: 'date-time',
+    nullable: true,
+    description:
+      "The seller's deadline to accept or reject, fixed at payment; null where the Market has " +
+      'no acceptance step.',
+  })
+  acceptBy!: string | null;
+  @ApiProperty({
+    enum: ['awaiting-acceptance', 'preparing', 'ready', 'shipped', 'delivered', 'cancelled'],
+    description:
+      'Where this part of the order stands, derived from its times: awaiting-acceptance until ' +
+      'the seller answers, preparing once accepted, then ready, shipped and delivered; cancelled ' +
+      'is final.',
+  })
+  stage!: string;
+  @ApiProperty({
+    format: 'date-time',
+    nullable: true,
     description: 'When the seller said the order is ready; null until then.',
   })
   readyAt!: string | null;
@@ -654,6 +678,9 @@ const sellerOrderBody = (seller: SellerOrderLike): SellerOrderBody => ({
   deliveryMethod: seller.deliveryMethod,
   deliveryWindowStart: seller.deliveryWindow?.start.toString() ?? null,
   deliveryWindowEnd: seller.deliveryWindow?.end.toString() ?? null,
+  acceptedAt: seller.acceptedAt?.toString() ?? null,
+  acceptBy: seller.acceptBy?.toString() ?? null,
+  stage: seller.stage,
   readyAt: seller.readyAt?.toString() ?? null,
   deliveryAttention: seller.deliveryAttention,
   cancelledAt: seller.cancelledAt?.toString() ?? null,
@@ -675,6 +702,7 @@ export class SellerOrderListItemBody extends SellerOrderDetailBody {
       'open',
       'packing-slip',
       'copy-number',
+      'accept',
       'ready',
       'hand-over',
       'mark-delivered',

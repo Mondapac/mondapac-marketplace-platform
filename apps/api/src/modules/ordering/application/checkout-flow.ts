@@ -1,3 +1,4 @@
+import type { SellerZones } from './ports/seller-zones';
 import { err, ok, money } from '@mondapac/shared-kernel';
 import type {
   CallContext,
@@ -110,6 +111,8 @@ export interface OrderingDependencies {
   readonly pickupCodes: PickupCodeRepository;
   /** Makes, hashes and seals those codes under the buyer's key. */
   readonly pickupVault: PickupCodeVault;
+  /** The zone each seller works in: the business clock of the acceptance deadline runs in it. */
+  readonly sellerZones: SellerZones;
   /** The card payment attempts of one customer account per window (rate limit). */
   readonly attempts: PaymentAttemptLimits;
 }
@@ -837,6 +840,8 @@ export async function placeOrder<T>(
       deliveryWindow: choiceOf(seller.sellerId).window,
       readyAt: null,
       readyPrepMinutes: prepMinutes.get(seller.sellerId) ?? null,
+      acceptedAt: null,
+      acceptBy: null,
       deliveryAttention: null,
       deliveryQuote: chargedQuoteOf(charges.get(seller.sellerId)),
       // Decided when the payment is confirmed.

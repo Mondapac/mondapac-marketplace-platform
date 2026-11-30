@@ -51,6 +51,8 @@ describe.each([
     deliveryWindow: null,
     readyAt: null,
     readyPrepMinutes: null,
+    acceptedAt: null,
+    acceptBy: null,
     deliveryAttention: null,
     buyerFirst: null,
     deliveryQuote: null,

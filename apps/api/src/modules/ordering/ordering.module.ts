@@ -177,6 +177,7 @@ import { RegeneratePickupCode } from './application/use-cases/regenerate-pickup-
 import { SellerConfirmPickup } from './application/use-cases/seller-confirm-pickup.use-case';
 import { SellerDeliverOrder } from './application/use-cases/seller-deliver-order.use-case';
 import { SellerListOrders } from './application/use-cases/seller-list-orders.use-case';
+import { SellerAcceptOrder } from './application/use-cases/seller-accept-order.use-case';
 import { SellerMarkOrderReady } from './application/use-cases/seller-mark-order-ready.use-case';
 import { SellerMarkUnavailable } from './application/use-cases/seller-mark-unavailable.use-case';
 import { BookReadyCarrierDelivery } from './application/use-cases/book-ready-carrier-delivery.use-case';
@@ -277,6 +278,7 @@ const PORTS: readonly [keyof OrderingDependencies, InjectionToken][] = [
   ['pickupCodes', PICKUP_CODE_REPOSITORY],
   ['pickupVault', PICKUP_CODE_VAULT],
   ['attempts', PAYMENT_ATTEMPT_LIMITS],
+  ['sellerZones', SELLER_ZONES],
 ];
 
 /** What the Sales list exports need beside their list's reader. */
@@ -542,6 +544,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       SellerViewOrderActivity,
       SellerViewOrderDocument,
       SellerViewOrderDocuments,
+      SellerAcceptOrder,
       SellerMarkOrderReady,
       SellerMarkUnavailable,
       SellerConfirmPickup,

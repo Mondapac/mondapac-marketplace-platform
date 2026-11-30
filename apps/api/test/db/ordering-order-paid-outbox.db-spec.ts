@@ -1,6 +1,6 @@
 import { FakeOrderProducts, FakePromotions } from '../support/ordering-promotions-fakes';
 import { err, money, ok, Temporal } from '@mondapac/shared-kernel';
-import type { CallContext, Id } from '@mondapac/shared-kernel';
+import type { CallContext, Id, MarketContext } from '@mondapac/shared-kernel';
 import {
   FixedClock,
   testAuthenticatedActor,
@@ -14,7 +14,10 @@ import { issueDelivery } from '../../src/platform/persistence/outbox/delivery-le
 import type { OrderingDependencies } from '../../src/modules/ordering/application/checkout-flow';
 import { ORDERING_EVENTS } from '../../src/modules/ordering/domain/events';
 import type { OrderState } from '../../src/modules/ordering/domain/order';
-import { testOrderingPolicy } from '../support/ordering-policy';
+import { testAreas, testOrderingPolicy } from '../support/ordering-policy';
+import { ConfigOrderingPolicy } from '../../src/modules/ordering/infrastructure/config-ordering-policy';
+import type { AcceptanceRules } from '../../src/modules/ordering/domain/acceptance';
+import { SellerAcceptOrder } from '../../src/modules/ordering/application/use-cases/seller-accept-order.use-case';
 import { PrismaOrderRepository } from '../../src/modules/ordering/infrastructure/prisma-order.repository';
 import { PrismaPickupCodeRepository } from '../../src/modules/ordering/infrastructure/prisma-pickup-code.repository';
 import { createUseCaseGate } from '../../src/platform/authz/use-case-gate';
@@ -44,6 +47,7 @@ import {
   NO_REFUNDS,
   FakeAttemptLimits,
   FakePickupVault,
+  FakeSellerZones,
   FakeReferences,
   testReference,
 } from '../support/ordering-fakes';
@@ -111,6 +115,7 @@ describe.each(TEST_MARKETS)(
         deliveryMethods: new AllowAllDeliveryMethods(),
         pickupCodes: new PrismaPickupCodeRepository(db.service),
         pickupVault: new FakePickupVault(),
+        sellerZones: new FakeSellerZones(),
         references: new FakeReferences(),
         attempts: new FakeAttemptLimits(),
       };
@@ -168,6 +173,8 @@ describe.each(TEST_MARKETS)(
           deliveryWindow: null,
           readyAt: null,
           readyPrepMinutes: null,
+          acceptedAt: null,
+          acceptBy: null,
           deliveryAttention: null,
           buyerFirst: null,
           deliveryQuote: null,
@@ -208,6 +215,25 @@ describe.each(TEST_MARKETS)(
         card: { methodType: 'card', brand: 'visa' },
         amount: order.total,
       });
+    const readyAsSeller = (use: OrderingDependencies, order: OrderState) => {
+      const sellerOrder = order.sellerOrders[0]!;
+      const seller = testCallContext(
+        market,
+        testAuthenticatedActor(market, {
+          population: 'seller',
+          accountId: ids.next<'Account'>(),
+          sessionId: ids.next<'Session'>(),
+          sellerId: sellerOrder.sellerId,
+        }),
+        `ready-${ids.next()}`,
+      );
+      return {
+        sellerOrder,
+        result: new SellerMarkOrderReady(gate, use).execute(seller, {
+          sellerOrderId: sellerOrder.id,
+        }),
+      };
+    };
     const eventsOf = async (orderId: Id<'Order'>) =>
       (
         await sql.query<{
@@ -407,6 +433,132 @@ describe.each(TEST_MARKETS)(
             (event) => event.type === 'ordering.seller-order-ready.v1',
           ),
         ).toEqual([]);
+      });
+    });
+    describe("the seller's acceptance (seller accept flow, phase 1)", () => {
+      class AcceptanceOn extends ConfigOrderingPolicy {
+        override acceptanceRules(m: MarketContext): AcceptanceRules | null {
+          const rules = super.acceptanceRules(m);
+          return rules === null ? null : { ...rules, enabled: true };
+        }
+      }
+      let on: OrderingDependencies;
+      beforeAll(() => {
+        on = { ...deps, policy: new AcceptanceOn(markets, testAreas) };
+      });
+      const sellerFor = (sellerId: Id<'Seller'>) =>
+        testCallContext(
+          market,
+          testAuthenticatedActor(market, {
+            population: 'seller',
+            accountId: ids.next<'Account'>(),
+            sessionId: ids.next<'Session'>(),
+            sellerId,
+          }),
+          `accept-${ids.next()}`,
+        );
+      const acceptAs = (
+        use: OrderingDependencies,
+        sellerOrder: OrderState['sellerOrders'][number],
+      ) =>
+        new SellerAcceptOrder(gate, use).execute(sellerFor(sellerOrder.sellerId), {
+          sellerOrderId: sellerOrder.id,
+        });
+      const rowOf = async (sellerOrderId: string) =>
+        (
+          await sql.query<{
+            accepted_at: Date | null;
+            accept_by: Date | null;
+            ready_at: Date | null;
+            paid_at: Date | null;
+          }>(
+            `SELECT accepted_at, accept_by, ready_at, paid_at FROM ordering.seller_orders
+            WHERE market_id = $1 AND id = $2`,
+            [market.marketId, sellerOrderId],
+          )
+        ).rows[0]!;
+      const versionsOf = async (sellerOrderId: string) =>
+        (await eventsOf(sellerOrderId as unknown as Id<'Order'>)).map((e) => [
+          e.type,
+          e.aggregate_version,
+        ]);
+
+      it('is accepted at payment while the step is off', async () => {
+        const order = await placeOrder();
+        expect(await confirm(deps, order)).toEqual(ok('confirmed'));
+        const row = await rowOf(order.sellerOrders[0]!.id);
+        expect(row.accepted_at).toEqual(row.paid_at);
+        expect(row.accept_by).toBeNull();
+      });
+
+      it('stores the deadline at payment, refuses ready, then accepts once and lets ready follow', async () => {
+        const order = await placeOrder();
+        expect(await confirm(on, order)).toEqual(ok('confirmed'));
+        const sellerOrder = order.sellerOrders[0]!;
+        const fast = on.policy.acceptanceRules(market)!.fastMinutes;
+        expect(await rowOf(sellerOrder.id)).toMatchObject({
+          accepted_at: null,
+          accept_by: new Date(T0.add({ minutes: fast }).epochMilliseconds),
+        });
+
+        const { result } = readyAsSeller(on, order);
+        expect(await result).toEqual(err({ code: 'ordering.seller-order-not-accepted' }));
+        expect((await rowOf(sellerOrder.id)).ready_at).toBeNull();
+
+        expect((await acceptAs(on, sellerOrder)).ok).toBe(true);
+        expect((await acceptAs(on, sellerOrder)).ok).toBe(true);
+        expect((await rowOf(sellerOrder.id)).accepted_at).toEqual(new Date(T0.epochMilliseconds));
+        expect((await readyAsSeller(on, order).result).ok).toBe(true);
+        expect(await versionsOf(sellerOrder.id)).toEqual(
+          expect.arrayContaining([
+            ['ordering.seller-order-accepted.v1', 1],
+            ['ordering.seller-order-ready.v1', 2],
+          ]),
+        );
+        expect(await versionsOf(sellerOrder.id)).toHaveLength(2);
+      });
+
+      it('loses to a cancellation that committed first, and writes nothing', async () => {
+        const order = await placeOrder();
+        expect(await confirm(on, order)).toEqual(ok('confirmed'));
+        const sellerOrder = order.sellerOrders[0]!;
+        await sql.query(
+          'UPDATE ordering.seller_orders SET cancelled_at = $3 WHERE market_id = $1 AND id = $2',
+          [market.marketId, sellerOrder.id, new Date(T0.epochMilliseconds)],
+        );
+
+        expect(await acceptAs(on, sellerOrder)).toEqual(
+          err({ code: 'ordering.seller-order-refunded' }),
+        );
+        expect((await rowOf(sellerOrder.id)).accepted_at).toBeNull();
+        expect(await versionsOf(sellerOrder.id)).toEqual([]);
+      });
+
+      it('lets the database refuse a ready or accepted row that the rules do not allow', async () => {
+        const order = await placeOrder();
+        const sellerOrder = order.sellerOrders[0]!;
+        // Not paid yet: no acceptance and no deadline.
+        await expect(
+          sql.query(
+            'UPDATE ordering.seller_orders SET accepted_at = now() WHERE market_id = $1 AND id = $2',
+            [market.marketId, sellerOrder.id],
+          ),
+        ).rejects.toMatchObject({ constraint: 'seller_orders_accepted_check' });
+        expect(await confirm(on, order)).toEqual(ok('confirmed'));
+        // Paid but not accepted: never ready, and no deadline before the payment.
+        await expect(
+          sql.query(
+            'UPDATE ordering.seller_orders SET ready_at = now() WHERE market_id = $1 AND id = $2',
+            [market.marketId, sellerOrder.id],
+          ),
+        ).rejects.toMatchObject({ constraint: 'seller_orders_ready_accepted_check' });
+        await expect(
+          sql.query(
+            `UPDATE ordering.seller_orders SET accept_by = paid_at - interval '1 minute'
+            WHERE market_id = $1 AND id = $2`,
+            [market.marketId, sellerOrder.id],
+          ),
+        ).rejects.toMatchObject({ constraint: 'seller_orders_accept_by_check' });
       });
     });
   },

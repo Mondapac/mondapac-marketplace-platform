@@ -78,6 +78,22 @@ export const SellerOrderReady = defineEvent({
 });
 
 /**
+ * A seller accepted its part of a paid order (seller accept flow, owner decisions of 30 Nov 2026),
+ * once per seller order, in the unit that records it; never written where the Market's acceptance
+ * step is off (the order is accepted at payment). Ids only. Notifications mails the buyer
+ * (phase 4); shipping books a scheduled courier once it is accepted (phase 1, next PR).
+ */
+export const SellerOrderAccepted = defineEvent({
+  type: 'ordering.seller-order-accepted.v1',
+  aggregateType: 'seller-order',
+  payload: {
+    orderId: eventField.id(),
+    sellerOrderId: eventField.id(),
+    sellerId: eventField.id(),
+  },
+});
+
+/**
  * Stripe confirmed a refund of one seller order (tax step 3), once per refund, in the unit that
  * marks it succeeded. Ids only: no amount, reason or line reaches the event. Ordering's own
  * subscriber cancels the real-time carrier delivery of a seller order refunded in full (SHP-03).
@@ -131,13 +147,14 @@ export const SellerRefundLimitReached = defineEvent({
 /**
  * The aggregate version of each event of one seller order (ids are unique per aggregate and
  * version in the outbox, I7). The steps happen at most once each and in this order, so no two
- * events of one seller order share a version. 1 is kept for the seller's acceptance, which comes
- * before ready (2); shipped (3) and delivered (4) follow. Before 30 Nov 2026 ready and shipped
- * were both 1, so a carrier pickup after a ready mark could never be written (the outbox refused
- * the second version 1); seller orders marked ready before then keep their version 1 ready event
- * and take 3 and 4 after it.
+ * events of one seller order share a version. The seller's acceptance (1) comes before ready
+ * (2); shipped (3) and delivered (4) follow. Before 30 Nov 2026 ready and shipped were both 1, so
+ * a carrier pickup after a ready mark could never be written (the outbox refused the second
+ * version 1); seller orders marked ready before then keep their version 1 ready event and take 3
+ * and 4 after it.
  */
 export const SELLER_ORDER_EVENT_VERSION = {
+  accepted: 1,
   ready: 2,
   shipped: 3,
   delivered: 4,
@@ -148,6 +165,7 @@ export const ORDERING_EVENTS: readonly EventDefinition[] = [
   OrderPaid,
   OrderCancelled,
   OrderShipped,
+  SellerOrderAccepted,
   SellerOrderReady,
   SellerOrderDelivered,
   RefundSucceeded,

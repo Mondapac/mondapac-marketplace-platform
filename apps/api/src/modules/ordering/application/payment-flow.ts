@@ -1,8 +1,15 @@
 import { err, ok, parseId } from '@mondapac/shared-kernel';
-import type { CallContext, Id, PendingEvent, Result } from '@mondapac/shared-kernel';
+import type { CallContext, Id, PendingEvent, Result, Temporal } from '@mondapac/shared-kernel';
 import { isAcceptedCard } from '../domain/card-payment';
 import { paidByAnother, SAME_CART_LOOKBACK } from '../domain/repeat-checkout';
-import { cancelOrder, confirmOrder, type OrderState, type PaymentState } from '../domain/order';
+import {
+  cancelOrder,
+  confirmOrder,
+  type OrderState,
+  type PaidAcceptance,
+  type PaymentState,
+} from '../domain/order';
+import { acceptByOf, acceptanceClockOf } from '../domain/acceptance';
 import type { AuthorisedPayment, PaymentFailure } from '../contracts';
 import { OutboxWriteRefusedError } from '../../../platform/events/outbox-writer';
 import { OrderPaid, orderCancelledEvent } from '../domain/events';
@@ -24,6 +31,41 @@ const COMMIT_ATTEMPTS = 3;
 /** Tries to clear the ordered units from the cart when the cart changed at the same moment. */
 const CLEAR_ATTEMPTS = 3;
 const RETRY: Result<never, PaymentFailure> = err({ code: 'ordering.try-again' });
+
+/**
+ * How the seller orders of an order start once paid (seller accept flow): read before any money
+ * or stock moves, because the business deadline needs each seller's zone. `undefined` when a zone
+ * could not be read: the confirmation is retried (fail closed, never a guessed deadline). The
+ * deadline itself is worked out from the confirmation time, in the confirming unit.
+ */
+async function acceptanceAtPayment(
+  deps: OrderingDependencies,
+  context: CallContext,
+  order: OrderState,
+): Promise<((paidAt: Temporal.Instant) => PaidAcceptance) | undefined> {
+  const rules = deps.policy.acceptanceRules(context.market);
+  if (rules === null || !rules.enabled) return () => ({ kind: 'accepted-at-payment' });
+  const zones = new Map<string, string>();
+  try {
+    for (const seller of order.sellerOrders) {
+      if (acceptanceClockOf(seller.deliveryMethod) !== 'business' || zones.has(seller.sellerId)) {
+        continue;
+      }
+      zones.set(seller.sellerId, await deps.sellerZones.zoneOf(context, seller.sellerId));
+    }
+  } catch {
+    return undefined;
+  }
+  return (paidAt) => ({
+    kind: 'awaiting',
+    acceptBy: new Map(
+      order.sellerOrders.map((seller) => [
+        seller.id,
+        acceptByOf(rules, seller, paidAt, zones.get(seller.sellerId) ?? 'UTC'),
+      ]),
+    ),
+  });
+}
 
 const isoId = (value: unknown): Id<'Order'> | null => {
   const parsed = typeof value === 'string' ? parseId<'Order'>(value) : null;
@@ -162,6 +204,10 @@ export async function confirmPayment(
     return settled.ok ? ok('voided') : settled;
   }
 
+  // Before any stock or money moves: a zone that cannot be read retries the whole confirmation.
+  const acceptance = await acceptanceAtPayment(deps, context, authorised);
+  if (acceptance === undefined) return RETRY;
+
   const commitRequest = {
     reservationId: authorised.reservationId,
     checkoutRef: authorised.id,
@@ -206,7 +252,10 @@ export async function confirmPayment(
     deps,
     context,
     orderId,
-    (o) => confirmOrder(o, deps.clock.now()),
+    (o) => {
+      const paidAt = deps.clock.now();
+      return confirmOrder(o, paidAt, acceptance(paidAt));
+    },
     // Written with the confirmation, so a paid order always has its event (and only once: a
     // repeat finds the order confirmed and changes nothing).
     (paid) => [

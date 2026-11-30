@@ -1,3 +1,4 @@
+import type { SellerZones } from '../../src/modules/ordering/application/ports/seller-zones';
 import type { SellerOrderCustomerView } from '../../src/modules/ordering/domain/order-views';
 import { randomInt } from 'node:crypto';
 import {
@@ -612,10 +613,20 @@ export class MemoryOrders implements OrderRepository {
     const stored = this.rows.get(order.id);
     if (stored === undefined || stored.version !== order.version)
       return Promise.resolve('stale' as const);
-    // Like the real store, `save` leaves the fulfilment of the seller orders alone.
+    // Like the real store, `save` leaves the fulfilment of the seller orders alone; the save that
+    // confirms the order writes each seller order's acceptance (accepted at payment, or its
+    // deadline), once.
+    const confirming = order.status === 'confirmed' && stored.status !== 'confirmed';
     this.rows.set(order.id, {
       ...order,
-      sellerOrders: stored.sellerOrders,
+      sellerOrders: confirming
+        ? stored.sellerOrders.map((seller) => {
+            const paid = order.sellerOrders.find((s) => s.id === seller.id);
+            return paid === undefined
+              ? seller
+              : { ...seller, acceptedAt: paid.acceptedAt, acceptBy: paid.acceptBy };
+          })
+        : stored.sellerOrders,
       version: order.version + 1,
     });
     return Promise.resolve('saved' as const);
@@ -901,8 +912,20 @@ export class MemoryOrders implements OrderRepository {
       (current) =>
         current.fulfilment === 'to-ship' &&
         current.readyAt === null &&
+        current.acceptedAt !== null &&
         current.cancelledAt === null,
       (current) => ({ ...current, readyAt: sellerOrder.readyAt }),
+    );
+  }
+  saveAccepted(_m: MarketContext, sellerOrder: SellerOrder) {
+    if (sellerOrder.acceptedAt === null) return Promise.resolve('stale' as const);
+    return this.patchSeller(
+      sellerOrder,
+      (current) =>
+        current.fulfilment === 'to-ship' &&
+        current.acceptedAt === null &&
+        current.cancelledAt === null,
+      (current) => ({ ...current, acceptedAt: sellerOrder.acceptedAt }),
     );
   }
   saveAttention(_m: MarketContext, sellerOrder: SellerOrder) {
@@ -2109,4 +2132,15 @@ export class FakeCarrierProgress implements CarrierProgressReader {
 /** A random order reference for a fixture (as checkout draws one): unique across a test run. */
 export function testReference(): OrderReferenceCode {
   return newOrderReference((max) => randomInt(max));
+}
+
+/** Each seller's zone (the Market's by default); `down` makes every read throw. */
+export class FakeSellerZones implements SellerZones {
+  readonly zones = new Map<string, string>();
+  down = false;
+  constructor(private readonly fallback = 'Australia/Brisbane') {}
+  zoneOf(_context: CallContext, sellerId: Id<'Seller'>): Promise<string> {
+    if (this.down) return Promise.reject(new Error('sellers unavailable'));
+    return Promise.resolve(this.zones.get(sellerId) ?? this.fallback);
+  }
 }

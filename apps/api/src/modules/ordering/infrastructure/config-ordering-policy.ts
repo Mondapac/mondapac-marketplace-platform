@@ -2,6 +2,7 @@ import type { MarketContext } from '@mondapac/shared-kernel';
 import type { MarketRegistry } from '../../../platform/market-config/market-registry';
 import type { ServiceAreaDirectory } from '../../../platform/market-config/service-area-directory';
 import type { OrderingPolicy } from '../application/ports/ordering-policy';
+import type { AcceptanceRules } from '../domain/acceptance';
 
 /** How long a new order waits for its card payment: 30 minutes. */
 const PAYMENT_WINDOW_MS = 30 * 60 * 1000;
@@ -48,5 +49,9 @@ export class ConfigOrderingPolicy implements OrderingPolicy {
 
   invoicesEnabled(market: MarketContext): boolean {
     return this.markets.get(market.marketId).tax?.invoice?.enabled === true;
+  }
+
+  acceptanceRules(market: MarketContext): AcceptanceRules | null {
+    return this.markets.get(market.marketId).ordering?.acceptance ?? null;
   }
 }

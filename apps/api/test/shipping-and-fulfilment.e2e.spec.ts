@@ -11,6 +11,7 @@ import { SellerConfirmPickup } from '../src/modules/ordering/application/use-cas
 import { SellerDeliverOrder } from '../src/modules/ordering/application/use-cases/seller-deliver-order.use-case';
 import { SellerListOrders } from '../src/modules/ordering/application/use-cases/seller-list-orders.use-case';
 import { SellerMarkOrderReady } from '../src/modules/ordering/application/use-cases/seller-mark-order-ready.use-case';
+import { SellerAcceptOrder } from '../src/modules/ordering/application/use-cases/seller-accept-order.use-case';
 import { SellerMarkUnavailable } from '../src/modules/ordering/application/use-cases/seller-mark-unavailable.use-case';
 import { SellerViewOrderDocument } from '../src/modules/ordering/application/use-cases/seller-view-order-document.use-case';
 import { SellerViewOrderDocuments } from '../src/modules/ordering/application/use-cases/seller-view-order-documents.use-case';
@@ -67,6 +68,9 @@ const detail = (currency: string, patch: object = {}) => ({
   deliveryMethod: 'instant',
   deliveryWindow: null,
   readyAt: null,
+  acceptedAt: START,
+  acceptBy: null,
+  stage: 'preparing',
   deliveryAttention: null,
   pickup: null,
   refunds: [],
@@ -110,6 +114,7 @@ it('maps every refusal code of the shipping and seller order routes to its exact
   expect(ORDERING_STATUS['ordering.seller-order-not-found']).toBe(404);
   expect(ORDERING_STATUS['ordering.fulfilment-conflict']).toBe(409);
   expect(ORDERING_STATUS['ordering.delivery-quote-changed']).toBe(409);
+  expect(ORDERING_STATUS['ordering.seller-order-not-accepted']).toBe(409);
 });
 
 describe.each(TEST_MARKETS)('seller orders over HTTP in market %s', (code) => {
@@ -146,6 +151,8 @@ describe.each(TEST_MARKETS)('seller orders over HTTP in market %s', (code) => {
           .useValue(stub('documents'))
           .overrideProvider(SellerMarkOrderReady)
           .useValue(stub('ready'))
+          .overrideProvider(SellerAcceptOrder)
+          .useValue(stub('accept'))
           .overrideProvider(SellerConfirmPickup)
           .useValue(stub('confirm-pickup'))
           .overrideProvider(SellerDeliverOrder)
@@ -623,6 +630,54 @@ describe.each(TEST_MARKETS)('seller orders over HTTP in market %s', (code) => {
       const conflict = await call('post', 'seller', path, session, {});
       expect(conflict.status).toBe(409);
       expect(conflict.body).toEqual({ statusCode: 409, code: 'ordering.fulfilment-conflict' });
+    });
+
+    it('accepts an order from an empty body, answers the new state, and maps the refusals', async () => {
+      await boot();
+      const session = seller();
+      const path = `${ORDERS}/${SELLER_ORDER}/accept`;
+      next = ok(detail(currency, { acceptedAt: START, acceptBy: START.add({ minutes: 30 }) }));
+
+      const res = await call('post', 'seller', path, session, {});
+
+      expect(res.status).toBe(200);
+      expect(res.headers['cache-control']).toBe('no-store');
+      expect(res.body).toMatchObject({
+        acceptedAt: START.toString(),
+        acceptBy: START.add({ minutes: 30 }).toString(),
+        stage: 'preparing',
+      });
+      expect(calls).toEqual([{ name: 'accept', input: { sellerOrderId: SELLER_ORDER } }]);
+
+      next = err({ code: 'ordering.seller-order-not-found' });
+      expect((await call('post', 'seller', path, session, {})).status).toBe(404);
+      next = err({ code: 'access.denied' });
+      expect((await call('post', 'seller', path, session, {})).status).toBe(403);
+      next = err({ code: 'ordering.seller-order-refunded' });
+      const refunded = await call('post', 'seller', path, session, {});
+      expect(refunded.status).toBe(409);
+      expect(refunded.body).toEqual({ statusCode: 409, code: 'ordering.seller-order-refunded' });
+    });
+
+    it('refuses accept without CSRF, with a body field, and not as JSON', async () => {
+      await boot();
+      const session = seller();
+      const path = `${ORDERS}/${SELLER_ORDER}/accept`;
+
+      expect((await call('post', 'seller', path, { cookie: session.cookie }, {})).status).toBe(403);
+      const extra = await call('post', 'seller', path, session, { reason: 'x' });
+      expect(extra.status).toBe(400);
+      expect(extra.body).toMatchObject({
+        code: 'validation.failed',
+        details: { fields: [{ path: 'reason', code: 'unknown-field' }] },
+      });
+      const text = await http()
+        .post(path)
+        .set({ 'x-market-id': code, ...panelHeaders(code, 'seller'), ...session })
+        .set('content-type', 'text/plain')
+        .send('x');
+      expect(text.status).toBe(415);
+      expect(calls).toEqual([]);
     });
 
     it('lists the refunds of the order, the units the shop marked unavailable included', async () => {

@@ -40,6 +40,7 @@ import { SellerConfirmPickup } from '../application/use-cases/seller-confirm-pic
 import { SellerDeliverOrder } from '../application/use-cases/seller-deliver-order.use-case';
 import { SellerExportOrders } from '../application/use-cases/seller-export-orders.use-case';
 import { SellerListOrders } from '../application/use-cases/seller-list-orders.use-case';
+import { SellerAcceptOrder } from '../application/use-cases/seller-accept-order.use-case';
 import { SellerMarkOrderReady } from '../application/use-cases/seller-mark-order-ready.use-case';
 import { SellerMarkUnavailable } from '../application/use-cases/seller-mark-unavailable.use-case';
 import { SellerViewOrderDocument } from '../application/use-cases/seller-view-order-document.use-case';
@@ -109,6 +110,7 @@ export class SellerOrdersController {
     private readonly notesOf: SellerListOrderNotes,
     private readonly addNote: SellerAddOrderNote,
     private readonly activityOf: SellerViewOrderActivity,
+    private readonly accept: SellerAcceptOrder,
   ) {}
 
   @Get()
@@ -335,6 +337,49 @@ export class SellerOrdersController {
     return orderDocumentBody(result.value);
   }
 
+  @Post(':sellerOrderId/accept')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Accept a paid order: the shop will prepare it',
+    description:
+      'Needs ordering.seller-order.mark-ready (accepting is the first step of preparing). The ' +
+      'body is an empty JSON object. A paid order waits for its seller to accept it (or reject ' +
+      'it) before it can be prepared and marked ready; where the Market has no acceptance step ' +
+      'every paid order is accepted at payment. Idempotent: a repeat answers the current state.',
+  })
+  @ApiHeader(CSRF)
+  @ApiParam({ name: 'sellerOrderId', format: 'uuid' })
+  @ApiBody({ schema: { type: 'object', additionalProperties: false } })
+  @ApiOkResponse({ type: SellerOrderShipBody })
+  @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed' })
+  @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })
+  @ApiForbiddenResponse({ ...ERROR, description: 'access.denied or request.csrf' })
+  @ApiNotFoundResponse({ ...ERROR, description: 'ordering.seller-order-not-found' })
+  @ApiConflictResponse({
+    ...ERROR,
+    description:
+      'ordering.seller-order-refunded (the order was cancelled) or ordering.fulfilment-conflict',
+  })
+  async acceptOrder(
+    @Call() context: CallContext,
+    @Param('sellerOrderId') sellerOrderId: string,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Body() body: unknown,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    const invalid = closedBody(request, body);
+    if (invalid !== null) throw invalid;
+    const result = await this.accept.execute(context, { sellerOrderId });
+    this.log(
+      'ordering.seller-accept-order-route',
+      context,
+      result.ok ? 'accepted' : result.error.code,
+    );
+    if (!result.ok) throw refusal(result.error, context, this.#logger);
+    return sellerOrderShipBody(result.value);
+  }
+
   @Post(':sellerOrderId/ready')
   @HttpCode(200)
   @ApiOperation({
@@ -356,7 +401,8 @@ export class SellerOrdersController {
   @ApiConflictResponse({
     ...ERROR,
     description:
-      'ordering.fulfilment-conflict (the order has already shipped) or ' +
+      'ordering.fulfilment-conflict (the order has already shipped), ' +
+      'ordering.seller-order-not-accepted (accept it first) or ' +
       'ordering.seller-order-refunded (every unit was refunded: the order was cancelled)',
   })
   async readyOrder(

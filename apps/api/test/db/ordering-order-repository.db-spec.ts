@@ -119,6 +119,8 @@ describe.each(TEST_MARKETS)('order repository in market %s (database)', (code) =
           deliveryWindow: null,
           readyAt: null,
           readyPrepMinutes: null,
+          acceptedAt: null,
+          acceptBy: null,
           deliveryAttention: null,
           buyerFirst: null,
           deliveryQuote: null,
@@ -1485,11 +1487,63 @@ describe.each(TEST_MARKETS)('order repository in market %s (database)', (code) =
       ).not.toBe('allowed');
     });
 
-    it('saves ready once, only while to-ship, and then answers stale', async () => {
+    /** An order paid at T0 + 1 minute whose seller order waits for its seller's answer. */
+    const awaitingAcceptance = async () => {
       const order = newOrder();
       await value(market, () => repository.insert(market, order));
-      const seller = order.sellerOrders[0]!;
+      const seller = { ...order.sellerOrders[0]!, acceptBy: T0.add({ minutes: 31 }) };
+      const paid = {
+        ...order,
+        status: 'confirmed' as const,
+        paymentState: 'captured' as const,
+        stripePaymentIntentId: `pi_test_${order.id}`,
+        confirmedAt: T0.add({ minutes: 1 }),
+        sellerOrders: [seller],
+      };
+      expect(await value(market, () => repository.save(market, paid))).toBe('saved');
+      return { order, seller };
+    };
+
+    it('stores the deadline at payment and saves the acceptance once, only while paid, to-ship and not cancelled', async () => {
+      const unpaid = newOrder();
+      await value(market, () => repository.insert(market, unpaid));
+      const early = { ...unpaid.sellerOrders[0]!, acceptedAt: T0 };
+      expect(await value(market, () => repository.saveAccepted(market, early))).toBe('stale');
+
+      const { order, seller } = await awaitingAcceptance();
+      const stored = await value(market, () => repository.findById(market, order.id));
+      expect(stored?.sellerOrders[0]).toMatchObject({
+        acceptedAt: null,
+        acceptBy: T0.add({ minutes: 31 }),
+      });
+      const accepted = { ...seller, acceptedAt: T0.add({ minutes: 3 }) };
+      expect(await value(market, () => repository.saveAccepted(market, accepted))).toBe('saved');
+      expect(await value(market, () => repository.saveAccepted(market, accepted))).toBe('stale');
+      expect(await value(other, () => repository.saveAccepted(other, accepted))).toBe('stale');
+      const read = await value(market, () => repository.findById(market, order.id));
+      expect(read?.sellerOrders[0]?.acceptedAt).toEqual(accepted.acceptedAt);
+
+      // A cancelled seller order is never accepted.
+      const second = await awaitingAcceptance();
+      await sql.query('UPDATE ordering.seller_orders SET cancelled_at = $2 WHERE id = $1', [
+        second.seller.id,
+        new Date(T0.epochMilliseconds),
+      ]);
+      expect(
+        await value(market, () =>
+          repository.saveAccepted(market, { ...second.seller, acceptedAt: T0 }),
+        ),
+      ).toBe('stale');
+    });
+
+    it('saves ready once, only once accepted and while to-ship, and then answers stale', async () => {
+      const { order, seller } = await awaitingAcceptance();
       const ready = { ...seller, readyAt: T0.add({ minutes: 5 }) };
+      // Not accepted yet: never ready.
+      expect(await value(market, () => repository.saveReady(market, ready))).toBe('stale');
+      await value(market, () =>
+        repository.saveAccepted(market, { ...seller, acceptedAt: T0.add({ minutes: 2 }) }),
+      );
 
       expect(await value(market, () => repository.saveReady(market, ready))).toBe('saved');
       expect(await value(market, () => repository.saveReady(market, ready))).toBe('stale');
@@ -1528,6 +1582,7 @@ describe.each(TEST_MARKETS)('order repository in market %s (database)', (code) =
       };
       await value(owner, () => repository.insert(owner, order));
       if (paidAt === null) return order;
+      const accepted = { ...order.sellerOrders[0]!, acceptedAt: paidAt };
       await value(owner, () =>
         repository.save(owner, {
           ...order,
@@ -1535,12 +1590,11 @@ describe.each(TEST_MARKETS)('order repository in market %s (database)', (code) =
           paymentState: 'captured',
           stripePaymentIntentId: `pi_test_${order.id}`,
           confirmedAt: paidAt,
+          sellerOrders: [accepted],
         }),
       );
       if (readyAt !== null) {
-        await value(owner, () =>
-          repository.saveReady(owner, { ...order.sellerOrders[0]!, readyAt }),
-        );
+        await value(owner, () => repository.saveReady(owner, { ...accepted, readyAt }));
       }
       return order;
     };
