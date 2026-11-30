@@ -154,8 +154,11 @@ function lineOf(index, [store, product, quantity, variant = 0], label) {
 /** Empties the buyer's cart, then adds exactly these lines. */
 async function fillCart(session, lines) {
   const cart = await session.ok('GET', '/cart');
-  for (const line of cart.lines ?? []) {
-    await session.ok('DELETE', `/cart/items/${line.lineId ?? line.id}`);
+  // GET /cart groups its lines by seller: groups[].lines (there is no top-level lines list).
+  for (const group of cart.groups ?? []) {
+    for (const line of group.lines ?? []) {
+      await session.ok('DELETE', `/cart/items/${line.lineId}`);
+    }
   }
   for (const line of lines) await session.ok('POST', '/cart/items', line);
 }
