@@ -1,4 +1,4 @@
-import type { MarketContext } from '@mondapac/shared-kernel';
+import type { CallContext, MarketContext } from '@mondapac/shared-kernel';
 import type { MarketRegistry } from '../../../platform/market-config/market-registry';
 import type { ServiceAreaDirectory } from '../../../platform/market-config/service-area-directory';
 import type { OrderingPolicy } from '../application/ports/ordering-policy';
@@ -14,10 +14,16 @@ const MAX_LINES = 50;
  * `sign-in` link target, then a fixed path and the order id. No secret, session id or token goes
  * into the URL. A Market without a customer target has no return page: no checkout.
  */
+/** Reads the Market's acceptance rules (the admin's Order acceptance settings); null when unreadable. */
+export interface AcceptanceRulesReader {
+  read(context: CallContext): Promise<AcceptanceRules | null>;
+}
+
 export class ConfigOrderingPolicy implements OrderingPolicy {
   constructor(
     private readonly markets: MarketRegistry,
     private readonly areas: ServiceAreaDirectory,
+    private readonly acceptance: AcceptanceRulesReader,
   ) {}
 
   deliveryZone(market: MarketContext, postcode: string): string | null {
@@ -51,7 +57,7 @@ export class ConfigOrderingPolicy implements OrderingPolicy {
     return this.markets.get(market.marketId).tax?.invoice?.enabled === true;
   }
 
-  acceptanceRules(market: MarketContext): AcceptanceRules | null {
-    return this.markets.get(market.marketId).ordering?.acceptance ?? null;
+  acceptanceRules(context: CallContext): Promise<AcceptanceRules | null> {
+    return this.acceptance.read(context);
   }
 }

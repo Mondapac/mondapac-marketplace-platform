@@ -55,6 +55,7 @@ import { ChangeAiModels } from '../../src/modules/settings/application/use-cases
 import { ChangeAiCapabilities } from '../../src/modules/settings/application/use-cases/change-ai-capabilities.use-case';
 import { RevertAiGatewaySetting } from '../../src/modules/settings/application/use-cases/revert-ai-gateway-setting.use-case';
 import { ViewAiGatewayHistory } from '../../src/modules/settings/application/use-cases/view-ai-gateway-history.use-case';
+import { ChangeOrderAcceptanceSettings } from '../../src/modules/settings/application/use-cases/change-order-acceptance-settings.use-case';
 import { ownerTestDatabaseUrl, testDatabaseUrl } from './test-database';
 
 // A task type's in-house page with no stored row (G6c).
@@ -269,6 +270,50 @@ describe.each(TEST_MARKETS)('settings in market %s (database)', (code) => {
   });
 
   describe('use cases on the real store', () => {
+    it("saves two admins' Order acceptance hours one after the other, so they never cross", async () => {
+      // The first save holds the page lock while it waits for its two-step code; the second waits
+      // for the lock, then checks the hours against what the first committed (17:00 to 16:00).
+      let release!: () => void;
+      const held = new Promise<void>((resolve) => (release = resolve));
+      let calls = 0;
+      const slow: SettingsDependencies['stepUp'] = {
+        consume: async (context, action) => {
+          calls += 1;
+          if (calls === 1) await held;
+          return SPENT.consume(context, action);
+        },
+      };
+      const useCase = new ChangeOrderAcceptanceSettings(gate, { ...deps, stepUp: slow });
+      const first = useCase.execute(admin('settings-db-hours-1'), {
+        changes: [{ code: 'order-acceptance-opens', value: '17:00', expectedVersion: 0 }],
+      });
+      while (calls === 0) await new Promise((resolve) => setTimeout(resolve, 10));
+      const second = useCase.execute(admin('settings-db-hours-2'), {
+        changes: [{ code: 'order-acceptance-closes', value: '16:00', expectedVersion: 0 }],
+      });
+      // The second save is waiting on the page lock before the first commits.
+      for (;;) {
+        const waiting = await owner.query(
+          "SELECT count(*)::int AS n FROM pg_locks WHERE locktype = 'advisory' AND classid = 1708 AND NOT granted",
+        );
+        if ((waiting.rows[0] as { n: number }).n > 0) break;
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+      release();
+      const [saved, refused] = await Promise.all([first, second]);
+      expect(saved.ok).toBe(true);
+      expect(!refused.ok && refused.error).toEqual({
+        code: 'validation.failed',
+        fields: [{ path: 'order-acceptance-closes', code: 'opens-before-closes' }],
+      });
+      const stored = await owner.query(
+        `SELECT code, value FROM settings.market_settings
+          WHERE market_id = $1 AND code LIKE 'order-acceptance-%' ORDER BY code`,
+        [market.marketId],
+      );
+      expect(stored.rows).toEqual([{ code: 'order-acceptance-opens', value: '17:00' }]);
+    });
+
     it('answers the default, then the changed value, with a history row', async () => {
       const read = () => new ReadListPaging(gate, deps).execute(seller, {});
       const first = await read();

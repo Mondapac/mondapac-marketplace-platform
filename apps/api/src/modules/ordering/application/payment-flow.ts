@@ -39,17 +39,19 @@ const RETRY: Result<never, PaymentFailure> = err({ code: 'ordering.try-again' })
 
 /**
  * How the seller orders of an order start once paid (seller accept flow): read before any money
- * or stock moves, because the business deadline needs each seller's zone. `undefined` when a zone
- * could not be read: the confirmation is retried (fail closed, never a guessed deadline). The
- * deadline itself is worked out from the confirmation time, in the confirming unit.
+ * or stock moves, because the business deadline needs each seller's zone. `undefined` when the
+ * acceptance settings or a zone could not be read: the confirmation is retried (fail closed, never
+ * a guessed deadline). The deadline itself is worked out from the confirmation time, in the confirming unit.
  */
 async function acceptanceAtPayment(
   deps: OrderingDependencies,
   context: CallContext,
   order: OrderState,
 ): Promise<((paidAt: Temporal.Instant) => PaidAcceptance) | undefined> {
-  const rules = deps.policy.acceptanceRules(context.market);
-  if (rules === null || !rules.enabled) return () => ({ kind: 'accepted-at-payment' });
+  // The admin's Order acceptance settings; unreadable, the confirmation is retried (no guess).
+  const rules = await deps.policy.acceptanceRules(context);
+  if (rules === null) return undefined;
+  if (!rules.enabled) return () => ({ kind: 'accepted-at-payment' });
   const zones = new Map<string, string>();
   try {
     for (const seller of order.sellerOrders) {

@@ -2,8 +2,9 @@ import type { CallContext, Money, Result } from '@mondapac/shared-kernel';
 import type { AccessDenied } from '../../../platform/authz';
 import type { CartMode } from '../domain/definitions';
 import type { OfferReviewPolicySettings } from '../application/use-cases/read-offer-review-policy.use-case';
+import type { OrderAcceptanceSettings } from '../application/use-cases/read-order-acceptance.use-case';
 
-export type { OfferReviewPolicySettings };
+export type { OfferReviewPolicySettings, OrderAcceptanceSettings };
 
 /** The two limits of the Offer review queue backlog alert (whole numbers, both at least 1). */
 export interface OfferQueueBacklogLimits {
@@ -50,6 +51,13 @@ export interface SettingsFacade {
    * when the store cannot be read or a refusal or throw happens: the alert then acts on no guess.
    */
   offerQueueBacklogLimits(context: CallContext): Promise<OfferQueueBacklogLimits | null>;
+
+  /**
+   * The Market's Order acceptance settings (seller accept flow, phase 2), for the system actor of
+   * the payment confirmation and the deadline jobs. Null when the store cannot be read, a stored
+   * value is invalid, or a refusal or throw happens: ordering then acts on no guess.
+   */
+  orderAcceptance(context: CallContext): Promise<OrderAcceptanceSettings | null>;
 }
 
 export const SETTINGS_FACADE = Symbol('SETTINGS_FACADE');

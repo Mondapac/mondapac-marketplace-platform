@@ -132,6 +132,25 @@ export const SETTINGS_AI_MODELS_MANAGE = definePermission('settings', {
   protected: true,
 });
 
+/** See the Order acceptance settings: manual or automatic, the acceptance times and hours. */
+export const SETTINGS_ORDER_ACCEPTANCE_VIEW = definePermission('settings', {
+  key: 'settings.order-acceptance.view',
+  scope: 'platform',
+  protected: false,
+});
+
+/**
+ * Change the Order acceptance settings (seller accept flow, phase 2). Protected: the choice decides
+ * which paid orders the platform cancels and refunds by itself, so only the Platform
+ * Administrator role holds it unless a senior custom role is given it; every change also spends a
+ * fresh two-step code (`settings.order-acceptance.change`).
+ */
+export const SETTINGS_ORDER_ACCEPTANCE_MANAGE = definePermission('settings', {
+  key: 'settings.order-acceptance.manage',
+  scope: 'platform',
+  protected: true,
+});
+
 export const SETTINGS_PERMISSIONS = declarePermissions('settings', [
   SETTINGS_AI_GATEWAY_MANAGE,
   SETTINGS_AI_GATEWAY_VIEW,
@@ -147,4 +166,6 @@ export const SETTINGS_PERMISSIONS = declarePermissions('settings', [
   SETTINGS_OFFER_REVIEW_EMERGENCY_STOP,
   SETTINGS_OFFER_REVIEW_MANAGE,
   SETTINGS_OFFER_REVIEW_VIEW,
+  SETTINGS_ORDER_ACCEPTANCE_MANAGE,
+  SETTINGS_ORDER_ACCEPTANCE_VIEW,
 ]);

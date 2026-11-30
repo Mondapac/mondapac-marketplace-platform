@@ -85,6 +85,15 @@ export function isApprovedStatement(request: RawStatementRequest, market: Market
         UUID.test(values[2])
       );
     }
+    if (sql === LOCK_SETTINGS_PAGE_TEXT) {
+      return (
+        values.length === 3 &&
+        values[0] === market.marketId &&
+        values[1] === market.tenantId &&
+        typeof values[2] === 'string' &&
+        (SETTINGS_LOCKED_PAGES as readonly string[]).includes(values[2])
+      );
+    }
     if (sql === BUYER_FIRST_WITH_SELLERS_TEXT) {
       return (
         values.length === 4 &&
@@ -166,6 +175,11 @@ export interface LockedEngagementAccount {
 
 /** The answer of `reviews.lock-account`: the lock is held until the unit ends. */
 export interface LockedReviewsAccount {
+  readonly locked: true;
+}
+
+/** The answer of `settings.lock-page`: the lock is held until the unit ends. */
+export interface LockedSettingsPage {
   readonly locked: true;
 }
 
@@ -303,6 +317,19 @@ export interface NamedStatements {
   readonly 'reviews.lock-account': {
     readonly params: { readonly accountId: string };
     readonly row: LockedReviewsAccount;
+  };
+  /**
+   * Takes the exclusive transaction advisory lock of one settings page in the unit's Market and
+   * tenant (settings; seller accept flow, phase 2), so two saves of a page whose settings are
+   * checked together (the Order acceptance hours must open before they close) run one after the
+   * other and each checks the values the other committed. The page is one of
+   * {@link SETTINGS_LOCKED_PAGES}; the key is `hashtext` of Market, tenant and page under class
+   * 1708, which is this statement's alone. Always one row; released at COMMIT or ROLLBACK; a wait
+   * past `lock_timeout` (55P03) ends the unit as a conflict.
+   */
+  readonly 'settings.lock-page': {
+    readonly params: { readonly page: SettingsLockedPage };
+    readonly row: LockedSettingsPage;
   };
   /**
    * Takes the exclusive transaction advisory lock of one platform-category slug in the unit's
@@ -687,6 +714,44 @@ const LOCK_REVIEWS_ACCOUNT_TEXT = lockReviewsAccountStatement(
   '',
 ).sql;
 
+/** The settings pages whose saves are serialised by `settings.lock-page`. */
+export const SETTINGS_LOCKED_PAGES = ['order-acceptance'] as const;
+export type SettingsLockedPage = (typeof SETTINGS_LOCKED_PAGES)[number];
+
+/** The advisory-lock class of `settings.lock-page`. */
+export const SETTINGS_PAGE_LOCK_CLASS = 1708;
+
+/** The statement of `settings.lock-page`: Market, tenant, then the page. */
+export function lockSettingsPageStatement(market: MarketContext, page: string): Prisma.Sql {
+  const key = Prisma.sql`hashtext(${market.marketId}::text || ':' || ${market.tenantId}::text || ':' || ${page}::text)`;
+  return Prisma.sql`
+    SELECT true AS locked
+      FROM pg_advisory_xact_lock(${Prisma.raw(String(SETTINGS_PAGE_LOCK_CLASS))}::int4, ${key})`;
+}
+
+async function lockSettingsPage(
+  runner: RawRunner,
+  market: MarketContext,
+  params: NamedStatementParams<'settings.lock-page'>,
+): Promise<LockedSettingsPage[]> {
+  const name = 'settings.lock-page';
+  if (!(SETTINGS_LOCKED_PAGES as readonly unknown[]).includes(params.page)) {
+    throw new NamedStatementRefusedError(name, 'ids-malformed');
+  }
+  const rows = (await runner.query(lockSettingsPageStatement(market, params.page))) as {
+    locked: boolean;
+  }[];
+  if (rows.length !== 1 || rows[0]!.locked !== true) {
+    throw new NamedStatementRefusedError(name, 'rows-missing');
+  }
+  return [{ locked: true }];
+}
+
+const LOCK_SETTINGS_PAGE_TEXT = lockSettingsPageStatement(
+  { marketId: 'XX', tenantId: 'x' } as MarketContext,
+  '',
+).sql;
+
 /** The advisory-lock class of `catalog.lock-category-slug`. */
 export const CATALOG_CATEGORY_SLUG_LOCK_CLASS = 1704;
 
@@ -928,6 +993,12 @@ export async function runNamedStatement<K extends NamedStatementName>(
         runner,
         market,
         params as NamedStatementParams<'commission-payouts.lock-seller-order'>,
+      );
+    case 'settings.lock-page':
+      return await lockSettingsPage(
+        runner,
+        market,
+        params as NamedStatementParams<'settings.lock-page'>,
       );
     case 'reviews.lock-account':
       return await lockReviewsAccount(

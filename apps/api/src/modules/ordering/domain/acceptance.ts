@@ -8,7 +8,7 @@ import type { DeliveryMethod } from './delivery-method';
 // seller's own zone (ADR-0005: the owning party's zone). What happens when the deadline passes is
 // phase 2 (the deadline jobs); this file only works the deadlines out. Pure: no clock, no I/O.
 
-/** The Market's acceptance settings (`ordering.acceptance` of the Market config). */
+/** The Market's acceptance settings (the admin's Order acceptance settings, phase 2). */
 export interface AcceptanceRules {
   /** Off: a paid seller order is accepted at payment (the step does not exist for the Market). */
   readonly enabled: boolean;

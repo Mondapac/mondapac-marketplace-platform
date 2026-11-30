@@ -44,6 +44,7 @@ import {
 } from '../domain/definitions';
 import type { StepUpRefusal } from '../../../platform/authz';
 import type { RecordedRequest } from '../../system-requests';
+import type { SettingsLockedPage } from './ports/market-setting.repository';
 import type { SettingsDependencies } from './settings-dependencies';
 
 /** The subject kind of a Market setting in the System requests queue (area marketplace). */
@@ -466,6 +467,11 @@ export async function changeSettings(
     values: ReadonlyMap<string, string>,
     changed: ReadonlySet<string>,
   ) => readonly FieldIssue[],
+  /**
+   * The page lock taken first in the change's unit, so a parallel save of the same page waits and
+   * `checkResult` reads what it committed (settings checked together, such as opening hours).
+   */
+  lockPage?: SettingsLockedPage,
 ): Promise<Result<readonly SettingChangeView[], SettingsFailure>> {
   const adminId = adminAccountId(context);
   if (adminId === null) return err({ code: 'access.denied' });
@@ -499,6 +505,7 @@ export async function changeSettings(
   return deps.unitOfWork.run<readonly SettingChangeView[], SettingsFailure>(
     context.market,
     async () => {
+      if (lockPage !== undefined) await deps.settings.lockPage(context.market, lockPage);
       // Every version first, so a stale one saves nothing (the unit also rolls back on an error).
       let stepUpNeeded = stepUp !== undefined && stepUp.when === undefined;
       for (const { definition, seen, next } of checkedChanges) {

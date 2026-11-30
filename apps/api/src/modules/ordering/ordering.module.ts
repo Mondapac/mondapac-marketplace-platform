@@ -183,6 +183,7 @@ import { SellerRejectOrder } from './application/use-cases/seller-reject-order.u
 import { CustomerCancelSellerOrder } from './application/use-cases/customer-cancel-seller-order.use-case';
 import { SellerMarkOrderReady } from './application/use-cases/seller-mark-order-ready.use-case';
 import { SellerMarkUnavailable } from './application/use-cases/seller-mark-unavailable.use-case';
+import { SettingsModule } from '../settings';
 import { BookAcceptedCarrierDelivery } from './application/use-cases/book-accepted-carrier-delivery.use-case';
 import { BookReadyCarrierDelivery } from './application/use-cases/book-ready-carrier-delivery.use-case';
 import { SellerViewOrder } from './application/use-cases/seller-view-order.use-case';
@@ -485,6 +486,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     CommissionPayoutsModule,
     PromotionsModule,
     TaxModule,
+    SettingsModule,
   ],
   controllers: [
     OrdersController,
