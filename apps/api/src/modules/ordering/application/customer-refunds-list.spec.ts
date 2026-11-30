@@ -1,5 +1,4 @@
 import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
-import { testReference } from '../../../../test/support/ordering-fakes';
 import type { AuditEntry, CallContext, Id, MarketContext, Result } from '@mondapac/shared-kernel';
 import {
   FixedClock,

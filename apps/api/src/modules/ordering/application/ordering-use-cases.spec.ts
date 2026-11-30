@@ -36,7 +36,6 @@ import {
   TEST_DELIVERY_ADDRESS,
   FakeReferences,
   fakeReference,
-  testReference,
 } from '../../../../test/support/ordering-fakes';
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
@@ -1319,7 +1318,9 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       const bad = await find('MP-7K3D');
       // The order's reference as people type it, and one seller's part of it.
       const reference = orders.rows.get(result.value.orderId)!.reference;
-      const byReference = await find(`mp-${reference.slice(0, 4)} ${reference.slice(4)}`.toLowerCase());
+      const byReference = await find(
+        `mp-${reference.slice(0, 4)} ${reference.slice(4)}`.toLowerCase(),
+      );
       const byPart = await find(`MP-${reference.slice(0, 4)}-${reference.slice(4)}-2`);
       const noPart = await find(`MP-${reference.slice(0, 4)}-${reference.slice(4)}-3`);
       const otherCode = await find('MP-ZZZZ-ZZZZ');

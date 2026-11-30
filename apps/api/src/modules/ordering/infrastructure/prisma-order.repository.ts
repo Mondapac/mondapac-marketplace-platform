@@ -199,7 +199,8 @@ function toOrder(row: OrderRow): OrderState {
     .sort((a, b) => a.position - b.position)
     .map(toSellerOrder);
   const lines: OrderLine[] = [...row.lines].sort(byOffer).map((l) => toLine(l, row.currency));
-  if (!isOrderReferenceCode(row.reference)) throw new Error('A stored order reference is malformed');
+  if (!isOrderReferenceCode(row.reference))
+    throw new Error('A stored order reference is malformed');
   return {
     id: row.id as Id<'Order'>,
     reference: row.reference,
@@ -311,10 +312,7 @@ const paidAtOf = (order: Pick<OrderState, 'status' | 'confirmedAt'>): Date | nul
 export class PrismaOrderRepository implements OrderRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  async insert(
-    market: MarketContext,
-    order: OrderState,
-  ): Promise<'inserted' | 'reference-taken'> {
+  async insert(market: MarketContext, order: OrderState): Promise<'inserted' | 'reference-taken'> {
     const tx = this.prisma.tx(market);
     const scope = { marketId: market.marketId, tenantId: market.tenantId };
     // ON CONFLICT DO NOTHING keeps the unit usable when the reference is taken (a unique

@@ -642,6 +642,7 @@ const labelledLineBody = (
 });
 
 const sellerOrderBody = (seller: SellerOrderLike): SellerOrderBody => ({
+  reference: seller.reference,
   sellerId: seller.sellerId,
   subtotal: moneyBody(seller.subtotal),
   shipping: moneyBody(seller.shipping),
@@ -861,6 +862,7 @@ export const sellerOrderPageBody = (page: SellerOrderListView): SellerOrderPageB
 
 export const orderBody = (order: OrderView): OrderBody => ({
   orderId: order.orderId,
+  reference: order.reference,
   status: order.status,
   cancelReason: order.cancelReason,
   paymentState: order.paymentState,

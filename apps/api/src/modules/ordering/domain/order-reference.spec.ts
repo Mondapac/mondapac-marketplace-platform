@@ -50,7 +50,13 @@ describe('order reference', () => {
   });
 
   it('reads a reference as people type it', () => {
-    for (const typed of ['MP-7K3D-9QXA', 'mp-7k3d-9qxa', ' 7K3D9QXA ', 'MP 7K3D 9QXA', 'mp7k3d9qxa']) {
+    for (const typed of [
+      'MP-7K3D-9QXA',
+      'mp-7k3d-9qxa',
+      ' 7K3D9QXA ',
+      'MP 7K3D 9QXA',
+      'mp7k3d9qxa',
+    ]) {
       expect(parseOrderReference(typed)).toEqual({ code: CODE, position: null });
     }
     expect(parseOrderReference('MP-7K3D-9QXA-2')).toEqual({ code: CODE, position: 2 });

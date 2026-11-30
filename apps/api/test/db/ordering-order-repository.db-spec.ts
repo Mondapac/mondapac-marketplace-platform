@@ -370,7 +370,10 @@ describe.each(TEST_MARKETS)('order repository in market %s (database)', (code) =
     );
     expect(all.some((o) => o.id === order.id)).toBe(false);
     const byReference = await value(other, () =>
-      repository.listAll(other, filterOf({ reference: { kind: 'id', id: order.id } }), { limit: 100, after: null }),
+      repository.listAll(other, filterOf({ reference: { kind: 'id', id: order.id } }), {
+        limit: 100,
+        after: null,
+      }),
     );
     expect(byReference).toEqual([]);
     const before = await value(market, () => repository.countAll(market));
@@ -388,11 +391,10 @@ describe.each(TEST_MARKETS)('order repository in market %s (database)', (code) =
     await value(market, () => repository.insert(market, unrelated));
     const find = (reference: string) =>
       value(market, () =>
-        repository.listAll(
-          market,
-          filterOf({ reference: { kind: 'id', id: reference } }),
-          { limit: 100, after: null },
-        ),
+        repository.listAll(market, filterOf({ reference: { kind: 'id', id: reference } }), {
+          limit: 100,
+          after: null,
+        }),
       );
 
     expect((await find(order.id)).map((o) => o.id)).toEqual([order.id]);
@@ -474,7 +476,10 @@ describe.each(TEST_MARKETS)('order repository in market %s (database)', (code) =
     const part = twice.sellerOrders[0]!;
     const clash = {
       ...twice,
-      sellerOrders: [part, { ...part, id: ids.next<'SellerOrder'>(), sellerId: ids.next<'Seller'>() }],
+      sellerOrders: [
+        part,
+        { ...part, id: ids.next<'SellerOrder'>(), sellerId: ids.next<'Seller'>() },
+      ],
     };
     await expect(value(market, () => repository.insert(market, clash))).rejects.toThrow(
       /seller_orders_market_id_order_id_position_key/,
@@ -1319,17 +1324,25 @@ describe.each(TEST_MARKETS)('order repository in market %s (database)', (code) =
     expect(await count(window, other)).toBe(1);
     // An exact reference: the seller order's own id or its order id; another shop's id finds none.
     expect(
-      await idsOf({ ...window, reference: { kind: 'id', id: parts[2]!.id } }, { key: 'paid', direction: 'asc' }),
+      await idsOf(
+        { ...window, reference: { kind: 'id', id: parts[2]!.id } },
+        { key: 'paid', direction: 'asc' },
+      ),
     ).toEqual([parts[2]!.id]);
     const orderIdOf = await value(market, () =>
       repository.listForSeller(market, mine, window, { limit: 10, after: null }),
     ).then((rows) => rows.find((r) => r.sellerOrder.id === parts[1]!.id)!.orderId);
     expect(
-      await idsOf({ ...window, reference: { kind: 'id', id: orderIdOf } }, { key: 'paid', direction: 'asc' }),
+      await idsOf(
+        { ...window, reference: { kind: 'id', id: orderIdOf } },
+        { key: 'paid', direction: 'asc' },
+      ),
     ).toEqual([parts[1]!.id]);
     expect(await count({ ...window, reference: { kind: 'id', id: orderIdOf } })).toBe(1);
     expect(await count({ ...window, reference: { kind: 'id', id: parts[2]!.id } })).toBe(1);
-    expect(await count({ ...window, reference: { kind: 'id', id: parts[2]!.id } }, market, rival)).toBe(0);
+    expect(
+      await count({ ...window, reference: { kind: 'id', id: parts[2]!.id } }, market, rival),
+    ).toBe(0);
     // The cursor list takes the same range.
     const cursorList = await value(market, () =>
       repository.listForSeller(

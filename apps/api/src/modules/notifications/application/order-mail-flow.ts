@@ -260,7 +260,9 @@ export async function sendSellerOrderDisputed(
   const order = await readOrder(deps, context, input.orderId);
   if (!order.ok) return order;
   if (order.value === null) return finish(deps, context, input, name, { skipped: 'order.gone' });
-  const part = order.value.sellerOrders.find((sellerOrder) => sellerOrder.sellerId === input.sellerId);
+  const part = order.value.sellerOrders.find(
+    (sellerOrder) => sellerOrder.sellerId === input.sellerId,
+  );
   const composed = sellerOrderDisputedMail({
     reference: part?.reference ?? order.value.reference,
     locale: deps.policy.defaultLocale(context.market),
