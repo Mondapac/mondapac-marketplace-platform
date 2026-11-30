@@ -3,11 +3,17 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('next-intl/server', () => ({ getTranslations: () => Promise.resolve(() => '') }));
 vi.mock('../src/seo/metadata.ts', () => ({ pageMetadata: () => ({}), seoDescription: () => '' }));
 
+const ORDER = '16fd2706-8baf-433b-82eb-8c7fada847da';
+// The API's own reference for the order; any other key has none to read.
+vi.mock('../src/storefront/source.ts', () => ({
+  loadOrderReference: (id: string) =>
+    Promise.resolve(id === '16fd2706-8baf-433b-82eb-8c7fada847da' ? 'MP-7K3D-9QXA' : null),
+}));
+
 const { default: HostedSuccessRoute } = await import('../app/checkout/success/page.tsx');
 const { HostedPaymentDone, PaymentNotCompleted } =
   await import('../src/checkout/payment-result.tsx');
 
-const ORDER = '16fd2706-8baf-433b-82eb-8c7fada847da';
 const route = (params: Record<string, string>) =>
   HostedSuccessRoute({ searchParams: Promise.resolve(params) });
 
@@ -15,7 +21,7 @@ describe("Stripe's success URL", () => {
   it('shows the order reference while the payment is confirmed', async () => {
     const page = await route({ order: ORDER });
     expect(page.type).toBe(HostedPaymentDone);
-    expect(page.props).toEqual({ reference: '16FD2706' });
+    expect(page.props).toEqual({ reference: 'MP-7K3D-9QXA' });
     expect((await route({ order: ORDER, redirect_status: 'succeeded' })).type).toBe(
       HostedPaymentDone,
     );

@@ -54,6 +54,7 @@ function part(
   if (!seller) throw new Error(`no sample seller ${sellerId}`);
   return {
     sellerId,
+    reference: '',
     sellerName: seller.name,
     status,
     deliveryMethod: 'scheduled',
@@ -70,7 +71,12 @@ function order(fields: Omit<AccountOrder, 'includedTax'>): AccountOrder {
     total += p.deliveryFee.amount;
     for (const l of p.lines) total += l.unitPrice.amount * l.quantity;
   }
-  return { ...fields, includedTax: money(Math.round(total / 11)) };
+  // The sample's part references are made here; live ones always come from the API.
+  const [first, ...rest] = fields.parts.map((p, n) => ({
+    ...p,
+    reference: `${fields.reference}-${n + 1}`,
+  }));
+  return { ...fields, parts: [first!, ...rest], includedTax: money(Math.round(total / 11)) };
 }
 
 const HOME = 'Home: 12 Example Street, Kedron QLD 4031';

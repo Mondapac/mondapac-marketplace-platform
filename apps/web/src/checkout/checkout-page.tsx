@@ -251,6 +251,7 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
       setStockChanges(null);
       setPlacedOrder({
         reference: answer.reference,
+        parts: answer.parts,
         orderId: answer.orderId,
         view,
         address: addressLine,
@@ -362,6 +363,7 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
             handleNextAction: stripeCard.handleNextAction,
             readDeliveryOptions: api.readDeliveryOptions,
             readStockLeft,
+            readOrderReferences: api.readOrderReferences,
           })
         : payOrder(request);
       settle(await answer.catch((): PayAnswer => ({ kind: 'failed' })));

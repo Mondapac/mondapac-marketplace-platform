@@ -111,7 +111,7 @@ export function OrderDetails({
             <PartBadge status={part.status} />
           </div>
           <small className="ac-sub">
-            {t('order.part', { reference: order.reference, n: n + 1 })} ·{' '}
+            {t('order.part', { reference: part.reference })} ·{' '}
             {part.status === 'cancelled'
               ? t('order.cancelled-part')
               : part.deliveredOn
