@@ -41,8 +41,19 @@ export function orderConfirmationMail(input: {
   readonly lines: readonly MailLine[];
   readonly orderUrl: string;
   readonly locale?: string;
+  /**
+   * What the buyer is told about the seller's answer: `accepted` (every part was accepted at
+   * payment), `awaiting` (a seller still has to accept) or absent (the plain confirmation).
+   */
+  readonly acceptance?: 'accepted' | 'awaiting';
 }): ComposedMail {
-  const { subject, text } = renderTemplate('order-confirmation', input.locale ?? 'en', {
+  const template =
+    input.acceptance === 'accepted'
+      ? 'order-confirmation-accepted'
+      : input.acceptance === 'awaiting'
+        ? 'order-confirmation-awaiting'
+        : 'order-confirmation';
+  const { subject, text } = renderTemplate(template, input.locale ?? 'en', {
     reference: input.reference,
     items: input.lines.map(lineText).join('\n'),
     orderUrl: input.orderUrl,
@@ -170,6 +181,32 @@ export function orderReadyPickupMail(input: {
   readonly locale?: string;
 }): ComposedMail {
   const { subject, text } = renderTemplate('order-ready-pickup', input.locale ?? 'en', {
+    reference: input.reference,
+    orderUrl: input.orderUrl,
+  });
+  return { subject, text };
+}
+
+/** The customer's "A seller accepted your order": the reference and the order link. */
+export function orderAcceptedMail(input: {
+  readonly reference: string;
+  readonly orderUrl: string;
+  readonly locale?: string;
+}): ComposedMail {
+  const { subject, text } = renderTemplate('order-accepted', input.locale ?? 'en', {
+    reference: input.reference,
+    orderUrl: input.orderUrl,
+  });
+  return { subject, text };
+}
+
+/** The customer's "Your order is ready" for an order that is delivered (not collected). */
+export function orderReadyMail(input: {
+  readonly reference: string;
+  readonly orderUrl: string;
+  readonly locale?: string;
+}): ComposedMail {
+  const { subject, text } = renderTemplate('order-ready', input.locale ?? 'en', {
     reference: input.reference,
     orderUrl: input.orderUrl,
   });

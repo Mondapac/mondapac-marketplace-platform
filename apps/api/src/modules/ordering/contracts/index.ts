@@ -20,6 +20,7 @@ export {
   OrderShipped,
   RefundSucceeded,
   SellerOrderAcceptanceDueSoon,
+  SellerOrderAccepted,
   SellerOrderDelivered,
   SellerOrderReady,
   SellerRefundLimitReached,

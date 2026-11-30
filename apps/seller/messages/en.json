@@ -666,7 +666,8 @@
       "body-backup": "Each backup code works once.",
       "label": {
         "code": "6-digit code",
-        "backup-code": "Backup code"
+        "backup-code": "Backup code",
+        "digit": "Digit {position} of {total}"
       },
       "action": {
         "verify": "Verify",
