@@ -1,8 +1,14 @@
-import { err, ok } from '@mondapac/shared-kernel';
+import { err, ok, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Money, Result } from '@mondapac/shared-kernel';
 import type { SellerDeliveryQuotes } from '../../shipping';
+import { earliestScheduledStartOf, fastMethodsOpen } from '../domain/acceptance';
 import { planOrder } from '../domain/order';
-import { readShipTo, type OrderingDependencies, type StartCheckoutFailure } from './checkout-flow';
+import {
+  readShipTo,
+  sellerZoneOf,
+  type OrderingDependencies,
+  type StartCheckoutFailure,
+} from './checkout-flow';
 
 // The delivery options of the signed-in buyer's basket (delivery models, package 5): per seller,
 // the four methods open or not (with the reason), the price of each delivering method (the
@@ -13,6 +19,9 @@ import { readShipTo, type OrderingDependencies, type StartCheckoutFailure } from
 
 /** Shipping asks at most this many sellers per call (see `shipping.quoteDeliveries`). */
 const SELLERS_PER_CALL = 10;
+
+/** The earliest window start when the business clock cannot be worked out: none is on offer. */
+const FAR_FUTURE = Temporal.Instant.from('9999-12-31T00:00:00Z');
 
 export interface DeliveryQuotesInput {
   readonly addressId: unknown;
@@ -33,9 +42,31 @@ export type MethodPrice =
   | { readonly state: 'no-fleet' }
   | { readonly state: 'failed' };
 
+type ShippingAvailability = SellerDeliveryQuotes['availability'];
+
+/**
+ * A method's verdict: shipping's, or `outside-business-hours` when the seller's acceptance step
+ * closes `instant` and `same_day` outside the seller's business hours (owner decision of 30 Nov
+ * 2026; like `platform-off`, the buyer never sees such a method).
+ */
+export type DeliveryMethodVerdict =
+  | ShippingAvailability['methods'][number]
+  | {
+      readonly method: 'instant' | 'same_day';
+      readonly available: false;
+      readonly reason: 'outside-business-hours';
+    };
+
 export interface SellerDeliveryOptions {
   readonly sellerId: Id<'Seller'>;
-  readonly availability: SellerDeliveryQuotes['availability'];
+  readonly availability: Omit<ShippingAvailability, 'methods'> & {
+    readonly methods: readonly DeliveryMethodVerdict[];
+  };
+  /**
+   * The earliest start of a scheduled window the buyer may pick (an ISO instant), so the seller
+   * has the whole acceptance time before the window opens; null: no limit (Automatic acceptance).
+   */
+  readonly earliestWindowStart: string | null;
   /** The postcode where an in-person pickup is collected; null when the seller offers none. */
   readonly pickupPostcode: string | null;
   readonly prices: Readonly<Partial<Record<'instant' | 'same_day' | 'scheduled', MethodPrice>>>;
@@ -63,6 +94,25 @@ export async function deliveryQuotes(
   }
   const planned = planOrder(read.value, { maxLines: deps.policy.maxLines() });
   if (!planned.ok) return err(planned.error);
+  // The seller's acceptance step (owner decisions of 30 Nov 2026), read once; unreadable, no guess.
+  const rules = await deps.policy.acceptanceRules(context);
+  if (rules === null) return err({ code: 'ordering.check-unavailable' });
+  const now = deps.clock.now();
+  const acceptance = new Map<Id<'Seller'>, { fastOpen: boolean; earliest: string | null }>();
+  for (const seller of planned.plan.sellers) {
+    if (!rules.enabled) {
+      acceptance.set(seller.sellerId, { fastOpen: true, earliest: null });
+      continue;
+    }
+    const zone = await sellerZoneOf(deps, context, seller.sellerId);
+    if (zone === null) return err({ code: 'ordering.check-unavailable' });
+    const earliest = earliestScheduledStartOf(rules, now, zone);
+    acceptance.set(seller.sellerId, {
+      fastOpen: fastMethodsOpen(rules, now, zone),
+      // A business clock that cannot be worked out offers no window (checkout refuses them all).
+      earliest: earliest === null ? null : (earliest ?? FAR_FUTURE).toString(),
+    });
+  }
   const dropoff = {
     postcode: address.value.postcode,
     locality: address.value.suburb,
@@ -128,10 +178,13 @@ export async function deliveryQuotes(
   return ok(
     planned.plan.sellers.map((seller): SellerDeliveryOptions => {
       const sellerQuotes = quotes.get(seller.sellerId)!;
+      const limits = acceptance.get(seller.sellerId)!;
+      const closedFast = (method: string): method is 'instant' | 'same_day' =>
+        !limits.fastOpen && (method === 'instant' || method === 'same_day');
       const prices: Partial<Record<'instant' | 'same_day' | 'scheduled', MethodPrice>> = {};
       for (const method of ['instant', 'same_day', 'scheduled'] as const) {
         const quote = sellerQuotes.quotes[method];
-        if (quote === undefined) continue;
+        if (quote === undefined || closedFast(method)) continue;
         if (quote.kind !== 'quoted') {
           prices[method] = { state: quote.kind };
           continue;
@@ -151,7 +204,15 @@ export async function deliveryQuotes(
       }
       return {
         sellerId: seller.sellerId,
-        availability: sellerQuotes.availability,
+        availability: {
+          ...sellerQuotes.availability,
+          methods: sellerQuotes.availability.methods.map((entry): DeliveryMethodVerdict =>
+            entry.available && closedFast(entry.method)
+              ? { method: entry.method, available: false, reason: 'outside-business-hours' }
+              : entry,
+          ),
+        },
+        earliestWindowStart: limits.earliest,
         pickupPostcode: sellerQuotes.pickupPostcode,
         prices,
       };

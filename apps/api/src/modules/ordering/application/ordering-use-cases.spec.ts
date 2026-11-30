@@ -118,6 +118,13 @@ const ACCOUNT = id<'Account'>(0xa1);
 const OTHER = id<'Account'>(0xa2);
 const SELLER_A = id<'Seller'>(0x51);
 const SELLER_B = id<'Seller'>(0x52);
+/**
+ * Both sellers work in UTC, where T0 (10:00 on a Wednesday) is inside the Market's business hours:
+ * with acceptance Manual, checkout offers fast methods only inside the seller's hours.
+ */
+const atWork = (zones: unknown) => {
+  for (const seller of [SELLER_A, SELLER_B]) (zones as FakeSellerZones).zones.set(seller, 'UTC');
+};
 const OFFER_1 = id<'Offer'>(0x01);
 const OFFER_2 = id<'Offer'>(0x02);
 const OFFER_3 = id<'Offer'>(0x03);
@@ -1872,6 +1879,110 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       const result = await options(anonymous);
       expect(result.ok).toBe(false);
     });
+
+    describe('while acceptance is Manual (owner decisions of 30 Nov 2026)', () => {
+      class AcceptanceOn extends ConfigOrderingPolicy {
+        override async acceptanceRules(c: CallContext): Promise<AcceptanceRules | null> {
+          const rules = await super.acceptanceRules(c);
+          return rules === null ? null : { ...rules, enabled: true };
+        }
+      }
+      const turnOn = () => {
+        deps = { ...deps, policy: new AcceptanceOn(markets, testAreas, testAcceptance) };
+      };
+      const verdicts = (seller: { availability: { methods: readonly unknown[] } }) =>
+        seller.availability.methods.map((entry) => {
+          const { method, available, reason } = entry as Record<string, unknown>;
+          return { method, available, reason };
+        });
+
+      it('offers every choice, with no window limit, while acceptance is Automatic', async () => {
+        const result = await options();
+        expect(result.ok && result.value.map((s) => s.earliestWindowStart)).toEqual([null, null]);
+        expect(result.ok && result.value[0]!.prices.instant?.state).toBe('quoted');
+      });
+
+      it('closes instant and same day outside the seller hours, and limits the windows', async () => {
+        turnOn();
+        // T0 is 20:00 on a Wednesday in Brisbane (both sellers' zone): closed until Thursday 09:00.
+        const result = await options();
+        expect(result.ok).toBe(true);
+        if (!result.ok) return;
+        const first = result.value[0]!;
+        expect(verdicts(first).filter((v) => v.method !== 'pickup')).toEqual([
+          { method: 'instant', available: false, reason: 'outside-business-hours' },
+          { method: 'same_day', available: false, reason: 'outside-business-hours' },
+          { method: 'scheduled', available: true, reason: null },
+        ]);
+        expect(first.prices.instant).toBeUndefined();
+        expect(first.prices.same_day).toBeUndefined();
+        expect(first.prices.scheduled?.state).toBe('quoted');
+        // Two business hours from Thursday 09:00 in Brisbane (UTC+10).
+        expect(first.earliestWindowStart).toBe('2026-10-15T01:00:00Z');
+      });
+
+      it('keeps them open inside the hours, the window limit counted from now', async () => {
+        turnOn();
+        atWork(deps.sellerZones);
+        const result = await options();
+        expect(result.ok && result.value[0]!.prices.instant?.state).toBe('quoted');
+        expect(result.ok && result.value[0]!.earliestWindowStart).toBe(
+          T0.add({ hours: 2 }).toString(),
+        );
+      });
+
+      it('answers nothing it cannot work out: an unreadable zone or settings', async () => {
+        turnOn();
+        (deps.sellerZones as FakeSellerZones).down = true;
+        expect(await options()).toEqual(err({ code: 'ordering.check-unavailable' }));
+        class Unreadable extends ConfigOrderingPolicy {
+          override acceptanceRules(): Promise<AcceptanceRules | null> {
+            return Promise.resolve(null);
+          }
+        }
+        deps = { ...deps, policy: new Unreadable(markets, testAreas, testAcceptance) };
+        expect(await options()).toEqual(err({ code: 'ordering.check-unavailable' }));
+      });
+
+      it('refuses at checkout what the options did not offer', async () => {
+        turnOn();
+        const night = await start(customer, {
+          addressId: ADDRESS,
+          deliveryMethods: { [SELLER_A]: { method: 'instant' }, [SELLER_B]: { method: 'pickup' } },
+        });
+        expect(night).toEqual(
+          err({ code: 'ordering.delivery-method-unavailable', methodSellerIds: [SELLER_A] }),
+        );
+        // Thursday 09:00 to 11:00 in Brisbane opens before the seller could answer.
+        const early = await start(customer, {
+          addressId: ADDRESS,
+          deliveryMethods: {
+            [SELLER_A]: {
+              method: 'scheduled',
+              windowStart: '2026-10-14T23:00:00Z',
+              windowEnd: '2026-10-15T01:00:00Z',
+            },
+            [SELLER_B]: { method: 'pickup' },
+          },
+        });
+        expect(early).toEqual(
+          err({ code: 'ordering.delivery-method-unavailable', methodSellerIds: [SELLER_A] }),
+        );
+        expect(inventory.calls).toEqual([]);
+        const inTime = await start(customer, {
+          addressId: ADDRESS,
+          deliveryMethods: {
+            [SELLER_A]: {
+              method: 'scheduled',
+              windowStart: '2026-10-15T01:00:00Z',
+              windowEnd: '2026-10-15T03:00:00Z',
+            },
+            [SELLER_B]: { method: 'pickup' },
+          },
+        });
+        expect(inTime.ok).toBe(true);
+      });
+    });
   });
 
   describe('seller-health-counts', () => {
@@ -1946,6 +2057,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
         }
       }
       deps = { ...deps, policy: new AcceptanceOn(markets, testAreas, testAcceptance) };
+      atWork(deps.sellerZones);
       const order = await placed();
       expect(await confirm(order.id)).toEqual(ok('confirmed'));
       const idOf = (sellerId: Id<'Seller'>) =>
@@ -3388,6 +3500,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
         }
         const turnOn = () => {
           deps = { ...deps, policy: new AcceptanceOn(markets, testAreas, testAcceptance) };
+          atWork(deps.sellerZones);
         };
         const accept = (context: CallContext, sellerOrderId: string) =>
           new SellerAcceptOrder(gate, deps).execute(context, { sellerOrderId });
@@ -3907,6 +4020,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
         orders.rows.get(orderId)!.sellerOrders.find((s) => s.id === sellerOrderId)!;
       const turnOn = () => {
         deps = { ...deps, policy: new AcceptanceOn(markets, testAreas, testAcceptance) };
+        atWork(deps.sellerZones);
       };
 
       it('is accepted at payment while the Market keeps the step off (the default)', async () => {

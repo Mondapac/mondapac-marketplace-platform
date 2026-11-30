@@ -48,6 +48,19 @@ describe('scheduled delivery days and windows (seller clock)', () => {
     expect(days.at(-1)!.day).toBe('2026-11-03');
   });
 
+  it('offers no window that starts before the seller could accept the order', () => {
+    // 22:00 in Brisbane; with two business hours from 09:00 the seller can answer by 11:00.
+    const now = new Date(instantOf('Australia/Brisbane', '2026-10-27', '22:00'));
+    const earliestStart = instantOf('Australia/Brisbane', '2026-10-28', '11:00');
+    const days = scheduleDays({ ...BRISBANE, earliestStart }, now);
+    expect(days[0]).toEqual({
+      day: '2026-10-28',
+      starts: ['12:00', '14:00', '16:00', '18:00'],
+    });
+    // No limit: the next morning's first windows are on offer again.
+    expect(scheduleDays({ ...BRISBANE, earliestStart: null }, now)[0]!.starts[0]).toBe('08:00');
+  });
+
   it('drops today when no window is left', () => {
     const now = new Date(instantOf('Australia/Brisbane', '2026-10-27', '17:45'));
     expect(scheduleDays(BRISBANE, now)[0]!.day).toBe('2026-10-28');

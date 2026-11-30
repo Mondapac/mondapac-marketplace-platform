@@ -1062,8 +1062,10 @@ export class DeliveryMethodOptionBody {
   @ApiProperty({
     nullable: true,
     type: String,
-    enum: ['platform-off', 'seller-unsupported', 'past-cut-off', 'no-pickup-address'],
-    description: 'Why the method cannot be chosen; platform-off methods are not shown at all.',
+    enum: ['seller-unsupported', 'past-cut-off', 'no-pickup-address'],
+    description:
+      'Why the method cannot be chosen. A method the Market switched off, and instant or same ' +
+      "day outside the seller's business hours while acceptance is Manual, are not listed at all.",
   })
   reason!: string | null;
   @ApiProperty({ nullable: true, type: DeliveryPriceBody })
@@ -1086,6 +1088,15 @@ export class SellerDeliveryOptionsBody {
     description: 'The postcode where a pickup is collected (never the street); null: no pickup.',
   })
   pickupPostcode!: string | null;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    format: 'date-time',
+    description:
+      'The earliest start of a scheduled window the buyer may pick, so the seller has the whole ' +
+      'acceptance time before the window opens; null: no limit (acceptance is Automatic).',
+  })
+  earliestWindowStart!: string | null;
   @ApiProperty({ type: [DeliveryMethodOptionBody] }) methods!: DeliveryMethodOptionBody[];
 }
 
@@ -1116,9 +1127,13 @@ export const deliveryQuotesBody = (
     scheduledDaysAhead: seller.availability.scheduledDaysAhead,
     scheduledWindowMinutes: seller.availability.scheduledWindowMinutes,
     pickupPostcode: seller.pickupPostcode,
-    // A method the Market switched off is not part of the answer: the buyer never sees it.
+    earliestWindowStart: seller.earliestWindowStart,
+    // A method the Market switched off, or a fast method outside the seller's business hours while
+    // acceptance is Manual (owner decision of 30 Nov 2026), is not part of the answer.
     methods: seller.availability.methods
-      .filter((entry) => entry.reason !== 'platform-off')
+      .filter(
+        (entry) => entry.reason !== 'platform-off' && entry.reason !== 'outside-business-hours',
+      )
       .map((entry) => {
         const price =
           entry.method === 'pickup'

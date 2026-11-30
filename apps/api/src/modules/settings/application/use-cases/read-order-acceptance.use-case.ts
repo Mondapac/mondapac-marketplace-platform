@@ -41,8 +41,10 @@ export interface OrderAcceptanceSettings {
 
 /**
  * `settings.read-order-acceptance`: the nine Order acceptance settings of the Market, for
- * `ordering` through the settings facade. Rule `system`: the payment confirmation and the two
- * deadline jobs run as the Market's system actor. A missing row is the default; an unreadable store,
+ * `ordering` through the settings facade. Rule `anonymous`: the payment confirmation and the two
+ * deadline jobs run as the Market's system actor, and checkout reads them as the buyer to offer
+ * only the delivery choices the seller can accept in time (owner decisions of 30 Nov 2026). They
+ * are the Market's public timings, nothing private, like the cart mode. A missing row is the default; an unreadable store,
  * an invalid stored value or hours that do not open before they close is `settings.unavailable`,
  * never a guess: ordering then retries the confirmation or leaves the deadlines for the next run.
  */
@@ -53,7 +55,7 @@ export class ReadOrderAcceptance extends UseCase<
 > {
   static override readonly access: AccessDeclaration = {
     name: 'settings.read-order-acceptance',
-    rule: { kind: 'system' },
+    rule: { kind: 'anonymous' },
   };
 
   constructor(
