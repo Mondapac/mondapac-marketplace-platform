@@ -2,11 +2,13 @@ import { money as makeMoney } from '@mondapac/shared-kernel';
 import type { Id, Money, Temporal } from '@mondapac/shared-kernel';
 import type { DeliveryAttention, DeliveryMethod } from './delivery-method';
 import {
-  adminCancelledAt,
+  paidOrderCancellation,
   linesTax,
   sellerOrderStage,
   shippingTaxOf,
+  type CancelKind,
   type OrderViewCancelReason,
+  type RejectReason,
   type SellerOrderStage,
 } from './order';
 import type { PickupStatus } from './pickup-code';
@@ -92,8 +94,12 @@ export interface SellerOrderView {
   readonly readyAt: Temporal.Instant | null;
   /** Set when the platform must look at the delivery (no carrier could take it). */
   readonly deliveryAttention: DeliveryAttention | null;
-  /** When an admin cancelled the order (Cancel and refund); null otherwise. Final. */
+  /** When the seller order was cancelled; null otherwise. Final. */
   readonly cancelledAt: Temporal.Instant | null;
+  /** Who cancelled it (admin, seller-rejected or customer); null while not cancelled. */
+  readonly cancelKind: CancelKind | null;
+  /** The seller's reason when it rejected the order; null otherwise. */
+  readonly rejectReason: RejectReason | null;
   readonly lines: readonly OrderLineView[];
 }
 
@@ -208,7 +214,7 @@ export interface LabelledSellerOrderDetailView extends Omit<SellerOrderDetailVie
  */
 export interface SellerOrderRefundView {
   readonly refundId: Id<'Refund'>;
-  readonly requestedBy: 'admin' | 'seller';
+  readonly requestedBy: 'admin' | 'seller' | 'customer';
   readonly state: 'pending' | 'succeeded' | 'failed';
   readonly reason: string;
   /** What goes back to the customer, tax included (lines plus shipping). */
@@ -416,6 +422,8 @@ export function sellerOrderDetailView(record: {
     readyAt: seller.readyAt,
     deliveryAttention: seller.deliveryAttention,
     cancelledAt: seller.cancelledAt,
+    cancelKind: seller.cancelKind,
+    rejectReason: seller.rejectReason,
     lines: lines.map((line) => lineView(line, currency)),
   };
 }
@@ -423,12 +431,12 @@ export function sellerOrderDetailView(record: {
 export function orderView(order: OrderState): OrderView {
   const currency = order.total.currency;
   const money = (amount: bigint): Money => makeMoney(amount, currency);
-  const adminCancelled = adminCancelledAt(order);
+  const cancelled = paidOrderCancellation(order);
   return {
     orderId: order.id,
     reference: formatOrderReference(order.reference),
     status: order.status,
-    cancelReason: adminCancelled === null ? order.cancelReason : 'admin-cancelled',
+    cancelReason: cancelled === null ? order.cancelReason : cancelled.reason,
     paymentState: order.paymentState,
     total: order.total,
     tax: taxOf(
@@ -438,7 +446,7 @@ export function orderView(order: OrderState): OrderView {
     ),
     createdAt: order.createdAt,
     confirmedAt: order.confirmedAt,
-    cancelledAt: adminCancelled ?? order.cancelledAt,
+    cancelledAt: cancelled?.at ?? order.cancelledAt,
     payBy: order.status === 'pending-payment' ? order.paymentExpiresAt : null,
     sellerOrders: order.sellerOrders.map((seller) => {
       const lines = order.lines.filter((line) => line.sellerOrderId === seller.id);
@@ -467,6 +475,8 @@ export function orderView(order: OrderState): OrderView {
         readyAt: seller.readyAt,
         deliveryAttention: seller.deliveryAttention,
         cancelledAt: seller.cancelledAt,
+        cancelKind: seller.cancelKind,
+        rejectReason: seller.rejectReason,
         lines: lines.map((line) => lineView(line, currency)),
       };
     }),

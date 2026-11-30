@@ -7,6 +7,8 @@ import {
 } from './reason-codes';
 import {
   ADMIN_REFUND_REASONS,
+  CUSTOMER_CANCELLED_REASON,
+  SELLER_REJECTED_REASON,
   shippingGross,
   type RefundRequest,
   type RefundTarget,
@@ -126,17 +128,79 @@ export function planCancel(
     return { ok: false, error: { code: 'ordering.refund-in-progress' } };
   }
   const refunds = parts.flatMap(({ target }) => {
-    const lines = target.lines.flatMap((line) => {
-      const left = line.quantity - (target.refundedUnits.get(line.id) ?? 0);
-      return left > 0 ? [{ orderLineId: line.id, quantity: left }] : [];
-    });
-    // An unknown shipping tax (an older order) leaves a fee that cannot be refunded on a guess:
-    // the planning step refuses it with ordering.refund-tax-unknown.
-    const gross = target.shipping === 0n ? 0n : (shippingGross(target) ?? target.shipping);
-    const shipping = gross > target.refundedShipping ? gross - target.refundedShipping : 0n;
-    if (lines.length === 0 && shipping === 0n) return [];
-    return [{ target, request: { lines, shipping, ...request } }];
+    const rest = restOf(target);
+    return rest === null ? [] : [{ target, request: { ...rest, ...request } }];
   });
   if (refunds.length === 0) return { ok: false, error: { code: 'ordering.cancel-nothing-left' } };
   return { ok: true, refunds };
 }
+
+/**
+ * What is left to give back of one seller order: every unit not refunded by a refund that has not
+ * failed, and the rest of the shipping fee; null when nothing is left. An unknown shipping tax (an
+ * older order) leaves a fee that cannot be refunded on a guess: the planning step refuses it with
+ * ordering.refund-tax-unknown.
+ */
+function restOf(target: RefundTarget): Pick<RefundRequest, 'lines' | 'shipping'> | null {
+  const lines = target.lines.flatMap((line) => {
+    const left = line.quantity - (target.refundedUnits.get(line.id) ?? 0);
+    return left > 0 ? [{ orderLineId: line.id, quantity: left }] : [];
+  });
+  const gross = target.shipping === 0n ? 0n : (shippingGross(target) ?? target.shipping);
+  const shipping = gross > target.refundedShipping ? gross - target.refundedShipping : 0n;
+  return lines.length === 0 && shipping === 0n ? null : { lines, shipping };
+}
+
+/** Who cancels one seller order on its own (seller accept flow), and the refund reason it gives. */
+export type PartCancelKind = 'seller-rejected' | 'customer';
+
+const PART_CANCEL_REASON = {
+  'seller-rejected': SELLER_REJECTED_REASON,
+  customer: CUSTOMER_CANCELLED_REASON,
+} as const;
+
+/**
+ * One seller order cancelled on its own, by its seller rejecting it or by the buyer (seller accept
+ * flow, owner decisions of 30 Nov 2026): allowed only while the order is paid and captured and the
+ * part is still to ship, not ready and not cancelled; a rejection also only before the seller
+ * accepted it. The refund gives back everything left (units and shipping), and the loss is the
+ * seller's (decision Q5; for the buyer's cancel the platform loses only the card fee). Null
+ * `request` when everything was refunded already (units the seller marked unavailable): the part
+ * is still cancelled, with nothing to send to Stripe.
+ */
+export function planPartCancel(
+  part: CancelPart & { readonly accepted: boolean; readonly cancelled: boolean },
+  kind: PartCancelKind,
+):
+  | { readonly ok: true; readonly request: RefundRequest | null }
+  | { readonly ok: false; readonly error: PartCancelRefusal } {
+  const { target } = part;
+  if (
+    target.orderStatus !== 'confirmed' ||
+    target.paymentState !== 'captured' ||
+    target.paymentIntentId === null
+  ) {
+    return { ok: false, error: { code: 'ordering.refund-not-allowed' } };
+  }
+  if (part.cancelled) return { ok: false, error: { code: 'ordering.seller-order-cancelled' } };
+  if (!notStarted(part)) return { ok: false, error: { code: 'ordering.cancel-too-late' } };
+  if (kind === 'seller-rejected' && part.accepted) {
+    return { ok: false, error: { code: 'ordering.seller-order-accepted' } };
+  }
+  if (target.pending) return { ok: false, error: { code: 'ordering.refund-in-progress' } };
+  const rest = restOf(target);
+  return {
+    ok: true,
+    request:
+      rest === null
+        ? null
+        : { ...rest, reason: PART_CANCEL_REASON[kind], lossBearer: 'seller', lossReasonCode: null },
+  };
+}
+
+export type PartCancelRefusal =
+  | CancelRefusal
+  /** The seller order was cancelled already (by anyone). */
+  | { readonly code: 'ordering.seller-order-cancelled' }
+  /** The seller accepted the order: it can no longer reject it. */
+  | { readonly code: 'ordering.seller-order-accepted' };

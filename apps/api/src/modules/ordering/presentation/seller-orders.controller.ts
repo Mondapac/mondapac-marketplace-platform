@@ -43,6 +43,7 @@ import { SellerListOrders } from '../application/use-cases/seller-list-orders.us
 import { SellerAcceptOrder } from '../application/use-cases/seller-accept-order.use-case';
 import { SellerMarkOrderReady } from '../application/use-cases/seller-mark-order-ready.use-case';
 import { SellerMarkUnavailable } from '../application/use-cases/seller-mark-unavailable.use-case';
+import { SellerRejectOrder } from '../application/use-cases/seller-reject-order.use-case';
 import { SellerViewOrderDocument } from '../application/use-cases/seller-view-order-document.use-case';
 import { SellerViewOrderDocuments } from '../application/use-cases/seller-view-order-documents.use-case';
 import { SellerViewOrder } from '../application/use-cases/seller-view-order.use-case';
@@ -61,9 +62,13 @@ import { OrderDocumentBody, OrderDocumentsBody, orderDocumentBody } from './docu
 import { sendOrdersExport } from './export-response';
 import { closedBody, refusal } from './http-answers';
 import {
+  PartCancelBody,
+  REJECT_BODY_KEYS,
   RefundBody,
+  RejectRequestBody,
   UNAVAILABLE_BODY_KEYS,
   UnavailableRequestBody,
+  partCancelBody,
   refundBody,
 } from './refunds.dto';
 import {
@@ -111,6 +116,7 @@ export class SellerOrdersController {
     private readonly addNote: SellerAddOrderNote,
     private readonly activityOf: SellerViewOrderActivity,
     private readonly accept: SellerAcceptOrder,
+    private readonly reject: SellerRejectOrder,
   ) {}
 
   @Get()
@@ -488,6 +494,63 @@ export class SellerOrdersController {
     );
     if (!result.ok) throw refusal(result.error, context, this.#logger);
     return refundBody(result.value);
+  }
+
+  @Post(':sellerOrderId/reject')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Reject a paid order the shop cannot take, and refund it in full',
+    description:
+      'Needs ordering.seller-order.mark-unavailable (protected: it moves money). Only before the ' +
+      'order is accepted: an accepted order is 409 ordering.seller-order-accepted (mark units ' +
+      'unavailable instead), a ready one 409 ordering.cancel-too-late. The body names a reason ' +
+      'from a fixed list. The whole seller order is cancelled and refunded to the customer at ' +
+      'once, shipping included; the seller bears the refund. The other shops of the same order ' +
+      'are not touched. Off while tax.refundCredit.enabled is (409 ordering.refund-disabled). ' +
+      'Idempotent: a repeat answers the rejection already made.',
+  })
+  @ApiHeader(CSRF)
+  @ApiParam({ name: 'sellerOrderId', format: 'uuid' })
+  @ApiBody({ type: RejectRequestBody })
+  @ApiOkResponse({ type: PartCancelBody })
+  @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (details.fields: reason)' })
+  @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })
+  @ApiForbiddenResponse({ ...ERROR, description: 'access.denied or request.csrf' })
+  @ApiNotFoundResponse({ ...ERROR, description: 'ordering.seller-order-not-found' })
+  @ApiConflictResponse({
+    ...ERROR,
+    description:
+      'ordering.seller-order-accepted, ordering.cancel-too-late, ordering.seller-order-cancelled ' +
+      '(cancelled another way), ordering.refund-disabled, ordering.refund-not-allowed, ' +
+      'ordering.refund-in-progress or conflict.retry',
+  })
+  @ApiUnprocessableEntityResponse({
+    ...ERROR,
+    description: 'ordering.refund-tax-unknown or ordering.refund-rejected',
+  })
+  @ApiServiceUnavailableResponse({
+    ...ERROR,
+    description: 'ordering.refund-tax-unavailable or access.unavailable',
+  })
+  async rejectOrder(
+    @Call() context: CallContext,
+    @Param('sellerOrderId') sellerOrderId: string,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Body() body: unknown,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    const invalid = closedBody(request, body, REJECT_BODY_KEYS);
+    if (invalid !== null) throw invalid;
+    const { reason } = body as { reason?: unknown };
+    const result = await this.reject.execute(context, { sellerOrderId, reason });
+    this.log(
+      'ordering.seller-reject-order-route',
+      context,
+      result.ok ? 'rejected' : result.error.code,
+    );
+    if (!result.ok) throw refusal(result.error, context, this.#logger);
+    return partCancelBody(result.value);
   }
 
   @Post(':sellerOrderId/confirm-pickup')

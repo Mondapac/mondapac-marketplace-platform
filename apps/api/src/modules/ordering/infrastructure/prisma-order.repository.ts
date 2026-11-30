@@ -9,12 +9,14 @@ import type {
   SellerOrderFilter,
   SellerOrderSort,
   SellerOrderPage,
+  SellerOrderCancellation,
   SellerOrderRecord,
 } from '../application/ports/order.repository';
 import { buyerFirstOf } from '../domain/buyer-first';
 import type { DeliveryAttention, DeliveryMethod } from '../domain/delivery-method';
 import { isOrderReferenceCode } from '../domain/order-reference';
 import type {
+  CancelKind,
   CancelReason,
   Fulfilment,
   LedgerState,
@@ -22,6 +24,7 @@ import type {
   OrderState,
   OrderStatus,
   PaymentState,
+  RejectReason,
   SellerOrder,
 } from '../domain/order';
 import type { OrderStatusCounts, SellerOrderCounts } from '../domain/order-views';
@@ -77,6 +80,8 @@ interface OrderRow {
     readonly readyAt: Date | null;
     readonly readyPrepMinutes: number | null;
     readonly cancelledAt: Date | null;
+    readonly cancelKind: string | null;
+    readonly rejectReason: string | null;
     readonly deliveryAttention: string | null;
     readonly deliveryQuoteId: string | null;
     readonly deliveryQuoteFleet: string | null;
@@ -145,6 +150,8 @@ const toSellerOrder = (s: SellerOrderRow): SellerOrder => ({
   readyAt: optionalInstant(s.readyAt),
   readyPrepMinutes: s.readyPrepMinutes,
   cancelledAt: optionalInstant(s.cancelledAt),
+  cancelKind: s.cancelKind as CancelKind | null,
+  rejectReason: s.rejectReason as RejectReason | null,
   deliveryAttention: s.deliveryAttention as DeliveryAttention | null,
   deliveryQuote:
     s.deliveryQuoteId === null ||
@@ -1199,9 +1206,37 @@ export class PrismaOrderRepository implements OrderRepository {
         readyAt: null,
         cancelledAt: null,
       },
-      data: { cancelledAt: toDate(at) },
+      data: { cancelledAt: toDate(at), cancelKind: 'admin' },
     });
     return updated.count;
+  }
+
+  async markSellerOrderCancelled(
+    market: MarketContext,
+    sellerOrderId: Id<'SellerOrder'>,
+    cancellation: SellerOrderCancellation,
+  ): Promise<'saved' | 'stale'> {
+    // Guarded like the whole-order stamp: only a seller order still to ship, not ready and not
+    // cancelled; a rejection also only one never accepted. The update takes the row lock first,
+    // so a ready mark or an acceptance that committed before it makes it match nothing, and none
+    // can commit after it until the unit ends.
+    const updated = await this.prisma.tx(market).orderingSellerOrder.updateMany({
+      where: {
+        marketId: market.marketId,
+        id: sellerOrderId,
+        fulfilment: 'to-ship',
+        paidAt: { not: null },
+        readyAt: null,
+        cancelledAt: null,
+        ...(cancellation.kind === 'seller-rejected' ? { acceptedAt: null } : {}),
+      },
+      data: {
+        cancelledAt: toDate(cancellation.at),
+        cancelKind: cancellation.kind,
+        rejectReason: cancellation.kind === 'seller-rejected' ? cancellation.rejectReason : null,
+      },
+    });
+    return updated.count === 0 ? 'stale' : 'saved';
   }
 
   async findStockToRelease(market: MarketContext, limit: number) {

@@ -176,11 +176,16 @@ export interface SellerOrder {
    */
   readonly readyPrepMinutes: number | null;
   /**
-   * When an admin cancelled the order (Cancel and refund, BUG-017), set only while the seller order
-   * was to-ship and not ready. Final: it is never marked ready, and the worker gives its stock back.
-   * The order's stored status stays `confirmed`; its views show it cancelled.
+   * When the seller order was cancelled, set only while it was to-ship and not ready: by an admin
+   * (Cancel and refund of the whole order, BUG-017), by its seller rejecting it before accepting,
+   * or by the buyer until it is ready (seller accept flow). Final: it is never marked ready, and
+   * the worker gives its stock back. The order's stored status stays `confirmed`.
    */
   readonly cancelledAt: Temporal.Instant | null;
+  /** Who cancelled it; set exactly when `cancelledAt` is (database CHECK). */
+  readonly cancelKind: CancelKind | null;
+  /** The seller's reason, exactly when `cancelKind` is `seller-rejected` (database CHECK). */
+  readonly rejectReason: RejectReason | null;
   /**
    * Set by the platform when no carrier could take the order: it needs the platform's attention.
    * The seller is never asked to deliver instead.
@@ -504,15 +509,34 @@ export function confirmOrder(
  * `shipped`, `delivered`; `cancelled` once stamped cancelled (final). Derived from the stored
  * times, never stored itself.
  */
+/** Who cancelled a seller order (seller accept flow; database CHECK). */
+export const CANCEL_KINDS = ['admin', 'seller-rejected', 'customer'] as const;
+export type CancelKind = (typeof CANCEL_KINDS)[number];
+
+/** The seller's reasons for rejecting an order, a fixed list (owner decision Q3, 30 Nov 2026). */
+export const REJECT_REASONS = ['unavailable', 'closed', 'over-capacity', 'other'] as const;
+export type RejectReason = (typeof REJECT_REASONS)[number];
+
 export type SellerOrderStage =
-  'awaiting-acceptance' | 'preparing' | 'ready' | 'shipped' | 'delivered' | 'cancelled';
+  | 'awaiting-acceptance'
+  | 'preparing'
+  | 'ready'
+  | 'shipped'
+  | 'delivered'
+  | 'rejected'
+  | 'cancelled';
 
 export function sellerOrderStage(
-  sellerOrder: Pick<SellerOrder, 'fulfilment' | 'cancelledAt' | 'readyAt' | 'acceptedAt'>,
+  sellerOrder: Pick<
+    SellerOrder,
+    'fulfilment' | 'cancelledAt' | 'cancelKind' | 'readyAt' | 'acceptedAt'
+  >,
 ): SellerOrderStage {
   if (sellerOrder.fulfilment === 'delivered') return 'delivered';
   if (sellerOrder.fulfilment === 'shipped') return 'shipped';
-  if (sellerOrder.cancelledAt !== null) return 'cancelled';
+  if (sellerOrder.cancelledAt !== null) {
+    return sellerOrder.cancelKind === 'seller-rejected' ? 'rejected' : 'cancelled';
+  }
   if (sellerOrder.readyAt !== null) return 'ready';
   return sellerOrder.acceptedAt === null ? 'awaiting-acceptance' : 'preparing';
 }
@@ -554,27 +578,58 @@ export function cancelOrder(
 }
 
 /**
- * Why the order is cancelled, as its views show it: a stored reason of a cancelled unpaid order,
- * or `admin-cancelled` for a paid order an admin cancelled (stored status stays `confirmed`).
+ * Why the order is cancelled, as its views show it: a stored reason of a cancelled unpaid order;
+ * or, for a paid order whose every seller order was cancelled (its stored status stays
+ * `confirmed`), who cancelled them: `admin-cancelled` (Cancel and refund), `customer-cancelled`
+ * (the buyer, before it was ready), `seller-rejected` (every seller rejected its part), or
+ * `cancelled-in-parts` when the parts were cancelled by different people.
  */
-export type OrderViewCancelReason = CancelReason | 'admin-cancelled';
+export type OrderViewCancelReason =
+  | CancelReason
+  | 'admin-cancelled'
+  | 'customer-cancelled'
+  | 'seller-rejected'
+  | 'cancelled-in-parts';
+
+const KIND_REASON: Readonly<Record<CancelKind, OrderViewCancelReason>> = {
+  admin: 'admin-cancelled',
+  customer: 'customer-cancelled',
+  'seller-rejected': 'seller-rejected',
+};
 
 /**
- * When an admin cancelled a paid order (BUG-017): the latest cancellation time of its seller
- * orders once every one is cancelled (one unit stamps them all), else null.
+ * A paid order whose every seller order is cancelled: the latest cancellation time and why, or
+ * null while any part is still going (or the order was never paid). A part cancelled before its
+ * kind was stored counts as an admin's.
  */
-export function adminCancelledAt(
+export function paidOrderCancellation(
   order: Pick<OrderState, 'status' | 'sellerOrders'>,
-): Temporal.Instant | null {
+): { readonly at: Temporal.Instant; readonly reason: OrderViewCancelReason } | null {
   if (order.status !== 'confirmed' || order.sellerOrders.length === 0) return null;
   let latest: Temporal.Instant | null = null;
+  const reasons = new Set<OrderViewCancelReason>();
   for (const seller of order.sellerOrders) {
     if (seller.cancelledAt === null) return null;
+    reasons.add(KIND_REASON[seller.cancelKind ?? 'admin']);
     if (latest === null || Temporal.Instant.compare(seller.cancelledAt, latest) > 0) {
       latest = seller.cancelledAt;
     }
   }
-  return latest;
+  return {
+    at: latest!,
+    reason: reasons.size === 1 ? [...reasons][0]! : 'cancelled-in-parts',
+  };
+}
+
+/**
+ * When an admin cancelled a paid order (BUG-017): the latest cancellation time of its seller
+ * orders once every one is cancelled by an admin (one unit stamps them all), else null.
+ */
+export function adminCancelledAt(
+  order: Pick<OrderState, 'status' | 'sellerOrders'>,
+): Temporal.Instant | null {
+  const cancelled = paidOrderCancellation(order);
+  return cancelled !== null && cancelled.reason === 'admin-cancelled' ? cancelled.at : null;
 }
 
 /** The carrier and tracking reference the seller typed in, already checked. */

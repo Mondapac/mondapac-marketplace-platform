@@ -10,6 +10,14 @@ import type {
   PickupCode,
 } from '../storefront/types.ts';
 
+/** The cancel reasons of a paid order whose every part was cancelled (seller accept flow). */
+const PAID_CANCEL_REASONS: ReadonlySet<string> = new Set([
+  'admin-cancelled',
+  'seller-rejected',
+  'customer-cancelled',
+  'cancelled-in-parts',
+]);
+
 // The buyer's real orders (`GET /orders`, `GET /orders/:orderId`) as the account pages show them.
 // Only orders that were paid are shown: an order still waiting for payment, or one whose payment
 // never went through, is not one the buyer placed. Every field is checked on its own; an order the
@@ -137,9 +145,12 @@ export function accountOrderOf(
   const reference = isOrderReference(body.reference) ? body.reference : null;
   if (reference === null) return null;
   if (body.status !== 'confirmed' && body.status !== 'cancelled') return null;
-  // A paid order an admin cancelled (Cancel and refund) keeps the status confirmed and says so in
-  // its cancel reason; each of its parts carries the cancellation time.
-  const cancelled = body.status === 'cancelled' || body.cancelReason === 'admin-cancelled';
+  // A paid order whose every part was cancelled (an admin's Cancel and refund, the shops'
+  // rejections, the buyer's own cancels, or a mix) keeps the status confirmed and says so in its
+  // cancel reason; each cancelled part carries its own cancellation time.
+  const cancelled =
+    body.status === 'cancelled' ||
+    (typeof body.cancelReason === 'string' && PAID_CANCEL_REASONS.has(body.cancelReason));
   const notes = isRecord(body.sellerNotes) ? body.sellerNotes : {};
   // The API answers a code only to the buyer who placed the order (BUG-050). A malformed one is
   // left out: the order still shows, without that code.

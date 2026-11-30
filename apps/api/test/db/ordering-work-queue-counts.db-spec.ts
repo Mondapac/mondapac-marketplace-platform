@@ -118,6 +118,8 @@ describe.each(TEST_MARKETS)('ordering work-queue counts in market %s (database)'
           readyPrepMinutes,
           acceptedAt: unpaid ? null : paidAt,
           acceptBy: null,
+          cancelKind: null,
+          rejectReason: null,
           deliveryAttention: null,
           buyerFirst: null,
           deliveryQuote: null,

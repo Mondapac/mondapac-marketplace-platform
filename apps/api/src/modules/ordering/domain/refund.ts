@@ -31,13 +31,30 @@ export const ADMIN_REFUND_REASONS = [
 /** The only reason of a seller refund: units the seller marked unavailable (decision 6). */
 export const SELLER_UNAVAILABLE_REASON = 'item-unavailable';
 
-/** Every stored reason: an admin's, or the seller's `item-unavailable` (database CHECK). */
-export const REFUND_REASONS = [...ADMIN_REFUND_REASONS, SELLER_UNAVAILABLE_REASON] as const;
+/** The reason of the full refund of a seller order its seller rejected (seller accept flow). */
+export const SELLER_REJECTED_REASON = 'seller-rejected';
+
+/** The reason of the full refund of a seller order the buyer cancelled before it was ready. */
+export const CUSTOMER_CANCELLED_REASON = 'customer-cancelled';
+
+/**
+ * Every stored reason (database CHECK): an admin's; the seller's `item-unavailable` and
+ * `seller-rejected`; the buyer's `customer-cancelled`.
+ */
+export const REFUND_REASONS = [
+  ...ADMIN_REFUND_REASONS,
+  SELLER_UNAVAILABLE_REASON,
+  SELLER_REJECTED_REASON,
+  CUSTOMER_CANCELLED_REASON,
+] as const;
 export type RefundReason = (typeof REFUND_REASONS)[number];
 
-/** Who asked for a refund: an admin, or the seller of the seller order (unavailable units). */
+/**
+ * Who asked for a refund: an admin; the seller of the seller order (unavailable units, or its
+ * rejection); or the buyer cancelling it before it was ready.
+ */
 export interface RefundActor {
-  readonly population: 'admin' | 'seller';
+  readonly population: 'admin' | 'seller' | 'customer';
   readonly accountId: Id<'Account'>;
 }
 

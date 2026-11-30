@@ -95,7 +95,10 @@ async function bookSellerOrders(
       { readOnly: true },
     );
     if (!target.ok) return err({ code: 'ordering.try-again' });
-    if (target.value !== null && refundedInFull(target.value, 'not-failed')) {
+    if (
+      sellerOrder.cancelledAt !== null ||
+      (target.value !== null && refundedInFull(target.value, 'not-failed'))
+    ) {
       logger.log({
         msg: 'ordering.carrier-booking-skipped-refunded',
         orderId: order.id,
@@ -336,6 +339,7 @@ export async function recordCarrierProgress(
   });
   if (!parsed.ok) return err({ code: 'validation.failed' });
   const now = deps.clock.now();
+  let movedAfterCancel = false;
   const marked = await deps.unitOfWork.runOnce<boolean, CarrierStepFailure>(
     market,
     input.delivery,
@@ -354,6 +358,21 @@ export async function recordCarrierProgress(
           marketId: market.marketId,
           correlationId: context.correlationId,
         });
+        return ok(false);
+      }
+      if (current.cancelledAt !== null && current.fulfilment === 'to-ship') {
+        // The carrier picked up a parcel of a seller order that was cancelled (its seller rejected
+        // it, the buyer or an admin cancelled it) before its booking was cancelled: never shipped
+        // (the money is back), and an admin follows the parcel up with the fleet.
+        logger.warn({
+          msg: 'ordering.carrier-progress-on-cancelled-seller-order',
+          progress,
+          orderId: orderId.value,
+          sellerOrderId: sellerOrderId.value,
+          marketId: market.marketId,
+          correlationId: context.correlationId,
+        });
+        movedAfterCancel = true;
         return ok(false);
       }
       let sellerOrder = current;
@@ -396,6 +415,9 @@ export async function recordCarrierProgress(
     },
   );
   if (!marked.ok) return marked;
+  if (movedAfterCancel && marked.value.handled) {
+    await recordAttention(deps, context, orderId.value, sellerOrderId.value, 'cancel-unknown');
+  }
   return ok(output(marked.value.handled, marked.value.handled && marked.value.value));
 }
 

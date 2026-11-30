@@ -105,6 +105,8 @@ describe.each(TEST_MARKETS)('pickup code store in market %s (database)', (code) 
           readyPrepMinutes: null,
           acceptedAt: null,
           acceptBy: null,
+          cancelKind: null,
+          rejectReason: null,
           deliveryAttention: null,
           buyerFirst: null,
           deliveryQuote: null,
