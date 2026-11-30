@@ -36,7 +36,8 @@ export interface CartLine {
   readonly unitPrice: Money;
 }
 export function cartLines(session: ApiSession): Promise<CartLine[]>;
-export function orderByReference(session: ApiSession, reference: string): Promise<BuyerOrder>;
+export function onlyOrder(session: ApiSession): Promise<BuyerOrder>;
+export function buyerOrders(session: ApiSession): Promise<BuyerOrder[]>;
 export interface AdminOrder {
   readonly orderId: string;
   readonly reference: string;

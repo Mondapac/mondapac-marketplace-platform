@@ -85,12 +85,17 @@ export async function cartLines(buyerSession) {
   return (cart.groups ?? []).flatMap((group) => group.lines ?? []);
 }
 
-/** The buyer's order with this reference, from `GET /orders` (newest first). */
-export async function orderByReference(buyerSession, reference) {
+/** The buyer's one order (`GET /orders`): each test's buyer is new, so it has at most one. */
+export async function onlyOrder(buyerSession) {
   const list = await buyerSession.ok('GET', '/orders');
-  const order = (list.orders ?? []).find((entry) => entry.reference === reference);
-  if (!order) throw new Error(`The buyer has no order ${reference}`);
-  return order;
+  const orders = list.orders ?? [];
+  if (orders.length !== 1) throw new Error(`The buyer has ${orders.length} orders, not one`);
+  return orders[0];
+}
+
+/** Every order of the buyer (`GET /orders`, first page, newest first). */
+export async function buyerOrders(buyerSession) {
+  return (await buyerSession.ok('GET', '/orders')).orders ?? [];
 }
 
 /** The admin's view of an order: its PaymentIntent and Stripe's amount for it. */

@@ -3,7 +3,7 @@ import {
   cartLines,
   chargedAmount,
   newBuyer,
-  orderByReference,
+  onlyOrder,
   replayPayment,
 } from './support/backend.mjs';
 import {
@@ -24,7 +24,6 @@ import {
 // Stripe holds must be the total the page showed on Pay.
 
 const LOAF = 'Sourdough loaf, 800 g';
-const REFERENCE = /MP-[A-Z0-9]{4}-[A-Z0-9]{4}/;
 
 test('a buyer pays by card (4242) with pickup and the order is paid', async ({ page }) => {
   const buyer = await newBuyer('pay');
@@ -42,10 +41,10 @@ test('a buyer pays by card (4242) with pickup and the order is paid', async ({ p
   // The order is placed; the page waits for the payment's confirmation, which Stripe's webhook
   // brings (replayed here, as Stripe cannot reach the test machine).
   await page.waitForURL('**/checkout/confirmation');
-  const status = page.getByRole('status').filter({ hasText: REFERENCE });
-  await expect(status).toContainText(REFERENCE);
-  const reference = REFERENCE.exec((await status.textContent()) ?? '')![0];
-  const placed = await orderByReference(buyer.session, reference);
+  const status = page.getByRole('status').filter({ hasText: aud(shown) });
+  await expect(status).toBeVisible();
+  const placed = await onlyOrder(buyer.session);
+  expect(placed.status).toBe('pending-payment');
 
   const order = await replayPayment(buyer.session, placed.orderId);
   expect(order.status).toBe('confirmed');
@@ -53,8 +52,7 @@ test('a buyer pays by card (4242) with pickup and the order is paid', async ({ p
   expect(await chargedAmount(placed.orderId)).toEqual({ amount: shown, currency: 'AUD' });
 
   // The confirmation page sees it and says so; the cart is empty.
-  await expect(status).toContainText(`${reference} · `);
-  await expect(status).toContainText('paid');
+  await expect(status).toContainText(`${aud(shown)} paid`);
   expect(await cartLines(buyer.session)).toHaveLength(0);
 
   // The buyer's orders list shows the order, paid and waiting for the store.
