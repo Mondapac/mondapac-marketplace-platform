@@ -94,14 +94,16 @@ export async function sellerRejectOrder(
     kind: 'seller-rejected',
     rejectReason: reason as RejectReason,
     actor: { population: 'seller', accountId: actor.accountId },
+    // The refund target first, then the seller order (see `PartRead`).
     read: async () => {
-      const record = await deps.orders.findForSeller(context.market, seller.value, sellerOrderId);
       const target = await deps.refunds.findSellerTarget(
         context.market,
         sellerOrderId,
         seller.value,
       );
-      return record === null || target === null
+      if (target === null) return null;
+      const record = await deps.orders.findForSeller(context.market, seller.value, sellerOrderId);
+      return record === null
         ? null
         : { orderId: record.orderId, sellerOrder: record.sellerOrder, target };
     },
@@ -133,19 +135,31 @@ export async function customerCancelSellerOrder(
     kind: 'customer',
     rejectReason: null,
     actor: { population: 'customer', accountId },
+    // The refund target first, then the order (see `PartRead`). The target is only read here,
+    // never answered: another customer's order is refused below exactly as an unknown one.
     read: async () => {
+      const target = await deps.refunds.findTarget(context.market, sellerOrderId, orderId);
+      if (target === null) return null;
       const order = await deps.orders.findById(context.market, orderId);
       // Another customer's order is not found: the same answer as no order at all.
       if (order === null || order.accountId !== accountId) return null;
       const sellerOrder = order.sellerOrders.find((s) => s.id === sellerOrderId);
-      if (sellerOrder === undefined) return null;
-      const target = await deps.refunds.findTarget(context.market, sellerOrderId, orderId);
-      return target === null ? null : { orderId, sellerOrder, target };
+      return sellerOrder === undefined ? null : { orderId, sellerOrder, target };
     },
     notFound: { code: 'ordering.order-not-found' },
   });
 }
 
+/**
+ * The caller's seller order and its refund target. The read unit is READ COMMITTED, so each query
+ * sees its own snapshot, and a cancel (or rejection) that commits between the two is seen by one
+ * and not the other. A cancel writes its stamp and its pending refund in one unit, so the reads go
+ * target first, seller order second: a cancel that lands between them shows the seller order
+ * cancelled (`ordering.seller-order-cancelled`, or the same answer again for a repeat of the same
+ * cancel). Read the other way round, the seller order looked open while the target already held
+ * the other cancel's pending refund, and the loser of the race got `ordering.refund-in-progress`
+ * for a seller order that was in fact cancelled (main red at 7d46b6f, 30 Nov 2026).
+ */
 interface PartRead {
   readonly orderId: Id<'Order'>;
   readonly sellerOrder: SellerOrder;
