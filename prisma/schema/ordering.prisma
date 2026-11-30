@@ -32,7 +32,7 @@ model OrderingOrder {
   stripeIdempotencyKey  String                    @map("stripe_idempotency_key")
   /// DEPRECATED: the Stripe Checkout session id of a hosted-page order. The hosted page was
   /// removed (hold-without-card PR5): no code reads or writes it; new orders leave it null. Kept
-  /// only for the rows that have it; dropped later (FE ordering-drop-stripe-session-id).
+  /// only for the rows that have it; dropped later (FE-20261130-ordering-drop-stripe-session-id).
   stripeSessionId       String?                   @map("stripe_session_id")
   /// The PaymentIntent of the card payment on the MondaPac page, linked at checkout.
   stripePaymentIntentId String?                   @map("stripe_payment_intent_id")
