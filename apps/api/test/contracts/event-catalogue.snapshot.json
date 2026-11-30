@@ -998,6 +998,15 @@
     }
   },
   {
+    "type": "ordering.seller-order-acceptance-due-soon.v1",
+    "aggregateType": "seller-order",
+    "fields": {
+      "orderId": "id",
+      "sellerOrderId": "id",
+      "sellerId": "id"
+    }
+  },
+  {
     "type": "ordering.seller-order-cancelled.v1",
     "aggregateType": "seller-order",
     "fields": {

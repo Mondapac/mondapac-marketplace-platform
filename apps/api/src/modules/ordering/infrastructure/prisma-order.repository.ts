@@ -1280,6 +1280,60 @@ export class PrismaOrderRepository implements OrderRepository {
     }));
   }
 
+  async findAcceptanceDueSoon(
+    market: MarketContext,
+    now: Temporal.Instant,
+    leadMinutes: number,
+    limit: number,
+  ) {
+    // The partial index seller_orders_market_id_accept_by_open_idx holds exactly the unanswered
+    // seller orders, by deadline: this reads the few whose deadline falls in the next lead minutes.
+    const rows = await this.prisma.tx(market).orderingSellerOrder.findMany({
+      where: {
+        marketId: market.marketId,
+        acceptBy: { gt: toDate(now), lte: toDate(now.add({ minutes: leadMinutes })) },
+        acceptedAt: null,
+        acceptRemindedAt: null,
+        cancelledAt: null,
+        fulfilment: 'to-ship',
+        readyAt: null,
+        paidAt: { not: null },
+      },
+      select: { orderId: true, id: true, sellerId: true },
+      orderBy: [{ acceptBy: 'asc' }, { id: 'asc' }],
+      take: limit,
+    });
+    return rows.map((row) => ({
+      orderId: row.orderId as Id<'Order'>,
+      sellerOrderId: row.id as Id<'SellerOrder'>,
+      sellerId: row.sellerId as Id<'Seller'>,
+    }));
+  }
+
+  async markAcceptReminded(
+    market: MarketContext,
+    sellerOrderId: Id<'SellerOrder'>,
+    now: Temporal.Instant,
+  ) {
+    // Guarded, so one run reminds a seller order once and an order answered or expired meanwhile
+    // matches no row; the update holds the row lock until the unit (and its event) commits.
+    const updated = await this.prisma.tx(market).orderingSellerOrder.updateMany({
+      where: {
+        marketId: market.marketId,
+        id: sellerOrderId,
+        fulfilment: 'to-ship',
+        paidAt: { not: null },
+        acceptBy: { gt: toDate(now) },
+        acceptedAt: null,
+        acceptRemindedAt: null,
+        cancelledAt: null,
+        readyAt: null,
+      },
+      data: { acceptRemindedAt: toDate(now) },
+    });
+    return updated.count === 0 ? ('stale' as const) : ('saved' as const);
+  }
+
   async findReadyOverdue(
     market: MarketContext,
     now: Temporal.Instant,

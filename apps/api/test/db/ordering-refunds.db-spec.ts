@@ -26,6 +26,7 @@ import { SellerMarkUnavailable } from '../../src/modules/ordering/application/us
 import { SellerRejectOrder } from '../../src/modules/ordering/application/use-cases/seller-reject-order.use-case';
 import { CustomerCancelSellerOrder } from '../../src/modules/ordering/application/use-cases/customer-cancel-seller-order.use-case';
 import { SellerAcceptOrder } from '../../src/modules/ordering/application/use-cases/seller-accept-order.use-case';
+import { RemindUnansweredOrders } from '../../src/modules/ordering/application/use-cases/remind-unanswered-orders.use-case';
 import { ExpireUnansweredOrders } from '../../src/modules/ordering/application/use-cases/expire-unanswered-orders.use-case';
 import {
   cancelOverdueSellerOrder,
@@ -1984,6 +1985,81 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
           expect(again.ok).toBe(true);
           expect(await refundRowOf(o.sellerOrderId)).toHaveLength(1);
           expect(await refundRowOf(answered.sellerOrderId)).toEqual([]);
+        });
+
+        describe('the acceptance reminder', () => {
+          /** `minutes` after payment: an instant order waits 30, and the reminder lead is 10. */
+          const at = (minutes: number) => ({
+            ...deps,
+            clock: new FixedClock(T0.add({ minutes })),
+          });
+          const dueSoon = () =>
+            written.filter((e) => e.type === 'ordering.seller-order-acceptance-due-soon.v1');
+          const remindedAtOf = async (sellerOrderId: string) =>
+            (
+              await sql.query<{ accept_reminded_at: Date | null }>(
+                'SELECT accept_reminded_at FROM ordering.seller_orders WHERE market_id = $1 AND id = $2',
+                [market.marketId, sellerOrderId],
+              )
+            ).rows[0]!.accept_reminded_at;
+
+          it('reminds an unanswered order once, inside the lead time, with ids only', async () => {
+            const o = await waiting();
+            await new RemindUnansweredOrders(gate, at(5)).execute(system, {});
+            expect(dueSoon()).toHaveLength(0);
+            expect(await remindedAtOf(o.sellerOrderId)).toBeNull();
+
+            await new RemindUnansweredOrders(gate, at(21)).execute(system, {});
+            const mine = dueSoon().filter((e) => e.aggregateId === o.sellerOrderId);
+            expect(mine).toHaveLength(1);
+            expect(mine[0]).toMatchObject({
+              aggregateVersion: 6,
+              payload: { orderId: o.orderId, sellerOrderId: o.sellerOrderId, sellerId: o.sellerId },
+            });
+            expect(await remindedAtOf(o.sellerOrderId)).not.toBeNull();
+
+            // Later runs, even two at once, say nothing more.
+            await Promise.all([
+              new RemindUnansweredOrders(gate, at(22)).execute(system, {}),
+              new RemindUnansweredOrders(gate, at(22)).execute(system, {}),
+            ]);
+            expect(dueSoon().filter((e) => e.aggregateId === o.sellerOrderId)).toHaveLength(1);
+          });
+
+          it('never reminds an answered order, or one whose deadline has passed', async () => {
+            const accepted = await waiting();
+            expect((await accept(accepted)).ok).toBe(true);
+            const late = await waiting();
+            await new RemindUnansweredOrders(gate, at(21)).execute(system, {});
+            await new RemindUnansweredOrders(gate, at(60)).execute(system, {});
+            const ids = dueSoon().map((e) => e.aggregateId);
+            expect(ids).not.toContain(accepted.sellerOrderId);
+            // The first run (minute 21) reminded the one still waiting; minute 60 is past its deadline.
+            expect(ids.filter((id) => id === late.sellerOrderId)).toHaveLength(1);
+            expect(await remindedAtOf(accepted.sellerOrderId)).toBeNull();
+          });
+
+          it('is off at 0 minutes, and an order with no deadline is never reminded (CHECK)', async () => {
+            const off = {
+              ...at(21),
+              policy: new (class extends AcceptanceOn {
+                override async acceptanceRules(c: CallContext) {
+                  const rules = await super.acceptanceRules(c);
+                  return rules === null ? null : { ...rules, reminderMinutes: 0 };
+                }
+              })(markets, testAreas, testAcceptance),
+            };
+            const o = await waiting();
+            await new RemindUnansweredOrders(gate, off).execute(system, {});
+            expect(await remindedAtOf(o.sellerOrderId)).toBeNull();
+            await expect(
+              sql.query(
+                `UPDATE ordering.seller_orders SET accept_by = NULL, accept_reminded_at = now()
+                  WHERE market_id = $1 AND id = $2`,
+                [market.marketId, o.sellerOrderId],
+              ),
+            ).rejects.toThrow(/seller_orders_accept_reminded_check/);
+          });
         });
 
         it('does nothing while the refund switch is off, and refuses any caller but the system', async () => {

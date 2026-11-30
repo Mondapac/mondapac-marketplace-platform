@@ -823,6 +823,7 @@
   { "name": "ordering.refund-notice", "rule": "system" },
   { "name": "ordering.refund-report-facts", "rule": "system" },
   { "name": "ordering.refunds-succeeded", "rule": "system" },
+  { "name": "ordering.remind-unanswered-orders", "rule": "system" },
   {
     "name": "ordering.regenerate-pickup-code",
     "rule": "own-resources",

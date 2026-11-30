@@ -133,6 +133,10 @@ model OrderingSellerOrder {
   /// The seller's deadline to accept or reject, fixed at payment (CHECK: only once paid, and not
   /// before the payment). Null where the step is off and on seller orders paid before it existed.
   acceptBy               DateTime?                       @map("accept_by") @db.Timestamptz(6)
+  /// When the seller was reminded that the deadline is close (the minute job
+  /// `ordering.remind-unanswered-orders`); set once with the reminder event, by a guarded update, on
+  /// an order still waiting for its seller's answer. Null: not reminded. CHECK: only with `accept_by`.
+  acceptRemindedAt       DateTime?                       @map("accept_reminded_at") @db.Timestamptz(6)
   /// When the seller told the platform the order is ready; set once, while the order is to-ship.
   readyAt                DateTime?                       @map("ready_at") @db.Timestamptz(6)
   /// The minutes the Market gave the seller to get the order ready, frozen at placement (5 to

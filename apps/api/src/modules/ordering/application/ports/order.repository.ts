@@ -434,6 +434,38 @@ export interface OrderRepository {
   >;
 
   /**
+   * Paid seller orders still waiting for their seller's answer whose deadline is within the next
+   * `leadMinutes` and not passed yet (seller accept flow, acceptance reminder): `accept_by` after
+   * `now` and at or before `now + leadMinutes`, not accepted, not cancelled, still `to-ship`, not
+   * ready and not reminded. Earliest deadline first, at most `limit`. Read without a lock: the
+   * reminding unit's guarded stamp decides each one again.
+   */
+  findAcceptanceDueSoon(
+    market: MarketContext,
+    now: Temporal.Instant,
+    leadMinutes: number,
+    limit: number,
+  ): Promise<
+    readonly {
+      readonly orderId: Id<'Order'>;
+      readonly sellerOrderId: Id<'SellerOrder'>;
+      readonly sellerId: Id<'Seller'>;
+    }[]
+  >;
+
+  /**
+   * Stamps a seller order as reminded at `now` (once): only while it is still to-ship, paid,
+   * waiting for its seller's answer (not accepted, not cancelled, not ready), not reminded, and its
+   * deadline is still ahead. `stale` when any of that no longer holds (the order was answered,
+   * expired, reminded by another run, or the deadline passed).
+   */
+  markAcceptReminded(
+    market: MarketContext,
+    sellerOrderId: Id<'SellerOrder'>,
+    now: Temporal.Instant,
+  ): Promise<'saved' | 'stale'>;
+
+  /**
    * Accepted seller orders that may be past their ready deadline (seller accept flow, phase 2;
    * owner decision Q4): accepted, by their seller or at payment while the acceptance step is off
    * (one process), paid and refundable (confirmed, captured, with its PaymentIntent), still
