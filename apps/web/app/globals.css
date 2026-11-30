@@ -4999,6 +4999,8 @@ svg {
   gap: 16px;
   max-width: 760px;
   min-width: 0;
+  /* Centred under the progress bar, so a wide window has no empty side. */
+  margin-inline: auto;
 }
 .okc {
   display: grid;
