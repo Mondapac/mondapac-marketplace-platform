@@ -1,4 +1,12 @@
 import type { SellerOrderCustomerView } from '../../src/modules/ordering/domain/order-views';
+import { randomInt } from 'node:crypto';
+import {
+  newOrderReference,
+  ORDER_REFERENCE_ALPHABET,
+  type OrderReferenceCode,
+  type OrderReferenceMatch,
+} from '../../src/modules/ordering/domain/order-reference';
+import type { OrderReferenceSource } from '../../src/modules/ordering/application/ports/order-reference-source';
 import { err, ok } from '@mondapac/shared-kernel';
 import type {
   AdminNoteCipher,
@@ -350,11 +358,67 @@ export const NO_AUDIT: AuditWriter = {
   record: () => Promise.reject(new Error('audit.record not expected')),
 };
 
+/** As the repository's `reference` filter: an order or seller order id, or an order reference. */
+function orderMatches(order: OrderState, match: OrderReferenceMatch): boolean {
+  if (match.kind === 'id') {
+    return order.id === match.id || order.sellerOrders.some((s) => s.id === match.id);
+  }
+  return (
+    order.reference === match.code &&
+    (match.position === null || order.sellerOrders.some((s) => s.position === match.position))
+  );
+}
+
+function sellerOrderMatches(record: SellerOrderRecord, match: OrderReferenceMatch): boolean {
+  if (match.kind === 'id') return record.sellerOrder.id === match.id || record.orderId === match.id;
+  return (
+    record.orderReference === match.code &&
+    (match.position === null || record.sellerOrder.position === match.position)
+  );
+}
+
+/**
+ * Order references for tests: a counter written in the alphabet, so every order gets its own and
+ * a test can predict them. `taken` makes the next answers repeat one code (a collision).
+ */
+export class FakeReferences implements OrderReferenceSource {
+  private count = 0;
+  private repeat: { code: OrderReferenceCode; times: number } | null = null;
+  next(): OrderReferenceCode {
+    if (this.repeat !== null && this.repeat.times > 0) {
+      this.repeat.times -= 1;
+      return this.repeat.code;
+    }
+    this.count += 1;
+    return fakeReference(this.count);
+  }
+  /** The next `times` answers are `code`. */
+  repeatNext(code: OrderReferenceCode, times: number): void {
+    this.repeat = { code, times };
+  }
+}
+
+/** The n-th test reference: `TEST` and n in 4 digits of the alphabet (`TEST0001`). */
+export function fakeReference(n: number): OrderReferenceCode {
+  let digits = '';
+  let rest = n;
+  for (let i = 0; i < 4; i += 1) {
+    digits = ORDER_REFERENCE_ALPHABET[rest % 32]! + digits;
+    rest = Math.floor(rest / 32);
+  }
+  return `TEST${digits}` as OrderReferenceCode;
+}
+
 export class MemoryOrders implements OrderRepository {
   readonly rows = new Map<string, OrderState>();
-  insert(_m: MarketContext, order: OrderState) {
+  insert(_m: MarketContext, order: OrderState): Promise<'inserted' | 'reference-taken'> {
+    // As the unique index: one order per reference in the Market.
+    const taken = [...this.rows.values()].some(
+      (other) => other.marketId === order.marketId && other.reference === order.reference,
+    );
+    if (taken) return Promise.resolve('reference-taken');
     this.rows.set(order.id, order);
-    return Promise.resolve();
+    return Promise.resolve('inserted');
   }
   findById(market: MarketContext, orderId: Id<'Order'>) {
     // As the database: an order of another Market is not found.
@@ -506,9 +570,7 @@ export class MemoryOrders implements OrderRepository {
       (o) =>
         (filter.status === null || o.status === filter.status) &&
         (filter.paymentState === null || o.paymentState === filter.paymentState) &&
-        (filter.reference === null ||
-          o.id === filter.reference ||
-          o.sellerOrders.some((s) => s.id === filter.reference)) &&
+        (filter.reference === null || orderMatches(o, filter.reference)) &&
         ((filter.sellerId === null && filter.fulfilment === null) ||
           o.sellerOrders.some(
             (s) =>
@@ -612,6 +674,7 @@ export class MemoryOrders implements OrderRepository {
     return {
       sellerOrder,
       orderId: order.id,
+      orderReference: order.reference,
       accountId: order.accountId,
       shipToSealed: order.shipToSealed,
       currency: order.total.currency,
@@ -634,8 +697,7 @@ export class MemoryOrders implements OrderRepository {
       (filter.fulfilment !== 'to-ship' || r.sellerOrder.cancelledAt === null) &&
       (filter.reference === undefined ||
         filter.reference === null ||
-        r.sellerOrder.id === filter.reference ||
-        r.orderId === filter.reference) &&
+        sellerOrderMatches(r, filter.reference)) &&
       (filter.accountId == null || r.accountId === filter.accountId) &&
       (filter.from === null || Temporal.Instant.compare(r.confirmedAt, filter.from) >= 0) &&
       (filter.to === null || Temporal.Instant.compare(r.confirmedAt, filter.to) < 0)
@@ -2076,4 +2138,9 @@ export class FakeCarrierProgress implements CarrierProgressReader {
     if (this.denied) return Promise.resolve({ available: false, progress: new Map() });
     return Promise.resolve({ available: true, progress: this.progress });
   }
+}
+
+/** A random order reference for a fixture (as checkout draws one): unique across a test run. */
+export function testReference(): OrderReferenceCode {
+  return newOrderReference((max) => randomInt(max));
 }

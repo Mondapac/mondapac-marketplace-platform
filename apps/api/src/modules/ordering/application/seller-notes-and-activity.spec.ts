@@ -13,6 +13,7 @@ import {
   MemoryOrders,
   MemorySellerNotes,
   NO_REFUNDS,
+  testReference,
 } from '../../../../test/support/ordering-fakes';
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
@@ -331,6 +332,7 @@ describe.each([['AU'], ['ZZ']] as const)('seller notes and order activity in mar
     ): SellerOrder => ({
       id: sellerOrderId,
       sellerId,
+      position: 1,
       subtotal: 3000n,
       shipping: 500n,
       discount: 0n,
@@ -358,6 +360,7 @@ describe.each([['AU'], ['ZZ']] as const)('seller notes and order activity in mar
     });
     const paid: OrderState = {
       id: ORDER,
+      reference: testReference(),
       marketId: market.marketId,
       accountId: CUSTOMER,
       status: 'confirmed',

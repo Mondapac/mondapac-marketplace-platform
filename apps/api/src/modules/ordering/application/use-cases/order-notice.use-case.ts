@@ -1,6 +1,7 @@
 import { err, ok, parseId } from '@mondapac/shared-kernel';
 import type { CallContext, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
+import { formatOrderReference, formatSellerOrderReference } from '../../domain/order-reference';
 import type { OrderNotice, OrderNoticeFailure } from '../../contracts';
 import type { OrderingDependencies } from '../checkout-flow';
 
@@ -41,9 +42,11 @@ export class OrderNoticeQuery extends UseCase<
         }
         return ok({
           orderId: order.id,
+          reference: formatOrderReference(order.reference),
           accountId: order.accountId,
           sellerOrders: order.sellerOrders.map((sellerOrder) => ({
             sellerOrderId: sellerOrder.id,
+            reference: formatSellerOrderReference(order.reference, sellerOrder.position),
             sellerId: sellerOrder.sellerId,
             deliveryMethod: sellerOrder.deliveryMethod,
             lines: order.lines

@@ -84,6 +84,7 @@ describe('parseDeliveryChoices', () => {
 const sellerOrder = (patch: Partial<SellerOrder> = {}): SellerOrder => ({
   id: '01990000-0000-7000-8000-0000000000c1' as SellerOrder['id'],
   sellerId: SELLER as SellerOrder['sellerId'],
+  position: 1,
   subtotal: 1000n,
   shipping: 0n,
   discount: 0n,

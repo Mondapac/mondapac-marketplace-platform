@@ -24,6 +24,7 @@ import type { OrderingDependencies } from './checkout-flow';
 import { deliveredEvent } from './delivery-event';
 import { labelSellerOrders, settled } from './order-labels';
 import type { SellerOrderPage, SellerOrderRecord, SellerOrderSort } from './ports/order.repository';
+import { parseOrderReferenceMatch, type OrderReferenceMatch } from '../domain/order-reference';
 import type { IssuedPickupCode } from './ports/pickup-code-vault';
 import { pickupStatusFor } from './pickup-flow';
 import { linesRefundedInFull, refundedInFull } from '../domain/refund';
@@ -225,11 +226,12 @@ export async function listSellerOrders(
   if (from !== null && to !== null && Temporal.Instant.compare(from, to) >= 0) {
     fields.push({ path: 'to', code: 'range' });
   }
-  let reference: string | null = null;
+  let reference: OrderReferenceMatch | null = null;
   if (input?.q !== undefined) {
-    // Any id of the right shape; a trimmed, lower-cased copy is matched, never echoed.
-    const parsed = typeof input.q === 'string' ? parseId(input.q.trim().toLowerCase()) : null;
-    if (parsed !== null && parsed.ok) reference = parsed.value;
+    // An id of the right shape or an order reference (MP-XXXX-XXXX, seller part optional), as
+    // typed; the parsed copy is matched, never echoed.
+    const parsed = parseOrderReferenceMatch(input.q);
+    if (parsed !== null) reference = parsed;
     else fields.push({ path: 'q', code: 'format' });
   }
   const request = offsetRequest(input ?? {}, fields);

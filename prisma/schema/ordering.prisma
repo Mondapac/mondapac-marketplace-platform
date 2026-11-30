@@ -8,6 +8,11 @@
 model OrderingOrder {
   id                    String                    @id @db.Uuid
   marketId              String                    @map("market_id") @db.VarChar(8)
+  /// The order reference people use (owner decision 2026-11-29): 8 characters of Crockford base
+  /// 32, random, shown as MP-XXXX-XXXX. Unique in the Market; set at placement, never changed.
+  /// The database default (a fresh random code) serves an API that does not write it yet (rolling
+  /// deploy); checkout writes it itself.
+  reference             String                    @default(dbgenerated("ordering.new_order_reference()")) @db.Char(8)
   tenantId              String                    @map("tenant_id")
   /// The customer's account id (a plain id, no foreign key).
   accountId             String                    @map("account_id") @db.Uuid
@@ -49,6 +54,8 @@ model OrderingOrder {
   @@unique([marketId, id])
   /// One Checkout session per order; the key is stored before Stripe is called.
   @@unique([marketId, stripeIdempotencyKey])
+  /// One order per reference in the Market (support, emails and search find the order by it).
+  @@unique([marketId, reference])
   @@index([marketId, accountId, createdAt(sort: Desc)])
   @@index([marketId, status, createdAt(sort: Desc)])
   /// The partial index (market_id, confirmed_at, id) WHERE status = 'confirmed' (nightly bought-together
@@ -67,6 +74,9 @@ model OrderingSellerOrder {
   tenantId               String                          @map("tenant_id")
   orderId                String                          @map("order_id") @db.Uuid
   sellerId               String                          @map("seller_id") @db.Uuid
+  /// The seller order's place in its order, from 1 (sellers in id order at placement): its
+  /// reference is the order's plus this number (MP-XXXX-XXXX-2). Unique in the order.
+  position               Int                             @db.SmallInt
   subtotalAmount         BigInt                          @map("subtotal_amount")
   shippingAmount         BigInt                          @map("shipping_amount")
   /// The discounts of the seller order (promotions package T2), frozen at placement: the sum of
@@ -156,6 +166,8 @@ model OrderingSellerOrder {
 
   @@unique([marketId, id])
   @@unique([marketId, orderId, sellerId])
+  /// One seller order per position in its order.
+  @@unique([marketId, orderId, position])
   /// The foreign-key target of the refunds: a refund's order and seller are its seller order's.
   @@unique([marketId, id, orderId, sellerId])
   @@index([marketId, sellerId, orderId])

@@ -87,6 +87,7 @@ describe('markCollected', () => {
   const base: SellerOrder = {
     id: '01990000-0000-7000-8000-0000000000c1' as Id<'SellerOrder'>,
     sellerId: '01990000-0000-7000-8000-0000000000b1' as Id<'Seller'>,
+    position: 1,
     subtotal: 1000n,
     shipping: 0n,
     discount: 0n,

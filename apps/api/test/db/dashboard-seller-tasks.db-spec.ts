@@ -1,4 +1,5 @@
 import { money, ok, Temporal } from '@mondapac/shared-kernel';
+import { testReference } from '../support/ordering-fakes';
 import type { Id } from '@mondapac/shared-kernel';
 import { FixedClock } from '@mondapac/shared-kernel/testing';
 import type { DisputeCase } from '../../src/modules/commission-payouts/domain/dispute';
@@ -90,6 +91,7 @@ describe.each(TEST_MARKETS)('dashboard seller tasks in market %s (database)', (c
     const currency = CURRENCY[code];
     const order: OrderState = {
       id: orderId,
+      reference: testReference(),
       marketId: market.marketId,
       accountId: ids.next<'Account'>(),
       status: 'confirmed',
@@ -111,6 +113,7 @@ describe.each(TEST_MARKETS)('dashboard seller tasks in market %s (database)', (c
         {
           id: sellerOrderId,
           sellerId,
+          position: 1,
           subtotal: 1000n,
           shipping: 0n,
           discount: 0n,

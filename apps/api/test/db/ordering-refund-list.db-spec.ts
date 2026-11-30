@@ -44,6 +44,8 @@ import {
   FakeShipToCipher,
   FakeTax,
   FakeTaxCategories,
+  FakeReferences,
+  testReference,
 } from '../support/ordering-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS, TEST_MARKETS } from '../support/test-config';
 import { createPersistence, marketOf, type Persistence } from './persistence-support';
@@ -146,6 +148,7 @@ describe.each(TEST_MARKETS)('admin refund list in market %s (database)', (code) 
       deliveryMethods: new AllowAllDeliveryMethods(),
       pickupCodes: new PrismaPickupCodeRepository(db.service),
       pickupVault: new FakePickupVault(),
+      references: new FakeReferences(),
       attempts: new FakeAttemptLimits(),
     };
   });
@@ -162,6 +165,7 @@ describe.each(TEST_MARKETS)('admin refund list in market %s (database)', (code) 
     const lineId = ids.next<'OrderLine'>();
     const order: OrderState = {
       id: orderId,
+      reference: testReference(),
       marketId: market.marketId,
       accountId,
       status: 'pending-payment',
@@ -183,6 +187,7 @@ describe.each(TEST_MARKETS)('admin refund list in market %s (database)', (code) 
         {
           id: sellerOrderId,
           sellerId,
+          position: 1,
           subtotal: 3300n,
           shipping,
           discount: 0n,
