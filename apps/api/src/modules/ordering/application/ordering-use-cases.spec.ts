@@ -1927,7 +1927,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
         const result = await options();
         expect(result.ok && result.value[0]!.prices.instant?.state).toBe('quoted');
         expect(result.ok && result.value[0]!.earliestWindowStart).toBe(
-          T0.add({ hours: 2 }).toString(),
+          deps.clock.now().add({ hours: 2 }).toString(),
         );
       });
 

@@ -139,10 +139,10 @@ expectedVersion}]`, each code once, all or nothing (every version checked before
 - `GET` and `PUT settings/admin/order-acceptance`, the same `changes` list as Offer review. Keys
   `settings.order-acceptance.view` (Viewer role, seed 40) and `.manage` (protected); every change
   spends a fresh two-step code (`settings.order-acceptance.change`).
-- `SettingsFacade.orderAcceptance(context)` hands all nine to `ordering` (rule `anonymous`, use case
-  `settings.read-order-acceptance`: the payment confirmation and the deadline jobs read them as the
-  system actor, checkout and its delivery options as the buyer; they are the Market's public
-  timings). It is strict: an unreadable store or a stored value outside its definition answers
+- `SettingsFacade.orderAcceptance(context)` hands all nine to `ordering` (use case
+  `settings.read-order-acceptance`, rule `system`, for the payment confirmation and the deadline
+  jobs; its twin `settings.read-public-order-acceptance`, rule `anonymous`, for checkout and its
+  delivery options read as the buyer: the Market's acceptance timings are public). It is strict: an unreadable store or a stored value outside its definition answers
   null, never the safe value, so the payment confirmation retries and the deadline jobs skip the
   run. Automatic means one process: the order is accepted at payment and goes on as if the seller
   had accepted it.

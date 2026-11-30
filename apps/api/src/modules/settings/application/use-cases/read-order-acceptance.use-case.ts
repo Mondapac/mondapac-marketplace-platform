@@ -41,10 +41,9 @@ export interface OrderAcceptanceSettings {
 
 /**
  * `settings.read-order-acceptance`: the nine Order acceptance settings of the Market, for
- * `ordering` through the settings facade. Rule `anonymous`: the payment confirmation and the two
- * deadline jobs run as the Market's system actor, and checkout reads them as the buyer to offer
- * only the delivery choices the seller can accept in time (owner decisions of 30 Nov 2026). They
- * are the Market's public timings, nothing private, like the cart mode. A missing row is the default; an unreadable store,
+ * `ordering` through the settings facade. Rule `system`: the payment confirmation and the two
+ * deadline jobs run as the Market's system actor ({@link ReadPublicOrderAcceptance} is the twin for
+ * checkout). A missing row is the default; an unreadable store,
  * an invalid stored value or hours that do not open before they close is `settings.unavailable`,
  * never a guess: ordering then retries the confirmation or leaves the deadlines for the next run.
  */
@@ -55,6 +54,36 @@ export class ReadOrderAcceptance extends UseCase<
 > {
   static override readonly access: AccessDeclaration = {
     name: 'settings.read-order-acceptance',
+    rule: { kind: 'system' },
+  };
+
+  constructor(
+    gate: UseCaseGate,
+    private readonly deps: SettingsDependencies,
+  ) {
+    super(gate);
+  }
+
+  protected handle(
+    context: CallContext,
+  ): Promise<Result<OrderAcceptanceSettings, { readonly code: 'settings.unavailable' }>> {
+    return readOrderAcceptance(this.deps, context);
+  }
+}
+
+/**
+ * `settings.read-public-order-acceptance`: the same answer for checkout and its delivery options,
+ * read as the buyer (owner decisions of 30 Nov 2026: offer only the choices the seller can accept
+ * in time). Rule `anonymous`: the Market's acceptance timings are public, nothing private, like the
+ * cart mode; the system actor keeps {@link ReadOrderAcceptance}.
+ */
+export class ReadPublicOrderAcceptance extends UseCase<
+  Record<string, never>,
+  OrderAcceptanceSettings,
+  { readonly code: 'settings.unavailable' }
+> {
+  static override readonly access: AccessDeclaration = {
+    name: 'settings.read-public-order-acceptance',
     rule: { kind: 'anonymous' },
   };
 
@@ -65,44 +94,51 @@ export class ReadOrderAcceptance extends UseCase<
     super(gate);
   }
 
-  protected async handle(
+  protected handle(
     context: CallContext,
   ): Promise<Result<OrderAcceptanceSettings, { readonly code: 'settings.unavailable' }>> {
-    const read = (code: string) => readSettingValue(this.deps, context, code, { strict: true });
-    const [mode, fast, business, fastTarget, businessTarget, days, open, close, grace] =
-      await Promise.all([
-        read(ORDER_ACCEPTANCE_MODE_CODE),
-        read(ORDER_ACCEPTANCE_FAST_MINUTES_CODE),
-        read(ORDER_ACCEPTANCE_BUSINESS_MINUTES_CODE),
-        read(ORDER_ACCEPTANCE_FAST_TARGET_MINUTES_CODE),
-        read(ORDER_ACCEPTANCE_BUSINESS_TARGET_MINUTES_CODE),
-        read(ORDER_ACCEPTANCE_BUSINESS_DAYS_CODE),
-        read(ORDER_ACCEPTANCE_OPENS_CODE),
-        read(ORDER_ACCEPTANCE_CLOSES_CODE),
-        read(ORDER_READY_GRACE_HOURS_CODE),
-      ]);
-    if (
-      mode === null ||
-      fast === null ||
-      business === null ||
-      fastTarget === null ||
-      businessTarget === null ||
-      days === null ||
-      open === null ||
-      close === null ||
-      grace === null ||
-      open >= close
-    ) {
-      return err({ code: 'settings.unavailable' });
-    }
-    return ok({
-      mode: mode as OrderAcceptanceMode,
-      fastMinutes: Number(fast),
-      businessMinutes: Number(business),
-      fastTargetMinutes: Math.min(Number(fastTarget), Number(fast)),
-      businessTargetMinutes: Math.min(Number(businessTarget), Number(business)),
-      businessHours: { days: days.split(',').map(Number), open, close },
-      readyGraceHours: Number(grace),
-    });
+    return readOrderAcceptance(this.deps, context);
   }
+}
+
+async function readOrderAcceptance(
+  deps: SettingsDependencies,
+  context: CallContext,
+): Promise<Result<OrderAcceptanceSettings, { readonly code: 'settings.unavailable' }>> {
+  const read = (code: string) => readSettingValue(deps, context, code, { strict: true });
+  const [mode, fast, business, fastTarget, businessTarget, days, open, close, grace] =
+    await Promise.all([
+      read(ORDER_ACCEPTANCE_MODE_CODE),
+      read(ORDER_ACCEPTANCE_FAST_MINUTES_CODE),
+      read(ORDER_ACCEPTANCE_BUSINESS_MINUTES_CODE),
+      read(ORDER_ACCEPTANCE_FAST_TARGET_MINUTES_CODE),
+      read(ORDER_ACCEPTANCE_BUSINESS_TARGET_MINUTES_CODE),
+      read(ORDER_ACCEPTANCE_BUSINESS_DAYS_CODE),
+      read(ORDER_ACCEPTANCE_OPENS_CODE),
+      read(ORDER_ACCEPTANCE_CLOSES_CODE),
+      read(ORDER_READY_GRACE_HOURS_CODE),
+    ]);
+  if (
+    mode === null ||
+    fast === null ||
+    business === null ||
+    fastTarget === null ||
+    businessTarget === null ||
+    days === null ||
+    open === null ||
+    close === null ||
+    grace === null ||
+    open >= close
+  ) {
+    return err({ code: 'settings.unavailable' });
+  }
+  return ok({
+    mode: mode as OrderAcceptanceMode,
+    fastMinutes: Number(fast),
+    businessMinutes: Number(business),
+    fastTargetMinutes: Math.min(Number(fastTarget), Number(fast)),
+    businessTargetMinutes: Math.min(Number(businessTarget), Number(business)),
+    businessHours: { days: days.split(',').map(Number), open, close },
+    readyGraceHours: Number(grace),
+  });
 }

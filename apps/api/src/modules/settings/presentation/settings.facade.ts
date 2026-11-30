@@ -7,7 +7,10 @@ import {
   SAFE_OFFER_REVIEW_POLICY,
   type ReadOfferReviewPolicy,
 } from '../application/use-cases/read-offer-review-policy.use-case';
-import type { ReadOrderAcceptance } from '../application/use-cases/read-order-acceptance.use-case';
+import type {
+  ReadOrderAcceptance,
+  ReadPublicOrderAcceptance,
+} from '../application/use-cases/read-order-acceptance.use-case';
 import type { SettingsFacade } from '../contracts/settings.facade';
 
 /** {@link SettingsFacade} on the settings use cases; a refusal or a throw is off (or
@@ -20,11 +23,17 @@ export class SettingsFacadeImplementation implements SettingsFacade {
     private readonly readOfferReviewPolicy?: ReadOfferReviewPolicy,
     private readonly readBacklogLimits?: ReadOfferQueueBacklogLimits,
     private readonly readOrderAcceptance?: ReadOrderAcceptance,
+    private readonly readPublicOrderAcceptance?: ReadPublicOrderAcceptance,
   ) {}
 
   async orderAcceptance(context: CallContext) {
     try {
-      const answer = await this.readOrderAcceptance?.execute(context, {});
+      // The system actor (payment confirmation, deadline jobs) and a buyer at checkout each have
+      // their own twin: the gate admits the system actor under `system` rules only.
+      const answer =
+        context.actor.kind === 'system'
+          ? await this.readOrderAcceptance?.execute(context, {})
+          : await this.readPublicOrderAcceptance?.execute(context, {});
       if (answer?.ok) return answer.value;
     } catch {
       // Null below.

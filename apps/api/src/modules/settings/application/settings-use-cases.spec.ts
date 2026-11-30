@@ -62,7 +62,10 @@ import { ViewAiGatewayHistory } from './use-cases/view-ai-gateway-history.use-ca
 import { ViewAiModelsHistory } from './use-cases/view-ai-models-history.use-case';
 import { ViewAiModels } from './use-cases/view-ai-models.use-case';
 import { ChangeOrderAcceptanceSettings } from './use-cases/change-order-acceptance-settings.use-case';
-import { ReadOrderAcceptance } from './use-cases/read-order-acceptance.use-case';
+import {
+  ReadOrderAcceptance,
+  ReadPublicOrderAcceptance,
+} from './use-cases/read-order-acceptance.use-case';
 import { ViewOrderAcceptanceSettings } from './use-cases/view-order-acceptance-settings.use-case';
 
 // The settings store in memory on both Market fixtures: the default in force before any change,
@@ -2784,6 +2787,7 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
         undefined,
         undefined,
         new ReadOrderAcceptance(gate, deps),
+        new ReadPublicOrderAcceptance(gate, deps),
       );
 
     it('shows Manual and the launch times with version 0 before any change', async () => {
@@ -2813,6 +2817,16 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
         businessHours: { days: [1, 2, 3, 4, 5, 6], open: '09:00', close: '18:00' },
         readyGraceHours: 24,
       });
+    });
+
+    it('hands the same answer to a buyer or a visitor at checkout through the public twin', async () => {
+      const forSystem = await facade().orderAcceptance(system());
+      expect(forSystem).not.toBeNull();
+      for (const context of [anonymous, sellerCtx(), adminCtx()]) {
+        expect(await facade().orderAcceptance(context)).toEqual(forSystem);
+      }
+      expect(ReadOrderAcceptance.access.rule).toEqual({ kind: 'system' });
+      expect(ReadPublicOrderAcceptance.access.rule).toEqual({ kind: 'anonymous' });
     });
 
     it('saves a page with a fresh two-step code, audited per setting, and the facade reads it', async () => {
@@ -2966,9 +2980,18 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
       expect(store.written).toHaveLength(0);
     });
 
-    it('answers nothing, never a guess, to anyone but the system actor or when unreadable', async () => {
-      // An admin is not the system actor: the read use case refuses it.
-      expect(await facade().orderAcceptance(adminCtx())).toBeNull();
+    it('answers nothing, never a guess, when unreadable', async () => {
+      // Without the public twin wired, a caller other than the system actor gets nothing.
+      expect(
+        await new SettingsFacadeImplementation(
+          new ReadAiDescriptionWriter(gate, deps),
+          new ReadCartMode(gate, deps),
+          new ReadMonthlyRevenueTarget(gate, deps),
+          undefined,
+          undefined,
+          new ReadOrderAcceptance(gate, deps),
+        ).orderAcceptance(adminCtx()),
+      ).toBeNull();
       const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
       try {
         store.failReads = true;
