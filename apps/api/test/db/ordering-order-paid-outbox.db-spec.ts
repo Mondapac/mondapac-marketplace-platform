@@ -9,6 +9,8 @@ import {
 import { Client } from 'pg';
 import { SellerMarkOrderReady } from '../../src/modules/ordering/application/use-cases/seller-mark-order-ready.use-case';
 import { ConfirmPayment } from '../../src/modules/ordering/application/use-cases/confirm-payment.use-case';
+import { recordCarrierProgress } from '../../src/modules/ordering/application/carrier-flow';
+import { issueDelivery } from '../../src/platform/persistence/outbox/delivery-ledger';
 import type { OrderingDependencies } from '../../src/modules/ordering/application/checkout-flow';
 import { ORDERING_EVENTS } from '../../src/modules/ordering/domain/events';
 import type { OrderState } from '../../src/modules/ordering/domain/order';
@@ -318,6 +320,51 @@ describe.each(TEST_MARKETS)(
           sellerOrderId: sellerOrder.id,
           sellerId: sellerOrder.sellerId,
         });
+      });
+
+      it('writes the carrier pickup and the delivery after the ready event (no version is reused)', async () => {
+        const order = await placeOrder();
+        expect(await confirm(deps, order)).toEqual(ok('confirmed'));
+        const { sellerOrder, result } = readyAs(deps, order);
+        expect((await result).ok).toBe(true);
+
+        const shipping = new FakeShipping();
+        const carried = { ...deps, shipping };
+        const progress = async (step: 'picked-up' | 'delivered') => {
+          shipping.carrierShipments.set(sellerOrder.id, {
+            sellerOrderId: sellerOrder.id,
+            carrierName: 'Mondapac Drive',
+            trackingRef: 'MD123',
+            trackingUrl: null,
+            progress: step,
+          });
+          return recordCarrierProgress(carried, system, {
+            delivery: issueDelivery(
+              {
+                eventId: ids.next<'event'>(),
+                subscriber: 'ordering.record-carrier-progress',
+                attempt: 1,
+              },
+              market,
+              () => clock.now(),
+            ),
+            orderId: order.id,
+            sellerOrderId: sellerOrder.id,
+          });
+        };
+        expect(await progress('picked-up')).toEqual(ok({ code: 'ordering.carrier.handled' }));
+        expect(await progress('delivered')).toEqual(ok({ code: 'ordering.carrier.handled' }));
+
+        const events = await eventsOf(sellerOrder.id as unknown as Id<'Order'>);
+        expect(
+          events
+            .map((event) => [event.type, event.aggregate_version])
+            .sort((a, b) => Number(a[1]) - Number(b[1])),
+        ).toEqual([
+          ['ordering.seller-order-ready.v1', 2],
+          ['ordering.order-shipped.v1', 3],
+          ['ordering.seller-order-delivered.v1', 4],
+        ]);
       });
 
       it('is idempotent: a second call writes no second event', async () => {

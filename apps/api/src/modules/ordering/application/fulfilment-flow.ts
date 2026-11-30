@@ -2,7 +2,7 @@ import { Logger } from '@nestjs/common';
 import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import { OutboxWriteRefusedError } from '../../../platform/events/outbox-writer';
-import { SellerOrderReady } from '../domain/events';
+import { SELLER_ORDER_EVENT_VERSION, SellerOrderReady } from '../domain/events';
 import { markCollected, markDelivered, markReady, type Fulfilment } from '../domain/order';
 import {
   hashesMatch,
@@ -468,7 +468,7 @@ export async function markSellerOrderReady(
       await deps.outbox.append(context, [
         SellerOrderReady.record({
           aggregateId: ready.id,
-          aggregateVersion: 1,
+          aggregateVersion: SELLER_ORDER_EVENT_VERSION.ready,
           occurredAt: now,
           payload: {
             orderId: record.orderId,
