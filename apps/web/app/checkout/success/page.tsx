@@ -1,6 +1,6 @@
 import { getTranslations } from 'next-intl/server';
 import { pageMetadata, seoDescription } from '../../../src/seo/metadata.ts';
-import { HostedPaymentDone, PaymentNotCompleted } from '../../../src/checkout/payment-result.tsx';
+import { PaymentReturned, PaymentNotCompleted } from '../../../src/checkout/payment-result.tsx';
 import { loadOrderReference } from '../../../src/storefront/source.ts';
 
 export async function generateMetadata() {
@@ -17,11 +17,11 @@ export async function generateMetadata() {
 }
 
 /**
- * Where Stripe returns after a payment (the API's success URL, for the hosted page and for a card
- * bank check). The URL proves nothing, so the page never says the payment went through: the order
+ * Where Stripe returns after a bank check (3D Secure) done as a full-page redirect (the API's
+ * return URL for a card payment). The URL proves nothing, so the page never says the payment went through: the order
  * is confirmed by Stripe's signed event and then shows in the buyer's orders.
  */
-export default async function HostedSuccessRoute({
+export default async function PaymentReturnRoute({
   searchParams,
 }: {
   readonly searchParams: Promise<Readonly<Record<string, string | string[] | undefined>>>;
@@ -33,5 +33,5 @@ export default async function HostedSuccessRoute({
   if (status !== undefined && status !== 'succeeded') return <PaymentNotCompleted />;
   const order = params.order;
   const reference = typeof order === 'string' ? await loadOrderReference(order) : null;
-  return <HostedPaymentDone reference={reference} />;
+  return <PaymentReturned reference={reference} />;
 }

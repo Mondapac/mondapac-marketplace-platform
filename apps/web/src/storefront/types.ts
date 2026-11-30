@@ -430,7 +430,7 @@ export type DeliveryOptionsAnswer =
 
 /**
  * How the buyer pays: Stripe's fields on the page (Visa, Mastercard, Apple Pay, Google Pay).
- * Stripe's hosted page takes no new orders (hold-without-card option 1A).
+ * Stripe's hosted page was removed (hold-without-card option 1A).
  */
 export type PaymentMethod = 'card';
 

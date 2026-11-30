@@ -241,8 +241,8 @@ const NO_SESSION_PATHS: ReadonlySet<string> = new Set([
 /** The buyer's "Get a new code" route of one pickup part. */
 const PICKUP_REGENERATE = /^orders\/[0-9a-f-]{36}\/pickup\/[0-9a-f-]{36}\/regenerate$/iu;
 
-/** The two routes that turn the cart into an order; their refusals carry what changed. */
-const PAYMENT_PATHS: ReadonlySet<string> = new Set(['orders/pay', 'orders/checkout']);
+/** The route that turns the cart into an order; its refusals carry what changed. */
+const PAYMENT_PATHS: ReadonlySet<string> = new Set(['orders/pay']);
 
 /** The card Pay route: an answer lost on the way is never read as "nothing was charged". */
 const CARD_PAY_PATH = 'orders/pay';
@@ -710,11 +710,11 @@ export function blockersOf(details: Readonly<Record<string, unknown>>): readonly
   });
 }
 
-// Checkout and Pay (`POST orders/checkout`, `POST orders/pay`). The body names the saved address,
-// the delivery picks with the stored quote ids, the notes and the code; never a price. Only Pay
-// sends the total the buyer saw, which the server only compares with its own.
+// Pay (`POST orders/pay`). The body names the saved address, the delivery picks with the stored
+// quote ids, the notes and the code; never a price. It also sends the total the buyer saw, which
+// the server only compares with its own.
 
-/** The order fields both routes take. */
+/** The order fields Pay takes. */
 export interface OrderRequestBody {
   readonly addressId: string;
   readonly deliveryMethods: Readonly<
@@ -828,26 +828,6 @@ export function readCheckoutSummary(order: OrderRequestBody): Promise<ApiResult<
  */
 export function readCartSummary(): Promise<ApiResult<CheckoutSummary>> {
   return call('POST', 'orders/summary', {}, checkoutSummaryOf);
-}
-
-/** What `orders/checkout` answered: the order and Stripe's hosted page to send the buyer to. */
-export interface HostedCheckoutStarted {
-  readonly orderId: string;
-  readonly checkoutUrl: string;
-}
-
-function hostedCheckoutOf(json: Record<string, unknown>): HostedCheckoutStarted | undefined {
-  const { orderId, checkoutUrl } = json;
-  return typeof orderId === 'string' && ORDER_ID.test(orderId) && typeof checkoutUrl === 'string'
-    ? { orderId, checkoutUrl }
-    : undefined;
-}
-
-/** `POST orders/checkout`: the order and a Stripe Checkout page; nothing is charged here. */
-export function startHostedCheckout(
-  order: OrderRequestBody,
-): Promise<ApiResult<HostedCheckoutStarted>> {
-  return call('POST', 'orders/checkout', order, hostedCheckoutOf);
 }
 
 /**

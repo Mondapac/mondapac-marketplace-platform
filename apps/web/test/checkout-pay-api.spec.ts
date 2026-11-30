@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { forgetCsrfToken, payByCard, startHostedCheckout } from '../src/account/customer-api.ts';
+import { forgetCsrfToken, payByCard, readCheckoutSummary } from '../src/account/customer-api.ts';
 
 const ORDER = '0b6f2a4e-1c3d-4e5f-8a9b-0c1d2e3f4a5b';
 const ADDRESS = '7d1e2f3a-4b5c-4d6e-8f7a-9b0c1d2e3f4a';
@@ -68,9 +68,9 @@ describe('checkout and Pay through the relay', () => {
       kind: 'invalid',
       code: 'payment.outcome-unknown',
     });
-    // The hosted page charges nothing here: an answer it does not know stays failed.
-    answerWith(200, { orderId: 'x', checkoutUrl: 'https://checkout.stripe.com/c/pay/x' });
-    expect((await startHostedCheckout(order)).kind).toBe('failed');
+    // A route that charges nothing (the summary): an answer it does not know stays failed.
+    answerWith(200, { orderId: 'x' });
+    expect((await readCheckoutSummary(order)).kind).toBe('failed');
   });
 
   it('says the outcome is not known when Pay got no answer, or the relay could not hear one (BUG-041)', async () => {
@@ -96,7 +96,7 @@ describe('checkout and Pay through the relay', () => {
       code: 'payment.outcome-unknown',
     });
     // Any other route that got no answer is still `failed`.
-    expect((await startHostedCheckout(order)).kind).toBe('failed');
+    expect((await readCheckoutSummary(order)).kind).toBe('failed');
   });
 
   it('gives the refusal of a second Pay while the first may still be running, with its wait', async () => {
@@ -127,9 +127,9 @@ describe('checkout and Pay through the relay', () => {
         code: 'payment.outcome-unknown',
       });
     }
-    // The hosted page moves no money: its server errors stay `failed`.
+    // The summary moves no money: its server errors stay `failed`.
     answerWith(500, { statusCode: 500, code: 'internal' });
-    expect((await startHostedCheckout(order)).kind).toBe('failed');
+    expect((await readCheckoutSummary(order)).kind).toBe('failed');
   });
 
   it('sends no Pay from a browser that knows it is offline, but a connection lost while waiting is unknown', async () => {
@@ -172,20 +172,11 @@ describe('checkout and Pay through the relay', () => {
       code: 'ordering.price-changed',
       details: { total: { amount: '7', currency: 'AUD' } },
     });
-    expect(await startHostedCheckout(order)).toMatchObject({
+    expect(await payByCard(order, 'ctoken_1', { amount: 1, currency: 'AUD' })).toMatchObject({
       kind: 'invalid',
       code: 'ordering.price-changed',
       details: { total: { amount: '7', currency: 'AUD' } },
     });
-  });
-
-  it('starts the hosted page without a token or a total', async () => {
-    answerWith(200, { orderId: ORDER, checkoutUrl: 'https://checkout.stripe.com/c/pay/x' });
-    expect(await startHostedCheckout(order)).toEqual({
-      kind: 'ok',
-      value: { orderId: ORDER, checkoutUrl: 'https://checkout.stripe.com/c/pay/x' },
-    });
-    expect(calls.find((c) => c.path === '/api/orders/checkout')!.body).toEqual(order);
   });
 
   it("reads a throttle's wait from Retry-After when the body does not carry it", async () => {
@@ -195,7 +186,7 @@ describe('checkout and Pay through the relay', () => {
       retryAfterSeconds: 120,
     });
     answerWith(429, { statusCode: 429, code: 'request.throttled' });
-    expect(await startHostedCheckout(order)).toEqual({
+    expect(await payByCard(order, 'ctoken_1', { amount: 1, currency: 'AUD' })).toEqual({
       kind: 'throttled',
       retryAfterSeconds: undefined,
     });

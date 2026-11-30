@@ -61,8 +61,7 @@ export { inServiceArea } from './address-section.tsx';
 // discount code sits under it and Pay ends the form. An account is required (no guest checkout);
 // the guest cart is kept and merged on log-in. Sample data: the log-in, the address book and the
 // courier are not wired yet. Pay checks the order again on the server (Express prices, stock):
-// the Card tile sends Stripe's confirmation token, the Stripe tile goes to Stripe's hosted page
-// (the sample stand-in until ordering takes payments).
+// the Card tile sends Stripe's confirmation token (the only way to pay).
 
 /** The delivery choices as Pay and the summary send them (the price only for the comparison). */
 function payDelivery(choices: Readonly<Record<string, DeliveryChoice>>): PayRequest['delivery'] {

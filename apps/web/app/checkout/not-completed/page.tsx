@@ -15,7 +15,7 @@ export async function generateMetadata() {
   });
 }
 
-/** Where Stripe's cancel URL returns: nothing was charged and the cart is kept. */
+/** "Payment not completed" (the preview's page): nothing was charged and the cart is kept. */
 export default function NotCompletedRoute() {
   return <PaymentNotCompleted />;
 }

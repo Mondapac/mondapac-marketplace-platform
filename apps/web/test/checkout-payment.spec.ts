@@ -66,7 +66,7 @@ describe('Pay (server action, sample ordering)', () => {
     for (const raw of [
       null,
       request({ method: 'paypal' }),
-      // Stripe's hosted page takes no new orders (hold-without-card option 1A).
+      // Stripe's hosted page is gone: the only method is the card on our page.
       request({ method: 'stripe' }),
       request({ method: 'stripe', confirmationToken: 'ctoken_1Abc' }),
       request({ confirmationToken: 'tok_visa' }),
