@@ -143,11 +143,18 @@ expectedVersion}]`, each code once, all or nothing (every version checked before
 - `GET` and `PUT settings/admin/order-acceptance`, the same `changes` list as Offer review. Keys
   `settings.order-acceptance.view` (Viewer role, seed 40) and `.manage` (protected); every change
   spends a fresh two-step code (`settings.order-acceptance.change`).
-- `SettingsFacade.orderAcceptance(context)` hands all nine to `ordering` (rule `system`, use case
-  `settings.read-order-acceptance`). It is strict: an unreadable store or a stored value outside
-  its definition answers null, never the safe value, so the payment confirmation retries and the
-  deadline jobs skip the run. Automatic means one process: the order is accepted at payment and
-  goes on as if the seller had accepted it.
+- `SettingsFacade.orderAcceptance(context)` hands all ten to `ordering` (use case
+  `settings.read-order-acceptance`, rule `system`, for the payment confirmation and the deadline
+  jobs; its twin `settings.read-public-order-acceptance`, rule `anonymous`, for checkout and its
+  delivery options read as the buyer: the Market's acceptance timings are public). It is strict: an unreadable store or a stored value outside its definition answers
+  null, never the safe value, so the payment confirmation retries and the deadline jobs skip the
+  run. Automatic means one process: the order is accepted at payment and goes on as if the seller
+  had accepted it.
+- Checkout under Manual (owner decisions of 30 Nov 2026): Instant and Same day are not offered
+  outside the business hours in the seller's zone, and a Scheduled window may not start before the
+  whole business acceptance time counted from now has passed (`earliestWindowStart` in
+  `POST orders/delivery-quotes`). Placing the order checks both again
+  (`ordering.delivery-method-unavailable`).
 - Admin panel page Settings › Orders › Order acceptance (`apps/admin/src/order-acceptance`): mode, the two times, the two targets, a checkbox per business day, opening and closing time, the ready grace; checked on the page first (bounds, at least one day, opens before closes, targets within their times), then by the API.
 
 ## Offer review emergency stop (R0, risk-based Offer approval slice 2b)
