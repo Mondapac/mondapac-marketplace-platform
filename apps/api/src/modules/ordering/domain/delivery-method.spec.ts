@@ -24,8 +24,8 @@ describe('delivery methods', () => {
     expect(DELIVERY_METHODS).toEqual(['pickup', 'instant', 'same_day', 'scheduled']);
   });
 
-  it('books scheduled at payment, instant and same day when ready, and pickup never', () => {
-    expect(bookingMomentOf('scheduled')).toBe('payment');
+  it('books scheduled once accepted, instant and same day when ready, and pickup never', () => {
+    expect(bookingMomentOf('scheduled')).toBe('acceptance');
     expect(bookingMomentOf('instant')).toBe('ready');
     expect(bookingMomentOf('same_day')).toBe('ready');
     expect(bookingMomentOf('pickup')).toBe('never');

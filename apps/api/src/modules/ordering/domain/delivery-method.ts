@@ -33,17 +33,22 @@ export interface DeliveryChoice {
   readonly quoteId?: string | null;
 }
 
-/** When a carrier is booked for a method: at payment, when the seller marks ready, or never. */
-export type BookingMoment = 'payment' | 'ready' | 'never';
+/**
+ * When a carrier is booked for a method: once the seller accepts the order, when the seller marks
+ * it ready, or never.
+ */
+export type BookingMoment = 'acceptance' | 'ready' | 'never';
 
 /**
- * Scheduled is booked at payment for the chosen window; instant and same day are booked when the
- * seller marks the order ready; a pickup never books a carrier.
+ * Scheduled is booked for the chosen window once its seller accepts the order (seller accept flow,
+ * owner decision of 30 Nov 2026: a rejected or cancelled order never books a courier); where the
+ * Market's acceptance step is off, the order is accepted at payment and so booked then. Instant
+ * and same day are booked when the seller marks the order ready; a pickup never books a carrier.
  */
 export function bookingMomentOf(method: DeliveryMethod): BookingMoment {
   switch (method) {
     case 'scheduled':
-      return 'payment';
+      return 'acceptance';
     case 'instant':
     case 'same_day':
       return 'ready';
