@@ -291,7 +291,9 @@ describe('live checkout', () => {
     await screen.findByText('12 Example Street, Kedron QLD 4031', { exact: false });
     for (const radio of await screen.findAllByRole('radio', { name: /^Instant/ }))
       fireEvent.click(radio);
-    await waitFor(() => expect(screen.queryByText('Loading the secure card fields...')).toBeNull());
+    await waitFor(() =>
+      expect(screen.queryByText('Loading the secure payment fields...')).toBeNull(),
+    );
     fireEvent.change(screen.getByLabelText('Name on card'), { target: { value: 'Jo Rahman' } });
     await waitFor(() =>
       expect(payButtons().every((b) => b.getAttribute('aria-disabled') !== 'true')).toBe(true),

@@ -485,8 +485,10 @@ describe('checkout', () => {
       MET,
       true,
     );
-    expect(screen.getByText('Loading the secure card fields...')).toBeTruthy();
-    await waitFor(() => expect(screen.queryByText('Loading the secure card fields...')).toBeNull());
+    expect(screen.getByText('Loading the secure payment fields...')).toBeTruthy();
+    await waitFor(() =>
+      expect(screen.queryByText('Loading the secure payment fields...')).toBeNull(),
+    );
     expect(mounted).toHaveBeenCalledTimes(1);
     expect(elementsOptions[0]).toMatchObject({
       mode: 'payment',
@@ -537,11 +539,9 @@ describe('checkout', () => {
     const stripe = fakeStripe({ load: 'loaderror' });
     renderWith(<CheckoutPage source={STRIPE_CHECKOUT} />, MET, true);
     await pickInstant();
-    expect(
-      await screen.findByText('The card fields did not load. Try again, or pay with Stripe.'),
-    ).toBeTruthy();
+    expect(await screen.findByText('The payment fields did not load. Try again.')).toBeTruthy();
     expect(payOff()).toBe(true);
-    expect(screen.getByText('Wait for the card fields above, or pay with Stripe.')).toBeTruthy();
+    expect(screen.getByText('Wait for the payment fields above to load.')).toBeTruthy();
     fireEvent.click(payButtons()[0]!);
     expect(payOrder).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
@@ -564,6 +564,57 @@ describe('checkout', () => {
     expect(payOrder).not.toHaveBeenCalled();
   });
 
+  it('offers Apple Pay and Google Pay in the card fields, and asks no name for a wallet', async () => {
+    const created: Record<string, unknown>[] = [];
+    const tokenParams: Record<string, unknown>[] = [];
+    let change: (event: { value?: { type?: unknown } }) => void = () => {};
+    vi.stubGlobal('Stripe', () => ({
+      elements: () => ({
+        create: (_type: string, options: Record<string, unknown>) => {
+          created.push(options);
+          return {
+            mount: vi.fn(),
+            destroy: vi.fn(),
+            focus: vi.fn(),
+            on: (event: string, handler: (event: { value?: { type?: unknown } }) => void) => {
+              if (event === 'ready') setTimeout(handler, 0);
+              if (event === 'change') change = handler;
+            },
+          };
+        },
+        update: vi.fn(),
+        submit: () => Promise.resolve({}),
+      }),
+      createConfirmationToken: (options: { params: Record<string, unknown> }) => {
+        tokenParams.push(options.params);
+        return Promise.resolve({ confirmationToken: { id: 'ctoken_wallet1' } });
+      },
+    }));
+    renderWith(<CheckoutPage source={STRIPE_CHECKOUT} />, MET, true);
+    await waitFor(() => expect(created).toHaveLength(1));
+    expect(created[0]).toMatchObject({ wallets: { applePay: 'auto', googlePay: 'auto' } });
+    await pickInstant();
+    await waitFor(() => expect(payOff()).toBe(false));
+    expect(screen.getByLabelText('Name on card')).toBeTruthy();
+    act(() => change({ value: { type: 'apple_pay' } }));
+    expect(screen.queryByLabelText('Name on card')).toBeNull();
+    // Back on the card tab, the name on the card is asked again.
+    act(() => change({ value: { type: 'card' } }));
+    expect(screen.getByLabelText('Name on card')).toBeTruthy();
+    // Another method (Link) is not a wallet here: the name stays.
+    act(() => change({ value: { type: 'link' } }));
+    expect(screen.getByLabelText('Name on card')).toBeTruthy();
+    act(() => change({ value: { type: 'google_pay' } }));
+    expect(screen.queryByLabelText('Name on card')).toBeNull();
+    fireEvent.click(payButtons()[0]!);
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/checkout/confirmation'));
+    // The wallet gives the billing details: the page sends no name of its own.
+    expect(tokenParams).toEqual([{}]);
+    expect(payOrder).toHaveBeenCalledWith(
+      expect.objectContaining({ method: 'card', confirmationToken: 'ctoken_wallet1' }),
+    );
+  });
+
   it('sends one Pay however often it is pressed, and locks the order while it waits', async () => {
     let answer: (value: Record<string, unknown>) => void = () => {};
     payOrder.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
@@ -583,7 +634,7 @@ describe('checkout', () => {
     );
     act(() => answer({ kind: 'failed' }));
     expect((await screen.findByRole('alert')).textContent).toBe(
-      'We could not take the payment. Nothing was charged. Try again, or pay with Stripe.',
+      'We could not take the payment. Nothing was charged. Try again in a moment.',
     );
     expect(document.getElementById('checkout-address')!.closest('[inert]')).toBeNull();
   });
@@ -743,7 +794,7 @@ describe('checkout', () => {
     payOrder.mockResolvedValueOnce({ kind: 'declined' });
     fireEvent.click(payButtons()[0]!);
     expect((await screen.findByRole('alert')).textContent).toBe(
-      'Your card was declined. Nothing was charged. Check the details, use another card or pay with Stripe.',
+      'Your card was declined. Nothing was charged. Check the details, or use another card.',
     );
     expect(payOff()).toBe(false);
     // Choosing Stripe instead clears the card's notice.

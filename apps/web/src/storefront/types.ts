@@ -428,7 +428,7 @@ export type DeliveryOptionsAnswer =
   | { readonly kind: 'signed-out' }
   | { readonly kind: 'failed' };
 
-/** How the buyer pays: card fields on the page (Visa, Mastercard) or Stripe's hosted page. */
+/** How the buyer pays: Stripe's fields on the page (Visa, Mastercard, Apple Pay, Google Pay) or Stripe's hosted page. */
 export type PaymentMethod = 'card' | 'stripe';
 
 /**
