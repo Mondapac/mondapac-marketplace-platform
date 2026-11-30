@@ -62,6 +62,6 @@ test('a buyer pays by card (4242) with pickup and the order is paid', async ({ p
     has: page.locator(`a[href="/account/orders/${placed.orderId}"]`),
   });
   await expect(row).toContainText('Paddington Bakehouse');
-  await expect(row).toContainText('Paid, waiting for the seller');
+  await expect(row).toContainText('The seller is preparing it');
   await expect(row).toContainText(aud(shown));
 });
