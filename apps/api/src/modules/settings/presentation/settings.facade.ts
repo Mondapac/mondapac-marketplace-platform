@@ -7,10 +7,8 @@ import {
   SAFE_OFFER_REVIEW_POLICY,
   type ReadOfferReviewPolicy,
 } from '../application/use-cases/read-offer-review-policy.use-case';
-import type {
-  ReadOrderAcceptance,
-  ReadPublicOrderAcceptance,
-} from '../application/use-cases/read-order-acceptance.use-case';
+import type { ReadOrderAcceptance } from '../application/use-cases/read-order-acceptance.use-case';
+import type { ReadPublicOrderAcceptance } from '../application/use-cases/read-public-order-acceptance.use-case';
 import type { SettingsFacade } from '../contracts/settings.facade';
 
 /** {@link SettingsFacade} on the settings use cases; a refusal or a throw is off (or

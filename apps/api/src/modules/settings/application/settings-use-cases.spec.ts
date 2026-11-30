@@ -62,10 +62,8 @@ import { ViewAiGatewayHistory } from './use-cases/view-ai-gateway-history.use-ca
 import { ViewAiModelsHistory } from './use-cases/view-ai-models-history.use-case';
 import { ViewAiModels } from './use-cases/view-ai-models.use-case';
 import { ChangeOrderAcceptanceSettings } from './use-cases/change-order-acceptance-settings.use-case';
-import {
-  ReadOrderAcceptance,
-  ReadPublicOrderAcceptance,
-} from './use-cases/read-order-acceptance.use-case';
+import { ReadOrderAcceptance } from './use-cases/read-order-acceptance.use-case';
+import { ReadPublicOrderAcceptance } from './use-cases/read-public-order-acceptance.use-case';
 import { ViewOrderAcceptanceSettings } from './use-cases/view-order-acceptance-settings.use-case';
 
 // The settings store in memory on both Market fixtures: the default in force before any change,

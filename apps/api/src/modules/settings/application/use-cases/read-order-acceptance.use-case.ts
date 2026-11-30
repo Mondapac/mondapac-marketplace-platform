@@ -42,7 +42,7 @@ export interface OrderAcceptanceSettings {
 /**
  * `settings.read-order-acceptance`: the nine Order acceptance settings of the Market, for
  * `ordering` through the settings facade. Rule `system`: the payment confirmation and the two
- * deadline jobs run as the Market's system actor ({@link ReadPublicOrderAcceptance} is the twin for
+ * deadline jobs run as the Market's system actor (`ReadPublicOrderAcceptance` is the twin for
  * checkout). A missing row is the default; an unreadable store,
  * an invalid stored value or hours that do not open before they close is `settings.unavailable`,
  * never a guess: ordering then retries the confirmation or leaves the deadlines for the next run.
@@ -71,37 +71,8 @@ export class ReadOrderAcceptance extends UseCase<
   }
 }
 
-/**
- * `settings.read-public-order-acceptance`: the same answer for checkout and its delivery options,
- * read as the buyer (owner decisions of 30 Nov 2026: offer only the choices the seller can accept
- * in time). Rule `anonymous`: the Market's acceptance timings are public, nothing private, like the
- * cart mode; the system actor keeps {@link ReadOrderAcceptance}.
- */
-export class ReadPublicOrderAcceptance extends UseCase<
-  Record<string, never>,
-  OrderAcceptanceSettings,
-  { readonly code: 'settings.unavailable' }
-> {
-  static override readonly access: AccessDeclaration = {
-    name: 'settings.read-public-order-acceptance',
-    rule: { kind: 'anonymous' },
-  };
-
-  constructor(
-    gate: UseCaseGate,
-    private readonly deps: SettingsDependencies,
-  ) {
-    super(gate);
-  }
-
-  protected handle(
-    context: CallContext,
-  ): Promise<Result<OrderAcceptanceSettings, { readonly code: 'settings.unavailable' }>> {
-    return readOrderAcceptance(this.deps, context);
-  }
-}
-
-async function readOrderAcceptance(
+/** The nine settings read in one go, for both twins. */
+export async function readOrderAcceptance(
   deps: SettingsDependencies,
   context: CallContext,
 ): Promise<Result<OrderAcceptanceSettings, { readonly code: 'settings.unavailable' }>> {
