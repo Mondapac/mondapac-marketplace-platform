@@ -223,7 +223,10 @@ export interface PriceBand {
 
 /** What a buyer sees of a seller before ordering: the seller card on the product page. */
 export interface SellerProfile {
+  /** The seller's id (a UUID with the API on): the cart and `?s=` key, never part of a page URL. */
   readonly id: string;
+  /** The URL slug of the seller page (`/s/<slug>`); absent when the store has no public page. */
+  readonly slug?: string;
   readonly name: string;
   /** Key of a sample logo; absent for a seller without a profile logo (the default tile shows). */
   readonly logo?: string;

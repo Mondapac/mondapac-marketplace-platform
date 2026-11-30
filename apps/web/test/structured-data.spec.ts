@@ -86,7 +86,7 @@ const HALAL: CertificationBadge = {
 function offer(over: Partial<ProductOffer> = {}): ProductOffer {
   return {
     id: 'o1',
-    seller: { id: 'kedron', name: 'Kedron Halal Butcher', certificates: [] },
+    seller: { id: 'kedron', slug: 'kedron', name: 'Kedron Halal Butcher', certificates: [] },
     price: { amount: 2450, currency: 'AUD' },
     certifications: [],
     ...over,

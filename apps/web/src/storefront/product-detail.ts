@@ -44,6 +44,8 @@ export interface ProductDetailBody {
     readonly sellerId: string;
     readonly seller: {
       readonly storeName: string | null;
+      /** The URL slug of the seller's public page; absent when the store has none. */
+      readonly storeSlug?: string;
       readonly minimumOrder?: MoneyBody | null;
     };
     /** Certification badges (live from certification); untrusted, read through {@link badgesOf}. */
@@ -257,6 +259,15 @@ function moneyOf(body: MoneyBody): Money | null {
 type BodyOffer = ProductDetailBody['offers'][number];
 type BodyUnit = BodyOffer['units'][number];
 
+const STORE_SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u;
+
+/** The slug of a seller page as the API gave it, or undefined when it is not a usable one. */
+function storeSlugOf(value: unknown): string | undefined {
+  return typeof value === 'string' && value.length <= 50 && STORE_SLUG.test(value)
+    ? value
+    : undefined;
+}
+
 /** One offer shown with one of its units (its priced Variant); null when it cannot be shown. */
 function offerOf(
   offer: BodyOffer,
@@ -265,6 +276,7 @@ function offerOf(
   labels: ProductDetailLabels,
 ): ProductOffer | null {
   const name = offer.seller.storeName;
+  const slug = storeSlugOf(offer.seller.storeSlug);
   const price = moneyOf(unit.price);
   if (price === null || name === null) return null;
   const minimum = offer.seller.minimumOrder;
@@ -277,6 +289,7 @@ function offerOf(
     // seller's own declaration, and not a manufacturer's.
     seller: {
       id: offer.sellerId,
+      ...(slug === undefined ? {} : { slug }),
       name,
       certificates: badges
         .filter((badge) => badge.basis === 'SELLER' && badge.sellerClaim !== true)

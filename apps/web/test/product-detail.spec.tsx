@@ -54,7 +54,11 @@ const TWO_SELLERS = body([
   {
     offerId: '01990000-0000-7000-8000-000000001001',
     sellerId: '01990000-0000-7000-8000-000000005001',
-    seller: { storeName: 'Kedron Butchers', minimumOrder: { amount: '3000', currency: 'AUD' } },
+    seller: {
+      storeName: 'Kedron Butchers',
+      storeSlug: 'kedron-butchers',
+      minimumOrder: { amount: '3000', currency: 'AUD' },
+    },
     units: [unit('1890', { status: 'low', onlyLeft: 2 })],
   },
   {
@@ -309,7 +313,9 @@ describe('the brand on the product page', () => {
     const link = screen.getByRole('link', { name: 'Kedron Farms' });
     expect(link.getAttribute('href')).toBe('/brands/kedron-farms');
     expect(link.closest('p')?.textContent).toBe('Brand: Kedron Farms');
-    expect(screen.getByRole('link', { name: 'Kedron Butchers' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Kedron Butchers' }).getAttribute('href')).toBe(
+      '/s/kedron-butchers',
+    );
   });
 
   it('shows no brand line for a product without a brand or with a malformed one', () => {

@@ -41,6 +41,14 @@ export function productHref(id: string, name?: string): string {
 }
 
 /**
+ * The seller page of a store: `/s/<slug>`. Only the store's slug names a page, never the seller's
+ * id (a UUID), so a seller without a slug has no link and the caller shows plain text.
+ */
+export function sellerHref(slug: string | undefined): string | undefined {
+  return slug === undefined || slug === '' ? undefined : `/s/${encodeURIComponent(slug)}`;
+}
+
+/**
  * The query a product link carries: `?v=` names the Variant to open on and `?s=` the seller the
  * buyer came from (a store page), whose offer the buy box then shows. Empty when neither is given.
  */
