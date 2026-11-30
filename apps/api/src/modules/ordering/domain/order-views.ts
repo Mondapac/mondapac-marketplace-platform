@@ -265,6 +265,8 @@ export interface LabelledSellerOrderShipView extends LabelledSellerOrderDetailVi
 export interface SellerOrderCounts {
   /** To ship excludes cancelled orders: those wait for no packing. */
   readonly toShip: number;
+  /** The part of To ship that waits for the seller's answer (not accepted, not cancelled). */
+  readonly awaitingAcceptance: number;
   /** Orders the admin cancelled (stored fulfilment stays to-ship; `cancelledAt` marks them). */
   readonly cancelled: number;
   readonly shipped: number;

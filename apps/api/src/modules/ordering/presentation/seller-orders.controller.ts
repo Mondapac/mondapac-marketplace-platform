@@ -124,7 +124,13 @@ export class SellerOrdersController {
     summary: "The shop's paid orders, newest payment first",
     description: 'Needs ordering.seller-order.view. Only orders the customer has paid appear.',
   })
-  @ApiQuery({ name: 'status', required: false, enum: ['to-ship', 'shipped', 'delivered'] })
+  @ApiQuery({
+    name: 'status',
+    required: false,
+    enum: ['awaiting-acceptance', 'to-ship', 'shipped', 'delivered'],
+    description:
+      'A fulfilment step; awaiting-acceptance is the part of to-ship that waits for the seller to accept or reject.',
+  })
   @ApiQuery({ name: 'cursor', required: false, description: 'The `nextCursor` of the last page.' })
   @ApiQuery({ name: 'limit', required: false, description: '1 to 100; default 25.' })
   @ApiQuery({
@@ -209,7 +215,13 @@ export class SellerOrdersController {
     description:
       'Comma-separated ids of the selected rows (at most 100). With it exactly those orders leave, in the order given; the filter keys are then ignored. An id the list does not show refuses the whole request (404).',
   })
-  @ApiQuery({ name: 'status', required: false, enum: ['to-ship', 'shipped', 'delivered'] })
+  @ApiQuery({
+    name: 'status',
+    required: false,
+    enum: ['awaiting-acceptance', 'to-ship', 'shipped', 'delivered'],
+    description:
+      'A fulfilment step; awaiting-acceptance is the part of to-ship that waits for the seller to accept or reject.',
+  })
   @ApiQuery({ name: 'from', required: false, description: 'ISO instant: paid at or after it.' })
   @ApiQuery({ name: 'to', required: false, description: 'ISO instant: paid before it.' })
   @ApiOkResponse({

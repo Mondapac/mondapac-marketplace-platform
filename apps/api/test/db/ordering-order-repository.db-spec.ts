@@ -1181,13 +1181,14 @@ describe.each(TEST_MARKETS)('order repository in market %s (database)', (code) =
     expect(shipped).toEqual([]);
     expect(await value(market, () => repository.countForSeller(market, seller.sellerId))).toEqual({
       toShip: 1,
+      awaitingAcceptance: 0,
       cancelled: 0,
       shipped: 0,
       delivered: 0,
     });
     expect(
       await value(market, () => repository.countForSeller(market, unpaidSeller.sellerId)),
-    ).toEqual({ toShip: 0, cancelled: 0, shipped: 0, delivered: 0 });
+    ).toEqual({ toShip: 0, awaitingAcceptance: 0, cancelled: 0, shipped: 0, delivered: 0 });
     expect(foreign).toBeNull();
     expect(notPaid).toBeNull();
     expect(elsewhere).toBeNull();
@@ -1211,6 +1212,7 @@ describe.each(TEST_MARKETS)('order repository in market %s (database)', (code) =
     expect((await list(null)).map((r) => r.sellerOrder.id)).toEqual([seller.id]);
     expect(await value(market, () => repository.countForSeller(market, seller.sellerId))).toEqual({
       toShip: 0,
+      awaitingAcceptance: 0,
       cancelled: 1,
       shipped: 0,
       delivered: 0,

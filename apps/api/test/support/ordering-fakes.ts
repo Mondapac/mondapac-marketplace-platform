@@ -707,6 +707,7 @@ export class MemoryOrders implements OrderRepository {
     return (
       (filter.fulfilment === null || r.sellerOrder.fulfilment === filter.fulfilment) &&
       (filter.fulfilment !== 'to-ship' || r.sellerOrder.cancelledAt === null) &&
+      (filter.awaitingAcceptance !== true || r.sellerOrder.acceptedAt === null) &&
       (filter.reference === undefined ||
         filter.reference === null ||
         sellerOrderMatches(r, filter.reference)) &&
@@ -773,6 +774,12 @@ export class MemoryOrders implements OrderRepository {
       ).length;
     return Promise.resolve({
       toShip: count('to-ship'),
+      awaitingAcceptance: paid.filter(
+        (r) =>
+          r.sellerOrder.fulfilment === 'to-ship' &&
+          r.sellerOrder.cancelledAt === null &&
+          r.sellerOrder.acceptedAt === null,
+      ).length,
       cancelled: count('to-ship', true),
       shipped: count('shipped'),
       delivered: count('delivered'),
