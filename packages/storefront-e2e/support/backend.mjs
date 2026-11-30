@@ -301,12 +301,17 @@ export async function paidOrderByApi(buyer, lines, paymentMethod = 'pm_card_visa
   return replayPayment(buyer.session, paid.body.orderId);
 }
 
-/** A store's part of an order, marked ready by the seller as in the panel; answers its id. */
+/**
+ * A store's part of an order, accepted and marked ready by the seller as in the panel; answers
+ * its id. Accept is idempotent and answers the current state, so it also holds where the
+ * Market's acceptance step is off (every paid order is accepted at payment).
+ */
 export async function markReady(sellerKey, orderId) {
   const seller = await sellerSession(sellerKey);
   const page = await seller.ok('GET', `/ordering/seller/orders?q=${orderId}`);
   const part = (page.sellerOrders ?? []).find((entry) => entry.orderId === orderId);
   if (!part) throw new Error(`${sellerKey} does not see order ${orderId}`);
+  await seller.ok('POST', `/ordering/seller/orders/${part.sellerOrderId}/accept`, {});
   await seller.ok('POST', `/ordering/seller/orders/${part.sellerOrderId}/ready`, {});
   return part.sellerOrderId;
 }
