@@ -1,0 +1,44 @@
+# Storefront end-to-end tests
+
+The buyer's purchase path in a real browser (Playwright, Chromium): the buyer site, the API, the
+worker and PostgreSQL as they run together, with Stripe in **test mode**. They replace the manual
+browser retests of the ops test plan that kept coming back (cart, checkout, card payment), owner
+decision of 30 Nov 2026. CI runs them in `.github/workflows/storefront-e2e.yml`.
+
+| File | What it checks | Ops test plan |
+|---|---|---|
+| `cart.e2e.ts` | Add from search, change the quantity, remove; the page's totals and the API's cart agree | G-34, W-10 |
+| `checkout-card.e2e.ts` | Checkout with Pickup, test card 4242 in the Payment Element, the confirmation page, Stripe's events delivered, the order paid in the account; Stripe holds exactly the total shown on Pay | G-35, BUG-040, 041, 044 |
+
+## How it works
+
+- **Data**: `scripts/e2e/start-stack.sh` runs the operational test data loader with its `ci`
+  profile (admin, catalogue, Kedron Family Butchers and Paddington Bakehouse with three offers
+  each). Every test makes its own buyer through the API (`support/backend.mjs`), so no test sees
+  another's cart or orders.
+- **Stripe**: the browser loads the real Payment Element from js.stripe.com with the test-mode
+  publishable key and pays with Stripe's test cards (never a real card). Stripe cannot reach the
+  test machine, so a test reads the PaymentIntent's real test-mode events back from Stripe and
+  posts them, unchanged, to `POST /payments/stripe/webhook/AU`, signed with a secret made for the
+  run (the loader's `scripts/ops-data/stripe.mjs`). The API reads the payment again from Stripe
+  before it confirms anything.
+- **Guards**: test-mode keys only (`sk_test_`/`rk_test_`, `pk_test_`), checked by the script, the
+  loader and the API; every URL is local; keys and the signing secret are never printed.
+- **No retries, one worker**: a test that fails now and then is fixed at its cause.
+
+## Run it on Linux or WSL
+
+PostgreSQL (roles from `scripts/db/bootstrap-dev.sql`), Redis and Mailpit running, then:
+
+```
+pnpm install && pnpm build && pnpm db:migrate
+pnpm --filter @mondapac/storefront-e2e exec playwright install chromium
+STRIPE_SECRET_KEY=sk_test_... STRIPE_TEST_PUBLISHABLE_KEY=pk_test_... \
+  MIGRATION_DATABASE_URL=postgresql://mondapac_migrator:mondapac_migrator@localhost:5432/mondapac \
+  OPS_SUPERUSER_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/mondapac \
+  scripts/e2e/start-stack.sh
+STRIPE_SECRET_KEY=sk_test_... pnpm --filter @mondapac/storefront-e2e e2e
+```
+
+The database must be a fresh one (the loader's marker and state); logs and failure screenshots are
+in `.local/e2e/`. Behind an HTTPS proxy, add `NODE_USE_ENV_PROXY=1`.
