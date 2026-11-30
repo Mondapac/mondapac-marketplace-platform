@@ -11,7 +11,6 @@ import { SellerMarkOrderReady } from '../../src/modules/ordering/application/use
 import { ConfirmPayment } from '../../src/modules/ordering/application/use-cases/confirm-payment.use-case';
 import {
   bookAcceptedCarrierDelivery,
-  bookCarrierDeliveries,
   recordCarrierProgress,
 } from '../../src/modules/ordering/application/carrier-flow';
 import { issueDelivery } from '../../src/platform/persistence/outbox/delivery-ledger';
@@ -410,6 +409,8 @@ describe.each(TEST_MARKETS)(
             .map((event) => [event.type, event.aggregate_version])
             .sort((a, b) => Number(a[1]) - Number(b[1])),
         ).toEqual([
+          // Accepted at payment (the step off): the same event a seller's Accept writes.
+          ['ordering.seller-order-accepted.v1', 1],
           ['ordering.seller-order-ready.v1', 2],
           ['ordering.order-shipped.v1', 3],
           ['ordering.seller-order-delivered.v1', 4],
@@ -507,12 +508,34 @@ describe.each(TEST_MARKETS)(
           e.aggregate_version,
         ]);
 
-      it('is accepted at payment while the step is off', async () => {
+      it('is accepted at payment while the step is off, through the same accepted event (one process)', async () => {
         const order = await placeOrder();
         expect(await confirm(deps, order)).toEqual(ok('confirmed'));
-        const row = await rowOf(order.sellerOrders[0]!.id);
-        expect(row.accepted_at).toEqual(row.paid_at);
-        expect(row.accept_by).toBeNull();
+        expect(await confirm(deps, order)).toEqual(ok('already-confirmed'));
+        for (const sellerOrder of order.sellerOrders) {
+          const row = await rowOf(sellerOrder.id);
+          expect(row.accepted_at).toEqual(row.paid_at);
+          expect(row.accept_by).toBeNull();
+          // Written once, in the confirming unit, like a seller's Accept: the scheduled courier
+          // and the rest of the flow follow from it.
+          expect(await versionsOf(sellerOrder.id)).toEqual([
+            ['ordering.seller-order-accepted.v1', 1],
+          ]);
+          const [event] = await eventsOf(sellerOrder.id as unknown as Id<'Order'>);
+          expect(event!.payload).toEqual({
+            orderId: order.id,
+            sellerOrderId: sellerOrder.id,
+            sellerId: sellerOrder.sellerId,
+          });
+        }
+      });
+
+      it('writes no accepted event at payment while the order waits for its seller', async () => {
+        const order = await placeOrder();
+        expect(await confirm(on, order)).toEqual(ok('confirmed'));
+        for (const sellerOrder of order.sellerOrders) {
+          expect(await versionsOf(sellerOrder.id)).toEqual([]);
+        }
       });
 
       it('stores the deadline at payment, refuses ready, then accepts once and lets ready follow', async () => {
@@ -561,13 +584,7 @@ describe.each(TEST_MARKETS)(
             clock.now(),
           );
 
-        // Paid, waiting for both sellers: the payment's booking hands nothing over.
-        expect(
-          await bookCarrierDeliveries(carried, system, {
-            delivery: deliveryOf('ordering.book-carrier-deliveries'),
-            orderId: order.id,
-          }),
-        ).toEqual(ok({ code: 'ordering.carrier.not-applicable' }));
+        // Paid, waiting for both sellers: no acceptance, so nothing is handed over.
         expect(shipping.carrierRequests).toEqual([]);
 
         expect((await acceptAs(carried, first!)).ok).toBe(true);
