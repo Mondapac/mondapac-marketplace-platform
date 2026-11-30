@@ -815,10 +815,14 @@ export class MemoryOrders implements OrderRepository {
       for (const sellerOrder of order.sellerOrders) {
         if (sellerOrder.sellerId !== sellerId) continue;
         if (inSpan(order.confirmedAt)) paidAt.push(order.confirmedAt);
-        if (sellerOrder.readyAt !== null && inSpan(sellerOrder.readyAt)) {
+        if (
+          sellerOrder.readyAt !== null &&
+          sellerOrder.acceptedAt !== null &&
+          inSpan(sellerOrder.readyAt)
+        ) {
           ready.push({
             readyAt: sellerOrder.readyAt,
-            confirmedAt: order.confirmedAt,
+            acceptedAt: sellerOrder.acceptedAt,
             deliveryMethod: sellerOrder.deliveryMethod,
             deliveryWindow: sellerOrder.deliveryWindow,
             readyPrepMinutes: sellerOrder.readyPrepMinutes,

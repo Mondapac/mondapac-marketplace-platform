@@ -1569,12 +1569,16 @@ describe.each(TEST_MARKETS)('order repository in market %s (database)', (code) =
 
   describe('seller health feed', () => {
     const sellerId = ids.next<'Seller'>();
-    /** An order of `sellerId`, paid at `paidAt` and (when given) marked ready at `readyAt`. */
+    /**
+     * An order of `sellerId`, paid at `paidAt`, accepted at `acceptedAt` (the payment time unless
+     * given) and (when given) marked ready at `readyAt`.
+     */
     const paidOrder = async (
       owner: MarketContext,
       seller: Id<'Seller'>,
       paidAt: Temporal.Instant | null,
       readyAt: Temporal.Instant | null,
+      acceptedAt: Temporal.Instant | null = paidAt,
     ) => {
       const base = newOrder(ids.next<'Account'>(), T0.add({ hours: -30 }));
       const order: OrderState = {
@@ -1584,7 +1588,7 @@ describe.each(TEST_MARKETS)('order repository in market %s (database)', (code) =
       };
       await value(owner, () => repository.insert(owner, order));
       if (paidAt === null) return order;
-      const accepted = { ...order.sellerOrders[0]!, acceptedAt: paidAt };
+      const accepted = { ...order.sellerOrders[0]!, acceptedAt };
       await value(owner, () =>
         repository.save(owner, {
           ...order,
@@ -1606,6 +1610,14 @@ describe.each(TEST_MARKETS)('order repository in market %s (database)', (code) =
       const to = T0;
       await paidOrder(market, sellerId, T0.add({ hours: -20 }), T0.add({ hours: -19 }));
       await paidOrder(market, sellerId, T0.add({ hours: -10 }), null);
+      // Accepted an hour after its payment (seller accept flow): its promise starts then.
+      await paidOrder(
+        market,
+        sellerId,
+        T0.add({ hours: -12 }),
+        T0.add({ hours: -10, minutes: -30 }),
+        T0.add({ hours: -11 }),
+      );
       // Outside the span, unpaid, another seller, another Market: none of these count.
       await paidOrder(market, sellerId, T0.add({ hours: -40 }), T0.add({ hours: -39 }));
       await paidOrder(market, sellerId, null, null);
@@ -1617,12 +1629,21 @@ describe.each(TEST_MARKETS)('order repository in market %s (database)', (code) =
       );
 
       expect(rows.paidAt.map(String).sort()).toEqual(
-        [T0.add({ hours: -20 }), T0.add({ hours: -10 })].map(String).sort(),
+        [T0.add({ hours: -20 }), T0.add({ hours: -12 }), T0.add({ hours: -10 })].map(String).sort(),
       );
-      expect(rows.ready).toEqual([
+      const byReady = (a: { readyAt: Temporal.Instant }, b: { readyAt: Temporal.Instant }) =>
+        Temporal.Instant.compare(a.readyAt, b.readyAt);
+      expect([...rows.ready].sort(byReady)).toEqual([
         {
           readyAt: T0.add({ hours: -19 }),
-          confirmedAt: T0.add({ hours: -20 }),
+          acceptedAt: T0.add({ hours: -20 }),
+          deliveryMethod: 'instant',
+          deliveryWindow: null,
+          readyPrepMinutes: 45,
+        },
+        {
+          readyAt: T0.add({ hours: -10, minutes: -30 }),
+          acceptedAt: T0.add({ hours: -11 }),
           deliveryMethod: 'instant',
           deliveryWindow: null,
           readyPrepMinutes: 45,

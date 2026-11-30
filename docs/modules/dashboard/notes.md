@@ -50,6 +50,10 @@ promise for instant and same-day orders once shipped (today only their ready-by 
 - Late rule per delivery method, from the promises an order records (port doc of
   `WorkQueueCountReader.lateDeliveries`): scheduled on the window end, the others on the ready-by
   time; a shipped instant or same-day order is not late (FE-095) (Sajad, QA).
+- Seller accept flow (30 Nov 2026): the ready-by time counts from the seller's acceptance
+  (`accepted_at` plus the frozen minutes; equal to `paid_at` while the Market's acceptance step is
+  off). An order still waiting for its seller is neither late nor due today: its acceptance deadline
+  is the phase 2 timeout queue. Scheduled orders keep their window rules.
 - The open scheduled orders have a partial index on (market_id, delivery_window_end); the per-minutes
   counts stay in Prisma, not one raw statement (Mojtaba, database).
 - The database spec counts under a tenant of its own, so its counts are exact (Sajad, QA).
@@ -143,7 +147,7 @@ Counts are cached per seller and access state, except the live queues.
 | `ordering.late-orders`                    | critical, live | `ordering.seller-order.view`       | The admin late-delivery rule for this seller only. Overdue: past the promise by more than 1 hour.                                                                                                                                                     |
 | `commission-payouts.dispute-reply-needed` | critical, live | `commission-payouts.earnings.view` | Cases in `needs-response` whose dispute holds one of the seller's orders (active dispute holds). Overdue: deadline passed; `oldestAt`: nearest deadline.                                                                                              |
 | `payments.payouts-blocked`                | critical       | `payments.payout-account.view`     | 0 or 1: the seller's account is `restricted` or `payouts_enabled` is false (onboarding not finished counts too). No account: 0. Overdue 0; `oldestAt`: the account's last update.                                                                     |
-| `ordering.to-ship-today`                  | today          | `ordering.seller-order.view`       | Paid, `to-ship`, not marked ready, not refunded in full; ready-by from now to the end of the seller's local day, or a scheduled window that starts that day and has not ended. Never late (no double count). Overdue 0; `oldestAt`: earliest payment. |
+| `ordering.to-ship-today`                  | today          | `ordering.seller-order.view`       | Paid, `to-ship`, not marked ready, not refunded in full; accepted with a ready-by (acceptance plus the minutes) from now to the end of the seller's local day, or a scheduled window that starts that day and has not ended. Never late (no double count). Overdue 0; `oldestAt`: earliest payment. |
 | `ordering.pickups-uncollected`            | today          | `ordering.seller-order.view`       | Pickup orders marked ready, not collected. Overdue: ready since before 48 hours; `oldestAt`: earliest ready time.                                                                                                                                     |
 | `commission-payouts.payout-holds`         | today          | `commission-payouts.earnings.view` | The seller's active payout holds (dispute holds included). Overdue: placed before 48 hours.                                                                                                                                                           |
 | `reviews.unanswered`                      | review         | `reviews.seller.view`              | The Reviews list's `unanswered` view: published reviews without a published reply of the shop. Overdue: published before 7 days.                                                                                                                      |

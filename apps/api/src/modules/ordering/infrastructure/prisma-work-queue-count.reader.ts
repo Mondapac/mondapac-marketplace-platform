@@ -22,8 +22,9 @@ const earliest = (instants: readonly (Temporal.Instant | null)[]): Temporal.Inst
 /**
  * {@link WorkQueueCountReader} over Prisma (the late rule is documented on the port). The
  * not-ready orders read the to-ship partial index (`fulfilment = 'to-ship'`, small by nature);
- * their ready-by time is `paid_at` plus the frozen minutes, so they are counted once per distinct
- * number of minutes. Kept in Prisma rather than one raw statement (ADR-0030's reviewed list): the
+ * their ready-by time is `accepted_at` plus the frozen minutes (seller accept flow: `paid_at` while
+ * the Market's acceptance step is off), so they are counted once per distinct number of minutes;
+ * an order still waiting for its seller has no ready-by time yet and is not counted. Kept in Prisma rather than one raw statement (ADR-0030's reviewed list): the
  * distinct values among open orders are a handful per Market (one per delivery method's setting,
  * plus the values a setting held before it changed), and a read-only unit opens no transaction
  * (ADR-0025), so those counts run side by side. The scheduled orders not delivered read the
@@ -74,8 +75,11 @@ export class PrismaWorkQueueCountReader implements WorkQueueCountReader {
       readyAt: null,
       refundedInFull: false,
     } as const;
+    // The ready-by time counts from the acceptance: an order still waiting for its seller has none
+    // yet (the acceptance deadline is its task, seller accept flow phase 2).
     const notScheduled = {
       ...open,
+      acceptedAt: { not: null },
       deliveryMethod: { not: 'scheduled' },
       readyPrepMinutes: { not: null },
     } as const;
@@ -96,12 +100,12 @@ export class PrismaWorkQueueCountReader implements WorkQueueCountReader {
     const perMinutes = await Promise.all(
       minutes.map(async ({ readyPrepMinutes }) => {
         const prep = readyPrepMinutes ?? 0;
-        // The ready-by time (paid at plus the minutes) is from now to the end of the local day.
+        // The ready-by time (accepted at plus the minutes) is from now to the end of the local day.
         const due = await orders.aggregate({
           where: {
             ...notScheduled,
             readyPrepMinutes: prep,
-            paidAt: {
+            acceptedAt: {
               gte: toDate(now.subtract({ minutes: prep })),
               lt: toDate(dayEnd.subtract({ minutes: prep })),
             },
@@ -167,6 +171,7 @@ export class PrismaWorkQueueCountReader implements WorkQueueCountReader {
       tenantId: market.tenantId,
       ...scope,
       paidAt: { not: null },
+      acceptedAt: { not: null },
       fulfilment: 'to-ship',
       readyAt: null,
       refundedInFull: false,
@@ -199,17 +204,21 @@ export class PrismaWorkQueueCountReader implements WorkQueueCountReader {
         const where = (before: Temporal.Instant) => ({
           ...notReady,
           readyPrepMinutes: prep,
-          paidAt: { lt: toDate(before.subtract({ minutes: prep })) },
+          acceptedAt: { lt: toDate(before.subtract({ minutes: prep })) },
         });
         const [late, overdue] = await Promise.all([
-          orders.aggregate({ where: where(now), _count: { _all: true }, _min: { paidAt: true } }),
+          orders.aggregate({
+            where: where(now),
+            _count: { _all: true },
+            _min: { acceptedAt: true },
+          }),
           orders.count({ where: where(overdueBefore) }),
         ]);
-        const paid = late._min.paidAt;
+        const accepted = late._min.acceptedAt;
         return {
           count: late._count._all,
           overdue,
-          oldestAt: paid === null ? null : toInstant(paid).add({ minutes: prep }),
+          oldestAt: accepted === null ? null : toInstant(accepted).add({ minutes: prep }),
         };
       }),
     );

@@ -1922,6 +1922,56 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       );
     });
 
+    it('judges late-ready from the acceptance, not the payment (seller accept flow)', async () => {
+      class AcceptanceOn extends ConfigOrderingPolicy {
+        override acceptanceRules(m: MarketContext): AcceptanceRules | null {
+          const rules = super.acceptanceRules(m);
+          return rules === null ? null : { ...rules, enabled: true };
+        }
+      }
+      deps = { ...deps, policy: new AcceptanceOn(markets, testAreas) };
+      const order = await placed();
+      expect(await confirm(order.id)).toEqual(ok('confirmed'));
+      const idOf = (sellerId: Id<'Seller'>) =>
+        orders.rows.get(order.id)!.sellerOrders.find((s) => s.sellerId === sellerId)!.id;
+      const sellerA = sellerCtx(SELLER_A, 0x71);
+      const sellerB = sellerCtx(SELLER_B, 0x72);
+      try {
+        // Both accept 50 minutes after payment (60 minutes to get ready); A is ready 40 minutes
+        // later, 90 after payment: on time from its acceptance. B is ready 70 minutes later: late.
+        clock.advance(Temporal.Duration.from({ minutes: 50 }));
+        for (const [context, sellerId] of [
+          [sellerA, SELLER_A],
+          [sellerB, SELLER_B],
+        ] as const) {
+          const accepted = await new SellerAcceptOrder(gate, deps).execute(context, {
+            sellerOrderId: idOf(sellerId),
+          });
+          expect(accepted.ok).toBe(true);
+        }
+        clock.advance(Temporal.Duration.from({ minutes: 40 }));
+        const a = await new SellerMarkOrderReady(gate, deps).execute(sellerA, {
+          sellerOrderId: idOf(SELLER_A),
+        });
+        expect(a.ok).toBe(true);
+        clock.advance(Temporal.Duration.from({ minutes: 30 }));
+        const b = await new SellerMarkOrderReady(gate, deps).execute(sellerB, {
+          sellerOrderId: idOf(SELLER_B),
+        });
+        expect(b.ok).toBe(true);
+
+        const wide = [windowOf(1, 5)];
+        expect(await counts({ sellerId: SELLER_A, windows: wide })).toEqual(
+          ok([{ paid: 1, ready: 1, lateReady: 0 }]),
+        );
+        expect(await counts({ sellerId: SELLER_B, windows: wide })).toEqual(
+          ok([{ paid: 1, ready: 1, lateReady: 1 }]),
+        );
+      } finally {
+        clock.set(T0);
+      }
+    });
+
     it('counts nothing for a seller without orders and for a window before the order', async () => {
       const order = await placed();
       await confirm(order.id);

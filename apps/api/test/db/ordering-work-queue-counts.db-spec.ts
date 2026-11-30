@@ -281,6 +281,47 @@ describe.each(TEST_MARKETS)('ordering work-queue counts in market %s (database)'
     expect(counted).toEqual({ count: 5, overdue: 4, oldestAt: paid.add({ minutes: 30 }) });
   });
 
+  it('counts the ready-by time from the acceptance, and never an order waiting for its seller', async () => {
+    const paid = T0.subtract({ hours: 6 });
+    const late = async (data: Record<string, unknown>) => {
+      const { sellerId } = await sellerOrder(paid, { readyPrepMinutes: 30, ...data });
+      return read(() =>
+        reader.sellerLateOrders(market, sellerId, T0, T0.subtract({ hours: 1 }), live),
+      );
+    };
+    const today = async (data: Record<string, unknown>) => {
+      const { sellerId } = await sellerOrder(paid, { readyPrepMinutes: 30, ...data });
+      return read(() =>
+        reader.sellerToShipToday(
+          market,
+          sellerId,
+          T0,
+          T0.subtract({ hours: 12 }),
+          T0.add({ hours: 12 }),
+          live,
+        ),
+      );
+    };
+    // Paid 6 hours ago, accepted 10 minutes ago: ready by 20 minutes from now, not late (it
+    // would be by the payment time), and due today.
+    const recent = { acceptedAt: date(T0.subtract({ minutes: 10 })) };
+    expect(await late(recent)).toEqual({ count: 0, overdue: 0, oldestAt: null });
+    expect(await today(recent)).toEqual({ count: 1, overdue: 0, oldestAt: paid });
+    // Accepted 2 hours ago: late since 1h30, overdue, the promise from the acceptance.
+    const accepted = T0.subtract({ hours: 2 });
+    expect(await late({ acceptedAt: date(accepted) })).toEqual({
+      count: 1,
+      overdue: 1,
+      oldestAt: accepted.add({ minutes: 30 }),
+    });
+    expect((await today({ acceptedAt: date(accepted) })).count).toBe(0);
+    // Paid 6 hours ago and still waiting for its seller: neither late nor due (its acceptance
+    // deadline is its task).
+    const waiting = { acceptedAt: null, acceptBy: date(T0.add({ minutes: 30 })) };
+    expect(await late(waiting)).toEqual({ count: 0, overdue: 0, oldestAt: null });
+    expect((await today(waiting)).count).toBe(0);
+  });
+
   it('counts nothing at a moment before any promise passed', async () => {
     const counted = await read(() =>
       reader.lateDeliveries(

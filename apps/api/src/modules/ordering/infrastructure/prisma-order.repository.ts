@@ -1044,7 +1044,7 @@ export class PrismaOrderRepository implements OrderRepository {
         deliveryWindowStart: true,
         deliveryWindowEnd: true,
         readyPrepMinutes: true,
-        order: { select: { confirmedAt: true } },
+        acceptedAt: true,
       },
       take: limit + 1,
     });
@@ -1056,13 +1056,14 @@ export class PrismaOrderRepository implements OrderRepository {
       paidAt: paid.flatMap((row) =>
         row.order.confirmedAt === null ? [] : [toInstant(row.order.confirmedAt)],
       ),
+      // A ready row is always accepted (CHECK seller_orders_ready_accepted_check).
       ready: ready.flatMap((row) =>
-        row.readyAt === null || row.order.confirmedAt === null
+        row.readyAt === null || row.acceptedAt === null
           ? []
           : [
               {
                 readyAt: toInstant(row.readyAt),
-                confirmedAt: toInstant(row.order.confirmedAt),
+                acceptedAt: toInstant(row.acceptedAt),
                 deliveryMethod: row.deliveryMethod as DeliveryMethod,
                 deliveryWindow:
                   row.deliveryWindowStart === null || row.deliveryWindowEnd === null

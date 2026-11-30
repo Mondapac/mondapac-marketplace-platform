@@ -84,7 +84,9 @@ All rule `system`, not exposed over HTTP; ids and money only (no name, address, 
   `sellerOrdersChanged` and `refundsSucceeded` (ids whose instants fall in a window, keyset-paged by
   id, at most 500; a window with no start is the whole history, for the backfill).
 - On time (for now): the seller handed the order over (ready, else shipped) by its ready-by promise
-  (`readyByOf`). Null with no promise, or unshipped within it; false once it passed unshipped. To be
+  (`readyByOf`, counted from the seller's acceptance since the seller accept flow, 30 Nov 2026; the
+  payment time while the Market's acceptance step is off). Null with no promise (not accepted yet,
+  or no minutes), or unshipped within it; false once it passed unshipped. To be
   replaced by the per-delivery-method promise of phase 1 (repo register FE-060, project register FE-093).
 - `CatalogFacade.offerPrimaryCategories` (at most 200 Offers): the primary platform category of the
   product's published revision; a deleted Offer still answers. The category is read when the fact is
