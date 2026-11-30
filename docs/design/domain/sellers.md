@@ -669,6 +669,20 @@ from any source) and `refresh.retryAfterSeconds` (what is left of the 15-minute 
 0 when the seller may click). It reads what the nightly run stored and computes nothing; no route
 takes a seller id. It feeds the seller panel's Performance page.
 
+### 7.12 Late acceptance (seller health formula v2)
+Owner decision of 30 Nov 2026 (seller accept flow): how fast a seller accepts paid orders is a
+health metric, `late-accept`, measured like late ready as a rate with Market thresholds (basis
+points; the launch values copy late ready). At payment, `ordering` fixes each seller order's
+`accept_target_at` next to its deadline `accept_by`, from the Order acceptance page's target
+minutes (`order-acceptance-fast-target-minutes`, 10; `order-acceptance-business-target-minutes`,
+60), on the same clocks, never after the deadline. A seller order counts on the local day it was
+accepted, or cancelled for want of an answer (`cancel_kind` `expired`); it is late when accepted
+after the target or never. Orders accepted at payment (Automatic, or the step off) have no target
+and are never measured; rejections are not counted here. The short window applies. The daily row
+gains `accept_orders` and `late_accept_orders` (0 on days counted before); the formula version is
+`v2`. The order of the metrics is seller cancellations, late ready, late acceptance, customer
+rating, lost disputes, reports (the first in that order wins a tie for the lowest).
+
 ## 8. Personal data
 
 ### 8.1 Fields and keys

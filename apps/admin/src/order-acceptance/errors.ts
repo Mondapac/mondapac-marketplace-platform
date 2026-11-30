@@ -17,6 +17,11 @@ export function orderAcceptanceProblemOf(failure: ApiFailure): string {
   return failure.status === 503 || failure.status === 0 ? 'unavailable' : 'unknown';
 }
 
+/** Whether the API refused a target time longer than its acceptance time. */
+export function isTargetFailure(failure: ApiFailure): boolean {
+  return (failure.details?.fields ?? []).some((field) => field.code === 'target-within-time');
+}
+
 /** Whether the API refused the hours because they do not open before they close. */
 export function isHoursOrderFailure(failure: ApiFailure): boolean {
   return (failure.details?.fields ?? []).some((field) => field.code === 'opens-before-closes');

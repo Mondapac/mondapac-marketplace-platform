@@ -2794,6 +2794,8 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
         ['order-acceptance-mode', 'manual', 0],
         ['order-acceptance-fast-minutes', '30', 0],
         ['order-acceptance-business-minutes', '120', 0],
+        ['order-acceptance-fast-target-minutes', '10', 0],
+        ['order-acceptance-business-target-minutes', '60', 0],
         ['order-acceptance-business-days', '1,2,3,4,5,6', 0],
         ['order-acceptance-opens', '09:00', 0],
         ['order-acceptance-closes', '18:00', 0],
@@ -2807,6 +2809,8 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
         mode: 'manual',
         fastMinutes: 30,
         businessMinutes: 120,
+        fastTargetMinutes: 10,
+        businessTargetMinutes: 60,
         businessHours: { days: [1, 2, 3, 4, 5, 6], open: '09:00', close: '18:00' },
         readyGraceHours: 24,
         reminderMinutes: 10,
@@ -2847,6 +2851,8 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
         mode: 'automatic',
         fastMinutes: 15,
         businessMinutes: 120,
+        fastTargetMinutes: 10,
+        businessTargetMinutes: 60,
         businessHours: { days: [1, 2, 3, 4, 5], open: '08:30', close: '18:00' },
         readyGraceHours: 48,
         reminderMinutes: 5,
@@ -2871,6 +2877,8 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
       ['fast minutes below 5', { code: 'order-acceptance-fast-minutes', value: '4' }],
       ['fast minutes above a day', { code: 'order-acceptance-fast-minutes', value: '1441' }],
       ['business minutes below 15', { code: 'order-acceptance-business-minutes', value: '14' }],
+      ['a target of 0 minutes', { code: 'order-acceptance-fast-target-minutes', value: '0' }],
+      ['a fractional target', { code: 'order-acceptance-business-target-minutes', value: '1.5' }],
       ['a grace of 0 hours', { code: 'order-ready-grace-hours', value: '0' }],
       ['a grace above a week', { code: 'order-ready-grace-hours', value: '169' }],
       ['a negative reminder', { code: 'order-acceptance-reminder-minutes', value: '-1' }],
@@ -2896,10 +2904,42 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
           { code: 'order-acceptance-business-days', value: '1,2,3,4,5,6,7', expectedVersion: 0 },
           { code: 'order-acceptance-fast-minutes', value: '1440', expectedVersion: 0 },
           { code: 'order-acceptance-business-minutes', value: 15, expectedVersion: 0 },
+          { code: 'order-acceptance-fast-target-minutes', value: '1', expectedVersion: 0 },
+          { code: 'order-acceptance-business-target-minutes', value: '15', expectedVersion: 0 },
           { code: 'order-ready-grace-hours', value: '168', expectedVersion: 0 },
         ],
       });
       expect(saved.ok).toBe(true);
+    });
+
+    it('refuses a target longer than its acceptance time, counting the stored one', async () => {
+      // The fast time in force is 30 minutes: a target of 31 is refused on its own field.
+      const target = await saveAcceptance({
+        changes: [
+          { code: 'order-acceptance-fast-target-minutes', value: '31', expectedVersion: 0 },
+        ],
+      });
+      expect(!target.ok && target.error).toEqual({
+        code: 'validation.failed',
+        fields: [{ path: 'order-acceptance-fast-target-minutes', code: 'target-within-time' }],
+      });
+      // The business target in force is 60: a time of 45 alone is refused on the time's field.
+      const time = await saveAcceptance({
+        changes: [{ code: 'order-acceptance-business-minutes', value: '45', expectedVersion: 0 }],
+      });
+      expect(!time.ok && time.error).toEqual({
+        code: 'validation.failed',
+        fields: [{ path: 'order-acceptance-business-minutes', code: 'target-within-time' }],
+      });
+      expect(store.written).toHaveLength(0);
+      expect(spentProofs).toEqual([]);
+      // Equal is allowed.
+      const equal = await saveAcceptance({
+        changes: [
+          { code: 'order-acceptance-fast-target-minutes', value: '30', expectedVersion: 0 },
+        ],
+      });
+      expect(equal.ok).toBe(true);
     });
 
     it('refuses hours that do not open before they close, counting the stored one', async () => {

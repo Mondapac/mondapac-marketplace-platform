@@ -1925,15 +1925,15 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       // Seller B was ready only in the wide window.
       expect(resultA).toEqual(
         ok([
-          { paid: 1, ready: 1, lateReady: 0 },
-          { paid: 1, ready: 1, lateReady: 0 },
+          { paid: 1, ready: 1, lateReady: 0, accepted: 0, lateAccept: 0 },
+          { paid: 1, ready: 1, lateReady: 0, accepted: 0, lateAccept: 0 },
         ]),
       );
       // Seller B was ready two hours late, and only inside the wide window.
       expect(resultB).toEqual(
         ok([
-          { paid: 1, ready: 1, lateReady: 1 },
-          { paid: 1, ready: 0, lateReady: 0 },
+          { paid: 1, ready: 1, lateReady: 1, accepted: 0, lateAccept: 0 },
+          { paid: 1, ready: 0, lateReady: 0, accepted: 0, lateAccept: 0 },
         ]),
       );
     });
@@ -1978,10 +1978,10 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
 
         const wide = [windowOf(1, 5)];
         expect(await counts({ sellerId: SELLER_A, windows: wide })).toEqual(
-          ok([{ paid: 1, ready: 1, lateReady: 0 }]),
+          ok([{ paid: 1, ready: 1, lateReady: 0, accepted: 1, lateAccept: 1 }]),
         );
         expect(await counts({ sellerId: SELLER_B, windows: wide })).toEqual(
-          ok([{ paid: 1, ready: 1, lateReady: 1 }]),
+          ok([{ paid: 1, ready: 1, lateReady: 1, accepted: 1, lateAccept: 1 }]),
         );
       } finally {
         clock.set(T0);
@@ -3927,6 +3927,8 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
         expect(stored(order.id, a)).toMatchObject({
           acceptedAt: null,
           acceptBy: T0.add({ minutes: fastMinutes }),
+          // The test target of the fast clock (10 minutes), inside the deadline.
+          acceptTargetAt: T0.add({ minutes: 10 }),
         });
         const listed = await list(sellerA, {});
         expect(listed.ok && listed.value.sellerOrders[0]).toMatchObject({

@@ -16,12 +16,14 @@ export const testOrderingPolicy = (markets: MarketRegistry): ConfigOrderingPolic
 /**
  * The Order acceptance settings the tests run with: automatic (the platform accepts at payment),
  * with the settings' defaults (30 minutes, 120 business minutes Monday to Saturday 09:00 to 18:00,
- * 24 hours of ready grace). A test that needs the seller's step overrides `acceptanceRules`.
+ * targets of 10 and 60 minutes, 24 hours of ready grace). A test that needs the seller's step overrides `acceptanceRules`.
  */
 export const TEST_ACCEPTANCE_RULES: AcceptanceRules = Object.freeze({
   enabled: false,
   fastMinutes: 30,
   businessMinutes: 120,
+  fastTargetMinutes: 10,
+  businessTargetMinutes: 60,
   businessHours: Object.freeze({ days: [1, 2, 3, 4, 5, 6], open: '09:00', close: '18:00' }),
   readyGraceHours: 24,
   reminderMinutes: 10,

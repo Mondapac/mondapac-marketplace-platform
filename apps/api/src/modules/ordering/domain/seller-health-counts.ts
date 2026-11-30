@@ -32,6 +32,38 @@ export function readyAgainstPromise(records: readonly ReadyRecord[]): {
   return { ready, lateReady };
 }
 
+/**
+ * One seller order answered in a window against its acceptance target (seller health, late
+ * acceptance): accepted (`acceptedAt`), or cancelled for want of an answer (`acceptedAt` null,
+ * `answeredAt` the cancellation). Orders accepted at payment have no target and are never one.
+ */
+export interface AcceptRecord {
+  /** When it was accepted, or cancelled for want of an answer: the time that places it in a day. */
+  readonly answeredAt: Temporal.Instant;
+  readonly acceptedAt: Temporal.Instant | null;
+  readonly acceptTargetAt: Temporal.Instant;
+}
+
+/**
+ * The acceptance side of the feed: each record is measured; it is late when it was never accepted
+ * or accepted after its target. Accepted at the target moment is on time.
+ */
+export function acceptAgainstTarget(records: readonly AcceptRecord[]): {
+  readonly accepted: number;
+  readonly lateAccept: number;
+} {
+  let lateAccept = 0;
+  for (const record of records) {
+    if (
+      record.acceptedAt === null ||
+      record.acceptedAt.epochNanoseconds > record.acceptTargetAt.epochNanoseconds
+    ) {
+      lateAccept += 1;
+    }
+  }
+  return { accepted: records.length, lateAccept };
+}
+
 /** A half-open window of instants: `from` included, `to` excluded. */
 export interface HealthWindow {
   readonly from: Temporal.Instant;
@@ -46,6 +78,10 @@ export interface SellerOrderHealthCount {
   readonly ready: number;
   /** Of those, the ones marked ready after the ready-by time. */
   readonly lateReady: number;
+  /** Seller orders accepted, or cancelled for want of an answer, in the window, with a target. */
+  readonly accepted: number;
+  /** Of those, the ones accepted after the target or never. */
+  readonly lateAccept: number;
 }
 
 const within = (at: Temporal.Instant, w: HealthWindow): boolean =>
@@ -53,12 +89,13 @@ const within = (at: Temporal.Instant, w: HealthWindow): boolean =>
 
 /**
  * Buckets what one read gave for the whole span into the windows asked for, in their order. A
- * paid time or a ready time outside every window is ignored.
+ * paid, ready or answered time outside every window is ignored.
  */
 export function bucketSellerHealth(
   rows: {
     readonly paidAt: readonly Temporal.Instant[];
     readonly ready: readonly ReadyRecord[];
+    readonly accept: readonly AcceptRecord[];
   },
   windows: readonly HealthWindow[],
 ): readonly SellerOrderHealthCount[] {
@@ -66,6 +103,15 @@ export function bucketSellerHealth(
     const { ready, lateReady } = readyAgainstPromise(
       rows.ready.filter((r) => within(r.readyAt, w)),
     );
-    return { paid: rows.paidAt.filter((at) => within(at, w)).length, ready, lateReady };
+    const { accepted, lateAccept } = acceptAgainstTarget(
+      rows.accept.filter((r) => within(r.answeredAt, w)),
+    );
+    return {
+      paid: rows.paidAt.filter((at) => within(at, w)).length,
+      ready,
+      lateReady,
+      accepted,
+      lateAccept,
+    };
   });
 }
