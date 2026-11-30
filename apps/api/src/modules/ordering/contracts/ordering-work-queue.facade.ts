@@ -49,6 +49,12 @@ export interface OrderingWorkQueueFacade {
     context: CallContext,
     query: WorkQueueCountQuery,
   ): Promise<Result<WorkQueueCount, AccessDenied>>;
+
+  /** The seller's own paid orders still waiting for the seller to accept or reject. */
+  sellerAwaitingAcceptance(
+    context: CallContext,
+    query: WorkQueueCountQuery,
+  ): Promise<Result<WorkQueueCount, AccessDenied>>;
 }
 
 /** Nest token of the {@link OrderingWorkQueueFacade}, provided and exported by `OrderingModule`. */

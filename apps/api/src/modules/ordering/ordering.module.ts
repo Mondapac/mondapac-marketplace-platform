@@ -206,6 +206,7 @@ import { CountLateDeliveries } from './application/use-cases/count-late-deliveri
 import { CountPendingRefunds } from './application/use-cases/count-pending-refunds.use-case';
 import { CountFailedPayments } from './application/use-cases/count-failed-payments.use-case';
 import { CountSellerLateOrders } from './application/use-cases/count-seller-late-orders.use-case';
+import { CountSellerAwaitingAcceptance } from './application/use-cases/count-seller-awaiting-acceptance.use-case';
 import { CountSellerPickupsUncollected } from './application/use-cases/count-seller-pickups-uncollected.use-case';
 import { CountSellerToShipToday } from './application/use-cases/count-seller-to-ship-today.use-case';
 import { SELLER_ZONES, type SellerZones } from './application/ports/seller-zones';
@@ -949,6 +950,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       CountFailedPayments,
       CountSellerLateOrders,
       CountSellerPickupsUncollected,
+      CountSellerAwaitingAcceptance,
     ].map((type) => ({
       provide: type,
       inject: [USE_CASE_GATE, UNIT_OF_WORK, WORK_QUEUE_COUNT_READER],
@@ -974,6 +976,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         CountSellerLateOrders,
         CountSellerToShipToday,
         CountSellerPickupsUncollected,
+        CountSellerAwaitingAcceptance,
       ],
       useFactory: (
         late: CountLateDeliveries,
@@ -982,6 +985,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         sellerLate: CountSellerLateOrders,
         sellerToShip: CountSellerToShipToday,
         sellerPickups: CountSellerPickupsUncollected,
+        sellerAwaiting: CountSellerAwaitingAcceptance,
       ) =>
         new OrderingWorkQueueFacadeImplementation(
           late,
@@ -990,6 +994,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
           sellerLate,
           sellerToShip,
           sellerPickups,
+          sellerAwaiting,
         ),
     },
     // Dashboards upgrade phase 3: what reporting reads of ordering (ids and money, rule `system`).
