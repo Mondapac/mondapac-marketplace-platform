@@ -24,19 +24,24 @@ const compareInstants = (a: Temporal.Instant, b: Temporal.Instant): number =>
   a.epochNanoseconds < b.epochNanoseconds ? -1 : a.epochNanoseconds > b.epochNanoseconds ? 1 : 0;
 
 /**
- * Whether the seller handed the order over (ready, else shipped) by its ready-by promise. Null
- * when it has no promise, or has not been handed over and the promise has not passed yet; false
- * once the promise passed without it.
+ * Whether the seller handed the order over (ready, else shipped) by its ready-by promise, counted
+ * from its acceptance ({@link readyByOf}). Null when it has no promise (not accepted yet, or no
+ * minutes), or has not been handed over and the promise has not passed yet; false once the
+ * promise passed without it.
  */
 export function shippedOnTimeOf(
-  order: Pick<OrderState, 'confirmedAt'>,
   sellerOrder: Pick<
     SellerOrder,
-    'deliveryMethod' | 'deliveryWindow' | 'readyPrepMinutes' | 'readyAt' | 'shippedAt'
+    | 'acceptedAt'
+    | 'deliveryMethod'
+    | 'deliveryWindow'
+    | 'readyPrepMinutes'
+    | 'readyAt'
+    | 'shippedAt'
   >,
   now: Temporal.Instant,
 ): boolean | null {
-  const by = readyByOf(order, sellerOrder);
+  const by = readyByOf(sellerOrder);
   if (by === null) return null;
   const handedOver = sellerOrder.readyAt ?? sellerOrder.shippedAt;
   if (handedOver === null) {
@@ -75,7 +80,7 @@ export function sellerOrderReportFacts(
     paidAt: order.status === 'confirmed' ? order.confirmedAt : null,
     cancelledAt: order.status === 'cancelled' ? order.cancelledAt : null,
     shippedAt: sellerOrder.shippedAt,
-    shippedOnTime: order.status === 'confirmed' ? shippedOnTimeOf(order, sellerOrder, now) : null,
+    shippedOnTime: order.status === 'confirmed' ? shippedOnTimeOf(sellerOrder, now) : null,
     deliveredAt: sellerOrder.deliveredAt,
     deliveryMethod: sellerOrder.deliveryMethod,
     deliveryQuoteId: sellerOrder.deliveryQuote?.quoteId ?? null,

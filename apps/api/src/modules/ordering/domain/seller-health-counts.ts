@@ -4,7 +4,8 @@ import { readyByOf, type SellerOrder } from './order';
 /** One seller order marked ready in a window, with what its promise needs. */
 export interface ReadyRecord {
   readonly readyAt: Temporal.Instant;
-  readonly confirmedAt: Temporal.Instant;
+  /** When its seller accepted it: the start of the preparation promise. */
+  readonly acceptedAt: Temporal.Instant;
   readonly deliveryMethod: SellerOrder['deliveryMethod'];
   readonly deliveryWindow: SellerOrder['deliveryWindow'];
   readonly readyPrepMinutes: number | null;
@@ -23,7 +24,7 @@ export function readyAgainstPromise(records: readonly ReadyRecord[]): {
   let ready = 0;
   let lateReady = 0;
   for (const record of records) {
-    const by = readyByOf({ confirmedAt: record.confirmedAt }, record);
+    const by = readyByOf(record);
     if (by === null) continue;
     ready += 1;
     if (record.readyAt.epochNanoseconds > by.epochNanoseconds) lateReady += 1;

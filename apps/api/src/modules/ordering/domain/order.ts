@@ -455,18 +455,24 @@ export function addShipping(
 
 /**
  * When the seller promised to have a paid seller order ready: the window start of a scheduled
- * order, otherwise the payment time plus the frozen preparation minutes. Null while the order is
- * not paid or has no promise (placed before the minutes were recorded).
+ * order, otherwise the time the seller accepted it plus the frozen preparation minutes (seller
+ * accept flow, 30 Nov 2026: the promise starts when the seller says yes; where the Market's
+ * acceptance step is off the order is accepted at payment, so that is the payment time). Null
+ * while the seller has not accepted it (not paid, or still waiting for its answer: the acceptance
+ * deadline covers that time, not this promise) or when it has no promise (placed before the
+ * minutes were recorded).
  */
 export function readyByOf(
-  order: Pick<OrderState, 'confirmedAt'>,
-  sellerOrder: Pick<SellerOrder, 'deliveryMethod' | 'deliveryWindow' | 'readyPrepMinutes'>,
+  sellerOrder: Pick<
+    SellerOrder,
+    'acceptedAt' | 'deliveryMethod' | 'deliveryWindow' | 'readyPrepMinutes'
+  >,
 ): Temporal.Instant | null {
-  if (order.confirmedAt === null || sellerOrder.readyPrepMinutes === null) return null;
+  if (sellerOrder.acceptedAt === null || sellerOrder.readyPrepMinutes === null) return null;
   if (sellerOrder.deliveryMethod === 'scheduled' && sellerOrder.deliveryWindow !== null) {
     return sellerOrder.deliveryWindow.start;
   }
-  return order.confirmedAt.add({ minutes: sellerOrder.readyPrepMinutes });
+  return sellerOrder.acceptedAt.add({ minutes: sellerOrder.readyPrepMinutes });
 }
 
 /**

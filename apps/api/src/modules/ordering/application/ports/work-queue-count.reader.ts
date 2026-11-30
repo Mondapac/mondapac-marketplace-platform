@@ -27,9 +27,12 @@ export interface WorkQueueCountReader {
    * using the only promises an order records:
    * - scheduled: not delivered (to ship or shipped) by the end of the buyer's window. The end, not
    *   the start that the seller's ready-by uses: the buyer was promised the whole window.
-   * - instant, same day, pickup: not marked ready (still to ship) by the ready-by time, payment
-   *   time plus the frozen preparation minutes. Once shipped, such an order carries no promise of
-   *   a delivery time, so it is not counted (a delivery-by promise is a future enhancement).
+   * - instant, same day, pickup: not marked ready (still to ship) by the ready-by time, the time
+   *   its seller accepted it plus the frozen preparation minutes (seller accept flow; the payment
+   *   time where the Market's acceptance step is off). One still waiting for its seller is not
+   *   counted: its acceptance deadline is its own queue (phase 2). Once shipped, such an order
+   *   carries no promise of a delivery time, so it is not counted (a delivery-by promise is a
+   *   future enhancement).
    * - Not counted: orders refunded in full, and non-scheduled orders placed before the
    *   preparation minutes were frozen (null minutes: no promise; a scheduled one still counts on
    *   its window).
@@ -74,8 +77,9 @@ export interface WorkQueueCountReader {
    * also in {@link sellerLateOrders}. Not refunded in full, still `to-ship` and not marked ready:
    * - scheduled: the buyer's window starts within the seller's local day (`dayStart` to
    *   `dayEnd`) and has not ended at `now`;
-   * - instant, same day, pickup: the ready-by time (payment time plus the frozen minutes) is
-   *   from `now` to the end of the seller's local day; null minutes carry no promise.
+   * - instant, same day, pickup: accepted by the seller, and the ready-by time (acceptance time
+   *   plus the frozen minutes) is from `now` to the end of the seller's local day; null minutes
+   *   carry no promise, and one still waiting for its seller has no ready-by time yet.
    * Nothing is overdue (an item past its promise is late instead); `oldestAt` is the earliest
    * payment time.
    */

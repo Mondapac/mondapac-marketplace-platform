@@ -9,7 +9,7 @@ const WINDOW = {
 
 const record = (extra: Partial<ReadyRecord>): ReadyRecord => ({
   readyAt: PAID.add({ minutes: 30 }),
-  confirmedAt: PAID,
+  acceptedAt: PAID,
   deliveryMethod: 'instant',
   deliveryWindow: null,
   readyPrepMinutes: 60,
@@ -24,6 +24,18 @@ describe('readyAgainstPromise', () => {
         record({ readyAt: by.subtract({ minutes: 1 }) }),
         record({ readyAt: by }),
         record({ readyAt: by.add({ minutes: 1 }) }),
+      ]),
+    ).toEqual({ ready: 3, lateReady: 1 });
+  });
+
+  it('counts the promise from the acceptance, not the payment (seller accept flow)', () => {
+    // Accepted 20 minutes after payment: ready by 80 minutes after payment.
+    const accepted = PAID.add({ minutes: 20 });
+    expect(
+      readyAgainstPromise([
+        record({ acceptedAt: accepted, readyAt: PAID.add({ minutes: 70 }) }),
+        record({ acceptedAt: accepted, readyAt: PAID.add({ minutes: 80 }) }),
+        record({ acceptedAt: accepted, readyAt: PAID.add({ minutes: 81 }) }),
       ]),
     ).toEqual({ ready: 3, lateReady: 1 });
   });
@@ -64,8 +76,8 @@ describe('bucketSellerHealth', () => {
       paidAt: [PAID, PAID.add({ hours: 5 }), PAID.add({ hours: 30 }), PAID.add({ hours: 60 })],
       ready: [
         record({ readyAt: PAID.add({ minutes: 59 }) }),
-        record({ readyAt: PAID.add({ hours: 25 }), confirmedAt: PAID.add({ hours: 24 }) }),
-        record({ readyAt: PAID.add({ hours: 27 }), confirmedAt: PAID.add({ hours: 24 }) }),
+        record({ readyAt: PAID.add({ hours: 25 }), acceptedAt: PAID.add({ hours: 24 }) }),
+        record({ readyAt: PAID.add({ hours: 27 }), acceptedAt: PAID.add({ hours: 24 }) }),
       ],
     };
 

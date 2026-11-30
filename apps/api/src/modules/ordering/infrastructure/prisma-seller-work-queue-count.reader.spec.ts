@@ -33,7 +33,7 @@ describe.each(TEST_MARKETS)('ordering seller task statements in market %s', (cod
       calls.push({ op: 'aggregate', args });
       return Promise.resolve({
         _count: { _all: 1 },
-        _min: { paidAt: PAID, readyAt: PAID, deliveryWindowEnd: PAID },
+        _min: { paidAt: PAID, acceptedAt: PAID, readyAt: PAID, deliveryWindowEnd: PAID },
       });
     },
     count: (args: Record<string, unknown>) => {
@@ -61,9 +61,11 @@ describe.each(TEST_MARKETS)('ordering seller task statements in market %s', (cod
     const wheres = calls.map((c) => c.args.where as Record<string, unknown>);
     expect(wheres).toHaveLength(5);
     for (const where of wheres) expect(where).toMatchObject(own);
+    // The ready-by time counts from the acceptance: an order waiting for its seller is not late.
     expect(wheres[0]).toEqual({
       ...own,
       paidAt: { not: null },
+      acceptedAt: { not: null },
       fulfilment: 'to-ship',
       readyAt: null,
       refundedInFull: false,
@@ -78,6 +80,13 @@ describe.each(TEST_MARKETS)('ordering seller task statements in market %s', (cod
       deliveryMethod: 'scheduled',
       deliveryWindowEnd: { lt: date(NOW) },
     });
+    // Late once the acceptance plus the minutes passed.
+    expect(wheres[3]).toEqual({
+      ...wheres[0],
+      readyPrepMinutes: 30,
+      acceptedAt: { lt: date(NOW.subtract({ minutes: 30 })) },
+    });
+    expect(calls[3]!.args._min).toEqual({ acceptedAt: true });
   });
 
   it("counts the orders due later on the seller's day, never a late one", async () => {
@@ -100,6 +109,7 @@ describe.each(TEST_MARKETS)('ordering seller task statements in market %s', (cod
     };
     const notScheduled = {
       ...open,
+      acceptedAt: { not: null },
       deliveryMethod: { not: 'scheduled' },
       readyPrepMinutes: { not: null },
     };
@@ -124,7 +134,7 @@ describe.each(TEST_MARKETS)('ordering seller task statements in market %s', (cod
           where: {
             ...notScheduled,
             readyPrepMinutes: 30,
-            paidAt: {
+            acceptedAt: {
               gte: date(NOW.subtract({ minutes: 30 })),
               lt: date(DAY_END.subtract({ minutes: 30 })),
             },
