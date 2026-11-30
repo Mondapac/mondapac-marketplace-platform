@@ -81,6 +81,8 @@ function countOf(counts: SellerOrderCounts, tab: FulfilmentFilter): number {
   switch (tab) {
     case 'all':
       return counts.toShip + counts.cancelled + counts.shipped + counts.delivered;
+    case 'awaiting-acceptance':
+      return counts.awaitingAcceptance;
     case 'to-ship':
       return counts.toShip;
     case 'shipped':
@@ -314,7 +316,11 @@ export function SellerOrders({
   };
   const clearAll = () => reset({ q: '', filters: {}, days: null });
   const tabLabel = (id: FulfilmentFilter) =>
-    t(id === 'all' || id === 'to-ship' ? `filter.${id}` : `status.${id}`);
+    t(
+      id === 'all' || id === 'awaiting-acceptance' || id === 'to-ship'
+        ? `filter.${id}`
+        : `status.${id}`,
+    );
 
   const chips = [
     ...(query.q === ''

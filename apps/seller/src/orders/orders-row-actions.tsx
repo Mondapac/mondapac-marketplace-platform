@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useRef, useState, type ReactNode } from 'react';
 import { callApi } from '../api/client.ts';
 import { orderProblemOf } from './errors.ts';
+import { RejectDialog } from './reject-dialog.tsx';
 import { UnavailableDialog } from './unavailable-dialog.tsx';
 import { ROW_ACTIONS, type SellerOrderRow } from './types.ts';
 
@@ -36,6 +37,7 @@ export function useOrderRowActions(
   const [problem, setProblem] = useState<string | null>(null);
   const [running, setRunning] = useState(false);
   const [unavailable, setUnavailable] = useState<SellerOrderRow | null>(null);
+  const [rejecting, setRejecting] = useState<SellerOrderRow | null>(null);
   const busy = useRef(false);
 
   async function copy(text: string) {
@@ -100,6 +102,13 @@ export function useOrderRowActions(
               setPending({ step: 'accept', row });
             },
           };
+        case 'reject':
+          return {
+            id: action,
+            label: t('reject'),
+            tone: 'critical',
+            onSelect: () => setRejecting(row),
+          };
         case 'ready':
           return {
             id: action,
@@ -150,6 +159,15 @@ export function useOrderRowActions(
         }}
         onCancel={() => setPending(null)}
       />
+      {rejecting === null ? null : (
+        <RejectDialog
+          open
+          order={rejecting}
+          csrfToken={csrfToken}
+          onClose={() => setRejecting(null)}
+          onDone={onChanged}
+        />
+      )}
       {unavailable === null ? null : (
         <UnavailableDialog
           open
