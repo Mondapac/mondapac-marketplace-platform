@@ -122,6 +122,14 @@ function renderLive(orders: readonly AccountOrder[], children: ReactNode) {
   );
 }
 
+// The page mounts its <main> first and fills it once the account is read, so a test that takes
+// <main> as soon as it exists can run on an empty page under load: wait for its content.
+const mainWithContent = async (): Promise<HTMLElement> => {
+  const page = await screen.findByRole('main');
+  await waitFor(() => expect(page.childElementCount).toBeGreaterThan(0));
+  return page;
+};
+
 describe('orders list', () => {
   it('shows two orders placed together under their own references, with no duplicate-key error', async () => {
     // Order ids are time-ordered: orders placed within about a minute share their first eight
@@ -149,7 +157,7 @@ describe('orders list', () => {
 describe('order page', () => {
   it('shows the parts, address and GST of the order the server read, and no cancel', async () => {
     renderLive([], <OrderDetails reference={ORDER} order={real()} />);
-    const page = await screen.findByRole('main');
+    const page = await mainWithContent();
     expect(await within(page).findByText('Order MP-7K3D-9QXA')).toBeTruthy();
     expect(within(page).getByText('Halal Corner')).toBeTruthy();
     expect(within(page).getByText('Lamb mince, 500 g')).toBeTruthy();
@@ -167,7 +175,7 @@ describe('order page', () => {
     };
     const order = accountOrderOf(discounted, LABELS, '') as AccountOrder;
     renderLive([], <OrderDetails reference={ORDER} order={order} />);
-    const page = await screen.findByRole('main');
+    const page = await mainWithContent();
     const summary = await within(page).findByRole('region', { name: 'Summary' });
     expect(within(summary).getByText('Discount')).toBeTruthy();
     expect(within(summary).getByText('−A$5.00')).toBeTruthy();
@@ -190,7 +198,7 @@ describe('order page', () => {
         ]}
       />,
     );
-    const page = await screen.findByRole('main');
+    const page = await mainWithContent();
     expect(
       await within(page).findByText(
         'Cashback of A$4.00 will be added to your wallet on Dec 1, 2026.',
@@ -204,7 +212,7 @@ describe('order page', () => {
       [],
       <OrderDetails reference={ORDER} order={real({ status: 'cancelled', tax: null }, '')} />,
     );
-    const page = await screen.findByRole('main');
+    const page = await mainWithContent();
     expect(await within(page).findByText('Order MP-7K3D-9QXA')).toBeTruthy();
     expect(within(page).queryByText(/Your card was not charged/)).toBeNull();
     expect(within(page).queryByText(/Includes .* GST/)).toBeNull();
@@ -252,7 +260,7 @@ describe('order page', () => {
     const show = async (extra: object) => {
       const order = accountOrderOf(part(extra), LABELS, '') as AccountOrder;
       renderLive([], <OrderDetails reference={ORDER} order={order} />);
-      return screen.findByRole('main');
+      return mainWithContent();
     };
     const stepsOf = (page: HTMLElement) =>
       within(within(page).getByRole('list', { name: 'Delivery progress' }))
@@ -303,7 +311,7 @@ describe('order page', () => {
         ],
       });
       renderLive([order], <OrderDetails reference={ORDER} order={order} />);
-      return screen.findByRole('main');
+      return mainWithContent();
     };
 
     it.each(['awaiting-acceptance', 'preparing'])(
@@ -388,7 +396,7 @@ describe('order page', () => {
     it('shows the code the API answered for a ready pickup part', async () => {
       const order = accountOrderOf(pickupBody({}), LABELS, '') as AccountOrder;
       renderLive([], <OrderDetails reference={ORDER} order={order} />);
-      const page = await screen.findByRole('main');
+      const page = await mainWithContent();
       expect(await within(page).findByText('Pickup code for Halal Corner')).toBeTruthy();
       expect(shownCode(page)).toBe('0 4 2 7');
     });
@@ -396,7 +404,7 @@ describe('order page', () => {
     it('shows pickup progress as Placed, Accepted, Ready, Collected, with no delivery step', async () => {
       const order = accountOrderOf(pickupBody({}), LABELS, '') as AccountOrder;
       renderLive([], <OrderDetails reference={ORDER} order={order} />);
-      const page = await screen.findByRole('main');
+      const page = await mainWithContent();
       const steps = within(within(page).getByRole('list', { name: 'Delivery progress' }))
         .getAllByRole('listitem')
         .map((li) => li.textContent);
@@ -407,7 +415,7 @@ describe('order page', () => {
     it('shows the five delivery steps for a courier part', async () => {
       const order = accountOrderOf(body(), LABELS, '') as AccountOrder;
       renderLive([], <OrderDetails reference={ORDER} order={order} />);
-      const page = await screen.findByRole('main');
+      const page = await mainWithContent();
       const steps = within(within(page).getByRole('list', { name: 'Delivery progress' }))
         .getAllByRole('listitem')
         .map((li) => li.textContent);
@@ -425,7 +433,7 @@ describe('order page', () => {
         '',
       ) as AccountOrder;
       renderLive([], <OrderDetails reference={ORDER} order={order} />);
-      const page = await screen.findByRole('main');
+      const page = await mainWithContent();
       expect(await within(page).findByText(/this code is locked/)).toBeTruthy();
       fireEvent.click(within(page).getByRole('button', { name: 'Get a new code' }));
       expect(
@@ -446,7 +454,7 @@ describe('order page', () => {
         answers[renew] = { status, body: { code } };
         const order = accountOrderOf(pickupBody({}), LABELS, '') as AccountOrder;
         renderLive([], <OrderDetails reference={ORDER} order={order} />);
-        const page = await screen.findByRole('main');
+        const page = await mainWithContent();
         fireEvent.click(await within(page).findByRole('button', { name: 'Get a new code' }));
         expect(await within(page).findByText(/no code to renew any more/)).toBeTruthy();
         expect(within(page).queryByRole('img', { name: /^\d \d \d \d$/ })).toBeNull();
@@ -458,7 +466,7 @@ describe('order page', () => {
       answers[renew] = { status: 403, body: { code: 'access.denied' } };
       const order = accountOrderOf(pickupBody({}), LABELS, '') as AccountOrder;
       renderLive([], <OrderDetails reference={ORDER} order={order} />);
-      const page = await screen.findByRole('main');
+      const page = await mainWithContent();
       fireEvent.click(await within(page).findByRole('button', { name: 'Get a new code' }));
       expect(
         await within(page).findByText("We couldn't get a new code. Try again in a moment."),
@@ -470,7 +478,7 @@ describe('order page', () => {
       answers[renew] = { status: 503, body: {} };
       const order = accountOrderOf(pickupBody({}), LABELS, '') as AccountOrder;
       renderLive([], <OrderDetails reference={ORDER} order={order} />);
-      const page = await screen.findByRole('main');
+      const page = await mainWithContent();
       fireEvent.click(await within(page).findByRole('button', { name: 'Get a new code' }));
       expect(
         await within(page).findByText("We couldn't get a new code. Try again in a moment."),
@@ -481,7 +489,7 @@ describe('order page', () => {
     it('shows the new code an admin issued when the page reads the order again', async () => {
       const first = accountOrderOf(pickupBody({}), LABELS, '') as AccountOrder;
       const view = renderLive([], <OrderDetails reference={ORDER} order={first} />);
-      const page = await screen.findByRole('main');
+      const page = await mainWithContent();
       expect(shownCode(page)).toBe('0 4 2 7');
       const reissued = accountOrderOf(pickupBody({ code: '9031' }), LABELS, '') as AccountOrder;
       view.rerender(
@@ -518,7 +526,7 @@ describe('order page', () => {
           order={accountOrderOf(collected, LABELS, '') as AccountOrder}
         />,
       );
-      const page = await screen.findByRole('main');
+      const page = await mainWithContent();
       expect(await within(page).findByText('Order MP-7K3D-9QXA')).toBeTruthy();
       expect(within(page).queryByText(/Pickup code for/)).toBeNull();
     });
