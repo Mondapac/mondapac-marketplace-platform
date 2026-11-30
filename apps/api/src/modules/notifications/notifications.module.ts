@@ -57,6 +57,7 @@ import { SendItemUnavailableRefundMail } from './application/use-cases/send-item
 import { SendSellerNewOrderMail } from './application/use-cases/send-seller-new-order-mail.use-case';
 import { SendSellerOrderDisputedMail } from './application/use-cases/send-seller-order-disputed-mail.use-case';
 import { disputeNoticeSubscriptions } from './presentation/subscribers/dispute-notice.subscriptions';
+import { acceptanceReminderNoticeSubscriptions } from './presentation/subscribers/acceptance-reminder-notice.subscriptions';
 import { SetSupportContact } from './application/use-cases/set-support-contact.use-case';
 import { UnsubscribeMarketingEmail } from './application/use-cases/unsubscribe-marketing-email.use-case';
 import { ViewPublicSupportContact } from './application/use-cases/view-public-support-contact.use-case';
@@ -331,6 +332,10 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
       [RecordSellerNotice, SendSellerOrderDisputedMail],
       (notice: RecordSellerNotice, mail: SendSellerOrderDisputedMail) =>
         disputeNoticeSubscriptions(notice, mail),
+    ),
+    // Seller accept flow, acceptance reminder: "Answer soon" when an unanswered order's deadline is close.
+    registerSubscriptionsFrom('notifications', [RecordSellerNotice], (notice: RecordSellerNotice) =>
+      acceptanceReminderNoticeSubscriptions(notice),
     ),
     // Package 6d: a change of payout terms, a reinstated seller whose payouts stay on hold.
     registerSubscriptionsFrom(

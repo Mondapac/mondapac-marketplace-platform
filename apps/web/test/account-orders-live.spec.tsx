@@ -293,6 +293,78 @@ describe('order page', () => {
     );
   });
 
+  describe('buyer cancel of one part', () => {
+    const SELLER_ORDER = '6f1c2f4e-0d1b-4b43-9a53-2d2c5f2b9a10';
+    const route = `POST orders/${ORDER}/seller-orders/${SELLER_ORDER}/cancel`;
+    const open = async (stage: string) => {
+      const order = real({
+        sellerOrders: [
+          { ...body().sellerOrders[0]!, fulfilment: 'to-ship', sellerOrderId: SELLER_ORDER, stage },
+        ],
+      });
+      renderLive([order], <OrderDetails reference={ORDER} order={order} />);
+      return screen.findByRole('main');
+    };
+
+    it.each(['awaiting-acceptance', 'preparing'])(
+      'offers Cancel this part while the part is %s, and only after asking',
+      async (stage) => {
+        const page = await open(stage);
+        fireEvent.click(within(page).getByRole('button', { name: 'Cancel this part' }));
+        expect(within(page).getByRole('alertdialog')).toBeTruthy();
+        expect(calls.some((c) => c.path.includes('/cancel'))).toBe(false);
+        fireEvent.click(within(page).getByRole('button', { name: 'Keep it' }));
+        expect(within(page).queryByRole('alertdialog')).toBeNull();
+        expect(calls.some((c) => c.path.includes('/cancel'))).toBe(false);
+      },
+    );
+
+    it('has no Cancel button once the part is ready, shipped, over, or has no id', async () => {
+      for (const stage of ['ready', 'shipped']) {
+        const page = await open(stage);
+        expect(within(page).queryByRole('button', { name: 'Cancel this part' })).toBeNull();
+        cleanup();
+      }
+      const order = real({
+        sellerOrders: [{ ...body().sellerOrders[0]!, fulfilment: 'to-ship', stage: 'preparing' }],
+      });
+      renderLive([order], <OrderDetails reference={ORDER} order={order} />);
+      expect(screen.queryByRole('button', { name: 'Cancel this part' })).toBeNull();
+    });
+
+    it('posts the cancel to the API and shows the part cancelled only after it answered', async () => {
+      answers[route] = { status: 200, body: { orderId: ORDER, cancelKind: 'customer' } };
+      const page = await open('preparing');
+      fireEvent.click(within(page).getByRole('button', { name: 'Cancel this part' }));
+      fireEvent.click(within(page).getByRole('button', { name: 'Yes, cancel this part' }));
+      await waitFor(() => expect(within(page).getByText(/You cancelled this part/u)).toBeTruthy());
+      expect(calls.filter((c) => c.path === route.slice(5))).toHaveLength(1);
+      expect(within(page).queryByRole('button', { name: 'Cancel this part' })).toBeNull();
+    });
+
+    it.each([
+      [409, 'ordering.cancel-too-late', /just marked this part ready/u],
+      [409, 'ordering.seller-order-cancelled', /already cancelled/u],
+      [409, 'ordering.refund-disabled', /cannot cancel it right now/u],
+      [404, 'ordering.order-not-found', /could not find this order/u],
+    ])('says why on a %s %s and leaves the part as it was', async (status, code, sentence) => {
+      answers[route] = { status, body: { code } };
+      const page = await open('awaiting-acceptance');
+      fireEvent.click(within(page).getByRole('button', { name: 'Cancel this part' }));
+      fireEvent.click(within(page).getByRole('button', { name: 'Yes, cancel this part' }));
+      await waitFor(() => expect(within(page).getByText(sentence)).toBeTruthy());
+      expect(within(page).getByText('Waiting for the seller to accept')).toBeTruthy();
+    });
+
+    it('says it could not cancel when the request fails', async () => {
+      answers[route] = { status: 503, body: {} };
+      const page = await open('preparing');
+      fireEvent.click(within(page).getByRole('button', { name: 'Cancel this part' }));
+      fireEvent.click(within(page).getByRole('button', { name: 'Yes, cancel this part' }));
+      await waitFor(() => expect(within(page).getByText(/could not cancel it/u)).toBeTruthy());
+    });
+  });
+
   describe('pickup code (BUG-050)', () => {
     const pickupBody = (code: object) =>
       body({

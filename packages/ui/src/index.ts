@@ -452,7 +452,7 @@ export {
   shouldRing,
   type NoticeFilter,
 } from './notifications/notices.ts';
-export { createChime, type Chime } from './notifications/chime.ts';
+export { createChime, type Chime, type ChimeSound } from './notifications/chime.ts';
 export {
   useNoticeFeed,
   type FeedNotice,

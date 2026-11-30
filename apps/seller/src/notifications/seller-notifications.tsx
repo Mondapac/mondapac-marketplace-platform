@@ -25,6 +25,7 @@ import {
   OFFER_CHANGES_REQUESTED,
   OFFER_PUBLISHED,
   OFFER_TAG_CHANGED,
+  ORDER_ANSWER_SOON,
   ORDER_PAID,
   PRICE_HOLD_DECIDED,
   PRODUCT_CHANGES_REQUESTED,
@@ -33,6 +34,7 @@ import {
   REVIEW_POSTED,
   REVIEW_RESTORED,
   RINGING_KINDS,
+  soundOf,
   type ListedNotice,
 } from './types.ts';
 
@@ -68,6 +70,9 @@ function lookOf(notice: ListedNotice): Look {
   switch (notice.kind) {
     case ORDER_PAID:
       return { icon: 'clipboard', tone: 'success', category: 'orders' };
+    case ORDER_ANSWER_SOON:
+      // Time-sensitive: an unanswered order is cancelled and refunded when its deadline passes.
+      return { icon: 'clock', tone: 'attention', category: 'orders' };
     case LOW_STOCK:
       return { icon: 'package', tone: 'attention', category: 'stock' };
     case CERTIFICATE_DECIDED:
@@ -117,6 +122,7 @@ function hrefOf(notice: ListedNotice): string | null {
   const { sellerOrderId, offerId, productId } = notice.params;
   switch (notice.kind) {
     case ORDER_PAID:
+    case ORDER_ANSWER_SOON:
       return sellerOrderId ? `/orders/${sellerOrderId}` : '/orders';
     case LOW_STOCK:
       return offerId ? `/offers/${offerId}/stock` : null;
@@ -147,7 +153,8 @@ function hrefOf(notice: ListedNotice): string | null {
  * The seller topbar's bell (in-app notifications package 2; the other seller notices of package
  * 4 open their Offer, stock, prices or product): the unread badge, polled every
  * 30 s while the tab is visible (paused while hidden, asked again on return), the notices drawer
- * with its Unread / Read / All tabs, and the new-order sound, on by default. The sound rings once
+ * with its Unread / Read / All tabs, and the new-order sound, on by default, and a different one for
+ * an order still unanswered close to its deadline. The sound rings once
  * per new order burst, in one tab, never on notices already waiting when the panel opens, and
  * never as the only signal: the badge changes and a polite live region says so.
  */
@@ -165,6 +172,7 @@ export function SellerNotifications({ csrfToken }: { readonly csrfToken: string 
     ringingKinds: RINGING_KINDS,
     soundByDefault: true,
     chime,
+    soundOf,
     announce: (count) => t('announce', { count }),
   });
 
@@ -193,6 +201,8 @@ export function SellerNotifications({ csrfToken }: { readonly csrfToken: string 
           ? t.rich('kind.order-paid', rich)
           : t.rich('kind.order-paid-by', { ...rich, name: customer });
       }
+      case ORDER_ANSWER_SOON:
+        return t.rich('kind.order-answer-soon', { strong });
       case LOW_STOCK:
         return t.rich('kind.low-stock', { strong, left: p.onlyLeft ?? 0 });
       case CERTIFICATE_DECIDED:

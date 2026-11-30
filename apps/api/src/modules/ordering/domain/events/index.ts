@@ -95,6 +95,23 @@ export const SellerOrderAccepted = defineEvent({
 });
 
 /**
+ * A paid seller order is still waiting for its seller's answer and its acceptance deadline is
+ * close (seller accept flow, acceptance reminder, owner request of 30 Nov 2026): the minute job
+ * writes it once per seller order, in the unit that stamps `accept_reminded_at`, when the
+ * deadline is within the Market's reminder lead time (Settings > Order acceptance). Ids only:
+ * no instant, amount or person. Notifications turns it into the seller's "Answer soon" notice.
+ */
+export const SellerOrderAcceptanceDueSoon = defineEvent({
+  type: 'ordering.seller-order-acceptance-due-soon.v1',
+  aggregateType: 'seller-order',
+  payload: {
+    orderId: eventField.id(),
+    sellerOrderId: eventField.id(),
+    sellerId: eventField.id(),
+  },
+});
+
+/**
  * One seller order was cancelled on its own (seller accept flow, owner decisions of 30 Nov 2026):
  * its seller rejected it before accepting, the buyer cancelled it before it was ready, or the
  * platform cancelled it because its seller did not answer by the acceptance deadline (`expired`,
@@ -172,7 +189,9 @@ export const SellerRefundLimitReached = defineEvent({
  * (2); shipped (3) and delivered (4) follow. Before 30 Nov 2026 ready and shipped were both 1, so
  * a carrier pickup after a ready mark could never be written (the outbox refused the second
  * version 1); seller orders marked ready before then keep their version 1 ready event and take 3
- * and 4 after it. A cancellation of the seller order alone (5) ends it: nothing follows it.
+ * and 4 after it. A cancellation of the seller order alone (5) ends it: nothing follows it. The
+ * acceptance reminder (6) is written while the order waits for its seller, before the acceptance:
+ * it only needs a version of its own, since versions are unique and need not follow time.
  */
 export const SELLER_ORDER_EVENT_VERSION = {
   accepted: 1,
@@ -180,6 +199,7 @@ export const SELLER_ORDER_EVENT_VERSION = {
   shipped: 3,
   delivered: 4,
   cancelled: 5,
+  acceptanceDueSoon: 6,
 } as const;
 
 /** Every event type ordering publishes, registered with the event catalogue at boot. */
@@ -188,6 +208,7 @@ export const ORDERING_EVENTS: readonly EventDefinition[] = [
   OrderCancelled,
   OrderShipped,
   SellerOrderAccepted,
+  SellerOrderAcceptanceDueSoon,
   SellerOrderCancelled,
   SellerOrderReady,
   SellerOrderDelivered,

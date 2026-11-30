@@ -228,7 +228,8 @@ describe('category page with variant filters (attributes A7, variants V8)', () =
     expect(page).toContain('aria-label="Remove filter: A$10 to A$25"');
     expect(page).toContain('href="/c/lamb-chops?filter=size%3Asmall"');
     expect(page).toContain('From A$12.99');
-    expect(page).toContain(`?v=${VARIANT}"`);
+    // The card opens on the variant the filter chose, at the seller of the Offer it shows (`?o=`, not the store hint `?s=`).
+    expect(page).toContain(`?v=${VARIANT}&amp;o=`);
   });
 
   it('keeps a filtered page out of the index with the plain category as canonical', async () => {

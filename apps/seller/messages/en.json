@@ -3524,6 +3524,7 @@
     "filter": {
       "label": "Filter orders by fulfilment",
       "all": "All",
+      "awaiting-acceptance": "Needs your answer",
       "to-ship": "To ship",
       "empty": {
         "title": "No orders in this state",
@@ -3877,6 +3878,7 @@
       "packing-slip": "Print packing slip",
       "copy-number": "Copy order reference",
       "accept": "Accept…",
+      "reject": "Reject…",
       "ready": "Mark ready…",
       "hand-over": "Hand over…",
       "mark-delivered": "Mark as delivered…",
@@ -4683,6 +4685,7 @@
     "unread-item": "Unread",
     "kind": {
       "order-paid": "<strong>New order</strong> with {items, plural, one {# item} other {# items}} is paid and ready to ship",
+      "order-answer-soon": "<strong>Answer soon</strong>: a new order is still waiting for you to accept or reject it",
       "order-paid-by": "<strong>New order</strong> from <strong>{name}</strong> with {items, plural, one {# item} other {# items}} is paid and ready to ship",
       "low-stock": "{left, plural, =0 {<strong>Out of stock</strong>: an offer has no units left} one {<strong>Low stock</strong>: # unit left of an offer} other {<strong>Low stock</strong>: # units left of an offer}}",
       "certificate-decided": "{outcome, select, approved {Your <strong>certificate</strong> was approved} changes_requested {Your <strong>certificate</strong> needs changes} declined {Your <strong>certificate</strong> was declined} other {Your <strong>certificate</strong> was reviewed}}",

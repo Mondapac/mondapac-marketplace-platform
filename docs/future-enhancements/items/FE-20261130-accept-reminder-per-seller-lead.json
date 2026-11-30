@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261130-accept-reminder-per-seller-lead",
+  "area": "orders",
+  "title": "زمان یادآور مهلت پذیرش برای هر فروشنده",
+  "desc": "زمان یادآور یک تنظیم ادمین برای کل Market است (order-acceptance-reminder-minutes). فروشنده‌ی قابل‌اعتماد یا شلوغ ممکن است زمان دیگری یا خاموش بخواهد. نیازمند تنظیم هر فروشنده، مثل پذیرش خودکار هر فروشنده.",
+  "src": "apps/api/src/modules/settings (order-acceptance-reminder-minutes)",
+  "date": "2026-11-30",
+  "trig": "درخواست فروشندگان یا فاز پذیرش خودکار هر فروشنده",
+  "prio": "پایین",
+  "status": "موکول"
+}
