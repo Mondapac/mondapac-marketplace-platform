@@ -244,9 +244,10 @@ describe.each(TEST_MARKETS)('catalogue structure requests in market %s (database
   });
 
   /** A new hidden root category, created by the use case with its review; id and request. */
-  async function newCategory(note = 'A new aisle') {
+  async function newCategory(note = 'A new aisle', parentId?: string) {
     const created = await atTreeVersion((treeVersion) =>
       new CategoryCreate(gate, deps).execute(admin('structure-db-create'), {
+        ...(parentId === undefined ? {} : { parentId }),
         slug: slugOf(),
         texts: { [english]: { name: `Aisle ${slugOf()}` } },
         treeVersion,
@@ -798,8 +799,12 @@ describe.each(TEST_MARKETS)('catalogue structure requests in market %s (database
   });
 
   it('reviews a reorder after, and its reject puts the two siblings back', async () => {
-    const first = await newCategory();
-    const second = await newCategory();
+    // Both under a parent of their own: top-level siblings are shared with the other spec files
+    // running at the same time in this Market, and a reorder swaps with the nearest sibling, which
+    // could then be another file's row (raw-inserted, no published texts).
+    const parent = await newCategory();
+    const first = await newCategory('A new aisle', parent.category.id);
+    const second = await newCategory('A new aisle', parent.category.id);
     const parentless = [first.category.id, second.category.id];
     const positions = async () =>
       Promise.all(parentless.map(async (id) => (await categoryOf(id)).position));
