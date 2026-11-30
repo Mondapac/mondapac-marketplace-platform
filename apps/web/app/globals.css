@@ -5234,6 +5234,14 @@ svg {
   font: 800 calc(22px * var(--fs)) / 1.2 var(--sf-font-head);
   text-align: end;
 }
+.dtot.ddsc span {
+  font-weight: 600;
+  color: var(--sf-teal);
+}
+.dtot.ddsc b {
+  font: 700 calc(15px * var(--fs)) / 1.2 var(--sf-font-head);
+  color: var(--sf-teal);
+}
 .dtot small {
   grid-column: 1 / -1;
   color: var(--sf-slate);

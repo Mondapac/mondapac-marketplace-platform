@@ -4,7 +4,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useId, useRef, useState } from 'react';
-import { viewCart, type Cart, type CartView, type DeliveryChoice } from '../cart/cart.ts';
+import { cartKey, viewCart, type CartView, type DeliveryChoice } from '../cart/cart.ts';
 import { DiscountBox, SummaryTotals, TrustLines } from '../cart/cart-parts.tsx';
 import { addressLine as savedLine, recipientName } from '../account/address-line.ts';
 import { formatMoney } from '../format/money.ts';
@@ -79,14 +79,6 @@ function payDelivery(choices: Readonly<Record<string, DeliveryChoice>>): PayRequ
     ]),
   );
 }
-
-/** What of the cart the server's price depends on: each line's quantity and unit price. */
-const cartKey = (cart: Cart): string =>
-  JSON.stringify(
-    Object.entries(cart)
-      .sort(([a], [b]) => (a < b ? -1 : 1))
-      .map(([id, line]) => [id, line.quantity, line.unitPrice.amount, line.unitPrice.currency]),
-  );
 
 export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
   const t = useTranslations('checkout');

@@ -821,6 +821,14 @@ export function readCheckoutSummary(order: OrderRequestBody): Promise<ApiResult<
   );
 }
 
+/**
+ * `POST orders/summary` with no address: the server prices the goods of the cart only (BUG-054
+ * part 2), with the discounts it gives now and no delivery. Nothing is reserved or charged.
+ */
+export function readCartSummary(): Promise<ApiResult<CheckoutSummary>> {
+  return call('POST', 'orders/summary', {}, checkoutSummaryOf);
+}
+
 /** What `orders/checkout` answered: the order and Stripe's hosted page to send the buyer to. */
 export interface HostedCheckoutStarted {
   readonly orderId: string;

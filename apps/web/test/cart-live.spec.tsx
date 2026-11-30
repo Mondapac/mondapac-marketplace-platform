@@ -128,6 +128,71 @@ describe('the real cart', () => {
     expect(called('GET', 'cart')).toHaveLength(0);
   });
 
+  describe("the server's discounts in the cart (BUG-054)", () => {
+    const summary = (discount: string, total: string): Answer =>
+      ok({
+        items: aud('2500'),
+        itemDiscount: aud(discount),
+        delivery: aud('0'),
+        deliveryDiscount: aud('0'),
+        tax: aud('205'),
+        total: aud(total),
+        lines: [{ offerId: OFFER, variantId: VARIANT, discount: aud(discount) }],
+      });
+
+    it("shows a signed-in buyer's discount and total, asked for the goods only", async () => {
+      answers['GET identity/customer/session'] = session;
+      answers['GET customers/me/addresses'] = ok({ addresses: [], limit: 10 });
+      answers['POST orders/summary'] = summary('250', '2250');
+      renderLive(liveCartOf(cartBody(line(2)), null));
+
+      expect(await within(main()).findByText('Discounts')).toBeTruthy();
+      expect(within(main()).getAllByText('−A$2.50').length).toBeGreaterThan(0);
+      expect(within(main()).getAllByText('A$22.50').length).toBeGreaterThan(0);
+      // No address and no delivery choice: the server prices the goods only.
+      expect(called('POST', 'orders/summary').at(-1)?.body).toEqual({});
+    });
+
+    it('asks once for quantities that change together, and again for the new quantity', async () => {
+      answers['GET identity/customer/session'] = session;
+      answers['GET customers/me/addresses'] = ok({ addresses: [], limit: 10 });
+      answers['POST orders/summary'] = summary('250', '2250');
+      answers['PUT cart/items/' + LINE] = ok({ lineId: LINE, quantity: 3, changed: true });
+      answers['GET cart'] = ok(cartBody(line(3)));
+      renderLive(liveCartOf(cartBody(line(2)), null));
+      await within(main()).findByText('Discounts');
+      const before = called('POST', 'orders/summary').length;
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Increase quantity' }));
+
+      await waitFor(() => expect(shownQuantity()).toBe('3'));
+      await waitFor(() => expect(called('POST', 'orders/summary').length).toBe(before + 1));
+    });
+
+    it('shows no discount for a guest and does not ask the server', async () => {
+      renderLive(liveCartOf(cartBody(line(2)), null));
+
+      expect(await screen.findByRole('heading', { level: 2, name: 'Halal Corner' })).toBeTruthy();
+      await new Promise((resolve) => setTimeout(resolve, 600));
+      expect(called('POST', 'orders/summary')).toHaveLength(0);
+      expect(within(main()).queryByText('Discounts')).toBeNull();
+    });
+
+    it("keeps the cart's own price when the server cannot answer", async () => {
+      answers['GET identity/customer/session'] = session;
+      answers['GET customers/me/addresses'] = ok({ addresses: [], limit: 10 });
+      answers['POST orders/summary'] = {
+        status: 503,
+        body: { code: 'ordering.check-unavailable' },
+      };
+      renderLive(liveCartOf(cartBody(line(2)), null));
+
+      await waitFor(() => expect(called('POST', 'orders/summary').length).toBeGreaterThan(0));
+      expect(within(main()).queryByText('Discounts')).toBeNull();
+      expect(within(main()).getAllByText('A$25.00').length).toBeGreaterThan(0);
+    });
+  });
+
   it('reads the cart in the browser when the server could not', async () => {
     answers['GET cart'] = ok(cartBody(line(1)));
     renderLive(null);
