@@ -53,6 +53,7 @@ export function ProductPage({
   reviews = null,
   initialVariantId,
   initialSellerId,
+  fromStoreLink = true,
 }: {
   readonly product: ProductDetail;
   /** The category "Show all" of similar products opens: the product's own (deepest) one. */
@@ -65,6 +66,8 @@ export function ProductPage({
   readonly initialVariantId?: string | undefined;
   /** The seller the link names (`?s=`), already checked; its offer opens in the buy box. */
   readonly initialSellerId?: string | undefined;
+  /** False when the seller came from a product card (`?o=`), not a store page (`?s=`). */
+  readonly fromStoreLink?: boolean;
 }) {
   const t = useTranslations('product');
   const tc = useTranslations('catalog');
@@ -75,6 +78,7 @@ export function ProductPage({
         product={product}
         initialVariantId={initialVariantId}
         initialSellerId={initialSellerId}
+        fromStoreLink={fromStoreLink}
       >
         <TabBarAutoHide />
         <Crumbs

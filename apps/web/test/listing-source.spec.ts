@@ -135,7 +135,7 @@ describe('products of a listing', () => {
     expect(paths.at(-1)).toBe('search/products?q=lamb+%26+rice&page=1&pageSize=12');
   });
 
-  it('turns items into cards without a price, seller name, seal or add button', async () => {
+  it('turns items into cards without a price, seller name, seal or add button, keeping the seller id', async () => {
     const { read } = reader({ kind: 'ok', body: PAGE });
     const page = await liveProducts({ q: 'lamb', page: 2, pageSize: 12 }, read);
     expect(page?.hasMore).toBe(true);
@@ -146,10 +146,18 @@ describe('products of a listing', () => {
         id: P1,
         name: 'Lamb shoulder, 1 kg',
         sellerName: '',
+        sellerId: SELLER,
         category: 'meat',
         certifications: [],
       },
-      { id: P2, name: 'Lamb cutlets', sellerName: '', category: '', certifications: [] },
+      {
+        id: P2,
+        name: 'Lamb cutlets',
+        sellerName: '',
+        sellerId: SELLER,
+        category: '',
+        certifications: [],
+      },
     ]);
     expect(page?.items.some((card) => 'price' in card)).toBe(false);
   });

@@ -31,7 +31,7 @@ interface Selected {
   readonly variant: ProductVariant | undefined;
   readonly offer: ProductOffer;
   readonly others: readonly ProductOffer[];
-  /** True when the offer on show is the one of the store the buyer came from (`?s=`). */
+  /** True when the offer on show is the one of the store the buyer came from (`?s=`, not `?o=`). */
   readonly fromStore: boolean;
   readonly select: (id: string) => void;
 }
@@ -66,13 +66,16 @@ export function SelectedOffer({
   product,
   initialVariantId,
   initialSellerId,
+  fromStoreLink = true,
   children,
 }: {
   readonly product: ProductDetail;
   /** The Variant named by `?v=`, already checked against the product's Variants. */
   readonly initialVariantId?: string | undefined;
-  /** The seller named by `?s=`, already checked against the product's sellers. */
+  /** The seller named by `?s=` (or `?o=`), already checked against the product's sellers. */
   readonly initialSellerId?: string | undefined;
+  /** False when the seller came from a product card (`?o=`): no "store you were browsing" note. */
+  readonly fromStoreLink?: boolean;
   readonly children: ReactNode;
 }) {
   const [chosen, setChosen] = useState(initialVariantId);
@@ -93,9 +96,10 @@ export function SelectedOffer({
         ? undefined
         : (variants.find((v) => v.id === chosen) ?? defaultVariantOf(variants));
     const [offer, ...others] = offersFor(variant?.offers ?? product.offers, initialSellerId);
-    const fromStore = initialSellerId !== undefined && offer.seller.id === initialSellerId;
+    const fromStore =
+      fromStoreLink && initialSellerId !== undefined && offer.seller.id === initialSellerId;
     return { product, variant, offer, others, fromStore, select };
-  }, [product, chosen, initialSellerId, select]);
+  }, [product, chosen, initialSellerId, fromStoreLink, select]);
   return <SelectedContext.Provider value={value}>{children}</SelectedContext.Provider>;
 }
 
