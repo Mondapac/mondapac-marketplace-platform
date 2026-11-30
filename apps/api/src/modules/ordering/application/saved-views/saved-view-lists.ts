@@ -20,7 +20,7 @@ export const invalid = (path: string, code: string): { ok: false; error: Validat
   };
 
 const ADMIN_TABS = ['all', 'pending-payment', 'confirmed', 'cancelled'] as const;
-const SELLER_TABS = ['all', 'to-ship', 'shipped', 'delivered'] as const;
+const SELLER_TABS = ['all', 'awaiting-acceptance', 'to-ship', 'shipped', 'delivered'] as const;
 const PAYMENT_STATES = ['none', 'authorised', 'captured', 'voided'] as const;
 const FULFILMENTS = ['to-ship', 'shipped', 'delivered'] as const;
 

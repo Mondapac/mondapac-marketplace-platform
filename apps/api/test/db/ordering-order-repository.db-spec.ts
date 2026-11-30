@@ -1182,13 +1182,14 @@ describe.each(TEST_MARKETS)('order repository in market %s (database)', (code) =
     expect(shipped).toEqual([]);
     expect(await value(market, () => repository.countForSeller(market, seller.sellerId))).toEqual({
       toShip: 1,
+      awaitingAcceptance: 1,
       cancelled: 0,
       shipped: 0,
       delivered: 0,
     });
     expect(
       await value(market, () => repository.countForSeller(market, unpaidSeller.sellerId)),
-    ).toEqual({ toShip: 0, cancelled: 0, shipped: 0, delivered: 0 });
+    ).toEqual({ toShip: 0, awaitingAcceptance: 0, cancelled: 0, shipped: 0, delivered: 0 });
     expect(foreign).toBeNull();
     expect(notPaid).toBeNull();
     expect(elsewhere).toBeNull();
@@ -1212,6 +1213,7 @@ describe.each(TEST_MARKETS)('order repository in market %s (database)', (code) =
     expect((await list(null)).map((r) => r.sellerOrder.id)).toEqual([seller.id]);
     expect(await value(market, () => repository.countForSeller(market, seller.sellerId))).toEqual({
       toShip: 0,
+      awaitingAcceptance: 0,
       cancelled: 1,
       shipped: 0,
       delivered: 0,
@@ -1538,6 +1540,53 @@ describe.each(TEST_MARKETS)('order repository in market %s (database)', (code) =
           repository.saveAccepted(market, { ...second.seller, acceptedAt: T0 }),
         ),
       ).toBe('stale');
+    });
+
+    it('lists and counts the seller orders waiting for an answer, until accepted or cancelled', async () => {
+      const waiting = await awaitingAcceptance();
+      const sellerId = waiting.seller.sellerId;
+      const filter = {
+        fulfilment: 'to-ship' as const,
+        awaitingAcceptance: true,
+        from: null,
+        to: null,
+      };
+      const ids = async () =>
+        (
+          await value(market, () =>
+            repository.listForSeller(market, sellerId, filter, { limit: 50, after: null }),
+          )
+        ).map((r) => r.sellerOrder.id);
+      const counts = () => value(market, () => repository.countForSeller(market, sellerId));
+      const before = await counts();
+
+      expect(await ids()).toContain(waiting.seller.id);
+      expect(before.awaitingAcceptance).toBeGreaterThanOrEqual(1);
+      expect(
+        await value(market, () => repository.countMatchingForSeller(market, sellerId, filter)),
+      ).toBe(before.awaitingAcceptance);
+
+      await value(market, () =>
+        repository.saveAccepted(market, { ...waiting.seller, acceptedAt: T0.add({ minutes: 2 }) }),
+      );
+      expect(await ids()).not.toContain(waiting.seller.id);
+      const after = await counts();
+      expect(after.awaitingAcceptance).toBe(before.awaitingAcceptance - 1);
+      // Accepted orders stay under To ship.
+      expect(after.toShip).toBe(before.toShip);
+
+      const second = await awaitingAcceptance();
+      await sql.query(
+        "UPDATE ordering.seller_orders SET cancelled_at = $2, cancel_kind = 'admin' WHERE id = $1",
+        [second.seller.id, new Date(T0.epochMilliseconds)],
+      );
+      const cancelledRows = await value(market, () =>
+        repository.listForSeller(market, second.seller.sellerId, filter, {
+          limit: 50,
+          after: null,
+        }),
+      );
+      expect(cancelledRows.map((r) => r.sellerOrder.id)).not.toContain(second.seller.id);
     });
 
     it('saves ready once, only once accepted and while to-ship, and then answers stale', async () => {

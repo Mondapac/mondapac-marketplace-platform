@@ -938,8 +938,20 @@ export class PrismaOrderRepository implements OrderRepository {
       groups
         .filter((g) => g.fulfilment === fulfilment && (g.cancelledAt !== null) === cancelled)
         .reduce((sum, g) => sum + g._count._all, 0);
+    // Grouping on accepted_at would split by instant: the waiting orders are counted on their own.
+    const awaitingAcceptance = await this.prisma.tx(market).orderingSellerOrder.count({
+      where: {
+        marketId: market.marketId,
+        sellerId,
+        fulfilment: 'to-ship',
+        cancelledAt: null,
+        acceptedAt: null,
+        order: { status: 'confirmed' },
+      },
+    });
     return {
       toShip: count('to-ship', false),
+      awaitingAcceptance,
       cancelled: count('to-ship', true),
       shipped: count('shipped', false),
       delivered: count('delivered', false),
@@ -1429,6 +1441,8 @@ const sellerWhere = (market: MarketContext, sellerId: Id<'Seller'>, filter: Sell
   ...(filter.fulfilment === null ? {} : { fulfilment: filter.fulfilment }),
   // The To ship tab lists what is left to pack: admin-cancelled orders stay under All only.
   ...(filter.fulfilment === 'to-ship' ? { cancelledAt: null } : {}),
+  // Waiting for the seller's answer: the to-ship partial index plus accepted_at null.
+  ...(filter.awaitingAcceptance === true ? { acceptedAt: null } : {}),
   ...(filter.reference?.kind === 'id'
     ? { OR: [{ id: filter.reference.id }, { orderId: filter.reference.id }] }
     : {}),
