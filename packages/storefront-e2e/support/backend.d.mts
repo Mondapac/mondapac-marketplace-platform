@@ -48,6 +48,7 @@ export interface AdminOrder {
 export function adminOrder(orderId: string): Promise<AdminOrder>;
 export function replayPayment(session: ApiSession, orderId: string): Promise<BuyerOrder>;
 export function chargedAmount(orderId: string): Promise<{ amount: number; currency: string }>;
+export function intentStatus(orderId: string): Promise<string | null>;
 export function sellerSession(key: string): Promise<ApiSession>;
 export interface OrderLine {
   readonly offerId: string;

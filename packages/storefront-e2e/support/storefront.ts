@@ -99,6 +99,66 @@ export async function payAmount(page: Page): Promise<number> {
 }
 
 /**
+ * Answers Stripe's test 3D Secure page (its own frames, opened by the page's handleNextAction):
+ * `Complete` approves the payment, `Fail` refuses it, as the bank's check would. Returns once the
+ * page has closed.
+ */
+export async function answerThreeDSecure(page: Page, answer: 'Complete' | 'Fail'): Promise<void> {
+  const deadline = Date.now() + 60_000;
+  let clicked = false;
+  while (Date.now() < deadline) {
+    let open = false;
+    for (const frame of page.frames()) {
+      const button = frame.getByRole('button', { name: answer, exact: true });
+      if ((await button.count().catch(() => 0)) === 0) continue;
+      if (
+        !(await button
+          .first()
+          .isVisible()
+          .catch(() => false))
+      )
+        continue;
+      open = true;
+      // Stripe's test page can show the button before it listens: a click it missed leaves the
+      // page open, so it is clicked again until the page closes.
+      await button
+        .first()
+        .click({ timeout: 5_000 })
+        .then(() => (clicked = true))
+        .catch(() => undefined);
+      await button
+        .first()
+        .waitFor({ state: 'hidden', timeout: 5_000 })
+        .catch(() => undefined);
+      break;
+    }
+    if (clicked && !open) return;
+    await page.waitForTimeout(500);
+  }
+  throw new Error(
+    clicked
+      ? `Stripe's 3D Secure page stayed open after ${answer}`
+      : `Stripe's 3D Secure page with ${answer} did not open`,
+  );
+}
+
+/** Everything up to Pay: logged in, one product in the cart, Pickup, the card typed in. */
+export async function readyToPay(
+  page: Page,
+  buyer: Buyer,
+  card: string,
+  product = { query: 'sourdough', name: 'Sourdough loaf, 800 g' },
+): Promise<number> {
+  await logIn(page, buyer);
+  await addFromSearch(page, product.query, product.name);
+  await openCheckout(page);
+  await choosePickup(page);
+  await enterCard(page, card);
+  await expect(payButton(page)).toBeEnabled();
+  return payAmount(page);
+}
+
+/**
  * Presses Pay and waits for the API's answer to `POST orders/pay` (through the site's relay).
  * Returns its status and code, so a refusal is named in the test's failure, not a timeout.
  */
