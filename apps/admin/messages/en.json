@@ -19336,7 +19336,7 @@
     "review-section": "Review",
     "invalid-number": "Enter a whole number from {min} to {max}.",
     "times-intro": "Used only when acceptance is Manual.",
-    "targets-intro": "A seller who accepts later than this, or doesn't answer, gets a late acceptance in their health score. Same clocks as the time to accept, and never longer than it.",
+    "targets-intro": "Used only when acceptance is Manual. A seller who accepts later than this, or doesn't answer, gets a late acceptance in their health score. Same clocks as the time to accept, and never longer than it.",
     "hours-intro": "Business minutes count only on these days, between these times, in each seller's own time zone.",
     "open-day": "Open",
     "closed-day": "Closed",
