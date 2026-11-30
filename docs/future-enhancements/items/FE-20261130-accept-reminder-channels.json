@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261130-accept-reminder-channels",
+  "area": "orders",
+  "title": "یادآور مهلت پذیرش از راه ایمیل یا پیامک",
+  "desc": "یادآور مهلت پذیرش فقط اعلان درون‌برنامه‌ای با صدای متفاوت است (تصمیم صاحب پروژه ۳۰ نوامبر). اگر فروشنده‌ای پنل را باز ندارد، یادآور را نمی‌شنود. ایمیل یا پیامک روی همان رویداد ordering.seller-order-acceptance-due-soon.v1 ساخته می‌شود، بدون تغییر در job.",
+  "src": "apps/api/src/modules/ordering/application/acceptance-reminder-flow.ts; seller accept reminder",
+  "date": "2026-11-30",
+  "trig": "گزارش فروشندگانی که به‌خاطر نبودن در پنل مهلت را از دست می‌دهند، یا کانال پیامک بازار",
+  "prio": "متوسط",
+  "status": "موکول"
+}
