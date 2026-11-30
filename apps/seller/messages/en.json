@@ -300,7 +300,7 @@
         "earnings": "What you keep from your sales after commission, refunds and cashback you fund, without GST. It comes from your earnings ledger and is shown once a week of ledger records is in.",
         "payout": "The estimated amount of your next payout and the day it is looked at. It can change before payout day if an order is refunded or disputed.",
         "categories": "Your categories ranked by net sales: goods of paid orders with GST after refunds, so the figures can be lower than Sales. Products are not ranked yet.",
-        "health": "Your store health is the lowest of five measures, each scored 0 to 100 (cancellations, late orders, rating, disputes, reports). 67 or more is healthy. It is updated daily and needs enough orders to be scored.",
+        "health": "Your store health is the lowest of six measures, each scored 0 to 100 (cancellations, late orders, late acceptance, rating, disputes, reports). 67 or more is healthy. It is updated daily and needs enough orders to be scored.",
         "goal": "Your sales with GST this calendar month (Market time) against your own goal. The month does not follow the period above. The forecast is an estimate: your sales so far divided by the time passed, times the length of the month. It shows from the 4th. Only you see your goal."
       },
       "earnings": {
@@ -5269,7 +5269,7 @@
       "no-data": "No data yet"
     },
     "summary": {
-      "healthy": "Your store is healthy. {metric} is your lowest of the five measures.",
+      "healthy": "Your store is healthy. {metric} is your lowest of the six measures.",
       "at-risk": "Your score is in the at-risk range. {metric} is the measure that pulls your score down most, so that is the one to work on first.",
       "unhealthy": "Your store needs attention. {metric} is the measure that pulls your score down most, so that is the one to work on first. If you would like help, the platform team is happy to talk.",
       "new": "You are new on MondaPac: you have {orders} orders in the counting window, and a score appears once you have enough.",
@@ -5296,6 +5296,11 @@
         "name": "Ready late",
         "what": "Orders marked ready after the time you promised, over the last 30 days.",
         "how": "orders marked ready after the promised time, divided by all orders, over 30 days."
+      },
+      "late-accept": {
+        "name": "Accepted late",
+        "what": "Orders you accepted after the target time, or did not answer in time, over the last 30 days.",
+        "how": "orders accepted after the target time or not answered, divided by the orders that waited for you to accept, over 30 days."
       },
       "customer-rating": {
         "name": "Customer rating",
@@ -5328,7 +5333,7 @@
     },
     "how": {
       "title": "How is it calculated?",
-      "score": "Each of the five measures gets a score from 0 to 100. Your store health is the lowest of them, so one serious problem is not hidden by good numbers elsewhere. 67 to 100 is healthy, 34 to 66 is at risk, and 0 to 33 needs attention.",
+      "score": "Each of the six measures gets a score from 0 to 100. Your store health is the lowest of them, so one serious problem is not hidden by good numbers elsewhere. 67 to 100 is healthy, 34 to 66 is at risk, and 0 to 33 needs attention.",
       "fair": "Things that are not your fault are not counted: orders the customer cancelled, failed payments, courier delays, and disputes you won. A measure with too little data is left out. Until you have enough orders, you are shown as New.",
       "nothing-automatic": "Nothing happens to your store automatically because of this score. If it is low, a person on the platform team may look at it and get in touch before deciding anything."
     }
