@@ -294,7 +294,7 @@ describe.each(TEST_MARKETS)('settings in market %s (database)', (code) => {
       // The second save is waiting on the page lock before the first commits.
       for (;;) {
         const waiting = await owner.query(
-          "SELECT count(*)::int AS n FROM pg_locks WHERE locktype = 'advisory' AND NOT granted",
+          "SELECT count(*)::int AS n FROM pg_locks WHERE locktype = 'advisory' AND classid = 1708 AND NOT granted",
         );
         if ((waiting.rows[0] as { n: number }).n > 0) break;
         await new Promise((resolve) => setTimeout(resolve, 10));
