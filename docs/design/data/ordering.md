@@ -588,6 +588,7 @@ Migration `20261130110000_ordering_seller_order_reject_and_buyer_cancel`. One se
 - The seller refund caps (3.12c) count only `item-unavailable`: a rejection refunds an order the seller never accepted, which the phase 2 deadline would cancel anyway. The partial index `refunds_market_id_seller_id_requested_at_idx` narrows to `reason = 'item-unavailable'` to match.
 - Each NULL is ruled out by name in the new CHECKs (a CHECK that comes out NULL passes).
 - App grants: `UPDATE (cancel_kind, reject_reason)` on `seller_orders`.
+- Deferred (review of PR 1552): a per-buyer cap on free cancels (`FE-20261130-buyer-cancel-limit`) and an admin alert when Stripe refuses the refund of a rejection or a buyer cancel after the cancellation committed (`FE-20261130-part-cancel-failed-refund-alert`; the refund shows as failed in the Refunds list meanwhile).
 - The order's own cancel reason is derived from its seller orders once all are cancelled: `admin-cancelled`, `seller-rejected`, `customer-cancelled`, or `cancelled-in-parts` when they differ; the order `status` stays `confirmed`.
 
 ### 3.12d `ordering.ship_to_retention_settings` and the ship-to purge (owner decision 2026-11-15)
