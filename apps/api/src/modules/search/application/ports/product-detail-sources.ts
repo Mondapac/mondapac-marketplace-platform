@@ -67,6 +67,8 @@ export interface DetailStock {
 /** What a buyer sees of a seller. `minimumOrder` is absent when it cannot be told, null for none. */
 export interface DetailSeller {
   readonly storeName: string | null;
+  /** The URL slug of the seller's public page (`/s/<slug>`); absent when the store has none. */
+  readonly storeSlug?: string;
   readonly minimumOrder?: Money | null;
 }
 

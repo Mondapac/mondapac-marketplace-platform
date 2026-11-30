@@ -386,6 +386,11 @@ export class ProductDetailSellerBody {
   @ApiProperty({ nullable: true, type: String, description: 'The seller public store name.' })
   storeName!: string | null;
   @ApiPropertyOptional({
+    type: String,
+    description: 'The URL slug of the seller public page (/s/<slug>); absent when it has none.',
+  })
+  storeSlug?: string;
+  @ApiPropertyOptional({
     type: MoneyBody,
     nullable: true,
     description: 'The seller minimum order; null for none. Absent when it cannot be told.',

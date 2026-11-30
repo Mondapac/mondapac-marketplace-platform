@@ -8,6 +8,7 @@ import { imageRefsOf } from '../product-images';
 import {
   detailKeyOf,
   type DetailBadge,
+  type DetailSeller,
   type DetailKey,
   type DetailSpecificationGroup,
 } from '../ports/product-detail-sources';
@@ -42,7 +43,7 @@ export type ProductDetailBadge = DetailBadge;
 export interface ProductDetailOffer {
   readonly offerId: Id<'Offer'>;
   readonly sellerId: Id<'Seller'>;
-  readonly seller: { readonly storeName: string | null; readonly minimumOrder?: Money | null };
+  readonly seller: DetailSeller;
   readonly units: readonly ProductDetailUnit[];
   /** Certification badges asked live in this request; empty when none or when they cannot be had. */
   readonly badges: readonly ProductDetailBadge[];

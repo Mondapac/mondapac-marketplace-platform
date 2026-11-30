@@ -124,16 +124,32 @@ export class FacadeProductDetailSources implements ProductDetailSources {
     try {
       const result = await this.sellersFacade.sellerSummaries(context, [...new Set(sellerIds)]);
       if (!result.ok) return null;
+      const slugs = await this.storeSlugs(context, [...new Set(sellerIds)]);
       const sellers = new Map<Id<'Seller'>, DetailSeller>();
       for (const summary of result.value) {
+        const storeSlug = slugs.get(summary.sellerId);
         sellers.set(summary.sellerId, {
           storeName: summary.storeName,
+          ...(storeSlug === undefined ? {} : { storeSlug }),
           ...('minimumOrder' in summary ? { minimumOrder: summary.minimumOrder ?? null } : {}),
         });
       }
       return sellers;
     } catch {
       return null;
+    }
+  }
+
+  /** The public page slugs of the published stores; a failure only leaves the link out. */
+  private async storeSlugs(
+    context: CallContext,
+    sellerIds: readonly Id<'Seller'>[],
+  ): Promise<ReadonlyMap<Id<'Seller'>, string>> {
+    try {
+      const slugs = await this.sellersFacade.publishedStoreSlugs(context, sellerIds);
+      return slugs.ok ? slugs.value : new Map();
+    } catch {
+      return new Map();
     }
   }
 

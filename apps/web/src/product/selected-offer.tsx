@@ -7,6 +7,7 @@ import { sealArt } from '../certification/certification-seal.tsx';
 import { formatDate } from '../format/date.ts';
 import { formatMoney } from '../format/money.ts';
 import { Icon } from '../icons/icon.tsx';
+import { sellerHref } from '../storefront/links.ts';
 import { defaultVariantOf } from '../storefront/variants.ts';
 import type {
   CertificationBadge,
@@ -106,7 +107,10 @@ export function SelectedByline() {
       <p className="pby">
         {t.rich('by', {
           name: offer.seller.name,
-          seller: (chunks) => <Link href={`/s/${offer.seller.id}`}>{chunks}</Link>,
+          seller: (chunks) => {
+            const href = sellerHref(offer.seller.slug);
+            return href === undefined ? chunks : <Link href={href}>{chunks}</Link>;
+          },
         })}
       </p>
       {product.brand === undefined ? null : (

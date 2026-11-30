@@ -19,6 +19,7 @@ import { createPortal } from 'react-dom';
 import { FollowControl } from '../account/follow-button.tsx';
 import { Icon } from '../icons/icon.tsx';
 import { useStore } from '../shell/store-context.tsx';
+import { sellerHref } from '../storefront/links.ts';
 import type { ProductOffer } from '../storefront/types.ts';
 import { SellerLogo } from './seller-logo.tsx';
 
@@ -285,10 +286,12 @@ function CardBody({
           )}
         </ul>
       )}
-      <Link className="spl" href={`/s/${seller.id}`}>
-        {t('seller-page')}
-        <Icon name="chevr" />
-      </Link>
+      {sellerHref(seller.slug) === undefined ? null : (
+        <Link className="spl" href={sellerHref(seller.slug)!}>
+          {t('seller-page')}
+          <Icon name="chevr" />
+        </Link>
+      )}
       {follow ? (
         <FollowControl sellerId={seller.id} storeName={seller.name} variant="card" />
       ) : null}

@@ -104,6 +104,7 @@ export class ProductDetailController {
         sellerId: offer.sellerId,
         seller: {
           storeName: offer.seller.storeName,
+          ...(offer.seller.storeSlug === undefined ? {} : { storeSlug: offer.seller.storeSlug }),
           ...(offer.seller.minimumOrder === undefined
             ? {}
             : {

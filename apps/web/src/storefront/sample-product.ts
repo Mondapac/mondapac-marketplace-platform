@@ -42,6 +42,7 @@ const FALLBACK: Profile = {
 /** A seller that is not on the home page and has no profile logo (the default tile shows). */
 const LOGAN_ROAD: SellerProfile = {
   id: 'logan-road',
+  slug: 'logan-road',
   name: 'Logan Road Meats',
   city: 'Brisbane',
   sellingSince: 2026,
@@ -53,6 +54,7 @@ function profileOf(id: string, certified: readonly string[]): SellerProfile {
   const seller = SAMPLE_CONTENT.sellers.find((s) => s.id === id)!;
   return {
     id,
+    slug: id,
     name: seller.name,
     ...(seller.logo === undefined ? {} : { logo: seller.logo }),
     ...(PROFILES[id] ?? FALLBACK),

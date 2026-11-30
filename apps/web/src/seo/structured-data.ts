@@ -1,4 +1,5 @@
 import 'server-only';
+import { sellerHref } from '../storefront/links.ts';
 import type {
   Brand,
   CertificationBadge,
@@ -104,7 +105,9 @@ function offerNode(offer: ProductOffer, url: string, origin: string): JsonLdNode
     seller: {
       '@type': 'Organization',
       name: offer.seller.name,
-      url: absolute(`/s/${encodeURIComponent(offer.seller.id)}`, origin),
+      ...(sellerHref(offer.seller.slug) === undefined
+        ? {}
+        : { url: absolute(sellerHref(offer.seller.slug)!, origin) }),
     },
   };
 }
