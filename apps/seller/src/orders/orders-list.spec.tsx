@@ -36,6 +36,7 @@ const row = (
   actions: string[] = ['open', 'copy-number'],
 ): SellerOrderRow => ({
   sellerOrderId: ID1,
+  reference: 'MP-7K3D-9QXA-1',
   orderId: '0190a000-0000-7000-8000-0000000000b1',
   paidAt: '2026-10-14T10:00:00.000Z',
   subtotal: aud('3000'),
@@ -145,7 +146,7 @@ describe('seller orders list', () => {
     const table = screen.getByRole('table');
     expect(
       within(table)
-        .getByRole('link', { name: /000000A1/ })
+        .getByRole('link', { name: /MP-7K3D-9QXA-1/ })
         .getAttribute('href'),
     ).toBe(`/orders/${ID1}`);
     expect(within(table).getByText('$35.00')).toBeTruthy();
@@ -176,17 +177,25 @@ describe('seller orders list', () => {
     mount(pageOf([row()], { hasNext: true }));
     expect(screen.queryByText(/ of /)).toBeNull();
     serve((url) =>
-      pageOf([row({ sellerOrderId: '0190a000-0000-7000-8000-0000000000a2' })], {
-        page: Number(paramsOf(url)['page']),
-      }),
+      pageOf(
+        [
+          row({
+            sellerOrderId: '0190a000-0000-7000-8000-0000000000a2',
+            reference: 'MP-7K3D-9QXA-2',
+          }),
+        ],
+        {
+          page: Number(paramsOf(url)['page']),
+        },
+      ),
     );
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
-    expect(await screen.findByRole('link', { name: /000000A2/ })).toBeTruthy();
+    expect(await screen.findByRole('link', { name: /MP-7K3D-9QXA-2/ })).toBeTruthy();
     expect(paramsOf(lastUrl())).toMatchObject({ page: '2', paging: 'prev-next' });
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Next' }).disabled).toBe(true);
     serve(() => pageOf([row()], { hasNext: true, page: 1 }));
     fireEvent.click(screen.getByRole('button', { name: 'Previous' }));
-    await screen.findByRole('link', { name: /000000A1/ });
+    await screen.findByRole('link', { name: /MP-7K3D-9QXA-1/ });
     expect(paramsOf(lastUrl())['page']).toBe('1');
   });
 
@@ -249,17 +258,20 @@ describe('seller orders search, filters and sort', () => {
     fireEvent.click(within(panel).getByRole('button', { name: 'Apply' }));
   }
 
-  it('searches by a whole order id and says what to type for other text', async () => {
+  it('searches by a whole order id or reference and says what to type for other text', async () => {
     mount();
     const box = screen.getByRole('searchbox', { name: 'Search orders' });
     fireEvent.change(box, { target: { value: ID1.toUpperCase() } });
     fireEvent.keyDown(box, { key: 'Enter' });
     await waitFor(() => expect(paramsOf(lastUrl())['q']).toBe(ID1));
     expect(screen.getByText(`Order: ${ID1.toUpperCase()}`)).toBeTruthy();
+    fireEvent.change(box, { target: { value: 'mp-7k3d-9qxa-2' } });
+    fireEvent.keyDown(box, { key: 'Enter' });
+    await waitFor(() => expect(paramsOf(lastUrl())['q']).toBe('mp-7k3d-9qxa-2'));
     const asked = call.mock.calls.length;
     fireEvent.change(box, { target: { value: 'rice' } });
     fireEvent.keyDown(box, { key: 'Enter' });
-    expect(await screen.findByText(/Type a whole order ID/)).toBeTruthy();
+    expect(await screen.findByText(/Type a whole order reference/)).toBeTruthy();
     expect(call.mock.calls.length).toBe(asked);
   });
 
@@ -332,7 +344,10 @@ describe('seller orders selection, row actions and bulk', () => {
 
   it('stops ticking at 50 orders, the most one set of packing slips takes', () => {
     const many = Array.from({ length: 60 }, (_, index) =>
-      row({ sellerOrderId: `0190a000-0000-7000-8000-${String(index).padStart(12, '0')}` }),
+      row({
+        sellerOrderId: `0190a000-0000-7000-8000-${String(index).padStart(12, '0')}`,
+        reference: `MP-7K3D-9QXA-${index}`,
+      }),
     );
     mount(pageOf(many, { pageSize: 100 }));
     fireEvent.click(screen.getByRole('checkbox', { name: 'Select all orders on this page' }));
@@ -346,7 +361,7 @@ describe('seller orders selection, row actions and bulk', () => {
       ]),
     );
     expect(screen.getAllByRole('button', { name: /^Actions for order/ })).toHaveLength(1);
-    fireEvent.click(OPEN('Actions for order 000000A1'));
+    fireEvent.click(OPEN('Actions for order MP-7K3D-9QXA-1'));
     const menu = await screen.findByRole('menu');
     expect(
       within(menu)
@@ -355,7 +370,7 @@ describe('seller orders selection, row actions and bulk', () => {
     ).toEqual([
       'Open',
       'Print packing slip',
-      'Copy order ID',
+      'Copy order reference',
       'Mark ready…',
       'Report unavailable…',
     ]);
@@ -370,10 +385,10 @@ describe('seller orders selection, row actions and bulk', () => {
       if (method === 'POST') return Promise.resolve({ ok: true, status: 200, body: row() });
       return Promise.resolve(ok(pageOf([row()])));
     }) as never);
-    fireEvent.click(OPEN('Actions for order 000000A1'));
+    fireEvent.click(OPEN('Actions for order MP-7K3D-9QXA-1'));
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Mark ready…' }));
     const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByText(/Mark order 000000A1 as ready\?/)).toBeTruthy();
+    expect(within(dialog).getByText(/Mark order MP-7K3D-9QXA-1 as ready\?/)).toBeTruthy();
     expect(call.mock.calls.some(([m]) => m === 'POST')).toBe(false);
     fireEvent.click(within(dialog).getByRole('button', { name: 'Mark ready' }));
     await waitFor(() =>
@@ -389,7 +404,7 @@ describe('seller orders selection, row actions and bulk', () => {
       if (method === 'POST') return Promise.resolve({ ok: true, status: 200, body: row() });
       return Promise.resolve(ok(pageOf([row()])));
     }) as never);
-    fireEvent.click(OPEN('Actions for order 000000A1'));
+    fireEvent.click(OPEN('Actions for order MP-7K3D-9QXA-1'));
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Mark as delivered…' }));
     const dialog = await screen.findByRole('dialog');
     expect(call.mock.calls.some(([m]) => m === 'POST')).toBe(false);
@@ -401,7 +416,7 @@ describe('seller orders selection, row actions and bulk', () => {
 
   it('sends Hand over to the order page, where the pickup is confirmed', async () => {
     mount(pageOf([row({}, ['open', 'hand-over'])]));
-    fireEvent.click(OPEN('Actions for order 000000A1'));
+    fireEvent.click(OPEN('Actions for order MP-7K3D-9QXA-1'));
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Hand over…' }));
     expect(push).toHaveBeenCalledWith(`/orders/${ID1}`);
     expect(call.mock.calls.some(([m]) => m === 'POST')).toBe(false);
@@ -409,13 +424,13 @@ describe('seller orders selection, row actions and bulk', () => {
 
   it('opens the report dialog for Report unavailable and sends nothing yet', async () => {
     mount(pageOf([row({}, ['open', 'report-unavailable'])]));
-    fireEvent.click(OPEN('Actions for order 000000A1'));
+    fireEvent.click(OPEN('Actions for order MP-7K3D-9QXA-1'));
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Report unavailable…' }));
     expect(await screen.findByRole('dialog')).toBeTruthy();
     expect(call.mock.calls.some(([m]) => m === 'POST')).toBe(false);
   });
 
-  it('copies the whole order ID, which the search accepts, and says so', async () => {
+  it('copies the order reference, which the search accepts, and says so', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
     render(
@@ -426,9 +441,9 @@ describe('seller orders selection, row actions and bulk', () => {
         </>,
       ),
     );
-    fireEvent.click(OPEN('Actions for order 000000A1'));
-    fireEvent.click(await screen.findByRole('menuitem', { name: 'Copy order ID' }));
-    await waitFor(() => expect(writeText).toHaveBeenCalledWith(ID1));
+    fireEvent.click(OPEN('Actions for order MP-7K3D-9QXA-1'));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Copy order reference' }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith('MP-7K3D-9QXA-1'));
     expect(await screen.findByText('Order number copied')).toBeTruthy();
     toast.dismiss();
   });

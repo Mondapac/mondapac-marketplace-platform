@@ -54,6 +54,8 @@ export interface CarrierProgress {
 export interface ShipmentRow {
   readonly sellerOrderId: string;
   readonly orderId: string;
+  /** The seller order's reference (`MP-7K3D-9QXA-2`). */
+  readonly reference: string;
   readonly sellerId: string;
   /** Seller text. */
   readonly storeName: string | null;

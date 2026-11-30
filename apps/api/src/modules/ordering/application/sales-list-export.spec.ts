@@ -238,6 +238,7 @@ describe.each(['AU', 'ZZ'] as const)('admin Sales list exports in market %s', (c
 
   const shipment = (overrides: Partial<ShipmentListRecord> = {}): ShipmentListRecord => ({
     sellerOrderId: ids.next<'SellerOrder'>(),
+    reference: 'MP-0000-0000-1',
     orderId: ids.next<'Order'>(),
     sellerId: ids.next<'Seller'>(),
     accountId: ids.next<'Account'>(),
@@ -566,6 +567,7 @@ describe.each(['AU', 'ZZ'] as const)('admin Sales list exports in market %s', (c
       refundId: ids.next<'Refund'>(),
       orderId: ids.next<'Order'>(),
       sellerOrderId: ids.next<'SellerOrder'>(),
+      reference: 'MP-0000-0000-1',
       sellerId: ids.next<'Seller'>(),
       accountId: ids.next<'Account'>(),
       gross: money(1100n),
@@ -602,6 +604,7 @@ describe.each(['AU', 'ZZ'] as const)('admin Sales list exports in market %s', (c
     const base = {
       orderId: ids.next<'Order'>(),
       sellerOrderId: ids.next<'SellerOrder'>(),
+      reference: 'MP-0000-0000-1',
       sellerId: ids.next<'Seller'>(),
       accountId: ids.next<'Account'>(),
       issuedAt: T0,

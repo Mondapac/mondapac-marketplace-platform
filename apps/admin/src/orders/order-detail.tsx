@@ -86,7 +86,7 @@ export function OrderDetail({
       />
       <header className="flex flex-col gap-2">
         <PageHeader
-          title={t('reference', { id: shortId(order.orderId) })}
+          title={t('reference', { id: order.reference })}
           badges={
             <>
               <OrderStatusBadge status={displayStatusOf(order)} />

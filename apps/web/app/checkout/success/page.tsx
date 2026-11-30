@@ -1,7 +1,7 @@
 import { getTranslations } from 'next-intl/server';
 import { pageMetadata, seoDescription } from '../../../src/seo/metadata.ts';
 import { HostedPaymentDone, PaymentNotCompleted } from '../../../src/checkout/payment-result.tsx';
-import { isOrderId, orderReference } from '../../../src/account/live-orders.ts';
+import { loadOrderReference } from '../../../src/storefront/source.ts';
 
 export async function generateMetadata() {
   const [t, description] = await Promise.all([
@@ -32,6 +32,6 @@ export default async function HostedSuccessRoute({
   const status = params.redirect_status;
   if (status !== undefined && status !== 'succeeded') return <PaymentNotCompleted />;
   const order = params.order;
-  const reference = typeof order === 'string' && isOrderId(order) ? orderReference(order) : null;
+  const reference = typeof order === 'string' ? await loadOrderReference(order) : null;
   return <HostedPaymentDone reference={reference} />;
 }

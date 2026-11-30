@@ -123,6 +123,7 @@ describe.each(['AU', 'ZZ'] as const)('admin shipment list in market %s', (code) 
 
   const record = (overrides: Partial<ShipmentListRecord> = {}): ShipmentListRecord => ({
     sellerOrderId: ids.next<'SellerOrder'>(),
+    reference: 'MP-0000-0000-1',
     orderId: ids.next<'Order'>(),
     sellerId: ids.next<'Seller'>(),
     accountId: ids.next<'Account'>(),
@@ -175,6 +176,17 @@ describe.each(['AU', 'ZZ'] as const)('admin shipment list in market %s', (code) 
     });
   });
 
+  it('reads an order reference typed in q, with or without the seller part', async () => {
+    const { list, reader, context } = setup();
+    const result = await list.execute(context, { q: 'MP-7K3D-9QXA-2' });
+    expect(result.ok).toBe(true);
+    expect(reader.asked[0]!.filter).toMatchObject({
+      reference: null,
+      trackingRef: null,
+      orderReference: { code: '7K3D9QXA', position: 2 },
+    });
+  });
+
   it('passes every filter to the reader, parsed', async () => {
     const { list, reader, context } = setup();
     const sellerId = ids.next<'Seller'>();
@@ -201,6 +213,7 @@ describe.each(['AU', 'ZZ'] as const)('admin shipment list in market %s', (code) 
         ids: null,
         stage: 'ready',
         reference,
+        orderReference: null,
         trackingRef: null,
         deliveryMethod: 'scheduled',
         attention: 'any',

@@ -70,6 +70,8 @@ export interface SellerOrderCustomer {
 
 export interface SellerOrderView {
   readonly sellerOrderId: string;
+  /** The seller order's reference as people see it (`MP-7K3D-9QXA-2`): the order's plus its place. */
+  readonly reference: string;
   readonly orderId: string;
   readonly paidAt: string;
   /** The items before discounts. */

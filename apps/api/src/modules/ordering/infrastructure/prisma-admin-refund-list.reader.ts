@@ -9,6 +9,8 @@ import type {
   RefundSort,
   RefundStateCounts,
 } from '../domain/admin-refund-list';
+import { formatSellerOrderReference, type OrderReferenceCode } from '../domain/order-reference';
+import { sellerOrderReferenceWhere } from './order-reference-where';
 import type { LossBearer, LossReasonCode } from '../domain/reason-codes';
 import type { RefundReason, RefundState } from '../domain/refund';
 
@@ -35,7 +37,9 @@ const SELECT = {
   settledAt: true,
   ledgerRecordedAt: true,
   creditNote: { select: { id: true } },
-  sellerOrder: { select: { order: { select: { accountId: true } } } },
+  sellerOrder: {
+    select: { position: true, order: { select: { accountId: true, reference: true } } },
+  },
 } as const;
 
 /** The WHERE of a filter; every branch keeps the Market's own rows only. */
@@ -50,6 +54,9 @@ function where(market: MarketContext, filter: RefundListFilter) {
         { sellerOrderId: filter.reference },
       ],
     });
+  }
+  if (filter.orderReference != null) {
+    and.push({ sellerOrder: sellerOrderReferenceWhere(filter.orderReference) });
   }
   if (filter.ledger !== null) {
     // In AND, so a `state` filter beside it narrows instead of being replaced.
@@ -152,6 +159,10 @@ export class PrismaAdminRefundListReader implements AdminRefundListReader {
       refundId: row.id as Id<'Refund'>,
       orderId: row.orderId as Id<'Order'>,
       sellerOrderId: row.sellerOrderId as Id<'SellerOrder'>,
+      reference: formatSellerOrderReference(
+        row.sellerOrder.order.reference as OrderReferenceCode,
+        row.sellerOrder.position,
+      ),
       sellerId: row.sellerId as Id<'Seller'>,
       accountId: row.sellerOrder.order.accountId as Id<'Account'>,
       gross: { amount: row.grossAmount, currency: row.currency },

@@ -12,6 +12,11 @@ export class RefundListRowBody {
   @ApiProperty({ format: 'uuid' }) refundId!: string;
   @ApiProperty({ format: 'uuid' }) orderId!: string;
   @ApiProperty({ format: 'uuid' }) sellerOrderId!: string;
+  @ApiProperty({
+    example: 'MP-7K3D-9QXA-2',
+    description: "The seller order's reference, as shown to people: the order's plus its place.",
+  })
+  reference!: string;
   @ApiProperty({ format: 'uuid' }) sellerId!: string;
   @ApiProperty({
     type: String,
@@ -117,6 +122,7 @@ export function refundListPageBody(page: RefundListPage): RefundListPageBody {
       refundId: row.refundId,
       orderId: row.orderId,
       sellerOrderId: row.sellerOrderId,
+      reference: row.reference,
       sellerId: row.sellerId,
       storeName: row.storeName,
       accountId: row.accountId,

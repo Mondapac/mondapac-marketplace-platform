@@ -31,6 +31,7 @@ describe('Pay (server action, sample ordering)', () => {
     expect(await payOrder(request())).toEqual({
       kind: 'paid',
       reference: 'MP-20481',
+      parts: {},
       orderId: null,
     });
   });

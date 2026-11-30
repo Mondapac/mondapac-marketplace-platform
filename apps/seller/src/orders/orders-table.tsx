@@ -12,7 +12,7 @@ import type { ReactNode } from 'react';
 import { shortInstant } from '../catalog/format.ts';
 import { formatMinor } from '../price/money.ts';
 import type { OrderColumn } from './orders-columns.ts';
-import { shortId, statusOf, TONE } from './status.ts';
+import { statusOf, TONE } from './status.ts';
 import type { SellerOrderRow } from './types.ts';
 
 /**
@@ -66,7 +66,7 @@ export function OrdersTable({
       primary: true,
       cell: (order) => (
         <a className="font-medium text-link underline" href={`/orders/${order.sellerOrderId}`}>
-          {t('ref', { id: shortId(order.sellerOrderId) })}
+          {t('ref', { id: order.reference })}
         </a>
       ),
     },
@@ -90,7 +90,7 @@ export function OrdersTable({
       caption={t('title')}
       rows={rows}
       rowId={(order) => order.sellerOrderId}
-      rowName={(order) => t('row-name', { id: shortId(order.sellerOrderId) })}
+      rowName={(order) => t('row-name', { id: order.reference })}
       columns={defs}
       selection={{
         state: selection,

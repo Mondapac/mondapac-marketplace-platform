@@ -11,7 +11,6 @@ import {
 import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 import { known } from '../../sellers/format.ts';
-import { shortId } from '../../shared/short-id.ts';
 import { EmptyWord, MoneyCell, OrderLink, ShortIdCell, StoreCell, TimeCell } from '../cells.tsx';
 import { CustomerCell } from '../customer-cell.tsx';
 import { MONEY_COLUMNS, type OptionalColumn } from './refunds-columns.ts';
@@ -149,7 +148,7 @@ export function RefundsTable({
       case 'refundId':
         return <ShortIdCell id={row.refundId} />;
       case 'sellerOrderId':
-        return <ShortIdCell id={row.sellerOrderId} />;
+        return <ShortIdCell id={row.sellerOrderId} label={row.reference} />;
     }
   };
 
@@ -158,7 +157,7 @@ export function RefundsTable({
       id: 'order',
       header: t('col.order'),
       primary: true,
-      cell: (row) => <OrderLink orderId={row.orderId} />,
+      cell: (row) => <OrderLink orderId={row.orderId} reference={row.reference} />,
     },
     {
       id: 'state',
@@ -182,7 +181,7 @@ export function RefundsTable({
       caption={t('title')}
       rows={rows}
       rowId={(row) => row.refundId}
-      rowName={(row) => t('row-name', { id: shortId(row.orderId) })}
+      rowName={(row) => t('row-name', { id: row.reference })}
       columns={defs}
       selection={{
         state: selection,

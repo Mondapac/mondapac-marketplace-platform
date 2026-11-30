@@ -1275,6 +1275,7 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
       await seedAdmins();
       const row = (n: number): ShipmentListRecord => ({
         sellerOrderId: id<'SellerOrder'>(0x5000 + n),
+        reference: 'MP-0000-0000-1',
         orderId: id<'Order'>(0x6000 + n),
         sellerId: SELLER,
         accountId: CUSTOMER,
@@ -1420,6 +1421,7 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
         documentId: id<'SellerOrder'>(0x7000 + n),
         orderId: id<'Order'>(0x8000 + n),
         sellerOrderId: id<'SellerOrder'>(0x7000 + n),
+        reference: 'MP-0000-0000-1',
         sellerId: SELLER,
         accountId: CUSTOMER,
         issuedAt: START,
@@ -1487,6 +1489,7 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
         refundId: id<'Refund'>(0x9000 + n),
         orderId: id<'Order'>(0x9100 + n),
         sellerOrderId: id<'SellerOrder'>(0x9200 + n),
+        reference: 'MP-0000-0000-1',
         sellerId: SELLER,
         accountId: CUSTOMER,
         gross: money(1100n, currency),
@@ -1702,6 +1705,7 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
       await seedAdmins();
       shipmentRows = [1, 2].map((n) => ({
         sellerOrderId: id<'SellerOrder'>(0x5000 + n),
+        reference: 'MP-0000-0000-1',
         orderId: id<'Order'>(0x6000 + n),
         sellerId: SELLER,
         accountId: CUSTOMER,
@@ -1827,6 +1831,7 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
       shipmentRows = [
         {
           sellerOrderId: id<'SellerOrder'>(0x5001),
+          reference: 'MP-0000-0000-1',
           orderId: id<'Order'>(0x6001),
           sellerId: SELLER,
           accountId: CUSTOMER,

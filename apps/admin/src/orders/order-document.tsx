@@ -11,6 +11,8 @@ export interface OrderDocument {
   readonly kind: string;
   readonly documentNumber: string | null;
   readonly orderId: string;
+  /** The order's reference (`MP-7K3D-9QXA`). */
+  readonly reference: string;
   readonly paidAt: string;
   readonly parts: readonly {
     readonly sellerId: string;
@@ -59,7 +61,7 @@ export function OrderDocumentView({
       </div>
       <header className="flex flex-col gap-1">
         <PageHeader title={t('title')} />
-        <p>{to('reference', { id: shortId(document.orderId) })}</p>
+        <p>{to('reference', { id: document.reference })}</p>
         <p className="text-sm text-fg-muted break-all">{document.orderId}</p>
         <p className="text-sm text-fg-muted">
           {t('paid', { at: formatInstant(document.paidAt, locale) })}

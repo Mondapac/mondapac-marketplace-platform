@@ -15,6 +15,7 @@ import type {
 import { AdminListDocuments } from '../../src/modules/ordering/application/use-cases/admin-list-documents.use-case';
 import { AdminRefundOrder } from '../../src/modules/ordering/application/use-cases/admin-refund-order.use-case';
 import { ConfirmPayment } from '../../src/modules/ordering/application/use-cases/confirm-payment.use-case';
+import { parseOrderReference } from '../../src/modules/ordering/domain/order-reference';
 import { ORDERING_AUDIT_ACTIONS } from '../../src/modules/ordering/domain/audit';
 import type { OrderState } from '../../src/modules/ordering/domain/order';
 import { ConfigOrderingPolicy } from '../../src/modules/ordering/infrastructure/config-ordering-policy';
@@ -357,6 +358,22 @@ describe.each(TEST_MARKETS)('admin document list in market %s (database)', (code
         done.refundId,
       ]);
     }
+  });
+
+  it('finds both kinds by the order reference people type, and shows the seller order reference', async () => {
+    const sellerId = ids.next<'Seller'>();
+    await paidOrder(sellerId);
+    clock.advance(Temporal.Duration.from({ minutes: 1 }));
+    await paidOrder(sellerId);
+    const [first] = await idsOf({ sellerId });
+    expect(first!.reference).toMatch(/^MP-[0-9A-Z]{4}-[0-9A-Z]{4}-[0-9]+$/);
+    const typed = parseOrderReference(first!.reference.toLowerCase());
+    expect(typed).not.toBeNull();
+    const found = await idsOf({ orderReference: typed });
+    expect(found.map((row) => row.documentId)).toEqual([first!.documentId]);
+    const other = parseOrderReference('MP-0000-0000');
+    expect(await idsOf({ orderReference: other })).toEqual([]);
+    expect(await idsOf({ kind: 'credit-note', orderReference: other })).toEqual([]);
   });
 
   it('narrows each kind to the selected documents of an export', async () => {

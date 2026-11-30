@@ -50,6 +50,8 @@ export interface OrderDocumentView {
   /** Always null while the document is an order confirmation. */
   readonly documentNumber: null;
   readonly orderId: Id<'Order'>;
+  /** The order's reference (`MP-7K3D-9QXA`), or the seller order's on a seller's document. */
+  readonly reference: string;
   /** The seller order of a seller's document; null on the customer's and an admin's. */
   readonly sellerOrderId: Id<'SellerOrder'> | null;
   /** When the payment was confirmed (UTC). */
@@ -92,6 +94,7 @@ export function orderDocument(order: OrderView): OrderDocumentView | null {
     kind: 'order-confirmation',
     documentNumber: null,
     orderId: order.orderId,
+    reference: order.reference,
     sellerOrderId: null,
     paidAt: order.confirmedAt,
     parts: order.sellerOrders.map(partOf),
@@ -106,6 +109,7 @@ export function sellerOrderDocument(seller: SellerOrderDetailView): OrderDocumen
     kind: 'order-confirmation',
     documentNumber: null,
     orderId: seller.orderId,
+    reference: seller.reference,
     sellerOrderId: seller.sellerOrderId,
     paidAt: seller.paidAt,
     parts: [partOf(seller)],

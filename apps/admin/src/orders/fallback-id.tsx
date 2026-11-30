@@ -2,12 +2,13 @@ import { shortId } from '../shared/short-id.ts';
 
 /**
  * An id shown where a name is missing (no customer permission, or the API had none): muted
- * monospace so it never reads as a real name. The full id is the tooltip.
+ * monospace so it never reads as a real name. The full id is the tooltip. `label` replaces the
+ * short id where the row has a better one (an order reference).
  */
-export function FallbackId({ id }: { readonly id: string }) {
+export function FallbackId({ id, label }: { readonly id: string; readonly label?: string }) {
   return (
     <span className="font-mono text-xs tabular-nums text-fg-muted" title={id}>
-      {shortId(id)}
+      {label ?? shortId(id)}
     </span>
   );
 }

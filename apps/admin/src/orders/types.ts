@@ -62,8 +62,10 @@ export interface OrderLine {
 }
 
 export interface SellerPart {
-  /** The seller order's id: the reference in the emails and the refund route. */
+  /** The seller order's id (the refund route). */
   readonly sellerOrderId: string;
+  /** The seller order's reference (`MP-7K3D-9QXA-2`): the order's plus its place. */
+  readonly reference: string;
   readonly sellerId: string;
   /** The seller's public store name; null when unknown. */
   readonly storeName: string | null;
@@ -110,6 +112,8 @@ export interface OrderCustomer {
 
 export interface AdminOrder {
   readonly orderId: string;
+  /** The order's reference as people see it (`MP-7K3D-9QXA`); unique in the Market. */
+  readonly reference: string;
   readonly status: string;
   readonly cancelReason: string | null;
   readonly paymentState: string;
