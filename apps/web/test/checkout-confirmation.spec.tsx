@@ -25,7 +25,7 @@ vi.mock('next/navigation', () => ({
 }));
 
 const ORDER = '0b6f2a4e-8c1d-4f3a-9b2e-5d7c6a1f0e93';
-const REFERENCE = '0B6F2A4E';
+const REFERENCE = 'MP-7K3D-9QXA';
 
 function line(id: string, quantity: number): Cart {
   const item = SAMPLE_CART_SOURCE.items[id]!;
@@ -39,6 +39,7 @@ function Placed({ orderId }: { readonly orderId: string | null }) {
     const view = viewCart({ ...line('brisket', 1), ...line('sourdough', 1) }, SAMPLE_CART_SOURCE)!;
     setPlacedOrder({
       reference: REFERENCE,
+      parts: {},
       orderId,
       view,
       address: 'Home',

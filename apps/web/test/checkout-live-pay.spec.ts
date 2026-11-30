@@ -55,6 +55,9 @@ function deps(over: Partial<LivePayDeps> = {}): LivePayDeps {
     handleNextAction: vi.fn(() => Promise.resolve('ok' as const)),
     readDeliveryOptions: vi.fn(() => Promise.resolve(ok(OPTIONS))),
     readStockLeft: vi.fn(() => Promise.resolve({ [KEY]: 1 })),
+    readOrderReferences: vi.fn(() =>
+      Promise.resolve(ok({ reference: 'MP-7K3D-9QXA', parts: { [SELLER_A]: 'MP-7K3D-9QXA-1' } })),
+    ),
     ...over,
   };
 }
@@ -95,12 +98,26 @@ describe('live Pay: what goes to the API', () => {
     const d = deps();
     expect(await payLive(request(), {}, d)).toEqual({
       kind: 'paid',
-      reference: ORDER.slice(0, 8).toUpperCase(),
+      reference: 'MP-7K3D-9QXA',
+      parts: { [SELLER_A]: 'MP-7K3D-9QXA-1' },
       // The order is read again on the confirmation page until Stripe confirms it (BUG-044).
       orderId: ORDER,
     });
     expect(d.payByCard).toHaveBeenCalledWith(expect.anything(), 'ctoken_abc123', nzd(5490));
     expect(d.startHostedCheckout).not.toHaveBeenCalled();
+  });
+
+  it('still reports the payment when the reference cannot be read, never as a failure', async () => {
+    const d = deps({
+      readOrderReferences: vi.fn(() => Promise.resolve({ kind: 'failed' as const })),
+    });
+    expect(await payLive(request(), {}, d)).toEqual({
+      kind: 'paid',
+      reference: null,
+      parts: {},
+      orderId: ORDER,
+    });
+    expect(d.readOrderReferences).toHaveBeenCalledTimes(2);
   });
 
   it('sends the Stripe tile to the hosted page and never calls Pay', async () => {
@@ -133,7 +150,8 @@ describe('live Pay: the bank check and the refusals', () => {
     // After the bank check too, the order id goes on, to be read until Stripe confirms it.
     expect(await payLive(request(), {}, passed)).toEqual({
       kind: 'paid',
-      reference: ORDER.slice(0, 8).toUpperCase(),
+      reference: 'MP-7K3D-9QXA',
+      parts: { [SELLER_A]: 'MP-7K3D-9QXA-1' },
       orderId: ORDER,
     });
     expect(passed.handleNextAction).toHaveBeenCalledWith('pi_secret');
@@ -170,7 +188,7 @@ describe('live Pay: the bank check and the refusals', () => {
     const repeat = () => Promise.resolve(invalid('ordering.already-ordered', { orderId: ORDER }));
     const d = deps({ payByCard: repeat, startHostedCheckout: repeat });
     const paid = await payLive(request(), {}, d);
-    expect(paid).toMatchObject({ kind: 'already-ordered', orderId: ORDER });
+    expect(paid).toEqual({ kind: 'already-ordered', reference: 'MP-7K3D-9QXA', orderId: ORDER });
     expect(await payLive({ ...request(), method: 'stripe' }, {}, d)).toEqual(paid);
     // An order id that is not one is never shown as paid.
     const bad = deps({

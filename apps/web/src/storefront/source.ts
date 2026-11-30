@@ -53,6 +53,7 @@ import { callSellerSignUp, type SellerSignUpCall } from './seller-sign-up-api.ts
 import { sampleSellers } from './sample-sellers.ts';
 import { sampleClosedStore, sampleUnavailableProduct } from './sample-unavailable.ts';
 import { keepProductAnswer, keepStoreAnswer } from './page-read-cache.ts';
+import { orderReferencesOf } from '../account/customer-api.ts';
 import { accountOrderOf, accountOrdersOf, isOrderId, shipToLine } from '../account/live-orders.ts';
 import type {
   AccountOrder,
@@ -293,7 +294,7 @@ function samplePayment(request: PayRequest): PayAnswer {
   if (stock.length > 0) return { kind: 'stock-changed', changes: stock };
   if (request.method === 'stripe') return { kind: 'redirect', url: '/checkout/payment' };
   if (request.confirmationToken !== null) return { kind: 'failed' };
-  return { kind: 'paid', reference: SAMPLE_CHECKOUT.orderReference, orderId: null };
+  return { kind: 'paid', reference: SAMPLE_CHECKOUT.orderReference, parts: {}, orderId: null };
 }
 
 /**
@@ -579,6 +580,19 @@ export async function loadAccountOrder(id: string): Promise<AccountOrder | null 
   ]);
   return read.kind === 'ok'
     ? accountOrderOf(read.body, labels, shipToLine(read.body), departments)
+    : null;
+}
+
+/**
+ * The reference the API gave one of the buyer's own orders, for a page that only knows its id (the
+ * page Stripe returns to). Null on sample data, for a key that is not an order id and when the read
+ * fails: the page then says the number shows in the buyer's orders.
+ */
+export async function loadOrderReference(id: string): Promise<string | null> {
+  if (!storefrontIsLive() || !isOrderId(id)) return null;
+  const read = await sessionGet(`orders/${id.toLowerCase()}`);
+  return read.kind === 'ok' && read.body !== null && typeof read.body === 'object'
+    ? (orderReferencesOf(read.body as Record<string, unknown>)?.reference ?? null)
     : null;
 }
 

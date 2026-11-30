@@ -2,10 +2,10 @@ import {
   PAYMENT_OUTCOME_UNKNOWN,
   type ApiResult,
   type CardPaymentStarted,
+  type OrderReferences,
   type HostedCheckoutStarted,
   type OrderRequestBody,
 } from '../account/customer-api.ts';
-import { orderReference } from '../account/live-orders.ts';
 import type { Money, PayAnswer, PayRequest, SellerDeliveryOptions } from '../storefront/types.ts';
 
 // Pay on the real API, from the browser through the same-origin session relay (the CSRF token and
@@ -32,6 +32,21 @@ export interface LivePayDeps {
   ) => Promise<ApiResult<Readonly<Record<string, SellerDeliveryOptions>>>>;
   /** How many of each cart item can be bought now (by cart key), after a stock refusal. */
   readonly readStockLeft: () => Promise<Readonly<Record<string, number>> | null>;
+  /** The references the API gave a placed order (`GET orders/:id`). */
+  readonly readOrderReferences: (orderId: string) => Promise<ApiResult<OrderReferences>>;
+}
+
+/**
+ * The references of a placed order, from the API; read once more after a failure. Null when they
+ * cannot be read: the money is already taken (or nothing was charged), so a failed read never
+ * turns the answer into a failure; the page says the number shows in the buyer's orders.
+ */
+async function referencesOf(orderId: string, deps: LivePayDeps): Promise<OrderReferences | null> {
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const read = await deps.readOrderReferences(orderId).catch((): null => null);
+    if (read?.kind === 'ok') return read.value;
+  }
+  return null;
 }
 
 const MAX_NOTE = 200;
@@ -105,14 +120,16 @@ export async function payLive(
   const paid = await deps.payByCard(order, request.confirmationToken, request.total);
   if (paid.kind !== 'ok') return refused(paid, request, order.addressId, deps);
   const { orderId } = paid.value;
-  const reference = orderReference(orderId);
-  if (paid.value.status === 'authorised') return { kind: 'paid', reference, orderId };
+  const refs = await referencesOf(orderId, deps);
+  const reference = refs?.reference ?? null;
+  const parts = refs?.parts ?? {};
+  if (paid.value.status === 'authorised') return { kind: 'paid', reference, parts, orderId };
   // The bank asks the buyer to confirm (3D Secure): Stripe's frame, then the signed event.
   const checked =
     paid.value.clientSecret === null
       ? 'failed'
       : await deps.handleNextAction(paid.value.clientSecret);
-  return checked === 'ok' ? { kind: 'paid', reference, orderId } : { kind: checked };
+  return checked === 'ok' ? { kind: 'paid', reference, parts, orderId } : { kind: checked };
 }
 
 /**
@@ -146,9 +163,9 @@ async function refused(
     // this attempt, since other lines of the cart may be new (Ali, Hassan M2).
     case 'ordering.already-ordered': {
       const orderId = result.details.orderId;
-      return typeof orderId === 'string' && UUID.test(orderId)
-        ? { kind: 'already-ordered', reference: orderReference(orderId), orderId }
-        : { kind: 'failed' };
+      if (typeof orderId !== 'string' || !UUID.test(orderId)) return { kind: 'failed' };
+      const refs = await referencesOf(orderId, deps);
+      return { kind: 'already-ordered', reference: refs?.reference ?? null, orderId };
     }
     case 'ordering.card-declined':
     case 'ordering.card-not-accepted':

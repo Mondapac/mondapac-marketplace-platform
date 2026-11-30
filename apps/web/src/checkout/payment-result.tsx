@@ -71,6 +71,7 @@ export function SamplePayment({ reference }: { readonly reference: string }) {
               onClick={() => {
                 setPlacedOrder({
                   reference,
+                  parts: {},
                   orderId: null,
                   view,
                   address: deliveryAddress,
@@ -225,6 +226,7 @@ function PlacedConfirmation({
   if (state === 'not-paid') return <PaymentNotCompleted />;
   const total = formatMoney(order.view.total, locale);
   const confirmed = state === 'confirmed';
+  const reference = order.reference ?? t('reference-unknown');
   return (
     <div className="cwrap">
       <CheckoutProgress current="done" signedIn />
@@ -241,18 +243,18 @@ function PlacedConfirmation({
           <p>
             {!confirmed
               ? t(state === 'slow' ? 'confirming-slow' : 'confirming-body', {
-                  reference: order.reference,
+                  reference,
                   total,
                 })
               : order.discountCode && order.view.discount.amount > 0
                 ? t('placed-discount', {
-                    reference: order.reference,
+                    reference,
                     total,
                     discount: formatMoney(order.view.discount, locale),
                     code: order.discountCode,
                     email,
                   })
-                : t('placed', { reference: order.reference, total, email })}
+                : t('placed', { reference, total, email })}
           </p>
         </div>
         <div className="infob">
@@ -269,7 +271,10 @@ function PlacedConfirmation({
             </header>
             <small className="legal">
               {t('part', {
-                reference: `${order.reference}-${n + 1}`,
+                // Live parts carry the API's reference; only sample data (no parts read) numbers them here.
+                reference:
+                  order.parts[g.seller.id] ??
+                  (order.reference === null ? reference : `${order.reference}-${n + 1}`),
                 method: g.delivery?.method ?? 'scheduled',
               })}
             </small>
