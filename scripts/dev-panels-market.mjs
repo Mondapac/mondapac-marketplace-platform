@@ -22,8 +22,9 @@
 //
 // LOCAL_REFUND_CREDIT=1 (opt-in, owner decision of 22 Nov 2026) switches on tax.refundCredit.enabled
 // in the local Market file only, so the loader's orders pack can cancel and refund test-mode
-// orders and the refund screens can be tried. The committed file stays off until the registered
-// tax agent confirms in writing. Only 1 is accepted; unset, nothing changes.
+// orders and the refund screens can be tried. The committed AU file has it on since 30 Nov 2026
+// (owner decision, Stripe test mode only), so there it changes nothing; it still serves a Market
+// whose committed file is off. Only 1 is accepted; unset, nothing changes.
 //
 // The Market code is required: there is no default Market (ADR-0020 decision 3).
 // DEV_MARKETS_OUT_DIR changes the output folder (a test writes to a temporary one).
