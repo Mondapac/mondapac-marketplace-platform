@@ -173,7 +173,12 @@ export interface InventoryOrderingPort {
     context: CallContext,
     request: { readonly orderLineId: string },
   ): Promise<Result<{ readonly orderLineId: string }, LineCommandFailure>>;
-  /** The holder's own reservation (cause `customer`). */
+  /**
+   * The holder's own reservation (cause `customer`). Only for ordering's back-out of a checkout
+   * that failed on the platform's side: cause `customer` does not count towards the 5B cool-down
+   * (inventory design 5.6). A release the buyer starts must use a cause that counts, or it becomes
+   * a free way around the rule (Hassan L3, review of PR 1531).
+   */
   releaseOwnReservation(
     context: CallContext,
     request: { readonly reservationId: string },
