@@ -57,6 +57,13 @@ const admitAll: AuthorisationCheck = { check: () => Promise.resolve({ allowed: t
 
 type ReserveAnswer = Awaited<ReturnType<Reserve['execute']>>;
 
+/** The Market's inventory policy with the 5B cool-down out of reach. */
+class NoCoolDownPolicies extends ConfigInventoryPolicyProvider {
+  override holdCoolDownAbandonCount(): number {
+    return 1000;
+  }
+}
+
 /** The Market's inventory policy with the unpaid-hold share at 100 %: the 5A cap never binds. */
 class UncappedPolicies extends ConfigInventoryPolicyProvider {
   override unpaidHoldSharePercent(): number {
@@ -77,6 +84,8 @@ describe.each(TEST_MARKETS)('inventory reservations in market %s (database)', (c
   let reserve: Reserve;
   /** The same use case with the cross-account cap (5A) at 100 %, so it never binds. */
   let reserveUncapped: Reserve;
+  /** The same use case with the 5B cool-down out of reach, for tests of repeated holds. */
+  let reserveNoCoolDown: Reserve;
   let releaseOwn: ReleaseOwnReservation;
   let release: ReleaseReservation;
   let expire: ExpireReservations;
@@ -120,6 +129,7 @@ describe.each(TEST_MARKETS)('inventory reservations in market %s (database)', (c
     };
     reserve = new Reserve(gate, common);
     reserveUncapped = new Reserve(gate, { ...common, policies: new UncappedPolicies(markets) });
+    reserveNoCoolDown = new Reserve(gate, { ...common, policies: new NoCoolDownPolicies(markets) });
     commit = new CommitReservation(gate, common);
     cancelLine = new CancelCommittedLine(gate, common);
     ship = new RecordShipment(gate, common);
@@ -243,10 +253,23 @@ describe.each(TEST_MARKETS)('inventory reservations in market %s (database)', (c
   }
   type Unit = Awaited<ReturnType<typeof seller>>['units'][number];
 
-  const cart = (lines: readonly Unit[], quantity = 1, checkoutRef = ids.next<'Checkout'>()) =>
+  // Each call from its own documentation address (RFC 5737), so the per-origin limit (30 per 15
+  // minutes) only bites in the test that is about it.
+  let originSeq = 0;
+  const nextOrigin = () => {
+    originSeq += 1;
+    return `198.51.${Math.floor(originSeq / 250)}.${(originSeq % 250) + 1}`;
+  };
+  const cart = (
+    lines: readonly Unit[],
+    quantity = 1,
+    checkoutRef = ids.next<'Checkout'>(),
+    clientOrigin: string = nextOrigin(),
+  ) =>
     ({
       checkoutRef,
       lines: lines.map(({ offerId, variantId }) => ({ offerId, variantId, quantity })),
+      clientOrigin,
     }) satisfies ReserveRequest;
 
   /** What a real caller does with `409 conflict.retry`: ask again. Counts the retries it needed. */
@@ -718,12 +741,12 @@ describe.each(TEST_MARKETS)('inventory reservations in market %s (database)', (c
 
       // Two customer releases, one supersede (the third reserve replaces the second's successor).
       for (let call = 0; call < 2; call += 1) {
-        const placed = await reserve.execute(who, cart(s.units));
+        const placed = await reserveNoCoolDown.execute(who, cart(s.units));
         if (!placed.ok) throw new Error('reserve');
         await releaseOwn.execute(who, { reservationId: placed.value.reservationId });
       }
-      await reserve.execute(who, cart(s.units));
-      await reserve.execute(who, cart(s.units)); // supersedes the one above
+      await reserveNoCoolDown.execute(who, cart(s.units));
+      await reserveNoCoolDown.execute(who, cart(s.units)); // supersedes the one above
       // One expired hold: the job marks the live one expired once its time has passed.
       clock.advance(Temporal.Duration.from({ minutes }));
       await expire.execute(testCallContext(market, 'system'), {});
@@ -731,6 +754,33 @@ describe.each(TEST_MARKETS)('inventory reservations in market %s (database)', (c
       expect(await count(s.units, longAgo)).toBe(3); // 2 customer + 1 expired, supersede left out
       expect(await count(other.units, longAgo)).toBe(0);
       expect(await count(s.units, clock.now().add({ hours: 1 }))).toBe(0);
+    });
+  });
+
+  describe('the cool-down of a repeat abandoner (gap 5, option 5B)', () => {
+    it('refuses cooling-down after the count-th failed payment, ignores checkout back-outs, and ends after the hours', async () => {
+      const s = await seller([[high, high]]);
+      const who = customer();
+      const backedOut = customer();
+      for (let call = 0; call < config.holdCoolDownAbandonCount; call += 1) {
+        const placed = await reserve.execute(who, cart(s.units));
+        if (!placed.ok) throw new Error('reserve');
+        await release.execute(testCallContext(market, 'system'), {
+          reservationId: placed.value.reservationId,
+          cause: 'payment-failed',
+        });
+        // Ordering's back-out of a checkout that failed on the platform's side (cause `customer`).
+        const other = await reserve.execute(backedOut, cart(s.units));
+        if (!other.ok) throw new Error('reserve');
+        await releaseOwn.execute(backedOut, { reservationId: other.value.reservationId });
+      }
+
+      expect(await reserve.execute(who, cart(s.units))).toMatchObject({
+        error: { code: 'inventory.insufficient', details: { lines: [{ reason: 'cooling-down' }] } },
+      });
+      expect((await reserve.execute(backedOut, cart(s.units))).ok).toBe(true);
+      clock.advance(Temporal.Duration.from({ hours: config.holdCoolDownHours, seconds: 1 }));
+      expect((await reserve.execute(who, cart(s.units))).ok).toBe(true);
     });
   });
 
@@ -1284,14 +1334,44 @@ describe.each(TEST_MARKETS)('inventory reservations in market %s (database)', (c
       expect((await stateOf(committed.reservationId))[0]!.status).toBe('committed');
     });
 
+    it('throttles the 31st reserve of one client origin in 15 minutes across accounts, keyed by HMAC in PostgreSQL', async () => {
+      const s = await seller([[high, high]]);
+      const origin = '192.0.2.44';
+      for (let account = 0; account < 5; account += 1) {
+        const who = customer();
+        for (let call = 0; call < 6; call += 1) {
+          const placed = await reserving(who, cart(s.units, 1, ids.next<'Checkout'>(), origin));
+          expect(placed.answer.ok).toBe(true);
+        }
+      }
+      const who = customer();
+
+      const over = await reserve.execute(who, cart(s.units, 1, ids.next<'Checkout'>(), origin));
+
+      expect(over).toMatchObject({ ok: false, error: { code: 'request.throttled' } });
+      const counters = await rows(
+        `SELECT count, octet_length(key_hash) AS bytes, encode(key_hash, 'escape') AS raw
+           FROM inventory.rate_counters WHERE market_id = $1 AND kind = 'reserve.origin.15min'
+          ORDER BY count DESC`,
+        [code],
+      );
+      expect(counters[0]).toMatchObject({ count: 31, bytes: 32 });
+      expect(JSON.stringify(counters)).not.toContain(origin);
+      // The refused call held nothing; another origin still may.
+      expect(
+        (await reservationsOf(holderOf(who))).filter((row) => row.status === 'active'),
+      ).toEqual([]);
+      expect((await reserving(who, cart(s.units, 1))).answer.ok).toBe(true);
+    });
+
     it('throttles the 7th reserve of one account in 15 minutes, counts in PostgreSQL by hashed key, and purges after 48 hours', async () => {
       const s = await seller([[high, high]]);
       const who = customer();
       for (let call = 0; call < 6; call += 1) {
-        expect((await reserving(who, cart(s.units, 1))).answer.ok).toBe(true);
+        expect((await reserving(who, cart(s.units, 1), reserveNoCoolDown)).answer.ok).toBe(true);
       }
 
-      const over = await reserve.execute(who, cart(s.units, 1));
+      const over = await reserveNoCoolDown.execute(who, cart(s.units, 1));
 
       expect(over).toMatchObject({ ok: false, error: { code: 'request.throttled' } });
       const counters = await rows(
@@ -1366,7 +1446,25 @@ describe.each(TEST_MARKETS)('inventory reservations in market %s (database)', (c
         ],
       );
 
+      const ended = await plan(
+        `SELECT id, status, release_cause, status_changed_at FROM inventory.reservations
+          WHERE market_id = $1 AND holder_account_id = $2 AND status IN ('released', 'expired')
+            AND status_changed_at >= $3 ORDER BY status_changed_at`,
+        [code, ids.next<'Account'>(), new Date(T0.epochMilliseconds)],
+      );
+      const endedLines = await plan(
+        `SELECT reservation_id, offer_id, variant_id FROM inventory.reservation_lines
+          WHERE market_id = $1 AND reservation_id = ANY($2::uuid[])`,
+        [code, [ids.next<'Reservation'>(), ids.next<'Reservation'>()]],
+      );
+
       expect(held).toContain('reservation_lines_market_id_stock_item_id_state_idx');
+      // The header read of the 5B cool-down (endedHoldsOf) uses the partial holder index, and its
+      // separate lines read uses the lines' unique key prefix (Mojtaba F1/F2, review of PR 1531).
+      expect(ended).toContain('reservations_market_id_holder_terminal_idx');
+      expect(endedLines).toContain(
+        'reservation_lines_market_id_reservation_id_offer_id_variant_key',
+      );
       // The 5A window read (countedUnpaid) rides the same index; state_changed_at is a filter.
       expect(counted).toContain('reservation_lines_market_id_stock_item_id_state_idx');
       expect(terminal).toContain('reservations_market_id_status_changed_at_terminal_idx');

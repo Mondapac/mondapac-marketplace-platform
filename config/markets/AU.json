@@ -466,7 +466,9 @@
     "reservationMinutes": 15,
     "defaultCustomerCap": 10,
     "unpaidHoldSharePercent": 50,
-    "unpaidHoldCountMinutes": 5
+    "unpaidHoldCountMinutes": 5,
+    "holdCoolDownAbandonCount": 3,
+    "holdCoolDownHours": 24
   },
   "catalog": {
     "taxCategories": [

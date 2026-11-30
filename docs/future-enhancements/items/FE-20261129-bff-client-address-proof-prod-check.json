@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261129-bff-client-address-proof-prod-check",
+  "area": "infra",
+  "title": "تأیید اثبات آدرس کاربر از BFF در محیط واقعی",
+  "desc": "سقف‌های هر IP (از جمله رزرو موجودی) به آدرس اثبات‌شده از BFF ویترین تکیه دارند (ADR-0037، TRUSTED_BFF_CIDRS). اگر این تنظیم در محیط واقعی نباشد، همهٔ ترافیک ویترین یک origin می‌شود و سقف ۳۰ رزرو همه را می‌بندد. پیش‌نیاز راه‌اندازی.",
+  "src": "PR 1521، بازبینی حسن؛ apps/api/src/platform/http/client-address.ts",
+  "date": "2026-11-29",
+  "trig": "پیش از اولین محیط deployed (کاظم، K1)",
+  "prio": "بالا",
+  "status": "موکول"
+}

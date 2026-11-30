@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { ApiResult } from '../src/account/customer-api.ts';
 import { apiMoney, orderBody, payLive, type LivePayDeps } from '../src/checkout/live-pay.ts';
-import type { PayRequest, SellerDeliveryOptions } from '../src/storefront/types.ts';
+import messages from '../messages/en.json';
+import type { PayRefusal, PayRequest, SellerDeliveryOptions } from '../src/storefront/types.ts';
 
 const ORDER = '0b6f2a4e-1c3d-4e5f-8a9b-0c1d2e3f4a5b';
 const ADDRESS = '7d1e2f3a-4b5c-4d6e-8f7a-9b0c1d2e3f4a';
@@ -48,9 +49,6 @@ function deps(over: Partial<LivePayDeps> = {}): LivePayDeps {
   return {
     payByCard: vi.fn(() =>
       Promise.resolve(ok({ orderId: ORDER, status: 'authorised' as const, clientSecret: null })),
-    ),
-    startHostedCheckout: vi.fn(() =>
-      Promise.resolve(ok({ orderId: ORDER, checkoutUrl: 'https://checkout.stripe.com/c/pay/x' })),
     ),
     handleNextAction: vi.fn(() => Promise.resolve('ok' as const)),
     readDeliveryOptions: vi.fn(() => Promise.resolve(ok(OPTIONS))),
@@ -104,7 +102,6 @@ describe('live Pay: what goes to the API', () => {
       orderId: ORDER,
     });
     expect(d.payByCard).toHaveBeenCalledWith(expect.anything(), 'ctoken_abc123', nzd(5490));
-    expect(d.startHostedCheckout).not.toHaveBeenCalled();
   });
 
   it('still reports the payment when the reference cannot be read, never as a failure', async () => {
@@ -118,15 +115,6 @@ describe('live Pay: what goes to the API', () => {
       orderId: ORDER,
     });
     expect(d.readOrderReferences).toHaveBeenCalledTimes(2);
-  });
-
-  it('sends the Stripe tile to the hosted page and never calls Pay', async () => {
-    const d = deps();
-    expect(await payLive(request({ method: 'stripe', confirmationToken: null }), {}, d)).toEqual({
-      kind: 'redirect',
-      url: 'https://checkout.stripe.com/c/pay/x',
-    });
-    expect(d.payByCard).not.toHaveBeenCalled();
   });
 
   it('never pays a card without a token, or a new address', async () => {
@@ -184,12 +172,11 @@ describe('live Pay: the bank check and the refusals', () => {
     });
   });
 
-  it('names the paid order when the cart repeats one, never as paid now, by card or hosted page', async () => {
+  it('names the paid order when the cart repeats one, never as paid now', async () => {
     const repeat = () => Promise.resolve(invalid('ordering.already-ordered', { orderId: ORDER }));
-    const d = deps({ payByCard: repeat, startHostedCheckout: repeat });
+    const d = deps({ payByCard: repeat });
     const paid = await payLive(request(), {}, d);
     expect(paid).toEqual({ kind: 'already-ordered', reference: 'MP-7K3D-9QXA', orderId: ORDER });
-    expect(await payLive({ ...request(), method: 'stripe' }, {}, d)).toEqual(paid);
     // An order id that is not one is never shown as paid.
     const bad = deps({
       payByCard: () => Promise.resolve(invalid('ordering.already-ordered', { orderId: '<x>' })),
@@ -300,21 +287,7 @@ describe('live Pay: the bank check and the refusals', () => {
     });
   });
 
-  it('asks the hosted page once more after conflict.retry, never a card payment', async () => {
-    let calls = 0;
-    const hosted = deps({
-      startHostedCheckout: () => {
-        calls += 1;
-        return Promise.resolve(
-          calls === 1
-            ? invalid('conflict.retry')
-            : ok({ orderId: ORDER, checkoutUrl: 'https://checkout.stripe.com/c/pay/y' }),
-        );
-      },
-    });
-    expect(
-      await payLive(request({ method: 'stripe', confirmationToken: null }), {}, hosted),
-    ).toEqual({ kind: 'redirect', url: 'https://checkout.stripe.com/c/pay/y' });
+  it('never asks a card payment again after conflict.retry: its token is single use', async () => {
     const card = deps({ payByCard: vi.fn(() => Promise.resolve(invalid('conflict.retry'))) });
     expect(await payLive(request(), {}, card)).toEqual({ kind: 'failed' });
     expect(card.payByCard).toHaveBeenCalledTimes(1);
@@ -389,6 +362,46 @@ describe('live Pay: the bank check and the refusals', () => {
     });
   });
 
+  it('says the buyer is cooling down when every refused line is theirs to wait out', async () => {
+    const refusal =
+      (...reasons: string[]) =>
+      () =>
+        Promise.resolve(
+          invalid('ordering.stock-insufficient', {
+            lines: reasons.map((reason) => ({ offerId: OFFER, variantId: VARIANT, reason })),
+          }),
+        );
+    const cooling = deps({
+      payByCard: refusal('cooling-down'),
+      readStockLeft: () => Promise.resolve({ [KEY]: 1 }),
+    });
+    expect(await payLive(request(), {}, cooling)).toEqual({ kind: 'refused', reason: 'cool-down' });
+    const mixed = deps({
+      payByCard: refusal('cooling-down', 'held'),
+      readStockLeft: () => Promise.resolve(null),
+    });
+    expect(await payLive(request(), {}, mixed)).toEqual({ kind: 'refused', reason: 'stock' });
+  });
+
+  it('has a notice for every refusal Pay can answer', () => {
+    // Every PayRefusal, checked by the compiler both ways.
+    const all = {
+      discount: true,
+      address: true,
+      delivery: true,
+      cart: true,
+      stock: true,
+      'in-demand': true,
+      'cool-down': true,
+    } satisfies Record<PayRefusal, true>;
+    const checkout = (messages as { checkout: Record<string, string> }).checkout;
+    const missing = Object.keys(all).filter(
+      (reason) => !Object.hasOwn(checkout, `notice-refused-${reason}`),
+    );
+    // `cart` sends the buyer back to the cart page instead of showing a notice.
+    expect(missing).toEqual(['cart']);
+  });
+
   it('answers failed for an unknown refusal or a broken answer', async () => {
     const answers: ApiResult<never>[] = [
       invalid('ordering.something-new'),
@@ -398,14 +411,8 @@ describe('live Pay: the bank check and the refusals', () => {
       { kind: 'failed' },
     ];
     for (const answer of answers) {
-      const d = deps({
-        payByCard: () => Promise.resolve(answer),
-        startHostedCheckout: () => Promise.resolve(answer),
-      });
+      const d = deps({ payByCard: () => Promise.resolve(answer) });
       expect(await payLive(request(), {}, d)).toEqual({ kind: 'failed' });
-      expect(await payLive(request({ method: 'stripe', confirmationToken: null }), {}, d)).toEqual({
-        kind: 'failed',
-      });
     }
   });
 

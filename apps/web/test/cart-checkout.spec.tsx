@@ -7,7 +7,7 @@ import messages from '../messages/en.json';
 import { CartDrawer } from '../src/cart/cart-drawer.tsx';
 import { CartPage } from '../src/cart/cart-page.tsx';
 import { limitLine, viewCart, type Cart } from '../src/cart/cart.ts';
-import { CheckoutPage, inServiceArea, safeRedirect } from '../src/checkout/checkout-page.tsx';
+import { CheckoutPage, inServiceArea } from '../src/checkout/checkout-page.tsx';
 import { Confirmation } from '../src/checkout/payment-result.tsx';
 import { Header } from '../src/shell/header.tsx';
 import { StoreProvider, useStore } from '../src/shell/store-context.tsx';
@@ -425,22 +425,17 @@ describe('checkout', () => {
     expect(replace).not.toHaveBeenCalled();
   });
 
-  it('pays on Stripe from the Stripe tile, and says the card is the default', async () => {
+  it("offers only Stripe's fields on the page: no tile for Stripe's hosted page", async () => {
     renderWith(<CheckoutPage source={SAMPLE_CHECKOUT} />, MET, true);
-    const card = screen.getByRole('radio', { name: /^Card/ });
-    expect(card).toHaveProperty('checked', true);
     expect(screen.getByText(/^Sample: card fields are not connected yet\./)).toBeTruthy();
-    fireEvent.click(screen.getByRole('radio', { name: /^Stripe/ }));
-    expect(screen.getByText('Pay securely on Stripe')).toBeTruthy();
+    expect(screen.getByText('Visa, Mastercard, Apple Pay, Google Pay')).toBeTruthy();
+    expect(screen.queryByRole('radio', { name: /^Stripe/ })).toBeNull();
+    expect(screen.queryByText('Pay securely on Stripe')).toBeNull();
     await pickInstant();
     await waitFor(() => expect(payOff()).toBe(false));
-    const pay = payButtons()[0]!;
-    expect(pay.textContent).toBe('Pay A$81.20 with Stripe');
-    fireEvent.click(pay);
-    expect(pay.textContent).toBe('Taking you to Stripe...');
-    expect(pay.getAttribute('aria-disabled')).toBe('true');
-    await waitFor(() => expect(push).toHaveBeenCalledWith('/checkout/payment'));
-    expect(payOrder).toHaveBeenCalledWith(expect.objectContaining({ method: 'stripe' }));
+    fireEvent.click(payButtons()[0]!);
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/checkout/confirmation'));
+    expect(payOrder).toHaveBeenCalledWith(expect.objectContaining({ method: 'card' }));
   });
 
   it("takes the card in Stripe's fields and sends only the confirmation token", async () => {
@@ -524,17 +519,6 @@ describe('checkout', () => {
     );
   });
 
-  it("mounts Stripe's fields with the total of the moment after a switch back to Card", async () => {
-    const stripe = fakeStripe();
-    renderWith(<CheckoutPage source={STRIPE_CHECKOUT} />, MET, true);
-    await pickInstant();
-    await waitFor(() => expect(payButtons()[0]!.textContent).toBe('Pay A$81.20'));
-    fireEvent.click(screen.getByRole('radio', { name: /^Stripe/ }));
-    fireEvent.click(screen.getByRole('radio', { name: /^Card/ }));
-    await waitFor(() => expect(stripe.elements).toHaveLength(2));
-    expect(stripe.elements[1]).toMatchObject({ amount: 8120, currency: 'aud' });
-  });
-
   it('holds Pay while the card fields cannot load, and loads them again on Try again', async () => {
     const stripe = fakeStripe({ load: 'loaderror' });
     renderWith(<CheckoutPage source={STRIPE_CHECKOUT} />, MET, true);
@@ -546,9 +530,8 @@ describe('checkout', () => {
     expect(payOrder).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     await waitFor(() => expect(stripe.elements).toHaveLength(2));
-    // Stripe's page still works meanwhile.
-    fireEvent.click(screen.getByRole('radio', { name: /^Stripe/ }));
-    await waitFor(() => expect(payOff()).toBe(false));
+    // The fields mount again with the total of the moment.
+    expect(stripe.elements[1]).toMatchObject({ amount: 8120, currency: 'aud' });
   });
 
   it("leaves Stripe's own errors in its fields and puts the focus there", async () => {
@@ -629,9 +612,6 @@ describe('checkout', () => {
     expect(form!.getAttribute('aria-busy')).toBe('true');
     expect(screen.getByText('Paying...', { selector: '.sr-only' })).toBeTruthy();
     expect(document.getElementById('checkout-address')!.closest('[inert]')).toBeTruthy();
-    expect(screen.getByRole('radiogroup', { name: 'Payment method' }).hasAttribute('inert')).toBe(
-      true,
-    );
     act(() => answer({ kind: 'failed' }));
     expect((await screen.findByRole('alert')).textContent).toBe(
       'We could not take the payment. Nothing was charged. Try again in a moment.',
@@ -677,28 +657,6 @@ describe('checkout', () => {
     expect(instant.getAttribute('aria-disabled')).toBe('true');
     expect(within(kedron).getByText("This store doesn't support instant delivery")).toBeTruthy();
     expect(payOff()).toBe(true);
-  });
-
-  it('follows only Stripe or a page of this site', () => {
-    const origin = 'http://localhost:3000';
-    expect(safeRedirect('/checkout/payment?x=1', origin)).toEqual({
-      own: true,
-      href: '/checkout/payment?x=1',
-    });
-    expect(safeRedirect('https://checkout.stripe.com/c/pay/cs_test_1', origin)).toEqual({
-      own: false,
-      href: 'https://checkout.stripe.com/c/pay/cs_test_1',
-    });
-    for (const url of [
-      '//evil.example/x',
-      '/\\evil.example/x',
-      '/\t/evil.example',
-      'https://evil.example/',
-      'https://checkout.stripe.com.evil.example/',
-      'javascript:alert(1)',
-      `${origin}/checkout`,
-    ])
-      expect(safeRedirect(url, origin)).toBeNull();
   });
 
   it('shows a changed delivery price with the new total, charging nothing', async () => {
@@ -797,10 +755,7 @@ describe('checkout', () => {
       'Your card was declined. Nothing was charged. Check the details, or use another card.',
     );
     expect(payOff()).toBe(false);
-    // Choosing Stripe instead clears the card's notice.
-    fireEvent.click(screen.getByRole('radio', { name: /^Stripe/ }));
-    expect(screen.queryByRole('alert')).toBeNull();
-    payOrder.mockResolvedValueOnce({ kind: 'redirect', url: 'https://evil.example/pay' });
+    payOrder.mockResolvedValueOnce({ kind: 'failed' });
     fireEvent.click(payButtons()[0]!);
     expect((await screen.findByRole('alert')).textContent).toContain(
       'We could not take the payment. Nothing was charged.',

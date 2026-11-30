@@ -21,7 +21,14 @@ export interface AllocationRequest {
  * `held`: the sell unit is low and unpaid holds of other customers already reach the Market's
  * share (gap 5, option 5A); stock may free up within minutes.
  */
-export type LineFailureReason = 'out' | 'not-enough' | 'over-limit' | 'retired' | 'held';
+export type LineFailureReason =
+  | 'out'
+  | 'not-enough'
+  | 'over-limit'
+  | 'retired'
+  | 'held'
+  /** The holder abandoned this sell unit too often lately (gap 5, option 5B). */
+  | 'cooling-down';
 
 export interface LineFailure {
   readonly offerId: Id<'Offer'>;

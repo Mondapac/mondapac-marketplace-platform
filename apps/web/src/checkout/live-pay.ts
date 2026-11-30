@@ -3,14 +3,13 @@ import {
   type ApiResult,
   type CardPaymentStarted,
   type OrderReferences,
-  type HostedCheckoutStarted,
   type OrderRequestBody,
 } from '../account/customer-api.ts';
 import type { Money, PayAnswer, PayRequest, SellerDeliveryOptions } from '../storefront/types.ts';
 
 // Pay on the real API, from the browser through the same-origin session relay (the CSRF token and
-// the session cookie go with it). The Card tile calls `POST orders/pay` with Stripe's confirmation
-// token; the Stripe tile calls `POST orders/checkout` and the buyer goes to Stripe's hosted page.
+// the session cookie go with it). Pay calls `POST orders/pay` with Stripe's confirmation token (a
+// card, or Apple Pay or Google Pay); Stripe's hosted page takes no new orders.
 // The server prices the order again and never takes a price from here: the delivery quote ids and
 // the total the buyer saw are only compared with its own. Nothing of the card reaches this site.
 
@@ -21,9 +20,6 @@ export interface LivePayDeps {
     confirmationToken: string,
     expectedTotal: Money,
   ) => Promise<ApiResult<CardPaymentStarted>>;
-  readonly startHostedCheckout: (
-    order: OrderRequestBody,
-  ) => Promise<ApiResult<HostedCheckoutStarted>>;
   /** The bank's check (3D Secure) in Stripe's own frame; `ok` once the card holds the money. */
   readonly handleNextAction: (clientSecret: string) => Promise<'ok' | 'declined' | 'failed'>;
   /** The basket's delivery options for the address again, after a quote moved. */
@@ -107,15 +103,6 @@ export async function payLive(
 ): Promise<PayAnswer> {
   const order = orderBody(request, notes);
   if (order === null) return { kind: 'failed' };
-  if (request.method === 'stripe') {
-    let started = await deps.startHostedCheckout(order);
-    // A write that met another one (conflict.retry) is asked once more: nothing was made. Only
-    // the hosted page: a card's confirmation token is single use.
-    if (started.kind === 'invalid' && started.code === 'conflict.retry')
-      started = await deps.startHostedCheckout(order);
-    if (started.kind === 'ok') return { kind: 'redirect', url: started.value.checkoutUrl };
-    return refused(started, request, order.addressId, deps);
-  }
   if (request.confirmationToken === null) return { kind: 'failed' };
   const paid = await deps.payByCard(order, request.confirmationToken, request.total);
   if (paid.kind !== 'ok') return refused(paid, request, order.addressId, deps);
@@ -226,6 +213,9 @@ const GONE: ReadonlySet<unknown> = new Set(['out', 'retired']);
  */
 const HELD = 'held';
 
+/** This buyer abandoned holds of the item too often lately (inventory's 24-hour cool-down). */
+const COOLING_DOWN = 'cooling-down';
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 
 async function stockChanged(
@@ -245,14 +235,16 @@ async function stockChanged(
             key: `${line.offerId}:${line.variantId}`,
             gone: GONE.has(line.reason),
             held: line.reason === HELD,
+            coolingDown: line.reason === COOLING_DOWN,
           },
         ]
       : [],
   );
   const left = await deps.readStockLeft();
-  const changes = refusedLines.flatMap(({ key, gone, held }) => {
-    // Held by other buyers' unpaid holds: the stock is still there, so no count is shown.
-    if (held) return [];
+  const changes = refusedLines.flatMap(({ key, gone, held, coolingDown }) => {
+    // Held by other buyers' unpaid holds, or this buyer is cooling down: the stock is still there,
+    // so no count is shown.
+    if (held || coolingDown) return [];
     const was = Object.hasOwn(request.lines, key) ? request.lines[key] : undefined;
     if (was === undefined) return [];
     // Sold out or retired: none. Otherwise the fresh cart's count, when it gives one below the
@@ -263,7 +255,8 @@ async function stockChanged(
   });
   if (changes.length > 0) return { kind: 'stock-changed', changes };
   if (refusedLines.length === 0) return { kind: 'failed' };
-  return refusedLines.every((line) => line.held)
-    ? { kind: 'refused', reason: 'in-demand' }
-    : { kind: 'refused', reason: 'stock' };
+  if (refusedLines.every((line) => line.held)) return { kind: 'refused', reason: 'in-demand' };
+  if (refusedLines.every((line) => line.coolingDown))
+    return { kind: 'refused', reason: 'cool-down' };
+  return { kind: 'refused', reason: 'stock' };
 }

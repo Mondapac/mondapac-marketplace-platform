@@ -180,34 +180,6 @@ describe('live checkout', () => {
     expect(screen.queryByLabelText('Password')).toBeNull();
   });
 
-  it("pays on Stripe's hosted page through orders/checkout with the saved address and the quote", async () => {
-    answers['POST orders/checkout'] = {
-      status: 200,
-      body: { orderId: ORDER, checkoutUrl: 'https://checkout.stripe.com/c/pay/cs_test_1' },
-    };
-    const assign = vi.fn();
-    vi.stubGlobal('location', { ...window.location, assign, origin: window.location.origin });
-    renderLive();
-    // The real address book's default is picked, and delivery is priced for it.
-    await screen.findByText('12 Example Street, Kedron QLD 4031', { exact: false });
-    fireEvent.click(screen.getByRole('radio', { name: /^Stripe/ }));
-    for (const radio of await screen.findAllByRole('radio', { name: /^Instant/ }))
-      fireEvent.click(radio);
-    await waitFor(() =>
-      expect(payButtons().every((b) => b.getAttribute('aria-disabled') !== 'true')).toBe(true),
-    );
-    fireEvent.click(payButtons()[0]!);
-    await waitFor(() =>
-      expect(assign).toHaveBeenCalledWith('https://checkout.stripe.com/c/pay/cs_test_1'),
-    );
-    expect(posted('orders/delivery-quotes')[0]!.body).toEqual({ addressId: ADDRESS });
-    expect(posted('orders/checkout')[0]!.body).toEqual({
-      addressId: ADDRESS,
-      deliveryMethods: { [SELLER]: { method: 'instant', quoteId: QUOTE } },
-    });
-    expect(payOrder).not.toHaveBeenCalled();
-  });
-
   it('saves a new address to the address book before pricing delivery to it', async () => {
     answers['GET customers/me/addresses'] = { status: 200, body: { addresses: [] } };
     answers['POST customers/me/addresses'] = { status: 201, body: address(NEW_ADDRESS, true) };

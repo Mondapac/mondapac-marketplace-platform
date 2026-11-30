@@ -23,6 +23,7 @@ import {
   ApiParam,
   ApiQuery,
   ApiResponse,
+  ApiGoneResponse,
   ApiServiceUnavailableResponse,
   ApiTags,
   ApiTooManyRequestsResponse,
@@ -47,6 +48,8 @@ import { StartCheckout } from '../application/use-cases/start-checkout.use-case'
 import { ViewOrder } from '../application/use-cases/view-order.use-case';
 import { ViewOrderDocument } from '../application/use-cases/view-order-document.use-case';
 import { OrderDocumentBody, orderDocumentBody } from './documents.dto';
+import { clientAddressFrom } from '../../../platform/http/client-address';
+import { clientOriginOf } from '../../../platform/rate-limit/client-origin';
 import { closedBody, moneyBody, refusal } from './http-answers';
 import {
   CardPaymentStartedView,
@@ -162,7 +165,13 @@ export class OrdersController {
       'of the address book never touches it) after checking the Market delivers to its ' +
       'postcode, keeps the optional note to each seller with it, reserves the stock for the whole cart, stores the ' +
       'order with its seller split and opens a Stripe Checkout page. Nothing is charged here. ' +
-      'Send the customer to checkoutUrl.',
+      'Send the customer to checkoutUrl. Closed for new orders unless the Market sets ' +
+      'ordering.hostedCheckout.enabled (410 ordering.hosted-checkout-closed): pay with POST /orders/pay.',
+  })
+  @ApiGoneResponse({
+    ...ERROR,
+    description:
+      'ordering.hosted-checkout-closed (the Market takes new orders only through POST /orders/pay; nothing was read or held)',
   })
   @ApiHeader(CSRF)
   @ApiBody({ type: CheckoutRequest })
@@ -198,6 +207,12 @@ export class OrdersController {
       'no approved pickup address), ordering.discount-code-not-applied (the code gives this ' +
       'cart nothing), ordering.cart-empty or ordering.cart-not-purchasable (details.lineIndexes)',
   })
+  @ApiTooManyRequestsResponse({
+    ...ERROR,
+    description:
+      'request.throttled (Retry-After): too many stock holds from this account or from this ' +
+      'network address (inventory design 5.4); nothing was reserved or charged',
+  })
   @ApiUnsupportedMediaTypeResponse({ ...ERROR, description: 'Not application/json' })
   @ApiServiceUnavailableResponse({
     ...ERROR,
@@ -228,6 +243,7 @@ export class OrdersController {
       sellerNotes,
       deliveryMethods,
       code,
+      clientOrigin: clientOriginOf(clientAddressFrom(request)),
     });
     this.log('ordering.start-checkout-route', context, result.ok ? 'started' : result.error.code);
     if (!result.ok) {
@@ -362,8 +378,9 @@ export class OrdersController {
   @ApiTooManyRequestsResponse({
     ...ERROR,
     description:
-      'request.throttled (Retry-After): over the attempt limit and no earlier card payment of ' +
-      'the customer may hold money, so nothing has been charged',
+      'request.throttled (Retry-After): over the attempt limit, or over the stock holds of the ' +
+      'account or of this network address (inventory design 5.4), and no earlier card payment ' +
+      'of the customer may hold money, so nothing has been charged',
   })
   @ApiUnsupportedMediaTypeResponse({ ...ERROR, description: 'Not application/json' })
   @ApiServiceUnavailableResponse({
@@ -395,6 +412,7 @@ export class OrdersController {
       code,
       confirmationToken,
       expectedTotal,
+      clientOrigin: clientOriginOf(clientAddressFrom(request)),
     });
     // Only the outcome: never the token, the secret or anything of the card.
     this.log(

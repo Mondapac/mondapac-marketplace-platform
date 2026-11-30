@@ -55,6 +55,13 @@ const admitAll: AuthorisationCheck = { check: () => Promise.resolve({ allowed: t
 const gate = createUseCaseGate(markets, admitAll);
 const policies = new ConfigInventoryPolicyProvider(markets);
 
+/** The Market's policy with the 5B cool-down out of reach (an account never abandons 20 times). */
+class NoCoolDownPolicies extends ConfigInventoryPolicyProvider {
+  override holdCoolDownAbandonCount(): number {
+    return 1000;
+  }
+}
+
 class FakeInventories implements SellerInventoryRepository {
   readonly stored = new Map<string, SellerInventory>();
   add(market: MarketContext, inventory: SellerInventory): Promise<boolean> {
@@ -100,7 +107,8 @@ class FakeSignals implements AvailabilitySignalRepository {
   }
 }
 
-function setUp() {
+/** `coolDown: false` lifts the 5B cool-down, for tests of what it would otherwise cut short. */
+function setUp(options: { coolDown?: boolean } = {}) {
   const clock = new FixedClock(START);
   const ids = new SequenceIdGenerator(clock);
   const inventories = new FakeInventories();
@@ -143,7 +151,7 @@ function setUp() {
     unitOfWork,
     reservations,
     inventories,
-    policies,
+    policies: options.coolDown === false ? new NoCoolDownPolicies(markets) : policies,
     signals,
     outbox,
     counters,
@@ -242,14 +250,23 @@ describe.each(['AU', 'ZZ'] as const)('inventory reservations in market %s', (cod
     return { sellerId, units };
   }
 
+  // Each call from its own documentation address (RFC 5737) unless a test names one, so the
+  // per-origin limit only bites in the tests that are about it.
+  let originSeq = 0;
+  const nextOrigin = () => {
+    originSeq += 1;
+    return `203.0.${Math.floor(originSeq / 250)}.${(originSeq % 250) + 1}`;
+  };
   const request = (
     t: T,
     lines: readonly { offerId: Id<'Offer'>; variantId: Id<'Variant'> }[],
     quantity = 1,
     checkoutRef: string = t.ids.next<'Checkout'>(),
+    clientOrigin: string = nextOrigin(),
   ): ReserveRequest => ({
     checkoutRef,
     lines: lines.map((line) => ({ ...line, quantity })),
+    clientOrigin,
   });
 
   describe('inventory.reserve', () => {
@@ -304,6 +321,7 @@ describe.each(['AU', 'ZZ'] as const)('inventory reservations in market %s', (cod
           { offerId: plenty.offerId, variantId: plenty.variantId, quantity: 1 },
           { offerId: scarce.offerId, variantId: scarce.variantId, quantity: 2 },
         ],
+        clientOrigin: nextOrigin(),
       });
 
       expect(result).toEqual({
@@ -560,6 +578,108 @@ describe.each(['AU', 'ZZ'] as const)('inventory reservations in market %s', (cod
         const { units } = world(t, [[1, 0]]);
 
         expect((await t.reserve.execute(customer(t), request(t, units, 1))).ok).toBe(true);
+      });
+    });
+
+    describe('the cool-down of a repeat abandoner (gap 5, option 5B)', () => {
+      const count = config.inventory!.holdCoolDownAbandonCount;
+      const hours = config.inventory!.holdCoolDownHours;
+      const expireAll = async (t: T) => {
+        t.clock.advance(Temporal.Duration.from({ minutes: minutes + 1 }));
+        await t.expire.execute(testCallContext(market, 'system'), {});
+      };
+
+      it('refuses the item after the count-th expired hold, for the hours, and only that item', async () => {
+        const t = setUp();
+        const { units } = world(t, [
+          [high, high],
+          [high, high],
+        ]);
+        const [item, other] = units as [(typeof units)[number], (typeof units)[number]];
+        const who = customer(t);
+        for (let i = 0; i < count; i += 1) {
+          expect((await t.reserve.execute(who, request(t, [item], 1))).ok).toBe(true);
+          await expireAll(t);
+        }
+
+        expect(await t.reserve.execute(who, request(t, [item, other], 1))).toEqual({
+          ok: false,
+          error: {
+            code: 'inventory.insufficient',
+            details: {
+              lines: [{ offerId: item.offerId, variantId: item.variantId, reason: 'cooling-down' }],
+            },
+          },
+        });
+        // Another account, and another item for this account, are not affected.
+        expect((await t.reserve.execute(customer(t), request(t, [item], 1))).ok).toBe(true);
+        expect((await t.reserve.execute(who, request(t, [other], 1))).ok).toBe(true);
+        // It ends `hours` after the last abandonment.
+        t.clock.advance(Temporal.Duration.from({ hours }));
+        expect((await t.reserve.execute(who, request(t, [item], 1))).ok).toBe(true);
+      });
+
+      it("counts superseded re-holds of the item, but not this call's own supersede", async () => {
+        const t = setUp();
+        const { units } = world(t, [[high, high]]);
+        const who = customer(t);
+        // Each call supersedes the previous one; the first `count` calls leave count - 1
+        // superseded holds behind, so the next one still fits, and the one after is refused.
+        for (let i = 0; i < count; i += 1) {
+          expect((await t.reserve.execute(who, request(t, units, 1))).ok).toBe(true);
+        }
+        expect((await t.reserve.execute(who, request(t, units, 1))).ok).toBe(true);
+        expect(await t.reserve.execute(who, request(t, units, 1))).toMatchObject({
+          error: { details: { lines: [{ reason: 'cooling-down' }] } },
+        });
+      });
+
+      it('counts holds released because the payment failed (Hassan M1)', async () => {
+        const t = setUp();
+        const { units } = world(t, [[high, high]]);
+        const who = customer(t);
+        for (let i = 0; i < count; i += 1) {
+          const held = await t.reserve.execute(who, request(t, units, 1));
+          if (!held.ok) throw new Error('reserve');
+          const released = await t.release.execute(testCallContext(market, 'system'), {
+            reservationId: held.value.reservationId,
+            cause: 'payment-failed',
+          });
+          expect(released.ok).toBe(true);
+        }
+
+        expect(await t.reserve.execute(who, request(t, units, 1))).toMatchObject({
+          error: { details: { lines: [{ reason: 'cooling-down' }] } },
+        });
+      });
+
+      it("does not count ordering's back-out of a checkout that failed on the platform's side (Hassan M2)", async () => {
+        const t = setUp();
+        const { units } = world(t, [[high, high]]);
+        const who = customer(t);
+        for (let i = 0; i < count; i += 1) {
+          const held = await t.reserve.execute(who, request(t, units, 1));
+          if (!held.ok) throw new Error('reserve');
+          expect(
+            (await t.releaseOwn.execute(who, { reservationId: held.value.reservationId })).ok,
+          ).toBe(true);
+        }
+
+        expect((await t.reserve.execute(who, request(t, units, 1))).ok).toBe(true);
+      });
+
+      it('lets a live replay through while cooling down', async () => {
+        const t = setUp();
+        const { units } = world(t, [[high, high]]);
+        const who = customer(t);
+        for (let i = 0; i < count - 1; i += 1) {
+          await t.reserve.execute(who, request(t, units, 1));
+          await expireAll(t);
+        }
+        const same = request(t, units, 1);
+        const live = await t.reserve.execute(who, same);
+        expect(live.ok).toBe(true);
+        expect(await t.reserve.execute(who, same)).toEqual(live);
       });
     });
 
@@ -839,7 +959,7 @@ describe.each(['AU', 'ZZ'] as const)('inventory reservations in market %s', (cod
 
   describe('the reserve rate limit (design 5.4, M2)', () => {
     it('allows 6 calls per 15 minutes per account, then answers request.throttled with a wait', async () => {
-      const t = setUp();
+      const t = setUp({ coolDown: false });
       const { units } = world(t, [[high, high]]);
       const holder = customer(t);
 
@@ -857,7 +977,7 @@ describe.each(['AU', 'ZZ'] as const)('inventory reservations in market %s', (cod
     });
 
     it('does not count a replay of the live reservation', async () => {
-      const t = setUp();
+      const t = setUp({ coolDown: false });
       const { units } = world(t, [[high, high]]);
       const holder = customer(t);
       const same = request(t, units);
@@ -865,11 +985,125 @@ describe.each(['AU', 'ZZ'] as const)('inventory reservations in market %s', (cod
       for (let call = 0; call < 12; call += 1) {
         expect((await t.reserve.execute(holder, same)).ok).toBe(true);
       }
-      expect([...t.counters.rows.values()].map((row) => row.count)).toEqual([1, 1]);
+      // The account's two counters and the origin's one, each counted once.
+      expect([...t.counters.rows.values()].map((row) => row.count)).toEqual([1, 1, 1]);
     });
 
-    it('restarts the 15-minute window, but stops at 30 calls in 24 hours', async () => {
+    it('allows 30 calls per 15 minutes per client origin across accounts, then throttles that origin only', async () => {
       const t = setUp();
+      const { units } = world(t, [[high, high]]);
+      const origin = '192.0.2.7';
+
+      // Five accounts of six calls each: no account is over its own budget.
+      for (let account = 0; account < 5; account += 1) {
+        const holder = customer(t);
+        for (let call = 0; call < 6; call += 1) {
+          const answer = await t.reserve.execute(
+            holder,
+            request(t, units, 1, t.ids.next<'Checkout'>(), origin),
+          );
+          expect(answer.ok).toBe(true);
+        }
+      }
+      const fresh = customer(t);
+      const over = await t.reserve.execute(
+        fresh,
+        request(t, units, 1, t.ids.next<'Checkout'>(), origin),
+      );
+
+      expect(over).toMatchObject({
+        ok: false,
+        error: { code: 'request.throttled', retryAfterSeconds: 15 * 60 },
+      });
+      // The same new account from another origin is not affected.
+      expect((await t.reserve.execute(fresh, request(t, units, 1))).ok).toBe(true);
+      // After the window the origin may hold again.
+      t.clock.advance(Temporal.Duration.from({ minutes: 15 }));
+      expect(
+        (
+          await t.reserve.execute(
+            customer(t),
+            request(t, units, 1, t.ids.next<'Checkout'>(), origin),
+          )
+        ).ok,
+      ).toBe(true);
+    });
+
+    it('does not count a call the origin refuses on the account, so a shared address cannot spend a buyer budget', async () => {
+      const t = setUp();
+      const { units } = world(t, [[high, high]]);
+      const shared = '192.0.2.8';
+      for (let account = 0; account < 5; account += 1) {
+        const holder = customer(t);
+        for (let call = 0; call < 6; call += 1) {
+          expect(
+            (
+              await t.reserve.execute(
+                holder,
+                request(t, units, 1, t.ids.next<'Checkout'>(), shared),
+              )
+            ).ok,
+          ).toBe(true);
+        }
+      }
+      const buyer = customer(t);
+      for (let call = 0; call < 6; call += 1) {
+        const refused = await t.reserve.execute(
+          buyer,
+          request(t, units, 1, t.ids.next<'Checkout'>(), shared),
+        );
+        expect(refused).toMatchObject({ ok: false, error: { code: 'request.throttled' } });
+      }
+
+      // From another address the buyer still has all six calls of the window.
+      for (let call = 0; call < 6; call += 1) {
+        expect((await t.reserve.execute(buyer, request(t, units, 1))).ok).toBe(true);
+      }
+    });
+
+    it('keys the origin counter by HMAC of kind, Market and origin, never the address', async () => {
+      const t = setUp();
+      const { units } = world(t, [[high, high]]);
+      const origin = '2001:db8:1:2::/64';
+
+      expect(
+        (
+          await t.reserve.execute(
+            customer(t),
+            request(t, units, 1, t.ids.next<'Checkout'>(), origin),
+          )
+        ).ok,
+      ).toBe(true);
+
+      expect(JSON.stringify([...t.counters.rows.entries()])).not.toContain('2001:db8');
+      const keys = new HmacRateCounterKeys(new Uint8Array(32).fill(7));
+      expect(
+        Buffer.from(keys.keyOf(market, 'reserve.origin.15min', origin)).equals(
+          Buffer.from(keys.keyOf(market, 'reserve.account.15min', origin)),
+        ),
+      ).toBe(false);
+    });
+
+    it.each([null, '', undefined])(
+      'fails closed with access.unavailable without a client origin (%p), and counts and holds nothing',
+      async (clientOrigin) => {
+        const t = setUp();
+        const { units } = world(t, [[high, high]]);
+        jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+
+        const result = await t.reserve.execute(customer(t), {
+          ...request(t, units),
+          clientOrigin: clientOrigin as string | null,
+        });
+
+        expect(result).toEqual({ ok: false, error: { code: 'access.unavailable' } });
+        expect(t.reservations.stored.size).toBe(0);
+        expect(t.counters.rows.size).toBe(0);
+      },
+    );
+
+    it('restarts the 15-minute window, but stops at 30 calls in 24 hours', async () => {
+      const t = setUp({ coolDown: false });
       const { units } = world(t, [[high, high]]);
       const holder = customer(t);
 
@@ -885,7 +1119,7 @@ describe.each(['AU', 'ZZ'] as const)('inventory reservations in market %s', (cod
     });
 
     it('fails closed with access.unavailable when the counters cannot answer, and holds nothing', async () => {
-      const t = setUp();
+      const t = setUp({ coolDown: false });
       const { units } = world(t, [[high, high]]);
       t.counters.failing = true;
       jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
@@ -904,7 +1138,7 @@ describe.each(['AU', 'ZZ'] as const)('inventory reservations in market %s', (cod
         .filter((entry) => entry.msg === msg);
 
     it('warns large-share at 50% of the sellable and at least 5 units, ids only, and still holds', async () => {
-      const t = setUp();
+      const t = setUp({ coolDown: false });
       const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
       // The cap keeps one hold under ceil(onlyLeft / 2) while low, so 5 of 10 is the most a Market
       // with a cap of 5 or more lets through; a Market with a smaller cap never reaches 5 units.
@@ -952,7 +1186,7 @@ describe.each(['AU', 'ZZ'] as const)('inventory reservations in market %s', (cod
     }
 
     it('warns repeat-release on the hold that follows 3 released or expired ones in 24 hours', async () => {
-      const t = setUp();
+      const t = setUp({ coolDown: false });
       const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
       const { units } = world(t, [[high, high]]);
       const holder = customer(t);
@@ -967,7 +1201,7 @@ describe.each(['AU', 'ZZ'] as const)('inventory reservations in market %s', (cod
     });
 
     it('does not count holds released as superseded (a changed cart)', async () => {
-      const t = setUp();
+      const t = setUp({ coolDown: false });
       const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
       const { units } = world(t, [[high, high]]);
       const holder = customer(t);
@@ -980,7 +1214,7 @@ describe.each(['AU', 'ZZ'] as const)('inventory reservations in market %s', (cod
     });
 
     it('does not count holds older than 24 hours, other accounts or other items', async () => {
-      const t = setUp();
+      const t = setUp({ coolDown: false });
       const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
       const { units } = world(t, [
         [high, high],
@@ -998,7 +1232,7 @@ describe.each(['AU', 'ZZ'] as const)('inventory reservations in market %s', (cod
     });
 
     it('never refuses a reservation because an alert read failed', async () => {
-      const t = setUp();
+      const t = setUp({ coolDown: false });
       jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
       jest
         .spyOn(t.reservations, 'countAbandonedByHolder')
@@ -1342,7 +1576,8 @@ describe.each(['AU', 'ZZ'] as const)('inventory reservations in market %s', (cod
 
       const run = await t.prune.execute(testCallContext(market, 'system'), {});
 
-      expect(run).toMatchObject({ ok: true, value: { rateCounters: 2 } });
+      // The account's two counters and the origin's.
+      expect(run).toMatchObject({ ok: true, value: { rateCounters: 3 } });
       expect(t.counters.rows.size).toBe(0);
     });
   });
