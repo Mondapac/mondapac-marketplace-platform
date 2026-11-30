@@ -117,13 +117,26 @@ describe('scripts/dev-panels-market.mjs', () => {
     ).toThrow();
   });
 
-  it('raises only the default per-address request limit when LOCAL_REQUEST_ORIGIN_LIMIT is given', () => {
-    const committed = loadMarketConfigs([generate()], [AU]).get(AU)!.requestLimits;
-    const raised = loadMarketConfigs([generate({ LOCAL_REQUEST_ORIGIN_LIMIT: '3000' })], [AU]).get(
+  it('raises the per-address request limits, never lowers one, when LOCAL_REQUEST_ORIGIN_LIMIT is given', () => {
+    const committed = loadMarketConfigs([generate()], [AU]).get(AU)!;
+    const raised = loadMarketConfigs([generate({ LOCAL_REQUEST_ORIGIN_LIMIT: '1000' })], [AU]).get(
       AU,
-    )!.requestLimits;
+    )!;
 
-    expect(raised).toEqual({ ...committed, defaultPerMinute: 3000 });
+    expect(raised.requestLimits).toEqual(
+      Object.fromEntries(
+        Object.entries(committed.requestLimits).map(([name, value]) => [
+          name,
+          Math.max(value, 1000),
+        ]),
+      ),
+    );
+    expect(raised.requestLimits.defaultPerMinute).toBe(1000);
+    expect(raised.requestLimits.anonymousIdentityPerMinute).toBe(1000);
+    expect(raised.requestLimits.publicMediaPerMinute).toBe(
+      Math.max(committed.requestLimits.publicMediaPerMinute, 1000),
+    );
+    expect(raised.identity).toEqual(committed.identity);
     for (const value of ['0', '100001', 'many', '-5']) {
       expect(() => generate({ LOCAL_REQUEST_ORIGIN_LIMIT: value })).toThrow();
     }

@@ -21,11 +21,13 @@
 // per-account and per-account-and-address limits stay as committed. Unset, nothing changes.
 //
 // LOCAL_REQUEST_ORIGIN_LIMIT (opt-in, 1 to 100000) raises, the same way and for the same reason,
-// the per-address limit of the generic rate limiter's `default` class (requestLimits.
-// defaultPerMinute): the storefront end-to-end tests (scripts/e2e/start-stack.sh) drive a browser
-// whose every server-side page read, and the tests' own API calls, come from 127.0.0.1, so a fast
-// runner passed 300 a minute and Pay answered 429. The other classes stay as committed. Unset,
-// nothing changes.
+// the per-address limits of the generic rate limiter (requestLimits: every class, each to the
+// given value or kept where the committed one is higher): the storefront end-to-end tests
+// (scripts/e2e/start-stack.sh) drive a browser whose every server-side page read, sign-in and
+// the tests' own API calls come from 127.0.0.1, so a fast runner passed 300 a minute (`default`,
+// Pay answered 429) or 20 a minute (`anonymous-identity`, the log-in page said "Too many
+// attempts"). The identity, ordering and inventory limits stay as committed. Unset, nothing
+// changes.
 //
 // LOCAL_REFUND_CREDIT=1 (opt-in, owner decision of 22 Nov 2026) switches on tax.refundCredit.enabled
 // in the local Market file only, so the loader's orders pack can cancel and refund test-mode
@@ -150,7 +152,12 @@ if (given(signInOriginLimit)) {
   config.identity.signInThrottles.origin.limit = Number(signInOriginLimit);
 }
 if (given(requestOriginLimit)) {
-  config.requestLimits = { ...config.requestLimits, defaultPerMinute: Number(requestOriginLimit) };
+  config.requestLimits = Object.fromEntries(
+    Object.entries(config.requestLimits).map(([name, committed]) => [
+      name,
+      Math.max(committed, Number(requestOriginLimit)),
+    ]),
+  );
 }
 if (given(refundCredit)) {
   config.tax = { ...config.tax, refundCredit: { ...config.tax?.refundCredit, enabled: true } };
