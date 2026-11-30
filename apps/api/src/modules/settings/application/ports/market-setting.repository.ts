@@ -32,6 +32,9 @@ export interface MarketSettingHistoryRecord {
   readonly note: string | null;
 }
 
+/** A settings page whose saves run one after the other (`settings.lock-page`). */
+export type SettingsLockedPage = 'order-acceptance';
+
 /** `settings.market_settings` and its insert-only history, scoped by the Market. */
 export interface MarketSettingRepository {
   list(market: MarketContext): Promise<readonly MarketSettingRecord[]>;
@@ -41,6 +44,11 @@ export interface MarketSettingRepository {
    * (0 means no row). Returns false when another admin changed the setting first.
    */
   apply(market: MarketContext, change: MarketSettingChange): Promise<boolean>;
+  /**
+   * Holds the page's lock until the unit ends, so two saves of a page whose settings are checked
+   * together run one after the other (`settings.lock-page`). Only inside a unit of work.
+   */
+  lockPage(market: MarketContext, page: SettingsLockedPage): Promise<void>;
   /**
    * The latest `limit` history rows of one setting of the Market, newest version first (the
    * primary key's order; G4d3).

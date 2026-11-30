@@ -43,28 +43,36 @@ export class OperatingZones extends UseCase<
     super(gate);
   }
 
-  protected async handle(
+  protected handle(
     context: CallContext,
     input: OperatingZonesInput,
   ): Promise<Result<ReadonlyMap<Id<'Seller'>, string>, OperatingZonesFailure>> {
-    const ids = parseSellerIds(input?.sellerIds);
-    if (!ids.ok) return ids;
-    const distinct = [...ids.value];
-    if (distinct.length === 0) return ok(new Map());
-    const { market } = context;
-    try {
-      const read = await this.deps.unitOfWork.run(
-        market,
-        async () => ok(await this.deps.revisions.approvedZones(market, distinct)),
-        { readOnly: true },
-      );
-      if (!read.ok) return err({ code: 'sellers.unavailable' });
-      const zones = new Map<Id<'Seller'>, string>();
-      for (const [sellerId, approved] of read.value)
-        zones.set(sellerId, approved.operatingTimezone);
-      return ok(zones);
-    } catch {
-      return err({ code: 'sellers.unavailable' });
-    }
+    return operatingZonesFor(this.deps, context, input);
+  }
+}
+
+/** The read of {@link OperatingZones}, shared with its system twin (the same answer). */
+export async function operatingZonesFor(
+  deps: OperatingZonesDependencies,
+  context: CallContext,
+  input: OperatingZonesInput,
+): Promise<Result<ReadonlyMap<Id<'Seller'>, string>, OperatingZonesFailure>> {
+  const ids = parseSellerIds(input?.sellerIds);
+  if (!ids.ok) return ids;
+  const distinct = [...ids.value];
+  if (distinct.length === 0) return ok(new Map());
+  const { market } = context;
+  try {
+    const read = await deps.unitOfWork.run(
+      market,
+      async () => ok(await deps.revisions.approvedZones(market, distinct)),
+      { readOnly: true },
+    );
+    if (!read.ok) return err({ code: 'sellers.unavailable' });
+    const zones = new Map<Id<'Seller'>, string>();
+    for (const [sellerId, approved] of read.value) zones.set(sellerId, approved.operatingTimezone);
+    return ok(zones);
+  } catch {
+    return err({ code: 'sellers.unavailable' });
   }
 }

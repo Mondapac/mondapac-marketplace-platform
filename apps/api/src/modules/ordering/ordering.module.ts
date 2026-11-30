@@ -143,7 +143,6 @@ import { MyDeliveredSellerOrders } from './application/use-cases/my-delivered-se
 import { SellerOrderCustomerNames } from './application/use-cases/seller-order-customer-names.use-case';
 import { RefundNoticeQuery } from './application/use-cases/refund-notice.use-case';
 import { ShipmentNoticeQuery } from './application/use-cases/shipment-notice.use-case';
-import { BookCarrierDeliveries } from './application/use-cases/book-carrier-deliveries.use-case';
 import { RecordCarrierProgress } from './application/use-cases/record-carrier-progress.use-case';
 import { RecordDeliveryAnchor } from './application/use-cases/record-delivery-anchor.use-case';
 import { CancelCarrierAfterRefund } from './application/use-cases/cancel-carrier-after-refund.use-case';
@@ -184,6 +183,7 @@ import { SellerRejectOrder } from './application/use-cases/seller-reject-order.u
 import { CustomerCancelSellerOrder } from './application/use-cases/customer-cancel-seller-order.use-case';
 import { SellerMarkOrderReady } from './application/use-cases/seller-mark-order-ready.use-case';
 import { SellerMarkUnavailable } from './application/use-cases/seller-mark-unavailable.use-case';
+import { SettingsModule } from '../settings';
 import { BookAcceptedCarrierDelivery } from './application/use-cases/book-accepted-carrier-delivery.use-case';
 import { BookReadyCarrierDelivery } from './application/use-cases/book-ready-carrier-delivery.use-case';
 import { SellerViewOrder } from './application/use-cases/seller-view-order.use-case';
@@ -486,6 +486,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     CommissionPayoutsModule,
     PromotionsModule,
     TaxModule,
+    SettingsModule,
   ],
   controllers: [
     OrdersController,
@@ -510,19 +511,17 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     registerSubscriptionsFrom(
       'ordering',
       [
-        BookCarrierDeliveries,
         BookAcceptedCarrierDelivery,
         BookReadyCarrierDelivery,
         RecordCarrierProgress,
         CancelCarrierAfterRefund,
       ],
       (
-        book: BookCarrierDeliveries,
         bookAccepted: BookAcceptedCarrierDelivery,
         bookReady: BookReadyCarrierDelivery,
         record: RecordCarrierProgress,
         cancel: CancelCarrierAfterRefund,
-      ) => carrierSubscriptions(book, bookAccepted, bookReady, record, cancel),
+      ) => carrierSubscriptions(bookAccepted, bookReady, record, cancel),
     ),
     // Payout eligibility (package 6b): a delivered seller order's facts go to commission-payouts.
     registerSubscriptionsFrom('ordering', [RecordDeliveryAnchor], (record: RecordDeliveryAnchor) =>
@@ -581,7 +580,6 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       AdminOpenObligationsOfQuery,
       MyDeliveredSellerOrders,
       SellerHealthCountsQuery,
-      BookCarrierDeliveries,
       BookAcceptedCarrierDelivery,
       BookReadyCarrierDelivery,
       RecordCarrierProgress,

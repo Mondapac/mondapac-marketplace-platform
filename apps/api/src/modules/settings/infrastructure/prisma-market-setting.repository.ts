@@ -6,6 +6,7 @@ import type {
   MarketSettingHistoryRecord,
   MarketSettingRecord,
   MarketSettingRepository,
+  SettingsLockedPage,
 } from '../application/ports/market-setting.repository';
 
 const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMilliseconds);
@@ -62,6 +63,10 @@ export class PrismaMarketSettingRepository implements MarketSettingRepository {
       .tx(market)
       .settingsMarketSetting.findFirst({ where: { marketId: market.marketId, code } });
     return row === null ? null : toRecord(row);
+  }
+
+  async lockPage(market: MarketContext, page: SettingsLockedPage): Promise<void> {
+    await this.prisma.namedQuery(market, 'settings.lock-page', { page });
   }
 
   async apply(market: MarketContext, change: MarketSettingChange): Promise<boolean> {

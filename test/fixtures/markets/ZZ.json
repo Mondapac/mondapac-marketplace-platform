@@ -90,15 +90,6 @@
     },
     "cashback": { "maxBps": 500, "maxCapMinor": 3000, "sellerMinBps": 50 }
   },
-  "ordering": {
-    "acceptance": {
-      "enabled": false,
-      "fastMinutes": 20,
-      "businessMinutes": 90,
-      "readyGraceHours": 36,
-      "businessHours": { "days": [1, 2, 3, 4, 5], "open": "08:30", "close": "17:00" }
-    }
-  },
   "tax": {
     "defaultRateBps": 1500,
     "refundCredit": { "enabled": false },
