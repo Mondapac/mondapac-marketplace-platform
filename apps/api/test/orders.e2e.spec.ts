@@ -144,6 +144,7 @@ it('maps every refusal code of the ordering use cases to its exact status', () =
     'ordering.card-declined': 402,
     'ordering.payment-in-progress': 409,
     'ordering.already-ordered': 409,
+    'ordering.seller-order-not-accepted': 409,
     'ordering.seller-order-not-found': 404,
     'ordering.fulfilment-conflict': 409,
     'ordering.seller-order-refunded': 409,
