@@ -80,10 +80,10 @@ export async function enterCard(page: Page, number: string): Promise<void> {
 }
 
 /**
- * Types the name on the card and waits until the page holds it. The field is controlled by the
- * checkout page's state: a value typed while the page re-rendered or re-read its summary can be
- * dropped (the run of PR 1567 pressed Pay on an empty name and no payment request was sent), so
- * the typing is repeated until the field keeps the value.
+ * Types the name on the card and waits until the field holds it (a fill that the page did not
+ * take is typed again, within 20 s). Whether the page keeps the name afterwards is checked, not
+ * repaired, in `pressPay`: the run of PR 1567 pressed Pay on an empty name and no payment request
+ * was sent, and the page code never resets the name, so the loss must show by name if it is a bug.
  */
 export async function fillCardName(page: Page, name = 'Eve Tester'): Promise<void> {
   const field = page.getByLabel('Name on card');
@@ -177,8 +177,15 @@ export async function readyToPay(
  * Returns its status and code, so a refusal is named in the test's failure, not a timeout.
  */
 export async function pressPay(page: Page): Promise<{ status: number; code: string | null }> {
-  // A Pay pressed on an empty name is stopped by the page and sends nothing: check it holds the name.
-  if (await page.getByLabel('Name on card').isVisible()) await fillCardName(page);
+  // A Pay pressed on an empty name is stopped by the page and sends nothing. The name typed in
+  // enterCard must still be there: it is checked, not typed again, so a page that loses it after
+  // the fact (a real bug for a buyer) fails here by name instead of as a timeout.
+  const name = page.getByLabel('Name on card');
+  if (await name.isVisible()) {
+    await expect(name, 'the name on the card was lost before Pay').toHaveValue('Eve Tester', {
+      timeout: 2_000,
+    });
+  }
   const answer = page.waitForResponse(
     (response) =>
       response.url().endsWith('/api/orders/pay') && response.request().method() === 'POST',
