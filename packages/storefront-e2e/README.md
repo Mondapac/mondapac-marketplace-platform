@@ -33,12 +33,12 @@ PostgreSQL (roles from `scripts/db/bootstrap-dev.sql`), Redis and Mailpit runnin
 
 ```
 pnpm install && pnpm build && pnpm db:migrate
-pnpm --filter @mondapac/web exec playwright install chromium
+pnpm --filter @mondapac/storefront-e2e exec playwright install chromium
 STRIPE_SECRET_KEY=sk_test_... STRIPE_TEST_PUBLISHABLE_KEY=pk_test_... \
   MIGRATION_DATABASE_URL=postgresql://mondapac_migrator:mondapac_migrator@localhost:5432/mondapac \
   OPS_SUPERUSER_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/mondapac \
   scripts/e2e/start-stack.sh
-STRIPE_SECRET_KEY=sk_test_... pnpm --filter @mondapac/web e2e
+STRIPE_SECRET_KEY=sk_test_... pnpm --filter @mondapac/storefront-e2e e2e
 ```
 
 The database must be a fresh one (the loader's marker and state); logs and failure screenshots are

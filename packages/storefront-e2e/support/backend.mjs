@@ -10,17 +10,17 @@
 // before it confirms anything, so a replayed event is only a nudge. Never prints a key or secret.
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { adminSignIn, sleep } from '../../../../scripts/ops-data/lib.mjs';
-import { ensureAddresses, signedInBuyer } from '../../../../scripts/ops-data/packs/orders.mjs';
-import { ROOT } from '../../../../scripts/ops-data/guard.mjs';
-import { readState } from '../../../../scripts/ops-data/state.mjs';
-import { sellerSignIn } from '../../../../scripts/ops-data/packs/sellers.mjs';
-import { SCENARIO } from '../../../../scripts/ops-data/scenarios/AU/index.mjs';
+import { adminSignIn, sleep } from '../../../scripts/ops-data/lib.mjs';
+import { ensureAddresses, signedInBuyer } from '../../../scripts/ops-data/packs/orders.mjs';
+import { ROOT } from '../../../scripts/ops-data/guard.mjs';
+import { readState } from '../../../scripts/ops-data/state.mjs';
+import { sellerSignIn } from '../../../scripts/ops-data/packs/sellers.mjs';
+import { SCENARIO } from '../../../scripts/ops-data/scenarios/AU/index.mjs';
 import {
   StripeTestMode,
   deliverEvent,
   webhookSecretOf,
-} from '../../../../scripts/ops-data/stripe.mjs';
+} from '../../../scripts/ops-data/stripe.mjs';
 
 export const MARKET = 'AU';
 /** The one password of the loader's sample accounts (local machine only), as index.mjs. */

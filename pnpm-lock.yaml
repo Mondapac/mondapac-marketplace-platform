@@ -301,9 +301,6 @@ importers:
         specifier: 0.0.1
         version: 0.0.1
     devDependencies:
-      '@playwright/test':
-        specifier: 1.63.0
-        version: 1.63.0
       '@testing-library/dom':
         specifier: ^10.4.2
         version: 10.4.2
@@ -378,6 +375,18 @@ importers:
       ts-jest:
         specifier: ^29.4.14
         version: 29.4.14(@babel/core@7.29.7)(@jest/transform@30.5.2)(@jest/types@30.5.1)(babel-jest@30.5.2(@babel/core@7.29.7))(jest-util@30.5.1)(jest@30.5.2(@types/node@24.19.0))(typescript@6.0.3)
+
+  packages/storefront-e2e:
+    devDependencies:
+      '@playwright/test':
+        specifier: 1.63.0
+        version: 1.63.0
+      '@types/node':
+        specifier: ^24.19.0
+        version: 24.19.0
+      typescript:
+        specifier: ~6.0.3
+        version: 6.0.3
 
   packages/ui:
     dependencies:

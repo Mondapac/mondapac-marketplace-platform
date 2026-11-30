@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Storefront end-to-end tests (test/e2e/storefront): starts the whole local stack the tests drive,
+# Storefront end-to-end tests (packages/storefront-e2e): starts the whole local stack the tests drive,
 # on a machine that already runs PostgreSQL (roles from scripts/db/bootstrap-dev.sql, migrations
 # applied), Redis and the Mailpit mail catcher, after `pnpm build`. Used by the storefront-e2e job
 # of .github/workflows/storefront-e2e.yml and by a developer on Linux or WSL.

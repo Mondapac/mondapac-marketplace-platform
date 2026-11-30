@@ -149,8 +149,8 @@ strategy implementation, not in core logic.
 - `pnpm dev:seller` / `pnpm dev:admin` run a panel (Next.js, ports 3001 and 3002; ADR-0033, ADR-0034).
   Open them at `seller.localhost:3001` and `admin.localhost:3002` (cookies ignore ports, so never
   two ports of one host). Panel code lives in `apps/seller`, `apps/admin` and `packages/ui`.
-- `pnpm --filter @mondapac/web e2e`: the storefront end-to-end tests (Playwright, Stripe test mode)
-  against a stack started by `scripts/e2e/start-stack.sh` (apps/web/e2e/README.md; CI:
+- `pnpm --filter @mondapac/storefront-e2e e2e`: the storefront end-to-end tests (Playwright, Stripe test mode)
+  against a stack started by `scripts/e2e/start-stack.sh` (packages/storefront-e2e/README.md; CI:
   `.github/workflows/storefront-e2e.yml`).
 - `pnpm test` (unit + HTTP tests, no database) / `pnpm test:db` (needs Postgres; creates
   and drops its own throwaway database)

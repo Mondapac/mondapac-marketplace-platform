@@ -1,0 +1,17 @@
+{
+  "name": "@mondapac/storefront-e2e",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Storefront end-to-end tests (Playwright, Stripe test mode) against the stack scripts/e2e/start-stack.sh starts. Not part of `pnpm test`: run with `pnpm --filter @mondapac/storefront-e2e e2e`.",
+  "license": "UNLICENSED",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0",
+    "@types/node": "^24.19.0",
+    "typescript": "~6.0.3"
+  }
+}
