@@ -2,7 +2,14 @@ import { ApiProperty } from '@nestjs/swagger';
 
 export class SellerHealthMetricBody {
   @ApiProperty({
-    enum: ['seller-cancellations', 'late-ready', 'customer-rating', 'lost-disputes', 'reports'],
+    enum: [
+      'seller-cancellations',
+      'late-ready',
+      'late-accept',
+      'customer-rating',
+      'lost-disputes',
+      'reports',
+    ],
   })
   metric!: string;
 
@@ -32,7 +39,7 @@ export class SellerHealthCardBody {
   @ApiProperty({ nullable: true, description: 'The metric that set the overall score.' })
   lowestMetric!: string | null;
 
-  @ApiProperty({ example: 'v1' })
+  @ApiProperty({ example: 'v2' })
   formulaVersion!: string;
 
   @ApiProperty({ description: 'ISO instant of the night that computed it.' })

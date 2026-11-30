@@ -142,6 +142,14 @@ export const ORDER_ACCEPTANCE_FAST_MINUTES_CODE = 'order-acceptance-fast-minutes
 /** Business minutes a `scheduled` or `pickup` order waits, counted inside the business hours. */
 export const ORDER_ACCEPTANCE_BUSINESS_MINUTES_CODE = 'order-acceptance-business-minutes';
 /**
+ * The target times inside those, on the same clocks (seller health, late acceptance; owner
+ * decision of 30 Nov 2026): an order accepted after its target, or never, counts against the
+ * seller's health. Never longer than the acceptance time (checked on save).
+ */
+export const ORDER_ACCEPTANCE_FAST_TARGET_MINUTES_CODE = 'order-acceptance-fast-target-minutes';
+export const ORDER_ACCEPTANCE_BUSINESS_TARGET_MINUTES_CODE =
+  'order-acceptance-business-target-minutes';
+/**
  * The business days (ISO weekdays, 1 Monday to 7 Sunday, ascending, comma-separated) and the
  * opening and closing time (local `HH:MM`, in the seller's own zone) the business minutes count in.
  */
@@ -150,6 +158,13 @@ export const ORDER_ACCEPTANCE_OPENS_CODE = 'order-acceptance-opens';
 export const ORDER_ACCEPTANCE_CLOSES_CODE = 'order-acceptance-closes';
 /** Hours past its ready-by promise an accepted order may stay not ready before it is cancelled. */
 export const ORDER_READY_GRACE_HOURS_CODE = 'order-ready-grace-hours';
+
+/**
+ * Minutes before its acceptance deadline a seller whose order is still unanswered gets one
+ * reminder (seller accept flow, reminder; owner decision of 30 Nov 2026). 0 turns the reminder off.
+ * Must stay below both acceptance times (checked when the page is saved).
+ */
+export const ORDER_ACCEPTANCE_REMINDER_MINUTES_CODE = 'order-acceptance-reminder-minutes';
 
 /** Ascending distinct ISO weekdays, such as `1,2,3,4,5,6`. */
 const BUSINESS_DAYS_VALUE = /^(?=[1-7](,[1-7])*$)(?!.*(\d).*\2)1?,?2?,?3?,?4?,?5?,?6?,?7?$/;
@@ -161,10 +176,13 @@ export const ORDER_ACCEPTANCE_CODES: readonly string[] = Object.freeze([
   ORDER_ACCEPTANCE_MODE_CODE,
   ORDER_ACCEPTANCE_FAST_MINUTES_CODE,
   ORDER_ACCEPTANCE_BUSINESS_MINUTES_CODE,
+  ORDER_ACCEPTANCE_FAST_TARGET_MINUTES_CODE,
+  ORDER_ACCEPTANCE_BUSINESS_TARGET_MINUTES_CODE,
   ORDER_ACCEPTANCE_BUSINESS_DAYS_CODE,
   ORDER_ACCEPTANCE_OPENS_CODE,
   ORDER_ACCEPTANCE_CLOSES_CODE,
   ORDER_READY_GRACE_HOURS_CODE,
+  ORDER_ACCEPTANCE_REMINDER_MINUTES_CODE,
 ]);
 
 /**
@@ -878,6 +896,22 @@ export const SETTING_DEFINITIONS: readonly SettingDefinition[] = Object.freeze([
     safeValue: '120',
   },
   {
+    code: ORDER_ACCEPTANCE_FAST_TARGET_MINUTES_CODE,
+    label: 'Acceptance target for Instant and Same day orders (minutes)',
+    values: [],
+    integer: { min: 1, max: 1440 },
+    defaultValue: '10',
+    safeValue: '10',
+  },
+  {
+    code: ORDER_ACCEPTANCE_BUSINESS_TARGET_MINUTES_CODE,
+    label: 'Acceptance target for Scheduled and Pickup orders (business minutes)',
+    values: [],
+    integer: { min: 1, max: 2880 },
+    defaultValue: '60',
+    safeValue: '60',
+  },
+  {
     code: ORDER_ACCEPTANCE_BUSINESS_DAYS_CODE,
     label: 'Acceptance business days',
     values: [],
@@ -909,6 +943,15 @@ export const SETTING_DEFINITIONS: readonly SettingDefinition[] = Object.freeze([
     integer: { min: 1, max: 168 },
     defaultValue: '24',
     safeValue: '24',
+  },
+  {
+    code: ORDER_ACCEPTANCE_REMINDER_MINUTES_CODE,
+    label: 'Minutes before the acceptance deadline to remind the seller (0 = off)',
+    values: [],
+    integer: { min: 0, max: 1439 },
+    defaultValue: '10',
+    // Never acted on: ordering reads these strictly.
+    safeValue: '10',
   },
   {
     code: MONTHLY_REVENUE_TARGET_CODE,

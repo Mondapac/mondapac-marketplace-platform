@@ -1,12 +1,16 @@
 import type { BadgeTone } from '@mondapac/ui';
-import type { Fulfilment, SellerOrderView } from './types.ts';
+import type { OrderStage, SellerOrderView } from './types.ts';
 
-export const TONE: Record<Fulfilment | 'ready' | 'cancelled', BadgeTone> = {
+export const TONE: Record<OrderStage | 'to-ship', BadgeTone> = {
+  'awaiting-acceptance': 'attention',
   'to-ship': 'attention',
+  preparing: 'attention',
   ready: 'info',
   // Handed over and out of the seller's hands: neutral, so it reads apart from Ready (info).
   shipped: 'neutral',
   delivered: 'success',
+  rejected: 'neutral',
+  expired: 'neutral',
   cancelled: 'neutral',
 };
 
@@ -14,17 +18,8 @@ export const TONE: Record<Fulfilment | 'ready' | 'cancelled', BadgeTone> = {
 export const shortId = (id: string): string => id.slice(-8).toUpperCase();
 
 /**
- * The status shown for an order: a to-ship order the shop has said is ready reads "Ready", and one
- * an admin cancelled reads "Cancelled"; the list filter still groups both under "To ship", which
- * is the fulfilment step.
+ * The status shown for an order: the stage the API derived from its times (awaiting acceptance,
+ * preparing, ready, shipped, delivered, or a final rejected, expired or cancelled). The list
+ * filter still groups the first three under "To ship", which is the fulfilment step.
  */
-export const statusOf = (
-  order: Pick<SellerOrderView, 'fulfilment' | 'readyAt'> & {
-    readonly cancelledAt?: string | null;
-  },
-) =>
-  order.cancelledAt != null
-    ? 'cancelled'
-    : order.fulfilment === 'to-ship' && order.readyAt !== null
-      ? 'ready'
-      : order.fulfilment;
+export const statusOf = (order: Pick<SellerOrderView, 'stage'>): OrderStage => order.stage;

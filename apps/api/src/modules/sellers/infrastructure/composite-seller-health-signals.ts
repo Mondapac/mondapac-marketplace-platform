@@ -38,6 +38,8 @@ export class CompositeSellerHealthSignals implements SellerHealthSignals {
       paidOrders: orders[index]!.paid,
       readyOrders: orders[index]!.ready,
       lateReadyOrders: orders[index]!.lateReady,
+      acceptOrders: orders[index]!.accepted,
+      lateAcceptOrders: orders[index]!.lateAccept,
       lostDisputes: disputes[index]!.lost,
       reviewsApproved: reviews[index]!.reviews,
       ratingStarsSum: reviews[index]!.starsSum,

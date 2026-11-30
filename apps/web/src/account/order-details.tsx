@@ -27,19 +27,30 @@ export function safeTrackingHref(value: string | undefined): string | null {
 /** The tracking link is useful while the part is confirmed or on its way, not once it is over. */
 const TRACKABLE: ReadonlySet<OrderPart['status']> = new Set([
   'paid',
+  'preparing',
   'confirmed',
   'out-for-delivery',
 ]);
 
-const STEPS = ['placed', 'confirmed', 'out-for-delivery', 'delivered'] as const;
-/** Handover in person has no courier leg: placed, ready, collected. */
-const PICKUP_STEPS = ['placed', 'confirmed', 'collected'] as const;
-const STEP_OF: Record<Exclude<OrderPart['status'], 'cancelled'>, number> = {
+/** The parts that are over without being delivered: no progress line, a plain sentence instead. */
+type EndedStatus = 'cancelled' | 'rejected' | 'expired';
+const ENDED: ReadonlySet<OrderPart['status']> = new Set<OrderPart['status']>([
+  'cancelled',
+  'rejected',
+  'expired',
+]);
+
+const STEPS = ['placed', 'accepted', 'confirmed', 'out-for-delivery', 'delivered'] as const;
+/** Handover in person has no courier leg: placed, accepted, ready, collected. */
+const PICKUP_STEPS = ['placed', 'accepted', 'confirmed', 'collected'] as const;
+const STEP_OF: Record<Exclude<OrderPart['status'], EndedStatus>, number> = {
   waiting: 0,
   paid: 0,
-  confirmed: 1,
-  'out-for-delivery': 2,
-  delivered: 3,
+  'awaiting-acceptance': 0,
+  preparing: 1,
+  confirmed: 2,
+  'out-for-delivery': 3,
+  delivered: 4,
 };
 
 /**
@@ -121,15 +132,29 @@ export function OrderDetails({
           </div>
           <small className="ac-sub">
             {t('order.part', { reference: part.reference })} ·{' '}
-            {part.status === 'cancelled'
+            {ENDED.has(part.status)
               ? t('order.cancelled-part')
               : part.deliveredOn
                 ? t('order.delivered-on', { date: day(part.deliveredOn, false) })
                 : tc('method-label', { method: part.deliveryMethod })}
           </small>
-          {part.status === 'cancelled' ? null : (
-            <Progress status={part.status} pickup={part.deliveryMethod === 'pickup'} />
+          {ENDED.has(part.status) ? (
+            <p className="ac-note" role="status">
+              <Icon name="info" />
+              <span>{t(`order.ended.${endedKey(part)}`, { seller: part.sellerName })}</span>
+            </p>
+          ) : (
+            <Progress
+              status={part.status as Exclude<OrderPart['status'], EndedStatus>}
+              pickup={part.deliveryMethod === 'pickup'}
+            />
           )}
+          {part.status === 'awaiting-acceptance' ? (
+            <p className="ac-note">
+              <Icon name="info" />
+              <span>{t('order.awaiting-note', { seller: part.sellerName })}</span>
+            </p>
+          ) : null}
           {!TRACKABLE.has(part.status) || safeTrackingHref(part.trackingUrl) === null ? null : (
             <p className="ac-track">
               <a
@@ -308,19 +333,26 @@ export function OrderDetails({
   );
 }
 
+/** The sentence for a part that is over: who ended it (the buyer, an admin, the seller or the clock). */
+function endedKey(part: OrderPart): string {
+  if (part.status === 'rejected') return 'rejected';
+  if (part.status === 'expired') return part.cancelKind === 'not-ready' ? 'not-ready' : 'expired';
+  return part.cancelKind === 'customer' ? 'customer' : 'cancelled';
+}
+
 /** The delivery steps of a seller's part (three for pickup), done up to the current one. */
 function Progress({
   status,
   pickup,
 }: {
-  readonly status: Exclude<OrderPart['status'], 'cancelled'>;
+  readonly status: Exclude<OrderPart['status'], EndedStatus>;
   readonly pickup: boolean;
 }) {
   const t = useTranslations('account.order');
   const steps: readonly string[] = pickup ? PICKUP_STEPS : STEPS;
   // A pickup part never goes out for delivery: should the API say so, it is still just ready.
   const at = pickup
-    ? Math.min(status === 'delivered' ? 2 : status === 'out-for-delivery' ? 1 : STEP_OF[status], 2)
+    ? Math.min(status === 'delivered' ? 3 : status === 'out-for-delivery' ? 2 : STEP_OF[status], 3)
     : STEP_OF[status];
   return (
     <ol className="ac-tl" aria-label={t('progress')}>

@@ -157,6 +157,10 @@ export interface SellerOrderHealthCount {
   readonly ready: number;
   /** Of those, the ones marked ready after the ready-by time. */
   readonly lateReady: number;
+  /** Seller orders accepted, or cancelled for want of an answer, in the window, with a target. */
+  readonly accepted: number;
+  /** Of those, the ones accepted after the target or never. */
+  readonly lateAccept: number;
 }
 
 export type SellerOrderHealthCountsFailure = AccessDenied | { readonly code: 'validation.failed' };
@@ -482,7 +486,8 @@ export interface OrderingFacade {
   /**
    * The seller health feed (rule `system`): for each window `[from, to)` (at most 8, in the
    * order given) the seller orders paid in it, the ones marked ready in it that carry a promise,
-   * and the late ones, in one read. The caller works the windows out in the seller's own zone
+   * and the late ones, and the ones accepted in it (or cancelled for want of an answer) against an
+   * acceptance target, and the late ones, in one read. The caller works the windows out in the seller's own zone
    * (ADR-0005). Counters only. A seller with too many orders in the span fails the call.
    */
   sellerHealthCounts(

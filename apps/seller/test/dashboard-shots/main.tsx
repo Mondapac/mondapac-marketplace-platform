@@ -185,6 +185,11 @@ const order = (n: number, f: string, total: string) => ({
   deliveryWindowStart: null,
   deliveryWindowEnd: null,
   readyAt: null,
+  acceptedAt: '2026-05-01T09:00:00.000Z',
+  acceptBy: null,
+  stage: 'preparing',
+  cancelKind: null,
+  rejectReason: null,
   deliveryAttention: null,
   lines: [],
 });

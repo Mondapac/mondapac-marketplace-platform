@@ -13,8 +13,10 @@ import {
 } from '@mondapac/ui';
 import { useLocale, useTimeZone, useTranslations } from 'next-intl';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { AcceptCountdown } from './accept-countdown.tsx';
 import { OrderNotes } from './order-notes.tsx';
 import { OrderTimeline } from './order-timeline.tsx';
+import { RejectDialog } from './reject-dialog.tsx';
 import { UnavailableDialog } from './unavailable-dialog.tsx';
 import { callApi } from '../api/client.ts';
 import { DisputeNotice } from '../disputes/dispute-notice.tsx';
@@ -78,6 +80,7 @@ export function OrderDetail({
   const [problem, setProblem] = useState<string | null>(null);
   const [justMarked, setJustMarked] = useState(false);
   const [unavailableOpen, setUnavailableOpen] = useState(false);
+  const [rejectOpen, setRejectOpen] = useState(false);
   // The page is read again after a refund or a note: the new answer replaces the old order.
   useEffect(() => setOrder(initial), [initial]);
   const busy = useRef(false);
@@ -95,7 +98,7 @@ export function OrderDetail({
     formatMinor(amount.amount, amount.currency, locale);
 
   /** One step at a time; the answer is the new state of this order. */
-  async function step(action: 'ready' | 'deliver') {
+  async function step(action: 'accept' | 'ready' | 'deliver') {
     if (busy.current) return;
     busy.current = true;
     setPending(true);
@@ -140,6 +143,7 @@ export function OrderDetail({
   // The card shows only when it has something to say: delivered orders and shipped orders the
   // person cannot deliver would leave it empty.
   const cancelled = order.cancelledAt !== null;
+  const awaiting = !cancelled && order.fulfilment === 'to-ship' && order.acceptedAt === null;
   const nextStepVisible =
     !cancelled &&
     (order.fulfilment === 'to-ship' || (order.fulfilment === 'shipped' && canDeliver));
@@ -147,6 +151,7 @@ export function OrderDetail({
   const canUnavailable =
     canMarkUnavailable &&
     !cancelled &&
+    order.acceptedAt !== null &&
     order.fulfilment === 'to-ship' &&
     order.readyAt === null &&
     order.lines.some((entry) => remainingUnits(order, entry.lineId) > 0);
@@ -183,19 +188,68 @@ export function OrderDetail({
         </p>
       </div>
       <DisputeNotice dispute={dispute} />
-      {cancelled ? <Banner tone="info">{t('cancelled-notice')}</Banner> : null}
+      {cancelled ? (
+        <Banner tone="info">
+          {t(`cancelled-notice.${order.cancelKind ?? 'admin'}`)}
+          {order.cancelKind === 'seller-rejected' && order.rejectReason !== null
+            ? ` ${t('reject.reason-given', { reason: t(`reject.reasons.${order.rejectReason}`) })}`
+            : ''}
+        </Banner>
+      ) : null}
       <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:items-start">
         <div className="flex min-w-0 flex-col gap-6">
           {nextStepVisible ? (
             <Card title={t('next-step')}>
-              {order.fulfilment === 'to-ship' && order.readyAt === null ? (
+              {awaiting ? (
+                <>
+                  {problem === null ? null : (
+                    <Banner tone="critical">{t(`error.${problem}`)}</Banner>
+                  )}
+                  <p className="text-sm text-balance text-fg-muted">{t('accept.hint')}</p>
+                  {order.acceptBy === null ? null : (
+                    <p className="text-sm" data-testid="accept-deadline">
+                      {t('accept.deadline.label', {
+                        by: shortInstant(order.acceptBy, locale, zone),
+                      })}{' '}
+                      <AcceptCountdown acceptBy={order.acceptBy} />
+                    </p>
+                  )}
+                  {canMarkReady || canMarkUnavailable ? (
+                    <div className="flex flex-wrap gap-2">
+                      {canMarkReady ? (
+                        <Button loading={pending} onClick={() => void step('accept')}>
+                          {t('accept.submit')}
+                        </Button>
+                      ) : null}
+                      {canMarkUnavailable ? (
+                        <Button
+                          variant="destructive"
+                          disabled={pending}
+                          onClick={() => setRejectOpen(true)}
+                        >
+                          {t('reject.open')}
+                        </Button>
+                      ) : null}
+                    </div>
+                  ) : (
+                    <p className="text-sm text-fg-muted">{t('accept.not-allowed')}</p>
+                  )}
+                  <RejectDialog
+                    open={rejectOpen}
+                    onClose={() => setRejectOpen(false)}
+                    order={order}
+                    csrfToken={csrfToken}
+                  />
+                </>
+              ) : null}
+              {!awaiting && order.fulfilment === 'to-ship' && order.readyAt === null ? (
                 canMarkReady ? (
                   <>
                     {problem === null ? null : (
                       <Banner tone="critical">{t(`error.${problem}`)}</Banner>
                     )}
                     <p id={hintId} className="text-sm text-balance text-fg-muted">
-                      {t('ready.hint')}
+                      {t(order.deliveryMethod === 'pickup' ? 'ready.hint-pickup' : 'ready.hint')}
                     </p>
                     <div>
                       <Button

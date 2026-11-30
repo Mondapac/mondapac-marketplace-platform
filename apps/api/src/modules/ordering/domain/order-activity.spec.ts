@@ -53,6 +53,7 @@ describe.each([
     readyPrepMinutes: null,
     acceptedAt: null,
     acceptBy: null,
+    acceptTargetAt: null,
     cancelKind: null,
     rejectReason: null,
     deliveryAttention: null,
