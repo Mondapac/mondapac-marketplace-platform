@@ -287,8 +287,8 @@ describe.each(TEST_MARKETS)('dashboard seller tasks in market %s (database)', (c
     await waiting(NOW.subtract({ hours: 1 }), null); // no deadline: counted, not overdue
     await sellerOrder(seller, oldest, {}); // accepted: not counted
     await sellerOrder(seller, oldest, {
-      later: { acceptedAt: null, cancelledAt: date(NOW) },
-    }); // cancelled (rejected or expired): not counted
+      later: { acceptedAt: null, cancelledAt: date(NOW), cancelKind: 'expired' },
+    }); // expired: not counted
     await sellerOrder(ids.next<'Seller'>(), oldest, { later: { acceptedAt: null } }); // another seller
 
     expect(await read(() => ordering.sellerAwaitingAcceptance(market, seller, NOW))).toEqual({
