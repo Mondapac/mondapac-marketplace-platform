@@ -301,10 +301,14 @@
     "part-status": {
       "waiting": "Waiting for the seller to confirm",
       "paid": "Paid, waiting for the seller",
+      "awaiting-acceptance": "Waiting for the seller to accept",
+      "preparing": "The seller is preparing it",
       "confirmed": "Ready, confirmed by the seller",
       "out-for-delivery": "Out for delivery",
       "delivered": "Delivered",
-      "cancelled": "Cancelled"
+      "cancelled": "Cancelled",
+      "rejected": "Declined by the seller, refunded",
+      "expired": "Not fulfilled in time, refunded"
     },
     "order": {
       "back": "Back to orders",
@@ -314,11 +318,20 @@
       "part": "Order {reference}",
       "delivered-on": "Delivered {date}",
       "cancelled-part": "Cancelled",
+      "awaiting-note": "{seller} has to accept this order first. If it does not answer in time, the order is cancelled and you are refunded in full.",
+      "ended": {
+        "cancelled": "This part was cancelled. If you paid for it, the money goes back to your card.",
+        "customer": "You cancelled this part. Its price, delivery included, goes back to your card in full.",
+        "rejected": "{seller} could not fill this part, so it was cancelled and you are refunded in full.",
+        "expired": "{seller} did not answer in time, so this part was cancelled and you are refunded in full.",
+        "not-ready": "{seller} did not get this part ready in time, so it was cancelled and you are refunded in full."
+      },
       "progress": "Delivery progress",
       "track": "Track delivery",
       "track-new-tab": "(opens the delivery partner's page in a new tab)",
       "steps": {
         "placed": "Placed",
+        "accepted": "Accepted",
         "confirmed": "Ready",
         "out-for-delivery": "Out for delivery",
         "collected": "Collected",

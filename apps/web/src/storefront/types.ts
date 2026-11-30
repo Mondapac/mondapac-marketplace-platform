@@ -857,7 +857,24 @@ export type CompleteSellerShop = SellerShop &
 
 /** Where one seller's part of an order is. */
 export type OrderPartStatus =
-  'waiting' | 'paid' | 'confirmed' | 'out-for-delivery' | 'delivered' | 'cancelled';
+  | 'waiting'
+  | 'paid'
+  /** Paid, and the seller has not yet accepted or rejected it (seller accept flow). */
+  | 'awaiting-acceptance'
+  /** The seller accepted it and is preparing it. */
+  | 'preparing'
+  /** Ready (the seller said so). */
+  | 'confirmed'
+  | 'out-for-delivery'
+  | 'delivered'
+  | 'cancelled'
+  /** The seller rejected it: cancelled and refunded in full. */
+  | 'rejected'
+  /** The seller did not answer, or did not get it ready, in time: cancelled and refunded in full. */
+  | 'expired';
+
+/** Who or what cancelled a part: the API's `cancelKind` (the platform's `not-ready` and `expired` are told apart). */
+export type PartCancelKind = 'admin' | 'customer' | 'seller-rejected' | 'expired' | 'not-ready';
 
 /** The whole order's state, as the Orders filter groups it. */
 export type OrderStatus = 'in-progress' | 'delivered' | 'cancelled';
@@ -894,6 +911,13 @@ export interface OrderPart {
   readonly reference: string;
   readonly sellerName: string;
   readonly status: OrderPartStatus;
+  /**
+   * The part's own id when it comes from the API: the key of the buyer's cancel route. Sample
+   * parts have none.
+   */
+  readonly sellerOrderId?: string;
+  /** Who cancelled the part, once it is cancelled, rejected or expired. */
+  readonly cancelKind?: PartCancelKind;
   /** How the part is delivered, as the buyer chose it. */
   readonly deliveryMethod: DeliveryMethod;
   /** The day the part was delivered (ISO date), once it is. */
