@@ -990,7 +990,8 @@ describe.each(['AU', 'ZZ'] as const)('inventory reservations in market %s', (cod
     });
 
     it('allows 30 calls per 15 minutes per client origin across accounts, then throttles that origin only', async () => {
-      const t = setUp();
+      // Repeated holds of one item: the 5B cool-down is lifted, this is about the origin limit.
+      const t = setUp({ coolDown: false });
       const { units } = world(t, [[high, high]]);
       const origin = '192.0.2.7';
 
@@ -1030,7 +1031,8 @@ describe.each(['AU', 'ZZ'] as const)('inventory reservations in market %s', (cod
     });
 
     it('does not count a call the origin refuses on the account, so a shared address cannot spend a buyer budget', async () => {
-      const t = setUp();
+      // Repeated holds of one item: the 5B cool-down is lifted, this is about the origin limit.
+      const t = setUp({ coolDown: false });
       const { units } = world(t, [[high, high]]);
       const shared = '192.0.2.8';
       for (let account = 0; account < 5; account += 1) {
