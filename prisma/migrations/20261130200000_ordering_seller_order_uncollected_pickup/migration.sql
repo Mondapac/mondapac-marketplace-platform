@@ -56,3 +56,15 @@ ALTER TABLE "ordering"."refunds"
   ) NOT VALID;
 ALTER TABLE "ordering"."refunds" VALIDATE CONSTRAINT "refunds_reason_check";
 ALTER TABLE "ordering"."refunds" VALIDATE CONSTRAINT "refunds_seller_actor_check";
+
+-- Only new orders (owner decision of 30 Nov 2026, 20261130190000): the platform cancels an
+-- uncollected pickup only where its automatic cancels apply, like the expired and not-ready ones.
+-- No row has the kind yet, so the swap validates nothing old.
+ALTER TABLE "ordering"."seller_orders"
+  DROP CONSTRAINT "seller_orders_auto_cancel_applies_check";
+ALTER TABLE "ordering"."seller_orders"
+  ADD CONSTRAINT "seller_orders_auto_cancel_applies_check" CHECK (
+    "cancel_kind" IS NULL
+    OR "cancel_kind" NOT IN ('expired', 'not-ready', 'uncollected')
+    OR "auto_cancel_applies" = true) NOT VALID;
+ALTER TABLE "ordering"."seller_orders" VALIDATE CONSTRAINT "seller_orders_auto_cancel_applies_check";

@@ -2641,6 +2641,51 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
           expect(await refundRowOf(o.sellerOrderId)).toHaveLength(1);
         });
 
+        it('never cancels a ready pickup paid before the automatic cancels existed (owner decision: only new orders)', async () => {
+          // As 20261130100000 and 20261130190000 left it: accepted at its payment time, not marked.
+          const old = await waitingPickup();
+          await sql.query(
+            `UPDATE ordering.seller_orders
+                SET accepted_at = paid_at, accept_by = NULL, accept_target_at = NULL,
+                    accept_reminded_at = NULL, auto_cancel_applies = false
+              WHERE market_id = $1 AND id = $2`,
+            [market.marketId, old.sellerOrderId],
+          );
+          const fresh = await waitingPickup();
+          for (let run = 0; run < 40; run += 1) {
+            const result = await new CancelUncollectedPickups(gate, late()).execute(system, {});
+            expect(result.ok).toBe(true);
+            if ((await readyRow(fresh.sellerOrderId)).cancelled_at !== null) break;
+            if (result.ok && result.value.expired === 0 && result.value.answered === 0) break;
+          }
+          expect(await readyRow(fresh.sellerOrderId)).toMatchObject({ cancel_kind: 'uncollected' });
+          expect(await readyRow(old.sellerOrderId)).toMatchObject({
+            cancelled_at: null,
+            cancel_kind: null,
+          });
+          // Named directly, the guarded stamp still refuses it: nothing written, Stripe never called.
+          const calls = gateway.refunds.length;
+          expect((await uncollected(old)).ok).toBe(false);
+          expect(gateway.refunds).toHaveLength(calls);
+          expect(await readyRow(old.sellerOrderId)).toMatchObject({ cancelled_at: null });
+          expect(await refundRowOf(old.sellerOrderId)).toEqual([]);
+          // The buyer can still collect it with the code.
+          expect((await handOver(old)).ok).toBe(true);
+          // Closed in the database too.
+          const other = await waitingPickup();
+          await sql.query(
+            'UPDATE ordering.seller_orders SET auto_cancel_applies = false WHERE market_id = $1 AND id = $2',
+            [market.marketId, other.sellerOrderId],
+          );
+          await expect(
+            sql.query(
+              `UPDATE ordering.seller_orders SET cancelled_at = now(), cancel_kind = 'uncollected'
+                WHERE market_id = $1 AND id = $2`,
+              [market.marketId, other.sellerOrderId],
+            ),
+          ).rejects.toThrow(/seller_orders_auto_cancel_applies_check/);
+        });
+
         it('is closed in the database: only an accepted ready pickup, never another ready order, and the reason only for the platform', async () => {
           const instant = await waiting();
           expect((await accept(instant)).ok).toBe(true);

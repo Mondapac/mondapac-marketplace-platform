@@ -1289,7 +1289,9 @@ export class PrismaOrderRepository implements OrderRepository {
           : {}),
         ...(cancellation.kind === 'not-ready' ? { acceptedAt: { not: null } } : {}),
         // The platform's own cancels only where they apply (seller orders paid before them never).
-        ...(cancellation.kind === 'expired' || cancellation.kind === 'not-ready'
+        ...(cancellation.kind === 'expired' ||
+        cancellation.kind === 'not-ready' ||
+        cancellation.kind === 'uncollected'
           ? { autoCancelApplies: true }
           : {}),
       },
@@ -1484,6 +1486,9 @@ export class PrismaOrderRepository implements OrderRepository {
         cancelledAt: null,
         acceptedAt: { not: null },
         paidAt: { not: null },
+        // Never a pickup paid before the automatic cancels existed (owner decision of 30 Nov 2026,
+        // only new orders): 20261130100000 gave it its payment time as `accepted_at`.
+        autoCancelApplies: true,
         refunds: { none: { state: 'pending' } },
         order: {
           status: 'confirmed',
