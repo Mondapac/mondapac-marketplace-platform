@@ -1824,9 +1824,9 @@ svg {
   .addb.step output {
     min-width: 24px;
   }
-  /* The badge that sits beside the add button leaves room for the 44px button (8px edge, 8px gap). */
+  /* The badge that sits beside the add button leaves room for the 44px button: 8px at each edge, the button, and an 8px gap. */
   .tile:has(.seal, .seals) > .badge {
-    max-width: calc(100% - 60px);
+    max-width: calc(100% - 68px);
   }
 }
 .badge {

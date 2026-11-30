@@ -23,7 +23,7 @@ describe('add button touch target', () => {
 
   it('leaves room for the 44px button beside the special-price badge', () => {
     expect(block).toMatch(
-      /\.tile:has\(\.seal, \.seals\) > \.badge \{\s*max-width: calc\(100% - 60px\);/u,
+      /\.tile:has\(\.seal, \.seals\) > \.badge \{\s*max-width: calc\(100% - 68px\);/u,
     );
   });
 });
