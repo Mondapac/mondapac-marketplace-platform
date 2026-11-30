@@ -576,23 +576,21 @@ describe.each(TEST_MARKETS)('inventory reservations in market %s (database)', (c
       expect(later.ok).toBe(true);
     });
 
-    it('does not count committed lines, nor ACTIVE lines past their expiry', async () => {
+    it('reads committed apart from live ACTIVE units, and counts only holds placed in the window', async () => {
       const s = await seller([[threshold, null]]);
       const item = s.units[0]!.items[0]!;
-      const read = async (countedAfter: Temporal.Instant) => {
-        const answer = await db.unitOfWork.run(market, async () =>
-          ok(
-            await new PrismaReservationRepository(db.service).unpaidHolds(
-              market,
-              [item],
-              clock.now(),
-              countedAfter,
-            ),
-          ),
-        );
-        if (!answer.ok) throw new Error('unpaid');
-        return answer.value.get(item);
+      const repository = new PrismaReservationRepository(db.service);
+      const inUnit = async <V>(read: () => Promise<V>) => {
+        const answer = await db.unitOfWork.run(market, async () => ok(await read()));
+        if (!answer.ok) throw new Error('read');
+        return answer.value;
       };
+      const byState = () =>
+        inUnit(() => repository.heldByState(market, [item], clock.now())).then((m) => m.get(item));
+      const counted = (placedAfter: Temporal.Instant) =>
+        inUnit(() => repository.countedUnpaid(market, [item], clock.now(), placedAfter)).then((m) =>
+          m.get(item),
+        );
       const checkoutRef = ids.next<'Checkout'>();
       const paid = await reserve.execute(customer(), { ...cart(s.units, 1), checkoutRef });
       if (!paid.ok) throw new Error('reserve');
@@ -605,15 +603,16 @@ describe.each(TEST_MARKETS)('inventory reservations in market %s (database)', (c
         })),
       });
       expect(committed.ok).toBe(true);
+      const placedAt = clock.now();
       expect((await reserve.execute(customer(), cart(s.units, 1))).ok).toBe(true);
 
-      expect(await read(clock.now())).toEqual({ live: 1, counted: 1 });
-      expect(await read(clock.now().add({ minutes: minutes + 1 }))).toEqual({
-        live: 1,
-        counted: 0,
-      });
+      expect(await byState()).toEqual({ active: 1, committed: 1 });
+      expect(await counted(placedAt.subtract({ seconds: 1 }))).toBe(1);
+      // Placed exactly at the bound: outside the window (strictly after).
+      expect(await counted(placedAt)).toBe(0);
       clock.advance(Temporal.Duration.from({ minutes: minutes + 1 }));
-      expect(await read(clock.now())).toEqual({ live: 0, counted: 0 });
+      expect(await byState()).toEqual({ active: 0, committed: 1 });
+      expect(await counted(placedAt.subtract({ seconds: 1 }))).toBe(0);
     });
   });
 
@@ -1320,7 +1319,21 @@ describe.each(TEST_MARKETS)('inventory reservations in market %s (database)', (c
         [code, new Date(T0.epochMilliseconds)],
       );
 
+      const counted = await plan(
+        `SELECT stock_item_id, SUM(quantity) FROM inventory.reservation_lines
+          WHERE market_id = $1 AND stock_item_id = ANY($2::uuid[]) AND state = 'active'
+            AND expires_at > $3 AND state_changed_at > $4 GROUP BY stock_item_id`,
+        [
+          code,
+          [ids.next<'StockItem'>()],
+          new Date(T0.epochMilliseconds),
+          new Date(T0.epochMilliseconds),
+        ],
+      );
+
       expect(held).toContain('reservation_lines_market_id_stock_item_id_state_idx');
+      // The 5A window read (countedUnpaid) rides the same index; state_changed_at is a filter.
+      expect(counted).toContain('reservation_lines_market_id_stock_item_id_state_idx');
       expect(terminal).toContain('reservations_market_id_status_changed_at_terminal_idx');
     });
   });

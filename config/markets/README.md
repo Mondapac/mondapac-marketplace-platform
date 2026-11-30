@@ -214,7 +214,8 @@ host inventory yet still loads. Every key is required.
   refused with the reason `held`.
 - `unpaidHoldCountMinutes` (required, 1 to `reservationMinutes`; AU 5): how long, from its
   placement, an unpaid hold counts towards that share; a hold waiting on 3D Secure blocks others
-  only this long.
+  only this long. Measured from each hold's own placement, so changing `reservationMinutes` does
+  not move it.
 
 ## `catalog` section (optional)
 

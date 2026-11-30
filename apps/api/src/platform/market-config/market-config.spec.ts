@@ -1939,6 +1939,19 @@ describe('loadMarketConfigs', () => {
       ).toBeUndefined();
     });
 
+    it.each([
+      ['the smallest share', { ...GOOD_INVENTORY, unpaidHoldSharePercent: 1 }],
+      ['the whole stock as share', { ...GOOD_INVENTORY, unpaidHoldSharePercent: 100 }],
+      [
+        'a counting window as long as the reservation',
+        { ...GOOD_INVENTORY, reservationMinutes: 15, unpaidHoldCountMinutes: 15 },
+      ],
+    ])('accepts %s', (_case, inventory) => {
+      expect(loadMarketConfigs([withInventory(inventory)], [QQ]).get(QQ)?.inventory).toMatchObject(
+        inventory,
+      );
+    });
+
     it.each([1, 4])('carries the source limit %i', (limit) => {
       const loaded = loadMarketConfigs(
         [

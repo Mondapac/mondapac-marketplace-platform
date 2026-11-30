@@ -41,6 +41,7 @@ export const UnpaidHoldCapPolicy = {
    * buyer whom nobody else is blocking.
    */
   allows(input: UnpaidHoldCapInput): boolean {
+    // The use case asks for every line; the `low` gate lives here only, as the rule's invariant.
     if (input.availability.status !== 'low' || input.countedUnpaid === 0) return true;
     const limit = UnpaidHoldCapPolicy.limitOf(input.unpaidBase, input.sharePercent);
     return input.countedUnpaid + input.requested <= limit;

@@ -29,7 +29,7 @@ import { CustomerCapPolicy } from '../../domain/customer-cap-policy';
 import { UnpaidHoldCapPolicy } from '../../domain/unpaid-hold-cap-policy';
 import { Reservation } from '../../domain/reservation';
 import { SellableCalculator } from '../../domain/sellable-calculator';
-import { availabilityOf, MAX_STOCK_LEVEL } from '../../domain/stock';
+import { availabilityOf, MAX_STOCK_LEVEL, type Availability } from '../../domain/stock';
 import type { AvailabilitySignalRepository } from '../ports/availability-signal.repository';
 import { RESERVE_LIMITS, rateVerdict } from '../../domain/rate-limits';
 import type { InventoryPolicyProvider } from '../ports/inventory-policy-provider';
@@ -317,11 +317,15 @@ export class Reserve extends UseCase<ReserveRequest, ReserveResult, ReserveFailu
       await reservations.releaseActive(market, previous.state.id, 'superseded', now);
     }
 
-    // With the locks held, every read is a new statement (L3).
-    const held = await reservations.heldQuantities(
+    // With the locks held, every read is a new statement (L3). The held sum is read by state: its
+    // COMMITTED part also gives the base of the cross-account cap (5A).
+    const byState = await reservations.heldByState(
       market,
       locked.map((item) => item.id),
       now,
+    );
+    const held = new Map(
+      [...byState].map(([id, split]) => [id, split.active + split.committed] as const),
     );
     const limits = await reservations.purchaseLimits(
       market,
@@ -329,35 +333,14 @@ export class Reserve extends UseCase<ReserveRequest, ReserveResult, ReserveFailu
     );
     const priorities = await sellerPriorities(this.deps.inventories, market, locked);
     const defaultThreshold = policies.defaultLowStockThreshold(market);
-    // A hold counts towards the cross-account cap only in its first minutes (5A): a line counts
-    // while it expires after `now + (duration - window)`. Read only for low sell units, in a new
-    // statement under the locks (L3), like the held sum.
-    const countedAfter = now.add({
-      minutes: Math.max(
-        0,
-        policies.reservationMinutes(market) - policies.unpaidHoldCountMinutes(market),
-      ),
-    });
-    const unpaidOf = async (items: readonly (typeof locked)[number][]) => {
-      const holds = await reservations.unpaidHolds(
-        market,
-        items.map((item) => item.id),
-        now,
-        countedAfter,
-      );
-      let base = 0;
-      let counted = 0;
-      for (const item of items) {
-        const unpaid = holds.get(item.id) ?? { live: 0, counted: 0 };
-        // Not yet paid for: on hand minus COMMITTED (the held sum less its live ACTIVE part).
-        const committed = Math.max(0, (held.get(item.id) ?? 0) - unpaid.live);
-        base += Math.max(0, item.onHand - committed);
-        counted += unpaid.counted;
-      }
-      return { base, counted };
-    };
     const failures: LineFailure[] = [];
-    const requests: AllocationRequest[] = [];
+    // First pass: the per-customer cap, which reads only public data (the status and `onlyLeft`,
+    // design 5.1), checked before the allocation (Hassan finding 1).
+    const passed: {
+      readonly line: CheckedLine;
+      readonly items: readonly (typeof locked)[number][];
+      readonly availability: Availability;
+    }[] = [];
     for (const line of input.lines) {
       const items = locked.filter(
         (item) =>
@@ -382,8 +365,6 @@ export class Reserve extends UseCase<ReserveRequest, ReserveResult, ReserveFailu
           retired: false,
         })),
       );
-      // The cap reads only public data: the status and `onlyLeft` (design 5.1), checked before the
-      // allocation (Hassan finding 1).
       const threshold = priorities.thresholdOf(items[0]!.sellerId) ?? defaultThreshold;
       const availability = availabilityOf(sellable, threshold);
       const cap = CustomerCapPolicy.capOf({
@@ -397,21 +378,41 @@ export class Reserve extends UseCase<ReserveRequest, ReserveResult, ReserveFailu
         failures.push({ offerId: line.offerId, variantId: line.variantId, reason: 'over-limit' });
         continue;
       }
-      // The cross-account cap of a low sell unit (gap 5, option 5A), after the customer's own cap.
-      if (availability.status === 'low') {
-        const unpaid = await unpaidOf(items);
-        if (
-          !UnpaidHoldCapPolicy.allows({
-            availability,
-            unpaidBase: unpaid.base,
-            countedUnpaid: unpaid.counted,
-            requested: line.quantity,
-            sharePercent: policies.unpaidHoldSharePercent(market),
-          })
-        ) {
-          failures.push({ offerId: line.offerId, variantId: line.variantId, reason: 'held' });
-          continue;
-        }
+      passed.push({ line, items, availability });
+    }
+
+    // The cross-account cap of a low sell unit (gap 5, option 5A): one more statement, only when a
+    // line is low, for the holds placed within the counting window (from each line's placement,
+    // so a change of the reservation duration does not shift it).
+    const lowItems = passed
+      .filter((entry) => entry.availability.status === 'low')
+      .flatMap((entry) => entry.items.map((item) => item.id));
+    const counted =
+      lowItems.length === 0
+        ? new Map<Id<'StockItem'>, number>()
+        : await reservations.countedUnpaid(
+            market,
+            lowItems,
+            now,
+            now.subtract({ minutes: policies.unpaidHoldCountMinutes(market) }),
+          );
+    const requests: AllocationRequest[] = [];
+    for (const { line, items, availability } of passed) {
+      // The policy applies to `low` only; it is asked for every line so the rule stays in one place.
+      const allowed = UnpaidHoldCapPolicy.allows({
+        availability,
+        // Not yet paid for: on hand minus COMMITTED, summed over the sell unit's items.
+        unpaidBase: items.reduce(
+          (sum, item) => sum + Math.max(0, item.onHand - (byState.get(item.id)?.committed ?? 0)),
+          0,
+        ),
+        countedUnpaid: items.reduce((sum, item) => sum + (counted.get(item.id) ?? 0), 0),
+        requested: line.quantity,
+        sharePercent: policies.unpaidHoldSharePercent(market),
+      });
+      if (!allowed) {
+        failures.push({ offerId: line.offerId, variantId: line.variantId, reason: 'held' });
+        continue;
       }
       requests.push({
         offerId: line.offerId,

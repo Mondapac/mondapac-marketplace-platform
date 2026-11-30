@@ -65,16 +65,25 @@ export interface ReservationRepository {
   ): Promise<ReadonlyMap<Id<'StockItem'>, number>>;
 
   /**
-   * The unpaid holds of each item (gap 5, option 5A): `live`, the ACTIVE lines not yet expired at
-   * `now`; `counted`, those of them whose expiry is after `countedAfter` (still in the counting
-   * window). A new statement, like the held sum. Zeros for an item with none.
+   * The held sum of `heldQuantities`, kept apart by state: the live ACTIVE part and the COMMITTED
+   * part (gap 5, option 5A). One statement; zeros for an item with none.
    */
-  unpaidHolds(
+  heldByState(
     market: MarketContext,
     ids: readonly Id<'StockItem'>[],
     now: Temporal.Instant,
-    countedAfter: Temporal.Instant,
-  ): Promise<ReadonlyMap<Id<'StockItem'>, UnpaidHolds>>;
+  ): Promise<ReadonlyMap<Id<'StockItem'>, HeldByState>>;
+
+  /**
+   * Units of ACTIVE lines not yet expired at `now` and placed after `placedAfter`, the counting
+   * window of the cross-account cap (gap 5, option 5A). A new statement; 0 for an item with none.
+   */
+  countedUnpaid(
+    market: MarketContext,
+    ids: readonly Id<'StockItem'>[],
+    now: Temporal.Instant,
+    placedAfter: Temporal.Instant,
+  ): Promise<ReadonlyMap<Id<'StockItem'>, number>>;
 
   /** The seller's per-customer limit of each Offer that has one. */
   purchaseLimits(
@@ -175,8 +184,10 @@ export interface ReservationRepository {
 
 export const RESERVATION_REPOSITORY = Symbol('RESERVATION_REPOSITORY');
 
-/** The unpaid holds of one stock item (see `ReservationRepository.unpaidHolds`). */
-export interface UnpaidHolds {
-  readonly live: number;
-  readonly counted: number;
+/** The held units of one stock item by state (see `ReservationRepository.heldByState`). */
+export interface HeldByState {
+  /** ACTIVE lines not yet expired: held but not paid for. */
+  readonly active: number;
+  /** COMMITTED lines: paid for (authorised). */
+  readonly committed: number;
 }
