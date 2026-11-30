@@ -134,7 +134,6 @@ describe.each(TEST_MARKETS)(
         total: money(2500n, currency),
         reservationId: ids.next<'Reservation'>(),
         stripeIdempotencyKey: `checkout-${orderId}`,
-        stripeSessionId: `cs_${orderId}`,
         stripePaymentIntentId: null,
         paymentExpiresAt: T0.add({ minutes: 30 }),
         createdAt: T0,
@@ -204,7 +203,7 @@ describe.each(TEST_MARKETS)(
       new ConfirmPayment(gate, use).execute(system, {
         orderId: order.id,
         paymentIntentId: `pi_${order.id}`,
-        sessionId: `cs_${order.id}`,
+        card: { methodType: 'card', brand: 'visa' },
         amount: order.total,
       });
     const eventsOf = async (orderId: Id<'Order'>) =>

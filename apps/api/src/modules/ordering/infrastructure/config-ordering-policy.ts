@@ -1,17 +1,17 @@
 import type { MarketContext } from '@mondapac/shared-kernel';
 import type { MarketRegistry } from '../../../platform/market-config/market-registry';
 import type { ServiceAreaDirectory } from '../../../platform/market-config/service-area-directory';
-import type { OrderingPolicy, ReturnUrls } from '../application/ports/ordering-policy';
+import type { OrderingPolicy } from '../application/ports/ordering-policy';
 
-/** Stripe's minimum for a Checkout session is 30 minutes. */
-const SESSION_TTL_MS = 30 * 60 * 1000;
+/** How long a new order waits for its card payment: 30 minutes. */
+const PAYMENT_WINDOW_MS = 30 * 60 * 1000;
 /** The cart's own limit (cart design 4; AU 50). */
 const MAX_LINES = 50;
 
 /**
- * The return pages are built in code from the Market's storefront: the origin of the customer
+ * The return page is built in code from the Market's storefront: the origin of the customer
  * `sign-in` link target, then a fixed path and the order id. No secret, session id or token goes
- * into either URL. A Market without a customer target has no return pages: no checkout.
+ * into the URL. A Market without a customer target has no return page: no checkout.
  */
 export class ConfigOrderingPolicy implements OrderingPolicy {
   constructor(
@@ -23,19 +23,15 @@ export class ConfigOrderingPolicy implements OrderingPolicy {
     return this.areas.areaFor(market.marketId, postcode)?.code ?? null;
   }
 
-  returnUrls(market: MarketContext, orderId: string): ReturnUrls | null {
+  returnUrl(market: MarketContext, orderId: string): string | null {
     const target = this.markets.get(market.marketId).identity.links.targets.customer?.['sign-in'];
     if (target === undefined) return null;
     const origin = new URL(target).origin;
-    const order = encodeURIComponent(orderId);
-    return {
-      success: `${origin}/checkout/success?order=${order}`,
-      cancel: `${origin}/checkout/cancelled?order=${order}`,
-    };
+    return `${origin}/checkout/success?order=${encodeURIComponent(orderId)}`;
   }
 
-  sessionTtlMs(): number {
-    return SESSION_TTL_MS;
+  paymentWindowMs(): number {
+    return PAYMENT_WINDOW_MS;
   }
 
   maxLines(): number {
@@ -52,9 +48,5 @@ export class ConfigOrderingPolicy implements OrderingPolicy {
 
   invoicesEnabled(market: MarketContext): boolean {
     return this.markets.get(market.marketId).tax?.invoice?.enabled === true;
-  }
-
-  hostedCheckoutEnabled(market: MarketContext): boolean {
-    return this.markets.get(market.marketId).ordering?.hostedCheckout?.enabled === true;
   }
 }

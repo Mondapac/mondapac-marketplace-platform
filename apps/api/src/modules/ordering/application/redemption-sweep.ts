@@ -10,8 +10,8 @@ export const SWEEP_BATCH = 50;
 export const SWEEP_PAGES = 10;
 
 /**
- * How long after an order's payment page expired the sweep waits before it acts. Stripe's
- * `checkout.session.expired` normally cancels the order well before this.
+ * How long after an order's payment window ended the sweep waits before it acts: a card payment's
+ * own events (a hold, a failure) normally settle the order well before this.
  */
 export const SWEEP_GRACE = Temporal.Duration.from({ hours: 1 });
 
@@ -22,11 +22,6 @@ export interface RedemptionSweep {
   readonly expired: number;
   /** Orders the sweep left alone this run: still waiting for payment, or a payment held. */
   readonly waiting: number;
-  /**
-   * Hosted orders whose Checkout session Stripe reports as paid although the payment event never
-   * reached them: the sweep applied the payment (BUG-056). Above zero, payment events are late.
-   */
-  readonly paid: number;
   /** Orders whose settlement failed; the next run tries them again. */
   readonly failed: number;
 }
@@ -35,16 +30,13 @@ export interface RedemptionSweep {
  * `ordering.settle-stale-redemptions` (package T2): the safety net under the payment events and
  * promotions' event subscriptions. Two passes, each idempotent, so two runs at once are safe:
  *
- * 1. Ordering's own orders still waiting for payment, with no money moved, whose payment page
- *    expired more than {@link SWEEP_GRACE} ago are cancelled as `expired` (stock released,
+ * 1. Ordering's own orders still waiting for payment, with no money moved, whose payment window
+ *    ended more than {@link SWEEP_GRACE} ago are cancelled as `expired` (stock released,
  *    `OrderCancelled` emitted, so promotions releases their redemptions). This covers an order
- *    that never got a payment page (a crash between the order and the redemption, a failed
+ *    that never got a card payment (a crash between the order and the redemption, a failed
  *    abandon). An order with a payment held is never touched here. A card PaymentIntent left
  *    unfinished (3DS) is cancelled at Stripe first; one Stripe reports as holding or taking the
- *    money leaves the order pending and counts as waiting (BUG-045, ADR-0055). A hosted order
- *    (Stripe Checkout) has no PaymentIntent id until its payment event arrives, so its session is
- *    read from Stripe first: a paid session's payment is applied (`paid`), only an expired one
- *    expires the order, and one Stripe cannot answer for is left for the next run (BUG-056).
+ *    money leaves the order pending and counts as waiting (BUG-045, ADR-0055).
  * 2. promotions lists, page by page in order id order, the orders that still hold RESERVED
  *    redemptions written before the payment window plus the grace; ordering reads each: a
  *    confirmed order confirms them, a cancelled or unknown order releases them. One still
@@ -58,7 +50,7 @@ export async function settleStaleRedemptions(
   context: CallContext,
 ): Promise<Result<RedemptionSweep, never>> {
   const now = deps.clock.now();
-  const counts = { confirmed: 0, released: 0, expired: 0, waiting: 0, paid: 0, failed: 0 };
+  const counts = { confirmed: 0, released: 0, expired: 0, waiting: 0, failed: 0 };
 
   const expiredBefore = now.subtract(SWEEP_GRACE);
   const unpaid = await read(deps, context, () =>
@@ -70,10 +62,11 @@ export async function settleStaleRedemptions(
     if (!expired.ok) counts.failed += 1;
     else if (expired.value === 'cancelled') counts.expired += 1;
     else if (expired.value === 'waiting') counts.waiting += 1;
-    else if (expired.value === 'paid') counts.paid += 1;
   }
 
-  const before = now.subtract({ milliseconds: deps.policy.sessionTtlMs() }).subtract(SWEEP_GRACE);
+  const before = now
+    .subtract({ milliseconds: deps.policy.paymentWindowMs() })
+    .subtract(SWEEP_GRACE);
   let after: Id<'Order'> | undefined;
   for (let page = 0; page < SWEEP_PAGES; page += 1) {
     const stale = await deps.promotions.staleRedemptions(context, {

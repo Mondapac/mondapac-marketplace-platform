@@ -46,7 +46,6 @@ import { CancelPayment } from './use-cases/cancel-payment.use-case';
 import { ConfirmPayment } from './use-cases/confirm-payment.use-case';
 import { CheckoutSummaryOf } from './use-cases/checkout-summary.use-case';
 import { PayByCard } from './use-cases/pay-by-card.use-case';
-import { StartCheckout } from './use-cases/start-checkout.use-case';
 
 /** When the fixture cart lines came into the cart: before any order of a test. */
 const CART_ADDED_AT = Temporal.Instant.from('2020-01-01T00:00:00Z');
@@ -54,7 +53,7 @@ const CART_ADDED_AT = Temporal.Instant.from('2020-01-01T00:00:00Z');
 // Paying by card on the MondaPac page, in memory on both Market fixtures (AU in AUD, ZZ in JPY):
 // the server prices the whole order, the card brand comes from Stripe, nothing is reserved when
 // the total moved or the card is refused, every failure after the hold releases it, and the
-// webhook path (confirm with no session) settles the order.
+// webhook path (the hold event of its PaymentIntent) settles the order.
 
 const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
 const T0 = Temporal.Instant.from('2026-10-14T10:00:00Z');
@@ -182,7 +181,6 @@ describe.each([['AU'], ['ZZ']] as const)('card payment in market %s', (code) => 
     expect(order).toMatchObject({
       status: 'pending-payment',
       paymentState: 'none',
-      stripeSessionId: null,
       stripePaymentIntentId: 'pi_card_1',
     });
     // The request to Stripe carries the order's own amount and key, never anything from the client.
@@ -197,7 +195,6 @@ describe.each([['AU'], ['ZZ']] as const)('card payment in market %s', (code) => 
       }),
     ]);
     expect(gateway.cardPayments[0]!.returnUrl).toContain(order.id);
-    expect(gateway.sessions).toEqual([]);
     expect(gateway.tokenReads).toEqual([TOKEN]);
     expect(inventory.calls).toEqual(['reserve']);
     expect(gateway.captured).toEqual([]);
@@ -827,13 +824,12 @@ describe.each([['AU'], ['ZZ']] as const)('card payment in market %s', (code) => 
       new ConfirmPayment(gate, deps).execute(system, {
         orderId,
         paymentIntentId: 'pi_card_1',
-        sessionId: null,
         amount: money(TOTAL, currency),
         card: { methodType: 'card', brand: 'mastercard' },
         ...over,
       });
 
-    it('commits the stock, captures and confirms an order with no session', async () => {
+    it('commits the stock, captures and confirms the order', async () => {
       const paid = await pay();
       if (!paid.ok) throw new Error('pay failed');
 
@@ -930,26 +926,6 @@ describe.each([['AU'], ['ZZ']] as const)('card payment in market %s', (code) => 
       },
     );
 
-    it('does not let a session-less payment confirm an order of the hosted page', async () => {
-      const hosted = await new StartCheckout(gate, deps).execute(customer, { addressId: ADDRESS });
-      if (!hosted.ok) throw new Error('checkout failed');
-
-      const refused = await confirm(hosted.value.orderId);
-
-      expect(refused).toEqual(err({ code: 'validation.failed' }));
-      expect(gateway.captured).toEqual([]);
-    });
-
-    it('does not let a session payment confirm a card order', async () => {
-      const paid = await pay();
-      if (!paid.ok) throw new Error('pay failed');
-
-      const refused = await confirm(paid.value.orderId, { sessionId: 'cs_test_1' });
-
-      expect(refused).toEqual(err({ code: 'validation.failed' }));
-      expect(gateway.captured).toEqual([]);
-    });
-
     it('cancels the order and stops the PaymentIntent when the payment failed', async () => {
       const paid = await pay();
       if (!paid.ok) throw new Error('pay failed');
@@ -974,7 +950,6 @@ describe.each([['AU'], ['ZZ']] as const)('card payment in market %s', (code) => 
       new ConfirmPayment(gate, deps).execute(system, {
         orderId,
         paymentIntentId: 'pi_card_1',
-        sessionId: null,
         amount: money(TOTAL, currency),
         card: { methodType: 'card', brand: 'mastercard' },
       });
@@ -999,17 +974,6 @@ describe.each([['AU'], ['ZZ']] as const)('card payment in market %s', (code) => 
       expect(inventory.calls).toEqual(['reserve', 'commit']);
       expect(orders.rows.size).toBe(1);
       expect(gateway.captured).toHaveLength(1);
-    });
-
-    it('refuses the hosted page the same way', async () => {
-      cart.keepOrdered = true;
-      const first = await paidFirst();
-
-      expect(await new StartCheckout(gate, deps).execute(customer, { addressId: ADDRESS })).toEqual(
-        err({ code: 'ordering.already-ordered', orderId: first }),
-      );
-      expect(gateway.sessions).toEqual([]);
-      expect(orders.rows.size).toBe(1);
     });
 
     it('refuses a cart that still holds one unit of the paid order, beside a new one', async () => {
@@ -1113,7 +1077,6 @@ describe.each([['AU'], ['ZZ']] as const)('card payment in market %s', (code) => 
       const settled = await new ConfirmPayment(gate, deps).execute(system, {
         orderId: second.value.orderId,
         paymentIntentId: 'pi_card_2',
-        sessionId: null,
         amount: money(TOTAL, currency),
         card: { methodType: 'card', brand: 'mastercard' },
       });
@@ -1135,7 +1098,6 @@ describe.each([['AU'], ['ZZ']] as const)('card payment in market %s', (code) => 
       const settled = await new ConfirmPayment(gate, deps).execute(system, {
         orderId: second.value.orderId,
         paymentIntentId: 'pi_card_2',
-        sessionId: null,
         amount: money(TOTAL, currency),
         card: { methodType: 'card', brand: 'mastercard' },
       });

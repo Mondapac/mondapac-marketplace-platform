@@ -28,11 +28,10 @@ import type {
   StripeEventInbox,
 } from '../../src/modules/payments/application/ports/stripe-event-inbox';
 import type {
-  CheckoutSessionSnapshot,
   PaymentIntentSnapshot,
   ReadFailure,
-  StripeSessionReader,
-} from '../../src/modules/payments/application/ports/stripe-session-reader';
+  StripeIntentReader,
+} from '../../src/modules/payments/application/ports/stripe-intent-reader';
 import type {
   AppliedSchedule,
   ConnectedAccountRecord,
@@ -90,24 +89,55 @@ export function stripeSignatureHeader(
   return `t=${t},v1=${v1}`;
 }
 
-/** A Stripe event body of a Checkout session, as the webhook receives it. */
-export function checkoutEvent(fields: {
+/**
+ * A Stripe event body of a PaymentIntent of the card payment on the MondaPac page (tagged
+ * `card-intent`), as the webhook receives it.
+ */
+export function cardPaymentEvent(fields: {
   readonly id?: string;
   readonly type?: string;
   readonly livemode?: boolean;
   readonly account?: string;
-  readonly sessionId?: string;
+  readonly intentId?: string;
+  readonly marketId?: string;
+}): Record<string, unknown> {
+  return {
+    id: fields.id ?? 'evt_test_0001',
+    object: 'event',
+    type: fields.type ?? 'payment_intent.amount_capturable_updated',
+    livemode: fields.livemode ?? false,
+    ...(fields.account === undefined ? {} : { account: fields.account }),
+    data: {
+      object: {
+        id: fields.intentId ?? 'pi_test_0001',
+        object: 'payment_intent',
+        metadata: {
+          market_id: fields.marketId ?? 'AU',
+          order_id: 'from-payload-not-trusted',
+          payment_flow: 'card-intent',
+        },
+      },
+    },
+  };
+}
+
+/**
+ * A Stripe event body of a hosted Checkout session: no longer kept since the hosted page was
+ * removed (hold-without-card PR5), so a delivery of one is acknowledged and never stored.
+ */
+export function checkoutSessionEvent(fields: {
+  readonly id?: string;
+  readonly type?: string;
   readonly marketId?: string;
 }): Record<string, unknown> {
   return {
     id: fields.id ?? 'evt_test_0001',
     object: 'event',
     type: fields.type ?? 'checkout.session.completed',
-    livemode: fields.livemode ?? false,
-    ...(fields.account === undefined ? {} : { account: fields.account }),
+    livemode: false,
     data: {
       object: {
-        id: fields.sessionId ?? 'cs_test_0001',
+        id: 'cs_test_0001',
         object: 'checkout.session',
         metadata: { market_id: fields.marketId ?? 'AU', order_id: 'from-payload-not-trusted' },
       },
@@ -204,15 +234,7 @@ export class MemoryInbox implements StripeEventInbox {
   }
 }
 
-export class FakeSessionReader implements StripeSessionReader {
-  readonly reads: string[] = [];
-  answer: Result<CheckoutSessionSnapshot, ReadFailure> = err({
-    code: 'payment.provider-unavailable',
-  });
-  readCheckoutSession(sessionId: string) {
-    this.reads.push(sessionId);
-    return Promise.resolve(this.answer);
-  }
+export class FakeIntentReader implements StripeIntentReader {
   readonly intentReads: string[] = [];
   intentAnswer: Result<PaymentIntentSnapshot, ReadFailure> = err({
     code: 'payment.provider-unavailable',

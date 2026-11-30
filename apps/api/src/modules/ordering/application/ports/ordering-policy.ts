@@ -1,16 +1,17 @@
 import type { MarketContext } from '@mondapac/shared-kernel';
 
-export interface ReturnUrls {
-  readonly success: string;
-  readonly cancel: string;
-}
-
 /** The Market settings ordering reads. */
 export interface OrderingPolicy {
-  /** The storefront pages Stripe sends the customer back to, or null when the Market has none. */
-  returnUrls(market: MarketContext, orderId: string): ReturnUrls | null;
-  /** How long the hosted payment page stays open, in milliseconds (Stripe's minimum is 30 min). */
-  sessionTtlMs(): number;
+  /**
+   * The storefront page Stripe sends the customer back to after a bank check (3D Secure) done as a
+   * full-page redirect, or null when the Market has none (then no checkout).
+   */
+  returnUrl(market: MarketContext, orderId: string): string | null;
+  /**
+   * How long a new order waits for its payment, in milliseconds: its `payBy`, the end of its stock
+   * hold's payment window, and what the safety sweep counts from.
+   */
+  paymentWindowMs(): number;
   /**
    * The delivery zone of a postcode for promotions (free shipping and zone audiences, package
    * T2): the code of the Market's ServiceArea that holds it; null when none does.
@@ -30,12 +31,6 @@ export interface OrderingPolicy {
    * to true (tax step 4). Off, it is an order confirmation without a number.
    */
   invoicesEnabled(market: MarketContext): boolean;
-  /**
-   * Whether a new order may start on Stripe's hosted Checkout page: `ordering.hostedCheckout.enabled`,
-   * off unless set to true. Off, `POST /orders/checkout` is refused before anything is read or
-   * held; orders already on a hosted page settle as before.
-   */
-  hostedCheckoutEnabled(market: MarketContext): boolean;
 }
 
 export const ORDERING_POLICY = Symbol('ORDERING_POLICY');

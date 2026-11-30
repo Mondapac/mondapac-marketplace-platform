@@ -10,7 +10,7 @@ import {
   FakeDisputeReader,
   FakeIdentityFacade,
   FakeOrderingFacade,
-  FakeSessionReader,
+  FakeIntentReader,
   FakeTransferGateway,
   MemoryAccountStore,
   MemoryDisputeStore,
@@ -31,7 +31,7 @@ import { loadMarketConfigs } from '../../../platform/market-config/market-config
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import { StripeWebhookSignature } from '../infrastructure/stripe-webhook-signature';
 import type { PaymentsDependencies } from './payments-dependencies';
-import type { PaymentIntentSnapshot } from './ports/stripe-session-reader';
+import type { PaymentIntentSnapshot } from './ports/stripe-intent-reader';
 import { ApplyStripeEvents } from './use-cases/apply-stripe-events.use-case';
 import { ReceiveStripeEvent } from './use-cases/receive-stripe-event.use-case';
 
@@ -60,7 +60,7 @@ describe.each([
 
   let clock: FixedClock;
   let inbox: MemoryInbox;
-  let reader: FakeSessionReader;
+  let reader: FakeIntentReader;
   let ordering: FakeOrderingFacade;
   let deps: PaymentsDependencies;
   let securityEvents: RecordingSecurityEvents;
@@ -71,7 +71,7 @@ describe.each([
     securityEvents = new RecordingSecurityEvents();
     clock = new FixedClock(T0);
     inbox = new MemoryInbox();
-    reader = new FakeSessionReader();
+    reader = new FakeIntentReader();
     ordering = new FakeOrderingFacade();
     deps = {
       unitOfWork: new FakeUnitOfWork(),
@@ -168,7 +168,7 @@ describe.each([
       },
     );
 
-    it('acknowledges but does not store a PaymentIntent of the hosted Checkout (no card-flow tag)', async () => {
+    it('acknowledges but does not store a PaymentIntent this flow did not make (no card-flow tag)', async () => {
       expect(await deliver(intentEvent({ metadata: { market_id: code, order_id: 'x' } }))).toEqual(
         ok('ignored'),
       );
@@ -210,7 +210,7 @@ describe.each([
   });
 
   describe('apply-stripe-events', () => {
-    it('confirms the order when the PaymentIntent holds the money, with no session id', async () => {
+    it('confirms the order when the PaymentIntent holds the money', async () => {
       await store();
       reader.intentAnswer = ok(intent());
 
@@ -223,7 +223,6 @@ describe.each([
       expect(ordering.confirms[0]!.payment).toEqual({
         orderId: ORDER,
         paymentIntentId: 'pi_test_0001',
-        sessionId: null,
         amount: money(3000n, currency.toUpperCase()),
         // Read from Stripe, so a card swapped after the first token is seen by ordering.
         card: { methodType: 'card', brand: 'visa' },
@@ -265,7 +264,6 @@ describe.each([
       expect(ordering.confirms.at(-1)!.payment).toMatchObject({
         orderId: ORDER,
         paymentIntentId: 'pi_test_0001',
-        sessionId: null,
         amount: money(3000n, currency.toUpperCase()),
       });
       expect(inbox.get(code, 'evt_pi_0001')).toMatchObject({ outcome: 'confirmed', attempts: 2 });

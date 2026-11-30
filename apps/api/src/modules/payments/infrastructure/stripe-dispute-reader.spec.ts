@@ -1,6 +1,6 @@
 import { Temporal } from '@mondapac/shared-kernel';
 import { StripeDisputeApiReader } from './stripe-dispute-reader';
-import type { StripeGet } from './stripe-session-reader';
+import type { StripeGet } from './stripe-intent-reader';
 
 // The dispute reader against a fake `fetch`: the exact request (GET, the expanded PaymentIntent,
 // the key only in the Authorization header), the narrowing of Stripe's answer (money moves from

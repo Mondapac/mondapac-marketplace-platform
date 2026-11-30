@@ -67,7 +67,6 @@ describe.each([
     total: money(7000n, currency),
     reservationId: 'r',
     stripeIdempotencyKey: 'k',
-    stripeSessionId: null,
     stripePaymentIntentId: null,
     paymentExpiresAt: at(30),
     createdAt: T0,

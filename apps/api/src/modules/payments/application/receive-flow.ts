@@ -30,7 +30,7 @@ export type ReceiveOutcome =
   | 'duplicate'
   /** A type payments does not act on: acknowledged, not stored. */
   | 'ignored'
-  /** A kept type about another Market's session (Stripe sends every event to every endpoint). */
+  /** A kept type about another Market's object (Stripe sends every event to every endpoint). */
   | 'other-market';
 
 export type ReceiveFailure =
@@ -43,7 +43,6 @@ export type ReceiveFailure =
   | { readonly code: 'payments.event-refused' };
 
 const EVENT_ID = /^evt_[A-Za-z0-9_]{1,200}$/;
-const SESSION_ID = /^cs_[A-Za-z0-9_]{1,200}$/;
 const INTENT_ID = /^pi_[A-Za-z0-9_]{1,200}$/;
 const DISPUTE_ID = /^(dp|du)_[A-Za-z0-9_]{1,200}$/;
 const TRANSFER_ID = /^tr_[A-Za-z0-9_]{1,200}$/;
@@ -98,12 +97,12 @@ async function recordSignatureFailure(
 /**
  * `receive-stripe-event`: the signature is checked on the raw bytes before anything is read.
  * Then the event must be a test-mode event: a platform event (no connected account) of a kept
- * Checkout type about a session of this Market, of a dispute type (package 8a) or of a transfer
- * type (package 6c), or, signed with
- * the Connect secret, an account
- * event of a connected account (another Market's is acknowledged and dropped). A kept event is
- * stored once by its id; nothing else is done here. The payload is used only to route the event:
- * the worker re-reads the session or account from Stripe before it acts.
+ * card-payment type about a PaymentIntent of this Market, of a dispute type (package 8a) or of a
+ * transfer type (package 6c), or, signed with the Connect secret, an account event of a connected
+ * account (another Market's is acknowledged and dropped). Any other type, `checkout.session.*`
+ * included since the hosted page was removed, is acknowledged (`ignored`) and not stored. A kept
+ * event is stored once by its id; nothing else is done here. The payload is used only to route
+ * the event: the worker re-reads the object from Stripe before it acts.
  */
 export async function receiveStripeEvent(
   deps: PaymentsDependencies,
@@ -180,24 +179,13 @@ export async function receiveStripeEvent(
     objectId = object.id;
     const metadata = isObject(object.metadata) ? object.metadata : {};
     // Only a PaymentIntent of this Market made by the card payment on our page: Stripe sends the
-    // PaymentIntent events of hosted Checkout (and of every Market) to this endpoint too, and the
-    // hosted flow is confirmed by its session, never by its PaymentIntent.
+    // events of every PaymentIntent of the account (and of every Market) to this endpoint, and
+    // one this flow did not make (for example of an old hosted Checkout session) is never acted on.
     if (metadata.payment_flow !== 'card-intent') return ok('ignored');
     if (metadata.market_id !== marketId) return ok('other-market');
   } else if (kind === 'platform') {
-    if (
-      object.object !== 'checkout.session' ||
-      typeof object.id !== 'string' ||
-      !SESSION_ID.test(object.id)
-    ) {
-      return err({ code: 'validation.failed' });
-    }
-    objectId = object.id;
-    const eventMarket = isObject(object.metadata) ? object.metadata.market_id : undefined;
-    // Stripe delivers every event of the account to every endpoint: another Market's session (or
-    // one ordering did not create) is acknowledged with 200 so Stripe does not retry it or
-    // disable this endpoint; it is never stored here.
-    if (eventMarket !== marketId) return ok('other-market');
+    // Every kept platform type is handled above; a new one is acknowledged, never stored blind.
+    return ok('ignored');
   } else {
     // The account is the one that signed the event's `account` field; its Market and seller are
     // checked against Stripe's own answer when the worker reads it again. An `account.updated`

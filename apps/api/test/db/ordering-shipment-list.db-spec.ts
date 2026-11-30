@@ -127,7 +127,6 @@ describe.each(TEST_MARKETS)('admin shipment list in market %s (database)', (code
       total: money(total, currency),
       reservationId: ids.next<'Reservation'>(),
       stripeIdempotencyKey: `checkout-${orderId}`,
-      stripeSessionId: `cs_${orderId.replaceAll('-', '')}`,
       stripePaymentIntentId: paid ? `pi_${orderId.replaceAll('-', '')}` : null,
       paymentExpiresAt: now.add({ minutes: 30 }),
       createdAt: now,

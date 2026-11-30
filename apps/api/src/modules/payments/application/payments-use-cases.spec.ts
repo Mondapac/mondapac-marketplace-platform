@@ -7,7 +7,8 @@ import {
   testMarketContext,
 } from '@mondapac/shared-kernel/testing';
 import {
-  checkoutEvent,
+  cardPaymentEvent,
+  checkoutSessionEvent,
   FakeConnectGateway,
   FakeIdentityFacade,
   FakeOrderingFacade,
@@ -16,7 +17,7 @@ import {
   RecordingPaymentsAudit,
   StaticPaymentsPolicy,
   testKeyring,
-  FakeSessionReader,
+  FakeIntentReader,
   MemoryInbox,
   MemoryTransferStore,
   stripeSignatureHeader,
@@ -36,14 +37,18 @@ import { DEFAULT_MAX_RUN_MS } from '../../../platform/scheduler/job-registry';
 import { applyStripeEventsJob } from '../presentation/jobs/apply-stripe-events.job';
 import { APPLY_BATCH, MAX_ATTEMPTS, MIN_RETRY_SECONDS, retryDelaySeconds } from './apply-flow';
 import type { PaymentsDependencies } from './payments-dependencies';
-import type { CheckoutSessionSnapshot } from './ports/stripe-session-reader';
+import type { KeptEventType } from './ports/stripe-event-inbox';
+import type { PaymentIntentSnapshot } from './ports/stripe-intent-reader';
 import { ApplyStripeEvents } from './use-cases/apply-stripe-events.use-case';
 import { ReceiveStripeEvent } from './use-cases/receive-stripe-event.use-case';
 import { RecordingSecurityEvents } from '../../../../test/support/recording-security-events';
 
 // The Stripe webhook receiver in memory on both Market fixtures (AU in AUD, ZZ in JPY): the
 // signature on the exact bytes first, test mode and platform account only, one row per event id,
-// and the worker acting only on what Stripe returns when the session is read again.
+// and the worker acting only on what Stripe returns when the object is read again. The events are
+// those of the card payment on the MondaPac page; its own cases are in card-payment-events.spec.ts.
+const HELD = 'payment_intent.amount_capturable_updated';
+const FAILED = 'payment_intent.payment_failed';
 
 const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
 const T0 = Temporal.Instant.from('2026-10-14T10:00:00Z');
@@ -60,28 +65,25 @@ describe.each([
 
   let clock: FixedClock;
   let inbox: MemoryInbox;
-  let reader: FakeSessionReader;
+  let reader: FakeIntentReader;
   let ordering: FakeOrderingFacade;
   let deps: PaymentsDependencies;
   let securityEvents: RecordingSecurityEvents;
   let receive: ReceiveStripeEvent;
   let apply: ApplyStripeEvents;
 
-  const session = (fields: Partial<CheckoutSessionSnapshot> = {}): CheckoutSessionSnapshot => ({
-    id: 'cs_test_0001',
+  const intent = (fields: Partial<PaymentIntentSnapshot> = {}): PaymentIntentSnapshot => ({
+    id: 'pi_test_0001',
     livemode: false,
-    status: 'complete',
-    paymentStatus: 'unpaid',
-    clientReferenceId: ORDER,
+    status: 'requires_capture',
+    currency,
+    amountCapturable: 3000n,
+    amountReceived: 0n,
     metadataOrderId: ORDER,
     metadataMarketId: code,
-    paymentIntent: {
-      id: 'pi_test_0001',
-      status: 'requires_capture',
-      currency,
-      amountCapturable: 3000n,
-      amountReceived: 0n,
-    },
+    metadataPaymentFlow: 'card-intent',
+    paymentMethodType: 'card',
+    cardBrand: 'visa',
     ...fields,
   });
 
@@ -89,7 +91,7 @@ describe.each([
     securityEvents = new RecordingSecurityEvents();
     clock = new FixedClock(T0);
     inbox = new MemoryInbox();
-    reader = new FakeSessionReader();
+    reader = new FakeIntentReader();
     ordering = new FakeOrderingFacade();
     deps = {
       unitOfWork: new FakeUnitOfWork(),
@@ -123,15 +125,15 @@ describe.each([
   const deliver = (event: Record<string, unknown>) => receive.execute(anonymous, signed(event));
 
   describe('receive-stripe-event', () => {
-    it('stores a signed Checkout event of this Market once, and a repeat is a duplicate', async () => {
-      const event = checkoutEvent({ marketId: code });
+    it('stores a signed card payment event of this Market once, and a repeat is a duplicate', async () => {
+      const event = cardPaymentEvent({ marketId: code });
 
       expect(await deliver(event)).toEqual(ok('recorded'));
       expect(await deliver(event)).toEqual(ok('duplicate'));
       expect(inbox.rows.size).toBe(1);
       expect(inbox.get(code, 'evt_test_0001')).toMatchObject({
-        type: 'checkout.session.completed',
-        objectId: 'cs_test_0001',
+        type: HELD,
+        objectId: 'pi_test_0001',
         attempts: 0,
         processedAt: null,
       });
@@ -139,14 +141,27 @@ describe.each([
     });
 
     it('acknowledges a type it does not act on without storing it', async () => {
-      const event = checkoutEvent({ type: 'charge.succeeded', marketId: code });
+      const event = cardPaymentEvent({ type: 'charge.succeeded', marketId: code });
 
       expect(await deliver(event)).toEqual(ok('ignored'));
       expect(inbox.rows.size).toBe(0);
     });
 
+    it('acknowledges a hosted Checkout event without storing it: the hosted page is gone (PR5)', async () => {
+      for (const type of [
+        'checkout.session.completed',
+        'checkout.session.expired',
+        'checkout.session.async_payment_failed',
+      ]) {
+        expect(await deliver(checkoutSessionEvent({ type, marketId: code }))).toEqual(
+          ok('ignored'),
+        );
+      }
+      expect(inbox.rows.size).toBe(0);
+    });
+
     it('refuses a bad signature before reading the body', async () => {
-      const event = checkoutEvent({ marketId: code });
+      const event = cardPaymentEvent({ marketId: code });
       const body = Buffer.from(JSON.stringify(event));
       const cases = [
         stripeSignatureHeader(body, T0, 'whsec_another0secret00'),
@@ -193,16 +208,16 @@ describe.each([
       };
       receive = new ReceiveStripeEvent(gate, deps);
 
-      expect(await deliver(checkoutEvent({ marketId: code }))).toEqual(
+      expect(await deliver(cardPaymentEvent({ marketId: code }))).toEqual(
         err({ code: 'payments.webhook-unavailable' }),
       );
     });
 
     it('refuses live-mode and connected-account events', async () => {
       for (const event of [
-        checkoutEvent({ marketId: code, livemode: true }),
-        checkoutEvent({ marketId: code, account: 'acct_123' }),
-        checkoutEvent({ marketId: code, type: 'payment_intent.succeeded', livemode: true }),
+        cardPaymentEvent({ marketId: code, livemode: true }),
+        cardPaymentEvent({ marketId: code, account: 'acct_123' }),
+        cardPaymentEvent({ marketId: code, type: 'payment_intent.succeeded', livemode: true }),
       ]) {
         expect(await deliver(event)).toEqual(err({ code: 'payments.event-refused' }));
       }
@@ -210,21 +225,27 @@ describe.each([
     });
 
     it("acknowledges another Market's event, or one without a Market, and never stores it", async () => {
-      expect(await deliver(checkoutEvent({ marketId: otherCode }))).toEqual(ok('other-market'));
-      const unmarked = checkoutEvent({ marketId: code });
-      (unmarked.data as { object: { metadata: object } }).object.metadata = {};
+      expect(await deliver(cardPaymentEvent({ marketId: otherCode }))).toEqual(ok('other-market'));
+      const unmarked = cardPaymentEvent({ marketId: code });
+      (unmarked.data as { object: { metadata: object } }).object.metadata = {
+        payment_flow: 'card-intent',
+      };
       expect(await deliver(unmarked)).toEqual(ok('other-market'));
       expect(inbox.rows.size).toBe(0);
     });
 
     it('refuses a signed body that is not a well-formed event', async () => {
       const malformed = [
-        { ...checkoutEvent({ marketId: code }), id: 'not-an-event-id' },
-        { ...checkoutEvent({ marketId: code }), livemode: 'false' },
-        { ...checkoutEvent({ marketId: code }), data: { object: { object: 'payment_intent' } } },
+        { ...cardPaymentEvent({ marketId: code }), id: 'not-an-event-id' },
+        { ...cardPaymentEvent({ marketId: code }), livemode: 'false' },
+        { ...cardPaymentEvent({ marketId: code }), data: { object: { object: 'payment_intent' } } },
         {
-          ...checkoutEvent({ marketId: code }),
+          ...cardPaymentEvent({ marketId: code }),
           data: { object: { id: 'pi_1', object: 'checkout.session' } },
+        },
+        {
+          ...cardPaymentEvent({ marketId: code }),
+          data: { object: { id: 'cs_test_1', object: 'payment_intent' } },
         },
       ];
       for (const event of malformed) {
@@ -244,24 +265,24 @@ describe.each([
 
   describe('apply-stripe-events', () => {
     const store = async (type: string, id = 'evt_test_0001') => {
-      expect(await deliver(checkoutEvent({ id, type, marketId: code }))).toEqual(ok('recorded'));
+      expect(await deliver(cardPaymentEvent({ id, type, marketId: code }))).toEqual(ok('recorded'));
     };
 
     it('confirms a held payment with what Stripe returns, as the system actor, once', async () => {
-      await store('checkout.session.completed');
-      reader.answer = ok(session());
+      await store(HELD);
+      reader.intentAnswer = ok(intent());
 
       const result = await apply.execute(system, {});
 
       expect(result).toEqual(ok({ applied: 1, retried: 0, threw: 0, problems: [] }));
-      expect(reader.reads).toEqual(['cs_test_0001']);
+      expect(reader.intentReads).toEqual(['pi_test_0001']);
       expect(ordering.confirms).toHaveLength(1);
       expect(ordering.confirms[0]?.context).toBe(system);
       expect(ordering.confirms[0]?.payment).toEqual({
         orderId: ORDER,
         paymentIntentId: 'pi_test_0001',
-        sessionId: 'cs_test_0001',
         amount: { amount: 3000n, currency: currency.toUpperCase() },
+        card: { methodType: 'card', brand: 'visa' },
       });
       expect(inbox.get(code, 'evt_test_0001')).toMatchObject({
         outcome: 'confirmed',
@@ -275,18 +296,10 @@ describe.each([
     });
 
     it('passes the received amount of a payment captured by an earlier, unfinished confirm', async () => {
-      await store('checkout.session.completed');
+      await store(HELD);
       ordering.confirmAnswer = ok('already-confirmed');
-      reader.answer = ok(
-        session({
-          paymentIntent: {
-            id: 'pi_test_0001',
-            status: 'succeeded',
-            currency,
-            amountCapturable: 0n,
-            amountReceived: 3000n,
-          },
-        }),
+      reader.intentAnswer = ok(
+        intent({ status: 'succeeded', amountCapturable: 0n, amountReceived: 3000n }),
       );
 
       await apply.execute(system, {});
@@ -298,19 +311,9 @@ describe.each([
       expect(inbox.get(code, 'evt_test_0001')?.outcome).toBe('already-confirmed');
     });
 
-    it('ignores a completed session whose payment is no longer held', async () => {
-      await store('checkout.session.completed');
-      reader.answer = ok(
-        session({
-          paymentIntent: {
-            id: 'pi_test_0001',
-            status: 'canceled',
-            currency,
-            amountCapturable: 0n,
-            amountReceived: 0n,
-          },
-        }),
-      );
+    it('ignores a hold event whose payment is no longer held', async () => {
+      await store(HELD);
+      reader.intentAnswer = ok(intent({ status: 'canceled', amountCapturable: 0n }));
 
       await apply.execute(system, {});
 
@@ -318,78 +321,38 @@ describe.each([
       expect(inbox.get(code, 'evt_test_0001')?.outcome).toBe('ignored');
     });
 
-    it('cancels the order of an expired session, and of an async payment failure', async () => {
-      await store('checkout.session.expired', 'evt_test_0001');
-      reader.answer = ok(session({ status: 'expired', paymentIntent: null }));
-      await apply.execute(system, {});
-      await store('checkout.session.async_payment_failed', 'evt_test_0002');
-      reader.answer = ok(
-        session({
-          paymentIntent: {
-            id: 'pi_test_0001',
-            status: 'requires_payment_method',
-            currency,
-            amountCapturable: 0n,
-            amountReceived: 0n,
-          },
-        }),
-      );
-      await apply.execute(system, {});
+    it('ignores a hosted Checkout event stored before the hosted page was removed, and logs it', async () => {
+      // Stored by the receiver before PR5: the worker never reads it from Stripe and never asks
+      // ordering, and never retries it.
+      await inbox.record(market, {
+        eventId: 'evt_test_cs01',
+        type: 'checkout.session.completed' as KeptEventType,
+        objectId: 'cs_test_0001',
+        receivedAt: T0,
+      });
+      const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
 
-      expect(ordering.cancels).toEqual([
-        { orderId: ORDER, cause: 'expired' },
-        { orderId: ORDER, cause: 'payment-failed' },
-      ]);
-      expect(ordering.confirms).toEqual([]);
-      expect(inbox.get(code, 'evt_test_0001')?.outcome).toBe('cancelled');
-      expect(inbox.get(code, 'evt_test_0002')?.outcome).toBe('cancelled');
-    });
+      const result = await apply.execute(system, {});
 
-    it('never acts when the session read again does not fit the event, this Market or the order', async () => {
-      const misfits: Partial<CheckoutSessionSnapshot>[] = [
-        { livemode: true },
-        { metadataMarketId: otherCode },
-        { clientReferenceId: '01990000-0000-7000-8000-0000000000a2' },
-        { metadataOrderId: null },
-        { id: 'cs_test_other' },
-        { status: 'open' },
-        { paymentIntent: null },
-      ];
-      for (const [index, misfit] of misfits.entries()) {
-        const eventId = `evt_test_${index}`;
-        await store('checkout.session.completed', eventId);
-        reader.answer = ok(session(misfit));
-        const result = await apply.execute(system, {});
-        expect(result).toEqual(
-          ok({ applied: 1, retried: 0, threw: 0, problems: [{ eventId, outcome: 'rejected' }] }),
-        );
-      }
-      // An expired event for a session that is not expired, a failure for a paid one.
-      await store('checkout.session.expired', 'evt_test_x1');
-      reader.answer = ok(session({ status: 'complete' }));
-      await apply.execute(system, {});
-      await store('checkout.session.async_payment_failed', 'evt_test_x2');
-      reader.answer = ok(session({ paymentStatus: 'paid', paymentIntent: null }));
-      await apply.execute(system, {});
-      // A failure event for a session whose card is still held: the hold is never voided.
-      await store('checkout.session.async_payment_failed', 'evt_test_x3');
-      reader.answer = ok(session());
-      await apply.execute(system, {});
-      await store('checkout.session.async_payment_failed', 'evt_test_x4');
-      reader.answer = ok(session({ status: 'open', paymentIntent: null }));
-      await apply.execute(system, {});
-
+      expect(result).toEqual(ok({ applied: 1, retried: 0, threw: 0, problems: [] }));
+      expect(inbox.get(code, 'evt_test_cs01')).toMatchObject({ outcome: 'ignored', attempts: 1 });
+      expect(reader.intentReads).toEqual([]);
       expect(ordering.confirms).toEqual([]);
       expect(ordering.cancels).toEqual([]);
-      expect(inbox.get(code, 'evt_test_x1')?.outcome).toBe('rejected');
-      expect(inbox.get(code, 'evt_test_x2')?.outcome).toBe('rejected');
-      expect(inbox.get(code, 'evt_test_x3')?.outcome).toBe('rejected');
-      expect(inbox.get(code, 'evt_test_x4')?.outcome).toBe('rejected');
+      expect(warn).toHaveBeenCalledWith(
+        expect.objectContaining({
+          msg: 'payments.apply-stripe-events.retired-type',
+          eventId: 'evt_test_cs01',
+          type: 'checkout.session.completed',
+          marketId: code,
+        }),
+      );
+      warn.mockRestore();
     });
 
     it('tries again later with a growing delay, then marks the event failed', async () => {
-      await store('checkout.session.completed');
-      reader.answer = err({ code: 'payment.provider-unavailable' });
+      await store(HELD);
+      reader.intentAnswer = err({ code: 'payment.provider-unavailable' });
 
       expect(await apply.execute(system, {})).toEqual(
         ok({ applied: 0, retried: 1, threw: 0, problems: [] }),
@@ -403,10 +366,10 @@ describe.each([
       expect(await apply.execute(system, {})).toEqual(
         ok({ applied: 0, retried: 0, threw: 0, problems: [] }),
       );
-      expect(reader.reads).toHaveLength(1);
+      expect(reader.intentReads).toHaveLength(1);
 
       // ordering's temporary fault is a retry too.
-      reader.answer = ok(session());
+      reader.intentAnswer = ok(intent());
       ordering.confirmAnswer = err({ code: 'ordering.try-again' });
       for (let attempt = 2; attempt < MAX_ATTEMPTS; attempt += 1) {
         clock.set(inbox.get(code, 'evt_test_0001')!.nextAttemptAt);
@@ -428,13 +391,13 @@ describe.each([
       expect([1, 2, 3, 9, 12].map(retryDelaySeconds)).toEqual([10, 20, 40, 2560, 3600]);
     });
 
-    it('marks an order ordering does not know as rejected, and a session Stripe refuses too', async () => {
-      await store('checkout.session.completed', 'evt_test_0001');
-      reader.answer = ok(session());
+    it('marks an order ordering does not know as rejected, and a PaymentIntent Stripe refuses too', async () => {
+      await store(HELD, 'evt_test_0001');
+      reader.intentAnswer = ok(intent());
       ordering.confirmAnswer = err({ code: 'ordering.order-not-found' });
       await apply.execute(system, {});
-      await store('checkout.session.completed', 'evt_test_0002');
-      reader.answer = err({ code: 'payment.provider-rejected' });
+      await store(HELD, 'evt_test_0002');
+      reader.intentAnswer = err({ code: 'payment.provider-rejected' });
       await apply.execute(system, {});
 
       expect(inbox.get(code, 'evt_test_0001')?.outcome).toBe('rejected');
@@ -442,8 +405,8 @@ describe.each([
     });
 
     it('marks an event failed when ordering refuses the system actor', async () => {
-      await store('checkout.session.completed');
-      reader.answer = ok(session());
+      await store(HELD);
+      reader.intentAnswer = ok(intent());
       ordering.confirmAnswer = err({ code: 'access.denied' });
 
       expect(await apply.execute(system, {})).toEqual(
@@ -457,11 +420,11 @@ describe.each([
     });
 
     it('never applies an event again when Stripe delivers it after it was applied', async () => {
-      await store('checkout.session.completed');
-      reader.answer = ok(session());
+      await store(HELD);
+      reader.intentAnswer = ok(intent());
       await apply.execute(system, {});
 
-      expect(await deliver(checkoutEvent({ marketId: code }))).toEqual(ok('duplicate'));
+      expect(await deliver(cardPaymentEvent({ marketId: code }))).toEqual(ok('duplicate'));
       expect(await apply.execute(system, {})).toEqual(
         ok({ applied: 0, retried: 0, threw: 0, problems: [] }),
       );
@@ -470,9 +433,9 @@ describe.each([
 
     it('takes at most one batch per run, oldest first', async () => {
       for (let n = 0; n < APPLY_BATCH + 2; n += 1) {
-        await store('checkout.session.expired', `evt_test_${n.toString().padStart(3, '0')}`);
+        await store(FAILED, `evt_test_${n.toString().padStart(3, '0')}`);
       }
-      reader.answer = ok(session({ status: 'expired' }));
+      reader.intentAnswer = ok(intent({ status: 'requires_payment_method', amountCapturable: 0n }));
 
       expect(await apply.execute(system, {})).toEqual(
         ok({ applied: APPLY_BATCH, retried: 0, threw: 0, problems: [] }),
@@ -499,9 +462,9 @@ describe.each([
         });
       const storeThree = async () => {
         for (const id of ['evt_test_0001', 'evt_test_0002', 'evt_test_0003']) {
-          await store('checkout.session.completed', id);
+          await store(HELD, id);
         }
-        reader.answer = ok(session());
+        reader.intentAnswer = ok(intent());
       };
 
       it('never makes a taken event due again before the job lock is released (Mojtaba)', () => {
@@ -533,8 +496,8 @@ describe.each([
       });
 
       it('logs ids, the type, the attempt and the error by its serializer only, never its message', async () => {
-        await store('checkout.session.completed');
-        reader.answer = ok(session());
+        await store(HELD);
+        reader.intentAnswer = ok(intent());
         const error = thrown();
         jest.spyOn(ordering, 'confirmPayment').mockRejectedValueOnce(error);
 
@@ -547,7 +510,7 @@ describe.each([
           msg: 'payments.apply-stripe-events.threw',
           step: 'apply',
           eventId: 'evt_test_0001',
-          type: 'checkout.session.completed',
+          type: HELD,
           attempts: 1,
           marketId: code,
           correlationId: system.correlationId,
@@ -561,8 +524,8 @@ describe.each([
       });
 
       it('marks an event that throws on every attempt failed at the last one, never rejected', async () => {
-        await store('checkout.session.completed');
-        reader.answer = ok(session());
+        await store(HELD);
+        reader.intentAnswer = ok(intent());
         jest.spyOn(ordering, 'confirmPayment').mockRejectedValue(thrown());
 
         const lines = await errorLines(async () => {
@@ -602,9 +565,9 @@ describe.each([
       });
 
       it('goes on when writing the outcome throws, and the next attempt ends the same way', async () => {
-        await store('checkout.session.completed', 'evt_test_0001');
-        await store('checkout.session.completed', 'evt_test_0002');
-        reader.answer = ok(session());
+        await store(HELD, 'evt_test_0001');
+        await store(HELD, 'evt_test_0002');
+        reader.intentAnswer = ok(intent());
         inbox.finishError = thrown();
 
         const lines = await errorLines(async () =>
@@ -630,10 +593,10 @@ describe.each([
 
       it('marks an event taken the last time and never finished failed, without applying it', async () => {
         // It killed the process on every attempt: each was taken, none reached its end.
-        await store('checkout.session.completed');
+        await store(HELD);
         const row = inbox.get(code, 'evt_test_0001')!;
         inbox.rows.set(`${code}/evt_test_0001`, { ...row, attempts: MAX_ATTEMPTS });
-        reader.answer = ok(session());
+        reader.intentAnswer = ok(intent());
 
         expect(await apply.execute(system, {})).toEqual(
           ok({
@@ -643,7 +606,7 @@ describe.each([
             problems: [{ eventId: 'evt_test_0001', outcome: 'failed' }],
           }),
         );
-        expect(reader.reads).toEqual([]);
+        expect(reader.intentReads).toEqual([]);
         expect(ordering.confirms).toEqual([]);
         expect(inbox.get(code, 'evt_test_0001')).toMatchObject({
           attempts: MAX_ATTEMPTS,
@@ -652,21 +615,21 @@ describe.each([
       });
 
       it('does not apply an event another run took first', async () => {
-        await store('checkout.session.completed');
-        reader.answer = ok(session());
+        await store(HELD);
+        reader.intentAnswer = ok(intent());
         jest.spyOn(inbox, 'claim').mockResolvedValueOnce(false);
 
         expect(await apply.execute(system, {})).toEqual(
           ok({ applied: 0, retried: 0, threw: 0, problems: [] }),
         );
-        expect(reader.reads).toEqual([]);
+        expect(reader.intentReads).toEqual([]);
         expect(ordering.confirms).toEqual([]);
         expect(inbox.get(code, 'evt_test_0001')).toMatchObject({ attempts: 0, outcome: null });
       });
 
       it('never lets a late run overwrite the outcome of a newer attempt', async () => {
-        await store('checkout.session.completed');
-        reader.answer = ok(session());
+        await store(HELD);
+        reader.intentAnswer = ok(intent());
         // A newer run takes the event while this one is applying it.
         jest.spyOn(ordering, 'confirmPayment').mockImplementationOnce(() => {
           const row = inbox.get(code, 'evt_test_0001')!;
@@ -682,11 +645,11 @@ describe.each([
 
       it('stops the run when an event cannot be taken, after logging what it found', async () => {
         // The first event is given up at once; the second cannot be taken (no database).
-        await store('checkout.session.completed', 'evt_test_0001');
-        await store('checkout.session.completed', 'evt_test_0002');
+        await store(HELD, 'evt_test_0001');
+        await store(HELD, 'evt_test_0002');
         const row = inbox.get(code, 'evt_test_0001')!;
         inbox.rows.set(`${code}/evt_test_0001`, { ...row, attempts: MAX_ATTEMPTS });
-        reader.answer = ok(session());
+        reader.intentAnswer = ok(intent());
         const down = new Error('database unreachable');
         inbox.claimError = down;
 
@@ -694,7 +657,7 @@ describe.each([
           expect(apply.execute(system, {})).rejects.toBe(down),
         );
 
-        expect(reader.reads).toEqual([]);
+        expect(reader.intentReads).toEqual([]);
         expect(ordering.confirms).toEqual([]);
         expect(inbox.get(code, 'evt_test_0002')).toMatchObject({ attempts: 0, outcome: null });
         expect(lines).toEqual([
@@ -713,7 +676,7 @@ describe.each([
       const result = await apply.execute(anonymous, {});
 
       expect(result.ok).toBe(false);
-      expect(reader.reads).toEqual([]);
+      expect(reader.intentReads).toEqual([]);
     });
   });
 });

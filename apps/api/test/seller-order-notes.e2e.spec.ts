@@ -116,7 +116,6 @@ describe.each(TEST_MARKETS)('seller notes and order activity over HTTP in market
     total: money(7000n, currency),
     reservationId: 'r',
     stripeIdempotencyKey: 'k',
-    stripeSessionId: null,
     stripePaymentIntentId: null,
     paymentExpiresAt: START.add({ minutes: 30 }),
     createdAt: START,

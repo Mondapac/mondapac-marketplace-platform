@@ -1,4 +1,4 @@
-import { StripeCheckoutSessionReader, type StripeGet } from './stripe-session-reader';
+import { StripePaymentIntentReader, type StripeGet } from './stripe-intent-reader';
 
 // Reading a PaymentIntent of the card payment again from Stripe: only the fields payments acts on
 // are kept, and a body that is not a well-formed PaymentIntent is not an answer.
@@ -32,11 +32,11 @@ function fake(status: number, answer: unknown) {
   return { urls, fetchFn };
 }
 
-describe('StripeCheckoutSessionReader.readPaymentIntent', () => {
+describe('StripePaymentIntentReader.readPaymentIntent', () => {
   it('reads one PaymentIntent and keeps only what payments acts on', async () => {
     const { urls, fetchFn } = fake(200, body());
 
-    const read = await new StripeCheckoutSessionReader(KEY, fetchFn).readPaymentIntent(
+    const read = await new StripePaymentIntentReader(KEY, fetchFn).readPaymentIntent(
       'pi_1UnitIntent',
     );
 
@@ -65,7 +65,7 @@ describe('StripeCheckoutSessionReader.readPaymentIntent', () => {
 
   it('answers no method when the payment method was not expanded or is absent', async () => {
     for (const payment_method of ['pm_1', null, undefined]) {
-      const read = await new StripeCheckoutSessionReader(
+      const read = await new StripePaymentIntentReader(
         KEY,
         fake(200, body({ payment_method })).fetchFn,
       ).readPaymentIntent('pi_1UnitIntent');
@@ -77,7 +77,7 @@ describe('StripeCheckoutSessionReader.readPaymentIntent', () => {
   it('refuses a malformed id without a call and answers rejected', async () => {
     const { urls, fetchFn } = fake(200, body());
 
-    const read = await new StripeCheckoutSessionReader(KEY, fetchFn).readPaymentIntent('cs_test_1');
+    const read = await new StripePaymentIntentReader(KEY, fetchFn).readPaymentIntent('cs_test_1');
 
     expect(read).toEqual({ ok: false, error: { code: 'payment.provider-rejected' } });
     expect(urls).toEqual([]);
@@ -90,7 +90,7 @@ describe('StripeCheckoutSessionReader.readPaymentIntent', () => {
     ['a negative capturable amount', body({ amount_capturable: -1 })],
     ['no received amount', body({ amount_received: undefined })],
   ])('does not accept %s', async (_name, answer) => {
-    const read = await new StripeCheckoutSessionReader(
+    const read = await new StripePaymentIntentReader(
       KEY,
       fake(200, answer).fetchFn,
     ).readPaymentIntent('pi_1UnitIntent');
@@ -100,14 +100,38 @@ describe('StripeCheckoutSessionReader.readPaymentIntent', () => {
 
   it('maps 404 to rejected and 5xx to unavailable', async () => {
     expect(
-      await new StripeCheckoutSessionReader(KEY, fake(404, {}).fetchFn).readPaymentIntent(
+      await new StripePaymentIntentReader(KEY, fake(404, {}).fetchFn).readPaymentIntent(
         'pi_1UnitIntent',
       ),
     ).toEqual({ ok: false, error: { code: 'payment.provider-rejected' } });
     expect(
-      await new StripeCheckoutSessionReader(KEY, fake(503, {}).fetchFn).readPaymentIntent(
+      await new StripePaymentIntentReader(KEY, fake(503, {}).fetchFn).readPaymentIntent(
         'pi_1UnitIntent',
       ),
     ).toEqual({ ok: false, error: { code: 'payment.provider-unavailable' } });
+  });
+
+  it('answers unavailable on a rate limit and on a network error', async () => {
+    expect(
+      await new StripePaymentIntentReader(KEY, fake(429, {}).fetchFn).readPaymentIntent(
+        'pi_1UnitIntent',
+      ),
+    ).toEqual({ ok: false, error: { code: 'payment.provider-unavailable' } });
+    expect(
+      await new StripePaymentIntentReader(KEY, () =>
+        Promise.reject(new Error('boom')),
+      ).readPaymentIntent('pi_1UnitIntent'),
+    ).toEqual({ ok: false, error: { code: 'payment.provider-unavailable' } });
+  });
+
+  it('calls nothing without a key', async () => {
+    const reader = new StripePaymentIntentReader(null, () => {
+      throw new Error('must not be called');
+    });
+
+    expect(await reader.readPaymentIntent('pi_1UnitIntent')).toEqual({
+      ok: false,
+      error: { code: 'payment.provider-unavailable' },
+    });
   });
 });

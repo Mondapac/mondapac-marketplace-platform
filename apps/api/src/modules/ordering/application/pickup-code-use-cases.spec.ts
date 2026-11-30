@@ -51,7 +51,7 @@ import { SellerConfirmPickup } from './use-cases/seller-confirm-pickup.use-case'
 import { sellerListOrders } from '../../../../test/support/order-list-fakes';
 import { SellerMarkOrderReady } from './use-cases/seller-mark-order-ready.use-case';
 import { SellerViewOrder } from './use-cases/seller-view-order.use-case';
-import { StartCheckout } from './use-cases/start-checkout.use-case';
+import { PayByCard } from './use-cases/pay-by-card.use-case';
 import { ViewOrder } from './use-cases/view-order.use-case';
 import { ListOrders } from './use-cases/list-orders.use-case';
 
@@ -187,8 +187,13 @@ describe.each([['AU'], ['ZZ']] as const)('pickup code in market %s', (code) => {
     };
   });
 
+  /** Checkout: the card payment on the MondaPac page, with a test ConfirmationToken. */
   const start = (deliveryMethods: unknown) =>
-    new StartCheckout(gate, deps).execute(customer, { addressId: ADDRESS, deliveryMethods });
+    new PayByCard(gate, deps).execute(customer, {
+      addressId: ADDRESS,
+      deliveryMethods,
+      confirmationToken: 'ctoken_test_1',
+    });
   /** A paid order: seller A pickup, seller B instant. */
   const paid = async (deliveryMethods: unknown = { [SELLER_A]: { method: 'pickup' } }) => {
     const started = await start(deliveryMethods);
@@ -196,9 +201,9 @@ describe.each([['AU'], ['ZZ']] as const)('pickup code in market %s', (code) => {
     const order = orders.rows.get(started.value.orderId)!;
     const confirmed = await new ConfirmPayment(gate, deps).execute(system, {
       orderId: order.id,
-      paymentIntentId: 'pi_test_1',
-      sessionId: 'cs_test_1',
+      paymentIntentId: order.stripePaymentIntentId!,
       amount: order.total,
+      card: { methodType: 'card', brand: 'visa' },
     });
     if (!confirmed.ok) throw new Error('payment failed');
     const stored = orders.rows.get(order.id)!;

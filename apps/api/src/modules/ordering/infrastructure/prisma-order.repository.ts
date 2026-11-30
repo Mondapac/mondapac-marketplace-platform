@@ -41,7 +41,6 @@ interface OrderRow {
   readonly totalAmount: bigint;
   readonly reservationId: string;
   readonly stripeIdempotencyKey: string;
-  readonly stripeSessionId: string | null;
   readonly stripePaymentIntentId: string | null;
   readonly paymentExpiresAt: Date;
   readonly createdAt: Date;
@@ -212,7 +211,6 @@ function toOrder(row: OrderRow): OrderState {
     total: money(row.totalAmount, row.currency),
     reservationId: row.reservationId,
     stripeIdempotencyKey: row.stripeIdempotencyKey,
-    stripeSessionId: row.stripeSessionId,
     stripePaymentIntentId: row.stripePaymentIntentId,
     paymentExpiresAt: toInstant(row.paymentExpiresAt),
     createdAt: toInstant(row.createdAt),
@@ -333,7 +331,6 @@ export class PrismaOrderRepository implements OrderRepository {
           totalAmount: order.total.amount,
           reservationId: order.reservationId,
           stripeIdempotencyKey: order.stripeIdempotencyKey,
-          stripeSessionId: order.stripeSessionId,
           stripePaymentIntentId: order.stripePaymentIntentId,
           paymentExpiresAt: toDate(order.paymentExpiresAt),
           createdAt: toDate(order.createdAt),
@@ -715,7 +712,6 @@ export class PrismaOrderRepository implements OrderRepository {
         status: order.status,
         cancelReason: order.cancelReason,
         paymentState: order.paymentState,
-        stripeSessionId: order.stripeSessionId,
         stripePaymentIntentId: order.stripePaymentIntentId,
         confirmedAt: order.confirmedAt === null ? null : toDate(order.confirmedAt),
         cancelledAt: order.cancelledAt === null ? null : toDate(order.cancelledAt),
