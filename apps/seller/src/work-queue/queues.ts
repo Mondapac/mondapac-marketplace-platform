@@ -36,6 +36,14 @@ export const SELLER_QUEUES: readonly SellerQueue[] = [
     showsAge: true,
   },
   {
+    // Paid orders waiting for the seller to accept or reject (seller accept flow).
+    key: 'ordering.awaiting-acceptance',
+    requires: ORDER_VIEW_PERMISSION,
+    href: '/orders',
+    signal: 'age',
+    showsAge: true,
+  },
+  {
     key: 'commission-payouts.dispute-reply-needed',
     requires: EARNINGS_VIEW_PERMISSION,
     href: '/earnings',
