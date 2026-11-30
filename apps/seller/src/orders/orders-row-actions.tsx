@@ -9,7 +9,7 @@ import { orderProblemOf } from './errors.ts';
 import { UnavailableDialog } from './unavailable-dialog.tsx';
 import { ROW_ACTIONS, type SellerOrderRow } from './types.ts';
 
-type Step = 'ready' | 'deliver';
+type Step = 'accept' | 'ready' | 'deliver';
 interface Pending {
   readonly step: Step;
   readonly row: SellerOrderRow;
@@ -18,8 +18,8 @@ interface Pending {
 /**
  * The Actions menu of an order row: exactly the actions the row's `actions` array names (the
  * server decides per caller and row), in the menu order; an id this panel does not know is ignored.
- * Open, Print packing slip and Copy order number are safe and run at once. Mark ready and Mark as
- * delivered change the order for the customer and MondaPac, so each asks first (a dialog that
+ * Open, Print packing slip and Copy order number are safe and run at once. Accept, Mark ready and
+ * Mark as delivered change the order for the customer and MondaPac, so each asks first (a dialog that
  * names the order and says what follows). Hand over… leads to the order page, where the customer's
  * pickup code is typed. Report unavailable… opens the dialog of the order page (units, refund
  * and step-up code). Returns the menu items of a row and the dialogs, which the list renders once.
@@ -90,6 +90,15 @@ export function useOrderRowActions(
             id: action,
             label: t('copy-number'),
             onSelect: () => void copy(row.reference),
+          };
+        case 'accept':
+          return {
+            id: action,
+            label: t('accept'),
+            onSelect: () => {
+              setProblem(null);
+              setPending({ step: 'accept', row });
+            },
           };
         case 'ready':
           return {

@@ -3,6 +3,11 @@ import type { ApiFailure } from '../api/client.ts';
 const BY_CODE: Readonly<Record<string, string>> = {
   'ordering.fulfilment-conflict': 'conflict',
   'ordering.seller-order-not-found': 'not-found',
+  'ordering.seller-order-refunded': 'conflict',
+  'ordering.seller-order-cancelled': 'conflict',
+  'ordering.seller-order-accepted': 'conflict',
+  'ordering.seller-order-not-accepted': 'conflict',
+  'ordering.cancel-too-late': 'conflict',
   'validation.failed': 'invalid',
   'request.throttled': 'throttled',
   'request.csrf': 'csrf',
@@ -39,7 +44,7 @@ export const UNAVAILABLE_STALE: ReadonlySet<string> = new Set([
   'not-found',
 ]);
 
-/** The message key (under `orders.error`) for a failed ready or deliver step. */
+/** The message key (under `orders.error`) for a failed accept, ready or deliver step. */
 export function orderProblemOf(failure: ApiFailure): string {
   const named = BY_CODE[failure.code];
   if (named !== undefined) return named;
