@@ -118,6 +118,7 @@ import { CarrierPickupRead } from './application/use-cases/carrier-pickup.use-ca
 import { OperatingZones } from './application/use-cases/operating-zones.use-case';
 import { PickupPostcodes } from './application/use-cases/pickup-postcodes.use-case';
 import { PickupPostcodesSystem } from './application/use-cases/pickup-postcodes-system.use-case';
+import { OperatingZonesSystem } from './application/use-cases/operating-zones-system.use-case';
 import { ReviewerBusinessDetailsRead } from './application/use-cases/reviewer-business-details.use-case';
 import { ReviewRead } from './application/use-cases/review-read.use-case';
 import { ReviewRegisterCheckRead } from './application/use-cases/review-register-check-read.use-case';
@@ -1068,6 +1069,8 @@ const REVIEW_DECISION_PORTS = {
     useCaseProvider(PickupPostcodesSystem, { unitOfWork: true, revisions: true }),
     // The seller's approved operating zone, for shipping's cut-off and windows: a clear column.
     useCaseProvider(OperatingZones, { unitOfWork: true, revisions: true }),
+    // The same read under the system actor (ordering's acceptance deadline at payment).
+    useCaseProvider(OperatingZonesSystem, { unitOfWork: true, revisions: true }),
     {
       provide: SELLER_AI_SWITCH,
       inject: [SELLERS_FACADE],
@@ -1107,6 +1110,7 @@ const REVIEW_DECISION_PORTS = {
         PickupPostcodes,
         PickupPostcodesSystem,
         OperatingZones,
+        OperatingZonesSystem,
         ApplySignupCultures,
         CultureApprovedMembers,
         SellerApprovedCultures,
@@ -1144,6 +1148,7 @@ const REVIEW_DECISION_PORTS = {
         pickupPostcodes: PickupPostcodes,
         pickupPostcodesSystem: PickupPostcodesSystem,
         operatingZones: OperatingZones,
+        operatingZonesSystem: OperatingZonesSystem,
         applySignupCultures: ApplySignupCultures,
         cultureApprovedMembers: CultureApprovedMembers,
         sellerApprovedCultures: SellerApprovedCultures,
@@ -1181,6 +1186,7 @@ const REVIEW_DECISION_PORTS = {
           pickupPostcodes,
           pickupPostcodesSystem,
           operatingZones,
+          operatingZonesSystem,
           applySignupCultures,
           cultureApprovedMembers,
           sellerApprovedCultures,

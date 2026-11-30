@@ -39,6 +39,12 @@ export const SETTINGS_AI_CAPABILITY_RESUME_STEP_UP = 'settings.ai-capability.res
 export const SETTINGS_AI_SETTINGS_REVERT_STEP_UP = 'settings.ai-settings.revert';
 
 /**
+ * Any change of the Order acceptance settings (`PUT settings/admin/order-acceptance`, seller accept
+ * flow phase 2; owner decision of 30 Nov 2026: in-place two-step code).
+ */
+export const SETTINGS_ORDER_ACCEPTANCE_STEP_UP = 'settings.order-acceptance.change';
+
+/**
  * The step-up actions settings owns (Hassan, PR 2b). Both are admin actions: a platform admin
  * presents a fresh two-step code (`POST identity/admin/step-up/verify`) before the change, and the
  * proof is spent in the change's own unit (ADR-0018). One change can send every new Offer of the
@@ -75,6 +81,13 @@ export const SETTINGS_STEP_UP_ACTIONS: readonly StepUpActionDeclaration[] = [
   },
   {
     key: SETTINGS_AI_SETTINGS_REVERT_STEP_UP,
+    defaultRequired: true,
+    locked: true,
+    audience: 'admin',
+  },
+  // Order acceptance (seller accept flow, phase 2): every change.
+  {
+    key: SETTINGS_ORDER_ACCEPTANCE_STEP_UP,
     defaultRequired: true,
     locked: true,
     audience: 'admin',

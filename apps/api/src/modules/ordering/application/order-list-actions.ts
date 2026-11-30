@@ -69,8 +69,8 @@ type SellerOrderRowState = Pick<SellerOrderDetailView, 'fulfilment' | 'deliveryM
 
 /**
  * Seller Orders row actions: `open`, `packing-slip` (the slip of a paid order) and `copy-number`
- * are safe reads. `accept` while a paid order waits for the seller's answer (seller accept flow;
- * the key that prepares an order); `ready` once accepted, while the order waits to be marked
+ * are safe reads. `accept` and `reject` while a paid order waits for the seller's answer (seller
+ * accept flow; accept is the key that prepares an order, reject the protected one that refunds); `ready` once accepted, while the order waits to be marked
  * ready; `hand-over` for a ready pickup order (the buyer's code is typed in its dialog);
  * `mark-delivered` for a shipped one; `report-unavailable` (protected, gives money back) once
  * accepted and before the order is ready.
@@ -82,6 +82,13 @@ export const SELLER_ORDER_ACTION_RULES: readonly RowActionRule<SellerOrderRowSta
   {
     id: 'accept',
     permission: ORDERING_SELLER_ORDER_MARK_READY.key,
+    when: (row) =>
+      row.fulfilment === 'to-ship' && row.acceptedAt === null && row.cancelledAt === null,
+  },
+  {
+    // Reject: the same moment as accept, behind the protected key (it refunds the customer).
+    id: 'reject',
+    permission: ORDERING_SELLER_ORDER_MARK_UNAVAILABLE.key,
     when: (row) =>
       row.fulfilment === 'to-ship' && row.acceptedAt === null && row.cancelledAt === null,
   },

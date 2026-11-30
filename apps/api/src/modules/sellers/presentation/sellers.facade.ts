@@ -19,6 +19,7 @@ import type { CarrierPickupRead } from '../application/use-cases/carrier-pickup.
 import type { OperatingZones } from '../application/use-cases/operating-zones.use-case';
 import type { PickupPostcodes } from '../application/use-cases/pickup-postcodes.use-case';
 import type { PickupPostcodesSystem } from '../application/use-cases/pickup-postcodes-system.use-case';
+import type { OperatingZonesSystem } from '../application/use-cases/operating-zones-system.use-case';
 import type { PublishedStoreSellerId } from '../application/use-cases/published-store-seller-id.use-case';
 import type { PublishedStoreCards } from '../application/use-cases/published-store-cards.use-case';
 import type { PublishedStoreSlugs } from '../application/use-cases/published-store-slugs.use-case';
@@ -85,6 +86,7 @@ export interface SellersFacadeUseCases {
   readonly pickupPostcodes: PickupPostcodes;
   readonly pickupPostcodesSystem: PickupPostcodesSystem;
   readonly operatingZones: OperatingZones;
+  readonly operatingZonesSystem: OperatingZonesSystem;
   readonly applySignupCultures: ApplySignupCultures;
   readonly cultureApprovedMembers: CultureApprovedMembers;
   readonly sellerApprovedCultures: SellerApprovedCultures;
@@ -323,7 +325,11 @@ export class SellersFacadeImplementation implements SellersFacade {
       AccessDenied | SellersValidationFailed | SellersUnavailable
     >
   > {
-    return this.useCases.operatingZones.execute(context, { sellerIds });
+    const useCase =
+      context.actor.kind === 'system'
+        ? this.useCases.operatingZonesSystem
+        : this.useCases.operatingZones;
+    return useCase.execute(context, { sellerIds });
   }
 
   applySignupCultures(

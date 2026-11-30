@@ -2,11 +2,15 @@ import {
   FakeOrderProducts,
   FakePromotions,
 } from '../../../../test/support/ordering-promotions-fakes';
-import { testAreas, testOrderingPolicy } from '../../../../test/support/ordering-policy';
+import {
+  testAreas,
+  testOrderingPolicy,
+  testAcceptance,
+} from '../../../../test/support/ordering-policy';
 import { addBusinessMinutes, type AcceptanceRules } from '../domain/acceptance';
 import { SellerAcceptOrder } from './use-cases/seller-accept-order.use-case';
 import { err, money, ok, parseId, Temporal } from '@mondapac/shared-kernel';
-import type { CallContext, Id, MarketContext, PendingEvent } from '@mondapac/shared-kernel';
+import type { CallContext, Id, PendingEvent } from '@mondapac/shared-kernel';
 import type { RefundRepository } from './ports/refund.repository';
 import type { Refund } from '../domain/refund';
 import type { QuoteRequest } from '../../promotions';
@@ -52,7 +56,6 @@ import type { OrderingDependencies } from './checkout-flow';
 import { adminListOrders, sellerListOrders } from '../../../../test/support/order-list-fakes';
 import { AdminExportOrders } from './use-cases/admin-export-orders.use-case';
 import { SellerExportOrders } from './use-cases/seller-export-orders.use-case';
-import { BookCarrierDeliveries } from './use-cases/book-carrier-deliveries.use-case';
 import { CancelCarrierAfterRefund } from './use-cases/cancel-carrier-after-refund.use-case';
 import { AdminViewOrderDocument } from './use-cases/admin-view-order-document.use-case';
 import { AdminViewOrder } from './use-cases/admin-view-order.use-case';
@@ -768,7 +771,18 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       const order = await started();
       await confirm(order.id);
 
-      expect(written).toHaveLength(1);
+      // Accepted at payment (the fixtures keep the step off): one accepted event per seller order
+      // follows the order's own, like a seller's Accept (one process).
+      expect(written.map((e) => e.type)).toEqual([
+        'ordering.order-paid.v1',
+        ...order.sellerOrders.map(() => 'ordering.seller-order-accepted.v1'),
+      ]);
+      expect(written.slice(1).map((e) => [e.aggregateId, e.payload])).toEqual(
+        order.sellerOrders.map((so) => [
+          so.id,
+          { orderId: order.id, sellerOrderId: so.id, sellerId: so.sellerId },
+        ]),
+      );
       const event = written[0]!;
       expect(event).toMatchObject({
         type: 'ordering.order-paid.v1',
@@ -863,7 +877,8 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       await confirm(order.id);
       await confirm(order.id);
       await confirm(order.id, undefined, 'pi_test_2');
-      expect(written).toHaveLength(1);
+      expect(written.filter((e) => e.type === 'ordering.order-paid.v1')).toHaveLength(1);
+      expect(written).toHaveLength(1 + order.sellerOrders.length);
     });
 
     it('captures only after the commit succeeded', async () => {
@@ -1910,27 +1925,27 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       // Seller B was ready only in the wide window.
       expect(resultA).toEqual(
         ok([
-          { paid: 1, ready: 1, lateReady: 0 },
-          { paid: 1, ready: 1, lateReady: 0 },
+          { paid: 1, ready: 1, lateReady: 0, accepted: 0, lateAccept: 0 },
+          { paid: 1, ready: 1, lateReady: 0, accepted: 0, lateAccept: 0 },
         ]),
       );
       // Seller B was ready two hours late, and only inside the wide window.
       expect(resultB).toEqual(
         ok([
-          { paid: 1, ready: 1, lateReady: 1 },
-          { paid: 1, ready: 0, lateReady: 0 },
+          { paid: 1, ready: 1, lateReady: 1, accepted: 0, lateAccept: 0 },
+          { paid: 1, ready: 0, lateReady: 0, accepted: 0, lateAccept: 0 },
         ]),
       );
     });
 
     it('judges late-ready from the acceptance, not the payment (seller accept flow)', async () => {
       class AcceptanceOn extends ConfigOrderingPolicy {
-        override acceptanceRules(m: MarketContext): AcceptanceRules | null {
-          const rules = super.acceptanceRules(m);
+        override async acceptanceRules(c: CallContext): Promise<AcceptanceRules | null> {
+          const rules = await super.acceptanceRules(c);
           return rules === null ? null : { ...rules, enabled: true };
         }
       }
-      deps = { ...deps, policy: new AcceptanceOn(markets, testAreas) };
+      deps = { ...deps, policy: new AcceptanceOn(markets, testAreas, testAcceptance) };
       const order = await placed();
       expect(await confirm(order.id)).toEqual(ok('confirmed'));
       const idOf = (sellerId: Id<'Seller'>) =>
@@ -1963,10 +1978,10 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
 
         const wide = [windowOf(1, 5)];
         expect(await counts({ sellerId: SELLER_A, windows: wide })).toEqual(
-          ok([{ paid: 1, ready: 1, lateReady: 0 }]),
+          ok([{ paid: 1, ready: 1, lateReady: 0, accepted: 1, lateAccept: 1 }]),
         );
         expect(await counts({ sellerId: SELLER_B, windows: wide })).toEqual(
-          ok([{ paid: 1, ready: 1, lateReady: 1 }]),
+          ok([{ paid: 1, ready: 1, lateReady: 1, accepted: 1, lateAccept: 1 }]),
         );
       } finally {
         clock.set(T0);
@@ -2165,6 +2180,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       // The counts are the shop's whole set, whatever the filter.
       expect(toShip.ok && toShip.value.counts).toEqual({
         toShip: 0,
+        awaitingAcceptance: 0,
         cancelled: 0,
         shipped: 1,
         delivered: 0,
@@ -3064,11 +3080,32 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
         subscriber,
         attempt: 1,
       });
-      const book = (orderId: unknown, n = 1) =>
-        new BookCarrierDeliveries(gate, deps).execute(system, {
-          delivery: delivery(n, 'ordering.book-carrier-deliveries'),
-          orderId: orderId as string,
-        });
+      /**
+       * The `seller-order-accepted` deliveries of every part of the order (one process: written at
+       * payment too, while the Market accepts automatically), answered as one: the first refusal,
+       * else `handled` when any part was handed over, `already-handled` when all were taken
+       * before, else `not-applicable`.
+       */
+      const book = async (orderId: string, n = 1) => {
+        const parts = orders.rows.get(orderId)?.sellerOrders ?? [];
+        const answers = [];
+        for (const [index, part] of parts.entries()) {
+          const answer = await new BookAcceptedCarrierDelivery(gate, deps).execute(system, {
+            delivery: delivery(n * 10 + index, 'ordering.book-accepted-carrier-delivery'),
+            orderId,
+            sellerOrderId: part.id,
+          });
+          if (!answer.ok) return answer;
+          answers.push(answer.value.code);
+        }
+        if (answers.includes('ordering.carrier.handled')) {
+          return ok({ code: 'ordering.carrier.handled' as const });
+        }
+        if (answers.length > 0 && answers.every((c) => c === 'ordering.carrier.already-handled')) {
+          return ok({ code: 'ordering.carrier.already-handled' as const });
+        }
+        return ok({ code: 'ordering.carrier.not-applicable' as const });
+      };
       const WINDOW_START = T0.add({ hours: 24 });
       const WINDOW_END = T0.add({ hours: 26 });
       const window = { windowStart: WINDOW_START.toString(), windowEnd: WINDOW_END.toString() };
@@ -3120,13 +3157,6 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
         });
         // The same delivery again changes nothing.
         expect(await book(order.id)).toEqual(ok({ code: 'ordering.carrier.already-handled' }));
-        // Only the system actor may run it.
-        expect(
-          await new BookCarrierDeliveries(gate, deps).execute(customer, {
-            delivery: delivery(9, 'ordering.book-carrier-deliveries'),
-            orderId: order.id,
-          }),
-        ).toMatchObject({ ok: false, error: { code: 'access.denied' } });
       });
 
       it('retries only a temporary carrier fault, and refuses a malformed order id', async () => {
@@ -3141,11 +3171,20 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
           err({ code: 'validation.failed', fields: [] }),
         );
         expect(await book(order.id)).toEqual(ok({ code: 'ordering.carrier.not-applicable' }));
-        expect(await book('not-an-id', 2)).toEqual(err({ code: 'validation.failed' }));
+        expect(
+          await new BookAcceptedCarrierDelivery(gate, deps).execute(system, {
+            delivery: delivery(2, 'ordering.book-accepted-carrier-delivery'),
+            orderId: 'not-an-id',
+            sellerOrderId: sellerOrderIdOf(order.id, SELLER_A),
+          }),
+        ).toEqual(err({ code: 'validation.failed' }));
       });
 
-      it('defers the next seller order when it would not fit in the handler budget', async () => {
+      it('books each part in its own delivery, so a slow booking of one never defers the other', async () => {
+        // Before one process the payment's delivery booked every part in turn and deferred the next
+        // one past the handler budget; now each accepted part has its own delivery and budget.
         const order = await paidScheduled();
+        for (const part of order.sellerOrders) shipping.carrierBookings.set(part.id, ok('booked'));
         const book6s = shipping.bookCarrierDelivery.bind(shipping);
         shipping.bookCarrierDelivery = (context, request) => {
           clock.advance(Temporal.Duration.from({ seconds: 6 }));
@@ -3153,8 +3192,10 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
         };
 
         try {
-          expect(await book(order.id)).toEqual(err({ code: 'ordering.try-again' }));
-          expect(shipping.carrierRequests).toHaveLength(1);
+          expect(await book(order.id)).toEqual(ok({ code: 'ordering.carrier.handled' }));
+          expect(shipping.carrierRequests.map((r) => r.sellerOrderId).sort()).toEqual(
+            order.sellerOrders.map((s) => s.id).sort(),
+          );
         } finally {
           clock.set(T0);
         }
@@ -3341,13 +3382,13 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
 
       describe('when the seller accepts (seller accept flow, phase 1)', () => {
         class AcceptanceOn extends ConfigOrderingPolicy {
-          override acceptanceRules(m: MarketContext): AcceptanceRules | null {
-            const rules = super.acceptanceRules(m);
+          override async acceptanceRules(c: CallContext): Promise<AcceptanceRules | null> {
+            const rules = await super.acceptanceRules(c);
             return rules === null ? null : { ...rules, enabled: true };
           }
         }
         const turnOn = () => {
-          deps = { ...deps, policy: new AcceptanceOn(markets, testAreas) };
+          deps = { ...deps, policy: new AcceptanceOn(markets, testAreas, testAcceptance) };
         };
         const accept = (context: CallContext, sellerOrderId: string) =>
           new SellerAcceptOrder(gate, deps).execute(context, { sellerOrderId });
@@ -3858,15 +3899,15 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
         new SellerAcceptOrder(gate, deps).execute(context, { sellerOrderId });
       const fastMinutes = code === 'AU' ? 30 : 20;
       class AcceptanceOn extends ConfigOrderingPolicy {
-        override acceptanceRules(m: MarketContext): AcceptanceRules | null {
-          const rules = super.acceptanceRules(m);
+        override async acceptanceRules(c: CallContext): Promise<AcceptanceRules | null> {
+          const rules = await super.acceptanceRules(c);
           return rules === null ? null : { ...rules, enabled: true };
         }
       }
       const stored = (orderId: string, sellerOrderId: string) =>
         orders.rows.get(orderId)!.sellerOrders.find((s) => s.id === sellerOrderId)!;
       const turnOn = () => {
-        deps = { ...deps, policy: new AcceptanceOn(markets, testAreas) };
+        deps = { ...deps, policy: new AcceptanceOn(markets, testAreas, testAcceptance) };
       };
 
       it('is accepted at payment while the Market keeps the step off (the default)', async () => {
@@ -3887,13 +3928,15 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
         expect(stored(order.id, a)).toMatchObject({
           acceptedAt: null,
           acceptBy: T0.add({ minutes: fastMinutes }),
+          // The test target of the fast clock (10 minutes), inside the deadline.
+          acceptTargetAt: T0.add({ minutes: 10 }),
         });
         const listed = await list(sellerA, {});
         expect(listed.ok && listed.value.sellerOrders[0]).toMatchObject({
           stage: 'awaiting-acceptance',
           acceptedAt: null,
           acceptBy: T0.add({ minutes: fastMinutes }),
-          actions: ['open', 'packing-slip', 'copy-number', 'accept'],
+          actions: ['open', 'packing-slip', 'copy-number', 'accept', 'reject'],
         });
         written.length = 0;
         expect(await ready(sellerA, a)).toEqual(
@@ -3901,6 +3944,41 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
         );
         expect(stored(order.id, a).readyAt).toBeNull();
         expect(written).toEqual([]);
+      });
+
+      it('lists only the orders waiting for an answer under awaiting-acceptance, and counts them', async () => {
+        turnOn();
+        const first = await paid();
+        await paid();
+        const a = sellerOrderIdOf(first.id, SELLER_A);
+        await accept(sellerA, a);
+
+        const waiting = await list(sellerA, { status: 'awaiting-acceptance' });
+        const toShip = await list(sellerA, { status: 'to-ship' });
+        expect(waiting.ok && waiting.value.sellerOrders.map((s) => s.stage)).toEqual([
+          'awaiting-acceptance',
+        ]);
+        expect(waiting.ok && waiting.value.sellerOrders[0]!.sellerOrderId).not.toBe(a);
+        // The to-ship step still holds both; the counts do not depend on the filter.
+        expect(toShip.ok && toShip.value.sellerOrders).toHaveLength(2);
+        expect(waiting.ok && waiting.value.counts).toMatchObject({
+          toShip: 2,
+          awaitingAcceptance: 1,
+        });
+        const paged = await list(sellerA, { page: 1, status: 'awaiting-acceptance' });
+        expect(paged.ok && paged.value.paging?.total).toBe(1);
+      });
+
+      it('takes a rejected order out of the awaiting-acceptance list and its count', async () => {
+        turnOn();
+        const order = await paid();
+        const a = sellerOrderIdOf(order.id, SELLER_A);
+        // A rejection, an expiry or a cancel all end with cancelled_at set.
+        Object.assign(stored(order.id, a), { cancelledAt: T0 });
+
+        const waiting = await list(sellerA, { status: 'awaiting-acceptance' });
+        expect(waiting.ok && waiting.value.sellerOrders).toEqual([]);
+        expect(waiting.ok && waiting.value.counts.awaitingAcceptance).toBe(0);
       });
 
       it('accepts once, writes one event with ids only, and answers a repeat with the same state', async () => {
@@ -3980,7 +4058,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
         expect(await confirm(orderId)).toEqual(ok('confirmed'));
         const a = sellerOrderIdOf(orderId, SELLER_A);
         const b = sellerOrderIdOf(orderId, SELLER_B);
-        const rules = deps.policy.acceptanceRules(market)!;
+        const rules = (await deps.policy.acceptanceRules(system))!;
         expect(stored(orderId, a).acceptBy).toEqual(
           addBusinessMinutes(
             T0,
@@ -5598,7 +5676,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
             return true;
           }
         }
-        deps = { ...deps, policy: new InvoicesOn(markets, testAreas) };
+        deps = { ...deps, policy: new InvoicesOn(markets, testAreas, testAcceptance) };
         expect(await bulk(sellerA, [mine])).toEqual(
           err({ code: 'ordering.invoice-numbering-unavailable' }),
         );
@@ -5613,7 +5691,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
           return true;
         }
       }
-      deps = { ...deps, policy: new InvoicesOn(markets, testAreas) };
+      deps = { ...deps, policy: new InvoicesOn(markets, testAreas, testAcceptance) };
       const numbering = err({ code: 'ordering.invoice-numbering-unavailable' });
       expect(await own(customer, order.id)).toEqual(numbering);
       expect(await any(order.id)).toEqual(numbering);

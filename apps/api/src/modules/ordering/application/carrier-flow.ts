@@ -213,50 +213,6 @@ async function recordAttention(
 }
 
 /**
- * `book-carrier-deliveries`, for `ordering.order-paid.v1`: only the seller orders whose buyer
- * chose `scheduled` and that were accepted at payment (the Market's acceptance step is off) are
- * booked now, for the buyer's window. One still waiting for its seller is booked when the seller
- * accepts it ({@link bookAcceptedCarrierDelivery}), so a rejected or cancelled one never books a
- * courier. Instant and same-day orders wait for the seller to mark them ready
- * ({@link bookReadyCarrierDelivery}); a pickup never books a carrier. A temporary fault for any
- * seller order fails the whole delivery, which comes due again. The inbox mark is written last.
- */
-export async function bookCarrierDeliveries(
-  deps: OrderingDependencies,
-  context: CallContext,
-  input: { readonly delivery: EventDelivery; readonly orderId: unknown },
-): Promise<Result<CarrierStepOutput, CarrierStepFailure>> {
-  const orderId = typeof input?.orderId === 'string' ? parseId<'Order'>(input.orderId) : null;
-  if (orderId === null || !orderId.ok) return err({ code: 'validation.failed' });
-  const { market } = context;
-  const read = await deps.unitOfWork.run(
-    market,
-    async () => ok(await deps.orders.findById(market, orderId.value)),
-    { readOnly: true },
-  );
-  if (!read.ok) return err({ code: 'ordering.try-again' });
-  const order = read.value;
-  let booked = 0;
-  const due =
-    order?.sellerOrders.filter(
-      (s) =>
-        s.fulfilment === 'to-ship' &&
-        s.acceptedAt !== null &&
-        bookingMomentOf(s.deliveryMethod) === 'acceptance',
-    ) ?? [];
-  if (order !== null && order.status === 'confirmed' && due.length > 0) {
-    const done = await bookSellerOrders(deps, context, order, due);
-    if (!done.ok) return done;
-    booked = done.value;
-  }
-  const marked = await deps.unitOfWork.runOnce(market, input.delivery, () =>
-    Promise.resolve(ok(undefined)),
-  );
-  if (!marked.ok) return err({ code: 'ordering.try-again' });
-  return ok(output(marked.value.handled, booked > 0));
-}
-
-/**
  * `book-ready-carrier-delivery`, for `ordering.seller-order-ready.v1`: the seller said the order
  * is ready, so an `instant` or `same_day` seller order is booked with the carrier now. `scheduled`
  * was booked once accepted and a pickup never books a carrier, so those are `not-applicable`. The
@@ -313,7 +269,7 @@ export async function bookReadyCarrierDelivery(
  * the other parts of the order wait for their own sellers. One cancelled meanwhile (the buyer
  * cancelled it, an admin refunded it) or no longer to ship is `not-applicable`; any other method
  * is booked when ready or never. Shipping books once per seller order, so a repeated delivery, or
- * one racing the payment's booking, answers `already-booked`. Accepted after the buyer's window
+ * one racing another delivery of it, answers `already-booked`. Accepted after the buyer's window
  * opened (the deadline job of phase 2 cancels such an order first, whichever commits first), it is
  * still booked, since the buyer paid and the seller said yes, and a warn line with ids only lets an
  * admin follow the late window up. The inbox mark is written last; a temporary fault retries the

@@ -261,6 +261,8 @@ const PINNED: readonly (readonly [string, string])[] = [
   // and orders.
   ['seller:order-fulfilment@2', '3962702ba2c1bd2fa82f5aa0860e2a5b885e75d6fba9c077e4d027ef6cf883dc'],
   ['seller:bookkeeper@2', 'd3bd2d01274f4d84c954a351679ca9f9827c23831d02feefbc9e9433be4f2911'],
+  // Seller accept flow phase 2: the Order acceptance settings, `settings.order-acceptance.view`.
+  ['platform:viewer@40', 'cb1557f06c429c2c6b9695297e11debdc891181400339dc2581c413dae276046'],
 ];
 
 const ENTRY = /^(platform|seller):([a-z][a-z0-9-]*)@([1-9][0-9]*)$/;

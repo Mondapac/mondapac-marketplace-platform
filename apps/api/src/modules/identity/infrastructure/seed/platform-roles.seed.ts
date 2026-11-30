@@ -238,7 +238,10 @@ export const PLATFORM_ROLES_SEED: readonly SeededRole[] = [
     // Version 39 adds `settings.ai-gateway.view`, likewise unprotected (AI Gateway G4a: the
     // Market's AI caps and emergency stop, numbers and a switch only); the protected
     // `settings.ai-gateway.manage` is not a viewer key.
-    seedVersion: 39,
+    // Version 40 adds `settings.order-acceptance.view`, likewise unprotected (seller accept flow
+    // phase 2: manual or automatic acceptance, its times and hours); the protected
+    // `settings.order-acceptance.manage` is not a viewer key.
+    seedVersion: 40,
     nameKey: 'identity.role.viewer',
     permissionKeys: [
       'identity.seller-access.view',
@@ -279,6 +282,7 @@ export const PLATFORM_ROLES_SEED: readonly SeededRole[] = [
       'shipping.carrier-delivery.view',
       'settings.monthly-revenue-target.view',
       'settings.ai-gateway.view',
+      'settings.order-acceptance.view',
     ],
   },
   {

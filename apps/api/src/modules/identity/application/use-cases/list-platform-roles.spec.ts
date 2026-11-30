@@ -352,13 +352,13 @@ describe.each(TEST_MARKETS)('ListPlatformRoles in market %s (slice 10a)', (code)
       roleId: roleOf('viewer'),
       kind: 'default',
       seedCode: 'viewer',
-      permissionCount: 38,
+      permissionCount: 39,
       grantable: true,
       // A default role never lists a protected key (R11).
       sensitive: false,
     });
     expect(byId(items, roleOf('viewer')).name).toBeNull();
-    expect(byId(items, roleOf('viewer')).permissionKeys).toHaveLength(38);
+    expect(byId(items, roleOf('viewer')).permissionKeys).toHaveLength(39);
     expect(byId(items, LEAD_ROLE)).toMatchObject({
       kind: 'custom',
       seedCode: null,

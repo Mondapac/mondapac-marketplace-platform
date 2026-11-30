@@ -355,6 +355,7 @@ describe.each([['AU'], ['ZZ']] as const)('seller notes and order activity in mar
       readyPrepMinutes: null,
       acceptedAt: null,
       acceptBy: null,
+      acceptTargetAt: null,
       cancelKind: null,
       rejectReason: null,
       deliveryAttention: null,

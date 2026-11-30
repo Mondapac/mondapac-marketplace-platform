@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261130-per-seller-automatic-acceptance",
+  "area": "orders",
+  "title": "پذیرش خودکار برای هر فروشنده (فروشنده‌های مورد اعتماد)",
+  "desc": "تصمیم صاحب پروژه ۳۰ نوامبر: پذیرش سفارش در تنظیمات ادمین «Manual / Automatic» برای کل Market است. در آینده ادمین بتواند برای یک فروشنده‌ی مورد اعتماد پذیرش خودکار را روشن کند، با همان مسیر واحد (رویداد seller-order-accepted هنگام پرداخت).",
+  "src": "apps/api/src/modules/ordering/application/payment-flow.ts (acceptanceAtPayment); seller accept flow phase 2",
+  "date": "2026-11-30",
+  "trig": "وقتی فروشنده‌های پرحجم و مورد اعتماد درخواست حذف مرحله‌ی پذیرش دستی داشته باشند",
+  "prio": "متوسط",
+  "status": "موکول"
+}
