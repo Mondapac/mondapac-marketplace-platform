@@ -3,8 +3,12 @@ import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../p
 import { SETTINGS_ORDER_ACCEPTANCE_MANAGE } from '../../contracts/permissions';
 import { SETTINGS_ORDER_ACCEPTANCE_STEP_UP } from '../../contracts/step-up';
 import {
+  ORDER_ACCEPTANCE_BUSINESS_MINUTES_CODE,
+  ORDER_ACCEPTANCE_BUSINESS_TARGET_MINUTES_CODE,
   ORDER_ACCEPTANCE_CLOSES_CODE,
   ORDER_ACCEPTANCE_CODES,
+  ORDER_ACCEPTANCE_FAST_MINUTES_CODE,
+  ORDER_ACCEPTANCE_FAST_TARGET_MINUTES_CODE,
   ORDER_ACCEPTANCE_OPENS_CODE,
 } from '../../domain/definitions';
 import type { SettingsDependencies } from '../settings-dependencies';
@@ -44,14 +48,46 @@ function hoursOpenBeforeClose(
   return [{ path, code: 'opens-before-closes' }];
 }
 
+/** Each target time and the acceptance time it sits inside (same clock). */
+const TARGET_PAIRS: readonly (readonly [target: string, time: string])[] = [
+  [ORDER_ACCEPTANCE_FAST_TARGET_MINUTES_CODE, ORDER_ACCEPTANCE_FAST_MINUTES_CODE],
+  [ORDER_ACCEPTANCE_BUSINESS_TARGET_MINUTES_CODE, ORDER_ACCEPTANCE_BUSINESS_MINUTES_CODE],
+];
+
+/**
+ * A target time may not be longer than its acceptance time, as both would stand after the change.
+ * The issue names the target when it changed, else the acceptance time.
+ */
+function targetsWithinTimes(
+  values: ReadonlyMap<string, string>,
+  changed: ReadonlySet<string>,
+): readonly FieldIssue[] {
+  const issues: FieldIssue[] = [];
+  for (const [target, time] of TARGET_PAIRS) {
+    if (!changed.has(target) && !changed.has(time)) continue;
+    if (Number(values.get(target)) <= Number(values.get(time))) continue;
+    issues.push({ path: changed.has(target) ? target : time, code: 'target-within-time' });
+  }
+  return issues;
+}
+
+const pageIssues = (
+  values: ReadonlyMap<string, string>,
+  changed: ReadonlySet<string>,
+): readonly FieldIssue[] => [
+  ...hoursOpenBeforeClose(values, changed),
+  ...targetsWithinTimes(values, changed),
+];
+
 /**
  * `settings.change-order-acceptance-settings` (seller accept flow, phase 2): an admin holding the
  * protected key saves the Order acceptance page, every changed setting with the version they saw,
  * all or nothing. Every change spends a fresh two-step code of the admin in the change's unit
  * (`settings.order-acceptance.change`; owner decision of 30 Nov 2026). Refused in acting-as,
  * audited per setting; a stale version of any setting is a conflict that saves nothing. The
- * business hours must open before they close, counting the stored value of the one not changed,
- * checked in the change's unit under the page lock.
+ * business hours must open before they close, and each target time may not be longer than its
+ * acceptance time, counting the stored value of the one not changed, checked in the change's unit
+ * under the page lock.
  */
 export class ChangeOrderAcceptanceSettings extends UseCase<
   Input,
@@ -80,7 +116,7 @@ export class ChangeOrderAcceptanceSettings extends UseCase<
       ORDER_ACCEPTANCE_CODES,
       input ?? {},
       { action: SETTINGS_ORDER_ACCEPTANCE_STEP_UP },
-      hoursOpenBeforeClose,
+      pageIssues,
       // Two admins saving the opening and the closing time at once would each check the other's
       // old value; the page lock makes the second wait and check what the first committed.
       'order-acceptance',

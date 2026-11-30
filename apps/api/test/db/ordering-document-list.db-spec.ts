@@ -228,6 +228,7 @@ describe.each(TEST_MARKETS)('admin document list in market %s (database)', (code
           readyPrepMinutes: null,
           acceptedAt: null,
           acceptBy: null,
+          acceptTargetAt: null,
           cancelKind: null,
           rejectReason: null,
           deliveryAttention: null,

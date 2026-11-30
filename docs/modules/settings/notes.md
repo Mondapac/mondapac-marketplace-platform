@@ -119,14 +119,18 @@ expectedVersion}]`, each code once, all or nothing (every version checked before
 
 ## Order acceptance (seller accept flow, phase 2)
 
-- Seven settings on one page, Settings › Orders › Order acceptance (owner decisions of 30 Nov
+- Nine settings on one page, Settings › Orders › Order acceptance (owner decisions of 30 Nov
   2026; they replace the Market configuration block `ordering.acceptance`): `order-acceptance-mode`
   ("Order acceptance: Manual / Automatic", `manual` default), `order-acceptance-fast-minutes` (30,
   5 to 1440; Instant and Same day), `order-acceptance-business-minutes` (120, 15 to 2880; Scheduled
   and Pickup, counted inside business hours), `order-acceptance-business-days` (`1,2,3,4,5,6`,
   ascending distinct ISO weekdays), `order-acceptance-opens` and `-closes` (`09:00`, `18:00`, local
   `HH:MM` in the seller's zone; opens must be before closes, counting the stored value of the one
-  not changed) and `order-ready-grace-hours` (24, 1 to 168).
+  not changed), `order-ready-grace-hours` (24, 1 to 168) and the late-acceptance targets for
+  seller health, `order-acceptance-fast-target-minutes` (10, 1 to 1440) and
+  `order-acceptance-business-target-minutes` (60, 1 to 2880, business minutes). A target may not be
+  longer than its acceptance time (`target-within-time`, checked like the hours, under the page
+  lock); a stored one that is longer is read as the acceptance time.
 - The hours check runs in the change's unit, after the transaction advisory lock of the page
   (named statement `settings.lock-page`, class 1708, page `order-acceptance` only): two admins
   saving the opening and the closing time at once run one after the other, and the second checks
@@ -135,12 +139,12 @@ expectedVersion}]`, each code once, all or nothing (every version checked before
 - `GET` and `PUT settings/admin/order-acceptance`, the same `changes` list as Offer review. Keys
   `settings.order-acceptance.view` (Viewer role, seed 40) and `.manage` (protected); every change
   spends a fresh two-step code (`settings.order-acceptance.change`).
-- `SettingsFacade.orderAcceptance(context)` hands all seven to `ordering` (rule `system`, use case
+- `SettingsFacade.orderAcceptance(context)` hands all nine to `ordering` (rule `system`, use case
   `settings.read-order-acceptance`). It is strict: an unreadable store or a stored value outside
   its definition answers null, never the safe value, so the payment confirmation retries and the
   deadline jobs skip the run. Automatic means one process: the order is accepted at payment and
   goes on as if the seller had accepted it.
-- Admin panel page Settings › Orders › Order acceptance (`apps/admin/src/order-acceptance`): mode, the two times, a checkbox per business day, opening and closing time, the ready grace; checked on the page first (bounds, at least one day, opens before closes), then by the API.
+- Admin panel page Settings › Orders › Order acceptance (`apps/admin/src/order-acceptance`): mode, the two times, the two targets, a checkbox per business day, opening and closing time, the ready grace; checked on the page first (bounds, at least one day, opens before closes, targets within their times), then by the API.
 
 ## Offer review emergency stop (R0, risk-based Offer approval slice 2b)
 

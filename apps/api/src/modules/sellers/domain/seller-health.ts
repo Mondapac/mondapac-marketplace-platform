@@ -11,11 +11,13 @@
  */
 
 /** Stored with every score so a change of thresholds or shape can be traced. */
-export const SELLER_HEALTH_FORMULA_VERSION = 'v1';
+/** v2 (30 Nov 2026): late acceptance joins the metrics (seller accept flow, owner decision). */
+export const SELLER_HEALTH_FORMULA_VERSION = 'v2';
 
 export const SELLER_HEALTH_METRICS = [
   'seller-cancellations',
   'late-ready',
+  'late-accept',
   'customer-rating',
   'lost-disputes',
   'reports',
@@ -49,6 +51,8 @@ export interface SellerHealthSettings {
   /** Rates in basis points (1% = 100). */
   readonly sellerCancellations: LowerIsBetterThresholds;
   readonly lateReady: LowerIsBetterThresholds;
+  /** Seller orders accepted after their target time or never answered, of those measured. */
+  readonly lateAccept: LowerIsBetterThresholds;
   readonly lostDisputes: LowerIsBetterThresholds;
   /** Average rating in hundredths (4.60 = 460). */
   readonly customerRating: HigherIsBetterThresholds;
@@ -67,6 +71,8 @@ export interface SellerHealthInput {
   readonly orders: number;
   readonly sellerCancellations: RateInput;
   readonly lateReady: RateInput;
+  /** Seller orders answered (accepted or left to expire) against an acceptance target time. */
+  readonly lateAccept: RateInput;
   readonly lostDisputes: RateInput;
   /** Approved reviews in the window; `averageHundredths` is ignored when `count` is 0. */
   readonly customerRating: { readonly count: number; readonly averageHundredths: number };
@@ -127,6 +133,7 @@ export function assertSellerHealthSettings(s: SellerHealthSettings): void {
   const lower: ReadonlyArray<[string, LowerIsBetterThresholds]> = [
     ['sellerCancellations', s.sellerCancellations],
     ['lateReady', s.lateReady],
+    ['lateAccept', s.lateAccept],
     ['lostDisputes', s.lostDisputes],
     ['reports', s.reports],
   ];
@@ -197,6 +204,8 @@ function assertCounts(input: SellerHealthInput): void {
     input.sellerCancellations.base,
     input.lateReady.count,
     input.lateReady.base,
+    input.lateAccept.count,
+    input.lateAccept.base,
     input.lostDisputes.count,
     input.lostDisputes.base,
     input.customerRating.count,
@@ -205,7 +214,12 @@ function assertCounts(input: SellerHealthInput): void {
   for (const v of values) {
     if (!Number.isSafeInteger(v) || v < 0) throw new RangeError('seller-health.input: not a count');
   }
-  for (const r of [input.sellerCancellations, input.lateReady, input.lostDisputes]) {
+  for (const r of [
+    input.sellerCancellations,
+    input.lateReady,
+    input.lateAccept,
+    input.lostDisputes,
+  ]) {
     if (r.count > r.base) throw new RangeError('seller-health.input: count above base');
   }
 }
@@ -227,6 +241,7 @@ export function computeSellerHealth(
       settings.minOrders,
     ),
     rateMetric('late-ready', input.lateReady, settings.lateReady, settings.minOrders),
+    rateMetric('late-accept', input.lateAccept, settings.lateAccept, settings.minOrders),
     rating.count < settings.minReviews
       ? { metric: 'customer-rating', kind: 'no-data' }
       : scored('customer-rating', scoreHigher(rating.averageHundredths, settings.customerRating)),

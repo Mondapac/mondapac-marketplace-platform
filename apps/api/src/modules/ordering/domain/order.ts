@@ -168,6 +168,11 @@ export interface SellerOrder {
    * orders paid before it existed.
    */
   readonly acceptBy: Temporal.Instant | null;
+  /**
+   * The time by which the seller should have accepted (seller health, late acceptance), fixed at
+   * payment with `acceptBy` (domain/acceptance.ts `acceptTargetOf`); null whenever `acceptBy` is.
+   */
+  readonly acceptTargetAt: Temporal.Instant | null;
   /** When the seller told the platform the order is ready; null until then. */
   readonly readyAt: Temporal.Instant | null;
   /**
@@ -484,7 +489,19 @@ export type PaidAcceptance =
   | {
       readonly kind: 'awaiting';
       readonly acceptBy: ReadonlyMap<Id<'SellerOrder'>, Temporal.Instant | null>;
+      /** The late-acceptance target of each seller order; missing means none. */
+      readonly acceptTarget?: ReadonlyMap<Id<'SellerOrder'>, Temporal.Instant | null>;
     };
+
+/** A paid seller order waiting for its seller: its deadline, and a target only with a deadline. */
+function awaitingSeller(
+  seller: SellerOrder,
+  acceptance: Extract<PaidAcceptance, { kind: 'awaiting' }>,
+): SellerOrder {
+  const acceptBy = acceptance.acceptBy.get(seller.id) ?? null;
+  const target = acceptBy === null ? null : (acceptance.acceptTarget?.get(seller.id) ?? null);
+  return { ...seller, acceptedAt: null, acceptBy, acceptTargetAt: target };
+}
 
 /**
  * Pending to confirmed once the money is captured. Anything else is refused. Each seller order is
@@ -503,8 +520,8 @@ export function confirmOrder(
     confirmedAt: now,
     sellerOrders: order.sellerOrders.map((seller) =>
       acceptance.kind === 'accepted-at-payment'
-        ? { ...seller, acceptedAt: now, acceptBy: null }
-        : { ...seller, acceptedAt: null, acceptBy: acceptance.acceptBy.get(seller.id) ?? null },
+        ? { ...seller, acceptedAt: now, acceptBy: null, acceptTargetAt: null }
+        : awaitingSeller(seller, acceptance),
     ),
   };
 }

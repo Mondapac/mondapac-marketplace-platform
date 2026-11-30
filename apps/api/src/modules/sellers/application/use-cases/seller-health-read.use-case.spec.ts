@@ -40,6 +40,7 @@ const INPUT: SellerHealthInput = {
   orders: 40,
   sellerCancellations: { count: 0, base: 0 },
   lateReady: { count: 2, base: 40 },
+  lateAccept: { count: 0, base: 0 },
   lostDisputes: { count: 0, base: 40 },
   customerRating: { count: 8, averageHundredths: 460 },
   reports: null,
@@ -134,7 +135,7 @@ describe.each(['AU', 'ZZ'] as const)('sellers.seller-health-read (%s)', (code) =
     expect(result.value.current?.day).toBe('2026-11-10');
     expect(result.value.current?.kind).toBe('scored');
     expect(result.value.current?.orders).toBe(40);
-    expect(result.value.current?.metrics).toHaveLength(5);
+    expect(result.value.current?.metrics).toHaveLength(6);
     expect(result.value.trend.map((p) => p.day)).toEqual([
       '2026-11-08',
       '2026-11-09',

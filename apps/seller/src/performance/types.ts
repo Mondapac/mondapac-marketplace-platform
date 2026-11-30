@@ -3,6 +3,7 @@
 export const HEALTH_METRICS = [
   'seller-cancellations',
   'late-ready',
+  'late-accept',
   'customer-rating',
   'lost-disputes',
   'reports',

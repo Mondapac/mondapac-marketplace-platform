@@ -364,7 +364,7 @@ describe('the seller store health and categories', () => {
     expect(within(grid).getByText('Ready late')).toBeTruthy();
     expect(within(grid).getByText('92')).toBeTruthy();
     fireEvent.click(health.getByRole('button', { name: 'What is Store health?' }));
-    expect(health.getByText(/lowest of five measures/)).toBeTruthy();
+    expect(health.getByText(/lowest of six measures/)).toBeTruthy();
     const cats = within(screen.getByRole('region', { name: 'Top categories' }));
     fireEvent.click(cats.getByRole('button', { name: 'View as table' }));
     const list = cats.getByRole('table', { name: 'Top categories as a table' });

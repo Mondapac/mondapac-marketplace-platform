@@ -9,7 +9,7 @@ import {
   type PaidAcceptance,
   type PaymentState,
 } from '../domain/order';
-import { acceptByOf, acceptanceClockOf } from '../domain/acceptance';
+import { acceptByOf, acceptTargetOf, acceptanceClockOf } from '../domain/acceptance';
 import type { AuthorisedPayment, PaymentFailure } from '../contracts';
 import { OutboxWriteRefusedError } from '../../../platform/events/outbox-writer';
 import {
@@ -63,15 +63,27 @@ async function acceptanceAtPayment(
   } catch {
     return undefined;
   }
-  return (paidAt) => ({
-    kind: 'awaiting',
-    acceptBy: new Map(
+  return (paidAt) => {
+    const acceptBy = new Map(
       order.sellerOrders.map((seller) => [
         seller.id,
         acceptByOf(rules, seller, paidAt, zones.get(seller.sellerId) ?? 'UTC'),
       ]),
-    ),
-  });
+    );
+    const acceptTarget = new Map(
+      order.sellerOrders.map((seller) => [
+        seller.id,
+        acceptTargetOf(
+          rules,
+          seller,
+          paidAt,
+          zones.get(seller.sellerId) ?? 'UTC',
+          acceptBy.get(seller.id) ?? null,
+        ),
+      ]),
+    );
+    return { kind: 'awaiting', acceptBy, acceptTarget };
+  };
 }
 
 const isoId = (value: unknown): Id<'Order'> | null => {

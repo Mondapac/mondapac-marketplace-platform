@@ -102,6 +102,7 @@ describe.each(TEST_MARKETS)('seller notes and order activity over HTTP in market
     readyPrepMinutes: null,
     acceptedAt: null,
     acceptBy: null,
+    acceptTargetAt: null,
     cancelKind: null,
     rejectReason: null,
     deliveryAttention: null,

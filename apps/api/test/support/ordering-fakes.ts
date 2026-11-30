@@ -101,7 +101,10 @@ import type {
   PickupCodeVault,
   PickupKeyDestroyed,
 } from '../../src/modules/ordering/application/ports/pickup-code-vault';
-import type { ReadyRecord } from '../../src/modules/ordering/domain/seller-health-counts';
+import type {
+  AcceptRecord,
+  ReadyRecord,
+} from '../../src/modules/ordering/domain/seller-health-counts';
 import { buyerFirstOf } from '../../src/modules/ordering/domain/buyer-first';
 import { readyDeadlineOf } from '../../src/modules/ordering/domain/acceptance';
 import type { PickupCodeRepository } from '../../src/modules/ordering/application/ports/pickup-code.repository';
@@ -626,7 +629,12 @@ export class MemoryOrders implements OrderRepository {
             const paid = order.sellerOrders.find((s) => s.id === seller.id);
             return paid === undefined
               ? seller
-              : { ...seller, acceptedAt: paid.acceptedAt, acceptBy: paid.acceptBy };
+              : {
+                  ...seller,
+                  acceptedAt: paid.acceptedAt,
+                  acceptBy: paid.acceptBy,
+                  acceptTargetAt: paid.acceptTargetAt,
+                };
           })
         : stored.sellerOrders,
       version: order.version + 1,
@@ -811,7 +819,21 @@ export class MemoryOrders implements OrderRepository {
       at.epochNanoseconds >= from.epochNanoseconds && at.epochNanoseconds < to.epochNanoseconds;
     const paidAt: Temporal.Instant[] = [];
     const ready: ReadyRecord[] = [];
+    const accept: AcceptRecord[] = [];
     for (const order of this.rows.values()) {
+      for (const sellerOrder of order.sellerOrders) {
+        if (sellerOrder.sellerId !== sellerId || sellerOrder.acceptTargetAt === null) continue;
+        const answeredAt =
+          sellerOrder.acceptedAt ??
+          (sellerOrder.cancelKind === 'expired' ? sellerOrder.cancelledAt : null);
+        if (answeredAt !== null && inSpan(answeredAt)) {
+          accept.push({
+            answeredAt,
+            acceptedAt: sellerOrder.acceptedAt,
+            acceptTargetAt: sellerOrder.acceptTargetAt,
+          });
+        }
+      }
       if (order.status !== 'confirmed' || order.confirmedAt === null) continue;
       for (const sellerOrder of order.sellerOrders) {
         if (sellerOrder.sellerId !== sellerId) continue;
@@ -831,10 +853,10 @@ export class MemoryOrders implements OrderRepository {
         }
       }
     }
-    if (paidAt.length > limit || ready.length > limit) {
+    if (paidAt.length > limit || ready.length > limit || accept.length > limit) {
       return Promise.reject(new RangeError('too many seller orders in the span'));
     }
-    return Promise.resolve({ paidAt, ready });
+    return Promise.resolve({ paidAt, ready, accept });
   }
   deliveredSellerOrdersOf(
     _m: MarketContext,

@@ -7,7 +7,7 @@ import type {
 import { localDayBounds } from '../domain/seller-health-days';
 
 /**
- * {@link SellerOrderSignals} on the ordering facade: paid, ready and late-ready seller orders of
+ * {@link SellerOrderSignals} on the ordering facade: paid, ready, late-ready, measured and late-accepted seller orders of
  * the seller in each of the seller's local days, in one call, with the caller's context
  * unchanged. Any refusal throws so the rollup stores nothing for those days.
  */
