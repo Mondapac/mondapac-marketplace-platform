@@ -45,6 +45,7 @@ const money = (amount: string) => ({ amount, currency: 'AUD' });
 
 const order = (n: number, fulfilment: SellerOrderView['fulfilment']): SellerOrderView => ({
   sellerOrderId: ID(n),
+  reference: `MP-7K3D-9Q${String(n).padStart(2, '0')}-1`,
   orderId: ID(500 + n),
   paidAt: '2026-10-14T01:00:00.000Z',
   subtotal: money('4000'),

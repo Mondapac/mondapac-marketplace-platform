@@ -10,6 +10,8 @@ import type {
   DocumentSort,
 } from '../domain/admin-document-list';
 import { linesTax, shippingTaxOf } from '../domain/order';
+import { formatSellerOrderReference, type OrderReferenceCode } from '../domain/order-reference';
+import { sellerOrderReferenceWhere } from './order-reference-where';
 import type { RefundReason } from '../domain/refund';
 
 const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMilliseconds);
@@ -31,10 +33,11 @@ const CONFIRMATION_SELECT = {
   sellerId: true,
   totalAmount: true,
   paidAt: true,
+  position: true,
   shippingAmount: true,
   shippingTaxAmount: true,
   shippingTaxInclusive: true,
-  order: { select: { accountId: true, currency: true } },
+  order: { select: { accountId: true, currency: true, reference: true } },
   lines: { select: { taxAmount: true } },
 } as const;
 
@@ -52,7 +55,9 @@ const CREDIT_NOTE_SELECT = {
     select: {
       reason: true,
       shippingGrossAmount: true,
-      sellerOrder: { select: { order: { select: { accountId: true } } } },
+      sellerOrder: {
+        select: { position: true, order: { select: { accountId: true, reference: true } } },
+      },
     },
   },
 } as const;
@@ -68,6 +73,7 @@ function confirmationWhere(market: MarketContext, filter: DocumentListFilter) {
   if (filter.reference !== null) {
     and.push({ OR: [{ id: filter.reference }, { orderId: filter.reference }] });
   }
+  if (filter.orderReference != null) and.push(sellerOrderReferenceWhere(filter.orderReference));
   if (filter.parties !== null) {
     and.push({
       OR: [
@@ -105,6 +111,9 @@ function creditNoteWhere(market: MarketContext, filter: DocumentListFilter) {
         { sellerOrderId: filter.reference },
       ],
     });
+  }
+  if (filter.orderReference != null) {
+    and.push({ refund: { sellerOrder: sellerOrderReferenceWhere(filter.orderReference) } });
   }
   if (filter.parties !== null) {
     and.push({
@@ -206,6 +215,10 @@ export class PrismaAdminDocumentListReader implements AdminDocumentListReader {
         documentId: row.id,
         orderId: row.orderId as Id<'Order'>,
         sellerOrderId: row.sellerOrderId as Id<'SellerOrder'>,
+        reference: formatSellerOrderReference(
+          row.refund.sellerOrder.order.reference as OrderReferenceCode,
+          row.refund.sellerOrder.position,
+        ),
         sellerId: row.sellerId as Id<'Seller'>,
         accountId: row.refund.sellerOrder.order.accountId as Id<'Account'>,
         issuedAt: toInstant(row.issuedAt),
@@ -241,6 +254,10 @@ export class PrismaAdminDocumentListReader implements AdminDocumentListReader {
         documentId: row.id,
         orderId: row.orderId as Id<'Order'>,
         sellerOrderId: row.id as Id<'SellerOrder'>,
+        reference: formatSellerOrderReference(
+          row.order.reference as OrderReferenceCode,
+          row.position,
+        ),
         sellerId: row.sellerId as Id<'Seller'>,
         accountId: row.order.accountId as Id<'Account'>,
         issuedAt: toInstant(row.paidAt),

@@ -11,6 +11,7 @@ import {
   type DocumentListRecord,
   type DocumentSort,
 } from '../domain/admin-document-list';
+import { parseOrderReference, type ParsedOrderReference } from '../domain/order-reference';
 import type { UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
 import { settled } from './order-labels';
 import type { AdminDocumentListReader } from './ports/admin-document-list.reader';
@@ -133,9 +134,12 @@ function parse(input: DocumentListInput): Result<Parsed, ReadFailure> {
   const direction = oneOf('direction', input.direction, ['asc', 'desc'] as const) ?? 'desc';
 
   let reference: string | null = null;
+  let orderReference: ParsedOrderReference | null = null;
   if (input.q !== undefined) {
     const id = typeof input.q === 'string' ? parseId(input.q.trim().toLowerCase()) : null;
+    const typed = parseOrderReference(input.q);
     if (id !== null && id.ok) reference = id.value;
+    else if (typed !== null) orderReference = typed;
     else fields.push({ path: 'q', code: 'format' });
   }
   let search: string | null = null;
@@ -188,7 +192,18 @@ function parse(input: DocumentListInput): Result<Parsed, ReadFailure> {
   }
   if (fields.length > 0) return err({ code: 'validation.failed', fields });
   return ok({
-    filter: { ids: null, kind, reference, sellerId, from, to, minAmount, maxAmount, parties: null },
+    filter: {
+      ids: null,
+      kind,
+      reference,
+      orderReference,
+      sellerId,
+      from,
+      to,
+      minAmount,
+      maxAmount,
+      parties: null,
+    },
     search,
     sort: prevNext ? { key: 'issued', direction: 'desc' } : { key, direction },
     paging: prevNext ? { kind: 'prev-next', after, limit } : { kind: 'pages', page, pageSize },

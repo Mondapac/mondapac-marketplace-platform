@@ -108,6 +108,7 @@ describe.each(['AU', 'ZZ'] as const)('admin document list in market %s', (code) 
       documentId: sellerOrderId,
       orderId: ids.next<'Order'>(),
       sellerOrderId,
+      reference: 'MP-0000-0000-1',
       sellerId: ids.next<'Seller'>(),
       accountId: ids.next<'Account'>(),
       issuedAt: T0,
@@ -163,6 +164,16 @@ describe.each(['AU', 'ZZ'] as const)('admin document list in market %s', (code) 
     });
   });
 
+  it('reads an order reference typed in q, with or without the seller part', async () => {
+    const { list, reader, context } = setup();
+    const result = await list.execute(context, { q: 'MP 7K3D 9QXA 2' });
+    expect(result.ok).toBe(true);
+    expect(reader.asked[0]!.filter).toMatchObject({
+      reference: null,
+      orderReference: { code: '7K3D9QXA', position: 2 },
+    });
+  });
+
   it('passes every filter to the reader, parsed', async () => {
     const { list, reader, context } = setup();
     const sellerId = ids.next<'Seller'>();
@@ -185,6 +196,7 @@ describe.each(['AU', 'ZZ'] as const)('admin document list in market %s', (code) 
         ids: null,
         kind: 'credit-note',
         reference,
+        orderReference: null,
         sellerId,
         from: Temporal.Instant.from('2026-11-01T00:00:00Z'),
         to: Temporal.Instant.from('2026-11-02T00:00:00Z'),

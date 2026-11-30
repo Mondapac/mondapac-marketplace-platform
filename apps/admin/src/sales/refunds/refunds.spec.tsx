@@ -35,6 +35,7 @@ const row = (over: Partial<RefundRow> = {}): RefundRow => ({
   refundId: REFUND,
   orderId: ORDER,
   sellerOrderId: '0190a000-0000-7000-8000-0000000000d1',
+  reference: 'MP-7K3D-9QXA-1',
   sellerId: SELLER,
   storeName: 'Cedar Lane Halal Meats',
   accountId: ACCOUNT,
@@ -149,7 +150,7 @@ describe('Refunds page numbers', () => {
   it('asks for page 1, Requested newest first, and shows the header, tabs and sorted line', async () => {
     serve(() => pageOf([row()], { total: 143 }));
     mount();
-    expect(await screen.findByRole('link', { name: 'Order 00000001' })).toBeTruthy();
+    expect(await screen.findByRole('link', { name: 'Order MP-7K3D-9QXA-1' })).toBeTruthy();
     expect(urls()[0]).toBe(
       'ordering/admin/refunds?page=1&pageSize=25&sort=requested&direction=desc',
     );
@@ -326,7 +327,7 @@ describe('Refunds search', () => {
     mount();
     await screen.findByText(STORE);
     expect(box().getAttribute('placeholder')).toBe(
-      'Customer, store, order or refund ID, or Stripe ID',
+      'Customer, store, order reference or refund ID, or Stripe ID',
     );
     expect(screen.queryByLabelText('Search by')).toBeNull();
   });
@@ -784,7 +785,7 @@ describe('Refunds rows', () => {
     const second = screen.getAllByRole('row')[2]!;
     expect(within(second).getByText(/480\.00/)).toBeTruthy();
     expect(within(second).queryByText('$480.00')).toBeNull();
-    const link = within(first).getByRole('link', { name: 'Order 00000001' });
+    const link = within(first).getByRole('link', { name: 'Order MP-7K3D-9QXA-1' });
     expect(link.getAttribute('href')).toBe(`/orders/${ORDER}`);
     expect(link.getAttribute('title')).toBe(ORDER);
   });
@@ -962,7 +963,9 @@ describe('Refunds rows', () => {
     expect(screen.getByText('re_3Pabc123').title).toBe('re_3Pabc123');
     expect(within(done!).getByText('000000E1').title).toBe('0190a000-0000-7000-8000-0000000000e1');
     expect(within(done!).getByText('000000F1').title).toBe(REFUND);
-    expect(within(done!).getByText('000000D1').title).toBe('0190a000-0000-7000-8000-0000000000d1');
+    expect(within(done!).getByText('MP-7K3D-9QXA-1').title).toBe(
+      '0190a000-0000-7000-8000-0000000000d1',
+    );
     expect(within(pending!).getByText('Not made yet')).toBeTruthy();
     expect(within(pending!).getByText('None')).toBeTruthy();
     expect(within(failed!).getAllByText('None')).toHaveLength(2);
@@ -989,7 +992,7 @@ describe('Refunds row actions', () => {
     serve(() => pageOf([row()]));
     mount();
     await screen.findByText(STORE);
-    fireEvent.click(OPEN('Actions for order 00000001'));
+    fireEvent.click(OPEN('Actions for order MP-7K3D-9QXA-1'));
     const menu = await screen.findByRole('menu');
     expect(
       within(menu)
@@ -1011,7 +1014,7 @@ describe('Refunds row actions', () => {
     mount();
     await screen.findAllByText(STORE);
     expect(screen.getAllByRole('button', { name: /^Actions for order/ })).toHaveLength(1);
-    fireEvent.click(OPEN('Actions for order 00000001'));
+    fireEvent.click(OPEN('Actions for order MP-7K3D-9QXA-1'));
     const menu = await screen.findByRole('menu');
     expect(
       within(menu)
@@ -1024,7 +1027,7 @@ describe('Refunds row actions', () => {
     serve(() => pageOf([row({ actions: ['copy-stripe-reference', 'view-order'] })]));
     mount();
     await screen.findByText(STORE);
-    fireEvent.click(OPEN('Actions for order 00000001'));
+    fireEvent.click(OPEN('Actions for order MP-7K3D-9QXA-1'));
     const menu = await screen.findByRole('menu');
     expect(
       within(menu)
@@ -1039,7 +1042,7 @@ describe('Refunds row actions', () => {
     serve(() => pageOf([row()]));
     mount();
     await screen.findByText(STORE);
-    fireEvent.click(OPEN('Actions for order 00000001'));
+    fireEvent.click(OPEN('Actions for order MP-7K3D-9QXA-1'));
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Copy Stripe refund ID' }));
     await waitFor(() => expect(writeText).toHaveBeenCalledWith('re_3Pabc123'));
     expect(await screen.findByText('Copied')).toBeTruthy();
@@ -1053,7 +1056,7 @@ describe('Refunds row actions', () => {
     serve(() => pageOf([row()]));
     mount();
     await screen.findByText(STORE);
-    fireEvent.click(OPEN('Actions for order 00000001'));
+    fireEvent.click(OPEN('Actions for order MP-7K3D-9QXA-1'));
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Copy Stripe refund ID' }));
     expect(await screen.findByText("Couldn't copy. Select the text and copy it.")).toBeTruthy();
   });
@@ -1062,7 +1065,7 @@ describe('Refunds row actions', () => {
     serve(() => pageOf([row({ stripeRefundId: null })]));
     mount();
     await screen.findByText(STORE);
-    fireEvent.click(OPEN('Actions for order 00000001'));
+    fireEvent.click(OPEN('Actions for order MP-7K3D-9QXA-1'));
     const menu = await screen.findByRole('menu');
     expect(within(menu).queryByRole('menuitem', { name: 'Copy Stripe refund ID' })).toBeNull();
   });
@@ -1386,7 +1389,7 @@ describe('Refunds Export', () => {
     mount();
     await screen.findAllByText(STORE);
     expect(bulk()).toHaveProperty('disabled', true);
-    fireEvent.click(screen.getAllByRole('checkbox', { name: 'Select order 00000001' })[0]!);
+    fireEvent.click(screen.getAllByRole('checkbox', { name: 'Select order MP-7K3D-9QXA-1' })[0]!);
     expect(bulk()).toHaveProperty('disabled', false);
     fireEvent.click(bulk());
     const menu = await screen.findByRole('menu', { name: 'Bulk action' });
@@ -1563,7 +1566,7 @@ describe('Refunds Export', () => {
     serve(() => pageOf([row(), row({ refundId: refundId(2) })]));
     mount();
     await screen.findAllByText(STORE);
-    fireEvent.click(screen.getAllByRole('checkbox', { name: 'Select order 00000001' })[0]!);
+    fireEvent.click(screen.getAllByRole('checkbox', { name: 'Select order MP-7K3D-9QXA-1' })[0]!);
     const dialog = await openExport();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());

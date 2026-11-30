@@ -33,6 +33,7 @@ function fixtures(currency: string, shippingAmount: string) {
   const money = (amount: string) => ({ amount, currency });
   const part = (over: Partial<SellerPart> = {}): SellerPart => ({
     sellerOrderId: SO_1,
+    reference: 'MP-7K3D-9QXA-1',
     sellerId: '0190a000-0000-7000-8000-0000000000a1',
     storeName: 'Cedar Lane',
     subtotal: money('2000'),
@@ -89,6 +90,7 @@ function fixtures(currency: string, shippingAmount: string) {
   });
   const order = (over: Partial<AdminOrderDetail> = {}): AdminOrderDetail => ({
     orderId: ORDER,
+    reference: 'MP-7K3D-9QXA',
     status: 'confirmed',
     cancelReason: null,
     paymentState: 'captured',

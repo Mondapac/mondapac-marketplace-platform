@@ -26,6 +26,11 @@ export class DocumentListRowBody {
   documentNumber!: null;
   @ApiProperty({ format: 'uuid' }) orderId!: string;
   @ApiProperty({ format: 'uuid' }) sellerOrderId!: string;
+  @ApiProperty({
+    example: 'MP-7K3D-9QXA-2',
+    description: "The seller order's reference, as shown to people: the order's plus its place.",
+  })
+  reference!: string;
   @ApiProperty({ format: 'uuid' }) sellerId!: string;
   @ApiProperty({
     type: String,
@@ -125,6 +130,7 @@ export function documentListPageBody(page: DocumentListPage): DocumentListPageBo
       documentNumber: null,
       orderId: row.orderId,
       sellerOrderId: row.sellerOrderId,
+      reference: row.reference,
       sellerId: row.sellerId,
       storeName: row.storeName,
       accountId: row.accountId,

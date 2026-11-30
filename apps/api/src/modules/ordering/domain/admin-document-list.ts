@@ -1,4 +1,5 @@
 import type { Id, Money, Temporal } from '@mondapac/shared-kernel';
+import type { ParsedOrderReference } from './order-reference';
 import type { OrderCustomerView } from './order-views';
 import type { RefundReason } from './refund';
 
@@ -40,6 +41,8 @@ export interface DocumentListFilter {
   readonly kind: DocumentKind;
   /** An order, seller order, credit note or refund id, exact. */
   readonly reference: string | null;
+  /** An order reference typed as `MP-XXXX-XXXX` (seller part optional); matches the order's rows. */
+  readonly orderReference?: ParsedOrderReference | null;
   readonly sellerId: Id<'Seller'> | null;
   /** Issued at or after `from`, before `to`. */
   readonly from: Temporal.Instant | null;
@@ -59,6 +62,8 @@ export interface DocumentListRecord {
   readonly documentId: string;
   readonly orderId: Id<'Order'>;
   readonly sellerOrderId: Id<'SellerOrder'>;
+  /** The seller order's reference as people see it (`MP-7K3D-9QXA-2`). */
+  readonly reference: string;
   readonly sellerId: Id<'Seller'>;
   readonly accountId: Id<'Account'>;
   /** When the payment was confirmed, or when the refund succeeded. */

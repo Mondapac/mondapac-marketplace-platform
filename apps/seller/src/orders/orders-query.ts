@@ -93,8 +93,13 @@ export function filtersOf(values: Readonly<Record<string, string>>): Filters {
 }
 
 // The API's ids are canonical lower-case UUID v7 only. A typed id may be upper-case: the
-// canonical (lower-case) form is sent. Anything else is not an id the API can find.
+// canonical (lower-case) form is sent. Anything else is not an id or reference the API can find.
 const UUID_V7 = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+// An order reference as people type it (`MP-7K3D-9QXA`, seller part `-2` optional): the API reads
+// case, spaces and dashes freely. A bare 8-character word is not taken for one.
+const ORDER_REFERENCE =
+  /^(?:MP[\s-]*[0-9A-Z]{4}[\s-]?[0-9A-Z]{4}|(?=[^\d]*\d)[0-9A-Z]{4}-[0-9A-Z]{4})(?:[\s-]+[1-9][0-9]{0,2})?$/i;
 
 export type SearchRoute =
   | { readonly kind: 'none' }
@@ -102,11 +107,12 @@ export type SearchRoute =
   | { readonly kind: 'not-an-id' }
   | { readonly kind: 'q'; readonly value: string };
 
-/** The seller search asks for one order by its id (the seller order's or the order's). */
+/** The seller search asks for one order by its reference, or by its id (the seller order's or the order's). */
 export function routeSearch(text: string): SearchRoute {
   const value = text.trim();
   if (value === '') return { kind: 'none' };
-  return UUID_V7.test(value) ? { kind: 'q', value: value.toLowerCase() } : { kind: 'not-an-id' };
+  if (UUID_V7.test(value)) return { kind: 'q', value: value.toLowerCase() };
+  return ORDER_REFERENCE.test(value) ? { kind: 'q', value } : { kind: 'not-an-id' };
 }
 
 /** True when both days are set and `to` is before `from`: the filter would match nothing. */

@@ -18,6 +18,7 @@ function documentOf(currency: string, off: { line: string; goods: string; delive
     kind: 'order-confirmation',
     documentNumber: null,
     orderId: '0190a000-0000-7000-8000-000000000001',
+    reference: 'MP-7K3D-9QXA',
     paidAt: '2026-10-13T01:05:00.000Z',
     parts: [
       {

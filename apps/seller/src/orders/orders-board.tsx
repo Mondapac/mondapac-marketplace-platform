@@ -7,7 +7,7 @@ import { callApi } from '../api/client.ts';
 import { shortInstant } from '../catalog/format.ts';
 import { formatMinor } from '../price/money.ts';
 import { boardQuery } from './orders-query.ts';
-import { shortId, statusOf, TONE } from './status.ts';
+import { statusOf, TONE } from './status.ts';
 import type { Fulfilment, SellerOrderCursorPage, SellerOrderView } from './types.ts';
 
 /** The board's stages, in the order an order moves through them. */
@@ -209,7 +209,7 @@ function OrderCard({
     >
       <span className="flex items-start justify-between gap-2">
         <span className="min-w-0 break-words font-medium text-link underline">
-          {t('ref', { id: shortId(order.sellerOrderId) })}
+          {t('ref', { id: order.reference })}
         </span>
         <Badge tone={TONE[status]}>{t(`status.${status}`)}</Badge>
       </span>
