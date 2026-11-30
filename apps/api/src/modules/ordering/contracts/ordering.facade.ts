@@ -48,8 +48,15 @@ export interface OrderNotice {
     /** The seller order's reference (`MP-7K3D-9QXA-2`): what the seller's emails quote. */
     readonly reference: string;
     readonly sellerId: Id<'Seller'>;
-    /** The buyer's delivery method; only a `pickup` order gets the "ready for pickup" mail. */
+    /** The buyer's delivery method: the "ready" mail of a pickup order says collect, the others say it goes out. */
     readonly deliveryMethod: 'pickup' | 'instant' | 'same_day' | 'scheduled';
+    /**
+     * True when the seller order was accepted at payment, with no seller answer to wait for (the
+     * Market's acceptance step is off, or the Market accepts automatically): the order
+     * confirmation then says so and no separate "accepted" mail goes out. False while the seller
+     * has still to answer, and after a seller accepted it itself.
+     */
+    readonly acceptedAtPayment: boolean;
     readonly lines: readonly {
       readonly offerId: Id<'Offer'>;
       readonly quantity: number;

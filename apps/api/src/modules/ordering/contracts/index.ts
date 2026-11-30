@@ -19,6 +19,7 @@ export {
   OrderPaid,
   OrderShipped,
   RefundSucceeded,
+  SellerOrderAccepted,
   SellerOrderDelivered,
   SellerOrderReady,
   SellerRefundLimitReached,

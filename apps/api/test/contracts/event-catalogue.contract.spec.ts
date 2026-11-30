@@ -189,6 +189,7 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'notifications.admin-seller-refund-limit-notice',
       'notifications.admin-system-request-overdue-notice',
       'notifications.item-unavailable-refund-mail',
+      'notifications.order-accepted-mail',
       'notifications.order-confirmation-mail',
       'notifications.order-ready-mail',
       'notifications.order-shipped-mail',
@@ -301,6 +302,7 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'reporting.order-paid',
     ]);
     expect(subscriptions.subscribersOf('ordering.seller-order-accepted.v1')).toEqual([
+      'notifications.order-accepted-mail',
       'ordering.book-accepted-carrier-delivery',
     ]);
     expect(subscriptions.subscribersOf('ordering.seller-order-ready.v1')).toEqual([

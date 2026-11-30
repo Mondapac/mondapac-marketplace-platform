@@ -49,6 +49,7 @@ export class OrderNoticeQuery extends UseCase<
             reference: formatSellerOrderReference(order.reference, sellerOrder.position),
             sellerId: sellerOrder.sellerId,
             deliveryMethod: sellerOrder.deliveryMethod,
+            acceptedAtPayment: sellerOrder.acceptedAt !== null && sellerOrder.acceptBy === null,
             lines: order.lines
               .filter((line) => line.sellerOrderId === sellerOrder.id)
               .map((line) => ({ offerId: line.offerId, quantity: line.quantity })),

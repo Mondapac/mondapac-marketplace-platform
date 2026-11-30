@@ -112,6 +112,7 @@ const NOTICE: OrderNotice = {
       reference: `${REFERENCE}-1`,
       sellerId: SELLER_A,
       deliveryMethod: 'pickup' as const,
+      acceptedAtPayment: true,
       lines: [
         { offerId: id<'Offer'>(0x31), quantity: 2 },
         { offerId: id<'Offer'>(0x32), quantity: 1 },
@@ -122,6 +123,7 @@ const NOTICE: OrderNotice = {
       reference: `${REFERENCE}-2`,
       sellerId: SELLER_B,
       deliveryMethod: 'pickup' as const,
+      acceptedAtPayment: true,
       lines: [{ offerId: id<'Offer'>(0x33), quantity: 4 }],
     },
   ],

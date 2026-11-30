@@ -4,7 +4,14 @@ import {
   type RegisteredSubscription,
   type SubscriberContext,
 } from '../../../../platform/events/event-subscriptions';
-import { OrderPaid, OrderShipped, RefundSucceeded, SellerOrderReady } from '../../../ordering';
+import {
+  OrderPaid,
+  OrderShipped,
+  RefundSucceeded,
+  SellerOrderAccepted,
+  SellerOrderReady,
+} from '../../../ordering';
+import type { SendOrderAcceptedMail } from '../../application/use-cases/send-order-accepted-mail.use-case';
 import type { SendItemUnavailableRefundMail } from '../../application/use-cases/send-item-unavailable-refund-mail.use-case';
 import type { SendOrderConfirmationMail } from '../../application/use-cases/send-order-confirmation-mail.use-case';
 import type { SendOrderReadyMail } from '../../application/use-cases/send-order-ready-mail.use-case';
@@ -16,6 +23,7 @@ export const ORDER_CONFIRMATION_MAIL_SUBSCRIBER = 'notifications.order-confirmat
 export const SELLER_NEW_ORDER_MAIL_SUBSCRIBER = 'notifications.seller-new-order-mail';
 export const ORDER_SHIPPED_MAIL_SUBSCRIBER = 'notifications.order-shipped-mail';
 export const ORDER_READY_MAIL_SUBSCRIBER = 'notifications.order-ready-mail';
+export const ORDER_ACCEPTED_MAIL_SUBSCRIBER = 'notifications.order-accepted-mail';
 export const ITEM_UNAVAILABLE_REFUND_MAIL_SUBSCRIBER = 'notifications.item-unavailable-refund-mail';
 
 /**
@@ -30,6 +38,7 @@ export function orderMailSubscriptions(
   shipped: SendOrderShippedMail,
   unavailable: SendItemUnavailableRefundMail,
   ready: SendOrderReadyMail,
+  accepted: SendOrderAcceptedMail,
 ): RegisteredSubscription[] {
   const handler =
     (name: string, useCase: SendOrderConfirmationMail | SendSellerNewOrderMail) =>
@@ -66,7 +75,23 @@ export function orderMailSubscriptions(
         }
       },
     }),
-    // A pickup order is ready: the customer is told to collect it (the code stays on the order page).
+    // A seller accepted its part: the customer is told (not when it was accepted at payment).
+    subscription({
+      name: ORDER_ACCEPTED_MAIL_SUBSCRIBER,
+      event: SellerOrderAccepted,
+      handle: async (event, delivery, context: SubscriberContext): Promise<void> => {
+        const result = await accepted.execute(context, {
+          delivery,
+          orderId: event.payload.orderId,
+          sellerOrderId: event.payload.sellerOrderId,
+        });
+        if (!result.ok) {
+          throw new Error(`${ORDER_ACCEPTED_MAIL_SUBSCRIBER} refused: ${result.error.code}`);
+        }
+      },
+    }),
+    // A part is ready: the customer is told, for every delivery method (a pickup order is told to
+    // collect it; the pickup code stays on the order page).
     subscription({
       name: ORDER_READY_MAIL_SUBSCRIBER,
       event: SellerOrderReady,

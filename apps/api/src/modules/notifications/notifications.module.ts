@@ -50,6 +50,7 @@ import {
   type CartReminderDependencies,
 } from './application/use-cases/send-cart-reminders.use-case';
 import { SendOrderConfirmationMail } from './application/use-cases/send-order-confirmation-mail.use-case';
+import { SendOrderAcceptedMail } from './application/use-cases/send-order-accepted-mail.use-case';
 import { SendOrderReadyMail } from './application/use-cases/send-order-ready-mail.use-case';
 import { SendOrderShippedMail } from './application/use-cases/send-order-shipped-mail.use-case';
 import { SendItemUnavailableRefundMail } from './application/use-cases/send-item-unavailable-refund-mail.use-case';
@@ -276,6 +277,7 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
     orderMailProvider(SendOrderShippedMail),
     orderMailProvider(SendItemUnavailableRefundMail),
     orderMailProvider(SendOrderReadyMail),
+    orderMailProvider(SendOrderAcceptedMail),
     orderMailProvider(SendSellerOrderDisputedMail),
     marketingProvider(ViewUnsubscribeLink),
     marketingProvider(UnsubscribeMarketingEmail),
@@ -302,6 +304,7 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
         SendOrderShippedMail,
         SendItemUnavailableRefundMail,
         SendOrderReadyMail,
+        SendOrderAcceptedMail,
       ],
       (
         confirmation: SendOrderConfirmationMail,
@@ -309,7 +312,9 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
         shipped: SendOrderShippedMail,
         unavailable: SendItemUnavailableRefundMail,
         ready: SendOrderReadyMail,
-      ) => orderMailSubscriptions(confirmation, sellerNewOrder, shipped, unavailable, ready),
+        accepted: SendOrderAcceptedMail,
+      ) =>
+        orderMailSubscriptions(confirmation, sellerNewOrder, shipped, unavailable, ready, accepted),
     ),
     registerSubscriptionsFrom(
       'notifications',
