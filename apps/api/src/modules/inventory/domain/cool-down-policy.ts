@@ -48,7 +48,7 @@ export const CoolDownPolicy = {
     const times = history
       .filter(isAbandoned)
       .map((hold) => hold.at)
-      .sort(Temporal.Instant.compare);
+      .sort((a, b) => Temporal.Instant.compare(a, b));
     const since = now.subtract(span);
     for (let last = count - 1; last < times.length; last += 1) {
       const end = times[last]!;
