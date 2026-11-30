@@ -19368,6 +19368,10 @@
       "label": "Scheduled and Pickup orders (business minutes)",
       "help": "How long a seller has to accept a Scheduled or Pickup order, counted in business hours only. From {min} to {max}."
     },
+    "order-acceptance-reminder-minutes": {
+      "label": "Reminder before the deadline (minutes)",
+      "help": "A seller who hasn't answered a new order gets one reminder this many minutes before the time to accept runs out, with a different sound. 0 turns the reminder off. From {min} to {max}; shorter than both times above."
+    },
     "order-acceptance-business-days": {
       "label": "Business days"
     },
@@ -19394,7 +19398,8 @@
       "unknown": "Something went wrong. Try again.",
       "no-days": "Choose at least one business day.",
       "time": "Enter a time such as 09:00.",
-      "hours": "Business hours must close after they open."
+      "hours": "Business hours must close after they open.",
+      "reminder": "The reminder must be shorter than both times to accept. Use 0 to turn it off."
     }
   },
   "emergency-stop": {

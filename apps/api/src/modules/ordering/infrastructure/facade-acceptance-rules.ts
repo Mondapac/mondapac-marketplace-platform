@@ -20,6 +20,7 @@ export class FacadeAcceptanceRules implements AcceptanceRulesReader {
       businessMinutes: settings.businessMinutes,
       businessHours: settings.businessHours,
       readyGraceHours: settings.readyGraceHours,
+      reminderMinutes: settings.reminderMinutes,
     };
   }
 }

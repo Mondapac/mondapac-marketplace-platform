@@ -24,6 +24,7 @@ export const TEST_ACCEPTANCE_RULES: AcceptanceRules = Object.freeze({
   businessMinutes: 120,
   businessHours: Object.freeze({ days: [1, 2, 3, 4, 5, 6], open: '09:00', close: '18:00' }),
   readyGraceHours: 24,
+  reminderMinutes: 10,
 });
 export const testAcceptance: AcceptanceRulesReader = {
   read: () => Promise.resolve(TEST_ACCEPTANCE_RULES),

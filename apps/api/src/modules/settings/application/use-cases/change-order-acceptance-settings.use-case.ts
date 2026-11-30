@@ -3,9 +3,12 @@ import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../p
 import { SETTINGS_ORDER_ACCEPTANCE_MANAGE } from '../../contracts/permissions';
 import { SETTINGS_ORDER_ACCEPTANCE_STEP_UP } from '../../contracts/step-up';
 import {
+  ORDER_ACCEPTANCE_BUSINESS_MINUTES_CODE,
   ORDER_ACCEPTANCE_CLOSES_CODE,
   ORDER_ACCEPTANCE_CODES,
+  ORDER_ACCEPTANCE_FAST_MINUTES_CODE,
   ORDER_ACCEPTANCE_OPENS_CODE,
+  ORDER_ACCEPTANCE_REMINDER_MINUTES_CODE,
 } from '../../domain/definitions';
 import type { SettingsDependencies } from '../settings-dependencies';
 import {
@@ -45,13 +48,47 @@ function hoursOpenBeforeClose(
 }
 
 /**
+ * The reminder lead time as it would stand after the change must be shorter than both acceptance
+ * times (0 is off and always fine); checked in the change's unit against the stored value of any
+ * of the three not changed. The issue names the reminder, whichever of the three changed.
+ */
+function reminderBeforeDeadline(
+  values: ReadonlyMap<string, string>,
+  changed: ReadonlySet<string>,
+): readonly FieldIssue[] {
+  const touched = [
+    ORDER_ACCEPTANCE_REMINDER_MINUTES_CODE,
+    ORDER_ACCEPTANCE_FAST_MINUTES_CODE,
+    ORDER_ACCEPTANCE_BUSINESS_MINUTES_CODE,
+  ].some((code) => changed.has(code));
+  if (!touched) return [];
+  const minutes = (code: string) => Number(values.get(code));
+  const reminder = minutes(ORDER_ACCEPTANCE_REMINDER_MINUTES_CODE);
+  const shortest = Math.min(
+    minutes(ORDER_ACCEPTANCE_FAST_MINUTES_CODE),
+    minutes(ORDER_ACCEPTANCE_BUSINESS_MINUTES_CODE),
+  );
+  if (reminder === 0 || reminder < shortest) return [];
+  return [{ path: ORDER_ACCEPTANCE_REMINDER_MINUTES_CODE, code: 'reminder-after-deadline' }];
+}
+
+/** Both cross-field checks of the page, run in the change's unit. */
+function pageChecks(
+  values: ReadonlyMap<string, string>,
+  changed: ReadonlySet<string>,
+): readonly FieldIssue[] {
+  return [...hoursOpenBeforeClose(values, changed), ...reminderBeforeDeadline(values, changed)];
+}
+
+/**
  * `settings.change-order-acceptance-settings` (seller accept flow, phase 2): an admin holding the
  * protected key saves the Order acceptance page, every changed setting with the version they saw,
  * all or nothing. Every change spends a fresh two-step code of the admin in the change's unit
  * (`settings.order-acceptance.change`; owner decision of 30 Nov 2026). Refused in acting-as,
  * audited per setting; a stale version of any setting is a conflict that saves nothing. The
  * business hours must open before they close, counting the stored value of the one not changed,
- * checked in the change's unit under the page lock.
+ * checked in the change's unit under the page lock. The reminder lead time must be shorter than
+ * both acceptance times (0 is off).
  */
 export class ChangeOrderAcceptanceSettings extends UseCase<
   Input,
@@ -80,7 +117,7 @@ export class ChangeOrderAcceptanceSettings extends UseCase<
       ORDER_ACCEPTANCE_CODES,
       input ?? {},
       { action: SETTINGS_ORDER_ACCEPTANCE_STEP_UP },
-      hoursOpenBeforeClose,
+      pageChecks,
       // Two admins saving the opening and the closing time at once would each check the other's
       // old value; the page lock makes the second wait and check what the first committed.
       'order-acceptance',

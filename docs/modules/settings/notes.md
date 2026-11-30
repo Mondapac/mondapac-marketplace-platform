@@ -119,14 +119,17 @@ expectedVersion}]`, each code once, all or nothing (every version checked before
 
 ## Order acceptance (seller accept flow, phase 2)
 
-- Seven settings on one page, Settings › Orders › Order acceptance (owner decisions of 30 Nov
+- Eight settings on one page, Settings › Orders › Order acceptance (owner decisions of 30 Nov
   2026; they replace the Market configuration block `ordering.acceptance`): `order-acceptance-mode`
   ("Order acceptance: Manual / Automatic", `manual` default), `order-acceptance-fast-minutes` (30,
   5 to 1440; Instant and Same day), `order-acceptance-business-minutes` (120, 15 to 2880; Scheduled
   and Pickup, counted inside business hours), `order-acceptance-business-days` (`1,2,3,4,5,6`,
   ascending distinct ISO weekdays), `order-acceptance-opens` and `-closes` (`09:00`, `18:00`, local
   `HH:MM` in the seller's zone; opens must be before closes, counting the stored value of the one
-  not changed) and `order-ready-grace-hours` (24, 1 to 168).
+  not changed), `order-ready-grace-hours` (24, 1 to 168) and `order-acceptance-reminder-minutes`
+  (10, 0 to 1439, 0 = off: minutes before the acceptance deadline an unanswered order's seller is
+  reminded once; must be shorter than both acceptance times, checked in the change's unit with
+  the stored value of the ones not changed, issue `reminder-after-deadline`).
 - The hours check runs in the change's unit, after the transaction advisory lock of the page
   (named statement `settings.lock-page`, class 1708, page `order-acceptance` only): two admins
   saving the opening and the closing time at once run one after the other, and the second checks

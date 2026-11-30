@@ -51,6 +51,7 @@ const defaults = (): OrderAcceptanceAnswer => ({
     row('order-acceptance-opens', '09:00'),
     row('order-acceptance-closes', '18:00'),
     row('order-ready-grace-hours', '24'),
+    row('order-acceptance-reminder-minutes', '10'),
   ],
 });
 const mount = (initial = defaults(), canManage = true) =>
@@ -78,6 +79,9 @@ describe('order acceptance answers', () => {
       expect(numberValueOf('order-acceptance-fast-minutes', typed), typed).toBeNull();
     }
     expect(numberValueOf('order-ready-grace-hours', '169')).toBeNull();
+    // 0 turns the reminder off; a day or more is too long.
+    expect(numberValueOf('order-acceptance-reminder-minutes', '0')).toBe('0');
+    expect(numberValueOf('order-acceptance-reminder-minutes', '1440')).toBeNull();
     expect(timeValueOf('08:30')).toBe('08:30');
     for (const typed of ['8:30', '24:00', '12:60', '']) expect(timeValueOf(typed)).toBeNull();
     expect(daysValueOf(new Set([5, 1, 3]))).toBe('1,3,5');
@@ -180,6 +184,26 @@ describe('OrderAcceptancePanel', () => {
     type('Opens', '17:00');
     save();
     expect(await screen.findByText('Business hours must close after they open.')).toBeTruthy();
+  });
+
+  it('keeps a reminder that is not shorter than the acceptance times on the page', async () => {
+    mount();
+    type('Reminder before the deadline (minutes)', '30');
+    fireEvent.blur(field('Reminder before the deadline (minutes)'));
+    expect(
+      await screen.findAllByText(
+        'The reminder must be shorter than both times to accept. Use 0 to turn it off.',
+      ),
+    ).not.toHaveLength(0);
+    save();
+    expect(call).not.toHaveBeenCalled();
+    // 0 is off and fine.
+    type('Reminder before the deadline (minutes)', '0');
+    expect(
+      screen.queryAllByText(
+        'The reminder must be shorter than both times to accept. Use 0 to turn it off.',
+      ),
+    ).toHaveLength(0);
   });
 
   it('saves nothing when the two-step code is cancelled', async () => {

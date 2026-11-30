@@ -21,3 +21,8 @@ export function orderAcceptanceProblemOf(failure: ApiFailure): string {
 export function isHoursOrderFailure(failure: ApiFailure): boolean {
   return (failure.details?.fields ?? []).some((field) => field.code === 'opens-before-closes');
 }
+
+/** Whether the API refused the reminder because it is not shorter than the acceptance times. */
+export function isReminderFailure(failure: ApiFailure): boolean {
+  return (failure.details?.fields ?? []).some((field) => field.code === 'reminder-after-deadline');
+}
