@@ -1335,18 +1335,27 @@ describe.each(TEST_MARKETS)('inventory reservations in market %s (database)', (c
     });
 
     it('throttles the 31st reserve of one client origin in 15 minutes across accounts, keyed by HMAC in PostgreSQL', async () => {
+      // Each account holds the same item six times, so the 5B cool-down is out of reach here:
+      // this test is about the origin limit alone.
       const s = await seller([[high, high]]);
       const origin = '192.0.2.44';
       for (let account = 0; account < 5; account += 1) {
         const who = customer();
         for (let call = 0; call < 6; call += 1) {
-          const placed = await reserving(who, cart(s.units, 1, ids.next<'Checkout'>(), origin));
+          const placed = await reserving(
+            who,
+            cart(s.units, 1, ids.next<'Checkout'>(), origin),
+            reserveNoCoolDown,
+          );
           expect(placed.answer.ok).toBe(true);
         }
       }
       const who = customer();
 
-      const over = await reserve.execute(who, cart(s.units, 1, ids.next<'Checkout'>(), origin));
+      const over = await reserveNoCoolDown.execute(
+        who,
+        cart(s.units, 1, ids.next<'Checkout'>(), origin),
+      );
 
       expect(over).toMatchObject({ ok: false, error: { code: 'request.throttled' } });
       const counters = await rows(
@@ -1361,7 +1370,7 @@ describe.each(TEST_MARKETS)('inventory reservations in market %s (database)', (c
       expect(
         (await reservationsOf(holderOf(who))).filter((row) => row.status === 'active'),
       ).toEqual([]);
-      expect((await reserving(who, cart(s.units, 1))).answer.ok).toBe(true);
+      expect((await reserving(who, cart(s.units, 1), reserveNoCoolDown)).answer.ok).toBe(true);
     });
 
     it('throttles the 7th reserve of one account in 15 minutes, counts in PostgreSQL by hashed key, and purges after 48 hours', async () => {
