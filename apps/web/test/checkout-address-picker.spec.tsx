@@ -158,6 +158,18 @@ describe('checkout address picker', () => {
     expect(within(section).getByText(/9 New Street/)).toBeTruthy();
   });
 
+  it('goes back to the list on Escape in the add view and keeps the rest of the page inert', () => {
+    renderCheckout(book(2));
+    fireEvent.click(screen.getByRole('button', { name: 'Change' }));
+    expect(document.querySelector('.cwrap')!.closest('[inert]')).not.toBeNull();
+    fireEvent.click(within(dialog()).getByRole('button', { name: 'Add a new address' }));
+    fireEvent.keyDown(screen.getByRole('dialog', { name: 'Add a new address' }), { key: 'Escape' });
+    expect(dialog()).toBeTruthy();
+    fireEvent.keyDown(dialog(), { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.querySelector('[inert]')).toBeNull();
+  });
+
   it('keeps the plain form for a buyer with no saved address', () => {
     renderCheckout([]);
     expect(screen.queryByRole('button', { name: 'Change' })).toBeNull();

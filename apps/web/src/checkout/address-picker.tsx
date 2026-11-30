@@ -102,6 +102,7 @@ export function AddressDialog({
   const t = useTranslations('checkout');
   const ids = useId();
   const dialog = useRef<HTMLDivElement>(null);
+  const root = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<'list' | 'add'>('list');
   const [pending, setPending] = useState(choice);
   const [query, setQuery] = useState('');
@@ -133,10 +134,25 @@ export function AddressDialog({
     };
   }, [view]);
 
+  // The rest of the page is inert while the dialog is open, so focus and screen readers stay in it.
+  useEffect(() => {
+    const others = [...document.body.children].filter(
+      (el): el is HTMLElement =>
+        el instanceof HTMLElement && el !== root.current && !el.hasAttribute('inert'),
+    );
+    for (const el of others) el.setAttribute('inert', '');
+    return () => {
+      for (const el of others) el.removeAttribute('inert');
+    };
+  }, []);
+
+  // In the add view Escape and the scrim go back to the list, so what was typed is not lost.
+  const back = () => (view === 'add' ? setView('list') : onClose());
+
   const onKey = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key === 'Escape') {
       event.preventDefault();
-      onClose();
+      back();
       return;
     }
     if (event.key !== 'Tab' || !dialog.current) return;
@@ -162,8 +178,8 @@ export function AddressDialog({
 
   const title = view === 'add' ? t('dialog-add-title') : t('dialog-title');
   return createPortal(
-    <div className="pkw">
-      <div className="pkscrim" onClick={onClose} />
+    <div className="pkw" ref={root}>
+      <div className="pkscrim" onClick={back} />
       <div className="pkbox">
         <div
           className="pkdlg"
