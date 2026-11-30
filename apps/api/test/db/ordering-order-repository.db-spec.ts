@@ -1578,16 +1578,13 @@ describe.each(TEST_MARKETS)('order repository in market %s (database)', (code) =
         "UPDATE ordering.seller_orders SET cancelled_at = $2, cancel_kind = 'admin' WHERE id = $1",
         [second.seller.id, new Date(T0.epochMilliseconds)],
       );
-      expect(
-        await value(market, () =>
-          repository.listForSeller(market, second.seller.sellerId, filter, {
-            limit: 50,
-            after: null,
-          }),
-        ),
-      ).not.toContainEqual(
-        expect.objectContaining({ sellerOrder: expect.objectContaining({ id: second.seller.id }) }),
+      const cancelledRows = await value(market, () =>
+        repository.listForSeller(market, second.seller.sellerId, filter, {
+          limit: 50,
+          after: null,
+        }),
       );
+      expect(cancelledRows.map((r) => r.sellerOrder.id)).not.toContain(second.seller.id);
     });
 
     it('saves ready once, only once accepted and while to-ship, and then answers stale', async () => {
