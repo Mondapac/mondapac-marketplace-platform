@@ -51,6 +51,7 @@ const fetchMock = vi.fn((url: string, init?: RequestInit) => {
 const aud = (amount: string) => ({ amount, currency: 'AUD' });
 const body = (extra: object = {}) => ({
   orderId: ORDER,
+  reference: 'MP-7K3D-9QXA',
   status: 'confirmed',
   confirmedAt: '2026-10-20T23:30:00.000Z',
   tax: aud('341'),
@@ -58,6 +59,7 @@ const body = (extra: object = {}) => ({
   sellerOrders: [
     {
       sellerId: SELLER,
+      reference: 'MP-7K3D-9QXA-1',
       storeName: 'Halal Corner',
       fulfilment: 'shipped',
       deliveredAt: null,
@@ -121,13 +123,14 @@ function renderLive(orders: readonly AccountOrder[], children: ReactNode) {
 }
 
 describe('orders list', () => {
-  it('shows two orders whose short references match, each once, with no duplicate-key error', async () => {
+  it('shows two orders placed together under their own references, with no duplicate-key error', async () => {
     // Order ids are time-ordered: orders placed within about a minute share their first eight
-    // characters, so the reference is not unique and the list must key on the id.
+    // characters. The API's reference is unique, and the list keys on the id.
     const twin = '3f2504e0-0000-41d3-9a0c-0305e82c3302';
     const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    renderLive([real(), real({ orderId: twin })], <AccountOrders />);
-    expect(await screen.findAllByRole('article', { name: '3F2504E0' })).toHaveLength(2);
+    renderLive([real(), real({ orderId: twin, reference: 'MP-B2C4-D6F8' })], <AccountOrders />);
+    expect(await screen.findByRole('article', { name: 'MP-7K3D-9QXA' })).toBeTruthy();
+    expect(await screen.findByRole('article', { name: 'MP-B2C4-D6F8' })).toBeTruthy();
     const hrefs = screen
       .getAllByRole('link', { name: /view order/i })
       .map((a) => a.getAttribute('href'));
@@ -138,7 +141,7 @@ describe('orders list', () => {
 
   it('links a real order by its id and shows its short reference', async () => {
     renderLive([real()], <AccountOrders />);
-    const link = await screen.findByRole('link', { name: /View order 3F2504E0/ });
+    const link = await screen.findByRole('link', { name: /View order MP-7K3D-9QXA/ });
     expect(link.getAttribute('href')).toBe(`/account/orders/${ORDER}`);
   });
 });
@@ -147,7 +150,7 @@ describe('order page', () => {
   it('shows the parts, address and GST of the order the server read, and no cancel', async () => {
     renderLive([], <OrderDetails reference={ORDER} order={real()} />);
     const page = await screen.findByRole('main');
-    expect(await within(page).findByText('Order 3F2504E0')).toBeTruthy();
+    expect(await within(page).findByText('Order MP-7K3D-9QXA')).toBeTruthy();
     expect(within(page).getByText('Halal Corner')).toBeTruthy();
     expect(within(page).getByText('Lamb mince, 500 g')).toBeTruthy();
     expect(within(page).getByText('Jo Citizen: 1 Main St, Kedron QLD 4031')).toBeTruthy();
@@ -202,7 +205,7 @@ describe('order page', () => {
       <OrderDetails reference={ORDER} order={real({ status: 'cancelled', tax: null }, '')} />,
     );
     const page = await screen.findByRole('main');
-    expect(await within(page).findByText('Order 3F2504E0')).toBeTruthy();
+    expect(await within(page).findByText('Order MP-7K3D-9QXA')).toBeTruthy();
     expect(within(page).queryByText(/Your card was not charged/)).toBeNull();
     expect(within(page).queryByText(/Includes .* GST/)).toBeNull();
     expect(within(page).queryByRole('heading', { name: 'Delivered to' })).toBeNull();
@@ -387,7 +390,7 @@ describe('order page', () => {
         />,
       );
       const page = await screen.findByRole('main');
-      expect(await within(page).findByText('Order 3F2504E0')).toBeTruthy();
+      expect(await within(page).findByText('Order MP-7K3D-9QXA')).toBeTruthy();
       expect(within(page).queryByText(/Pickup code for/)).toBeNull();
     });
   });

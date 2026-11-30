@@ -10,6 +10,7 @@ import type {
   SavedAddress,
   SellerDeliveryOptions,
 } from '../storefront/types.ts';
+import { isOrderReference, isPartReference } from './order-reference.ts';
 import { pickupCodeOf } from './live-orders.ts';
 
 // The buyer's own API calls, made from the browser through the same-origin relay (`/api/...`,
@@ -860,6 +861,30 @@ function orderOutcomeOf(json: Record<string, unknown>): OrderOutcome | undefined
     default:
       return undefined;
   }
+}
+
+/** The references the API gave an order and its seller parts (`MP-7K3D-9QXA`, `MP-7K3D-9QXA-2`). */
+export interface OrderReferences {
+  readonly reference: string;
+  /** By seller id. */
+  readonly parts: Readonly<Record<string, string>>;
+}
+
+export function orderReferencesOf(json: Record<string, unknown>): OrderReferences | undefined {
+  if (!isOrderReference(json.reference)) return undefined;
+  const parts: Record<string, string> = {};
+  for (const part of Array.isArray(json.sellerOrders) ? json.sellerOrders : []) {
+    if (typeof part !== 'object' || part === null) continue;
+    const { sellerId, reference } = part as { sellerId?: unknown; reference?: unknown };
+    if (typeof sellerId === 'string' && isPartReference(reference)) parts[sellerId] = reference;
+  }
+  return { reference: json.reference, parts };
+}
+
+/** `GET orders/:id`: the references of one of the buyer's own orders, as the API wrote them. */
+export function readOrderReferences(orderId: string): Promise<ApiResult<OrderReferences>> {
+  if (!ORDER_ID.test(orderId)) return Promise.resolve({ kind: 'failed' });
+  return call('GET', `orders/${orderId.toLowerCase()}`, undefined, orderReferencesOf);
 }
 
 /** `GET orders/:id`: only the payment outcome of one of the buyer's own orders is kept. */

@@ -1,3 +1,4 @@
+import { isOrderReference, isPartReference } from './order-reference.ts';
 import { unitKey, type Departments } from '../cart/live-cart.ts';
 import type {
   DeliveryMethod,
@@ -30,9 +31,6 @@ const text = (value: unknown, max = 300): string | null =>
 
 /** Whether a string is an order id (the API's UUID), the key of an order's page. */
 export const isOrderId = (value: string): boolean => UUID.test(value);
-
-/** The reference the buyer sees: the order id's first eight characters, upper case. */
-export const orderReference = (orderId: string): string => orderId.slice(0, 8).toUpperCase();
 
 function moneyOf(value: unknown): Money | null {
   if (!isRecord(value)) return null;
@@ -135,6 +133,9 @@ export function accountOrderOf(
   const placedOn = dayOf(body.confirmedAt);
   // Never paid (still waiting, expired, payment failed): not an order the buyer placed.
   if (orderId === null || placedOn === null || !Array.isArray(body.sellerOrders)) return null;
+  // The reference is the API's (unique); an order without a readable one is not shown wrong.
+  const reference = isOrderReference(body.reference) ? body.reference : null;
+  if (reference === null) return null;
   if (body.status !== 'confirmed' && body.status !== 'cancelled') return null;
   // A paid order an admin cancelled (Cancel and refund) keeps the status confirmed and says so in
   // its cancel reason; each of its parts carries the cancellation time.
@@ -170,6 +171,7 @@ export function accountOrderOf(
     const discount = optionalMoney(seller.discount);
     const deliveryDiscount = optionalMoney(seller.shippingDiscount);
     const lines = seller.lines.map((line) => lineOf(line, labels.unnamedItem, departments));
+    if (!isPartReference(seller.reference)) return null;
     if (sellerId === null || status === null || deliveryMethod === null || deliveryFee === null) {
       return null;
     }
@@ -192,6 +194,7 @@ export function accountOrderOf(
     const trackingUrl = tracking.get(sellerId.toLowerCase());
     parts.push({
       sellerId,
+      reference: seller.reference,
       sellerName: text(seller.storeName) ?? labels.unnamedSeller,
       status,
       deliveryMethod,
@@ -211,7 +214,7 @@ export function accountOrderOf(
   const tax = moneyOf(body.tax);
   return {
     id: orderId.toLowerCase(),
-    reference: orderReference(orderId),
+    reference,
     placedOn,
     status: cancelled ? 'cancelled' : allDelivered ? 'delivered' : 'in-progress',
     deliveredTo,
