@@ -140,7 +140,7 @@ expectedVersion}]`, each code once, all or nothing (every version checked before
   its definition answers null, never the safe value, so the payment confirmation retries and the
   deadline jobs skip the run. Automatic means one process: the order is accepted at payment and
   goes on as if the seller had accepted it.
-- The admin panel page is the next slice (phase 2, part C2).
+- Admin panel page Settings › Orders › Order acceptance (`apps/admin/src/order-acceptance`): mode, the two times, a checkbox per business day, opening and closing time, the ready grace; checked on the page first (bounds, at least one day, opens before closes), then by the API.
 
 ## Offer review emergency stop (R0, risk-based Offer approval slice 2b)
 

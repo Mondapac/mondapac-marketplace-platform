@@ -40,6 +40,10 @@ import {
   EMERGENCY_STOP_HREF,
   EMERGENCY_STOP_PERMISSION,
 } from '../offer-review-emergency-stop/types.ts';
+import {
+  ORDER_ACCEPTANCE_MANAGE_PERMISSION,
+  ORDER_ACCEPTANCE_VIEW_PERMISSION,
+} from '../order-acceptance/types.ts';
 import { SUPPORT_MANAGE_PERMISSION, SUPPORT_VIEW_PERMISSION } from './types.ts';
 
 // The one map of the admin Settings pages (settings UX design, hub and roles sections). The hub,
@@ -104,6 +108,22 @@ export const settingsGroups: readonly SettingsGroup[] = [
         href: '/settings/lists',
         view: [LISTS_VIEW_PERMISSION],
         manage: [LISTS_MANAGE_PERMISSION],
+      },
+    ],
+  },
+  {
+    id: 'orders',
+    labelKey: 'settings.hub.group.orders',
+    icon: 'receipt',
+    links: [
+      {
+        id: 'order-acceptance',
+        labelKey: 'settings.hub.link.order-acceptance',
+        descriptionKey: 'settings.hub.about.order-acceptance',
+        keywordsKey: 'settings.hub.words.order-acceptance',
+        href: '/settings/order-acceptance',
+        view: [ORDER_ACCEPTANCE_VIEW_PERMISSION],
+        manage: [ORDER_ACCEPTANCE_MANAGE_PERMISSION],
       },
     ],
   },

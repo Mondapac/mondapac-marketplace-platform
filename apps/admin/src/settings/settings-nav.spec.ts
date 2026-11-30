@@ -13,6 +13,7 @@ describe('settings map', () => {
     expect(settingsGroups.map((group) => [group.id, group.links.map((link) => link.href)])).toEqual(
       [
         ['general', ['/settings/support', '/settings/service-areas', '/settings/lists']],
+        ['orders', ['/settings/order-acceptance']],
         ['delivery', ['/settings/delivery', '/settings/fleets']],
         ['catalogue', ['/settings/offer-review', '/settings/emergency-stop']],
         ['money', ['/settings/tax', '/settings/wallet', '/settings/refund-limits']],
@@ -98,11 +99,12 @@ describe('settings map', () => {
     expect(keys('roles')).toEqual(['identity.platform-role.view']);
     expect(keys('review-policy')).toEqual(['system-requests.policy.view']);
     expect(keys('offer-review')).toEqual(['settings.offer-review.view']);
+    expect(keys('order-acceptance')).toEqual(['settings.order-acceptance.view']);
     expect(keys('emergency-stop')).toEqual([
       'settings.offer-review.view',
       'settings.offer-review.emergency-stop',
     ]);
-    expect(settingsViewKeys).toHaveLength(21);
+    expect(settingsViewKeys).toHaveLength(22);
   });
 
   it('finds a link with its group, and nothing for an unknown id', () => {
@@ -118,6 +120,7 @@ describe('visibleSettings', () => {
     );
     expect(shape(all)).toEqual([
       ['general', ['support', 'service-areas', 'lists']],
+      ['orders', ['order-acceptance']],
       ['delivery', ['delivery', 'fleets']],
       ['catalogue', ['offer-review', 'emergency-stop']],
       ['money', ['tax', 'wallet', 'refund-limits']],

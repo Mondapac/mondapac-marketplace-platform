@@ -294,6 +294,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'settings/admin/ai-models/in-house',
     // The Offer review policy (settings; keys settings.offer-review.view / .manage).
     'settings/admin/offer-review',
+    // The Order acceptance settings (settings; keys settings.order-acceptance.view / .manage).
+    'settings/admin/order-acceptance',
     // Whether the Offer review emergency stop is on (settings; any admin, the banner).
     'settings/admin/offer-review/emergency-stop',
   ]),
@@ -355,6 +357,10 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // The Offer review policy (settings): every changed setting with its `expectedVersion`, all
     // or nothing.
     'settings/admin/offer-review',
+    // The Order acceptance settings (settings): every changed setting with its `expectedVersion`,
+    // all or nothing; protected key settings.order-acceptance.manage, every change asks a fresh
+    // two-step code.
+    'settings/admin/order-acceptance',
     // The Offer review emergency stop (settings): value, `expectedVersion` and a required note;
     // protected key `settings.offer-review.emergency-stop`, so it may ask a fresh two-step code.
     'settings/admin/offer-review/emergency-stop',
