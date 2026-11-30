@@ -3479,7 +3479,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
             type: 'ordering.seller-order-delivered.v1',
             aggregateType: 'seller-order',
             aggregateId: a,
-            aggregateVersion: 3,
+            aggregateVersion: 4,
             payload: {
               orderId: order.id,
               sellerOrderId: a,
@@ -3543,7 +3543,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
           }),
         ).toEqual(ok({ code: 'ordering.carrier.handled' }));
         expect(delivered()).toHaveLength(1);
-        expect(delivered()[0]).toMatchObject({ aggregateId: b, aggregateVersion: 3 });
+        expect(delivered()[0]).toMatchObject({ aggregateId: b, aggregateVersion: 4 });
 
         expect(await anchor(order.id, b)).toEqual(
           ok({ code: 'ordering.delivery-anchor.recorded' }),
