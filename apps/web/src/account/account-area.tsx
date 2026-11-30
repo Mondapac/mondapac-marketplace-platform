@@ -104,10 +104,14 @@ const ORDER_TONE: Record<OrderStatus, string> = {
 const PART_TONE: Record<OrderPartStatus, string> = {
   waiting: 'wait',
   paid: 'wait',
+  'awaiting-acceptance': 'wait',
+  preparing: 'go',
   confirmed: 'go',
   'out-for-delivery': 'go',
   delivered: 'ok',
   cancelled: 'no',
+  rejected: 'no',
+  expired: 'no',
 };
 
 export function OrderBadge({ status }: { readonly status: OrderStatus }) {
