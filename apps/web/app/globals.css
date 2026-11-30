@@ -11563,3 +11563,135 @@ button.login {
 .sgf .sub dt {
   color: var(--sf-ink);
 }
+
+/* The checkout's address card and its Change dialog (a bottom sheet on a phone). */
+.pkc {
+  display: grid;
+  gap: 6px;
+}
+.pkcard {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: start;
+  border: 1px solid var(--sf-teal);
+  border-radius: 12px;
+  padding: 12px 14px;
+  background: var(--sf-mist-soft);
+}
+.pkcard .ico {
+  width: 22px;
+  height: 22px;
+  margin-top: 2px;
+  color: var(--sf-teal);
+}
+.pktxt {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.pktxt b {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.pktxt span:not(.badge) {
+  color: var(--sf-slate);
+  overflow-wrap: anywhere;
+}
+.pknote {
+  color: var(--sf-slate);
+}
+.pkw {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+}
+.pkscrim {
+  position: absolute;
+  inset: 0;
+  background: var(--sf-scrim);
+}
+.pkbox {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  pointer-events: none;
+}
+.pkdlg {
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  width: min(560px, 100%);
+  max-height: min(680px, 100%);
+  overflow: hidden;
+  border-radius: 18px;
+  background: var(--sf-white);
+  box-shadow: 0 18px 60px var(--sf-shadow-modal);
+}
+.pkh {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-block: 8px;
+  padding-inline: 20px 8px;
+  border-bottom: 1px solid var(--sf-line);
+}
+.pkh h2 {
+  font-family: var(--sf-font-head);
+  font-size: calc(18px * var(--fs));
+  font-weight: 800;
+}
+.pkb {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: grid;
+  gap: 14px;
+  align-content: start;
+  padding: 16px 20px;
+}
+.pklist {
+  display: grid;
+  gap: 10px;
+}
+.pkadd {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1.5px dashed var(--sf-teal);
+  border-radius: 12px;
+  background: none;
+  color: var(--sf-teal);
+  font: inherit;
+  font-weight: 700;
+}
+.pkadd .ico {
+  width: 18px;
+  height: 18px;
+}
+.pkf {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 20px calc(14px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--sf-line);
+}
+@media (max-width: 760px) {
+  .pkbox {
+    padding: 0;
+    place-items: end stretch;
+  }
+  .pkdlg {
+    width: 100%;
+    max-height: 88vh;
+    border-radius: 18px 18px 0 0;
+  }
+}
