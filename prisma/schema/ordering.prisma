@@ -141,6 +141,11 @@ model OrderingSellerOrder {
   /// `ordering.remind-unanswered-orders`); set once with the reminder event, by a guarded update, on
   /// an order still waiting for its seller's answer. Null: not reminded. CHECK: only with `accept_by`.
   acceptRemindedAt       DateTime?                       @map("accept_reminded_at") @db.Timestamptz(6)
+  /// Whether the platform's automatic cancels (an unanswered acceptance, not ready in time) apply:
+  /// written true at payment; false on seller orders paid before them, which 20261130100000 gave
+  /// their payment time as `accepted_at` (owner decision of 30 Nov 2026: only new orders). CHECKs:
+  /// only once paid; `cancel_kind` expired or not-ready only when true.
+  autoCancelApplies      Boolean                         @default(false) @map("auto_cancel_applies")
   /// When the seller told the platform the order is ready; set once, while the order is to-ship.
   readyAt                DateTime?                       @map("ready_at") @db.Timestamptz(6)
   /// The minutes the Market gave the seller to get the order ready, frozen at placement (5 to
