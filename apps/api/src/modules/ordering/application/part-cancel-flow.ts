@@ -1,7 +1,12 @@
 import { Logger } from '@nestjs/common';
-import { err, money, ok, parseId } from '@mondapac/shared-kernel';
-import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel';
-import { planPartCancel, type PartCancelKind, type PartCancelRefusal } from '../domain/cancel';
+import { err, money, ok, parseId, Temporal } from '@mondapac/shared-kernel';
+import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
+import {
+  cancelsOnlyUnaccepted,
+  planPartCancel,
+  type PartCancelKind,
+  type PartCancelRefusal,
+} from '../domain/cancel';
 import { RefundRequested } from '../domain/audit';
 import { SELLER_ORDER_EVENT_VERSION, SellerOrderCancelled } from '../domain/events';
 import { REJECT_REASONS, type RejectReason, type SellerOrder } from '../domain/order';
@@ -151,6 +156,54 @@ export async function customerCancelSellerOrder(
 }
 
 /**
+ * The platform cancels one seller order whose seller did not answer by its acceptance deadline
+ * (seller accept flow, phase 2; owner decisions Q1 and Q5 of 30 Nov 2026): the same core as a
+ * rejection, with the kind `expired`, the refund reason `acceptance-expired`, the loss on the
+ * seller and the system as the actor. Only the deadline job calls it, under the system actor of
+ * one Market. The guarded stamp refuses a seller order accepted meanwhile (an acceptance that
+ * commits first wins; `ordering.seller-order-accepted`), and a deadline that has not passed is
+ * refused before anything is written (`ordering.acceptance-not-due`).
+ */
+export async function expireUnansweredSellerOrder(
+  deps: OrderingDependencies,
+  context: CallContext,
+  input: { readonly orderId: Id<'Order'>; readonly sellerOrderId: Id<'SellerOrder'> },
+): Promise<
+  Result<PartCancelView, PartCancelFailure | { readonly code: 'ordering.acceptance-not-due' }>
+> {
+  if (context.actor.kind !== 'system') return err({ code: 'access.denied' });
+  if (!deps.policy.refundsEnabled(context.market)) return err({ code: 'ordering.refund-disabled' });
+  const { orderId, sellerOrderId } = input;
+  const now = deps.clock.now();
+  let notDue = false;
+  const result = await cancelPart(deps, context, {
+    kind: 'expired',
+    rejectReason: null,
+    actor: { population: 'system', accountId: null },
+    // The refund target first, then the order (see `PartRead`).
+    read: async () => {
+      const target = await deps.refunds.findTarget(context.market, sellerOrderId, orderId);
+      if (target === null) return null;
+      const order = await deps.orders.findById(context.market, orderId);
+      const sellerOrder = order?.sellerOrders.find((s) => s.id === sellerOrderId);
+      if (sellerOrder === undefined) return null;
+      // Never before the deadline: a seller order without one, or whose deadline is still ahead,
+      // is left to its seller.
+      if (
+        sellerOrder.cancelledAt === null &&
+        (sellerOrder.acceptBy === null || Temporal.Instant.compare(sellerOrder.acceptBy, now) > 0)
+      ) {
+        notDue = true;
+        return null;
+      }
+      return { orderId, sellerOrder, target };
+    },
+    notFound: { code: 'ordering.seller-order-not-found' },
+  });
+  return notDue ? err({ code: 'ordering.acceptance-not-due' }) : result;
+}
+
+/**
  * The caller's seller order and its refund target. The read unit is READ COMMITTED, so each query
  * sees its own snapshot, and a cancel (or rejection) that commits between the two is seen by one
  * and not the other. A cancel writes its stamp and its pending refund in one unit, so the reads go
@@ -282,7 +335,7 @@ async function cancelPart(
   const cancellation: SellerOrderCancellation =
     how.kind === 'seller-rejected'
       ? { kind: 'seller-rejected', rejectReason: how.rejectReason!, at: now }
-      : { kind: 'customer', at: now };
+      : { kind: how.kind, at: now };
   const written = await deps.unitOfWork.run<true, PartCancelFailure>(market, async () => {
     // The stamp takes the row lock first: a ready mark, an acceptance or another cancel that
     // committed before it makes it match nothing, and none can commit after it.
@@ -367,7 +420,7 @@ async function whyNotCancelled(
   if (current.fulfilment !== 'to-ship' || current.readyAt !== null) {
     return { code: 'ordering.cancel-too-late' };
   }
-  if (kind === 'seller-rejected' && current.acceptedAt !== null) {
+  if (cancelsOnlyUnaccepted(kind) && current.acceptedAt !== null) {
     return { code: 'ordering.seller-order-accepted' };
   }
   return { code: 'conflict.retry' };
@@ -388,4 +441,57 @@ function viewOf(
     rejectReason: how.kind === 'seller-rejected' ? how.rejectReason : null,
     refund,
   };
+}
+
+/** At most this many expired seller orders per Market per run; the next run takes the rest. */
+export const EXPIRE_BATCH = 25;
+
+/** What one run of the deadline job did, for its log line. */
+export interface AcceptanceExpiry {
+  /** Seller orders cancelled and refunded (or with nothing left to refund). */
+  readonly expired: number;
+  /** Seller orders accepted (or cancelled another way) between the read and the stamp. */
+  readonly answered: number;
+  /** Seller orders left for the next run, with why (a refund in progress, a conflict, ...). */
+  readonly skipped: readonly { readonly sellerOrderId: string; readonly code: string }[];
+}
+
+/**
+ * The deadline job's side (`ordering.expire-unanswered-orders`, seller accept flow, phase 2): every
+ * paid seller order whose seller did not accept or reject it by its deadline is cancelled and
+ * refunded in full, one unit each (`expireUnansweredSellerOrder`). Runs whatever the acceptance
+ * switch says now, so an order that got a deadline while the step was on still expires after it
+ * is switched off. Off (`tax.refundCredit.enabled`): does nothing, and the orders wait.
+ */
+export async function expireUnansweredSellerOrders(
+  deps: OrderingDependencies,
+  context: CallContext,
+): Promise<Result<AcceptanceExpiry, never>> {
+  const none: AcceptanceExpiry = { expired: 0, answered: 0, skipped: [] };
+  if (!deps.policy.refundsEnabled(context.market)) return ok(none);
+  const due = await deps.unitOfWork.run<
+    Awaited<ReturnType<typeof deps.orders.findAcceptanceExpired>>,
+    never
+  >(
+    context.market,
+    async () =>
+      ok(await deps.orders.findAcceptanceExpired(context.market, deps.clock.now(), EXPIRE_BATCH)),
+    { readOnly: true },
+  );
+  if (!due.ok) return ok(none);
+  let expired = 0;
+  let answered = 0;
+  const skipped: { sellerOrderId: string; code: string }[] = [];
+  for (const entry of due.value) {
+    const result = await expireUnansweredSellerOrder(deps, context, entry);
+    if (result.ok) expired += 1;
+    else if (
+      result.error.code === 'ordering.seller-order-accepted' ||
+      result.error.code === 'ordering.seller-order-cancelled' ||
+      result.error.code === 'ordering.cancel-too-late'
+    ) {
+      answered += 1;
+    } else skipped.push({ sellerOrderId: entry.sellerOrderId, code: result.error.code });
+  }
+  return ok({ expired, answered, skipped });
 }

@@ -6,6 +6,7 @@ import {
   type LossReasonCode,
 } from './reason-codes';
 import {
+  ACCEPTANCE_EXPIRED_REASON,
   ADMIN_REFUND_REASONS,
   CUSTOMER_CANCELLED_REASON,
   SELLER_REJECTED_REASON,
@@ -151,20 +152,29 @@ function restOf(target: RefundTarget): Pick<RefundRequest, 'lines' | 'shipping'>
   return lines.length === 0 && shipping === 0n ? null : { lines, shipping };
 }
 
-/** Who cancels one seller order on its own (seller accept flow), and the refund reason it gives. */
-export type PartCancelKind = 'seller-rejected' | 'customer';
+/**
+ * Who cancels one seller order on its own (seller accept flow), and the refund reason it gives:
+ * its seller (a rejection), the buyer, or the platform when the seller did not answer by the
+ * acceptance deadline (`expired`, phase 2).
+ */
+export type PartCancelKind = 'seller-rejected' | 'customer' | 'expired';
 
 const PART_CANCEL_REASON = {
   'seller-rejected': SELLER_REJECTED_REASON,
   customer: CUSTOMER_CANCELLED_REASON,
+  expired: ACCEPTANCE_EXPIRED_REASON,
 } as const;
 
+/** Whether the kind cancels only a seller order its seller has not accepted. */
+export const cancelsOnlyUnaccepted = (kind: PartCancelKind): boolean =>
+  kind === 'seller-rejected' || kind === 'expired';
+
 /**
- * One seller order cancelled on its own, by its seller rejecting it or by the buyer (seller accept
- * flow, owner decisions of 30 Nov 2026): allowed only while the order is paid and captured and the
- * part is still to ship, not ready and not cancelled; a rejection also only before the seller
- * accepted it. The refund gives back everything left (units and shipping), and the loss is the
- * seller's (decision Q5; for the buyer's cancel the platform loses only the card fee). Null
+ * One seller order cancelled on its own, by its seller rejecting it, by the buyer, or by the
+ * platform at the acceptance deadline (seller accept flow, owner decisions of 30 Nov 2026):
+ * allowed only while the order is paid and captured and the part is still to ship, not ready and
+ * not cancelled; a rejection or an expiry also only before the seller accepted it. The refund
+ * gives back everything left (units and shipping), and the loss is the seller's (decision Q5; for the buyer's cancel the platform loses only the card fee). Null
  * `request` when everything was refunded already (units the seller marked unavailable): the part
  * is still cancelled, with nothing to send to Stripe.
  */
@@ -184,7 +194,7 @@ export function planPartCancel(
   }
   if (part.cancelled) return { ok: false, error: { code: 'ordering.seller-order-cancelled' } };
   if (!notStarted(part)) return { ok: false, error: { code: 'ordering.cancel-too-late' } };
-  if (kind === 'seller-rejected' && part.accepted) {
+  if (cancelsOnlyUnaccepted(kind) && part.accepted) {
     return { ok: false, error: { code: 'ordering.seller-order-accepted' } };
   }
   if (target.pending) return { ok: false, error: { code: 'ordering.refund-in-progress' } };
@@ -202,5 +212,5 @@ export type PartCancelRefusal =
   | CancelRefusal
   /** The seller order was cancelled already (by anyone). */
   | { readonly code: 'ordering.seller-order-cancelled' }
-  /** The seller accepted the order: it can no longer reject it. */
+  /** The seller accepted the order: it can no longer reject it, and it no longer expires. */
   | { readonly code: 'ordering.seller-order-accepted' };

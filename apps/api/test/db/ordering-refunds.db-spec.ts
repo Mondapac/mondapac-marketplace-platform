@@ -26,6 +26,8 @@ import { SellerMarkUnavailable } from '../../src/modules/ordering/application/us
 import { SellerRejectOrder } from '../../src/modules/ordering/application/use-cases/seller-reject-order.use-case';
 import { CustomerCancelSellerOrder } from '../../src/modules/ordering/application/use-cases/customer-cancel-seller-order.use-case';
 import { SellerAcceptOrder } from '../../src/modules/ordering/application/use-cases/seller-accept-order.use-case';
+import { ExpireUnansweredOrders } from '../../src/modules/ordering/application/use-cases/expire-unanswered-orders.use-case';
+import { expireUnansweredSellerOrder } from '../../src/modules/ordering/application/part-cancel-flow';
 import type { AcceptanceRules } from '../../src/modules/ordering/domain/acceptance';
 import type { AdminNoteDependencies } from '../../src/modules/ordering/application/admin-note-flow';
 import { AdminAddOrderNote } from '../../src/modules/ordering/application/use-cases/admin-add-order-note.use-case';
@@ -1804,6 +1806,261 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
           /refunds_seller_actor_check/,
         );
       });
+
+      describe('the acceptance deadline (seller accept flow, phase 2)', () => {
+        /** Past the deadline of every waiting order: an instant order waits 30 minutes. */
+        const after = () => ({ ...deps, clock: new FixedClock(T0.add({ hours: 3 })) });
+        const expire = (
+          o: { orderId: Id<'Order'>; sellerOrderId: Id<'SellerOrder'> },
+          use: OrderingDependencies = after(),
+        ) =>
+          expireUnansweredSellerOrder(use, system, {
+            orderId: o.orderId,
+            sellerOrderId: o.sellerOrderId,
+          });
+        /** Runs the job's use case until the order is no longer waiting (other tests' rows too). */
+        const sweepUntilAnswered = async (sellerOrderId: string) => {
+          for (let run = 0; run < 40; run += 1) {
+            const result = await new ExpireUnansweredOrders(gate, after()).execute(system, {});
+            expect(result.ok).toBe(true);
+            if ((await partOf(sellerOrderId)).cancelled_at !== null) return result;
+            if (result.ok && result.value.expired === 0 && result.value.answered === 0) {
+              return result;
+            }
+          }
+          return null;
+        };
+
+        it('cancels an order its seller never answered: all of it back, on the seller, by the platform', async () => {
+          const o = await waiting();
+
+          const result = await expire(o);
+
+          expect(result.ok && result.value).toMatchObject({
+            orderId: o.orderId,
+            sellerOrderId: o.sellerOrderId,
+            cancelKind: 'expired',
+            rejectReason: null,
+            refund: {
+              state: 'succeeded',
+              reason: 'acceptance-expired',
+              lossBearer: 'seller',
+              lossReasonCode: null,
+            },
+          });
+          expect(await partOf(o.sellerOrderId)).toMatchObject({
+            cancel_kind: 'expired',
+            reject_reason: null,
+            accepted_at: null,
+          });
+          expect(await refundRowOf(o.sellerOrderId)).toEqual([
+            {
+              actor_population: 'system',
+              reason: 'acceptance-expired',
+              loss_bearer: 'seller',
+              loss_reason_code: null,
+              gross_amount: total.toString(),
+              shipping_gross_amount: (shipping + (inclusive ? 0n : shippingTax)).toString(),
+            },
+          ]);
+          const [account] = (
+            await sql.query<{ actor_account_id: string | null }>(
+              'SELECT actor_account_id FROM ordering.refunds WHERE market_id = $1 AND seller_order_id = $2',
+              [market.marketId, o.sellerOrderId],
+            )
+          ).rows;
+          expect(account!.actor_account_id).toBeNull();
+          expect(await inFull(o.sellerOrderId)).toBe(true);
+          expect(gateway.refunds).toHaveLength(1);
+          expect(events).toHaveLength(1);
+          expect(events[0]!.payload).toEqual({
+            orderId: o.orderId,
+            sellerOrderId: o.sellerOrderId,
+            sellerId: o.sellerId,
+            kind: 'expired',
+          });
+          // The seller and the buyer read it back as expired, the refund asked for by the platform.
+          const view = await db.unitOfWork.run(
+            market,
+            async () => ok(await deps.refunds.listForOrder(market, o.orderId)),
+            { readOnly: true },
+          );
+          expect(view.ok && view.value.map((e) => e.refund.actor)).toEqual([
+            { population: 'system', accountId: null },
+          ]);
+        });
+
+        it('never cancels before the deadline, nor an order the seller accepted', async () => {
+          const o = await waiting();
+          expect(await expire(o, deps)).toEqual({
+            ok: false,
+            error: { code: 'ordering.acceptance-not-due' },
+          });
+          expect((await accept(o)).ok).toBe(true);
+
+          expect(await expire(o)).toEqual({
+            ok: false,
+            error: { code: 'ordering.seller-order-accepted' },
+          });
+          expect(await partOf(o.sellerOrderId)).toMatchObject({ cancelled_at: null });
+          expect(await refundRowOf(o.sellerOrderId)).toEqual([]);
+          expect(gateway.refunds).toHaveLength(0);
+        });
+
+        it('leaves out of the queue an order the core could never refund, so it cannot starve the batch', async () => {
+          const o = await waiting();
+          const queued = async () => {
+            const due = await db.unitOfWork.run(
+              market,
+              async () =>
+                ok(await deps.orders.findAcceptanceExpired(market, after().clock.now(), 100_000)),
+              { readOnly: true },
+            );
+            return due.ok && due.value.some((r) => r.sellerOrderId === o.sellerOrderId);
+          };
+          expect(await queued()).toBe(true);
+          await sql.query(
+            'UPDATE ordering.orders SET stripe_payment_intent_id = NULL WHERE market_id = $1 AND id = $2',
+            [market.marketId, o.orderId],
+          );
+          expect(await queued()).toBe(false);
+          expect(await expire(o)).toEqual({
+            ok: false,
+            error: { code: 'ordering.refund-not-allowed' },
+          });
+        });
+
+        it('lets the acceptance win when the seller accepts between the read and the write', async () => {
+          const o = await waiting();
+          const late = Object.create(deps.refunds) as PrismaRefundRepository;
+          late.findTarget = async (m, so, order) => {
+            const target = await deps.refunds.findTarget(m, so, order);
+            await sql.query(
+              'UPDATE ordering.seller_orders SET accepted_at = now() WHERE market_id = $1 AND id = $2',
+              [market.marketId, o.sellerOrderId],
+            );
+            return target;
+          };
+
+          expect(await expire(o, { ...after(), refunds: late })).toEqual({
+            ok: false,
+            error: { code: 'ordering.seller-order-accepted' },
+          });
+          expect(await partOf(o.sellerOrderId)).toMatchObject({
+            cancelled_at: null,
+            cancel_kind: null,
+          });
+          expect(await refundRowOf(o.sellerOrderId)).toEqual([]);
+          expect(gateway.refunds).toHaveLength(0);
+          expect(events).toEqual([]);
+        });
+
+        it('lets one of an expiry and a rejection sent at once through, never both', async () => {
+          const o = await waiting();
+          const [expired, rejected] = await Promise.all([expire(o), reject(o, 'closed')]);
+
+          expect([expired.ok, rejected.ok].filter(Boolean)).toHaveLength(1);
+          expect(await refundRowOf(o.sellerOrderId)).toHaveLength(1);
+          expect(gateway.refunds).toHaveLength(1);
+          expect(events).toHaveLength(1);
+        });
+
+        it('is the job: expires every unanswered order once, and a second run refunds nothing more', async () => {
+          const o = await waiting();
+          const answered = await waiting();
+          expect((await accept(answered)).ok).toBe(true);
+
+          const result = await sweepUntilAnswered(o.sellerOrderId);
+
+          expect(result?.ok).toBe(true);
+          expect(await partOf(o.sellerOrderId)).toMatchObject({ cancel_kind: 'expired' });
+          expect(await partOf(answered.sellerOrderId)).toMatchObject({ cancelled_at: null });
+          const again = await new ExpireUnansweredOrders(gate, after()).execute(system, {});
+          expect(again.ok).toBe(true);
+          expect(await refundRowOf(o.sellerOrderId)).toHaveLength(1);
+          expect(await refundRowOf(answered.sellerOrderId)).toEqual([]);
+        });
+
+        it('does nothing while the refund switch is off, and refuses any caller but the system', async () => {
+          const o = await waiting();
+          const off = { ...after(), policy: new RefundsOff(markets, testAreas) };
+          expect(await new ExpireUnansweredOrders(gate, off).execute(system, {})).toEqual({
+            ok: true,
+            value: { expired: 0, answered: 0, skipped: [] },
+          });
+          expect(await expire(o, off)).toEqual({
+            ok: false,
+            error: { code: 'ordering.refund-disabled' },
+          });
+          expect(
+            await expireUnansweredSellerOrder(after(), sellerOf(o.sellerId), {
+              orderId: o.orderId,
+              sellerOrderId: o.sellerOrderId,
+            }),
+          ).toEqual({ ok: false, error: { code: 'access.denied' } });
+          expect(await partOf(o.sellerOrderId)).toMatchObject({ cancelled_at: null });
+        });
+
+        it('is closed in the database: only an order never accepted, and the platform has no account', async () => {
+          const o = await waiting();
+          await expect(
+            sql.query(
+              `UPDATE ordering.seller_orders SET cancelled_at = now(), cancel_kind = 'expired',
+                      accepted_at = now() WHERE market_id = $1 AND id = $2`,
+              [market.marketId, o.sellerOrderId],
+            ),
+          ).rejects.toThrow(/seller_orders_expired_unaccepted_check/);
+          await expect(
+            sql.query(
+              `UPDATE ordering.seller_orders SET cancelled_at = now(), cancel_kind = 'expired',
+                      reject_reason = 'closed' WHERE market_id = $1 AND id = $2`,
+              [market.marketId, o.sellerOrderId],
+            ),
+          ).rejects.toThrow(/seller_orders_reject_reason_check/);
+
+          expect((await expire(o)).ok).toBe(true);
+          const [stored] = (
+            await sql.query<{ id: string }>(
+              'SELECT id FROM ordering.refunds WHERE market_id = $1 AND seller_order_id = $2',
+              [market.marketId, o.sellerOrderId],
+            )
+          ).rows;
+          const insert = (actor: string, reason: string, account: 'none' | 'some') =>
+            sql.query(
+              `INSERT INTO ordering.refunds (id, market_id, tenant_id, order_id, seller_order_id, seller_id,
+                 currency, gross_amount, tax_amount, shipping_gross_amount, shipping_tax_amount, reason,
+                 actor_population, actor_account_id, state, stripe_idempotency_key, requested_at,
+                 loss_bearer, loss_reason_code)
+               SELECT $1, market_id, tenant_id, order_id, seller_order_id, seller_id, currency, 1, 0, 0, 0,
+                      $2, $3, $4::uuid, 'failed', $5, now(), 'seller', NULL
+                 FROM ordering.refunds WHERE market_id = $6 AND id = $7`,
+              [
+                ids.next(),
+                reason,
+                actor,
+                account === 'none' ? null : ids.next(),
+                `k-${ids.next()}`,
+                market.marketId,
+                stored!.id,
+              ],
+            );
+          await expect(insert('system', 'acceptance-expired', 'some')).rejects.toThrow(
+            /refunds_actor_account_check/,
+          );
+          await expect(insert('admin', 'other', 'none')).rejects.toThrow(
+            /refunds_actor_account_check/,
+          );
+          await expect(insert('system', 'damaged', 'none')).rejects.toThrow(
+            /refunds_seller_actor_check/,
+          );
+          await expect(insert('admin', 'acceptance-expired', 'some')).rejects.toThrow(
+            /refunds_seller_actor_check/,
+          );
+          await expect(insert('seller', 'acceptance-expired', 'some')).rejects.toThrow(
+            /refunds_seller_actor_check/,
+          );
+        });
+      });
     });
 
     describe('the caps on seller refunds (Hassan F2; owner decision 2026-11-11)', () => {
@@ -2734,6 +2991,16 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
         ).rows[0];
       const fakeInventory = () => deps.inventory as FakeInventory;
       const record = () => new RecordShipments(gate, deps).execute(system, {});
+      /**
+       * Earlier tests of this file cancelled orders too (the deadline job many at once): all of
+       * their stock goes back first.
+       */
+      const drain = async () => {
+        for (let run = 0; run < 100; run += 1) {
+          const done = await record();
+          if (!done.ok || done.value.released === 0) return;
+        }
+      };
 
       it('stamps the seller order cancelled and the order pages show it cancelled, still paid', async () => {
         const o = await paidOrder();
@@ -2760,8 +3027,7 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
       });
 
       it('gives the stock back through the worker, once', async () => {
-        // Earlier tests of this file cancelled orders too: their stock goes back first.
-        await record();
+        await drain();
         const o = await paidOrder();
         const done = await cancel(o.orderId);
         if (!done.ok) throw new Error(`cancel: ${done.error.code}`);
@@ -2778,7 +3044,7 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
       });
 
       it('leaves a seller order inventory refused for the next run', async () => {
-        await record();
+        await drain();
         const o = await paidOrder();
         const done = await cancel(o.orderId);
         if (!done.ok) throw new Error(`cancel: ${done.error.code}`);

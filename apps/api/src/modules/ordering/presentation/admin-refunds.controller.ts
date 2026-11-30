@@ -90,7 +90,7 @@ export class AdminRefundsController {
       'identity.customer-account.view; without it only store names match.',
   })
   @ApiQuery({ name: 'reason', required: false, enum: REFUND_REASONS })
-  @ApiQuery({ name: 'actor', required: false, enum: ['admin', 'seller', 'customer'] })
+  @ApiQuery({ name: 'actor', required: false, enum: ['admin', 'seller', 'customer', 'system'] })
   @ApiQuery({ name: 'lossBearer', required: false, enum: LOSS_BEARERS })
   @ApiQuery({
     name: 'ledger',

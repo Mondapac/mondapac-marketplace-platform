@@ -185,6 +185,8 @@ const REASON_WORDS: Readonly<Record<string, string>> = {
   // Seller accept flow, phase 1: the whole part of one shop, refunded at once.
   'seller-rejected': 'the shop could not take your order',
   'customer-cancelled': 'you cancelled it',
+  // Seller accept flow, phase 2: the shop did not answer by its deadline.
+  'acceptance-expired': 'the shop did not confirm your order in time',
   other: 'a refund was agreed',
 };
 

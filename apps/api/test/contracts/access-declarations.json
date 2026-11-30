@@ -797,6 +797,7 @@
   { "name": "ordering.customer-seller-stats", "rule": "system" },
   { "name": "ordering.delivered-seller-order-facts", "rule": "system" },
   { "name": "ordering.delivery-quotes", "rule": "own-resources", "whenSellerNotApproved": "deny" },
+  { "name": "ordering.expire-unanswered-orders", "rule": "system" },
   { "name": "ordering.list-orders", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   {
     "name": "ordering.my-delivered-seller-orders",

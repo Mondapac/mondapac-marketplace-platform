@@ -1012,7 +1012,8 @@ export class MemoryOrders implements OrderRepository {
       seller.fulfilment !== 'to-ship' ||
       seller.readyAt !== null ||
       seller.cancelledAt !== null ||
-      (cancellation.kind === 'seller-rejected' && seller.acceptedAt !== null)
+      ((cancellation.kind === 'seller-rejected' || cancellation.kind === 'expired') &&
+        seller.acceptedAt !== null)
     ) {
       return Promise.resolve('stale');
     }
@@ -1027,6 +1028,31 @@ export class MemoryOrders implements OrderRepository {
       sellerOrders: order.sellerOrders.map((s) => (s.id === sellerOrderId ? cancelled : s)),
     });
     return Promise.resolve('saved');
+  }
+  findAcceptanceExpired(_m: MarketContext, now: Temporal.Instant, limit: number) {
+    const due = [...this.rows.values()].flatMap((order) =>
+      order.confirmedAt === null
+        ? []
+        : order.sellerOrders
+            .filter(
+              (s) =>
+                s.acceptBy !== null &&
+                Temporal.Instant.compare(s.acceptBy, now) <= 0 &&
+                s.acceptedAt === null &&
+                s.cancelledAt === null &&
+                s.fulfilment === 'to-ship' &&
+                s.readyAt === null,
+            )
+            .map((s) => ({ orderId: order.id, sellerOrderId: s.id, acceptBy: s.acceptBy! })),
+    );
+    due.sort(
+      (a, b) =>
+        Temporal.Instant.compare(a.acceptBy, b.acceptBy) ||
+        (a.sellerOrderId < b.sellerOrderId ? -1 : 1),
+    );
+    return Promise.resolve(
+      due.slice(0, limit).map(({ orderId, sellerOrderId }) => ({ orderId, sellerOrderId })),
+    );
   }
   /** Seller orders whose stock the worker released (not a domain field). */
   readonly stockReleased = new Map<string, Temporal.Instant>();

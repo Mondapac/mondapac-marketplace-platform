@@ -128,6 +128,7 @@ import type { PickupReissueDependencies } from './application/pickup-reissue-flo
 import { AdminSetRefundLimit } from './application/use-cases/admin-set-refund-limit.use-case';
 import { AdminViewRefundLimits } from './application/use-cases/admin-view-refund-limits.use-case';
 import { SettleRefunds } from './application/use-cases/settle-refunds.use-case';
+import { ExpireUnansweredOrders } from './application/use-cases/expire-unanswered-orders.use-case';
 import { SettleStaleRedemptions } from './application/use-cases/settle-stale-redemptions.use-case';
 import { AdminExportOrders } from './application/use-cases/admin-export-orders.use-case';
 import { AdminListOrders } from './application/use-cases/admin-list-orders.use-case';
@@ -243,6 +244,7 @@ import { recordLedgerJob } from './presentation/jobs/record-ledger.job';
 import { recordRefundLedgerJob } from './presentation/jobs/record-refund-ledger.job';
 import { recordShipmentsJob } from './presentation/jobs/record-shipments.job';
 import { settleRefundsJob } from './presentation/jobs/settle-refunds.job';
+import { expireUnansweredOrdersJob } from './presentation/jobs/expire-unanswered-orders.job';
 import { settleStaleRedemptionsJob } from './presentation/jobs/settle-stale-redemptions.job';
 import { OrdersController } from './presentation/orders.controller';
 import { SellerOrdersController } from './presentation/seller-orders.controller';
@@ -589,6 +591,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       AdminCustomerRefunds,
       AdminOrderAccountOf,
       SettleRefunds,
+      ExpireUnansweredOrders,
       SettleStaleRedemptions,
     ].map((type) => useCaseProvider(type as UseCaseClass<unknown>)),
     refundLimitsProvider(AdminSetRefundLimit),
@@ -1035,6 +1038,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         RebuildOfferPairs,
         PurgeSettledShipTo,
         SettleStaleRedemptions,
+        ExpireUnansweredOrders,
       ],
       (
         shipments: RecordShipments,
@@ -1044,6 +1048,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         pairs: RebuildOfferPairs,
         purgeShipTo: PurgeSettledShipTo,
         staleRedemptions: SettleStaleRedemptions,
+        expireUnanswered: ExpireUnansweredOrders,
       ) => [
         recordShipmentsJob(shipments),
         recordLedgerJob(ledger),
@@ -1052,6 +1057,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         rebuildOfferPairsJob(pairs),
         purgeSettledShipToJob(purgeShipTo),
         settleStaleRedemptionsJob(staleRedemptions),
+        expireUnansweredOrdersJob(expireUnanswered),
       ],
     ),
   ],

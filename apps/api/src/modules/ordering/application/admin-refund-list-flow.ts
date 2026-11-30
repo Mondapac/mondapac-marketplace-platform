@@ -69,7 +69,7 @@ export interface RefundListInput {
 }
 
 const STATES: readonly RefundState[] = ['pending', 'succeeded', 'failed'];
-const ACTORS = ['admin', 'seller', 'customer'] as const;
+const ACTORS = ['admin', 'seller', 'customer', 'system'] as const;
 const LEDGER: readonly RefundLedgerFilter[] = ['waiting', 'recorded'];
 const STRIPE_REFUND_ID = /^re_[A-Za-z0-9]{1,64}$/;
 const AMOUNT = /^[0-9]{1,15}$/;

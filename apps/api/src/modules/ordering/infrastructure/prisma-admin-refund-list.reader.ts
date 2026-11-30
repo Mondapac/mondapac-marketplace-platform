@@ -169,7 +169,7 @@ export class PrismaAdminRefundListReader implements AdminRefundListReader {
       tax: { amount: row.taxAmount, currency: row.currency },
       shippingGross: { amount: row.shippingGrossAmount, currency: row.currency },
       reason: row.reason as RefundReason,
-      actor: row.actorPopulation as 'admin' | 'seller' | 'customer',
+      actor: row.actorPopulation as 'admin' | 'seller' | 'customer' | 'system',
       state: row.state as RefundState,
       lossBearer: row.lossBearer as LossBearer,
       lossReasonCode: row.lossReasonCode as LossReasonCode | null,
