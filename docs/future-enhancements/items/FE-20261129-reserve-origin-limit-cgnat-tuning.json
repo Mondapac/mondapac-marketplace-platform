@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261129-reserve-origin-limit-cgnat-tuning",
+  "area": "orders",
+  "title": "تنظیم سقف رزرو هر IP برای آدرس‌های مشترک (CGNAT)",
+  "desc": "سقف ثابت ۳۰ رزرو در ۱۵ دقیقه برای هر IP ممکن است کاربران پشت CGNAT، دفتر یا دانشگاه را در اوج با ۴۲۹ روبه‌رو کند. سقف را تنظیمات بازار (config/markets) کنید و لاگ inventory.reserve.throttled با limit=origin را پایش کنید.",
+  "src": "PR 1521، بازبینی حسن؛ docs/design/domain/inventory.md بخش 5.4",
+  "date": "2026-11-29",
+  "trig": "اولین گزارش ۴۲۹ از کاربر واقعی، یا داده‌های پایش limit=origin پس از راه‌اندازی",
+  "prio": "متوسط",
+  "status": "موکول"
+}

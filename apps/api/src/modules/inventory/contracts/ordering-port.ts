@@ -24,6 +24,13 @@ export interface ReserveRequest {
   /** Ordering's id for this checkout; the idempotency key with the holder (design 10). */
   readonly checkoutRef: string;
   readonly lines: readonly ReserveLineRequest[];
+  /**
+   * The client origin of the HTTP request that asked for the hold: the IPv4 address or the IPv6
+   * /64, as `clientOriginOf` gives it (never a forwarded header). Counted on its own limit, 30 per
+   * 15 minutes per Market (design 5.4), stored only as an HMAC and never logged. `null` (no usable
+   * address) fails closed with `access.unavailable`.
+   */
+  readonly clientOrigin: string | null;
 }
 
 export interface ReservedLine {

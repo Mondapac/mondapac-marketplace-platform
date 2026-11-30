@@ -300,9 +300,10 @@ model InventoryOfferPurchaseLimit {
   @@schema("inventory")
 }
 
-/// Fixed-window counters of the `reserve` rate limit (inventory design 5.4). The subject is an
-/// HMAC, never an account id. The closed kind list and the grants are hand-written in the
-/// migration `inventory_commit_rate_prune`.
+/// Fixed-window counters of the `reserve` rate limit (inventory design 5.4). The subject (a holder
+/// account or a client origin) is an HMAC, never an account id or an address. The closed kind
+/// list and the grants are hand-written in the migration `inventory_commit_rate_prune`, widened
+/// by `inventory_rate_counters_origin_kind`.
 model InventoryRateCounter {
   marketId        String   @map("market_id") @db.VarChar(8)
   tenantId        String   @map("tenant_id")

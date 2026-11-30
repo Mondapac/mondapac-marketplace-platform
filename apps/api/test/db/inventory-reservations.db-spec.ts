@@ -253,10 +253,23 @@ describe.each(TEST_MARKETS)('inventory reservations in market %s (database)', (c
   }
   type Unit = Awaited<ReturnType<typeof seller>>['units'][number];
 
-  const cart = (lines: readonly Unit[], quantity = 1, checkoutRef = ids.next<'Checkout'>()) =>
+  // Each call from its own documentation address (RFC 5737), so the per-origin limit (30 per 15
+  // minutes) only bites in the test that is about it.
+  let originSeq = 0;
+  const nextOrigin = () => {
+    originSeq += 1;
+    return `198.51.${Math.floor(originSeq / 250)}.${(originSeq % 250) + 1}`;
+  };
+  const cart = (
+    lines: readonly Unit[],
+    quantity = 1,
+    checkoutRef = ids.next<'Checkout'>(),
+    clientOrigin: string = nextOrigin(),
+  ) =>
     ({
       checkoutRef,
       lines: lines.map(({ offerId, variantId }) => ({ offerId, variantId, quantity })),
+      clientOrigin,
     }) satisfies ReserveRequest;
 
   /** What a real caller does with `409 conflict.retry`: ask again. Counts the retries it needed. */
@@ -1319,6 +1332,36 @@ describe.each(TEST_MARKETS)('inventory reservations in market %s (database)', (c
         ),
       ).toEqual([]);
       expect((await stateOf(committed.reservationId))[0]!.status).toBe('committed');
+    });
+
+    it('throttles the 31st reserve of one client origin in 15 minutes across accounts, keyed by HMAC in PostgreSQL', async () => {
+      const s = await seller([[high, high]]);
+      const origin = '192.0.2.44';
+      for (let account = 0; account < 5; account += 1) {
+        const who = customer();
+        for (let call = 0; call < 6; call += 1) {
+          const placed = await reserving(who, cart(s.units, 1, ids.next<'Checkout'>(), origin));
+          expect(placed.answer.ok).toBe(true);
+        }
+      }
+      const who = customer();
+
+      const over = await reserve.execute(who, cart(s.units, 1, ids.next<'Checkout'>(), origin));
+
+      expect(over).toMatchObject({ ok: false, error: { code: 'request.throttled' } });
+      const counters = await rows(
+        `SELECT count, octet_length(key_hash) AS bytes, encode(key_hash, 'escape') AS raw
+           FROM inventory.rate_counters WHERE market_id = $1 AND kind = 'reserve.origin.15min'
+          ORDER BY count DESC`,
+        [code],
+      );
+      expect(counters[0]).toMatchObject({ count: 31, bytes: 32 });
+      expect(JSON.stringify(counters)).not.toContain(origin);
+      // The refused call held nothing; another origin still may.
+      expect(
+        (await reservationsOf(holderOf(who))).filter((row) => row.status === 'active'),
+      ).toEqual([]);
+      expect((await reserving(who, cart(s.units, 1))).answer.ok).toBe(true);
     });
 
     it('throttles the 7th reserve of one account in 15 minutes, counts in PostgreSQL by hashed key, and purges after 48 hours', async () => {
