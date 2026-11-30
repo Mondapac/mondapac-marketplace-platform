@@ -26,10 +26,11 @@ test("a seller's sale shows in the summary and Pay charges the discounted total"
   try {
     const buyer = await newBuyer('sale');
     const shown = await readyToPay(page, buyer, CARDS.visa, CROISSANTS);
-    // The summary row named Discounts (no code: the seller's own sale).
+    // The summary row named Discounts (no code: the seller's own sale); the page also holds a hidden
+    // copy of the summary, so the visible one.
     const discount = page
       .locator('dl > div')
-      .filter({ hasText: /^Discounts/ })
+      .filter({ hasText: /^Discounts/, visible: true })
       .first();
     await expect(discount).toBeVisible();
     await expect(discount).toContainText(aud(145));
