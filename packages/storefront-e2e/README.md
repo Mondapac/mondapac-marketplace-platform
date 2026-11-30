@@ -10,6 +10,7 @@ decision of 30 Nov 2026. CI runs them in `.github/workflows/storefront-e2e.yml`.
 | `cart.e2e.ts` | Add from search, change the quantity, remove; the page's totals and the API's cart agree | G-34, W-10 |
 | `checkout-card.e2e.ts` | Checkout with Pickup, test card 4242 in the Payment Element, the confirmation page, Stripe's events delivered, the order paid in the account; Stripe holds exactly the total shown on Pay | G-35, BUG-040, 041, 044 |
 | `checkout-card-refused.e2e.ts` | Declined card 0002 (message, nothing charged, cart kept); 3D Secure card 3155 completed (paid, amount held = shown) and failed (declined, nothing paid) on Stripe's test page | G-36, W-12 |
+| `checkout-total.e2e.ts` | A seller's 10% sale shows as Discounts in the checkout summary and Pay charges that total; a price the seller raises while checkout is open is refused once ("Your total changed.", 409 `ordering.price-changed`), then Pay works at the new total. Each test puts its product back | BUG-054 |
 
 ## How it works
 
