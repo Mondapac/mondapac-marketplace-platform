@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261130-seller-panel-order-reference-earnings-disputes",
+  "area": "seller",
+  "title": "مرجع سفارش در درآمد و اختلاف‌های پنل فروشنده هنوز شناسهٔ کوتاه است",
+  "desc": "در PR 1536 جدول، بُرد، جزئیات و برگهٔ بسته‌بندی مرجع MP-XXXX-XXXX-N را نشان می‌دهند، ولی earnings/payout-sections، earnings.tsx و disputes/disputed-orders هنوز ۸ نویسهٔ آخر شناسه را نشان می‌دهند چون پاسخ API آن‌ها reference ندارد. پیشنهاد: reference به پاسخ درآمد، پرداخت نگه‌داشته و اختلاف اضافه شود و پنل آن را نشان دهد. همچنین fallback بازپرداخت در order-detail ادمین (بخشی که در سفارش یافت نشود).",
+  "src": "بازبینی سجاد روی PR 1536",
+  "date": "2026-11-30",
+  "trig": "فاز بعد از PR 1536",
+  "prio": "پایین",
+  "status": "موکول"
+}

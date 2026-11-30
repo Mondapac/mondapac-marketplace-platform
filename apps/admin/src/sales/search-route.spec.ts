@@ -78,6 +78,8 @@ describe('routeSearch order references', () => {
     expect(routeSearch('Kedron01')).toEqual({ kind: 'search', value: 'Kedron01' });
     expect(isOrderReference('Cedar Lane')).toBe(false);
     expect(isOrderReference('MP-7K3D')).toBe(false);
+    expect(routeSearch('Jean-Paul')).toEqual({ kind: 'search', value: 'Jean-Paul' });
+    expect(routeSearch('Anna-Lena')).toEqual({ kind: 'search', value: 'Anna-Lena' });
   });
 
   it('leaves the exact Tracking reference box as typed', () => {

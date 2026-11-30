@@ -99,7 +99,7 @@ const UUID_V7 = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f
 // An order reference as people type it (`MP-7K3D-9QXA`, seller part `-2` optional): the API reads
 // case, spaces and dashes freely. A bare 8-character word is not taken for one.
 const ORDER_REFERENCE =
-  /^(?:MP[\s-]*[0-9A-Z]{4}[\s-]?[0-9A-Z]{4}|[0-9A-Z]{4}-[0-9A-Z]{4})(?:[\s-]+[1-9][0-9]{0,2})?$/i;
+  /^(?:MP[\s-]*[0-9A-Z]{4}[\s-]?[0-9A-Z]{4}|(?=[^\d]*\d)[0-9A-Z]{4}-[0-9A-Z]{4})(?:[\s-]+[1-9][0-9]{0,2})?$/i;
 
 export type SearchRoute =
   | { readonly kind: 'none' }
