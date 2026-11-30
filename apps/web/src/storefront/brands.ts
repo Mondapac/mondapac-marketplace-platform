@@ -1,4 +1,4 @@
-import { cardsOf, isObject, textOf } from './home-source.ts';
+import { searchCardsOf, isObject, textOf } from './home-source.ts';
 import type { PhotoUrl } from './photos.ts';
 import type {
   Brand,
@@ -140,7 +140,7 @@ export function brandProductsOf(
   if (!isObject(body)) return { kind: 'failed', page };
   const { items, hasMore } = body;
   if (!Array.isArray(items) || typeof hasMore !== 'boolean') return { kind: 'failed', page };
-  return { kind: 'ok', items: cardsOf({ items }, slugs, photo), page, hasMore };
+  return { kind: 'ok', items: searchCardsOf(items, slugs, photo), page, hasMore };
 }
 
 /** The page from its parts, in one place so the loader and the sample build it the same way. */

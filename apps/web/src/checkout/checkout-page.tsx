@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useId, useRef, useState } from 'react';
 import { viewCart, type Cart, type CartView, type DeliveryChoice } from '../cart/cart.ts';
-import { DiscountBox, ItemThumb, SummaryTotals, TrustLines } from '../cart/cart-parts.tsx';
+import { DiscountBox, SummaryTotals, TrustLines } from '../cart/cart-parts.tsx';
 import { addressLine as savedLine, recipientName } from '../account/address-line.ts';
 import { formatMoney } from '../format/money.ts';
 import { Icon } from '../icons/icon.tsx';
@@ -49,6 +49,7 @@ import {
   type PayNotice,
 } from './payment-section.tsx';
 import { CheckoutProgress } from './progress.tsx';
+import { SellerGroups } from './seller-groups.tsx';
 import { useStripeCard } from './stripe-card.ts';
 
 /**
@@ -326,6 +327,10 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
       void refreshCart();
       summary.reload();
       setNotice(answer);
+    } else if (answer.kind === 'already-ordered') {
+      // Paid already in that order: the cart is read again (the clear may have happened since).
+      if (live) void refreshCart();
+      setNotice(answer);
     } else if (answer.kind === 'checking') {
       // The card may have been charged: never "nothing was charged", and Pay waits: the API's
       // own wait when it gave one (Ali, PR #1465), else a minute.
@@ -449,7 +454,7 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
             )}
           </div>
           <div className="cs stick alt">
-            <MiniSummary view={view} />
+            <MiniSummary view={view} signedIn={false} />
           </div>
         </div>
       </div>
@@ -516,7 +521,7 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
             <div className="ckwait" inert={paying}>
               <DiscountBox startOpen />
             </div>
-            <SummaryTotals view={view} deliveryLoading={ready === 'loading'} />
+            <SummaryTotals view={view} deliveryLoading={ready === 'loading'} progress />
             <PayButton
               view={view}
               method={method}
@@ -620,29 +625,9 @@ function PayBar({
   );
 }
 
-/** The right column's items: photo, name, seller and quantity, line total. */
+/** The right column's items, grouped by seller: photo, name and quantity, line total. */
 function ItemList({ view }: { readonly view: CartView }) {
-  const t = useTranslations('checkout');
-  const locale = useLocale();
-  return (
-    <ul className="ckit">
-      {view.groups.flatMap((g) =>
-        g.lines.map((l) => (
-          <li key={l.id}>
-            <ItemThumb item={l.item} />
-            <div>
-              <b>{l.item.name}</b>
-              <small>
-                {g.seller.name} ·{' '}
-                <span className="nw">{t('item-qty', { quantity: l.quantity })}</span>
-              </small>
-            </div>
-            <span className="num">{formatMoney(l.total, locale)}</span>
-          </li>
-        )),
-      )}
-    </ul>
-  );
+  return <SellerGroups view={view} delivery photos />;
 }
 
 /** The folded summary (phone and tablet) and the guest's summary: lines by seller and totals. */
@@ -650,35 +635,22 @@ function MiniSummary({
   view,
   discount = true,
   heading = true,
+  signedIn = true,
 }: {
   readonly view: CartView;
+  /** False for the guest, who has no delivery step yet. */
+  readonly signedIn?: boolean;
   readonly discount?: boolean;
   /** False inside the folded summary, whose button already names it. */
   readonly heading?: boolean;
 }) {
   const t = useTranslations('cart');
-  const tco = useTranslations('checkout');
-  const locale = useLocale();
   return (
     <>
       {heading ? <h2>{t('summary')}</h2> : null}
-      <ul className="cmini">
-        {view.groups.map((g) => (
-          <li key={g.seller.id}>
-            <span className="sn">{g.seller.name}</span>
-            <ul>
-              {g.lines.map((l) => (
-                <li key={l.id}>
-                  <b>{tco('line', { quantity: l.quantity, name: l.item.name })}</b>
-                  <span className="num">{formatMoney(l.total, locale)}</span>
-                </li>
-              ))}
-            </ul>
-          </li>
-        ))}
-      </ul>
+      <SellerGroups view={view} delivery={signedIn} photos={false} />
       {discount ? <DiscountBox /> : null}
-      <SummaryTotals view={view} />
+      <SummaryTotals view={view} progress={signedIn} />
       <TrustLines />
     </>
   );

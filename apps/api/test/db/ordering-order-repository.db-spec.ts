@@ -323,6 +323,40 @@ describe.each(TEST_MARKETS)('order repository in market %s (database)', (code) =
     expect(confirmed.every((o) => o.status === 'confirmed')).toBe(true);
   });
 
+  it("finds the account's confirmed orders placed since an instant, newest first (FE-20261128)", async () => {
+    const account = ids.next<'Account'>();
+    const [before, atSince, later, pending] = [0, 10, 20, 30].map((n) =>
+      newOrder(account, T0.add({ minutes: 200 + n })),
+    );
+    for (const row of [before!, atSince!, later!, pending!]) {
+      await value(market, () => repository.insert(market, row));
+    }
+    for (const row of [before!, atSince!, later!]) {
+      const paid = {
+        ...row,
+        status: 'confirmed' as const,
+        paymentState: 'captured' as const,
+        stripePaymentIntentId: `pi_test_${row.id}`,
+        confirmedAt: row.createdAt.add({ minutes: 1 }),
+      };
+      expect(await value(market, () => repository.save(market, paid))).toBe('saved');
+    }
+    const since = atSince!.createdAt;
+
+    const found = await value(market, () => repository.findConfirmedSince(market, account, since));
+    expect(found.map((o) => o.id)).toEqual([later!.id, atSince!.id]);
+    expect(found[0]!.lines.length).toBeGreaterThan(0);
+    // Another account's or another Market's orders are never found.
+    expect(
+      await value(market, () =>
+        repository.findConfirmedSince(market, ids.next<'Account'>(), since),
+      ),
+    ).toEqual([]);
+    expect(await value(other, () => repository.findConfirmedSince(other, account, since))).toEqual(
+      [],
+    );
+  });
+
   it("never shows another Market's order", async () => {
     const order = newOrder();
     await value(market, () => repository.insert(market, order));

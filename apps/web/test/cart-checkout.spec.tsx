@@ -121,17 +121,31 @@ function line(id: string, quantity: number): Cart {
 }
 
 /** Signs the sample customer in before the page under test renders. */
-function SignIn() {
+function SignIn({ empty = false }: { readonly empty?: boolean }) {
   const { setCustomer } = useStore();
-  useLayoutEffect(() => setCustomer(SAMPLE_CHECKOUT.customer), [setCustomer]);
+  useLayoutEffect(
+    () =>
+      setCustomer(
+        empty ? { ...SAMPLE_CHECKOUT.customer, addresses: [] } : SAMPLE_CHECKOUT.customer,
+      ),
+    [setCustomer, empty],
+  );
   return null;
 }
 
-function renderWith(node: ReactNode, cart: Cart = {}, signedIn = false) {
+/** Changes the delivery address through the checkout's Change dialog. */
+function chooseSaved(name: RegExp) {
+  fireEvent.click(screen.getByRole('button', { name: 'Change' }));
+  const dialog = screen.getByRole('dialog', { name: 'Choose a delivery address' });
+  fireEvent.click(within(dialog).getByRole('radio', { name }));
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Use this address' }));
+}
+
+function renderWith(node: ReactNode, cart: Cart = {}, signedIn: boolean | 'empty' = false) {
   return render(
     <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
       <StoreProvider cartSource={SAMPLE_CART_SOURCE} initialCart={cart}>
-        {signedIn ? <SignIn /> : null}
+        {signedIn ? <SignIn empty={signedIn === 'empty'} /> : null}
         {node}
       </StoreProvider>
     </NextIntlClientProvider>,
@@ -859,7 +873,7 @@ describe('checkout', () => {
         }),
     );
     renderWith(<CheckoutPage source={SAMPLE_CHECKOUT} />, MET, true);
-    fireEvent.click(screen.getByRole('radio', { name: /^Sam Nguyen/ }));
+    chooseSaved(/^Sam Nguyen/);
     await waitFor(() => expect(answers.work).toBeDefined());
     const options = await sampleOf(['kedron', 'paddington']);
     const cheaper = {
@@ -889,11 +903,11 @@ describe('checkout', () => {
         paddington: options.paddington!,
       },
     });
-    fireEvent.click(screen.getByRole('radio', { name: /^Sam Nguyen/ }));
+    chooseSaved(/^Sam Nguyen/);
     await waitFor(() => expect(payButtons()[0]!.textContent).toBe('Pay A$84.20'));
     // A failed answer holds Pay; Try again brings the choice back.
     deliveryOptionsFor.mockResolvedValueOnce({ kind: 'failed' });
-    fireEvent.click(screen.getByRole('radio', { name: /^Alex Nguyen/ }));
+    chooseSaved(/^Alex Nguyen/);
     const failed = (await screen.findAllByRole('alert'))[0]!;
     expect(screen.queryByRole('radio', { name: /^Instant/ })).toBeNull();
     expect(payOff()).toBe(true);
@@ -904,7 +918,7 @@ describe('checkout', () => {
   });
 
   it('shows no methods until there is an address to price', () => {
-    renderWith(<CheckoutPage source={SAMPLE_CHECKOUT} />, MET, true);
+    renderWith(<CheckoutPage source={SAMPLE_CHECKOUT} />, MET, 'empty');
     fireEvent.click(screen.getByRole('radio', { name: /Add a new address/ }));
     expect(
       screen.getAllByText('Choose a saved address to see delivery methods and prices.'),
@@ -946,7 +960,7 @@ describe('checkout', () => {
   });
 
   it('finds a new address by postcode, suburb and street with the keyboard', async () => {
-    renderWith(<CheckoutPage source={SAMPLE_CHECKOUT} />, MET, true);
+    renderWith(<CheckoutPage source={SAMPLE_CHECKOUT} />, MET, 'empty');
     fireEvent.click(screen.getByRole('radio', { name: /Add a new address/ }));
     expect(payOff()).toBe(true);
     expect(screen.getByText('Complete the new address above to pay.')).toBeTruthy();
@@ -985,7 +999,7 @@ describe('checkout', () => {
   });
 
   it('closes the list on Escape and on leaving the field, and clears on a second Escape', async () => {
-    renderWith(<CheckoutPage source={SAMPLE_CHECKOUT} />, MET, true);
+    renderWith(<CheckoutPage source={SAMPLE_CHECKOUT} />, MET, 'empty');
     fireEvent.click(screen.getByRole('radio', { name: /Add a new address/ }));
     const search = screen.getByRole('combobox', { name: 'Address' });
     fireEvent.change(search, { target: { value: '403' } });
@@ -1009,7 +1023,7 @@ describe('checkout', () => {
   });
 
   it('refuses a postcode outside the area and falls back to manual entry', () => {
-    renderWith(<CheckoutPage source={SAMPLE_CHECKOUT} />, MET, true);
+    renderWith(<CheckoutPage source={SAMPLE_CHECKOUT} />, MET, 'empty');
     fireEvent.click(screen.getByRole('radio', { name: /Add a new address/ }));
     const search = screen.getByRole('combobox', { name: 'Address' });
     fireEvent.change(search, { target: { value: '4210' } });
@@ -1053,7 +1067,7 @@ describe('checkout', () => {
     deliveryAreaFor.mockImplementation((postcode: string) =>
       Promise.resolve(answers[postcode] ?? { kind: 'off' }),
     );
-    renderWith(<CheckoutPage source={{ ...SAMPLE_CHECKOUT, areaCheck: 'api' }} />, MET, true);
+    renderWith(<CheckoutPage source={{ ...SAMPLE_CHECKOUT, areaCheck: 'api' }} />, MET, 'empty');
     fireEvent.click(screen.getByRole('radio', { name: /Add a new address/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Enter address manually' }));
     for (const [label, text] of [

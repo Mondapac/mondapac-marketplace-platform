@@ -434,6 +434,26 @@ export class PrismaOrderRepository implements OrderRepository {
     return rows.map(toOrder);
   }
 
+  async findConfirmedSince(
+    market: MarketContext,
+    accountId: Id<'Account'>,
+    since: Temporal.Instant,
+  ) {
+    // The (market, account, created_at) index; a cart's oldest line bounds the range.
+    const rows = await this.prisma.tx(market).orderingOrder.findMany({
+      where: {
+        marketId: market.marketId,
+        accountId,
+        status: 'confirmed',
+        createdAt: { gte: new Date(since.epochMilliseconds) },
+      },
+      include: INCLUDE,
+      orderBy: { createdAt: 'desc' },
+      take: 20,
+    });
+    return rows.map(toOrder);
+  }
+
   async sellerTotalsOf(market: MarketContext, accountId: Id<'Account'>) {
     const tx = this.prisma.tx(market);
     // The account's confirmed orders (index market, account, created_at), then their seller orders

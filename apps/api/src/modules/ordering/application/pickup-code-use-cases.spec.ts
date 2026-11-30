@@ -54,6 +54,9 @@ import { StartCheckout } from './use-cases/start-checkout.use-case';
 import { ViewOrder } from './use-cases/view-order.use-case';
 import { ListOrders } from './use-cases/list-orders.use-case';
 
+/** When the fixture cart lines came into the cart: before any order of a test. */
+const CART_ADDED_AT = Temporal.Instant.from('2020-01-01T00:00:00Z');
+
 // In-person pickup on both Market fixtures (AU in AUD, ZZ in JPY): offered only with an approved
 // pickup address and free; the code is made when the seller says ready and read by the buyer
 // only; the seller's handover compares it, counts wrong tries, locks at five, and is idempotent.
@@ -131,6 +134,7 @@ describe.each([['AU'], ['ZZ']] as const)('pickup code in market %s', (code) => {
     sellerId,
     unitPrice: money(unit, currency),
     taxInclusive: true,
+    addedAt: CART_ADDED_AT,
   });
 
   beforeEach(() => {

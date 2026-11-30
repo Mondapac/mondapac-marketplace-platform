@@ -59,6 +59,10 @@ const SAMPLE_RENEWED_CODE: PickupCode = { code: '7319', attemptsLeft: 5, locked:
 const SAVED: SaveOutcome = { ok: true };
 const FAILED: SaveOutcome = { ok: false, reason: 'failed', fields: [] };
 
+/** An order's identity: its id (live), else its reference (sample orders). Never the reference alone when there is an id. */
+const sameOrder = (a: AccountOrder, b: AccountOrder): boolean =>
+  (a.id ?? a.reference) === (b.id ?? b.reference);
+
 interface AccountState {
   readonly source: AccountSource;
   readonly profile: Profile;
@@ -67,8 +71,12 @@ interface AccountState {
   /** Changes the password. Sample: always done. */
   readonly changePassword: (current: string, next: string) => Promise<PasswordOutcome>;
   readonly orders: readonly AccountOrder[];
-  /** Cancels an order no seller has confirmed yet; others are left as they are. */
-  readonly cancelOrder: (reference: string) => void;
+  /**
+   * Cancels an order no seller has confirmed yet; others are left as they are. Takes the order
+   * (its id), never the short reference: the reference is only the first characters of a
+   * time-ordered id, so two orders placed close together can share it.
+   */
+  readonly cancelOrder: (order: AccountOrder) => void;
   /**
    * Gets a new pickup code for one seller's part: the old code stops working and a lock from
    * wrong tries is lifted. Live: `POST /orders/{id}/pickup/{sellerId}/regenerate`, which answers
@@ -165,10 +173,10 @@ export function AccountProvider({
   const [appearance, setAppearance] = useState<Appearance>({});
 
   const cancelOrder = useCallback(
-    (reference: string) =>
+    (order: AccountOrder) =>
       setOrders((current) =>
         current.map((o) =>
-          o.reference === reference && cancellable(o)
+          sameOrder(o, order) && cancellable(o)
             ? {
                 ...o,
                 status: 'cancelled' as const,
@@ -195,7 +203,7 @@ export function AccountProvider({
       }
       setOrders((current) =>
         current.map((o) =>
-          o.reference === order.reference
+          sameOrder(o, order)
             ? {
                 ...o,
                 parts: o.parts.map((p) =>

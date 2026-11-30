@@ -527,6 +527,12 @@ export type PayAnswer =
       /** The API's wait before Pay can work again; null when none was given (an answer lost). */
       readonly retryAfterSeconds: number | null;
     }
+  /**
+   * A unit of the cart was already paid for in this order of the buyer (the cart was not cleared
+   * yet, or a line came back with its old date): nothing was reserved or charged now. Never shown
+   * as a payment of this attempt; the buyer looks at that order or removes the items.
+   */
+  | { readonly kind: 'already-ordered'; readonly reference: string; readonly orderId: string }
   | { readonly kind: 'failed' };
 
 /** Why the API refused an order Pay again cannot fix. */
