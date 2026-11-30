@@ -34,6 +34,7 @@ const id = <T extends string>(n: number): Id<T> => {
   return parsed.value as Id<T>;
 };
 const ORDER = id<'Order'>(0x01);
+const REFERENCE = 'MP-7K3D-9QXA';
 const ACCOUNT = id<'Account'>(0xa1);
 const SELLER_A = id<'Seller'>(0x51);
 const SELLER_B = id<'Seller'>(0x52);
@@ -45,16 +46,19 @@ const OWNER_B = 'owner.b@seller-b.example';
 
 const NOTICE: OrderNotice = {
   orderId: ORDER,
+  reference: REFERENCE,
   accountId: ACCOUNT,
   sellerOrders: [
     {
       sellerOrderId: id<'SellerOrder'>(0x21),
+      reference: `${REFERENCE}-1`,
       sellerId: SELLER_A,
       deliveryMethod: 'pickup' as const,
       lines: [{ offerId: OFFER_1, quantity: 2 }],
     },
     {
       sellerOrderId: id<'SellerOrder'>(0x22),
+      reference: `${REFERENCE}-2`,
       sellerId: SELLER_B,
       deliveryMethod: 'pickup' as const,
       lines: [{ offerId: OFFER_2, quantity: 1 }],
@@ -64,6 +68,7 @@ const NOTICE: OrderNotice = {
 
 const SHIPMENT: ShipmentNotice = {
   orderId: ORDER,
+  reference: REFERENCE,
   accountId: ACCOUNT,
   sellerOrderId: id<'SellerOrder'>(0x21),
   carrier: 'Australia Post',
@@ -74,6 +79,7 @@ const SHIPMENT: ShipmentNotice = {
 /** A refund of two units a seller marked unavailable: A$15.00 in AU, ¥1,500 in the ZZ fixture. */
 const refundOf = (code: 'AU' | 'ZZ'): RefundNotice => ({
   orderId: ORDER,
+  reference: REFERENCE,
   accountId: ACCOUNT,
   refundId: id<'Refund'>(0x31),
   reason: 'item-unavailable',
@@ -182,7 +188,7 @@ describe.each([['AU'], ['ZZ']] as const)('order emails in market %s', (code) => 
       const page = markets.get(market.marketId).notifications?.customerOrderPage;
       expect(page).toBeDefined();
       expect(mail.text).toContain(`${page}/${ORDER}`);
-      expect(mail.text).toContain(`Order reference: ${ORDER}`);
+      expect(mail.text).toContain(`Order reference: ${REFERENCE}`);
       // The link carries the order id and nothing else: no address, no token, no query.
       const link = /https?:\/\/\S+/.exec(mail.text)![0];
       expect(link).toBe(`${page}/${ORDER}`);
@@ -267,7 +273,7 @@ describe.each([['AU'], ['ZZ']] as const)('order emails in market %s', (code) => 
       expect(sent.map((m) => m.to)).toEqual([OWNER_A, OWNER_B]);
       const [a, b] = sent as [MailMessage, MailMessage];
       expect(a.subject).toBe('New order');
-      expect(a.text).toContain(`Order reference: ${NOTICE.sellerOrders[0]!.sellerOrderId}`);
+      expect(a.text).toContain(`Order reference: ${NOTICE.sellerOrders[0]!.reference}`);
       expect(a.text).toContain('Blue <b>Mug</b>');
       expect(a.text).not.toContain('Biscuits');
       expect(b.text).toContain('Tea & "Biscuits" x 1');
@@ -338,7 +344,7 @@ describe.each([['AU'], ['ZZ']] as const)('order emails in market %s', (code) => 
       expect(result).toEqual(ok({ code: 'order-mail.sent', sent: 1 }));
       expect(sent.map((m) => m.to)).toEqual([OWNER_A]);
       expect(sent[0]!.subject).toBe('Payment dispute on an order');
-      expect(sent[0]!.text).toContain(`A payment on order ${ORDER} was disputed.`);
+      expect(sent[0]!.text).toContain(`A payment on order ${REFERENCE}-1 was disputed.`);
       expect(sent[0]!.text).toContain('on hold until the dispute is closed');
       const everything = JSON.stringify(sent[0]);
       expect(everything).not.toContain(CUSTOMER_EMAIL);
@@ -477,7 +483,7 @@ describe.each([['AU'], ['ZZ']] as const)('order emails in market %s', (code) => 
       const page = markets.get(market.marketId).notifications?.customerOrderPage;
       expect(mail.to).toBe(CUSTOMER_EMAIL);
       expect(mail.subject).toBe('Part of your order is unavailable');
-      expect(mail.text).toContain(`Order reference: ${ORDER}`);
+      expect(mail.text).toContain(`Order reference: ${REFERENCE}`);
       expect(mail.text).toContain('Items not supplied: 2');
       expect(mail.text).toMatch(code === 'AU' ? /Refunded: .*15\.00/ : /Refunded: .*1,500/);
       expect(mail.text).toContain(`${page}/${ORDER}`);
@@ -508,7 +514,7 @@ describe.each([['AU'], ['ZZ']] as const)('order emails in market %s', (code) => 
       expect(await unavailableMail()).toEqual(ok({ code: 'order-mail.sent', sent: 1 }));
       expect(sent[0]?.subject).toBe('Your refund');
       expect(sent[0]?.text).toContain('an item was damaged');
-      expect(sent[0]?.text).toContain(`Order reference: ${ORDER}`);
+      expect(sent[0]?.text).toContain(`Order reference: ${REFERENCE}`);
       refundNotice = Promise.resolve(
         ok({ ...refundOf(code), reason: 'other', requestedBy: 'admin', cancelledByAdmin: true }),
       );
@@ -556,7 +562,7 @@ describe.each([['AU'], ['ZZ']] as const)('order emails in market %s', (code) => 
       expect(sent[0]?.to).toBe(CUSTOMER_EMAIL);
       expect(sent[0]?.subject).toBe('Your order is ready for pickup');
       expect(sent[0]?.text.replaceAll(ORDER, '')).not.toMatch(/\b\d{4}\b/);
-      expect(sent[0]?.text).toContain(`Order reference: ${ORDER}`);
+      expect(sent[0]?.text).toContain(`Order reference: ${REFERENCE}`);
       notice = Promise.resolve(
         ok({
           ...NOTICE,

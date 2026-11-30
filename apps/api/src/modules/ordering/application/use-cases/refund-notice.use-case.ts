@@ -2,6 +2,7 @@ import { err, money, ok, parseId } from '@mondapac/shared-kernel';
 import type { CallContext, Result, Temporal } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import { adminCancelledAt } from '../../domain/order';
+import { formatOrderReference } from '../../domain/order-reference';
 import type { RefundNotice, RefundNoticeFailure } from '../../contracts';
 import type { OrderingDependencies } from '../checkout-flow';
 
@@ -73,6 +74,7 @@ export class RefundNoticeQuery extends UseCase<
         const refundedGross = succeeded.reduce((sum, entry) => sum + entry.refund.gross, 0n);
         return ok({
           orderId: order.id,
+          reference: formatOrderReference(order.reference),
           accountId: order.accountId,
           refundId: refund.id,
           reason: refund.reason,

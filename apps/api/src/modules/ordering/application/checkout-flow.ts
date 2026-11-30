@@ -70,6 +70,7 @@ import type { OrderTaxCategories } from './ports/order-tax-categories';
 import type { OrderProducts } from './ports/order-products';
 import type { OrderingPolicy } from './ports/ordering-policy';
 import type { OrderRepository } from './ports/order.repository';
+import type { OrderReferenceSource } from './ports/order-reference-source';
 import type { RefundRepository } from './ports/refund.repository';
 import type { ShipToCipher } from './ports/ship-to-cipher';
 
@@ -98,6 +99,8 @@ export interface OrderingDependencies {
   /** The audit of refunds (tax step 3). */
   readonly audit: AuditWriter;
   readonly ids: IdGenerator;
+  /** Draws a new order reference (a CSPRNG in production). */
+  readonly references: OrderReferenceSource;
   readonly clock: Clock;
   /** Display names for the panel order pages (advisory; never inside a unit). */
   readonly labels: OrderLabels;
@@ -219,6 +222,9 @@ const AUTHORISED_RETRY_SECONDS = 30;
 
 /** Reads of the order tried when linking the provider's object to it loses a race. */
 const LINK_ATTEMPTS = 3;
+
+/** How many references checkout draws for one order before it gives up (a fault). */
+const REFERENCE_ATTEMPTS = 3;
 
 /** A lock timeout on reserve costs the holder's rate budget, so retry once at most. */
 const RESERVE_ATTEMPTS = 2;
@@ -819,8 +825,9 @@ export async function placeOrder<T>(
       });
     }
   }
-  const order: OrderState = {
+  const draft: OrderState = {
     id: orderId,
+    reference: deps.references.next(),
     marketId: context.market.marketId,
     accountId,
     status: 'pending-payment',
@@ -838,9 +845,11 @@ export async function placeOrder<T>(
     version: 1,
     taxStrategyId: prices.value.taxStrategyId,
     shipToSealed: shipToSealed.value,
-    sellerOrders: sellerOrders.map(({ id, seller }) => ({
+    // The plan lists the sellers in id order: that order gives each part its position.
+    sellerOrders: sellerOrders.map(({ id, seller }, index) => ({
       id,
       sellerId: seller.sellerId,
+      position: index + 1,
       subtotal: seller.subtotal,
       shipping: seller.shipping,
       discount: seller.lines.reduce((sum, line) => sum + lineDiscount(line).amount, 0n),
@@ -870,9 +879,17 @@ export async function placeOrder<T>(
   };
 
   // The order, with its idempotency key, is stored before the provider is called.
+  // A reference already taken (about one chance in 10^12 per order at launch volumes) is drawn
+  // again in the same unit; a source that keeps answering taken codes is a fault, not a retry.
+  let placed = draft;
   const stored = await deps.unitOfWork.run<true, StartCheckoutFailure>(context.market, async () => {
-    await deps.orders.insert(context.market, order);
-    return ok(true as const);
+    for (let attempt = 0; attempt < REFERENCE_ATTEMPTS; attempt += 1) {
+      if ((await deps.orders.insert(context.market, placed)) === 'inserted') {
+        return ok(true as const);
+      }
+      placed = { ...placed, reference: deps.references.next() };
+    }
+    return err({ code: 'ordering.check-unavailable' });
   });
   if (!stored.ok) {
     await deps.inventory.releaseOwnReservation(context, {
@@ -880,6 +897,7 @@ export async function placeOrder<T>(
     });
     return stored;
   }
+  const order = placed;
 
   // Two checkouts of the customer at the same moment (two tabs, a double tap) can both pass the
   // check above before either order is stored. Now that this one is stored (committed), any other

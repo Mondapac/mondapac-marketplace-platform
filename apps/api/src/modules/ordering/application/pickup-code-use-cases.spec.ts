@@ -31,6 +31,7 @@ import {
   NO_REFUNDS,
   OrderingAuditWriter,
   TEST_DELIVERY_ADDRESS,
+  FakeReferences,
 } from '../../../../test/support/ordering-fakes';
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
 import { FakeStepUp } from '../../../../test/support/reviews-fakes';
@@ -181,6 +182,7 @@ describe.each([['AU'], ['ZZ']] as const)('pickup code in market %s', (code) => {
       deliveryMethods: new AllowAllDeliveryMethods(),
       pickupCodes: codes,
       pickupVault: vault,
+      references: new FakeReferences(),
       attempts: new FakeAttemptLimits(),
     };
   });

@@ -1,4 +1,4 @@
--- Reverses 20261129230000_inventory_rate_counters_origin_kind: the per-origin counters go first,
+-- Reverses 20261130030000_inventory_rate_counters_origin_kind: the per-origin counters go first,
 -- so the narrower CHECK holds again.
 SET lock_timeout = '5s';
 DELETE FROM "inventory"."rate_counters" WHERE "kind" = 'reserve.origin.15min';

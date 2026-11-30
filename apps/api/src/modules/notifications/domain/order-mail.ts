@@ -36,13 +36,14 @@ const lineText = (line: MailLine): string => `- ${plainLine(line.name)} x ${line
 
 /** The customer's "Order confirmation": the reference, the lines and a link that needs sign-in. */
 export function orderConfirmationMail(input: {
-  readonly orderId: string;
+  /** The order's reference as people see it (`MP-7K3D-9QXA`). */
+  readonly reference: string;
   readonly lines: readonly MailLine[];
   readonly orderUrl: string;
   readonly locale?: string;
 }): ComposedMail {
   const { subject, text } = renderTemplate('order-confirmation', input.locale ?? 'en', {
-    orderId: input.orderId,
+    reference: input.reference,
     items: input.lines.map(lineText).join('\n'),
     orderUrl: input.orderUrl,
   });
@@ -51,12 +52,13 @@ export function orderConfirmationMail(input: {
 
 /** The seller's "New order": the reference and the seller's own lines. No customer data. */
 export function sellerNewOrderMail(input: {
-  readonly sellerOrderId: string;
+  /** The seller order's reference (`MP-7K3D-9QXA-2`). */
+  readonly reference: string;
   readonly lines: readonly MailLine[];
   readonly locale?: string;
 }): ComposedMail {
   const { subject, text } = renderTemplate('seller-new-order', input.locale ?? 'en', {
-    sellerOrderId: input.sellerOrderId,
+    reference: input.reference,
     items: input.lines.map(lineText).join('\n'),
   });
   return { subject, text };
@@ -81,18 +83,20 @@ export function httpsLink(value: string | null | undefined): string | null {
 
 /** The seller's "Payment dispute" notice: the order reference only. No reason, amount or buyer data. */
 export function sellerOrderDisputedMail(input: {
-  readonly orderId: string;
+  /** The order's reference as people see it (`MP-7K3D-9QXA`). */
+  readonly reference: string;
   readonly locale?: string;
 }): ComposedMail {
   const { subject, text } = renderTemplate('seller-order-disputed', input.locale ?? 'en', {
-    orderId: input.orderId,
+    reference: input.reference,
   });
   return { subject, text };
 }
 
 /** The customer's "Shipped": the carrier, the tracking number when there is one, and the order link. */
 export function orderShippedMail(input: {
-  readonly orderId: string;
+  /** The order's reference as people see it (`MP-7K3D-9QXA`). */
+  readonly reference: string;
   readonly carrier: string;
   readonly trackingRef: string | null;
   /** The fleet's tracking page; used only if it is a plain https URL ({@link httpsLink}). */
@@ -102,7 +106,7 @@ export function orderShippedMail(input: {
 }): ComposedMail {
   const link = httpsLink(input.trackingUrl);
   const { subject, text } = renderTemplate('order-shipped', input.locale ?? 'en', {
-    orderId: input.orderId,
+    reference: input.reference,
     carrier: plainLine(input.carrier),
     tracking:
       (input.trackingRef === null ? '' : `\nTracking number: ${plainLine(input.trackingRef)}`) +
@@ -141,7 +145,8 @@ export function mailAmount(amount: Money, locale: string): string {
  * were not supplied, what went back, and the order link. No product, seller or card data.
  */
 export function itemUnavailableRefundMail(input: {
-  readonly orderId: string;
+  /** The order's reference as people see it (`MP-7K3D-9QXA`). */
+  readonly reference: string;
   readonly units: number;
   readonly amount: Money;
   readonly orderUrl: string;
@@ -149,7 +154,7 @@ export function itemUnavailableRefundMail(input: {
 }): ComposedMail {
   const locale = input.locale ?? 'en';
   const { subject, text } = renderTemplate('item-unavailable-refund', locale, {
-    orderId: input.orderId,
+    reference: input.reference,
     units: String(input.units),
     amount: mailAmount(input.amount, locale),
     orderUrl: input.orderUrl,
@@ -159,12 +164,13 @@ export function itemUnavailableRefundMail(input: {
 
 /** The customer's "Ready for pickup": the reference and the order link; never the pickup code. */
 export function orderReadyPickupMail(input: {
-  readonly orderId: string;
+  /** The order's reference as people see it (`MP-7K3D-9QXA`). */
+  readonly reference: string;
   readonly orderUrl: string;
   readonly locale?: string;
 }): ComposedMail {
   const { subject, text } = renderTemplate('order-ready-pickup', input.locale ?? 'en', {
-    orderId: input.orderId,
+    reference: input.reference,
     orderUrl: input.orderUrl,
   });
   return { subject, text };
@@ -181,7 +187,8 @@ const REASON_WORDS: Readonly<Record<string, string>> = {
 
 /** The customer's "Your refund" after an admin refund Stripe confirmed. */
 export function orderRefundedMail(input: {
-  readonly orderId: string;
+  /** The order's reference as people see it (`MP-7K3D-9QXA`). */
+  readonly reference: string;
   readonly reason: string;
   readonly amount: Money;
   readonly orderUrl: string;
@@ -189,7 +196,7 @@ export function orderRefundedMail(input: {
 }): ComposedMail {
   const locale = input.locale ?? 'en';
   const { subject, text } = renderTemplate('order-refunded', locale, {
-    orderId: input.orderId,
+    reference: input.reference,
     reason: REASON_WORDS[input.reason] ?? REASON_WORDS['other']!,
     amount: mailAmount(input.amount, locale),
     orderUrl: input.orderUrl,
@@ -199,14 +206,15 @@ export function orderRefundedMail(input: {
 
 /** The customer's "Your order was cancelled": an admin cancelled and refunded it in full. */
 export function orderCancelledMail(input: {
-  readonly orderId: string;
+  /** The order's reference as people see it (`MP-7K3D-9QXA`). */
+  readonly reference: string;
   readonly amount: Money;
   readonly orderUrl: string;
   readonly locale?: string;
 }): ComposedMail {
   const locale = input.locale ?? 'en';
   const { subject, text } = renderTemplate('order-cancelled', locale, {
-    orderId: input.orderId,
+    reference: input.reference,
     amount: mailAmount(input.amount, locale),
     orderUrl: input.orderUrl,
   });

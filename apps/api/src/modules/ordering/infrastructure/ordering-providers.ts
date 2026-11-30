@@ -76,6 +76,11 @@ import {
   type PickupCodeRepository,
 } from '../application/ports/pickup-code.repository';
 import { PICKUP_CODE_VAULT, type PickupCodeVault } from '../application/ports/pickup-code-vault';
+import {
+  ORDER_REFERENCE_SOURCE,
+  type OrderReferenceSource,
+} from '../application/ports/order-reference-source';
+import { CryptoOrderReferenceSource } from './crypto-order-reference-source';
 import { ConfigOrderingPolicy } from './config-ordering-policy';
 import { FacadeOrderLabels } from './facade-order-labels';
 import { FacadeCarrierProgressReader } from './facade-carrier-progress.reader';
@@ -215,6 +220,10 @@ export const orderingProviders: readonly FactoryProvider[] = [
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): PickupCodeRepository =>
       new PrismaPickupCodeRepository(prisma),
+  },
+  {
+    provide: ORDER_REFERENCE_SOURCE,
+    useFactory: (): OrderReferenceSource => new CryptoOrderReferenceSource(),
   },
   {
     provide: PICKUP_CODE_VAULT,

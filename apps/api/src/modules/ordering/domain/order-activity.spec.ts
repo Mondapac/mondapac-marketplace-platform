@@ -1,4 +1,5 @@
 import { money, parseId, Temporal } from '@mondapac/shared-kernel';
+import { testReference } from '../../../../test/support/ordering-fakes';
 import type { Id } from '@mondapac/shared-kernel';
 import { adminCancelledAt, type OrderState, type SellerOrder } from './order';
 import { orderActivity, sellerOrderActivity } from './order-activity';
@@ -29,6 +30,7 @@ describe.each([
   ): SellerOrder => ({
     id: sellerOrderId,
     sellerId,
+    position: 1,
     subtotal: 3000n,
     shipping: 500n,
     discount: 0n,
@@ -56,6 +58,7 @@ describe.each([
   });
   const order = (patch: Partial<OrderState> = {}): OrderState => ({
     id: ORDER,
+    reference: testReference(),
     marketId: marketId as OrderState['marketId'],
     accountId: id<'Account'>(0xc),
     status: 'confirmed',

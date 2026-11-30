@@ -2,6 +2,7 @@ import { Temporal } from '@mondapac/shared-kernel';
 import type { Id, MarketId, Money } from '@mondapac/shared-kernel';
 import type { BuyerFirst } from './buyer-first';
 import type { DeliveryAttention, DeliveryMethod, DeliveryWindow } from './delivery-method';
+import type { OrderReferenceCode } from './order-reference';
 
 // The order aggregate and the pure rules around it (ordering design, simplified for speed mode).
 // Money is integer minor units plus a currency; prices are GST-inclusive as pricing gives them.
@@ -120,6 +121,11 @@ export interface ChargedDeliveryQuote {
 export interface SellerOrder {
   readonly id: Id<'SellerOrder'>;
   readonly sellerId: Id<'Seller'>;
+  /**
+   * The seller order's place in its order, from 1 (sellers in id order at placement); with the
+   * order's reference it makes the seller order's reference (`MP-XXXX-XXXX-2`). Never changes.
+   */
+  readonly position: number;
   /** The goods before discounts: the sum of the lines' `lineAmount`. */
   readonly subtotal: bigint;
   readonly shipping: bigint;
@@ -243,6 +249,8 @@ export function parseSellerNotes(
 
 export interface OrderState {
   readonly id: Id<'Order'>;
+  /** The order's reference (see order-reference.ts): unique in the Market, set once at placement. */
+  readonly reference: OrderReferenceCode;
   readonly marketId: MarketId;
   readonly accountId: Id<'Account'>;
   readonly status: OrderStatus;

@@ -1,4 +1,5 @@
 import { money, ok, Temporal } from '@mondapac/shared-kernel';
+import { testReference } from '../support/ordering-fakes';
 import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import { FixedClock, testCallContext } from '@mondapac/shared-kernel/testing';
 import { Client } from 'pg';
@@ -86,6 +87,7 @@ describe.each(TEST_MARKETS)('offer pairs in market %s (database)', (code) => {
     const sellerOrderId = ids.next<'SellerOrder'>();
     return {
       id: orderId,
+      reference: testReference(),
       marketId: target.marketId,
       accountId,
       status:
@@ -108,6 +110,7 @@ describe.each(TEST_MARKETS)('offer pairs in market %s (database)', (code) => {
         {
           id: sellerOrderId,
           sellerId: ids.next<'Seller'>(),
+          position: 1,
           subtotal: 1000n * BigInt(offers.length),
           shipping: 0n,
           discount: 0n,
