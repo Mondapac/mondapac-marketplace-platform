@@ -327,6 +327,10 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
       void refreshCart();
       summary.reload();
       setNotice(answer);
+    } else if (answer.kind === 'already-ordered') {
+      // Paid already in that order: the cart is read again (the clear may have happened since).
+      if (live) void refreshCart();
+      setNotice(answer);
     } else if (answer.kind === 'checking') {
       // The card may have been charged: never "nothing was charged", and Pay waits: the API's
       // own wait when it gave one (Ali, PR #1465), else a minute.

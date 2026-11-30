@@ -1,4 +1,4 @@
-import type { CallContext, Id, Money, Result } from '@mondapac/shared-kernel';
+import type { CallContext, Id, Money, Result, Temporal } from '@mondapac/shared-kernel';
 import type { AccessDenied } from '../../../platform/authz';
 
 /** One cart line as checkout needs it: the sell unit, the quantity and what the others say now. */
@@ -11,6 +11,11 @@ export interface CheckoutLine {
   readonly sellerId: Id<'Seller'> | null;
   readonly unitPrice: Money | null;
   readonly taxInclusive: boolean | null;
+  /**
+   * When the line came into the cart (a quantity change keeps it). Ordering tells a repeat of a
+   * paid checkout from a new purchase by it (FE-20261128-checkout-idempotency-key).
+   */
+  readonly addedAt: Temporal.Instant;
 }
 
 /** A seller that stops checkout (cart design 6.4, 6.6). The minimum is public. */

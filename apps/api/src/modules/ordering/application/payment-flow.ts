@@ -1,6 +1,7 @@
 import { err, ok, parseId } from '@mondapac/shared-kernel';
 import type { CallContext, Id, PendingEvent, Result } from '@mondapac/shared-kernel';
 import { isAcceptedCard } from '../domain/card-payment';
+import { paidByAnother, SAME_CART_LOOKBACK } from '../domain/repeat-checkout';
 import { cancelOrder, confirmOrder, type OrderState, type PaymentState } from '../domain/order';
 import type { AuthorisedPayment, PaymentFailure } from '../contracts';
 import { OutboxWriteRefusedError } from '../../../platform/events/outbox-writer';
@@ -20,6 +21,8 @@ export type ConfirmOutcome =
   | 'voided';
 
 const COMMIT_ATTEMPTS = 3;
+/** Tries to clear the ordered units from the cart when the cart changed at the same moment. */
+const CLEAR_ATTEMPTS = 3;
 const RETRY: Result<never, PaymentFailure> = err({ code: 'ordering.try-again' });
 
 const isoId = (value: unknown): Id<'Order'> | null => {
@@ -161,6 +164,17 @@ export async function confirmPayment(
     return (await voidMoney(deps, authorised, input.paymentIntentId)) ? ok('voided') : RETRY;
   }
   if (authorised.status !== 'pending-payment') return ok('already-confirmed');
+  // The same cart already paid by another order of the customer while this one waited (a second
+  // tab, the bank's check finished in the first): this one is voided, never captured, so the
+  // buyer is never charged twice (FE-20261128, Hassan M1). Read before the stock is committed; a
+  // read that fails is retried, never captured (fail closed).
+  const twin = await paidTwinOf(deps, context, authorised);
+  if (twin === undefined) return RETRY;
+  if (twin !== null) {
+    if (!(await voidMoney(deps, authorised, input.paymentIntentId))) return RETRY;
+    const settled = await release(deps, context, authorised, 'superseded', 'voided');
+    return settled.ok ? ok('voided') : settled;
+  }
 
   const commitRequest = {
     reservationId: authorised.reservationId,
@@ -234,11 +248,44 @@ export async function confirmPayment(
   // The money is taken but the order is no longer pending: never answer 'confirmed' for it.
   // The retry finds it cancelled, tries to void the intent, and fails loudly for an admin.
   if (confirmed.value === null) return RETRY;
-  await deps.cart.clearOrdered(context, {
-    accountId: authorised.accountId,
-    units: authorised.lines.map(({ offerId, variantId }) => ({ offerId, variantId })),
-  });
+  // The cart is cleared of the ordered units; a write that met another one (the buyer changed the
+  // cart at that moment) is tried again, so the paid units do not stay in the cart. A unit left
+  // there is still never charged twice: a checkout of it is refused as a repeat of this order
+  // (FE-20261128-checkout-idempotency-key).
+  const units = authorised.lines.map(({ offerId, variantId }) => ({ offerId, variantId }));
+  for (let attempt = 0; attempt < CLEAR_ATTEMPTS; attempt += 1) {
+    const cleared = await deps.cart.clearOrdered(context, {
+      accountId: authorised.accountId,
+      units,
+    });
+    if (cleared.ok || cleared.error.code !== 'conflict.stale') break;
+  }
   return ok('confirmed');
+}
+
+/** The order {@link paidByAnother} finds, null for none, undefined when it cannot be read. */
+async function paidTwinOf(
+  deps: OrderingDependencies,
+  context: CallContext,
+  order: OrderState,
+): Promise<OrderState | null | undefined> {
+  try {
+    const read = await deps.unitOfWork.run<readonly OrderState[], never>(
+      context.market,
+      async () =>
+        ok(
+          await deps.orders.findConfirmedSince(
+            context.market,
+            order.accountId,
+            order.createdAt.subtract(SAME_CART_LOOKBACK),
+          ),
+        ),
+      { readOnly: true },
+    );
+    return read.ok ? paidByAnother(order, read.value) : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 async function reload(
@@ -259,7 +306,7 @@ async function release(
   deps: OrderingDependencies,
   context: CallContext,
   order: OrderState,
-  reason: 'expired' | 'payment-failed' | 'stock-unavailable',
+  reason: 'expired' | 'payment-failed' | 'stock-unavailable' | 'superseded',
   paymentState: PaymentState,
 ): Promise<Result<OrderState | null, PaymentFailure>> {
   // A reservation already gone (expired, superseded) answers not-found: nothing left to release.

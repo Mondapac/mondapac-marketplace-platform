@@ -1103,6 +1103,8 @@
     "notice-failed": "<b>We could not take the payment.</b> Nothing was charged. Try again, or pay with Stripe.",
     "notice-checking": "<b>We are still confirming your payment.</b> Please don't pay again: your card may already be charged. Look at your orders in a few minutes. If the order is not there, contact support before you pay again.",
     "notice-checking-orders": "View your orders",
+    "notice-already-ordered": "<b>These items are already ordered.</b> Your cart still holds items you paid for in order {reference}, and nothing has been charged now. Remove them from your cart to order the rest, or look at that order.",
+    "notice-already-ordered-order": "View order {reference}",
     "pay-block-checking": "Your last payment is still being confirmed. Wait a moment before you pay again.",
     "pay-block-checking-above": "Your last payment is still being confirmed. Wait a moment before you pay again.",
     "pay-block-card": "Wait for the card fields, or pay with Stripe.",

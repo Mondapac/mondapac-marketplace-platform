@@ -87,6 +87,9 @@ import { ViewOrder } from './use-cases/view-order.use-case';
 import { encodeSellerCursor } from './fulfilment-flow';
 import { encodeCursor } from './read-flow';
 
+/** When the fixture cart lines came into the cart: before any order of a test. */
+const CART_ADDED_AT = Temporal.Instant.from('2020-01-01T00:00:00Z');
+
 // Checkout, payment confirmation and the order reads in memory on both Market fixtures (AU in
 // AUD, ZZ in JPY): the seller split and totals, stock reserved before the page opens, committed
 // before the money is captured, every failure releasing what it took, and repeats changing nothing.
@@ -163,6 +166,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
     sellerId,
     unitPrice: money(unit, currency),
     taxInclusive: true,
+    addedAt: CART_ADDED_AT,
     ...overrides,
   });
 
@@ -727,7 +731,9 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
         cart.lines = [line(OFFER_1, SELLER_A, 1000n, 1)];
         const first = await started();
         expect(await pay(first)).toEqual(ok('confirmed'));
-        cart.lines = [line(OFFER_1, SELLER_A, 1000n, 1), line(OFFER_2, SELLER_B, 250n, 1)];
+        // OFFER_1 added again after the first order cleared it: a new purchase, not a repeat.
+        const again = { addedAt: Temporal.Instant.from('2100-01-01T00:00:00Z') };
+        cart.lines = [line(OFFER_1, SELLER_A, 1000n, 1, again), line(OFFER_2, SELLER_B, 250n, 1)];
         const second = await started();
         expect(await pay(second)).toEqual(ok('confirmed'));
 
