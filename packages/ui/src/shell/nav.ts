@@ -37,6 +37,11 @@ export interface NavGroup {
    * later (Audit Logs, with Security first).
    */
   readonly alwaysGroup?: boolean;
+  /**
+   * Draw the group's links one step smaller on desktop (text, gaps, counter), so long names and
+   * their counts stay on one line (admin Inbox). Other groups keep the regular size.
+   */
+  readonly compact?: boolean;
 }
 
 export interface NavConfig {

@@ -25,6 +25,8 @@ export type SidebarEntry =
       readonly icon: IconName;
       readonly label: string;
       readonly items: readonly SidebarLink[];
+      /** Smaller links on desktop (`NavGroup.compact`). */
+      readonly compact?: boolean;
     };
 
 export interface SidebarNavProps {
@@ -42,8 +44,13 @@ export interface SidebarNavProps {
 const RAIL_HIDDEN = 'group-data-[rail=true]/rail:sr-only';
 // Several instances can be mounted (column and phone drawer); a toggle tells the others.
 const SYNC_EVENT = 'mp-nav-open-change';
-const ROW =
-  'flex w-full items-center gap-(--mp-space-2-5) min-h-(--mp-size-control) rounded-md px-3 py-1 group-data-[rail=true]/rail:justify-center';
+const ROW_BASE =
+  'flex w-full items-center min-h-(--mp-size-control) rounded-md py-1 group-data-[rail=true]/rail:justify-center';
+const ROW = `${ROW_BASE} gap-(--mp-space-2-5) px-3`;
+// A link of a compact group (`NavGroup.compact`) is one step smaller (text, padding, gap), so a full name and its count
+// fit on one line in the 248 px column; the target height stays the control size. The phone
+// drawer is wider, so it keeps the full size.
+const ROW_COMPACT = `${ROW_BASE} gap-(--mp-space-2-5) px-3 md:gap-1.5 md:px-2 md:text-[13.5px]`;
 
 function writeCookie(ids: readonly string[]) {
   document.cookie = `${NAV_OPEN_COOKIE}=${encodeURIComponent(ids.join(','))}; path=/; max-age=31536000; samesite=lax`;
@@ -211,13 +218,16 @@ export function SidebarNav({
               {/* Closed links stay in the page (the header controls this list) but are hidden. On
                 the rail a group is its icon only; its links show when the sidebar peeks open. */}
               <div id={listId} hidden={!isOpen} className="group-data-[rail=true]/rail:hidden">
-                <div className="ms-5 flex flex-col gap-1 border-s border-line ps-2">
+                <div
+                  className={`ms-5 flex flex-col gap-1 border-s border-line ps-2 ${entry.compact === true ? 'md:ms-3 md:ps-1' : ''}`}
+                >
                   {entry.items.map((item) => (
                     <NavLink
                       key={item.id}
                       link={item}
                       active={item.id === activeId}
                       stop="link-in-group"
+                      compact={entry.compact === true}
                     />
                   ))}
                 </div>
@@ -241,10 +251,12 @@ function NavLink({
   link,
   active,
   stop,
+  compact = false,
 }: {
   readonly link: SidebarLink;
   readonly active: boolean;
   readonly stop: 'link' | 'link-in-group';
+  readonly compact?: boolean;
 }) {
   const badge = useNavBadges()[link.badgeSource ?? ''];
   const shown = badge !== undefined && badge.count > 0 ? badge : null;
@@ -253,7 +265,7 @@ function NavLink({
       href={link.href}
       data-nav-stop={stop}
       aria-current={active ? 'page' : undefined}
-      className={`${ROW} ${
+      className={`${compact ? ROW_COMPACT : ROW} ${
         active
           ? 'bg-selected font-medium text-link'
           : 'text-fg-secondary hover:bg-muted hover:text-fg'
@@ -269,7 +281,7 @@ function NavLink({
       </span>
       {shown === null ? null : (
         <>
-          <NavBadgePill count={shown.count} tone={shown.tone} />
+          <NavBadgePill count={shown.count} tone={shown.tone} compact={compact} />
           <span className="sr-only">{`, ${shown.label}`}</span>
         </>
       )}
