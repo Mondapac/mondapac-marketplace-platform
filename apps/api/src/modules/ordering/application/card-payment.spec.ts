@@ -996,11 +996,12 @@ describe.each([['AU'], ['ZZ']] as const)('card payment in market %s', (code) => 
       const insert = orders.insert.bind(orders);
       let landed = false;
       orders.insert = async (m, order) => {
-        await insert(m, order);
+        const stored = await insert(m, order);
         if (!landed) {
           landed = true;
           expect((await confirm(paid.value.orderId)).ok).toBe(true);
         }
+        return stored;
       };
 
       expect(await pay({ confirmationToken: 'ctoken_2SecondToken' })).toEqual(
@@ -1018,9 +1019,10 @@ describe.each([['AU'], ['ZZ']] as const)('card payment in market %s', (code) => 
       if (!paid.ok) throw new Error('pay failed');
       const insert = orders.insert.bind(orders);
       orders.insert = async (m, order) => {
-        await insert(m, order);
+        const stored = await insert(m, order);
         // The buyer finished the bank's check of the first payment in the other tab.
         gateway.intentStates.set('pi_card_1', 'money-moving');
+        return stored;
       };
 
       expect(await pay({ confirmationToken: 'ctoken_2SecondToken' })).toEqual(
