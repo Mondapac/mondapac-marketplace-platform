@@ -1,7 +1,6 @@
 # ADR-0056: The Expiry Sweep Reads a Hosted Order's Checkout Session and Applies a Paid One
 
-**Status:** Proposed — 2026-11-29 (bug fix BUG-056, S2, ordered by the owner on the ops test
-decision card «بله، الان رفع شود»). Reviewers: Hassan (security-tester), Sajad (qa-engineer).
+**Status:** Obsolete — 2026-11-30 (was Proposed — 2026-11-29). The hosted Checkout page was removed (hold-without-card design, option 1A: PR 1532 closed it for new orders, PR 1547 removed its code), so no order has a Checkout session left to read. The sweep's session branch and `CheckoutGateway.checkoutSessionState` no longer exist, and ADR-0055's consequence "the sweep ... never takes money" applies again without exception. Kept for history; see `docs/design/domain/ordering.md`, "As built, hosted Checkout removed".
 **Amends:** ADR-0055 consequence "the sweep ... never takes money", for one case only: a hosted
 order whose Checkout session Stripe reports as `complete` with the money held or taken.
 **Relates to:** ADR-0055 (BUG-045), package T2 of `docs/modules/promotions/notes.md`,
