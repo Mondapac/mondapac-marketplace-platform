@@ -216,6 +216,24 @@ describe('storefront session relay: what may cross', () => {
     expect(isSessionPathAllowed('POST', ['reviews', 'products', ID])).toBe(false);
   });
 
+  it("allows the buyer's own cancel route for one seller part, POST only", () => {
+    const ID = '3f2504e0-4f89-41d3-9a0c-0305e82c3301';
+    const PART = '6f1c2f4e-0d1b-4b43-9a53-2d2c5f2b9a10';
+    const route = ['orders', ID, 'seller-orders', PART, 'cancel'];
+    expect(isSessionPathAllowed('POST', route)).toBe(true);
+    expect(isSessionPathAllowed('GET', route)).toBe(false);
+    expect(isSessionPathAllowed('PUT', route)).toBe(false);
+    expect(isSessionPathAllowed('DELETE', route)).toBe(false);
+    expect(
+      isSessionPathAllowed('POST', ['orders', 'not-a-uuid', 'seller-orders', PART, 'cancel']),
+    ).toBe(false);
+    expect(isSessionPathAllowed('POST', ['orders', ID, 'seller-orders', '..', 'cancel'])).toBe(
+      false,
+    );
+    // The seller's own reject and accept routes never cross.
+    expect(isSessionPathAllowed('POST', ['seller', 'orders', ID, 'reject'])).toBe(false);
+  });
+
   it("allows the buyer's own Get a new code route for one pickup part, POST only (BUG-050)", () => {
     const ID = '3f2504e0-4f89-41d3-9a0c-0305e82c3301';
     const SELLER = '886313e1-3b8a-5372-9b90-0c9aee199e5d';
