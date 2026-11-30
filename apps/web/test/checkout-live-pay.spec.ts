@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { ApiResult } from '../src/account/customer-api.ts';
 import { apiMoney, orderBody, payLive, type LivePayDeps } from '../src/checkout/live-pay.ts';
-import type { PayRequest, SellerDeliveryOptions } from '../src/storefront/types.ts';
+import messages from '../messages/en.json';
+import type { PayRefusal, PayRequest, SellerDeliveryOptions } from '../src/storefront/types.ts';
 
 const ORDER = '0b6f2a4e-1c3d-4e5f-8a9b-0c1d2e3f4a5b';
 const ADDRESS = '7d1e2f3a-4b5c-4d6e-8f7a-9b0c1d2e3f4a';
@@ -369,6 +370,46 @@ describe('live Pay: the bank check and the refusals', () => {
       kind: 'stock-changed',
       changes: [{ itemId: `${other}:${VARIANT}`, was: 2, now: 0 }],
     });
+  });
+
+  it('says the buyer is cooling down when every refused line is theirs to wait out', async () => {
+    const refusal =
+      (...reasons: string[]) =>
+      () =>
+        Promise.resolve(
+          invalid('ordering.stock-insufficient', {
+            lines: reasons.map((reason) => ({ offerId: OFFER, variantId: VARIANT, reason })),
+          }),
+        );
+    const cooling = deps({
+      payByCard: refusal('cooling-down'),
+      readStockLeft: () => Promise.resolve({ [KEY]: 1 }),
+    });
+    expect(await payLive(request(), {}, cooling)).toEqual({ kind: 'refused', reason: 'cool-down' });
+    const mixed = deps({
+      payByCard: refusal('cooling-down', 'held'),
+      readStockLeft: () => Promise.resolve(null),
+    });
+    expect(await payLive(request(), {}, mixed)).toEqual({ kind: 'refused', reason: 'stock' });
+  });
+
+  it('has a notice for every refusal Pay can answer', () => {
+    // Every PayRefusal, checked by the compiler both ways.
+    const all = {
+      discount: true,
+      address: true,
+      delivery: true,
+      cart: true,
+      stock: true,
+      'in-demand': true,
+      'cool-down': true,
+    } satisfies Record<PayRefusal, true>;
+    const checkout = (messages as { checkout: Record<string, string> }).checkout;
+    const missing = Object.keys(all).filter(
+      (reason) => !Object.hasOwn(checkout, `notice-refused-${reason}`),
+    );
+    // `cart` sends the buyer back to the cart page instead of showing a notice.
+    expect(missing).toEqual(['cart']);
   });
 
   it('answers failed for an unknown refusal or a broken answer', async () => {

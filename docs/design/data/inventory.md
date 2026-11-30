@@ -182,6 +182,7 @@ Both are the identity tables with the module name changed (ID 3.1 and 3.8; P 11 
 - Unique `(market_id, id, expires_at)`: the C3 target of the lines, so the `expires_at` copy on a line cannot differ from its header's (measured).
 - **Expiry job:** partial index `(market_id, expires_at) WHERE status = 'active'`. It holds only live rows: 240 kB in the measured set of 10⁶ reservations.
 - **Prune job** (migration 4, 8.1): partial index `(market_id, status_changed_at) WHERE status IN ('released', 'expired')`.
+- **5B cool-down** (anti-hoarding gap 5, inventory design 5.6; Mojtaba 2026-11-30): partial index `reservations_market_id_holder_terminal_idx` `(market_id, holder_account_id, status_changed_at) WHERE status IN ('released', 'expired')`, built `CONCURRENTLY` in its own migration. Every `reserve` reads one holder's ended reservations of the last 2 x `holdCoolDownHours` (AU 48 hours, within the 30-day prune retention); `release_cause` is left out of the key and the predicate, so the index serves whichever causes the rule counts. Also serves alert (b) of design 5.4 (FE-20261129-inventory-alert-holder-index).
 - No index on `checkout_ref`: every port call after `reserve` names the `reservationId` (D 7.2).
 
 ### 3.7 `inventory.reservation_lines` (slice 4)

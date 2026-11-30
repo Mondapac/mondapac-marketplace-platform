@@ -1096,6 +1096,7 @@
     "notice-refused-delivery": "<b>A seller cannot offer the delivery method you chose now.</b> Choose another method and press Pay again. Nothing has been charged.",
     "notice-refused-stock": "<b>Some items are no longer available in that quantity.</b> Review your cart before paying. Nothing has been charged.",
     "notice-refused-in-demand": "<b>This item is in high demand right now.</b> Try again in a few minutes. Nothing has been charged.",
+    "notice-refused-cool-down": "<b>You can't reserve this item right now.</b> Try again later, or remove it to pay for the rest.",
     "notice-signed-out": "<b>You were signed out.</b> Log in again to pay. Your cart is kept and nothing has been charged.",
     "notice-throttled": "<b>Too many payment attempts.</b> Wait a few minutes, then try again. Nothing has been charged.",
     "notice-throttled-wait": "<b>Too many payment attempts.</b> Try again in {minutes, plural, one {# minute} other {# minutes}}. Nothing has been charged.",

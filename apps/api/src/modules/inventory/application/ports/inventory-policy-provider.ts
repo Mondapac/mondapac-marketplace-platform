@@ -31,6 +31,12 @@ export interface InventoryPolicyProvider {
 
   /** How long from placement an unpaid hold counts towards that share, in minutes (AU 5). */
   unpaidHoldCountMinutes(market: MarketContext): number;
+
+  /** How many abandoned holds of one item start an account's cool-down (AU 3; gap 5, 5B). */
+  holdCoolDownAbandonCount(market: MarketContext): number;
+
+  /** The cool-down's look-back and length, in hours (AU 24). */
+  holdCoolDownHours(market: MarketContext): number;
 }
 
 export const INVENTORY_POLICY_PROVIDER = Symbol('INVENTORY_POLICY_PROVIDER');

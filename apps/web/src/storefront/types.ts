@@ -540,7 +540,15 @@ export type PayAnswer =
  * `in-demand`: every refused line is a low-stock item that other buyers' unpaid holds already
  * fill (inventory reason `held`); it may free up within minutes.
  */
-export type PayRefusal = 'discount' | 'address' | 'delivery' | 'cart' | 'stock' | 'in-demand';
+export type PayRefusal =
+  | 'discount'
+  | 'address'
+  | 'delivery'
+  | 'cart'
+  | 'stock'
+  | 'in-demand'
+  /** Every refused line is one this buyer abandoned too often lately (inventory `cooling-down`). */
+  | 'cool-down';
 
 /**
  * How the cart shows the tax a GST-inclusive total holds ("Includes A$x GST"). A PLACEHOLDER

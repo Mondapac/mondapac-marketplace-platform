@@ -55,6 +55,13 @@ const admitAll: AuthorisationCheck = { check: () => Promise.resolve({ allowed: t
 const gate = createUseCaseGate(markets, admitAll);
 const policies = new ConfigInventoryPolicyProvider(markets);
 
+/** The Market's policy with the 5B cool-down out of reach (an account never abandons 20 times). */
+class NoCoolDownPolicies extends ConfigInventoryPolicyProvider {
+  override holdCoolDownAbandonCount(): number {
+    return 1000;
+  }
+}
+
 class FakeInventories implements SellerInventoryRepository {
   readonly stored = new Map<string, SellerInventory>();
   add(market: MarketContext, inventory: SellerInventory): Promise<boolean> {
@@ -100,7 +107,8 @@ class FakeSignals implements AvailabilitySignalRepository {
   }
 }
 
-function setUp() {
+/** `coolDown: false` lifts the 5B cool-down, for tests of what it would otherwise cut short. */
+function setUp(options: { coolDown?: boolean } = {}) {
   const clock = new FixedClock(START);
   const ids = new SequenceIdGenerator(clock);
   const inventories = new FakeInventories();
@@ -143,7 +151,7 @@ function setUp() {
     unitOfWork,
     reservations,
     inventories,
-    policies,
+    policies: options.coolDown === false ? new NoCoolDownPolicies(markets) : policies,
     signals,
     outbox,
     counters,
@@ -563,6 +571,108 @@ describe.each(['AU', 'ZZ'] as const)('inventory reservations in market %s', (cod
       });
     });
 
+    describe('the cool-down of a repeat abandoner (gap 5, option 5B)', () => {
+      const count = config.inventory!.holdCoolDownAbandonCount;
+      const hours = config.inventory!.holdCoolDownHours;
+      const expireAll = async (t: T) => {
+        t.clock.advance(Temporal.Duration.from({ minutes: minutes + 1 }));
+        await t.expire.execute(testCallContext(market, 'system'), {});
+      };
+
+      it('refuses the item after the count-th expired hold, for the hours, and only that item', async () => {
+        const t = setUp();
+        const { units } = world(t, [
+          [high, high],
+          [high, high],
+        ]);
+        const [item, other] = units as [(typeof units)[number], (typeof units)[number]];
+        const who = customer(t);
+        for (let i = 0; i < count; i += 1) {
+          expect((await t.reserve.execute(who, request(t, [item], 1))).ok).toBe(true);
+          await expireAll(t);
+        }
+
+        expect(await t.reserve.execute(who, request(t, [item, other], 1))).toEqual({
+          ok: false,
+          error: {
+            code: 'inventory.insufficient',
+            details: {
+              lines: [{ offerId: item.offerId, variantId: item.variantId, reason: 'cooling-down' }],
+            },
+          },
+        });
+        // Another account, and another item for this account, are not affected.
+        expect((await t.reserve.execute(customer(t), request(t, [item], 1))).ok).toBe(true);
+        expect((await t.reserve.execute(who, request(t, [other], 1))).ok).toBe(true);
+        // It ends `hours` after the last abandonment.
+        t.clock.advance(Temporal.Duration.from({ hours }));
+        expect((await t.reserve.execute(who, request(t, [item], 1))).ok).toBe(true);
+      });
+
+      it("counts superseded re-holds of the item, but not this call's own supersede", async () => {
+        const t = setUp();
+        const { units } = world(t, [[high, high]]);
+        const who = customer(t);
+        // Each call supersedes the previous one; the first `count` calls leave count - 1
+        // superseded holds behind, so the next one still fits, and the one after is refused.
+        for (let i = 0; i < count; i += 1) {
+          expect((await t.reserve.execute(who, request(t, units, 1))).ok).toBe(true);
+        }
+        expect((await t.reserve.execute(who, request(t, units, 1))).ok).toBe(true);
+        expect(await t.reserve.execute(who, request(t, units, 1))).toMatchObject({
+          error: { details: { lines: [{ reason: 'cooling-down' }] } },
+        });
+      });
+
+      it('counts holds released because the payment failed (Hassan M1)', async () => {
+        const t = setUp();
+        const { units } = world(t, [[high, high]]);
+        const who = customer(t);
+        for (let i = 0; i < count; i += 1) {
+          const held = await t.reserve.execute(who, request(t, units, 1));
+          if (!held.ok) throw new Error('reserve');
+          const released = await t.release.execute(testCallContext(market, 'system'), {
+            reservationId: held.value.reservationId,
+            cause: 'payment-failed',
+          });
+          expect(released.ok).toBe(true);
+        }
+
+        expect(await t.reserve.execute(who, request(t, units, 1))).toMatchObject({
+          error: { details: { lines: [{ reason: 'cooling-down' }] } },
+        });
+      });
+
+      it("does not count ordering's back-out of a checkout that failed on the platform's side (Hassan M2)", async () => {
+        const t = setUp();
+        const { units } = world(t, [[high, high]]);
+        const who = customer(t);
+        for (let i = 0; i < count; i += 1) {
+          const held = await t.reserve.execute(who, request(t, units, 1));
+          if (!held.ok) throw new Error('reserve');
+          expect(
+            (await t.releaseOwn.execute(who, { reservationId: held.value.reservationId })).ok,
+          ).toBe(true);
+        }
+
+        expect((await t.reserve.execute(who, request(t, units, 1))).ok).toBe(true);
+      });
+
+      it('lets a live replay through while cooling down', async () => {
+        const t = setUp();
+        const { units } = world(t, [[high, high]]);
+        const who = customer(t);
+        for (let i = 0; i < count - 1; i += 1) {
+          await t.reserve.execute(who, request(t, units, 1));
+          await expireAll(t);
+        }
+        const same = request(t, units, 1);
+        const live = await t.reserve.execute(who, same);
+        expect(live.ok).toBe(true);
+        expect(await t.reserve.execute(who, same)).toEqual(live);
+      });
+    });
+
     it('returns the same reservation for a replay with the same checkout and lines (design 10)', async () => {
       const t = setUp();
       const { units } = world(t, [[high, high]]);
@@ -839,7 +949,7 @@ describe.each(['AU', 'ZZ'] as const)('inventory reservations in market %s', (cod
 
   describe('the reserve rate limit (design 5.4, M2)', () => {
     it('allows 6 calls per 15 minutes per account, then answers request.throttled with a wait', async () => {
-      const t = setUp();
+      const t = setUp({ coolDown: false });
       const { units } = world(t, [[high, high]]);
       const holder = customer(t);
 
@@ -857,7 +967,7 @@ describe.each(['AU', 'ZZ'] as const)('inventory reservations in market %s', (cod
     });
 
     it('does not count a replay of the live reservation', async () => {
-      const t = setUp();
+      const t = setUp({ coolDown: false });
       const { units } = world(t, [[high, high]]);
       const holder = customer(t);
       const same = request(t, units);
@@ -869,7 +979,7 @@ describe.each(['AU', 'ZZ'] as const)('inventory reservations in market %s', (cod
     });
 
     it('restarts the 15-minute window, but stops at 30 calls in 24 hours', async () => {
-      const t = setUp();
+      const t = setUp({ coolDown: false });
       const { units } = world(t, [[high, high]]);
       const holder = customer(t);
 
@@ -885,7 +995,7 @@ describe.each(['AU', 'ZZ'] as const)('inventory reservations in market %s', (cod
     });
 
     it('fails closed with access.unavailable when the counters cannot answer, and holds nothing', async () => {
-      const t = setUp();
+      const t = setUp({ coolDown: false });
       const { units } = world(t, [[high, high]]);
       t.counters.failing = true;
       jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
@@ -904,7 +1014,7 @@ describe.each(['AU', 'ZZ'] as const)('inventory reservations in market %s', (cod
         .filter((entry) => entry.msg === msg);
 
     it('warns large-share at 50% of the sellable and at least 5 units, ids only, and still holds', async () => {
-      const t = setUp();
+      const t = setUp({ coolDown: false });
       const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
       // The cap keeps one hold under ceil(onlyLeft / 2) while low, so 5 of 10 is the most a Market
       // with a cap of 5 or more lets through; a Market with a smaller cap never reaches 5 units.
@@ -952,7 +1062,7 @@ describe.each(['AU', 'ZZ'] as const)('inventory reservations in market %s', (cod
     }
 
     it('warns repeat-release on the hold that follows 3 released or expired ones in 24 hours', async () => {
-      const t = setUp();
+      const t = setUp({ coolDown: false });
       const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
       const { units } = world(t, [[high, high]]);
       const holder = customer(t);
@@ -967,7 +1077,7 @@ describe.each(['AU', 'ZZ'] as const)('inventory reservations in market %s', (cod
     });
 
     it('does not count holds released as superseded (a changed cart)', async () => {
-      const t = setUp();
+      const t = setUp({ coolDown: false });
       const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
       const { units } = world(t, [[high, high]]);
       const holder = customer(t);
@@ -980,7 +1090,7 @@ describe.each(['AU', 'ZZ'] as const)('inventory reservations in market %s', (cod
     });
 
     it('does not count holds older than 24 hours, other accounts or other items', async () => {
-      const t = setUp();
+      const t = setUp({ coolDown: false });
       const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
       const { units } = world(t, [
         [high, high],
@@ -998,7 +1108,7 @@ describe.each(['AU', 'ZZ'] as const)('inventory reservations in market %s', (cod
     });
 
     it('never refuses a reservation because an alert read failed', async () => {
-      const t = setUp();
+      const t = setUp({ coolDown: false });
       jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
       jest
         .spyOn(t.reservations, 'countAbandonedByHolder')
