@@ -536,6 +536,13 @@ export class LabelledOrderLineBody extends OrderLineBody {
 
 export class OwnSellerOrderBody extends SellerOrderBody {
   @ApiProperty({
+    format: 'uuid',
+    description:
+      "The seller order's id: the key of the buyer's own cancel route " +
+      '(POST /orders/:orderId/seller-orders/:sellerOrderId/cancel).',
+  })
+  sellerOrderId!: string;
+  @ApiProperty({
     type: String,
     nullable: true,
     description: "The seller's public store name; null when unknown.",
@@ -955,6 +962,7 @@ export const ownPickupCodeBody = (view: OwnPickupCodeView): OwnPickupCodeBody =>
 
 const ownSellerOrderBody = (seller: LabelledSellerOrderView): OwnSellerOrderBody => ({
   ...sellerOrderBody(seller),
+  sellerOrderId: seller.sellerOrderId,
   storeName: seller.storeName,
   lines: seller.lines.map(labelledLineBody),
 });
