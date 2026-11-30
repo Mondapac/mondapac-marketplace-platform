@@ -238,8 +238,6 @@ describe.each(TEST_MARKETS)('product details gap reader in market %s (database)'
   });
 
   it('filters by seller and pages by the cursor, carrying the revision feature set', async () => {
-    // Ids are time-ordered: products of earlier tests sort before this mark.
-    const mark = uuid7();
     const set = await family(market, []);
     const otherSet = await family(market, []);
     const seller = uuid7();
@@ -264,12 +262,15 @@ describe.each(TEST_MARKETS)('product details gap reader in market %s (database)'
 
     // The reader does not filter by feature set: the use case judges each product against the one
     // its primary category holds now. A page counts every product, whatever its feature set.
+    // Paged for this test's own seller: other spec files run at the same time in this Market, and
+    // an unfiltered page from a mark would interleave their products (ids are time-ordered).
     const readAll = (over: Partial<Parameters<PrismaProductDetailsGapReader['published']>[1]>) =>
       run(market, () =>
-        reader.published(market, { afterId: null, sellerId: null, limit: 50, locale, ...over }),
+        reader.published(market, { afterId: null, sellerId: seller, limit: 50, locale, ...over }),
       );
-    const all = [...ids, otherId].sort();
-    const page = await readAll({ afterId: mark, limit: 2 });
+    const all = [...mine.map((row) => row.productId), otherId].sort();
+    expect(all).toHaveLength(3);
+    const page = await readAll({ limit: 2 });
     expect(page.map((row) => row.productId)).toEqual(all.slice(0, 2));
     const next = await readAll({ afterId: all[1] ?? null, limit: 2 });
     expect(next.map((row) => row.productId)).toEqual(all.slice(2, 4));
