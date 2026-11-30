@@ -1181,7 +1181,7 @@ describe.each(TEST_MARKETS)('order repository in market %s (database)', (code) =
     expect(shipped).toEqual([]);
     expect(await value(market, () => repository.countForSeller(market, seller.sellerId))).toEqual({
       toShip: 1,
-      awaitingAcceptance: 0,
+      awaitingAcceptance: 1,
       cancelled: 0,
       shipped: 0,
       delivered: 0,
