@@ -10,7 +10,8 @@ import { formatMoney } from '../format/money.ts';
 import { Icon } from '../icons/icon.tsx';
 import { SellerLogo } from '../product/seller-logo.tsx';
 import { useStore, type StockChange } from '../shell/store-context.tsx';
-import { viewCart, type CartGroup, type CartGroupLine, type CartView } from './cart.ts';
+import { type CartGroup, type CartGroupLine, type CartView } from './cart.ts';
+import { useServerPricedView } from './cart-pricing.ts';
 import {
   DiscountBox,
   ItemThumb,
@@ -38,9 +39,8 @@ export function CartPage() {
   const tc = useTranslations('catalog');
   const locale = useLocale();
   const router = useRouter();
-  const { cart, cartSource, discount, customer, online, stockChanges, setStockChanges, live } =
-    useStore();
-  const view = viewCart(cart, cartSource, discount);
+  const { customer, online, stockChanges, setStockChanges, live } = useStore();
+  const view = useServerPricedView();
   const [notice, setNotice] = useState(true);
 
   // The drawer's Checkout of a blocked cart lands here with the seller's anchor.

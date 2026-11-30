@@ -1,7 +1,7 @@
 import { money, Temporal } from '@mondapac/shared-kernel';
 import type { Id, Money } from '@mondapac/shared-kernel';
 import {
-  adminCancelledAt,
+  paidOrderCancellation,
   type OrderState,
   type OrderViewCancelReason,
   type SellerOrder,
@@ -60,6 +60,12 @@ export interface OrderActivityEvent {
   readonly reason: RefundReason | OrderViewCancelReason | null;
   readonly by: OrderActivityActor | null;
 }
+
+const CANCELLED_BY: Partial<Record<OrderViewCancelReason, OrderActivityActor>> = {
+  'admin-cancelled': 'admin',
+  'customer-cancelled': 'customer',
+  'seller-rejected': 'seller',
+};
 
 /** The step order that breaks ties between events of the same instant. */
 const RANK: Readonly<Record<OrderActivityKind, number>> = {
@@ -164,11 +170,15 @@ export function orderActivity(
   if (order.status === 'cancelled' && order.cancelledAt !== null) {
     events.push(event('order-cancelled', order.cancelledAt, { reason: order.cancelReason }));
   }
-  // A paid order an admin cancelled (BUG-017): its status stays confirmed.
-  const adminCancelled = adminCancelledAt(order);
-  if (adminCancelled !== null) {
+  // A paid order whose every part was cancelled (BUG-017, seller accept flow): its status stays
+  // confirmed. Who did it when one kind of person cancelled every part.
+  const cancelled = paidOrderCancellation(order);
+  if (cancelled !== null) {
     events.push(
-      event('order-cancelled', adminCancelled, { by: 'admin', reason: 'admin-cancelled' }),
+      event('order-cancelled', cancelled.at, {
+        by: CANCELLED_BY[cancelled.reason] ?? null,
+        reason: cancelled.reason,
+      }),
     );
   }
   for (const sellerOrder of order.sellerOrders) events.push(...sellerOrderSteps(sellerOrder));

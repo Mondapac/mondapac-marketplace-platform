@@ -2,11 +2,8 @@ import { err, ok } from '@mondapac/shared-kernel';
 import type { Result } from '@mondapac/shared-kernel';
 import type {
   CheckoutGateway,
-  CreateSessionRequest,
   CardPaymentAnswer,
   CardPaymentFailure,
-  CheckoutSessionIntent,
-  CheckoutSessionState,
   ConfirmationTokenFacts,
   GatewayFailure,
   PayByCardRequest,
@@ -37,8 +34,6 @@ const REJECTED: GatewayFailure = Object.freeze({ code: 'payment.provider-rejecte
 const REFUND_ID = /^re_[A-Za-z0-9_]{1,200}$/;
 const CONFIRMATION_TOKEN = /^ctoken_[A-Za-z0-9_]{1,200}$/;
 const INTENT_ID = /^pi_[A-Za-z0-9_]{1,200}$/;
-const SESSION_ID = /^cs_[A-Za-z0-9_]{1,200}$/;
-const CURRENCY = /^[a-z]{3}$/;
 const CLIENT_SECRET = /^pi_[A-Za-z0-9_]{1,200}_secret_[A-Za-z0-9_]{1,200}$/;
 const CARD_BRAND = /^[a-z_]{1,32}$/;
 /** The tag on every PaymentIntent this flow makes; the webhook worker acts on tagged ones only. */
@@ -56,41 +51,6 @@ function intentState(status: unknown): PaymentIntentState {
     default:
       return 'money-moving';
   }
-}
-
-/** A non-negative whole number of minor units Stripe answered; null when it is not one. */
-function minorUnits(value: unknown): bigint | null {
-  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
-    ? BigInt(value)
-    : null;
-}
-
-/** The expanded PaymentIntent of a session; undefined when it is not a well-formed one. */
-function sessionIntent(value: unknown): CheckoutSessionIntent | null | undefined {
-  if (value === null || value === undefined) return null;
-  if (typeof value !== 'object' || Array.isArray(value)) return undefined;
-  const intent = value as Record<string, unknown>;
-  if (
-    intent.object !== 'payment_intent' ||
-    typeof intent.id !== 'string' ||
-    !INTENT_ID.test(intent.id) ||
-    typeof intent.currency !== 'string' ||
-    !CURRENCY.test(intent.currency)
-  ) {
-    return undefined;
-  }
-  const heldAmount =
-    intent.status === 'requires_capture'
-      ? minorUnits(intent.amount_capturable)
-      : intent.status === 'succeeded'
-        ? minorUnits(intent.amount_received)
-        : null;
-  return {
-    id: intent.id,
-    state: intentState(intent.status),
-    heldAmount,
-    currency: intent.currency,
-  };
 }
 
 /**
@@ -113,12 +73,12 @@ function refundAnswer(
 }
 
 /**
- * Stripe Checkout over its REST API with `fetch` (no SDK). One request per call, never retried
- * here (the equivalent of `maxNetworkRetries: 0`): a caller that retries sends the same
- * idempotency key. Manual capture: the page authorises the card, `capture` takes the money once
- * ordering has committed the stock. Card (with Apple Pay and Google Pay) only; no eftpos: Stripe
- * no longer takes `payment_method_types` on a session, so the session names a payment method
- * configuration that allows only those, and without one no session is opened.
+ * Stripe's PaymentIntents over its REST API with `fetch` (no SDK). One request per call, never
+ * retried here (the equivalent of `maxNetworkRetries: 0`): a caller that retries sends the same
+ * idempotency key. Manual capture: the card payment on the MondaPac page authorises the card,
+ * `capture` takes the money once ordering has committed the stock. Card (with Apple Pay and
+ * Google Pay) only; no eftpos: the PaymentIntent names a payment method configuration that allows
+ * only those, and without one no payment is started.
  *
  * The secret key, the client secret and Stripe's answer bodies never reach a log or an error: a
  * failure is a code only.
@@ -133,49 +93,6 @@ export class StripeCheckoutGateway implements CheckoutGateway {
     private readonly fetchFn: StripeFetch = (url, init) => fetch(url, init),
     private readonly timeoutMs: number = STRIPE_TIMEOUT_MS,
   ) {}
-
-  async createSession(request: CreateSessionRequest) {
-    // Fail closed: a session without the card-only configuration would offer every payment
-    // method the account has switched on. Anything but a pmc_ id (an empty value from a script)
-    // counts as unset, because Stripe would fall back to the account's default configuration.
-    if (!PAYMENT_METHOD_CONFIGURATION.test(this.paymentMethodConfiguration ?? '')) {
-      return err(UNAVAILABLE);
-    }
-    const form = new URLSearchParams();
-    form.set('mode', 'payment');
-    form.set('client_reference_id', request.orderId);
-    form.set('success_url', request.successUrl);
-    form.set('cancel_url', request.cancelUrl);
-    form.set('expires_at', String(Math.floor(request.expiresAt.epochMilliseconds / 1000)));
-    form.set('payment_method_configuration', this.paymentMethodConfiguration as string);
-    form.set('payment_intent_data[capture_method]', 'manual');
-    form.set('payment_intent_data[metadata][order_id]', request.orderId);
-    form.set('payment_intent_data[metadata][market_id]', request.marketId);
-    form.set('metadata[order_id]', request.orderId);
-    form.set('metadata[market_id]', request.marketId);
-    request.packages.forEach((item, index) => {
-      form.set(`line_items[${index}][quantity]`, '1');
-      form.set(`line_items[${index}][price_data][currency]`, request.currency.toLowerCase());
-      form.set(`line_items[${index}][price_data][unit_amount]`, item.amount.toString());
-      form.set(`line_items[${index}][price_data][product_data][name]`, item.label);
-    });
-    const answer = await this.post('/v1/checkout/sessions', form, request.idempotencyKey);
-    if (!answer.ok) return answer;
-    const body = answer.value;
-    if (
-      typeof body.id !== 'string' ||
-      typeof body.url !== 'string' ||
-      !body.url.startsWith('https://')
-    ) {
-      return err(UNAVAILABLE);
-    }
-    return ok({ sessionId: body.id, url: body.url });
-  }
-
-  async expireSession(sessionId: string): Promise<void> {
-    if (!/^cs_[A-Za-z0-9_]{1,200}$/.test(sessionId)) return;
-    await this.post(`/v1/checkout/sessions/${sessionId}/expire`, new URLSearchParams(), null);
-  }
 
   async capture(paymentIntentId: string, idempotencyKey: string) {
     return this.intentCall(paymentIntentId, 'capture', idempotencyKey);
@@ -195,44 +112,6 @@ export class StripeCheckoutGateway implements CheckoutGateway {
     const { object, id, status } = read.value;
     if (object !== 'payment_intent' || id !== paymentIntentId) return err(UNAVAILABLE);
     return ok(intentState(status));
-  }
-
-  /**
-   * `GET /v1/checkout/sessions/<id>?expand[]=payment_intent`, narrowed to
-   * {@link CheckoutSessionState} (BUG-056). An answer for another object or id, a status Stripe
-   * adds later or a malformed PaymentIntent is not an answer: the sweep then leaves the order for
-   * its next run, never expires it on a guess.
-   */
-  async checkoutSessionState(
-    sessionId: string,
-  ): Promise<Result<CheckoutSessionState, GatewayFailure>> {
-    if (!SESSION_ID.test(sessionId)) return err(REJECTED);
-    const read = await this.post(
-      `/v1/checkout/sessions/${sessionId}?expand[]=payment_intent`,
-      null,
-      null,
-    );
-    if (!read.ok) return read;
-    const body = read.value;
-    if (
-      body.object !== 'checkout.session' ||
-      body.id !== sessionId ||
-      typeof body.livemode !== 'boolean' ||
-      (body.status !== 'open' && body.status !== 'expired' && body.status !== 'complete')
-    ) {
-      return err(UNAVAILABLE);
-    }
-    const intent = sessionIntent(body.payment_intent);
-    if (intent === undefined) return err(UNAVAILABLE);
-    const metadata =
-      typeof body.metadata === 'object' && body.metadata !== null
-        ? (body.metadata as Record<string, unknown>)
-        : {};
-    const orderId =
-      typeof metadata.order_id === 'string' && metadata.order_id === body.client_reference_id
-        ? metadata.order_id
-        : null;
-    return ok({ status: body.status, livemode: body.livemode, orderId, intent });
   }
 
   async voidAuthorisation(paymentIntentId: string, idempotencyKey: string) {
@@ -307,7 +186,7 @@ export class StripeCheckoutGateway implements CheckoutGateway {
 
   /**
    * `POST /v1/payment_intents` with `confirm=true`: manual capture, the order's own amount, cards
-   * only through the same payment method configuration as the hosted page. One request, never
+   * only through the Market's payment method configuration. One request, never
    * retried here; the order's key makes a repeat return the same PaymentIntent. A 402 is a card
    * the bank refused; its PaymentIntent id (if Stripe made one) is returned so ordering can cancel
    * it. No card data, token or client secret reaches a log.

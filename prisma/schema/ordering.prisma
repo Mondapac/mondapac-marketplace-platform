@@ -30,9 +30,13 @@ model OrderingOrder {
   reservationId         String                    @map("reservation_id") @db.Uuid
   /// Stored before Stripe is called; never replaced by a new key (hybrid handoff, hard rules).
   stripeIdempotencyKey  String                    @map("stripe_idempotency_key")
+  /// DEPRECATED: the Stripe Checkout session id of a hosted-page order. The hosted page was
+  /// removed (hold-without-card PR5): no code reads or writes it; new orders leave it null. Kept
+  /// only for the rows that have it; dropped later (FE-20261130-ordering-drop-stripe-session-id).
   stripeSessionId       String?                   @map("stripe_session_id")
+  /// The PaymentIntent of the card payment on the MondaPac page, linked at checkout.
   stripePaymentIntentId String?                   @map("stripe_payment_intent_id")
-  /// When the Checkout session stops accepting payment.
+  /// When the order's payment window ends (its stock hold's payment deadline).
   paymentExpiresAt      DateTime                  @map("payment_expires_at") @db.Timestamptz(6)
   createdAt             DateTime                  @map("created_at") @db.Timestamptz(6)
   confirmedAt           DateTime?                 @map("confirmed_at") @db.Timestamptz(6)
@@ -122,15 +126,29 @@ model OrderingSellerOrder {
   /// is scheduled, and the end is after the start (CHECK).
   deliveryWindowStart    DateTime?                       @map("delivery_window_start") @db.Timestamptz(6)
   deliveryWindowEnd      DateTime?                       @map("delivery_window_end") @db.Timestamptz(6)
+  /// When the seller accepted the paid order (seller accept flow); set once, while the order is
+  /// to-ship and not cancelled. The payment time where the Market's acceptance step is off, and on
+  /// seller orders paid before it existed (backfill). CHECK: only once paid; ready needs it.
+  acceptedAt             DateTime?                       @map("accepted_at") @db.Timestamptz(6)
+  /// The seller's deadline to accept or reject, fixed at payment (CHECK: only once paid, and not
+  /// before the payment). Null where the step is off and on seller orders paid before it existed.
+  acceptBy               DateTime?                       @map("accept_by") @db.Timestamptz(6)
   /// When the seller told the platform the order is ready; set once, while the order is to-ship.
   readyAt                DateTime?                       @map("ready_at") @db.Timestamptz(6)
   /// The minutes the Market gave the seller to get the order ready, frozen at placement (5 to
   /// 2880, CHECK). The promised ready-by time derives from it. Null on orders placed before it.
   readyPrepMinutes       Int?                            @map("ready_prep_minutes")
-  /// When an admin cancelled the order (Cancel and refund), set in the cancellation's unit while
-  /// the seller order is to-ship and not ready (CHECK: only on a to-ship order). Final: it can no
-  /// longer be marked ready, and its stock goes back to inventory.
+  /// When the seller order was cancelled (an admin's Cancel and refund, the seller's rejection or
+  /// the buyer's cancel), set in the cancellation's unit while the seller order is to-ship and not
+  /// ready (CHECK: only on a to-ship order). Final: it can no longer be marked ready, and its stock
+  /// goes back to inventory.
   cancelledAt            DateTime?                       @map("cancelled_at") @db.Timestamptz(6)
+  /// Who cancelled it: admin, seller-rejected or customer (CHECK: exactly when `cancelled_at` is
+  /// set). Written with `cancelled_at`.
+  cancelKind             String?                         @map("cancel_kind")
+  /// The seller's reason for rejecting it: unavailable, closed, over-capacity or other (CHECK:
+  /// exactly when `cancel_kind` is seller-rejected, and only on an order never accepted).
+  rejectReason           String?                         @map("reject_reason")
   /// Set by the worker once inventory has released the cancelled lines (CHECK: only after
   /// `cancelled_at`).
   stockReleasedAt        DateTime?                       @map("stock_released_at") @db.Timestamptz(6)

@@ -156,6 +156,18 @@ export interface SellerOrder {
   readonly deliveryMethod: DeliveryMethod;
   /** The buyer's window for a `scheduled` delivery (UTC instants); null for every other method. */
   readonly deliveryWindow: DeliveryWindow | null;
+  /**
+   * When the seller accepted the paid seller order (seller accept flow): null until then. Where the
+   * Market's acceptance step is off, it is the payment time (accepted at payment); seller orders
+   * paid before the step existed were given their payment time too. Ready needs it.
+   */
+  readonly acceptedAt: Temporal.Instant | null;
+  /**
+   * The seller's deadline to accept or reject, fixed at payment from the Market's rules and the
+   * seller's zone (domain/acceptance.ts); null where the step is off, before payment, and on seller
+   * orders paid before it existed.
+   */
+  readonly acceptBy: Temporal.Instant | null;
   /** When the seller told the platform the order is ready; null until then. */
   readonly readyAt: Temporal.Instant | null;
   /**
@@ -164,11 +176,16 @@ export interface SellerOrder {
    */
   readonly readyPrepMinutes: number | null;
   /**
-   * When an admin cancelled the order (Cancel and refund, BUG-017), set only while the seller order
-   * was to-ship and not ready. Final: it is never marked ready, and the worker gives its stock back.
-   * The order's stored status stays `confirmed`; its views show it cancelled.
+   * When the seller order was cancelled, set only while it was to-ship and not ready: by an admin
+   * (Cancel and refund of the whole order, BUG-017), by its seller rejecting it before accepting,
+   * or by the buyer until it is ready (seller accept flow). Final: it is never marked ready, and
+   * the worker gives its stock back. The order's stored status stays `confirmed`.
    */
   readonly cancelledAt: Temporal.Instant | null;
+  /** Who cancelled it; set exactly when `cancelledAt` is (database CHECK). */
+  readonly cancelKind: CancelKind | null;
+  /** The seller's reason, exactly when `cancelKind` is `seller-rejected` (database CHECK). */
+  readonly rejectReason: RejectReason | null;
   /**
    * Set by the platform when no carrier could take the order: it needs the platform's attention.
    * The seller is never asked to deliver instead.
@@ -259,7 +276,6 @@ export interface OrderState {
   readonly total: Money;
   readonly reservationId: string;
   readonly stripeIdempotencyKey: string;
-  readonly stripeSessionId: string | null;
   readonly stripePaymentIntentId: string | null;
   readonly paymentExpiresAt: Temporal.Instant;
   readonly createdAt: Temporal.Instant;
@@ -453,15 +469,96 @@ export function readyByOf(
   return order.confirmedAt.add({ minutes: sellerOrder.readyPrepMinutes });
 }
 
-/** Pending to confirmed once the money is captured. Anything else is refused. */
-export function confirmOrder(order: OrderState, now: Temporal.Instant): OrderState | null {
+/**
+ * How each seller order starts once paid: accepted at payment (the Market's acceptance step is
+ * off), or waiting for its seller until the deadline (null when none could be worked out).
+ */
+export type PaidAcceptance =
+  | { readonly kind: 'accepted-at-payment' }
+  | {
+      readonly kind: 'awaiting';
+      readonly acceptBy: ReadonlyMap<Id<'SellerOrder'>, Temporal.Instant | null>;
+    };
+
+/**
+ * Pending to confirmed once the money is captured. Anything else is refused. Each seller order is
+ * accepted at payment, or given its acceptance deadline, as `acceptance` says.
+ */
+export function confirmOrder(
+  order: OrderState,
+  now: Temporal.Instant,
+  acceptance: PaidAcceptance,
+): OrderState | null {
   if (order.status !== 'pending-payment') return null;
   return {
     ...order,
     status: 'confirmed',
     paymentState: 'captured',
     confirmedAt: now,
+    sellerOrders: order.sellerOrders.map((seller) =>
+      acceptance.kind === 'accepted-at-payment'
+        ? { ...seller, acceptedAt: now, acceptBy: null }
+        : { ...seller, acceptedAt: null, acceptBy: acceptance.acceptBy.get(seller.id) ?? null },
+    ),
   };
+}
+
+/**
+ * Where one paid seller order stands, as the panels and the buyer see it (seller accept flow):
+ * `awaiting-acceptance` until its seller answers, `preparing` once accepted, then `ready`,
+ * `shipped`, `delivered`; `cancelled` once stamped cancelled (final). Derived from the stored
+ * times, never stored itself.
+ */
+/** Who cancelled a seller order (seller accept flow; database CHECK). */
+export const CANCEL_KINDS = ['admin', 'seller-rejected', 'customer'] as const;
+export type CancelKind = (typeof CANCEL_KINDS)[number];
+
+/** The seller's reasons for rejecting an order, a fixed list (owner decision Q3, 30 Nov 2026). */
+export const REJECT_REASONS = ['unavailable', 'closed', 'over-capacity', 'other'] as const;
+export type RejectReason = (typeof REJECT_REASONS)[number];
+
+export type SellerOrderStage =
+  | 'awaiting-acceptance'
+  | 'preparing'
+  | 'ready'
+  | 'shipped'
+  | 'delivered'
+  | 'rejected'
+  | 'cancelled';
+
+export function sellerOrderStage(
+  sellerOrder: Pick<
+    SellerOrder,
+    'fulfilment' | 'cancelledAt' | 'cancelKind' | 'readyAt' | 'acceptedAt'
+  >,
+): SellerOrderStage {
+  if (sellerOrder.fulfilment === 'delivered') return 'delivered';
+  if (sellerOrder.fulfilment === 'shipped') return 'shipped';
+  if (sellerOrder.cancelledAt !== null) {
+    return sellerOrder.cancelKind === 'seller-rejected' ? 'rejected' : 'cancelled';
+  }
+  if (sellerOrder.readyAt !== null) return 'ready';
+  return sellerOrder.acceptedAt === null ? 'awaiting-acceptance' : 'preparing';
+}
+
+/**
+ * The seller accepts its paid seller order: only one still to ship, not cancelled and not
+ * accepted yet. Anything else is null (the caller answers a repeat with the current state).
+ * The deadline does not refuse a late answer here: the deadline job (phase 2) cancels an order
+ * whose time ran out, under the same row lock, so whichever commits first wins.
+ */
+export function acceptSellerOrder(
+  sellerOrder: SellerOrder,
+  now: Temporal.Instant,
+): SellerOrder | null {
+  if (
+    sellerOrder.fulfilment !== 'to-ship' ||
+    sellerOrder.cancelledAt !== null ||
+    sellerOrder.acceptedAt !== null
+  ) {
+    return null;
+  }
+  return { ...sellerOrder, acceptedAt: now };
 }
 
 /**
@@ -481,27 +578,58 @@ export function cancelOrder(
 }
 
 /**
- * Why the order is cancelled, as its views show it: a stored reason of a cancelled unpaid order,
- * or `admin-cancelled` for a paid order an admin cancelled (stored status stays `confirmed`).
+ * Why the order is cancelled, as its views show it: a stored reason of a cancelled unpaid order;
+ * or, for a paid order whose every seller order was cancelled (its stored status stays
+ * `confirmed`), who cancelled them: `admin-cancelled` (Cancel and refund), `customer-cancelled`
+ * (the buyer, before it was ready), `seller-rejected` (every seller rejected its part), or
+ * `cancelled-in-parts` when the parts were cancelled by different people.
  */
-export type OrderViewCancelReason = CancelReason | 'admin-cancelled';
+export type OrderViewCancelReason =
+  | CancelReason
+  | 'admin-cancelled'
+  | 'customer-cancelled'
+  | 'seller-rejected'
+  | 'cancelled-in-parts';
+
+const KIND_REASON: Readonly<Record<CancelKind, OrderViewCancelReason>> = {
+  admin: 'admin-cancelled',
+  customer: 'customer-cancelled',
+  'seller-rejected': 'seller-rejected',
+};
 
 /**
- * When an admin cancelled a paid order (BUG-017): the latest cancellation time of its seller
- * orders once every one is cancelled (one unit stamps them all), else null.
+ * A paid order whose every seller order is cancelled: the latest cancellation time and why, or
+ * null while any part is still going (or the order was never paid). A part cancelled before its
+ * kind was stored counts as an admin's.
  */
-export function adminCancelledAt(
+export function paidOrderCancellation(
   order: Pick<OrderState, 'status' | 'sellerOrders'>,
-): Temporal.Instant | null {
+): { readonly at: Temporal.Instant; readonly reason: OrderViewCancelReason } | null {
   if (order.status !== 'confirmed' || order.sellerOrders.length === 0) return null;
   let latest: Temporal.Instant | null = null;
+  const reasons = new Set<OrderViewCancelReason>();
   for (const seller of order.sellerOrders) {
     if (seller.cancelledAt === null) return null;
+    reasons.add(KIND_REASON[seller.cancelKind ?? 'admin']);
     if (latest === null || Temporal.Instant.compare(seller.cancelledAt, latest) > 0) {
       latest = seller.cancelledAt;
     }
   }
-  return latest;
+  return {
+    at: latest!,
+    reason: reasons.size === 1 ? [...reasons][0]! : 'cancelled-in-parts',
+  };
+}
+
+/**
+ * When an admin cancelled a paid order (BUG-017): the latest cancellation time of its seller
+ * orders once every one is cancelled by an admin (one unit stamps them all), else null.
+ */
+export function adminCancelledAt(
+  order: Pick<OrderState, 'status' | 'sellerOrders'>,
+): Temporal.Instant | null {
+  const cancelled = paidOrderCancellation(order);
+  return cancelled !== null && cancelled.reason === 'admin-cancelled' ? cancelled.at : null;
 }
 
 /** The carrier and tracking reference the seller typed in, already checked. */
@@ -512,11 +640,17 @@ export interface ShipmentInput {
 
 /**
  * The seller tells the platform the order is ready (packed, waiting). Only a paid order still
- * `to-ship` that is not ready yet can become ready; anything else is null. The seller picks no
- * method and no provider here: the buyer's method and the fleet decide.
+ * `to-ship`, accepted and not ready yet can become ready; anything else is null. The seller picks
+ * no method and no provider here: the buyer's method and the fleet decide.
  */
 export function markReady(sellerOrder: SellerOrder, now: Temporal.Instant): SellerOrder | null {
-  if (sellerOrder.fulfilment !== 'to-ship' || sellerOrder.readyAt !== null) return null;
+  if (
+    sellerOrder.fulfilment !== 'to-ship' ||
+    sellerOrder.readyAt !== null ||
+    sellerOrder.acceptedAt === null
+  ) {
+    return null;
+  }
   return { ...sellerOrder, readyAt: now };
 }
 

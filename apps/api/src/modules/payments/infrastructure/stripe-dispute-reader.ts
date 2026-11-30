@@ -3,8 +3,8 @@ import type {
   DisputeSnapshot,
   StripeDisputeReader,
 } from '../application/ports/stripe-dispute-reader';
-import type { ReadFailure } from '../application/ports/stripe-session-reader';
-import { STRIPE_READ_TIMEOUT_MS, type StripeGet } from './stripe-session-reader';
+import type { ReadFailure } from '../application/ports/stripe-intent-reader';
+import { STRIPE_READ_TIMEOUT_MS, type StripeGet } from './stripe-intent-reader';
 
 const STRIPE_API = 'https://api.stripe.com';
 const DISPUTE_ID = /^(dp|du)_[A-Za-z0-9_]{1,200}$/;

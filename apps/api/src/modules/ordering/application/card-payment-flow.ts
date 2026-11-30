@@ -18,8 +18,8 @@ import type { OrderState } from '../domain/order';
 import type { CardPaymentAnswer } from './ports/checkout-gateway';
 
 /**
- * What the customer sends to pay by card on the MondaPac page: the same address, notes and
- * delivery choices as the hosted checkout, the ConfirmationToken the browser got from Stripe's
+ * What the customer sends to pay by card on the MondaPac page: the address, notes, delivery
+ * choices and discount code of checkout, the ConfirmationToken the browser got from Stripe's
  * Payment Element (the only thing of the card that reaches the server) and, optionally, the total
  * the buyer saw. No price, fee, discount or tax is ever taken from the client.
  */
@@ -96,14 +96,14 @@ export async function payByCard(
       }
       return null;
     },
-    async charge({ order, urls }) {
+    async charge({ order, returnUrl }) {
       const paid = await deps.gateway.payByCard({
         orderId: order.id,
         marketId: order.marketId,
         currency: order.total.currency,
         amount: order.total.amount,
         confirmationToken: token,
-        returnUrl: urls.success,
+        returnUrl,
         idempotencyKey: order.stripeIdempotencyKey,
       });
       if (!paid.ok) {

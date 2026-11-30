@@ -238,6 +238,41 @@ describe.each(['AUD', 'JPY'])('a paid order in %s', (currency) => {
     expect(shown?.parts.map((part) => part.status)).toEqual(['cancelled', 'cancelled']);
   });
 
+  it('shows a paid order cancelled by its shops, by the buyer, or in parts as cancelled', () => {
+    const base = orderBody(currency);
+    for (const cancelReason of ['seller-rejected', 'customer-cancelled', 'cancelled-in-parts']) {
+      const body = {
+        ...base,
+        cancelReason,
+        sellerOrders: base.sellerOrders.map((part) => ({
+          ...part,
+          fulfilment: 'to-ship',
+          deliveredAt: null,
+          cancelledAt: '2026-10-21T01:00:00.000Z',
+        })),
+      };
+      expect(accountOrderOf(body, LABELS)?.status).toBe('cancelled');
+    }
+    // One shop's part cancelled: that part only; the order goes on.
+    const one = {
+      ...base,
+      sellerOrders: base.sellerOrders.map((part, i) =>
+        i === 0
+          ? {
+              ...part,
+              fulfilment: 'to-ship',
+              deliveredAt: null,
+              cancelledAt: '2026-10-21T01:00:00.000Z',
+            }
+          : part,
+      ),
+    };
+    const shown = accountOrderOf(one, LABELS);
+    expect(shown?.status).not.toBe('cancelled');
+    expect(shown?.parts[0]?.status).toBe('cancelled');
+    expect(shown?.parts[1]?.status).not.toBe('cancelled');
+  });
+
   it('reads the discounts of a part and takes them off the total the buyer paid', () => {
     const body: { sellerOrders: Record<string, unknown>[] } = orderBody(currency);
     body.sellerOrders[0] = {

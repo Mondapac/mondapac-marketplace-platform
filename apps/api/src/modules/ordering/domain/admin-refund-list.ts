@@ -41,7 +41,7 @@ export interface RefundListFilter {
   /** A Stripe refund id (`re_…`), exact. */
   readonly stripeRefundId: string | null;
   readonly reason: RefundReason | null;
-  readonly actor: 'admin' | 'seller' | null;
+  readonly actor: 'admin' | 'seller' | 'customer' | null;
   readonly lossBearer: LossBearer | null;
   readonly ledger: RefundLedgerFilter | null;
   readonly sellerId: Id<'Seller'> | null;
@@ -75,7 +75,7 @@ export interface RefundListRecord {
   readonly tax: Money;
   readonly shippingGross: Money;
   readonly reason: RefundReason;
-  readonly actor: 'admin' | 'seller';
+  readonly actor: 'admin' | 'seller' | 'customer';
   readonly state: RefundState;
   readonly lossBearer: LossBearer;
   readonly lossReasonCode: LossReasonCode | null;

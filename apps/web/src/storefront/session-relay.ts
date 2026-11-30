@@ -61,9 +61,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'customers/me/deletion-requests',
     // The delivery methods and prices of the basket for a saved address (delivery models, pkg 5).
     'orders/delivery-quotes',
-    // Checkout: the cart becomes an order; Stripe's hosted page (`checkout`) or the card on our
-    // page (`pay`, a Stripe confirmation token, manual capture). The server prices the order.
-    'orders/checkout',
+    // Pay: the cart becomes an order, paid by card on our page (a Stripe confirmation token,
+    // manual capture). The server prices the order.
     'orders/pay',
     // What Pay would charge now, discounts included (BUG-054); nothing is reserved or charged.
     'orders/summary',
@@ -227,13 +226,13 @@ const MAX_BODY_BYTES = 16 * 1024;
 /** How long the API may take to answer before the relay gives up. */
 export const RELAY_TIMEOUT_MS = 5000;
 /**
- * Checkout and Pay wait longer (BUG-041): the API calls Stripe up to three times on them, each
+ * Pay waits longer (BUG-041): the API calls Stripe up to three times on it, each
  * with its own 10 s limit, before it answers. Given up after 5 s, a payment that was still
  * running was told to the buyer as "nothing was charged".
  */
 export const PAYMENT_TIMEOUT_MS = 60_000;
-/** The routes that turn the cart into an order; their wait is {@link PAYMENT_TIMEOUT_MS}. */
-const PAYMENT_TARGETS: ReadonlySet<string> = new Set(['orders/pay', 'orders/checkout']);
+/** The route that turns the cart into an order; its wait is {@link PAYMENT_TIMEOUT_MS}. */
+const PAYMENT_TARGETS: ReadonlySet<string> = new Set(['orders/pay']);
 /**
  * The card Pay route: once it was sent, an answer the relay never got says nothing about the
  * card, so it is answered as `payment.outcome-unknown` (504), never as "unavailable". The buyer is

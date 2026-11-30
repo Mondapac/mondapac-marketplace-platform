@@ -989,6 +989,25 @@
     }
   },
   {
+    "type": "ordering.seller-order-accepted.v1",
+    "aggregateType": "seller-order",
+    "fields": {
+      "orderId": "id",
+      "sellerOrderId": "id",
+      "sellerId": "id"
+    }
+  },
+  {
+    "type": "ordering.seller-order-cancelled.v1",
+    "aggregateType": "seller-order",
+    "fields": {
+      "orderId": "id",
+      "sellerOrderId": "id",
+      "sellerId": "id",
+      "kind": "enumOf(seller-rejected|customer)"
+    }
+  },
+  {
     "type": "ordering.seller-order-ready.v1",
     "aggregateType": "seller-order",
     "fields": {

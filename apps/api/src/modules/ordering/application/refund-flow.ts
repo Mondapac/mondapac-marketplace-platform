@@ -147,7 +147,7 @@ export interface RefundInput {
   readonly lossReasonCode?: unknown;
 }
 
-const parseIdField = <T extends string>(value: unknown, path: string) => {
+export const parseIdField = <T extends string>(value: unknown, path: string) => {
   const parsed = typeof value === 'string' ? parseId<T>(value) : null;
   return parsed !== null && parsed.ok ? parsed.value : { path, code: 'format' };
 };
@@ -435,7 +435,7 @@ interface Settled {
  * lowers the refunded sum; anything else keeps it pending (attempt counted, Stripe's id kept).
  * Settling twice is harmless: only a pending refund changes.
  */
-async function settle(
+export async function settle(
   deps: OrderingDependencies,
   context: CallContext,
   refund: Refund,

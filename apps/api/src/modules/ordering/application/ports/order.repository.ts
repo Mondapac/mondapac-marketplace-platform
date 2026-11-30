@@ -5,6 +5,7 @@ import type {
   OrderState,
   OrderStatus,
   PaymentState,
+  RejectReason,
   SellerOrder,
 } from '../../domain/order';
 import type { OrderStatusCounts, SellerOrderCounts } from '../../domain/order-views';
@@ -206,8 +207,8 @@ export interface OrderRepository {
   ): Promise<readonly OrderState[]>;
 
   /**
-   * Orders of the Market still waiting for payment with no money moved whose payment page
-   * expired before `before`, oldest expiry first: the safety sweep cancels them (package T2).
+   * Orders of the Market still waiting for payment with no money moved whose payment window
+   * ended before `before`, oldest first: the safety sweep cancels them (package T2).
    */
   findExpiredUnpaid(
     market: MarketContext,
@@ -357,11 +358,18 @@ export interface OrderRepository {
   ): Promise<'saved' | 'stale'>;
 
   /**
-   * Writes the ready time of one seller order only if it is still `to-ship`, not ready yet and not
-   * cancelled; `stale` writes nothing (a double click, a second tab, an order that has moved on, or
+   * Writes the ready time of one seller order only if it is still `to-ship`, accepted, not ready
+   * yet and not cancelled; `stale` writes nothing (a double click, a second tab, an order that has moved on, or
    * one an admin cancelled).
    */
   saveReady(market: MarketContext, sellerOrder: SellerOrder): Promise<'saved' | 'stale'>;
+
+  /**
+   * Writes the acceptance time of one paid seller order only if it is still `to-ship`, not
+   * accepted yet and not cancelled; `stale` writes nothing (a repeat, a second tab, an order that
+   * was cancelled meanwhile). Holds the row lock until the unit ends.
+   */
+  saveAccepted(market: MarketContext, sellerOrder: SellerOrder): Promise<'saved' | 'stale'>;
 
   /**
    * Writes the platform-attention state of one seller order only if it is still `to-ship` with no
@@ -398,6 +406,18 @@ export interface OrderRepository {
    */
   markCancelled(market: MarketContext, orderId: Id<'Order'>, at: Temporal.Instant): Promise<number>;
 
+  /**
+   * One seller order cancelled on its own (seller accept flow): its seller rejecting it, or the
+   * buyer cancelling it. Guarded: only a paid seller order still `to-ship`, not ready and not
+   * cancelled, and for a rejection one never accepted; anything else is `stale`. The write takes
+   * the row lock, so it and a ready mark or an acceptance never both commit.
+   */
+  markSellerOrderCancelled(
+    market: MarketContext,
+    sellerOrderId: Id<'SellerOrder'>,
+    cancellation: SellerOrderCancellation,
+  ): Promise<'saved' | 'stale'>;
+
   /** Cancelled seller orders whose stock inventory has not released yet, oldest cancel first. */
   findStockToRelease(market: MarketContext, limit: number): Promise<readonly SellerOrderRecord[]>;
 
@@ -417,3 +437,12 @@ export interface OrderRepository {
 }
 
 export const ORDER_REPOSITORY = Symbol('ORDER_REPOSITORY');
+
+/** How one seller order is cancelled on its own, and when. */
+export type SellerOrderCancellation =
+  | {
+      readonly kind: 'seller-rejected';
+      readonly rejectReason: RejectReason;
+      readonly at: Temporal.Instant;
+    }
+  | { readonly kind: 'customer'; readonly at: Temporal.Instant };

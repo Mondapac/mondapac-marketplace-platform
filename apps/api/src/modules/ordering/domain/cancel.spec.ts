@@ -1,5 +1,11 @@
 import type { Id } from '@mondapac/shared-kernel';
-import { notStarted, parseCancelRequest, planCancel, type CancelPart } from './cancel';
+import {
+  notStarted,
+  parseCancelRequest,
+  planCancel,
+  planPartCancel,
+  type CancelPart,
+} from './cancel';
 import type { RefundTarget } from './refund';
 import { parseNoteBody } from './admin-order-note';
 
@@ -152,6 +158,98 @@ describe('planCancel', () => {
     expect(notStarted({ fulfilment: 'to-ship', ready: false })).toBe(true);
     expect(notStarted({ fulfilment: 'to-ship', ready: true })).toBe(false);
     expect(notStarted({ fulfilment: 'delivered', ready: false })).toBe(false);
+  });
+});
+
+describe('planPartCancel (seller accept flow, phase 1)', () => {
+  const one = (
+    over: Partial<RefundTarget> = {},
+    more: Partial<CancelPart & { accepted: boolean; cancelled: boolean }> = {},
+  ) => ({ ...part(over), accepted: false, cancelled: false, ...more });
+  const all = {
+    lines: [
+      { orderLineId: 'l1', quantity: 2 },
+      { orderLineId: 'l2', quantity: 1 },
+    ],
+    shipping: 500n,
+  };
+
+  it('asks for everything left, on the seller, with the reason of who cancelled', () => {
+    expect(planPartCancel(one(), 'seller-rejected')).toEqual({
+      ok: true,
+      request: { ...all, reason: 'seller-rejected', lossBearer: 'seller', lossReasonCode: null },
+    });
+    expect(planPartCancel(one({}, { accepted: true }), 'customer')).toEqual({
+      ok: true,
+      request: { ...all, reason: 'customer-cancelled', lossBearer: 'seller', lossReasonCode: null },
+    });
+  });
+
+  it('asks only for what earlier refunds left, and for nothing when all of it went back', () => {
+    const left = planPartCancel(
+      one({
+        refunded: 1000n,
+        refundCount: 1,
+        refundedUnits: new Map([['l1' as Id<'OrderLine'>, 1]]),
+      }),
+      'customer',
+    );
+    expect(left.ok && left.request?.lines).toEqual([
+      { orderLineId: 'l1', quantity: 1 },
+      { orderLineId: 'l2', quantity: 1 },
+    ]);
+    const none = planPartCancel(
+      one({
+        refunded: 3500n,
+        refundCount: 1,
+        refundedShipping: 500n,
+        refundedUnits: new Map([
+          ['l1' as Id<'OrderLine'>, 2],
+          ['l2' as Id<'OrderLine'>, 1],
+        ]),
+      }),
+      'seller-rejected',
+    );
+    expect(none).toEqual({ ok: true, request: null });
+  });
+
+  it('lets only an order not accepted be rejected, while the buyer may cancel either', () => {
+    expect(planPartCancel(one({}, { accepted: true }), 'seller-rejected')).toEqual({
+      ok: false,
+      error: { code: 'ordering.seller-order-accepted' },
+    });
+    expect(planPartCancel(one({}, { accepted: true }), 'customer').ok).toBe(true);
+  });
+
+  it('refuses a ready, shipped or cancelled part, an unpaid order and a refund in progress', () => {
+    for (const kind of ['seller-rejected', 'customer'] as const) {
+      expect(planPartCancel(one({}, { ready: true }), kind)).toEqual({
+        ok: false,
+        error: { code: 'ordering.cancel-too-late' },
+      });
+      expect(planPartCancel(one({}, { fulfilment: 'shipped' }), kind)).toEqual({
+        ok: false,
+        error: { code: 'ordering.cancel-too-late' },
+      });
+      expect(planPartCancel(one({}, { cancelled: true }), kind)).toEqual({
+        ok: false,
+        error: { code: 'ordering.seller-order-cancelled' },
+      });
+      for (const over of [
+        { orderStatus: 'pending-payment' as const },
+        { paymentState: 'none' as const },
+        { paymentIntentId: null },
+      ]) {
+        expect(planPartCancel(one(over), kind)).toEqual({
+          ok: false,
+          error: { code: 'ordering.refund-not-allowed' },
+        });
+      }
+      expect(planPartCancel(one({ pending: true }), kind)).toEqual({
+        ok: false,
+        error: { code: 'ordering.refund-in-progress' },
+      });
+    }
   });
 });
 

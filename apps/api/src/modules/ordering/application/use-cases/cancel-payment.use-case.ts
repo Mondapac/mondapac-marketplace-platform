@@ -10,7 +10,7 @@ export interface CancelPaymentInput {
 }
 
 /**
- * The payment page expired or the payment failed for good: cancel the pending order and release
+ * The card payment failed for good (or its window expired): cancel the pending order and release
  * its stock hold. Rule `system`; the Stripe webhook receiver calls it through the facade.
  */
 export class CancelPayment extends UseCase<CancelPaymentInput, CancelOutcome, PaymentFailure> {

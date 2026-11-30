@@ -61,24 +61,38 @@ export function adminOrderActionRules(
 
 type SellerOrderRowState = Pick<SellerOrderDetailView, 'fulfilment' | 'deliveryMethod'> & {
   readonly readyAt: unknown;
+  /** Null while the order waits for the seller's answer: it is not prepared before then. */
+  readonly acceptedAt: unknown;
   /** Set when an admin cancelled the order: nothing is left to prepare or report. */
   readonly cancelledAt: unknown;
 };
 
 /**
  * Seller Orders row actions: `open`, `packing-slip` (the slip of a paid order) and `copy-number`
- * are safe reads. `ready` while the order waits to be marked ready; `hand-over` for a ready
- * pickup order (the buyer's code is typed in its dialog); `mark-delivered` for a shipped one;
- * `report-unavailable` (protected, gives money back) before the order is ready.
+ * are safe reads. `accept` while a paid order waits for the seller's answer (seller accept flow;
+ * the key that prepares an order); `ready` once accepted, while the order waits to be marked
+ * ready; `hand-over` for a ready pickup order (the buyer's code is typed in its dialog);
+ * `mark-delivered` for a shipped one; `report-unavailable` (protected, gives money back) once
+ * accepted and before the order is ready.
  */
 export const SELLER_ORDER_ACTION_RULES: readonly RowActionRule<SellerOrderRowState>[] = [
   { id: 'open', permission: null },
   { id: 'packing-slip', permission: null },
   { id: 'copy-number', permission: null },
   {
+    id: 'accept',
+    permission: ORDERING_SELLER_ORDER_MARK_READY.key,
+    when: (row) =>
+      row.fulfilment === 'to-ship' && row.acceptedAt === null && row.cancelledAt === null,
+  },
+  {
     id: 'ready',
     permission: ORDERING_SELLER_ORDER_MARK_READY.key,
-    when: (row) => row.fulfilment === 'to-ship' && row.readyAt === null && row.cancelledAt === null,
+    when: (row) =>
+      row.fulfilment === 'to-ship' &&
+      row.acceptedAt !== null &&
+      row.readyAt === null &&
+      row.cancelledAt === null,
   },
   {
     id: 'hand-over',
@@ -94,6 +108,10 @@ export const SELLER_ORDER_ACTION_RULES: readonly RowActionRule<SellerOrderRowSta
   {
     id: 'report-unavailable',
     permission: ORDERING_SELLER_ORDER_MARK_UNAVAILABLE.key,
-    when: (row) => row.fulfilment === 'to-ship' && row.readyAt === null && row.cancelledAt === null,
+    when: (row) =>
+      row.fulfilment === 'to-ship' &&
+      row.acceptedAt !== null &&
+      row.readyAt === null &&
+      row.cancelledAt === null,
   },
 ];

@@ -1,0 +1,144 @@
+import { Temporal } from '@mondapac/shared-kernel';
+import {
+  acceptByOf,
+  acceptanceClockOf,
+  addBusinessMinutes,
+  type AcceptanceRules,
+} from './acceptance';
+
+// The seller's acceptance deadline, fixed at payment (seller accept flow, owner decisions of
+// 30 Nov 2026): clock minutes for instant and same-day, business minutes in the seller's zone for
+// scheduled and pickup. Two Markets' rules and zones (AU Brisbane, ZZ Tokyo), plus a zone with a
+// daylight saving change.
+
+const AU: AcceptanceRules = {
+  enabled: true,
+  fastMinutes: 30,
+  businessMinutes: 120,
+  businessHours: { days: [1, 2, 3, 4, 5, 6], open: '09:00', close: '18:00' },
+};
+const ZZ: AcceptanceRules = {
+  enabled: true,
+  fastMinutes: 20,
+  businessMinutes: 90,
+  businessHours: { days: [1, 2, 3, 4, 5], open: '08:30', close: '17:00' },
+};
+const at = (text: string) => Temporal.Instant.from(text);
+const local = (text: string, zone: string) =>
+  Temporal.PlainDateTime.from(text).toZonedDateTime(zone).toInstant();
+const pickup = { deliveryMethod: 'pickup' as const, deliveryWindow: null };
+
+describe('acceptance deadline', () => {
+  it('runs on the clock for instant and same-day, on business time for scheduled and pickup', () => {
+    expect(acceptanceClockOf('instant')).toBe('clock');
+    expect(acceptanceClockOf('same_day')).toBe('clock');
+    expect(acceptanceClockOf('scheduled')).toBe('business');
+    expect(acceptanceClockOf('pickup')).toBe('business');
+  });
+
+  it.each([
+    ['AU', AU, 30],
+    ['ZZ', ZZ, 20],
+  ] as const)('gives an instant order of %s its clock minutes, day or night', (_m, rules, mins) => {
+    for (const paid of [at('2026-11-30T03:00:00Z'), at('2026-11-29T15:59:00Z')]) {
+      expect(
+        acceptByOf(rules, { deliveryMethod: 'instant', deliveryWindow: null }, paid, 'UTC'),
+      ).toEqual(paid.add({ minutes: mins }));
+      expect(
+        acceptByOf(rules, { deliveryMethod: 'same_day', deliveryWindow: null }, paid, 'UTC'),
+      ).toEqual(paid.add({ minutes: mins }));
+    }
+  });
+
+  it('counts a pickup inside the open hours of the seller zone (AU, Brisbane)', () => {
+    const zone = 'Australia/Brisbane';
+    // Monday 10:00: two hours later, the same day.
+    expect(acceptByOf(AU, pickup, local('2026-11-30T10:00', zone), zone)).toEqual(
+      local('2026-11-30T12:00', zone),
+    );
+    // Monday 17:00: one hour today, one tomorrow from opening.
+    expect(acceptByOf(AU, pickup, local('2026-11-30T17:00', zone), zone)).toEqual(
+      local('2026-12-01T10:00', zone),
+    );
+    // Monday 22:00 (closed): two hours from Tuesday's opening.
+    expect(acceptByOf(AU, pickup, local('2026-11-30T22:00', zone), zone)).toEqual(
+      local('2026-12-01T11:00', zone),
+    );
+    // Monday 07:00 (before opening): from opening.
+    expect(acceptByOf(AU, pickup, local('2026-11-30T07:00', zone), zone)).toEqual(
+      local('2026-11-30T11:00', zone),
+    );
+    // Saturday is open in AU; Sunday is not: Saturday 17:30 runs to Monday 10:30.
+    expect(acceptByOf(AU, pickup, local('2026-12-05T17:30', zone), zone)).toEqual(
+      local('2026-12-07T10:30', zone),
+    );
+    // Sunday noon: from Monday's opening.
+    expect(acceptByOf(AU, pickup, local('2026-12-06T12:00', zone), zone)).toEqual(
+      local('2026-12-07T11:00', zone),
+    );
+  });
+
+  it("uses the seller's own zone, not the Market's (ZZ rules, two zones)", () => {
+    const paid = at('2026-12-04T07:00:00Z'); // Friday 16:00 in Tokyo, Friday 17:00 in Brisbane.
+    // Tokyo: 60 minutes on Friday (to 17:00), then 30 on Monday from 08:30 (no weekend in ZZ).
+    expect(acceptByOf(ZZ, pickup, paid, 'Asia/Tokyo')).toEqual(
+      local('2026-12-07T09:00', 'Asia/Tokyo'),
+    );
+    // Brisbane: Friday 17:00 is past ZZ's close: all 90 minutes on Monday.
+    expect(acceptByOf(ZZ, pickup, paid, 'Australia/Brisbane')).toEqual(
+      local('2026-12-07T10:00', 'Australia/Brisbane'),
+    );
+  });
+
+  it('counts the real length of a day saving change inside the open hours', () => {
+    const zone = 'Europe/Berlin';
+    // Sunday 29 March 2026: clocks go from 02:00 to 03:00. Open 01:00 to 05:00 holds 3 real hours.
+    const hours = { days: [7], open: '01:00', close: '05:00' };
+    const from = local('2026-03-29T01:00', zone);
+    expect(addBusinessMinutes(from, 120, hours, zone)).toEqual(from.add({ hours: 2 }));
+    expect(addBusinessMinutes(from, 180, hours, zone)).toEqual(local('2026-03-29T05:00', zone));
+    // The fourth hour falls on the next Sunday.
+    expect(addBusinessMinutes(from, 240, hours, zone)).toEqual(local('2026-04-05T02:00', zone));
+  });
+
+  it('never gives a scheduled order a deadline after its window opens', () => {
+    const zone = 'Australia/Brisbane';
+    const paid = local('2026-11-30T17:30', zone); // the business deadline is Tuesday 10:30
+    const early = { start: local('2026-12-01T09:00', zone) };
+    const late = { start: local('2026-12-02T09:00', zone) };
+    expect(
+      acceptByOf(AU, { deliveryMethod: 'scheduled', deliveryWindow: early }, paid, zone),
+    ).toEqual(early.start);
+    expect(
+      acceptByOf(AU, { deliveryMethod: 'scheduled', deliveryWindow: late }, paid, zone),
+    ).toEqual(local('2026-12-01T10:30', zone));
+    // A window that has already opened leaves the deadline at the payment time, never before it.
+    const opened = { start: paid.subtract({ minutes: 5 }) };
+    expect(
+      acceptByOf(AU, { deliveryMethod: 'scheduled', deliveryWindow: opened }, paid, zone),
+    ).toEqual(paid);
+  });
+
+  it('gives no deadline while the step is off, or for hours that cannot be worked out', () => {
+    const paid = at('2026-11-30T03:00:00Z');
+    expect(acceptByOf({ ...AU, enabled: false }, pickup, paid, 'UTC')).toBeNull();
+    expect(
+      acceptByOf(
+        { ...AU, enabled: false },
+        { deliveryMethod: 'instant', deliveryWindow: null },
+        paid,
+        'UTC',
+      ),
+    ).toBeNull();
+    expect(
+      addBusinessMinutes(paid, 60, { days: [], open: '09:00', close: '18:00' }, 'UTC'),
+    ).toBeNull();
+    expect(
+      addBusinessMinutes(paid, 60, { days: [1], open: '18:00', close: '09:00' }, 'UTC'),
+    ).toBeNull();
+    expect(addBusinessMinutes(paid, -1, AU.businessHours, 'UTC')).toBeNull();
+    // Zero minutes inside open hours is the start itself.
+    const open = local('2026-11-30T10:00', 'UTC');
+    expect(addBusinessMinutes(open, 0, AU.businessHours, 'UTC')).toEqual(open);
+  });
+});

@@ -84,8 +84,8 @@ describe.each(TEST_MARKETS)('dashboard payments queue counts in market %s (datab
       await write(market, async () => {
         await inbox.record(market, {
           eventId,
-          type: 'checkout.session.completed',
-          objectId: 'cs_queue_0001',
+          type: 'payment_intent.amount_capturable_updated',
+          objectId: 'pi_queue_0001',
           receivedAt: at,
         });
         if (outcome === null) {
