@@ -52,7 +52,6 @@ import type { OrderingDependencies } from './checkout-flow';
 import { adminListOrders, sellerListOrders } from '../../../../test/support/order-list-fakes';
 import { AdminExportOrders } from './use-cases/admin-export-orders.use-case';
 import { SellerExportOrders } from './use-cases/seller-export-orders.use-case';
-import { BookCarrierDeliveries } from './use-cases/book-carrier-deliveries.use-case';
 import { CancelCarrierAfterRefund } from './use-cases/cancel-carrier-after-refund.use-case';
 import { AdminViewOrderDocument } from './use-cases/admin-view-order-document.use-case';
 import { AdminViewOrder } from './use-cases/admin-view-order.use-case';
@@ -768,7 +767,18 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       const order = await started();
       await confirm(order.id);
 
-      expect(written).toHaveLength(1);
+      // Accepted at payment (the fixtures keep the step off): one accepted event per seller order
+      // follows the order's own, like a seller's Accept (one process).
+      expect(written.map((e) => e.type)).toEqual([
+        'ordering.order-paid.v1',
+        ...order.sellerOrders.map(() => 'ordering.seller-order-accepted.v1'),
+      ]);
+      expect(written.slice(1).map((e) => [e.aggregateId, e.payload])).toEqual(
+        order.sellerOrders.map((so) => [
+          so.id,
+          { orderId: order.id, sellerOrderId: so.id, sellerId: so.sellerId },
+        ]),
+      );
       const event = written[0]!;
       expect(event).toMatchObject({
         type: 'ordering.order-paid.v1',
@@ -863,7 +873,8 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       await confirm(order.id);
       await confirm(order.id);
       await confirm(order.id, undefined, 'pi_test_2');
-      expect(written).toHaveLength(1);
+      expect(written.filter((e) => e.type === 'ordering.order-paid.v1')).toHaveLength(1);
+      expect(written).toHaveLength(1 + order.sellerOrders.length);
     });
 
     it('captures only after the commit succeeded', async () => {
@@ -3064,11 +3075,32 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
         subscriber,
         attempt: 1,
       });
-      const book = (orderId: unknown, n = 1) =>
-        new BookCarrierDeliveries(gate, deps).execute(system, {
-          delivery: delivery(n, 'ordering.book-carrier-deliveries'),
-          orderId: orderId as string,
-        });
+      /**
+       * The `seller-order-accepted` deliveries of every part of the order (one process: written at
+       * payment too, while the Market accepts automatically), answered as one: the first refusal,
+       * else `handled` when any part was handed over, `already-handled` when all were taken
+       * before, else `not-applicable`.
+       */
+      const book = async (orderId: string, n = 1) => {
+        const parts = orders.rows.get(orderId)?.sellerOrders ?? [];
+        const answers = [];
+        for (const [index, part] of parts.entries()) {
+          const answer = await new BookAcceptedCarrierDelivery(gate, deps).execute(system, {
+            delivery: delivery(n * 10 + index, 'ordering.book-accepted-carrier-delivery'),
+            orderId,
+            sellerOrderId: part.id,
+          });
+          if (!answer.ok) return answer;
+          answers.push(answer.value.code);
+        }
+        if (answers.includes('ordering.carrier.handled')) {
+          return ok({ code: 'ordering.carrier.handled' as const });
+        }
+        if (answers.length > 0 && answers.every((c) => c === 'ordering.carrier.already-handled')) {
+          return ok({ code: 'ordering.carrier.already-handled' as const });
+        }
+        return ok({ code: 'ordering.carrier.not-applicable' as const });
+      };
       const WINDOW_START = T0.add({ hours: 24 });
       const WINDOW_END = T0.add({ hours: 26 });
       const window = { windowStart: WINDOW_START.toString(), windowEnd: WINDOW_END.toString() };
@@ -3120,13 +3152,6 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
         });
         // The same delivery again changes nothing.
         expect(await book(order.id)).toEqual(ok({ code: 'ordering.carrier.already-handled' }));
-        // Only the system actor may run it.
-        expect(
-          await new BookCarrierDeliveries(gate, deps).execute(customer, {
-            delivery: delivery(9, 'ordering.book-carrier-deliveries'),
-            orderId: order.id,
-          }),
-        ).toMatchObject({ ok: false, error: { code: 'access.denied' } });
       });
 
       it('retries only a temporary carrier fault, and refuses a malformed order id', async () => {
@@ -3141,11 +3166,20 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
           err({ code: 'validation.failed', fields: [] }),
         );
         expect(await book(order.id)).toEqual(ok({ code: 'ordering.carrier.not-applicable' }));
-        expect(await book('not-an-id', 2)).toEqual(err({ code: 'validation.failed' }));
+        expect(
+          await new BookAcceptedCarrierDelivery(gate, deps).execute(system, {
+            delivery: delivery(2, 'ordering.book-accepted-carrier-delivery'),
+            orderId: 'not-an-id',
+            sellerOrderId: sellerOrderIdOf(order.id, SELLER_A),
+          }),
+        ).toEqual(err({ code: 'validation.failed' }));
       });
 
-      it('defers the next seller order when it would not fit in the handler budget', async () => {
+      it('books each part in its own delivery, so a slow booking of one never defers the other', async () => {
+        // Before one process the payment's delivery booked every part in turn and deferred the next
+        // one past the handler budget; now each accepted part has its own delivery and budget.
         const order = await paidScheduled();
+        for (const part of order.sellerOrders) shipping.carrierBookings.set(part.id, ok('booked'));
         const book6s = shipping.bookCarrierDelivery.bind(shipping);
         shipping.bookCarrierDelivery = (context, request) => {
           clock.advance(Temporal.Duration.from({ seconds: 6 }));
@@ -3153,8 +3187,10 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
         };
 
         try {
-          expect(await book(order.id)).toEqual(err({ code: 'ordering.try-again' }));
-          expect(shipping.carrierRequests).toHaveLength(1);
+          expect(await book(order.id)).toEqual(ok({ code: 'ordering.carrier.handled' }));
+          expect(shipping.carrierRequests.map((r) => r.sellerOrderId).sort()).toEqual(
+            order.sellerOrders.map((s) => s.id).sort(),
+          );
         } finally {
           clock.set(T0);
         }

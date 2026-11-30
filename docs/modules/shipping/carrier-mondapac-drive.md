@@ -24,8 +24,13 @@ to be confirmed against Drive's API).
 
 ## Flow
 
-1. `ordering.order-paid.v1` -> ordering's subscriber `ordering.book-carrier-deliveries` opens the
-   sealed delivery address and calls `shipping.bookCarrierDelivery` per seller order still to ship.
+1. A `scheduled` seller order: `ordering.seller-order-accepted.v1` (its seller accepted it, or the
+   platform accepted it at payment where the Market accepts automatically; one process since seller
+   accept flow phase 2) -> ordering's subscriber `ordering.book-accepted-carrier-delivery`. An
+   `instant` or `same_day` one: `ordering.seller-order-ready.v1` -> `ordering.book-ready-carrier-delivery`.
+   Either opens the sealed delivery address and calls `shipping.bookCarrierDelivery` for that seller
+   order. The payment's own booking (`ordering.book-carrier-deliveries` on `ordering.order-paid.v1`)
+   was removed.
    Ordering imports shipping, never the reverse (no circular dependency).
 2. Shipping checks the strategy, reads the pickup from sellers' `carrierPickup` (system rule, one
    audit row `sellers.pickup-details.read-for-carrier` per read), calls Drive outside any unit, and
