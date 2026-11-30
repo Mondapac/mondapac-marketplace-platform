@@ -1115,6 +1115,7 @@
   },
   { "name": "settings.read-offer-queue-backlog-limits", "rule": "system" },
   { "name": "settings.read-offer-review-policy", "rule": "anonymous" },
+  { "name": "settings.read-order-acceptance", "rule": "system" },
   {
     "name": "settings.view-offer-review-emergency-stop",
     "rule": "own-resources",
