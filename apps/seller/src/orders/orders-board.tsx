@@ -102,7 +102,8 @@ export function OrdersBoard() {
   const inStage = (id: BoardStage): readonly SellerOrderView[] =>
     sources[SOURCE_OF[id]].orders.filter((order) => {
       const status = statusOf(order);
-      if (id === 'to-ship') return status === 'to-ship';
+      // The first column holds what waits for the shop: its answer and its preparing.
+      if (id === 'to-ship') return status === 'awaiting-acceptance' || status === 'preparing';
       return status === id;
     });
 
