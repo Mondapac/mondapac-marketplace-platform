@@ -249,10 +249,13 @@ export function cardOf(
       ? { offerId, variantId: unitVariant }
       : undefined;
   const lowStock = onlyLeftOf(item.onlyLeft);
+  // The card shows one Offer (its price, seller and seals), so its link opens that Offer.
+  const sellerId = uuidOf(item.sellerId);
   return {
     id: item.productId,
     name,
     sellerName: textOf(item.sellerName, 120) ?? '',
+    ...(sellerId === undefined ? {} : { sellerId }),
     ...(unit === undefined ? {} : { unit }),
     category: (typeof firstCategory === 'string' ? slugs.get(firstCategory) : undefined) ?? '',
     ...(price === undefined ? {} : { price }),

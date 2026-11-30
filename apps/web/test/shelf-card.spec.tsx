@@ -17,11 +17,11 @@ const CARD: ShelfCard = {
   certifications: [],
 };
 
-function show(card: ShelfCard, live = false) {
+function show(card: ShelfCard, live = false, sellerId?: string) {
   return render(
     <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
       <StoreProvider live={live}>
-        <ProductCard product={card} />
+        <ProductCard product={card} sellerId={sellerId} />
       </StoreProvider>
     </NextIntlClientProvider>,
   );
@@ -133,6 +133,28 @@ describe('shelf card from the API', () => {
       show(priced, true);
       const link = screen.getByRole('link', { name: 'Choose options for Lamb shoulder, 1 kg' });
       expect(link).toHaveProperty('href', 'http://localhost:3000/p/p1');
+    });
+
+    it('opens the product page on the Offer the card shows (its seller)', () => {
+      const SELLER = '01990000-0000-7000-8000-0000000000aa';
+      show({ ...priced, sellerId: SELLER }, true);
+      const href = `http://localhost:3000/p/p1?s=${SELLER}`;
+      expect(screen.getByRole('link', { name: 'Lamb shoulder, 1 kg' })).toHaveProperty(
+        'href',
+        href,
+      );
+      expect(
+        screen.getByRole('link', { name: 'Choose options for Lamb shoulder, 1 kg' }),
+      ).toHaveProperty('href', href);
+    });
+
+    it("keeps the store page's seller over the card's own", () => {
+      const STORE = '01990000-0000-7000-8000-0000000000bb';
+      show({ ...priced, sellerId: '01990000-0000-7000-8000-0000000000aa' }, true, STORE);
+      expect(screen.getByRole('link', { name: 'Lamb shoulder, 1 kg' })).toHaveProperty(
+        'href',
+        `http://localhost:3000/p/p1?s=${STORE}`,
+      );
     });
 
     it('links to the product page on a "From" price', () => {

@@ -82,6 +82,11 @@ export type ShelfCard = Omit<ProductCard, 'price'> & {
    * priced, in-stock Variant of the Offer. Without it a live card opens the product page to choose.
    */
   readonly unit?: { readonly offerId: string; readonly variantId: string };
+  /**
+   * The seller of the Offer the card shows (live): the product page then opens on that Offer
+   * (`?s=`), so its price, seller and seals match the card's. Absent on sample data.
+   */
+  readonly sellerId?: string;
 };
 
 export interface SellerSummary {
