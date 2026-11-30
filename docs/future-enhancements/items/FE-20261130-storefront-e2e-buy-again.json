@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261130-storefront-e2e-buy-again",
+  "area": "infra",
+  "title": "آزمون E2E «خرید دوباره»",
+  "desc": "خرید دوباره تعدادها را نگه دارد (BUG-042؛ نامزد ۷).",
+  "src": "packages/storefront-e2e/README.md؛ handoffs/ops-test/ci-automation-candidates.md",
+  "date": "2026-11-30",
+  "trig": "پس از ادغام چهار PR آزمون E2E (#1537، #1543، #1545، #1546)",
+  "prio": "پایین",
+  "status": "موکول"
+}

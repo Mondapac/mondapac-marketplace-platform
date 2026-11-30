@@ -45,3 +45,13 @@ STRIPE_SECRET_KEY=sk_test_... pnpm --filter @mondapac/storefront-e2e e2e
 
 The database must be a fresh one (the loader's marker and state); logs and failure screenshots are
 in `.local/e2e/`. Behind an HTTPS proxy, add `NODE_USE_ENV_PROXY=1`.
+
+## Not covered yet
+
+The other candidates of the ops test list are recorded in the future-enhancements register
+(`docs/future-enhancements/items/FE-20261130-*.json`): storefront parser contract tests (BUG-055),
+product cards on seller, brand and search pages (R45), Admin Inbox counters (BUG-053), buy again
+(BUG-042), a database test of the payment sweep (BUG-056) and the main pages at 1280 and 375
+pixels. Stays manual: Stripe's own hosted pages (S-09) and one real Payment Element check per
+release. The tests need js.stripe.com, so they run in CI and on a developer machine, not in a
+sandbox that blocks it.
