@@ -1049,6 +1049,7 @@
   },
   { "name": "sellers.offer-review-flags-system", "rule": "system" },
   { "name": "sellers.operating-zones", "rule": "anonymous" },
+  { "name": "sellers.operating-zones-system", "rule": "system" },
   { "name": "sellers.own-zone-read", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   { "name": "sellers.pickup-postcodes", "rule": "anonymous" },
   { "name": "sellers.pickup-postcodes-system", "rule": "system" },

@@ -20,6 +20,7 @@ import { ApprovedSellerZonesReaderImplementation } from '../../presentation/appr
 import { ApprovedSellerZonesSystem } from './approved-seller-zones-system.use-case';
 import { ApprovedSellerZones } from './approved-seller-zones.use-case';
 import { OperatingZones } from './operating-zones.use-case';
+import { OperatingZonesSystem } from './operating-zones-system.use-case';
 import { PickupPostcodesSystem } from './pickup-postcodes-system.use-case';
 import { PickupPostcodes } from './pickup-postcodes.use-case';
 
@@ -452,5 +453,34 @@ describe.each(['AU', 'ZZ'])('operatingZones, Market %s', (code) => {
     expect((await zones.execute(testCallContext(market(), 'system'), { sellerIds: [] })).ok).toBe(
       false,
     );
+  });
+
+  // The system twin (seller accept flow: ordering's acceptance deadline at payment, under the
+  // system actor) answers the same, and refuses request actors.
+  const jobs = new OperatingZonesSystem(gate, deps);
+
+  it('answers the same approved zone to the system actor, and refuses request actors', async () => {
+    const approved = ids.next<'Seller'>();
+    const pending = ids.next<'Seller'>();
+    revision(code, approved, 'approved', zone, '4000');
+    revision(code, pending, 'pending', zone, '9999');
+    const system = testCallContext(market(), 'system');
+    expect(await jobs.execute(system, { sellerIds: [approved, pending] })).toEqual({
+      ok: true,
+      value: new Map([[approved, zone.operatingTimezone]]),
+    });
+    const other = testCallContext(
+      testMarketContext(code === 'AU' ? 'ZZ' : 'AU', 'default'),
+      'system',
+    );
+    expect(await jobs.execute(other, { sellerIds: [approved] })).toEqual({
+      ok: true,
+      value: new Map(),
+    });
+    expect((await jobs.execute(anonymous(), { sellerIds: [approved] })).ok).toBe(false);
+    expect(await jobs.execute(system, { sellerIds: ['nope'] })).toMatchObject({
+      ok: false,
+      error: { code: 'validation.failed' },
+    });
   });
 });
