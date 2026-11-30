@@ -84,6 +84,7 @@ import { PROMOTIONS_FACADE } from '../src/modules/promotions';
 import { ORDER_PRODUCTS } from '../src/modules/ordering/application/ports/order-products';
 import { panelHeaders, TEST_MARKETS } from './support/test-config';
 import { encodeCursor } from '../src/modules/ordering/application/read-flow';
+import { ConfigOrderingPolicy } from '../src/modules/ordering/infrastructure/config-ordering-policy';
 
 /** When the fixture cart lines came into the cart: before any order of a test. */
 const CART_ADDED_AT = Temporal.Instant.from('2020-01-01T00:00:00Z');
@@ -145,6 +146,8 @@ it('maps every refusal code of the ordering use cases to its exact status', () =
     'ordering.payment-in-progress': 409,
     'ordering.already-ordered': 409,
     'ordering.seller-order-not-accepted': 409,
+    'ordering.seller-order-accepted': 409,
+    'ordering.seller-order-cancelled': 409,
     'ordering.seller-order-not-found': 404,
     'ordering.fulfilment-conflict': 409,
     'ordering.seller-order-refunded': 409,
@@ -488,6 +491,41 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
       expect(pickupCode).toMatch(/^[0-9]{4}$/);
       const stranger = await at().set(customer(OTHER_CUSTOMER, 2)).send({});
       expect(stranger.status).toBe(404);
+    });
+
+    it("cancels one shop's part only for its own buyer, with a session, CSRF and an empty body", async () => {
+      const { headers, orderId } = await readyPickup();
+      const sellerOrderId = orders.rows.get(orderId)!.sellerOrders[0]!.id;
+      const path = `/orders/${orderId}/seller-orders/${sellerOrderId}/cancel`;
+      const refundsOn = jest.spyOn(ConfigOrderingPolicy.prototype, 'refundsEnabled');
+      refundsOn.mockReturnValue(false);
+      expect(
+        (
+          await http()
+            .post(path)
+            .set({ 'x-market-id': code, ...headers })
+            .send({})
+        ).body,
+      ).toEqual({ statusCode: 409, code: 'ordering.refund-disabled' });
+      refundsOn.mockReturnValue(true);
+
+      const at = () => http().post(path).set({ 'x-market-id': code });
+      expect((await at().send({})).status).toBe(401);
+      expect((await at().set({ cookie: headers.cookie }).send({})).status).toBe(403);
+      const extra = await at().set(headers).send({ reason: 'changed-mind' });
+      expect(extra.status).toBe(400);
+      expect(extra.body).toMatchObject({
+        code: 'validation.failed',
+        details: { fields: [{ path: 'reason', code: 'unknown-field' }] },
+      });
+      // Another buyer's order is not found.
+      const stranger = await at().set(customer(OTHER_CUSTOMER, 2)).send({});
+      expect(stranger.status).toBe(404);
+      expect(stranger.body).toMatchObject({ code: 'ordering.order-not-found' });
+      expect(stranger.headers['cache-control']).toBe('no-store');
+      // The rest (ready, accepted, races, the refund) runs on PostgreSQL in ordering-refunds.
+      expect(orders.rows.get(orderId)!.sellerOrders[0]!.cancelledAt).toBeNull();
+      refundsOn.mockRestore();
     });
   });
 

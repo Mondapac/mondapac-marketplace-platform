@@ -91,6 +91,8 @@ describe.each(TEST_MARKETS)('seller ship-to retention over HTTP in market %s', (
     readyPrepMinutes: null,
     acceptedAt: null,
     acceptBy: null,
+    cancelKind: null,
+    rejectReason: null,
     deliveryAttention: null,
     buyerFirst: null,
     deliveryQuote: null,

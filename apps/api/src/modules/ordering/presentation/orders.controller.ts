@@ -41,6 +41,7 @@ import {
 import { DeliveryQuotes } from '../application/use-cases/delivery-quotes.use-case';
 import { ListOrders } from '../application/use-cases/list-orders.use-case';
 import { RegeneratePickupCode } from '../application/use-cases/regenerate-pickup-code.use-case';
+import { CustomerCancelSellerOrder } from '../application/use-cases/customer-cancel-seller-order.use-case';
 import { PayByCard } from '../application/use-cases/pay-by-card.use-case';
 import { CheckoutSummaryOf } from '../application/use-cases/checkout-summary.use-case';
 import { ViewOrder } from '../application/use-cases/view-order.use-case';
@@ -49,6 +50,7 @@ import { OrderDocumentBody, orderDocumentBody } from './documents.dto';
 import { clientAddressFrom } from '../../../platform/http/client-address';
 import { clientOriginOf } from '../../../platform/rate-limit/client-origin';
 import { closedBody, moneyBody, refusal } from './http-answers';
+import { PartCancelBody, partCancelBody } from './refunds.dto';
 import {
   CardPaymentStartedView,
   CheckoutSummaryRequest,
@@ -97,6 +99,7 @@ export class OrdersController {
     private readonly list: ListOrders,
     private readonly documentOf: ViewOrderDocument,
     private readonly regenerate: RegeneratePickupCode,
+    private readonly cancelPart: CustomerCancelSellerOrder,
   ) {}
 
   @Post('delivery-quotes')
@@ -473,6 +476,66 @@ export class OrdersController {
     );
     if (!result.ok) throw refusal(result.error, context, this.#logger);
     return ownPickupCodeBody(result.value);
+  }
+
+  @Post(':orderId/seller-orders/:sellerOrderId/cancel')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: "Cancel one shop's part of an own paid order, free of charge",
+    description:
+      'Own orders only. Until the shop marks its part ready the customer may cancel it: the part ' +
+      'is refunded in full at once, shipping included, and the other shops of the order go on. ' +
+      'From ready on it is 409 ordering.cancel-too-late. The body is an empty JSON object. Off ' +
+      'while tax.refundCredit.enabled is (409 ordering.refund-disabled). Idempotent: a repeat ' +
+      'answers the cancellation already made.',
+  })
+  @ApiHeader(CSRF)
+  @ApiParam({ name: 'orderId', format: 'uuid' })
+  @ApiParam({ name: 'sellerOrderId', format: 'uuid' })
+  @ApiBody({ schema: { type: 'object', additionalProperties: false } })
+  @ApiOkResponse({ type: PartCancelBody })
+  @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed' })
+  @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })
+  @ApiForbiddenResponse({ ...ERROR, description: 'access.denied or request.csrf' })
+  @ApiNotFoundResponse({
+    ...ERROR,
+    description:
+      "ordering.order-not-found (also another customer's order, or another order's part)",
+  })
+  @ApiConflictResponse({
+    ...ERROR,
+    description:
+      'ordering.cancel-too-late, ordering.seller-order-cancelled (cancelled another way), ' +
+      'ordering.refund-disabled, ordering.refund-not-allowed, ordering.refund-in-progress or ' +
+      'conflict.retry',
+  })
+  @ApiUnprocessableEntityResponse({
+    ...ERROR,
+    description: 'ordering.refund-tax-unknown or ordering.refund-rejected',
+  })
+  @ApiServiceUnavailableResponse({
+    ...ERROR,
+    description: 'ordering.refund-tax-unavailable or access.unavailable',
+  })
+  async cancelSellerOrder(
+    @Call() context: CallContext,
+    @Param('orderId') orderId: string,
+    @Param('sellerOrderId') sellerOrderId: string,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Body() body: unknown,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    const invalid = closedBody(request, body);
+    if (invalid !== null) throw invalid;
+    const result = await this.cancelPart.execute(context, { orderId, sellerOrderId });
+    this.log(
+      'ordering.customer-cancel-seller-order-route',
+      context,
+      result.ok ? 'cancelled' : result.error.code,
+    );
+    if (!result.ok) throw refusal(result.error, context, this.#logger);
+    return partCancelBody(result.value);
   }
 
   private refused(error: HttpException, context: CallContext): HttpException {

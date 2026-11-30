@@ -1,6 +1,8 @@
 import { ApiProperty } from '@nestjs/swagger';
 import type { CancelView } from '../application/use-cases/admin-cancel-order.use-case';
 import type { RefundView } from '../application/use-cases/admin-refund-order.use-case';
+import type { PartCancelView } from '../application/use-cases/seller-reject-order.use-case';
+import { REJECT_REASONS } from '../domain/order';
 import { LOSS_BEARERS, LOSS_REASON_CODES } from '../domain/reason-codes';
 import { ADMIN_REFUND_REASONS, REFUND_REASONS } from '../domain/refund';
 import { moneyBody } from './http-answers';
@@ -171,4 +173,46 @@ export const CANCEL_BODY_KEYS = ['reason', 'lossBearer', 'lossReasonCode'] as co
 export const cancelBody = (view: CancelView): CancelBody => ({
   orderId: view.orderId,
   refunds: view.refunds.map(refundBody),
+});
+
+export class RejectRequestBody {
+  @ApiProperty({
+    enum: REJECT_REASONS,
+    description:
+      'Why the shop cannot take the order: unavailable (an item is out of stock), closed (the ' +
+      'shop is closed), over-capacity (too many orders) or other.',
+  })
+  reason!: string;
+}
+
+export const REJECT_BODY_KEYS = ['reason'] as const;
+
+export class PartCancelBody {
+  @ApiProperty({ format: 'uuid' }) orderId!: string;
+  @ApiProperty({ format: 'uuid' }) sellerOrderId!: string;
+  @ApiProperty({ format: 'date-time' }) cancelledAt!: string;
+  @ApiProperty({
+    enum: ['seller-rejected', 'customer'],
+    description: 'seller-rejected: the seller rejected it. customer: the buyer cancelled it.',
+  })
+  cancelKind!: string;
+  @ApiProperty({ enum: REJECT_REASONS, nullable: true, type: String })
+  rejectReason!: string | null;
+  @ApiProperty({
+    type: RefundBody,
+    nullable: true,
+    description:
+      'The refund of everything left of the seller order, on the seller; null when nothing was ' +
+      'left to give back.',
+  })
+  refund!: RefundBody | null;
+}
+
+export const partCancelBody = (view: PartCancelView): PartCancelBody => ({
+  orderId: view.orderId,
+  sellerOrderId: view.sellerOrderId,
+  cancelledAt: view.cancelledAt.toString(),
+  cancelKind: view.cancelKind,
+  rejectReason: view.rejectReason,
+  refund: view.refund === null ? null : refundBody(view.refund),
 });

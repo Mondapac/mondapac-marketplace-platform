@@ -175,6 +175,8 @@ describe.each(TEST_MARKETS)(
           readyPrepMinutes: null,
           acceptedAt: null,
           acceptBy: null,
+          cancelKind: null,
+          rejectReason: null,
           deliveryAttention: null,
           buyerFirst: null,
           deliveryQuote: null,
@@ -523,7 +525,7 @@ describe.each(TEST_MARKETS)(
         expect(await confirm(on, order)).toEqual(ok('confirmed'));
         const sellerOrder = order.sellerOrders[0]!;
         await sql.query(
-          'UPDATE ordering.seller_orders SET cancelled_at = $3 WHERE market_id = $1 AND id = $2',
+          "UPDATE ordering.seller_orders SET cancelled_at = $3, cancel_kind = 'admin' WHERE market_id = $1 AND id = $2",
           [market.marketId, sellerOrder.id, new Date(T0.epochMilliseconds)],
         );
 

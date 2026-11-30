@@ -842,6 +842,8 @@ export async function placeOrder<T>(
       readyPrepMinutes: prepMinutes.get(seller.sellerId) ?? null,
       acceptedAt: null,
       acceptBy: null,
+      cancelKind: null,
+      rejectReason: null,
       deliveryAttention: null,
       deliveryQuote: chargedQuoteOf(charges.get(seller.sellerId)),
       // Decided when the payment is confirmed.

@@ -13,7 +13,7 @@ import type {
   LabelledSellerOrderView,
   OwnPickupCodeView,
 } from '../domain/order-views';
-import type { ShipTo } from '../domain/order';
+import { CANCEL_KINDS, REJECT_REASONS, type ShipTo } from '../domain/order';
 import { REFUND_REASONS } from '../domain/refund';
 import type {
   MethodPrice,
@@ -224,11 +224,19 @@ export class SellerOrderBody {
   })
   acceptBy!: string | null;
   @ApiProperty({
-    enum: ['awaiting-acceptance', 'preparing', 'ready', 'shipped', 'delivered', 'cancelled'],
+    enum: [
+      'awaiting-acceptance',
+      'preparing',
+      'ready',
+      'shipped',
+      'delivered',
+      'rejected',
+      'cancelled',
+    ],
     description:
       'Where this part of the order stands, derived from its times: awaiting-acceptance until ' +
-      'the seller answers, preparing once accepted, then ready, shipped and delivered; cancelled ' +
-      'is final.',
+      'the seller answers, preparing once accepted, then ready, shipped and delivered; rejected ' +
+      '(the seller rejected it) and cancelled (by the customer or an admin) are final.',
   })
   stage!: string;
   @ApiProperty({
@@ -250,10 +258,27 @@ export class SellerOrderBody {
     format: 'date-time',
     nullable: true,
     description:
-      'When an admin cancelled the order (Cancel and refund); null otherwise. Final: the seller ' +
+      'When this part was cancelled (cancelKind says by whom); null otherwise. Final: the seller ' +
       'order is never marked ready, and its stock goes back to inventory.',
   })
   cancelledAt!: string | null;
+  @ApiProperty({
+    enum: CANCEL_KINDS,
+    nullable: true,
+    type: String,
+    description:
+      'Who cancelled this part: admin (Cancel and refund), seller-rejected (the seller rejected ' +
+      'it before accepting) or customer (the buyer cancelled it before ready); null while not ' +
+      'cancelled.',
+  })
+  cancelKind!: string | null;
+  @ApiProperty({
+    enum: REJECT_REASONS,
+    nullable: true,
+    type: String,
+    description: "The seller's reason, set only when cancelKind is seller-rejected.",
+  })
+  rejectReason!: string | null;
   @ApiProperty({ type: [OrderLineBody] }) lines!: OrderLineBody[];
 }
 
@@ -276,11 +301,16 @@ export class OrderBody {
       'provider-failed',
       'discount-changed',
       'admin-cancelled',
+      'customer-cancelled',
+      'seller-rejected',
+      'cancelled-in-parts',
     ],
     nullable: true,
     description:
-      'Why the order is cancelled. admin-cancelled: a paid order an admin cancelled (Cancel and ' +
-      'refund); its status stays confirmed, and cancelledAt is when.',
+      'Why the order is cancelled. For a paid order every part of which was cancelled (its ' +
+      'status stays confirmed, and cancelledAt is when): admin-cancelled (Cancel and refund), ' +
+      'customer-cancelled (the buyer, before it was ready), seller-rejected (every seller ' +
+      'rejected its part), cancelled-in-parts (the parts were cancelled by different people).',
   })
   cancelReason!: string | null;
   @ApiProperty({ enum: ['none', 'authorised', 'captured', 'voided'] }) paymentState!: string;
@@ -684,6 +714,8 @@ const sellerOrderBody = (seller: SellerOrderLike): SellerOrderBody => ({
   readyAt: seller.readyAt?.toString() ?? null,
   deliveryAttention: seller.deliveryAttention,
   cancelledAt: seller.cancelledAt?.toString() ?? null,
+  cancelKind: seller.cancelKind,
+  rejectReason: seller.rejectReason,
   lines: seller.lines.map(lineBody),
 });
 
@@ -721,7 +753,7 @@ export class SellerOrderRefundLineBody {
 export class SellerOrderRefundBody {
   @ApiProperty({ format: 'uuid' }) refundId!: string;
   @ApiProperty({
-    enum: ['admin', 'seller'],
+    enum: ['admin', 'seller', 'customer'],
     description: 'seller: units the shop marked unavailable before the order was ready.',
   })
   requestedBy!: string;

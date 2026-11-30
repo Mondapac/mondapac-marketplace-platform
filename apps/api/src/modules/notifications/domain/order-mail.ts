@@ -182,6 +182,9 @@ const REASON_WORDS: Readonly<Record<string, string>> = {
   'wrong-item': 'the wrong item was sent',
   'not-as-described': 'an item was not as described',
   'seller-cancelled': 'the seller cancelled',
+  // Seller accept flow, phase 1: the whole part of one shop, refunded at once.
+  'seller-rejected': 'the shop could not take your order',
+  'customer-cancelled': 'you cancelled it',
   other: 'a refund was agreed',
 };
 

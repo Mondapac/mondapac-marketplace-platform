@@ -94,6 +94,24 @@ export const SellerOrderAccepted = defineEvent({
 });
 
 /**
+ * One seller order was cancelled on its own (seller accept flow, owner decisions of 30 Nov 2026):
+ * its seller rejected it before accepting, or the buyer cancelled it before it was ready. Once per
+ * seller order, in the unit that stamps it cancelled and writes its refund. Ids and the kind only:
+ * no reason, amount or person. An admin's Cancel and refund of the whole order writes no such
+ * event (its refunds' own events follow). Notifications mails the buyer and the seller (phase 4).
+ */
+export const SellerOrderCancelled = defineEvent({
+  type: 'ordering.seller-order-cancelled.v1',
+  aggregateType: 'seller-order',
+  payload: {
+    orderId: eventField.id(),
+    sellerOrderId: eventField.id(),
+    sellerId: eventField.id(),
+    kind: eventField.enumOf(['seller-rejected', 'customer'] as const),
+  },
+});
+
+/**
  * Stripe confirmed a refund of one seller order (tax step 3), once per refund, in the unit that
  * marks it succeeded. Ids only: no amount, reason or line reaches the event. Ordering's own
  * subscriber cancels the real-time carrier delivery of a seller order refunded in full (SHP-03).
@@ -151,13 +169,14 @@ export const SellerRefundLimitReached = defineEvent({
  * (2); shipped (3) and delivered (4) follow. Before 30 Nov 2026 ready and shipped were both 1, so
  * a carrier pickup after a ready mark could never be written (the outbox refused the second
  * version 1); seller orders marked ready before then keep their version 1 ready event and take 3
- * and 4 after it.
+ * and 4 after it. A cancellation of the seller order alone (5) ends it: nothing follows it.
  */
 export const SELLER_ORDER_EVENT_VERSION = {
   accepted: 1,
   ready: 2,
   shipped: 3,
   delivered: 4,
+  cancelled: 5,
 } as const;
 
 /** Every event type ordering publishes, registered with the event catalogue at boot. */
@@ -166,6 +185,7 @@ export const ORDERING_EVENTS: readonly EventDefinition[] = [
   OrderCancelled,
   OrderShipped,
   SellerOrderAccepted,
+  SellerOrderCancelled,
   SellerOrderReady,
   SellerOrderDelivered,
   RefundSucceeded,
