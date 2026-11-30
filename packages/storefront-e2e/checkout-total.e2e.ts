@@ -26,8 +26,12 @@ test("a seller's sale shows in the summary and Pay charges the discounted total"
   try {
     const buyer = await newBuyer('sale');
     const shown = await readyToPay(page, buyer, CARDS.visa, CROISSANTS);
-    const discount = page.locator('.dsc').first();
-    await expect(discount).toContainText('Discounts');
+    // The summary row named Discounts (no code: the seller's own sale).
+    const discount = page
+      .locator('dl > div')
+      .filter({ hasText: /^Discounts/ })
+      .first();
+    await expect(discount).toBeVisible();
     await expect(discount).toContainText(aud(145));
     expect(shown).toBe(1305);
 
@@ -47,7 +51,8 @@ test('a price changed while checkout is open is refused once, then Pay works', a
   const was = await readyToPay(page, buyer, CARDS.visa, FLATBREAD);
   expect(was).toBe(550);
 
-  // The seller raises the price after the buyer opened checkout (a small rise applies at once).
+  // The seller raises the price after the buyer opened checkout: about 9%, under the AU jump
+  // threshold (half the price), so it applies at once and is not held for the admin.
   const before = await setRegularPrice('paddington', FLATBREAD.name, 600);
   try {
     expect(await pressPay(page)).toEqual({ status: 409, code: 'ordering.price-changed' });

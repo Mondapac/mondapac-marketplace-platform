@@ -204,8 +204,8 @@ export async function offerLine(sellerKey, productName, quantity = 1) {
 
 /**
  * Sets the regular price of a product's first variant, as the seller does in the panel
- * (`PUT pricing/seller/.../regular-price`); a small change takes effect at once (a large rise
- * would be held for the admin). Answers the price in force before, in minor units.
+ * (`PUT pricing/seller/.../regular-price`); a change under the Market's jump threshold (AU: half
+ * the price, either way, within 7 days) takes effect at once, a larger one is held for the admin. Answers the price in force before, in minor units.
  */
 export async function setRegularPrice(sellerKey, productName, amount) {
   const { seller, offerId, variantId } = await offerOf(sellerKey, productName);
@@ -234,6 +234,12 @@ export async function setRegularPrice(sellerKey, productName, amount) {
  */
 export async function sellerSale(sellerKey, productName, bps) {
   const { seller, productId } = await offerOf(sellerKey, productName);
+  // A sale another run left on the product would change the totals the test expects.
+  const before = await seller.ok('GET', '/promotions/seller/promotions');
+  const other = (before.items ?? []).find(
+    (entry) => entry.status === 'ACTIVE' && (entry.productIds ?? []).includes(productId),
+  );
+  if (other) throw new Error(`${productName} already has an active sale (${other.id})`);
   const created = await seller.ok('POST', '/promotions/seller/promotions', {
     type: 'SELLER_SALE',
     name: `E2E sale ${Date.now().toString(36)}`,
@@ -242,23 +248,29 @@ export async function sellerSale(sellerKey, productName, bps) {
     reward: { kind: 'PERCENT', bps },
     productIds: [productId],
   });
-  if (created.status === 'PENDING_REVIEW') {
-    const queue = await (await admin()).ok('GET', '/promotions/admin/reviews');
-    const item = queue.items.find((entry) => entry.promotion.id === created.id);
-    if (!item) throw new Error(`The sale ${created.id} is not in the admin review queue`);
-    await (
-      await admin()
-    ).ok('PUT', `/promotions/admin/reviews/${item.review.id}`, {
-      decision: 'APPROVE',
-      promotionVersion: item.promotion.updatedAt,
-    });
-  }
-  const own = await seller.ok('GET', '/promotions/seller/promotions');
-  const sale = (own.items ?? []).find((entry) => entry.id === created.id);
-  if (sale?.status !== 'ACTIVE') throw new Error(`The sale is ${sale?.status}, not ACTIVE`);
-  return async () => {
-    await seller.ok('POST', `/promotions/seller/promotions/${created.id}/pause`, {});
+  const end = async () => {
+    await seller.request('POST', `/promotions/seller/promotions/${created.id}/pause`, {});
   };
+  try {
+    if (created.status === 'PENDING_REVIEW') {
+      const queue = await (await admin()).ok('GET', '/promotions/admin/reviews');
+      const item = queue.items.find((entry) => entry.promotion.id === created.id);
+      if (!item) throw new Error(`The sale ${created.id} is not in the admin review queue`);
+      await (
+        await admin()
+      ).ok('PUT', `/promotions/admin/reviews/${item.review.id}`, {
+        decision: 'APPROVE',
+        promotionVersion: item.promotion.updatedAt,
+      });
+    }
+    const own = await seller.ok('GET', '/promotions/seller/promotions');
+    const sale = (own.items ?? []).find((entry) => entry.id === created.id);
+    if (sale?.status !== 'ACTIVE') throw new Error(`The sale is ${sale?.status}, not ACTIVE`);
+  } catch (error) {
+    await end().catch(() => undefined);
+    throw error;
+  }
+  return end;
 }
 
 /**
