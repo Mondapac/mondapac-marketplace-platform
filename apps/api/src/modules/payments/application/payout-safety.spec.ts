@@ -13,7 +13,7 @@ import {
   FakeIdentityFacade,
   FakeOrderingFacade,
   FakeTransferGateway,
-  FakeSessionReader,
+  FakeIntentReader,
   MemoryAccountStore,
   MemoryInbox,
   MemoryTransferStore,
@@ -97,7 +97,7 @@ describe.each(['AU', 'ZZ'] as const)('payout account safety in market %s', (code
       signature: new StripeWebhookSignature({ [code]: TEST_WEBHOOK_SECRET }, clock, {
         [code]: TEST_CONNECT_WEBHOOK_SECRET,
       }),
-      reader: new FakeSessionReader(),
+      reader: new FakeIntentReader(),
       disputeReader: new FakeDisputeReader(),
       disputes: new MemoryDisputeStore(),
       outbox: new RecordingPaymentsOutbox(),

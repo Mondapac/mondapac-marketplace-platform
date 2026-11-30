@@ -13,7 +13,7 @@ import {
   FakeDisputeReader,
   FakeIdentityFacade,
   FakeOrderingFacade,
-  FakeSessionReader,
+  FakeIntentReader,
   FakeTransferGateway,
   MemoryAccountStore,
   MemoryDisputeStore,
@@ -86,8 +86,8 @@ describe.each(TEST_MARKETS)('Stripe event inbox in market %s (database)', (code)
   };
   const received = (eventId: string, at = T0) => ({
     eventId,
-    type: 'checkout.session.completed' as const,
-    objectId: 'cs_test_0001',
+    type: 'payment_intent.amount_capturable_updated' as const,
+    objectId: 'pi_test_0001',
     receivedAt: at,
   });
 
@@ -217,7 +217,7 @@ describe.each(TEST_MARKETS)('Stripe event inbox in market %s (database)', (code)
       [code, eventId, MAX_ATTEMPTS],
     );
     const clock = new FixedClock(now);
-    const reader = new FakeSessionReader();
+    const reader = new FakeIntentReader();
     const ordering = new FakeOrderingFacade();
     // Only this event: other spec files keep unapplied rows in the same table.
     const onlyThis: StripeEventInbox = {
@@ -257,7 +257,7 @@ describe.each(TEST_MARKETS)('Stripe event inbox in market %s (database)', (code)
     expect(summary).toEqual(
       ok({ applied: 1, retried: 0, threw: 0, problems: [{ eventId, outcome: 'failed' }] }),
     );
-    expect(reader.reads).toEqual([]);
+    expect(reader.intentReads).toEqual([]);
     expect(ordering.confirms).toEqual([]);
     const row = await sql.query<{ outcome: string; attempts: number }>(
       'SELECT outcome, attempts FROM payments.stripe_events WHERE market_id = $1 AND event_id = $2',

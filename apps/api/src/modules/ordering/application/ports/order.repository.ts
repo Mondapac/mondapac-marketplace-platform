@@ -206,8 +206,8 @@ export interface OrderRepository {
   ): Promise<readonly OrderState[]>;
 
   /**
-   * Orders of the Market still waiting for payment with no money moved whose payment page
-   * expired before `before`, oldest expiry first: the safety sweep cancels them (package T2).
+   * Orders of the Market still waiting for payment with no money moved whose payment window
+   * ended before `before`, oldest first: the safety sweep cancels them (package T2).
    */
   findExpiredUnpaid(
     market: MarketContext,
@@ -357,11 +357,18 @@ export interface OrderRepository {
   ): Promise<'saved' | 'stale'>;
 
   /**
-   * Writes the ready time of one seller order only if it is still `to-ship`, not ready yet and not
-   * cancelled; `stale` writes nothing (a double click, a second tab, an order that has moved on, or
+   * Writes the ready time of one seller order only if it is still `to-ship`, accepted, not ready
+   * yet and not cancelled; `stale` writes nothing (a double click, a second tab, an order that has moved on, or
    * one an admin cancelled).
    */
   saveReady(market: MarketContext, sellerOrder: SellerOrder): Promise<'saved' | 'stale'>;
+
+  /**
+   * Writes the acceptance time of one paid seller order only if it is still `to-ship`, not
+   * accepted yet and not cancelled; `stale` writes nothing (a repeat, a second tab, an order that
+   * was cancelled meanwhile). Holds the row lock until the unit ends.
+   */
+  saveAccepted(market: MarketContext, sellerOrder: SellerOrder): Promise<'saved' | 'stale'>;
 
   /**
    * Writes the platform-attention state of one seller order only if it is still `to-ship` with no

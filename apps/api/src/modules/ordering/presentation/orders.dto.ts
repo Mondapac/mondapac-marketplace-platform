@@ -31,15 +31,6 @@ export class MoneyView {
   currency!: string;
 }
 
-export class CheckoutStartedView {
-  @ApiProperty({ format: 'uuid' }) orderId!: string;
-  @ApiProperty({ description: 'The hosted payment page; send the customer there.' })
-  checkoutUrl!: string;
-  @ApiProperty({ format: 'date-time', description: 'Until when the page accepts payment.' })
-  payBy!: string;
-  @ApiProperty({ type: MoneyView }) total!: MoneyView;
-}
-
 export class CardPaymentStartedView {
   @ApiProperty({ format: 'uuid' }) orderId!: string;
   @ApiProperty({
@@ -96,10 +87,14 @@ export class CheckoutSummaryView {
 
 export class CheckoutSummaryRequest {
   @ApiProperty({
+    required: false,
     format: 'uuid',
-    description: "The id of one of the customer's own addresses (GET /customers/me/addresses).",
+    description:
+      "The id of one of the customer's own addresses (GET /customers/me/addresses). Left out, " +
+      'the summary prices the goods only (the cart): no delivery, no address, nothing of Pay is ' +
+      'checked.',
   })
-  addressId!: string;
+  addressId?: string;
 
   @ApiProperty({
     required: false,
@@ -212,6 +207,30 @@ export class SellerOrderBody {
     description: "End of the buyer's window (scheduled only), a UTC instant.",
   })
   deliveryWindowEnd!: string | null;
+  @ApiProperty({
+    format: 'date-time',
+    nullable: true,
+    description:
+      'When the seller accepted the paid order; null while it waits for the answer. Where the ' +
+      'Market has no acceptance step it is the payment time.',
+  })
+  acceptedAt!: string | null;
+  @ApiProperty({
+    format: 'date-time',
+    nullable: true,
+    description:
+      "The seller's deadline to accept or reject, fixed at payment; null where the Market has " +
+      'no acceptance step.',
+  })
+  acceptBy!: string | null;
+  @ApiProperty({
+    enum: ['awaiting-acceptance', 'preparing', 'ready', 'shipped', 'delivered', 'cancelled'],
+    description:
+      'Where this part of the order stands, derived from its times: awaiting-acceptance until ' +
+      'the seller answers, preparing once accepted, then ready, shipped and delivered; cancelled ' +
+      'is final.',
+  })
+  stage!: string;
   @ApiProperty({
     format: 'date-time',
     nullable: true,
@@ -659,6 +678,9 @@ const sellerOrderBody = (seller: SellerOrderLike): SellerOrderBody => ({
   deliveryMethod: seller.deliveryMethod,
   deliveryWindowStart: seller.deliveryWindow?.start.toString() ?? null,
   deliveryWindowEnd: seller.deliveryWindow?.end.toString() ?? null,
+  acceptedAt: seller.acceptedAt?.toString() ?? null,
+  acceptBy: seller.acceptBy?.toString() ?? null,
+  stage: seller.stage,
   readyAt: seller.readyAt?.toString() ?? null,
   deliveryAttention: seller.deliveryAttention,
   cancelledAt: seller.cancelledAt?.toString() ?? null,
@@ -680,6 +702,7 @@ export class SellerOrderListItemBody extends SellerOrderDetailBody {
       'open',
       'packing-slip',
       'copy-number',
+      'accept',
       'ready',
       'hand-over',
       'mark-delivered',

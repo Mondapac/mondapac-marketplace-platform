@@ -70,7 +70,6 @@ describe.each(TEST_MARKETS)('pickup code store in market %s (database)', (code) 
       total: money(2500n, currency),
       reservationId: ids.next<'Reservation'>(),
       stripeIdempotencyKey: `checkout-${orderId}`,
-      stripeSessionId: null,
       stripePaymentIntentId: null,
       paymentExpiresAt: at.add({ minutes: 30 }),
       createdAt: at,
@@ -104,6 +103,8 @@ describe.each(TEST_MARKETS)('pickup code store in market %s (database)', (code) 
           deliveryWindow: null,
           readyAt: null,
           readyPrepMinutes: null,
+          acceptedAt: null,
+          acceptBy: null,
           deliveryAttention: null,
           buyerFirst: null,
           deliveryQuote: null,
@@ -260,7 +261,8 @@ describe.each(TEST_MARKETS)('pickup code store in market %s (database)', (code) 
           // inventory_recorded_at keeps this pending-payment row out of findUnrecordedShipments,
           // which scans the whole Market while other suites run against the same database.
           `UPDATE ordering.seller_orders SET fulfilment = 'delivered', shipped_at = now(),
-             delivered_at = now(), ready_at = now(), inventory_recorded_at = now() ${extra}
+             delivered_at = now(), ready_at = now(), inventory_recorded_at = now(),
+             paid_at = COALESCE(paid_at, now()), accepted_at = COALESCE(accepted_at, now()) ${extra}
            WHERE id = $1`,
           [id],
         )

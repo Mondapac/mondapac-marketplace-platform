@@ -4,7 +4,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useEffect, useRef } from 'react';
 import { useLogOut } from '../account/account-nav.ts';
-import { summarise } from '../cart/cart.ts';
+import { useCartTotal } from '../cart/cart-pricing.ts';
 import { deliverToLabel } from '../delivery/deliver-to.ts';
 import { formatMoney } from '../format/money.ts';
 import { Icon } from '../icons/icon.tsx';
@@ -39,7 +39,7 @@ export function Header({ delivery }: { readonly delivery: DeliveryArea }) {
         t('near-guess', { place: deliverGuess.suburb })
       : delivery.label;
   const cartButton = useCartButton();
-  const { count, total } = summarise(cart);
+  const { count, total } = useCartTotal();
   const totalText = total ? formatMoney(total, locale) : '';
   const ref = useRef<HTMLElement>(null);
   // On the results page the box keeps the words searched for.

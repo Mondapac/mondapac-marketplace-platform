@@ -156,6 +156,18 @@ export interface SellerOrder {
   readonly deliveryMethod: DeliveryMethod;
   /** The buyer's window for a `scheduled` delivery (UTC instants); null for every other method. */
   readonly deliveryWindow: DeliveryWindow | null;
+  /**
+   * When the seller accepted the paid seller order (seller accept flow): null until then. Where the
+   * Market's acceptance step is off, it is the payment time (accepted at payment); seller orders
+   * paid before the step existed were given their payment time too. Ready needs it.
+   */
+  readonly acceptedAt: Temporal.Instant | null;
+  /**
+   * The seller's deadline to accept or reject, fixed at payment from the Market's rules and the
+   * seller's zone (domain/acceptance.ts); null where the step is off, before payment, and on seller
+   * orders paid before it existed.
+   */
+  readonly acceptBy: Temporal.Instant | null;
   /** When the seller told the platform the order is ready; null until then. */
   readonly readyAt: Temporal.Instant | null;
   /**
@@ -259,7 +271,6 @@ export interface OrderState {
   readonly total: Money;
   readonly reservationId: string;
   readonly stripeIdempotencyKey: string;
-  readonly stripeSessionId: string | null;
   readonly stripePaymentIntentId: string | null;
   readonly paymentExpiresAt: Temporal.Instant;
   readonly createdAt: Temporal.Instant;
@@ -453,15 +464,77 @@ export function readyByOf(
   return order.confirmedAt.add({ minutes: sellerOrder.readyPrepMinutes });
 }
 
-/** Pending to confirmed once the money is captured. Anything else is refused. */
-export function confirmOrder(order: OrderState, now: Temporal.Instant): OrderState | null {
+/**
+ * How each seller order starts once paid: accepted at payment (the Market's acceptance step is
+ * off), or waiting for its seller until the deadline (null when none could be worked out).
+ */
+export type PaidAcceptance =
+  | { readonly kind: 'accepted-at-payment' }
+  | {
+      readonly kind: 'awaiting';
+      readonly acceptBy: ReadonlyMap<Id<'SellerOrder'>, Temporal.Instant | null>;
+    };
+
+/**
+ * Pending to confirmed once the money is captured. Anything else is refused. Each seller order is
+ * accepted at payment, or given its acceptance deadline, as `acceptance` says.
+ */
+export function confirmOrder(
+  order: OrderState,
+  now: Temporal.Instant,
+  acceptance: PaidAcceptance,
+): OrderState | null {
   if (order.status !== 'pending-payment') return null;
   return {
     ...order,
     status: 'confirmed',
     paymentState: 'captured',
     confirmedAt: now,
+    sellerOrders: order.sellerOrders.map((seller) =>
+      acceptance.kind === 'accepted-at-payment'
+        ? { ...seller, acceptedAt: now, acceptBy: null }
+        : { ...seller, acceptedAt: null, acceptBy: acceptance.acceptBy.get(seller.id) ?? null },
+    ),
   };
+}
+
+/**
+ * Where one paid seller order stands, as the panels and the buyer see it (seller accept flow):
+ * `awaiting-acceptance` until its seller answers, `preparing` once accepted, then `ready`,
+ * `shipped`, `delivered`; `cancelled` once stamped cancelled (final). Derived from the stored
+ * times, never stored itself.
+ */
+export type SellerOrderStage =
+  'awaiting-acceptance' | 'preparing' | 'ready' | 'shipped' | 'delivered' | 'cancelled';
+
+export function sellerOrderStage(
+  sellerOrder: Pick<SellerOrder, 'fulfilment' | 'cancelledAt' | 'readyAt' | 'acceptedAt'>,
+): SellerOrderStage {
+  if (sellerOrder.fulfilment === 'delivered') return 'delivered';
+  if (sellerOrder.fulfilment === 'shipped') return 'shipped';
+  if (sellerOrder.cancelledAt !== null) return 'cancelled';
+  if (sellerOrder.readyAt !== null) return 'ready';
+  return sellerOrder.acceptedAt === null ? 'awaiting-acceptance' : 'preparing';
+}
+
+/**
+ * The seller accepts its paid seller order: only one still to ship, not cancelled and not
+ * accepted yet. Anything else is null (the caller answers a repeat with the current state).
+ * The deadline does not refuse a late answer here: the deadline job (phase 2) cancels an order
+ * whose time ran out, under the same row lock, so whichever commits first wins.
+ */
+export function acceptSellerOrder(
+  sellerOrder: SellerOrder,
+  now: Temporal.Instant,
+): SellerOrder | null {
+  if (
+    sellerOrder.fulfilment !== 'to-ship' ||
+    sellerOrder.cancelledAt !== null ||
+    sellerOrder.acceptedAt !== null
+  ) {
+    return null;
+  }
+  return { ...sellerOrder, acceptedAt: now };
 }
 
 /**
@@ -512,11 +585,17 @@ export interface ShipmentInput {
 
 /**
  * The seller tells the platform the order is ready (packed, waiting). Only a paid order still
- * `to-ship` that is not ready yet can become ready; anything else is null. The seller picks no
- * method and no provider here: the buyer's method and the fleet decide.
+ * `to-ship`, accepted and not ready yet can become ready; anything else is null. The seller picks
+ * no method and no provider here: the buyer's method and the fleet decide.
  */
 export function markReady(sellerOrder: SellerOrder, now: Temporal.Instant): SellerOrder | null {
-  if (sellerOrder.fulfilment !== 'to-ship' || sellerOrder.readyAt !== null) return null;
+  if (
+    sellerOrder.fulfilment !== 'to-ship' ||
+    sellerOrder.readyAt !== null ||
+    sellerOrder.acceptedAt === null
+  ) {
+    return null;
+  }
   return { ...sellerOrder, readyAt: now };
 }
 

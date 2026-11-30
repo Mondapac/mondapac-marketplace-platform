@@ -1,5 +1,5 @@
 import type { Result, Temporal } from '@mondapac/shared-kernel';
-import type { ReadFailure } from './stripe-session-reader';
+import type { ReadFailure } from './stripe-intent-reader';
 
 /**
  * What payments needs of a dispute, read again from Stripe with its PaymentIntent expanded. The

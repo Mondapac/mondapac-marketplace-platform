@@ -106,7 +106,21 @@ async function ensureProduct(admin, product, scenario, categoryIds, state, save)
 
 const asList = (value) => (Array.isArray(value) ? value : [value]);
 
-async function ensureOffers(admin, reviewer, scenario, seller, session, state, log) {
+/**
+ * The Offer's status after the seller's submit, from its answer `{ published }` (BUG-021). The
+ * Market's review policy decides: an Offer with a reason to wait (probation, fresh or prepared
+ * handling, a certificate badge, ...) waits in the review queue for the admin; one with none goes
+ * live at once and never reaches the queue. With the default policy (risk-based, 10 probation
+ * Offers) a seller becomes Trusted after its tenth approval, so its next sealed Offer is published
+ * at once. Any other answer stops the run rather than guessing.
+ */
+export function statusAfterSubmit(answer, sku) {
+  if (answer?.published === true) return 'published';
+  if (answer?.published === false) return 'pending-first-publish';
+  throw new Error(`submit offer ${sku}: unexpected answer ${JSON.stringify(answer).slice(0, 200)}`);
+}
+
+export async function ensureOffers(admin, reviewer, scenario, seller, session, state, log) {
   const { locale } = scenario;
   const existing = await session.ok('GET', '/catalog/seller/offers?limit=50');
   const bySku = new Map(existing.items.map((item) => [item.sellerSku, item]));
@@ -132,8 +146,8 @@ async function ensureOffers(admin, reviewer, scenario, seller, session, state, l
       await session.ok('PUT', `/catalog/seller/offers/${offerId}/handling`, {
         handling: HANDLING[departmentOf(scenario, product.category)],
       });
-      await session.ok('POST', `/catalog/seller/offers/${offerId}/submit`, {});
-      offer = { status: 'pending-first-publish' };
+      const submitted = await session.ok('POST', `/catalog/seller/offers/${offerId}/submit`, {});
+      offer = { status: statusAfterSubmit(submitted, sku) };
     }
     if (offer.status === 'pending-first-publish') {
       const row = await findInReviewQueue(admin, offerId);
