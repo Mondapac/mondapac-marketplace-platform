@@ -120,7 +120,7 @@ export function CartPage() {
           <SummaryTotals view={view} />
           <CheckoutAction view={view} onCheckout={checkout} />
           {customer ? null : <small>{t('guest-note')}</small>}
-          <TrustLines />
+          <TrustLines sellerCount={view.groups.length} />
         </div>
       </div>
       <div className="cbar">
