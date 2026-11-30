@@ -435,10 +435,13 @@ export interface OrderRepository {
 
   /**
    * Accepted seller orders that may be past their ready deadline (seller accept flow, phase 2;
-   * owner decision Q4): went through the acceptance step (`accept_by` set), accepted, still
+   * owner decision Q4): accepted, by their seller or at payment while the acceptance step is off
+   * (one process), paid and refundable (confirmed, captured, with its PaymentIntent), still
    * `to-ship`, not ready and not cancelled, and their ready-by promise (the window start of a
    * scheduled one, else the acceptance plus the frozen prep minutes) plus `graceHours` at or before
-   * `now`. Oldest acceptance first, at most `limit`. Read without a lock: the cancelling unit's
+   * `now`. Oldest acceptance first, at most `limit`; a non-scheduled order is looked for among the
+   * oldest few batches, so one behind many long-prep orders not due yet waits a run or two (they
+   * fall due within their at most 2880 prep minutes). Read without a lock: the cancelling unit's
    * guarded stamp and the domain's `readyDeadlineOf` decide each one again.
    */
   findReadyOverdue(
