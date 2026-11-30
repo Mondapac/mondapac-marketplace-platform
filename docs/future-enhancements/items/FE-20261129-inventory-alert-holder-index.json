@@ -2,10 +2,10 @@
   "id": "FE-20261129-inventory-alert-holder-index",
   "area": "orders",
   "title": "اندیس holder برای کوئری هشدار ضد احتکار",
-  "desc": "کوئری countAbandonedByHolder فقط اندیس (market, status_changed_at) دارد و هر reserve رزروهای پایان‌یافته‌ی ۲۴ ساعته را می‌خواند؛ اندیس (market, holder, status_changed_at) با تأیید مجتبی.",
+  "desc": "کوئری countAbandonedByHolder فقط اندیس (market, status_changed_at) دارد و هر reserve رزروهای پایان‌یافته‌ی ۲۴ ساعته را می‌خواند؛ اندیس (market, holder, status_changed_at) با تأیید مجتبی. ساخته شد همراه با قاعدهٔ ۵ب: اندیس جزئی reservations_market_id_holder_terminal_idx (market_id, holder_account_id, status_changed_at) WHERE status IN ('released','expired')، با تأیید مجتبی.",
   "src": "PR 1518، بازبینی حسن و سجاد؛ docs/design/domain/inventory.md بخش 5.4",
   "date": "2026-11-29",
   "trig": "پیش از بار واقعی یا هنگام دیدن کندی reserve",
   "prio": "متوسط",
-  "status": "موکول"
+  "status": "انجام‌شد"
 }

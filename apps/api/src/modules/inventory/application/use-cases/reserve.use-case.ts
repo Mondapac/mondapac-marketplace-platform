@@ -25,6 +25,7 @@ import {
   type AllocationRequest,
   type LineFailure,
 } from '../../domain/allocation-policy';
+import { CoolDownPolicy } from '../../domain/cool-down-policy';
 import { CustomerCapPolicy } from '../../domain/customer-cap-policy';
 import { isLargeShare, isRepeatRelease, REPEAT_RELEASE_HOURS } from '../../domain/hoarding-alerts';
 import { UnpaidHoldCapPolicy } from '../../domain/unpaid-hold-cap-policy';
@@ -88,11 +89,13 @@ interface CheckedLine {
  *
  * One READ COMMITTED unit with `lockTimeoutMs: 3000` (a timeout, a deadlock or a same-holder race
  * answers `conflict.retry`). Inside, in order: the holder's ACTIVE reservation (a replay with the
- * same checkout and lines returns it, nothing else happens); one `FOR NO KEY UPDATE` statement over
+ * same checkout and lines returns it, nothing else happens); the holder's ended holds of the
+ * requested sell units (the 5B cool-down); one `FOR NO KEY UPDATE` statement over
  * every non-retired item of every requested sell unit and of the previous reservation's, in
  * ascending id order; the previous reservation released as `superseded`; the held sums (a new
- * statement); per line the cap (before allocation, finding 1), for a low sell unit the cross-account cap on
- * unpaid holds (gap 5, option 5A: reason `held`) and the allocation; the new
+ * statement); per line the cap (before allocation, finding 1), the cool-down (gap 5, option 5B:
+ * reason `cooling-down`), for a low sell unit the cross-account cap on unpaid holds (option 5A:
+ * reason `held`) and the allocation; the new
  * reservation; the signals. An `err` commits nothing, so the release is undone with it.
  */
 export class Reserve extends UseCase<ReserveRequest, ReserveResult, ReserveFailure> {
@@ -377,6 +380,29 @@ export class Reserve extends UseCase<ReserveRequest, ReserveResult, ReserveFailu
     // would be a new, uncounted hold. Ask the caller to come again (counted this time).
     if (uncounted) return err(CONFLICT_RETRY);
 
+    // The cool-down of a repeat abandoner (gap 5, option 5B): the holder's own ended holds of the
+    // requested sell units, read before the stock locks (it depends on no stock row) and before
+    // this call supersedes the previous reservation, so this call's own supersede never counts.
+    const coolDownHours = policies.holdCoolDownHours(market);
+    const ended = await reservations.endedHoldsOf(
+      market,
+      holder,
+      input.lines,
+      now.subtract({ hours: 2 * coolDownHours }),
+    );
+    const coolingDown = new Set(
+      input.lines
+        .map((line) => `${line.offerId}/${line.variantId}`)
+        .filter((key) =>
+          CoolDownPolicy.coolingDown({
+            history: ended.get(key) ?? [],
+            now,
+            count: policies.holdCoolDownAbandonCount(market),
+            hours: coolDownHours,
+          }),
+        ),
+    );
+
     // Lock (L1, L2): one statement, ascending ids, before any write.
     const previousLines = previous?.state.lines ?? [];
     const sellUnits = distinctSellUnits([...input.lines, ...previousLines]);
@@ -475,6 +501,10 @@ export class Reserve extends UseCase<ReserveRequest, ReserveResult, ReserveFailu
           );
     const requests: AllocationRequest[] = [];
     for (const { line, items, availability } of passed) {
+      if (coolingDown.has(`${line.offerId}/${line.variantId}`)) {
+        failures.push({ offerId: line.offerId, variantId: line.variantId, reason: 'cooling-down' });
+        continue;
+      }
       // The policy applies to `low` only; it is asked for every line so the rule stays in one place.
       const allowed = UnpaidHoldCapPolicy.allows({
         availability,

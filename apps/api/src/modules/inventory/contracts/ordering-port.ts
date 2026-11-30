@@ -43,7 +43,17 @@ export interface ReserveResult {
  * stock and unpaid holds of other customers already reach the Market's share (anti-hoarding gap 5,
  * option 5A); it may free up within minutes, so the buyer is asked to try again shortly.
  */
-export type InsufficientReason = 'out' | 'not-enough' | 'over-limit' | 'retired' | 'held';
+export type InsufficientReason =
+  | 'out'
+  | 'not-enough'
+  | 'over-limit'
+  | 'retired'
+  | 'held'
+  /**
+   * This account abandoned holds of the item too often lately (option 5B); it may hold it again
+   * after the Market's cool-down. Only the holder learns it, about their own history.
+   */
+  | 'cooling-down';
 
 export interface InventoryInsufficient {
   readonly code: 'inventory.insufficient';

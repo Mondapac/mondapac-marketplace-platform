@@ -216,6 +216,10 @@ host inventory yet still loads. Every key is required.
   placement, an unpaid hold counts towards that share; a hold waiting on 3D Secure blocks others
   only this long. Measured from each hold's own placement, so changing `reservationMinutes` does
   not move it.
+- `holdCoolDownAbandonCount` (required, 1 to 20; AU 3) and `holdCoolDownHours` (required, 1 to
+  48; AU 24): an account that abandoned holds of the same item this many times within the hours
+  cannot hold that item again until the hours have passed since the last of them (anti-hoarding
+  gap 5, option 5B; reason `cooling-down`).
 
 ## `catalog` section (optional)
 

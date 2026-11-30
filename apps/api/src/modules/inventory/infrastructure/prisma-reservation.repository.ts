@@ -15,6 +15,7 @@ import {
   type ReservationLineStatus,
   type ReservationStatus,
 } from '../domain/reservation';
+import type { EndedHold } from '../domain/cool-down-policy';
 import { MAX_STOCK_ITEM_IDS } from './lock-limits';
 import { countedUnpaidOf, heldByStateOf, heldQuantitiesOf } from './held-sum';
 import { toStockItemRow } from './prisma-stock.repository';
@@ -198,6 +199,53 @@ export class PrismaReservationRepository implements ReservationRepository {
       }
     }
     return counts;
+  }
+
+  async endedHoldsOf(
+    market: MarketContext,
+    holderAccountId: Id<'Account'>,
+    keys: readonly SellUnitRef[],
+    since: Temporal.Instant,
+  ): Promise<ReadonlyMap<string, readonly EndedHold[]>> {
+    if (keys.length === 0) return new Map();
+    const wanted = new Set(keys.map((key) => `${key.offerId}/${key.variantId}`));
+    const offerIds = [...new Set(keys.map((key) => key.offerId))];
+    const variantIds = [...new Set(keys.map((key) => key.variantId))];
+    // The partial index (market_id, holder_account_id, status_changed_at) WHERE status IN
+    // ('released', 'expired') serves the header range; the lines come through their unique key
+    // prefix (market_id, reservation_id). The two IN lists allow mismatched pairs, so the exact
+    // pair is checked below.
+    const rows = await this.prisma.tx(market).inventoryReservation.findMany({
+      where: {
+        marketId: market.marketId,
+        holderAccountId,
+        status: { in: ['released', 'expired'] },
+        statusChangedAt: { gte: toDate(since) },
+        lines: { some: { offerId: { in: offerIds }, variantId: { in: variantIds } } },
+      },
+      orderBy: { statusChangedAt: 'asc' },
+      select: {
+        status: true,
+        releaseCause: true,
+        statusChangedAt: true,
+        lines: {
+          where: { offerId: { in: offerIds }, variantId: { in: variantIds } },
+          select: { offerId: true, variantId: true },
+        },
+      },
+    });
+    const ended = new Map<string, EndedHold[]>();
+    for (const row of rows) {
+      const hold: EndedHold = {
+        status: row.status as EndedHold['status'],
+        cause: row.releaseCause as ReleaseCause | null,
+        at: toInstant(row.statusChangedAt),
+      };
+      for (const key of new Set(row.lines.map((line) => `${line.offerId}/${line.variantId}`))) {
+        if (wanted.has(key)) ended.set(key, [...(ended.get(key) ?? []), hold]);
+      }
+    }
+    return ended;
   }
 
   async purchaseLimits(

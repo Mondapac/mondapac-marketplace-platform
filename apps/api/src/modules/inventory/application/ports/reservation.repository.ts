@@ -1,4 +1,5 @@
 import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
+import type { EndedHold } from '../../domain/cool-down-policy';
 import type { ReleaseCause, Reservation, ReservationLineStatus } from '../../domain/reservation';
 import type { StockItemRow } from './stock.repository';
 
@@ -97,6 +98,20 @@ export interface ReservationRepository {
     keys: readonly SellUnitRef[],
     since: Temporal.Instant,
   ): Promise<ReadonlyMap<string, number>>;
+
+  /**
+   * The holder's reservations that ended (RELEASED, any cause, or EXPIRED) at or after `since` and
+   * had a line on each sell unit, oldest first, keyed `offerId/variantId` (gap 5, option 5B; the
+   * domain decides which count as abandoned). Read inside the reserve unit before the stock locks;
+   * served by the partial index `reservations_market_id_holder_terminal_idx`. Sell units with none
+   * are absent.
+   */
+  endedHoldsOf(
+    market: MarketContext,
+    holderAccountId: Id<'Account'>,
+    keys: readonly SellUnitRef[],
+    since: Temporal.Instant,
+  ): Promise<ReadonlyMap<string, readonly EndedHold[]>>;
 
   /** The seller's per-customer limit of each Offer that has one. */
   purchaseLimits(

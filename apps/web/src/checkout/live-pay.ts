@@ -208,6 +208,9 @@ const GONE: ReadonlySet<unknown> = new Set(['out', 'retired']);
  */
 const HELD = 'held';
 
+/** This buyer abandoned holds of the item too often lately (inventory's 24-hour cool-down). */
+const COOLING_DOWN = 'cooling-down';
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 
 async function stockChanged(
@@ -227,14 +230,16 @@ async function stockChanged(
             key: `${line.offerId}:${line.variantId}`,
             gone: GONE.has(line.reason),
             held: line.reason === HELD,
+            coolingDown: line.reason === COOLING_DOWN,
           },
         ]
       : [],
   );
   const left = await deps.readStockLeft();
-  const changes = refusedLines.flatMap(({ key, gone, held }) => {
-    // Held by other buyers' unpaid holds: the stock is still there, so no count is shown.
-    if (held) return [];
+  const changes = refusedLines.flatMap(({ key, gone, held, coolingDown }) => {
+    // Held by other buyers' unpaid holds, or this buyer is cooling down: the stock is still there,
+    // so no count is shown.
+    if (held || coolingDown) return [];
     const was = Object.hasOwn(request.lines, key) ? request.lines[key] : undefined;
     if (was === undefined) return [];
     // Sold out or retired: none. Otherwise the fresh cart's count, when it gives one below the
@@ -245,7 +250,8 @@ async function stockChanged(
   });
   if (changes.length > 0) return { kind: 'stock-changed', changes };
   if (refusedLines.length === 0) return { kind: 'failed' };
-  return refusedLines.every((line) => line.held)
-    ? { kind: 'refused', reason: 'in-demand' }
-    : { kind: 'refused', reason: 'stock' };
+  if (refusedLines.every((line) => line.held)) return { kind: 'refused', reason: 'in-demand' };
+  if (refusedLines.every((line) => line.coolingDown))
+    return { kind: 'refused', reason: 'cool-down' };
+  return { kind: 'refused', reason: 'stock' };
 }

@@ -1928,6 +1928,8 @@ describe('loadMarketConfigs', () => {
       defaultCustomerCap: 10,
       unpaidHoldSharePercent: 50,
       unpaidHoldCountMinutes: 5,
+      holdCoolDownAbandonCount: 3,
+      holdCoolDownHours: 24,
     };
     const GOOD_INVENTORY = { maxSourcesPerSeller: 4, defaultLowStockThreshold: 10, ...RESERVATION };
     const withInventory = (inventory: unknown) =>
@@ -2049,6 +2051,10 @@ describe('loadMarketConfigs', () => {
       ['a fractional unpaid-hold share', { ...GOOD_INVENTORY, unpaidHoldSharePercent: 50.5 }],
       ['a missing counting window', { ...GOOD_INVENTORY, unpaidHoldCountMinutes: undefined }],
       ['a zero counting window', { ...GOOD_INVENTORY, unpaidHoldCountMinutes: 0 }],
+      ['a missing cool-down count', { ...GOOD_INVENTORY, holdCoolDownAbandonCount: undefined }],
+      ['a zero cool-down count', { ...GOOD_INVENTORY, holdCoolDownAbandonCount: 0 }],
+      ['a missing cool-down length', { ...GOOD_INVENTORY, holdCoolDownHours: undefined }],
+      ['a cool-down longer than 48 hours', { ...GOOD_INVENTORY, holdCoolDownHours: 49 }],
       [
         'a counting window longer than the reservation',
         { ...GOOD_INVENTORY, reservationMinutes: 15, unpaidHoldCountMinutes: 16 },

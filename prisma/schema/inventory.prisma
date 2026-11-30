@@ -221,7 +221,9 @@ model InventoryRetirement {
 /// The 15-minute checkout hold of one customer (inventory design 2.1, 3.1; data design 3.6): one
 /// per (Market, holder) while ACTIVE. FULFILLED and CANCELLED are derived from the lines. The
 /// CHECKs, the partial unique index "one ACTIVE per holder" and the expiry index are hand-written
-/// in the migration.
+/// in the migration. The partial index (market_id, holder_account_id, status_changed_at) WHERE
+/// status IN ('released', 'expired') (5B cool-down) is hand-written in its own migration, built
+/// CONCURRENTLY.
 model InventoryReservation {
   id              String                     @id @db.Uuid
   marketId        String                     @map("market_id") @db.VarChar(8)
