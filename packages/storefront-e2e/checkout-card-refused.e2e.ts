@@ -3,6 +3,7 @@ import {
   buyerOrders,
   cartLines,
   chargedAmount,
+  intentStatus,
   newBuyer,
   onlyOrder,
   replayPayment,
@@ -22,9 +23,12 @@ test('a declined card (0002) says so, charges nothing and keeps the cart', async
   await expect(page.getByText('Nothing was charged.').first()).toBeVisible();
   expect(page.url()).toMatch(/\/checkout$/);
   expect(await cartLines(buyer.session)).toHaveLength(1);
-  for (const order of await buyerOrders(buyer.session)) {
-    expect(order.paymentState).not.toBe('captured');
+  // At most the one attempt, and Stripe holds no money for it.
+  const orders = await buyerOrders(buyer.session);
+  expect(orders.length).toBeLessThanOrEqual(1);
+  for (const order of orders) {
     expect(order.status).not.toBe('confirmed');
+    expect(String(await intentStatus(order.orderId))).not.toMatch(/^(requires_capture|succeeded)$/);
   }
 });
 
@@ -54,9 +58,10 @@ test('a 3D Secure check the buyer fails is declined and nothing is paid', async 
   await expect(page.getByText('Your card was declined.')).toBeVisible();
   expect(page.url()).toMatch(/\/checkout$/);
   expect(await cartLines(buyer.session)).toHaveLength(1);
-  // The order the 3D Secure step was for, if one was opened, is not paid.
-  for (const order of await buyerOrders(buyer.session)) {
-    expect(order.paymentState).not.toBe('captured');
-    expect(order.status).not.toBe('confirmed');
-  }
+  // Pay opened one order for the 3D Secure step; Stripe holds no money for it.
+  const placed = await onlyOrder(buyer.session);
+  expect(placed.status).not.toBe('confirmed');
+  expect(String(await intentStatus(placed.orderId))).toMatch(
+    /^(requires_payment_method|canceled)$/,
+  );
 });
