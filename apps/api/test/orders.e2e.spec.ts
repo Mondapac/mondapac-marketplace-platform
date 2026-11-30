@@ -851,6 +851,18 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
       expect(promotions.redeems).toEqual([]);
     });
 
+    it('prices the goods only for the cart when no address is sent', async () => {
+      promotions.lineDiscount = () => ({ sellerShare: 100n, platformShare: 0n });
+
+      const res = await summary(customer(), {});
+
+      expect(res.status).toBe(200);
+      const body = res.body as { lines: unknown[]; delivery: { amount: string } };
+      expect(body.delivery.amount).toBe('0');
+      expect(res.body).toMatchObject({ itemDiscount: { amount: String(100 * body.lines.length) } });
+      expect(orders.rows.size).toBe(0);
+    });
+
     it('needs a customer session and the CSRF token, and takes a closed body', async () => {
       expect((await summary({})).status).toBe(401);
       const noCsrf = Object.fromEntries(

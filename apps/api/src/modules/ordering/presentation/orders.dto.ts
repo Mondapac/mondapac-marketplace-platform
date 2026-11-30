@@ -96,10 +96,14 @@ export class CheckoutSummaryView {
 
 export class CheckoutSummaryRequest {
   @ApiProperty({
+    required: false,
     format: 'uuid',
-    description: "The id of one of the customer's own addresses (GET /customers/me/addresses).",
+    description:
+      "The id of one of the customer's own addresses (GET /customers/me/addresses). Left out, " +
+      'the summary prices the goods only (the cart): no delivery, no address, nothing of Pay is ' +
+      'checked.',
   })
-  addressId!: string;
+  addressId?: string;
 
   @ApiProperty({
     required: false,

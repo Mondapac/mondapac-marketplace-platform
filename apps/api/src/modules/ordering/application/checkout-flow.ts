@@ -415,6 +415,13 @@ export interface PaymentStep<T> {
    * has its own, wider counter for every ask (BUG-054), so asking it again never throttles Pay.
    */
   readonly countsCodeAttempts?: boolean;
+  /**
+   * True: price the goods only, for the cart (BUG-054 part 2). No address is read, nothing is
+   * asked of a fleet, every seller counts as a pickup (no delivery to price or discount), and
+   * the checks that guard a payment (a payment in flight, a repeat of a paid cart) are left to
+   * Pay. Only a step that answers {@link PRICED_ONLY} may set it, so Pay can never run on it.
+   */
+  readonly goodsOnly?: boolean;
   /** After the order is stored and its stock is held. */
   charge(request: ChargeRequest): Promise<Result<Charged<T>, StartCheckoutFailure>>;
   /** The link could not be stored: stop whatever {@link charge} opened. Best effort. */
@@ -474,11 +481,14 @@ export async function placeOrder<T>(
   // A card payment of this customer that may still be running, or that holds the money, stops a
   // new one (BUG-041): the browser may have given up waiting while the server was still paying.
   // An order that cannot be read refuses the attempt (fail closed).
-  const inFlight = await deps.unitOfWork.run<readonly OrderState[], never>(
-    context.market,
-    async () => ok(await deps.orders.findPending(context.market, accountId)),
-    { readOnly: true },
-  );
+  const goodsOnly = step.goodsOnly === true;
+  const inFlight = goodsOnly
+    ? ok<readonly OrderState[]>([])
+    : await deps.unitOfWork.run<readonly OrderState[], never>(
+        context.market,
+        async () => ok(await deps.orders.findPending(context.market, accountId)),
+        { readOnly: true },
+      );
   if (!inFlight.ok) return err({ code: 'ordering.check-unavailable' });
   const running = cardPaymentInFlight(inFlight.value, deps.clock.now());
   if (running !== null) {
@@ -516,8 +526,8 @@ export async function placeOrder<T>(
       return err({ code: 'ordering.check-unavailable' });
     }
   }
-  const address = await readShipTo(deps, context, input?.addressId);
-  if (!address.ok) return address;
+  const address = goodsOnly ? null : await readShipTo(deps, context, input?.addressId);
+  if (address !== null && !address.ok) return address;
   const read = await deps.cart.checkoutLines(context);
   if (!read.ok) {
     if (read.error.code === 'cart.not-ready') {
@@ -531,7 +541,9 @@ export async function placeOrder<T>(
   }
   // The same cart as a paid order (FE-20261128-checkout-idempotency-key): nothing is reserved or
   // charged again. An order that cannot be read refuses the attempt (fail closed).
-  const repeat = await paidRepeatOf(deps, context, accountId, read.value);
+  const repeat = goodsOnly
+    ? ok<null>(null)
+    : await paidRepeatOf(deps, context, accountId, read.value);
   if (!repeat.ok) return repeat;
   if (repeat.value !== null) {
     return err({ code: 'ordering.already-ordered', orderId: repeat.value.id });
@@ -541,11 +553,13 @@ export async function placeOrder<T>(
   // The buyer's method per seller (a choice for a seller not in the cart is dropped), checked
   // against the delivery-method policy before anything is reserved.
   const choiceOf = (sellerId: Id<'Seller'>): DeliveryChoice =>
-    choices.choices.get(sellerId) ?? { method: DEFAULT_DELIVERY_METHOD, window: null };
+    goodsOnly
+      ? { method: 'pickup', window: null }
+      : (choices.choices.get(sellerId) ?? { method: DEFAULT_DELIVERY_METHOD, window: null });
   const refused: Id<'Seller'>[] = [];
   // The preparation minutes the Market gives each seller, frozen on its seller order.
   const prepMinutes = new Map<Id<'Seller'>, number | null>();
-  for (const { sellerId } of planned.plan.sellers) {
+  for (const { sellerId } of goodsOnly ? [] : planned.plan.sellers) {
     const choice = choiceOf(sellerId);
     if (!(await deps.deliveryMethods.allows(context, sellerId, choice.method, choice.window))) {
       refused.push(sellerId);
@@ -564,7 +578,7 @@ export async function placeOrder<T>(
   const pickupSellers = planned.plan.sellers
     .map((seller) => seller.sellerId)
     .filter((sellerId) => choiceOf(sellerId).method === 'pickup');
-  if (pickupSellers.length > 0) {
+  if (pickupSellers.length > 0 && !goodsOnly) {
     const available = await deps.shipping.pickupAvailability(context, pickupSellers);
     if (!available.ok) {
       return err(
@@ -581,11 +595,14 @@ export async function placeOrder<T>(
   // The delivery price of each seller order is the fleet's live quote plus the Market's margin,
   // asked and stored by shipping (never a price the client sends), for the sellers that deliver;
   // a pickup is free. Only the postcode, suburb and region of the saved address go to a fleet.
-  const dropoff = {
-    postcode: address.value.postcode,
-    locality: address.value.suburb,
-    region: address.value.region,
-  };
+  const dropoff =
+    address === null || !address.ok
+      ? null
+      : {
+          postcode: address.value.postcode,
+          locality: address.value.suburb,
+          region: address.value.region,
+        };
   const charges = new Map<Id<'Seller'>, QuotedDelivery>();
   const changed: {
     sellerId: Id<'Seller'>;
@@ -597,7 +614,7 @@ export async function placeOrder<T>(
   const unknownQuote: string[] = [];
   for (const seller of planned.plan.sellers) {
     const choice = choiceOf(seller.sellerId);
-    if (choice.method === 'pickup') continue;
+    if (choice.method === 'pickup' || dropoff === null) continue;
     const charged = await deps.shipping.chargeDelivery(context, {
       seller: {
         sellerId: seller.sellerId,
@@ -664,12 +681,15 @@ export async function placeOrder<T>(
     }),
   );
   // The address and the notes are sealed under the account's key before anything is reserved.
-  const shipToSealed = await deps.shipTo.seal(context.market, accountId, {
-    ...address.value,
-    ...(Object.keys(sellerNotes).length > 0 ? { sellerNotes } : {}),
-  });
+  const shipToSealed =
+    address === null || !address.ok
+      ? null
+      : await deps.shipTo.seal(context.market, accountId, {
+          ...address.value,
+          ...(Object.keys(sellerNotes).length > 0 ? { sellerNotes } : {}),
+        });
   // The account was erased between the read and the seal: its address is gone.
-  if (!shipToSealed.ok) return err({ code: 'ordering.address-not-found' });
+  if (shipToSealed !== null && !shipToSealed.ok) return err({ code: 'ordering.address-not-found' });
   // The buyer's exclusive seller (customers phase 4b), asked once. Any failure means none: the
   // standard rate (fail closed on the platform's side, never a lower rate by mistake).
   const exclusive: ExclusiveBuyer | null = await deps.customers.ownExclusiveSeller(context).then(
@@ -722,7 +742,11 @@ export async function placeOrder<T>(
     categories,
     products,
     methodOf: (sellerId) => choiceOf(sellerId).method,
-    zone: deps.policy.deliveryZone(context.market, address.value.postcode),
+    // Goods only: no address, so no delivery zone (a promotion limited to a zone gives nothing).
+    zone:
+      address === null || !address.ok
+        ? null
+        : deps.policy.deliveryZone(context.market, address.value.postcode),
     code: code.code,
     isFirstOrder: !history.value,
   };
@@ -752,6 +776,8 @@ export async function placeOrder<T>(
   // The summary's step holds the prices itself; it never reads this answer.
   if (turnedDown === PRICED_ONLY) return err({ code: 'ordering.check-unavailable' });
   if (turnedDown !== null) return err(turnedDown);
+  // Only a step that stopped at the prices may skip the address; a paying step never does.
+  if (shipToSealed === null) return err({ code: 'ordering.check-unavailable' });
 
   const orderId = deps.ids.next<'Order'>();
   const urls = deps.policy.returnUrls(context.market, orderId);

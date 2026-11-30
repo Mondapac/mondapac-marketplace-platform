@@ -39,7 +39,7 @@ import { loadMarketConfigs } from '../../../platform/market-config/market-config
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import type { CheckoutLine } from '../../cart';
 import { CARD_PAYMENT_IN_FLIGHT, PAYMENT_ATTEMPTS_PER_WINDOW } from '../domain/card-payment';
-import { SUMMARIES_PER_WINDOW } from './checkout-summary-flow';
+import { CART_SUMMARIES_PER_WINDOW, SUMMARIES_PER_WINDOW } from './checkout-summary-flow';
 import { testOrderingPolicy } from '../../../../test/support/ordering-policy';
 import type { OrderingDependencies } from './checkout-flow';
 import { CancelPayment } from './use-cases/cancel-payment.use-case';
@@ -381,6 +381,60 @@ describe.each([['AU'], ['ZZ']] as const)('card payment in market %s', (code) => 
       expect(paid.ok).toBe(true);
       if (!paid.ok) return;
       expect(paid.value.total).toEqual(money(TOTAL - 100n, currency));
+    });
+
+    describe('goods only, for the cart (no address)', () => {
+      const cartSummary = () =>
+        new CheckoutSummaryOf(gate, deps).execute(customer, {} as { addressId: unknown });
+
+      it('prices the goods and their discounts without an address or a delivery', async () => {
+        sellerDiscountOnOffer1();
+
+        const summary = await cartSummary();
+
+        expect(summary.ok).toBe(true);
+        if (!summary.ok) return;
+        expect(summary.value.items).toEqual(money(2000n + 750n + 99n, currency));
+        expect(summary.value.itemDiscount).toEqual(money(100n, currency));
+        expect(summary.value.delivery).toEqual(money(0n, currency));
+        expect(summary.value.deliveryDiscount).toEqual(money(0n, currency));
+        expect(summary.value.total).toEqual(money(2000n + 750n + 99n - 100n, currency));
+        expect(inventory.calls).toEqual([]);
+        expect(orders.rows.size).toBe(0);
+        expect(promotions.redeems).toEqual([]);
+      });
+
+      it('has the discount of the checkout summary for the goods', async () => {
+        sellerDiscountOnOffer1();
+
+        const cart = await cartSummary();
+        const checkout = await summarise();
+
+        expect(cart.ok && checkout.ok).toBe(true);
+        if (!cart.ok || !checkout.ok) return;
+        expect(cart.value.itemDiscount).toEqual(checkout.value.itemDiscount);
+        expect(cart.value.lines).toEqual(checkout.value.lines);
+      });
+
+      it("counts on its own counter, wider than the checkout's, and never Pay's", async () => {
+        for (let ask = 0; ask < CART_SUMMARIES_PER_WINDOW; ask += 1) {
+          expect((await cartSummary()).ok).toBe(true);
+        }
+
+        expect(await cartSummary()).toEqual(
+          err({ code: 'request.throttled', retryAfterSeconds: 120 }),
+        );
+        // The checkout summary and Pay are not throttled by the cart's asks.
+        expect((await summarise()).ok).toBe(true);
+        expect((await pay()).ok).toBe(true);
+      });
+
+      it('never lets Pay skip the address', async () => {
+        const paid = await pay({ addressId: undefined });
+
+        expect(paid.ok).toBe(false);
+        expect(orders.rows.size).toBe(0);
+      });
     });
 
     it("gives checkout's own refusal before the prices", async () => {

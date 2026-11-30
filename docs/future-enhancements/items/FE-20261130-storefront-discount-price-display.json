@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261130-storefront-discount-price-display",
+  "area": "storefront",
+  "title": "Search results and product page: show a seller's discounted price",
+  "desc": "BUG-054 part 2 shows server discounts in the cart only (john's choice). Showing a seller's discounted price in search results and on the product page needs a short design first: which promotion kinds can show as a price (minimum spend, tiers, flash quotas, segments) and the Was-price rule. Related: FE-20261125-storefront-product-page-was-price, FE-20261126-storefront-detail-regular-price.",
+  "src": "BUG-054 part 2, john's decision card (cart only), 29 Nov 2026",
+  "date": "2026-11-30",
+  "trig": "john asks for the discounted price in search or on the product page",
+  "prio": "متوسط",
+  "status": "موکول"
+}

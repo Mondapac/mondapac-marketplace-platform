@@ -273,7 +273,8 @@ export class OrdersController {
       'hold: nothing is reserved, stored or charged. Show these figures on the checkout page and ' +
       'send `total` back as the expectedTotal of Pay (BUG-054: a discount the cart does not ' +
       'show). Each ask counts on its own counter (30 per ten minutes), apart from the ' +
-      'attempts of Pay, so asking often never throttles Pay.',
+      'attempts of Pay, so asking often never throttles Pay. Without addressId it prices the ' +
+      'goods only, for the cart (no delivery, no address, 60 per ten minutes on its own counter).',
   })
   @ApiHeader(CSRF)
   @ApiBody({ type: CheckoutSummaryRequest })
