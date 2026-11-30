@@ -783,7 +783,15 @@ describe('Holds list: Place hold… and Release hold…', () => {
       return found;
     });
     fireEvent.click(within(stepUp).getByRole('button', { name: 'Cancel' }));
-    await waitFor(() => expect(dialog.hasAttribute('open')).toBe(true));
+    // The guarded call settles a task after the code dialog closes; until then the dialog is
+    // pending and its own Cancel is disabled, and a click on a disabled button does nothing. Wait
+    // for the dialog to be usable again, not only for it to still be open.
+    await waitFor(() => {
+      expect(dialog.hasAttribute('open')).toBe(true);
+      expect(within(dialog).getByRole('button', { name: 'Cancel' }).hasAttribute('disabled')).toBe(
+        false,
+      );
+    });
     expect(within(dialog).getByLabelText<HTMLSelectElement>('Reason').value).toBe('bank-change');
     expect(within(dialog).queryByRole('alert')).toBeNull();
     // Closing and opening again starts empty.
