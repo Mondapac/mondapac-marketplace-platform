@@ -512,7 +512,8 @@ total covers what is left); the cancel reason `discount-changed`. Existing rows 
   hour ago, are cancelled as `expired` (never voiding a payment; an order with a payment held is
   left to its payment events; a linked card PaymentIntent that moved no money, such as an unfinished 3DS step,
   is cancelled at Stripe first, and one Stripe reports as holding or taking money leaves the order waiting:
-  ADR-0055, BUG-045); (2) promotions lists, in pages by order id (`promotions.list-stale-redemptions`,
+  ADR-0055, BUG-045; a hosted order's Checkout session is read first: a paid one is applied through
+  confirm-payment, only an expired one expires the order, ADR-0056, BUG-056); (2) promotions lists, in pages by order id (`promotions.list-stale-redemptions`,
   at most 100 a page, read only), the orders still holding RESERVED rows written before the payment window plus
   one hour; confirmed confirms them, cancelled or unknown releases them (`promotions.settle-redemptions`), and an
   order still waiting is passed over (paging by id, so it never blocks the rest) and logged as a warning. It

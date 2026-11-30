@@ -271,6 +271,60 @@ export function cardOf(
   };
 }
 
+/**
+ * A search item as a card: the shelf card (./home-source.ts) with the item's price (the lowest of
+ * the matching in-stock variants, "From" when they differ) and the variant a filter chose. Search
+ * prices always include tax; an item without one shows no price.
+ */
+export function searchCardOf(
+  item: unknown,
+  slugs: ReadonlyMap<string, string>,
+  photo: PhotoUrl | null,
+  allImages = false,
+): ShelfCard | null {
+  if (!isObject(item)) return null;
+  const { price: rawPrice, variantId, ...rest } = item;
+  const card = cardOf(rest, slugs, photo, allImages);
+  if (card === null) return null;
+  const price: Money | undefined = isObject(rawPrice) ? moneyOf(rawPrice.from) : undefined;
+  // The add button carts the unit only when exactly one matches (the API's `cartVariantId`).
+  const cartVariant = item.cartVariantId;
+  const offerId = item.offerId;
+  const unit =
+    price !== undefined &&
+    typeof cartVariant === 'string' &&
+    UNIT_UUID.test(cartVariant) &&
+    typeof offerId === 'string' &&
+    UNIT_UUID.test(offerId)
+      ? { offerId: offerId.toLowerCase(), variantId: cartVariant.toLowerCase() }
+      : undefined;
+  return {
+    ...card,
+    ...(unit === undefined ? {} : { unit }),
+    ...(price === undefined
+      ? {}
+      : { price, ...(isObject(rawPrice) && rawPrice.varies === true ? { priceFrom: true } : {}) }),
+    ...(typeof variantId === 'string' && UNIT_UUID.test(variantId) ? { variantId } : {}),
+  };
+}
+
+/** The cards of a search answer's items (the store and brand pages), one per product, in order. */
+export function searchCardsOf(
+  items: readonly unknown[],
+  slugs: ReadonlyMap<string, string>,
+  photo: PhotoUrl | null = null,
+): ShelfCard[] {
+  const seen = new Set<string>();
+  const cards: ShelfCard[] = [];
+  for (const item of items) {
+    const card = searchCardOf(item, slugs, photo);
+    if (card === null || seen.has(card.id)) continue;
+    seen.add(card.id);
+    cards.push(card);
+  }
+  return cards;
+}
+
 /** The cards of a shelf answer, one per product, in shelf order. */
 export function cardsOf(
   body: unknown,

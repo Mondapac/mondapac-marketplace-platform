@@ -83,6 +83,9 @@ import { ORDER_PRODUCTS } from '../src/modules/ordering/application/ports/order-
 import { panelHeaders, TEST_MARKETS } from './support/test-config';
 import { encodeCursor } from '../src/modules/ordering/application/read-flow';
 
+/** When the fixture cart lines came into the cart: before any order of a test. */
+const CART_ADDED_AT = Temporal.Instant.from('2020-01-01T00:00:00Z');
+
 // The checkout and order routes over HTTP: the real guards, controllers, gate and use cases; the
 // order store, Stripe, inventory and the cart are in memory. Proves the session and CSRF rules,
 // the closed body, no-store, the status of each refusal, Retry-After, that a customer never sees
@@ -137,6 +140,7 @@ it('maps every refusal code of the ordering use cases to its exact status', () =
     'ordering.card-not-accepted': 422,
     'ordering.card-declined': 402,
     'ordering.payment-in-progress': 409,
+    'ordering.already-ordered': 409,
     'ordering.seller-order-not-found': 404,
     'ordering.fulfilment-conflict': 409,
     'ordering.seller-order-refunded': 409,
@@ -254,6 +258,7 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
         sellerId: SELLER,
         unitPrice: money(1500n, currency),
         taxInclusive: true,
+        addedAt: CART_ADDED_AT,
       },
     ];
     ({ app, logLines } = await createTestApp({
@@ -715,6 +720,7 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
           sellerId: SELLER,
           unitPrice: null,
           taxInclusive: null,
+          addedAt: CART_ADDED_AT,
         },
       ];
       const unbuyable = await checkout(headers);
@@ -730,6 +736,7 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
           sellerId: SELLER,
           unitPrice: money(100n, currency),
           taxInclusive: true,
+          addedAt: CART_ADDED_AT,
         },
       ];
       inventory.reserveFails = {
@@ -989,10 +996,10 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
       // The first payment is still at Stripe when the second Pay arrives.
       const original = gateway.payByCard.bind(gateway);
       let release: (() => void) | null = null;
-      gateway.payByCard = ((request) =>
+      gateway.payByCard = (request) =>
         new Promise((resolve) => {
           release = () => resolve(original(request));
-        })) as typeof gateway.payByCard;
+        });
       const first = pay(headers).then((res) => res);
       for (let n = 0; n < 200 && release === null; n += 1)
         await new Promise((resolve) => setTimeout(resolve, 5));

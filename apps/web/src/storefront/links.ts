@@ -41,6 +41,20 @@ export function productHref(id: string, name?: string): string {
 }
 
 /**
+ * The query a product link carries: `?v=` names the Variant to open on and `?s=` the seller the
+ * buyer came from (a store page), whose offer the buy box then shows. Empty when neither is given.
+ */
+export function productQuery(options: {
+  readonly variantId?: string | undefined;
+  readonly sellerId?: string | undefined;
+}): string {
+  const parts: string[] = [];
+  if (options.variantId !== undefined) parts.push(`v=${encodeURIComponent(options.variantId)}`);
+  if (options.sellerId !== undefined) parts.push(`s=${encodeURIComponent(options.sellerId)}`);
+  return parts.length === 0 ? '' : `?${parts.join('&')}`;
+}
+
+/**
  * The product id of the `[id]` segment: the trailing UUID, in lower case, whatever comes before
  * it. A segment with no UUID at its end is returned as it is (only the sample data has such ids;
  * with the API on, nothing is found for it and the route answers 404).

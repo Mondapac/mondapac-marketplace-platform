@@ -10,6 +10,9 @@ import type { Money } from '../storefront/types.ts';
 // once the seller accepts). Only the types used here are declared, so no Stripe package is added.
 
 const STRIPE_JS = 'https://js.stripe.com/v3/';
+/** The Payment Element's tabs that are a wallet: it gives the buyer's name itself. Any other tab
+ * (the card, or a method the configuration adds later) keeps the name on the card. */
+const WALLETS: ReadonlySet<string> = new Set(['apple_pay', 'google_pay']);
 /** How long Pay waits for Stripe to make the token before it says the payment failed. */
 const TOKEN_TIMEOUT_MS = 30_000;
 
@@ -22,6 +25,10 @@ interface StripeElement {
   destroy(): void;
   focus(): void;
   on(event: 'ready' | 'loaderror', handler: () => void): void;
+  on(
+    event: 'change',
+    handler: (event: { readonly value?: { readonly type?: unknown } }) => void,
+  ): void;
 }
 interface StripeElements {
   create(type: 'payment', options: Record<string, unknown>): StripeElement;
@@ -102,8 +109,10 @@ export interface StripeCardKeys {
 }
 
 /**
- * Mounts the Payment Element (cards only: Apple Pay and Google Pay are on Stripe's page) into the
- * returned ref while `keys` is set, and turns it into a confirmation token on Pay. The fields use
+ * Mounts the Payment Element (cards, and Apple Pay or Google Pay where the buyer's browser offers
+ * them) into the returned ref while `keys` is set, and turns it into a confirmation token on Pay.
+ * A wallet is a card to Stripe: its token carries the card behind it, so the API's brand check,
+ * manual capture and 3D Secure handling apply unchanged. The fields use
  * the API's payment method configuration, never their own list of types: the API's PaymentIntent
  * uses that configuration with automatic payment methods, and Stripe refuses (400) a confirmation
  * token collected under `paymentMethodTypes` for such an intent (BUG-040).
@@ -119,6 +128,8 @@ export function useStripeCard(keys: StripeCardKeys | null, total: Money | null) 
   } | null>(null);
   const [state, setState] = useState<CardFieldsState>('loading');
   const [attempt, setAttempt] = useState(0);
+  // Apple Pay or Google Pay is the chosen tab: the wallet gives the name, so the page asks none.
+  const [wallet, setWallet] = useState(false);
   // The fields mount with the total of the moment (also after a switch back to Card or a retry);
   // later totals update them (below).
   const latest = useRef(total);
@@ -129,6 +140,7 @@ export function useStripeCard(keys: StripeCardKeys | null, total: Money | null) 
     let element: StripeElement | null = null;
     let live = true;
     setState('loading');
+    setWallet(false);
     loadStripe().then(
       (factory) => {
         const node = target.current;
@@ -145,9 +157,13 @@ export function useStripeCard(keys: StripeCardKeys | null, total: Money | null) 
         });
         element = elements.create('payment', {
           layout: 'tabs',
-          wallets: { applePay: 'never', googlePay: 'never' },
+          wallets: { applePay: 'auto', googlePay: 'auto' },
         });
         element.on('ready', () => live && setState('ready'));
+        element.on('change', (event) => {
+          const type = event.value?.type;
+          if (live && typeof type === 'string') setWallet(WALLETS.has(type));
+        });
         element.on('loaderror', () => live && setState('failed'));
         element.mount(node);
         stripe.current = { js, elements, element };
@@ -168,7 +184,8 @@ export function useStripeCard(keys: StripeCardKeys | null, total: Money | null) 
     stripe.current?.elements.update({ amount, currency: currency.toLowerCase() });
   }, [amount, currency]);
 
-  const tokenize = useCallback(async (name: string): Promise<CardToken> => {
+  /** `name` is the name on the card; null for a wallet, which gives its own billing details. */
+  const tokenize = useCallback(async (name: string | null): Promise<CardToken> => {
     const current = stripe.current;
     if (!current) return { kind: 'failed' };
     const make = async (): Promise<CardToken> => {
@@ -176,7 +193,7 @@ export function useStripeCard(keys: StripeCardKeys | null, total: Money | null) 
       if (submitted.error) return { kind: 'invalid' };
       const made = await current.js.createConfirmationToken({
         elements: current.elements,
-        params: { payment_method_data: { billing_details: { name } } },
+        params: name === null ? {} : { payment_method_data: { billing_details: { name } } },
       });
       if (made.confirmationToken) return { kind: 'token', id: made.confirmationToken.id };
       return made.error?.type === 'validation_error' ? { kind: 'invalid' } : { kind: 'failed' };
@@ -224,5 +241,5 @@ export function useStripeCard(keys: StripeCardKeys | null, total: Money | null) 
   const focus = useCallback(() => stripe.current?.element.focus(), []);
 
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
-  return { target, state, tokenize, handleNextAction, retry, focus };
+  return { target, state, wallet, tokenize, handleNextAction, retry, focus };
 }

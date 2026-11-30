@@ -5,6 +5,8 @@ import type {
   CreateSessionRequest,
   CardPaymentAnswer,
   CardPaymentFailure,
+  CheckoutSessionIntent,
+  CheckoutSessionState,
   ConfirmationTokenFacts,
   GatewayFailure,
   PayByCardRequest,
@@ -35,10 +37,61 @@ const REJECTED: GatewayFailure = Object.freeze({ code: 'payment.provider-rejecte
 const REFUND_ID = /^re_[A-Za-z0-9_]{1,200}$/;
 const CONFIRMATION_TOKEN = /^ctoken_[A-Za-z0-9_]{1,200}$/;
 const INTENT_ID = /^pi_[A-Za-z0-9_]{1,200}$/;
+const SESSION_ID = /^cs_[A-Za-z0-9_]{1,200}$/;
+const CURRENCY = /^[a-z]{3}$/;
 const CLIENT_SECRET = /^pi_[A-Za-z0-9_]{1,200}_secret_[A-Za-z0-9_]{1,200}$/;
 const CARD_BRAND = /^[a-z_]{1,32}$/;
 /** The tag on every PaymentIntent this flow makes; the webhook worker acts on tagged ones only. */
 export const CARD_FLOW_TAG = 'card-intent';
+
+/** Stripe's PaymentIntent status, narrowed as {@link PaymentIntentState} (fail closed). */
+function intentState(status: unknown): PaymentIntentState {
+  switch (status) {
+    case 'requires_payment_method':
+    case 'requires_confirmation':
+    case 'requires_action':
+      return 'unpaid';
+    case 'canceled':
+      return 'cancelled';
+    default:
+      return 'money-moving';
+  }
+}
+
+/** A non-negative whole number of minor units Stripe answered; null when it is not one. */
+function minorUnits(value: unknown): bigint | null {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
+    ? BigInt(value)
+    : null;
+}
+
+/** The expanded PaymentIntent of a session; undefined when it is not a well-formed one. */
+function sessionIntent(value: unknown): CheckoutSessionIntent | null | undefined {
+  if (value === null || value === undefined) return null;
+  if (typeof value !== 'object' || Array.isArray(value)) return undefined;
+  const intent = value as Record<string, unknown>;
+  if (
+    intent.object !== 'payment_intent' ||
+    typeof intent.id !== 'string' ||
+    !INTENT_ID.test(intent.id) ||
+    typeof intent.currency !== 'string' ||
+    !CURRENCY.test(intent.currency)
+  ) {
+    return undefined;
+  }
+  const heldAmount =
+    intent.status === 'requires_capture'
+      ? minorUnits(intent.amount_capturable)
+      : intent.status === 'succeeded'
+        ? minorUnits(intent.amount_received)
+        : null;
+  return {
+    id: intent.id,
+    state: intentState(intent.status),
+    heldAmount,
+    currency: intent.currency,
+  };
+}
 
 /**
  * Stripe's refund object as {@link RefundAnswer}. Only `succeeded` is money back (Hassan M1);
@@ -141,16 +194,45 @@ export class StripeCheckoutGateway implements CheckoutGateway {
     if (!read.ok) return read;
     const { object, id, status } = read.value;
     if (object !== 'payment_intent' || id !== paymentIntentId) return err(UNAVAILABLE);
-    switch (status) {
-      case 'requires_payment_method':
-      case 'requires_confirmation':
-      case 'requires_action':
-        return ok('unpaid');
-      case 'canceled':
-        return ok('cancelled');
-      default:
-        return ok('money-moving');
+    return ok(intentState(status));
+  }
+
+  /**
+   * `GET /v1/checkout/sessions/<id>?expand[]=payment_intent`, narrowed to
+   * {@link CheckoutSessionState} (BUG-056). An answer for another object or id, a status Stripe
+   * adds later or a malformed PaymentIntent is not an answer: the sweep then leaves the order for
+   * its next run, never expires it on a guess.
+   */
+  async checkoutSessionState(
+    sessionId: string,
+  ): Promise<Result<CheckoutSessionState, GatewayFailure>> {
+    if (!SESSION_ID.test(sessionId)) return err(REJECTED);
+    const read = await this.post(
+      `/v1/checkout/sessions/${sessionId}?expand[]=payment_intent`,
+      null,
+      null,
+    );
+    if (!read.ok) return read;
+    const body = read.value;
+    if (
+      body.object !== 'checkout.session' ||
+      body.id !== sessionId ||
+      typeof body.livemode !== 'boolean' ||
+      (body.status !== 'open' && body.status !== 'expired' && body.status !== 'complete')
+    ) {
+      return err(UNAVAILABLE);
     }
+    const intent = sessionIntent(body.payment_intent);
+    if (intent === undefined) return err(UNAVAILABLE);
+    const metadata =
+      typeof body.metadata === 'object' && body.metadata !== null
+        ? (body.metadata as Record<string, unknown>)
+        : {};
+    const orderId =
+      typeof metadata.order_id === 'string' && metadata.order_id === body.client_reference_id
+        ? metadata.order_id
+        : null;
+    return ok({ status: body.status, livemode: body.livemode, orderId, intent });
   }
 
   async voidAuthorisation(paymentIntentId: string, idempotencyKey: string) {

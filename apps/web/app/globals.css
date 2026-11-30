@@ -1802,6 +1802,33 @@ svg {
   text-align: center;
   font-weight: 700;
 }
+/* Touch screens (and narrow phones): the add button and the stepper are at least 44 by 44 CSS
+   pixels, the minimum touch target. The icon keeps its size; only the control grows. */
+@media (max-width: 520px), (pointer: coarse) {
+  .addb {
+    height: 44px;
+    border-radius: 22px;
+  }
+  .addb.one {
+    width: 44px;
+  }
+  /* The stepper has a 1px border all round, so its buttons are 44 inside a 46px bar. */
+  .addb.step {
+    height: 46px;
+    border-radius: 23px;
+  }
+  .addb.step button {
+    width: 44px;
+    height: 44px;
+  }
+  .addb.step output {
+    min-width: 24px;
+  }
+  /* The badge that sits beside the add button leaves room for the 44px button: 8px at each edge, the button, and an 8px gap. */
+  .tile:has(.seal, .seals) > .badge {
+    max-width: calc(100% - 68px);
+  }
+}
 .badge {
   display: inline-flex;
   align-items: center;
@@ -2678,11 +2705,33 @@ svg {
   background: var(--sf-mist);
   color: var(--sf-teal);
 }
-.fchips a .cnt {
-  margin-inline-start: 6px;
+/* The product count sits in its own small badge (storefront chips with counts, one look on the
+   category page and in search); the chosen chip's badge turns solid teal. */
+.fchips a:has(.cnt),
+.sr-cats a:has(.cnt) {
+  padding-inline-end: 10px;
+}
+.fchips a .cnt,
+.sr-cats a .cnt {
+  min-width: 22px;
+  height: 22px;
+  margin-inline-start: 8px;
+  padding: 0 7px;
+  border: 1px solid var(--sf-line);
+  border-radius: var(--sf-radius-pill);
+  background: var(--sf-white);
   color: var(--sf-slate);
-  font-weight: 500;
+  font-size: calc(12.5px * var(--fs));
+  font-weight: 700;
+  line-height: 20px;
+  text-align: center;
   font-variant-numeric: tabular-nums;
+}
+.fchips a[aria-current='page'] .cnt,
+.sr-cats a[aria-current='page'] .cnt {
+  border-color: var(--sf-teal);
+  background: var(--sf-teal);
+  color: var(--sf-white);
 }
 /* The category's short description under its title (categories C6). */
 .rhead .cdesc {
@@ -3597,6 +3646,39 @@ svg {
 .incart {
   color: var(--sf-teal);
   font-weight: 700;
+}
+.addnote {
+  margin: 8px 0 0;
+  color: var(--sf-teal);
+  font-weight: 700;
+  font-size: calc(14px * var(--fs));
+}
+.addnote a {
+  white-space: nowrap;
+  color: inherit;
+  text-decoration: underline;
+}
+.addnote.bar {
+  position: absolute;
+  inset-inline: 0;
+  bottom: calc(100% + 6px);
+  margin: 0;
+  padding: 6px 12px;
+  background: var(--sf-white);
+  border: 1px solid var(--sf-line);
+  border-radius: var(--sf-radius-tile);
+  box-shadow: 0 4px 14px var(--sf-shadow-bar);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.fromstore {
+  margin: 0;
+  color: var(--sf-slate);
+  font-size: calc(12px * var(--fs));
+}
+.bb .sw.box .strig {
+  font-weight: 800;
 }
 .bfacts {
   list-style: none;
@@ -8679,16 +8761,16 @@ button.login {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
-  padding: 0 12px;
+  padding: 0 16px;
   border-radius: var(--sf-radius-pill);
-  background: var(--sf-mist);
-  color: var(--sf-teal);
+  background: var(--sf-surface);
+  color: var(--sf-ink);
   font-weight: 600;
   text-decoration: none;
   overflow-wrap: anywhere;
 }
 .sr-cats a:hover {
-  text-decoration: underline;
+  background: var(--sf-mist);
 }
 .sr-empty {
   display: grid;
@@ -11384,4 +11466,259 @@ button.login {
 }
 .inv-invalid {
   margin-block-end: 12px;
+}
+
+/* Checkout order summary grouped by seller (multi-seller summary, part B). */
+.sgs {
+  display: grid;
+  gap: 12px;
+}
+.sgband {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 10px 12px;
+  background: var(--sf-mist);
+  border-radius: var(--sf-radius-tile);
+  color: var(--sf-ink);
+}
+.sgband span {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.sgband small {
+  color: var(--sf-slate);
+}
+.sgrp {
+  display: grid;
+  gap: 8px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--sf-line);
+}
+.sgh {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.sgh .lg {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  overflow: hidden;
+  flex: none;
+}
+.sgh div {
+  min-width: 0;
+}
+.sgh strong {
+  display: block;
+  font-size: calc(14px * var(--fs));
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+.sgh small {
+  color: var(--sf-slate);
+}
+.sgl {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sgl li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 12px;
+  align-items: center;
+}
+.sgl li.ph {
+  grid-template-columns: 48px minmax(0, 1fr) auto;
+}
+.sgl .cim {
+  width: 48px;
+  height: 48px;
+  grid-row: auto;
+}
+.sgl div {
+  min-width: 0;
+}
+.sgl b {
+  display: block;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.sgl li.ph b {
+  font-weight: 700;
+}
+.sgl small {
+  color: var(--sf-slate);
+}
+.sgl .num {
+  font-weight: 700;
+}
+.sgl .nw {
+  white-space: nowrap;
+}
+.sgf {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  font-size: calc(13px * var(--fs));
+}
+.sgf > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: center;
+}
+.sgf dt {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  color: var(--sf-slate);
+}
+.sgf .warn dt {
+  color: var(--sf-warn-ink, var(--sf-ink));
+  font-weight: 700;
+}
+.sgf .sub {
+  color: var(--sf-ink);
+  font-weight: 800;
+}
+.sgf .sub dt {
+  color: var(--sf-ink);
+}
+
+/* The checkout's address card and its Change dialog (a bottom sheet on a phone). */
+.pkc {
+  display: grid;
+  gap: 6px;
+}
+.pkcard {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: start;
+  border: 1px solid var(--sf-teal);
+  border-radius: 12px;
+  padding: 12px 14px;
+  background: var(--sf-mist-soft);
+}
+.pkcard .ico {
+  width: 22px;
+  height: 22px;
+  margin-top: 2px;
+  color: var(--sf-teal);
+}
+.pktxt {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.pktxt b {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.pktxt span:not(.badge) {
+  color: var(--sf-slate);
+  overflow-wrap: anywhere;
+}
+.pknote {
+  color: var(--sf-slate);
+}
+.pkw {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+}
+.pkscrim {
+  position: absolute;
+  inset: 0;
+  background: var(--sf-scrim);
+}
+.pkbox {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  pointer-events: none;
+}
+.pkdlg {
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  width: min(560px, 100%);
+  max-height: min(680px, 100%);
+  overflow: hidden;
+  border-radius: 18px;
+  background: var(--sf-white);
+  box-shadow: 0 18px 60px var(--sf-shadow-modal);
+}
+.pkh {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-block: 8px;
+  padding-inline: 20px 8px;
+  border-bottom: 1px solid var(--sf-line);
+}
+.pkh h2 {
+  font-family: var(--sf-font-head);
+  font-size: calc(18px * var(--fs));
+  font-weight: 800;
+}
+.pkb {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: grid;
+  gap: 14px;
+  align-content: start;
+  padding: 16px 20px;
+}
+.pklist {
+  display: grid;
+  gap: 10px;
+}
+.pkadd {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1.5px dashed var(--sf-teal);
+  border-radius: 12px;
+  background: none;
+  color: var(--sf-teal);
+  font: inherit;
+  font-weight: 700;
+}
+.pkadd .ico {
+  width: 18px;
+  height: 18px;
+}
+.pkf {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 20px calc(14px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--sf-line);
+}
+@media (max-width: 760px) {
+  .pkbox {
+    padding: 0;
+    place-items: end stretch;
+  }
+  .pkdlg {
+    width: 100%;
+    max-height: 88vh;
+    border-radius: 18px 18px 0 0;
+  }
 }

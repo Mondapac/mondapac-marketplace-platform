@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261129-reserve-per-origin-limit",
+  "area": "orders",
+  "title": "Per-origin limit on the reserve routes",
+  "desc": "orders/checkout and orders/pay fall in the default rate-limit class (300 per minute). Inventory design 5.4 asks 30 per 15 minutes per (Market, IPv4 or IPv6 /64), fail closed, request.throttled with Retry-After.",
+  "src": "Security review: bot hoarding of stock (Hassan, main 12e81a1, 29 Nov 2026), gap 3; inventory design 5.4",
+  "date": "2026-11-29",
+  "trig": "Built in PR 1521 (30 Nov 2026)",
+  "prio": "بالا",
+  "status": "انجام‌شد"
+}

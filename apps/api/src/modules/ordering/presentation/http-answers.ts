@@ -25,6 +25,7 @@ export const ORDERING_STATUS: Readonly<Record<string, number>> = Object.freeze({
   'ordering.card-not-accepted': 422,
   'ordering.card-declined': 402,
   'ordering.payment-in-progress': 409,
+  'ordering.already-ordered': 409,
   'conflict.retry': 409,
   'request.throttled': 429,
   'ordering.check-unavailable': 503,
@@ -105,6 +106,7 @@ const DETAILS = [
   'max',
   'matching',
   'actionKey',
+  'orderId',
 ] as const;
 
 /** The sellers of `ordering.cart-not-ready`: the public minimum leaves as a money body. */

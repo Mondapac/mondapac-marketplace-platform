@@ -245,7 +245,7 @@ export function OrderDetails({
       <div className="ac-acts">
         {order.status === 'cancelled' ? null : <BuyAgain order={order} />}
         {showTaxInvoice && order.status !== 'cancelled' ? (
-          <a className="btn ghost" href={`/account/orders/${order.reference}/invoice`}>
+          <a className="btn ghost" href={`/account/orders/${order.id ?? order.reference}/invoice`}>
             {t('order.tax-invoice')}
           </a>
         ) : null}
@@ -277,7 +277,7 @@ export function OrderDetails({
               className="btn ghost ac-danger"
               type="button"
               onClick={() => {
-                cancelOrder(order.reference);
+                cancelOrder(order);
                 setAsking(false);
               }}
             >

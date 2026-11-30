@@ -51,6 +51,7 @@ import {
   unconfirmedCardIntents,
 } from '../domain/card-payment';
 import { NO_DISCOUNT } from '../domain/discounts';
+import { alreadyOrdered, oldestLineAddedAt, type CartUnit } from '../domain/repeat-checkout';
 import {
   hasDiscounts,
   lineKeyOf,
@@ -185,7 +186,14 @@ export type StartCheckoutFailure =
   | {
       readonly code: 'ordering.payment-in-progress';
       readonly retryAfterSeconds: number;
-    };
+    }
+  /**
+   * The cart is the one a paid order of this customer was placed from (a unit of the cart was in
+   * it when that order was placed): a repeat of a paid checkout, for example Pay pressed again
+   * after a refresh before the cart was cleared (FE-20261128-checkout-idempotency-key). Nothing
+   * was reserved or charged by this attempt; the buyer is shown that order.
+   */
+  | { readonly code: 'ordering.already-ordered'; readonly orderId: Id<'Order'> };
 
 export interface CheckoutStarted {
   readonly orderId: Id<'Order'>;
@@ -508,6 +516,13 @@ export async function placeOrder<T>(
         ? { code: 'access.denied' }
         : { code: 'ordering.check-unavailable' },
     );
+  }
+  // The same cart as a paid order (FE-20261128-checkout-idempotency-key): nothing is reserved or
+  // charged again. An order that cannot be read refuses the attempt (fail closed).
+  const repeat = await paidRepeatOf(deps, context, accountId, read.value);
+  if (!repeat.ok) return repeat;
+  if (repeat.value !== null) {
+    return err({ code: 'ordering.already-ordered', orderId: repeat.value.id });
   }
   const planned = planOrder(read.value, { maxLines: deps.policy.maxLines() });
   if (!planned.ok) return err(planned.error);
@@ -892,6 +907,26 @@ export async function placeOrder<T>(
       retryAfterSeconds: secondsUntilSettled(earlier!, deps.clock.now()),
     });
   }
+  // The first checks ran before this order was stored; an earlier payment of the same cart may
+  // have been confirmed since, or its card held, when its signed event landed in between (a
+  // refresh and Pay again while the first payment finished). Asked again now that this order is
+  // stored, so whichever of the two stores second sees the first one (FE-20261128).
+  const others = rivals.value.filter((other) => other.id !== orderId);
+  const repeatNow = await paidRepeatOf(deps, context, accountId, read.value);
+  const holdsNow =
+    !repeatNow.ok || repeatNow.value !== null
+      ? false
+      : await linkedPaymentMayHoldMoney(deps, others);
+  if (!repeatNow.ok || repeatNow.value !== null || holdsNow) {
+    await abandon(deps, context, order, 'superseded');
+    await deps.inventory.releaseOwnReservation(context, {
+      reservationId: reservation.reservationId,
+    });
+    if (!repeatNow.ok) return repeatNow;
+    return repeatNow.value !== null
+      ? err({ code: 'ordering.already-ordered', orderId: repeatNow.value.id })
+      : err({ code: 'ordering.payment-in-progress', retryAfterSeconds: AUTHORISED_RETRY_SECONDS });
+  }
 
   // The order's discounts are reserved before anything is charged (package T2): promotions prices
   // the cart again under its locks and reserves exactly what the stored order holds, or refuses.
@@ -1033,6 +1068,32 @@ async function linkedPaymentMayHoldMoney(
     if (!state.ok || state.value === 'money-moving') return true;
   }
   return false;
+}
+
+/**
+ * The customer's paid order this cart repeats, or null (FE-20261128-checkout-idempotency-key, see
+ * {@link alreadyOrdered}). Only orders placed since the cart's oldest line can hold one of its
+ * units. An order that cannot be read is `ordering.check-unavailable` (fail closed).
+ */
+async function paidRepeatOf(
+  deps: OrderingDependencies,
+  context: CallContext,
+  accountId: Id<'Account'>,
+  cart: readonly CartUnit[],
+): Promise<Result<OrderState | null, { readonly code: 'ordering.check-unavailable' }>> {
+  const since = oldestLineAddedAt(cart);
+  if (since === null) return ok(null);
+  try {
+    const paid = await deps.unitOfWork.run<readonly OrderState[], never>(
+      context.market,
+      async () => ok(await deps.orders.findConfirmedSince(context.market, accountId, since)),
+      { readOnly: true },
+    );
+    if (!paid.ok) return err({ code: 'ordering.check-unavailable' });
+    return ok(alreadyOrdered(cart, paid.value));
+  } catch {
+    return err({ code: 'ordering.check-unavailable' });
+  }
 }
 
 /** Cancels the stored order after a failure that follows its insert. */

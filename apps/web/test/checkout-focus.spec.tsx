@@ -65,9 +65,15 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-function SignIn() {
+function SignIn({ empty = false }: { readonly empty?: boolean }) {
   const { setCustomer } = useStore();
-  useLayoutEffect(() => setCustomer(SAMPLE_CHECKOUT.customer), [setCustomer]);
+  useLayoutEffect(
+    () =>
+      setCustomer(
+        empty ? { ...SAMPLE_CHECKOUT.customer, addresses: [] } : SAMPLE_CHECKOUT.customer,
+      ),
+    [setCustomer, empty],
+  );
   return null;
 }
 
@@ -103,11 +109,12 @@ const NZ_CHECKOUT: CheckoutSource = {
   },
 };
 
-function renderCheckout(source: CheckoutSource, cartSource: CartSource, cart: Cart) {
+/** `empty`: a buyer with no saved address, so the new address form is on the page itself. */
+function renderCheckout(source: CheckoutSource, cartSource: CartSource, cart: Cart, empty = false) {
   return render(
     intl(
       <StoreProvider cartSource={cartSource} initialCart={cart}>
-        <SignIn />
+        <SignIn empty={empty} />
         <CheckoutPage source={source} />
       </StoreProvider>,
     ),
@@ -258,7 +265,7 @@ describe('order summary disclosure', () => {
 
 describe('address fields', () => {
   function manualFields(source: CheckoutSource, cartSource: CartSource, cart: Cart) {
-    renderCheckout(source, cartSource, cart);
+    renderCheckout(source, cartSource, cart, true);
     fireEvent.click(screen.getByRole('radio', { name: /Add a new address/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Enter address manually' }));
   }
@@ -312,8 +319,7 @@ describe('first error', () => {
   });
 
   it('scrolls to and focuses the first empty address field when Pay is pressed too early', () => {
-    renderCheckout(SAMPLE_CHECKOUT, SAMPLE_CART_SOURCE, AU_CART);
-    fireEvent.click(screen.getByRole('radio', { name: /Add a new address/ }));
+    renderCheckout(SAMPLE_CHECKOUT, SAMPLE_CART_SOURCE, AU_CART, true);
     const bar = document.querySelector<HTMLElement>('.paybar')!;
     const pay = within(bar).getByRole('button');
     expect(pay.getAttribute('aria-disabled')).toBe('true');

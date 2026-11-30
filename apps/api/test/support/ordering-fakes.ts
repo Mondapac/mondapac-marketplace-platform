@@ -52,6 +52,7 @@ import type { PaymentAttemptLimits } from '../../src/modules/ordering/applicatio
 import type {
   CardPaymentFailure,
   CheckoutGateway,
+  CheckoutSessionState,
   ConfirmationTokenFacts,
   GatewayFailure,
   PayByCardRequest,
@@ -205,6 +206,9 @@ class EmptyRefunds implements RefundRepository {
   }
   findPending() {
     return this.unexpected('findPending');
+  }
+  findConfirmedSince() {
+    return this.unexpected('findConfirmedSince');
   }
   findExpiredUnpaid() {
     return this.unexpected('findExpiredUnpaid');
@@ -395,6 +399,19 @@ export class MemoryOrders implements OrderRepository {
       [...this.rows.values()].filter(
         (o) => o.accountId === accountId && o.status === 'pending-payment',
       ),
+    );
+  }
+  findConfirmedSince(_m: MarketContext, accountId: Id<'Account'>, since: Temporal.Instant) {
+    return Promise.resolve(
+      [...this.rows.values()]
+        .filter(
+          (o) =>
+            o.accountId === accountId &&
+            o.status === 'confirmed' &&
+            Temporal.Instant.compare(o.createdAt, since) >= 0,
+        )
+        .sort((a, b) => Temporal.Instant.compare(b.createdAt, a.createdAt))
+        .slice(0, 20),
     );
   }
   sellerTotalsOf(_m: MarketContext, accountId: Id<'Account'>) {
@@ -1337,6 +1354,26 @@ export class FakeGateway implements CheckoutGateway {
     if (this.intentReadFails !== null) return Promise.resolve(err(this.intentReadFails));
     return Promise.resolve(ok(this.intentStates.get(paymentIntentId) ?? ('unpaid' as const)));
   }
+  /**
+   * Where each Checkout session stands when read (BUG-056): `expired`, for the order it was made
+   * for and with no PaymentIntent, unless a test says otherwise.
+   */
+  sessionStates = new Map<string, Partial<CheckoutSessionState>>();
+  sessionReadFails: GatewayFailure | null = null;
+  sessionReads: string[] = [];
+  checkoutSessionState(sessionId: string) {
+    this.sessionReads.push(sessionId);
+    if (this.sessionReadFails !== null) return Promise.resolve(err(this.sessionReadFails));
+    const made = this.sessions[Number(sessionId.replace('cs_test_', '')) - 1];
+    const state: CheckoutSessionState = {
+      status: 'expired',
+      livemode: false,
+      orderId: made?.orderId ?? null,
+      intent: null,
+      ...this.sessionStates.get(sessionId),
+    };
+    return Promise.resolve(ok(state));
+  }
   voidAuthorisation(paymentIntentId: string, key: string) {
     if (this.voidFails !== null) return Promise.resolve(err(this.voidFails));
     this.voided.push([paymentIntentId, key]);
@@ -1378,9 +1415,12 @@ export class FakeGateway implements CheckoutGateway {
   cardPayments: PayByCardRequest[] = [];
   cardFails: CardPaymentFailure | null = null;
   cardStatus: 'authorised' | 'requires-action' = 'authorised';
-  payByCard(request: PayByCardRequest) {
+  /** Runs while a card payment is on its way to Stripe (a webhook landing in that moment). */
+  duringCardPayment: (() => Promise<void>) | null = null;
+  async payByCard(request: PayByCardRequest) {
     this.cardPayments.push(request);
-    if (this.cardFails !== null) return Promise.resolve(err(this.cardFails));
+    if (this.duringCardPayment !== null) await this.duringCardPayment();
+    if (this.cardFails !== null) return err(this.cardFails);
     const paymentIntentId = `pi_card_${this.cardPayments.length}`;
     return Promise.resolve(
       ok(
@@ -1464,6 +1504,9 @@ export class FakeInventory implements InventoryOrderingPort {
   }
 }
 
+/** When {@link FakeCart} counts a cleared unit as added again: after every order of a test. */
+const READDED_AT = Temporal.Instant.from('2100-01-01T00:00:00Z');
+
 export class FakeCart implements CartCheckoutFacade {
   lines: readonly CheckoutLine[] = [];
   down = false;
@@ -1473,8 +1516,30 @@ export class FakeCart implements CartCheckoutFacade {
     if (this.notReady !== null) return Promise.resolve(err(this.notReady));
     return Promise.resolve(this.down ? err({ code: 'cart.check-unavailable' }) : ok(this.lines));
   }
-  clearOrdered(_c: CallContext, request: unknown) {
+  /**
+   * A clear leaves the lines in place, as if the buyer added the same units again right after it
+   * (so a test can check out the same cart again): they count as added after every order of a
+   * test (FE-20261128-checkout-idempotency-key). `keepOrdered` models a clear that did not happen:
+   * the lines keep their `addedAt`, so a checkout of them repeats the paid order.
+   */
+  keepOrdered = false;
+  /** How many clears meet a cart write of the same moment (`conflict.stale`) first. */
+  staleClears = 0;
+  clearOrdered(
+    _c: CallContext,
+    request: { readonly units: readonly { offerId: string; variantId: string }[] },
+  ) {
     this.cleared.push(request);
+    if (this.staleClears > 0) {
+      this.staleClears -= 1;
+      return Promise.resolve(err({ code: 'conflict.stale' } as const));
+    }
+    if (!this.keepOrdered) {
+      const ordered = new Set(request.units.map((u) => `${u.offerId}:${u.variantId}`));
+      this.lines = this.lines.map((line) =>
+        ordered.has(`${line.offerId}:${line.variantId}`) ? { ...line, addedAt: READDED_AT } : line,
+      );
+    }
     return Promise.resolve(ok({ removed: 1 }));
   }
 }

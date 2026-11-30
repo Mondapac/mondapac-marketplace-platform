@@ -281,7 +281,9 @@ describe.each(['AU', 'ZZ'] as const)('inventory reservations in market %s', (cod
       expect(stored.state.lines.map((l) => l.stockItemId).sort()).toEqual(
         units.map((u) => u.rows[0]!.id).sort(),
       );
-      expect(t.units.at(-1)).toEqual({ lockTimeoutMs: 3000 });
+      expect(t.units.filter((unit) => unit.lockTimeoutMs !== undefined)).toEqual([
+        { lockTimeoutMs: 3000 },
+      ]);
     });
 
     it('never splits a line: it moves to the next source that fits whole (Q3, AC 2)', async () => {
@@ -398,6 +400,176 @@ describe.each(['AU', 'ZZ'] as const)('inventory reservations in market %s', (cod
 
         expect(over.ok).toBe(false);
         expect(fits.ok).toBe(true);
+      });
+    });
+
+    describe('the cross-account cap on unpaid holds of a low item (gap 5, option 5A)', () => {
+      const share = config.inventory!.unpaidHoldSharePercent;
+      const window = config.inventory!.unpaidHoldCountMinutes;
+      const limitOf = (base: number) => Math.ceil((base * share) / 100);
+      const SYSTEM = () => testCallContext(market, 'system');
+
+      it('refuses with held, and no number, once unpaid holds of all accounts reach the share', async () => {
+        const t = setUp();
+        const { units } = world(t, [[threshold, 0]]);
+        const limit = limitOf(threshold);
+
+        const first = await t.reserve.execute(customer(t), request(t, units, limit));
+        const next = await t.reserve.execute(customer(t), request(t, units, 1));
+
+        expect(first.ok).toBe(true);
+        expect(next).toEqual({
+          ok: false,
+          error: {
+            code: 'inventory.insufficient',
+            details: {
+              lines: [
+                { offerId: units[0]!.offerId, variantId: units[0]!.variantId, reason: 'held' },
+              ],
+            },
+          },
+        });
+      });
+
+      it('counts a hold only in its first minutes, though it still holds the stock', async () => {
+        const t = setUp();
+        const { units } = world(t, [[threshold, 0]]);
+        await t.reserve.execute(customer(t), request(t, units, limitOf(threshold)));
+
+        t.clock.advance(Temporal.Duration.from({ minutes: window - 1 }));
+        expect((await t.reserve.execute(customer(t), request(t, units, 1))).ok).toBe(false);
+        t.clock.advance(Temporal.Duration.from({ minutes: 1, seconds: 1 }));
+        expect((await t.reserve.execute(customer(t), request(t, units, 1))).ok).toBe(true);
+      });
+
+      it('does not count paid (committed) holds: the share is of the stock not yet paid for', async () => {
+        const t = setUp();
+        const { units } = world(t, [[threshold, 0]]);
+        const checkoutRef = t.ids.next<'Checkout'>();
+        const paid = await t.reserve.execute(customer(t), request(t, units, 1, checkoutRef));
+        if (!paid.ok) throw new Error('reserve');
+        const committed = await t.commit.execute(SYSTEM(), {
+          reservationId: paid.value.reservationId,
+          checkoutRef,
+          lines: paid.value.lines.map((line) => ({
+            reservationLineId: line.reservationLineId,
+            orderLineId: t.ids.next<'OrderLine'>(),
+          })),
+        });
+        expect(committed.ok).toBe(true);
+
+        // Base = threshold - 1 (AU 9 -> 5, ZZ 2 -> 1). Were the paid unit counted as unpaid, the
+        // share would not fit; the refusal after it is `held` in both Markets (stock remains).
+        const share = limitOf(threshold - 1);
+        const fits = await t.reserve.execute(customer(t), request(t, units, share));
+        const over = await t.reserve.execute(customer(t), request(t, units, 1));
+
+        expect(fits.ok).toBe(true);
+        expect(over).toMatchObject({ error: { details: { lines: [{ reason: 'held' }] } } });
+      });
+
+      it('lets a second account fill exactly up to the share, and refuses a third', async () => {
+        const t = setUp();
+        const { units } = world(t, [[threshold, 0]]);
+        const limit = limitOf(threshold);
+        const [a, b, c] = [customer(t), customer(t), customer(t)];
+        expect(a.actor).not.toEqual(b.actor);
+
+        expect((await t.reserve.execute(a, request(t, units, 1))).ok).toBe(true);
+        expect((await t.reserve.execute(b, request(t, units, limit - 1))).ok).toBe(limit - 1 > 0);
+        expect(await t.reserve.execute(c, request(t, units, 1))).toMatchObject({
+          error: { details: { lines: [{ reason: 'held' }] } },
+        });
+      });
+
+      it('frees a hold exactly at the end of its window', async () => {
+        const t = setUp();
+        const { units } = world(t, [[threshold, 0]]);
+        await t.reserve.execute(customer(t), request(t, units, limitOf(threshold)));
+
+        t.clock.advance(Temporal.Duration.from({ minutes: window }));
+        expect((await t.reserve.execute(customer(t), request(t, units, 1))).ok).toBe(true);
+      });
+
+      it('ignores an expired hold the sweeper has not released yet', async () => {
+        const t = setUp();
+        const { units } = world(t, [[threshold, 0]]);
+        await t.reserve.execute(customer(t), request(t, units, limitOf(threshold)));
+        t.clock.advance(Temporal.Duration.from({ minutes: minutes, seconds: 1 }));
+
+        const limit = limitOf(threshold);
+        expect((await t.reserve.execute(customer(t), request(t, units, limit))).ok).toBe(true);
+        expect(await t.reserve.execute(customer(t), request(t, units, 1))).toMatchObject({
+          error: { details: { lines: [{ reason: 'held' }] } },
+        });
+      });
+
+      it('sums the base and the holds over every source of the sell unit', async () => {
+        const t = setUp();
+        const { units } = world(t, [[threshold - 1, 1]]);
+        const limit = limitOf(threshold);
+        t.reservations.limits.set(units[0]!.offerId, threshold);
+
+        expect((await t.reserve.execute(customer(t), request(t, units, limit))).ok).toBe(true);
+        expect(await t.reserve.execute(customer(t), request(t, units, 1))).toMatchObject({
+          error: { details: { lines: [{ reason: 'held' }] } },
+        });
+      });
+
+      it("does not count the holder's own superseded hold", async () => {
+        const t = setUp();
+        const { units } = world(t, [[threshold, 0]]);
+        const who = customer(t);
+        const limit = limitOf(threshold);
+
+        expect((await t.reserve.execute(who, request(t, units, limit))).ok).toBe(true);
+        expect((await t.reserve.execute(who, request(t, units, limit))).ok).toBe(true);
+      });
+
+      it("still counts another account's hold when a holder supersedes their own", async () => {
+        const t = setUp();
+        const { units } = world(t, [[threshold, 0]]);
+        const limit = limitOf(threshold);
+        const [other, who] = [customer(t), customer(t)];
+        // The seller's limit lifts the per-customer cap, so only the cross-account cap can refuse.
+        t.reservations.limits.set(units[0]!.offerId, threshold);
+
+        expect((await t.reserve.execute(other, request(t, units, 1))).ok).toBe(true);
+        expect((await t.reserve.execute(who, request(t, units, 1))).ok).toBe(limit > 1);
+        // `who` replaces their hold with one that, beside `other`'s, passes the share.
+        expect(await t.reserve.execute(who, request(t, units, limit))).toMatchObject({
+          error: { details: { lines: [{ reason: 'held' }] } },
+        });
+      });
+
+      it('never applies while the item is in stock', async () => {
+        const t = setUp();
+        const { units } = world(t, [[threshold + 1 + 2 * cap, 0]]);
+        const inStockCap = Math.min(cap, threshold + 1);
+
+        expect((await t.reserve.execute(customer(t), request(t, units, inStockCap))).ok).toBe(true);
+        expect((await t.reserve.execute(customer(t), request(t, units, 1))).ok).toBe(true);
+      });
+
+      it('leaves a lone buyer to the per-customer cap: a seller limit above the share still fits', async () => {
+        const t = setUp();
+        const { units } = world(t, [[threshold, 0]]);
+        t.reservations.limits.set(units[0]!.offerId, threshold);
+
+        expect((await t.reserve.execute(customer(t), request(t, units, threshold - 1))).ok).toBe(
+          true,
+        );
+        // Another account is then held back: the lone buyer's units count.
+        expect(await t.reserve.execute(customer(t), request(t, units, 1))).toMatchObject({
+          error: { details: { lines: [{ reason: 'held' }] } },
+        });
+      });
+
+      it('lets the last unit of an item be held', async () => {
+        const t = setUp();
+        const { units } = world(t, [[1, 0]]);
+
+        expect((await t.reserve.execute(customer(t), request(t, units, 1))).ok).toBe(true);
       });
     });
 
@@ -846,6 +1018,123 @@ describe.each(['AU', 'ZZ'] as const)('inventory reservations in market %s', (cod
 
       expect(result).toEqual({ ok: false, error: { code: 'access.unavailable' } });
       expect(t.reservations.stored.size).toBe(0);
+    });
+  });
+
+  describe('the anti-hoarding alerts (design 5.4)', () => {
+    const alertsOf = (warn: jest.SpyInstance, msg: string): Record<string, unknown>[] =>
+      (warn.mock.calls as unknown[][])
+        .map(([entry]) => entry as Record<string, unknown>)
+        .filter((entry) => entry.msg === msg);
+
+    it('warns large-share at 50% of the sellable and at least 5 units, ids only, and still holds', async () => {
+      const t = setUp();
+      const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+      // The cap keeps one hold under ceil(onlyLeft / 2) while low, so 5 of 10 is the most a Market
+      // with a cap of 5 or more lets through; a Market with a smaller cap never reaches 5 units.
+      const reachable = cap >= 5 && threshold >= 10;
+      const { units } = world(t, [
+        [10, 0],
+        [10, 0],
+        [high, high],
+      ]);
+      const [half, under, plenty] = units as [
+        (typeof units)[number],
+        (typeof units)[number],
+        (typeof units)[number],
+      ];
+
+      expect((await t.reserve.execute(customer(t), request(t, [half], 5))).ok).toBe(reachable);
+      expect((await t.reserve.execute(customer(t), request(t, [under], 4))).ok).toBe(true);
+      expect((await t.reserve.execute(customer(t), request(t, [plenty], cap))).ok).toBe(true);
+
+      const alerts = alertsOf(warn, 'inventory.reserve.large-share');
+      expect(alerts).toHaveLength(reachable ? 1 : 0);
+      if (!reachable) return;
+      const entry = alerts[0]!;
+      expect(entry).toMatchObject({
+        offerId: half.offerId,
+        quantity: 5,
+        sellableBefore: 10,
+        marketId: market.marketId,
+      });
+      expect(Object.keys(entry)).not.toContain('email');
+    });
+
+    /** The holder reserves the sell unit and then lets go of it, `times` times. */
+    async function abandon(
+      t: T,
+      holder: CallContext,
+      lines: readonly { offerId: Id<'Offer'>; variantId: Id<'Variant'> }[],
+      times: number,
+    ) {
+      for (let call = 0; call < times; call += 1) {
+        const placed = await t.reserve.execute(holder, request(t, lines));
+        if (!placed.ok) throw new Error('reserve');
+        await t.releaseOwn.execute(holder, { reservationId: placed.value.reservationId });
+      }
+    }
+
+    it('warns repeat-release on the hold that follows 3 released or expired ones in 24 hours', async () => {
+      const t = setUp();
+      const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+      const { units } = world(t, [[high, high]]);
+      const holder = customer(t);
+
+      await abandon(t, holder, units, 3);
+      expect(alertsOf(warn, 'inventory.reserve.repeat-release')).toHaveLength(0);
+      expect((await t.reserve.execute(holder, request(t, units))).ok).toBe(true);
+
+      const alerts = alertsOf(warn, 'inventory.reserve.repeat-release');
+      expect(alerts).toHaveLength(1);
+      expect(alerts[0]).toMatchObject({ offerId: units[0]!.offerId, abandonedIn24h: 3 });
+    });
+
+    it('does not count holds released as superseded (a changed cart)', async () => {
+      const t = setUp();
+      const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+      const { units } = world(t, [[high, high]]);
+      const holder = customer(t);
+
+      for (let call = 0; call < 5; call += 1) {
+        expect((await t.reserve.execute(holder, request(t, units))).ok).toBe(true);
+      }
+
+      expect(alertsOf(warn, 'inventory.reserve.repeat-release')).toHaveLength(0);
+    });
+
+    it('does not count holds older than 24 hours, other accounts or other items', async () => {
+      const t = setUp();
+      const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+      const { units } = world(t, [
+        [high, high],
+        [high, high],
+      ]);
+      const holder = customer(t);
+
+      await abandon(t, holder, [units[0]!], 3);
+      t.clock.advance(Temporal.Duration.from({ hours: 25 }));
+      await t.reserve.execute(holder, request(t, [units[0]!]));
+      await t.reserve.execute(holder, request(t, [units[1]!]));
+      await t.reserve.execute(customer(t), request(t, [units[0]!]));
+
+      expect(alertsOf(warn, 'inventory.reserve.repeat-release')).toHaveLength(0);
+    });
+
+    it('never refuses a reservation because an alert read failed', async () => {
+      const t = setUp();
+      jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+      jest
+        .spyOn(t.reservations, 'countAbandonedByHolder')
+        .mockRejectedValue(new Error('read failed'));
+      const { units } = world(t, [[high, high]]);
+
+      const result = await t.reserve.execute(customer(t), request(t, units));
+
+      expect(result.ok).toBe(true);
+      // The alert read runs after the reservation's own unit, in a read-only unit of its own.
+      expect(t.units.at(-1)).toEqual({ readOnly: true });
+      expect(t.reservations.stored.size).toBe(1);
     });
   });
 

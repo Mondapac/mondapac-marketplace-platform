@@ -186,7 +186,9 @@ export class OrdersController {
       'ordering.stock-insufficient (details.lines), ordering.cart-not-ready (details.sellers: ' +
       'sellerId, reason below-minimum or check-unavailable, minimum), ordering.delivery-quote-changed (details.quotes: sellerId, quoteId, total, validUntil; the delivery price moved, nothing was charged), conflict.retry or ' +
       'ordering.payment-in-progress (an earlier card payment of the customer may still be ' +
-      'running or holds the money; nothing was charged; Retry-After)',
+      'running or holds the money; nothing was charged; Retry-After) or ' +
+      'ordering.already-ordered (details.orderId: a paid order of the customer was placed from ' +
+      'this cart, whose units are still in it; nothing was reserved or charged)',
   })
   @ApiUnprocessableEntityResponse({
     ...ERROR,
@@ -352,7 +354,9 @@ export class OrdersController {
       'ordering.cart-not-ready, ordering.delivery-quote-changed, conflict.retry or ' +
       'ordering.payment-in-progress (an earlier card payment of the customer may still be ' +
       'running or holds the money; nothing was charged by this attempt; Retry-After; also the ' +
-      'answer over the attempt limit while such a payment may hold money, BUG-046)',
+      'answer over the attempt limit while such a payment may hold money, BUG-046) or ' +
+      'ordering.already-ordered (details.orderId: a paid order of the customer was placed from ' +
+      'this cart, whose units are still in it; nothing was reserved or charged)',
   })
   @ApiResponse({
     status: 402,

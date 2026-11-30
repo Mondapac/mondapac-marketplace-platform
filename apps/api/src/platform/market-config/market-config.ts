@@ -1098,36 +1098,53 @@ const sellersSchema = z
 
 /**
  * The `inventory` section of a Market file (inventory design 8; docs/design/data/inventory.md
- * 8.3): the source limit, the default low-stock threshold, the reservation duration and the
- * default per-customer cap.
+ * 8.3): the source limit, the default low-stock threshold, the reservation duration, the
+ * default per-customer cap and the cross-account cap on unpaid holds of a low-stock item.
  */
-const inventorySchema = z.strictObject({
-  /**
-   * The most sources (stock locations) one seller may have, the Default included (design 3.4;
-   * AU 4). Required: a Market never defaults it. At most 4, because the re-key of a moved Offer
-   * locks every stock item of up to `catalog.maxVariantsPerProduct` (AU 100) variants, in every
-   * source, on both keys in one statement capped at 1,000 items (design 3.6 step 2, 4.4):
-   * 100 x 4 x 2 = 800 plus held items. Raising the limit is a design change with a re-check.
-   */
-  maxSourcesPerSeller: z.number().int().min(1).max(4),
-  /**
-   * The low-stock threshold when the seller has set none (design 5.2; AU 10): "only N left" is
-   * shown at or below it. Required: a Market never defaults it. 0 to 99, the range of the
-   * seller's own override, because a higher value would make the exact count public (Hassan
-   * finding 9).
-   */
-  defaultLowStockThreshold: z.number().int().min(0).max(99),
-  /**
-   * How long a checkout reservation holds stock, in minutes (design 4.2, 8; AU 15). Required: a
-   * Market never defaults it. 1 to 240.
-   */
-  reservationMinutes: z.number().int().min(1).max(240),
-  /**
-   * The per-customer cap `D` of a line when the Offer sets no limit (design 5.1; AU 10). Required:
-   * a Market never defaults it. 1 to 999, the range of `maxLineQuantity`, which also caps it.
-   */
-  defaultCustomerCap: z.number().int().min(1).max(999),
-});
+const inventorySchema = z
+  .strictObject({
+    /**
+     * The most sources (stock locations) one seller may have, the Default included (design 3.4;
+     * AU 4). Required: a Market never defaults it. At most 4, because the re-key of a moved Offer
+     * locks every stock item of up to `catalog.maxVariantsPerProduct` (AU 100) variants, in every
+     * source, on both keys in one statement capped at 1,000 items (design 3.6 step 2, 4.4):
+     * 100 x 4 x 2 = 800 plus held items. Raising the limit is a design change with a re-check.
+     */
+    maxSourcesPerSeller: z.number().int().min(1).max(4),
+    /**
+     * The low-stock threshold when the seller has set none (design 5.2; AU 10): "only N left" is
+     * shown at or below it. Required: a Market never defaults it. 0 to 99, the range of the
+     * seller's own override, because a higher value would make the exact count public (Hassan
+     * finding 9).
+     */
+    defaultLowStockThreshold: z.number().int().min(0).max(99),
+    /**
+     * How long a checkout reservation holds stock, in minutes (design 4.2, 8; AU 15). Required: a
+     * Market never defaults it. 1 to 240.
+     */
+    reservationMinutes: z.number().int().min(1).max(240),
+    /**
+     * The per-customer cap `D` of a line when the Offer sets no limit (design 5.1; AU 10). Required:
+     * a Market never defaults it. 1 to 999, the range of `maxLineQuantity`, which also caps it.
+     */
+    defaultCustomerCap: z.number().int().min(1).max(999),
+    /**
+     * The cross-account cap of a low-stock sell unit (gap 5, option 5A; AU 50): the units held by
+     * unpaid (ACTIVE) reservations of every holder reach at most this share, in percent, of the
+     * stock not yet paid for. Required: a Market never defaults it. 1 to 100.
+     */
+    unpaidHoldSharePercent: z.number().int().min(1).max(100),
+    /**
+     * How long an unpaid hold counts towards that cap, in minutes from its placement (AU 5): a hold
+     * waiting on 3D Secure blocks others only this long. Required. 1 to 240, and never above
+     * `reservationMinutes`.
+     */
+    unpaidHoldCountMinutes: z.number().int().min(1).max(240),
+  })
+  .refine((inventory) => inventory.unpaidHoldCountMinutes <= inventory.reservationMinutes, {
+    message: 'unpaidHoldCountMinutes must not exceed reservationMinutes',
+    path: ['unpaidHoldCountMinutes'],
+  });
 
 /**
  * The `certification` section of a Market file (certification design 5.1, 8.6; Ali ruling

@@ -208,6 +208,14 @@ host inventory yet still loads. Every key is required.
   (inventory design 4.2).
 - `defaultCustomerCap` (required, 1 to 999; AU 10): the per-customer cap `D` of a line whose
   Offer sets no limit (inventory design 5.1); the Market's `maxLineQuantity` still caps it.
+- `unpaidHoldSharePercent` (required, 1 to 100; AU 50): while a sell unit is low on stock, the
+  units held by unpaid (not yet authorised) reservations of all customers together reach at most
+  this share of the stock not yet paid for (anti-hoarding gap 5, option 5A). A line above it is
+  refused with the reason `held`.
+- `unpaidHoldCountMinutes` (required, 1 to `reservationMinutes`; AU 5): how long, from its
+  placement, an unpaid hold counts towards that share; a hold waiting on 3D Secure blocks others
+  only this long. Measured from each hold's own placement, so changing `reservationMinutes` does
+  not move it.
 
 ## `catalog` section (optional)
 

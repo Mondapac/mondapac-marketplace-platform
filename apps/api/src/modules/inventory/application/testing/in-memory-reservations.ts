@@ -7,6 +7,7 @@ import type {
   CommittedLineRow,
   ReservationRepository,
   SellUnitRef,
+  HeldByState,
 } from '../ports/reservation.repository';
 import type { StockItemRow } from '../ports/stock.repository';
 
@@ -59,6 +60,67 @@ export class InMemoryReservations implements ReservationRepository {
     );
     const held = heldByItem(lines, now);
     return Promise.resolve(new Map(ids.map((id) => [id, held.get(id) ?? 0] as const)));
+  }
+
+  heldByState(_m: MarketContext, ids: readonly Id<'StockItem'>[], now: Temporal.Instant) {
+    const result = new Map<Id<'StockItem'>, HeldByState>(
+      ids.map((id) => [id, { active: 0, committed: 0 }] as const),
+    );
+    for (const r of this.stored.values()) {
+      for (const line of r.state.lines) {
+        const at = result.get(line.stockItemId);
+        if (at === undefined) continue;
+        if (line.status === 'committed') {
+          result.set(line.stockItemId, { ...at, committed: at.committed + line.quantity });
+        } else if (
+          line.status === 'active' &&
+          Temporal.Instant.compare(r.state.expiresAt, now) > 0
+        ) {
+          result.set(line.stockItemId, { ...at, active: at.active + line.quantity });
+        }
+      }
+    }
+    return Promise.resolve(result as ReadonlyMap<Id<'StockItem'>, HeldByState>);
+  }
+
+  countedUnpaid(
+    _m: MarketContext,
+    ids: readonly Id<'StockItem'>[],
+    now: Temporal.Instant,
+    placedAfter: Temporal.Instant,
+  ) {
+    const result = new Map<Id<'StockItem'>, number>(ids.map((id) => [id, 0] as const));
+    for (const r of this.stored.values()) {
+      for (const line of r.state.lines) {
+        const at = result.get(line.stockItemId);
+        if (at === undefined || line.status !== 'active') continue;
+        if (Temporal.Instant.compare(r.state.expiresAt, now) <= 0) continue;
+        // An ACTIVE line's state change is its placement (the reservation's status change).
+        if (Temporal.Instant.compare(r.state.statusChangedAt, placedAfter) <= 0) continue;
+        result.set(line.stockItemId, at + line.quantity);
+      }
+    }
+    return Promise.resolve(result as ReadonlyMap<Id<'StockItem'>, number>);
+  }
+
+  countAbandonedByHolder(
+    _m: MarketContext,
+    holder: Id<'Account'>,
+    keys: readonly SellUnitRef[],
+    since: Temporal.Instant,
+  ) {
+    const wanted = new Set(keys.map((k) => `${k.offerId}/${k.variantId}`));
+    const counts = new Map<string, number>();
+    for (const r of this.stored.values()) {
+      const { status, holderAccountId, statusChangedAt } = r.state;
+      if (holderAccountId !== holder || (status !== 'released' && status !== 'expired')) continue;
+      if (Temporal.Instant.compare(statusChangedAt, since) < 0) continue;
+      if (r.state.releaseCause === 'superseded') continue;
+      for (const key of new Set(r.state.lines.map((l) => `${l.offerId}/${l.variantId}`))) {
+        if (wanted.has(key)) counts.set(key, (counts.get(key) ?? 0) + 1);
+      }
+    }
+    return Promise.resolve(counts as ReadonlyMap<string, number>);
   }
 
   purchaseLimits(_m: MarketContext, offerIds: readonly Id<'Offer'>[]) {

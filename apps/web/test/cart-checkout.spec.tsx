@@ -121,17 +121,31 @@ function line(id: string, quantity: number): Cart {
 }
 
 /** Signs the sample customer in before the page under test renders. */
-function SignIn() {
+function SignIn({ empty = false }: { readonly empty?: boolean }) {
   const { setCustomer } = useStore();
-  useLayoutEffect(() => setCustomer(SAMPLE_CHECKOUT.customer), [setCustomer]);
+  useLayoutEffect(
+    () =>
+      setCustomer(
+        empty ? { ...SAMPLE_CHECKOUT.customer, addresses: [] } : SAMPLE_CHECKOUT.customer,
+      ),
+    [setCustomer, empty],
+  );
   return null;
 }
 
-function renderWith(node: ReactNode, cart: Cart = {}, signedIn = false) {
+/** Changes the delivery address through the checkout's Change dialog. */
+function chooseSaved(name: RegExp) {
+  fireEvent.click(screen.getByRole('button', { name: 'Change' }));
+  const dialog = screen.getByRole('dialog', { name: 'Choose a delivery address' });
+  fireEvent.click(within(dialog).getByRole('radio', { name }));
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Use this address' }));
+}
+
+function renderWith(node: ReactNode, cart: Cart = {}, signedIn: boolean | 'empty' = false) {
   return render(
     <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
       <StoreProvider cartSource={SAMPLE_CART_SOURCE} initialCart={cart}>
-        {signedIn ? <SignIn /> : null}
+        {signedIn ? <SignIn empty={signedIn === 'empty'} /> : null}
         {node}
       </StoreProvider>
     </NextIntlClientProvider>,
@@ -471,8 +485,10 @@ describe('checkout', () => {
       MET,
       true,
     );
-    expect(screen.getByText('Loading the secure card fields...')).toBeTruthy();
-    await waitFor(() => expect(screen.queryByText('Loading the secure card fields...')).toBeNull());
+    expect(screen.getByText('Loading the secure payment fields...')).toBeTruthy();
+    await waitFor(() =>
+      expect(screen.queryByText('Loading the secure payment fields...')).toBeNull(),
+    );
     expect(mounted).toHaveBeenCalledTimes(1);
     expect(elementsOptions[0]).toMatchObject({
       mode: 'payment',
@@ -523,11 +539,9 @@ describe('checkout', () => {
     const stripe = fakeStripe({ load: 'loaderror' });
     renderWith(<CheckoutPage source={STRIPE_CHECKOUT} />, MET, true);
     await pickInstant();
-    expect(
-      await screen.findByText('The card fields did not load. Try again, or pay with Stripe.'),
-    ).toBeTruthy();
+    expect(await screen.findByText('The payment fields did not load. Try again.')).toBeTruthy();
     expect(payOff()).toBe(true);
-    expect(screen.getByText('Wait for the card fields above, or pay with Stripe.')).toBeTruthy();
+    expect(screen.getByText('Wait for the payment fields above to load.')).toBeTruthy();
     fireEvent.click(payButtons()[0]!);
     expect(payOrder).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
@@ -550,6 +564,57 @@ describe('checkout', () => {
     expect(payOrder).not.toHaveBeenCalled();
   });
 
+  it('offers Apple Pay and Google Pay in the card fields, and asks no name for a wallet', async () => {
+    const created: Record<string, unknown>[] = [];
+    const tokenParams: Record<string, unknown>[] = [];
+    let change: (event: { value?: { type?: unknown } }) => void = () => {};
+    vi.stubGlobal('Stripe', () => ({
+      elements: () => ({
+        create: (_type: string, options: Record<string, unknown>) => {
+          created.push(options);
+          return {
+            mount: vi.fn(),
+            destroy: vi.fn(),
+            focus: vi.fn(),
+            on: (event: string, handler: (event: { value?: { type?: unknown } }) => void) => {
+              if (event === 'ready') setTimeout(handler, 0);
+              if (event === 'change') change = handler;
+            },
+          };
+        },
+        update: vi.fn(),
+        submit: () => Promise.resolve({}),
+      }),
+      createConfirmationToken: (options: { params: Record<string, unknown> }) => {
+        tokenParams.push(options.params);
+        return Promise.resolve({ confirmationToken: { id: 'ctoken_wallet1' } });
+      },
+    }));
+    renderWith(<CheckoutPage source={STRIPE_CHECKOUT} />, MET, true);
+    await waitFor(() => expect(created).toHaveLength(1));
+    expect(created[0]).toMatchObject({ wallets: { applePay: 'auto', googlePay: 'auto' } });
+    await pickInstant();
+    await waitFor(() => expect(payOff()).toBe(false));
+    expect(screen.getByLabelText('Name on card')).toBeTruthy();
+    act(() => change({ value: { type: 'apple_pay' } }));
+    expect(screen.queryByLabelText('Name on card')).toBeNull();
+    // Back on the card tab, the name on the card is asked again.
+    act(() => change({ value: { type: 'card' } }));
+    expect(screen.getByLabelText('Name on card')).toBeTruthy();
+    // Another method (Link) is not a wallet here: the name stays.
+    act(() => change({ value: { type: 'link' } }));
+    expect(screen.getByLabelText('Name on card')).toBeTruthy();
+    act(() => change({ value: { type: 'google_pay' } }));
+    expect(screen.queryByLabelText('Name on card')).toBeNull();
+    fireEvent.click(payButtons()[0]!);
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/checkout/confirmation'));
+    // The wallet gives the billing details: the page sends no name of its own.
+    expect(tokenParams).toEqual([{}]);
+    expect(payOrder).toHaveBeenCalledWith(
+      expect.objectContaining({ method: 'card', confirmationToken: 'ctoken_wallet1' }),
+    );
+  });
+
   it('sends one Pay however often it is pressed, and locks the order while it waits', async () => {
     let answer: (value: Record<string, unknown>) => void = () => {};
     payOrder.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
@@ -569,7 +634,7 @@ describe('checkout', () => {
     );
     act(() => answer({ kind: 'failed' }));
     expect((await screen.findByRole('alert')).textContent).toBe(
-      'We could not take the payment. Nothing was charged. Try again, or pay with Stripe.',
+      'We could not take the payment. Nothing was charged. Try again in a moment.',
     );
     expect(document.getElementById('checkout-address')!.closest('[inert]')).toBeNull();
   });
@@ -729,7 +794,7 @@ describe('checkout', () => {
     payOrder.mockResolvedValueOnce({ kind: 'declined' });
     fireEvent.click(payButtons()[0]!);
     expect((await screen.findByRole('alert')).textContent).toBe(
-      'Your card was declined. Nothing was charged. Check the details, use another card or pay with Stripe.',
+      'Your card was declined. Nothing was charged. Check the details, or use another card.',
     );
     expect(payOff()).toBe(false);
     // Choosing Stripe instead clears the card's notice.
@@ -859,7 +924,7 @@ describe('checkout', () => {
         }),
     );
     renderWith(<CheckoutPage source={SAMPLE_CHECKOUT} />, MET, true);
-    fireEvent.click(screen.getByRole('radio', { name: /^Sam Nguyen/ }));
+    chooseSaved(/^Sam Nguyen/);
     await waitFor(() => expect(answers.work).toBeDefined());
     const options = await sampleOf(['kedron', 'paddington']);
     const cheaper = {
@@ -889,11 +954,11 @@ describe('checkout', () => {
         paddington: options.paddington!,
       },
     });
-    fireEvent.click(screen.getByRole('radio', { name: /^Sam Nguyen/ }));
+    chooseSaved(/^Sam Nguyen/);
     await waitFor(() => expect(payButtons()[0]!.textContent).toBe('Pay A$84.20'));
     // A failed answer holds Pay; Try again brings the choice back.
     deliveryOptionsFor.mockResolvedValueOnce({ kind: 'failed' });
-    fireEvent.click(screen.getByRole('radio', { name: /^Alex Nguyen/ }));
+    chooseSaved(/^Alex Nguyen/);
     const failed = (await screen.findAllByRole('alert'))[0]!;
     expect(screen.queryByRole('radio', { name: /^Instant/ })).toBeNull();
     expect(payOff()).toBe(true);
@@ -904,7 +969,7 @@ describe('checkout', () => {
   });
 
   it('shows no methods until there is an address to price', () => {
-    renderWith(<CheckoutPage source={SAMPLE_CHECKOUT} />, MET, true);
+    renderWith(<CheckoutPage source={SAMPLE_CHECKOUT} />, MET, 'empty');
     fireEvent.click(screen.getByRole('radio', { name: /Add a new address/ }));
     expect(
       screen.getAllByText('Choose a saved address to see delivery methods and prices.'),
@@ -946,7 +1011,7 @@ describe('checkout', () => {
   });
 
   it('finds a new address by postcode, suburb and street with the keyboard', async () => {
-    renderWith(<CheckoutPage source={SAMPLE_CHECKOUT} />, MET, true);
+    renderWith(<CheckoutPage source={SAMPLE_CHECKOUT} />, MET, 'empty');
     fireEvent.click(screen.getByRole('radio', { name: /Add a new address/ }));
     expect(payOff()).toBe(true);
     expect(screen.getByText('Complete the new address above to pay.')).toBeTruthy();
@@ -985,7 +1050,7 @@ describe('checkout', () => {
   });
 
   it('closes the list on Escape and on leaving the field, and clears on a second Escape', async () => {
-    renderWith(<CheckoutPage source={SAMPLE_CHECKOUT} />, MET, true);
+    renderWith(<CheckoutPage source={SAMPLE_CHECKOUT} />, MET, 'empty');
     fireEvent.click(screen.getByRole('radio', { name: /Add a new address/ }));
     const search = screen.getByRole('combobox', { name: 'Address' });
     fireEvent.change(search, { target: { value: '403' } });
@@ -1009,7 +1074,7 @@ describe('checkout', () => {
   });
 
   it('refuses a postcode outside the area and falls back to manual entry', () => {
-    renderWith(<CheckoutPage source={SAMPLE_CHECKOUT} />, MET, true);
+    renderWith(<CheckoutPage source={SAMPLE_CHECKOUT} />, MET, 'empty');
     fireEvent.click(screen.getByRole('radio', { name: /Add a new address/ }));
     const search = screen.getByRole('combobox', { name: 'Address' });
     fireEvent.change(search, { target: { value: '4210' } });
@@ -1053,7 +1118,7 @@ describe('checkout', () => {
     deliveryAreaFor.mockImplementation((postcode: string) =>
       Promise.resolve(answers[postcode] ?? { kind: 'off' }),
     );
-    renderWith(<CheckoutPage source={{ ...SAMPLE_CHECKOUT, areaCheck: 'api' }} />, MET, true);
+    renderWith(<CheckoutPage source={{ ...SAMPLE_CHECKOUT, areaCheck: 'api' }} />, MET, 'empty');
     fireEvent.click(screen.getByRole('radio', { name: /Add a new address/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Enter address manually' }));
     for (const [label, text] of [

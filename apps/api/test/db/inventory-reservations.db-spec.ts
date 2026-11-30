@@ -57,6 +57,13 @@ const admitAll: AuthorisationCheck = { check: () => Promise.resolve({ allowed: t
 
 type ReserveAnswer = Awaited<ReturnType<Reserve['execute']>>;
 
+/** The Market's inventory policy with the unpaid-hold share at 100 %: the 5A cap never binds. */
+class UncappedPolicies extends ConfigInventoryPolicyProvider {
+  override unpaidHoldSharePercent(): number {
+    return 100;
+  }
+}
+
 describe.each(TEST_MARKETS)('inventory reservations in market %s (database)', (code) => {
   const market = marketOf(code);
   const config = markets.get(testMarketId(code)).inventory!;
@@ -68,6 +75,8 @@ describe.each(TEST_MARKETS)('inventory reservations in market %s (database)', (c
   let db: Persistence;
   let sql: Client;
   let reserve: Reserve;
+  /** The same use case with the cross-account cap (5A) at 100 %, so it never binds. */
+  let reserveUncapped: Reserve;
   let releaseOwn: ReleaseOwnReservation;
   let release: ReleaseReservation;
   let expire: ExpireReservations;
@@ -110,6 +119,7 @@ describe.each(TEST_MARKETS)('inventory reservations in market %s (database)', (c
       clock,
     };
     reserve = new Reserve(gate, common);
+    reserveUncapped = new Reserve(gate, { ...common, policies: new UncappedPolicies(markets) });
     commit = new CommitReservation(gate, common);
     cancelLine = new CancelCommittedLine(gate, common);
     ship = new RecordShipment(gate, common);
@@ -253,10 +263,10 @@ describe.each(TEST_MARKETS)('inventory reservations in market %s (database)', (c
     }) satisfies ReserveRequest;
 
   /** What a real caller does with `409 conflict.retry`: ask again. Counts the retries it needed. */
-  async function reserving(context: CallContext, request: ReserveRequest) {
+  async function reserving(context: CallContext, request: ReserveRequest, using = reserve) {
     let retries = 0;
     for (;;) {
-      const answer = await reserve.execute(context, request);
+      const answer = await using.execute(context, request);
       if (answer.ok || answer.error.code !== 'conflict.retry' || retries >= 20) {
         return { answer, retries };
       }
@@ -335,8 +345,11 @@ describe.each(TEST_MARKETS)('inventory reservations in market %s (database)', (c
       const s = await seller([[stock, null]]);
       const reservers = 10;
 
+      // The lock alone is under test here; the cross-account cap has its own parallel test.
       const answers = await Promise.all(
-        Array.from({ length: reservers }, () => reserving(customer(), cart(s.units, 1))),
+        Array.from({ length: reservers }, () =>
+          reserving(customer(), cart(s.units, 1), reserveUncapped),
+        ),
       );
 
       const won = answers.filter((a) => a.answer.ok).length;
@@ -352,6 +365,30 @@ describe.each(TEST_MARKETS)('inventory reservations in market %s (database)', (c
         [code, s.units[0]!.items[0]],
       )) as [{ held: number }];
       expect(held).toBeLessThanOrEqual(stock);
+    });
+
+    it('keeps parallel unpaid holds of a low item within the share (5A), each refusal held', async () => {
+      const stock = threshold + 2;
+      const s = await seller([[stock, null]]);
+      const reservers = stock;
+      // What the locked, serial order allows: holds while in stock, then within the share.
+      const share = Math.ceil((stock * config.unpaidHoldSharePercent) / 100);
+      let expected = 0;
+      for (let i = 0; i < reservers; i += 1) {
+        const low = stock - expected <= threshold;
+        if (!low || expected === 0 || expected + 1 <= share) expected += 1;
+      }
+
+      const answers = await Promise.all(
+        Array.from({ length: reservers }, () => reserving(customer(), cart(s.units, 1))),
+      );
+
+      expect(answers.filter((a) => a.answer.ok)).toHaveLength(expected);
+      for (const loser of answers.filter((a) => !a.answer.ok)) {
+        expect(loser.answer).toMatchObject({
+          error: { code: 'inventory.insufficient', details: { lines: [{ reason: 'held' }] } },
+        });
+      }
     });
 
     it('gives the last unit to exactly one of two buyers (AC 1)', async () => {
@@ -533,6 +570,65 @@ describe.each(TEST_MARKETS)('inventory reservations in market %s (database)', (c
     });
   });
 
+  describe('the cross-account cap on unpaid holds of a low item (gap 5, option 5A)', () => {
+    const limitOf = (base: number) => Math.ceil((base * config.unpaidHoldSharePercent) / 100);
+
+    it('refuses held once other accounts reach the share, and counts a hold only in its window', async () => {
+      const s = await seller([[threshold, null]]);
+      const limit = limitOf(threshold);
+
+      const first = await reserve.execute(customer(), cart(s.units, limit));
+      const blocked = await reserve.execute(customer(), cart(s.units, 1));
+      clock.advance(Temporal.Duration.from({ minutes: config.unpaidHoldCountMinutes, seconds: 1 }));
+      const later = await reserve.execute(customer(), cart(s.units, 1));
+
+      expect(first.ok).toBe(true);
+      expect(blocked).toMatchObject({
+        error: { code: 'inventory.insufficient', details: { lines: [{ reason: 'held' }] } },
+      });
+      expect(later.ok).toBe(true);
+    });
+
+    it('reads committed apart from live ACTIVE units, and counts only holds placed in the window', async () => {
+      const s = await seller([[threshold, null]]);
+      const item = s.units[0]!.items[0]!;
+      const repository = new PrismaReservationRepository(db.service);
+      const inUnit = async <V>(read: () => Promise<V>) => {
+        const answer = await db.unitOfWork.run(market, async () => ok(await read()));
+        if (!answer.ok) throw new Error('read');
+        return answer.value;
+      };
+      const byState = () =>
+        inUnit(() => repository.heldByState(market, [item], clock.now())).then((m) => m.get(item));
+      const counted = (placedAfter: Temporal.Instant) =>
+        inUnit(() => repository.countedUnpaid(market, [item], clock.now(), placedAfter)).then((m) =>
+          m.get(item),
+        );
+      const checkoutRef = ids.next<'Checkout'>();
+      const paid = await reserve.execute(customer(), { ...cart(s.units, 1), checkoutRef });
+      if (!paid.ok) throw new Error('reserve');
+      const committed = await commit.execute(testCallContext(market, 'system'), {
+        reservationId: paid.value.reservationId,
+        checkoutRef,
+        lines: paid.value.lines.map((line) => ({
+          reservationLineId: line.reservationLineId,
+          orderLineId: ids.next<'OrderLine'>(),
+        })),
+      });
+      expect(committed.ok).toBe(true);
+      const placedAt = clock.now();
+      expect((await reserve.execute(customer(), cart(s.units, 1))).ok).toBe(true);
+
+      expect(await byState()).toEqual({ active: 1, committed: 1 });
+      expect(await counted(placedAt.subtract({ seconds: 1 }))).toBe(1);
+      // Placed exactly at the bound: outside the window (strictly after).
+      expect(await counted(placedAt)).toBe(0);
+      clock.advance(Temporal.Duration.from({ minutes: minutes + 1 }));
+      expect(await byState()).toEqual({ active: 0, committed: 1 });
+      expect(await counted(placedAt.subtract({ seconds: 1 }))).toBe(0);
+    });
+  });
+
   it('refuses a retired sell unit and a sell unit with no stock (design 3.3)', async () => {
     const s = await seller([
       [high, high],
@@ -613,6 +709,41 @@ describe.each(TEST_MARKETS)('inventory reservations in market %s (database)', (c
       expect(after).toMatchObject({ status: 'low' });
       expect(again.ok && again.value.expired).toBe(0);
       expect(await signalId()).toMatchObject({ version: after.version });
+    });
+  });
+
+  describe('abandoned holds of a holder (anti-hoarding alert (b), design 5.4)', () => {
+    it('counts RELEASED and EXPIRED holds of the sell unit in the window, not superseded, other holders or old ones', async () => {
+      const s = await seller([[high, high]]);
+      const other = await seller([[high, high]]);
+      const who = customer();
+      const holder =
+        who.actor.kind === 'authenticated' ? who.actor.accountId : ('' as Id<'Account'>);
+      const repository = new PrismaReservationRepository(db.service);
+      const count = async (units: readonly Unit[], since: Temporal.Instant) => {
+        const done = await db.unitOfWork.run(market, async () =>
+          ok(await repository.countAbandonedByHolder(market, holder, units, since)),
+        );
+        if (!done.ok) throw new Error('count');
+        return done.value.get(`${units[0]!.offerId}/${units[0]!.variantId}`) ?? 0;
+      };
+      const longAgo = Temporal.Instant.from('2020-01-01T00:00:00Z');
+
+      // Two customer releases, one supersede (the third reserve replaces the second's successor).
+      for (let call = 0; call < 2; call += 1) {
+        const placed = await reserve.execute(who, cart(s.units));
+        if (!placed.ok) throw new Error('reserve');
+        await releaseOwn.execute(who, { reservationId: placed.value.reservationId });
+      }
+      await reserve.execute(who, cart(s.units));
+      await reserve.execute(who, cart(s.units)); // supersedes the one above
+      // One expired hold: the job marks the live one expired once its time has passed.
+      clock.advance(Temporal.Duration.from({ minutes }));
+      await expire.execute(testCallContext(market, 'system'), {});
+
+      expect(await count(s.units, longAgo)).toBe(3); // 2 customer + 1 expired, supersede left out
+      expect(await count(other.units, longAgo)).toBe(0);
+      expect(await count(s.units, clock.now().add({ hours: 1 }))).toBe(0);
     });
   });
 
@@ -1266,7 +1397,21 @@ describe.each(TEST_MARKETS)('inventory reservations in market %s (database)', (c
         [code, new Date(T0.epochMilliseconds)],
       );
 
+      const counted = await plan(
+        `SELECT stock_item_id, SUM(quantity) FROM inventory.reservation_lines
+          WHERE market_id = $1 AND stock_item_id = ANY($2::uuid[]) AND state = 'active'
+            AND expires_at > $3 AND state_changed_at > $4 GROUP BY stock_item_id`,
+        [
+          code,
+          [ids.next<'StockItem'>()],
+          new Date(T0.epochMilliseconds),
+          new Date(T0.epochMilliseconds),
+        ],
+      );
+
       expect(held).toContain('reservation_lines_market_id_stock_item_id_state_idx');
+      // The 5A window read (countedUnpaid) rides the same index; state_changed_at is a filter.
+      expect(counted).toContain('reservation_lines_market_id_stock_item_id_state_idx');
       expect(terminal).toContain('reservations_market_id_status_changed_at_terminal_idx');
     });
   });

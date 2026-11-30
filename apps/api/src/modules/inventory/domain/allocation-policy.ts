@@ -17,7 +17,11 @@ export interface AllocationRequest {
   readonly candidates: readonly AllocationCandidate[];
 }
 
-export type LineFailureReason = 'out' | 'not-enough' | 'over-limit' | 'retired';
+/**
+ * `held`: the sell unit is low and unpaid holds of other customers already reach the Market's
+ * share (gap 5, option 5A); stock may free up within minutes.
+ */
+export type LineFailureReason = 'out' | 'not-enough' | 'over-limit' | 'retired' | 'held';
 
 export interface LineFailure {
   readonly offerId: Id<'Offer'>;

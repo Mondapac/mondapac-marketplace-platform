@@ -291,7 +291,9 @@ describe('live checkout', () => {
     await screen.findByText('12 Example Street, Kedron QLD 4031', { exact: false });
     for (const radio of await screen.findAllByRole('radio', { name: /^Instant/ }))
       fireEvent.click(radio);
-    await waitFor(() => expect(screen.queryByText('Loading the secure card fields...')).toBeNull());
+    await waitFor(() =>
+      expect(screen.queryByText('Loading the secure payment fields...')).toBeNull(),
+    );
     fireEvent.change(screen.getByLabelText('Name on card'), { target: { value: 'Jo Rahman' } });
     await waitFor(() =>
       expect(payButtons().every((b) => b.getAttribute('aria-disabled') !== 'true')).toBe(true),
@@ -330,6 +332,24 @@ describe('live checkout', () => {
     fireEvent.click(payButtons()[0]!);
     expect(await screen.findByText('Your card was declined.')).toBeTruthy();
     expect(push).not.toHaveBeenCalled();
+  });
+
+  it('names the paid order when the cart repeats one, and never says this attempt was paid', async () => {
+    stubStripe({});
+    answers['POST orders/pay'] = {
+      status: 409,
+      body: { statusCode: 409, code: 'ordering.already-ordered', details: { orderId: ORDER } },
+    };
+    renderCard();
+    await readyToPay();
+    fireEvent.click(payButtons()[0]!);
+
+    expect(await screen.findByText('These items are already ordered.')).toBeTruthy();
+    const order = screen.getByRole('link', { name: /^View order / });
+    expect(order.getAttribute('href')).toBe(`/account/orders/${ORDER}`);
+    expect(screen.getByRole('link', { name: 'Review cart' }).getAttribute('href')).toBe('/cart');
+    expect(push).not.toHaveBeenCalled();
+    expect(posted('orders/pay')).toHaveLength(1);
   });
 
   it('never says nothing was charged when the Pay answer was lost, and holds Pay (BUG-041)', async () => {

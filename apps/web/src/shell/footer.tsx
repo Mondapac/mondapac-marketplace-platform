@@ -114,7 +114,7 @@ export function Footer({ area }: { readonly area: string }) {
           {trust.map(([icon, key]) => (
             <li key={key}>
               {icon === 'seal' ? (
-                <span className="fi sealbox">{sealArt('halal')}</span>
+                <span className="fi sealbox">{sealArt('seal')}</span>
               ) : (
                 <span className="fi">
                   <Icon name={icon} />
