@@ -1004,7 +1004,7 @@
       "orderId": "id",
       "sellerOrderId": "id",
       "sellerId": "id",
-      "kind": "enumOf(seller-rejected|customer)"
+      "kind": "enumOf(seller-rejected|customer|expired)"
     }
   },
   {

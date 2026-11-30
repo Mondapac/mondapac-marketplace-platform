@@ -38,25 +38,38 @@ export const SELLER_REJECTED_REASON = 'seller-rejected';
 export const CUSTOMER_CANCELLED_REASON = 'customer-cancelled';
 
 /**
+ * The reason of the full refund of a seller order the platform cancelled because its seller did
+ * not answer by the acceptance deadline (seller accept flow, phase 2).
+ */
+export const ACCEPTANCE_EXPIRED_REASON = 'acceptance-expired';
+
+/**
  * Every stored reason (database CHECK): an admin's; the seller's `item-unavailable` and
- * `seller-rejected`; the buyer's `customer-cancelled`.
+ * `seller-rejected`; the buyer's `customer-cancelled`; the platform's `acceptance-expired`.
  */
 export const REFUND_REASONS = [
   ...ADMIN_REFUND_REASONS,
   SELLER_UNAVAILABLE_REASON,
   SELLER_REJECTED_REASON,
   CUSTOMER_CANCELLED_REASON,
+  ACCEPTANCE_EXPIRED_REASON,
 ] as const;
 export type RefundReason = (typeof REFUND_REASONS)[number];
 
 /**
  * Who asked for a refund: an admin; the seller of the seller order (unavailable units, or its
- * rejection); or the buyer cancelling it before it was ready.
+ * rejection); the buyer cancelling it before it was ready; or the platform itself (`system`, no
+ * account) when the seller did not answer by the acceptance deadline.
  */
-export interface RefundActor {
-  readonly population: 'admin' | 'seller' | 'customer';
-  readonly accountId: Id<'Account'>;
-}
+export type RefundActor =
+  | {
+      readonly population: 'admin' | 'seller' | 'customer';
+      readonly accountId: Id<'Account'>;
+    }
+  | { readonly population: 'system'; readonly accountId: null };
+
+/** Who asked for a refund, as the views show it. */
+export type RefundRequester = RefundActor['population'];
 
 /** `pending` until Stripe answers; then `succeeded` (with a credit note) or `failed`. */
 export type RefundState = 'pending' | 'succeeded' | 'failed';

@@ -512,11 +512,16 @@ export function confirmOrder(
 /**
  * Where one paid seller order stands, as the panels and the buyer see it (seller accept flow):
  * `awaiting-acceptance` until its seller answers, `preparing` once accepted, then `ready`,
- * `shipped`, `delivered`; `cancelled` once stamped cancelled (final). Derived from the stored
+ * `shipped`, `delivered`; once stamped cancelled (final) `rejected` (its seller), `expired` (no
+ * answer by the deadline) or `cancelled` (an admin or the buyer). Derived from the stored
  * times, never stored itself.
  */
-/** Who cancelled a seller order (seller accept flow; database CHECK). */
-export const CANCEL_KINDS = ['admin', 'seller-rejected', 'customer'] as const;
+/**
+ * Who cancelled a seller order (seller accept flow; database CHECK): an admin, its seller
+ * (rejected), the buyer, or the platform when its seller did not answer by the acceptance
+ * deadline (`expired`, phase 2).
+ */
+export const CANCEL_KINDS = ['admin', 'seller-rejected', 'customer', 'expired'] as const;
 export type CancelKind = (typeof CANCEL_KINDS)[number];
 
 /** The seller's reasons for rejecting an order, a fixed list (owner decision Q3, 30 Nov 2026). */
@@ -530,6 +535,7 @@ export type SellerOrderStage =
   | 'shipped'
   | 'delivered'
   | 'rejected'
+  | 'expired'
   | 'cancelled';
 
 export function sellerOrderStage(
@@ -541,7 +547,8 @@ export function sellerOrderStage(
   if (sellerOrder.fulfilment === 'delivered') return 'delivered';
   if (sellerOrder.fulfilment === 'shipped') return 'shipped';
   if (sellerOrder.cancelledAt !== null) {
-    return sellerOrder.cancelKind === 'seller-rejected' ? 'rejected' : 'cancelled';
+    if (sellerOrder.cancelKind === 'seller-rejected') return 'rejected';
+    return sellerOrder.cancelKind === 'expired' ? 'expired' : 'cancelled';
   }
   if (sellerOrder.readyAt !== null) return 'ready';
   return sellerOrder.acceptedAt === null ? 'awaiting-acceptance' : 'preparing';
@@ -587,20 +594,22 @@ export function cancelOrder(
  * Why the order is cancelled, as its views show it: a stored reason of a cancelled unpaid order;
  * or, for a paid order whose every seller order was cancelled (its stored status stays
  * `confirmed`), who cancelled them: `admin-cancelled` (Cancel and refund), `customer-cancelled`
- * (the buyer, before it was ready), `seller-rejected` (every seller rejected its part), or
- * `cancelled-in-parts` when the parts were cancelled by different people.
+ * (the buyer, before it was ready), `seller-rejected` (every seller rejected its part),
+ * `acceptance-expired` (no seller answered by its deadline), or `cancelled-in-parts` when the parts were cancelled by different people.
  */
 export type OrderViewCancelReason =
   | CancelReason
   | 'admin-cancelled'
   | 'customer-cancelled'
   | 'seller-rejected'
+  | 'acceptance-expired'
   | 'cancelled-in-parts';
 
 const KIND_REASON: Readonly<Record<CancelKind, OrderViewCancelReason>> = {
   admin: 'admin-cancelled',
   customer: 'customer-cancelled',
   'seller-rejected': 'seller-rejected',
+  expired: 'acceptance-expired',
 };
 
 /**

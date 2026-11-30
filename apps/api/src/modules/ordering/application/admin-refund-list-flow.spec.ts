@@ -282,7 +282,7 @@ describe.each(['AU', 'ZZ'] as const)('admin refund list in market %s', (code) =>
       q: 'not an id',
       search: 'x',
       reason: 'changed-mind',
-      actor: 'system',
+      actor: 'robot',
       lossBearer: 'nobody',
       ledger: 'maybe',
       sellerId: 'abc',

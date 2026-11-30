@@ -143,8 +143,9 @@ model OrderingSellerOrder {
   /// ready (CHECK: only on a to-ship order). Final: it can no longer be marked ready, and its stock
   /// goes back to inventory.
   cancelledAt            DateTime?                       @map("cancelled_at") @db.Timestamptz(6)
-  /// Who cancelled it: admin, seller-rejected or customer (CHECK: exactly when `cancelled_at` is
-  /// set). Written with `cancelled_at`.
+  /// Who cancelled it: admin, seller-rejected, customer or expired (the platform, when the seller
+  /// did not answer by `accept_by`; only on an order never accepted) (CHECK: exactly when
+  /// `cancelled_at` is set). Written with `cancelled_at`.
   cancelKind             String?                         @map("cancel_kind")
   /// The seller's reason for rejecting it: unavailable, closed, over-capacity or other (CHECK:
   /// exactly when `cancel_kind` is seller-rejected, and only on an order never accepted).
@@ -194,7 +195,8 @@ model OrderingSellerOrder {
   /// their own migrations, built CONCURRENTLY; Prisma cannot declare them. So is the partial index
   /// (market_id, delivery_window_end) of the open scheduled orders (dashboard late-delivery count),
   /// and the partial index (market_id, seller_id) of the open paid orders, not delivered and not
-  /// refunded in full (the dashboard's seller tasks).
+  /// refunded in full (the dashboard's seller tasks), and the partial index (market_id, accept_by)
+  /// of the seller orders still waiting for their seller's answer (the acceptance deadline job).
   @@map("seller_orders")
   @@schema("ordering")
 }
@@ -279,12 +281,15 @@ model OrderingRefund {
   shippingTaxRateBps   Int?                 @map("shipping_tax_rate_bps")
   shippingTaxInclusive Boolean?             @map("shipping_tax_inclusive")
   /// not-received, damaged, wrong-item, not-as-described, seller-cancelled or other for an admin;
-  /// item-unavailable, and only that, for a seller (CHECK).
+  /// item-unavailable or seller-rejected for a seller; customer-cancelled for the buyer;
+  /// acceptance-expired for the system (CHECK).
   reason               String
-  /// admin, or seller when the seller marked units unavailable before the order was ready; a
-  /// seller refund is always borne by the seller (CHECK). Who asked, with their account.
+  /// admin; seller (units marked unavailable, or its rejection); customer (the buyer's cancel); or
+  /// system (the platform, when the seller did not answer by the acceptance deadline). A seller,
+  /// customer or system refund is always borne by the seller (CHECK). Who asked, with their
+  /// account: null exactly for system (CHECK).
   actorPopulation      String               @map("actor_population")
-  actorAccountId       String               @map("actor_account_id") @db.Uuid
+  actorAccountId       String?              @map("actor_account_id") @db.Uuid
   /// pending, succeeded or failed (CHECK). Moves only from pending (trigger).
   state                String
   /// Who bears the loss: seller (default; the refund is reversed in the seller ledger) or platform

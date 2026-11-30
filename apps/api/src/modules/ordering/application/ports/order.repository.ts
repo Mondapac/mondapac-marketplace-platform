@@ -407,9 +407,10 @@ export interface OrderRepository {
   markCancelled(market: MarketContext, orderId: Id<'Order'>, at: Temporal.Instant): Promise<number>;
 
   /**
-   * One seller order cancelled on its own (seller accept flow): its seller rejecting it, or the
-   * buyer cancelling it. Guarded: only a paid seller order still `to-ship`, not ready and not
-   * cancelled, and for a rejection one never accepted; anything else is `stale`. The write takes
+   * One seller order cancelled on its own (seller accept flow): its seller rejecting it, the
+   * buyer cancelling it, or the platform at the acceptance deadline. Guarded: only a paid seller
+   * order still `to-ship`, not ready and not cancelled, and for a rejection or an expiry one never
+   * accepted; anything else is `stale`. The write takes
    * the row lock, so it and a ready mark or an acceptance never both commit.
    */
   markSellerOrderCancelled(
@@ -417,6 +418,20 @@ export interface OrderRepository {
     sellerOrderId: Id<'SellerOrder'>,
     cancellation: SellerOrderCancellation,
   ): Promise<'saved' | 'stale'>;
+
+  /**
+   * Paid seller orders whose seller has not answered by their acceptance deadline (seller accept
+   * flow, phase 2): `accept_by` at or before `now`, not accepted, still `to-ship`, not ready and
+   * not cancelled. Oldest deadline first, at most `limit`. Read without a lock: the cancelling
+   * unit's guarded stamp decides each one again.
+   */
+  findAcceptanceExpired(
+    market: MarketContext,
+    now: Temporal.Instant,
+    limit: number,
+  ): Promise<
+    readonly { readonly orderId: Id<'Order'>; readonly sellerOrderId: Id<'SellerOrder'> }[]
+  >;
 
   /** Cancelled seller orders whose stock inventory has not released yet, oldest cancel first. */
   findStockToRelease(market: MarketContext, limit: number): Promise<readonly SellerOrderRecord[]>;
@@ -445,4 +460,4 @@ export type SellerOrderCancellation =
       readonly rejectReason: RejectReason;
       readonly at: Temporal.Instant;
     }
-  | { readonly kind: 'customer'; readonly at: Temporal.Instant };
+  | { readonly kind: 'customer' | 'expired'; readonly at: Temporal.Instant };

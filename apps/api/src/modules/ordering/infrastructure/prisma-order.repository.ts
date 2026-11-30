@@ -1218,7 +1218,7 @@ export class PrismaOrderRepository implements OrderRepository {
     cancellation: SellerOrderCancellation,
   ): Promise<'saved' | 'stale'> {
     // Guarded like the whole-order stamp: only a seller order still to ship, not ready and not
-    // cancelled; a rejection also only one never accepted. The update takes the row lock first,
+    // cancelled; a rejection or an expiry also only one never accepted. The update takes the row lock first,
     // so a ready mark or an acceptance that committed before it makes it match nothing, and none
     // can commit after it until the unit ends.
     const updated = await this.prisma.tx(market).orderingSellerOrder.updateMany({
@@ -1229,7 +1229,9 @@ export class PrismaOrderRepository implements OrderRepository {
         paidAt: { not: null },
         readyAt: null,
         cancelledAt: null,
-        ...(cancellation.kind === 'seller-rejected' ? { acceptedAt: null } : {}),
+        ...(cancellation.kind === 'seller-rejected' || cancellation.kind === 'expired'
+          ? { acceptedAt: null }
+          : {}),
       },
       data: {
         cancelledAt: toDate(cancellation.at),
@@ -1238,6 +1240,29 @@ export class PrismaOrderRepository implements OrderRepository {
       },
     });
     return updated.count === 0 ? 'stale' : 'saved';
+  }
+
+  async findAcceptanceExpired(market: MarketContext, now: Temporal.Instant, limit: number) {
+    // The partial index seller_orders_market_id_accept_by_open_idx holds exactly the unanswered
+    // seller orders, by deadline.
+    const rows = await this.prisma.tx(market).orderingSellerOrder.findMany({
+      where: {
+        marketId: market.marketId,
+        acceptBy: { lte: toDate(now) },
+        acceptedAt: null,
+        cancelledAt: null,
+        fulfilment: 'to-ship',
+        readyAt: null,
+        paidAt: { not: null },
+      },
+      select: { orderId: true, id: true },
+      orderBy: [{ acceptBy: 'asc' }, { id: 'asc' }],
+      take: limit,
+    });
+    return rows.map((row) => ({
+      orderId: row.orderId as Id<'Order'>,
+      sellerOrderId: row.id as Id<'SellerOrder'>,
+    }));
   }
 
   async findStockToRelease(market: MarketContext, limit: number) {

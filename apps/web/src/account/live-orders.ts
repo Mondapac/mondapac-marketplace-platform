@@ -15,6 +15,7 @@ const PAID_CANCEL_REASONS: ReadonlySet<string> = new Set([
   'admin-cancelled',
   'seller-rejected',
   'customer-cancelled',
+  'acceptance-expired',
   'cancelled-in-parts',
 ]);
 
@@ -146,7 +147,7 @@ export function accountOrderOf(
   if (reference === null) return null;
   if (body.status !== 'confirmed' && body.status !== 'cancelled') return null;
   // A paid order whose every part was cancelled (an admin's Cancel and refund, the shops'
-  // rejections, the buyer's own cancels, or a mix) keeps the status confirmed and says so in its
+  // rejections, the buyer's own cancels, the shops not answering in time, or a mix) keeps the status confirmed and says so in its
   // cancel reason; each cancelled part carries its own cancellation time.
   const cancelled =
     body.status === 'cancelled' ||

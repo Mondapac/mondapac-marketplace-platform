@@ -70,7 +70,7 @@ interface RefundRow {
   readonly lossBearer: string;
   readonly lossReasonCode: string | null;
   readonly actorPopulation: string;
-  readonly actorAccountId: string;
+  readonly actorAccountId: string | null;
   readonly state: string;
   readonly stripeIdempotencyKey: string;
   readonly stripeRefundId: string | null;
@@ -111,10 +111,13 @@ function toRefund(row: RefundRow): Refund {
     reason: row.reason as RefundReason,
     lossBearer: row.lossBearer as LossBearer,
     lossReasonCode: row.lossReasonCode as LossReasonCode | null,
-    actor: {
-      population: row.actorPopulation as RefundActor['population'],
-      accountId: row.actorAccountId as Id<'Account'>,
-    },
+    actor:
+      row.actorPopulation === 'system'
+        ? { population: 'system', accountId: null }
+        : {
+            population: row.actorPopulation as Exclude<RefundActor['population'], 'system'>,
+            accountId: row.actorAccountId as Id<'Account'>,
+          },
     state: row.state as RefundState,
     stripeIdempotencyKey: row.stripeIdempotencyKey,
     stripeRefundId: row.stripeRefundId,

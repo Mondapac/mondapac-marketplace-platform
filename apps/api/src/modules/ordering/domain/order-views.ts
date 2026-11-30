@@ -214,7 +214,7 @@ export interface LabelledSellerOrderDetailView extends Omit<SellerOrderDetailVie
  */
 export interface SellerOrderRefundView {
   readonly refundId: Id<'Refund'>;
-  readonly requestedBy: 'admin' | 'seller' | 'customer';
+  readonly requestedBy: 'admin' | 'seller' | 'customer' | 'system';
   readonly state: 'pending' | 'succeeded' | 'failed';
   readonly reason: string;
   /** What goes back to the customer, tax included (lines plus shipping). */

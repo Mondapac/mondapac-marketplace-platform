@@ -96,7 +96,9 @@ export const SellerOrderAccepted = defineEvent({
 
 /**
  * One seller order was cancelled on its own (seller accept flow, owner decisions of 30 Nov 2026):
- * its seller rejected it before accepting, or the buyer cancelled it before it was ready. Once per
+ * its seller rejected it before accepting, the buyer cancelled it before it was ready, or the
+ * platform cancelled it because its seller did not answer by the acceptance deadline (`expired`,
+ * phase 2). Once per
  * seller order, in the unit that stamps it cancelled and writes its refund. Ids and the kind only:
  * no reason, amount or person. An admin's Cancel and refund of the whole order writes no such
  * event (its refunds' own events follow). Notifications mails the buyer and the seller (phase 4).
@@ -108,7 +110,7 @@ export const SellerOrderCancelled = defineEvent({
     orderId: eventField.id(),
     sellerOrderId: eventField.id(),
     sellerId: eventField.id(),
-    kind: eventField.enumOf(['seller-rejected', 'customer'] as const),
+    kind: eventField.enumOf(['seller-rejected', 'customer', 'expired'] as const),
   },
 });
 

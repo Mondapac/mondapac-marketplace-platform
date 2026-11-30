@@ -13,7 +13,8 @@ export const REFUND_TARGET = 'ordering.refund';
 export const RefundRequested = defineAuditAction({
   action: 'ordering.refund.requested',
   targetType: REFUND_TARGET,
-  actors: ['authenticated'],
+  // The system: the deadline job's refund of a seller order its seller never answered.
+  actors: ['authenticated', 'system'],
   after: {
     sellerOrderId: auditField.id(),
     amount: auditField.money(),

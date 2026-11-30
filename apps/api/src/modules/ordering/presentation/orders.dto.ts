@@ -231,12 +231,14 @@ export class SellerOrderBody {
       'shipped',
       'delivered',
       'rejected',
+      'expired',
       'cancelled',
     ],
     description:
       'Where this part of the order stands, derived from its times: awaiting-acceptance until ' +
       'the seller answers, preparing once accepted, then ready, shipped and delivered; rejected ' +
-      '(the seller rejected it) and cancelled (by the customer or an admin) are final.',
+      '(the seller rejected it), expired (the seller did not answer by acceptBy; the platform ' +
+      'cancelled and refunded it) and cancelled (by the customer or an admin) are final.',
   })
   stage!: string;
   @ApiProperty({
@@ -268,8 +270,8 @@ export class SellerOrderBody {
     type: String,
     description:
       'Who cancelled this part: admin (Cancel and refund), seller-rejected (the seller rejected ' +
-      'it before accepting) or customer (the buyer cancelled it before ready); null while not ' +
-      'cancelled.',
+      'it before accepting), customer (the buyer cancelled it before ready) or expired (the ' +
+      'platform, because the seller did not answer by acceptBy); null while not cancelled.',
   })
   cancelKind!: string | null;
   @ApiProperty({
@@ -303,6 +305,7 @@ export class OrderBody {
       'admin-cancelled',
       'customer-cancelled',
       'seller-rejected',
+      'acceptance-expired',
       'cancelled-in-parts',
     ],
     nullable: true,
@@ -310,7 +313,8 @@ export class OrderBody {
       'Why the order is cancelled. For a paid order every part of which was cancelled (its ' +
       'status stays confirmed, and cancelledAt is when): admin-cancelled (Cancel and refund), ' +
       'customer-cancelled (the buyer, before it was ready), seller-rejected (every seller ' +
-      'rejected its part), cancelled-in-parts (the parts were cancelled by different people).',
+      'rejected its part), acceptance-expired (no seller answered by its deadline), ' +
+      'cancelled-in-parts (the parts were cancelled by different people).',
   })
   cancelReason!: string | null;
   @ApiProperty({ enum: ['none', 'authorised', 'captured', 'voided'] }) paymentState!: string;
@@ -753,8 +757,10 @@ export class SellerOrderRefundLineBody {
 export class SellerOrderRefundBody {
   @ApiProperty({ format: 'uuid' }) refundId!: string;
   @ApiProperty({
-    enum: ['admin', 'seller', 'customer'],
-    description: 'seller: units the shop marked unavailable before the order was ready.',
+    enum: ['admin', 'seller', 'customer', 'system'],
+    description:
+      'seller: units the shop marked unavailable, or its rejection. customer: the buyer cancelled ' +
+      'it. system: the platform cancelled it because the shop did not answer in time.',
   })
   requestedBy!: string;
   @ApiProperty({

@@ -238,9 +238,14 @@ describe.each(['AUD', 'JPY'])('a paid order in %s', (currency) => {
     expect(shown?.parts.map((part) => part.status)).toEqual(['cancelled', 'cancelled']);
   });
 
-  it('shows a paid order cancelled by its shops, by the buyer, or in parts as cancelled', () => {
+  it('shows a paid order cancelled by its shops, by the buyer, by the deadline, or in parts as cancelled', () => {
     const base = orderBody(currency);
-    for (const cancelReason of ['seller-rejected', 'customer-cancelled', 'cancelled-in-parts']) {
+    for (const cancelReason of [
+      'seller-rejected',
+      'customer-cancelled',
+      'acceptance-expired',
+      'cancelled-in-parts',
+    ]) {
       const body = {
         ...base,
         cancelReason,

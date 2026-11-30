@@ -126,7 +126,11 @@ function refundSteps(refund: Refund): OrderActivityEvent[] {
     reason: refund.reason,
   };
   const steps = [
-    event('refund-requested', refund.requestedAt, { ...of, by: refund.actor.population }),
+    event('refund-requested', refund.requestedAt, {
+      ...of,
+      // The platform's own refund (an expired acceptance) has no person behind it.
+      by: refund.actor.population === 'system' ? null : refund.actor.population,
+    }),
   ];
   if (refund.settledAt !== null && refund.state !== 'pending') {
     steps.push(
