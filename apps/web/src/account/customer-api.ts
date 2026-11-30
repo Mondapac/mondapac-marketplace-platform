@@ -199,7 +199,9 @@ async function callOnce<T>(
       path.startsWith('customers/me/followed-stores') ||
       path === 'customers/me/store-invitation' ||
       // A pickup part that was collected meanwhile, or is no longer ready, has no code to renew.
-      PICKUP_REGENERATE.test(path)
+      PICKUP_REGENERATE.test(path) ||
+      // A part the seller made ready meanwhile, or that is already cancelled, is a refusal to word.
+      PART_CANCEL.test(path)
         ? [400, 403, 404, 409, 422]
         : // Checkout and Pay: 409 says what changed (price, delivery quote, stock), 402 a declined card.
           PAYMENT_PATHS.has(path)
@@ -240,6 +242,9 @@ const NO_SESSION_PATHS: ReadonlySet<string> = new Set([
 
 /** The buyer's "Get a new code" route of one pickup part. */
 const PICKUP_REGENERATE = /^orders\/[0-9a-f-]{36}\/pickup\/[0-9a-f-]{36}\/regenerate$/iu;
+
+/** The buyer's cancel route of one seller's part of an order. */
+const PART_CANCEL = /^orders\/[0-9a-f-]{36}\/seller-orders\/[0-9a-f-]{36}\/cancel$/iu;
 
 /** The route that turns the cart into an order; its refusals carry what changed. */
 const PAYMENT_PATHS: ReadonlySet<string> = new Set(['orders/pay']);
@@ -581,6 +586,24 @@ export function regeneratePickupCode(
       const found = pickupCodeOf(json);
       return found !== null && found.sellerId === sellerId.toLowerCase() ? found.pickup : undefined;
     },
+  );
+}
+
+/**
+ * `POST orders/{orderId}/seller-orders/{sellerOrderId}/cancel`: the buyer cancels one seller's part
+ * of their own order, free, until the seller marks it ready. The API refunds it in full. A refusal
+ * says why (`ordering.cancel-too-late`, `ordering.seller-order-cancelled`, `ordering.refund-disabled`,
+ * and the refund ones).
+ */
+export function cancelSellerOrderPart(
+  orderId: string,
+  sellerOrderId: string,
+): Promise<ApiResult<true>> {
+  return call(
+    'POST',
+    `orders/${encodeURIComponent(orderId)}/seller-orders/${encodeURIComponent(sellerOrderId)}/cancel`,
+    {},
+    () => true as const,
   );
 }
 

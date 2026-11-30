@@ -363,7 +363,9 @@ describe('order details', () => {
     expect(within(page).getByText('Prices include GST. Includes A$8.46 GST.')).toBeTruthy();
     expect(within(page).getByText('Please ring the bell twice.')).toBeTruthy();
     expect(within(page).queryByRole('button', { name: 'Cancel order' })).toBeNull();
-    expect(within(page).getByText(/can be cancelled only until a seller confirms/)).toBeTruthy();
+    expect(
+      within(page).getByText(/can be cancelled here only until that seller marks it ready/),
+    ).toBeTruthy();
     expect(within(page).queryByText('Tax invoice (PDF)')).toBeNull();
     expect(TAX_INVOICE_SHOWN).toBe(false);
   });
