@@ -139,7 +139,7 @@ const envSchema = z.object({
   CLAMD_HOST: z.string().min(1).max(255).optional(),
   CLAMD_PORT: z.coerce.number().int().min(1).max(65535).default(3310),
   CLAMD_TIMEOUT_MS: z.coerce.number().int().min(1000).max(300_000).default(30_000),
-  // Phase 5: the Stripe secret key for hosted Checkout. Test mode only until the live gates
+  // Phase 5: the Stripe secret key of the card payment. Test mode only until the live gates
   // (pen test, tax agent) are passed: a live key is refused at boot. The value is never echoed.
   STRIPE_SECRET_KEY: z
     .string()
@@ -148,11 +148,10 @@ const envSchema = z.object({
       'must be a Stripe test-mode key (sk_test_ or rk_test_); live keys are refused until the live gates are passed',
     )
     .optional(),
-  // The Stripe payment method configuration (pmc_) hosted Checkout uses: cards with Apple Pay and
-  // Google Pay only. Stripe no longer takes payment_method_types on a Checkout Session, so the
-  // allowed methods live in this configuration (scripts/stripe-test/ensure-card-only-config.mjs makes
-  // it). Unset: ordering opens no payment page, rather than one with every method of the account.
-  // An id, not a secret.
+  // The Stripe payment method configuration (pmc_) the card payment's PaymentIntent names: cards
+  // with Apple Pay and Google Pay only; the allowed methods live in this configuration
+  // (scripts/stripe-test/ensure-card-only-config.mjs makes it). Unset: ordering starts no card
+  // payment, rather than one open to every method of the account. An id, not a secret.
   STRIPE_PAYMENT_METHOD_CONFIGURATION: z
     .string()
     .regex(/^pmc_[A-Za-z0-9]{8,64}$/, 'must be a Stripe payment method configuration id (pmc_)')
@@ -523,13 +522,13 @@ export interface AppConfig {
   } | null;
   /**
    * The Stripe secret key (`STRIPE_SECRET_KEY`, test mode only), or null: then ordering cannot
-   * open a payment page and a checkout answers "payment unavailable". Holds a secret: never log
+   * start a card payment and a checkout answers "payment unavailable". Holds a secret: never log
    * this object whole; read by ordering's Stripe adapter alone.
    */
   readonly stripeSecretKey: string | null;
   /**
-   * The card-only payment method configuration of hosted Checkout
-   * (`STRIPE_PAYMENT_METHOD_CONFIGURATION`), or null: then ordering opens no payment page.
+   * The card-only payment method configuration of the card payment
+   * (`STRIPE_PAYMENT_METHOD_CONFIGURATION`), or null: then ordering starts no card payment.
    */
   readonly stripePaymentMethodConfiguration: string | null;
   /**

@@ -78,6 +78,40 @@ export const SellerOrderReady = defineEvent({
 });
 
 /**
+ * A seller accepted its part of a paid order (seller accept flow, owner decisions of 30 Nov 2026),
+ * once per seller order, in the unit that records it; never written where the Market's acceptance
+ * step is off (the order is accepted at payment). Ids only. Notifications mails the buyer
+ * (phase 4); shipping books a scheduled courier once it is accepted (phase 1, next PR).
+ */
+export const SellerOrderAccepted = defineEvent({
+  type: 'ordering.seller-order-accepted.v1',
+  aggregateType: 'seller-order',
+  payload: {
+    orderId: eventField.id(),
+    sellerOrderId: eventField.id(),
+    sellerId: eventField.id(),
+  },
+});
+
+/**
+ * One seller order was cancelled on its own (seller accept flow, owner decisions of 30 Nov 2026):
+ * its seller rejected it before accepting, or the buyer cancelled it before it was ready. Once per
+ * seller order, in the unit that stamps it cancelled and writes its refund. Ids and the kind only:
+ * no reason, amount or person. An admin's Cancel and refund of the whole order writes no such
+ * event (its refunds' own events follow). Notifications mails the buyer and the seller (phase 4).
+ */
+export const SellerOrderCancelled = defineEvent({
+  type: 'ordering.seller-order-cancelled.v1',
+  aggregateType: 'seller-order',
+  payload: {
+    orderId: eventField.id(),
+    sellerOrderId: eventField.id(),
+    sellerId: eventField.id(),
+    kind: eventField.enumOf(['seller-rejected', 'customer'] as const),
+  },
+});
+
+/**
  * Stripe confirmed a refund of one seller order (tax step 3), once per refund, in the unit that
  * marks it succeeded. Ids only: no amount, reason or line reaches the event. Ordering's own
  * subscriber cancels the real-time carrier delivery of a seller order refunded in full (SHP-03).
@@ -97,8 +131,8 @@ export const RefundSucceeded = defineEvent({
  * seller marked it delivered, or the buyer collected a pickup order; once per seller order, in the
  * unit that records it. Ids only: no instant, source, address or amount. `commission-payouts` is told
  * the delivery facts (the instant and who confirmed it) by ordering's own subscriber, which reads
- * them at handling time, so a late or repeated event acts on the stored state. The aggregate
- * version is 3: the seller order's earlier events (ready, shipped) carry 1.
+ * them at handling time, so a late or repeated event acts on the stored state. Its aggregate
+ * version is {@link SELLER_ORDER_EVENT_VERSION}.delivered, after ready and shipped.
  */
 export const SellerOrderDelivered = defineEvent({
   type: 'ordering.seller-order-delivered.v1',
@@ -128,11 +162,30 @@ export const SellerRefundLimitReached = defineEvent({
   },
 });
 
+/**
+ * The aggregate version of each event of one seller order (ids are unique per aggregate and
+ * version in the outbox, I7). The steps happen at most once each and in this order, so no two
+ * events of one seller order share a version. The seller's acceptance (1) comes before ready
+ * (2); shipped (3) and delivered (4) follow. Before 30 Nov 2026 ready and shipped were both 1, so
+ * a carrier pickup after a ready mark could never be written (the outbox refused the second
+ * version 1); seller orders marked ready before then keep their version 1 ready event and take 3
+ * and 4 after it. A cancellation of the seller order alone (5) ends it: nothing follows it.
+ */
+export const SELLER_ORDER_EVENT_VERSION = {
+  accepted: 1,
+  ready: 2,
+  shipped: 3,
+  delivered: 4,
+  cancelled: 5,
+} as const;
+
 /** Every event type ordering publishes, registered with the event catalogue at boot. */
 export const ORDERING_EVENTS: readonly EventDefinition[] = [
   OrderPaid,
   OrderCancelled,
   OrderShipped,
+  SellerOrderAccepted,
+  SellerOrderCancelled,
   SellerOrderReady,
   SellerOrderDelivered,
   RefundSucceeded,

@@ -8,7 +8,7 @@ import { formatMoney } from '../format/money.ts';
 import { Icon } from '../icons/icon.tsx';
 import { SellerLogo } from '../product/seller-logo.tsx';
 import { useStore } from '../shell/store-context.tsx';
-import { viewCart } from './cart.ts';
+import { useServerPricedView } from './cart-pricing.ts';
 import { ItemThumb, LineStepper, RemoveLine, groupAnchor } from './cart-parts.tsx';
 
 /**
@@ -23,11 +23,11 @@ export function CartDrawer() {
   const locale = useLocale();
   const router = useRouter();
   const path = usePathname();
-  const { cart, cartSource, discount, cartOpen: open, setCartOpen, online } = useStore();
+  const { cartOpen: open, setCartOpen, online } = useStore();
   const [mounted, setMounted] = useState(false);
   const panel = useRef<HTMLElement>(null);
   const opener = useRef<Element | null>(null);
-  const view = viewCart(cart, cartSource, discount);
+  const view = useServerPricedView(open);
 
   useEffect(() => setMounted(true), []);
   // A new page closes the drawer.
@@ -124,6 +124,12 @@ export function CartDrawer() {
               })}
             </div>
             <div className="ff dff">
+              {view.discount.amount > 0 ? (
+                <div className="dtot ddsc">
+                  <span>{t('summary-discounts')}</span>
+                  <b className="num">−{formatMoney(view.discount, locale)}</b>
+                </div>
+              ) : null}
               <div className="dtot">
                 <span>{t('total')}</span>
                 <b className="num">{formatMoney(view.total, locale)}</b>

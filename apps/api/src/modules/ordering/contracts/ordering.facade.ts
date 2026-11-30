@@ -10,20 +10,18 @@ import type { RefundReason } from '../domain/refund';
 /** A payment the provider holds on a card, as the webhook receiver reports it. */
 export interface AuthorisedPayment {
   readonly orderId: string;
-  readonly paymentIntentId: string;
   /**
-   * The Checkout session that created the payment; it must be the one stored on the order. `null`
-   * for a card payment made on the MondaPac page (a PaymentIntent with no session): the order must
-   * have no session, and no other PaymentIntent.
+   * The PaymentIntent of the card payment made on the MondaPac page. An order that already names
+   * its PaymentIntent is only ever paid by that one; any other is voided.
    */
-  readonly sessionId: string | null;
+  readonly paymentIntentId: string;
   /** What the provider holds; it must equal the order total or the payment is voided. */
   readonly amount: Money;
   /**
-   * The payment method the provider holds, read from the provider. Required for a card payment
-   * on the MondaPac page (`sessionId: null`): it is checked again here, because the browser can
-   * confirm the same PaymentIntent with another card after the first token was checked. A
-   * method that is not an accepted card is voided, never captured. Ignored for a hosted session.
+   * The payment method the provider holds, read from the provider. Required: it is checked again
+   * here, because the browser can confirm the same PaymentIntent with another card after the
+   * first token was checked. A missing one, or a method that is not an accepted card, is voided,
+   * never captured.
    */
   readonly card?: { readonly methodType: string; readonly brand: string | null } | null;
 }
@@ -97,7 +95,7 @@ export interface RefundNotice {
   readonly refundId: Id<'Refund'>;
   /** `SELLER_UNAVAILABLE_REASON` when the seller marked the units unavailable (decision 6). */
   readonly reason: RefundReason;
-  readonly requestedBy: 'admin' | 'seller';
+  readonly requestedBy: 'admin' | 'seller' | 'customer';
   readonly amount: Money;
   readonly units: number;
   /** Whether every unit of the order is now refunded (this refund and the succeeded ones before it). */
@@ -318,7 +316,8 @@ export interface OrderingFacade {
   /**
    * The card holds the money. Commits the stock, then captures, then confirms the order; if the
    * stock is gone or the amount differs the authorisation is voided and the order cancelled.
-   * Call it for `checkout.session.completed` with an unpaid, authorised PaymentIntent.
+   * Call it for `payment_intent.amount_capturable_updated` of a card payment on the MondaPac page,
+   * with the PaymentIntent read again from the provider.
    */
   confirmPayment(
     context: CallContext,
@@ -326,8 +325,10 @@ export interface OrderingFacade {
   ): Promise<Result<'confirmed' | 'already-confirmed' | 'voided', PaymentFailure>>;
 
   /**
-   * The payment page expired (`checkout.session.expired`) or the payment is final-failed. A
-   * pending order is cancelled and its stock hold released; a settled order is left alone.
+   * The payment failed for good (`payment_intent.payment_failed` or `payment_intent.canceled`
+   * with nothing held; cause `payment-failed`). A pending order is cancelled and its stock hold
+   * released; a settled order is left alone. Cause `expired` is still accepted; since the hosted
+   * page is gone (hold-without-card PR5) no event sends it, and the safety sweep expires orders.
    * Do not call it for a single failed card attempt: the customer may retry on the same page.
    */
   cancelPayment(

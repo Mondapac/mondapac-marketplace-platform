@@ -205,3 +205,11 @@ export function viewCart(
     blocked: groups.filter((g) => g.shortfall.amount > 0),
   };
 }
+
+/** What of the cart the server's price depends on: each line's quantity and unit price. */
+export const cartKey = (cart: Cart): string =>
+  JSON.stringify(
+    Object.entries(cart)
+      .sort(([a], [b]) => (a < b ? -1 : 1))
+      .map(([id, line]) => [id, line.quantity, line.unitPrice.amount, line.unitPrice.currency]),
+  );

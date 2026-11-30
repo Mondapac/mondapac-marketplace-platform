@@ -1,3 +1,4 @@
+import type { SellerZones } from './ports/seller-zones';
 import { err, ok, money } from '@mondapac/shared-kernel';
 import type {
   CallContext,
@@ -110,6 +111,8 @@ export interface OrderingDependencies {
   readonly pickupCodes: PickupCodeRepository;
   /** Makes, hashes and seals those codes under the buyer's key. */
   readonly pickupVault: PickupCodeVault;
+  /** The zone each seller works in: the business clock of the acceptance deadline runs in it. */
+  readonly sellerZones: SellerZones;
   /** The card payment attempts of one customer account per window (rate limit). */
   readonly attempts: PaymentAttemptLimits;
 }
@@ -171,8 +174,6 @@ export type StartCheckoutFailure =
   | { readonly code: 'access.unavailable' }
   | { readonly code: 'conflict.retry' }
   | { readonly code: 'ordering.payment-unavailable' }
-  /** Stripe's hosted page takes no new orders in this Market: the buyer pays in the card fields. */
-  | { readonly code: 'ordering.hosted-checkout-closed' }
   /**
    * The total the buyer saw is not the total the server computed now (a price, a fee or a tax
    * moved): nothing was reserved or charged; the buyer confirms the new total.
@@ -199,13 +200,6 @@ export type StartCheckoutFailure =
    * was reserved or charged by this attempt; the buyer is shown that order.
    */
   | { readonly code: 'ordering.already-ordered'; readonly orderId: Id<'Order'> };
-
-export interface CheckoutStarted {
-  readonly orderId: Id<'Order'>;
-  readonly checkoutUrl: string;
-  readonly payBy: Temporal.Instant;
-  readonly total: ReturnType<typeof money>;
-}
 
 const chargedQuoteOf = (quote: QuotedDelivery | undefined): ChargedDeliveryQuote | null =>
   quote === undefined
@@ -341,30 +335,6 @@ export async function readShipTo(
   return delivers.value ? ok(shipTo) : err({ code: 'ordering.outside-delivery-area' });
 }
 
-/**
- * `start-checkout`: the signed-in customer's cart becomes a pending order and a hosted payment
- * page. In order: copy the chosen delivery address (customers package 2) and check the Market
- * delivers there, read the cart (price and stock verdicts), plan sellers and totals, reserve the
- * stock for the whole checkout (all lines or none), store the order and its Stripe idempotency
- * key, create the Checkout session, store its id. Nothing is captured here. Any failure after
- * the reservation releases it and cancels the order.
- */
-export async function startCheckout(
-  deps: OrderingDependencies,
-  context: CallContext,
-  accountId: Id<'Account'>,
-  input: StartCheckoutInput,
-): Promise<Result<CheckoutStarted, StartCheckoutFailure>> {
-  // Closed before anything is read, priced or held: no stock waits on a page without a card.
-  if (!deps.policy.hostedCheckoutEnabled(context.market)) {
-    return err({ code: 'ordering.hosted-checkout-closed' });
-  }
-  const placed = await placeOrder(deps, context, accountId, input, hostedPage(deps));
-  if (!placed.ok) return placed;
-  const { order, payBy, answer } = placed.value;
-  return ok({ orderId: order.id, checkoutUrl: answer.url, payBy, total: order.total });
-}
-
 /** An order stored, its stock held and its payment started by a {@link PaymentStep}. */
 export interface PlacedOrder<T> {
   readonly order: OrderState;
@@ -375,9 +345,8 @@ export interface PlacedOrder<T> {
 /** What a payment step is given once the order is stored and its stock is held. */
 export interface ChargeRequest {
   readonly order: OrderState;
-  /** One line per seller package, delivery and added tax, for the hosted page. */
-  readonly packages: readonly { readonly label: string; readonly amount: bigint }[];
-  readonly urls: { readonly success: string; readonly cancel: string };
+  /** Where Stripe sends the buyer back after a bank check (3D Secure) done as a redirect. */
+  readonly returnUrl: string;
   readonly payBy: Temporal.Instant;
 }
 
@@ -400,9 +369,10 @@ export const PRICED_ONLY = 'priced-only' as const;
 export type PricedOnly = typeof PRICED_ONLY;
 
 /**
- * The part of checkout that differs between the hosted page and a card payment on our own page.
- * Everything before it (address, cart, prices, delivery, tax, stock) is shared, so both ways
- * price the order on the server and never take a price from the client.
+ * The part of checkout that differs between its callers: the card payment on our own page
+ * (`pay-by-card`) and the checkout summary, which only prices. Everything before it (address,
+ * cart, prices, delivery, tax, stock) is shared, so the order is always priced on the server and
+ * never takes a price from the client.
  */
 export interface PaymentStep<T> {
   /**
@@ -415,40 +385,17 @@ export interface PaymentStep<T> {
    * has its own, wider counter for every ask (BUG-054), so asking it again never throttles Pay.
    */
   readonly countsCodeAttempts?: boolean;
+  /**
+   * True: price the goods only, for the cart (BUG-054 part 2). No address is read, nothing is
+   * asked of a fleet, every seller counts as a pickup (no delivery to price or discount), and
+   * the checks that guard a payment (a payment in flight, a repeat of a paid cart) are left to
+   * Pay. Only a step that answers {@link PRICED_ONLY} may set it, so Pay can never run on it.
+   */
+  readonly goodsOnly?: boolean;
   /** After the order is stored and its stock is held. */
   charge(request: ChargeRequest): Promise<Result<Charged<T>, StartCheckoutFailure>>;
   /** The link could not be stored: stop whatever {@link charge} opened. Best effort. */
   undo(charged: Charged<T>): Promise<void>;
-}
-
-function hostedPage(
-  deps: OrderingDependencies,
-): PaymentStep<{ readonly url: string; readonly sessionId: string }> {
-  return {
-    precheck: () => Promise.resolve(null),
-    async charge({ order, packages, urls, payBy }) {
-      const session = await deps.gateway.createSession({
-        orderId: order.id,
-        marketId: order.marketId,
-        currency: order.total.currency,
-        packages,
-        successUrl: urls.success,
-        cancelUrl: urls.cancel,
-        expiresAt: payBy,
-        idempotencyKey: order.stripeIdempotencyKey,
-      });
-      if (!session.ok) return err({ code: 'ordering.payment-unavailable' } as const);
-      const { sessionId, url } = session.value;
-      return ok({
-        link: (fresh: OrderState) => ({ ...fresh, stripeSessionId: sessionId }),
-        isLinked: (fresh: OrderState) => fresh.stripeSessionId === sessionId,
-        answer: { url, sessionId },
-      });
-    },
-    async undo(charged) {
-      await deps.gateway.expireSession(charged.answer.sessionId);
-    },
-  };
 }
 
 /**
@@ -474,11 +421,14 @@ export async function placeOrder<T>(
   // A card payment of this customer that may still be running, or that holds the money, stops a
   // new one (BUG-041): the browser may have given up waiting while the server was still paying.
   // An order that cannot be read refuses the attempt (fail closed).
-  const inFlight = await deps.unitOfWork.run<readonly OrderState[], never>(
-    context.market,
-    async () => ok(await deps.orders.findPending(context.market, accountId)),
-    { readOnly: true },
-  );
+  const goodsOnly = step.goodsOnly === true;
+  const inFlight = goodsOnly
+    ? ok<readonly OrderState[]>([])
+    : await deps.unitOfWork.run<readonly OrderState[], never>(
+        context.market,
+        async () => ok(await deps.orders.findPending(context.market, accountId)),
+        { readOnly: true },
+      );
   if (!inFlight.ok) return err({ code: 'ordering.check-unavailable' });
   const running = cardPaymentInFlight(inFlight.value, deps.clock.now());
   if (running !== null) {
@@ -516,8 +466,8 @@ export async function placeOrder<T>(
       return err({ code: 'ordering.check-unavailable' });
     }
   }
-  const address = await readShipTo(deps, context, input?.addressId);
-  if (!address.ok) return address;
+  const address = goodsOnly ? null : await readShipTo(deps, context, input?.addressId);
+  if (address !== null && !address.ok) return address;
   const read = await deps.cart.checkoutLines(context);
   if (!read.ok) {
     if (read.error.code === 'cart.not-ready') {
@@ -531,7 +481,9 @@ export async function placeOrder<T>(
   }
   // The same cart as a paid order (FE-20261128-checkout-idempotency-key): nothing is reserved or
   // charged again. An order that cannot be read refuses the attempt (fail closed).
-  const repeat = await paidRepeatOf(deps, context, accountId, read.value);
+  const repeat = goodsOnly
+    ? ok<null>(null)
+    : await paidRepeatOf(deps, context, accountId, read.value);
   if (!repeat.ok) return repeat;
   if (repeat.value !== null) {
     return err({ code: 'ordering.already-ordered', orderId: repeat.value.id });
@@ -541,11 +493,13 @@ export async function placeOrder<T>(
   // The buyer's method per seller (a choice for a seller not in the cart is dropped), checked
   // against the delivery-method policy before anything is reserved.
   const choiceOf = (sellerId: Id<'Seller'>): DeliveryChoice =>
-    choices.choices.get(sellerId) ?? { method: DEFAULT_DELIVERY_METHOD, window: null };
+    goodsOnly
+      ? { method: 'pickup', window: null }
+      : (choices.choices.get(sellerId) ?? { method: DEFAULT_DELIVERY_METHOD, window: null });
   const refused: Id<'Seller'>[] = [];
   // The preparation minutes the Market gives each seller, frozen on its seller order.
   const prepMinutes = new Map<Id<'Seller'>, number | null>();
-  for (const { sellerId } of planned.plan.sellers) {
+  for (const { sellerId } of goodsOnly ? [] : planned.plan.sellers) {
     const choice = choiceOf(sellerId);
     if (!(await deps.deliveryMethods.allows(context, sellerId, choice.method, choice.window))) {
       refused.push(sellerId);
@@ -564,7 +518,7 @@ export async function placeOrder<T>(
   const pickupSellers = planned.plan.sellers
     .map((seller) => seller.sellerId)
     .filter((sellerId) => choiceOf(sellerId).method === 'pickup');
-  if (pickupSellers.length > 0) {
+  if (pickupSellers.length > 0 && !goodsOnly) {
     const available = await deps.shipping.pickupAvailability(context, pickupSellers);
     if (!available.ok) {
       return err(
@@ -581,11 +535,14 @@ export async function placeOrder<T>(
   // The delivery price of each seller order is the fleet's live quote plus the Market's margin,
   // asked and stored by shipping (never a price the client sends), for the sellers that deliver;
   // a pickup is free. Only the postcode, suburb and region of the saved address go to a fleet.
-  const dropoff = {
-    postcode: address.value.postcode,
-    locality: address.value.suburb,
-    region: address.value.region,
-  };
+  const dropoff =
+    address === null || !address.ok
+      ? null
+      : {
+          postcode: address.value.postcode,
+          locality: address.value.suburb,
+          region: address.value.region,
+        };
   const charges = new Map<Id<'Seller'>, QuotedDelivery>();
   const changed: {
     sellerId: Id<'Seller'>;
@@ -597,7 +554,7 @@ export async function placeOrder<T>(
   const unknownQuote: string[] = [];
   for (const seller of planned.plan.sellers) {
     const choice = choiceOf(seller.sellerId);
-    if (choice.method === 'pickup') continue;
+    if (choice.method === 'pickup' || dropoff === null) continue;
     const charged = await deps.shipping.chargeDelivery(context, {
       seller: {
         sellerId: seller.sellerId,
@@ -664,12 +621,15 @@ export async function placeOrder<T>(
     }),
   );
   // The address and the notes are sealed under the account's key before anything is reserved.
-  const shipToSealed = await deps.shipTo.seal(context.market, accountId, {
-    ...address.value,
-    ...(Object.keys(sellerNotes).length > 0 ? { sellerNotes } : {}),
-  });
+  const shipToSealed =
+    address === null || !address.ok
+      ? null
+      : await deps.shipTo.seal(context.market, accountId, {
+          ...address.value,
+          ...(Object.keys(sellerNotes).length > 0 ? { sellerNotes } : {}),
+        });
   // The account was erased between the read and the seal: its address is gone.
-  if (!shipToSealed.ok) return err({ code: 'ordering.address-not-found' });
+  if (shipToSealed !== null && !shipToSealed.ok) return err({ code: 'ordering.address-not-found' });
   // The buyer's exclusive seller (customers phase 4b), asked once. Any failure means none: the
   // standard rate (fail closed on the platform's side, never a lower rate by mistake).
   const exclusive: ExclusiveBuyer | null = await deps.customers.ownExclusiveSeller(context).then(
@@ -722,7 +682,11 @@ export async function placeOrder<T>(
     categories,
     products,
     methodOf: (sellerId) => choiceOf(sellerId).method,
-    zone: deps.policy.deliveryZone(context.market, address.value.postcode),
+    // Goods only: no address, so no delivery zone (a promotion limited to a zone gives nothing).
+    zone:
+      address === null || !address.ok
+        ? null
+        : deps.policy.deliveryZone(context.market, address.value.postcode),
     code: code.code,
     isFirstOrder: !history.value,
   };
@@ -734,13 +698,12 @@ export async function placeOrder<T>(
   if (code.code !== null && !prices.value.discounts.codeApplied) {
     return err({ code: 'ordering.discount-code-not-applied' });
   }
-  const { discounts, lineTax, shippingTax, shippingInclusive, addedTax, sellerTotals, total } =
-    prices.value;
+  const { discounts, lineTax, shippingTax, shippingInclusive, sellerTotals, total } = prices.value;
   const lineDiscount = (line: { offerId: Id<'Offer'>; variantId: Id<'Variant'> }) =>
     discounts.lines.get(lineKeyOf(line)) ?? NO_DISCOUNT;
   const shippingDiscount = (sellerId: Id<'Seller'>): bigint =>
     discounts.shipping.get(sellerId) ?? 0n;
-  // An order the discounts make free has nothing to charge, and a payment page needs an amount:
+  // An order the discounts make free has nothing to charge, and a card payment needs an amount:
   // it is refused before anything is reserved or redeemed (orders at no cost are not built).
   if (total <= 0n) return err({ code: 'ordering.check-unavailable' });
   // The payment step may refuse now (the total moved, the card is not accepted): nothing is
@@ -752,10 +715,12 @@ export async function placeOrder<T>(
   // The summary's step holds the prices itself; it never reads this answer.
   if (turnedDown === PRICED_ONLY) return err({ code: 'ordering.check-unavailable' });
   if (turnedDown !== null) return err(turnedDown);
+  // Only a step that stopped at the prices may skip the address; a paying step never does.
+  if (shipToSealed === null) return err({ code: 'ordering.check-unavailable' });
 
   const orderId = deps.ids.next<'Order'>();
-  const urls = deps.policy.returnUrls(context.market, orderId);
-  if (urls === null) return err({ code: 'ordering.payment-unavailable' });
+  const returnUrl = deps.policy.returnUrl(context.market, orderId);
+  if (returnUrl === null) return err({ code: 'ordering.payment-unavailable' });
 
   const reserved = await reserveWithRetry(
     deps,
@@ -790,7 +755,7 @@ export async function placeOrder<T>(
   );
 
   const now = deps.clock.now();
-  const payBy = now.add({ milliseconds: deps.policy.sessionTtlMs() });
+  const payBy = now.add({ milliseconds: deps.policy.paymentWindowMs() });
   const sellerOrders = plan.sellers.map((seller) => ({
     id: deps.ids.next<'SellerOrder'>(),
     seller,
@@ -842,7 +807,6 @@ export async function placeOrder<T>(
     total: money(total, plan.currency),
     reservationId: reservation.reservationId,
     stripeIdempotencyKey: `checkout-${orderId}`,
-    stripeSessionId: null,
     stripePaymentIntentId: null,
     paymentExpiresAt: payBy,
     createdAt: now,
@@ -876,6 +840,10 @@ export async function placeOrder<T>(
       deliveryWindow: choiceOf(seller.sellerId).window,
       readyAt: null,
       readyPrepMinutes: prepMinutes.get(seller.sellerId) ?? null,
+      acceptedAt: null,
+      acceptBy: null,
+      cancelKind: null,
+      rejectReason: null,
       deliveryAttention: null,
       deliveryQuote: chargedQuoteOf(charges.get(seller.sellerId)),
       // Decided when the payment is confirmed.
@@ -989,23 +957,7 @@ export async function placeOrder<T>(
     }
   }
 
-  // What the buyer pays per seller: the goods and the delivery net of their discounts, and the tax
-  // added on top. The Stripe lines add up to the order's total.
-  const packages = sellerOrders.flatMap(({ seller }, index) => {
-    const goods =
-      seller.subtotal - seller.lines.reduce((sum, line) => sum + lineDiscount(line).amount, 0n);
-    const delivery = seller.shipping - shippingDiscount(seller.sellerId);
-    // A part at no cost (goods discounted to zero, a free delivery) is no line: Stripe takes no
-    // zero-priced item.
-    return [
-      ...(goods > 0n ? [{ label: `MondaPac order, package ${index + 1}`, amount: goods }] : []),
-      ...(delivery > 0n ? [{ label: `Delivery, package ${index + 1}`, amount: delivery }] : []),
-      ...(addedTax.get(seller.sellerId)! > 0n
-        ? [{ label: `Tax, package ${index + 1}`, amount: addedTax.get(seller.sellerId)! }]
-        : []),
-    ];
-  });
-  const charged = await step.charge({ order, packages, urls, payBy });
+  const charged = await step.charge({ order, returnUrl, payBy });
   if (!charged.ok) {
     await abandon(deps, context, order, 'provider-failed');
     await deps.inventory.releaseOwnReservation(context, {
@@ -1137,7 +1089,8 @@ async function abandon(
 
 /**
  * The customer's earlier unpaid orders can no longer be paid: their stock hold was replaced by
- * this checkout's. Best effort; a late payment of an old session is voided when it arrives.
+ * this checkout's, and a card payment linked to one is stopped. Best effort; a late payment of an
+ * old order is voided when it arrives.
  */
 async function supersedeOthers(
   deps: OrderingDependencies,
@@ -1161,9 +1114,6 @@ async function supersedeOthers(
       if (cancelled === null) return ok(false);
       return ok(await saveCancelled(deps, context, cancelled));
     });
-    if (done.ok && done.value && old.stripeSessionId !== null) {
-      await deps.gateway.expireSession(old.stripeSessionId);
-    }
     // A card payment of the old order is stopped too (the same key as a cancel, so a repeat is
     // one call to Stripe). Best effort: Stripe refuses a PaymentIntent that is already cancelled.
     if (done.ok && done.value && old.stripePaymentIntentId !== null) {

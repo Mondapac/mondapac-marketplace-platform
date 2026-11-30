@@ -1,10 +1,13 @@
 // The Stripe webhook receiver (Phase 5 package 2) against a real Stripe test-mode event. No public
-// URL is needed: the script creates a Checkout session in test mode through ordering's
-// StripeCheckoutGateway (so the session is the one checkout really creates),
-// expires it, fetches the checkout.session.expired event Stripe wrote, signs it the way Stripe
-// signs a delivery (HMAC-SHA256 over `<t>.<body>`) with the secret the running API was started
-// with, and posts it to POST /payments/stripe/webhook/<MARKET>. It then checks that the event is
-// stored once, that a second delivery changes nothing, and that a wrong signature is refused.
+// URL is needed: the script creates a manual-capture PaymentIntent in test mode tagged as the card
+// payment on the MondaPac page tags it (`payment_flow=card-intent`, the Market and an order id),
+// cancels it through ordering's StripeCheckoutGateway (the void ordering really sends), fetches the
+// payment_intent.canceled event Stripe wrote, signs it the way Stripe signs a delivery
+// (HMAC-SHA256 over `<t>.<body>`) with the secret the running API was started with, and posts it
+// to POST /payments/stripe/webhook/<MARKET>. It then checks that the event is stored once, that a
+// second delivery changes nothing, and that a wrong signature is refused. (Stripe's hosted
+// Checkout, whose checkout.session.expired event this used before, was removed in
+// hold-without-card PR5.)
 //
 // Needs the API running (APP_ROLE=api) with STRIPE_WEBHOOK_SECRET set to WEBHOOK_SIGNING_SECRET,
 // and DATABASE_URL for the read of payments.stripe_events. Prints ids and results only.
@@ -20,6 +23,7 @@ import { Report, stripe, stripeError, testKey } from './stripe-test-kit.mjs';
 const require = createRequire(path.resolve('apps/api/package.json'));
 const { Client } = require('pg');
 const {
+  CARD_FLOW_TAG,
   StripeCheckoutGateway,
 } = require('./dist/modules/ordering/infrastructure/stripe-checkout-gateway.js');
 
@@ -49,7 +53,7 @@ const database = new Client({ connectionString: process.env.DATABASE_URL });
 await database.connect();
 
 try {
-  const event = await realExpiredEvent();
+  const event = await realCancelledEvent();
   if (event !== null) await deliver(event);
 } finally {
   await database.end();
@@ -57,53 +61,53 @@ try {
 }
 
 /**
- * A Checkout session of this Market, made by the gateway ordering ships, expired at once: Stripe
- * writes the event itself.
+ * A PaymentIntent of this Market, tagged as the card payment ordering ships tags it, cancelled at
+ * once through ordering's gateway: Stripe writes the event itself.
  */
-async function realExpiredEvent() {
+async function realCancelledEvent() {
   const orderId = randomUUID();
-  const created = await checkout.createSession({
-    orderId,
-    marketId: market,
-    currency: 'AUD',
-    packages: [{ label: 'Webhook round-trip check', amount: 1000n }],
-    successUrl: 'https://example.com/stripe-test/success',
-    cancelUrl: 'https://example.com/stripe-test/cancel',
-    // Stripe's minimum: 30 minutes from now.
-    expiresAt: { epochMilliseconds: Date.now() + 31 * 60 * 1000 },
-    idempotencyKey: `webhook-check-${orderId}`,
+  const pmc = process.env.STRIPE_PAYMENT_METHOD_CONFIGURATION || '';
+  const created = await stripe(key, 'POST', '/v1/payment_intents', {
+    amount: '1000',
+    currency: 'aud',
+    capture_method: 'manual',
+    'automatic_payment_methods[enabled]': 'true',
+    ...(pmc === '' ? {} : { payment_method_configuration: pmc }),
+    'metadata[order_id]': orderId,
+    'metadata[market_id]': market,
+    'metadata[payment_flow]': CARD_FLOW_TAG,
   });
   if (
     !report.check(
-      'the checkout gateway creates a session',
-      created.ok,
-      created.ok ? created.value.sessionId : `${created.error.code}; ${stripeError(lastAnswer)}`,
+      'a card-flow PaymentIntent is created',
+      created.status === 200 && typeof created.body?.id === 'string',
+      created.status === 200 ? created.body.id : stripeError(created),
     )
   ) {
     return null;
   }
-  const sessionId = created.value.sessionId;
-  const expired = await stripe(key, 'POST', `/v1/checkout/sessions/${sessionId}/expire`);
+  const intentId = created.body.id;
+  const cancelled = await checkout.voidAuthorisation(intentId, `webhook-check-${orderId}`);
   if (
     !report.check(
-      'expire it',
-      expired.status === 200,
-      expired.status === 200 ? expired.body.status : stripeError(expired),
+      "ordering's gateway cancels it",
+      cancelled.ok,
+      cancelled.ok ? intentId : `${cancelled.error.code}; ${stripeError(lastAnswer)}`,
     )
   ) {
     return null;
   }
   // Stripe writes the event within seconds; the list is read until it shows up.
   for (let attempt = 0; attempt < 30; attempt += 1) {
-    const events = await stripe(key, 'GET', '/v1/events?type=checkout.session.expired&limit=20');
-    const found = events.body?.data?.find((item) => item.data?.object?.id === sessionId);
+    const events = await stripe(key, 'GET', '/v1/events?type=payment_intent.canceled&limit=20');
+    const found = events.body?.data?.find((item) => item.data?.object?.id === intentId);
     if (found) {
-      report.pass('Stripe wrote checkout.session.expired', found.id);
+      report.pass('Stripe wrote payment_intent.canceled', found.id);
       return found;
     }
     await sleep(2000);
   }
-  report.fail('Stripe wrote checkout.session.expired', `none for ${sessionId} after 60 s`);
+  report.fail('Stripe wrote payment_intent.canceled', `none for ${intentId} after 60 s`);
   return null;
 }
 

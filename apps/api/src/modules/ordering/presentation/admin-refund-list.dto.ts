@@ -39,7 +39,7 @@ export class RefundListRowBody {
   @ApiProperty({ type: MoneyView, description: 'The shipping part of `gross`; zero when none.' })
   shippingGross!: MoneyView;
   @ApiProperty({ enum: REFUND_REASONS }) reason!: string;
-  @ApiProperty({ enum: ['admin', 'seller'], description: 'Who asked for the refund.' })
+  @ApiProperty({ enum: ['admin', 'seller', 'customer'], description: 'Who asked for the refund.' })
   actor!: string;
   @ApiProperty({ enum: ['pending', 'succeeded', 'failed'] }) state!: string;
   @ApiProperty({ enum: LOSS_BEARERS }) lossBearer!: string;

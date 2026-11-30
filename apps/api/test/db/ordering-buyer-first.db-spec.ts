@@ -29,6 +29,7 @@ import {
   FakeInventory,
   FakeLabels,
   FakePickupVault,
+  FakeSellerZones,
   FakeShipping,
   FakeShipToCipher,
   FakeTax,
@@ -141,6 +142,7 @@ describe.each(TEST_MARKETS)('buyer-first flags in market %s (database)', (code) 
       deliveryMethods: new AllowAllDeliveryMethods(),
       pickupCodes: new PrismaPickupCodeRepository(db.service),
       pickupVault: new FakePickupVault(),
+      sellerZones: new FakeSellerZones(),
       references: new FakeReferences(),
       attempts: new FakeAttemptLimits(),
     };
@@ -177,7 +179,6 @@ describe.each(TEST_MARKETS)('buyer-first flags in market %s (database)', (code) 
       total: money(1250n * BigInt(sellerIds.length), currency),
       reservationId: ids.next<'Reservation'>(),
       stripeIdempotencyKey: `checkout-${orderId}`,
-      stripeSessionId: `cs_${orderId}`,
       stripePaymentIntentId: paidAt === null ? null : `pi_${orderId}`,
       paymentExpiresAt: T0.add({ minutes: 30 }),
       createdAt: paidAt ?? T0,
@@ -210,6 +211,10 @@ describe.each(TEST_MARKETS)('buyer-first flags in market %s (database)', (code) 
         deliveryWindow: null,
         readyAt: null,
         readyPrepMinutes: null,
+        acceptedAt: null,
+        acceptBy: null,
+        cancelKind: null,
+        rejectReason: null,
         deliveryAttention: null,
         deliveryQuote: null,
         buyerFirst: null,
@@ -253,7 +258,7 @@ describe.each(TEST_MARKETS)('buyer-first flags in market %s (database)', (code) 
     new ConfirmPayment(gate, deps).execute(systemOf(target), {
       orderId: order.id,
       paymentIntentId: `pi_${order.id}`,
-      sessionId: `cs_${order.id}`,
+      card: { methodType: 'card', brand: 'visa' },
       amount: order.total,
     });
   const flagsOf = async (order: OrderState, target: MarketContext = market) =>
@@ -363,7 +368,7 @@ describe.each(TEST_MARKETS)('buyer-first flags in market %s (database)', (code) 
     const confirmUnit = (order: OrderState, beforeCommit: () => Promise<void>) =>
       db.unitOfWork.run(market, async () => {
         const found = (await orders.findById(market, order.id))!;
-        const next = confirmOrder(found, T0)!;
+        const next = confirmOrder(found, T0, { kind: 'accepted-at-payment' })!;
         expect(await orders.save(market, next)).toBe('saved');
         const flagged = await orders.claimBuyerFirst(market, {
           ...next,

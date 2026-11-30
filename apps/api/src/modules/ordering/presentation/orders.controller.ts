@@ -23,7 +23,6 @@ import {
   ApiParam,
   ApiQuery,
   ApiResponse,
-  ApiGoneResponse,
   ApiServiceUnavailableResponse,
   ApiTags,
   ApiTooManyRequestsResponse,
@@ -42,19 +41,18 @@ import {
 import { DeliveryQuotes } from '../application/use-cases/delivery-quotes.use-case';
 import { ListOrders } from '../application/use-cases/list-orders.use-case';
 import { RegeneratePickupCode } from '../application/use-cases/regenerate-pickup-code.use-case';
+import { CustomerCancelSellerOrder } from '../application/use-cases/customer-cancel-seller-order.use-case';
 import { PayByCard } from '../application/use-cases/pay-by-card.use-case';
 import { CheckoutSummaryOf } from '../application/use-cases/checkout-summary.use-case';
-import { StartCheckout } from '../application/use-cases/start-checkout.use-case';
 import { ViewOrder } from '../application/use-cases/view-order.use-case';
 import { ViewOrderDocument } from '../application/use-cases/view-order-document.use-case';
 import { OrderDocumentBody, orderDocumentBody } from './documents.dto';
 import { clientAddressFrom } from '../../../platform/http/client-address';
 import { clientOriginOf } from '../../../platform/rate-limit/client-origin';
 import { closedBody, moneyBody, refusal } from './http-answers';
+import { PartCancelBody, partCancelBody } from './refunds.dto';
 import {
   CardPaymentStartedView,
-  CheckoutRequest,
-  CheckoutStartedView,
   CheckoutSummaryRequest,
   CheckoutSummaryView,
   DeliveryQuoteRequest,
@@ -94,7 +92,6 @@ export class OrdersController {
   readonly #logger = new Logger('OrdersController');
 
   constructor(
-    private readonly start: StartCheckout,
     private readonly pay: PayByCard,
     private readonly summary: CheckoutSummaryOf,
     private readonly quotes: DeliveryQuotes,
@@ -102,6 +99,7 @@ export class OrdersController {
     private readonly list: ListOrders,
     private readonly documentOf: ViewOrderDocument,
     private readonly regenerate: RegeneratePickupCode,
+    private readonly cancelPart: CustomerCancelSellerOrder,
   ) {}
 
   @Post('delivery-quotes')
@@ -156,113 +154,6 @@ export class OrdersController {
     return deliveryQuotesBody(result.value);
   }
 
-  @Post('checkout')
-  @HttpCode(200)
-  @ApiOperation({
-    summary: 'Start checkout: the cart becomes a pending order and a hosted payment page',
-    description:
-      "Copies the chosen address of the customer's address book onto the order (a later change " +
-      'of the address book never touches it) after checking the Market delivers to its ' +
-      'postcode, keeps the optional note to each seller with it, reserves the stock for the whole cart, stores the ' +
-      'order with its seller split and opens a Stripe Checkout page. Nothing is charged here. ' +
-      'Send the customer to checkoutUrl. Closed for new orders unless the Market sets ' +
-      'ordering.hostedCheckout.enabled (410 ordering.hosted-checkout-closed): pay with POST /orders/pay.',
-  })
-  @ApiGoneResponse({
-    ...ERROR,
-    description:
-      'ordering.hosted-checkout-closed (the Market takes new orders only through POST /orders/pay; nothing was read or held)',
-  })
-  @ApiHeader(CSRF)
-  @ApiBody({ type: CheckoutRequest })
-  @ApiOkResponse({ type: CheckoutStartedView })
-  @ApiBadRequestResponse({
-    ...ERROR,
-    description:
-      'validation.failed (details.fields: addressId required or format; sellerNotes type, ' +
-      'range, format or length; deliveryMethods.<sellerId>.method, windowStart, windowEnd or ' +
-      'quoteId; code format)',
-  })
-  @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })
-  @ApiForbiddenResponse({ ...ERROR, description: 'access.denied or request.csrf' })
-  @ApiConflictResponse({
-    ...ERROR,
-    description:
-      'ordering.price-changed (details.total: the discounts no longer held when they were ' +
-      'redeemed; the order was cancelled and nothing was charged), ' +
-      'ordering.stock-insufficient (details.lines), ordering.cart-not-ready (details.sellers: ' +
-      'sellerId, reason below-minimum or check-unavailable, minimum), ordering.delivery-quote-changed (details.quotes: sellerId, quoteId, total, validUntil; the delivery price moved, nothing was charged), conflict.retry or ' +
-      'ordering.payment-in-progress (an earlier card payment of the customer may still be ' +
-      'running or holds the money; nothing was charged; Retry-After) or ' +
-      'ordering.already-ordered (details.orderId: a paid order of the customer was placed from ' +
-      'this cart, whose units are still in it; nothing was reserved or charged)',
-  })
-  @ApiUnprocessableEntityResponse({
-    ...ERROR,
-    description:
-      "ordering.address-not-found (not one of the customer's addresses), " +
-      'ordering.outside-delivery-area (the Market does not deliver to its postcode), ' +
-      'ordering.delivery-method-unavailable (details.methodSellerIds: the seller does not offer ' +
-      'the chosen method), ordering.pickup-unavailable (details.methodSellerIds: the seller has ' +
-      'no approved pickup address), ordering.discount-code-not-applied (the code gives this ' +
-      'cart nothing), ordering.cart-empty or ordering.cart-not-purchasable (details.lineIndexes)',
-  })
-  @ApiTooManyRequestsResponse({
-    ...ERROR,
-    description:
-      'request.throttled (Retry-After): too many stock holds from this account or from this ' +
-      'network address (inventory design 5.4); nothing was reserved or charged',
-  })
-  @ApiUnsupportedMediaTypeResponse({ ...ERROR, description: 'Not application/json' })
-  @ApiServiceUnavailableResponse({
-    ...ERROR,
-    description: 'ordering.check-unavailable, ordering.payment-unavailable or access.unavailable',
-  })
-  async checkout(
-    @Call() context: CallContext,
-    @Req() request: Request,
-    @Res({ passthrough: true }) response: Response,
-    @Body() body: unknown,
-  ) {
-    response.setHeader('Cache-Control', 'no-store');
-    const invalid = closedBody(request, body, [
-      'addressId',
-      'sellerNotes',
-      'deliveryMethods',
-      'code',
-    ]);
-    if (invalid !== null) throw this.refused(invalid, context);
-    const { addressId, sellerNotes, deliveryMethods, code } = body as {
-      addressId?: unknown;
-      sellerNotes?: unknown;
-      deliveryMethods?: unknown;
-      code?: unknown;
-    };
-    const result = await this.start.execute(context, {
-      addressId,
-      sellerNotes,
-      deliveryMethods,
-      code,
-      clientOrigin: clientOriginOf(clientAddressFrom(request)),
-    });
-    this.log('ordering.start-checkout-route', context, result.ok ? 'started' : result.error.code);
-    if (!result.ok) {
-      if (
-        result.error.code === 'request.throttled' ||
-        result.error.code === 'ordering.payment-in-progress'
-      ) {
-        response.setHeader('Retry-After', String(result.error.retryAfterSeconds));
-      }
-      throw refusal(result.error, context, this.#logger);
-    }
-    return {
-      orderId: result.value.orderId,
-      checkoutUrl: result.value.checkoutUrl,
-      payBy: result.value.payBy.toString(),
-      total: moneyBody(result.value.total),
-    };
-  }
-
   @Post('summary')
   @HttpCode(200)
   @ApiOperation({
@@ -273,12 +164,16 @@ export class OrdersController {
       'hold: nothing is reserved, stored or charged. Show these figures on the checkout page and ' +
       'send `total` back as the expectedTotal of Pay (BUG-054: a discount the cart does not ' +
       'show). Each ask counts on its own counter (30 per ten minutes), apart from the ' +
-      'attempts of Pay, so asking often never throttles Pay.',
+      'attempts of Pay, so asking often never throttles Pay. Without addressId it prices the ' +
+      'goods only, for the cart (no delivery, no address, 60 per ten minutes on its own counter).',
   })
   @ApiHeader(CSRF)
   @ApiBody({ type: CheckoutSummaryRequest })
   @ApiOkResponse({ type: CheckoutSummaryView })
-  @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (the fields of checkout)' })
+  @ApiBadRequestResponse({
+    ...ERROR,
+    description: 'validation.failed (the fields of POST /orders/pay but the card)',
+  })
   @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })
   @ApiForbiddenResponse({ ...ERROR, description: 'access.denied or request.csrf' })
   @ApiConflictResponse({
@@ -287,7 +182,10 @@ export class OrdersController {
       'ordering.cart-not-ready, ordering.delivery-quote-changed, conflict.retry or ' +
       'ordering.payment-in-progress (Retry-After)',
   })
-  @ApiUnprocessableEntityResponse({ ...ERROR, description: 'The refusals of checkout' })
+  @ApiUnprocessableEntityResponse({
+    ...ERROR,
+    description: 'The address, delivery, discount-code and cart refusals of POST /orders/pay',
+  })
   @ApiTooManyRequestsResponse({ ...ERROR, description: 'request.throttled (Retry-After)' })
   @ApiUnsupportedMediaTypeResponse({ ...ERROR, description: 'Not application/json' })
   @ApiServiceUnavailableResponse({
@@ -336,8 +234,11 @@ export class OrdersController {
   @ApiOperation({
     summary: 'Pay by card: the cart becomes a pending order and the card is authorised',
     description:
-      'The same order as checkout (address, notes, delivery choices, stock hold) but the card is ' +
-      'paid on the MondaPac page: send the ConfirmationToken of the Payment Element. The server ' +
+      "Copies the chosen address of the customer's address book onto the order (a later change " +
+      'of the address book never touches it) after checking the Market delivers to its ' +
+      'postcode, keeps the optional note to each seller with it, reserves the stock for the ' +
+      'whole cart, stores the order with its seller split, and authorises the card paid on the ' +
+      'MondaPac page: send the ConfirmationToken of the Payment Element. The server ' +
       'prices everything again; the client never sends a price, fee, discount or tax. Visa and ' +
       'Mastercard only (read from Stripe, not from the client). The money is only held here ' +
       '(manual capture); the order is confirmed and captured when the signed Stripe event ' +
@@ -350,15 +251,20 @@ export class OrdersController {
     ...ERROR,
     description:
       'validation.failed (details.fields: confirmationToken required, format or invalid; ' +
-      'expectedTotal format; and the fields of checkout)',
+      'expectedTotal format; addressId required or format; sellerNotes type, range, format or ' +
+      'length; deliveryMethods.<sellerId>.method, windowStart, windowEnd or quoteId; code format)',
   })
   @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })
   @ApiForbiddenResponse({ ...ERROR, description: 'access.denied or request.csrf' })
   @ApiConflictResponse({
     ...ERROR,
     description:
-      'ordering.price-changed (details.total: the total now), ordering.stock-insufficient, ' +
-      'ordering.cart-not-ready, ordering.delivery-quote-changed, conflict.retry or ' +
+      'ordering.price-changed (details.total: the total now; also when the discounts no longer ' +
+      'held when they were redeemed, then the order was cancelled and nothing was charged), ' +
+      'ordering.stock-insufficient (details.lines), ordering.cart-not-ready (details.sellers: ' +
+      'sellerId, reason below-minimum or check-unavailable, minimum), ' +
+      'ordering.delivery-quote-changed (details.quotes: sellerId, quoteId, total, validUntil; ' +
+      'the delivery price moved, nothing was charged), conflict.retry or ' +
       'ordering.payment-in-progress (an earlier card payment of the customer may still be ' +
       'running or holds the money; nothing was charged by this attempt; Retry-After; also the ' +
       'answer over the attempt limit while such a payment may hold money, BUG-046) or ' +
@@ -373,7 +279,13 @@ export class OrdersController {
   @ApiUnprocessableEntityResponse({
     ...ERROR,
     description:
-      'ordering.card-not-accepted (Visa and Mastercard only) and the refusals of checkout',
+      'ordering.card-not-accepted (Visa and Mastercard only), ' +
+      "ordering.address-not-found (not one of the customer's addresses), " +
+      'ordering.outside-delivery-area (the Market does not deliver to its postcode), ' +
+      'ordering.delivery-method-unavailable (details.methodSellerIds: the seller does not offer ' +
+      'the chosen method), ordering.pickup-unavailable (details.methodSellerIds: the seller has ' +
+      'no approved pickup address), ordering.discount-code-not-applied (the code gives this ' +
+      'cart nothing), ordering.cart-empty or ordering.cart-not-purchasable (details.lineIndexes)',
   })
   @ApiTooManyRequestsResponse({
     ...ERROR,
@@ -564,6 +476,66 @@ export class OrdersController {
     );
     if (!result.ok) throw refusal(result.error, context, this.#logger);
     return ownPickupCodeBody(result.value);
+  }
+
+  @Post(':orderId/seller-orders/:sellerOrderId/cancel')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: "Cancel one shop's part of an own paid order, free of charge",
+    description:
+      'Own orders only. Until the shop marks its part ready the customer may cancel it: the part ' +
+      'is refunded in full at once, shipping included, and the other shops of the order go on. ' +
+      'From ready on it is 409 ordering.cancel-too-late. The body is an empty JSON object. Off ' +
+      'while tax.refundCredit.enabled is (409 ordering.refund-disabled). Idempotent: a repeat ' +
+      'answers the cancellation already made.',
+  })
+  @ApiHeader(CSRF)
+  @ApiParam({ name: 'orderId', format: 'uuid' })
+  @ApiParam({ name: 'sellerOrderId', format: 'uuid' })
+  @ApiBody({ schema: { type: 'object', additionalProperties: false } })
+  @ApiOkResponse({ type: PartCancelBody })
+  @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed' })
+  @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })
+  @ApiForbiddenResponse({ ...ERROR, description: 'access.denied or request.csrf' })
+  @ApiNotFoundResponse({
+    ...ERROR,
+    description:
+      "ordering.order-not-found (also another customer's order, or another order's part)",
+  })
+  @ApiConflictResponse({
+    ...ERROR,
+    description:
+      'ordering.cancel-too-late, ordering.seller-order-cancelled (cancelled another way), ' +
+      'ordering.refund-disabled, ordering.refund-not-allowed, ordering.refund-in-progress or ' +
+      'conflict.retry',
+  })
+  @ApiUnprocessableEntityResponse({
+    ...ERROR,
+    description: 'ordering.refund-tax-unknown or ordering.refund-rejected',
+  })
+  @ApiServiceUnavailableResponse({
+    ...ERROR,
+    description: 'ordering.refund-tax-unavailable or access.unavailable',
+  })
+  async cancelSellerOrder(
+    @Call() context: CallContext,
+    @Param('orderId') orderId: string,
+    @Param('sellerOrderId') sellerOrderId: string,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Body() body: unknown,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    const invalid = closedBody(request, body);
+    if (invalid !== null) throw invalid;
+    const result = await this.cancelPart.execute(context, { orderId, sellerOrderId });
+    this.log(
+      'ordering.customer-cancel-seller-order-route',
+      context,
+      result.ok ? 'cancelled' : result.error.code,
+    );
+    if (!result.ok) throw refusal(result.error, context, this.#logger);
+    return partCancelBody(result.value);
   }
 
   private refused(error: HttpException, context: CallContext): HttpException {

@@ -3,7 +3,7 @@ import { err, ok, parseId } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import { HANDLER_BUDGET_MS, type EventDelivery } from '../../../platform/events/event-delivery';
 import { bookingMomentOf, type DeliveryAttention } from '../domain/delivery-method';
-import { OrderShipped } from '../domain/events';
+import { OrderShipped, SELLER_ORDER_EVENT_VERSION } from '../domain/events';
 import {
   markDelivered,
   markNeedsAttention,
@@ -95,7 +95,10 @@ async function bookSellerOrders(
       { readOnly: true },
     );
     if (!target.ok) return err({ code: 'ordering.try-again' });
-    if (target.value !== null && refundedInFull(target.value, 'not-failed')) {
+    if (
+      sellerOrder.cancelledAt !== null ||
+      (target.value !== null && refundedInFull(target.value, 'not-failed'))
+    ) {
       logger.log({
         msg: 'ordering.carrier-booking-skipped-refunded',
         orderId: order.id,
@@ -336,6 +339,7 @@ export async function recordCarrierProgress(
   });
   if (!parsed.ok) return err({ code: 'validation.failed' });
   const now = deps.clock.now();
+  let movedAfterCancel = false;
   const marked = await deps.unitOfWork.runOnce<boolean, CarrierStepFailure>(
     market,
     input.delivery,
@@ -356,6 +360,21 @@ export async function recordCarrierProgress(
         });
         return ok(false);
       }
+      if (current.cancelledAt !== null && current.fulfilment === 'to-ship') {
+        // The carrier picked up a parcel of a seller order that was cancelled (its seller rejected
+        // it, the buyer or an admin cancelled it) before its booking was cancelled: never shipped
+        // (the money is back), and an admin follows the parcel up with the fleet.
+        logger.warn({
+          msg: 'ordering.carrier-progress-on-cancelled-seller-order',
+          progress,
+          orderId: orderId.value,
+          sellerOrderId: sellerOrderId.value,
+          marketId: market.marketId,
+          correlationId: context.correlationId,
+        });
+        movedAfterCancel = true;
+        return ok(false);
+      }
       let sellerOrder = current;
       let changed = false;
       if (sellerOrder.fulfilment === 'to-ship') {
@@ -369,7 +388,7 @@ export async function recordCarrierProgress(
           [
             OrderShipped.record({
               aggregateId: shipped.id,
-              aggregateVersion: 1,
+              aggregateVersion: SELLER_ORDER_EVENT_VERSION.shipped,
               occurredAt: now,
               payload: { orderId: order.id, sellerOrderId: shipped.id, sellerId: shipped.sellerId },
             }),
@@ -396,6 +415,9 @@ export async function recordCarrierProgress(
     },
   );
   if (!marked.ok) return marked;
+  if (movedAfterCancel && marked.value.handled) {
+    await recordAttention(deps, context, orderId.value, sellerOrderId.value, 'cancel-unknown');
+  }
   return ok(output(marked.value.handled, marked.value.handled && marked.value.value));
 }
 

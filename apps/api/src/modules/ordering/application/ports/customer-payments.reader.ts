@@ -5,7 +5,7 @@ import type { OrderStatus, PaymentState } from '../../domain/order';
  * One order's payment as the customer page's Payments section shows it (customers management
  * phase 2b, gap c): the order, its state and payment state, the amount, the provider's payment id
  * (Stripe's PaymentIntent id; null before one exists) and when. Nothing else of the provider: no
- * Checkout session id, no idempotency key, no card data.
+ * idempotency key, no card data.
  */
 export interface CustomerPaymentFact {
   readonly orderId: Id<'Order'>;

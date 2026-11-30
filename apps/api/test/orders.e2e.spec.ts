@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import {
   ADMIN_NOTE_CIPHER,
@@ -38,7 +40,6 @@ import { SHIP_TO_RETENTION_REPOSITORY } from '../src/modules/ordering/applicatio
 import { PICKUP_CODE_VAULT } from '../src/modules/ordering/application/ports/pickup-code-vault';
 import { SHIP_TO_CIPHER } from '../src/modules/ordering/application/ports/ship-to-cipher';
 import { ORDERING_STATUS } from '../src/modules/ordering/presentation/http-answers';
-import { ConfigOrderingPolicy } from '../src/modules/ordering/infrastructure/config-ordering-policy';
 import { COMMISSION_PAYOUTS_FACADE } from '../src/modules/commission-payouts';
 import { SHIPPING_FACADE } from '../src/modules/shipping';
 import { ORDER_TAX_CATEGORIES } from '../src/modules/ordering/application/ports/order-tax-categories';
@@ -83,6 +84,7 @@ import { PROMOTIONS_FACADE } from '../src/modules/promotions';
 import { ORDER_PRODUCTS } from '../src/modules/ordering/application/ports/order-products';
 import { panelHeaders, TEST_MARKETS } from './support/test-config';
 import { encodeCursor } from '../src/modules/ordering/application/read-flow';
+import { ConfigOrderingPolicy } from '../src/modules/ordering/infrastructure/config-ordering-policy';
 
 /** When the fixture cart lines came into the cart: before any order of a test. */
 const CART_ADDED_AT = Temporal.Instant.from('2020-01-01T00:00:00Z');
@@ -109,6 +111,7 @@ const SELLER = id<'Seller'>(0xb020);
 const OFFER = id<'Offer'>(0xc001);
 const VARIANT = id<'Variant'>(0xc002);
 const ADDRESS = id<'CustomerAddress'>(0xad01);
+const CHECKOUT_TOKEN = 'ctoken_1UnitCheckoutToken';
 
 interface Body {
   code: string;
@@ -142,6 +145,9 @@ it('maps every refusal code of the ordering use cases to its exact status', () =
     'ordering.card-declined': 402,
     'ordering.payment-in-progress': 409,
     'ordering.already-ordered': 409,
+    'ordering.seller-order-not-accepted': 409,
+    'ordering.seller-order-accepted': 409,
+    'ordering.seller-order-cancelled': 409,
     'ordering.seller-order-not-found': 404,
     'ordering.fulfilment-conflict': 409,
     'ordering.seller-order-refunded': 409,
@@ -151,7 +157,6 @@ it('maps every refusal code of the ordering use cases to its exact status', () =
     'ordering.pickup-code-invalid': 422,
     'ordering.pickup-code-locked': 423,
     'ordering.payment-unavailable': 503,
-    'ordering.hosted-checkout-closed': 410,
     'ordering.refund-disabled': 409,
     'ordering.refund-not-allowed': 409,
     'ordering.refund-in-progress': 409,
@@ -177,6 +182,25 @@ it('maps every refusal code of the ordering use cases to its exact status', () =
 });
 
 describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => {
+  // Whether the Market's refund switch (tax.refundCredit.enabled) is on in its config: on in AU
+  // since 30 Nov 2026 (owner decision), off in the ZZ fixture. Off answers 409 before anything is
+  // read; on, the unknown order of these tests is not found. Stripe is never called either way.
+  const refundsOn =
+    (
+      JSON.parse(
+        readFileSync(
+          path.join(
+            __dirname,
+            '..',
+            '..',
+            '..',
+            code === 'AU' ? 'config/markets' : 'test/fixtures/markets',
+            `${code}.json`,
+          ),
+          'utf8',
+        ),
+      ) as { tax?: { refundCredit?: { enabled?: boolean } } }
+    ).tax?.refundCredit?.enabled === true;
   const currency = code === 'AU' ? 'AUD' : 'JPY';
   let app: NestExpressApplication;
   let logLines: Array<Record<string, unknown>>;
@@ -203,16 +227,7 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
   const http = () => request(app.getHttpServer());
   const marketOf = () => testMarketContext(code, PLATFORM_TENANT_ID);
 
-  // No real Market opens Stripe's hosted page for new orders (option 1A, 2026-11-29); the hosted
-  // route still has its tests until it is removed, so it is opened here, and one test closes it.
-  let hostedOpen: jest.SpyInstance<
-    boolean,
-    Parameters<ConfigOrderingPolicy['hostedCheckoutEnabled']>
-  >;
   beforeEach(async () => {
-    hostedOpen = jest
-      .spyOn(ConfigOrderingPolicy.prototype, 'hostedCheckoutEnabled')
-      .mockReturnValue(true);
     fakes.reset();
     orders = new MemoryOrders();
     gateway = new FakeGateway();
@@ -332,7 +347,6 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
     }));
   });
   afterEach(async () => {
-    hostedOpen.mockRestore();
     await app?.close();
   });
 
@@ -378,11 +392,12 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
     seedAccount(accountId, 'customer', `c${n}`);
     return session(accountId, 'customer', n);
   };
+  /** Checkout as the buyer's page sends it: the card payment, with a test ConfirmationToken. */
   const checkout = (headers: Record<string, string>, body: unknown = { addressId: ADDRESS }) =>
     http()
-      .post('/orders/checkout')
+      .post('/orders/pay')
       .set({ 'x-market-id': code, ...headers })
-      .send(body as object);
+      .send({ confirmationToken: CHECKOUT_TOKEN, ...(body as object) });
 
   describe('pickup', () => {
     const PICKUP = { deliveryMethods: { [SELLER]: { method: 'pickup' } } };
@@ -477,6 +492,41 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
       const stranger = await at().set(customer(OTHER_CUSTOMER, 2)).send({});
       expect(stranger.status).toBe(404);
     });
+
+    it("cancels one shop's part only for its own buyer, with a session, CSRF and an empty body", async () => {
+      const { headers, orderId } = await readyPickup();
+      const sellerOrderId = orders.rows.get(orderId)!.sellerOrders[0]!.id;
+      const path = `/orders/${orderId}/seller-orders/${sellerOrderId}/cancel`;
+      const refundsOn = jest.spyOn(ConfigOrderingPolicy.prototype, 'refundsEnabled');
+      refundsOn.mockReturnValue(false);
+      expect(
+        (
+          await http()
+            .post(path)
+            .set({ 'x-market-id': code, ...headers })
+            .send({})
+        ).body,
+      ).toEqual({ statusCode: 409, code: 'ordering.refund-disabled' });
+      refundsOn.mockReturnValue(true);
+
+      const at = () => http().post(path).set({ 'x-market-id': code });
+      expect((await at().send({})).status).toBe(401);
+      expect((await at().set({ cookie: headers.cookie }).send({})).status).toBe(403);
+      const extra = await at().set(headers).send({ reason: 'changed-mind' });
+      expect(extra.status).toBe(400);
+      expect(extra.body).toMatchObject({
+        code: 'validation.failed',
+        details: { fields: [{ path: 'reason', code: 'unknown-field' }] },
+      });
+      // Another buyer's order is not found.
+      const stranger = await at().set(customer(OTHER_CUSTOMER, 2)).send({});
+      expect(stranger.status).toBe(404);
+      expect(stranger.body).toMatchObject({ code: 'ordering.order-not-found' });
+      expect(stranger.headers['cache-control']).toBe('no-store');
+      // The rest (ready, accepted, races, the refund) runs on PostgreSQL in ordering-refunds.
+      expect(orders.rows.get(orderId)!.sellerOrders[0]!.cancelledAt).toBeNull();
+      refundsOn.mockRestore();
+    });
   });
 
   describe('delivery quotes', () => {
@@ -529,35 +579,6 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
   });
 
   describe('checkout', () => {
-    it("refuses a new order on Stripe's hosted page when the Market keeps it closed, before anything is held", async () => {
-      hostedOpen.mockRestore();
-      const res = await checkout(customer());
-
-      expect(res.status).toBe(410);
-      expect(res.body).toEqual({ statusCode: 410, code: 'ordering.hosted-checkout-closed' });
-      expect(inventory.calls).toEqual([]);
-      expect(orders.rows.size).toBe(0);
-      expect(gateway.sessions).toEqual([]);
-    });
-
-    it('opens the payment page for a signed-in customer and answers no-store', async () => {
-      const res = await checkout(customer());
-
-      expect(res.status).toBe(200);
-      expect(res.headers['cache-control']).toBe('no-store');
-      expect(res.body).toMatchObject({
-        checkoutUrl: 'https://checkout.stripe.test/c/cs_test_1',
-        total: { amount: '3500', currency },
-      });
-      expect([...orders.rows.values()][0]).toMatchObject({
-        accountId: CUSTOMER,
-        status: 'pending-payment',
-      });
-      // The hold carries the request's client origin for inventory's per-origin limit (design
-      // 5.4): the resolved socket address, never a body field or a forwarded header.
-      expect(inventory.reserved[0]?.clientOrigin).toBe('127.0.0.1');
-    });
-
     it('takes the discounts promotions gives, and a discount code (promotions package T2)', async () => {
       promotions.lineDiscount = () => ({ sellerShare: 100n, platformShare: 0n });
       promotions.codes.add('SPRING10');
@@ -596,11 +617,11 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
       expect(orders.rows.size).toBe(0);
     });
 
-    it('takes JSON with the address id only', async () => {
+    it('takes JSON with the checkout fields only', async () => {
       const headers = customer();
 
       const form = await http()
-        .post('/orders/checkout')
+        .post('/orders/pay')
         .set({ 'x-market-id': code, ...headers, 'content-type': 'text/plain' })
         .send('x');
       const extra = await checkout(headers, { accountId: 'x' });
@@ -770,10 +791,10 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
       inventory.reserveFails = { code: 'request.throttled', retryAfterSeconds: 90 };
       const throttled = await checkout(headers);
       inventory.reserveFails = null;
-      gateway.createFails = { code: 'payment.provider-unavailable' };
+      gateway.cardFails = { code: 'payment.provider-unavailable' };
       const payment = await checkout(headers);
 
-      gateway.createFails = null;
+      gateway.cardFails = null;
       shipping.quotedTotals.clear();
       const noFee = await checkout(headers);
 
@@ -819,7 +840,7 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
       });
       expect(throttled.headers['retry-after']).toBe('90');
       expect(body(payment).code).toBe('ordering.payment-unavailable');
-      expect(JSON.stringify([stock.body, payment.body])).not.toMatch(/sk_|cs_test|stripe/i);
+      expect(JSON.stringify([stock.body, payment.body])).not.toMatch(/sk_|pi_|ctoken_|stripe/i);
     });
   });
 
@@ -849,6 +870,18 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
       expect(orders.rows.size).toBe(0);
       expect(gateway.cardPayments).toEqual([]);
       expect(promotions.redeems).toEqual([]);
+    });
+
+    it('prices the goods only for the cart when no address is sent', async () => {
+      promotions.lineDiscount = () => ({ sellerShare: 100n, platformShare: 0n });
+
+      const res = await summary(customer(), {});
+
+      expect(res.status).toBe(200);
+      const body = res.body as { lines: unknown[]; delivery: { amount: string } };
+      expect(body.delivery.amount).toBe('0');
+      expect(res.body).toMatchObject({ itemDiscount: { amount: String(100 * body.lines.length) } });
+      expect(orders.rows.size).toBe(0);
     });
 
     it('needs a customer session and the CSRF token, and takes a closed body', async () => {
@@ -1142,7 +1175,7 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
       expect(one.body).toMatchObject({ shipTo: TEST_DELIVERY_ADDRESS });
       expect(body(list).orders[0]).not.toHaveProperty('shipTo');
       // Nothing of Stripe reaches the customer.
-      expect(JSON.stringify(one.body)).not.toMatch(/cs_test|pi_test|idempotency|checkout-/);
+      expect(JSON.stringify(one.body)).not.toMatch(/pi_card|pi_test|idempotency|checkout-/);
       expect(foreign.status).toBe(404);
       expect(foreign.body).toEqual(unknown.body);
       expect(body(theirList).orders).toEqual([]);
@@ -1183,7 +1216,7 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
           },
         ],
       });
-      expect(JSON.stringify(paid.body)).not.toMatch(/Rahman|Example Street|pi_test|cs_test/);
+      expect(JSON.stringify(paid.body)).not.toMatch(/Rahman|Example Street|pi_card|pi_test/);
       expect(foreign.status).toBe(404);
       expect(foreign.body).toMatchObject({ code: 'ordering.order-not-found' });
     });
@@ -1619,7 +1652,12 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
       expect(list.status).toBe(200);
       expect(list.headers['cache-control']).toBe('no-store');
       expect(body(list).orders).toHaveLength(1);
-      expect(one.body).toMatchObject({ orderId, accountId: CUSTOMER, paymentIntentId: null });
+      // A card payment links its PaymentIntent at checkout, before it is confirmed.
+      expect(one.body).toMatchObject({
+        orderId,
+        accountId: CUSTOMER,
+        paymentIntentId: 'pi_card_1',
+      });
       // The tax frozen at checkout, as minor-unit strings (goods 273 plus the 500 delivery fee's
       // 45, both inclusive), and the strategy (the built-in one).
       expect(one.body).toMatchObject({
@@ -1978,9 +2016,14 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
         .set(writer(REFUNDER, 23))
         .send({ ...refundBody, amount: '1' });
 
-      // The fixtures keep tax.refundCredit.enabled off: nothing is read or sent to Stripe.
-      expect(off.status).toBe(409);
-      expect(off.body).toEqual({ statusCode: 409, code: 'ordering.refund-disabled' });
+      // Off: nothing is read or sent to Stripe. On: the unknown seller order is not found.
+      if (refundsOn) {
+        expect(off.status).toBe(404);
+        expect(off.body).toEqual({ statusCode: 404, code: 'ordering.seller-order-not-found' });
+      } else {
+        expect(off.status).toBe(409);
+        expect(off.body).toEqual({ statusCode: 409, code: 'ordering.refund-disabled' });
+      }
       expect(off.headers['cache-control']).toBe('no-store');
       expect(gateway.refunds).toHaveLength(0);
       expect(noKey.status).toBe(403);
@@ -2024,8 +2067,13 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
         .set(writer(REFUNDER, 33))
         .send({ ...body, lines: [] });
 
-      expect(off.status).toBe(409);
-      expect(off.body).toEqual({ statusCode: 409, code: 'ordering.refund-disabled' });
+      if (refundsOn) {
+        expect(off.status).toBe(404);
+        expect(off.body).toEqual({ statusCode: 404, code: 'ordering.order-not-found' });
+      } else {
+        expect(off.status).toBe(409);
+        expect(off.body).toEqual({ statusCode: 409, code: 'ordering.refund-disabled' });
+      }
       expect(off.headers['cache-control']).toBe('no-store');
       expect(gateway.refunds).toHaveLength(0);
       expect(noKey.status).toBe(403);

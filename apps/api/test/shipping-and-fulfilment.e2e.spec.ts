@@ -11,7 +11,9 @@ import { SellerConfirmPickup } from '../src/modules/ordering/application/use-cas
 import { SellerDeliverOrder } from '../src/modules/ordering/application/use-cases/seller-deliver-order.use-case';
 import { SellerListOrders } from '../src/modules/ordering/application/use-cases/seller-list-orders.use-case';
 import { SellerMarkOrderReady } from '../src/modules/ordering/application/use-cases/seller-mark-order-ready.use-case';
+import { SellerAcceptOrder } from '../src/modules/ordering/application/use-cases/seller-accept-order.use-case';
 import { SellerMarkUnavailable } from '../src/modules/ordering/application/use-cases/seller-mark-unavailable.use-case';
+import { SellerRejectOrder } from '../src/modules/ordering/application/use-cases/seller-reject-order.use-case';
 import { SellerViewOrderDocument } from '../src/modules/ordering/application/use-cases/seller-view-order-document.use-case';
 import { SellerViewOrderDocuments } from '../src/modules/ordering/application/use-cases/seller-view-order-documents.use-case';
 import { SellerViewOrder } from '../src/modules/ordering/application/use-cases/seller-view-order.use-case';
@@ -67,6 +69,11 @@ const detail = (currency: string, patch: object = {}) => ({
   deliveryMethod: 'instant',
   deliveryWindow: null,
   readyAt: null,
+  acceptedAt: START,
+  acceptBy: null,
+  cancelKind: null,
+  rejectReason: null,
+  stage: 'preparing',
   deliveryAttention: null,
   pickup: null,
   refunds: [],
@@ -110,6 +117,10 @@ it('maps every refusal code of the shipping and seller order routes to its exact
   expect(ORDERING_STATUS['ordering.seller-order-not-found']).toBe(404);
   expect(ORDERING_STATUS['ordering.fulfilment-conflict']).toBe(409);
   expect(ORDERING_STATUS['ordering.delivery-quote-changed']).toBe(409);
+  expect(ORDERING_STATUS['ordering.seller-order-not-accepted']).toBe(409);
+  expect(ORDERING_STATUS['ordering.seller-order-accepted']).toBe(409);
+  expect(ORDERING_STATUS['ordering.seller-order-cancelled']).toBe(409);
+  expect(ORDERING_STATUS['ordering.cancel-too-late']).toBe(409);
 });
 
 describe.each(TEST_MARKETS)('seller orders over HTTP in market %s', (code) => {
@@ -146,12 +157,16 @@ describe.each(TEST_MARKETS)('seller orders over HTTP in market %s', (code) => {
           .useValue(stub('documents'))
           .overrideProvider(SellerMarkOrderReady)
           .useValue(stub('ready'))
+          .overrideProvider(SellerAcceptOrder)
+          .useValue(stub('accept'))
           .overrideProvider(SellerConfirmPickup)
           .useValue(stub('confirm-pickup'))
           .overrideProvider(SellerDeliverOrder)
           .useValue(stub('deliver'))
           .overrideProvider(SellerMarkUnavailable)
-          .useValue(stub('unavailable')),
+          .useValue(stub('unavailable'))
+          .overrideProvider(SellerRejectOrder)
+          .useValue(stub('reject')),
     }));
     await app.get(SeedRoles).execute(testCallContext(marketOf(), 'system', 'ship-seed-0001'), {});
     const ownerRole = [...fakes.roles.values()].find(
@@ -625,6 +640,54 @@ describe.each(TEST_MARKETS)('seller orders over HTTP in market %s', (code) => {
       expect(conflict.body).toEqual({ statusCode: 409, code: 'ordering.fulfilment-conflict' });
     });
 
+    it('accepts an order from an empty body, answers the new state, and maps the refusals', async () => {
+      await boot();
+      const session = seller();
+      const path = `${ORDERS}/${SELLER_ORDER}/accept`;
+      next = ok(detail(currency, { acceptedAt: START, acceptBy: START.add({ minutes: 30 }) }));
+
+      const res = await call('post', 'seller', path, session, {});
+
+      expect(res.status).toBe(200);
+      expect(res.headers['cache-control']).toBe('no-store');
+      expect(res.body).toMatchObject({
+        acceptedAt: START.toString(),
+        acceptBy: START.add({ minutes: 30 }).toString(),
+        stage: 'preparing',
+      });
+      expect(calls).toEqual([{ name: 'accept', input: { sellerOrderId: SELLER_ORDER } }]);
+
+      next = err({ code: 'ordering.seller-order-not-found' });
+      expect((await call('post', 'seller', path, session, {})).status).toBe(404);
+      next = err({ code: 'access.denied' });
+      expect((await call('post', 'seller', path, session, {})).status).toBe(403);
+      next = err({ code: 'ordering.seller-order-refunded' });
+      const refunded = await call('post', 'seller', path, session, {});
+      expect(refunded.status).toBe(409);
+      expect(refunded.body).toEqual({ statusCode: 409, code: 'ordering.seller-order-refunded' });
+    });
+
+    it('refuses accept without CSRF, with a body field, and not as JSON', async () => {
+      await boot();
+      const session = seller();
+      const path = `${ORDERS}/${SELLER_ORDER}/accept`;
+
+      expect((await call('post', 'seller', path, { cookie: session.cookie }, {})).status).toBe(403);
+      const extra = await call('post', 'seller', path, session, { reason: 'x' });
+      expect(extra.status).toBe(400);
+      expect(extra.body).toMatchObject({
+        code: 'validation.failed',
+        details: { fields: [{ path: 'reason', code: 'unknown-field' }] },
+      });
+      const text = await http()
+        .post(path)
+        .set({ 'x-market-id': code, ...panelHeaders(code, 'seller'), ...session })
+        .set('content-type', 'text/plain')
+        .send('x');
+      expect(text.status).toBe(415);
+      expect(calls).toEqual([]);
+    });
+
     it('lists the refunds of the order, the units the shop marked unavailable included', async () => {
       await boot();
       next = ok(
@@ -756,6 +819,119 @@ describe.each(TEST_MARKETS)('seller orders over HTTP in market %s', (code) => {
         code: 'ordering.refund-exceeds',
         details: { fields: [{ path: 'lines.0.quantity', code: 'exceeds' }] },
       });
+    });
+
+    it('rejects an order with a reason from the list, answers the refund, and maps the refusals', async () => {
+      await boot();
+      const session = seller();
+      const path = `${ORDERS}/${SELLER_ORDER}/reject`;
+      next = ok({
+        orderId: ORDER,
+        sellerOrderId: SELLER_ORDER,
+        cancelledAt: START,
+        cancelKind: 'seller-rejected',
+        rejectReason: 'closed',
+        refund: {
+          refundId: id<'Refund'>(0xd012),
+          orderId: ORDER,
+          sellerOrderId: SELLER_ORDER,
+          state: 'succeeded',
+          reason: 'seller-rejected',
+          lossBearer: 'seller',
+          lossReasonCode: null,
+          amount: money(3500n, currency),
+          tax: money(318n, currency),
+          shipping: { amount: money(500n, currency), tax: money(45n, currency) },
+          lines: [
+            {
+              orderLineId: id<'OrderLine'>(0xc030),
+              quantity: 2,
+              amount: money(3000n, currency),
+              tax: money(273n, currency),
+              taxRateBps: 1000,
+              taxInclusive: true,
+            },
+          ],
+          requestedAt: START,
+          settledAt: START,
+          creditNoteId: id<'CreditNote'>(0xd013),
+        },
+      });
+
+      const done = await call('post', 'seller', path, session, { reason: 'closed' });
+
+      expect(done.status).toBe(200);
+      expect(done.headers['cache-control']).toBe('no-store');
+      expect(done.body).toMatchObject({
+        orderId: ORDER,
+        sellerOrderId: SELLER_ORDER,
+        cancelledAt: START.toString(),
+        cancelKind: 'seller-rejected',
+        rejectReason: 'closed',
+        refund: {
+          refundId: id<'Refund'>(0xd012),
+          reason: 'seller-rejected',
+          lossBearer: 'seller',
+          amount: { amount: '3500', currency },
+          shipping: { amount: { amount: '500', currency } },
+        },
+      });
+      expect(calls).toEqual([
+        { name: 'reject', input: { sellerOrderId: SELLER_ORDER, reason: 'closed' } },
+      ]);
+
+      // A repeat that moved no money answers no refund.
+      next = ok({
+        orderId: ORDER,
+        sellerOrderId: SELLER_ORDER,
+        cancelledAt: START,
+        cancelKind: 'seller-rejected',
+        rejectReason: 'closed',
+        refund: null,
+      });
+      expect(
+        (await call('post', 'seller', path, session, { reason: 'closed' })).body,
+      ).toMatchObject({ refund: null });
+
+      // No CSRF, a field off the closed list, and not JSON: nothing is called.
+      expect(
+        (await call('post', 'seller', path, { cookie: session.cookie }, { reason: 'closed' }))
+          .status,
+      ).toBe(403);
+      const extra = await call('post', 'seller', path, session, { reason: 'closed', amount: '1' });
+      expect(extra.status).toBe(400);
+      expect(extra.body).toMatchObject({
+        code: 'validation.failed',
+        details: { fields: [{ path: 'amount', code: 'unknown-field' }] },
+      });
+      const text = await http()
+        .post(path)
+        .set({ 'x-market-id': code, ...panelHeaders(code, 'seller'), ...session })
+        .set('content-type', 'text/plain')
+        .send('x');
+      expect(text.status).toBe(415);
+      expect(calls).toHaveLength(2);
+
+      for (const [refusal, status] of [
+        ['ordering.seller-order-not-found', 404],
+        ['access.denied', 403],
+        ['ordering.seller-order-accepted', 409],
+        ['ordering.cancel-too-late', 409],
+        ['ordering.seller-order-cancelled', 409],
+        ['ordering.refund-disabled', 409],
+        ['ordering.refund-in-progress', 409],
+        ['conflict.retry', 409],
+        ['ordering.refund-rejected', 422],
+        ['ordering.refund-tax-unavailable', 503],
+      ] as const) {
+        next = err({ code: refusal });
+        const res = await call('post', 'seller', path, session, { reason: 'closed' });
+        expect([refusal, res.status]).toEqual([refusal, status]);
+      }
+      next = err({ code: 'validation.failed', fields: [{ path: 'reason', code: 'value' }] });
+      const bad = await call('post', 'seller', path, session, { reason: 'bored' });
+      expect(bad.status).toBe(400);
+      expect(bad.body).toMatchObject({ details: { fields: [{ path: 'reason', code: 'value' }] } });
     });
 
     it('marks a shipped order delivered from an empty body only', async () => {

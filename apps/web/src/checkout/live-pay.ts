@@ -9,7 +9,7 @@ import type { Money, PayAnswer, PayRequest, SellerDeliveryOptions } from '../sto
 
 // Pay on the real API, from the browser through the same-origin session relay (the CSRF token and
 // the session cookie go with it). Pay calls `POST orders/pay` with Stripe's confirmation token (a
-// card, or Apple Pay or Google Pay); Stripe's hosted page takes no new orders.
+// card, or Apple Pay or Google Pay); it is the only way to pay.
 // The server prices the order again and never takes a price from here: the delivery quote ids and
 // the total the buyer saw are only compared with its own. Nothing of the card reaches this site.
 
