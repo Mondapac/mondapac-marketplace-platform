@@ -147,6 +147,7 @@ export const ROW_ACTIONS = [
   'packing-slip',
   'copy-number',
   'accept',
+  'reject',
   'ready',
   'hand-over',
   'mark-delivered',
@@ -161,6 +162,8 @@ export interface SellerOrderRow extends SellerOrderView {
 
 export interface SellerOrderCounts {
   readonly toShip: number;
+  /** The part of To ship that waits for the shop's answer. */
+  readonly awaitingAcceptance: number;
   readonly cancelled: number;
   readonly shipped: number;
   readonly delivered: number;
@@ -186,7 +189,13 @@ export interface SellerOrderPage {
   readonly pageSize?: number | null;
 }
 
-export const FULFILMENT_FILTERS = ['all', 'to-ship', 'shipped', 'delivered'] as const;
+export const FULFILMENT_FILTERS = [
+  'all',
+  'awaiting-acceptance',
+  'to-ship',
+  'shipped',
+  'delivered',
+] as const;
 export type FulfilmentFilter = (typeof FULFILMENT_FILTERS)[number];
 
 /** A note of the shop's team on one order (GET ordering/seller/orders/:id/notes, newest first). */

@@ -19,8 +19,15 @@ import { loadStorefrontContent } from '../../../src/storefront/source.ts';
 interface Props {
   /** `[id]` holds `<name>-<id>`: the page is found by the id at its end. */
   readonly params: Promise<{ id: string }>;
-  /** `?v=` names a Variant to open on, `?s=` the seller the buyer came from; the canonical link carries neither. */
-  readonly searchParams?: Promise<{ v?: string | string[]; s?: string | string[] }>;
+  /**
+   * `?v=` names a Variant to open on, `?s=` the seller the buyer came from (a store page) and `?o=`
+   * the seller of the Offer a product card showed; the canonical link carries none of them.
+   */
+  readonly searchParams?: Promise<{
+    v?: string | string[];
+    s?: string | string[];
+    o?: string | string[];
+  }>;
 }
 
 /** `?v=` and the rest of the query, for the redirect that keeps them. */
@@ -57,7 +64,8 @@ export default async function ProductRoute({ params, searchParams }: Props) {
   const [{ id }, query] = await Promise.all([params, queryOf(searchParams)]);
   const { product, path } = await resolveProduct(id, query);
   const initialVariantId = variantFromParam(product, query.v);
-  const initialSellerId = sellerFromParam(product, query.s);
+  const storeSellerId = sellerFromParam(product, query.s);
+  const initialSellerId = storeSellerId ?? sellerFromParam(product, query.o);
   const t = await getTranslations('product');
   return (
     <Suspense fallback={<ProductLoading label={t('loading')} />}>
@@ -66,6 +74,7 @@ export default async function ProductRoute({ params, searchParams }: Props) {
         path={path}
         initialVariantId={initialVariantId}
         initialSellerId={initialSellerId}
+        fromStoreLink={storeSellerId !== undefined}
       />
     </Suspense>
   );
@@ -76,11 +85,13 @@ async function ProductContent({
   path,
   initialVariantId,
   initialSellerId,
+  fromStoreLink,
 }: {
   readonly product: ProductDetail;
   readonly path: string;
   readonly initialVariantId: string | undefined;
   readonly initialSellerId: string | undefined;
+  readonly fromStoreLink: boolean;
 }) {
   const [content, origin, t, reviews] = await Promise.all([
     loadStorefrontContent(),
@@ -122,6 +133,7 @@ async function ProductContent({
         reviews={reviews}
         initialVariantId={initialVariantId}
         initialSellerId={initialSellerId}
+        fromStoreLink={fromStoreLink}
       />
     </>
   );

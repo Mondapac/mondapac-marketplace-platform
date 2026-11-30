@@ -285,6 +285,15 @@ export function workQueueSources(owners: WorkQueueOwners): readonly WorkQueueSou
       count: (context, query) => ordering.sellerLateOrders(context, query),
     },
     {
+      // Seller accept flow: paid orders the seller has not accepted or rejected yet.
+      key: 'ordering.awaiting-acceptance',
+      panel: 'seller',
+      level: 'critical',
+      requires: [ORDERING_SELLER_ORDER_VIEW.key],
+      live: true,
+      count: (context, query) => ordering.sellerAwaitingAcceptance(context, query),
+    },
+    {
       key: 'commission-payouts.dispute-reply-needed',
       panel: 'seller',
       level: 'critical',

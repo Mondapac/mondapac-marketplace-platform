@@ -21,6 +21,7 @@ import { ORDERING_SELLER_ORDER_VIEW } from '../contracts/permissions';
 import type { SellerZones } from './ports/seller-zones';
 import type { WorkQueueCountReader } from './ports/work-queue-count.reader';
 import { CountSellerLateOrders } from './use-cases/count-seller-late-orders.use-case';
+import { CountSellerAwaitingAcceptance } from './use-cases/count-seller-awaiting-acceptance.use-case';
 import { CountSellerPickupsUncollected } from './use-cases/count-seller-pickups-uncollected.use-case';
 import {
   CountSellerToShipToday,
@@ -79,6 +80,8 @@ const counts: WorkQueueCountReader = {
     record({ method: 'to-ship', market, sellerId, args: [now, dayStart, dayEnd] }),
   sellerPickupsUncollected: (market, sellerId, staleBefore) =>
     record({ method: 'pickups', market, sellerId, args: [staleBefore] }),
+  sellerAwaitingAcceptance: (market, sellerId, now) =>
+    record({ method: 'awaiting', market, sellerId, args: [now] }),
 };
 const zones: SellerZones = {
   zoneOf: (_context, sellerId) => {
@@ -102,6 +105,11 @@ const USE_CASES = [
     method: 'pickups',
     useCase: new CountSellerPickupsUncollected(gate, { unitOfWork, counts }),
     args: [STALE],
+  },
+  {
+    method: 'awaiting',
+    useCase: new CountSellerAwaitingAcceptance(gate, { unitOfWork, counts }),
+    args: [NOW],
   },
 ];
 

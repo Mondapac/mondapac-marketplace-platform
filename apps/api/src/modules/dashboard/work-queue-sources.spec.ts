@@ -49,6 +49,7 @@ describe('the bound work-queue sources', () => {
       failedPayments: record('ordering.failedPayments'),
       sellerLateOrders: record('ordering.sellerLateOrders'),
       sellerToShipToday: record('ordering.sellerToShipToday'),
+      sellerAwaitingAcceptance: record('ordering.sellerAwaitingAcceptance'),
       sellerPickupsUncollected: record('ordering.sellerPickupsUncollected'),
     },
     catalog: {
@@ -249,6 +250,13 @@ describe('the bound work-queue sources', () => {
         live: true,
       },
       {
+        key: 'ordering.awaiting-acceptance',
+        panel: 'seller',
+        level: 'critical',
+        requires: [ORDERING_SELLER_ORDER_VIEW.key],
+        live: true,
+      },
+      {
         key: 'commission-payouts.dispute-reply-needed',
         panel: 'seller',
         level: 'critical',
@@ -319,6 +327,7 @@ describe('the bound work-queue sources', () => {
       'certification.sellerCertificates',
       'certification.productCertificates',
       'ordering.sellerLateOrders',
+      'ordering.sellerAwaitingAcceptance',
       'commissionPayouts.sellerDisputesNeedingReply',
       'payments.sellerPayoutsBlocked',
       'ordering.sellerToShipToday',

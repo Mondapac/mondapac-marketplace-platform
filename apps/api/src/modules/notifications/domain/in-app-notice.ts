@@ -26,6 +26,18 @@ export interface SellerOrderPaidParams {
   readonly items: number;
 }
 
+/**
+ * A new order still waits for the seller's answer and its acceptance deadline is close (seller
+ * accept flow, acceptance reminder, owner request of 30 Nov 2026): one per seller order, from
+ * `ordering.seller-order-acceptance-due-soon.v1`. Holds the seller order id only (the panel builds
+ * the link); it rings its own sound, different from a new order's.
+ */
+export const SELLER_ORDER_ANSWER_SOON = 'seller.order-answer-soon';
+
+export interface SellerOrderAnswerSoonParams {
+  readonly sellerOrderId: Id<'SellerOrder'>;
+}
+
 // The other seller notices (package 4): what happened to the seller's stock, certificates,
 // catalog, prices and access. Each holds the ids of its item (the panel builds the link) and
 // enums or counts; never a name, a reason text or an amount. The enum lists copy the publishing
@@ -128,6 +140,7 @@ export type SellerNoticeKind =
   | typeof SELLER_IMAGE_TAKEN_DOWN
   | typeof SELLER_PRICE_HOLD_DECIDED
   | typeof SELLER_ACCESS_CHANGED
+  | typeof SELLER_ORDER_ANSWER_SOON
   | typeof SELLER_ORDER_DISPUTED
   | typeof SELLER_PAYOUT_TERMS_CHANGED
   | typeof SELLER_REVIEW_POSTED
@@ -150,6 +163,7 @@ export const SELLER_NOTICE_KINDS: readonly SellerNoticeKind[] = [
   SELLER_IMAGE_TAKEN_DOWN,
   SELLER_PRICE_HOLD_DECIDED,
   SELLER_ACCESS_CHANGED,
+  SELLER_ORDER_ANSWER_SOON,
   SELLER_ORDER_DISPUTED,
   SELLER_PAYOUT_TERMS_CHANGED,
   SELLER_REVIEW_POSTED,
@@ -159,8 +173,14 @@ export const SELLER_NOTICE_KINDS: readonly SellerNoticeKind[] = [
   SELLER_IMPORT_FINISHED,
 ];
 
-/** The seller kinds that ring the new-order sound (plan 6b): orders only. */
-export const SELLER_RINGING_KINDS: readonly SellerNoticeKind[] = [SELLER_ORDER_PAID];
+/**
+ * The seller kinds that ring (plan 6b): orders only, a new order and the reminder that one is still
+ * unanswered close to its deadline. The panel picks the sound by the kind of the newest of them.
+ */
+export const SELLER_RINGING_KINDS: readonly SellerNoticeKind[] = [
+  SELLER_ORDER_PAID,
+  SELLER_ORDER_ANSWER_SOON,
+];
 
 // Admin approval notices (package 3): something waits in a review queue of the Market. One notice
 // per Market, shown to every admin who holds the kind's permission when reading.
@@ -401,6 +421,7 @@ const PARAM_SHAPES: Readonly<
     enums: { outcome: HOLD_OUTCOMES, priceKind: PRICE_KINDS },
   },
   [SELLER_ACCESS_CHANGED]: { ids: [], enums: { change: ACCESS_CHANGES } },
+  [SELLER_ORDER_ANSWER_SOON]: { ids: ['sellerOrderId'], enums: {} },
   [SELLER_ORDER_DISPUTED]: { ids: ['sellerOrderId', 'orderId'], enums: {} },
   [SELLER_PAYOUT_TERMS_CHANGED]: { ids: [], enums: {} },
   [SELLER_REVIEW_POSTED]: { ids: ['reviewId', 'productId'], enums: {}, counts: ['rating'] },

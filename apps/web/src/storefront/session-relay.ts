@@ -101,6 +101,9 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     // A new pickup code for one ready pickup part of the buyer's own order (order id, seller id;
     // the API answers only the order's own customer). BUG-050.
     'orders/:id/pickup/:id/regenerate',
+    // The buyer cancels one seller's part of their own order, free, until it is ready (order id,
+    // seller order id; the API answers only the order's own customer). Seller accept flow.
+    'orders/:id/seller-orders/:id/cancel',
     // One message to the buyer assistant; the answer is a `text/event-stream`.
     'assistant/conversations/:id/messages',
     // A thumbs up or down on one assistant message (`:pos` is its position, 1 to 60).

@@ -49,6 +49,45 @@ export type RenewOutcome =
   | { readonly ok: true; readonly pickup: PickupCode }
   | { readonly ok: false; readonly reason: 'gone' | 'failed' };
 
+/**
+ * How cancelling one seller's part ended: done (also when it was already cancelled), or refused
+ * because the seller made it ready meanwhile (`too-late`), it was cancelled another way meanwhile
+ * (`already`; the page is stale), the order is not found (`gone`), refunds
+ * are not available now (`unavailable`), or the request failed (try again).
+ */
+export type CancelPartOutcome =
+  | { readonly ok: true }
+  | {
+      readonly ok: false;
+      readonly reason: 'too-late' | 'already' | 'gone' | 'unavailable' | 'failed';
+    };
+
+const CANCEL_UNAVAILABLE: ReadonlySet<string> = new Set([
+  'ordering.refund-disabled',
+  'ordering.refund-not-allowed',
+  'ordering.refund-in-progress',
+  'ordering.refund-tax-unknown',
+  'ordering.refund-tax-unavailable',
+  'ordering.refund-rejected',
+  'conflict.retry',
+]);
+
+/** Whether the buyer may still cancel this part for free: the seller has not marked it ready. */
+export const partCancellable = (part: OrderPart): boolean =>
+  part.sellerOrderId !== undefined &&
+  (part.status === 'awaiting-acceptance' || part.status === 'preparing');
+
+/** The order after one of its parts was cancelled by the buyer; cancelled itself once every part is over. */
+export function withPartCancelled(order: AccountOrder, sellerOrderId: string): AccountOrder {
+  const parts = order.parts.map((part) =>
+    part.sellerOrderId === sellerOrderId
+      ? { ...part, status: 'cancelled' as const, cancelKind: 'customer' as const }
+      : part,
+  ) as unknown as AccountOrder['parts'];
+  const over = parts.every((p) => ['cancelled', 'rejected', 'expired'].includes(p.status));
+  return { ...order, parts, status: over ? 'cancelled' : order.status };
+}
+
 const GONE: ReadonlySet<string> = new Set([
   'ordering.order-not-found',
   'ordering.fulfilment-conflict',
@@ -77,6 +116,12 @@ interface AccountState {
    * time-ordered id, so two orders placed close together can share it.
    */
   readonly cancelOrder: (order: AccountOrder) => void;
+  /**
+   * Cancels one seller's part until it is ready, free, with a full refund. Live:
+   * `POST /orders/{id}/seller-orders/{sellerOrderId}/cancel`; the order page shows the part as
+   * cancelled only after the API said so.
+   */
+  readonly cancelPart: (order: AccountOrder, part: OrderPart) => Promise<CancelPartOutcome>;
   /**
    * Gets a new pickup code for one seller's part: the old code stops working and a lock from
    * wrong tries is lifted. Live: `POST /orders/{id}/pickup/{sellerId}/regenerate`, which answers
@@ -186,6 +231,34 @@ export function AccountProvider({
         ),
       ),
     [],
+  );
+  const cancelPart = useCallback(
+    async (order: AccountOrder, part: OrderPart): Promise<CancelPartOutcome> => {
+      const sellerOrderId = part.sellerOrderId;
+      if (sellerOrderId === undefined || !partCancellable(part)) {
+        return { ok: false, reason: 'too-late' };
+      }
+      const settled = (): CancelPartOutcome => {
+        setOrders((current) =>
+          current.map((o) => (sameOrder(o, order) ? withPartCancelled(o, sellerOrderId) : o)),
+        );
+        return { ok: true };
+      };
+      if (!live) return settled();
+      if (order.id === undefined) return { ok: false, reason: 'failed' };
+      const result = await api.cancelSellerOrderPart(order.id, sellerOrderId);
+      if (result.kind === 'ok') return settled();
+      if (result.kind === 'signed-out') setCustomer(null);
+      if (result.kind === 'invalid') {
+        if (result.code === 'ordering.seller-order-cancelled')
+          return { ok: false, reason: 'already' };
+        if (result.code === 'ordering.cancel-too-late') return { ok: false, reason: 'too-late' };
+        if (result.code === 'ordering.order-not-found') return { ok: false, reason: 'gone' };
+        if (CANCEL_UNAVAILABLE.has(result.code)) return { ok: false, reason: 'unavailable' };
+      }
+      return { ok: false, reason: 'failed' };
+    },
+    [live, setCustomer],
   );
   const renewPickupCode = useCallback(
     async (order: AccountOrder, sellerId: string): Promise<RenewOutcome> => {
@@ -376,6 +449,7 @@ export function AccountProvider({
       changePassword,
       orders,
       cancelOrder,
+      cancelPart,
       renewPickupCode,
       addresses,
       saveAddress,
@@ -395,6 +469,7 @@ export function AccountProvider({
       changePassword,
       orders,
       cancelOrder,
+      cancelPart,
       renewPickupCode,
       addresses,
       saveAddress,

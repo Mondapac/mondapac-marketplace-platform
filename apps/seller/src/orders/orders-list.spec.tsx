@@ -77,7 +77,7 @@ const row = (
   ...over,
   actions,
 });
-const COUNTS = { toShip: 3, cancelled: 0, shipped: 20, delivered: 2 };
+const COUNTS = { toShip: 3, awaitingAcceptance: 0, cancelled: 0, shipped: 20, delivered: 2 };
 const pageOf = (rows: SellerOrderRow[], over: Partial<SellerOrderPage> = {}): SellerOrderPage => ({
   sellerOrders: rows,
   nextCursor: null,
@@ -162,7 +162,11 @@ describe('seller orders list', () => {
   });
 
   it('says so when the shop has no order at all, with no filter', () => {
-    mount(pageOf([], { counts: { toShip: 0, cancelled: 0, shipped: 0, delivered: 0 } }));
+    mount(
+      pageOf([], {
+        counts: { toShip: 0, awaitingAcceptance: 0, cancelled: 0, shipped: 0, delivered: 0 },
+      }),
+    );
     expect(screen.getByRole('heading', { name: 'No paid orders yet' })).toBeTruthy();
   });
 
@@ -171,7 +175,13 @@ describe('seller orders list', () => {
     const tabs = within(screen.getByRole('navigation', { name: 'Filter orders by fulfilment' }))
       .getAllByRole('button')
       .map((tab) => tab.textContent);
-    expect(tabs).toEqual(['All (25)', 'To ship (3)', 'Shipped (20)', 'Delivered (2)']);
+    expect(tabs).toEqual([
+      'All (25)',
+      'Needs your answer (0)',
+      'To ship (3)',
+      'Shipped (20)',
+      'Delivered (2)',
+    ]);
     serve((url) => pageOf(paramsOf(url)['status'] === 'delivered' ? [] : [row()]));
     fireEvent.click(screen.getByRole('button', { name: /^Delivered/ }));
     await waitFor(() => expect(paramsOf(lastUrl())['status']).toBe('delivered'));
@@ -402,6 +412,42 @@ describe('seller orders selection, row actions and bulk', () => {
     await waitFor(() => expect(lastUrl()).toContain('page=1'));
   });
 
+  it('asks for the orders waiting for an answer by their own status, with their count', async () => {
+    mount(pageOf([row()], { counts: { ...COUNTS, awaitingAcceptance: 2 } }));
+    serve(() => pageOf([row({ acceptedAt: null, stage: 'awaiting-acceptance' })]));
+    fireEvent.click(screen.getByRole('button', { name: 'Needs your answer (2)' }));
+    await waitFor(() => expect(lastUrl()).toContain('status=awaiting-acceptance'));
+  });
+
+  it('rejects from the Actions menu with a reason, after the dialog asks for one', async () => {
+    mount(
+      pageOf([
+        row({ acceptedAt: null, stage: 'awaiting-acceptance' }, ['open', 'accept', 'reject']),
+      ]),
+    );
+    call.mockImplementation(((method: string, path: string) => {
+      if (path.startsWith(SAVED_PATH)) return Promise.resolve(savedFailure);
+      if (method === 'POST') return Promise.resolve({ ok: true, status: 200, body: {} });
+      return Promise.resolve(ok(pageOf([row()])));
+    }) as never);
+    fireEvent.click(OPEN('Actions for order MP-7K3D-9QXA-1'));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Reject…' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(call.mock.calls.some(([m]) => m === 'POST')).toBe(false);
+    fireEvent.click(within(dialog).getByRole('radio', { name: 'Items are not available' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Reject and refund' }));
+    await waitFor(() =>
+      expect(call).toHaveBeenCalledWith(
+        'POST',
+        `ordering/seller/orders/${ID1}/reject`,
+        { reason: 'unavailable' },
+        '',
+      ),
+    );
+    await waitFor(() => expect(lastUrl()).toContain('page=1'));
+    toast.dismiss();
+  });
+
   it('asks before Accept, then accepts the order and reads the page again', async () => {
     mount(pageOf([row({ acceptedAt: null, stage: 'awaiting-acceptance' }, ['open', 'accept'])]));
     expect(screen.getByText('Needs your answer', { selector: 'span' })).toBeTruthy();
@@ -548,7 +594,7 @@ describe('seller orders saved filters', () => {
 
   it("keeps the built-in tabs' counts when a saved filter is open", async () => {
     // The API counts for the request's own filters, so a saved tab's answer is narrow.
-    const narrow = { toShip: 0, cancelled: 0, shipped: 1, delivered: 0 };
+    const narrow = { toShip: 0, awaitingAcceptance: 0, cancelled: 0, shipped: 1, delivered: 0 };
     serve(
       (url) => pageOf([row()], { counts: paramsOf(url)['from'] === undefined ? COUNTS : narrow }),
       savedAnswer([saved()]),

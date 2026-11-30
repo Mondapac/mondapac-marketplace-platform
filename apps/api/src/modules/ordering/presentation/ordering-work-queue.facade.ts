@@ -4,6 +4,7 @@ import type { CountLateDeliveries } from '../application/use-cases/count-late-de
 import type { CountPendingRefunds } from '../application/use-cases/count-pending-refunds.use-case';
 import type { CountFailedPayments } from '../application/use-cases/count-failed-payments.use-case';
 import type { CountSellerLateOrders } from '../application/use-cases/count-seller-late-orders.use-case';
+import type { CountSellerAwaitingAcceptance } from '../application/use-cases/count-seller-awaiting-acceptance.use-case';
 import type { CountSellerPickupsUncollected } from '../application/use-cases/count-seller-pickups-uncollected.use-case';
 import type { CountSellerToShipToday } from '../application/use-cases/count-seller-to-ship-today.use-case';
 import type { OrderingWorkQueueFacade } from '../contracts';
@@ -17,6 +18,7 @@ export class OrderingWorkQueueFacadeImplementation implements OrderingWorkQueueF
     private readonly sellerLate: CountSellerLateOrders,
     private readonly sellerToShip: CountSellerToShipToday,
     private readonly sellerPickups: CountSellerPickupsUncollected,
+    private readonly sellerAwaiting: CountSellerAwaitingAcceptance,
   ) {}
 
   lateDeliveries(context: CallContext, query: WorkQueueCountQuery) {
@@ -41,5 +43,9 @@ export class OrderingWorkQueueFacadeImplementation implements OrderingWorkQueueF
 
   sellerPickupsUncollected(context: CallContext, query: WorkQueueCountQuery) {
     return this.sellerPickups.execute(context, query);
+  }
+
+  sellerAwaitingAcceptance(context: CallContext, query: WorkQueueCountQuery) {
+    return this.sellerAwaiting.execute(context, query);
   }
 }

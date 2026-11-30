@@ -7,6 +7,7 @@ import {
   loadHome,
   moneyOf,
   safeHref,
+  searchCardOf,
   storesOf,
 } from '../src/storefront/home-source.ts';
 import { SAMPLE_CONTENT } from '../src/storefront/sample-home.ts';
@@ -381,6 +382,18 @@ describe('home source: checks on each answer', () => {
     const many = cardOf({ ...priced, priceFrom: true, cartVariantId: null }, slugs);
     expect(many?.priceFrom).toBe(true);
     expect(many?.unit).toBeUndefined();
+  });
+
+  it('keeps the seller of the Offer the card shows, so its link opens that Offer', () => {
+    const seller = '0199AAAA-0000-7000-8000-00000000000A';
+    const slugs = new Map([[MEAT, 'meat']]);
+    expect(cardOf({ ...BESTSELLER, sellerId: seller }, slugs)?.sellerId).toBe(seller.toLowerCase());
+    expect(searchCardOf({ ...BESTSELLER, sellerId: seller }, slugs, null)?.sellerId).toBe(
+      seller.toLowerCase(),
+    );
+    // Only a seller id (a UUID) is carried into a link.
+    expect(cardOf(BESTSELLER, slugs)).not.toHaveProperty('sellerId');
+    expect(cardOf({ ...BESTSELLER, sellerId: '../x' }, slugs)).not.toHaveProperty('sellerId');
   });
 
   it('carries the seller name, the seals and "Only N left" the item sends', () => {

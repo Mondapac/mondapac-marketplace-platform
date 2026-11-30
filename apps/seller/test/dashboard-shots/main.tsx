@@ -161,6 +161,7 @@ const tasks = {
   generatedAt: NOW,
   queues: [
     q('ordering.late-orders', 'critical', 2, 2, 1),
+    q('ordering.awaiting-acceptance', 'critical', 3, 1, 4),
     q('commission-payouts.dispute-reply-needed', 'critical', 1, 0, -20),
     q('ordering.to-ship-today', 'today', 9, 0, 3),
     q('ordering.pickups-uncollected', 'today', 3, 0, 5),

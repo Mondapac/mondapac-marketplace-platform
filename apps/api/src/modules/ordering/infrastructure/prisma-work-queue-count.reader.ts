@@ -159,6 +159,35 @@ export class PrismaWorkQueueCountReader implements WorkQueueCountReader {
     };
   }
 
+  async sellerAwaitingAcceptance(
+    market: MarketContext,
+    sellerId: Id<'Seller'>,
+    now: Temporal.Instant,
+  ): Promise<WorkQueueCount> {
+    const orders = this.prisma.tx(market).orderingSellerOrder;
+    const waiting = {
+      marketId: market.marketId,
+      tenantId: market.tenantId,
+      sellerId,
+      paidAt: { not: null },
+      fulfilment: 'to-ship',
+      cancelledAt: null,
+      acceptedAt: null,
+      refundedInFull: false,
+      order: { status: 'confirmed' },
+    } as const;
+    const [all, overdue] = await Promise.all([
+      orders.aggregate({ where: waiting, _count: { _all: true }, _min: { paidAt: true } }),
+      orders.count({ where: { ...waiting, acceptBy: { lte: toDate(now) } } }),
+    ]);
+    const oldest = all._min.paidAt;
+    return {
+      count: all._count._all,
+      overdue,
+      oldestAt: oldest === null || all._count._all === 0 ? null : toInstant(oldest),
+    };
+  }
+
   /** The late rule of the port, for the Market or (with `scope`) for one seller's orders. */
   private async late(
     market: MarketContext,

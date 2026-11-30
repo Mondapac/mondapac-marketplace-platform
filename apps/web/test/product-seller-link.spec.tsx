@@ -53,12 +53,17 @@ const bread = (paddington: Stock = IN): ProductDetailBody => ({
   ],
 });
 
-function page(body: ProductDetailBody, initialSellerId?: string) {
+function page(body: ProductDetailBody, initialSellerId?: string, fromStoreLink?: boolean) {
   const product = productDetailOf(body, 'en', labels)!;
   return render(
     <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
       <StoreProvider>
-        <ProductPage product={product} category={undefined} initialSellerId={initialSellerId} />
+        <ProductPage
+          product={product}
+          category={undefined}
+          initialSellerId={initialSellerId}
+          fromStoreLink={fromStoreLink}
+        />
       </StoreProvider>
     </NextIntlClientProvider>,
   );
@@ -73,6 +78,11 @@ describe('links', () => {
     expect(productQuery({})).toBe('');
     expect(productQuery({ sellerId: PADDINGTON })).toBe(`?s=${PADDINGTON}`);
     expect(productQuery({ variantId: V1, sellerId: PADDINGTON })).toBe(`?v=${V1}&s=${PADDINGTON}`);
+    // A product card's own Offer (`?o=`); a store page's seller (`?s=`) takes its place.
+    expect(productQuery({ variantId: V1, offerSellerId: PADDINGTON })).toBe(
+      `?v=${V1}&o=${PADDINGTON}`,
+    );
+    expect(productQuery({ sellerId: PADDINGTON, offerSellerId: V1 })).toBe(`?s=${PADDINGTON}`);
   });
 
   it('accepts only a seller of the product', () => {
@@ -98,6 +108,13 @@ describe('the buy box', () => {
     expect(soldBy()).toBe('Paddington Bakehouse');
     expect(box().getByText('From the store you were browsing')).toBeTruthy();
     expect(box().getByText(/Also from 1 other seller from A\$6\.20/u)).toBeTruthy();
+  });
+
+  it("opens on a product card's Offer without the store note", () => {
+    page(bread(), PADDINGTON, false);
+    expect(soldBy()).toBe('Paddington Bakehouse');
+    expect(box().queryByText('From the store you were browsing')).toBeNull();
+    expect(box().getByText(/1 other seller from A\$6\.20/u)).toBeTruthy();
   });
 
   it('names the seller after an add', () => {
