@@ -144,6 +144,41 @@ describe('reading the products page', () => {
     expect(read.kind === 'ok' && read.items.map((c) => c.name)).toEqual(['Lamb']);
   });
 
+  it('keeps the price and the sell unit the search answer gives, so the card can be added', () => {
+    const V = '33333333-3333-4333-8333-333333333333';
+    const O = '44444444-4444-4444-8444-444444444444';
+    const read = storeProductsOf(
+      {
+        items: [
+          {
+            ...item,
+            offerId: O,
+            cartVariantId: V,
+            price: { from: { amount: '2290', currency: 'AUD' }, varies: false },
+          },
+          {
+            ...item,
+            productId: '55555555-5555-4555-8555-555555555555',
+            name: 'Mix',
+            price: {
+              from: { amount: '990', currency: 'AUD' },
+              varies: true,
+            },
+          },
+        ],
+        hasMore: false,
+      },
+      1,
+      new Map(),
+      photo,
+    );
+    const cards = read.kind === 'ok' ? read.items : [];
+    expect(cards[0]?.price).toEqual({ amount: 2290, currency: 'AUD' });
+    expect(cards[0]?.unit).toEqual({ offerId: O, variantId: V });
+    expect(cards[1]?.price).toBeDefined();
+    expect(cards[1]?.priceFrom).toBe(true);
+  });
+
   it('takes the page of the URL only as a whole number from 1 to 100', () => {
     expect(storePageOf('3')).toBe(3);
     expect(storePageOf('100')).toBe(100);

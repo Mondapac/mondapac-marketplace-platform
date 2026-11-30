@@ -11,10 +11,12 @@ import {
 } from './category-tree.ts';
 import { departmentsOf } from './departments.ts';
 import { liveParams, type LiveFilters } from '../catalog/live-filters.ts';
-import { cardOf, isObject, moneyOf } from './home-source.ts';
+import { isObject, searchCardOf } from './home-source.ts';
+
+export { searchCardOf };
 import type { ApiRead } from './api.ts';
 import type { PhotoUrl } from './photos.ts';
-import type { Category, Money, ShelfCard } from './types.ts';
+import type { Category, ShelfCard } from './types.ts';
 
 // The category and search pages' reads with the API on: `GET catalog/categories` to turn the URL's
 // slug into the platform category id and `GET search/products` for the products. Every answer is
@@ -172,43 +174,6 @@ function exactMatchOf(value: unknown): ExactMatch | undefined {
     UUID.test(variantId)
     ? { productId, variantId }
     : undefined;
-}
-
-/**
- * A search item as a card: the shelf card (./home-source.ts) with the item's price (the lowest of
- * the matching in-stock variants, "From" when they differ) and the variant a filter chose. Search
- * prices always include tax; an item without one shows no price.
- */
-export function searchCardOf(
-  item: unknown,
-  slugs: ReadonlyMap<string, string>,
-  photo: PhotoUrl | null,
-  allImages = false,
-): ShelfCard | null {
-  if (!isObject(item)) return null;
-  const { price: rawPrice, variantId, ...rest } = item;
-  const card = cardOf(rest, slugs, photo, allImages);
-  if (card === null) return null;
-  const price: Money | undefined = isObject(rawPrice) ? moneyOf(rawPrice.from) : undefined;
-  // The add button carts the unit only when exactly one matches (the API's `cartVariantId`).
-  const cartVariant = item.cartVariantId;
-  const offerId = item.offerId;
-  const unit =
-    price !== undefined &&
-    typeof cartVariant === 'string' &&
-    UUID.test(cartVariant) &&
-    typeof offerId === 'string' &&
-    UUID.test(offerId)
-      ? { offerId: offerId.toLowerCase(), variantId: cartVariant.toLowerCase() }
-      : undefined;
-  return {
-    ...card,
-    ...(unit === undefined ? {} : { unit }),
-    ...(price === undefined
-      ? {}
-      : { price, ...(isObject(rawPrice) && rawPrice.varies === true ? { priceFrom: true } : {}) }),
-    ...(typeof variantId === 'string' && UUID.test(variantId) ? { variantId } : {}),
-  };
 }
 
 /**

@@ -212,6 +212,24 @@ describe('the products answer', () => {
     expect(products).toMatchObject({ page: 2, hasMore: true });
   });
 
+  it('keeps the search price so the brand cards show it and can be added', () => {
+    const products = brandProductsOf(
+      {
+        items: [
+          { ...item(1), price: { from: { amount: '1500', currency: 'AUD' }, varies: false } },
+        ],
+        hasMore: false,
+      },
+      1,
+      new Map(),
+      null,
+    );
+    expect(products.kind === 'ok' && products.items[0]?.price).toEqual({
+      amount: 1500,
+      currency: 'AUD',
+    });
+  });
+
   it('is a failed read, never half a page, when the body is not a page', () => {
     for (const bad of [null, [], {}, { items: [] }, { items: 'x', hasMore: false }])
       expect(brandProductsOf(bad, 1, new Map(), null)).toEqual({ kind: 'failed', page: 1 });
