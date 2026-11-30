@@ -14,6 +14,9 @@ export const DEFAULT_SELLER_HEALTH_SETTINGS: SellerHealthSettings = {
   minReviews: 5,
   sellerCancellations: { healthyBelow: 250, atRiskUpTo: 500, zeroAt: 1000 },
   lateReady: { healthyBelow: 400, atRiskUpTo: 1000, zeroAt: 2000 },
+  // Late acceptance (formula v2, 30 Nov 2026): the late ready bands until the product owner sets
+  // its own.
+  lateAccept: { healthyBelow: 400, atRiskUpTo: 1000, zeroAt: 2000 },
   lostDisputes: { healthyBelow: 50, atRiskUpTo: 100, zeroAt: 200 },
   customerRating: { healthyFrom: 400, atRiskFrom: 350, best: 500, zeroAt: 100 },
   reports: { healthyBelow: 1, atRiskUpTo: 2, zeroAt: 5 },

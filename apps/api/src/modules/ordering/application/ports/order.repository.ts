@@ -9,7 +9,7 @@ import type {
   SellerOrder,
 } from '../../domain/order';
 import type { OrderStatusCounts, SellerOrderCounts } from '../../domain/order-views';
-import type { ReadyRecord } from '../../domain/seller-health-counts';
+import type { AcceptRecord, ReadyRecord } from '../../domain/seller-health-counts';
 import type { OrderReferenceCode, OrderReferenceMatch } from '../../domain/order-reference';
 
 /** Newest first; the cursor is the last row of the previous page. */
@@ -108,6 +108,11 @@ export interface SellerHealthRows {
   readonly paidAt: readonly Temporal.Instant[];
   /** Seller orders of the seller marked ready in the span (confirmed orders only). */
   readonly ready: readonly ReadyRecord[];
+  /**
+   * Seller orders of the seller with an acceptance target, accepted in the span or cancelled in it
+   * for want of an answer (whatever the order's status since).
+   */
+  readonly accept: readonly AcceptRecord[];
 }
 
 /**

@@ -18,6 +18,8 @@ export class FacadeAcceptanceRules implements AcceptanceRulesReader {
       enabled: settings.mode === 'manual',
       fastMinutes: settings.fastMinutes,
       businessMinutes: settings.businessMinutes,
+      fastTargetMinutes: settings.fastTargetMinutes,
+      businessTargetMinutes: settings.businessTargetMinutes,
       businessHours: settings.businessHours,
       readyGraceHours: settings.readyGraceHours,
       reminderMinutes: settings.reminderMinutes,

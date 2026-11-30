@@ -171,6 +171,7 @@ describe.each(TEST_MARKETS)('ship-to retention in market %s (database)', (code) 
     readyPrepMinutes: null,
     acceptedAt: null,
     acceptBy: null,
+    acceptTargetAt: null,
     cancelKind: null,
     rejectReason: null,
     deliveryAttention: null,

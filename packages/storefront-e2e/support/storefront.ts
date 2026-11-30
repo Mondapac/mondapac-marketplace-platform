@@ -76,7 +76,21 @@ export async function enterCard(page: Page, number: string): Promise<void> {
   if (await country.isVisible()) await country.selectOption('AU');
   const postal = frame.locator('[name="postalCode"]');
   if (await postal.isVisible()) await postal.fill('4000');
-  await page.getByLabel('Name on card').fill('Eve Tester');
+  await fillCardName(page);
+}
+
+/**
+ * Types the name on the card and waits until the field holds it (a fill that the page did not
+ * take is typed again, within 20 s). Whether the page keeps the name afterwards is checked, not
+ * repaired, in `pressPay`: the run of PR 1567 pressed Pay on an empty name and no payment request
+ * was sent, and the page code never resets the name, so the loss must show by name if it is a bug.
+ */
+export async function fillCardName(page: Page, name = 'Eve Tester'): Promise<void> {
+  const field = page.getByLabel('Name on card');
+  await expect(async () => {
+    if ((await field.inputValue()) !== name) await field.fill(name);
+    await expect(field).toHaveValue(name, { timeout: 1_000 });
+  }).toPass({ timeout: 20_000 });
 }
 
 /** The Pay button, e.g. "Pay A$8.50" (the summary shows it once per layout; the visible one). */
@@ -163,6 +177,15 @@ export async function readyToPay(
  * Returns its status and code, so a refusal is named in the test's failure, not a timeout.
  */
 export async function pressPay(page: Page): Promise<{ status: number; code: string | null }> {
+  // A Pay pressed on an empty name is stopped by the page and sends nothing. The name typed in
+  // enterCard must still be there: it is checked, not typed again, so a page that loses it after
+  // the fact (a real bug for a buyer) fails here by name instead of as a timeout.
+  const name = page.getByLabel('Name on card');
+  if (await name.isVisible()) {
+    await expect(name, 'the name on the card was lost before Pay').toHaveValue('Eve Tester', {
+      timeout: 2_000,
+    });
+  }
   const answer = page.waitForResponse(
     (response) =>
       response.url().endsWith('/api/orders/pay') && response.request().method() === 'POST',

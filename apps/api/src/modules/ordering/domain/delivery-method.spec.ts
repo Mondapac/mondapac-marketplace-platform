@@ -114,6 +114,7 @@ const sellerOrder = (patch: Partial<SellerOrder> = {}): SellerOrder => ({
   readyPrepMinutes: null,
   acceptedAt: null,
   acceptBy: null,
+  acceptTargetAt: null,
   cancelKind: null,
   rejectReason: null,
   deliveryAttention: null,

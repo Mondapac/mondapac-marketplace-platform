@@ -79,7 +79,7 @@ function MetricRow({ row }: { readonly row: HealthMetricRow }) {
 }
 
 /**
- * The seller's own health: the score in plain words, the five measures, the 90-day line, how it
+ * The seller's own health: the score in plain words, the six measures, the 90-day line, how it
  * is calculated, and "Refresh now" with the cooldown the API answers with. Health only informs:
  * nothing here changes the store. The numbers come from what the nightly run stored.
  */

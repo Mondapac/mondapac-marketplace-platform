@@ -5,7 +5,7 @@ import { FixedClock } from '@mondapac/shared-kernel/testing';
 import { Client } from 'pg';
 import { PrismaOrderRepository } from '../../src/modules/ordering/infrastructure/prisma-order.repository';
 import { markDelivered, markShipped } from '../../src/modules/ordering/domain/order';
-import type { OrderState } from '../../src/modules/ordering/domain/order';
+import type { OrderState, SellerOrder } from '../../src/modules/ordering/domain/order';
 import type {
   OrderFilter,
   SellerOrderFilter,
@@ -121,6 +121,7 @@ describe.each(TEST_MARKETS)('order repository in market %s (database)', (code) =
           readyPrepMinutes: null,
           acceptedAt: null,
           acceptBy: null,
+          acceptTargetAt: null,
           cancelKind: null,
           rejectReason: null,
           deliveryAttention: null,
@@ -1517,6 +1518,7 @@ describe.each(TEST_MARKETS)('order repository in market %s (database)', (code) =
       expect(stored?.sellerOrders[0]).toMatchObject({
         acceptedAt: null,
         acceptBy: T0.add({ minutes: 31 }),
+        acceptTargetAt: null,
       });
       const accepted = { ...seller, acceptedAt: T0.add({ minutes: 3 }) };
       expect(await value(market, () => repository.saveAccepted(market, accepted))).toBe('saved');
@@ -1647,6 +1649,82 @@ describe.each(TEST_MARKETS)('order repository in market %s (database)', (code) =
           deliveryMethod: 'instant',
           deliveryWindow: null,
           readyPrepMinutes: 45,
+        },
+      ]);
+    });
+
+    it('answers the seller orders answered in a span against their acceptance target', async () => {
+      const seller = ids.next<'Seller'>();
+      /** Paid at `paidAt` awaiting its seller: deadline 30 minutes, target 10, as payment fixes them. */
+      const awaiting = async (owner: MarketContext, paidAt: Temporal.Instant) => {
+        const base = newOrder(ids.next<'Account'>(), T0.add({ hours: -30 }));
+        const order: OrderState = {
+          ...base,
+          marketId: owner.marketId,
+          sellerOrders: [{ ...base.sellerOrders[0]!, sellerId: seller, readyPrepMinutes: 45 }],
+        };
+        await value(owner, () => repository.insert(owner, order));
+        const waiting = {
+          ...order.sellerOrders[0]!,
+          acceptedAt: null,
+          acceptBy: paidAt.add({ minutes: 30 }),
+          acceptTargetAt: paidAt.add({ minutes: 10 }),
+        };
+        await value(owner, () =>
+          repository.save(owner, {
+            ...order,
+            status: 'confirmed',
+            paymentState: 'captured',
+            stripePaymentIntentId: `pi_test_${order.id}`,
+            confirmedAt: paidAt,
+            sellerOrders: [waiting],
+          }),
+        );
+        return waiting;
+      };
+      const accept = (owner: MarketContext, so: SellerOrder, at: Temporal.Instant) =>
+        value(owner, () => repository.saveAccepted(owner, { ...so, acceptedAt: at }));
+
+      const onTime = await awaiting(market, T0.add({ hours: -5 }));
+      await accept(market, onTime, T0.add({ minutes: -5 * 60 + 10 }));
+      const late = await awaiting(market, T0.add({ hours: -4 }));
+      await accept(market, late, T0.add({ minutes: -4 * 60 + 25 }));
+      const expired = await awaiting(market, T0.add({ hours: -3 }));
+      await value(market, () =>
+        repository.markSellerOrderCancelled(market, expired.id, {
+          kind: 'expired',
+          at: T0.add({ minutes: -3 * 60 + 30 }),
+        }),
+      );
+      // Still waiting, accepted before the span, accepted at payment (no target), or in another
+      // Market: none of these count.
+      await awaiting(market, T0.add({ minutes: -5 }));
+      const early = await awaiting(market, T0.add({ hours: -30 }));
+      await accept(market, early, T0.add({ minutes: -30 * 60 + 5 }));
+      await paidOrder(market, seller, T0.add({ hours: -2 }), null);
+      const elsewhere = await awaiting(other, T0.add({ hours: -2 }));
+      await accept(other, elsewhere, T0.add({ minutes: -2 * 60 + 1 }));
+
+      const rows = await value(market, () =>
+        repository.sellerHealthRows(market, seller, T0.add({ hours: -24 }), T0, 100),
+      );
+      const byAnswer = (a: { answeredAt: Temporal.Instant }, b: { answeredAt: Temporal.Instant }) =>
+        Temporal.Instant.compare(a.answeredAt, b.answeredAt);
+      expect([...rows.accept].sort(byAnswer)).toEqual([
+        {
+          answeredAt: T0.add({ minutes: -5 * 60 + 10 }),
+          acceptedAt: T0.add({ minutes: -5 * 60 + 10 }),
+          acceptTargetAt: T0.add({ minutes: -5 * 60 + 10 }),
+        },
+        {
+          answeredAt: T0.add({ minutes: -4 * 60 + 25 }),
+          acceptedAt: T0.add({ minutes: -4 * 60 + 25 }),
+          acceptTargetAt: T0.add({ minutes: -4 * 60 + 10 }),
+        },
+        {
+          answeredAt: T0.add({ minutes: -3 * 60 + 30 }),
+          acceptedAt: null,
+          acceptTargetAt: T0.add({ minutes: -3 * 60 + 10 }),
         },
       ]);
     });

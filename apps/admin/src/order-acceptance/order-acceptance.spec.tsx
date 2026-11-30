@@ -47,6 +47,8 @@ const defaults = (): OrderAcceptanceAnswer => ({
     row('order-acceptance-mode', 'manual'),
     row('order-acceptance-fast-minutes', '30'),
     row('order-acceptance-business-minutes', '120'),
+    row('order-acceptance-fast-target-minutes', '10'),
+    row('order-acceptance-business-target-minutes', '60'),
     row('order-acceptance-business-days', '1,2,3,4,5,6'),
     row('order-acceptance-opens', '09:00'),
     row('order-acceptance-closes', '18:00'),
@@ -112,6 +114,8 @@ describe('OrderAcceptancePanel', () => {
     expect(field('Order acceptance').value).toBe('manual');
     expect(field('Instant and Same day orders (minutes)').value).toBe('30');
     expect(field('Scheduled and Pickup orders (business minutes)').value).toBe('120');
+    expect(field('Instant and Same day target (minutes)').value).toBe('10');
+    expect(field('Scheduled and Pickup target (business minutes)').value).toBe('60');
     expect(field('Monday').checked).toBe(true);
     expect(field('Saturday').checked).toBe(true);
     expect(field('Sunday').checked).toBe(false);
@@ -169,6 +173,34 @@ describe('OrderAcceptancePanel', () => {
     expect(screen.getAllByText('Choose at least one business day.')).not.toHaveLength(0);
     save();
     expect(call).not.toHaveBeenCalled();
+  });
+
+  it('keeps a target longer than its time to accept on the page, and the API refusal of one', async () => {
+    mount();
+    type('Scheduled and Pickup orders (business minutes)', '45');
+    save();
+    expect(
+      await screen.findAllByText("A target can't be longer than its time to accept."),
+    ).not.toHaveLength(0);
+    expect(call).not.toHaveBeenCalled();
+
+    cleanup();
+    call.mockResolvedValueOnce({
+      ok: false,
+      failure: {
+        status: 400,
+        code: 'validation.failed',
+        details: {
+          fields: [{ path: 'order-acceptance-fast-minutes', code: 'target-within-time' }],
+        },
+      },
+    });
+    mount();
+    type('Instant and Same day target (minutes)', '20');
+    save();
+    expect(
+      await screen.findByText("A target can't be longer than its time to accept."),
+    ).toBeTruthy();
   });
 
   it('shows the API refusal of crossed hours when another admin saved first', async () => {

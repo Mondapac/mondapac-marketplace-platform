@@ -213,6 +213,7 @@ describe.each(TEST_MARKETS)('buyer-first flags in market %s (database)', (code) 
         readyPrepMinutes: null,
         acceptedAt: null,
         acceptBy: null,
+        acceptTargetAt: null,
         cancelKind: null,
         rejectReason: null,
         deliveryAttention: null,
