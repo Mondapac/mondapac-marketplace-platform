@@ -1540,6 +1540,56 @@ describe.each(TEST_MARKETS)('order repository in market %s (database)', (code) =
       ).toBe('stale');
     });
 
+    it('lists and counts the seller orders waiting for an answer, until accepted or cancelled', async () => {
+      const waiting = await awaitingAcceptance();
+      const sellerId = waiting.seller.sellerId;
+      const filter = {
+        fulfilment: 'to-ship' as const,
+        awaitingAcceptance: true,
+        from: null,
+        to: null,
+      };
+      const ids = async () =>
+        (
+          await value(market, () =>
+            repository.listForSeller(market, sellerId, filter, { limit: 50, after: null }),
+          )
+        ).map((r) => r.sellerOrder.id);
+      const counts = () => value(market, () => repository.countForSeller(market, sellerId));
+      const before = await counts();
+
+      expect(await ids()).toContain(waiting.seller.id);
+      expect(before.awaitingAcceptance).toBeGreaterThanOrEqual(1);
+      expect(
+        await value(market, () => repository.countMatchingForSeller(market, sellerId, filter)),
+      ).toBe(before.awaitingAcceptance);
+
+      await value(market, () =>
+        repository.saveAccepted(market, { ...waiting.seller, acceptedAt: T0.add({ minutes: 2 }) }),
+      );
+      expect(await ids()).not.toContain(waiting.seller.id);
+      const after = await counts();
+      expect(after.awaitingAcceptance).toBe(before.awaitingAcceptance - 1);
+      // Accepted orders stay under To ship.
+      expect(after.toShip).toBe(before.toShip);
+
+      const second = await awaitingAcceptance();
+      await sql.query(
+        "UPDATE ordering.seller_orders SET cancelled_at = $2, cancel_kind = 'admin' WHERE id = $1",
+        [second.seller.id, new Date(T0.epochMilliseconds)],
+      );
+      expect(
+        await value(market, () =>
+          repository.listForSeller(market, second.seller.sellerId, filter, {
+            limit: 50,
+            after: null,
+          }),
+        ),
+      ).not.toContainEqual(
+        expect.objectContaining({ sellerOrder: expect.objectContaining({ id: second.seller.id }) }),
+      );
+    });
+
     it('saves ready once, only once accepted and while to-ship, and then answers stale', async () => {
       const { order, seller } = await awaitingAcceptance();
       const ready = { ...seller, readyAt: T0.add({ minutes: 5 }) };
