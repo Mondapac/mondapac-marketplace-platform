@@ -136,15 +136,13 @@ export async function replayPayment(buyerSession, orderId) {
   throw new Error(`Order ${orderId} stayed pending-payment (is the worker running?)`);
 }
 
-/**
- * What Stripe holds for an order's PaymentIntent: the amount (minor units) and currency, read from
- * Stripe itself, so a test can check that the total the page showed is the total charged.
- */
-export async function chargedAmount(orderId) {
+/** The order's test-mode PaymentIntent, read from Stripe itself; null when it has none. */
+async function intentOf(orderId) {
   const view = await adminOrder(orderId);
   const id = view.paymentIntentId;
+  if (id === null || id === undefined) return null;
   if (typeof id !== 'string' || !/^pi_[A-Za-z0-9]{1,100}$/.test(id)) {
-    throw new Error(`Order ${orderId} has no PaymentIntent`);
+    throw new Error(`Order ${orderId} has no readable PaymentIntent`);
   }
   await stripe().assertOwnPaymentIntent(id, orderId);
   const response = await fetch(`https://api.stripe.com/v1/payment_intents/${id}`, {
@@ -154,7 +152,25 @@ export async function chargedAmount(orderId) {
   if (!response.ok || intent.livemode !== false) {
     throw new Error(`Stripe did not answer the test-mode PaymentIntent (${response.status})`);
   }
+  return intent;
+}
+
+/**
+ * What Stripe holds for an order's PaymentIntent: the amount (minor units) and currency, read from
+ * Stripe itself, so a test can check that the total the page showed is the total charged.
+ */
+export async function chargedAmount(orderId) {
+  const intent = await intentOf(orderId);
+  if (intent === null) throw new Error(`Order ${orderId} has no PaymentIntent`);
   return { amount: intent.amount, currency: String(intent.currency).toUpperCase() };
+}
+
+/**
+ * The status of the order's PaymentIntent at Stripe (`requires_capture` holds the money), or null
+ * when the order has none: a refused payment is proven at Stripe, not only in the API's view.
+ */
+export async function intentStatus(orderId) {
+  return (await intentOf(orderId))?.status ?? null;
 }
 
 /** A store of the ci profile (kedron, paddington), signed in as its owner. */
@@ -188,8 +204,8 @@ export async function offerLine(sellerKey, productName, quantity = 1) {
 
 /**
  * Sets the regular price of a product's first variant, as the seller does in the panel
- * (`PUT pricing/seller/.../regular-price`); a small change takes effect at once (a large rise
- * would be held for the admin). Answers the price in force before, in minor units.
+ * (`PUT pricing/seller/.../regular-price`); a change under the Market's jump threshold (AU: half
+ * the price, either way, within 7 days) takes effect at once, a larger one is held for the admin. Answers the price in force before, in minor units.
  */
 export async function setRegularPrice(sellerKey, productName, amount) {
   const { seller, offerId, variantId } = await offerOf(sellerKey, productName);
@@ -218,6 +234,12 @@ export async function setRegularPrice(sellerKey, productName, amount) {
  */
 export async function sellerSale(sellerKey, productName, bps) {
   const { seller, productId } = await offerOf(sellerKey, productName);
+  // A sale another run left on the product would change the totals the test expects.
+  const before = await seller.ok('GET', '/promotions/seller/promotions');
+  const other = (before.items ?? []).find(
+    (entry) => entry.status === 'ACTIVE' && (entry.productIds ?? []).includes(productId),
+  );
+  if (other) throw new Error(`${productName} already has an active sale (${other.id})`);
   const created = await seller.ok('POST', '/promotions/seller/promotions', {
     type: 'SELLER_SALE',
     name: `E2E sale ${Date.now().toString(36)}`,
@@ -226,23 +248,29 @@ export async function sellerSale(sellerKey, productName, bps) {
     reward: { kind: 'PERCENT', bps },
     productIds: [productId],
   });
-  if (created.status === 'PENDING_REVIEW') {
-    const queue = await (await admin()).ok('GET', '/promotions/admin/reviews');
-    const item = queue.items.find((entry) => entry.promotion.id === created.id);
-    if (!item) throw new Error(`The sale ${created.id} is not in the admin review queue`);
-    await (
-      await admin()
-    ).ok('PUT', `/promotions/admin/reviews/${item.review.id}`, {
-      decision: 'APPROVE',
-      promotionVersion: item.promotion.updatedAt,
-    });
-  }
-  const own = await seller.ok('GET', '/promotions/seller/promotions');
-  const sale = (own.items ?? []).find((entry) => entry.id === created.id);
-  if (sale?.status !== 'ACTIVE') throw new Error(`The sale is ${sale?.status}, not ACTIVE`);
-  return async () => {
-    await seller.ok('POST', `/promotions/seller/promotions/${created.id}/pause`, {});
+  const end = async () => {
+    await seller.request('POST', `/promotions/seller/promotions/${created.id}/pause`, {});
   };
+  try {
+    if (created.status === 'PENDING_REVIEW') {
+      const queue = await (await admin()).ok('GET', '/promotions/admin/reviews');
+      const item = queue.items.find((entry) => entry.promotion.id === created.id);
+      if (!item) throw new Error(`The sale ${created.id} is not in the admin review queue`);
+      await (
+        await admin()
+      ).ok('PUT', `/promotions/admin/reviews/${item.review.id}`, {
+        decision: 'APPROVE',
+        promotionVersion: item.promotion.updatedAt,
+      });
+    }
+    const own = await seller.ok('GET', '/promotions/seller/promotions');
+    const sale = (own.items ?? []).find((entry) => entry.id === created.id);
+    if (sale?.status !== 'ACTIVE') throw new Error(`The sale is ${sale?.status}, not ACTIVE`);
+  } catch (error) {
+    await end().catch(() => undefined);
+    throw error;
+  }
+  return end;
 }
 
 /**
