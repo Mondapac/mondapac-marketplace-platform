@@ -3524,6 +3524,7 @@
     "filter": {
       "label": "Filter orders by fulfilment",
       "all": "All",
+      "awaiting-acceptance": "Needs your answer",
       "to-ship": "To ship",
       "empty": {
         "title": "No orders in this state",
@@ -3877,6 +3878,7 @@
       "packing-slip": "Print packing slip",
       "copy-number": "Copy order reference",
       "accept": "Accept…",
+      "reject": "Reject…",
       "ready": "Mark ready…",
       "hand-over": "Hand over…",
       "mark-delivered": "Mark as delivered…",
