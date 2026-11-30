@@ -1,4 +1,4 @@
-import { cardsOf } from './home-source.ts';
+import { searchCardsOf } from './home-source.ts';
 import type { PhotoUrl } from './photos.ts';
 import type { StoreProducts } from './types.ts';
 
@@ -43,5 +43,5 @@ export function storeProductsOf(
   }
   const { items, hasMore } = body as { items?: unknown; hasMore?: unknown };
   if (!Array.isArray(items) || typeof hasMore !== 'boolean') return { kind: 'failed', page };
-  return { kind: 'ok', items: cardsOf({ items }, slugs, photo), page, hasMore };
+  return { kind: 'ok', items: searchCardsOf(items, slugs, photo), page, hasMore };
 }

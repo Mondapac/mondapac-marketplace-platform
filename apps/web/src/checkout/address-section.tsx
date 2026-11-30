@@ -11,6 +11,7 @@ import type {
   ServiceArea,
 } from '../storefront/types.ts';
 import { deliveryAreaFor } from './actions.ts';
+import { AddressCard, AddressDialog } from './address-picker.tsx';
 import { isPostcodeQuery, placeLine, suggestPlaces } from './address-search.ts';
 
 // The checkout's Delivery address section: one row per saved address, or a new address found
@@ -169,6 +170,65 @@ export function AddressSection({
   const area = source.serviceArea;
   const heading = useId();
   const isNew = !addresses.some((a) => a.id === choice);
+  const [picking, setPicking] = useState(false);
+  const changeButton = useRef<HTMLButtonElement>(null);
+  const closePicker = () => {
+    setPicking(false);
+    setTimeout(() => changeButton.current?.focus(), 0);
+  };
+  if (addresses.length > 0) {
+    // A saved address (or the new one just entered) is one card; the dialog changes it.
+    const chosen = addresses.find((a) => a.id === choice);
+    const card = chosen
+      ? {
+          name: recipientName(chosen),
+          isDefault: chosen.isDefault,
+          line: savedLine(chosen, area.regionCode),
+          phone: chosen.phone,
+        }
+      : {
+          name: fresh.name.trim() || t('new-address-summary'),
+          isDefault: false,
+          line: newAddressLine(fresh, area, ''),
+          phone: fresh.phone.trim(),
+        };
+    return (
+      <section className="cks" id="checkout-address" aria-labelledby={heading}>
+        <h2 id={heading} tabIndex={-1}>
+          {t('address')}
+        </h2>
+        <AddressCard
+          {...card}
+          count={addresses.length}
+          changeRef={changeButton}
+          onChange={() => setPicking(true)}
+        />
+        {picking ? (
+          <AddressDialog
+            addresses={addresses}
+            choice={choice}
+            region={area.regionCode}
+            saved={saveNew !== undefined}
+            newReady={newAddressComplete(fresh) && areaState === 'in'}
+            onUse={onChoice}
+            onUseNew={() => {
+              onChoice('new');
+              closePicker();
+            }}
+            onClose={closePicker}
+          >
+            <NewAddressForm
+              source={source}
+              value={fresh}
+              onChange={onFresh}
+              areaState={areaState}
+              {...(saveNew ? { saveNew } : {})}
+            />
+          </AddressDialog>
+        ) : null}
+      </section>
+    );
+  }
   return (
     <section className="cks" id="checkout-address" aria-labelledby={heading}>
       <h2 id={heading} tabIndex={-1}>
@@ -439,6 +499,9 @@ function AddressSearch({
       if (chosen) pick(chosen);
     } else if (event.key === 'Escape') {
       setActive(-1);
+      // Escape closes the list, then clears the text; only then it reaches the dialog around the
+      // field (which goes back to the address list).
+      if (expanded || value.query !== '') event.stopPropagation();
       if (expanded) setClosed(true);
       else onChange({ ...value, query: '' });
     }

@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261129-ordering-confirm-serialise-per-account",
+  "area": "orders",
+  "title": "قفل هر حساب هنگام تأیید پرداخت (دو وبهوک هم‌زمان یک سبد)",
+  "desc": "اگر وبهوک دو پرداخت یک سبد دقیقاً هم‌زمان پردازش شوند، هر دو بررسی paidByAnother را رد می‌کنند و هر دو کسر می‌شوند. یک قفل مشورتی (advisory lock) به ازای حساب مشتری دور بررسی، ثبت موجودی و کسر پول این را می‌بندد. پیشنهاد علی (CTO) و حسن (امنیت) در بازبینی PR ۱۵۰۷؛ فعلاً بازپرداخت ادمین و هشدار FE-20261129-ordering-sweep-stuck-payment-reconcile پشتوانه است.",
+  "src": "PR 1507؛ apps/api/src/modules/ordering/application/payment-flow.ts (confirmPayment, paidTwinOf)",
+  "date": "2026-11-29",
+  "trig": "پیش از راه‌اندازی عمومی یا اولین گزارش کسر دوباره",
+  "prio": "بالا",
+  "status": "موکول"
+}

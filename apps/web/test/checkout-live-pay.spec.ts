@@ -166,6 +166,19 @@ describe('live Pay: the bank check and the refusals', () => {
     });
   });
 
+  it('names the paid order when the cart repeats one, never as paid now, by card or hosted page', async () => {
+    const repeat = () => Promise.resolve(invalid('ordering.already-ordered', { orderId: ORDER }));
+    const d = deps({ payByCard: repeat, startHostedCheckout: repeat });
+    const paid = await payLive(request(), {}, d);
+    expect(paid).toMatchObject({ kind: 'already-ordered', orderId: ORDER });
+    expect(await payLive({ ...request(), method: 'stripe' }, {}, d)).toEqual(paid);
+    // An order id that is not one is never shown as paid.
+    const bad = deps({
+      payByCard: () => Promise.resolve(invalid('ordering.already-ordered', { orderId: '<x>' })),
+    });
+    expect(await payLive(request(), {}, bad)).toEqual({ kind: 'failed' });
+  });
+
   it('maps a declined or not accepted card to declined', async () => {
     for (const code of ['ordering.card-declined', 'ordering.card-not-accepted']) {
       const d = deps({ payByCard: () => Promise.resolve(invalid(code)) });

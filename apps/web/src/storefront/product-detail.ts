@@ -363,6 +363,20 @@ export function variantFromParam(
 }
 
 /**
+ * The seller a `?s=` value names, or undefined when it names none of the product's sellers
+ * (absent, repeated, malformed or unknown: the buy box then shows the default offer).
+ */
+export function sellerFromParam(
+  product: Pick<ProductDetail, 'offers' | 'variants'>,
+  raw: string | readonly string[] | undefined,
+): string | undefined {
+  if (typeof raw !== 'string') return undefined;
+  const wanted = raw.toLowerCase();
+  const offers = [...product.offers, ...(product.variants ?? []).flatMap((v) => v.offers)];
+  return offers.find((o) => o.seller.id.toLowerCase() === wanted)?.seller.id;
+}
+
+/**
  * The positions in `shown` of the photos each Variant picked: a Variant id to indexes, main photo
  * first. An entry that is not the expected shape, a photo that is not one of the product's shown
  * photos and a repeated photo are dropped on their own; a Variant left with none is absent (it

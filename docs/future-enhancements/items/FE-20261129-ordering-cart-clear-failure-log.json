@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261129-ordering-cart-clear-failure-log",
+  "area": "orders",
+  "title": "ثبت لاگ و هشدار وقتی پاک کردن سبد پس از پرداخت شکست می‌خورد",
+  "desc": "confirmPayment پاک کردن سبد را سه بار تکرار می‌کند ولی اگر باز شکست بخورد هیچ لاگی نمی‌ماند (حسن L1). قلم باقیمانده بی‌خطر است (تکرار پرداخت رد می‌شود) ولی خریدار باید دستی پاکش کند. نیاز به یک درگاه لاگ در وابستگی‌های ordering دارد.",
+  "src": "PR 1507؛ apps/api/src/modules/ordering/application/payment-flow.ts",
+  "date": "2026-11-29",
+  "trig": "بک‌لاگ؛ همراه کار بعدی روی confirmPayment",
+  "prio": "پایین",
+  "status": "موکول"
+}

@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261129-reserve-hoarding-alerts",
+  "area": "orders",
+  "title": "Anti-hoarding alerts on reserve",
+  "desc": "Built in PR 1518 (inventory.reserve.large-share and inventory.reserve.repeat-release; the wiring to on-call is ops work). Alerts (a) one line takes at least 50% of the sellable stock and at least 5 units, and (b) one account has 3 or more RELEASED or EXPIRED reservations of the same item in 24 hours, are in inventory design 5.4 but not in code. Structured warnings with ids only, then alert wiring.",
+  "src": "Security review: bot hoarding of stock (Hassan, main 12e81a1, 29 Nov 2026), gap 4; inventory design 5.4",
+  "date": "2026-11-29",
+  "trig": "Build thread started 29 Nov 2026 (owner chose build)",
+  "prio": "متوسط",
+  "status": "انجام‌شد"
+}

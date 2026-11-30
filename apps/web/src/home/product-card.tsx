@@ -3,22 +3,29 @@ import Link from 'next/link';
 import { CertificationSeal } from '../certification/certification-seal.tsx';
 import { formatMoney } from '../format/money.ts';
 import { CategoryArt } from '../icons/category-icon.tsx';
-import { productHref } from '../storefront/links.ts';
+import { productHref, productQuery } from '../storefront/links.ts';
 import type { ShelfCard } from '../storefront/types.ts';
 import { AddControl } from './add-control.tsx';
 import { CardPhoto } from './card-photo.tsx';
 
-export function ProductCard({ product }: { readonly product: ShelfCard }) {
+export function ProductCard({
+  product,
+  sellerId,
+}: {
+  readonly product: ShelfCard;
+  /** The store the card is listed in: the product page then opens on this seller's offer. */
+  readonly sellerId?: string | undefined;
+}) {
   const t = useTranslations('home');
   const locale = useLocale();
   // A special in force (the specials shelf), with or without a "was" price the rule allows.
   const special = product.onSpecial === true || product.wasPrice !== undefined;
   const { price } = product;
   // A search result a filter narrowed to one variant opens on it (variants V8).
-  const href =
-    product.variantId === undefined
-      ? productHref(product.id, product.name)
-      : `${productHref(product.id, product.name)}?v=${encodeURIComponent(product.variantId)}`;
+  const href = `${productHref(product.id, product.name)}${productQuery({
+    variantId: product.variantId,
+    sellerId,
+  })}`;
   return (
     <article className="pc">
       <div className="tile">

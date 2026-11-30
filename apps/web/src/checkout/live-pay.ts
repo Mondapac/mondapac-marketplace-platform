@@ -141,6 +141,15 @@ async function refused(
           typeof wait === 'number' && Number.isSafeInteger(wait) && wait > 0 ? wait : null,
       };
     }
+    // A unit of the cart was already paid for in an order of the buyer (Pay again after a
+    // refresh, before the cart was cleared): nothing was charged now. Never shown as a payment of
+    // this attempt, since other lines of the cart may be new (Ali, Hassan M2).
+    case 'ordering.already-ordered': {
+      const orderId = result.details.orderId;
+      return typeof orderId === 'string' && UUID.test(orderId)
+        ? { kind: 'already-ordered', reference: orderReference(orderId), orderId }
+        : { kind: 'failed' };
+    }
     case 'ordering.card-declined':
     case 'ordering.card-not-accepted':
       return { kind: 'declined' };
