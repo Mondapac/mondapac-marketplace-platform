@@ -10,7 +10,9 @@ model OrderingOrder {
   marketId              String                    @map("market_id") @db.VarChar(8)
   /// The order reference people use (owner decision 2026-11-29): 8 characters of Crockford base
   /// 32, random, shown as MP-XXXX-XXXX. Unique in the Market; set at placement, never changed.
-  reference             String                    @db.Char(8)
+  /// The database default (a fresh random code) serves an API that does not write it yet (rolling
+  /// deploy); checkout writes it itself.
+  reference             String                    @default(dbgenerated("ordering.new_order_reference()")) @db.Char(8)
   tenantId              String                    @map("tenant_id")
   /// The customer's account id (a plain id, no foreign key).
   accountId             String                    @map("account_id") @db.Uuid
