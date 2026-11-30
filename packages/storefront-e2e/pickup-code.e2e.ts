@@ -13,7 +13,9 @@ import { logIn } from './support/storefront.ts';
 // orders at Paddington Bakehouse within a minute (through the API: payment is the subject of the
 // checkout tests). The seller marks both ready; five wrong codes lock the first. The orders list
 // shows both, each under its own reference; the buyer gets a new code for the first on its order
-// page, and the second order's code is untouched. The seller then hands over both.
+// page, and the second order's code is untouched. The seller then hands over both. (R44 began as
+// two orders within a minute sharing a short reference; references are now unique and stored, so
+// the test checks that each row shows its own.)
 
 test('a locked pickup code is renewed for its own order only', async ({ page }) => {
   const buyer = await newBuyer('pickup');

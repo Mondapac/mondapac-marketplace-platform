@@ -46,6 +46,13 @@ STRIPE_SECRET_KEY=sk_test_... pnpm --filter @mondapac/storefront-e2e e2e
 The database must be a fresh one (the loader's marker and state); logs and failure screenshots are
 in `.local/e2e/`. Behind an HTTPS proxy, add `NODE_USE_ENV_PROXY=1`.
 
+## Real Stripe, not a fake gateway
+
+The ops candidate list asked for a fake Stripe gateway. These tests use Stripe's real test mode
+instead, on purpose: the Payment Element, 3D Secure and the PaymentIntent amounts are Stripe's own,
+which a fake cannot show. The cost is a network dependency on Stripe in CI (one worker, no
+retries, a handful of PaymentIntents per run).
+
 ## Not covered yet
 
 The other candidates of the ops test list are recorded in the future-enhancements register
