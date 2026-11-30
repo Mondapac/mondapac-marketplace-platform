@@ -666,7 +666,7 @@ describe.each([['AU'], ['ZZ']] as const)('order emails in market %s', (code) => 
       );
       expect(sent).toHaveLength(2);
       expect(sent[1]?.subject).toBe('Your order is ready');
-      expect(sent[1]?.text).toContain('go out with the delivery partner');
+      expect(sent[1]?.text).toContain('collect for your delivery');
       expect(sent[1]?.text).not.toContain('pickup code');
       expect(sent[1]?.text).toContain(`Order reference: ${REFERENCE}`);
     });
