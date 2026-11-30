@@ -60,6 +60,16 @@ export function offerLine(
   productName: string,
   quantity?: number,
 ): Promise<OrderLine>;
+export function setRegularPrice(
+  sellerKey: string,
+  productName: string,
+  amount: number,
+): Promise<number>;
+export function sellerSale(
+  sellerKey: string,
+  productName: string,
+  bps: number,
+): Promise<() => Promise<void>>;
 export function paidOrderByApi(
   buyer: Buyer,
   lines: readonly OrderLine[],
