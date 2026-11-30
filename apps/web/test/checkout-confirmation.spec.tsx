@@ -32,13 +32,19 @@ function line(id: string, quantity: number): Cart {
   return { [id]: { quantity, unitPrice: item.price, limit: 12 } };
 }
 
-function Placed({ orderId }: { readonly orderId: string | null }) {
+function Placed({
+  orderId,
+  reference = REFERENCE,
+}: {
+  readonly orderId: string | null;
+  readonly reference?: string | null;
+}) {
   const { setCustomer, setPlacedOrder } = useStore();
   useLayoutEffect(() => {
     setCustomer(SAMPLE_CHECKOUT.customer);
     const view = viewCart({ ...line('brisket', 1), ...line('sourdough', 1) }, SAMPLE_CART_SOURCE)!;
     setPlacedOrder({
-      reference: REFERENCE,
+      reference,
       parts: {},
       orderId,
       view,
@@ -46,15 +52,15 @@ function Placed({ orderId }: { readonly orderId: string | null }) {
       discountCode: null,
       notes: {},
     });
-  }, [orderId, setCustomer, setPlacedOrder]);
+  }, [orderId, reference, setCustomer, setPlacedOrder]);
   return null;
 }
 
-function renderConfirmation(orderId: string | null) {
+function renderConfirmation(orderId: string | null, reference: string | null = REFERENCE) {
   return render(
     <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
       <StoreProvider cartSource={SAMPLE_CART_SOURCE} initialCart={{}}>
-        <Placed orderId={orderId} />
+        <Placed orderId={orderId} reference={reference} />
         <Confirmation />
       </StoreProvider>
     </NextIntlClientProvider>,
@@ -116,6 +122,16 @@ describe('confirmation page of a card payment (BUG-044)', () => {
     // Settled: no more reads.
     await wait(60_000);
     expect(fetch).toHaveBeenCalledTimes(3);
+  });
+
+  it('says "Your order" instead of a reference when the reference could not be read', async () => {
+    answering('confirmed');
+    renderConfirmation(ORDER, null);
+    expect(screen.getByText(/^Your order · A\$[\d.]+\. Your card has approved/u)).toBeTruthy();
+    await wait(OUTCOME_READ_DELAYS_MS[0]!);
+    expect(screen.getByText(/^Your order · A\$[\d.]+ paid\./u)).toBeTruthy();
+    expect(screen.getAllByText(/^Your order · Delivery:/u).length).toBeGreaterThan(0);
+    expect(document.body.textContent).not.toMatch(/number shown|Order\s*·/u);
   });
 
   it('says the payment did not go through when the order was cancelled before it was paid', async () => {

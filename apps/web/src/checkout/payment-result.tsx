@@ -209,6 +209,15 @@ function NoOrder() {
   );
 }
 
+/** A part's reference: the API's; only sample data (no parts read) numbers them here; '' when unknown. */
+function partReferenceOf(
+  order: { readonly reference: string | null; readonly parts: Readonly<Record<string, string>> },
+  sellerId: string,
+  n: number,
+): string {
+  return order.parts[sellerId] ?? (order.reference === null ? '' : `${order.reference}-${n + 1}`);
+}
+
 function PlacedConfirmation({
   order,
   firstName,
@@ -226,7 +235,8 @@ function PlacedConfirmation({
   if (state === 'not-paid') return <PaymentNotCompleted />;
   const total = formatMoney(order.view.total, locale);
   const confirmed = state === 'confirmed';
-  const reference = order.reference ?? t('reference-unknown');
+  const reference = order.reference ?? '';
+  const has = order.reference === null ? 'no' : 'yes';
   return (
     <div className="cwrap">
       <CheckoutProgress current="done" signedIn />
@@ -243,18 +253,20 @@ function PlacedConfirmation({
           <p>
             {!confirmed
               ? t(state === 'slow' ? 'confirming-slow' : 'confirming-body', {
+                  has,
                   reference,
                   total,
                 })
               : order.discountCode && order.view.discount.amount > 0
                 ? t('placed-discount', {
+                    has,
                     reference,
                     total,
                     discount: formatMoney(order.view.discount, locale),
                     code: order.discountCode,
                     email,
                   })
-                : t('placed', { reference, total, email })}
+                : t('placed', { has, reference, total, email })}
           </p>
         </div>
         <div className="infob">
@@ -271,10 +283,8 @@ function PlacedConfirmation({
             </header>
             <small className="legal">
               {t('part', {
-                // Live parts carry the API's reference; only sample data (no parts read) numbers them here.
-                reference:
-                  order.parts[g.seller.id] ??
-                  (order.reference === null ? reference : `${order.reference}-${n + 1}`),
+                has: partReferenceOf(order, g.seller.id, n) === '' ? 'no' : 'yes',
+                reference: partReferenceOf(order, g.seller.id, n),
                 method: g.delivery?.method ?? 'scheduled',
               })}
             </small>

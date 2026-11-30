@@ -333,13 +333,15 @@ function Notice({ notice }: { readonly notice: PayNotice }) {
           <p>
             {t.rich('notice-already-ordered', {
               b,
-              reference: notice.reference ?? t('reference-unknown'),
+              has: notice.reference === null ? 'no' : 'yes',
+              reference: notice.reference ?? '',
             })}
           </p>
           <span className="dwa">
             <Link className="btn ghost sm" href={`/account/orders/${notice.orderId}`}>
               {t('notice-already-ordered-order', {
-                reference: notice.reference ?? t('reference-unknown'),
+                has: notice.reference === null ? 'no' : 'yes',
+                reference: notice.reference ?? '',
               })}
             </Link>
             <Link className="btn ghost sm" href="/cart">

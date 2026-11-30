@@ -120,16 +120,17 @@ export async function payLive(
   const paid = await deps.payByCard(order, request.confirmationToken, request.total);
   if (paid.kind !== 'ok') return refused(paid, request, order.addressId, deps);
   const { orderId } = paid.value;
-  const refs = await referencesOf(orderId, deps);
-  const reference = refs?.reference ?? null;
-  const parts = refs?.parts ?? {};
-  if (paid.value.status === 'authorised') return { kind: 'paid', reference, parts, orderId };
+  const placed = async (): Promise<PayAnswer> => {
+    const refs = await referencesOf(orderId, deps);
+    return { kind: 'paid', reference: refs?.reference ?? null, parts: refs?.parts ?? {}, orderId };
+  };
+  if (paid.value.status === 'authorised') return placed();
   // The bank asks the buyer to confirm (3D Secure): Stripe's frame, then the signed event.
   const checked =
     paid.value.clientSecret === null
       ? 'failed'
       : await deps.handleNextAction(paid.value.clientSecret);
-  return checked === 'ok' ? { kind: 'paid', reference, parts, orderId } : { kind: checked };
+  return checked === 'ok' ? placed() : { kind: checked };
 }
 
 /**
