@@ -567,6 +567,7 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['INSERT', 'SELECT'],
       columnUpdate: [
         'accept_by',
+        'accept_reminded_at',
         'accept_target_at',
         'accepted_at',
         'buyer_first_order',
