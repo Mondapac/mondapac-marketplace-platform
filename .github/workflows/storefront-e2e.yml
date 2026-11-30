@@ -32,6 +32,25 @@ on:
       - apps/api/src/modules/inventory/**
       - apps/api/src/modules/shipping/**
       - apps/api/src/modules/identity/**
+      # What every one of those modules stands on, and what the stack and the loader read.
+      - apps/api/src/modules/catalog/**
+      - apps/api/src/modules/sellers/**
+      - apps/api/src/modules/storefront/**
+      - apps/api/src/modules/customers/**
+      - apps/api/src/modules/tax/**
+      - apps/api/src/modules/notifications/**
+      - apps/api/src/modules/security/**
+      - apps/api/src/modules/settings/**
+      - apps/api/src/platform/**
+      - packages/shared-kernel/**
+      - packages/platform-import/**
+      - prisma/**
+      - scripts/db/**
+      - scripts/dev-panels-market.mjs
+      - config/markets/**
+      - package.json
+      - pnpm-workspace.yaml
+      - .nvmrc
       - pnpm-lock.yaml
   push:
     branches: [main]
@@ -154,11 +173,12 @@ jobs:
           STRIPE_SECRET_KEY: ${{ secrets.SK_TEST }}
 
       - name: Show the logs
-        if: failure()
+        if: failure() || cancelled()
         run: |
           # What each failed test's page showed (Playwright's accessibility snapshot).
+          shopt -s nullglob
           for context in .local/e2e/results/*/error-context.md; do
-            [ -f "$context" ] && { echo "--- $context"; cat "$context"; }
+            echo "--- $context"; cat "$context"
           done
           # Warnings and errors of the API and the worker, and their order and payment routes.
           for log in api worker; do
@@ -169,7 +189,7 @@ jobs:
 
       # Screenshots of failed tests and the HTML report; no trace or video is recorded.
       - name: Keep the test report
-        if: failure()
+        if: failure() || cancelled()
         uses: actions/upload-artifact@v4
         with:
           name: storefront-e2e-report
@@ -177,3 +197,4 @@ jobs:
             .local/e2e/report
             .local/e2e/results
           retention-days: 7
+          if-no-files-found: ignore
