@@ -2292,6 +2292,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       // The counts are the shop's whole set, whatever the filter.
       expect(toShip.ok && toShip.value.counts).toEqual({
         toShip: 0,
+        awaitingAcceptance: 0,
         cancelled: 0,
         shipped: 1,
         delivered: 0,
@@ -4049,7 +4050,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
           stage: 'awaiting-acceptance',
           acceptedAt: null,
           acceptBy: T0.add({ minutes: fastMinutes }),
-          actions: ['open', 'packing-slip', 'copy-number', 'accept'],
+          actions: ['open', 'packing-slip', 'copy-number', 'accept', 'reject'],
         });
         written.length = 0;
         expect(await ready(sellerA, a)).toEqual(
@@ -4057,6 +4058,41 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
         );
         expect(stored(order.id, a).readyAt).toBeNull();
         expect(written).toEqual([]);
+      });
+
+      it('lists only the orders waiting for an answer under awaiting-acceptance, and counts them', async () => {
+        turnOn();
+        const first = await paid();
+        await paid();
+        const a = sellerOrderIdOf(first.id, SELLER_A);
+        await accept(sellerA, a);
+
+        const waiting = await list(sellerA, { status: 'awaiting-acceptance' });
+        const toShip = await list(sellerA, { status: 'to-ship' });
+        expect(waiting.ok && waiting.value.sellerOrders.map((s) => s.stage)).toEqual([
+          'awaiting-acceptance',
+        ]);
+        expect(waiting.ok && waiting.value.sellerOrders[0]!.sellerOrderId).not.toBe(a);
+        // The to-ship step still holds both; the counts do not depend on the filter.
+        expect(toShip.ok && toShip.value.sellerOrders).toHaveLength(2);
+        expect(waiting.ok && waiting.value.counts).toMatchObject({
+          toShip: 2,
+          awaitingAcceptance: 1,
+        });
+        const paged = await list(sellerA, { page: 1, status: 'awaiting-acceptance' });
+        expect(paged.ok && paged.value.paging?.total).toBe(1);
+      });
+
+      it('takes a rejected order out of the awaiting-acceptance list and its count', async () => {
+        turnOn();
+        const order = await paid();
+        const a = sellerOrderIdOf(order.id, SELLER_A);
+        // A rejection, an expiry or a cancel all end with cancelled_at set.
+        Object.assign(stored(order.id, a), { cancelledAt: T0 });
+
+        const waiting = await list(sellerA, { status: 'awaiting-acceptance' });
+        expect(waiting.ok && waiting.value.sellerOrders).toEqual([]);
+        expect(waiting.ok && waiting.value.counts.awaitingAcceptance).toBe(0);
       });
 
       it('accepts once, writes one event with ids only, and answers a repeat with the same state', async () => {

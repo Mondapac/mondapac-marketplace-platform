@@ -2802,6 +2802,7 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
         ['order-acceptance-opens', '09:00', 0],
         ['order-acceptance-closes', '18:00', 0],
         ['order-ready-grace-hours', '24', 0],
+        ['order-acceptance-reminder-minutes', '10', 0],
       ]);
     });
 
@@ -2814,6 +2815,7 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
         businessTargetMinutes: 60,
         businessHours: { days: [1, 2, 3, 4, 5, 6], open: '09:00', close: '18:00' },
         readyGraceHours: 24,
+        reminderMinutes: 10,
       });
     });
 
@@ -2835,6 +2837,7 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
           { code: 'order-acceptance-business-days', value: '1,2,3,4,5', expectedVersion: 0 },
           { code: 'order-acceptance-opens', value: '08:30', expectedVersion: 0 },
           { code: 'order-ready-grace-hours', value: '48', expectedVersion: 0 },
+          { code: 'order-acceptance-reminder-minutes', value: 5, expectedVersion: 0 },
         ],
       });
       expect(saved.ok && saved.value.map(({ code, value }) => [code, value])).toEqual([
@@ -2843,6 +2846,7 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
         ['order-acceptance-business-days', '1,2,3,4,5'],
         ['order-acceptance-opens', '08:30'],
         ['order-ready-grace-hours', '48'],
+        ['order-acceptance-reminder-minutes', '5'],
       ]);
       expect(spentProofs).toEqual(['settings.order-acceptance.change']);
       // Every save of the page holds its lock, so a parallel save checks the hours it commits.
@@ -2853,6 +2857,7 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
         'order-acceptance-business-days',
         'order-acceptance-opens',
         'order-ready-grace-hours',
+        'order-acceptance-reminder-minutes',
       ]);
       expect(await facade().orderAcceptance(system())).toEqual({
         mode: 'automatic',
@@ -2862,6 +2867,7 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
         businessTargetMinutes: 60,
         businessHours: { days: [1, 2, 3, 4, 5], open: '08:30', close: '18:00' },
         readyGraceHours: 48,
+        reminderMinutes: 5,
       });
     });
 
@@ -2887,6 +2893,8 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
       ['a fractional target', { code: 'order-acceptance-business-target-minutes', value: '1.5' }],
       ['a grace of 0 hours', { code: 'order-ready-grace-hours', value: '0' }],
       ['a grace above a week', { code: 'order-ready-grace-hours', value: '169' }],
+      ['a negative reminder', { code: 'order-acceptance-reminder-minutes', value: '-1' }],
+      ['a reminder above a day', { code: 'order-acceptance-reminder-minutes', value: '1440' }],
       ['days out of order', { code: 'order-acceptance-business-days', value: '3,1' }],
       ['a day named twice', { code: 'order-acceptance-business-days', value: '1,1' }],
       ['a day 8', { code: 'order-acceptance-business-days', value: '1,8' }],
@@ -2967,6 +2975,35 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
       });
       expect(store.written).toHaveLength(0);
       expect(spentProofs).toEqual([]);
+    });
+
+    it('refuses a reminder that is not shorter than both acceptance times, counting the stored ones', async () => {
+      // Stored: fast 30, business 120. A reminder of 30 is not shorter than the fast time.
+      const long = await saveAcceptance({
+        changes: [{ code: 'order-acceptance-reminder-minutes', value: '30', expectedVersion: 0 }],
+      });
+      expect(!long.ok && long.error).toEqual({
+        code: 'validation.failed',
+        fields: [{ path: 'order-acceptance-reminder-minutes', code: 'reminder-after-deadline' }],
+      });
+      // Shortening the fast time under the stored reminder (10) is refused on the reminder too.
+      const short = await saveAcceptance({
+        changes: [{ code: 'order-acceptance-fast-minutes', value: '10', expectedVersion: 0 }],
+      });
+      expect(!short.ok && short.error).toEqual({
+        code: 'validation.failed',
+        fields: [{ path: 'order-acceptance-reminder-minutes', code: 'reminder-after-deadline' }],
+      });
+      expect(store.written).toHaveLength(0);
+      expect(spentProofs).toEqual([]);
+      // 0 turns the reminder off and is always allowed; so is lowering both together.
+      const off = await saveAcceptance({
+        changes: [
+          { code: 'order-acceptance-fast-minutes', value: '10', expectedVersion: 0 },
+          { code: 'order-acceptance-reminder-minutes', value: '0', expectedVersion: 0 },
+        ],
+      });
+      expect(off.ok).toBe(true);
     });
 
     it('refuses a change by anyone but an admin acting as themselves', async () => {

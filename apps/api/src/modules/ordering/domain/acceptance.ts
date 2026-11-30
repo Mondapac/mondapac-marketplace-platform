@@ -29,6 +29,11 @@ export interface AcceptanceRules {
    * platform cancels and refunds it (phase 2, owner decision Q4; AU 24).
    */
   readonly readyGraceHours: number;
+  /**
+   * The minutes before its acceptance deadline an unanswered order's seller is reminded once;
+   * 0 is off. Always below the acceptance times (the admin page checks it).
+   */
+  readonly reminderMinutes: number;
 }
 
 /** Opening hours in the seller's zone: ISO weekdays (1 Monday .. 7 Sunday), local `HH:MM`. */

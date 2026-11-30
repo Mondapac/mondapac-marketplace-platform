@@ -55,6 +55,8 @@ export interface OrderSort {
 /** The seller list's filter; null keeps every paid seller order. */
 export interface SellerOrderFilter {
   readonly fulfilment: Fulfilment | null;
+  /** Only the seller orders waiting for the seller's answer (to ship, not accepted, not cancelled). */
+  readonly awaitingAcceptance?: boolean;
   /** A seller order id or its order id, matched exactly, or an order reference (seller part optional). */
   readonly reference?: OrderReferenceMatch | null;
   /** Only the seller orders of this customer (the seller's customer page); absent or null: every customer. */

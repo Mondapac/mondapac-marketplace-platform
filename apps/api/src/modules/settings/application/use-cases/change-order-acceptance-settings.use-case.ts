@@ -10,6 +10,7 @@ import {
   ORDER_ACCEPTANCE_FAST_MINUTES_CODE,
   ORDER_ACCEPTANCE_FAST_TARGET_MINUTES_CODE,
   ORDER_ACCEPTANCE_OPENS_CODE,
+  ORDER_ACCEPTANCE_REMINDER_MINUTES_CODE,
 } from '../../domain/definitions';
 import type { SettingsDependencies } from '../settings-dependencies';
 import {
@@ -77,7 +78,33 @@ const pageIssues = (
 ): readonly FieldIssue[] => [
   ...hoursOpenBeforeClose(values, changed),
   ...targetsWithinTimes(values, changed),
+  ...reminderBeforeDeadline(values, changed),
 ];
+
+/**
+ * The reminder lead time as it would stand after the change must be shorter than both acceptance
+ * times (0 is off and always fine); checked in the change's unit against the stored value of any
+ * of the three not changed. The issue names the reminder, whichever of the three changed.
+ */
+function reminderBeforeDeadline(
+  values: ReadonlyMap<string, string>,
+  changed: ReadonlySet<string>,
+): readonly FieldIssue[] {
+  const touched = [
+    ORDER_ACCEPTANCE_REMINDER_MINUTES_CODE,
+    ORDER_ACCEPTANCE_FAST_MINUTES_CODE,
+    ORDER_ACCEPTANCE_BUSINESS_MINUTES_CODE,
+  ].some((code) => changed.has(code));
+  if (!touched) return [];
+  const minutes = (code: string) => Number(values.get(code));
+  const reminder = minutes(ORDER_ACCEPTANCE_REMINDER_MINUTES_CODE);
+  const shortest = Math.min(
+    minutes(ORDER_ACCEPTANCE_FAST_MINUTES_CODE),
+    minutes(ORDER_ACCEPTANCE_BUSINESS_MINUTES_CODE),
+  );
+  if (reminder === 0 || reminder < shortest) return [];
+  return [{ path: ORDER_ACCEPTANCE_REMINDER_MINUTES_CODE, code: 'reminder-after-deadline' }];
+}
 
 /**
  * `settings.change-order-acceptance-settings` (seller accept flow, phase 2): an admin holding the
@@ -85,9 +112,10 @@ const pageIssues = (
  * all or nothing. Every change spends a fresh two-step code of the admin in the change's unit
  * (`settings.order-acceptance.change`; owner decision of 30 Nov 2026). Refused in acting-as,
  * audited per setting; a stale version of any setting is a conflict that saves nothing. The
- * business hours must open before they close, and each target time may not be longer than its
- * acceptance time, counting the stored value of the one not changed, checked in the change's unit
- * under the page lock.
+ * business hours must open before they close, each target time may not be longer than its
+ * acceptance time, and the reminder lead time must be shorter than both acceptance times (0 is
+ * off), counting the stored value of the one not changed, checked in the change's unit under the
+ * page lock.
  */
 export class ChangeOrderAcceptanceSettings extends UseCase<
   Input,

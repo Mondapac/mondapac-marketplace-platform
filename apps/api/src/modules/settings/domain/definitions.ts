@@ -159,6 +159,13 @@ export const ORDER_ACCEPTANCE_CLOSES_CODE = 'order-acceptance-closes';
 /** Hours past its ready-by promise an accepted order may stay not ready before it is cancelled. */
 export const ORDER_READY_GRACE_HOURS_CODE = 'order-ready-grace-hours';
 
+/**
+ * Minutes before its acceptance deadline a seller whose order is still unanswered gets one
+ * reminder (seller accept flow, reminder; owner decision of 30 Nov 2026). 0 turns the reminder off.
+ * Must stay below both acceptance times (checked when the page is saved).
+ */
+export const ORDER_ACCEPTANCE_REMINDER_MINUTES_CODE = 'order-acceptance-reminder-minutes';
+
 /** Ascending distinct ISO weekdays, such as `1,2,3,4,5,6`. */
 const BUSINESS_DAYS_VALUE = /^(?=[1-7](,[1-7])*$)(?!.*(\d).*\2)1?,?2?,?3?,?4?,?5?,?6?,?7?$/;
 /** A local time of day, `00:00` to `23:59`. */
@@ -175,6 +182,7 @@ export const ORDER_ACCEPTANCE_CODES: readonly string[] = Object.freeze([
   ORDER_ACCEPTANCE_OPENS_CODE,
   ORDER_ACCEPTANCE_CLOSES_CODE,
   ORDER_READY_GRACE_HOURS_CODE,
+  ORDER_ACCEPTANCE_REMINDER_MINUTES_CODE,
 ]);
 
 /**
@@ -935,6 +943,15 @@ export const SETTING_DEFINITIONS: readonly SettingDefinition[] = Object.freeze([
     integer: { min: 1, max: 168 },
     defaultValue: '24',
     safeValue: '24',
+  },
+  {
+    code: ORDER_ACCEPTANCE_REMINDER_MINUTES_CODE,
+    label: 'Minutes before the acceptance deadline to remind the seller (0 = off)',
+    values: [],
+    integer: { min: 0, max: 1439 },
+    defaultValue: '10',
+    // Never acted on: ordering reads these strictly.
+    safeValue: '10',
   },
   {
     code: MONTHLY_REVENUE_TARGET_CODE,

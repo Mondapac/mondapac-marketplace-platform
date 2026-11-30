@@ -743,6 +743,7 @@ export class SellerOrderListItemBody extends SellerOrderDetailBody {
       'packing-slip',
       'copy-number',
       'accept',
+      'reject',
       'ready',
       'hand-over',
       'mark-delivered',
@@ -822,6 +823,11 @@ export class SellerOrderShipBody extends SellerOrderDetailBody {
 
 export class SellerOrderCountsBody {
   @ApiProperty() toShip!: number;
+  @ApiProperty({
+    description:
+      "The part of toShip that waits for the seller's answer (not accepted, not cancelled).",
+  })
+  awaitingAcceptance!: number;
   @ApiProperty() cancelled!: number;
   @ApiProperty() shipped!: number;
   @ApiProperty() delivered!: number;
