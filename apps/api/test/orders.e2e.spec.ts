@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import {
   ADMIN_NOTE_CIPHER,
@@ -177,6 +179,25 @@ it('maps every refusal code of the ordering use cases to its exact status', () =
 });
 
 describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => {
+  // Whether the Market's refund switch (tax.refundCredit.enabled) is on in its config: on in AU
+  // since 30 Nov 2026 (owner decision), off in the ZZ fixture. Off answers 409 before anything is
+  // read; on, the unknown order of these tests is not found. Stripe is never called either way.
+  const refundsOn =
+    (
+      JSON.parse(
+        readFileSync(
+          path.join(
+            __dirname,
+            '..',
+            '..',
+            '..',
+            code === 'AU' ? 'config/markets' : 'test/fixtures/markets',
+            `${code}.json`,
+          ),
+          'utf8',
+        ),
+      ) as { tax?: { refundCredit?: { enabled?: boolean } } }
+    ).tax?.refundCredit?.enabled === true;
   const currency = code === 'AU' ? 'AUD' : 'JPY';
   let app: NestExpressApplication;
   let logLines: Array<Record<string, unknown>>;
@@ -1990,9 +2011,14 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
         .set(writer(REFUNDER, 23))
         .send({ ...refundBody, amount: '1' });
 
-      // The fixtures keep tax.refundCredit.enabled off: nothing is read or sent to Stripe.
-      expect(off.status).toBe(409);
-      expect(off.body).toEqual({ statusCode: 409, code: 'ordering.refund-disabled' });
+      // Off: nothing is read or sent to Stripe. On: the unknown seller order is not found.
+      if (refundsOn) {
+        expect(off.status).toBe(404);
+        expect(off.body).toEqual({ statusCode: 404, code: 'ordering.seller-order-not-found' });
+      } else {
+        expect(off.status).toBe(409);
+        expect(off.body).toEqual({ statusCode: 409, code: 'ordering.refund-disabled' });
+      }
       expect(off.headers['cache-control']).toBe('no-store');
       expect(gateway.refunds).toHaveLength(0);
       expect(noKey.status).toBe(403);
@@ -2036,8 +2062,13 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
         .set(writer(REFUNDER, 33))
         .send({ ...body, lines: [] });
 
-      expect(off.status).toBe(409);
-      expect(off.body).toEqual({ statusCode: 409, code: 'ordering.refund-disabled' });
+      if (refundsOn) {
+        expect(off.status).toBe(404);
+        expect(off.body).toEqual({ statusCode: 404, code: 'ordering.order-not-found' });
+      } else {
+        expect(off.status).toBe(409);
+        expect(off.body).toEqual({ statusCode: 409, code: 'ordering.refund-disabled' });
+      }
       expect(off.headers['cache-control']).toBe('no-store');
       expect(gateway.refunds).toHaveLength(0);
       expect(noKey.status).toBe(403);

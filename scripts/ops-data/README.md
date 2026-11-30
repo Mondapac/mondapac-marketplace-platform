@@ -67,10 +67,10 @@ STOREFRONT_ORIGIN=http://storefront.localhost:3003 LOCAL_MAIL_ORIGIN_LIMIT=200 \
 - `LOCAL_SIGN_IN_ORIGIN_LIMIT`: like the mail limit, the per-address sign-in limit (30 in 15
   minutes) would stop the pack, which signs in the admins, the stores and thirty buyers from
   127.0.0.1; the per-account limits stay as committed;
-- `LOCAL_REFUND_CREDIT=1`: refunds and cancellations are off in the committed Market file
-  (`tax.refundCredit.enabled`, until the registered tax agent confirms); this switches them on in
-  the local file only. Without it the orders to cancel or refund stay paid or collected, and a
-  later run with it finishes them.
+- `LOCAL_REFUND_CREDIT=1`: switches refunds and cancellations (`tax.refundCredit.enabled`) on in
+  the local file only. The committed AU file has them on since 30 Nov 2026 (owner decision, Stripe
+  test mode only), so for AU it changes nothing; it is kept for a Market whose committed file is
+  off.
 
  The cards are
 Stripe's test payment methods (`pm_card_visa`, `pm_card_mastercard`, `pm_card_chargeDeclined`,

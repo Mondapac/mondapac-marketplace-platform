@@ -1244,9 +1244,14 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       });
 
       if (!list.ok || !view.ok) throw new Error('read failed');
-      // The page adds the order's refunds and the refund switch to what the list shows.
+      // The page adds the order's refunds and the refund switch to what the list shows: the
+      // Market's own switch (on in AU since 30 Nov 2026, off in the ZZ fixture).
       const { refunds, refundsEnabled, ...listed } = view.value;
-      expect({ refunds, refundsEnabled }).toEqual({ refunds: [], refundsEnabled: false });
+      expect({ refunds, refundsEnabled }).toEqual({
+        refunds: [],
+        refundsEnabled: deps.policy.refundsEnabled(market),
+      });
+      expect(refundsEnabled).toBe(code === 'AU');
       // The list row is the order plus the row actions the caller may run on it.
       const { actions, ...row } = list.value.orders[0]!;
       expect(row).toEqual(listed);
