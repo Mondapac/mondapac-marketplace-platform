@@ -28,14 +28,21 @@ import {
   trimmedNote,
   useSentForReview,
 } from '../shared/review-note.tsx';
-import { isHoursOrderFailure, isReminderFailure, orderAcceptanceProblemOf } from './errors.ts';
+import {
+  isHoursOrderFailure,
+  isReminderFailure,
+  isTargetFailure,
+  orderAcceptanceProblemOf,
+} from './errors.ts';
 import {
   BUSINESS_CODE,
+  BUSINESS_TARGET_CODE,
   CLOSES_CODE,
   DAYS_CODE,
   daysOf,
   daysValueOf,
   FAST_CODE,
+  FAST_TARGET_CODE,
   GRACE_CODE,
   MODE_CODE,
   MODE_VALUES,
@@ -47,9 +54,11 @@ import {
   orderAcceptanceAnswerOf,
   REMINDER_CODE,
   settingOf,
+  TARGET_TIMES,
   timeValueOf,
   WEEKDAYS,
   type NumberCode,
+  type TargetCode,
   type OrderAcceptanceAnswer,
   type OrderAcceptanceSetting,
 } from './types.ts';
@@ -59,6 +68,8 @@ const CODES = [
   MODE_CODE,
   FAST_CODE,
   BUSINESS_CODE,
+  FAST_TARGET_CODE,
+  BUSINESS_TARGET_CODE,
   DAYS_CODE,
   OPENS_CODE,
   CLOSES_CODE,
@@ -67,9 +78,19 @@ const CODES = [
 ] as const;
 type Code = (typeof CODES)[number];
 type Draft = Readonly<Record<Code, string>>;
-/** The fields the page checks before a save; `hours` is the pair that must open before closing. */
+/**
+ * The fields the page checks before a save; `hours` is the pair that must open before closing, and
+ * `over:<target>` a target longer than its acceptance time.
+ */
 type Problem =
-  NumberCode | typeof DAYS_CODE | typeof OPENS_CODE | typeof CLOSES_CODE | 'hours' | 'reminder';
+  | NumberCode
+  | typeof DAYS_CODE
+  | typeof OPENS_CODE
+  | typeof CLOSES_CODE
+  | 'hours'
+  | 'reminder'
+  | `over:${TargetCode}`;
+const TARGET_CODES = Object.keys(TARGET_TIMES) as readonly TargetCode[];
 
 const toDraft = (answer: OrderAcceptanceAnswer): Draft =>
   Object.fromEntries(CODES.map((code) => [code, settingOf(answer, code).value])) as Draft;
@@ -175,6 +196,15 @@ export function OrderAcceptancePanel({
       ? (['hours'] as const)
       : []),
     ...(reminderTooLong ? (['reminder'] as const) : []),
+    ...TARGET_CODES.flatMap((target): readonly Problem[] => {
+      const time = TARGET_TIMES[target];
+      if (!moved(target) && !moved(time)) return [];
+      const targetValue = numberValueOf(target, form.draft[target]);
+      const timeValue = numberValueOf(time, form.draft[time]);
+      return targetValue !== null && timeValue !== null && Number(targetValue) > Number(timeValue)
+        ? [`over:${target}`]
+        : [];
+    }),
   ];
   const live = useLiveErrors<Problem>(failing);
   const count = canManage ? form.count : 0;
@@ -243,6 +273,7 @@ export function OrderAcceptancePanel({
       else if (isNoteFailure(answer.failure)) setNoteError('rejected');
       else if (isHoursOrderFailure(answer.failure)) setProblem('hours');
       else if (isReminderFailure(answer.failure)) setProblem('reminder');
+      else if (isTargetFailure(answer.failure)) setProblem('target');
       else if (orderAcceptanceProblemOf(answer.failure) === 'conflict') {
         return { status: 'conflict' };
       } else setProblem(orderAcceptanceProblemOf(answer.failure));
@@ -261,11 +292,22 @@ export function OrderAcceptancePanel({
     if (key === OPENS_CODE || key === CLOSES_CODE) return t(`${P}.error.time`);
     if (key === 'hours') return t(`${P}.error.hours`);
     if (key === 'reminder') return t(`${P}.error.reminder`);
-    return t(`${P}.invalid-number`, NUMBER_BOUNDS[key]);
+    if (key.startsWith('over:')) return t(`${P}.error.target`);
+    return t(`${P}.invalid-number`, NUMBER_BOUNDS[key as NumberCode]);
   };
-  /** The row an error belongs to (the hours pair is shown on the closing time). */
-  const rowOf = (key: Problem): Code =>
-    key === 'hours' ? CLOSES_CODE : key === 'reminder' ? REMINDER_CODE : key;
+  /** The row an error belongs to (the hours pair on the closing time, an overlong target on itself). */
+  const rowOf = (key: Problem): Code => {
+    if (key === 'hours') return CLOSES_CODE;
+    if (key === 'reminder') return REMINDER_CODE;
+    if (key.startsWith('over:')) return key.slice('over:'.length) as TargetCode;
+    return key as Code;
+  };
+  /** A number row shows its bounds error, or for a target the error of being too long. */
+  const numberErrorOf = (code: NumberCode): string | undefined =>
+    errorOf(code) ??
+    ((TARGET_CODES as readonly string[]).includes(code)
+      ? errorOf(`over:${code as TargetCode}`)
+      : undefined);
 
   const banners = [
     canManage ? null : (
@@ -301,7 +343,7 @@ export function OrderAcceptancePanel({
       settingId={code}
       label={t(`${P}.${code}.label`)}
       help={t(`${P}.${code}.help`, NUMBER_BOUNDS[code])}
-      error={errorOf(code) ?? (code === REMINDER_CODE ? errorOf('reminder') : undefined)}
+      error={numberErrorOf(code) ?? (code === REMINDER_CODE ? errorOf('reminder') : undefined)}
       changed={form.draft[code].trim() !== settingOf(form.saved, code).value}
       disabled={!canManage}
     >
@@ -403,6 +445,10 @@ export function OrderAcceptancePanel({
         {numberRow(FAST_CODE)}
         {numberRow(BUSINESS_CODE)}
         {numberRow(REMINDER_CODE)}
+      </SettingsSection>
+      <SettingsSection title={t(`${P}.section.targets`)} description={t(`${P}.targets-intro`)}>
+        {numberRow(FAST_TARGET_CODE)}
+        {numberRow(BUSINESS_TARGET_CODE)}
       </SettingsSection>
       <SettingsSection title={t(`${P}.section.hours`)} description={t(`${P}.hours-intro`)}>
         <div id={`setting-${DAYS_CODE}`}>

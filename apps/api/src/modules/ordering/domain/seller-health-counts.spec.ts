@@ -1,5 +1,10 @@
 import { Temporal } from '@mondapac/shared-kernel';
-import { bucketSellerHealth, readyAgainstPromise, type ReadyRecord } from './seller-health-counts';
+import {
+  bucketSellerHealth,
+  readyAgainstPromise,
+  type AcceptRecord,
+  type ReadyRecord,
+} from './seller-health-counts';
 
 const PAID = Temporal.Instant.from('2026-11-02T01:00:00Z');
 const WINDOW = {
@@ -67,6 +72,13 @@ describe('readyAgainstPromise', () => {
   });
 });
 
+/** An order accepted at `acceptedAt` against its target. */
+const answer = (acceptedAt: Temporal.Instant, acceptTargetAt: Temporal.Instant): AcceptRecord => ({
+  answeredAt: acceptedAt,
+  acceptedAt,
+  acceptTargetAt,
+});
+
 describe('bucketSellerHealth', () => {
   const day1 = { from: PAID, to: PAID.add({ hours: 24 }) };
   const day2 = { from: PAID.add({ hours: 24 }), to: PAID.add({ hours: 48 }) };
@@ -79,19 +91,31 @@ describe('bucketSellerHealth', () => {
         record({ readyAt: PAID.add({ hours: 25 }), acceptedAt: PAID.add({ hours: 24 }) }),
         record({ readyAt: PAID.add({ hours: 27 }), acceptedAt: PAID.add({ hours: 24 }) }),
       ],
+      accept: [
+        // On time: accepted at the target moment.
+        answer(PAID.add({ minutes: 10 }), PAID.add({ minutes: 10 })),
+        // Late: accepted a minute after the target.
+        answer(PAID.add({ minutes: 11 }), PAID.add({ minutes: 10 })),
+        // Never answered: cancelled at the deadline on day 2.
+        {
+          answeredAt: PAID.add({ hours: 30 }),
+          acceptedAt: null,
+          acceptTargetAt: PAID.add({ hours: 29 }),
+        },
+      ],
     };
 
     expect(bucketSellerHealth(rows, [day1, day2])).toEqual([
-      { paid: 2, ready: 1, lateReady: 0 },
-      { paid: 1, ready: 2, lateReady: 1 },
+      { paid: 2, ready: 1, lateReady: 0, accepted: 2, lateAccept: 1 },
+      { paid: 1, ready: 2, lateReady: 1, accepted: 1, lateAccept: 1 },
     ]);
   });
 
   it('puts an instant on the boundary into the later window only', () => {
-    const rows = { paidAt: [day2.from], ready: [] };
+    const rows = { paidAt: [day2.from], ready: [], accept: [answer(day2.from, day2.from)] };
     expect(bucketSellerHealth(rows, [day1, day2])).toEqual([
-      { paid: 0, ready: 0, lateReady: 0 },
-      { paid: 1, ready: 0, lateReady: 0 },
+      { paid: 0, ready: 0, lateReady: 0, accepted: 0, lateAccept: 0 },
+      { paid: 1, ready: 0, lateReady: 0, accepted: 1, lateAccept: 0 },
     ]);
   });
 });

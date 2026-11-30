@@ -692,23 +692,28 @@ model SellersOfferReviewFlagChange {
 /// seller won are never counted). Seller cancellations are not here: ordering has no seller
 /// cancel flow yet, and that metric reads "no data". CHECKs and grants are hand-written.
 model SellersSellerHealthDay {
-  marketId        String            @map("market_id") @db.VarChar(8)
-  tenantId        String            @map("tenant_id")
-  sellerId        String            @map("seller_id") @db.Uuid
+  marketId         String            @map("market_id") @db.VarChar(8)
+  tenantId         String            @map("tenant_id")
+  sellerId         String            @map("seller_id") @db.Uuid
   /// The seller's local date.
-  day             DateTime          @db.Date
+  day              DateTime          @db.Date
   /// Orders paid that day (the base of the order-based metrics and of the New label).
-  paidOrders      Int               @map("paid_orders")
+  paidOrders       Int               @map("paid_orders")
   /// Orders the seller marked ready that day, and how many were after the promised time.
-  readyOrders     Int               @map("ready_orders")
-  lateReadyOrders Int               @map("late_ready_orders")
+  readyOrders      Int               @map("ready_orders")
+  lateReadyOrders  Int               @map("late_ready_orders")
+  /// Orders measured against their acceptance target that day (accepted, or cancelled for want of
+  /// an answer, that day), and how many were accepted after the target or never (seller accept
+  /// flow, 30 Nov 2026). Rows counted before then hold 0 and 0.
+  acceptOrders     Int               @default(0) @map("accept_orders")
+  lateAcceptOrders Int               @default(0) @map("late_accept_orders")
   /// Disputes the seller lost that day.
-  lostDisputes    Int               @map("lost_disputes")
+  lostDisputes     Int               @map("lost_disputes")
   /// Approved reviews that day and the sum of their stars (1 to 5 each).
-  reviewsApproved Int               @map("reviews_approved")
-  ratingStarsSum  Int               @map("rating_stars_sum")
-  recountedAt     DateTime          @map("recounted_at") @db.Timestamptz(6)
-  sellerFile      SellersSellerFile @relation(fields: [marketId, sellerId], references: [marketId, sellerId], onDelete: Restrict, onUpdate: Restrict)
+  reviewsApproved  Int               @map("reviews_approved")
+  ratingStarsSum   Int               @map("rating_stars_sum")
+  recountedAt      DateTime          @map("recounted_at") @db.Timestamptz(6)
+  sellerFile       SellersSellerFile @relation(fields: [marketId, sellerId], references: [marketId, sellerId], onDelete: Restrict, onUpdate: Restrict)
 
   @@id([marketId, sellerId, day])
   @@map("seller_health_days")

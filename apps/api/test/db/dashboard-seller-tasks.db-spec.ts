@@ -135,6 +135,7 @@ describe.each(TEST_MARKETS)('dashboard seller tasks in market %s (database)', (c
           readyPrepMinutes: placed.prep === undefined ? 30 : placed.prep,
           acceptedAt: paidAt,
           acceptBy: null,
+          acceptTargetAt: null,
           cancelKind: null,
           rejectReason: null,
           deliveryAttention: null,

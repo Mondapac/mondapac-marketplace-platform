@@ -19,6 +19,7 @@ const THRESHOLDS: Record<string, SellerHealthSettings> = {
     minReviews: 5,
     sellerCancellations: { healthyBelow: 250, atRiskUpTo: 500, zeroAt: 1000 },
     lateReady: { healthyBelow: 400, atRiskUpTo: 1000, zeroAt: 2000 },
+    lateAccept: { healthyBelow: 400, atRiskUpTo: 1000, zeroAt: 2000 },
     lostDisputes: { healthyBelow: 50, atRiskUpTo: 100, zeroAt: 200 },
     customerRating: { healthyFrom: 400, atRiskFrom: 350, best: 500, zeroAt: 100 },
     reports: { healthyBelow: 1, atRiskUpTo: 2, zeroAt: 5 },
@@ -28,6 +29,7 @@ const THRESHOLDS: Record<string, SellerHealthSettings> = {
     minReviews: 8,
     sellerCancellations: { healthyBelow: 100, atRiskUpTo: 300, zeroAt: 600 },
     lateReady: { healthyBelow: 800, atRiskUpTo: 1500, zeroAt: 3000 },
+    lateAccept: { healthyBelow: 800, atRiskUpTo: 1500, zeroAt: 3000 },
     lostDisputes: { healthyBelow: 20, atRiskUpTo: 60, zeroAt: 150 },
     customerRating: { healthyFrom: 430, atRiskFrom: 380, best: 500, zeroAt: 200 },
     reports: { healthyBelow: 2, atRiskUpTo: 4, zeroAt: 8 },
@@ -120,6 +122,8 @@ const zero = (day: Temporal.PlainDate): SellerHealthDay => ({
   paidOrders: 0,
   readyOrders: 0,
   lateReadyOrders: 0,
+  acceptOrders: 0,
+  lateAcceptOrders: 0,
   lostDisputes: 0,
   reviewsApproved: 0,
   ratingStarsSum: 0,
@@ -143,6 +147,8 @@ describe.each(['AU', 'ZZ'] as const)('seller health rollup in market %s', (code)
       paidOrders: 30,
       readyOrders: 30,
       lateReadyOrders: 0,
+      acceptOrders: 0,
+      lateAcceptOrders: 0,
     });
     t.counted.set('2026-11-10', { paidOrders: 5, readyOrders: 5, lateReadyOrders: 5 });
     t.counted.set('2026-11-08', { paidOrders: 1 });

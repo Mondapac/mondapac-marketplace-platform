@@ -15,6 +15,12 @@ export interface SellerHealthDay {
   /** Orders marked ready that day, and how many of them after the promised time. */
   readonly readyOrders: number;
   readonly lateReadyOrders: number;
+  /**
+   * Orders measured against their acceptance target that day (accepted, or left unanswered until
+   * the deadline, on that day), and how many of them were accepted after the target or never.
+   */
+  readonly acceptOrders: number;
+  readonly lateAcceptOrders: number;
   /** Disputes the seller lost that day. */
   readonly lostDisputes: number;
   /** Approved reviews that day and the sum of their stars. */
@@ -24,7 +30,7 @@ export interface SellerHealthDay {
 
 /** The window lengths in days, Market settings (ADM-06): the short one and the long one. */
 export interface SellerHealthWindows {
-  /** Late ready (and, once they exist, seller cancellations). */
+  /** Late ready, late acceptance (and, once they exist, seller cancellations). */
   readonly shortDays: number;
   /** Customer rating, lost disputes, reports, and the order count behind the New label. */
   readonly longDays: number;
@@ -72,6 +78,8 @@ function assertDay(day: SellerHealthDay): void {
     day.paidOrders,
     day.readyOrders,
     day.lateReadyOrders,
+    day.acceptOrders,
+    day.lateAcceptOrders,
     day.lostDisputes,
     day.reviewsApproved,
     day.ratingStarsSum,
@@ -82,6 +90,9 @@ function assertDay(day: SellerHealthDay): void {
   if (day.lateReadyOrders > day.readyOrders) {
     throw new RangeError('seller-health.day: late above ready');
   }
+  if (day.lateAcceptOrders > day.acceptOrders) {
+    throw new RangeError('seller-health.day: late acceptance above measured');
+  }
   if (day.ratingStarsSum < day.reviewsApproved || day.ratingStarsSum > 5 * day.reviewsApproved) {
     throw new RangeError('seller-health.day: stars outside 1 to 5 per review');
   }
@@ -91,7 +102,8 @@ function assertDay(day: SellerHealthDay): void {
  * Sums the stored days into the input of {@link computeSellerHealth}, for the windows ending
  * `today` (the seller's local date). A day outside the long window is ignored; a day listed twice
  * is a fault of the caller. Disputes are measured against the paid orders of the long window;
- * late ready against the orders marked ready in the short window; the rating needs its reviews
+ * late ready against the orders marked ready in the short window; late acceptance against
+ * the orders measured against their acceptance target in the short window; the rating needs its reviews
  * counted in the long window. Seller cancellations have no source: base 0, no data.
  */
 export function sellerHealthInputFromDays(
@@ -104,6 +116,8 @@ export function sellerHealthInputFromDays(
   let orders = 0;
   let ready = 0;
   let late = 0;
+  let measured = 0;
+  let lateAccept = 0;
   let disputes = 0;
   let reviews = 0;
   let stars = 0;
@@ -121,12 +135,15 @@ export function sellerHealthInputFromDays(
     if (inWindow(day, today, windows.shortDays)) {
       ready += day.readyOrders;
       late += day.lateReadyOrders;
+      measured += day.acceptOrders;
+      lateAccept += day.lateAcceptOrders;
     }
   }
   return {
     orders,
     sellerCancellations: { count: 0, base: 0 },
     lateReady: { count: late, base: ready },
+    lateAccept: { count: lateAccept, base: measured },
     lostDisputes: { count: Math.min(disputes, orders), base: orders },
     customerRating: {
       count: reviews,

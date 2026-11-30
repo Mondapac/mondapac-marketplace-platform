@@ -19,8 +19,8 @@ describe.each(['AU', 'ZZ'] as const)('seller health signals (%s)', (code) => {
           days: () => {
             calls.push('orders');
             return Promise.resolve([
-              { paid: 4, ready: 3, lateReady: 1 },
-              { paid: 5, ready: 5, lateReady: 0 },
+              { paid: 4, ready: 3, lateReady: 1, accepted: 4, lateAccept: 1 },
+              { paid: 5, ready: 5, lateReady: 0, accepted: 5, lateAccept: 0 },
             ]);
           },
         },
@@ -51,6 +51,8 @@ describe.each(['AU', 'ZZ'] as const)('seller health signals (%s)', (code) => {
         paidOrders: 4,
         readyOrders: 3,
         lateReadyOrders: 1,
+        acceptOrders: 4,
+        lateAcceptOrders: 1,
         lostDisputes: 0,
         reviewsApproved: 2,
         ratingStarsSum: 9,
@@ -60,6 +62,8 @@ describe.each(['AU', 'ZZ'] as const)('seller health signals (%s)', (code) => {
         paidOrders: 5,
         readyOrders: 5,
         lateReadyOrders: 0,
+        acceptOrders: 5,
+        lateAcceptOrders: 0,
         lostDisputes: 2,
         reviewsApproved: 0,
         ratingStarsSum: 0,

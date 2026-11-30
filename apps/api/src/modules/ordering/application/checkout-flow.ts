@@ -842,6 +842,7 @@ export async function placeOrder<T>(
       readyPrepMinutes: prepMinutes.get(seller.sellerId) ?? null,
       acceptedAt: null,
       acceptBy: null,
+      acceptTargetAt: null,
       cancelKind: null,
       rejectReason: null,
       deliveryAttention: null,
