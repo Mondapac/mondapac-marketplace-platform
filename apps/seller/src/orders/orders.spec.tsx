@@ -53,6 +53,17 @@ const line = (over: Partial<OrderLineView> = {}): OrderLineView => ({
   taxInclusive: true,
   ...over,
 });
+// The stage the API derives from the order's times, unless a test names it.
+const stageOf = (over: Partial<SellerOrderView>): SellerOrderView['stage'] =>
+  over.cancelledAt != null
+    ? 'cancelled'
+    : over.fulfilment === 'shipped' || over.fulfilment === 'delivered'
+      ? over.fulfilment
+      : over.acceptedAt === null
+        ? 'awaiting-acceptance'
+        : over.readyAt != null
+          ? 'ready'
+          : 'preparing';
 const order = (over: Partial<SellerOrderView> = {}): SellerOrderView => ({
   sellerOrderId: '0190a000-0000-7000-8000-0000000000a1',
   reference: 'MP-7K3D-9QXA-1',
@@ -72,6 +83,11 @@ const order = (over: Partial<SellerOrderView> = {}): SellerOrderView => ({
   deliveryWindowStart: null,
   deliveryWindowEnd: null,
   readyAt: null,
+  acceptedAt: '2026-05-01T09:00:00.000Z',
+  acceptBy: null,
+  stage: stageOf(over),
+  cancelKind: null,
+  rejectReason: null,
   cancelledAt: null,
   deliveryAttention: null,
   lines: [line()],
@@ -85,7 +101,12 @@ const mountList = (initial = page([order()])) => render(wrap(<SellerOrders initi
 
 const mountDetail = (
   initial = order(),
-  { canMarkReady = true, canDeliver = true, canConfirmPickup = true } = {},
+  {
+    canMarkReady = true,
+    canDeliver = true,
+    canConfirmPickup = true,
+    canMarkUnavailable = false,
+  } = {},
 ) =>
   render(
     wrap(
@@ -95,11 +116,19 @@ const mountDetail = (
         canMarkReady={canMarkReady}
         canDeliver={canDeliver}
         canConfirmPickup={canConfirmPickup}
+        canMarkUnavailable={canMarkUnavailable}
       />,
     ),
   );
 
 beforeEach(() => {
+  // jsdom has no modal dialogs: open and close the element as the browser would.
+  HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) {
+    this.setAttribute('open', '');
+  };
+  HTMLDialogElement.prototype.close = function close(this: HTMLDialogElement) {
+    this.removeAttribute('open');
+  };
   vi.clearAllMocks();
   // Saved filters that cannot be read: the list works without them.
   savedCall.mockResolvedValue({ ok: false, status: 500, body: null });
@@ -113,6 +142,126 @@ const shippedOrder = (over: Partial<SellerOrderView> = {}) =>
     shippedAt: '2026-10-14T12:00:00.000Z',
     ...over,
   });
+
+const awaitingOrder = (over: Partial<SellerOrderView> = {}) =>
+  order({
+    acceptedAt: null,
+    acceptBy: new Date(Date.now() + 25 * 60_000).toISOString(),
+    stage: 'awaiting-acceptance',
+    ...over,
+  });
+
+describe("OrderDetail waiting for the shop's answer", () => {
+  it('shows the status, the deadline with its countdown and Accept, with no Mark ready yet', () => {
+    mountDetail(awaitingOrder());
+    expect(screen.getByText('Needs your answer', { selector: 'span' })).toBeTruthy();
+    expect(screen.getByTestId('accept-deadline').textContent).toMatch(/Answer by .*2[45] min left/);
+    expect(screen.getByRole('button', { name: 'Accept order' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Mark ready' })).toBeNull();
+    // Rejecting moves money: it needs the protected permission.
+    expect(screen.queryByRole('button', { name: 'Reject order' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Mark unavailable' })).toBeNull();
+  });
+
+  it('says so when the deadline has passed', () => {
+    mountDetail(awaitingOrder({ acceptBy: new Date(Date.now() - 60_000).toISOString() }));
+    expect(screen.getByTestId('accept-deadline').textContent).toMatch(/Overdue/);
+  });
+
+  it('accepts with an empty body and then offers Mark ready', async () => {
+    call.mockResolvedValue({ ok: true, status: 200, body: order() });
+    mountDetail(awaitingOrder());
+    fireEvent.click(screen.getByRole('button', { name: 'Accept order' }));
+    await waitFor(() => expect(call).toHaveBeenCalledTimes(1));
+    expect(call).toHaveBeenCalledWith(
+      'POST',
+      'ordering/seller/orders/0190a000-0000-7000-8000-0000000000a1/accept',
+      {},
+      'csrf',
+    );
+    expect(await screen.findByRole('button', { name: 'Mark ready' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Accept order' })).toBeNull();
+  });
+
+  it('keeps the order and shows the reason when accepting is refused', async () => {
+    call.mockResolvedValue({
+      ok: false,
+      failure: { status: 409, code: 'ordering.seller-order-refunded' },
+    });
+    mountDetail(awaitingOrder());
+    fireEvent.click(screen.getByRole('button', { name: 'Accept order' }));
+    expect(await screen.findByText(/This order has already moved on/)).toBeTruthy();
+  });
+
+  it('rejects with a reason from the fixed list, after the shop picks one', async () => {
+    call.mockResolvedValue({ ok: true, status: 200, body: {} });
+    mountDetail(awaitingOrder(), { canMarkUnavailable: true });
+    fireEvent.click(screen.getByRole('button', { name: 'Reject order' }));
+    const confirm = await screen.findByRole('button', { name: 'Reject and refund' });
+    expect((confirm as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole('radio', { name: 'The store is closed' }));
+    expect((confirm as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(confirm);
+    await waitFor(() => expect(call).toHaveBeenCalledTimes(1));
+    expect(call).toHaveBeenCalledWith(
+      'POST',
+      'ordering/seller/orders/0190a000-0000-7000-8000-0000000000a1/reject',
+      { reason: 'closed' },
+      'csrf',
+    );
+    await expectToast('Order MP-7K3D-9QXA-1 rejected. The customer is being refunded.', 'success');
+  });
+
+  it('keeps the dialog open and says why when rejecting fails', async () => {
+    call.mockResolvedValue({
+      ok: false,
+      failure: { status: 409, code: 'ordering.refund-disabled' },
+    });
+    mountDetail(awaitingOrder(), { canMarkUnavailable: true });
+    fireEvent.click(screen.getByRole('button', { name: 'Reject order' }));
+    fireEvent.click(await screen.findByRole('radio', { name: 'Another reason' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Reject and refund' }));
+    expect(await screen.findByText(/Refunds are switched off right now/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Reject and refund' })).toBeTruthy();
+  });
+
+  it('does not offer Mark unavailable before the order is accepted', () => {
+    mountDetail(awaitingOrder(), { canMarkUnavailable: true });
+    expect(screen.queryByText('Cannot supply an item?')).toBeNull();
+  });
+
+  it("tells how a rejected order ended, with the shop's reason", () => {
+    mountDetail(
+      order({
+        stage: 'rejected',
+        cancelledAt: '2026-10-14T10:20:00.000Z',
+        cancelKind: 'seller-rejected',
+        rejectReason: 'over-capacity',
+      }),
+    );
+    expect(screen.getByText('Rejected', { selector: 'span' })).toBeTruthy();
+    expect(
+      screen.getByText(/You rejected this order.*Reason: Too many orders to prepare\./),
+    ).toBeTruthy();
+  });
+
+  it('tells an order the shop did not answer in time was cancelled and refunded', () => {
+    mountDetail(
+      order({
+        stage: 'expired',
+        cancelledAt: '2026-10-14T10:40:00.000Z',
+        cancelKind: 'expired',
+      }),
+    );
+    expect(screen.getByText('Expired', { selector: 'span' })).toBeTruthy();
+    expect(screen.getByText(/not answered in time/)).toBeTruthy();
+  });
+
+  it('uses the pickup hint for Mark ready on a pickup order', () => {
+    mountDetail(order({ deliveryMethod: 'pickup' }));
+    expect(screen.getByText(/The customer collects it from you/)).toBeTruthy();
+  });
+});
 
 describe('OrderDetail', () => {
   it('shows the product name and variant for a line, its money and the totals', () => {
@@ -300,7 +449,7 @@ describe('OrderDetail', () => {
     expect(hint?.textContent).toBe(
       "Tell MondaPac this order is packed. MondaPac chooses the courier and delivers it, so you don't need to.",
     );
-    expect(screen.getByText('Awaiting you', { selector: 'span' })).toBeTruthy();
+    expect(screen.getByText('Preparing', { selector: 'span' })).toBeTruthy();
   });
 
   it('spells a window out in full when it crosses midnight', () => {

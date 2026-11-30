@@ -201,6 +201,8 @@ function offsetRequest(
 }
 
 const FULFILMENTS: readonly Fulfilment[] = ['to-ship', 'shipped', 'delivered'];
+/** The list's `status` filter: a fulfilment step, or the part of To ship waiting for an answer. */
+const AWAITING_ACCEPTANCE = 'awaiting-acceptance';
 
 /** The seller's paid seller orders, newest payment first. */
 export async function listSellerOrders(
@@ -229,9 +231,13 @@ export async function listSellerOrders(
     else after = decoded;
   }
   let fulfilment: Fulfilment | null = null;
+  let awaitingAcceptance = false;
   if (input?.status !== undefined) {
     if (FULFILMENTS.includes(input.status as Fulfilment)) fulfilment = input.status as Fulfilment;
-    else fields.push({ path: 'status', code: 'value' });
+    else if (input.status === AWAITING_ACCEPTANCE) {
+      fulfilment = 'to-ship';
+      awaitingAcceptance = true;
+    } else fields.push({ path: 'status', code: 'value' });
   }
   const from = instantOf(fields, 'from', input?.from);
   const to = instantOf(fields, 'to', input?.to);
@@ -248,7 +254,7 @@ export async function listSellerOrders(
   }
   const request = offsetRequest(input ?? {}, fields);
   if (fields.length > 0) return err({ code: 'validation.failed', fields });
-  const filter = { fulfilment, reference, from, to };
+  const filter = { fulfilment, awaitingAcceptance, reference, from, to };
   const read = await deps.unitOfWork.run<
     SellerOrderPageView & {
       readonly counts: SellerOrderCounts;

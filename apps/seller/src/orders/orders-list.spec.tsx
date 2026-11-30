@@ -53,6 +53,11 @@ const row = (
   deliveryWindowStart: null,
   deliveryWindowEnd: null,
   readyAt: null,
+  acceptedAt: '2026-05-01T09:00:00.000Z',
+  acceptBy: null,
+  stage: 'preparing',
+  cancelKind: null,
+  rejectReason: null,
   cancelledAt: null,
   deliveryAttention: null,
   lines: [
@@ -395,6 +400,27 @@ describe('seller orders selection, row actions and bulk', () => {
       expect(call).toHaveBeenCalledWith('POST', `ordering/seller/orders/${ID1}/ready`, {}, ''),
     );
     await waitFor(() => expect(lastUrl()).toContain('page=1'));
+  });
+
+  it('asks before Accept, then accepts the order and reads the page again', async () => {
+    mount(pageOf([row({ acceptedAt: null, stage: 'awaiting-acceptance' }, ['open', 'accept'])]));
+    expect(screen.getByText('Needs your answer', { selector: 'span' })).toBeTruthy();
+    call.mockImplementation(((method: string, path: string) => {
+      if (path.startsWith(SAVED_PATH)) return Promise.resolve(savedFailure);
+      if (method === 'POST') return Promise.resolve({ ok: true, status: 200, body: row() });
+      return Promise.resolve(ok(pageOf([row()])));
+    }) as never);
+    fireEvent.click(OPEN('Actions for order MP-7K3D-9QXA-1'));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Accept…' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText(/Accept order MP-7K3D-9QXA-1\?/)).toBeTruthy();
+    expect(call.mock.calls.some(([m]) => m === 'POST')).toBe(false);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Accept order' }));
+    await waitFor(() =>
+      expect(call).toHaveBeenCalledWith('POST', `ordering/seller/orders/${ID1}/accept`, {}, ''),
+    );
+    await waitFor(() => expect(lastUrl()).toContain('page=1'));
+    toast.dismiss();
   });
 
   it('asks before Mark as delivered, then marks the order', async () => {
