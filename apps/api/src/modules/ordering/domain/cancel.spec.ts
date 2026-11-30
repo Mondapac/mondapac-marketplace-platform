@@ -221,6 +221,17 @@ describe('planPartCancel (seller accept flow, phase 1)', () => {
     expect(planPartCancel(one({}, { accepted: true }), 'customer').ok).toBe(true);
   });
 
+  it('cancels for not being ready only an accepted order, on the seller (phase 2, Q4)', () => {
+    expect(planPartCancel(one({}, { accepted: true }), 'not-ready')).toEqual({
+      ok: true,
+      request: { ...all, reason: 'not-ready-in-time', lossBearer: 'seller', lossReasonCode: null },
+    });
+    expect(planPartCancel(one(), 'not-ready')).toEqual({
+      ok: false,
+      error: { code: 'ordering.seller-order-not-accepted' },
+    });
+  });
+
   it('expires only an order not accepted, on the seller, with the reason acceptance-expired (phase 2)', () => {
     expect(planPartCancel(one(), 'expired')).toEqual({
       ok: true,
@@ -237,7 +248,7 @@ describe('planPartCancel (seller accept flow, phase 1)', () => {
   });
 
   it('refuses a ready, shipped or cancelled part, an unpaid order and a refund in progress', () => {
-    for (const kind of ['seller-rejected', 'customer', 'expired'] as const) {
+    for (const kind of ['seller-rejected', 'customer', 'expired', 'not-ready'] as const) {
       expect(planPartCancel(one({}, { ready: true }), kind)).toEqual({
         ok: false,
         error: { code: 'ordering.cancel-too-late' },
@@ -260,7 +271,9 @@ describe('planPartCancel (seller accept flow, phase 1)', () => {
           error: { code: 'ordering.refund-not-allowed' },
         });
       }
-      expect(planPartCancel(one({ pending: true }), kind)).toEqual({
+      expect(
+        planPartCancel(one({ pending: true }, { accepted: kind === 'not-ready' }), kind),
+      ).toEqual({
         ok: false,
         error: { code: 'ordering.refund-in-progress' },
       });

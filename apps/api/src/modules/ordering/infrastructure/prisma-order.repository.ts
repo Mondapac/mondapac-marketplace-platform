@@ -14,6 +14,7 @@ import type {
 } from '../application/ports/order.repository';
 import { buyerFirstOf } from '../domain/buyer-first';
 import type { DeliveryAttention, DeliveryMethod } from '../domain/delivery-method';
+import { readyDeadlineOf } from '../domain/acceptance';
 import { isOrderReferenceCode } from '../domain/order-reference';
 import type {
   CancelKind,
@@ -30,6 +31,12 @@ import type {
 import type { OrderStatusCounts, SellerOrderCounts } from '../domain/order-views';
 
 const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMilliseconds);
+
+/**
+ * How many batches deep `findReadyOverdue` reads the non-scheduled candidates: an order accepted
+ * recently with long prep minutes is a candidate that is not due yet.
+ */
+const READY_OVERDUE_SCAN_FACTOR = 4;
 const toInstant = (date: Date): Temporal.Instant =>
   Temporal.Instant.fromEpochMilliseconds(date.getTime());
 
@@ -1232,6 +1239,7 @@ export class PrismaOrderRepository implements OrderRepository {
         ...(cancellation.kind === 'seller-rejected' || cancellation.kind === 'expired'
           ? { acceptedAt: null }
           : {}),
+        ...(cancellation.kind === 'not-ready' ? { acceptedAt: { not: null } } : {}),
       },
       data: {
         cancelledAt: toDate(cancellation.at),
@@ -1270,6 +1278,79 @@ export class PrismaOrderRepository implements OrderRepository {
       orderId: row.orderId as Id<'Order'>,
       sellerOrderId: row.id as Id<'SellerOrder'>,
     }));
+  }
+
+  async findReadyOverdue(
+    market: MarketContext,
+    now: Temporal.Instant,
+    graceHours: number,
+    limit: number,
+  ) {
+    // The ready-by promise is never before the acceptance, so `accepted_at <= now - grace` holds
+    // every due seller order; the partial index seller_orders_market_id_accepted_at_open_idx serves
+    // it. A scheduled order is due exactly when its window start is past that too. Any other one
+    // is due once its acceptance plus its frozen prep minutes (at most 2880) is past it: the
+    // oldest acceptances come first and are read a few batches deep, then the domain's
+    // readyDeadlineOf decides (and the cancelling unit decides again). No raw SQL (ADR-0030).
+    const cutoff = toDate(now.subtract({ hours: graceHours }));
+    const open = {
+      marketId: market.marketId,
+      acceptedAt: { lte: cutoff },
+      readyAt: null,
+      cancelledAt: null,
+      fulfilment: 'to-ship',
+      paidAt: { not: null },
+      // Only orders the core can refund, so one it always refuses never starves the batch.
+      order: {
+        status: 'confirmed',
+        paymentState: 'captured',
+        stripePaymentIntentId: { not: null },
+      },
+    } as const;
+    const select = {
+      orderId: true,
+      id: true,
+      acceptedAt: true,
+      deliveryMethod: true,
+      deliveryWindowStart: true,
+      readyPrepMinutes: true,
+    } as const;
+    const [scheduled, others] = await Promise.all([
+      this.prisma.tx(market).orderingSellerOrder.findMany({
+        where: { ...open, deliveryMethod: 'scheduled', deliveryWindowStart: { lte: cutoff } },
+        select,
+        orderBy: [{ acceptedAt: 'asc' }, { id: 'asc' }],
+        take: limit,
+      }),
+      this.prisma.tx(market).orderingSellerOrder.findMany({
+        where: { ...open, deliveryMethod: { not: 'scheduled' } },
+        select,
+        orderBy: [{ acceptedAt: 'asc' }, { id: 'asc' }],
+        take: limit * READY_OVERDUE_SCAN_FACTOR,
+      }),
+    ]);
+    return [...scheduled, ...others]
+      .filter((row) => {
+        const deadline = readyDeadlineOf(
+          {
+            acceptedAt: optionalInstant(row.acceptedAt),
+            deliveryMethod: row.deliveryMethod as DeliveryMethod,
+            deliveryWindow:
+              row.deliveryWindowStart === null
+                ? null
+                : { start: toInstant(row.deliveryWindowStart) },
+            readyPrepMinutes: row.readyPrepMinutes,
+          },
+          graceHours,
+        );
+        return deadline !== null && Temporal.Instant.compare(deadline, now) <= 0;
+      })
+      .sort((a, b) => a.acceptedAt!.getTime() - b.acceptedAt!.getTime() || (a.id < b.id ? -1 : 1))
+      .slice(0, limit)
+      .map((row) => ({
+        orderId: row.orderId as Id<'Order'>,
+        sellerOrderId: row.id as Id<'SellerOrder'>,
+      }));
   }
 
   async findStockToRelease(market: MarketContext, limit: number) {

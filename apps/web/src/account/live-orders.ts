@@ -16,6 +16,7 @@ const PAID_CANCEL_REASONS: ReadonlySet<string> = new Set([
   'seller-rejected',
   'customer-cancelled',
   'acceptance-expired',
+  'not-ready-in-time',
   'cancelled-in-parts',
 ]);
 

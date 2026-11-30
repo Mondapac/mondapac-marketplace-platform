@@ -148,6 +148,9 @@ describe('acceptSellerOrder', () => {
     expect(sellerOrderStage(sellerOrder({ cancelledAt: NOW, cancelKind: 'expired' }))).toBe(
       'expired',
     );
+    expect(
+      sellerOrderStage(sellerOrder({ acceptedAt: NOW, cancelledAt: NOW, cancelKind: 'not-ready' })),
+    ).toBe('expired');
     expect(sellerOrderStage(sellerOrder({ fulfilment: 'shipped', acceptedAt: NOW }))).toBe(
       'shipped',
     );
@@ -188,6 +191,10 @@ describe('paidOrderCancellation', () => {
     expect(paidOrderCancellation(order({ cancelledAt: NOW, cancelKind: 'expired' }))).toEqual({
       at: NOW,
       reason: 'acceptance-expired',
+    });
+    expect(paidOrderCancellation(order({ cancelledAt: NOW, cancelKind: 'not-ready' }))).toEqual({
+      at: NOW,
+      reason: 'not-ready-in-time',
     });
     expect(
       paidOrderCancellation(

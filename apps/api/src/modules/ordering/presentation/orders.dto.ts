@@ -237,8 +237,9 @@ export class SellerOrderBody {
     description:
       'Where this part of the order stands, derived from its times: awaiting-acceptance until ' +
       'the seller answers, preparing once accepted, then ready, shipped and delivered; rejected ' +
-      '(the seller rejected it), expired (the seller did not answer by acceptBy; the platform ' +
-      'cancelled and refunded it) and cancelled (by the customer or an admin) are final.',
+      '(the seller rejected it), expired (the seller did not answer by acceptBy, or did not get ' +
+      'it ready in time; the platform cancelled and refunded it) and cancelled (by the customer ' +
+      'or an admin) are final.',
   })
   stage!: string;
   @ApiProperty({
@@ -270,8 +271,9 @@ export class SellerOrderBody {
     type: String,
     description:
       'Who cancelled this part: admin (Cancel and refund), seller-rejected (the seller rejected ' +
-      'it before accepting), customer (the buyer cancelled it before ready) or expired (the ' +
-      'platform, because the seller did not answer by acceptBy); null while not cancelled.',
+      'it before accepting), customer (the buyer cancelled it before ready), expired (the ' +
+      'platform, because the seller did not answer by acceptBy) or not-ready (the platform, ' +
+      'because the accepted part was not ready in time); null while not cancelled.',
   })
   cancelKind!: string | null;
   @ApiProperty({
@@ -306,6 +308,7 @@ export class OrderBody {
       'customer-cancelled',
       'seller-rejected',
       'acceptance-expired',
+      'not-ready-in-time',
       'cancelled-in-parts',
     ],
     nullable: true,
@@ -314,6 +317,7 @@ export class OrderBody {
       'status stays confirmed, and cancelledAt is when): admin-cancelled (Cancel and refund), ' +
       'customer-cancelled (the buyer, before it was ready), seller-rejected (every seller ' +
       'rejected its part), acceptance-expired (no seller answered by its deadline), ' +
+      'not-ready-in-time (no seller got its accepted part ready in time), ' +
       'cancelled-in-parts (the parts were cancelled by different people).',
   })
   cancelReason!: string | null;

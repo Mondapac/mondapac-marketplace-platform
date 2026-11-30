@@ -95,6 +95,7 @@
       "enabled": false,
       "fastMinutes": 20,
       "businessMinutes": 90,
+      "readyGraceHours": 36,
       "businessHours": { "days": [1, 2, 3, 4, 5], "open": "08:30", "close": "17:00" }
     }
   },

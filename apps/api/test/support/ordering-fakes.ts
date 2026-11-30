@@ -103,6 +103,7 @@ import type {
 } from '../../src/modules/ordering/application/ports/pickup-code-vault';
 import type { ReadyRecord } from '../../src/modules/ordering/domain/seller-health-counts';
 import { buyerFirstOf } from '../../src/modules/ordering/domain/buyer-first';
+import { readyDeadlineOf } from '../../src/modules/ordering/domain/acceptance';
 import type { PickupCodeRepository } from '../../src/modules/ordering/application/ports/pickup-code.repository';
 import {
   PICKUP_MAX_FAILED_ATTEMPTS,
@@ -1013,7 +1014,8 @@ export class MemoryOrders implements OrderRepository {
       seller.readyAt !== null ||
       seller.cancelledAt !== null ||
       ((cancellation.kind === 'seller-rejected' || cancellation.kind === 'expired') &&
-        seller.acceptedAt !== null)
+        seller.acceptedAt !== null) ||
+      (cancellation.kind === 'not-ready' && seller.acceptedAt === null)
     ) {
       return Promise.resolve('stale');
     }
@@ -1048,6 +1050,31 @@ export class MemoryOrders implements OrderRepository {
     due.sort(
       (a, b) =>
         Temporal.Instant.compare(a.acceptBy, b.acceptBy) ||
+        (a.sellerOrderId < b.sellerOrderId ? -1 : 1),
+    );
+    return Promise.resolve(
+      due.slice(0, limit).map(({ orderId, sellerOrderId }) => ({ orderId, sellerOrderId })),
+    );
+  }
+  findReadyOverdue(_m: MarketContext, now: Temporal.Instant, graceHours: number, limit: number) {
+    const due = [...this.rows.values()].flatMap((order) =>
+      order.confirmedAt === null
+        ? []
+        : order.sellerOrders.flatMap((s) => {
+            const deadline = readyDeadlineOf(s, graceHours);
+            return s.acceptBy !== null &&
+              deadline !== null &&
+              Temporal.Instant.compare(deadline, now) <= 0 &&
+              s.readyAt === null &&
+              s.cancelledAt === null &&
+              s.fulfilment === 'to-ship'
+              ? [{ orderId: order.id, sellerOrderId: s.id, acceptedAt: s.acceptedAt! }]
+              : [];
+          }),
+    );
+    due.sort(
+      (a, b) =>
+        Temporal.Instant.compare(a.acceptedAt, b.acceptedAt) ||
         (a.sellerOrderId < b.sellerOrderId ? -1 : 1),
     );
     return Promise.resolve(

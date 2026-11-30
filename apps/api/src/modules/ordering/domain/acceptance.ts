@@ -6,7 +6,7 @@ import type { DeliveryMethod } from './delivery-method';
 // `instant` and `same_day` orders wait a short clock time (AU 30 minutes); `scheduled` and `pickup`
 // orders wait business time (AU 2 hours) counted only inside the Market's business hours, in the
 // seller's own zone (ADR-0005: the owning party's zone). What happens when the deadline passes is
-// phase 2 (the deadline job); this file only works the deadline out. Pure: no clock, no I/O.
+// phase 2 (the deadline jobs); this file only works the deadlines out. Pure: no clock, no I/O.
 
 /** The Market's acceptance settings (`ordering.acceptance` of the Market config). */
 export interface AcceptanceRules {
@@ -17,6 +17,11 @@ export interface AcceptanceRules {
   /** The business minutes a `scheduled` or `pickup` order waits for an answer. */
   readonly businessMinutes: number;
   readonly businessHours: BusinessHours;
+  /**
+   * The hours an accepted seller order may stay not ready past its ready-by promise before the
+   * platform cancels and refunds it (phase 2, owner decision Q4; AU 24).
+   */
+  readonly readyGraceHours: number;
 }
 
 /** Opening hours in the seller's zone: ISO weekdays (1 Monday .. 7 Sunday), local `HH:MM`. */
@@ -113,4 +118,32 @@ export function acceptByOf(
     return Temporal.Instant.compare(window.start, paidAt) > 0 ? window.start : paidAt;
   }
   return by;
+}
+
+/**
+ * When the platform gives up on an accepted seller order that is still not ready (seller accept
+ * flow, phase 2; owner decision Q4): `graceHours` after its ready-by promise. The promise is the
+ * start of a scheduled order's window (never before the acceptance), or the acceptance plus the
+ * minutes the Market gave to get it ready (none frozen: the acceptance itself). Null while it is
+ * not accepted. Pure.
+ */
+export function readyDeadlineOf(
+  sellerOrder: {
+    readonly acceptedAt: Temporal.Instant | null;
+    readonly deliveryMethod: DeliveryMethod;
+    readonly deliveryWindow: { readonly start: Temporal.Instant } | null;
+    readonly readyPrepMinutes: number | null;
+  },
+  graceHours: number,
+): Temporal.Instant | null {
+  const accepted = sellerOrder.acceptedAt;
+  if (accepted === null) return null;
+  const window = sellerOrder.deliveryMethod === 'scheduled' ? sellerOrder.deliveryWindow : null;
+  const promise =
+    window !== null
+      ? Temporal.Instant.compare(window.start, accepted) > 0
+        ? window.start
+        : accepted
+      : accepted.add({ minutes: sellerOrder.readyPrepMinutes ?? 0 });
+  return promise.add({ hours: graceHours });
 }

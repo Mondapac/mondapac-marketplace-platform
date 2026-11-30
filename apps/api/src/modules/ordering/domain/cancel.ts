@@ -8,6 +8,7 @@ import {
 import {
   ACCEPTANCE_EXPIRED_REASON,
   ADMIN_REFUND_REASONS,
+  NOT_READY_REASON,
   CUSTOMER_CANCELLED_REASON,
   SELLER_REJECTED_REASON,
   shippingGross,
@@ -154,15 +155,17 @@ function restOf(target: RefundTarget): Pick<RefundRequest, 'lines' | 'shipping'>
 
 /**
  * Who cancels one seller order on its own (seller accept flow), and the refund reason it gives:
- * its seller (a rejection), the buyer, or the platform when the seller did not answer by the
- * acceptance deadline (`expired`, phase 2).
+ * its seller (a rejection), the buyer, or the platform: when the seller did not answer by the
+ * acceptance deadline (`expired`, phase 2), or did not get the accepted order ready in time
+ * (`not-ready`).
  */
-export type PartCancelKind = 'seller-rejected' | 'customer' | 'expired';
+export type PartCancelKind = 'seller-rejected' | 'customer' | 'expired' | 'not-ready';
 
 const PART_CANCEL_REASON = {
   'seller-rejected': SELLER_REJECTED_REASON,
   customer: CUSTOMER_CANCELLED_REASON,
   expired: ACCEPTANCE_EXPIRED_REASON,
+  'not-ready': NOT_READY_REASON,
 } as const;
 
 /** Whether the kind cancels only a seller order its seller has not accepted. */
@@ -173,7 +176,8 @@ export const cancelsOnlyUnaccepted = (kind: PartCancelKind): boolean =>
  * One seller order cancelled on its own, by its seller rejecting it, by the buyer, or by the
  * platform at the acceptance deadline (seller accept flow, owner decisions of 30 Nov 2026):
  * allowed only while the order is paid and captured and the part is still to ship, not ready and
- * not cancelled; a rejection or an expiry also only before the seller accepted it. The refund
+ * not cancelled; a rejection or an expiry also only before the seller accepted it, and a
+ * cancellation for not being ready only after. The refund
  * gives back everything left (units and shipping), and the loss is the seller's (decision Q5; for the buyer's cancel the platform loses only the card fee). Null
  * `request` when everything was refunded already (units the seller marked unavailable): the part
  * is still cancelled, with nothing to send to Stripe.
@@ -197,6 +201,9 @@ export function planPartCancel(
   if (cancelsOnlyUnaccepted(kind) && part.accepted) {
     return { ok: false, error: { code: 'ordering.seller-order-accepted' } };
   }
+  if (kind === 'not-ready' && !part.accepted) {
+    return { ok: false, error: { code: 'ordering.seller-order-not-accepted' } };
+  }
   if (target.pending) return { ok: false, error: { code: 'ordering.refund-in-progress' } };
   const rest = restOf(target);
   return {
@@ -213,4 +220,6 @@ export type PartCancelRefusal =
   /** The seller order was cancelled already (by anyone). */
   | { readonly code: 'ordering.seller-order-cancelled' }
   /** The seller accepted the order: it can no longer reject it, and it no longer expires. */
-  | { readonly code: 'ordering.seller-order-accepted' };
+  | { readonly code: 'ordering.seller-order-accepted' }
+  /** The seller has not accepted the order: it is not late for being ready yet. */
+  | { readonly code: 'ordering.seller-order-not-accepted' };
