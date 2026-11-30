@@ -171,6 +171,8 @@ export type StartCheckoutFailure =
   | { readonly code: 'access.unavailable' }
   | { readonly code: 'conflict.retry' }
   | { readonly code: 'ordering.payment-unavailable' }
+  /** Stripe's hosted page takes no new orders in this Market: the buyer pays in the card fields. */
+  | { readonly code: 'ordering.hosted-checkout-closed' }
   /**
    * The total the buyer saw is not the total the server computed now (a price, a fee or a tax
    * moved): nothing was reserved or charged; the buyer confirms the new total.
@@ -346,6 +348,10 @@ export async function startCheckout(
   accountId: Id<'Account'>,
   input: StartCheckoutInput,
 ): Promise<Result<CheckoutStarted, StartCheckoutFailure>> {
+  // Closed before anything is read, priced or held: no stock waits on a page without a card.
+  if (!deps.policy.hostedCheckoutEnabled(context.market)) {
+    return err({ code: 'ordering.hosted-checkout-closed' });
+  }
   const placed = await placeOrder(deps, context, accountId, input, hostedPage(deps));
   if (!placed.ok) return placed;
   const { order, payBy, answer } = placed.value;

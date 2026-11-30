@@ -23,6 +23,7 @@ import {
   ApiParam,
   ApiQuery,
   ApiResponse,
+  ApiGoneResponse,
   ApiServiceUnavailableResponse,
   ApiTags,
   ApiTooManyRequestsResponse,
@@ -162,7 +163,13 @@ export class OrdersController {
       'of the address book never touches it) after checking the Market delivers to its ' +
       'postcode, keeps the optional note to each seller with it, reserves the stock for the whole cart, stores the ' +
       'order with its seller split and opens a Stripe Checkout page. Nothing is charged here. ' +
-      'Send the customer to checkoutUrl.',
+      'Send the customer to checkoutUrl. Closed for new orders unless the Market sets ' +
+      'ordering.hostedCheckout.enabled (410 ordering.hosted-checkout-closed): pay with POST /orders/pay.',
+  })
+  @ApiGoneResponse({
+    ...ERROR,
+    description:
+      'ordering.hosted-checkout-closed (the Market takes new orders only through POST /orders/pay; nothing was read or held)',
   })
   @ApiHeader(CSRF)
   @ApiBody({ type: CheckoutRequest })

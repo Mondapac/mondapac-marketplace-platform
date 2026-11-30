@@ -31,6 +31,12 @@ while the assistant is off.
   120, how long a send is in flight before a lookup may decide it was not made). Both amounts must be
   in the Market's `defaultCurrency`: loading fails for another currency.
 
+- `ordering` (optional section): `hostedCheckout.enabled` (boolean; off when false or absent, and no
+  real Market sets it): new orders may still start on Stripe's hosted Checkout page
+  (`POST /orders/checkout`). Off, that route answers `410 ordering.hosted-checkout-closed` and the
+  buyer pays in the card fields on the page (hold-without-card option 1A, 2026-11-29); orders already
+  on a hosted page still settle.
+
 - `requestLimits`: the generic per-origin rate limiter (`apps/api/src/platform/rate-limit/`;
   identity design 6.8). `anonymousIdentityPerMinute` (sign-up, sign-in and reset requests;
   20 for AU) and `publicMediaPerMinute` (the anonymous buyer photo route; 1500 for AU),

@@ -1805,6 +1805,18 @@ const marketSchema = z
       })
       .optional(),
     /**
+     * Ordering settings. `hostedCheckout.enabled`: new orders may still start on Stripe's hosted
+     * Checkout page (`POST /orders/checkout`). Off (false or absent) since the wallets moved into
+     * the card fields on the page (hold-without-card option 1A, 2026-11-29): a hosted session held
+     * stock for 15 minutes with no card. Orders already on a hosted page still settle through the
+     * webhook and the unpaid sweep either way.
+     */
+    ordering: z
+      .strictObject({
+        hostedCheckout: z.strictObject({ enabled: z.boolean() }).optional(),
+      })
+      .optional(),
+    /**
      * Commission settings (Phase 5 package 5), owned by commission-payouts. `defaultRateBps`: the
      * Market's commission rate in basis points (AU 1500 = 15 %), 0 to 3000; an admin may set a
      * separate rate per seller. `provisionalTaxRateBps`: the tax rate taken out of a tax-inclusive

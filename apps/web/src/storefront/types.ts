@@ -428,8 +428,11 @@ export type DeliveryOptionsAnswer =
   | { readonly kind: 'signed-out' }
   | { readonly kind: 'failed' };
 
-/** How the buyer pays: Stripe's fields on the page (Visa, Mastercard, Apple Pay, Google Pay) or Stripe's hosted page. */
-export type PaymentMethod = 'card' | 'stripe';
+/**
+ * How the buyer pays: Stripe's fields on the page (Visa, Mastercard, Apple Pay, Google Pay).
+ * Stripe's hosted page takes no new orders (hold-without-card option 1A).
+ */
+export type PaymentMethod = 'card';
 
 /**
  * How the Card tile takes a card: Stripe's Payment Element (card numbers go to Stripe only; a
@@ -448,7 +451,7 @@ export type CardSetup =
 /** What Pay sends: the order as the buyer sees it, checked again by the server before a charge. */
 export interface PayRequest {
   readonly method: PaymentMethod;
-  /** The card tile's Stripe confirmation token (`ctoken_...`); null for Stripe and the sample. */
+  /** Stripe's confirmation token (`ctoken_...`); null for the sample. */
   readonly confirmationToken: string | null;
   readonly address: QuoteAddress;
   /** Quantity per item id. */
@@ -475,8 +478,8 @@ export interface PayRequest {
 }
 
 /**
- * The answer to Pay. Nothing is charged unless it is `paid` or `redirect` (Stripe's page then
- * takes the payment): a changed delivery price or stock, or a declined card, says so first.
+ * The answer to Pay. Nothing is charged unless it is `paid`: a changed delivery price or stock,
+ * or a declined card, says so first.
  */
 export type PayAnswer =
   /**
@@ -485,8 +488,6 @@ export type PayAnswer =
    * page says it is paid (BUG-044). `orderId` is null on sample data.
    */
   | { readonly kind: 'paid'; readonly reference: string; readonly orderId: string | null }
-  /** Stripe's hosted page (https://checkout.stripe.com) or the sample stand-in (/checkout/payment). */
-  | { readonly kind: 'redirect'; readonly url: string }
   | {
       readonly kind: 'price-changed';
       readonly changes: readonly {

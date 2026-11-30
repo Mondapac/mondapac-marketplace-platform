@@ -835,3 +835,12 @@ The storefront showed the first 8 characters of the order id. The id is a versio
   5. `..._not_null`: VALIDATE the CHECKs (SHARE UPDATE EXCLUSIVE, no write block), then SET NOT NULL, which uses the validated CHECK instead of a scan.
   The migrations may run before the new API or alongside it; there is no required order. The new code writes both columns itself, so the default and the trigger are only a bridge for the deploy; dropping them is a later clean-up.
 - **Next** (separate PRs): the storefront, admin and seller panels show and search `reference`; the admin documents, refunds and shipments lists accept it in their `q`.
+
+## As built, hosted Checkout closed for new orders (option 1A, 2026-11-29)
+
+A hosted Checkout session held the cart's stock for 15 minutes with no card behind it (hold-without-card design, gap 1). The wallets now run in the card fields on the page (see "Wallets on the page" above), so the hosted page takes no new orders:
+
+- **Market setting** `ordering.hostedCheckout.enabled` (`config/markets/<code>.json`), off unless set to true; no real Market sets it. Off, `POST /orders/checkout` answers `410 ordering.hosted-checkout-closed` before the address, cart or stock is read and before Stripe is called.
+- **In-flight orders are untouched:** the webhook's `sessionId` branch (`confirmPayment` / `cancelPayment`) and the unpaid sweep (`expireUnpaid`, with its Checkout Session check of BUG-056) still settle any order already on a hosted page, and the `/checkout/success` and `/checkout/cancelled` return pages stay.
+- **Storefront:** no Stripe tile; Pay is the card fields only (`PaymentMethod` is `'card'`). The server action refuses `method: 'stripe'`.
+- **Later (PR 5 of the build):** the hosted-session code, the `orders/checkout` relay path and the web client's `startHostedCheckout` go once no pending-payment order has a `stripeSessionId`.

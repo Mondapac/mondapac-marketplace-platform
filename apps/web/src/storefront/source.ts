@@ -291,7 +291,6 @@ function samplePayment(request: PayRequest): PayAnswer {
     return left !== undefined && quantity > left ? [{ itemId: id, was: quantity, now: left }] : [];
   });
   if (stock.length > 0) return { kind: 'stock-changed', changes: stock };
-  if (request.method === 'stripe') return { kind: 'redirect', url: '/checkout/payment' };
   if (request.confirmationToken !== null) return { kind: 'failed' };
   return { kind: 'paid', reference: SAMPLE_CHECKOUT.orderReference, orderId: null };
 }

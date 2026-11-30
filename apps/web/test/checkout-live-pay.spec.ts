@@ -50,9 +50,6 @@ function deps(over: Partial<LivePayDeps> = {}): LivePayDeps {
     payByCard: vi.fn(() =>
       Promise.resolve(ok({ orderId: ORDER, status: 'authorised' as const, clientSecret: null })),
     ),
-    startHostedCheckout: vi.fn(() =>
-      Promise.resolve(ok({ orderId: ORDER, checkoutUrl: 'https://checkout.stripe.com/c/pay/x' })),
-    ),
     handleNextAction: vi.fn(() => Promise.resolve('ok' as const)),
     readDeliveryOptions: vi.fn(() => Promise.resolve(ok(OPTIONS))),
     readStockLeft: vi.fn(() => Promise.resolve({ [KEY]: 1 })),
@@ -101,16 +98,6 @@ describe('live Pay: what goes to the API', () => {
       orderId: ORDER,
     });
     expect(d.payByCard).toHaveBeenCalledWith(expect.anything(), 'ctoken_abc123', nzd(5490));
-    expect(d.startHostedCheckout).not.toHaveBeenCalled();
-  });
-
-  it('sends the Stripe tile to the hosted page and never calls Pay', async () => {
-    const d = deps();
-    expect(await payLive(request({ method: 'stripe', confirmationToken: null }), {}, d)).toEqual({
-      kind: 'redirect',
-      url: 'https://checkout.stripe.com/c/pay/x',
-    });
-    expect(d.payByCard).not.toHaveBeenCalled();
   });
 
   it('never pays a card without a token, or a new address', async () => {
@@ -167,12 +154,11 @@ describe('live Pay: the bank check and the refusals', () => {
     });
   });
 
-  it('names the paid order when the cart repeats one, never as paid now, by card or hosted page', async () => {
+  it('names the paid order when the cart repeats one, never as paid now', async () => {
     const repeat = () => Promise.resolve(invalid('ordering.already-ordered', { orderId: ORDER }));
-    const d = deps({ payByCard: repeat, startHostedCheckout: repeat });
+    const d = deps({ payByCard: repeat });
     const paid = await payLive(request(), {}, d);
     expect(paid).toMatchObject({ kind: 'already-ordered', orderId: ORDER });
-    expect(await payLive({ ...request(), method: 'stripe' }, {}, d)).toEqual(paid);
     // An order id that is not one is never shown as paid.
     const bad = deps({
       payByCard: () => Promise.resolve(invalid('ordering.already-ordered', { orderId: '<x>' })),
@@ -283,21 +269,7 @@ describe('live Pay: the bank check and the refusals', () => {
     });
   });
 
-  it('asks the hosted page once more after conflict.retry, never a card payment', async () => {
-    let calls = 0;
-    const hosted = deps({
-      startHostedCheckout: () => {
-        calls += 1;
-        return Promise.resolve(
-          calls === 1
-            ? invalid('conflict.retry')
-            : ok({ orderId: ORDER, checkoutUrl: 'https://checkout.stripe.com/c/pay/y' }),
-        );
-      },
-    });
-    expect(
-      await payLive(request({ method: 'stripe', confirmationToken: null }), {}, hosted),
-    ).toEqual({ kind: 'redirect', url: 'https://checkout.stripe.com/c/pay/y' });
+  it('never asks a card payment again after conflict.retry: its token is single use', async () => {
     const card = deps({ payByCard: vi.fn(() => Promise.resolve(invalid('conflict.retry'))) });
     expect(await payLive(request(), {}, card)).toEqual({ kind: 'failed' });
     expect(card.payByCard).toHaveBeenCalledTimes(1);
@@ -421,14 +393,8 @@ describe('live Pay: the bank check and the refusals', () => {
       { kind: 'failed' },
     ];
     for (const answer of answers) {
-      const d = deps({
-        payByCard: () => Promise.resolve(answer),
-        startHostedCheckout: () => Promise.resolve(answer),
-      });
+      const d = deps({ payByCard: () => Promise.resolve(answer) });
       expect(await payLive(request(), {}, d)).toEqual({ kind: 'failed' });
-      expect(await payLive(request({ method: 'stripe', confirmationToken: null }), {}, d)).toEqual({
-        kind: 'failed',
-      });
     }
   });
 
