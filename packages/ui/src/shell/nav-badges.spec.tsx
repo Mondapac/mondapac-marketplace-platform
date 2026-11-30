@@ -41,6 +41,7 @@ describe('NavBadgePill', () => {
     expect(screen.getByText('4').className).toContain('md:text-[11px]');
     expect(screen.getByText('4').className).toContain('text-xs');
     expect(screen.getByText('5').className).not.toContain('md:text-[11px]');
+    expect(screen.getByText('4').className).toContain('group-data-[rail=true]/rail:hidden');
   });
 });
 

@@ -84,14 +84,23 @@ describe('Sidebar compact group', () => {
     out.match(new RegExp(`<a href="${href}"[^>]*class="([^"]*)"`))?.[1];
 
   it('draws the links of a compact group one step smaller from md up only', () => {
-    expect(linkClass('/a')).toContain('md:text-[13.5px]');
-    expect(linkClass('/a')).toContain('px-3 md:gap-1.5 md:px-2');
-    expect(out).toContain('ps-2 md:ms-3 md:ps-1');
+    const classes = linkClass('/a')?.split(' ') ?? [];
+    for (const name of ['px-3', 'md:px-2', 'md:gap-1.5', 'md:text-[13.5px]']) {
+      expect(classes).toContain(name);
+    }
+    expect(out).toMatch(/class="[^"]*\bmd:ms-3\b[^"]*\bmd:ps-1\b/);
+    expect(out).toMatch(/<a href="\/a"[^>]*data-nav-stop="link-in-group"/);
+  });
+
+  it('keeps the header of a compact group at the regular size', () => {
+    const header = out.match(/<button[^>]*data-nav-group="inbox"[^>]*class="([^"]*)"/)?.[1] ?? '';
+    expect(header).not.toContain('13.5px');
+    expect(header).toContain('px-3');
   });
 
   it('keeps the regular size in a group that is not compact', () => {
     expect(linkClass('/c')).not.toContain('13.5px');
-    expect(linkClass('/c')).not.toContain('md:px-2');
+    expect(linkClass('/c')?.split(' ')).not.toContain('md:px-2');
     expect(out.match(/md:ms-3/g)).toHaveLength(1);
   });
 });

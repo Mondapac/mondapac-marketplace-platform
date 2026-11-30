@@ -50,7 +50,7 @@ const ROW = `${ROW_BASE} gap-(--mp-space-2-5) px-3`;
 // A link of a compact group (`NavGroup.compact`) is one step smaller (text, padding, gap), so a full name and its count
 // fit on one line in the 248 px column; the target height stays the control size. The phone
 // drawer is wider, so it keeps the full size.
-const ROW_COMPACT = `${ROW_BASE} gap-(--mp-space-2-5) px-3 md:gap-1.5 md:px-2 md:text-[13.5px]`;
+const ROW_COMPACT = `${ROW} md:gap-1.5 md:px-2 md:text-[13.5px]`;
 
 function writeCookie(ids: readonly string[]) {
   document.cookie = `${NAV_OPEN_COOKIE}=${encodeURIComponent(ids.join(','))}; path=/; max-age=31536000; samesite=lax`;
