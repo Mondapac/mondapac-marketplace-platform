@@ -1,5 +1,5 @@
 import { FakeOrderProducts, FakePromotions } from '../support/ordering-promotions-fakes';
-import { testAreas, testOrderingPolicy } from '../support/ordering-policy';
+import { testAreas } from '../support/ordering-policy';
 import { FakeStepUp } from '../support/reviews-fakes';
 import { money, ok, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, PendingEvent } from '@mondapac/shared-kernel';
@@ -129,10 +129,20 @@ const NO_SHIPMENT_FILTER: ShipmentListFilter = {
 const T0 = Temporal.Instant.from('2026-10-19T10:00:00Z');
 const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
 
-/** The Market configuration with `tax.refundCredit.enabled` turned on (the fixtures keep it off). */
+/**
+ * The Market configuration with `tax.refundCredit.enabled` turned on in every test Market (AU has
+ * it on since 30 Nov 2026; the ZZ fixture keeps it off).
+ */
 class RefundsOn extends ConfigOrderingPolicy {
   override refundsEnabled(): boolean {
     return true;
+  }
+}
+
+/** The same with the switch off in every test Market. */
+class RefundsOff extends ConfigOrderingPolicy {
+  override refundsEnabled(): boolean {
+    return false;
   }
 }
 
@@ -289,7 +299,6 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
       total: money(total - discounts.line - discounts.shipping, currency),
       reservationId: ids.next<'Reservation'>(),
       stripeIdempotencyKey: `checkout-${orderId}`,
-      stripeSessionId: `cs_${orderId.replaceAll('-', '')}`,
       stripePaymentIntentId: null,
       paymentExpiresAt: T0.add({ minutes: 30 }),
       createdAt: T0,
@@ -360,7 +369,7 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
     const confirmed = await new ConfirmPayment(gate, deps).execute(system, {
       orderId,
       paymentIntentId: `pi_${orderId.replaceAll('-', '')}`,
-      sessionId: `cs_${orderId.replaceAll('-', '')}`,
+      card: { methodType: 'card', brand: 'visa' },
       amount: order.total,
     });
     if (!confirmed.ok) throw new Error(`could not confirm: ${confirmed.error.code}`);
@@ -423,7 +432,7 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
 
   it('refuses while the Market switch is off: nothing written, Stripe never called', async () => {
     const o = await paidOrder();
-    const off = { ...deps, policy: testOrderingPolicy(markets) };
+    const off = { ...deps, policy: new RefundsOff(markets, testAreas) };
 
     const result = await refund(o, 1, undefined, off);
 
@@ -1252,7 +1261,7 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
         denied,
       );
       expect(await sellerUnavailableRefund(deps, admin, input)).toEqual(denied);
-      const off = { ...deps, policy: testOrderingPolicy(markets) };
+      const off = { ...deps, policy: new RefundsOff(markets, testAreas) };
       expect(await sellerUnavailableRefund(off, sellerOf(o.sellerId), input)).toEqual({
         ok: false,
         error: { code: 'ordering.refund-disabled' },
@@ -2345,7 +2354,7 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
 
     it('refuses while the switch is off, and a body off the closed lists', async () => {
       const o = await paidOrder();
-      const off = { ...deps, policy: testOrderingPolicy(markets) };
+      const off = { ...deps, policy: new RefundsOff(markets, testAreas) };
       expect(await cancel(o.orderId, off)).toEqual({
         ok: false,
         error: { code: 'ordering.refund-disabled' },

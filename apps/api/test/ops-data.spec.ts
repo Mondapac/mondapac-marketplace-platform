@@ -795,3 +795,83 @@ describe('the ops-data review queue lookup', () => {
     expect(JSON.parse(result.out)).toEqual({ row: null, calls: 3 });
   });
 });
+
+describe('the ops-data offers pack after the submit (BUG-021)', () => {
+  // A Trusted seller's sealed Offer is published at once and never reaches the review queue; the
+  // loader must read the submit's answer and approve only the Offers that wait.
+  const offers = (answers: boolean[] | string) =>
+    run(
+      `import { ensureOffers } from './scripts/ops-data/packs/products.mjs';
+       const answers = ${JSON.stringify(answers)};
+       const products = (typeof answers === 'string' ? [answers] : answers).map((_, i) => ({ key: 'p' + i, category: 'rice', short: 'Rice ' + i }));
+       const scenario = {
+         locale: 'en-AU',
+         catalog: { categories: [{ slug: 'pantry', parent: null }, { slug: 'rice', parent: 'pantry' }] },
+         products,
+         offers: { sunnybank: products.map((p) => ({ product: p.key })) },
+       };
+       const state = { products: Object.fromEntries(products.map((p, i) => [p.key, { productId: 'prod-' + i }])) };
+       const calls = [];
+       let made = 0;
+       const session = {
+         ok: async (method, path) => {
+           calls.push(method + ' ' + path);
+           if (path.startsWith('/catalog/seller/offers?')) return { items: [] };
+           if (method === 'POST' && path === '/catalog/seller/offers') return { offerId: 'offer-' + made++ };
+           const submit = /offers\\/offer-(\\d+)\\/submit$/.exec(path);
+           if (submit) return typeof answers === 'string' ? JSON.parse(answers) : { published: answers[Number(submit[1])] };
+           return {};
+         },
+       };
+       const queue = new Set();
+       const admin = {
+         ok: async (method, path) => {
+           calls.push(method + ' ' + path);
+           return { items: [...queue].map((offerId) => ({ offerId, version: 3 })), nextAfterId: null };
+         },
+         request: async (method, path) => {
+           calls.push(method + ' ' + path);
+           return { status: 200, body: {} };
+         },
+       };
+       // Every Offer the fake API queued waits in the admin's review queue.
+       const realOk = session.ok;
+       session.ok = async (method, path, body) => {
+         const answer = await realOk(method, path, body);
+         const submit = /offers\\/(offer-\\d+)\\/submit$/.exec(path);
+         if (submit && answer.published === false) queue.add(submit[1]);
+         return answer;
+       };
+       try {
+         const listed = await ensureOffers(admin, null, scenario, { key: 'sunnybank' }, session, state, () => {});
+         console.log(JSON.stringify({
+           listed: listed.map((o) => o.sku),
+           approved: calls.filter((c) => c.endsWith('/approve')),
+           queueReads: calls.filter((c) => c.includes('/review-queue')).length,
+         }));
+       } catch (error) {
+         console.log(JSON.stringify({ error: error.message }));
+       }`,
+    );
+
+  it('approves the Offers that wait and leaves an Offer published at once alone', () => {
+    const result = offers([false, true, false]);
+    expect(result.status).toBe(0);
+    expect(JSON.parse(result.out.trim().split('\n').pop()!)).toEqual({
+      listed: ['SUN-001', 'SUN-002', 'SUN-003'],
+      approved: [
+        'POST /catalog/admin/offers/offer-0/approve',
+        'POST /catalog/admin/offers/offer-2/approve',
+      ],
+      queueReads: 2,
+    });
+  });
+
+  it('stops on a submit answer it does not know instead of guessing', () => {
+    const result = offers('{"status":"queued"}');
+    expect(result.status).toBe(0);
+    expect(JSON.parse(result.out.trim().split('\n').pop()!)).toEqual({
+      error: 'submit offer SUN-001: unexpected answer {"status":"queued"}',
+    });
+  });
+});

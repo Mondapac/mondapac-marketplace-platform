@@ -7,7 +7,8 @@ import { WEBHOOK_STATUS } from '../src/modules/payments/presentation/stripe-webh
 import { CLOCK } from '../src/platform/clock/clock.module';
 import { UNIT_OF_WORK } from '../src/platform/unit-of-work/unit-of-work';
 import {
-  checkoutEvent,
+  cardPaymentEvent,
+  checkoutSessionEvent,
   MemoryInbox,
   stripeSignatureHeader,
   TEST_WEBHOOK_SECRET,
@@ -75,7 +76,7 @@ describe.each(TEST_MARKETS)('Stripe webhook over HTTP in market %s', (code) => {
 
   it('stores a signed event without a session, an Origin or x-market-id, and a repeat once', async () => {
     await start();
-    const body = bodyOf(checkoutEvent({ marketId: code }));
+    const body = bodyOf(cardPaymentEvent({ marketId: code }));
     const signature = stripeSignatureHeader(body, START);
 
     const first = await post(`/payments/stripe/webhook/${code}`, body, signature);
@@ -86,12 +87,32 @@ describe.each(TEST_MARKETS)('Stripe webhook over HTTP in market %s', (code) => {
     expect(first.headers['cache-control']).toBe('no-store');
     expect(again.status).toBe(200);
     expect(inbox.rows.size).toBe(1);
-    expect(inbox.get(code, 'evt_test_0001')?.objectId).toBe('cs_test_0001');
+    expect(inbox.get(code, 'evt_test_0001')?.objectId).toBe('pi_test_0001');
+  });
+
+  it('acknowledges a hosted Checkout event with 200 and stores nothing, so Stripe stops retrying', async () => {
+    await start();
+    for (const type of [
+      'checkout.session.completed',
+      'checkout.session.expired',
+      'checkout.session.async_payment_failed',
+    ]) {
+      const body = bodyOf(checkoutSessionEvent({ type, marketId: code }));
+
+      const res = await post(
+        `/payments/stripe/webhook/${code}`,
+        body,
+        stripeSignatureHeader(body, START),
+      );
+
+      expect([res.status, res.body]).toEqual([200, { received: true }]);
+    }
+    expect(inbox.rows.size).toBe(0);
   });
 
   it('refuses a body whose bytes differ from what was signed', async () => {
     await start();
-    const body = bodyOf(checkoutEvent({ marketId: code }));
+    const body = bodyOf(cardPaymentEvent({ marketId: code }));
     const signature = stripeSignatureHeader(JSON.stringify(JSON.parse(body)), START);
 
     const res = await post(`/payments/stripe/webhook/${code}`, body, signature);
@@ -103,8 +124,8 @@ describe.each(TEST_MARKETS)('Stripe webhook over HTTP in market %s', (code) => {
 
   it("refuses a missing signature and a Market not hosted, and acknowledges another Market's event", async () => {
     await start();
-    const own = bodyOf(checkoutEvent({ marketId: code }));
-    const foreign = bodyOf(checkoutEvent({ marketId: other }));
+    const own = bodyOf(cardPaymentEvent({ marketId: code }));
+    const foreign = bodyOf(cardPaymentEvent({ marketId: other }));
 
     const unsigned = await post(`/payments/stripe/webhook/${code}`, own);
     const crossed = await post(
@@ -133,7 +154,7 @@ describe.each(TEST_MARKETS)('Stripe webhook over HTTP in market %s', (code) => {
 
   it('verifies only the exact webhook path: other spellings never reach the inbox', async () => {
     await start();
-    const body = bodyOf(checkoutEvent({ marketId: code }));
+    const body = bodyOf(cardPaymentEvent({ marketId: code }));
     const signature = stripeSignatureHeader(body, START);
 
     const trailing = await post(`/payments/stripe/webhook/${code}/`, body, signature);
@@ -154,7 +175,7 @@ describe.each(TEST_MARKETS)('Stripe webhook over HTTP in market %s', (code) => {
 
   it('refuses a body that is not JSON', async () => {
     await start();
-    const body = bodyOf(checkoutEvent({ marketId: code }));
+    const body = bodyOf(cardPaymentEvent({ marketId: code }));
 
     const res = await post(
       `/payments/stripe/webhook/${code}`,
@@ -169,7 +190,7 @@ describe.each(TEST_MARKETS)('Stripe webhook over HTTP in market %s', (code) => {
 
   it('answers 503 without a signing secret, so Stripe retries', async () => {
     await start({});
-    const body = bodyOf(checkoutEvent({ marketId: code }));
+    const body = bodyOf(cardPaymentEvent({ marketId: code }));
 
     const res = await post(
       `/payments/stripe/webhook/${code}`,

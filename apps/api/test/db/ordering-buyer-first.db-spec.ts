@@ -177,7 +177,6 @@ describe.each(TEST_MARKETS)('buyer-first flags in market %s (database)', (code) 
       total: money(1250n * BigInt(sellerIds.length), currency),
       reservationId: ids.next<'Reservation'>(),
       stripeIdempotencyKey: `checkout-${orderId}`,
-      stripeSessionId: `cs_${orderId}`,
       stripePaymentIntentId: paidAt === null ? null : `pi_${orderId}`,
       paymentExpiresAt: T0.add({ minutes: 30 }),
       createdAt: paidAt ?? T0,
@@ -253,7 +252,7 @@ describe.each(TEST_MARKETS)('buyer-first flags in market %s (database)', (code) 
     new ConfirmPayment(gate, deps).execute(systemOf(target), {
       orderId: order.id,
       paymentIntentId: `pi_${order.id}`,
-      sessionId: `cs_${order.id}`,
+      card: { methodType: 'card', brand: 'visa' },
       amount: order.total,
     });
   const flagsOf = async (order: OrderState, target: MarketContext = market) =>

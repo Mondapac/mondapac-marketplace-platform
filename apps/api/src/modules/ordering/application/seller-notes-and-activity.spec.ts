@@ -369,7 +369,6 @@ describe.each([['AU'], ['ZZ']] as const)('seller notes and order activity in mar
       total: money(7000n, currency),
       reservationId: 'r',
       stripeIdempotencyKey: 'k',
-      stripeSessionId: null,
       stripePaymentIntentId: null,
       paymentExpiresAt: T0.add({ minutes: 30 }),
       createdAt: T0,

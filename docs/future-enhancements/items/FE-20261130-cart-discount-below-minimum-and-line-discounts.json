@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261130-cart-discount-below-minimum-and-line-discounts",
+  "area": "storefront",
+  "title": "Cart: discounts when a seller is below its minimum, and per-line discount",
+  "desc": "The cart summary reuses checkout pricing, so a cart with a seller below its minimum order (ordering.cart-not-ready) shows no discount until the minimum is met, and discounts show only as one Discounts line, not per line. Needs a cart-scoped quote that does not refuse a below-minimum cart, and a per-line display design.",
+  "src": "BUG-054 part 2 build, 30 Nov 2026",
+  "date": "2026-11-30",
+  "trig": "Buyers see no discount while below a seller's minimum, or john asks for per-line discount display",
+  "prio": "پایین",
+  "status": "موکول"
+}

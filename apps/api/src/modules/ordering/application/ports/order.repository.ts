@@ -206,8 +206,8 @@ export interface OrderRepository {
   ): Promise<readonly OrderState[]>;
 
   /**
-   * Orders of the Market still waiting for payment with no money moved whose payment page
-   * expired before `before`, oldest expiry first: the safety sweep cancels them (package T2).
+   * Orders of the Market still waiting for payment with no money moved whose payment window
+   * ended before `before`, oldest first: the safety sweep cancels them (package T2).
    */
   findExpiredUnpaid(
     market: MarketContext,

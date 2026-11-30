@@ -30,9 +30,13 @@ model OrderingOrder {
   reservationId         String                    @map("reservation_id") @db.Uuid
   /// Stored before Stripe is called; never replaced by a new key (hybrid handoff, hard rules).
   stripeIdempotencyKey  String                    @map("stripe_idempotency_key")
+  /// DEPRECATED: the Stripe Checkout session id of a hosted-page order. The hosted page was
+  /// removed (hold-without-card PR5): no code reads or writes it; new orders leave it null. Kept
+  /// only for the rows that have it; dropped later (FE-20261130-ordering-drop-stripe-session-id).
   stripeSessionId       String?                   @map("stripe_session_id")
+  /// The PaymentIntent of the card payment on the MondaPac page, linked at checkout.
   stripePaymentIntentId String?                   @map("stripe_payment_intent_id")
-  /// When the Checkout session stops accepting payment.
+  /// When the order's payment window ends (its stock hold's payment deadline).
   paymentExpiresAt      DateTime                  @map("payment_expires_at") @db.Timestamptz(6)
   createdAt             DateTime                  @map("created_at") @db.Timestamptz(6)
   confirmedAt           DateTime?                 @map("confirmed_at") @db.Timestamptz(6)

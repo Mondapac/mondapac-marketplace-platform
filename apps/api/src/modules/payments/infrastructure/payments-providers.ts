@@ -27,9 +27,9 @@ import {
 } from '../application/ports/stripe-dispute-reader';
 import { STRIPE_EVENT_INBOX, type StripeEventInbox } from '../application/ports/stripe-event-inbox';
 import {
-  STRIPE_SESSION_READER,
-  type StripeSessionReader,
-} from '../application/ports/stripe-session-reader';
+  STRIPE_INTENT_READER,
+  type StripeIntentReader,
+} from '../application/ports/stripe-intent-reader';
 import { STRIPE_SIGNATURE, type StripeSignature } from '../application/ports/stripe-signature';
 import {
   STRIPE_TRANSFER_GATEWAY,
@@ -53,7 +53,7 @@ import { PrismaStripeEventInbox } from './prisma-stripe-event-inbox';
 import { PrismaTransferStore } from './prisma-transfer-store';
 import { StripeConnectGateway } from './stripe-connect-gateway';
 import { StripeDisputeApiReader } from './stripe-dispute-reader';
-import { StripeCheckoutSessionReader } from './stripe-session-reader';
+import { StripePaymentIntentReader } from './stripe-intent-reader';
 import { StripeTransferApiGateway } from './stripe-transfer-gateway';
 import { StripeWebhookSignature } from './stripe-webhook-signature';
 
@@ -81,10 +81,10 @@ export const paymentsProviders: readonly FactoryProvider[] = [
       ),
   },
   {
-    provide: STRIPE_SESSION_READER,
+    provide: STRIPE_INTENT_READER,
     inject: [APP_CONFIG],
-    useFactory: (config: AppConfig): StripeSessionReader =>
-      new StripeCheckoutSessionReader(config.stripeSecretKey),
+    useFactory: (config: AppConfig): StripeIntentReader =>
+      new StripePaymentIntentReader(config.stripeSecretKey),
   },
   {
     provide: STRIPE_DISPUTE_READER,

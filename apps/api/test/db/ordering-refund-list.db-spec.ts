@@ -175,7 +175,6 @@ describe.each(TEST_MARKETS)('admin refund list in market %s (database)', (code) 
       total: money(total, currency),
       reservationId: ids.next<'Reservation'>(),
       stripeIdempotencyKey: `checkout-${orderId}`,
-      stripeSessionId: `cs_${orderId.replaceAll('-', '')}`,
       stripePaymentIntentId: null,
       paymentExpiresAt: T0.add({ minutes: 30 }),
       createdAt: T0,
@@ -245,7 +244,7 @@ describe.each(TEST_MARKETS)('admin refund list in market %s (database)', (code) 
     const confirmed = await new ConfirmPayment(gate, deps).execute(system, {
       orderId,
       paymentIntentId: `pi_${orderId.replaceAll('-', '')}`,
-      sessionId: `cs_${orderId.replaceAll('-', '')}`,
+      card: { methodType: 'card', brand: 'visa' },
       amount: order.total,
     });
     if (!confirmed.ok) throw new Error(`could not confirm: ${confirmed.error.code}`);

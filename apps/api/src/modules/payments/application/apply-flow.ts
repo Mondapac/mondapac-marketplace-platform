@@ -221,9 +221,8 @@ async function applyAccountEvent(
 /**
  * A PaymentIntent event of a card payment made on the MondaPac page: the PaymentIntent is read
  * again from Stripe and must be a test-mode one of this Market, made by that flow, with an order
- * id; only what Stripe returns now is acted on, never the webhook payload. The order is confirmed
- * or cancelled by ordering exactly as for a Checkout session (no session id: the order must have
- * none).
+ * id; only what Stripe returns now is acted on, never the webhook payload. Ordering confirms or
+ * cancels the order.
  */
 async function applyCardPaymentEvent(
   deps: PaymentsDependencies,
@@ -261,7 +260,6 @@ async function applyCardPaymentEvent(
         await deps.ordering.confirmPayment(context, {
           orderId,
           paymentIntentId: intent.id,
-          sessionId: null,
           amount: money(amount, intent.currency.toUpperCase()),
           // Read from Stripe now: ordering voids a hold that is not an accepted card.
           card: { methodType: intent.paymentMethodType ?? '', brand: intent.cardBrand },
@@ -283,9 +281,10 @@ async function applyCardPaymentEvent(
 }
 
 /**
- * One stored event: the Checkout session is read again from Stripe and must be a test-mode
- * session of this Market whose order reference agrees in both places; only what Stripe returns
- * now is acted on, never the webhook payload.
+ * One stored event, by its kind; each kind reads its object again from Stripe and acts only on
+ * what Stripe returns now, never on the webhook payload. A type no longer kept (a
+ * `checkout.session.*` event stored before the hosted page was removed, hold-without-card PR5) is
+ * logged and ignored, never retried: no order waits on one.
  */
 async function applyOne(
   deps: PaymentsDependencies,
@@ -304,61 +303,14 @@ async function applyOne(
   if (isCardPaymentEventType(event.type)) {
     return applyCardPaymentEvent(deps, context, event);
   }
-  const read = await deps.reader.readCheckoutSession(event.objectId);
-  if (!read.ok) return read.error.code === 'payment.provider-unavailable' ? 'retry' : 'rejected';
-  const session = read.value;
-  const orderId = session.metadataOrderId;
-  if (
-    session.id !== event.objectId ||
-    session.livemode !== false ||
-    session.metadataMarketId !== context.market.marketId ||
-    orderId === null ||
-    session.clientReferenceId !== orderId
-  ) {
-    return 'rejected';
-  }
-
-  switch (event.type) {
-    case 'checkout.session.completed': {
-      const intent = session.paymentIntent;
-      if (session.status !== 'complete' || intent === null) return 'rejected';
-      // Held: what can be captured. Already captured (a confirm that stopped half-way): what was
-      // received, so ordering finds the same total and finishes the confirmation.
-      const amount =
-        intent.status === 'requires_capture'
-          ? intent.amountCapturable
-          : intent.status === 'succeeded'
-            ? intent.amountReceived
-            : null;
-      if (amount === null) return 'ignored';
-      if (!CURRENCY.test(intent.currency) || amount <= 0n) return 'rejected';
-      return outcomeOf(
-        await deps.ordering.confirmPayment(context, {
-          orderId,
-          paymentIntentId: intent.id,
-          sessionId: session.id,
-          amount: money(amount, intent.currency.toUpperCase()),
-        }),
-      );
-    }
-    case 'checkout.session.expired':
-      if (session.status !== 'expired') return 'rejected';
-      return outcomeOf(await deps.ordering.cancelPayment(context, { orderId, cause: 'expired' }));
-    case 'checkout.session.async_payment_failed': {
-      // Only a session whose payment really failed: never one that holds or took the money.
-      const intent = session.paymentIntent;
-      const failed =
-        intent === null ||
-        intent.status === 'requires_payment_method' ||
-        intent.status === 'canceled';
-      if (session.status !== 'complete' || session.paymentStatus === 'paid' || !failed) {
-        return 'rejected';
-      }
-      return outcomeOf(
-        await deps.ordering.cancelPayment(context, { orderId, cause: 'payment-failed' }),
-      );
-    }
-  }
+  logger.warn({
+    msg: `${JOB}.retired-type`,
+    eventId: event.eventId,
+    type: event.type as string,
+    marketId: context.market.marketId,
+    correlationId: context.correlationId,
+  });
+  return 'ignored';
 }
 
 /** The log line of an event whose applying, or whose outcome's write, threw. */

@@ -64,8 +64,7 @@ export const CARD_PAYMENT_IN_FLIGHT = Temporal.Duration.from({ seconds: 60 });
 /**
  * The customer's pending order whose payment may still take or hold money, or null:
  * - an order whose payment the server is still making: stored less than
- *   {@link CARD_PAYMENT_IN_FLIGHT} ago, with no PaymentIntent or Checkout session linked yet and
- *   not voided;
+ *   {@link CARD_PAYMENT_IN_FLIGHT} ago, with no PaymentIntent linked yet and not voided;
  * - an order whose card is authorised (the money is held and the order is being confirmed),
  *   until its payment window ends.
  * An order whose payment is linked but not authorised (a 3D Secure check failed or left, a
@@ -84,7 +83,6 @@ export function cardPaymentInFlight(
           ? Temporal.Instant.compare(order.paymentExpiresAt, now) > 0
           : order.paymentState !== 'voided' &&
             order.stripePaymentIntentId === null &&
-            order.stripeSessionId === null &&
             Temporal.Instant.compare(order.createdAt, since) > 0),
     ) ?? null
   );

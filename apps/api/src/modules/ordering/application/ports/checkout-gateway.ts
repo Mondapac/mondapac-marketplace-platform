@@ -1,17 +1,4 @@
-import type { Result, Temporal } from '@mondapac/shared-kernel';
-
-export interface CreateSessionRequest {
-  readonly orderId: string;
-  readonly marketId: string;
-  readonly currency: string;
-  /** One Checkout line per seller package: the label and the total in minor units. */
-  readonly packages: readonly { readonly label: string; readonly amount: bigint }[];
-  readonly successUrl: string;
-  readonly cancelUrl: string;
-  readonly expiresAt: Temporal.Instant;
-  /** Stored on the order before this call; the same key on every retry. */
-  readonly idempotencyKey: string;
-}
+import type { Result } from '@mondapac/shared-kernel';
 
 export type GatewayFailure =
   /** The provider could not be reached or answered with a server error: nothing is known. */
@@ -20,18 +7,12 @@ export type GatewayFailure =
   | { readonly code: 'payment.provider-rejected' };
 
 /**
- * The hosted payment page of the payment provider (Stripe Checkout), behind one small adapter.
- * Authorise first, capture once the stock is committed (manual capture). Never retries a money
- * call with a new key; a failure is returned, not thrown.
+ * The payment provider (Stripe) behind one small adapter: the card payment on the MondaPac page
+ * (a manual-capture PaymentIntent), its capture, void and refunds. Authorise first, capture once
+ * the stock is committed (manual capture). Never retries a money call with a new key; a failure
+ * is returned, not thrown. Stripe's hosted Checkout page is gone (hold-without-card PR5).
  */
 export interface CheckoutGateway {
-  createSession(
-    request: CreateSessionRequest,
-  ): Promise<Result<{ readonly sessionId: string; readonly url: string }, GatewayFailure>>;
-
-  /** Stops an unpaid session accepting payment. Best effort: never throws. */
-  expireSession(sessionId: string): Promise<void>;
-
   /** Takes the authorised money. */
   capture(paymentIntentId: string, idempotencyKey: string): Promise<Result<true, GatewayFailure>>;
 
@@ -40,13 +21,6 @@ export interface CheckoutGateway {
    * money is still untouched, may be moving, or the intent is already cancelled.
    */
   paymentIntentState(paymentIntentId: string): Promise<Result<PaymentIntentState, GatewayFailure>>;
-
-  /**
-   * Where a Checkout session stands now, with its PaymentIntent, read from the provider (BUG-056):
-   * the safety sweep asks before it expires a hosted order, because the PaymentIntent id reaches
-   * the order only with the payment event, which may be late.
-   */
-  checkoutSessionState(sessionId: string): Promise<Result<CheckoutSessionState, GatewayFailure>>;
 
   /** Releases the authorisation (a void): the card is not charged. */
   voidAuthorisation(
@@ -91,31 +65,6 @@ export interface CheckoutGateway {
  * - `cancelled`: Stripe's `canceled`.
  */
 export type PaymentIntentState = 'unpaid' | 'money-moving' | 'cancelled';
-
-/**
- * A Checkout session, narrowed to what the safety sweep decides on (BUG-056). `status` is Stripe's
- * `open`, `expired` or `complete`; the order reference is set only when the session's
- * `metadata.order_id` and `client_reference_id` agree.
- */
-export interface CheckoutSessionState {
-  readonly status: 'open' | 'expired' | 'complete';
-  readonly livemode: boolean;
-  readonly orderId: string | null;
-  readonly intent: CheckoutSessionIntent | null;
-}
-
-/** The session's PaymentIntent: where it stands and, while it holds or took the money, how much. */
-export interface CheckoutSessionIntent {
-  readonly id: string;
-  readonly state: PaymentIntentState;
-  /**
-   * What the card holds (`requires_capture`: the capturable amount) or what was taken
-   * (`succeeded`: the amount received), in minor units; null in any other state.
-   */
-  readonly heldAmount: bigint | null;
-  /** Lowercase ISO 4217, as Stripe answers it. */
-  readonly currency: string;
-}
 
 /** The facts of a ConfirmationToken that ordering decides on. */
 export interface ConfirmationTokenFacts {

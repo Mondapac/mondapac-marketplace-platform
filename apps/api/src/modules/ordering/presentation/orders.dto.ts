@@ -31,15 +31,6 @@ export class MoneyView {
   currency!: string;
 }
 
-export class CheckoutStartedView {
-  @ApiProperty({ format: 'uuid' }) orderId!: string;
-  @ApiProperty({ description: 'The hosted payment page; send the customer there.' })
-  checkoutUrl!: string;
-  @ApiProperty({ format: 'date-time', description: 'Until when the page accepts payment.' })
-  payBy!: string;
-  @ApiProperty({ type: MoneyView }) total!: MoneyView;
-}
-
 export class CardPaymentStartedView {
   @ApiProperty({ format: 'uuid' }) orderId!: string;
   @ApiProperty({
@@ -96,10 +87,14 @@ export class CheckoutSummaryView {
 
 export class CheckoutSummaryRequest {
   @ApiProperty({
+    required: false,
     format: 'uuid',
-    description: "The id of one of the customer's own addresses (GET /customers/me/addresses).",
+    description:
+      "The id of one of the customer's own addresses (GET /customers/me/addresses). Left out, " +
+      'the summary prices the goods only (the cart): no delivery, no address, nothing of Pay is ' +
+      'checked.',
   })
-  addressId!: string;
+  addressId?: string;
 
   @ApiProperty({
     required: false,

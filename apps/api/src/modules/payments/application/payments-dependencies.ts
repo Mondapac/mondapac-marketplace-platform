@@ -12,7 +12,7 @@ import type { ExternalAccountKeyring } from './ports/external-account-keyring';
 import type { PaymentsPolicy } from './ports/payments-policy';
 import type { StripeDisputeReader } from './ports/stripe-dispute-reader';
 import type { StripeEventInbox } from './ports/stripe-event-inbox';
-import type { StripeSessionReader } from './ports/stripe-session-reader';
+import type { StripeIntentReader } from './ports/stripe-intent-reader';
 import type { StripeSignature } from './ports/stripe-signature';
 import type { StripeTransferGateway } from './ports/transfer-gateway';
 import type { TransferStore } from './ports/transfer-store';
@@ -22,7 +22,7 @@ export interface PaymentsDependencies {
   readonly unitOfWork: UnitOfWork;
   readonly inbox: StripeEventInbox;
   readonly signature: StripeSignature;
-  readonly reader: StripeSessionReader;
+  readonly reader: StripeIntentReader;
   readonly disputeReader: StripeDisputeReader;
   readonly disputes: DisputeStore;
   /** Payments' own outbox (package 8a: `payments.dispute-changed.v1`). */

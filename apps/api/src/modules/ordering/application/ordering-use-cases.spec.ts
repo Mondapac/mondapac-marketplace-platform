@@ -64,7 +64,7 @@ import { OpenObligationsOfQuery } from './use-cases/open-obligations-of.use-case
 import { OwnOpenObligationsQuery } from './use-cases/own-open-obligations.use-case';
 import { ShipmentNoticeQuery } from './use-cases/shipment-notice.use-case';
 import { DeliveryQuotes } from './use-cases/delivery-quotes.use-case';
-import { StartCheckout } from './use-cases/start-checkout.use-case';
+import { PayByCard } from './use-cases/pay-by-card.use-case';
 import { formatOrderReference } from '../domain/order-reference';
 import { RecordCarrierProgress } from './use-cases/record-carrier-progress.use-case';
 import { RecordDeliveryAnchor } from './use-cases/record-delivery-anchor.use-case';
@@ -94,8 +94,11 @@ import { encodeCursor } from './read-flow';
 const CART_ADDED_AT = Temporal.Instant.from('2020-01-01T00:00:00Z');
 
 // Checkout, payment confirmation and the order reads in memory on both Market fixtures (AU in
-// AUD, ZZ in JPY): the seller split and totals, stock reserved before the page opens, committed
-// before the money is captured, every failure releasing what it took, and repeats changing nothing.
+// AUD, ZZ in JPY): the seller split and totals, stock reserved before the card is charged,
+// committed before the money is captured, every failure releasing what it took, and repeats
+// changing nothing. Orders are placed by the card payment on the MondaPac page (`pay-by-card`,
+// the only checkout since the hosted page was removed); its own rules (token, card brand, the
+// attempt limit, 3DS) are in card-payment.spec.ts.
 
 const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
 const T0 = Temporal.Instant.from('2026-10-14T10:00:00Z');
@@ -174,6 +177,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
   });
 
   beforeEach(() => {
+    const codeAttempts = new FakeAttemptLimits();
     orders = new MemoryOrders();
     gateway = new FakeGateway();
     inventory = new FakeInventory();
@@ -228,10 +232,20 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       pickupCodes: new MemoryPickupCodes(),
       pickupVault: new FakePickupVault(),
       references: new FakeReferences(),
-      attempts: new FakeAttemptLimits(),
+      // The card payment's own attempt limit is tested in card-payment.spec.ts and never reached
+      // here; the discount-code attempts are counted as they are in production.
+      attempts: {
+        count: (subject: string) =>
+          subject.startsWith('discount-code:')
+            ? codeAttempts.count(subject)
+            : Promise.resolve({ count: 1, retryAfterSeconds: 0 }),
+      },
     };
+    // The PaymentIntent of the n-th card payment is pi_test_<n>.
+    gateway.intentPrefix = 'pi_test_';
   });
 
+  /** Checkout: the card payment on the MondaPac page, with a test ConfirmationToken. */
   const start = (
     context: CallContext = customer,
     input: {
@@ -241,19 +255,28 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
     } = {
       addressId: ADDRESS,
     },
-  ) => new StartCheckout(gate, deps).execute(context, input);
+  ) =>
+    new PayByCard(gate, deps).execute(context, {
+      confirmationToken: 'ctoken_test_1',
+      ...input,
+    });
   /** A pending order from the default cart, read back from the store. */
   const placed = async () => {
     const result = await start();
     if (!result.ok) throw new Error('checkout failed');
     return orders.rows.get(result.value.orderId)!;
   };
-  const confirm = (orderId: string, amount?: bigint, paymentIntentId = 'pi_test_1') =>
+  /**
+   * Stripe's signed hold event for an order, as payments reports it: by default the PaymentIntent
+   * the order's card payment linked at checkout, holding a Visa card.
+   */
+  const confirm = (orderId: string, amount?: bigint, paymentIntentId?: string) =>
     new ConfirmPayment(gate, deps).execute(system, {
       orderId,
-      paymentIntentId,
-      sessionId: 'cs_test_1',
+      paymentIntentId:
+        paymentIntentId ?? orders.rows.get(orderId)?.stripePaymentIntentId ?? 'pi_test_1',
       amount: money(amount ?? [...orders.rows.values()][0]!.total.amount, currency),
+      card: { methodType: 'card', brand: 'visa' },
     });
 
   describe('start-checkout', () => {
@@ -305,24 +328,12 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       });
     });
 
-    it("is refused under the Market's own settings, which keep Stripe's hosted page closed, before anything is read or held", async () => {
-      // The real Market files: no Market opens the hosted page for new orders (option 1A).
-      deps = { ...deps, policy: new ConfigOrderingPolicy(markets, testAreas) };
-
-      const started = await start();
-
-      expect(started).toEqual({ ok: false, error: { code: 'ordering.hosted-checkout-closed' } });
-      expect(inventory.calls).toEqual([]);
-      expect(gateway.sessions).toEqual([]);
-      expect(orders.rows.size).toBe(0);
-    });
-
-    it('splits the cart by seller, totals it, reserves the stock and opens the payment page', async () => {
+    it('splits the cart by seller, totals it, reserves the stock and authorises the card', async () => {
       const started = await start();
 
       expect(started.ok).toBe(true);
       if (!started.ok) return;
-      expect(started.value.checkoutUrl).toBe('https://checkout.stripe.test/c/cs_test_1');
+      expect(started.value.status).toBe('authorised');
       expect(started.value.total).toEqual(money(2000n + 750n + 99n + 500n, currency));
       expect(started.value.payBy.epochMilliseconds).toBe(T0.add({ minutes: 30 }).epochMilliseconds);
 
@@ -331,7 +342,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
         status: 'pending-payment',
         paymentState: 'none',
         accountId: ACCOUNT,
-        stripeSessionId: 'cs_test_1',
+        stripePaymentIntentId: 'pi_test_1',
         stripeIdempotencyKey: `checkout-${order.id}`,
       });
       // Two sellers, each with its own subtotal and flat delivery fee (B's is an explicit zero).
@@ -349,19 +360,19 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       // No origin in the input: inventory is told so (null) and fails closed itself.
       expect(inventory.reserved[0]?.clientOrigin).toBeNull();
       expect(inventory.calls).toEqual(['reserve']);
-      // The page: manual capture is the adapter's job; here, one package per seller, return pages.
-      const session = gateway.sessions[0]!;
-      // Goods per seller, then A's delivery; B's free delivery is no line (Stripe takes no zero price).
-      expect(session.packages.map((p) => p.amount)).toEqual([2099n, 500n, 750n]);
-      expect(session.packages.map((p) => p.label)).toEqual([
-        'MondaPac order, package 1',
-        'Delivery, package 1',
-        'MondaPac order, package 2',
-      ]);
-      expect(session.currency).toBe(currency);
-      expect(session.idempotencyKey).toBe(order.stripeIdempotencyKey);
-      expect(session.successUrl).toMatch(/^https:\/\/storefront\..+\/checkout\/success\?order=/);
-      expect(session.successUrl).toContain(order.id);
+      // The card payment: manual capture is the adapter's job; here, the order's own total, key
+      // and the page the bank check returns to.
+      expect(gateway.cardPayments).toHaveLength(1);
+      const payment = gateway.cardPayments[0]!;
+      expect(payment).toMatchObject({
+        orderId: order.id,
+        marketId: code,
+        currency,
+        amount: order.total.amount,
+        idempotencyKey: order.stripeIdempotencyKey,
+      });
+      expect(payment.returnUrl).toMatch(/^https:\/\/storefront\..+\/checkout\/success\?order=/);
+      expect(payment.returnUrl).toContain(order.id);
       expect(cart.cleared).toEqual([]);
     });
 
@@ -416,7 +427,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
         }),
       );
       expect(orders.rows.size).toBe(0);
-      expect(gateway.sessions).toEqual([]);
+      expect(gateway.cardPayments).toEqual([]);
     });
 
     it('passes the rate limit through and retries a lock timeout once only', async () => {
@@ -436,8 +447,8 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       expect(inventory.calls).toEqual(['reserve', 'reserve']);
     });
 
-    it('releases the hold and cancels the order when the payment page cannot be opened', async () => {
-      gateway.createFails = { code: 'payment.provider-unavailable' };
+    it('releases the hold and cancels the order when the card payment cannot be started', async () => {
+      gateway.cardFails = { code: 'payment.provider-unavailable' };
       const refused = await start();
 
       expect(refused).toEqual(err({ code: 'ordering.payment-unavailable' }));
@@ -446,7 +457,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       expect(order).toMatchObject({ status: 'cancelled', cancelReason: 'provider-failed' });
     });
 
-    it('cancels the earlier unpaid order of the customer and closes its page', async () => {
+    it('cancels the earlier unpaid order of the customer and stops its card payment', async () => {
       const first = await start();
       const second = await start();
 
@@ -457,7 +468,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
         cancelReason: 'superseded',
       });
       expect(orders.rows.get(second.value.orderId)?.status).toBe('pending-payment');
-      expect(gateway.expired).toEqual(['cs_test_1']);
+      expect(gateway.voided).toEqual([['pi_test_1', 'void-pi_test_1']]);
     });
 
     it('is for a signed-in customer only', async () => {
@@ -772,9 +783,9 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       const pay = (order: OrderState) =>
         new ConfirmPayment(gate, deps).execute(system, {
           orderId: order.id,
-          paymentIntentId: `pi_${order.id}`,
-          sessionId: order.stripeSessionId,
+          paymentIntentId: order.stripePaymentIntentId!,
           amount: order.total,
+          card: { methodType: 'card', brand: 'visa' },
         });
       const flagsOf = (order: OrderState) =>
         Object.fromEntries(
@@ -888,9 +899,10 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       expect(confirmed).toEqual(ok('voided'));
       expect(gateway.captured).toEqual([]);
       expect(inventory.calls).not.toContain('commit');
+      // The order's own card payment, linked at checkout: its hold is released at Stripe.
+      expect(gateway.voided).toContainEqual(['pi_test_1', 'void-pi_test_1']);
       expect(orders.rows.get(order.id)).toMatchObject({
         status: 'cancelled',
-        paymentState: 'voided',
         stripePaymentIntentId: 'pi_test_1',
       });
     });
@@ -948,19 +960,6 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       expect(orders.rows.get(order.id)?.status).toBe('pending-payment');
     });
 
-    it('refuses a payment that carries another order’s Checkout session', async () => {
-      const order = await started();
-      const result = await new ConfirmPayment(gate, deps).execute(system, {
-        orderId: order.id,
-        paymentIntentId: 'pi_test_1',
-        sessionId: 'cs_test_other',
-        amount: order.total,
-      });
-      expect(result).toEqual(err({ code: 'validation.failed' }));
-      expect(gateway.captured).toEqual([]);
-      expect(inventory.calls).toEqual(['reserve']);
-    });
-
     it('leaves an order with an authorised payment alone when a newer checkout supersedes it', async () => {
       const first = await start();
       if (!first.ok) throw new Error('checkout failed');
@@ -977,7 +976,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
         status: 'pending-payment',
         paymentState: 'authorised',
       });
-      expect(gateway.expired).toEqual([]);
+      expect(gateway.voided).toEqual([]);
     });
 
     it('does not cancel when the hold was committed meanwhile, and asks for a retry', async () => {
@@ -999,7 +998,6 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
         await new ConfirmPayment(gate, deps).execute(system, {
           orderId: 'nope',
           paymentIntentId: 'pi_test_1',
-          sessionId: 'cs_test_1',
           amount: money(1n, currency),
         }),
       ).toEqual(err({ code: 'validation.failed' }));
@@ -1011,8 +1009,8 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       const denied = await new ConfirmPayment(gate, deps).execute(customer, {
         orderId: order.id,
         paymentIntentId: 'pi_test_1',
-        sessionId: 'cs_test_1',
         amount: order.total,
+        card: { methodType: 'card', brand: 'visa' },
       });
       expect(denied.ok).toBe(false);
       expect(gateway.captured).toEqual([]);
@@ -1020,15 +1018,22 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
   });
 
   describe('order-payment-ref', () => {
-    it("answers the order's own PaymentIntent: none before payment, the confirmed one after", async () => {
-      const order = await placed();
+    it("answers the order's own PaymentIntent: the one linked at checkout, the confirmed one after, none when unlinked", async () => {
+      const unlinked = await placed();
+      orders.rows.set(unlinked.id, { ...unlinked, stripePaymentIntentId: null });
       const ref = new OrderPaymentRefQuery(gate, deps);
-      expect(await ref.execute(system, { orderId: order.id })).toEqual(
-        ok({ orderId: order.id, paymentIntentId: null }),
+      expect(await ref.execute(system, { orderId: unlinked.id })).toEqual(
+        ok({ orderId: unlinked.id, paymentIntentId: null }),
       );
-      await confirm(order.id);
+      orders.rows.clear();
+
+      const order = await placed();
       expect(await ref.execute(system, { orderId: order.id })).toEqual(
-        ok({ orderId: order.id, paymentIntentId: 'pi_test_1' }),
+        ok({ orderId: order.id, paymentIntentId: 'pi_test_2' }),
+      );
+      expect(await confirm(order.id)).toEqual(ok('confirmed'));
+      expect(await ref.execute(system, { orderId: order.id })).toEqual(
+        ok({ orderId: order.id, paymentIntentId: 'pi_test_2' }),
       );
     });
 
@@ -1244,9 +1249,14 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       });
 
       if (!list.ok || !view.ok) throw new Error('read failed');
-      // The page adds the order's refunds and the refund switch to what the list shows.
+      // The page adds the order's refunds and the refund switch to what the list shows: the
+      // Market's own switch (on in AU since 30 Nov 2026, off in the ZZ fixture).
       const { refunds, refundsEnabled, ...listed } = view.value;
-      expect({ refunds, refundsEnabled }).toEqual({ refunds: [], refundsEnabled: false });
+      expect({ refunds, refundsEnabled }).toEqual({
+        refunds: [],
+        refundsEnabled: deps.policy.refundsEnabled(market),
+      });
+      expect(refundsEnabled).toBe(code === 'AU');
       // The list row is the order plus the row actions the caller may run on it.
       const { actions, ...row } = list.value.orders[0]!;
       expect(row).toEqual(listed);
@@ -1632,7 +1642,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       // Nothing is reserved, stored or sent to Stripe.
       expect(inventory.calls).toEqual([]);
       expect(orders.rows.size).toBe(0);
-      expect(gateway.sessions).toEqual([]);
+      expect(gateway.cardPayments).toEqual([]);
     });
 
     it('refuses a quote in another currency and a quote that cannot be read', async () => {
@@ -1706,7 +1716,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       });
       expect(inventory.calls).toEqual([]);
       expect(orders.rows.size).toBe(0);
-      expect(gateway.sessions).toEqual([]);
+      expect(gateway.cardPayments).toEqual([]);
     });
 
     it('refuses a quote id shipping does not know, naming the field', async () => {
@@ -1748,9 +1758,8 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
     it('confirms against the total with delivery, and voids a payment of the goods only', async () => {
       const order = await placed();
       expect(order.total.amount).toBe(2000n + 750n + 99n + 500n);
-      expect(gateway.sessions[0]!.packages.reduce((sum, p) => sum + p.amount, 0n)).toBe(
-        order.total.amount,
-      );
+      // The card is charged the whole total, delivery included.
+      expect(gateway.cardPayments[0]!.amount).toBe(order.total.amount);
 
       const short = await confirm(order.id, 2000n + 750n + 99n);
       expect(short).toEqual(ok('voided'));
@@ -3010,16 +3019,15 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       const window = { windowStart: WINDOW_START.toString(), windowEnd: WINDOW_END.toString() };
       const methodsOf = (a: object, b: object = a) => ({ [SELLER_A]: a, [SELLER_B]: b });
       /** A paid order of both sellers, each with the given method (scheduled by default). */
-      let paidCount = 10;
       const paidWith = async (deliveryMethods: unknown) => {
         const result = await start(customer, { addressId: ADDRESS, deliveryMethods });
         if (!result.ok) throw new Error(`checkout failed: ${result.error.code}`);
         const order = orders.rows.get(result.value.orderId)!;
         const confirmed = await new ConfirmPayment(gate, deps).execute(system, {
           orderId: order.id,
-          paymentIntentId: `pi_test_${(paidCount += 1)}`,
-          sessionId: order.stripeSessionId!,
+          paymentIntentId: order.stripePaymentIntentId!,
           amount: order.total,
+          card: { methodType: 'card', brand: 'visa' },
         });
         expect(confirmed).toEqual(ok('confirmed'));
         return order;
@@ -3479,7 +3487,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
             type: 'ordering.seller-order-delivered.v1',
             aggregateType: 'seller-order',
             aggregateId: a,
-            aggregateVersion: 3,
+            aggregateVersion: 4,
             payload: {
               orderId: order.id,
               sellerOrderId: a,
@@ -3543,7 +3551,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
           }),
         ).toEqual(ok({ code: 'ordering.carrier.handled' }));
         expect(delivered()).toHaveLength(1);
-        expect(delivered()[0]).toMatchObject({ aggregateId: b, aggregateVersion: 3 });
+        expect(delivered()[0]).toMatchObject({ aggregateId: b, aggregateVersion: 4 });
 
         expect(await anchor(order.id, b)).toEqual(
           ok({ code: 'ordering.delivery-anchor.recorded' }),
@@ -3690,7 +3698,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       expect(await start()).toEqual(err({ code: 'ordering.check-unavailable' }));
       expect(orders.rows.size).toBe(0);
       expect(inventory.reserved).toEqual([]);
-      expect(gateway.sessions).toEqual([]);
+      expect(gateway.cardPayments).toEqual([]);
     });
 
     it('sends each paid seller order to the ledger through the worker, once, and retries a refusal', async () => {
@@ -3790,7 +3798,11 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       orderCommission: money(0n, currency),
     });
     const startWith = (extra: Record<string, unknown>) =>
-      new StartCheckout(gate, deps).execute(customer, { addressId: ADDRESS, ...extra });
+      new PayByCard(gate, deps).execute(customer, {
+        addressId: ADDRESS,
+        confirmationToken: 'ctoken_test_1',
+        ...extra,
+      });
     /** Seller A's 2 × 1000 line: the seller funds 100 of a discount. */
     const sellerFundedOnOffer1 = () => {
       promotions.lineDiscount = (l) =>
@@ -3897,7 +3909,8 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
         2499n,
       ]);
       expect(started.value.total).toEqual(money(2000n + 750n + 99n + 500n - 100n, currency));
-      expect(gateway.sessions[0]!.packages.map((p) => p.amount)).toEqual([1999n, 500n, 750n]);
+      // The card is charged A's goods net of the discount, A's delivery and B's goods.
+      expect(gateway.cardPayments[0]!.amount).toBe(1999n + 500n + 750n);
 
       // Redeemed once, after the order was stored, as the customer, with what the order holds.
       expect(promotions.redeems).toHaveLength(1);
@@ -3946,7 +3959,8 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
         sellerA.shippingTax,
         sellerA.total,
       ]).toEqual([500n, 500n, 0n, 2099n]);
-      expect(gateway.sessions[0]!.packages.map((p) => p.amount)).toEqual([2099n, 750n]);
+      // A's delivery is free: the card is charged the goods only.
+      expect(gateway.cardPayments[0]!.amount).toBe(2099n + 750n);
     });
 
     it('asks with the first-order flag off once the customer has a paid order', async () => {
@@ -4002,7 +4016,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       const [order] = [...orders.rows.values()];
       expect(order).toMatchObject({ status: 'cancelled', cancelReason: 'discount-changed' });
       expect(inventory.calls).toEqual(['reserve', 'release-own']);
-      expect(gateway.sessions).toEqual([]);
+      expect(gateway.cardPayments).toEqual([]);
       // The cancellation is announced, so promotions releases whatever it held.
       expect(written.map((e) => [e.type, e.aggregateId])).toEqual([
         ['ordering.order-cancelled.v1', order!.id],
@@ -4032,7 +4046,10 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
           : null;
 
       expect((await start()).ok).toBe(true);
-      expect(gateway.sessions[0]!.packages.map((p) => p.amount)).toEqual([2099n, 500n]);
+      // B's part costs nothing: the card is charged A's goods and delivery only.
+      expect(gateway.cardPayments[0]!.amount).toBe(2099n + 500n);
+      const [order] = [...orders.rows.values()];
+      expect(order!.sellerOrders.find((so) => so.sellerId === SELLER_B)!.total).toBe(0n);
       expect(promotions.redeems).toHaveLength(1);
     });
 
@@ -4077,7 +4094,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
 
     it('asks for redemptions older than the payment window plus an hour, 50 at a time', async () => {
       expect(await sweep()).toEqual(
-        ok({ confirmed: 0, released: 0, expired: 0, waiting: 0, paid: 0, failed: 0 }),
+        ok({ confirmed: 0, released: 0, expired: 0, waiting: 0, failed: 0 }),
       );
       expect(promotions.staleRequests).toEqual([
         { before: T0.subtract({ minutes: 30 }).subtract({ hours: 1 }), limit: 50 },
@@ -4096,7 +4113,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       promotions.stale.push(paid.id, cancelled.id, unknown);
 
       expect(await sweep()).toEqual(
-        ok({ confirmed: 1, released: 2, expired: 0, waiting: 0, paid: 0, failed: 0 }),
+        ok({ confirmed: 1, released: 2, expired: 0, waiting: 0, failed: 0 }),
       );
       // promotions lists them in order id order.
       expect(promotions.settlements).toHaveLength(3);
@@ -4109,19 +4126,19 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       );
     });
 
-    it('cancels a pending order whose payment page expired over an hour ago', async () => {
+    it('cancels a pending order whose payment window ended over an hour ago', async () => {
       const order = await placed();
       promotions.stale.push(order.id);
 
       clock.advance(Temporal.Duration.from({ minutes: 30 + 59 }));
       expect(await sweep()).toEqual(
-        ok({ confirmed: 0, released: 0, expired: 0, waiting: 1, paid: 0, failed: 0 }),
+        ok({ confirmed: 0, released: 0, expired: 0, waiting: 1, failed: 0 }),
       );
       expect(orders.rows.get(order.id)?.status).toBe('pending-payment');
 
       clock.advance(Temporal.Duration.from({ minutes: 2 }));
       expect(await sweep()).toEqual(
-        ok({ confirmed: 0, released: 1, expired: 1, waiting: 0, paid: 0, failed: 0 }),
+        ok({ confirmed: 0, released: 1, expired: 1, waiting: 0, failed: 0 }),
       );
       expect(orders.rows.get(order.id)).toMatchObject({
         status: 'cancelled',
@@ -4137,12 +4154,15 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       expect(promotions.settlements).toEqual([{ orderId: order.id, outcome: 'cancelled' }]);
     });
 
-    it('cancels an expired unpaid order that holds no redemption (a checkout that never got a page)', async () => {
-      const order = await placed();
+    it('cancels an expired unpaid order that holds no redemption (a checkout that never got a payment)', async () => {
+      // The card payment's link never reached the order (a crash between the two writes).
+      const placedOrder = await placed();
+      const order = { ...placedOrder, stripePaymentIntentId: null };
+      orders.rows.set(order.id, order);
       clock.advance(Temporal.Duration.from({ minutes: 30 + 61 }));
 
       expect(await sweep()).toEqual(
-        ok({ confirmed: 0, released: 0, expired: 1, waiting: 0, paid: 0, failed: 0 }),
+        ok({ confirmed: 0, released: 0, expired: 1, waiting: 0, failed: 0 }),
       );
       expect(orders.rows.get(order.id)).toMatchObject({
         status: 'cancelled',
@@ -4163,7 +4183,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       clock.advance(Temporal.Duration.from({ hours: 5 }));
 
       expect(await sweep()).toEqual(
-        ok({ confirmed: 0, released: 0, expired: 0, waiting: 1, paid: 0, failed: 0 }),
+        ok({ confirmed: 0, released: 0, expired: 0, waiting: 1, failed: 0 }),
       );
       expect(orders.rows.get(order.id)).toMatchObject({
         status: 'pending-payment',
@@ -4188,7 +4208,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
         const order = await unfinished('pi_3ds_1');
 
         expect(await sweep()).toEqual(
-          ok({ confirmed: 0, released: 0, expired: 1, waiting: 0, paid: 0, failed: 0 }),
+          ok({ confirmed: 0, released: 0, expired: 1, waiting: 0, failed: 0 }),
         );
         expect(gateway.intentReads).toEqual(['pi_3ds_1']);
         // A key of its own: a repeat gets Stripe's first answer, and a refusal is never replayed
@@ -4207,7 +4227,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
         gateway.intentStates.set('pi_3ds_2', 'cancelled');
 
         expect(await sweep()).toEqual(
-          ok({ confirmed: 0, released: 0, expired: 1, waiting: 0, paid: 0, failed: 0 }),
+          ok({ confirmed: 0, released: 0, expired: 1, waiting: 0, failed: 0 }),
         );
         expect(gateway.voided).toEqual([]);
         expect(orders.rows.get(order.id)?.status).toBe('cancelled');
@@ -4218,7 +4238,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
         gateway.intentStates.set('pi_paid_1', 'money-moving');
 
         expect(await sweep()).toEqual(
-          ok({ confirmed: 0, released: 0, expired: 0, waiting: 1, paid: 0, failed: 0 }),
+          ok({ confirmed: 0, released: 0, expired: 0, waiting: 1, failed: 0 }),
         );
         expect(gateway.voided).toEqual([]);
         expect(orders.rows.get(order.id)).toMatchObject({
@@ -4238,14 +4258,14 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
         gateway.intentReadFails = { code: 'payment.provider-unavailable' };
 
         expect(await sweep()).toEqual(
-          ok({ confirmed: 0, released: 0, expired: 0, waiting: 0, paid: 0, failed: 1 }),
+          ok({ confirmed: 0, released: 0, expired: 0, waiting: 0, failed: 1 }),
         );
         expect(gateway.voided).toEqual([]);
         expect(orders.rows.get(order.id)?.status).toBe('pending-payment');
 
         gateway.intentReadFails = null;
         expect(await sweep()).toEqual(
-          ok({ confirmed: 0, released: 0, expired: 1, waiting: 0, paid: 0, failed: 0 }),
+          ok({ confirmed: 0, released: 0, expired: 1, waiting: 0, failed: 0 }),
         );
         expect(orders.rows.get(order.id)?.status).toBe('cancelled');
       });
@@ -4255,7 +4275,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
         gateway.voidFails = { code: 'payment.provider-unavailable' };
 
         expect(await sweep()).toEqual(
-          ok({ confirmed: 0, released: 0, expired: 0, waiting: 0, paid: 0, failed: 1 }),
+          ok({ confirmed: 0, released: 0, expired: 0, waiting: 0, failed: 1 }),
         );
         expect(orders.rows.get(order.id)?.status).toBe('pending-payment');
         expect(inventory.calls).not.toContain('release:cancelled');
@@ -4266,7 +4286,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
         gateway.voidFails = { code: 'payment.provider-rejected' };
 
         expect(await sweep()).toEqual(
-          ok({ confirmed: 0, released: 0, expired: 0, waiting: 1, paid: 0, failed: 0 }),
+          ok({ confirmed: 0, released: 0, expired: 0, waiting: 1, failed: 0 }),
         );
         expect(orders.rows.get(order.id)?.status).toBe('pending-payment');
 
@@ -4274,7 +4294,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
         gateway.voidFails = null;
         gateway.intentStates.set('pi_3ds_5', 'cancelled');
         expect(await sweep()).toEqual(
-          ok({ confirmed: 0, released: 0, expired: 1, waiting: 0, paid: 0, failed: 0 }),
+          ok({ confirmed: 0, released: 0, expired: 1, waiting: 0, failed: 0 }),
         );
         expect(gateway.intentReads).toEqual(['pi_3ds_5', 'pi_3ds_5']);
         expect(orders.rows.get(order.id)?.status).toBe('cancelled');
@@ -4303,7 +4323,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
         inventory.releaseCommitted = true;
 
         expect(await sweep()).toEqual(
-          ok({ confirmed: 0, released: 0, expired: 0, waiting: 0, paid: 0, failed: 1 }),
+          ok({ confirmed: 0, released: 0, expired: 0, waiting: 0, failed: 1 }),
         );
         expect(orders.rows.get(order.id)?.status).toBe('pending-payment');
 
@@ -4311,18 +4331,20 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
         inventory.releaseCommitted = false;
         gateway.intentStates.set('pi_3ds_8', 'cancelled');
         expect(await sweep()).toEqual(
-          ok({ confirmed: 0, released: 0, expired: 1, waiting: 0, paid: 0, failed: 0 }),
+          ok({ confirmed: 0, released: 0, expired: 1, waiting: 0, failed: 0 }),
         );
         expect(gateway.voided).toHaveLength(1);
         expect(orders.rows.get(order.id)?.status).toBe('cancelled');
       });
 
       it('reads nothing from Stripe for an order with no PaymentIntent', async () => {
-        const plain = await placed();
+        const linked = await placed();
+        const plain = { ...linked, stripePaymentIntentId: null };
+        orders.rows.set(plain.id, plain);
         clock.advance(Temporal.Duration.from({ minutes: 30 + 61 }));
 
         expect(await sweep()).toEqual(
-          ok({ confirmed: 0, released: 0, expired: 1, waiting: 0, paid: 0, failed: 0 }),
+          ok({ confirmed: 0, released: 0, expired: 1, waiting: 0, failed: 0 }),
         );
         expect(gateway.intentReads).toEqual([]);
         expect(orders.rows.get(plain.id)?.status).toBe('cancelled');
@@ -4338,7 +4360,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
         clock.advance(Temporal.Duration.from({ minutes: 30 + 61 }));
 
         expect(await sweep()).toEqual(
-          ok({ confirmed: 0, released: 0, expired: 0, waiting: 0, paid: 0, failed: 0 }),
+          ok({ confirmed: 0, released: 0, expired: 0, waiting: 0, failed: 0 }),
         );
         expect(gateway.intentReads).toEqual([]);
         expect(gateway.voided).toEqual([]);
@@ -4351,190 +4373,10 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
         const reads = gateway.intentReads.length;
 
         expect(await sweep()).toEqual(
-          ok({ confirmed: 0, released: 0, expired: 0, waiting: 0, paid: 0, failed: 0 }),
+          ok({ confirmed: 0, released: 0, expired: 0, waiting: 0, failed: 0 }),
         );
         expect(gateway.intentReads).toHaveLength(reads);
         expect(gateway.voided).toHaveLength(1);
-      });
-    });
-
-    describe('a hosted payment whose event is late (BUG-056)', () => {
-      // A Stripe Checkout order: the PaymentIntent id reaches the order only with
-      // `checkout.session.completed`. Here that event has not arrived over an hour after the
-      // payment window, so the sweep must ask Stripe before it expires the order.
-      const late = async () => {
-        const order = await placed();
-        clock.advance(Temporal.Duration.from({ minutes: 30 + 61 }));
-        return order;
-      };
-      const held = (amount: bigint) => ({
-        status: 'complete' as const,
-        intent: {
-          id: 'pi_late_1',
-          state: 'money-moving' as const,
-          heldAmount: amount,
-          currency: currency.toLowerCase(),
-        },
-      });
-
-      it('applies the payment of a paid session instead of cancelling the order', async () => {
-        const order = await late();
-        promotions.stale.push(order.id);
-        gateway.sessionStates.set('cs_test_1', held(order.total.amount));
-
-        expect(await sweep()).toEqual(
-          ok({ confirmed: 1, released: 0, expired: 0, waiting: 0, paid: 1, failed: 0 }),
-        );
-        expect(gateway.sessionReads).toEqual(['cs_test_1']);
-        expect(orders.rows.get(order.id)).toMatchObject({
-          status: 'confirmed',
-          paymentState: 'captured',
-          stripePaymentIntentId: 'pi_late_1',
-        });
-        expect(gateway.captured).toEqual([['pi_late_1', `capture-${order.id}`]]);
-        expect(gateway.voided).toEqual([]);
-        expect(inventory.calls).not.toContain('release:cancelled');
-        expect(written.map((e) => e.type)).toContain('ordering.order-paid.v1');
-        expect(written.map((e) => e.type)).not.toContain('ordering.order-cancelled.v1');
-        expect(promotions.settlements).toEqual([{ orderId: order.id, outcome: 'paid' }]);
-      });
-
-      it('changes nothing when the late event arrives after the sweep applied the payment', async () => {
-        const order = await late();
-        gateway.sessionStates.set('cs_test_1', held(order.total.amount));
-        await sweep();
-
-        const again = await confirm(order.id, order.total.amount, 'pi_late_1');
-        expect(again).toEqual(ok('already-confirmed'));
-        expect(gateway.captured).toHaveLength(1);
-        expect(gateway.voided).toEqual([]);
-      });
-
-      it('expires the order when Stripe reports the session expired', async () => {
-        const order = await late();
-
-        expect(await sweep()).toEqual(
-          ok({ confirmed: 0, released: 0, expired: 1, waiting: 0, paid: 0, failed: 0 }),
-        );
-        expect(gateway.sessionReads).toEqual(['cs_test_1']);
-        expect(orders.rows.get(order.id)).toMatchObject({
-          status: 'cancelled',
-          cancelReason: 'expired',
-        });
-      });
-
-      it('keeps the order pending when Stripe cannot be read, and tries again on the next run', async () => {
-        const order = await late();
-        gateway.sessionReadFails = { code: 'payment.provider-unavailable' };
-
-        expect(await sweep()).toEqual(
-          ok({ confirmed: 0, released: 0, expired: 0, waiting: 0, paid: 0, failed: 1 }),
-        );
-        expect(orders.rows.get(order.id)?.status).toBe('pending-payment');
-        expect(inventory.calls).not.toContain('release:cancelled');
-
-        gateway.sessionReadFails = null;
-        gateway.sessionStates.set('cs_test_1', held(order.total.amount));
-        expect(await sweep()).toEqual(
-          ok({ confirmed: 0, released: 0, expired: 0, waiting: 0, paid: 1, failed: 0 }),
-        );
-        expect(orders.rows.get(order.id)?.status).toBe('confirmed');
-      });
-
-      it('expires a session Stripe still shows open and leaves the order for the next run', async () => {
-        const order = await late();
-        gateway.sessionStates.set('cs_test_1', { status: 'open' });
-
-        expect(await sweep()).toEqual(
-          ok({ confirmed: 0, released: 0, expired: 0, waiting: 1, paid: 0, failed: 0 }),
-        );
-        expect(gateway.expired).toEqual(['cs_test_1']);
-        expect(orders.rows.get(order.id)?.status).toBe('pending-payment');
-
-        gateway.sessionStates.set('cs_test_1', { status: 'expired' });
-        expect(await sweep()).toEqual(
-          ok({ confirmed: 0, released: 0, expired: 1, waiting: 0, paid: 0, failed: 0 }),
-        );
-      });
-
-      it('leaves a complete session whose payment is still moving, never expiring it', async () => {
-        const order = await late();
-        gateway.sessionStates.set('cs_test_1', {
-          status: 'complete',
-          intent: {
-            id: 'pi_late_2',
-            state: 'money-moving',
-            heldAmount: null,
-            currency: currency.toLowerCase(),
-          },
-        });
-
-        expect(await sweep()).toEqual(
-          ok({ confirmed: 0, released: 0, expired: 0, waiting: 1, paid: 0, failed: 0 }),
-        );
-        expect(orders.rows.get(order.id)?.status).toBe('pending-payment');
-        expect(gateway.captured).toEqual([]);
-        expect(gateway.voided).toEqual([]);
-      });
-
-      it('leaves a complete session without a PaymentIntent pending', async () => {
-        const order = await late();
-        gateway.sessionStates.set('cs_test_1', { status: 'complete' });
-
-        expect(await sweep()).toEqual(
-          ok({ confirmed: 0, released: 0, expired: 0, waiting: 1, paid: 0, failed: 0 }),
-        );
-        expect(orders.rows.get(order.id)?.status).toBe('pending-payment');
-      });
-
-      it("expires the order when the session's PaymentIntent was cancelled", async () => {
-        const order = await late();
-        gateway.sessionStates.set('cs_test_1', {
-          status: 'complete',
-          intent: {
-            id: 'pi_late_3',
-            state: 'cancelled',
-            heldAmount: null,
-            currency: currency.toLowerCase(),
-          },
-        });
-
-        expect(await sweep()).toEqual(
-          ok({ confirmed: 0, released: 0, expired: 1, waiting: 0, paid: 0, failed: 0 }),
-        );
-        expect(orders.rows.get(order.id)?.status).toBe('cancelled');
-        expect(gateway.captured).toEqual([]);
-      });
-
-      it('voids a held amount that differs from the order total, and cancels the order', async () => {
-        const order = await late();
-        gateway.sessionStates.set('cs_test_1', held(order.total.amount - 1n));
-
-        expect(await sweep()).toEqual(
-          ok({ confirmed: 0, released: 0, expired: 1, waiting: 0, paid: 0, failed: 0 }),
-        );
-        expect(gateway.captured).toEqual([]);
-        expect(gateway.voided).toEqual([['pi_late_1', 'void-pi_late_1']]);
-        expect(orders.rows.get(order.id)?.status).toBe('cancelled');
-      });
-
-      it('never acts on a session of another order or of live mode', async () => {
-        const order = await late();
-        gateway.sessionStates.set('cs_test_1', {
-          ...held(order.total.amount),
-          orderId: '01JOTHER0RDER000000000000',
-        });
-
-        expect(await sweep()).toEqual(
-          ok({ confirmed: 0, released: 0, expired: 0, waiting: 0, paid: 0, failed: 1 }),
-        );
-        gateway.sessionStates.set('cs_test_1', { ...held(order.total.amount), livemode: true });
-        expect(await sweep()).toEqual(
-          ok({ confirmed: 0, released: 0, expired: 0, waiting: 0, paid: 0, failed: 1 }),
-        );
-        expect(orders.rows.get(order.id)?.status).toBe('pending-payment');
-        expect(gateway.captured).toEqual([]);
-        expect(gateway.voided).toEqual([]);
       });
     });
 
@@ -4549,7 +4391,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       promotions.stale.push(waiting.id, ...unknown);
 
       expect(await sweep()).toEqual(
-        ok({ confirmed: 0, released: 54, expired: 0, waiting: 1, paid: 0, failed: 0 }),
+        ok({ confirmed: 0, released: 54, expired: 0, waiting: 1, failed: 0 }),
       );
       expect(promotions.staleRequests.map((r) => r.after ?? null)).toEqual([
         null,
@@ -4578,7 +4420,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       });
       expect(order.taxStrategyId).toBe(tax.strategyId);
       expect(order.total.amount).toBe(2000n + 750n + 99n + 500n);
-      expect(gateway.sessions[0]!.packages.map((p) => p.amount)).toEqual([2099n, 500n, 750n]);
+      expect(gateway.cardPayments[0]!.amount).toBe(2099n + 500n + 750n);
       // Two calls as the customer, each with the category of each line's product: the rates of the
       // product lines first (the commission cap of the discount quote), then the whole cart.
       expect(tax.calls).toHaveLength(2);
@@ -4644,7 +4486,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       expect(tax.calls).toEqual([]);
       expect(orders.rows.size).toBe(0);
       expect(inventory.reserved).toEqual([]);
-      expect(gateway.sessions).toEqual([]);
+      expect(gateway.cardPayments).toEqual([]);
     });
 
     it('charges the tax on top of a price that excludes it, as its own line per package', async () => {
@@ -4665,15 +4507,9 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       ]);
       expect(order.sellerOrders.every((s) => s.shippingTaxInclusive)).toBe(true);
       expect(order.total.amount).toBe(2809n + 825n);
-      const session = gateway.sessions[0]!;
-      expect(session.packages.map((p) => [p.label, p.amount])).toEqual([
-        ['MondaPac order, package 1', 2099n],
-        ['Delivery, package 1', 500n],
-        ['Tax, package 1', 210n],
-        ['MondaPac order, package 2', 750n],
-        ['Tax, package 2', 75n],
-      ]);
-      expect(session.packages.reduce((sum, p) => sum + p.amount, 0n)).toBe(order.total.amount);
+      // The card is charged the goods, the delivery and the tax added on top, of both sellers.
+      expect(gateway.cardPayments[0]!.amount).toBe(2099n + 500n + 210n + 750n + 75n);
+      expect(gateway.cardPayments[0]!.amount).toBe(order.total.amount);
       // The payment of the full total confirms the order.
       expect((await confirm(order.id)).ok).toBe(true);
     });
@@ -4700,7 +4536,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       expect(await start()).toEqual(err({ code: 'access.denied' }));
       expect(orders.rows.size).toBe(0);
       expect(inventory.reserved).toEqual([]);
-      expect(gateway.sessions).toEqual([]);
+      expect(gateway.cardPayments).toEqual([]);
     });
 
     it('shows the admin the tax of each line, each seller and the order, and the strategy', async () => {

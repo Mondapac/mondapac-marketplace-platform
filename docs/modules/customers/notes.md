@@ -27,11 +27,12 @@ This note records what is built and the rules it keeps.
 
 ## Package 2: the address at checkout and on the order
 
-- `POST /orders/checkout` takes `{ "addressId": "<uuid>" }`, one of the customer's own
+- Checkout (`POST /orders/checkout` then; `POST /orders/pay` since hold-without-card PR 5
+  removed the hosted page) takes `{ "addressId": "<uuid>" }`, one of the customer's own
   addresses. Ordering reads it through `CUSTOMERS_CHECKOUT_FACADE` (use case
   `customers.read-delivery-address`, `own-resources`) before the cart or the stock is touched:
   missing is `validation.failed` (400), another customer's, unknown or erased is
-  `ordering.address-not-found` (422). Stripe Checkout still collects no address.
+  `ordering.address-not-found` (422). Stripe collects no address.
 - The order keeps a fixed copy in `ordering.orders.ship_to_ciphertext`: the address and its
   country as one ciphertext under the customer account's subject key (`ordering.order.ship-to`),
   written once at insert. A later change or removal in the address book never touches it;

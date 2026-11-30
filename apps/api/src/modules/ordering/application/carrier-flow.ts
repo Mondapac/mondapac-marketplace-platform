@@ -3,7 +3,7 @@ import { err, ok, parseId } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import { HANDLER_BUDGET_MS, type EventDelivery } from '../../../platform/events/event-delivery';
 import { bookingMomentOf, type DeliveryAttention } from '../domain/delivery-method';
-import { OrderShipped } from '../domain/events';
+import { OrderShipped, SELLER_ORDER_EVENT_VERSION } from '../domain/events';
 import {
   markDelivered,
   markNeedsAttention,
@@ -369,7 +369,7 @@ export async function recordCarrierProgress(
           [
             OrderShipped.record({
               aggregateId: shipped.id,
-              aggregateVersion: 1,
+              aggregateVersion: SELLER_ORDER_EVENT_VERSION.shipped,
               occurredAt: now,
               payload: { orderId: order.id, sellerOrderId: shipped.id, sellerId: shipped.sellerId },
             }),

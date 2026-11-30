@@ -253,8 +253,7 @@ export async function sampleDeliveryOptionsFor(
 /**
  * The SAMPLE Pay of the local preview (API_BASE_URL empty): checks the order against the sample
  * delivery prices and stock and charges nothing. With the API configured, Pay goes from the
- * browser through the session relay to `orders/pay` or `orders/checkout`
- * (src/checkout/live-pay.ts), so this answers `failed`: a real cart never gets a sample "paid".
+ * browser through the session relay to `orders/pay` (src/checkout/live-pay.ts), so this answers `failed`: a real cart never gets a sample "paid".
  */
 export function takePayment(request: PayRequest): Promise<PayAnswer> {
   if (storefrontApiConfig() !== null) return Promise.resolve({ kind: 'failed' });

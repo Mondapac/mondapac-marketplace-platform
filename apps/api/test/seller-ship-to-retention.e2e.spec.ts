@@ -105,7 +105,6 @@ describe.each(TEST_MARKETS)('seller ship-to retention over HTTP in market %s', (
     total: money(3500n, currency),
     reservationId: 'r',
     stripeIdempotencyKey: 'k',
-    stripeSessionId: null,
     stripePaymentIntentId: null,
     paymentExpiresAt: START.add({ minutes: 30 }),
     createdAt: START,
