@@ -1405,8 +1405,9 @@ export class PrismaOrderRepository implements OrderRepository {
   ) {
     // Due exactly when the ready mark is at or before now - grace (collectDeadlineOf). The partial
     // index seller_orders_market_id_pickup_ready_open_idx holds the ready pickups still waiting for
-    // their buyer, by ready time. Only orders the core can refund, so one it always refuses never
-    // starves the batch (as findReadyOverdue). No raw SQL (ADR-0030).
+    // their buyer, by ready time. Only orders the core can refund, and none with a refund still
+    // waiting for Stripe (the core answers ordering.refund-in-progress), so a run of those at the
+    // head of the queue never starves the batch (review, Sajad). No raw SQL (ADR-0030).
     const rows = await this.prisma.tx(market).orderingSellerOrder.findMany({
       where: {
         marketId: market.marketId,
@@ -1416,6 +1417,7 @@ export class PrismaOrderRepository implements OrderRepository {
         cancelledAt: null,
         acceptedAt: { not: null },
         paidAt: { not: null },
+        refunds: { none: { state: 'pending' } },
         order: {
           status: 'confirmed',
           paymentState: 'captured',

@@ -257,6 +257,23 @@ describe("OrderDetail waiting for the shop's answer", () => {
     expect(screen.getByText(/not answered in time/)).toBeTruthy();
   });
 
+  it('tells a ready pickup the customer did not collect in time was cancelled and its code no longer works', () => {
+    mountDetail(
+      order({
+        deliveryMethod: 'pickup',
+        stage: 'expired',
+        readyAt: '2026-10-14T10:00:00.000Z',
+        cancelledAt: '2026-10-15T10:00:00.000Z',
+        cancelKind: 'uncollected',
+      }),
+    );
+    expect(screen.getByText('Expired', { selector: 'span' })).toBeTruthy();
+    expect(
+      screen.getByText(/did not collect it in time.*pickup code no longer works/),
+    ).toBeTruthy();
+    expect(screen.queryByText('Hand over')).toBeNull();
+  });
+
   it('uses the pickup hint for Mark ready on a pickup order', () => {
     mountDetail(order({ deliveryMethod: 'pickup' }));
     expect(screen.getByText(/The customer collects it from you/)).toBeTruthy();

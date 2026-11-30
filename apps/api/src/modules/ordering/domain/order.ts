@@ -181,9 +181,10 @@ export interface SellerOrder {
    */
   readonly readyPrepMinutes: number | null;
   /**
-   * When the seller order was cancelled, set only while it was to-ship and not ready: by an admin
-   * (Cancel and refund of the whole order, BUG-017), by its seller rejecting it before accepting,
-   * or by the buyer until it is ready (seller accept flow). Final: it is never marked ready, and
+   * When the seller order was cancelled, set only while it was to-ship and (but for an uncollected
+   * pickup) not ready: by an admin (Cancel and refund of the whole order, BUG-017), by its seller
+   * rejecting it before accepting, by the buyer until it is ready (seller accept flow), or by the
+   * platform at a deadline (phase 2; a ready pickup its buyer did not collect, part B2). Final: it is never marked ready, and
    * the worker gives its stock back. The order's stored status stays `confirmed`.
    */
   readonly cancelledAt: Temporal.Instant | null;

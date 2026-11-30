@@ -563,6 +563,15 @@ describe.each([['AU'], ['ZZ']] as const)('order emails in market %s', (code) => 
       expect(sent[1]?.text).toContain('Reason: you cancelled it.');
     });
 
+    it('tells the customer a ready pickup was refunded because it was not collected in time (part B2)', async () => {
+      refundNotice = Promise.resolve(
+        ok({ ...refundOf(code), reason: 'not-collected', requestedBy: 'system' }),
+      );
+      expect(await unavailableMail()).toEqual(ok({ code: 'order-mail.sent', sent: 1 }));
+      expect(sent[0]?.subject).toBe('Your refund');
+      expect(sent[0]?.text).toContain('Reason: the order was not collected from the shop in time.');
+    });
+
     it('sends the ready-for-pickup mail for a pickup order, without a pickup code', async () => {
       const readyMail = (sellerOrderId: string, eventNo = 1) =>
         new SendOrderReadyMail(gate, deps).execute(system, {

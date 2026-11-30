@@ -464,7 +464,8 @@ export interface OrderRepository {
   /**
    * Ready pickup seller orders whose buyer has not collected them (seller accept flow, phase 2, part
    * B2): pickup, accepted, ready at or before `now - graceHours`, still `to-ship` and not cancelled,
-   * paid and refundable (confirmed, captured, with its PaymentIntent). Oldest ready mark first, at
+   * paid and refundable (confirmed, captured, with its PaymentIntent), with no refund still waiting
+   * for Stripe (it would be refused, and starve the batch). Oldest ready mark first, at
    * most `limit`. Read without a lock: the cancelling unit's guarded stamp and the domain's
    * `collectDeadlineOf` decide each one again.
    */

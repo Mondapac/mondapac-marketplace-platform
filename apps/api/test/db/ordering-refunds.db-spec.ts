@@ -2559,6 +2559,131 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
           await expect(insert('customer', 'seller')).rejects.toThrow(/refunds_seller_actor_check/);
           await expect(insert('system', 'platform')).rejects.toThrow(/refunds_seller_actor_check/);
         });
+
+        it('is due exactly at the ready mark plus the grace, and answers a repeat with the same cancellation', async () => {
+          const o = await waitingPickup();
+          const grace = (await deps.policy.acceptanceRules(system))!.readyGraceHours;
+          const before = {
+            ...deps,
+            clock: new FixedClock(readyAt.add({ hours: grace }).subtract({ milliseconds: 1 })),
+          };
+          expect(await uncollected(o, before)).toEqual({
+            ok: false,
+            error: { code: 'ordering.collect-not-due' },
+          });
+          const exactly = { ...deps, clock: new FixedClock(readyAt.add({ hours: grace })) };
+          const first = await uncollected(o, exactly);
+          expect(first.ok && first.value.cancelKind).toBe('uncollected');
+          const stripeCalls = gateway.refunds.length;
+
+          const again = await uncollected(o);
+
+          expect(again.ok && again.value).toMatchObject({
+            sellerOrderId: o.sellerOrderId,
+            cancelKind: 'uncollected',
+            refund: null,
+          });
+          expect(await refundRowOf(o.sellerOrderId)).toHaveLength(1);
+          expect(gateway.refunds).toHaveLength(stripeCalls);
+        });
+
+        it('holds each Market to its own grace (AU 24 hours, ZZ 36)', async () => {
+          class GraceByMarket extends AcceptanceOn {
+            override async acceptanceRules(c: CallContext): Promise<AcceptanceRules | null> {
+              const rules = await super.acceptanceRules(c);
+              return rules === null
+                ? null
+                : { ...rules, readyGraceHours: c.market.marketId === 'AU' ? 24 : 36 };
+            }
+          }
+          const o = await waitingPickup();
+          const at30 = {
+            ...deps,
+            policy: new GraceByMarket(markets, testAreas, testAcceptance),
+            clock: new FixedClock(readyAt.add({ hours: 30 })),
+          };
+
+          const result = await new CancelUncollectedPickups(gate, at30).execute(system, {});
+
+          expect(result.ok).toBe(true);
+          expect((await readyRow(o.sellerOrderId)).cancel_kind).toBe(
+            code === 'AU' ? 'uncollected' : null,
+          );
+          expect(await uncollected(o, at30)).toEqual(
+            code === 'AU'
+              ? expect.objectContaining({ ok: true })
+              : { ok: false, error: { code: 'ordering.collect-not-due' } },
+          );
+        });
+
+        it('does nothing while the Market switch is off: no cancel, Stripe never called', async () => {
+          const o = await waitingPickup();
+          const off = { ...late(), policy: new RefundsOff(markets, testAreas, testAcceptance) };
+
+          expect(await uncollected(o, off)).toEqual({
+            ok: false,
+            error: { code: 'ordering.refund-disabled' },
+          });
+          expect(await new CancelUncollectedPickups(gate, off).execute(system, {})).toEqual(
+            ok({ expired: 0, answered: 0, skipped: [] }),
+          );
+          expect(await readyRow(o.sellerOrderId)).toMatchObject({ cancelled_at: null });
+          expect(gateway.refunds).toHaveLength(0);
+        });
+
+        it('leaves an order with a refund waiting for Stripe out of the batch, so it never starves the due ones', async () => {
+          const stuck = await waitingPickup();
+          gateway.refundAnswers = 'pending';
+          expect((await refund({ ...stuck, lineId: stuck.lineId }, 1)).ok).toBe(true);
+          gateway.refundAnswers = 'succeeded';
+          expect(await uncollected(stuck)).toEqual({
+            ok: false,
+            error: { code: 'ordering.refund-in-progress' },
+          });
+          const due = await waitingPickup();
+
+          const found = await db.unitOfWork.run(
+            market,
+            async () =>
+              ok(
+                await deps.orders.findPickupUncollected(
+                  market,
+                  readyAt.add({ hours: 37 }),
+                  24,
+                  500,
+                ),
+              ),
+            { readOnly: true },
+          );
+
+          const ids = found.ok ? found.value.map((e) => e.sellerOrderId) : [];
+          expect(ids).toContain(due.sellerOrderId);
+          expect(ids).not.toContain(stuck.sellerOrderId);
+        });
+
+        it('keeps the cancel when Stripe refuses the refund: the code stays dead, an admin refunds by hand', async () => {
+          const o = await waitingPickup();
+          gateway.refundFails = { code: 'payment.provider-rejected' };
+
+          const result = await uncollected(o);
+
+          gateway.refundFails = null;
+          expect(result.ok && result.value).toMatchObject({
+            cancelKind: 'uncollected',
+            refund: { state: 'failed', reason: 'not-collected' },
+          });
+          expect(await readyRow(o.sellerOrderId)).toMatchObject({ cancel_kind: 'uncollected' });
+          expect(await handOver(o)).toEqual({
+            ok: false,
+            error: { code: 'ordering.fulfilment-conflict' },
+          });
+          // Never cancelled twice: the job leaves it to an admin.
+          const run = await new CancelUncollectedPickups(gate, late()).execute(system, {});
+          expect(run.ok).toBe(true);
+          expect((await refundRowOf(o.sellerOrderId)).map((r) => r.reason)).toEqual([
+            'not-collected',
+          ]);
+        });
       });
     });
 
