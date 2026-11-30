@@ -3154,7 +3154,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
         expect(await book(order.id)).toEqual(ok({ code: 'ordering.carrier.already-handled' }));
       });
 
-      it('retries only a temporary carrier fault', async () => {
+      it('retries only a temporary carrier fault, and refuses a malformed order id', async () => {
         const order = await paidScheduled();
         shipping.carrierBookings.set(
           sellerOrderIdOf(order.id, SELLER_A),
@@ -3166,6 +3166,34 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
           err({ code: 'validation.failed', fields: [] }),
         );
         expect(await book(order.id)).toEqual(ok({ code: 'ordering.carrier.not-applicable' }));
+        expect(
+          await new BookAcceptedCarrierDelivery(gate, deps).execute(system, {
+            delivery: delivery(2, 'ordering.book-accepted-carrier-delivery'),
+            orderId: 'not-an-id',
+            sellerOrderId: sellerOrderIdOf(order.id, SELLER_A),
+          }),
+        ).toEqual(err({ code: 'validation.failed' }));
+      });
+
+      it('books each part in its own delivery, so a slow booking of one never defers the other', async () => {
+        // Before one process the payment's delivery booked every part in turn and deferred the next
+        // one past the handler budget; now each accepted part has its own delivery and budget.
+        const order = await paidScheduled();
+        for (const part of order.sellerOrders) shipping.carrierBookings.set(part.id, ok('booked'));
+        const book6s = shipping.bookCarrierDelivery.bind(shipping);
+        shipping.bookCarrierDelivery = (context, request) => {
+          clock.advance(Temporal.Duration.from({ seconds: 6 }));
+          return book6s(context, request);
+        };
+
+        try {
+          expect(await book(order.id)).toEqual(ok({ code: 'ordering.carrier.handled' }));
+          expect(shipping.carrierRequests.map((r) => r.sellerOrderId).sort()).toEqual(
+            order.sellerOrders.map((s) => s.id).sort(),
+          );
+        } finally {
+          clock.set(T0);
+        }
       });
 
       it('hands no seller order refunded in full to the carrier (Hassan H1)', async () => {
