@@ -11,7 +11,9 @@ import type { OrderingFacade, OrderNotice } from '../../ordering';
 import {
   itemUnavailableRefundMail,
   orderCancelledMail,
+  orderAcceptedMail,
   orderConfirmationMail,
+  orderReadyMail,
   orderReadyPickupMail,
   orderRefundedMail,
   orderShippedMail,
@@ -51,12 +53,17 @@ export interface ReadyMailInput extends OrderMailInput {
   readonly sellerOrderId: string;
 }
 
+/** One delivery of `ordering.seller-order-accepted.v1`: ids only; the order is read now. */
+export interface AcceptedMailInput extends OrderMailInput {
+  readonly sellerOrderId: string;
+}
+
 export type OrderMailSkipped =
   | 'order.gone'
   | 'recipient.none'
   | 'link.unconfigured'
-  /** Only a pickup order gets a "ready" mail; other methods are told by shipment and delivery. */
-  | 'ready.not-pickup'
+  /** The order was accepted at payment: its confirmation already said so. */
+  | 'accepted.at-payment'
   /** An admin cancelled the order: one mail goes out, for the last refund to settle. */
   | 'cancel.waiting-other-refunds';
 
@@ -168,11 +175,21 @@ export async function sendOrderConfirmation(
       quantity: line.quantity,
     })),
   );
+  // Every part accepted at payment: this one mail also says the sellers have the order. Every part
+  // waiting for its seller: it says what happens next. A mix (not expected) is the plain mail.
+  const atPayment = sellerOrders.filter((sellerOrder) => sellerOrder.acceptedAtPayment).length;
+  const acceptance =
+    sellerOrders.length > 0 && atPayment === sellerOrders.length
+      ? ('accepted' as const)
+      : atPayment === 0
+        ? ('awaiting' as const)
+        : undefined;
   const composed = orderConfirmationMail({
     reference: order.value.reference,
     lines,
     orderUrl: url,
     locale: deps.policy.defaultLocale(context.market),
+    ...(acceptance === undefined ? {} : { acceptance }),
   });
   // A send failure throws: the delivery is retried by the outbox, the order is already paid.
   await deps.transport.send({
@@ -390,8 +407,50 @@ export async function sendItemUnavailableRefund(
 }
 
 /**
- * The customer's "Ready for pickup", once a seller says its part of a pickup order is ready. It
- * carries the order link and no pickup code: the code is shown only on the signed-in order page.
+ * The customer's "A seller accepted your order", once a seller accepts its part. Not sent when
+ * the part was accepted at payment: the order confirmation already said so.
+ */
+export async function sendOrderAccepted(
+  deps: OrderMailDependencies,
+  context: CallContext,
+  input: AcceptedMailInput,
+): Promise<Result<OrderMailOutput, OrderMailFailure>> {
+  const name = 'notifications.order-accepted-mail';
+  const order = await readOrder(deps, context, input.orderId);
+  if (!order.ok) return order;
+  if (order.value === null) return finish(deps, context, input, name, { skipped: 'order.gone' });
+  const sellerOrder = order.value.sellerOrders.find((s) => s.sellerOrderId === input.sellerOrderId);
+  if (sellerOrder === undefined)
+    return finish(deps, context, input, name, { skipped: 'order.gone' });
+  if (sellerOrder.acceptedAtPayment) {
+    return finish(deps, context, input, name, { skipped: 'accepted.at-payment' });
+  }
+  const url = deps.policy.customerOrderUrl(context.market, order.value.orderId);
+  if (url === null) return finish(deps, context, input, name, { skipped: 'link.unconfigured' });
+  const to = await recipientOf(deps, context, {
+    kind: 'customer',
+    accountId: order.value.accountId,
+  });
+  if (to === null) return finish(deps, context, input, name, { skipped: 'recipient.none' });
+  const composed = orderAcceptedMail({
+    reference: order.value.reference,
+    orderUrl: url,
+    locale: deps.policy.defaultLocale(context.market),
+  });
+  // A send failure throws: the outbox retries the delivery; the acceptance is already recorded.
+  await deps.transport.send({
+    to,
+    from: deps.policy.mailSender(context.market),
+    subject: composed.subject,
+    text: composed.text,
+  });
+  return finish(deps, context, input, name, { sent: 1 });
+}
+
+/**
+ * The customer's "Ready" mail, once a seller says its part of the order is ready: for every
+ * delivery method. A pickup order is told to collect it (the link only: the pickup code is shown
+ * only on the signed-in order page); the others are told it goes out with the delivery partner.
  */
 export async function sendOrderReadyForPickup(
   deps: OrderMailDependencies,
@@ -405,9 +464,6 @@ export async function sendOrderReadyForPickup(
   const sellerOrder = order.value.sellerOrders.find((s) => s.sellerOrderId === input.sellerOrderId);
   if (sellerOrder === undefined)
     return finish(deps, context, input, name, { skipped: 'order.gone' });
-  if (sellerOrder.deliveryMethod !== 'pickup') {
-    return finish(deps, context, input, name, { skipped: 'ready.not-pickup' });
-  }
   const url = deps.policy.customerOrderUrl(context.market, order.value.orderId);
   if (url === null) return finish(deps, context, input, name, { skipped: 'link.unconfigured' });
   const to = await recipientOf(deps, context, {
@@ -415,7 +471,8 @@ export async function sendOrderReadyForPickup(
     accountId: order.value.accountId,
   });
   if (to === null) return finish(deps, context, input, name, { skipped: 'recipient.none' });
-  const composed = orderReadyPickupMail({
+  const mail = sellerOrder.deliveryMethod === 'pickup' ? orderReadyPickupMail : orderReadyMail;
+  const composed = mail({
     reference: order.value.reference,
     orderUrl: url,
     locale: deps.policy.defaultLocale(context.market),

@@ -16,6 +16,7 @@ import { ConfigNotificationsPolicy } from '../infrastructure/config-notification
 import type { OrderMailDependencies } from './order-mail-flow';
 import { mailAmount } from '../domain/order-mail';
 import { SendItemUnavailableRefundMail } from './use-cases/send-item-unavailable-refund-mail.use-case';
+import { SendOrderAcceptedMail } from './use-cases/send-order-accepted-mail.use-case';
 import { SendOrderConfirmationMail } from './use-cases/send-order-confirmation-mail.use-case';
 import { SendOrderReadyMail } from './use-cases/send-order-ready-mail.use-case';
 import { SendOrderShippedMail } from './use-cases/send-order-shipped-mail.use-case';
@@ -54,6 +55,7 @@ const NOTICE: OrderNotice = {
       reference: `${REFERENCE}-1`,
       sellerId: SELLER_A,
       deliveryMethod: 'pickup' as const,
+      acceptedAtPayment: true,
       lines: [{ offerId: OFFER_1, quantity: 2 }],
     },
     {
@@ -61,6 +63,7 @@ const NOTICE: OrderNotice = {
       reference: `${REFERENCE}-2`,
       sellerId: SELLER_B,
       deliveryMethod: 'pickup' as const,
+      acceptedAtPayment: true,
       lines: [{ offerId: OFFER_2, quantity: 1 }],
     },
   ],
@@ -172,6 +175,77 @@ describe.each([['AU'], ['ZZ']] as const)('order emails in market %s', (code) => 
       delivery: delivery('notifications.seller-new-order-mail', eventNo),
       orderId: ORDER,
     });
+
+  describe('seller acceptance mails (customer)', () => {
+    const withAcceptance = (flags: readonly boolean[]) =>
+      Promise.resolve(
+        ok({
+          ...NOTICE,
+          sellerOrders: NOTICE.sellerOrders.map((s, i) => ({
+            ...s,
+            acceptedAtPayment: flags[i] ?? false,
+          })),
+        }),
+      );
+    const acceptedMail = (sellerOrderId: string, eventNo = nextEvent++) =>
+      new SendOrderAcceptedMail(gate, deps).execute(system, {
+        delivery: delivery('notifications.order-accepted-mail', eventNo),
+        orderId: ORDER,
+        sellerOrderId,
+      });
+
+    it('merges the acceptance into the confirmation when every part was accepted at payment', async () => {
+      notice = withAcceptance([true, true]);
+      await confirmation();
+      expect(sent[0]?.subject).toBe('Order confirmation');
+      expect(sent[0]?.text).toContain('The seller has accepted it');
+    });
+
+    it('tells the buyer what happens next when every seller still has to accept', async () => {
+      notice = withAcceptance([false, false]);
+      await confirmation();
+      expect(sent[0]?.subject).toBe('Order confirmation');
+      expect(sent[0]?.text).toContain('Each seller now has to accept');
+      expect(sent[0]?.text).toContain('refunded in full');
+    });
+
+    it('sends the plain confirmation for a mix, and never an unfilled slot', async () => {
+      notice = withAcceptance([true, false]);
+      await confirmation();
+      expect(sent[0]?.text).toContain('your order is confirmed.');
+      expect(sent[0]?.text).not.toContain('The seller has accepted it');
+      expect(sent[0]?.text).not.toMatch(/\{\w+\}/);
+    });
+
+    it('mails "a seller accepted your order" once a seller accepts its part', async () => {
+      notice = withAcceptance([false, false]);
+      const part = String(id<'SellerOrder'>(0x21));
+      expect(await acceptedMail(part, 1)).toEqual(ok({ code: 'order-mail.sent', sent: 1 }));
+      expect(sent[0]?.to).toBe(CUSTOMER_EMAIL);
+      expect(sent[0]?.subject).toBe('A seller accepted your order');
+      expect(sent[0]?.text).toContain(`Order reference: ${REFERENCE}`);
+      expect(sent[0]?.text).toContain('still cancel that part');
+      expect(await acceptedMail(part, 1)).toEqual(ok({ code: 'order-mail.already-handled' }));
+    });
+
+    it('sends no accepted mail for a part accepted at payment, and none for an unknown part', async () => {
+      notice = withAcceptance([true, true]);
+      expect(await acceptedMail(String(id<'SellerOrder'>(0x21)))).toEqual(
+        ok({ code: 'order-mail.skipped', reason: 'accepted.at-payment' }),
+      );
+      expect(await acceptedMail(String(id<'SellerOrder'>(0x99)))).toEqual(
+        ok({ code: 'order-mail.skipped', reason: 'order.gone' }),
+      );
+      expect(sent).toHaveLength(0);
+    });
+
+    it('throws a send failure back to the delivery', async () => {
+      notice = withAcceptance([false, false]);
+      sendError = new MailSendError('mail.transport-unreachable');
+      await expect(acceptedMail(String(id<'SellerOrder'>(0x21)), 1)).rejects.toThrow(MailSendError);
+      expect(unitOfWork.handled.size).toBe(0);
+    });
+  });
 
   describe('order confirmation (customer)', () => {
     it('is labelled "Order confirmation" and links to the order page by id only', async () => {
@@ -563,7 +637,7 @@ describe.each([['AU'], ['ZZ']] as const)('order emails in market %s', (code) => 
       expect(sent[1]?.text).toContain('Reason: you cancelled it.');
     });
 
-    it('sends the ready-for-pickup mail for a pickup order, without a pickup code', async () => {
+    it('sends the ready mail for every delivery method: collect for pickup, goes out for the rest', async () => {
       const readyMail = (sellerOrderId: string, eventNo = 1) =>
         new SendOrderReadyMail(gate, deps).execute(system, {
           delivery: delivery('notifications.order-ready-mail', eventNo),
@@ -586,10 +660,15 @@ describe.each([['AU'], ['ZZ']] as const)('order emails in market %s', (code) => 
           })),
         }),
       );
+      // Every other delivery method is told too, in words for a delivered order (no collect, no code).
       expect(await readyMail(String(id<'SellerOrder'>(0x21)), 2)).toEqual(
-        ok({ code: 'order-mail.skipped', reason: 'ready.not-pickup' }),
+        ok({ code: 'order-mail.sent', sent: 1 }),
       );
-      expect(sent).toHaveLength(1);
+      expect(sent).toHaveLength(2);
+      expect(sent[1]?.subject).toBe('Your order is ready');
+      expect(sent[1]?.text).toContain('collect for your delivery');
+      expect(sent[1]?.text).not.toContain('pickup code');
+      expect(sent[1]?.text).toContain(`Order reference: ${REFERENCE}`);
     });
 
     it('throws a send failure back to the delivery and marks a repeat once', async () => {
