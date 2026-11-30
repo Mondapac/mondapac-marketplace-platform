@@ -25,6 +25,7 @@ import {
   type AllocationRequest,
   type LineFailure,
 } from '../../domain/allocation-policy';
+import { CoolDownPolicy } from '../../domain/cool-down-policy';
 import { CustomerCapPolicy } from '../../domain/customer-cap-policy';
 import { isLargeShare, isRepeatRelease, REPEAT_RELEASE_HOURS } from '../../domain/hoarding-alerts';
 import { UnpaidHoldCapPolicy } from '../../domain/unpaid-hold-cap-policy';
@@ -32,7 +33,7 @@ import { Reservation } from '../../domain/reservation';
 import { SellableCalculator } from '../../domain/sellable-calculator';
 import { availabilityOf, MAX_STOCK_LEVEL, type Availability } from '../../domain/stock';
 import type { AvailabilitySignalRepository } from '../ports/availability-signal.repository';
-import { RESERVE_LIMITS, rateVerdict } from '../../domain/rate-limits';
+import { ORIGIN_RESERVE_LIMITS, RESERVE_LIMITS, rateVerdict } from '../../domain/rate-limits';
 import type { InventoryPolicyProvider } from '../ports/inventory-policy-provider';
 import type { RateCounterKeys } from '../ports/rate-counter-keys';
 import type { RateCounterRepository } from '../ports/rate-counter.repository';
@@ -81,18 +82,21 @@ interface CheckedLine {
  * an acting-as marker; `reserve.acting-as.spec.ts` is the tripwire that fails the build when it
  * does.
  *
- * Before the work, the holder's budget is spent in a unit of its own (6 calls per 15 minutes, 30
- * per 24 hours; design 5.4, M2), so a refused call keeps its count; a replay of the live
- * reservation is not counted. Over the budget the answer is `request.throttled`; a limiter that
+ * Before the work, the client origin's budget (30 per 15 minutes per Market) and then the holder's
+ * (6 calls per 15 minutes, 30 per 24 hours; design 5.4, M2) are spent, each in a unit of its own,
+ * so a refused call keeps its count and a call the origin refuses costs the account nothing; a replay of the live reservation is not counted. A request
+ * without a client origin fails closed. Over the budget the answer is `request.throttled`; a limiter that
  * cannot answer fails closed with `access.unavailable` (Hassan finding 6).
  *
  * One READ COMMITTED unit with `lockTimeoutMs: 3000` (a timeout, a deadlock or a same-holder race
  * answers `conflict.retry`). Inside, in order: the holder's ACTIVE reservation (a replay with the
- * same checkout and lines returns it, nothing else happens); one `FOR NO KEY UPDATE` statement over
+ * same checkout and lines returns it, nothing else happens); the holder's ended holds of the
+ * requested sell units (the 5B cool-down); one `FOR NO KEY UPDATE` statement over
  * every non-retired item of every requested sell unit and of the previous reservation's, in
  * ascending id order; the previous reservation released as `superseded`; the held sums (a new
- * statement); per line the cap (before allocation, finding 1), for a low sell unit the cross-account cap on
- * unpaid holds (gap 5, option 5A: reason `held`) and the allocation; the new
+ * statement); per line the cap (before allocation, finding 1), the cool-down (gap 5, option 5B:
+ * reason `cooling-down`), for a low sell unit the cross-account cap on unpaid holds (option 5A:
+ * reason `held`) and the allocation; the new
  * reservation; the signals. An `err` commits nothing, so the release is undone with it.
  */
 export class Reserve extends UseCase<ReserveRequest, ReserveResult, ReserveFailure> {
@@ -121,7 +125,12 @@ export class Reserve extends UseCase<ReserveRequest, ReserveResult, ReserveFailu
     }
     const checked = this.check(input);
     if (!checked.ok) return checked;
-    const budget = await this.spendBudget(context, actor.accountId, checked.value);
+    const budget = await this.spendBudget(
+      context,
+      actor.accountId,
+      checked.value,
+      input.clientOrigin,
+    );
     if (budget.refused !== null) return err(budget.refused);
 
     let result: Result<Placed, ReserveFailure>;
@@ -180,8 +189,19 @@ export class Reserve extends UseCase<ReserveRequest, ReserveResult, ReserveFailu
     context: CallContext,
     holder: Id<'Account'>,
     input: { checkoutRef: string; lines: CheckedLine[] },
+    clientOrigin: unknown,
   ): Promise<{ refused: RequestThrottled | AccessUnavailable | null; uncounted: boolean }> {
     const { market } = context;
+    // No usable origin: the per-origin limit cannot be evaluated, so nothing is held (fail closed,
+    // Hassan finding 6). Checked before the replay peek, so no call skips the origin.
+    if (typeof clientOrigin !== 'string' || clientOrigin.length === 0) {
+      this.#logger.warn({
+        msg: 'inventory.reserve.origin-missing',
+        marketId: market.marketId,
+        correlationId: context.correlationId,
+      });
+      return { refused: UNAVAILABLE, uncounted: false };
+    }
     const { unitOfWork, reservations, counters, counterKeys, clock } = this.deps;
     try {
       const now = clock.now();
@@ -203,26 +223,44 @@ export class Reserve extends UseCase<ReserveRequest, ReserveResult, ReserveFailu
         .then((peek) => peek.ok && peek.value)
         .catch(() => false);
       if (replayed) return { refused: null, uncounted: true };
-      const keyed = RESERVE_LIMITS.map((limit) => ({
-        limit,
-        keyHash: counterKeys.keyOf(market, limit.kind, holder),
-      }));
-      const reserved = await unitOfWork.run(market, async () =>
-        ok(await counters.reserve(market, keyed, now)),
+      // The origin first, in a unit of its own: a call it refuses is not counted on the account,
+      // so callers sharing an address (CGNAT, an office) cannot spend a buyer's own budget
+      // (Hassan on #1521). Then the account's counters in a second unit. Each unit takes its rows
+      // in the repository's fixed order, and every call takes origin before account, so no two
+      // units wait on each other in a cycle. The origin is hashed with its kind and Market.
+      const origin = await unitOfWork.run(market, async () =>
+        ok(
+          await counters.reserve(
+            market,
+            ORIGIN_RESERVE_LIMITS.map((limit) => ({
+              limit,
+              keyHash: counterKeys.keyOf(market, limit.kind, clientOrigin),
+            })),
+            now,
+          ),
+        ),
       );
-      if (!reserved.ok) return { refused: UNAVAILABLE, uncounted: false };
-      const verdict = rateVerdict(RESERVE_LIMITS, reserved.value, now);
-      if (verdict.allowed) return { refused: null, uncounted: false };
-      this.#logger.warn({
-        msg: 'inventory.reserve.throttled',
-        metric: 'request.throttled',
-        marketId: market.marketId,
-        correlationId: context.correlationId,
-      });
-      return {
-        refused: { code: 'request.throttled', retryAfterSeconds: verdict.retryAfterSeconds },
-        uncounted: false,
-      };
+      if (!origin.ok) return { refused: UNAVAILABLE, uncounted: false };
+      const originVerdict = rateVerdict(ORIGIN_RESERVE_LIMITS, origin.value, now);
+      if (!originVerdict.allowed) {
+        return this.throttled(context, 'origin', originVerdict.retryAfterSeconds);
+      }
+      const account = await unitOfWork.run(market, async () =>
+        ok(
+          await counters.reserve(
+            market,
+            RESERVE_LIMITS.map((limit) => ({
+              limit,
+              keyHash: counterKeys.keyOf(market, limit.kind, holder),
+            })),
+            now,
+          ),
+        ),
+      );
+      if (!account.ok) return { refused: UNAVAILABLE, uncounted: false };
+      const accountVerdict = rateVerdict(RESERVE_LIMITS, account.value, now);
+      if (accountVerdict.allowed) return { refused: null, uncounted: false };
+      return this.throttled(context, 'account', accountVerdict.retryAfterSeconds);
     } catch {
       this.#logger.error({
         msg: 'inventory.reserve.rate-counters-unavailable',
@@ -231,6 +269,22 @@ export class Reserve extends UseCase<ReserveRequest, ReserveResult, ReserveFailu
       });
       return { refused: UNAVAILABLE, uncounted: false };
     }
+  }
+
+  /** The throttled answer; the log says which budget refused, never the origin or a count. */
+  private throttled(
+    context: CallContext,
+    limit: 'origin' | 'account',
+    retryAfterSeconds: number,
+  ): { refused: RequestThrottled; uncounted: false } {
+    this.#logger.warn({
+      msg: 'inventory.reserve.throttled',
+      metric: 'request.throttled',
+      limit,
+      marketId: context.market.marketId,
+      correlationId: context.correlationId,
+    });
+    return { refused: { code: 'request.throttled', retryAfterSeconds }, uncounted: false };
   }
 
   /**
@@ -377,6 +431,29 @@ export class Reserve extends UseCase<ReserveRequest, ReserveResult, ReserveFailu
     // would be a new, uncounted hold. Ask the caller to come again (counted this time).
     if (uncounted) return err(CONFLICT_RETRY);
 
+    // The cool-down of a repeat abandoner (gap 5, option 5B): the holder's own ended holds of the
+    // requested sell units, read before the stock locks (it depends on no stock row) and before
+    // this call supersedes the previous reservation, so this call's own supersede never counts.
+    const coolDownHours = policies.holdCoolDownHours(market);
+    const ended = await reservations.endedHoldsOf(
+      market,
+      holder,
+      input.lines,
+      now.subtract({ hours: 2 * coolDownHours }),
+    );
+    const coolingDown = new Set(
+      input.lines
+        .map((line) => `${line.offerId}/${line.variantId}`)
+        .filter((key) =>
+          CoolDownPolicy.coolingDown({
+            history: ended.get(key) ?? [],
+            now,
+            count: policies.holdCoolDownAbandonCount(market),
+            hours: coolDownHours,
+          }),
+        ),
+    );
+
     // Lock (L1, L2): one statement, ascending ids, before any write.
     const previousLines = previous?.state.lines ?? [];
     const sellUnits = distinctSellUnits([...input.lines, ...previousLines]);
@@ -475,6 +552,10 @@ export class Reserve extends UseCase<ReserveRequest, ReserveResult, ReserveFailu
           );
     const requests: AllocationRequest[] = [];
     for (const { line, items, availability } of passed) {
+      if (coolingDown.has(`${line.offerId}/${line.variantId}`)) {
+        failures.push({ offerId: line.offerId, variantId: line.variantId, reason: 'cooling-down' });
+        continue;
+      }
       // The policy applies to `low` only; it is asked for every line so the rule stays in one place.
       const allowed = UnpaidHoldCapPolicy.allows({
         availability,

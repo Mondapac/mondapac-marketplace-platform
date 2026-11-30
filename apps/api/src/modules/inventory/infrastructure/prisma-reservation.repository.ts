@@ -15,6 +15,7 @@ import {
   type ReservationLineStatus,
   type ReservationStatus,
 } from '../domain/reservation';
+import type { EndedHold } from '../domain/cool-down-policy';
 import { MAX_STOCK_ITEM_IDS } from './lock-limits';
 import { countedUnpaidOf, heldByStateOf, heldQuantitiesOf } from './held-sum';
 import { toStockItemRow } from './prisma-stock.repository';
@@ -198,6 +199,65 @@ export class PrismaReservationRepository implements ReservationRepository {
       }
     }
     return counts;
+  }
+
+  async endedHoldsOf(
+    market: MarketContext,
+    holderAccountId: Id<'Account'>,
+    keys: readonly SellUnitRef[],
+    since: Temporal.Instant,
+  ): Promise<ReadonlyMap<string, readonly EndedHold[]>> {
+    if (keys.length === 0) return new Map();
+    const wanted = new Set(keys.map((key) => `${key.offerId}/${key.variantId}`));
+    const offerIds = [...new Set(keys.map((key) => key.offerId))];
+    const variantIds = [...new Set(keys.map((key) => key.variantId))];
+    // Two bounded reads (Mojtaba F1, review of PR 1531). The headers come through the partial
+    // index (market_id, holder_account_id, status_changed_at) WHERE status IN ('released',
+    // 'expired'): at most the holder's reserves in 2 x hours, capped by the reserve rate limits.
+    // The lines are then read by their unique key prefix (market_id, reservation_id) in one
+    // statement; a nested select would repeat the composite relation key as parallel IN lists,
+    // which PostgreSQL turns into a sequential scan of the lines table past about 60 headers. The
+    // two offer/variant IN lists allow mismatched pairs, so the exact pair is checked below.
+    const tx = this.prisma.tx(market);
+    const rows = await tx.inventoryReservation.findMany({
+      where: {
+        marketId: market.marketId,
+        holderAccountId,
+        status: { in: ['released', 'expired'] },
+        statusChangedAt: { gte: toDate(since) },
+        lines: { some: { offerId: { in: offerIds }, variantId: { in: variantIds } } },
+      },
+      orderBy: { statusChangedAt: 'asc' },
+      select: { id: true, status: true, releaseCause: true, statusChangedAt: true },
+    });
+    if (rows.length === 0) return new Map();
+    const lines = await tx.inventoryReservationLine.findMany({
+      where: {
+        marketId: market.marketId,
+        reservationId: { in: rows.map((row) => row.id) },
+        offerId: { in: offerIds },
+        variantId: { in: variantIds },
+      },
+      select: { reservationId: true, offerId: true, variantId: true },
+    });
+    const keysOf = new Map<string, Set<string>>();
+    for (const line of lines) {
+      const key = `${line.offerId}/${line.variantId}`;
+      if (!wanted.has(key)) continue;
+      keysOf.set(line.reservationId, (keysOf.get(line.reservationId) ?? new Set()).add(key));
+    }
+    const ended = new Map<string, EndedHold[]>();
+    for (const row of rows) {
+      const hold: EndedHold = {
+        status: row.status as EndedHold['status'],
+        cause: row.releaseCause as ReleaseCause | null,
+        at: toInstant(row.statusChangedAt),
+      };
+      for (const key of keysOf.get(row.id) ?? []) {
+        ended.set(key, [...(ended.get(key) ?? []), hold]);
+      }
+    }
+    return ended;
   }
 
   async purchaseLimits(

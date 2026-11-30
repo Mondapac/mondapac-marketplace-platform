@@ -31,6 +31,12 @@ while the assistant is off.
   120, how long a send is in flight before a lookup may decide it was not made). Both amounts must be
   in the Market's `defaultCurrency`: loading fails for another currency.
 
+- `ordering` (optional section): `hostedCheckout.enabled` (boolean; off when false or absent, and no
+  real Market sets it): new orders may still start on Stripe's hosted Checkout page
+  (`POST /orders/checkout`). Off, that route answers `410 ordering.hosted-checkout-closed` and the
+  buyer pays in the card fields on the page (hold-without-card option 1A, 2026-11-29); orders already
+  on a hosted page still settle.
+
 - `requestLimits`: the generic per-origin rate limiter (`apps/api/src/platform/rate-limit/`;
   identity design 6.8). `anonymousIdentityPerMinute` (sign-up, sign-in and reset requests;
   20 for AU) and `publicMediaPerMinute` (the anonymous buyer photo route; 1500 for AU),
@@ -216,6 +222,10 @@ host inventory yet still loads. Every key is required.
   placement, an unpaid hold counts towards that share; a hold waiting on 3D Secure blocks others
   only this long. Measured from each hold's own placement, so changing `reservationMinutes` does
   not move it.
+- `holdCoolDownAbandonCount` (required, 1 to 20; AU 3) and `holdCoolDownHours` (required, 1 to
+  48; AU 24): an account that abandoned holds of the same item this many times within the hours
+  cannot hold that item again until the hours have passed since the last of them (anti-hoarding
+  gap 5, option 5B; reason `cooling-down`).
 
 ## `catalog` section (optional)
 

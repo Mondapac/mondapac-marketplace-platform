@@ -1,5 +1,6 @@
 import { Temporal } from '@mondapac/shared-kernel';
 import type { Id, MarketContext } from '@mondapac/shared-kernel';
+import type { EndedHold } from '../../domain/cool-down-policy';
 import { Reservation, type ReleaseCause } from '../../domain/reservation';
 import { heldByItem, type HeldLine } from '../../domain/sellable-calculator';
 import type {
@@ -121,6 +122,32 @@ export class InMemoryReservations implements ReservationRepository {
       }
     }
     return Promise.resolve(counts as ReadonlyMap<string, number>);
+  }
+
+  endedHoldsOf(
+    _m: MarketContext,
+    holder: Id<'Account'>,
+    keys: readonly SellUnitRef[],
+    since: Temporal.Instant,
+  ) {
+    const wanted = new Set(keys.map((k) => `${k.offerId}/${k.variantId}`));
+    const ended = new Map<string, EndedHold[]>();
+    const sorted = [...this.stored.values()].sort((a, b) =>
+      Temporal.Instant.compare(a.state.statusChangedAt, b.state.statusChangedAt),
+    );
+    for (const r of sorted) {
+      const { status, holderAccountId, statusChangedAt, releaseCause } = r.state;
+      if (holderAccountId !== holder || (status !== 'released' && status !== 'expired')) continue;
+      if (Temporal.Instant.compare(statusChangedAt, since) < 0) continue;
+      for (const key of new Set(r.state.lines.map((l) => `${l.offerId}/${l.variantId}`))) {
+        if (!wanted.has(key)) continue;
+        ended.set(key, [
+          ...(ended.get(key) ?? []),
+          { status, cause: releaseCause, at: statusChangedAt },
+        ]);
+      }
+    }
+    return Promise.resolve(ended as ReadonlyMap<string, readonly EndedHold[]>);
   }
 
   purchaseLimits(_m: MarketContext, offerIds: readonly Id<'Offer'>[]) {
