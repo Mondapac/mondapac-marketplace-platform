@@ -19,7 +19,7 @@ export interface PricingDependencies {
   readonly tax: TaxFacade;
 }
 
-/** How pricing fails; each is also a failure of `start-checkout`. */
+/** How pricing fails; each is also a failure of `pay-by-card` and of the checkout summary. */
 export type PricingFailure =
   { readonly code: 'access.denied' } | { readonly code: 'ordering.check-unavailable' };
 

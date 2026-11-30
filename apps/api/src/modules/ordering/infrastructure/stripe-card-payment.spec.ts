@@ -290,6 +290,19 @@ describe('StripeCheckoutGateway card payment', () => {
       expect(calls).toEqual([]);
     });
 
+    it.each(['', 'pmc_', 'card', 'pm_1234567890'])(
+      'treats %j as no configuration: no payment (Stripe would use the account default)',
+      async (value) => {
+        const { calls, fetchFn } = fake(200, intent());
+
+        expect(await new StripeCheckoutGateway(KEY, value, fetchFn).payByCard(REQUEST)).toEqual({
+          ok: false,
+          error: { code: 'payment.provider-unavailable' },
+        });
+        expect(calls).toEqual([]);
+      },
+    );
+
     it('never puts the key, the token or the client secret in the failure it returns', async () => {
       const paid = await new StripeCheckoutGateway(
         KEY,

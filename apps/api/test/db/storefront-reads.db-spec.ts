@@ -182,7 +182,6 @@ describe.each(TEST_MARKETS)('storefront reads in market %s (database)', (code) =
         total: money(1000n * BigInt(offerIds.length), targetCurrency),
         reservationId: ids.next<'Reservation'>(),
         stripeIdempotencyKey: `checkout-${orderId}`,
-        stripeSessionId: null,
         stripePaymentIntentId: null,
         paymentExpiresAt: at.add({ minutes: 30 }),
         createdAt: at,

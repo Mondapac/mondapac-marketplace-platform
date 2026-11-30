@@ -60,7 +60,6 @@ import type { PaymentAttemptLimits } from '../../src/modules/ordering/applicatio
 import type {
   CardPaymentFailure,
   CheckoutGateway,
-  CheckoutSessionState,
   ConfirmationTokenFacts,
   GatewayFailure,
   PayByCardRequest,
@@ -1383,25 +1382,10 @@ export class FakeCommission implements CommissionPayoutsFacade {
 }
 
 export class FakeGateway implements CheckoutGateway {
-  sessions: Parameters<CheckoutGateway['createSession']>[0][] = [];
-  expired: string[] = [];
   captured: [string, string][] = [];
   voided: [string, string][] = [];
-  createFails: GatewayFailure | null = null;
   captureFails: GatewayFailure | null = null;
   voidFails: GatewayFailure | null = null;
-  createSession(request: Parameters<CheckoutGateway['createSession']>[0]) {
-    if (this.createFails !== null) return Promise.resolve(err(this.createFails));
-    this.sessions.push(request);
-    const n = this.sessions.length;
-    return Promise.resolve(
-      ok({ sessionId: `cs_test_${n}`, url: `https://checkout.stripe.test/c/cs_test_${n}` }),
-    );
-  }
-  expireSession(sessionId: string) {
-    this.expired.push(sessionId);
-    return Promise.resolve();
-  }
   capture(paymentIntentId: string, key: string) {
     if (this.captureFails !== null) return Promise.resolve(err(this.captureFails));
     this.captured.push([paymentIntentId, key]);
@@ -1415,26 +1399,6 @@ export class FakeGateway implements CheckoutGateway {
     this.intentReads.push(paymentIntentId);
     if (this.intentReadFails !== null) return Promise.resolve(err(this.intentReadFails));
     return Promise.resolve(ok(this.intentStates.get(paymentIntentId) ?? ('unpaid' as const)));
-  }
-  /**
-   * Where each Checkout session stands when read (BUG-056): `expired`, for the order it was made
-   * for and with no PaymentIntent, unless a test says otherwise.
-   */
-  sessionStates = new Map<string, Partial<CheckoutSessionState>>();
-  sessionReadFails: GatewayFailure | null = null;
-  sessionReads: string[] = [];
-  checkoutSessionState(sessionId: string) {
-    this.sessionReads.push(sessionId);
-    if (this.sessionReadFails !== null) return Promise.resolve(err(this.sessionReadFails));
-    const made = this.sessions[Number(sessionId.replace('cs_test_', '')) - 1];
-    const state: CheckoutSessionState = {
-      status: 'expired',
-      livemode: false,
-      orderId: made?.orderId ?? null,
-      intent: null,
-      ...this.sessionStates.get(sessionId),
-    };
-    return Promise.resolve(ok(state));
   }
   voidAuthorisation(paymentIntentId: string, key: string) {
     if (this.voidFails !== null) return Promise.resolve(err(this.voidFails));
@@ -1479,11 +1443,13 @@ export class FakeGateway implements CheckoutGateway {
   cardStatus: 'authorised' | 'requires-action' = 'authorised';
   /** Runs while a card payment is on its way to Stripe (a webhook landing in that moment). */
   duringCardPayment: (() => Promise<void>) | null = null;
+  /** The PaymentIntent ids a card payment answers: the prefix, then 1, 2, ... */
+  intentPrefix = 'pi_card_';
   async payByCard(request: PayByCardRequest) {
     this.cardPayments.push(request);
     if (this.duringCardPayment !== null) await this.duringCardPayment();
     if (this.cardFails !== null) return err(this.cardFails);
-    const paymentIntentId = `pi_card_${this.cardPayments.length}`;
+    const paymentIntentId = `${this.intentPrefix}${this.cardPayments.length}`;
     return Promise.resolve(
       ok(
         this.cardStatus === 'authorised'

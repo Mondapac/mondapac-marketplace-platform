@@ -1,4 +1,4 @@
-import { err, money, ok, parseId } from '@mondapac/shared-kernel';
+import { err, ok, parseId } from '@mondapac/shared-kernel';
 import type { CallContext, Id, PendingEvent, Result } from '@mondapac/shared-kernel';
 import { isAcceptedCard } from '../domain/card-payment';
 import { paidByAnother, SAME_CART_LOOKBACK } from '../domain/repeat-checkout';
@@ -92,9 +92,7 @@ export async function confirmPayment(
     orderId === null ||
     typeof input.paymentIntentId !== 'string' ||
     input.paymentIntentId.length === 0 ||
-    input.paymentIntentId.length > 255 ||
-    (input.sessionId !== null &&
-      (typeof input.sessionId !== 'string' || input.sessionId.length === 0))
+    input.paymentIntentId.length > 255
   ) {
     return err({ code: 'validation.failed' });
   }
@@ -108,16 +106,6 @@ export async function confirmPayment(
   );
   if (!loaded.ok) return loaded;
   const order = loaded.value;
-  // The payment must come from this order's own Checkout session, not another order's. A card
-  // payment on our page has no session: the order must have none either (a hosted order is only
-  // ever paid through its session), and the PaymentIntent checks below tell it from a second one.
-  if (
-    input.sessionId === null
-      ? order.stripeSessionId !== null
-      : order.stripeSessionId !== input.sessionId
-  ) {
-    return err({ code: 'validation.failed' });
-  }
 
   if (order.status === 'confirmed') {
     // A second payment for an order that is already paid: release it, keep the first.
@@ -126,11 +114,9 @@ export async function confirmPayment(
   }
   const wrongAmount =
     input.amount?.currency !== order.total.currency || input.amount?.amount !== order.total.amount;
-  // A card payment on our page is checked again here: the PaymentIntent may hold another card
-  // than the token that was checked at checkout (the browser can confirm it with another one).
-  const cardRefused =
-    input.sessionId === null &&
-    !isAcceptedCard(input.card?.methodType ?? '', input.card?.brand ?? null);
+  // The card is checked again here: the PaymentIntent may hold another card than the token that
+  // was checked at checkout (the browser can confirm it with another one). No card: refused.
+  const cardRefused = !isAcceptedCard(input.card?.methodType ?? '', input.card?.brand ?? null);
   if (order.status === 'cancelled' || wrongAmount || cardRefused) {
     if (!(await voidMoney(deps, order, input.paymentIntentId))) return RETRY;
     // A pending order is released only while no other payment is authorised on it.
@@ -339,8 +325,8 @@ async function release(
 export type CancelOutcome = 'cancelled' | 'ignored';
 
 /**
- * `cancel-payment`: the Checkout session expired or the payment failed. A pending order is
- * cancelled and its stock hold released (an authorisation still on the card is voided first). An
+ * `cancel-payment`: the card payment failed for good (or, cause `expired`, its window ended). A
+ * pending order is cancelled and its stock hold released (an authorisation still on the card is voided first). An
  * order that is already settled is left alone.
  */
 export async function cancelPayment(
@@ -379,12 +365,7 @@ export type ExpireOutcome =
    * Left pending: its PaymentIntent holds, is taking or took the money although no payment event
    * reached the order yet. The payment events settle it; the sweep reports it as waiting.
    */
-  | 'waiting'
-  /**
-   * Its Checkout session was paid but the payment event never reached the order (late or lost):
-   * the sweep applied the payment Stripe holds, as the event would have (BUG-056).
-   */
-  | 'paid';
+  | 'waiting';
 
 /**
  * Stops the PaymentIntent of an order the sweep is about to expire, only while it has moved no
@@ -415,53 +396,7 @@ async function stopUnpaidIntent(
 }
 
 /**
- * A hosted order (Stripe Checkout) the sweep is about to expire: its PaymentIntent id reaches the
- * order only with the payment event, so a late `checkout.session.completed` would leave a paid
- * order looking unpaid (BUG-056, ADR-0056). The session is read from Stripe first, and only what Stripe
- * answers now is acted on, as the payment events do:
- * - `expired`: no payment can be made on it any more; the order expires as before;
- * - `complete` with a PaymentIntent that holds or took the money: the payment is applied through
- *   `confirmPayment`, the path of the event itself (stock committed, money captured, or the hold
- *   voided when the amount differs or the stock is gone);
- * - `complete` with a cancelled PaymentIntent: nothing is held; the order expires;
- * - `open` (Stripe keeps it open past its `expires_at` for a moment): the session is expired at
- *   Stripe and the next run reads it again;
- * - anything else (an asynchronous payment still moving, a session of another order or of live
- *   mode, Stripe not reachable): the order is left pending for the next run, never expired.
- */
-async function settleFromSession(
-  deps: OrderingDependencies,
-  context: CallContext,
-  order: OrderState,
-  sessionId: string,
-): Promise<'expire' | Result<ExpireOutcome, PaymentFailure>> {
-  const read = await deps.gateway.checkoutSessionState(sessionId);
-  if (!read.ok) return RETRY;
-  const session = read.value;
-  // Not this order's test-mode session: never acted on (the payment events reject it too). It
-  // counts as a failure, so the run's warning shows it.
-  if (session.livemode || session.orderId !== order.id) return RETRY;
-  if (session.status === 'expired') return 'expire';
-  if (session.status === 'open') {
-    await deps.gateway.expireSession(sessionId);
-    return ok('waiting');
-  }
-  const intent = session.intent;
-  if (intent === null) return ok('waiting');
-  if (intent.state === 'cancelled') return 'expire';
-  if (intent.heldAmount === null || intent.heldAmount <= 0n) return ok('waiting');
-  const applied = await confirmPayment(deps, context, {
-    orderId: order.id,
-    paymentIntentId: intent.id,
-    sessionId,
-    amount: money(intent.heldAmount, intent.currency.toUpperCase()),
-  });
-  if (!applied.ok) return applied;
-  return ok(applied.value === 'voided' ? 'cancelled' : 'paid');
-}
-
-/**
- * The safety sweep's cancel of an order whose payment page expired long ago (package T2): only
+ * The safety sweep's cancel of an order whose payment window ended long ago (package T2): only
  * while no money moved on it. An order with a payment held, or one authorised meanwhile, is left
  * for its payment events (`cancelOrder` refuses an authorised order unless the payment is voided).
  * A PaymentIntent that never authorised (a bank step, 3DS, left unfinished) is cancelled at
@@ -481,9 +416,6 @@ export async function expireUnpaid(
     const stopped = await stopUnpaidIntent(deps, order.stripePaymentIntentId);
     if (stopped === 'retry') return RETRY;
     if (stopped === 'money-moving') return ok('waiting');
-  } else if (order.stripeSessionId !== null) {
-    const asked = await settleFromSession(deps, context, order, order.stripeSessionId);
-    if (asked !== 'expire') return asked;
   }
   const settled = await release(deps, context, order, 'expired', 'none');
   if (!settled.ok) return settled;

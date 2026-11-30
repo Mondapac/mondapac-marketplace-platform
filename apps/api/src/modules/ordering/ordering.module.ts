@@ -186,7 +186,6 @@ import { SellerViewOrderDocuments } from './application/use-cases/seller-view-or
 import { DeliveryQuotes } from './application/use-cases/delivery-quotes.use-case';
 import { PayByCard } from './application/use-cases/pay-by-card.use-case';
 import { CheckoutSummaryOf } from './application/use-cases/checkout-summary.use-case';
-import { StartCheckout } from './application/use-cases/start-checkout.use-case';
 import { ViewOrder } from './application/use-cases/view-order.use-case';
 import { ViewOrderDocument } from './application/use-cases/view-order-document.use-case';
 import {
@@ -445,8 +444,9 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
 
 /**
  * Ordering (docs/design/domain/ordering.md, simplified for speed mode; Phase 5 package 1): the
- * customer's cart becomes an order with its seller split and a hosted Stripe Checkout page. The
- * stock is reserved before the page opens and committed before the money is captured; the
+ * customer's cart becomes an order with its seller split, paid by card on the MondaPac page (a
+ * manual-capture PaymentIntent). The stock is reserved before the card is charged and committed
+ * before the money is captured; the
  * payment webhook (package 2) reaches the order through `ORDERING_FACADE` only. Delivery models,
  * package 5: the delivery price of each seller order is the courier's live quote plus the Market
  * margin (from `shipping`), stored and bound to the order, and Package 4: the seller records the
@@ -525,7 +525,6 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     SubjectRateLimits,
     ...orderingProviders,
     ...[
-      StartCheckout,
       PayByCard,
       CheckoutSummaryOf,
       DeliveryQuotes,

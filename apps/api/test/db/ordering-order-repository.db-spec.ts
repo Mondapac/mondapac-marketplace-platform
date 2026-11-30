@@ -86,7 +86,6 @@ describe.each(TEST_MARKETS)('order repository in market %s (database)', (code) =
       total: money(2500n, currency),
       reservationId: ids.next<'Reservation'>(),
       stripeIdempotencyKey: `checkout-${orderId}`,
-      stripeSessionId: null,
       stripePaymentIntentId: null,
       paymentExpiresAt: at.add({ minutes: 30 }),
       createdAt: at,

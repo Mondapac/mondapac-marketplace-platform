@@ -43,7 +43,7 @@ import { EXTERNAL_ACCOUNT_KEYRING } from './application/ports/external-account-k
 import { PAYMENTS_POLICY } from './application/ports/payments-policy';
 import { STRIPE_DISPUTE_READER } from './application/ports/stripe-dispute-reader';
 import { STRIPE_EVENT_INBOX } from './application/ports/stripe-event-inbox';
-import { STRIPE_SESSION_READER } from './application/ports/stripe-session-reader';
+import { STRIPE_INTENT_READER } from './application/ports/stripe-intent-reader';
 import { STRIPE_SIGNATURE } from './application/ports/stripe-signature';
 import { STRIPE_TRANSFER_GATEWAY } from './application/ports/transfer-gateway';
 import { TRANSFER_STORE } from './application/ports/transfer-store';
@@ -90,7 +90,7 @@ const PORTS: readonly [keyof PaymentsDependencies, InjectionToken][] = [
   ['unitOfWork', UNIT_OF_WORK],
   ['inbox', STRIPE_EVENT_INBOX],
   ['signature', STRIPE_SIGNATURE],
-  ['reader', STRIPE_SESSION_READER],
+  ['reader', STRIPE_INTENT_READER],
   ['disputeReader', STRIPE_DISPUTE_READER],
   ['disputes', DISPUTE_STORE],
   ['outbox', OUTBOX_WRITER],
@@ -172,7 +172,7 @@ function listUseCaseProvider<U>(type: ListUseCaseClass<U>): FactoryProvider<U> {
 
 /**
  * Payments (Phase 5, speed mode). Package 2: the Stripe webhook receiver. The endpoint verifies
- * and stores each event once; the worker job re-reads the session from Stripe and applies it
+ * and stores each event once; the worker job re-reads its object from Stripe and applies it
  * through `ORDERING_FACADE` as the system actor. Package 3: the seller's Stripe Connect Express
  * payout account (create, hosted onboarding page, state from account events) and the
  * `PAYMENTS_FACADE` readiness answer for payouts. The leftovers of package 3: a bank change starts

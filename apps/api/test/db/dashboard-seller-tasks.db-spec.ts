@@ -100,7 +100,6 @@ describe.each(TEST_MARKETS)('dashboard seller tasks in market %s (database)', (c
       total: money(1000n, currency),
       reservationId: ids.next<'Reservation'>(),
       stripeIdempotencyKey: `checkout-${orderId}`,
-      stripeSessionId: `cs_${orderId.replaceAll('-', '')}`,
       stripePaymentIntentId: `pi_${orderId.replaceAll('-', '')}`,
       paymentExpiresAt: paidAt.add({ minutes: 30 }),
       createdAt: paidAt,

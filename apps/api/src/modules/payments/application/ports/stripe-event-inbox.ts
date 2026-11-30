@@ -3,12 +3,6 @@ import { DISPUTE_EVENT_TYPES } from '../../domain/dispute';
 import { EXTERNAL_ACCOUNT_EVENT_TYPES } from '../../domain/payout-change';
 import { TRANSFER_EVENT_TYPES } from '../../domain/transfer';
 
-/** The platform's Checkout events the receiver keeps; every other platform type is dropped. */
-export const CHECKOUT_EVENT_TYPES = [
-  'checkout.session.completed',
-  'checkout.session.expired',
-  'checkout.session.async_payment_failed',
-] as const;
 /**
  * The PaymentIntent events of a card payment made on the MondaPac page (checkout payment API):
  * the card holds the money, the payment failed, or the PaymentIntent was cancelled.
@@ -22,9 +16,13 @@ export const isCardPaymentEventType = (
   type: string,
 ): type is (typeof CARD_PAYMENT_EVENT_TYPES)[number] =>
   (CARD_PAYMENT_EVENT_TYPES as readonly string[]).includes(type);
-/** The platform's events the receiver keeps: Checkout, card payments, disputes (8a), transfers (6c). */
+/**
+ * The platform's events the receiver keeps: card payments, disputes (8a), transfers (6c); every
+ * other platform type is acknowledged and dropped. Stripe's hosted Checkout (`checkout.session.*`)
+ * is no longer kept since the hosted page was removed (hold-without-card PR5); an event of it
+ * that was stored before is ignored by the worker.
+ */
 export const PLATFORM_EVENT_TYPES = [
-  ...CHECKOUT_EVENT_TYPES,
   ...CARD_PAYMENT_EVENT_TYPES,
   ...DISPUTE_EVENT_TYPES,
   ...TRANSFER_EVENT_TYPES,
@@ -73,7 +71,7 @@ export type EventOutcome =
 export interface ReceivedEvent {
   readonly eventId: string;
   readonly type: KeptEventType;
-  /** The Checkout session (cs_...), PaymentIntent (pi_...), dispute (dp_..., du_...), transfer (tr_...) or account (acct_...). */
+  /** The PaymentIntent (pi_...), dispute (dp_..., du_...), transfer (tr_...) or account (acct_...). */
   readonly objectId: string;
   readonly receivedAt: Temporal.Instant;
 }

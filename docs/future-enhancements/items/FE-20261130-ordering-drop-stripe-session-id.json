@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261130-ordering-drop-stripe-session-id",
+  "area": "orders",
+  "title": "Drop ordering.orders.stripe_session_id and the retired checkout.session inbox types",
+  "desc": "Hosted Stripe Checkout code was removed (hold-without-card PR 5); the column ordering.orders.stripe_session_id (with its partial UNIQUE index orders_stripe_session_id_key and the column UPDATE grant to mondapac_app) is kept, unread and unwritten, marked deprecated in prisma/schema/ordering.prisma. A later migration drops the column and its index (and the grant, the expected-privileges and outbox-catalog test entries), and removes checkout.session.completed, checkout.session.expired and checkout.session.async_payment_failed from the CHECK on payments.stripe_events.type once no row of those types is left (the worker skips them today). Needs database-designer sign-off and a reversible down.sql that restores the column as nullable. Mojtaba's notes (review of PR 1547): DROP COLUMN also drops the index and column grant, so set lock_timeout and have down.sql recreate both and state the data cannot return; narrow the stripe_events CHECK with ADD CONSTRAINT ... NOT VALID then VALIDATE, after deleting or archiving retained rows of the retired types; stripe_events belongs to payments, so its CHECK change goes in a payments-owned migration or with the payments owner's agreement; update the expected-privileges and outbox-catalog test entries in the same PR.",
+  "src": "Hold-without-card build PR 5 (Hossein, 30 Nov 2026)",
+  "date": "2026-11-30",
+  "trig": "After PR 5 is deployed in every environment and old orders no longer need the session id for support or audit (owner or database-designer decision)",
+  "prio": "پایین",
+  "status": "موکول"
+}

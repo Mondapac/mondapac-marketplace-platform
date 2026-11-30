@@ -97,7 +97,6 @@ describe.each(TEST_MARKETS)('offer pairs in market %s (database)', (code) => {
       total: money(1000n * BigInt(offers.length), currency(target)),
       reservationId: ids.next<'Reservation'>(),
       stripeIdempotencyKey: `checkout-${orderId}`,
-      stripeSessionId: null,
       stripePaymentIntentId: kind === 'confirmed' ? `pi_test_${orderId}` : null,
       paymentExpiresAt: NOW.add({ minutes: 30 }),
       createdAt: NOW.subtract({ hours: 48 }),

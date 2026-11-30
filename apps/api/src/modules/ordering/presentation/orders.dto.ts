@@ -31,15 +31,6 @@ export class MoneyView {
   currency!: string;
 }
 
-export class CheckoutStartedView {
-  @ApiProperty({ format: 'uuid' }) orderId!: string;
-  @ApiProperty({ description: 'The hosted payment page; send the customer there.' })
-  checkoutUrl!: string;
-  @ApiProperty({ format: 'date-time', description: 'Until when the page accepts payment.' })
-  payBy!: string;
-  @ApiProperty({ type: MoneyView }) total!: MoneyView;
-}
-
 export class CardPaymentStartedView {
   @ApiProperty({ format: 'uuid' }) orderId!: string;
   @ApiProperty({

@@ -259,7 +259,6 @@ export interface OrderState {
   readonly total: Money;
   readonly reservationId: string;
   readonly stripeIdempotencyKey: string;
-  readonly stripeSessionId: string | null;
   readonly stripePaymentIntentId: string | null;
   readonly paymentExpiresAt: Temporal.Instant;
   readonly createdAt: Temporal.Instant;

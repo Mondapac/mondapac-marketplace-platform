@@ -40,7 +40,6 @@ import { SHIP_TO_RETENTION_REPOSITORY } from '../src/modules/ordering/applicatio
 import { PICKUP_CODE_VAULT } from '../src/modules/ordering/application/ports/pickup-code-vault';
 import { SHIP_TO_CIPHER } from '../src/modules/ordering/application/ports/ship-to-cipher';
 import { ORDERING_STATUS } from '../src/modules/ordering/presentation/http-answers';
-import { ConfigOrderingPolicy } from '../src/modules/ordering/infrastructure/config-ordering-policy';
 import { COMMISSION_PAYOUTS_FACADE } from '../src/modules/commission-payouts';
 import { SHIPPING_FACADE } from '../src/modules/shipping';
 import { ORDER_TAX_CATEGORIES } from '../src/modules/ordering/application/ports/order-tax-categories';
@@ -111,6 +110,7 @@ const SELLER = id<'Seller'>(0xb020);
 const OFFER = id<'Offer'>(0xc001);
 const VARIANT = id<'Variant'>(0xc002);
 const ADDRESS = id<'CustomerAddress'>(0xad01);
+const CHECKOUT_TOKEN = 'ctoken_1UnitCheckoutToken';
 
 interface Body {
   code: string;
@@ -153,7 +153,6 @@ it('maps every refusal code of the ordering use cases to its exact status', () =
     'ordering.pickup-code-invalid': 422,
     'ordering.pickup-code-locked': 423,
     'ordering.payment-unavailable': 503,
-    'ordering.hosted-checkout-closed': 410,
     'ordering.refund-disabled': 409,
     'ordering.refund-not-allowed': 409,
     'ordering.refund-in-progress': 409,
@@ -224,16 +223,7 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
   const http = () => request(app.getHttpServer());
   const marketOf = () => testMarketContext(code, PLATFORM_TENANT_ID);
 
-  // No real Market opens Stripe's hosted page for new orders (option 1A, 2026-11-29); the hosted
-  // route still has its tests until it is removed, so it is opened here, and one test closes it.
-  let hostedOpen: jest.SpyInstance<
-    boolean,
-    Parameters<ConfigOrderingPolicy['hostedCheckoutEnabled']>
-  >;
   beforeEach(async () => {
-    hostedOpen = jest
-      .spyOn(ConfigOrderingPolicy.prototype, 'hostedCheckoutEnabled')
-      .mockReturnValue(true);
     fakes.reset();
     orders = new MemoryOrders();
     gateway = new FakeGateway();
@@ -353,7 +343,6 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
     }));
   });
   afterEach(async () => {
-    hostedOpen.mockRestore();
     await app?.close();
   });
 
@@ -399,11 +388,12 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
     seedAccount(accountId, 'customer', `c${n}`);
     return session(accountId, 'customer', n);
   };
+  /** Checkout as the buyer's page sends it: the card payment, with a test ConfirmationToken. */
   const checkout = (headers: Record<string, string>, body: unknown = { addressId: ADDRESS }) =>
     http()
-      .post('/orders/checkout')
+      .post('/orders/pay')
       .set({ 'x-market-id': code, ...headers })
-      .send(body as object);
+      .send({ confirmationToken: CHECKOUT_TOKEN, ...(body as object) });
 
   describe('pickup', () => {
     const PICKUP = { deliveryMethods: { [SELLER]: { method: 'pickup' } } };
@@ -550,35 +540,6 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
   });
 
   describe('checkout', () => {
-    it("refuses a new order on Stripe's hosted page when the Market keeps it closed, before anything is held", async () => {
-      hostedOpen.mockRestore();
-      const res = await checkout(customer());
-
-      expect(res.status).toBe(410);
-      expect(res.body).toEqual({ statusCode: 410, code: 'ordering.hosted-checkout-closed' });
-      expect(inventory.calls).toEqual([]);
-      expect(orders.rows.size).toBe(0);
-      expect(gateway.sessions).toEqual([]);
-    });
-
-    it('opens the payment page for a signed-in customer and answers no-store', async () => {
-      const res = await checkout(customer());
-
-      expect(res.status).toBe(200);
-      expect(res.headers['cache-control']).toBe('no-store');
-      expect(res.body).toMatchObject({
-        checkoutUrl: 'https://checkout.stripe.test/c/cs_test_1',
-        total: { amount: '3500', currency },
-      });
-      expect([...orders.rows.values()][0]).toMatchObject({
-        accountId: CUSTOMER,
-        status: 'pending-payment',
-      });
-      // The hold carries the request's client origin for inventory's per-origin limit (design
-      // 5.4): the resolved socket address, never a body field or a forwarded header.
-      expect(inventory.reserved[0]?.clientOrigin).toBe('127.0.0.1');
-    });
-
     it('takes the discounts promotions gives, and a discount code (promotions package T2)', async () => {
       promotions.lineDiscount = () => ({ sellerShare: 100n, platformShare: 0n });
       promotions.codes.add('SPRING10');
@@ -617,11 +578,11 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
       expect(orders.rows.size).toBe(0);
     });
 
-    it('takes JSON with the address id only', async () => {
+    it('takes JSON with the checkout fields only', async () => {
       const headers = customer();
 
       const form = await http()
-        .post('/orders/checkout')
+        .post('/orders/pay')
         .set({ 'x-market-id': code, ...headers, 'content-type': 'text/plain' })
         .send('x');
       const extra = await checkout(headers, { accountId: 'x' });
@@ -791,10 +752,10 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
       inventory.reserveFails = { code: 'request.throttled', retryAfterSeconds: 90 };
       const throttled = await checkout(headers);
       inventory.reserveFails = null;
-      gateway.createFails = { code: 'payment.provider-unavailable' };
+      gateway.cardFails = { code: 'payment.provider-unavailable' };
       const payment = await checkout(headers);
 
-      gateway.createFails = null;
+      gateway.cardFails = null;
       shipping.quotedTotals.clear();
       const noFee = await checkout(headers);
 
@@ -840,7 +801,7 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
       });
       expect(throttled.headers['retry-after']).toBe('90');
       expect(body(payment).code).toBe('ordering.payment-unavailable');
-      expect(JSON.stringify([stock.body, payment.body])).not.toMatch(/sk_|cs_test|stripe/i);
+      expect(JSON.stringify([stock.body, payment.body])).not.toMatch(/sk_|pi_|ctoken_|stripe/i);
     });
   });
 
@@ -1175,7 +1136,7 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
       expect(one.body).toMatchObject({ shipTo: TEST_DELIVERY_ADDRESS });
       expect(body(list).orders[0]).not.toHaveProperty('shipTo');
       // Nothing of Stripe reaches the customer.
-      expect(JSON.stringify(one.body)).not.toMatch(/cs_test|pi_test|idempotency|checkout-/);
+      expect(JSON.stringify(one.body)).not.toMatch(/pi_card|pi_test|idempotency|checkout-/);
       expect(foreign.status).toBe(404);
       expect(foreign.body).toEqual(unknown.body);
       expect(body(theirList).orders).toEqual([]);
@@ -1216,7 +1177,7 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
           },
         ],
       });
-      expect(JSON.stringify(paid.body)).not.toMatch(/Rahman|Example Street|pi_test|cs_test/);
+      expect(JSON.stringify(paid.body)).not.toMatch(/Rahman|Example Street|pi_card|pi_test/);
       expect(foreign.status).toBe(404);
       expect(foreign.body).toMatchObject({ code: 'ordering.order-not-found' });
     });
@@ -1652,7 +1613,12 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
       expect(list.status).toBe(200);
       expect(list.headers['cache-control']).toBe('no-store');
       expect(body(list).orders).toHaveLength(1);
-      expect(one.body).toMatchObject({ orderId, accountId: CUSTOMER, paymentIntentId: null });
+      // A card payment links its PaymentIntent at checkout, before it is confirmed.
+      expect(one.body).toMatchObject({
+        orderId,
+        accountId: CUSTOMER,
+        paymentIntentId: 'pi_card_1',
+      });
       // The tax frozen at checkout, as minor-unit strings (goods 273 plus the 500 delivery fee's
       // 45, both inclusive), and the strategy (the built-in one).
       expect(one.body).toMatchObject({
