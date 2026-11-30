@@ -1805,15 +1805,37 @@ const marketSchema = z
       })
       .optional(),
     /**
-     * Ordering settings. `hostedCheckout.enabled`: new orders may still start on Stripe's hosted
-     * Checkout page (`POST /orders/checkout`). Off (false or absent) since the wallets moved into
-     * the card fields on the page (hold-without-card option 1A, 2026-11-29): a hosted session held
-     * stock for 15 minutes with no card. Orders already on a hosted page still settle through the
-     * webhook and the unpaid sweep either way.
+     * Ordering settings. `acceptance`: the seller's acceptance step (seller accept flow, owner
+     * decisions 30 Nov 2026).
+     * `enabled`: each paid seller order waits for its seller to accept or reject it; off (false or
+     * absent) a paid seller order is accepted at payment, as before the step existed, so a panel
+     * without the Accept button keeps working. `fastMinutes`: the time an `instant` or `same_day`
+     * order waits for an answer (AU 30). `businessMinutes`: the business time a `scheduled` or
+     * `pickup` order waits (AU 120), counted only inside `businessHours` in the seller's own zone:
+     * `days` (ISO weekdays, 1 Monday to 7 Sunday) from `open` to `close` (local `HH:MM`, open
+     * before close). The deadline is fixed at payment; an admin setting replaces these defaults
+     * in phase 2.
      */
     ordering: z
       .strictObject({
-        hostedCheckout: z.strictObject({ enabled: z.boolean() }).optional(),
+        acceptance: z
+          .strictObject({
+            enabled: z.boolean(),
+            fastMinutes: z.number().int().min(5).max(1440),
+            businessMinutes: z.number().int().min(15).max(2880),
+            businessHours: z
+              .strictObject({
+                days: z
+                  .array(z.number().int().min(1).max(7))
+                  .min(1)
+                  .max(7)
+                  .refine((days) => new Set(days).size === days.length, 'days repeat'),
+                open: z.string().regex(/^([01][0-9]|2[0-3]):[0-5][0-9]$/),
+                close: z.string().regex(/^([01][0-9]|2[0-3]):[0-5][0-9]$/),
+              })
+              .refine((hours) => hours.open < hours.close, 'open must be before close'),
+          })
+          .optional(),
       })
       .optional(),
     /**

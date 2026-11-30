@@ -9,12 +9,14 @@ import type {
   SellerOrderFilter,
   SellerOrderSort,
   SellerOrderPage,
+  SellerOrderCancellation,
   SellerOrderRecord,
 } from '../application/ports/order.repository';
 import { buyerFirstOf } from '../domain/buyer-first';
 import type { DeliveryAttention, DeliveryMethod } from '../domain/delivery-method';
 import { isOrderReferenceCode } from '../domain/order-reference';
 import type {
+  CancelKind,
   CancelReason,
   Fulfilment,
   LedgerState,
@@ -22,6 +24,7 @@ import type {
   OrderState,
   OrderStatus,
   PaymentState,
+  RejectReason,
   SellerOrder,
 } from '../domain/order';
 import type { OrderStatusCounts, SellerOrderCounts } from '../domain/order-views';
@@ -41,7 +44,6 @@ interface OrderRow {
   readonly totalAmount: bigint;
   readonly reservationId: string;
   readonly stripeIdempotencyKey: string;
-  readonly stripeSessionId: string | null;
   readonly stripePaymentIntentId: string | null;
   readonly paymentExpiresAt: Date;
   readonly createdAt: Date;
@@ -73,9 +75,13 @@ interface OrderRow {
     readonly deliveryMethod: string;
     readonly deliveryWindowStart: Date | null;
     readonly deliveryWindowEnd: Date | null;
+    readonly acceptedAt: Date | null;
+    readonly acceptBy: Date | null;
     readonly readyAt: Date | null;
     readonly readyPrepMinutes: number | null;
     readonly cancelledAt: Date | null;
+    readonly cancelKind: string | null;
+    readonly rejectReason: string | null;
     readonly deliveryAttention: string | null;
     readonly deliveryQuoteId: string | null;
     readonly deliveryQuoteFleet: string | null;
@@ -139,9 +145,13 @@ const toSellerOrder = (s: SellerOrderRow): SellerOrder => ({
     s.deliveryWindowStart === null || s.deliveryWindowEnd === null
       ? null
       : { start: toInstant(s.deliveryWindowStart), end: toInstant(s.deliveryWindowEnd) },
+  acceptedAt: optionalInstant(s.acceptedAt),
+  acceptBy: optionalInstant(s.acceptBy),
   readyAt: optionalInstant(s.readyAt),
   readyPrepMinutes: s.readyPrepMinutes,
   cancelledAt: optionalInstant(s.cancelledAt),
+  cancelKind: s.cancelKind as CancelKind | null,
+  rejectReason: s.rejectReason as RejectReason | null,
   deliveryAttention: s.deliveryAttention as DeliveryAttention | null,
   deliveryQuote:
     s.deliveryQuoteId === null ||
@@ -212,7 +222,6 @@ function toOrder(row: OrderRow): OrderState {
     total: money(row.totalAmount, row.currency),
     reservationId: row.reservationId,
     stripeIdempotencyKey: row.stripeIdempotencyKey,
-    stripeSessionId: row.stripeSessionId,
     stripePaymentIntentId: row.stripePaymentIntentId,
     paymentExpiresAt: toInstant(row.paymentExpiresAt),
     createdAt: toInstant(row.createdAt),
@@ -333,7 +342,6 @@ export class PrismaOrderRepository implements OrderRepository {
           totalAmount: order.total.amount,
           reservationId: order.reservationId,
           stripeIdempotencyKey: order.stripeIdempotencyKey,
-          stripeSessionId: order.stripeSessionId,
           stripePaymentIntentId: order.stripePaymentIntentId,
           paymentExpiresAt: toDate(order.paymentExpiresAt),
           createdAt: toDate(order.createdAt),
@@ -364,6 +372,8 @@ export class PrismaOrderRepository implements OrderRepository {
         totalAmount: s.total,
         fulfilment: s.fulfilment,
         paidAt: paidAtOf(order),
+        acceptedAt: s.acceptedAt === null ? null : toDate(s.acceptedAt),
+        acceptBy: s.acceptBy === null ? null : toDate(s.acceptBy),
         ledgerState: s.ledgerState,
         deliveryMethod: s.deliveryMethod,
         deliveryWindowStart: s.deliveryWindow === null ? null : toDate(s.deliveryWindow.start),
@@ -715,7 +725,6 @@ export class PrismaOrderRepository implements OrderRepository {
         status: order.status,
         cancelReason: order.cancelReason,
         paymentState: order.paymentState,
-        stripeSessionId: order.stripeSessionId,
         stripePaymentIntentId: order.stripePaymentIntentId,
         confirmedAt: order.confirmedAt === null ? null : toDate(order.confirmedAt),
         cancelledAt: order.cancelledAt === null ? null : toDate(order.cancelledAt),
@@ -726,11 +735,18 @@ export class PrismaOrderRepository implements OrderRepository {
     const paidAt = paidAtOf(order);
     if (paidAt !== null) {
       // The payment time on the seller orders (admin Shipments and Invoices lists), in the unit
-      // that confirms the order; written once, so later saves match no row.
-      await this.prisma.tx(market).orderingSellerOrder.updateMany({
-        where: { marketId: market.marketId, orderId: order.id, paidAt: null },
-        data: { paidAt },
-      });
+      // that confirms the order, with each seller order's acceptance (accepted at payment, or its
+      // deadline); written once, so later saves match no row.
+      for (const seller of order.sellerOrders) {
+        await this.prisma.tx(market).orderingSellerOrder.updateMany({
+          where: { marketId: market.marketId, orderId: order.id, id: seller.id, paidAt: null },
+          data: {
+            paidAt,
+            acceptedAt: seller.acceptedAt === null ? null : toDate(seller.acceptedAt),
+            acceptBy: seller.acceptBy === null ? null : toDate(seller.acceptBy),
+          },
+        });
+      }
     }
     return 'saved';
   }
@@ -1090,9 +1106,28 @@ export class PrismaOrderRepository implements OrderRepository {
         id: sellerOrder.id,
         fulfilment: 'to-ship',
         readyAt: null,
+        acceptedAt: { not: null },
         cancelledAt: null,
       },
       data: { readyAt: toDate(sellerOrder.readyAt) },
+    });
+    return updated.count === 0 ? 'stale' : 'saved';
+  }
+
+  async saveAccepted(market: MarketContext, sellerOrder: SellerOrder) {
+    if (sellerOrder.acceptedAt === null) return 'stale';
+    // Guarded: a seller order cancelled (or accepted by another tab) meanwhile matches no row. The
+    // update holds the row lock until the unit ends, so a cancellation after it sees the mark.
+    const updated = await this.prisma.tx(market).orderingSellerOrder.updateMany({
+      where: {
+        marketId: market.marketId,
+        id: sellerOrder.id,
+        fulfilment: 'to-ship',
+        paidAt: { not: null },
+        acceptedAt: null,
+        cancelledAt: null,
+      },
+      data: { acceptedAt: toDate(sellerOrder.acceptedAt) },
     });
     return updated.count === 0 ? 'stale' : 'saved';
   }
@@ -1171,9 +1206,37 @@ export class PrismaOrderRepository implements OrderRepository {
         readyAt: null,
         cancelledAt: null,
       },
-      data: { cancelledAt: toDate(at) },
+      data: { cancelledAt: toDate(at), cancelKind: 'admin' },
     });
     return updated.count;
+  }
+
+  async markSellerOrderCancelled(
+    market: MarketContext,
+    sellerOrderId: Id<'SellerOrder'>,
+    cancellation: SellerOrderCancellation,
+  ): Promise<'saved' | 'stale'> {
+    // Guarded like the whole-order stamp: only a seller order still to ship, not ready and not
+    // cancelled; a rejection also only one never accepted. The update takes the row lock first,
+    // so a ready mark or an acceptance that committed before it makes it match nothing, and none
+    // can commit after it until the unit ends.
+    const updated = await this.prisma.tx(market).orderingSellerOrder.updateMany({
+      where: {
+        marketId: market.marketId,
+        id: sellerOrderId,
+        fulfilment: 'to-ship',
+        paidAt: { not: null },
+        readyAt: null,
+        cancelledAt: null,
+        ...(cancellation.kind === 'seller-rejected' ? { acceptedAt: null } : {}),
+      },
+      data: {
+        cancelledAt: toDate(cancellation.at),
+        cancelKind: cancellation.kind,
+        rejectReason: cancellation.kind === 'seller-rejected' ? cancellation.rejectReason : null,
+      },
+    });
+    return updated.count === 0 ? 'stale' : 'saved';
   }
 
   async findStockToRelease(market: MarketContext, limit: number) {

@@ -1,3 +1,4 @@
+import type { SellerZones } from '../../src/modules/ordering/application/ports/seller-zones';
 import type { SellerOrderCustomerView } from '../../src/modules/ordering/domain/order-views';
 import { randomInt } from 'node:crypto';
 import {
@@ -60,7 +61,6 @@ import type { PaymentAttemptLimits } from '../../src/modules/ordering/applicatio
 import type {
   CardPaymentFailure,
   CheckoutGateway,
-  CheckoutSessionState,
   ConfirmationTokenFacts,
   GatewayFailure,
   PayByCardRequest,
@@ -83,6 +83,7 @@ import type {
   SellerOrderFilter,
   SellerOrderSort,
   SellerOrderPage,
+  SellerOrderCancellation,
   SellerOrderRecord,
 } from '../../src/modules/ordering/application/ports/order.repository';
 import type {
@@ -613,10 +614,20 @@ export class MemoryOrders implements OrderRepository {
     const stored = this.rows.get(order.id);
     if (stored === undefined || stored.version !== order.version)
       return Promise.resolve('stale' as const);
-    // Like the real store, `save` leaves the fulfilment of the seller orders alone.
+    // Like the real store, `save` leaves the fulfilment of the seller orders alone; the save that
+    // confirms the order writes each seller order's acceptance (accepted at payment, or its
+    // deadline), once.
+    const confirming = order.status === 'confirmed' && stored.status !== 'confirmed';
     this.rows.set(order.id, {
       ...order,
-      sellerOrders: stored.sellerOrders,
+      sellerOrders: confirming
+        ? stored.sellerOrders.map((seller) => {
+            const paid = order.sellerOrders.find((s) => s.id === seller.id);
+            return paid === undefined
+              ? seller
+              : { ...seller, acceptedAt: paid.acceptedAt, acceptBy: paid.acceptBy };
+          })
+        : stored.sellerOrders,
       version: order.version + 1,
     });
     return Promise.resolve('saved' as const);
@@ -902,8 +913,20 @@ export class MemoryOrders implements OrderRepository {
       (current) =>
         current.fulfilment === 'to-ship' &&
         current.readyAt === null &&
+        current.acceptedAt !== null &&
         current.cancelledAt === null,
       (current) => ({ ...current, readyAt: sellerOrder.readyAt }),
+    );
+  }
+  saveAccepted(_m: MarketContext, sellerOrder: SellerOrder) {
+    if (sellerOrder.acceptedAt === null) return Promise.resolve('stale' as const);
+    return this.patchSeller(
+      sellerOrder,
+      (current) =>
+        current.fulfilment === 'to-ship' &&
+        current.acceptedAt === null &&
+        current.cancelledAt === null,
+      (current) => ({ ...current, acceptedAt: sellerOrder.acceptedAt }),
     );
   }
   saveAttention(_m: MarketContext, sellerOrder: SellerOrder) {
@@ -966,10 +989,40 @@ export class MemoryOrders implements OrderRepository {
         return seller;
       }
       stamped += 1;
-      return { ...seller, cancelledAt: at };
+      return { ...seller, cancelledAt: at, cancelKind: 'admin' as const };
     });
     this.rows.set(orderId, { ...order, sellerOrders });
     return Promise.resolve(stamped);
+  }
+  markSellerOrderCancelled(
+    _m: MarketContext,
+    sellerOrderId: Id<'SellerOrder'>,
+    cancellation: SellerOrderCancellation,
+  ): Promise<'saved' | 'stale'> {
+    const order = [...this.rows.values()].find((o) =>
+      o.sellerOrders.some((s) => s.id === sellerOrderId),
+    );
+    if (order === undefined || order.confirmedAt === null) return Promise.resolve('stale');
+    const seller = order.sellerOrders.find((s) => s.id === sellerOrderId)!;
+    if (
+      seller.fulfilment !== 'to-ship' ||
+      seller.readyAt !== null ||
+      seller.cancelledAt !== null ||
+      (cancellation.kind === 'seller-rejected' && seller.acceptedAt !== null)
+    ) {
+      return Promise.resolve('stale');
+    }
+    const cancelled: SellerOrder = {
+      ...seller,
+      cancelledAt: cancellation.at,
+      cancelKind: cancellation.kind,
+      rejectReason: cancellation.kind === 'seller-rejected' ? cancellation.rejectReason : null,
+    };
+    this.rows.set(order.id, {
+      ...order,
+      sellerOrders: order.sellerOrders.map((s) => (s.id === sellerOrderId ? cancelled : s)),
+    });
+    return Promise.resolve('saved');
   }
   /** Seller orders whose stock the worker released (not a domain field). */
   readonly stockReleased = new Map<string, Temporal.Instant>();
@@ -1383,25 +1436,10 @@ export class FakeCommission implements CommissionPayoutsFacade {
 }
 
 export class FakeGateway implements CheckoutGateway {
-  sessions: Parameters<CheckoutGateway['createSession']>[0][] = [];
-  expired: string[] = [];
   captured: [string, string][] = [];
   voided: [string, string][] = [];
-  createFails: GatewayFailure | null = null;
   captureFails: GatewayFailure | null = null;
   voidFails: GatewayFailure | null = null;
-  createSession(request: Parameters<CheckoutGateway['createSession']>[0]) {
-    if (this.createFails !== null) return Promise.resolve(err(this.createFails));
-    this.sessions.push(request);
-    const n = this.sessions.length;
-    return Promise.resolve(
-      ok({ sessionId: `cs_test_${n}`, url: `https://checkout.stripe.test/c/cs_test_${n}` }),
-    );
-  }
-  expireSession(sessionId: string) {
-    this.expired.push(sessionId);
-    return Promise.resolve();
-  }
   capture(paymentIntentId: string, key: string) {
     if (this.captureFails !== null) return Promise.resolve(err(this.captureFails));
     this.captured.push([paymentIntentId, key]);
@@ -1415,26 +1453,6 @@ export class FakeGateway implements CheckoutGateway {
     this.intentReads.push(paymentIntentId);
     if (this.intentReadFails !== null) return Promise.resolve(err(this.intentReadFails));
     return Promise.resolve(ok(this.intentStates.get(paymentIntentId) ?? ('unpaid' as const)));
-  }
-  /**
-   * Where each Checkout session stands when read (BUG-056): `expired`, for the order it was made
-   * for and with no PaymentIntent, unless a test says otherwise.
-   */
-  sessionStates = new Map<string, Partial<CheckoutSessionState>>();
-  sessionReadFails: GatewayFailure | null = null;
-  sessionReads: string[] = [];
-  checkoutSessionState(sessionId: string) {
-    this.sessionReads.push(sessionId);
-    if (this.sessionReadFails !== null) return Promise.resolve(err(this.sessionReadFails));
-    const made = this.sessions[Number(sessionId.replace('cs_test_', '')) - 1];
-    const state: CheckoutSessionState = {
-      status: 'expired',
-      livemode: false,
-      orderId: made?.orderId ?? null,
-      intent: null,
-      ...this.sessionStates.get(sessionId),
-    };
-    return Promise.resolve(ok(state));
   }
   voidAuthorisation(paymentIntentId: string, key: string) {
     if (this.voidFails !== null) return Promise.resolve(err(this.voidFails));
@@ -1479,11 +1497,13 @@ export class FakeGateway implements CheckoutGateway {
   cardStatus: 'authorised' | 'requires-action' = 'authorised';
   /** Runs while a card payment is on its way to Stripe (a webhook landing in that moment). */
   duringCardPayment: (() => Promise<void>) | null = null;
+  /** The PaymentIntent ids a card payment answers: the prefix, then 1, 2, ... */
+  intentPrefix = 'pi_card_';
   async payByCard(request: PayByCardRequest) {
     this.cardPayments.push(request);
     if (this.duringCardPayment !== null) await this.duringCardPayment();
     if (this.cardFails !== null) return err(this.cardFails);
-    const paymentIntentId = `pi_card_${this.cardPayments.length}`;
+    const paymentIntentId = `${this.intentPrefix}${this.cardPayments.length}`;
     return Promise.resolve(
       ok(
         this.cardStatus === 'authorised'
@@ -2143,4 +2163,15 @@ export class FakeCarrierProgress implements CarrierProgressReader {
 /** A random order reference for a fixture (as checkout draws one): unique across a test run. */
 export function testReference(): OrderReferenceCode {
   return newOrderReference((max) => randomInt(max));
+}
+
+/** Each seller's zone (the Market's by default); `down` makes every read throw. */
+export class FakeSellerZones implements SellerZones {
+  readonly zones = new Map<string, string>();
+  down = false;
+  constructor(private readonly fallback = 'Australia/Brisbane') {}
+  zoneOf(_context: CallContext, sellerId: Id<'Seller'>): Promise<string> {
+    if (this.down) return Promise.reject(new Error('sellers unavailable'));
+    return Promise.resolve(this.zones.get(sellerId) ?? this.fallback);
+  }
 }

@@ -1,6 +1,13 @@
 import { Temporal } from '@mondapac/shared-kernel';
 import { bookingMomentOf, DELIVERY_METHODS, parseDeliveryChoices } from './delivery-method';
-import { markNeedsAttention, markReady, type SellerOrder } from './order';
+import {
+  acceptSellerOrder,
+  markNeedsAttention,
+  markReady,
+  paidOrderCancellation,
+  sellerOrderStage,
+  type SellerOrder,
+} from './order';
 
 // The buyer's delivery method per seller order and the seller's "ready" step. Pure rules, no
 // Market: the flows that use them run on AU and ZZ in ordering-use-cases.spec.ts.
@@ -105,16 +112,102 @@ const sellerOrder = (patch: Partial<SellerOrder> = {}): SellerOrder => ({
   deliveryWindow: null,
   readyAt: null,
   readyPrepMinutes: null,
+  acceptedAt: null,
+  acceptBy: null,
+  cancelKind: null,
+  rejectReason: null,
   deliveryAttention: null,
   buyerFirst: null,
   deliveryQuote: null,
   ...patch,
 });
 
+describe('acceptSellerOrder', () => {
+  it('records the acceptance once, on a to-ship order that is not cancelled', () => {
+    expect(acceptSellerOrder(sellerOrder(), NOW)).toEqual(sellerOrder({ acceptedAt: NOW }));
+    expect(acceptSellerOrder(sellerOrder({ acceptedAt: NOW }), NOW)).toBeNull();
+    expect(acceptSellerOrder(sellerOrder({ cancelledAt: NOW }), NOW)).toBeNull();
+    expect(
+      acceptSellerOrder(sellerOrder({ fulfilment: 'shipped', carrier: 'C', shippedAt: NOW }), NOW),
+    ).toBeNull();
+  });
+
+  it('names the stage of a seller order from its state', () => {
+    expect(sellerOrderStage(sellerOrder())).toBe('awaiting-acceptance');
+    expect(sellerOrderStage(sellerOrder({ acceptedAt: NOW }))).toBe('preparing');
+    expect(sellerOrderStage(sellerOrder({ acceptedAt: NOW, readyAt: NOW }))).toBe('ready');
+    expect(sellerOrderStage(sellerOrder({ cancelledAt: NOW }))).toBe('cancelled');
+    expect(
+      sellerOrderStage(
+        sellerOrder({ cancelledAt: NOW, cancelKind: 'seller-rejected', rejectReason: 'closed' }),
+      ),
+    ).toBe('rejected');
+    expect(sellerOrderStage(sellerOrder({ cancelledAt: NOW, cancelKind: 'customer' }))).toBe(
+      'cancelled',
+    );
+    expect(sellerOrderStage(sellerOrder({ fulfilment: 'shipped', acceptedAt: NOW }))).toBe(
+      'shipped',
+    );
+    expect(sellerOrderStage(sellerOrder({ fulfilment: 'delivered', acceptedAt: NOW }))).toBe(
+      'delivered',
+    );
+  });
+});
+
+describe('paidOrderCancellation', () => {
+  const LATER = NOW.add({ minutes: 5 });
+  const order = (...parts: Partial<SellerOrder>[]) => ({
+    status: 'confirmed' as const,
+    sellerOrders: parts.map((p) => sellerOrder(p)),
+  });
+
+  it('is cancelled only once every part is, at the latest time, named by who cancelled', () => {
+    expect(
+      paidOrderCancellation(order({ cancelledAt: NOW, cancelKind: 'customer' }, {})),
+    ).toBeNull();
+    expect(
+      paidOrderCancellation(
+        order(
+          { cancelledAt: NOW, cancelKind: 'admin' },
+          { cancelledAt: LATER, cancelKind: 'admin' },
+        ),
+      ),
+    ).toEqual({ at: LATER, reason: 'admin-cancelled' });
+    expect(paidOrderCancellation(order({ cancelledAt: NOW, cancelKind: 'customer' }))).toEqual({
+      at: NOW,
+      reason: 'customer-cancelled',
+    });
+    expect(
+      paidOrderCancellation(
+        order({ cancelledAt: NOW, cancelKind: 'seller-rejected', rejectReason: 'unavailable' }),
+      ),
+    ).toEqual({ at: NOW, reason: 'seller-rejected' });
+    expect(
+      paidOrderCancellation(
+        order(
+          { cancelledAt: LATER, cancelKind: 'customer' },
+          { cancelledAt: NOW, cancelKind: 'seller-rejected', rejectReason: 'closed' },
+        ),
+      ),
+    ).toEqual({ at: LATER, reason: 'cancelled-in-parts' });
+    // An unpaid order is not a paid cancellation.
+    expect(
+      paidOrderCancellation({
+        ...order({ cancelledAt: NOW, cancelKind: 'admin' }),
+        status: 'pending-payment',
+      }),
+    ).toBeNull();
+  });
+});
+
 describe('markReady', () => {
-  it('sets the ready time on a to-ship order and changes nothing else', () => {
-    const ready = markReady(sellerOrder(), NOW);
-    expect(ready).toEqual(sellerOrder({ readyAt: NOW }));
+  it('sets the ready time on an accepted to-ship order and changes nothing else', () => {
+    const ready = markReady(sellerOrder({ acceptedAt: NOW }), NOW);
+    expect(ready).toEqual(sellerOrder({ acceptedAt: NOW, readyAt: NOW }));
+  });
+
+  it('is refused while the seller has not accepted the order', () => {
+    expect(markReady(sellerOrder(), NOW)).toBeNull();
   });
 
   it('is refused once ready, shipped or delivered (null), so it happens once', () => {

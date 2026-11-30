@@ -561,11 +561,16 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     // the fulfilment columns only; the amounts never change. The buyer-first flags (dashboards v2)
     // are written once, by the unit that confirms the payment. An admin's cancellation stamps
     // cancelled_at, and the worker stock_released_at once inventory released the lines (BUG-017).
+    // A seller's rejection or a buyer's cancel stamps it too, with cancel_kind and reject_reason
+    // (seller accept flow, phase 1).
     'ordering.seller_orders': {
       table: ['INSERT', 'SELECT'],
       columnUpdate: [
+        'accept_by',
+        'accepted_at',
         'buyer_first_order',
         'buyer_first_with_seller',
+        'cancel_kind',
         'cancelled_at',
         'carrier',
         'delivered_at',
@@ -578,6 +583,7 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
         'ready_at',
         'refunded_amount',
         'refunded_in_full',
+        'reject_reason',
         'shipped_at',
         'stock_released_at',
         'tracking_ref',

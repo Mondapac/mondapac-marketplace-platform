@@ -24,6 +24,12 @@ import { lineKeyOf } from './checkout-pricing';
  */
 export const SUMMARIES_PER_WINDOW = 30;
 
+/**
+ * Cart summaries (goods only, no address) a customer may ask per window, counted apart from the
+ * checkout's: the cart asks after each change of a quantity (debounced), so the number is wider.
+ */
+export const CART_SUMMARIES_PER_WINDOW = 60;
+
 /** One cart line's discount in the summary (zero when none applies). */
 export interface SummaryLine {
   readonly offerId: Id<'Offer'>;
@@ -86,11 +92,13 @@ export async function summariseCheckout(
   // Each ask may ask the couriers again and try a discount code, so a customer has a number per
   // window, counted apart from Pay's (a page that asks often never throttles Pay). A counter that
   // cannot be read refuses the ask (fail closed); the page then keeps its own total.
+  // No address: the cart asks for the goods only (BUG-054 part 2), on its own counter.
+  const goodsOnly = input?.addressId === undefined || input.addressId === null;
   try {
     const counted = await deps.attempts.count(
-      `checkout-summary:${context.market.marketId}:${accountId}`,
+      `${goodsOnly ? 'cart-summary' : 'checkout-summary'}:${context.market.marketId}:${accountId}`,
     );
-    if (counted.count > SUMMARIES_PER_WINDOW) {
+    if (counted.count > (goodsOnly ? CART_SUMMARIES_PER_WINDOW : SUMMARIES_PER_WINDOW)) {
       return err({ code: 'request.throttled', retryAfterSeconds: counted.retryAfterSeconds });
     }
   } catch {
@@ -99,6 +107,7 @@ export async function summariseCheckout(
   let priced: PricedCheckout | null = null;
   const step: PaymentStep<never> = {
     countsCodeAttempts: false,
+    goodsOnly,
     precheck(_total, seen) {
       priced = seen;
       return Promise.resolve(PRICED_ONLY);

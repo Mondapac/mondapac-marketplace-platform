@@ -10,20 +10,19 @@ vi.mock('../src/storefront/source.ts', () => ({
     Promise.resolve(id === '16fd2706-8baf-433b-82eb-8c7fada847da' ? 'MP-7K3D-9QXA' : null),
 }));
 
-const { default: HostedSuccessRoute } = await import('../app/checkout/success/page.tsx');
-const { HostedPaymentDone, PaymentNotCompleted } =
-  await import('../src/checkout/payment-result.tsx');
+const { default: PaymentReturnRoute } = await import('../app/checkout/success/page.tsx');
+const { PaymentReturned, PaymentNotCompleted } = await import('../src/checkout/payment-result.tsx');
 
 const route = (params: Record<string, string>) =>
-  HostedSuccessRoute({ searchParams: Promise.resolve(params) });
+  PaymentReturnRoute({ searchParams: Promise.resolve(params) });
 
-describe("Stripe's success URL", () => {
+describe("Stripe's return URL after a bank check", () => {
   it('shows the order reference while the payment is confirmed', async () => {
     const page = await route({ order: ORDER });
-    expect(page.type).toBe(HostedPaymentDone);
+    expect(page.type).toBe(PaymentReturned);
     expect(page.props).toEqual({ reference: 'MP-7K3D-9QXA' });
     expect((await route({ order: ORDER, redirect_status: 'succeeded' })).type).toBe(
-      HostedPaymentDone,
+      PaymentReturned,
     );
   });
 

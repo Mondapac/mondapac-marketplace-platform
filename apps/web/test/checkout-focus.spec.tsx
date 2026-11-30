@@ -139,15 +139,22 @@ function renderShell() {
 }
 
 describe('checkout focus mode', () => {
-  it('covers the checkout and payment pages, not the confirmation or not-completed ones', () => {
-    for (const p of ['/checkout', '/checkout/', '/checkout/payment'])
-      expect(isCheckoutFocusPath(p), p).toBe(true);
-    for (const p of ['/', '/cart', '/checkout/confirmation', '/checkout/not-completed', null])
+  it('covers the checkout page, not the confirmation or not-completed ones', () => {
+    for (const p of ['/checkout', '/checkout/']) expect(isCheckoutFocusPath(p), p).toBe(true);
+    // `/checkout/payment` was the preview's stand-in for Stripe's hosted page; it is gone.
+    for (const p of [
+      '/',
+      '/cart',
+      '/checkout/confirmation',
+      '/checkout/not-completed',
+      '/checkout/payment',
+      null,
+    ])
       expect(isCheckoutFocusPath(p), String(p)).toBe(false);
   });
 
-  it('renders no tab bar and shows the simple header on checkout and payment', () => {
-    for (const p of ['/checkout', '/checkout/payment']) {
+  it('renders no tab bar and shows the simple header on checkout', () => {
+    for (const p of ['/checkout', '/checkout/']) {
       path = p;
       const { container, unmount } = renderShell();
       expect(container.querySelector('.tabbar'), p).toBeNull();

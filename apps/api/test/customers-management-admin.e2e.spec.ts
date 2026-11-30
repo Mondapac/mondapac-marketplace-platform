@@ -326,7 +326,6 @@ describe.each(TEST_MARKETS)('customers management routes over HTTP in market %s'
       total: money(1000n, code === 'AU' ? 'AUD' : 'JPY'),
       reservationId: 'r-1',
       stripeIdempotencyKey: `checkout-${orderId}`,
-      stripeSessionId: null,
       stripePaymentIntentId: null,
       paymentExpiresAt: START,
       createdAt: START,

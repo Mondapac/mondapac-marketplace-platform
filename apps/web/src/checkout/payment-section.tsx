@@ -12,8 +12,7 @@ import type { CardFieldsState } from './stripe-card.ts';
 
 // The Payment method section of the approved design (cart-a-teal): Stripe's fields on the page,
 // with the card (Visa and Mastercard) and Apple Pay or Google Pay where the browser offers them.
-// Stripe's hosted page takes no new orders (hold-without-card option 1A), so there is no second
-// tile. Above the tiles, what Pay found when it checked the order again.
+// Stripe's hosted page was removed (hold-without-card option 1A), so there is no second tile. Above the tiles, what Pay found when it checked the order again.
 
 /** Why Pay is off, for the line under it; null when the buyer can pay. */
 export type PayBlock =

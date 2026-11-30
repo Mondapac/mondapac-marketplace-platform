@@ -36,7 +36,6 @@ export const DESCRIPTION_KEYS = {
   'search-results': 'search-results',
   cart: 'cart',
   checkout: 'checkout',
-  payment: 'payment',
   confirmation: 'confirmation',
   'not-completed': 'not-completed',
   'account-overview': 'account-overview',

@@ -1,6 +1,6 @@
-// Makes sure the Stripe account has the payment method configuration hosted Checkout uses: cards,
-// with Apple Pay and Google Pay, and nothing else (ordering's StripeCheckoutGateway; Stripe no
-// longer takes payment_method_types on a Checkout Session). Idempotent: finds the configuration by
+// Makes sure the Stripe account has the payment method configuration the card payment's
+// PaymentIntent names: cards, with Apple Pay and Google Pay, and nothing else (ordering's
+// StripeCheckoutGateway). Idempotent: finds the configuration by
 // its name, creates it when missing, switches every other payment method of the account off, and
 // reads it back. Prints the configuration id (pmc_, not a secret) for
 // STRIPE_PAYMENT_METHOD_CONFIGURATION, and appends it to $GITHUB_ENV when that is set.

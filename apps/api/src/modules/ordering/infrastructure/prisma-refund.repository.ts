@@ -24,6 +24,7 @@ import type {
   RefundState,
   RefundTarget,
 } from '../domain/refund';
+import { SELLER_UNAVAILABLE_REASON } from '../domain/refund';
 
 const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMilliseconds);
 const toInstant = (date: Date): Temporal.Instant =>
@@ -248,6 +249,9 @@ export class PrismaRefundRepository implements RefundRepository {
         marketId: market.marketId,
         sellerId,
         actorPopulation: 'seller',
+        // Only units the seller marked unavailable count: a rejection (seller accept flow) refunds
+        // an order the seller never accepted, which the deadline would cancel anyway (Hassan).
+        reason: SELLER_UNAVAILABLE_REASON,
         state: { not: 'failed' },
         requestedAt: { gt: toDate(since) },
       },

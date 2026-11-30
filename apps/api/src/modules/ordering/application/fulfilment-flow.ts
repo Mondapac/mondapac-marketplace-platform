@@ -2,8 +2,18 @@ import { Logger } from '@nestjs/common';
 import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import { OutboxWriteRefusedError } from '../../../platform/events/outbox-writer';
-import { SellerOrderReady } from '../domain/events';
-import { markCollected, markDelivered, markReady, type Fulfilment } from '../domain/order';
+import {
+  SELLER_ORDER_EVENT_VERSION,
+  SellerOrderAccepted,
+  SellerOrderReady,
+} from '../domain/events';
+import {
+  acceptSellerOrder,
+  markCollected,
+  markDelivered,
+  markReady,
+  type Fulfilment,
+} from '../domain/order';
 import {
   hashesMatch,
   parsePickupCode,
@@ -60,6 +70,8 @@ export type FulfilmentFailure =
   | { readonly code: 'ordering.fulfilment-conflict' }
   /** Every unit of the seller order was refunded (an admin cancelled it): nothing to prepare. */
   | { readonly code: 'ordering.seller-order-refunded' }
+  /** The seller has not accepted the order yet: accept it (or reject it) first. */
+  | { readonly code: 'ordering.seller-order-not-accepted' }
   /** The pickup code typed was wrong; `attemptsLeft` tries remain before the order is locked. */
   | { readonly code: 'ordering.pickup-code-invalid'; readonly attemptsLeft: number }
   /** Too many wrong pickup codes: only the buyer asking for a new code opens the order again. */
@@ -377,6 +389,7 @@ export async function markSellerOrderReady(
   if (peek.ok && peek.value !== null && peek.value.sellerOrder.deliveryMethod === 'pickup') {
     if (
       peek.value.sellerOrder.readyAt === null &&
+      peek.value.sellerOrder.acceptedAt !== null &&
       peek.value.sellerOrder.fulfilment === 'to-ship'
     ) {
       const made = await deps.pickupVault.issue(
@@ -417,6 +430,12 @@ export async function markSellerOrderReady(
     if (record.sellerOrder.cancelledAt !== null) {
       outcome = 'ordering.seller-order-refunded';
       return err({ code: 'ordering.seller-order-refunded' } as const);
+    }
+    // The seller answers first (seller accept flow): an order waiting for acceptance is not
+    // prepared, so it cannot be ready.
+    if (record.sellerOrder.acceptedAt === null) {
+      outcome = 'ordering.seller-order-not-accepted';
+      return err({ code: 'ordering.seller-order-not-accepted' } as const);
     }
     const ready = markReady(record.sellerOrder, now);
     if (ready === null) {
@@ -468,7 +487,7 @@ export async function markSellerOrderReady(
       await deps.outbox.append(context, [
         SellerOrderReady.record({
           aggregateId: ready.id,
-          aggregateVersion: 1,
+          aggregateVersion: SELLER_ORDER_EVENT_VERSION.ready,
           occurredAt: now,
           payload: {
             orderId: record.orderId,
@@ -492,6 +511,99 @@ export async function markSellerOrderReady(
   });
   logger.log({
     msg: 'ordering.seller-order-ready',
+    outcome,
+    sellerOrderId: sellerOrderId.value,
+    marketId: context.market.marketId,
+    correlationId: context.correlationId,
+  });
+  return labelled(deps, context, done);
+}
+
+/**
+ * The seller accepts its paid seller order (seller accept flow, owner decisions of 30 Nov 2026):
+ * from then on it prepares the order (packing slip, Mark unavailable, Ready). Ownership: only the
+ * session's own paid seller orders are found (another shop's id answers exactly as an unknown
+ * one). Idempotent: a repeat answers the current state and writes no second event. A cancelled
+ * order (by an admin or the buyer) is refused with `ordering.seller-order-refunded`; one already
+ * past acceptance answers its state. The guarded write holds the seller order's row lock, so a
+ * cancellation racing it either commits first (this refuses) or sees the acceptance.
+ */
+export async function acceptSellerOrderAsSeller(
+  deps: OrderingDependencies,
+  context: CallContext,
+  input: { readonly sellerOrderId: unknown },
+): Promise<Result<LabelledSellerOrderShipView, FulfilmentFailure>> {
+  const sellerId = sellerOf(context);
+  if (sellerId === null) return err({ code: 'access.denied' });
+  const sellerOrderId = parseSellerOrderId(input?.sellerOrderId);
+  if (!sellerOrderId.ok) return sellerOrderId;
+  const now = deps.clock.now();
+  let outcome = 'accepted';
+  const done = await deps.unitOfWork.run<Detailed, FulfilmentFailure>(context.market, async () => {
+    const answer = async (current: SellerOrderRecord, why: string) => {
+      outcome = why;
+      return ok({
+        view: sellerOrderDetailView(current),
+        record: current,
+        pickup: await pickupStatusFor(deps, context.market, current.sellerOrder),
+      });
+    };
+    const refused = (code: 'ordering.seller-order-refunded' | 'ordering.fulfilment-conflict') => {
+      outcome = code;
+      return err({ code } as const);
+    };
+    const record = await deps.orders.findForSeller(context.market, sellerId, sellerOrderId.value);
+    if (record === null) {
+      outcome = 'ordering.seller-order-not-found';
+      return err({ code: 'ordering.seller-order-not-found' } as const);
+    }
+    if (record.sellerOrder.acceptedAt !== null) return answer(record, 'already-accepted');
+    if (record.sellerOrder.cancelledAt !== null) return refused('ordering.seller-order-refunded');
+    const accepted = acceptSellerOrder(record.sellerOrder, now);
+    if (accepted === null) return refused('ordering.fulfilment-conflict');
+    if ((await deps.orders.saveAccepted(context.market, accepted)) !== 'saved') {
+      // Another tab won (a repeat), or the order was cancelled meanwhile.
+      const fresh = await deps.orders.findForSeller(context.market, sellerId, sellerOrderId.value);
+      if (fresh !== null && fresh.sellerOrder.acceptedAt !== null) {
+        return answer(fresh, 'already-accepted');
+      }
+      if (fresh !== null && fresh.sellerOrder.cancelledAt !== null) {
+        return refused('ordering.seller-order-refunded');
+      }
+      return refused('ordering.fulfilment-conflict');
+    }
+    // Under the row lock: a refund that committed before it (every unit given back) means the
+    // order was cancelled; the refusal rolls the acceptance back.
+    const target = await deps.refunds.findTarget(context.market, accepted.id, record.orderId);
+    if (target !== null && refundedInFull(target, 'not-failed')) {
+      return refused('ordering.seller-order-refunded');
+    }
+    // Written with the acceptance, once per seller order. A refused event rolls it back.
+    try {
+      await deps.outbox.append(context, [
+        SellerOrderAccepted.record({
+          aggregateId: accepted.id,
+          aggregateVersion: SELLER_ORDER_EVENT_VERSION.accepted,
+          occurredAt: now,
+          payload: {
+            orderId: record.orderId,
+            sellerOrderId: accepted.id,
+            sellerId: accepted.sellerId,
+          },
+        }),
+      ]);
+    } catch (error) {
+      if (error instanceof OutboxWriteRefusedError) return refused('ordering.fulfilment-conflict');
+      throw error;
+    }
+    return ok({
+      view: sellerOrderDetailView({ ...record, sellerOrder: accepted }),
+      record,
+      pickup: null,
+    });
+  });
+  logger.log({
+    msg: 'ordering.seller-order-accept',
     outcome,
     sellerOrderId: sellerOrderId.value,
     marketId: context.market.marketId,

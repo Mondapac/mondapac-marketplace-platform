@@ -22,7 +22,6 @@ import {
   removeOne,
   type Cart,
   type CartView,
-  type DeliveryChoice,
 } from '../cart/cart.ts';
 import {
   EMPTY_LIVE_CART,
@@ -131,9 +130,6 @@ interface StoreState {
    */
   readonly deliveryWish: Readonly<Record<string, DeliveryWish>>;
   readonly setDeliveryWish: (sellerId: string, wish: DeliveryWish) => void;
-  /** The delivery per seller id checkout paid for (fees included), set when Pay is pressed. */
-  readonly delivery: Readonly<Record<string, DeliveryChoice>>;
-  readonly setDelivery: (delivery: Readonly<Record<string, DeliveryChoice>>) => void;
   /** The cart drawer of the header's cart button. */
   readonly cartOpen: boolean;
   readonly setCartOpen: (open: boolean) => void;
@@ -151,9 +147,6 @@ interface StoreState {
   /** Ends the session (live) and clears `customer`. */
   /** False when the API could not end the session: the buyer stays signed in. */
   readonly signOut: () => Promise<boolean>;
-  /** The delivery address chosen at checkout, as one line. */
-  readonly deliveryAddress: string;
-  readonly setDeliveryAddress: (address: string) => void;
   readonly placedOrder: PlacedOrder | null;
   readonly setPlacedOrder: (order: PlacedOrder | null) => void;
   readonly browseOpen: boolean;
@@ -248,12 +241,10 @@ export function StoreProvider({
   const [cartOpen, setCartOpen] = useState(false);
   const [customer, setCustomer] = useState<CheckoutCustomer | null>(initialCustomer);
   const [sessionReady, setSessionReady] = useState(!live);
-  const [deliveryAddress, setDeliveryAddress] = useState('');
   const [saved, setSaved] = useState<readonly string[]>([]);
   const [discount, setDiscount] = useState<AppliedDiscount | null>(null);
   const [notes, setNotes] = useState<Readonly<Record<string, string>>>({});
   const [deliveryWish, setDeliveryWishes] = useState<Readonly<Record<string, DeliveryWish>>>({});
-  const [delivery, setDelivery] = useState<Readonly<Record<string, DeliveryChoice>>>({});
   const [placedOrder, setPlacedOrder] = useState<PlacedOrder | null>(null);
   const [browseOpen, setBrowseOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -412,7 +403,6 @@ export function StoreProvider({
     setDiscount(null);
     setNotes({});
     setDeliveryWishes({});
-    setDelivery({});
   }, []);
   const saveForLater = useCallback(
     (id: string) => {
@@ -580,8 +570,6 @@ export function StoreProvider({
       setNote,
       deliveryWish,
       setDeliveryWish,
-      delivery,
-      setDelivery,
       cartOpen,
       setCartOpen,
       customer,
@@ -591,8 +579,6 @@ export function StoreProvider({
       signIn,
       confirmEmail,
       signOut,
-      deliveryAddress,
-      setDeliveryAddress,
       placedOrder,
       setPlacedOrder,
       browseOpen,
@@ -638,7 +624,6 @@ export function StoreProvider({
       setNote,
       deliveryWish,
       setDeliveryWish,
-      delivery,
       cartOpen,
       customer,
       live,
@@ -646,7 +631,6 @@ export function StoreProvider({
       signIn,
       confirmEmail,
       signOut,
-      deliveryAddress,
       placedOrder,
       browseOpen,
       searchOpen,

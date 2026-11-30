@@ -259,7 +259,7 @@ export const orderingProviders: readonly FactoryProvider[] = [
     provide: CHECKOUT_GATEWAY,
     inject: [APP_CONFIG],
     useFactory: (config: AppConfig): CheckoutGateway => {
-      // A key without the card-only configuration opens no payment page (the gateway fails
+      // A key without the card-only configuration starts no card payment (the gateway fails
       // closed); said once at boot so the cause is not a silent "unavailable" at checkout.
       if (config.stripeSecretKey !== null && config.stripePaymentMethodConfiguration === null) {
         new Logger('OrderingProviders').warn(

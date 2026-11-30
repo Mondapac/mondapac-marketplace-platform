@@ -18,6 +18,7 @@ const TOKEN_TIMEOUT_MS = 30_000;
 
 interface StripeError {
   readonly type?: string;
+  readonly code?: string;
   readonly message?: string;
 }
 interface StripeElement {
@@ -50,6 +51,29 @@ interface StripeJs {
   }>;
 }
 type StripeFactory = (publishableKey: string) => StripeJs;
+
+/**
+ * What the bank's check (Stripe's handleNextAction) means for the buyer. `ok` once the card holds
+ * the money (capture is manual: `requires_capture`); `declined` when the bank refused the card or
+ * the buyer failed the check (Stripe answers a failed 3D Secure as an `invalid_request_error` with
+ * the code `payment_intent_authentication_failure`, not as a card error); `failed` otherwise.
+ */
+export function nextActionAnswer(done: {
+  readonly paymentIntent?: { readonly status: string };
+  readonly error?: StripeError;
+}): 'ok' | 'declined' | 'failed' {
+  if (done.error) {
+    return done.error.type === 'card_error' ||
+      done.error.code === 'payment_intent_authentication_failure'
+      ? 'declined'
+      : 'failed';
+  }
+  const status = done.paymentIntent?.status;
+  // Any status other than `requires_capture` (a misconfigured intent included) is not a hold this
+  // page can count on.
+  if (status === 'requires_capture') return 'ok';
+  return status === 'requires_payment_method' || status === 'canceled' ? 'declined' : 'failed';
+}
 
 declare global {
   interface Window {
@@ -221,15 +245,7 @@ export function useStripeCard(keys: StripeCardKeys | null, total: Money | null) 
       const current = stripe.current;
       if (!current) return 'failed';
       try {
-        const done = await current.js.handleNextAction({ clientSecret });
-        if (done.error) return done.error.type === 'card_error' ? 'declined' : 'failed';
-        const status = done.paymentIntent?.status;
-        // Capture is manual: the card holds the money only as `requires_capture`. Any other
-        // status (a misconfigured intent included) is not a hold this page can count on.
-        if (status === 'requires_capture') return 'ok';
-        return status === 'requires_payment_method' || status === 'canceled'
-          ? 'declined'
-          : 'failed';
+        return nextActionAnswer(await current.js.handleNextAction({ clientSecret }));
       } catch {
         return 'failed';
       }

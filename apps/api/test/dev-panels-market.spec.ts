@@ -118,8 +118,9 @@ describe('scripts/dev-panels-market.mjs', () => {
   });
 
   it('switches refunds on only in the local file with LOCAL_REFUND_CREDIT=1, never for a shared origin', () => {
-    expect(loadMarketConfigs([generate()], [AU]).get(AU)!.tax?.refundCredit?.enabled).not.toBe(
-      true,
+    // Unset, the local file keeps the committed switch (on in AU since 30 Nov 2026, owner decision).
+    expect(loadMarketConfigs([generate()], [AU]).get(AU)!.tax?.refundCredit).toEqual(
+      loadMarketConfigs([path.join(REPO_ROOT, 'config/markets')], [AU]).get(AU)!.tax?.refundCredit,
     );
     const on = loadMarketConfigs(
       [generate({ LOCAL_REFUND_CREDIT: '1', STRIPE_SECRET_KEY: 'sk_test_51abcdefgh' })],

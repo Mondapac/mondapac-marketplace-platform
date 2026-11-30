@@ -549,6 +549,20 @@ describe.each([['AU'], ['ZZ']] as const)('order emails in market %s', (code) => 
       expect(sent[1]?.text).toMatch(code === 'AU' ? /Refunded: .*15\.00/ : /Refunded: .*1,500/);
     });
 
+    it("tells the customer why a shop's part was refunded: rejected by the shop, or cancelled by them", async () => {
+      refundNotice = Promise.resolve(
+        ok({ ...refundOf(code), reason: 'seller-rejected', requestedBy: 'seller' }),
+      );
+      expect(await unavailableMail()).toEqual(ok({ code: 'order-mail.sent', sent: 1 }));
+      expect(sent[0]?.subject).toBe('Your refund');
+      expect(sent[0]?.text).toContain('Reason: the shop could not take your order.');
+      refundNotice = Promise.resolve(
+        ok({ ...refundOf(code), reason: 'customer-cancelled', requestedBy: 'customer' }),
+      );
+      expect(await unavailableMail(2)).toEqual(ok({ code: 'order-mail.sent', sent: 1 }));
+      expect(sent[1]?.text).toContain('Reason: you cancelled it.');
+    });
+
     it('sends the ready-for-pickup mail for a pickup order, without a pickup code', async () => {
       const readyMail = (sellerOrderId: string, eventNo = 1) =>
         new SendOrderReadyMail(gate, deps).execute(system, {

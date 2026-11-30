@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261130-ordering-void-after-cancel-payment-state",
+  "area": "orders",
+  "title": "Record paymentState 'voided' when a payment for an already-cancelled card order is voided",
+  "desc": "A confirm that arrives for a card order already cancelled voids the PaymentIntent but leaves paymentState 'none' (the PaymentIntent is already linked). 'none' is defensible because the order never held money, but recording 'voided' would help reconciliation. Behaviour unchanged by PR 1547; a payments-path change (Hossein implements, Hassan reviews).",
+  "src": "CTO review of PR 1547 (Ali, 30 Nov 2026)",
+  "date": "2026-11-30",
+  "trig": "Before payment reconciliation reports are built, or when support needs to tell a voided late payment from no payment",
+  "prio": "پایین",
+  "status": "موکول"
+}

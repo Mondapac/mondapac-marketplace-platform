@@ -1,25 +1,12 @@
-import { Temporal } from '@mondapac/shared-kernel';
 import { StripeCheckoutGateway, type StripeFetch } from './stripe-checkout-gateway';
 
-// The Stripe adapter with a fake `fetch`: the request it builds (manual capture, the card-only
-// payment method configuration, one package per seller, the stored idempotency key), the failure it returns for each kind of
-// answer, and that the secret key never reaches an error.
+// The Stripe adapter with a fake `fetch`: the PaymentIntent calls it builds (capture, void, the
+// state read, refunds) with the stored idempotency key, the failure it returns for each kind of
+// answer, and that the secret key never reaches an error. The card payment itself is in
+// stripe-card-payment.spec.ts.
 
 const KEY = 'sk_test_unit_secret_1234567890';
 const PMC = 'pmc_unitCardsOnly12345';
-const REQUEST = {
-  orderId: '01990000-0000-7000-8000-0000000000aa',
-  marketId: 'AU',
-  currency: 'AUD',
-  packages: [
-    { label: 'MondaPac order, package 1', amount: 2099n },
-    { label: 'MondaPac order, package 2', amount: 750n },
-  ],
-  successUrl: 'https://storefront.au.mondapac.test/checkout/success?order=x',
-  cancelUrl: 'https://storefront.au.mondapac.test/checkout/cancelled?order=x',
-  expiresAt: Temporal.Instant.from('2026-10-14T10:30:00Z'),
-  idempotencyKey: 'checkout-01990000-0000-7000-8000-0000000000aa',
-};
 
 function fake(status: number, body: unknown = {}) {
   const calls: {
@@ -41,40 +28,6 @@ function fake(status: number, body: unknown = {}) {
 }
 
 describe('StripeCheckoutGateway', () => {
-  it('opens a manual-capture, card-only session with one line per seller package', async () => {
-    const { calls, fetchFn } = fake(200, {
-      id: 'cs_test_1',
-      url: 'https://checkout.stripe.com/c/pay/cs_test_1',
-    });
-    const gateway = new StripeCheckoutGateway(KEY, PMC, fetchFn);
-
-    const session = await gateway.createSession(REQUEST);
-
-    expect(session).toEqual({
-      ok: true,
-      value: { sessionId: 'cs_test_1', url: 'https://checkout.stripe.com/c/pay/cs_test_1' },
-    });
-    const [call] = calls;
-    expect(call?.url).toBe('https://api.stripe.com/v1/checkout/sessions');
-    expect(call?.headers).toMatchObject({
-      Authorization: `Bearer ${KEY}`,
-      'Idempotency-Key': REQUEST.idempotencyKey,
-    });
-    const form = call!.body;
-    expect(form.get('mode')).toBe('payment');
-    expect(form.get('payment_intent_data[capture_method]')).toBe('manual');
-    // Stripe refuses payment_method_types now: the card-only configuration names the methods.
-    expect(form.get('payment_method_configuration')).toBe(PMC);
-    expect(form.get('payment_method_types[0]')).toBeNull();
-    expect(form.get('client_reference_id')).toBe(REQUEST.orderId);
-    expect(form.get('expires_at')).toBe(String(Date.parse('2026-10-14T10:30:00Z') / 1000));
-    expect(form.get('line_items[0][price_data][unit_amount]')).toBe('2099');
-    expect(form.get('line_items[1][price_data][unit_amount]')).toBe('750');
-    expect(form.get('line_items[0][price_data][currency]')).toBe('aud');
-    expect(form.get('success_url')).toBe(REQUEST.successUrl);
-    expect(form.toString()).not.toContain(KEY);
-  });
-
   it('captures and voids with the given key, and does nothing for a malformed id', async () => {
     const { calls, fetchFn } = fake(200, { id: 'pi_test_1' });
     const gateway = new StripeCheckoutGateway(KEY, PMC, fetchFn);
@@ -151,145 +104,6 @@ describe('StripeCheckoutGateway', () => {
     });
   });
 
-  describe('checkoutSessionState (BUG-056)', () => {
-    const ORDER = REQUEST.orderId;
-    const session = (overrides: Record<string, unknown> = {}) => ({
-      object: 'checkout.session',
-      id: 'cs_test_1',
-      livemode: false,
-      status: 'complete',
-      client_reference_id: ORDER,
-      metadata: { order_id: ORDER, market_id: 'AU' },
-      payment_intent: {
-        object: 'payment_intent',
-        id: 'pi_test_1',
-        status: 'requires_capture',
-        currency: 'aud',
-        amount_capturable: 2849,
-        amount_received: 0,
-      },
-      ...overrides,
-    });
-
-    it('reads the session with its PaymentIntent in one GET and no idempotency key', async () => {
-      const { calls, fetchFn } = fake(200, session());
-      const gateway = new StripeCheckoutGateway(KEY, PMC, fetchFn);
-
-      expect(await gateway.checkoutSessionState('cs_test_1')).toEqual({
-        ok: true,
-        value: {
-          status: 'complete',
-          livemode: false,
-          orderId: ORDER,
-          intent: { id: 'pi_test_1', state: 'money-moving', heldAmount: 2849n, currency: 'aud' },
-        },
-      });
-      expect(calls.map((c) => [c.method, c.url, c.headers['Idempotency-Key']])).toEqual([
-        [
-          'GET',
-          'https://api.stripe.com/v1/checkout/sessions/cs_test_1?expand[]=payment_intent',
-          undefined,
-        ],
-      ]);
-    });
-
-    it('answers what was received for a captured intent, and no amount while it is processing', async () => {
-      const captured = fake(
-        200,
-        session({
-          payment_intent: {
-            object: 'payment_intent',
-            id: 'pi_test_1',
-            status: 'succeeded',
-            currency: 'aud',
-            amount_capturable: 0,
-            amount_received: 2849,
-          },
-        }),
-      );
-      const read = await new StripeCheckoutGateway(KEY, PMC, captured.fetchFn).checkoutSessionState(
-        'cs_test_1',
-      );
-      expect(read.ok && read.value.intent?.heldAmount).toBe(2849n);
-
-      const processing = fake(
-        200,
-        session({
-          payment_intent: {
-            object: 'payment_intent',
-            id: 'pi_test_1',
-            status: 'processing',
-            currency: 'aud',
-            amount_capturable: 0,
-            amount_received: 0,
-          },
-        }),
-      );
-      const moving = await new StripeCheckoutGateway(
-        KEY,
-        PMC,
-        processing.fetchFn,
-      ).checkoutSessionState('cs_test_1');
-      expect(moving.ok && moving.value.intent).toEqual({
-        id: 'pi_test_1',
-        state: 'money-moving',
-        heldAmount: null,
-        currency: 'aud',
-      });
-    });
-
-    it('reads an expired session without a PaymentIntent', async () => {
-      const { fetchFn } = fake(200, session({ status: 'expired', payment_intent: null }));
-      const read = await new StripeCheckoutGateway(KEY, PMC, fetchFn).checkoutSessionState(
-        'cs_test_1',
-      );
-      expect(read).toEqual({
-        ok: true,
-        value: { status: 'expired', livemode: false, orderId: ORDER, intent: null },
-      });
-    });
-
-    it('names no order when the two order references disagree', async () => {
-      const { fetchFn } = fake(200, session({ client_reference_id: 'another-order' }));
-      const read = await new StripeCheckoutGateway(KEY, PMC, fetchFn).checkoutSessionState(
-        'cs_test_1',
-      );
-      expect(read.ok && read.value.orderId).toBeNull();
-    });
-
-    it('refuses a malformed id without a call', async () => {
-      const { calls, fetchFn } = fake(200, session());
-      const gateway = new StripeCheckoutGateway(KEY, PMC, fetchFn);
-      expect(await gateway.checkoutSessionState('../cs_1')).toEqual({
-        ok: false,
-        error: { code: 'payment.provider-rejected' },
-      });
-      expect(calls).toEqual([]);
-    });
-
-    it.each([
-      ['another object', 200, session({ object: 'payment_intent' }), 'unavailable'],
-      ['another id', 200, session({ id: 'cs_test_other' }), 'unavailable'],
-      ['a status Stripe adds later', 200, session({ status: 'some_new_state' }), 'unavailable'],
-      [
-        'a malformed PaymentIntent',
-        200,
-        session({ payment_intent: { object: 'payment_intent', id: 'x', currency: 'aud' } }),
-        'unavailable',
-      ],
-      ['an unexpanded PaymentIntent', 200, session({ payment_intent: 'pi_test_1' }), 'unavailable'],
-      ['a server error', 500, {}, 'unavailable'],
-      ['an unknown session', 404, { error: { type: 'invalid_request_error' } }, 'rejected'],
-    ])('answers %s as a failure, never as a state', async (_label, status, body, code) => {
-      const { fetchFn } = fake(status, body);
-      const gateway = new StripeCheckoutGateway(KEY, PMC, fetchFn);
-      expect(await gateway.checkoutSessionState('cs_test_1')).toEqual({
-        ok: false,
-        error: { code: `payment.provider-${code}` },
-      });
-    });
-  });
-
   it.each([
     [500, 'payment.provider-unavailable'],
     [429, 'payment.provider-unavailable'],
@@ -300,17 +114,17 @@ describe('StripeCheckoutGateway', () => {
     const { fetchFn } = fake(status, { error: { message: `bad ${KEY}` } });
     const gateway = new StripeCheckoutGateway(KEY, PMC, fetchFn);
 
-    const result = await gateway.createSession(REQUEST);
+    const result = await gateway.capture('pi_test_1', 'capture-1');
 
     expect(result).toEqual({ ok: false, error: { code } });
     expect(JSON.stringify(result)).not.toContain(KEY);
   });
 
-  it('treats a network error, a timeout and a session without an https url as unavailable', async () => {
+  it('treats a network error, a timeout and an answer that is no object as unavailable', async () => {
     const boom = new StripeCheckoutGateway(KEY, PMC, () =>
       Promise.reject(new Error(`down ${KEY}`)),
     );
-    expect(await boom.createSession(REQUEST)).toEqual({
+    expect(await boom.capture('pi_test_1', 'capture-1')).toEqual({
       ok: false,
       error: { code: 'payment.provider-unavailable' },
     });
@@ -324,75 +138,37 @@ describe('StripeCheckoutGateway', () => {
         }),
       5,
     );
-    expect(await slow.createSession(REQUEST)).toEqual({
+    expect(await slow.capture('pi_test_1', 'capture-1')).toEqual({
       ok: false,
       error: { code: 'payment.provider-unavailable' },
     });
 
-    const odd = new StripeCheckoutGateway(
-      KEY,
-      PMC,
-      fake(200, { id: 'cs_test_1', url: 'http://x' }).fetchFn,
-    );
-    expect(await odd.createSession(REQUEST)).toEqual({
+    const odd = new StripeCheckoutGateway(KEY, PMC, fake(200, ['not', 'an', 'object']).fetchFn);
+    expect(await odd.capture('pi_test_1', 'capture-1')).toEqual({
       ok: false,
       error: { code: 'payment.provider-unavailable' },
     });
   });
-
-  it('opens no session without the card-only payment method configuration (fail closed)', async () => {
-    const { calls, fetchFn } = fake(200, { id: 'cs_test_1', url: 'https://x' });
-    const gateway = new StripeCheckoutGateway(KEY, null, fetchFn);
-
-    expect(await gateway.createSession(REQUEST)).toEqual({
-      ok: false,
-      error: { code: 'payment.provider-unavailable' },
-    });
-    expect(calls).toHaveLength(0);
-  });
-
-  it.each(['', 'pmc_', 'card', 'pm_1234567890'])(
-    'treats %j as no configuration: no session (Stripe would use the account default)',
-    async (value) => {
-      const { calls, fetchFn } = fake(200, { id: 'cs_test_1', url: 'https://x' });
-      const gateway = new StripeCheckoutGateway(KEY, value, fetchFn);
-
-      expect(await gateway.createSession(REQUEST)).toEqual({
-        ok: false,
-        error: { code: 'payment.provider-unavailable' },
-      });
-      expect(calls).toHaveLength(0);
-    },
-  );
 
   it('sends nothing without a key (fail closed)', async () => {
-    const { calls, fetchFn } = fake(200, { id: 'cs_test_1', url: 'https://x' });
+    const { calls, fetchFn } = fake(200, { id: 'pi_test_1' });
     const gateway = new StripeCheckoutGateway(null, PMC, fetchFn);
 
-    expect(await gateway.createSession(REQUEST)).toEqual({
-      ok: false,
-      error: { code: 'payment.provider-unavailable' },
-    });
-    await gateway.expireSession('cs_test_1');
+    for (const answer of [
+      await gateway.capture('pi_test_1', 'capture-1'),
+      await gateway.voidAuthorisation('pi_test_1', 'void-1'),
+      await gateway.paymentIntentState('pi_test_1'),
+    ]) {
+      expect(answer).toEqual({ ok: false, error: { code: 'payment.provider-unavailable' } });
+    }
     expect(calls).toEqual([]);
   });
 
-  it('expires a session best effort and ignores a malformed id', async () => {
-    const { calls, fetchFn } = fake(200, {});
-    const gateway = new StripeCheckoutGateway(KEY, PMC, fetchFn);
-
-    await gateway.expireSession('cs_test_1');
-    await gateway.expireSession('cs_test_1/../../x');
-
-    expect(calls.map((c) => c.url)).toEqual([
-      'https://api.stripe.com/v1/checkout/sessions/cs_test_1/expire',
-    ]);
-  });
   describe('refund', () => {
     const REFUND = {
       paymentIntentId: 'pi_test_1',
       amount: 550n,
-      orderId: REQUEST.orderId,
+      orderId: '01990000-0000-7000-8000-0000000000aa',
       refundId: '01990000-0000-7000-8000-0000000000bb',
       marketId: 'AU',
       idempotencyKey: 'refund-01990000-0000-7000-8000-0000000000bb',

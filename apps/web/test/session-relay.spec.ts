@@ -96,8 +96,8 @@ describe('storefront session relay: what may cross', () => {
 
     expect(isSessionPathAllowed('POST', ['orders', 'delivery-quotes'])).toBe(true);
     expect(isSessionPathAllowed('GET', ['orders', 'delivery-quotes'])).toBe(false);
-    // Checkout and Pay: POST only.
-    expect(isSessionPathAllowed('POST', ['orders', 'checkout'])).toBe(true);
+    // Pay: POST only (the hosted Checkout route is gone).
+    expect(isSessionPathAllowed('POST', ['orders', 'checkout'])).toBe(false);
     expect(isSessionPathAllowed('POST', ['orders', 'pay'])).toBe(true);
     expect(isSessionPathAllowed('GET', ['orders', 'pay'])).toBe(false);
     // The checkout summary (BUG-054): POST only.
@@ -534,31 +534,31 @@ describe('storefront session relay: a Pay whose answer is lost (BUG-041)', () =>
     expect(response.status).toBe(504);
   });
 
-  it('waits a minute for Checkout and Pay and 5 s for the other routes', async () => {
+  it('waits a minute for Pay and 5 s for the other routes, the summary included', async () => {
     expect(PAYMENT_TIMEOUT_MS).toBe(60_000);
     const timeout = vi.spyOn(AbortSignal, 'timeout');
     const { fetchImpl } = api({
       'POST orders/pay': () => Response.json({}),
-      'POST orders/checkout': () => Response.json({}),
+      'POST orders/summary': () => Response.json({}),
       'GET cart': () => Response.json({}),
     });
     await relaySession(CONFIG, pay(), ['orders', 'pay'], fetchImpl, silent);
     await relaySession(
       CONFIG,
-      browser(MARKETS[0], 'POST', 'orders/checkout', { body: payBody }),
-      ['orders', 'checkout'],
+      browser(MARKETS[0], 'POST', 'orders/summary', { body: payBody }),
+      ['orders', 'summary'],
       fetchImpl,
       silent,
     );
     await relaySession(CONFIG, browser(MARKETS[0], 'GET', 'cart'), ['cart'], fetchImpl, silent);
     expect(timeout.mock.calls.map(([ms]) => ms)).toEqual([
       PAYMENT_TIMEOUT_MS,
-      PAYMENT_TIMEOUT_MS,
+      RELAY_TIMEOUT_MS,
       RELAY_TIMEOUT_MS,
     ]);
   });
 
-  it('keeps 503 for the hosted page, which moves no money, whether the API dropped or the body broke', async () => {
+  it('keeps 503 for a route that moves no money (the summary), whether the API dropped or the body broke', async () => {
     const broken = () =>
       new Response(
         new ReadableStream({
@@ -571,22 +571,39 @@ describe('storefront session relay: a Pay whose answer is lost (BUG-041)', () =>
     const brokenImpl = vi.fn(() => Promise.resolve(broken())) as unknown as typeof fetch;
     const brokenAnswer = await relaySession(
       CONFIG,
-      browser(MARKETS[0], 'POST', 'orders/checkout', { body: payBody }),
-      ['orders', 'checkout'],
+      browser(MARKETS[0], 'POST', 'orders/summary', { body: payBody }),
+      ['orders', 'summary'],
       brokenImpl,
       silent,
     );
     expect(brokenAnswer.status).toBe(503);
     const fetchImpl = vi.fn(() => Promise.reject(new TypeError('down'))) as unknown as typeof fetch;
-    const checkout = await relaySession(
+    const summary = await relaySession(
       CONFIG,
-      browser(MARKETS[0], 'POST', 'orders/checkout', { body: payBody }),
-      ['orders', 'checkout'],
+      browser(MARKETS[0], 'POST', 'orders/summary', { body: payBody }),
+      ['orders', 'summary'],
       fetchImpl,
       silent,
     );
-    expect(checkout.status).toBe(503);
+    expect(summary.status).toBe(503);
   });
+
+  it.each(MARKETS)(
+    'no longer relays the removed hosted Checkout route ($marketId)',
+    async (market) => {
+      const { calls, fetchImpl } = api({ 'POST orders/checkout': () => Response.json({}) });
+      expect(isSessionPathAllowed('POST', ['orders', 'checkout'])).toBe(false);
+      const response = await relaySession(
+        CONFIG,
+        browser(market, 'POST', 'orders/checkout', { body: payBody }),
+        ['orders', 'checkout'],
+        fetchImpl,
+        silent,
+      );
+      expect(response.status).toBe(404);
+      expect(calls).toHaveLength(0);
+    },
+  );
 });
 
 describe('storefront session relay: guest cart merge after sign-in', () => {
