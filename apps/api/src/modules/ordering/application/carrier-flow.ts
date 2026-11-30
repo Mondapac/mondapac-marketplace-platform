@@ -18,11 +18,11 @@ import { deliveredEvent } from './delivery-event';
 import { openShipTo } from './read-flow';
 
 // Ordering's side of the real-time carrier (SHP-02/03): once an order is paid and accepted (or
-// made ready, by method), each seller order is offered to shipping's `real_time_delivery` strategy; when the carrier reports progress,
-// the shipment and the delivery are recorded as a seller would record them (SHP-01), so the
-// "Shipped" email, inventory's shipment record and the ledger work unchanged. The customer's
-// address is opened here and passed to shipping in process only: it is never logged or stored
-// outside the sealed order.
+// made ready, by method), each seller order is offered to shipping's `real_time_delivery`
+// strategy; when the carrier reports progress, the shipment and the delivery are recorded as a
+// seller would record them (SHP-01), so the "Shipped" email, inventory's shipment record and the
+// ledger work unchanged. The customer's address is opened here and passed to shipping in process
+// only: it is never logged or stored outside the sealed order.
 
 const logger = new Logger('OrderingCarrierFlow');
 

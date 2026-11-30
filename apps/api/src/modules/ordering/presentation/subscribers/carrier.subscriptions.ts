@@ -26,12 +26,12 @@ export const CANCEL_CARRIER_AFTER_REFUND_SUBSCRIBER = 'ordering.cancel-carrier-a
  * Ordering's subscriptions for the real-time carrier (SHP-02/03): its own
  * `ordering.order-paid.v1` hands the scheduled seller orders accepted at payment to shipping's
  * strategy, its own `ordering.seller-order-accepted.v1` does the same for a scheduled one its
- * seller accepted later, its own `ordering.seller-order-ready.v1` for instant and same-day ones, and shipping's
- * `shipping.carrier-delivery-progressed.v1` records the shipment and the delivery, and its own
- * `ordering.refund-succeeded.v1` cancels the delivery of a seller order refunded in full. Each passes
- * the decoded ids, the delivery and the Market's system-actor context unchanged to one `system`
- * use case. A refusal throws, so the delivery is retried and, after its last attempt,
- * dead-lettered with an alert.
+ * seller accepted later, and its own `ordering.seller-order-ready.v1` for instant and same-day
+ * ones; shipping's `shipping.carrier-delivery-progressed.v1` records the shipment and the
+ * delivery, and its own `ordering.refund-succeeded.v1` cancels the delivery of a seller order
+ * refunded in full. Each passes the decoded ids, the delivery and the Market's system-actor
+ * context unchanged to one `system` use case. A refusal throws, so the delivery is retried and,
+ * after its last attempt, dead-lettered with an alert.
  */
 export function carrierSubscriptions(
   book: BookCarrierDeliveries,
