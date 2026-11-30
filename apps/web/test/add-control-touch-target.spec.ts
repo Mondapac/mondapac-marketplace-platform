@@ -20,4 +20,10 @@ describe('add button touch target', () => {
     // the stepper has a 1px border all round: its buttons are 44 inside a 46px bar
     expect(block).toMatch(/\.addb\.step button \{\s*width: 44px;\s*height: 44px;/u);
   });
+
+  it('leaves room for the 44px button beside the special-price badge', () => {
+    expect(block).toMatch(
+      /\.tile:has\(\.seal, \.seals\) > \.badge \{\s*max-width: calc\(100% - 68px\);/u,
+    );
+  });
 });
