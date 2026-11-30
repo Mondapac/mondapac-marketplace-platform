@@ -9,6 +9,9 @@ export const ORDER_ACCEPTANCE_PATH = 'settings/admin/order-acceptance';
 export const MODE_CODE = 'order-acceptance-mode';
 export const FAST_CODE = 'order-acceptance-fast-minutes';
 export const BUSINESS_CODE = 'order-acceptance-business-minutes';
+/** The late-acceptance targets inside those (seller health), never longer than their times. */
+export const FAST_TARGET_CODE = 'order-acceptance-fast-target-minutes';
+export const BUSINESS_TARGET_CODE = 'order-acceptance-business-target-minutes';
 export const DAYS_CODE = 'order-acceptance-business-days';
 export const OPENS_CODE = 'order-acceptance-opens';
 export const CLOSES_CODE = 'order-acceptance-closes';
@@ -18,13 +21,26 @@ export const MODE_VALUES = ['manual', 'automatic'] as const;
 /** ISO weekdays, Monday 1 to Sunday 7, in the order the page lists them. */
 export const WEEKDAYS = [1, 2, 3, 4, 5, 6, 7] as const;
 
-export type NumberCode = typeof FAST_CODE | typeof BUSINESS_CODE | typeof GRACE_CODE;
+export type NumberCode =
+  | typeof FAST_CODE
+  | typeof BUSINESS_CODE
+  | typeof FAST_TARGET_CODE
+  | typeof BUSINESS_TARGET_CODE
+  | typeof GRACE_CODE;
+export type TargetCode = typeof FAST_TARGET_CODE | typeof BUSINESS_TARGET_CODE;
+/** Each target and the acceptance time it may not exceed. */
+export const TARGET_TIMES: Readonly<Record<TargetCode, typeof FAST_CODE | typeof BUSINESS_CODE>> = {
+  [FAST_TARGET_CODE]: FAST_CODE,
+  [BUSINESS_TARGET_CODE]: BUSINESS_CODE,
+};
 export type TimeCode = typeof OPENS_CODE | typeof CLOSES_CODE;
 
 /** The bounds the API checks; the page checks them first so a typo never leaves the page. */
 export const NUMBER_BOUNDS: Readonly<Record<NumberCode, { min: number; max: number }>> = {
   [FAST_CODE]: { min: 5, max: 1440 },
   [BUSINESS_CODE]: { min: 15, max: 2880 },
+  [FAST_TARGET_CODE]: { min: 1, max: 1440 },
+  [BUSINESS_TARGET_CODE]: { min: 1, max: 2880 },
   [GRACE_CODE]: { min: 1, max: 168 },
 };
 
@@ -49,6 +65,8 @@ const DEFAULTS: Readonly<Record<string, string>> = {
   [MODE_CODE]: 'manual',
   [FAST_CODE]: '30',
   [BUSINESS_CODE]: '120',
+  [FAST_TARGET_CODE]: '10',
+  [BUSINESS_TARGET_CODE]: '60',
   [DAYS_CODE]: '1,2,3,4,5,6',
   [OPENS_CODE]: '09:00',
   [CLOSES_CODE]: '18:00',

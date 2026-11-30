@@ -1,6 +1,7 @@
 import { Temporal } from '@mondapac/shared-kernel';
 import {
   acceptByOf,
+  acceptTargetOf,
   acceptanceClockOf,
   addBusinessMinutes,
   readyDeadlineOf,
@@ -16,6 +17,8 @@ const AU: AcceptanceRules = {
   enabled: true,
   fastMinutes: 30,
   businessMinutes: 120,
+  fastTargetMinutes: 10,
+  businessTargetMinutes: 60,
   businessHours: { days: [1, 2, 3, 4, 5, 6], open: '09:00', close: '18:00' },
   readyGraceHours: 24,
 };
@@ -23,6 +26,8 @@ const ZZ: AcceptanceRules = {
   enabled: true,
   fastMinutes: 20,
   businessMinutes: 90,
+  fastTargetMinutes: 5,
+  businessTargetMinutes: 45,
   businessHours: { days: [1, 2, 3, 4, 5], open: '08:30', close: '17:00' },
   readyGraceHours: 36,
 };
@@ -187,5 +192,40 @@ describe('readyDeadlineOf (phase 2, decision Q4)', () => {
 
   it('has no deadline before the order is accepted', () => {
     expect(readyDeadlineOf(order({ acceptedAt: null }), 24)).toBeNull();
+  });
+});
+
+describe('acceptTargetOf (seller health, late acceptance)', () => {
+  it.each([
+    ['AU', AU, 10],
+    ['ZZ', ZZ, 5],
+  ] as const)('gives an instant order of %s its target clock minutes', (_m, rules, mins) => {
+    const paid = at('2026-11-29T15:59:00Z');
+    const instant = { deliveryMethod: 'instant' as const, deliveryWindow: null };
+    const by = acceptByOf(rules, instant, paid, 'UTC');
+    expect(acceptTargetOf(rules, instant, paid, 'UTC', by)).toEqual(paid.add({ minutes: mins }));
+  });
+
+  it('counts a pickup target in business time, like its deadline (AU, Brisbane)', () => {
+    const zone = 'Australia/Brisbane';
+    // Monday 22:00 (closed): an hour from Tuesday's opening; the deadline is 11:00.
+    const paid = local('2026-11-30T22:00', zone);
+    const by = acceptByOf(AU, pickup, paid, zone);
+    expect(acceptTargetOf(AU, pickup, paid, zone, by)).toEqual(local('2026-12-01T10:00', zone));
+  });
+
+  it('is never after the deadline, and has none without a deadline', () => {
+    const paid = at('2026-11-30T03:00:00Z');
+    const instant = { deliveryMethod: 'instant' as const, deliveryWindow: null };
+    const longer = { ...AU, fastTargetMinutes: 45 };
+    const by = acceptByOf(longer, instant, paid, 'UTC');
+    expect(acceptTargetOf(longer, instant, paid, 'UTC', by)).toEqual(by);
+    // A scheduled window that opens before the target: the target is the window too.
+    const window = { start: paid.add({ minutes: 20 }) };
+    const scheduled = { deliveryMethod: 'scheduled' as const, deliveryWindow: window };
+    const zone = 'UTC';
+    const scheduledBy = acceptByOf(AU, scheduled, paid, zone);
+    expect(acceptTargetOf(AU, scheduled, paid, zone, scheduledBy)).toEqual(scheduledBy);
+    expect(acceptTargetOf(AU, instant, paid, 'UTC', null)).toBeNull();
   });
 });

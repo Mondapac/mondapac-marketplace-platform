@@ -1716,6 +1716,7 @@
       "metric": {
         "seller-cancellations": "Cancellations by the seller",
         "late-ready": "Orders ready late",
+        "late-accept": "Orders accepted late",
         "customer-rating": "Customer rating",
         "lost-disputes": "Disputes lost",
         "reports": "Reports"
@@ -1729,6 +1730,7 @@
           "all": "No seller needs a look",
           "seller-cancellations": "No seller is unhealthy because of cancellations by the seller",
           "late-ready": "No seller is unhealthy because of orders ready late",
+          "late-accept": "No seller is unhealthy because of orders accepted late",
           "customer-rating": "No seller is unhealthy because of the customer rating",
           "lost-disputes": "No seller is unhealthy because of disputes lost",
           "reports": "No seller is unhealthy because of reports"
@@ -1837,6 +1839,7 @@
       "metric": {
         "seller-cancellations": "Cancellations by the seller",
         "late-ready": "Orders ready late",
+        "late-accept": "Orders accepted late",
         "customer-rating": "Customer rating",
         "lost-disputes": "Disputes lost",
         "reports": "Reports"
@@ -19333,6 +19336,7 @@
     "review-section": "Review",
     "invalid-number": "Enter a whole number from {min} to {max}.",
     "times-intro": "Used only when acceptance is Manual.",
+    "targets-intro": "A seller who accepts later than this, or doesn't answer, gets a late acceptance in their health score. Same clocks as the time to accept, and never longer than it.",
     "hours-intro": "Business minutes count only on these days, between these times, in each seller's own time zone.",
     "open-day": "Open",
     "closed-day": "Closed",
@@ -19349,6 +19353,7 @@
     "section": {
       "acceptance": "Acceptance",
       "times": "Time to accept",
+      "targets": "Target to accept",
       "hours": "Business hours",
       "ready": "Orders not ready"
     },
@@ -19367,6 +19372,14 @@
     "order-acceptance-business-minutes": {
       "label": "Scheduled and Pickup orders (business minutes)",
       "help": "How long a seller has to accept a Scheduled or Pickup order, counted in business hours only. From {min} to {max}."
+    },
+    "order-acceptance-fast-target-minutes": {
+      "label": "Instant and Same day target (minutes)",
+      "help": "Accepting an Instant or Same day order later than this counts as late. From {min} to {max}."
+    },
+    "order-acceptance-business-target-minutes": {
+      "label": "Scheduled and Pickup target (business minutes)",
+      "help": "Accepting a Scheduled or Pickup order later than this, in business hours, counts as late. From {min} to {max}."
     },
     "order-acceptance-business-days": {
       "label": "Business days"
@@ -19394,7 +19407,8 @@
       "unknown": "Something went wrong. Try again.",
       "no-days": "Choose at least one business day.",
       "time": "Enter a time such as 09:00.",
-      "hours": "Business hours must close after they open."
+      "hours": "Business hours must close after they open.",
+      "target": "A target can't be longer than its time to accept."
     }
   },
   "emergency-stop": {

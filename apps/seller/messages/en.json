@@ -5229,6 +5229,11 @@
         "what": "Orders marked ready after the time you promised, over the last 30 days.",
         "how": "orders marked ready after the promised time, divided by all orders, over 30 days."
       },
+      "late-accept": {
+        "name": "Accepted late",
+        "what": "Orders you accepted after the target time, or did not answer in time, over the last 30 days.",
+        "how": "orders accepted after the target time or not answered, divided by the orders that waited for you to accept, over 30 days."
+      },
       "customer-rating": {
         "name": "Customer rating",
         "what": "The average of approved reviews, over the last 90 days.",

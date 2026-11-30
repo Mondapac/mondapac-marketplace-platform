@@ -4,8 +4,10 @@ import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../p
 import {
   ORDER_ACCEPTANCE_BUSINESS_DAYS_CODE,
   ORDER_ACCEPTANCE_BUSINESS_MINUTES_CODE,
+  ORDER_ACCEPTANCE_BUSINESS_TARGET_MINUTES_CODE,
   ORDER_ACCEPTANCE_CLOSES_CODE,
   ORDER_ACCEPTANCE_FAST_MINUTES_CODE,
+  ORDER_ACCEPTANCE_FAST_TARGET_MINUTES_CODE,
   ORDER_ACCEPTANCE_MODE_CODE,
   ORDER_ACCEPTANCE_OPENS_CODE,
   ORDER_READY_GRACE_HOURS_CODE,
@@ -21,6 +23,12 @@ export interface OrderAcceptanceSettings {
   readonly fastMinutes: number;
   /** Business minutes a `scheduled` or `pickup` order waits. */
   readonly businessMinutes: number;
+  /**
+   * The late-acceptance targets on the same clocks (seller health). Never longer than their
+   * acceptance times: a stored target that is longer is read as the acceptance time.
+   */
+  readonly fastTargetMinutes: number;
+  readonly businessTargetMinutes: number;
   /** ISO weekdays (1 Monday to 7 Sunday), ascending, and the local opening and closing times. */
   readonly businessHours: {
     readonly days: readonly number[];
@@ -32,7 +40,7 @@ export interface OrderAcceptanceSettings {
 }
 
 /**
- * `settings.read-order-acceptance`: the seven Order acceptance settings of the Market, for
+ * `settings.read-order-acceptance`: the nine Order acceptance settings of the Market, for
  * `ordering` through the settings facade. Rule `system`: the payment confirmation and the two
  * deadline jobs run as the Market's system actor. A missing row is the default; an unreadable store,
  * an invalid stored value or hours that do not open before they close is `settings.unavailable`,
@@ -59,19 +67,24 @@ export class ReadOrderAcceptance extends UseCase<
     context: CallContext,
   ): Promise<Result<OrderAcceptanceSettings, { readonly code: 'settings.unavailable' }>> {
     const read = (code: string) => readSettingValue(this.deps, context, code, { strict: true });
-    const [mode, fast, business, days, open, close, grace] = await Promise.all([
-      read(ORDER_ACCEPTANCE_MODE_CODE),
-      read(ORDER_ACCEPTANCE_FAST_MINUTES_CODE),
-      read(ORDER_ACCEPTANCE_BUSINESS_MINUTES_CODE),
-      read(ORDER_ACCEPTANCE_BUSINESS_DAYS_CODE),
-      read(ORDER_ACCEPTANCE_OPENS_CODE),
-      read(ORDER_ACCEPTANCE_CLOSES_CODE),
-      read(ORDER_READY_GRACE_HOURS_CODE),
-    ]);
+    const [mode, fast, business, fastTarget, businessTarget, days, open, close, grace] =
+      await Promise.all([
+        read(ORDER_ACCEPTANCE_MODE_CODE),
+        read(ORDER_ACCEPTANCE_FAST_MINUTES_CODE),
+        read(ORDER_ACCEPTANCE_BUSINESS_MINUTES_CODE),
+        read(ORDER_ACCEPTANCE_FAST_TARGET_MINUTES_CODE),
+        read(ORDER_ACCEPTANCE_BUSINESS_TARGET_MINUTES_CODE),
+        read(ORDER_ACCEPTANCE_BUSINESS_DAYS_CODE),
+        read(ORDER_ACCEPTANCE_OPENS_CODE),
+        read(ORDER_ACCEPTANCE_CLOSES_CODE),
+        read(ORDER_READY_GRACE_HOURS_CODE),
+      ]);
     if (
       mode === null ||
       fast === null ||
       business === null ||
+      fastTarget === null ||
+      businessTarget === null ||
       days === null ||
       open === null ||
       close === null ||
@@ -84,6 +97,8 @@ export class ReadOrderAcceptance extends UseCase<
       mode: mode as OrderAcceptanceMode,
       fastMinutes: Number(fast),
       businessMinutes: Number(business),
+      fastTargetMinutes: Math.min(Number(fastTarget), Number(fast)),
+      businessTargetMinutes: Math.min(Number(businessTarget), Number(business)),
       businessHours: { days: days.split(',').map(Number), open, close },
       readyGraceHours: Number(grace),
     });
