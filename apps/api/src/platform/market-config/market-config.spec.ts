@@ -1923,7 +1923,12 @@ describe('loadMarketConfigs', () => {
   });
 
   describe('the inventory section', () => {
-    const RESERVATION = { reservationMinutes: 15, defaultCustomerCap: 10 };
+    const RESERVATION = {
+      reservationMinutes: 15,
+      defaultCustomerCap: 10,
+      unpaidHoldSharePercent: 50,
+      unpaidHoldCountMinutes: 5,
+    };
     const GOOD_INVENTORY = { maxSourcesPerSeller: 4, defaultLowStockThreshold: 10, ...RESERVATION };
     const withInventory = (inventory: unknown) =>
       directoryWith({ 'QQ.json': { ...VALID, inventory } });
@@ -1932,6 +1937,19 @@ describe('loadMarketConfigs', () => {
       expect(
         loadMarketConfigs([directoryWith({ 'QQ.json': VALID })], [QQ]).get(QQ)?.inventory,
       ).toBeUndefined();
+    });
+
+    it.each([
+      ['the smallest share', { ...GOOD_INVENTORY, unpaidHoldSharePercent: 1 }],
+      ['the whole stock as share', { ...GOOD_INVENTORY, unpaidHoldSharePercent: 100 }],
+      [
+        'a counting window as long as the reservation',
+        { ...GOOD_INVENTORY, reservationMinutes: 15, unpaidHoldCountMinutes: 15 },
+      ],
+    ])('accepts %s', (_case, inventory) => {
+      expect(loadMarketConfigs([withInventory(inventory)], [QQ]).get(QQ)?.inventory).toMatchObject(
+        inventory,
+      );
     });
 
     it.each([1, 4])('carries the source limit %i', (limit) => {
@@ -2023,13 +2041,17 @@ describe('loadMarketConfigs', () => {
         'a string threshold',
         { maxSourcesPerSeller: 4, defaultLowStockThreshold: '10', ...RESERVATION },
       ],
+      ['a missing reservation duration', { ...GOOD_INVENTORY, reservationMinutes: undefined }],
+      ['a missing default cap', { ...GOOD_INVENTORY, defaultCustomerCap: undefined }],
+      ['a missing unpaid-hold share', { ...GOOD_INVENTORY, unpaidHoldSharePercent: undefined }],
+      ['a zero unpaid-hold share', { ...GOOD_INVENTORY, unpaidHoldSharePercent: 0 }],
+      ['an unpaid-hold share above 100', { ...GOOD_INVENTORY, unpaidHoldSharePercent: 101 }],
+      ['a fractional unpaid-hold share', { ...GOOD_INVENTORY, unpaidHoldSharePercent: 50.5 }],
+      ['a missing counting window', { ...GOOD_INVENTORY, unpaidHoldCountMinutes: undefined }],
+      ['a zero counting window', { ...GOOD_INVENTORY, unpaidHoldCountMinutes: 0 }],
       [
-        'a missing reservation duration',
-        { maxSourcesPerSeller: 4, defaultLowStockThreshold: 10, defaultCustomerCap: 10 },
-      ],
-      [
-        'a missing default cap',
-        { maxSourcesPerSeller: 4, defaultLowStockThreshold: 10, reservationMinutes: 15 },
+        'a counting window longer than the reservation',
+        { ...GOOD_INVENTORY, reservationMinutes: 15, unpaidHoldCountMinutes: 16 },
       ],
       ['a zero reservation duration', { ...GOOD_INVENTORY, reservationMinutes: 0 }],
       ['a zero default cap', { ...GOOD_INVENTORY, defaultCustomerCap: 0 }],

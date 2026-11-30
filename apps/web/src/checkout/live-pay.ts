@@ -202,6 +202,12 @@ async function quoteChanged(
 /** The stock refusals that leave none to buy (inventory's InsufficientReason). */
 const GONE: ReadonlySet<unknown> = new Set(['out', 'retired']);
 
+/**
+ * A low-stock item whose unpaid holds of other buyers already reach the Market's share
+ * (inventory's anti-hoarding cap); it may free up within minutes.
+ */
+const HELD = 'held';
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 
 async function stockChanged(
@@ -216,11 +222,19 @@ async function stockChanged(
     typeof line.variantId === 'string' &&
     UUID.test(line.offerId) &&
     UUID.test(line.variantId)
-      ? [{ key: `${line.offerId}:${line.variantId}`, gone: GONE.has(line.reason) }]
+      ? [
+          {
+            key: `${line.offerId}:${line.variantId}`,
+            gone: GONE.has(line.reason),
+            held: line.reason === HELD,
+          },
+        ]
       : [],
   );
   const left = await deps.readStockLeft();
-  const changes = refusedLines.flatMap(({ key, gone }) => {
+  const changes = refusedLines.flatMap(({ key, gone, held }) => {
+    // Held by other buyers' unpaid holds: the stock is still there, so no count is shown.
+    if (held) return [];
     const was = Object.hasOwn(request.lines, key) ? request.lines[key] : undefined;
     if (was === undefined) return [];
     // Sold out or retired: none. Otherwise the fresh cart's count, when it gives one below the
@@ -230,5 +244,8 @@ async function stockChanged(
     return now !== undefined && now < was ? [{ itemId: key, was, now }] : [];
   });
   if (changes.length > 0) return { kind: 'stock-changed', changes };
-  return refusedLines.length > 0 ? { kind: 'refused', reason: 'stock' } : { kind: 'failed' };
+  if (refusedLines.length === 0) return { kind: 'failed' };
+  return refusedLines.every((line) => line.held)
+    ? { kind: 'refused', reason: 'in-demand' }
+    : { kind: 'refused', reason: 'stock' };
 }

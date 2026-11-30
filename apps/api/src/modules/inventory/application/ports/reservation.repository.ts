@@ -65,6 +65,27 @@ export interface ReservationRepository {
   ): Promise<ReadonlyMap<Id<'StockItem'>, number>>;
 
   /**
+   * The held sum of `heldQuantities`, kept apart by state: the live ACTIVE part and the COMMITTED
+   * part (gap 5, option 5A). One statement; zeros for an item with none.
+   */
+  heldByState(
+    market: MarketContext,
+    ids: readonly Id<'StockItem'>[],
+    now: Temporal.Instant,
+  ): Promise<ReadonlyMap<Id<'StockItem'>, HeldByState>>;
+
+  /**
+   * Units of ACTIVE lines not yet expired at `now` and placed after `placedAfter`, the counting
+   * window of the cross-account cap (gap 5, option 5A). A new statement; 0 for an item with none.
+   */
+  countedUnpaid(
+    market: MarketContext,
+    ids: readonly Id<'StockItem'>[],
+    now: Temporal.Instant,
+    placedAfter: Temporal.Instant,
+  ): Promise<ReadonlyMap<Id<'StockItem'>, number>>;
+
+  /**
    * For each sell unit, how many of the holder's reservations that hold a line on it ended
    * RELEASED or EXPIRED at or after `since` (anti-hoarding alert (b), design 5.4), not counting
    * those released as `superseded` (a changed cart is not abandonment). A reservation counts once
@@ -175,3 +196,11 @@ export interface ReservationRepository {
 }
 
 export const RESERVATION_REPOSITORY = Symbol('RESERVATION_REPOSITORY');
+
+/** The held units of one stock item by state (see `ReservationRepository.heldByState`). */
+export interface HeldByState {
+  /** ACTIVE lines not yet expired: held but not paid for. */
+  readonly active: number;
+  /** COMMITTED lines: paid for (authorised). */
+  readonly committed: number;
+}

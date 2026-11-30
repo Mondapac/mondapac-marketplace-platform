@@ -6,6 +6,7 @@ import type {
   CommittedLineRow,
   ReservationRepository,
   SellUnitRef,
+  HeldByState,
 } from '../application/ports/reservation.repository';
 import type { StockItemRow } from '../application/ports/stock.repository';
 import {
@@ -15,7 +16,7 @@ import {
   type ReservationStatus,
 } from '../domain/reservation';
 import { MAX_STOCK_ITEM_IDS } from './lock-limits';
-import { heldQuantitiesOf } from './held-sum';
+import { countedUnpaidOf, heldByStateOf, heldQuantitiesOf } from './held-sum';
 import { toStockItemRow } from './prisma-stock.repository';
 
 const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMilliseconds);
@@ -145,6 +146,23 @@ export class PrismaReservationRepository implements ReservationRepository {
     now: Temporal.Instant,
   ): Promise<ReadonlyMap<Id<'StockItem'>, number>> {
     return heldQuantitiesOf(this.prisma, market, ids, now);
+  }
+
+  heldByState(
+    market: MarketContext,
+    ids: readonly Id<'StockItem'>[],
+    now: Temporal.Instant,
+  ): Promise<ReadonlyMap<Id<'StockItem'>, HeldByState>> {
+    return heldByStateOf(this.prisma, market, ids, now);
+  }
+
+  countedUnpaid(
+    market: MarketContext,
+    ids: readonly Id<'StockItem'>[],
+    now: Temporal.Instant,
+    placedAfter: Temporal.Instant,
+  ): Promise<ReadonlyMap<Id<'StockItem'>, number>> {
+    return countedUnpaidOf(this.prisma, market, ids, now, placedAfter);
   }
 
   async countAbandonedByHolder(

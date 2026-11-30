@@ -329,6 +329,48 @@ describe('live Pay: the bank check and the refusals', () => {
     });
   });
 
+  it('says the item is in high demand, with no count, when other buyers hold it unpaid', async () => {
+    const refusal =
+      (...reasons: string[]) =>
+      () =>
+        Promise.resolve(
+          invalid('ordering.stock-insufficient', {
+            lines: reasons.map((reason) => ({ offerId: OFFER, variantId: VARIANT, reason })),
+          }),
+        );
+    const held = deps({
+      payByCard: refusal('held'),
+      readStockLeft: () => Promise.resolve({ [KEY]: 1 }),
+    });
+    expect(await payLive(request(), {}, held)).toEqual({ kind: 'refused', reason: 'in-demand' });
+    // With another refusal beside it, the usual stock notice.
+    const mixed = deps({
+      payByCard: refusal('held', 'not-enough'),
+      readStockLeft: () => Promise.resolve(null),
+    });
+    expect(await payLive(request(), {}, mixed)).toEqual({ kind: 'refused', reason: 'stock' });
+    // Beside a sold-out line, that line's change is shown and the held one says nothing.
+    const other = '0b1e6f8e-7c1a-4d2b-9a3c-5e6f7a8b9c0d';
+    const soldOut = deps({
+      payByCard: () =>
+        Promise.resolve(
+          invalid('ordering.stock-insufficient', {
+            lines: [
+              { offerId: OFFER, variantId: VARIANT, reason: 'held' },
+              { offerId: other, variantId: VARIANT, reason: 'out' },
+            ],
+          }),
+        ),
+      readStockLeft: () => Promise.resolve(null),
+    });
+    expect(
+      await payLive(request({ lines: { [KEY]: 3, [`${other}:${VARIANT}`]: 2 } }), {}, soldOut),
+    ).toEqual({
+      kind: 'stock-changed',
+      changes: [{ itemId: `${other}:${VARIANT}`, was: 2, now: 0 }],
+    });
+  });
+
   it('answers failed for an unknown refusal or a broken answer', async () => {
     const answers: ApiResult<never>[] = [
       invalid('ordering.something-new'),

@@ -536,7 +536,11 @@ export type PayAnswer =
   | { readonly kind: 'failed' };
 
 /** Why the API refused an order Pay again cannot fix. */
-export type PayRefusal = 'discount' | 'address' | 'delivery' | 'cart' | 'stock';
+/**
+ * `in-demand`: every refused line is a low-stock item that other buyers' unpaid holds already
+ * fill (inventory reason `held`); it may free up within minutes.
+ */
+export type PayRefusal = 'discount' | 'address' | 'delivery' | 'cart' | 'stock' | 'in-demand';
 
 /**
  * How the cart shows the tax a GST-inclusive total holds ("Includes A$x GST"). A PLACEHOLDER

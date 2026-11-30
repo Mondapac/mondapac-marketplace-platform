@@ -27,9 +27,10 @@ import {
 } from '../../domain/allocation-policy';
 import { CustomerCapPolicy } from '../../domain/customer-cap-policy';
 import { isLargeShare, isRepeatRelease, REPEAT_RELEASE_HOURS } from '../../domain/hoarding-alerts';
+import { UnpaidHoldCapPolicy } from '../../domain/unpaid-hold-cap-policy';
 import { Reservation } from '../../domain/reservation';
 import { SellableCalculator } from '../../domain/sellable-calculator';
-import { availabilityOf, MAX_STOCK_LEVEL } from '../../domain/stock';
+import { availabilityOf, MAX_STOCK_LEVEL, type Availability } from '../../domain/stock';
 import type { AvailabilitySignalRepository } from '../ports/availability-signal.repository';
 import { RESERVE_LIMITS, rateVerdict } from '../../domain/rate-limits';
 import type { InventoryPolicyProvider } from '../ports/inventory-policy-provider';
@@ -90,7 +91,8 @@ interface CheckedLine {
  * same checkout and lines returns it, nothing else happens); one `FOR NO KEY UPDATE` statement over
  * every non-retired item of every requested sell unit and of the previous reservation's, in
  * ascending id order; the previous reservation released as `superseded`; the held sums (a new
- * statement); per line the cap (before allocation, finding 1) and the allocation; the new
+ * statement); per line the cap (before allocation, finding 1), for a low sell unit the cross-account cap on
+ * unpaid holds (gap 5, option 5A: reason `held`) and the allocation; the new
  * reservation; the signals. An `err` commits nothing, so the release is undone with it.
  */
 export class Reserve extends UseCase<ReserveRequest, ReserveResult, ReserveFailure> {
@@ -390,11 +392,15 @@ export class Reserve extends UseCase<ReserveRequest, ReserveResult, ReserveFailu
       await reservations.releaseActive(market, previous.state.id, 'superseded', now);
     }
 
-    // With the locks held, every read is a new statement (L3).
-    const held = await reservations.heldQuantities(
+    // With the locks held, every read is a new statement (L3). The held sum is read by state: its
+    // COMMITTED part also gives the base of the cross-account cap (5A).
+    const byState = await reservations.heldByState(
       market,
       locked.map((item) => item.id),
       now,
+    );
+    const held = new Map(
+      [...byState].map(([id, split]) => [id, split.active + split.committed] as const),
     );
     const limits = await reservations.purchaseLimits(
       market,
@@ -403,8 +409,14 @@ export class Reserve extends UseCase<ReserveRequest, ReserveResult, ReserveFailu
     const priorities = await sellerPriorities(this.deps.inventories, market, locked);
     const defaultThreshold = policies.defaultLowStockThreshold(market);
     const failures: LineFailure[] = [];
+    // First pass: the per-customer cap, which reads only public data (the status and `onlyLeft`,
+    // design 5.1), checked before the allocation (Hassan finding 1).
+    const passed: {
+      readonly line: CheckedLine;
+      readonly items: readonly (typeof locked)[number][];
+      readonly availability: Availability;
+    }[] = [];
     const sellableBefore = new Map<string, number>();
-    const requests: AllocationRequest[] = [];
     for (const line of input.lines) {
       const items = locked.filter(
         (item) =>
@@ -430,18 +442,53 @@ export class Reserve extends UseCase<ReserveRequest, ReserveResult, ReserveFailu
         })),
       );
       sellableBefore.set(`${line.offerId}/${line.variantId}`, sellable);
-      // The cap reads only public data: the status and `onlyLeft` (design 5.1), checked before the
-      // allocation (Hassan finding 1).
       const threshold = priorities.thresholdOf(items[0]!.sellerId) ?? defaultThreshold;
+      const availability = availabilityOf(sellable, threshold);
       const cap = CustomerCapPolicy.capOf({
         purchaseLimit: limits.get(line.offerId) ?? null,
-        availability: availabilityOf(sellable, threshold),
+        availability,
         lowStockThreshold: threshold,
         defaultCap: policies.defaultCustomerCap(market),
         lineCeiling: policies.maxLineQuantity(market),
       });
       if (line.quantity > cap) {
         failures.push({ offerId: line.offerId, variantId: line.variantId, reason: 'over-limit' });
+        continue;
+      }
+      passed.push({ line, items, availability });
+    }
+
+    // The cross-account cap of a low sell unit (gap 5, option 5A): one more statement, only when a
+    // line is low, for the holds placed within the counting window (from each line's placement,
+    // so a change of the reservation duration does not shift it).
+    const lowItems = passed
+      .filter((entry) => entry.availability.status === 'low')
+      .flatMap((entry) => entry.items.map((item) => item.id));
+    const counted =
+      lowItems.length === 0
+        ? new Map<Id<'StockItem'>, number>()
+        : await reservations.countedUnpaid(
+            market,
+            lowItems,
+            now,
+            now.subtract({ minutes: policies.unpaidHoldCountMinutes(market) }),
+          );
+    const requests: AllocationRequest[] = [];
+    for (const { line, items, availability } of passed) {
+      // The policy applies to `low` only; it is asked for every line so the rule stays in one place.
+      const allowed = UnpaidHoldCapPolicy.allows({
+        availability,
+        // Not yet paid for: on hand minus COMMITTED, summed over the sell unit's items.
+        unpaidBase: items.reduce(
+          (sum, item) => sum + Math.max(0, item.onHand - (byState.get(item.id)?.committed ?? 0)),
+          0,
+        ),
+        countedUnpaid: items.reduce((sum, item) => sum + (counted.get(item.id) ?? 0), 0),
+        requested: line.quantity,
+        sharePercent: policies.unpaidHoldSharePercent(market),
+      });
+      if (!allowed) {
+        failures.push({ offerId: line.offerId, variantId: line.variantId, reason: 'held' });
         continue;
       }
       requests.push({

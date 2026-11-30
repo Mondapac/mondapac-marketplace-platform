@@ -38,8 +38,12 @@ export interface ReserveResult {
   readonly lines: readonly ReservedLine[];
 }
 
-/** Why one line could not be reserved; never a number (design 5.4). */
-export type InsufficientReason = 'out' | 'not-enough' | 'over-limit' | 'retired';
+/**
+ * Why one line could not be reserved; never a number (design 5.4). `held`: the item is low on
+ * stock and unpaid holds of other customers already reach the Market's share (anti-hoarding gap 5,
+ * option 5A); it may free up within minutes, so the buyer is asked to try again shortly.
+ */
+export type InsufficientReason = 'out' | 'not-enough' | 'over-limit' | 'retired' | 'held';
 
 export interface InventoryInsufficient {
   readonly code: 'inventory.insufficient';

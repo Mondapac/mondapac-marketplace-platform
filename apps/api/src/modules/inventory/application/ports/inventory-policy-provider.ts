@@ -22,6 +22,15 @@ export interface InventoryPolicyProvider {
 
   /** The Market's line ceiling, `MarketConfig.maxLineQuantity` (AU 99): no cap exceeds it. */
   maxLineQuantity(market: MarketContext): number;
+
+  /**
+   * The share, in percent, of a low-stock sell unit's unpaid stock that unpaid holds of every
+   * holder may reach (AU 50; gap 5, option 5A).
+   */
+  unpaidHoldSharePercent(market: MarketContext): number;
+
+  /** How long from placement an unpaid hold counts towards that share, in minutes (AU 5). */
+  unpaidHoldCountMinutes(market: MarketContext): number;
 }
 
 export const INVENTORY_POLICY_PROVIDER = Symbol('INVENTORY_POLICY_PROVIDER');

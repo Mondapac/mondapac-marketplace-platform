@@ -38,6 +38,14 @@ export class ConfigInventoryPolicyProvider implements InventoryPolicyProvider {
     return this.markets.get(market.marketId).maxLineQuantity;
   }
 
+  unpaidHoldSharePercent(market: MarketContext): number {
+    return this.section(market).unpaidHoldSharePercent;
+  }
+
+  unpaidHoldCountMinutes(market: MarketContext): number {
+    return this.section(market).unpaidHoldCountMinutes;
+  }
+
   private section(market: MarketContext) {
     const section = this.markets.get(market.marketId).inventory;
     if (section === undefined) {

@@ -325,7 +325,9 @@
     "maxSourcesPerSeller": 2,
     "defaultLowStockThreshold": 3,
     "reservationMinutes": 10,
-    "defaultCustomerCap": 4
+    "defaultCustomerCap": 4,
+    "unpaidHoldSharePercent": 40,
+    "unpaidHoldCountMinutes": 3
   },
   "catalog": {
     "taxCategories": [
