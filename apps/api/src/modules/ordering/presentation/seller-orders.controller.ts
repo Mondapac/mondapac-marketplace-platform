@@ -127,9 +127,19 @@ export class SellerOrdersController {
   @ApiQuery({
     name: 'status',
     required: false,
-    enum: ['awaiting-acceptance', 'to-ship', 'shipped', 'delivered'],
+    enum: [
+      'awaiting-acceptance',
+      'preparing',
+      'ready',
+      'closed',
+      'to-ship',
+      'shipped',
+      'delivered',
+    ],
     description:
-      'A fulfilment step; awaiting-acceptance is the part of to-ship that waits for the seller to accept or reject.',
+      'A fulfilment step or an accept-flow stage. awaiting-acceptance, preparing and ready are ' +
+      'the parts of to-ship (waiting for an answer, accepted and not ready, ready and not handed ' +
+      'over); closed is the cancelled orders (rejected, expired or cancelled).',
   })
   @ApiQuery({ name: 'cursor', required: false, description: 'The `nextCursor` of the last page.' })
   @ApiQuery({ name: 'limit', required: false, description: '1 to 100; default 25.' })
@@ -218,9 +228,19 @@ export class SellerOrdersController {
   @ApiQuery({
     name: 'status',
     required: false,
-    enum: ['awaiting-acceptance', 'to-ship', 'shipped', 'delivered'],
+    enum: [
+      'awaiting-acceptance',
+      'preparing',
+      'ready',
+      'closed',
+      'to-ship',
+      'shipped',
+      'delivered',
+    ],
     description:
-      'A fulfilment step; awaiting-acceptance is the part of to-ship that waits for the seller to accept or reject.',
+      'A fulfilment step or an accept-flow stage. awaiting-acceptance, preparing and ready are ' +
+      'the parts of to-ship (waiting for an answer, accepted and not ready, ready and not handed ' +
+      'over); closed is the cancelled orders (rejected, expired or cancelled).',
   })
   @ApiQuery({ name: 'from', required: false, description: 'ISO instant: paid at or after it.' })
   @ApiQuery({ name: 'to', required: false, description: 'ISO instant: paid before it.' })
