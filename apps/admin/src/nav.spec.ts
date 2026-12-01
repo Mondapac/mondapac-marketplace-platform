@@ -51,6 +51,8 @@ describe('admin nav: Inbox', () => {
       id: 'inbox',
       labelKey: 'nav.group.inbox',
       icon: 'inbox',
+      // Smaller links, so each full name and its count stay on one line (john, 30 Nov 2026).
+      compact: true,
     });
     expect(adminNav.items.filter((item) => item.group === 'inbox').map((item) => item.id)).toEqual([
       'seller-requests',

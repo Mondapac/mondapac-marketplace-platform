@@ -8,7 +8,7 @@ import { settingsViewKeys } from './settings/settings-nav.ts';
 export const adminNav: NavConfig = {
   groups: [
     // Daily triage first: every queue that waits on an admin decision (john, 15 Nov 2026).
-    { id: 'inbox', labelKey: 'nav.group.inbox', icon: 'inbox' },
+    { id: 'inbox', labelKey: 'nav.group.inbox', icon: 'inbox', compact: true },
     { id: 'sales', labelKey: 'nav.group.sales', icon: 'clipboard' },
     { id: 'catalogue', labelKey: 'nav.group.catalogue', icon: 'package' },
     { id: 'sellers', labelKey: 'nav.group.sellers', icon: 'store' },

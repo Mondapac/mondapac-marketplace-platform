@@ -381,6 +381,8 @@ export class PrismaOrderRepository implements OrderRepository {
         totalAmount: s.total,
         fulfilment: s.fulfilment,
         paidAt: paidAtOf(order),
+        // Paid by this release: the automatic cancels apply (see `save`).
+        autoCancelApplies: paidAtOf(order) !== null,
         acceptedAt: s.acceptedAt === null ? null : toDate(s.acceptedAt),
         acceptBy: s.acceptBy === null ? null : toDate(s.acceptBy),
         acceptTargetAt: s.acceptTargetAt === null ? null : toDate(s.acceptTargetAt),
@@ -746,12 +748,14 @@ export class PrismaOrderRepository implements OrderRepository {
     if (paidAt !== null) {
       // The payment time on the seller orders (admin Shipments and Invoices lists), in the unit
       // that confirms the order, with each seller order's acceptance (accepted at payment, or its
-      // deadline); written once, so later saves match no row.
+      // deadline); written once, so later saves match no row. Paid now, so the platform's automatic
+      // cancels apply to it, unlike seller orders paid before they existed (`auto_cancel_applies`).
       for (const seller of order.sellerOrders) {
         await this.prisma.tx(market).orderingSellerOrder.updateMany({
           where: { marketId: market.marketId, orderId: order.id, id: seller.id, paidAt: null },
           data: {
             paidAt,
+            autoCancelApplies: true,
             acceptedAt: seller.acceptedAt === null ? null : toDate(seller.acceptedAt),
             acceptBy: seller.acceptBy === null ? null : toDate(seller.acceptBy),
             acceptTargetAt: seller.acceptTargetAt === null ? null : toDate(seller.acceptTargetAt),
@@ -1280,6 +1284,10 @@ export class PrismaOrderRepository implements OrderRepository {
           ? { acceptedAt: null }
           : {}),
         ...(cancellation.kind === 'not-ready' ? { acceptedAt: { not: null } } : {}),
+        // The platform's own cancels only where they apply (seller orders paid before them never).
+        ...(cancellation.kind === 'expired' || cancellation.kind === 'not-ready'
+          ? { autoCancelApplies: true }
+          : {}),
       },
       data: {
         cancelledAt: toDate(cancellation.at),
@@ -1304,6 +1312,7 @@ export class PrismaOrderRepository implements OrderRepository {
         fulfilment: 'to-ship',
         readyAt: null,
         paidAt: { not: null },
+        autoCancelApplies: true,
         order: {
           status: 'confirmed',
           paymentState: 'captured',
@@ -1394,6 +1403,10 @@ export class PrismaOrderRepository implements OrderRepository {
       cancelledAt: null,
       fulfilment: 'to-ship',
       paidAt: { not: null },
+      // Never a seller order paid before the automatic cancels existed: 20261130100000 gave it its
+      // payment time as `accepted_at`, so it would read as accepted long ago (owner decision of
+      // 30 Nov 2026, only new orders).
+      autoCancelApplies: true,
       // Only orders the core can refund, so one it always refuses never starves the batch.
       order: {
         status: 'confirmed',

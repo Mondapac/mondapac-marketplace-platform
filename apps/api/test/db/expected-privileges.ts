@@ -570,6 +570,7 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
         'accept_reminded_at',
         'accept_target_at',
         'accepted_at',
+        'auto_cancel_applies',
         'buyer_first_order',
         'buyer_first_with_seller',
         'cancel_kind',

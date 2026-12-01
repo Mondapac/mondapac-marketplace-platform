@@ -1401,8 +1401,10 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
             reject_reason: string | null;
             accepted_at: Date | null;
             accept_by: Date | null;
+            auto_cancel_applies: boolean;
           }>(
-            `SELECT cancelled_at, cancel_kind, reject_reason, accepted_at, accept_by FROM ordering.seller_orders
+            `SELECT cancelled_at, cancel_kind, reject_reason, accepted_at, accept_by, auto_cancel_applies
+               FROM ordering.seller_orders
               WHERE market_id = $1 AND id = $2`,
             [market.marketId, sellerOrderId],
           )
@@ -2286,6 +2288,72 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
           expect(again.ok).toBe(true);
           expect(await partOf(inTime.sellerOrderId)).toMatchObject({ cancelled_at: null });
           expect(await refundRowOf(o.sellerOrderId)).toHaveLength(1);
+        });
+
+        /**
+         * A seller order paid before the automatic cancels existed, as 20261130100000 left it:
+         * accepted at its payment time, no deadline, and not marked.
+         */
+        const paidBeforeAutoCancel = async () => {
+          const o = await accepted();
+          expect(await partOf(o.sellerOrderId)).toMatchObject({ auto_cancel_applies: true });
+          await sql.query(
+            `UPDATE ordering.seller_orders
+                SET accepted_at = paid_at, accept_by = NULL, accept_target_at = NULL,
+                    accept_reminded_at = NULL, auto_cancel_applies = false
+              WHERE market_id = $1 AND id = $2`,
+            [market.marketId, o.sellerOrderId],
+          );
+          return o;
+        };
+
+        it('never cancels a seller order paid before the automatic cancels existed (owner decision: only new orders)', async () => {
+          const old = await paidBeforeAutoCancel();
+          const fresh = await accepted();
+
+          for (let run = 0; run < 40; run += 1) {
+            const result = await new CancelUnreadyOrders(gate, late()).execute(system, {});
+            expect(result.ok).toBe(true);
+            if ((await partOf(fresh.sellerOrderId)).cancelled_at !== null) break;
+            if (result.ok && result.value.expired === 0 && result.value.answered === 0) break;
+          }
+          // The new order is held to its deadline; the old one, past it by far, is left alone.
+          expect(await partOf(fresh.sellerOrderId)).toMatchObject({ cancel_kind: 'not-ready' });
+          expect(await partOf(old.sellerOrderId)).toMatchObject({
+            cancelled_at: null,
+            cancel_kind: null,
+          });
+          const calls = gateway.refunds.length;
+          const forced = await overdue(old);
+          expect(forced.ok).toBe(false);
+          expect(gateway.refunds).toHaveLength(calls);
+          expect(await partOf(old.sellerOrderId)).toMatchObject({ cancelled_at: null });
+          expect(await refundRowOf(old.sellerOrderId)).toEqual([]);
+          // Closed in the database too: the platform's cancel kinds only on a marked order.
+          for (const kind of ['not-ready', 'expired']) {
+            await expect(
+              sql.query(
+                `UPDATE ordering.seller_orders
+                    SET cancelled_at = now(), cancel_kind = $3,
+                        accepted_at = CASE WHEN $3 = 'expired' THEN NULL ELSE accepted_at END
+                  WHERE market_id = $1 AND id = $2`,
+                [market.marketId, old.sellerOrderId, kind],
+              ),
+            ).rejects.toThrow(/seller_orders_auto_cancel_applies_check/);
+          }
+        });
+
+        it('marks a seller order for the automatic cancels only once it is paid', async () => {
+          const o = await waiting();
+          expect(await partOf(o.sellerOrderId)).toMatchObject({ auto_cancel_applies: true });
+          await expect(
+            sql.query(
+              `UPDATE ordering.seller_orders SET paid_at = NULL, accepted_at = NULL, accept_by = NULL,
+                      accept_target_at = NULL, accept_reminded_at = NULL
+                WHERE market_id = $1 AND id = $2`,
+              [market.marketId, o.sellerOrderId],
+            ),
+          ).rejects.toThrow(/seller_orders_auto_cancel_paid_check/);
         });
 
         it('is closed in the database: only an accepted order, and the reason only for the platform', async () => {

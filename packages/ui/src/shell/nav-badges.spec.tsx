@@ -34,6 +34,15 @@ describe('NavBadgePill', () => {
     expect(pill.getAttribute('aria-hidden')).toBe('true');
     expect(pill.className).toContain('text-critical-fg');
   });
+
+  it('is slimmer from md up when compact, and regular otherwise', () => {
+    render(<NavBadgePill count={4} tone="info" compact />);
+    render(<NavBadgePill count={5} tone="info" />);
+    expect(screen.getByText('4').className).toContain('md:text-[11px]');
+    expect(screen.getByText('4').className).toContain('text-xs');
+    expect(screen.getByText('5').className).not.toContain('md:text-[11px]');
+    expect(screen.getByText('4').className).toContain('group-data-[rail=true]/rail:hidden');
+  });
 });
 
 describe('sumBadges', () => {
