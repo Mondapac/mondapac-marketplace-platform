@@ -1,30 +1,36 @@
 'use client';
 
-import { Badge, Banner, Button, EmptyState } from '@mondapac/ui';
+import { Badge, Banner, Button, EmptyState, type MenuItem } from '@mondapac/ui';
 import { useLocale, useTimeZone, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
 import { shortInstant } from '../catalog/format.ts';
 import { formatMinor } from '../price/money.ts';
+import { AcceptCountdown } from './accept-countdown.tsx';
 import { boardQuery } from './orders-query.ts';
+import { useOrderRowActions } from './orders-row-actions.tsx';
 import { statusOf, TONE } from './status.ts';
-import type { Fulfilment, SellerOrderCursorPage, SellerOrderView } from './types.ts';
+import type { SellerOrderPage, SellerOrderRow } from './types.ts';
 
-/** The board's stages, in the order an order moves through them. */
-export const BOARD_STAGES = ['to-ship', 'ready', 'shipped', 'delivered'] as const;
+/**
+ * The board's stages, in the order an order moves through them; each is the list's tab of the
+ * same name and is read by its own status. Closed orders (rejected, expired, cancelled) are out of
+ * the work and stay in the table's Closed tab.
+ */
+export const BOARD_STAGES = [
+  'awaiting-acceptance',
+  'preparing',
+  'ready',
+  'shipped',
+  'delivered',
+] as const;
 export type BoardStage = (typeof BOARD_STAGES)[number];
 
-/** The API lists "ready" orders under the to-ship filter, so two stages share one list. */
-const SOURCE_OF: Readonly<Record<BoardStage, Fulfilment>> = {
-  'to-ship': 'to-ship',
-  ready: 'to-ship',
-  shipped: 'shipped',
-  delivered: 'delivered',
-};
-const SOURCES: readonly Fulfilment[] = ['to-ship', 'shipped', 'delivered'];
+/** The row actions a card offers as buttons: the next step of its stage. The rest stay on the order page. */
+const CARD_ACTIONS = ['accept', 'reject', 'ready'] as const;
 
 interface Source {
-  readonly orders: readonly SellerOrderView[];
+  readonly orders: readonly SellerOrderRow[];
   readonly next: string | null;
   readonly loading: boolean;
   readonly failed: boolean;
@@ -32,7 +38,7 @@ interface Source {
   /** The cursor of the request that failed (null: the first page), so Try again asks for it. */
   readonly retry: string | null;
 }
-type Sources = Readonly<Record<Fulfilment, Source>>;
+type Sources = Readonly<Record<BoardStage, Source>>;
 
 const EMPTY: Source = {
   orders: [],
@@ -42,27 +48,43 @@ const EMPTY: Source = {
   loaded: false,
   retry: null,
 };
-const FRESH: Sources = { 'to-ship': EMPTY, shipped: EMPTY, delivered: EMPTY };
+const FRESH: Sources = {
+  'awaiting-acceptance': EMPTY,
+  preparing: EMPTY,
+  ready: EMPTY,
+  shipped: EMPTY,
+  delivered: EMPTY,
+};
 
 /**
- * The seller's paid orders as stage columns (To ship, Ready, Shipped, Delivered). Each stage
- * lists newest first and loads more by cursor, whatever the List paging setting says, so a column
- * never hides orders behind a page number. From 768 px the columns sit side by side (two across
- * on a tablet, four from 1024 px); on a phone one stage shows at a time, picked from the tab row.
+ * The seller's paid orders as stage columns (New orders, Preparing, Ready, Shipped, Delivered),
+ * the same stages as the list's tabs. Each stage lists newest first and loads more by cursor,
+ * whatever the List paging setting says, so a column never hides orders behind a page number. A
+ * new order's card shows the time left to answer with Accept and Reject; a preparing one, Mark
+ * ready (each only when the server lists it for the caller, and each asks first, as in the
+ * table). After a step every stage is read again, so the order moves to its new column. From
+ * 768 px the columns sit side by side (two across on a tablet, three from 1024 px, five from
+ * 1280 px); on a phone one stage shows at a time, picked from the stage buttons.
  */
-export function OrdersBoard() {
+export function OrdersBoard({ csrfToken = '' }: { readonly csrfToken?: string }) {
   const t = useTranslations('orders');
   const locale = useLocale();
   const zone = useTimeZone();
   const [sources, setSources] = useState<Sources>(FRESH);
-  const [stage, setStage] = useState<BoardStage>('to-ship');
+  const [stage, setStage] = useState<BoardStage>('awaiting-acceptance');
   // A stage answers only the request it asked last; an older answer is dropped.
-  const tickets = useRef<Record<Fulfilment, number>>({ 'to-ship': 0, shipped: 0, delivered: 0 });
+  const tickets = useRef<Record<BoardStage, number>>({
+    'awaiting-acceptance': 0,
+    preparing: 0,
+    ready: 0,
+    shipped: 0,
+    delivered: 0,
+  });
 
-  const load = useCallback(async (source: Fulfilment, cursor: string | null) => {
+  const load = useCallback(async (source: BoardStage, cursor: string | null) => {
     const ticket = ++tickets.current[source];
     setSources((all) => ({ ...all, [source]: { ...all[source], loading: true, failed: false } }));
-    const result = await callApi<SellerOrderCursorPage>(
+    const result = await callApi<SellerOrderPage>(
       'GET',
       // No days on the board, so the zone reads nothing.
       boardQuery(source, cursor),
@@ -95,21 +117,15 @@ export function OrdersBoard() {
     }));
   }, []);
 
-  useEffect(() => {
-    for (const source of SOURCES) void load(source, null);
+  const reloadAll = useCallback(() => {
+    for (const source of BOARD_STAGES) void load(source, null);
   }, [load]);
+  useEffect(reloadAll, [reloadAll]);
+  const rowActions = useOrderRowActions(csrfToken, reloadAll);
 
-  const inStage = (id: BoardStage): readonly SellerOrderView[] =>
-    sources[SOURCE_OF[id]].orders.filter((order) => {
-      const status = statusOf(order);
-      // The first column holds what waits for the shop: its answer and its preparing.
-      if (id === 'to-ship') return status === 'awaiting-acceptance' || status === 'preparing';
-      return status === id;
-    });
-
-  const everyLoaded = SOURCES.every((s) => sources[s].loaded && !sources[s].loading);
+  const everyLoaded = BOARD_STAGES.every((s) => sources[s].loaded && !sources[s].loading);
   const nothing =
-    everyLoaded && SOURCES.every((s) => sources[s].orders.length === 0 && !sources[s].failed);
+    everyLoaded && BOARD_STAGES.every((s) => sources[s].orders.length === 0 && !sources[s].failed);
   if (nothing) {
     return (
       <EmptyState icon="clipboard" title={t('empty-state.title')} body={t('empty-state.body')} />
@@ -118,31 +134,33 @@ export function OrdersBoard() {
 
   const number = (n: number) => n.toLocaleString(locale);
   const countLabel = (id: BoardStage) => {
-    const source = sources[SOURCE_OF[id]];
-    const shown = number(inStage(id).length);
+    const source = sources[id];
+    const shown = number(source.orders.length);
     return source.next !== null ? `${shown}+` : shown;
   };
+  const stageLabel = (id: BoardStage) =>
+    t(id === 'awaiting-acceptance' ? `filter.${id}` : `status.${id}`);
 
   return (
     <div className="flex flex-col gap-4">
-      <div role="group" aria-label={t('board.stages')} className="grid grid-cols-2 gap-2 md:hidden">
+      <div role="group" aria-label={t('board.stages')} className="grid grid-cols-3 gap-2 md:hidden">
         {BOARD_STAGES.map((id) => (
           <Button
             key={id}
             variant={stage === id ? 'primary' : 'secondary'}
             aria-pressed={stage === id}
-            className="flex-col gap-0 py-1 leading-tight"
+            className="h-auto min-h-11 flex-col gap-0 py-1 leading-tight"
             onClick={() => setStage(id)}
           >
-            <span>{t(`status.${id}`)}</span>
+            <span>{stageLabel(id)}</span>
             <span className="text-xs font-normal tabular-nums">{countLabel(id)}</span>
           </Button>
         ))}
       </div>
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
         {BOARD_STAGES.map((id) => {
-          const source = sources[SOURCE_OF[id]];
-          const orders = inStage(id);
+          const source = sources[id];
+          const orders = source.orders;
           return (
             <section
               key={id}
@@ -154,7 +172,7 @@ export function OrdersBoard() {
                 id={`board-${id}`}
                 className="flex items-center justify-between gap-2 px-1 text-sm font-semibold max-md:sr-only"
               >
-                <span>{t(`status.${id}`)}</span>
+                <span>{stageLabel(id)}</span>
                 <span className="font-normal tabular-nums text-fg-muted">{countLabel(id)}</span>
               </h2>
               {source.failed ? <Banner tone="critical">{t('error.unavailable')}</Banner> : null}
@@ -164,7 +182,14 @@ export function OrdersBoard() {
                 <ul className="flex flex-col gap-3">
                   {orders.map((order) => (
                     <li key={order.sellerOrderId}>
-                      <OrderCard order={order} locale={locale} zone={zone} />
+                      <OrderCard
+                        order={order}
+                        locale={locale}
+                        zone={zone}
+                        actions={rowActions
+                          .items(order)
+                          .filter((item) => (CARD_ACTIONS as readonly string[]).includes(item.id))}
+                      />
                     </li>
                   ))}
                 </ul>
@@ -176,9 +201,7 @@ export function OrdersBoard() {
                 <Button
                   variant="secondary"
                   disabled={source.loading}
-                  onClick={() =>
-                    void load(SOURCE_OF[id], source.failed ? source.retry : source.next)
-                  }
+                  onClick={() => void load(id, source.failed ? source.retry : source.next)}
                 >
                   {source.failed ? t('board.retry') : t('board.more')}
                 </Button>
@@ -187,6 +210,7 @@ export function OrdersBoard() {
           );
         })}
       </div>
+      {rowActions.dialogs}
     </div>
   );
 }
@@ -195,25 +219,38 @@ function OrderCard({
   order,
   locale,
   zone,
+  actions,
 }: {
-  readonly order: SellerOrderView;
+  readonly order: SellerOrderRow;
   readonly locale: string;
   readonly zone: string | undefined;
+  /** The card's step buttons (Accept, Reject, Mark ready), as the server lists them. */
+  readonly actions: readonly MenuItem[];
 }) {
   const t = useTranslations('orders');
   const count = order.lines.reduce((sum, line) => sum + line.quantity, 0);
   const status = statusOf(order);
+  // The reference is the card's link; the buttons sit beside it, never inside a link.
   return (
-    <a
-      href={`/orders/${order.sellerOrderId}`}
-      className="flex min-h-11 flex-col gap-1 rounded-lg border border-line bg-surface p-3 text-sm hover:border-accent focus-visible:outline-2 focus-visible:outline-focus"
+    <article
+      aria-label={t('row-name', { id: order.reference })}
+      className="flex flex-col gap-1 rounded-lg border border-line bg-surface p-3 text-sm"
     >
-      <span className="flex items-start justify-between gap-2">
-        <span className="min-w-0 break-words font-medium text-link underline">
+      {/* The badge wraps under the reference when the column is narrow, so the reference never breaks. */}
+      <span className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1">
+        <a
+          href={`/orders/${order.sellerOrderId}`}
+          className="min-h-6 max-w-full shrink-0 break-words font-medium text-link underline focus-visible:outline-2 focus-visible:outline-focus"
+        >
           {t('ref', { id: order.reference })}
-        </span>
+        </a>
         <Badge tone={TONE[status]}>{t(`status.${status}`)}</Badge>
       </span>
+      {status === 'awaiting-acceptance' && order.acceptBy !== null ? (
+        <span>
+          <AcceptCountdown acceptBy={order.acceptBy} compact />
+        </span>
+      ) : null}
       <span className="text-fg-muted">
         <time dateTime={order.paidAt}>{shortInstant(order.paidAt, locale, zone)}</time>
       </span>
@@ -224,6 +261,20 @@ function OrderCard({
         </span>
       </span>
       <span className="text-fg-muted">{t(`method.${order.deliveryMethod}`)}</span>
-    </a>
+      {actions.length === 0 ? null : (
+        <span className="mt-2 flex flex-wrap gap-2">
+          {actions.map((action) => (
+            <Button
+              key={action.id}
+              size="sm"
+              variant={action.tone === 'critical' ? 'secondary' : 'primary'}
+              onClick={action.onSelect}
+            >
+              {action.label}
+            </Button>
+          ))}
+        </span>
+      )}
+    </article>
   );
 }

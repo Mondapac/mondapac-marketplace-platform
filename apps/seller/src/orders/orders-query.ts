@@ -73,7 +73,8 @@ export interface Query {
 }
 
 export const DEFAULT_QUERY: Query = {
-  tab: 'all',
+  // The list opens on New orders: the ones waiting for the shop's answer (owner, 1 Dec 2026).
+  tab: 'awaiting-acceptance',
   q: '',
   filters: {},
   days: null,
@@ -158,7 +159,7 @@ export function queryString(query: Query, context: QueryContext): string {
   return params.toString();
 }
 
-/** The path of the first page the server reads for the list: every order, newest first. */
+/** The path of the first page the server reads for the list: the New orders tab, newest first. */
 export const firstPagePath = (paging: ListPaging): string =>
   `ordering/seller/orders?${queryString(DEFAULT_QUERY, { paging, zone: 'UTC', now: new Date() })}`;
 
