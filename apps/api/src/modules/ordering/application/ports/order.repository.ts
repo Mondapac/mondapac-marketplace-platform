@@ -438,7 +438,8 @@ export interface OrderRepository {
   /**
    * Paid seller orders whose seller has not answered by their acceptance deadline (seller accept
    * flow, phase 2): `accept_by` at or before `now`, not accepted, still `to-ship`, not ready and
-   * not cancelled. Oldest deadline first, at most `limit`. Read without a lock: the cancelling
+   * not cancelled, and marked for the automatic cancels (`auto_cancel_applies`). Oldest deadline
+   * first, at most `limit`. Read without a lock: the cancelling
    * unit's guarded stamp decides each one again.
    */
   findAcceptanceExpired(
@@ -487,7 +488,9 @@ export interface OrderRepository {
    * (one process), paid and refundable (confirmed, captured, with its PaymentIntent), still
    * `to-ship`, not ready and not cancelled, and their ready-by promise (the window start of a
    * scheduled one, else the acceptance plus the frozen prep minutes) plus `graceHours` at or before
-   * `now`. Oldest acceptance first, at most `limit`; a non-scheduled order is looked for among the
+   * `now`, and only where the automatic cancels apply (`auto_cancel_applies`: paid by a release that
+   * has them, never a seller order paid before; owner decision of 30 Nov 2026). Oldest acceptance
+   * first, at most `limit`; a non-scheduled order is looked for among the
    * oldest few batches, so one behind many long-prep orders not due yet waits a run or two (they
    * fall due within their at most 2880 prep minutes). Read without a lock: the cancelling unit's
    * guarded stamp and the domain's `readyDeadlineOf` decide each one again.

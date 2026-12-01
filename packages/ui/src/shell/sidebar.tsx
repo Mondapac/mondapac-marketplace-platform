@@ -48,6 +48,7 @@ export function Sidebar({
           icon: section.group.icon,
           label: label(section.group.labelKey),
           items: section.items.map(link),
+          ...(section.group.compact === true ? { compact: true } : {}),
         },
   );
   return (
