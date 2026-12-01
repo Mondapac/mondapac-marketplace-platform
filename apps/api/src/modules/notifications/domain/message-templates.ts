@@ -16,6 +16,10 @@ export type TemplateId =
   | 'item-unavailable-refund'
   | 'order-ready-pickup'
   | 'order-refunded'
+  | 'part-rejected'
+  | 'part-expired'
+  | 'part-not-ready'
+  | 'part-cancelled-by-customer'
   | 'order-cancelled'
   | 'marketing-footer'
   | 'cart-reminder-first'
@@ -223,6 +227,84 @@ const TEMPLATES: Readonly<Record<TemplateId, TemplateSet>> = {
         'Your pickup code is on your order page. Sign in, open the order and show the code to the seller when you collect it. Do not share the code with anyone else.',
         '',
         'View your order and pickup code (you will be asked to sign in):',
+        '{orderUrl}',
+        '',
+      ),
+    },
+  },
+  // Seller accept flow, phase 4: one seller's part was cancelled and refunded in full. The amount
+  // only: no reason text the seller typed, no card or seller data.
+  'part-rejected': {
+    en: {
+      subject: 'A seller could not take part of your order',
+      body: lines(
+        'A seller could not take part of your order',
+        '',
+        'Sorry: a seller could not fill part of your order, so that part was cancelled.',
+        '',
+        'Order reference: {reference}',
+        'Refunded in full: {amount}',
+        '',
+        'The refund goes back to the card you paid with. Your bank may take a few days to show it. If your order has other sellers, their parts go on as before.',
+        '',
+        'View your order (you will be asked to sign in):',
+        '{orderUrl}',
+        '',
+      ),
+    },
+  },
+  'part-expired': {
+    en: {
+      subject: 'Part of your order was cancelled',
+      body: lines(
+        'Part of your order was cancelled',
+        '',
+        'Sorry: a seller did not answer in time, so its part of your order was cancelled.',
+        '',
+        'Order reference: {reference}',
+        'Refunded in full: {amount}',
+        '',
+        'The refund goes back to the card you paid with. Your bank may take a few days to show it. If your order has other sellers, their parts go on as before.',
+        '',
+        'View your order (you will be asked to sign in):',
+        '{orderUrl}',
+        '',
+      ),
+    },
+  },
+  'part-not-ready': {
+    en: {
+      subject: 'Part of your order was cancelled',
+      body: lines(
+        'Part of your order was cancelled',
+        '',
+        'Sorry: a seller did not get its part of your order ready in time, so that part was cancelled.',
+        '',
+        'Order reference: {reference}',
+        'Refunded in full: {amount}',
+        '',
+        'The refund goes back to the card you paid with. Your bank may take a few days to show it. If your order has other sellers, their parts go on as before.',
+        '',
+        'View your order (you will be asked to sign in):',
+        '{orderUrl}',
+        '',
+      ),
+    },
+  },
+  'part-cancelled-by-customer': {
+    en: {
+      subject: 'You cancelled part of your order',
+      body: lines(
+        'You cancelled part of your order',
+        '',
+        'As you asked, that part of your order was cancelled.',
+        '',
+        'Order reference: {reference}',
+        'Refunded in full: {amount}',
+        '',
+        'The refund goes back to the card you paid with. Your bank may take a few days to show it. If your order has other sellers, their parts go on as before.',
+        '',
+        'View your order (you will be asked to sign in):',
         '{orderUrl}',
         '',
       ),

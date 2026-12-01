@@ -2293,6 +2293,8 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       expect(toShip.ok && toShip.value.counts).toEqual({
         toShip: 0,
         awaitingAcceptance: 0,
+        preparing: 0,
+        ready: 0,
         cancelled: 0,
         shipped: 1,
         delivered: 0,
@@ -4080,6 +4082,42 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
           awaitingAcceptance: 1,
         });
         const paged = await list(sellerA, { page: 1, status: 'awaiting-acceptance' });
+        expect(paged.ok && paged.value.paging?.total).toBe(1);
+      });
+
+      it('lists each order under one stage tab (answer, preparing, ready, closed) and counts them', async () => {
+        turnOn();
+        await paid(); // waits for an answer
+        const preparing = await paid();
+        const readyOne = await paid();
+        const closed = await paid();
+        const p = sellerOrderIdOf(preparing.id, SELLER_A);
+        const r = sellerOrderIdOf(readyOne.id, SELLER_A);
+        await accept(sellerA, p);
+        await accept(sellerA, r);
+        expect((await ready(sellerA, r)).ok).toBe(true);
+        Object.assign(stored(closed.id, sellerOrderIdOf(closed.id, SELLER_A)), {
+          cancelledAt: T0,
+          cancelKind: 'seller-rejected',
+        });
+
+        const stageOf = async (status: string) => {
+          const listed = await list(sellerA, { status });
+          return listed.ok ? listed.value.sellerOrders.map((s) => s.stage) : null;
+        };
+        expect(await stageOf('awaiting-acceptance')).toEqual(['awaiting-acceptance']);
+        expect(await stageOf('preparing')).toEqual(['preparing']);
+        expect(await stageOf('ready')).toEqual(['ready']);
+        expect(await stageOf('closed')).toEqual(['rejected']);
+        const all = await list(sellerA, { status: 'ready' });
+        expect(all.ok && all.value.counts).toMatchObject({
+          toShip: 3,
+          awaitingAcceptance: 1,
+          preparing: 1,
+          ready: 1,
+          cancelled: 1,
+        });
+        const paged = await list(sellerA, { page: 1, status: 'closed' });
         expect(paged.ok && paged.value.paging?.total).toBe(1);
       });
 

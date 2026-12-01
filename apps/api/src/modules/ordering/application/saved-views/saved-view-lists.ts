@@ -20,7 +20,17 @@ export const invalid = (path: string, code: string): { ok: false; error: Validat
   };
 
 const ADMIN_TABS = ['all', 'pending-payment', 'confirmed', 'cancelled'] as const;
-const SELLER_TABS = ['all', 'awaiting-acceptance', 'to-ship', 'shipped', 'delivered'] as const;
+// to-ship stays valid for filters saved before the accept-flow tabs (its own tab is gone).
+const SELLER_TABS = [
+  'all',
+  'awaiting-acceptance',
+  'preparing',
+  'ready',
+  'closed',
+  'to-ship',
+  'shipped',
+  'delivered',
+] as const;
 const PAYMENT_STATES = ['none', 'authorised', 'captured', 'voided'] as const;
 const FULFILMENTS = ['to-ship', 'shipped', 'delivered'] as const;
 

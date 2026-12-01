@@ -6,7 +6,7 @@
 
 import { minorUnitExponent } from '@mondapac/shared-kernel';
 import type { Money } from '@mondapac/shared-kernel';
-import { renderTemplate } from './message-templates';
+import { renderTemplate, type TemplateId } from './message-templates';
 
 export interface MailLine {
   /** The product name as the seller entered it, or null when catalog has none. */
@@ -219,13 +219,15 @@ const REASON_WORDS: Readonly<Record<string, string>> = {
   'wrong-item': 'the wrong item was sent',
   'not-as-described': 'an item was not as described',
   'seller-cancelled': 'the seller cancelled',
-  // Seller accept flow, phase 1: the whole part of one shop, refunded at once.
-  'seller-rejected': 'the shop could not take your order',
-  'customer-cancelled': 'you cancelled it',
-  // Seller accept flow, phase 2: the shop did not answer by its deadline.
-  'acceptance-expired': 'the shop did not confirm your order in time',
-  'not-ready-in-time': 'the shop did not get your order ready in time',
   other: 'a refund was agreed',
+};
+
+/** The refund reasons of a part cancelled in the seller accept flow, and the mail each one gets. */
+const PART_CANCEL_TEMPLATES: Readonly<Record<string, TemplateId>> = {
+  'seller-rejected': 'part-rejected',
+  'acceptance-expired': 'part-expired',
+  'not-ready-in-time': 'part-not-ready',
+  'customer-cancelled': 'part-cancelled-by-customer',
 };
 
 /** The customer's "Your refund" after an admin refund Stripe confirmed. */
@@ -238,6 +240,16 @@ export function orderRefundedMail(input: {
   readonly locale?: string;
 }): ComposedMail {
   const locale = input.locale ?? 'en';
+  // A part cancelled in the seller accept flow has a mail of its own: who ended it, in full.
+  const partTemplate = PART_CANCEL_TEMPLATES[input.reason];
+  if (partTemplate !== undefined) {
+    const { subject, text } = renderTemplate(partTemplate, locale, {
+      reference: input.reference,
+      amount: mailAmount(input.amount, locale),
+      orderUrl: input.orderUrl,
+    });
+    return { subject, text };
+  }
   const { subject, text } = renderTemplate('order-refunded', locale, {
     reference: input.reference,
     reason: REASON_WORDS[input.reason] ?? REASON_WORDS['other']!,
