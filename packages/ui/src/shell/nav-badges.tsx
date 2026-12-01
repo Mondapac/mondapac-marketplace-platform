@@ -63,15 +63,18 @@ const TONE = {
 export function NavBadgePill({
   count,
   tone,
+  compact = false,
 }: {
   readonly count: number;
   readonly tone: NavBadgeValue['tone'];
+  /** The slimmer pill of a link inside a menu group. */
+  readonly compact?: boolean;
 }) {
   return (
     <span
       aria-hidden="true"
       data-nav-badge=""
-      className={`ms-auto inline-flex min-w-6 shrink-0 items-center justify-center rounded-full px-2 py-0.5 text-xs font-medium tabular-nums group-data-[rail=true]/rail:hidden ${TONE[tone]}`}
+      className={`ms-auto inline-flex shrink-0 items-center justify-center rounded-full font-medium min-w-6 px-2 py-0.5 text-xs ${compact ? 'md:min-w-5 md:px-1.5 md:py-px md:text-[11px] md:leading-4' : ''} tabular-nums group-data-[rail=true]/rail:hidden ${TONE[tone]}`}
     >
       {badgeText(count)}
     </span>
