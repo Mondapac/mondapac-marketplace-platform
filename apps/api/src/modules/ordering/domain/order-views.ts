@@ -267,7 +267,14 @@ export interface SellerOrderCounts {
   readonly toShip: number;
   /** The part of To ship that waits for the seller's answer (not accepted, not cancelled). */
   readonly awaitingAcceptance: number;
-  /** Orders the admin cancelled (stored fulfilment stays to-ship; `cancelledAt` marks them). */
+  /** The part of To ship accepted and not ready yet. */
+  readonly preparing: number;
+  /** The part of To ship marked ready and not handed over yet. */
+  readonly ready: number;
+  /**
+   * Cancelled orders, the Closed tab: rejected, expired, or cancelled by an admin or the buyer
+   * (stored fulfilment stays to-ship; `cancelledAt` marks them).
+   */
   readonly cancelled: number;
   readonly shipped: number;
   readonly delivered: number;

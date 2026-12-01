@@ -52,11 +52,20 @@ export interface OrderSort {
   readonly direction: 'asc' | 'desc';
 }
 
+/** The seller list's stage filters (seller accept flow); see `SellerOrderFilter.stage`. */
+export const SELLER_LIST_STAGES = ['awaiting-acceptance', 'preparing', 'ready', 'closed'] as const;
+export type SellerListStage = (typeof SELLER_LIST_STAGES)[number];
+
 /** The seller list's filter; null keeps every paid seller order. */
 export interface SellerOrderFilter {
   readonly fulfilment: Fulfilment | null;
-  /** Only the seller orders waiting for the seller's answer (to ship, not accepted, not cancelled). */
-  readonly awaitingAcceptance?: boolean;
+  /**
+   * One stage of the seller accept flow, narrower than a fulfilment step: `awaiting-acceptance`
+   * (to ship, not accepted, not cancelled), `preparing` (accepted, not ready, not cancelled),
+   * `ready` (ready, not handed over, not cancelled) or `closed` (cancelled: rejected, expired or
+   * cancelled by an admin or the buyer). Absent or null: no stage narrowing.
+   */
+  readonly stage?: SellerListStage | null;
   /** A seller order id or its order id, matched exactly, or an order reference (seller part optional). */
   readonly reference?: OrderReferenceMatch | null;
   /** Only the seller orders of this customer (the seller's customer page); absent or null: every customer. */

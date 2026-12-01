@@ -1183,13 +1183,23 @@ describe.each(TEST_MARKETS)('order repository in market %s (database)', (code) =
     expect(await value(market, () => repository.countForSeller(market, seller.sellerId))).toEqual({
       toShip: 1,
       awaitingAcceptance: 1,
+      preparing: 0,
+      ready: 0,
       cancelled: 0,
       shipped: 0,
       delivered: 0,
     });
     expect(
       await value(market, () => repository.countForSeller(market, unpaidSeller.sellerId)),
-    ).toEqual({ toShip: 0, awaitingAcceptance: 0, cancelled: 0, shipped: 0, delivered: 0 });
+    ).toEqual({
+      toShip: 0,
+      awaitingAcceptance: 0,
+      preparing: 0,
+      ready: 0,
+      cancelled: 0,
+      shipped: 0,
+      delivered: 0,
+    });
     expect(foreign).toBeNull();
     expect(notPaid).toBeNull();
     expect(elsewhere).toBeNull();
@@ -1214,6 +1224,8 @@ describe.each(TEST_MARKETS)('order repository in market %s (database)', (code) =
     expect(await value(market, () => repository.countForSeller(market, seller.sellerId))).toEqual({
       toShip: 0,
       awaitingAcceptance: 0,
+      preparing: 0,
+      ready: 0,
       cancelled: 1,
       shipped: 0,
       delivered: 0,
@@ -1547,7 +1559,7 @@ describe.each(TEST_MARKETS)('order repository in market %s (database)', (code) =
       const sellerId = waiting.seller.sellerId;
       const filter = {
         fulfilment: 'to-ship' as const,
-        awaitingAcceptance: true,
+        stage: 'awaiting-acceptance' as const,
         from: null,
         to: null,
       };
@@ -1587,6 +1599,66 @@ describe.each(TEST_MARKETS)('order repository in market %s (database)', (code) =
         }),
       );
       expect(cancelledRows.map((r) => r.sellerOrder.id)).not.toContain(second.seller.id);
+    });
+
+    it('lists and counts each open stage and the closed orders apart', async () => {
+      const stageIds = async (
+        sellerId: Id<'Seller'>,
+        stage: 'awaiting-acceptance' | 'preparing' | 'ready' | 'closed',
+      ) => {
+        const filter = {
+          fulfilment: stage === 'closed' ? null : ('to-ship' as const),
+          stage,
+          from: null,
+          to: null,
+        };
+        const rows = await value(market, () =>
+          repository.listForSeller(market, sellerId, filter, { limit: 50, after: null }),
+        );
+        const matching = await value(market, () =>
+          repository.countMatchingForSeller(market, sellerId, filter),
+        );
+        expect(matching).toBe(rows.length);
+        return rows.map((r) => r.sellerOrder.id);
+      };
+      const waiting = await awaitingAcceptance();
+      const preparing = await awaitingAcceptance();
+      const accepted = { ...preparing.seller, acceptedAt: T0.add({ minutes: 2 }) };
+      await value(market, () => repository.saveAccepted(market, accepted));
+      const ready = await awaitingAcceptance();
+      const readyAccepted = { ...ready.seller, acceptedAt: T0.add({ minutes: 2 }) };
+      await value(market, () => repository.saveAccepted(market, readyAccepted));
+      await value(market, () =>
+        repository.saveReady(market, { ...readyAccepted, readyAt: T0.add({ minutes: 4 }) }),
+      );
+      const closed = await awaitingAcceptance();
+      await sql.query(
+        "UPDATE ordering.seller_orders SET cancelled_at = $2, cancel_kind = 'seller-rejected', reject_reason = 'unavailable' WHERE id = $1",
+        [closed.seller.id, new Date(T0.epochMilliseconds)],
+      );
+
+      // Each test order has its own seller: every order shows under exactly one stage of its seller.
+      const stages = ['awaiting-acceptance', 'preparing', 'ready', 'closed'] as const;
+      const expected = [
+        [waiting, 'awaiting-acceptance'],
+        [preparing, 'preparing'],
+        [ready, 'ready'],
+        [closed, 'closed'],
+      ] as const;
+      for (const [one, stage] of expected) {
+        const own = one.seller.sellerId;
+        for (const each of stages) {
+          expect(await stageIds(own, each)).toEqual(each === stage ? [one.seller.id] : []);
+        }
+        const counts = await value(market, () => repository.countForSeller(market, own));
+        expect(counts).toMatchObject({
+          toShip: stage === 'closed' ? 0 : 1,
+          awaitingAcceptance: stage === 'awaiting-acceptance' ? 1 : 0,
+          preparing: stage === 'preparing' ? 1 : 0,
+          ready: stage === 'ready' ? 1 : 0,
+          cancelled: stage === 'closed' ? 1 : 0,
+        });
+      }
     });
 
     it('saves ready once, only once accepted and while to-ship, and then answers stale', async () => {
