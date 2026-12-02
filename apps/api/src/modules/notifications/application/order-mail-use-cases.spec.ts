@@ -623,28 +623,37 @@ describe.each([['AU'], ['ZZ']] as const)('order emails in market %s', (code) => 
       expect(sent[1]?.text).toMatch(code === 'AU' ? /Refunded: .*15\.00/ : /Refunded: .*1,500/);
     });
 
-    it("tells the customer why a shop's part was refunded: rejected by the shop, or cancelled by them", async () => {
-      refundNotice = Promise.resolve(
-        ok({ ...refundOf(code), reason: 'seller-rejected', requestedBy: 'seller' }),
-      );
-      expect(await unavailableMail()).toEqual(ok({ code: 'order-mail.sent', sent: 1 }));
-      expect(sent[0]?.subject).toBe('Your refund');
-      expect(sent[0]?.text).toContain('Reason: the shop could not take your order.');
-      refundNotice = Promise.resolve(
-        ok({ ...refundOf(code), reason: 'customer-cancelled', requestedBy: 'customer' }),
-      );
-      expect(await unavailableMail(2)).toEqual(ok({ code: 'order-mail.sent', sent: 1 }));
-      expect(sent[1]?.text).toContain('Reason: you cancelled it.');
-    });
-
-    it('tells the customer a ready pickup was refunded because it was not collected in time (part B2)', async () => {
-      refundNotice = Promise.resolve(
-        ok({ ...refundOf(code), reason: 'not-collected', requestedBy: 'system' }),
-      );
-      expect(await unavailableMail()).toEqual(ok({ code: 'order-mail.sent', sent: 1 }));
-      expect(sent[0]?.subject).toBe('Your refund');
-      expect(sent[0]?.text).toContain('Reason: the order was not collected from the shop in time.');
-    });
+    it.each([
+      [
+        'seller-rejected',
+        'seller',
+        'A seller could not take part of your order',
+        'could not fill part',
+      ],
+      [
+        'acceptance-expired',
+        'system',
+        'Part of your order was cancelled',
+        'did not answer in time',
+      ],
+      ['not-ready-in-time', 'system', 'Part of your order was cancelled', 'did not get its part'],
+      // Part B2: a ready pickup the buyer did not collect in time.
+      ['not-collected', 'system', 'Part of your order was cancelled', 'was not collected from the shop in time'],
+      ['customer-cancelled', 'customer', 'You cancelled part of your order', 'As you asked'],
+    ] as const)(
+      'tells the customer in its own mail that a part was cancelled and refunded in full (%s)',
+      async (reason, requestedBy, subject, words) => {
+        refundNotice = Promise.resolve(ok({ ...refundOf(code), reason, requestedBy }));
+        expect(await unavailableMail()).toEqual(ok({ code: 'order-mail.sent', sent: 1 }));
+        expect(sent[0]?.subject).toBe(subject);
+        expect(sent[0]?.text).toContain(words);
+        expect(sent[0]?.text).toContain('Refunded in full:');
+        expect(sent[0]?.text).toContain(`Order reference: ${REFERENCE}`);
+        expect(sent[0]?.text).not.toMatch(/\{\w+\}/);
+        // The buyer's mail carries no reason the seller typed and no store or card data.
+        expect(sent[0]?.text).not.toContain('Reason:');
+      },
+    );
 
     it('sends the ready mail for every delivery method: collect for pickup, goes out for the rest', async () => {
       const readyMail = (sellerOrderId: string, eventNo = 1) =>

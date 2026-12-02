@@ -38,8 +38,9 @@ describe("startOfDay on the seller's clock (ADR-0005)", () => {
 });
 
 describe('queryString', () => {
-  it('asks for the first page newest first with the paging mode', () => {
+  it('asks for the first page of New orders, newest first, with the paging mode', () => {
     expect(paramsOf(queryString(DEFAULT_QUERY, context()))).toEqual({
+      status: 'awaiting-acceptance',
       page: '1',
       pageSize: '25',
       paging: 'pages',

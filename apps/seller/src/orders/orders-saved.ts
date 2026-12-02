@@ -74,7 +74,10 @@ export function queryOf(payload: SavedPayload): Query {
   const { sort, direction } = sortOf(payload.sort ?? 'newest');
   return {
     ...DEFAULT_QUERY,
-    tab: FULFILMENT_FILTERS.find((id) => id === payload.tab) ?? 'all',
+    tab:
+      payload.tab === 'to-ship'
+        ? 'to-ship'
+        : (FULFILMENT_FILTERS.find((id) => id === payload.tab) ?? 'all'),
     days: savedDays(from, to),
     sort,
     direction,

@@ -6,6 +6,7 @@ import type {
   OrderSort,
   OrderPage,
   OrderRepository,
+  SellerListStage,
   SellerOrderFilter,
   SellerOrderSort,
   SellerOrderPage,
@@ -942,20 +943,27 @@ export class PrismaOrderRepository implements OrderRepository {
       groups
         .filter((g) => g.fulfilment === fulfilment && (g.cancelledAt !== null) === cancelled)
         .reduce((sum, g) => sum + g._count._all, 0);
-    // Grouping on accepted_at would split by instant: the waiting orders are counted on their own.
-    const awaitingAcceptance = await this.prisma.tx(market).orderingSellerOrder.count({
-      where: {
-        marketId: market.marketId,
-        sellerId,
-        fulfilment: 'to-ship',
-        cancelledAt: null,
-        acceptedAt: null,
-        order: { status: 'confirmed' },
-      },
-    });
+    // Grouping on accepted_at or ready_at would split by instant: the open stages of To ship are
+    // counted on their own (preparing is what is left of To ship).
+    const openStage = (stage: 'awaiting-acceptance' | 'ready') =>
+      this.prisma.tx(market).orderingSellerOrder.count({
+        where: {
+          marketId: market.marketId,
+          sellerId,
+          fulfilment: 'to-ship',
+          cancelledAt: null,
+          ...stageWhere(stage),
+          order: { status: 'confirmed' },
+        },
+      });
+    const awaitingAcceptance = await openStage('awaiting-acceptance');
+    const ready = await openStage('ready');
+    const toShip = count('to-ship', false);
     return {
-      toShip: count('to-ship', false),
+      toShip,
       awaitingAcceptance,
+      preparing: Math.max(0, toShip - awaitingAcceptance - ready),
+      ready,
       cancelled: count('to-ship', true),
       shipped: count('shipped', false),
       delivered: count('delivered', false),
@@ -1547,15 +1555,34 @@ export class PrismaOrderRepository implements OrderRepository {
 
 const SELLER_INCLUDE = { lines: true, order: true } as const;
 
+/**
+ * One accept-flow stage as `where` terms. The open stages sit inside To ship (the caller also
+ * sets fulfilment to-ship and cancelled_at null): waiting for an answer (accepted_at null),
+ * preparing (accepted, ready_at null) and ready (ready_at set). Closed is every cancelled order.
+ */
+const stageWhere = (stage: SellerListStage | null) => {
+  switch (stage) {
+    case null:
+      return {};
+    case 'awaiting-acceptance':
+      return { acceptedAt: null };
+    case 'preparing':
+      return { acceptedAt: { not: null }, readyAt: null };
+    case 'ready':
+      return { readyAt: { not: null } };
+    case 'closed':
+      return { cancelledAt: { not: null } };
+  }
+};
+
 /** The seller list's filter as a Market-scoped `where`: paid orders of this seller only. */
 const sellerWhere = (market: MarketContext, sellerId: Id<'Seller'>, filter: SellerOrderFilter) => ({
   marketId: market.marketId,
   sellerId,
   ...(filter.fulfilment === null ? {} : { fulfilment: filter.fulfilment }),
-  // The To ship tab lists what is left to pack: admin-cancelled orders stay under All only.
+  // The To ship tab lists what is left to pack: cancelled orders show under Closed and All.
   ...(filter.fulfilment === 'to-ship' ? { cancelledAt: null } : {}),
-  // Waiting for the seller's answer: the to-ship partial index plus accepted_at null.
-  ...(filter.awaitingAcceptance === true ? { acceptedAt: null } : {}),
+  ...stageWhere(filter.stage ?? null),
   ...(filter.reference?.kind === 'id'
     ? { OR: [{ id: filter.reference.id }, { orderId: filter.reference.id }] }
     : {}),

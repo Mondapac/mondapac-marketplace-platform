@@ -33,7 +33,13 @@ import {
 import type { OrderingDependencies } from './checkout-flow';
 import { deliveredEvent } from './delivery-event';
 import { labelSellerOrders, settled } from './order-labels';
-import type { SellerOrderPage, SellerOrderRecord, SellerOrderSort } from './ports/order.repository';
+import {
+  SELLER_LIST_STAGES,
+  type SellerListStage,
+  type SellerOrderPage,
+  type SellerOrderRecord,
+  type SellerOrderSort,
+} from './ports/order.repository';
 import { parseOrderReferenceMatch, type OrderReferenceMatch } from '../domain/order-reference';
 import type { IssuedPickupCode } from './ports/pickup-code-vault';
 import { awaitsHandover, pickupStatusFor } from './pickup-flow';
@@ -106,7 +112,10 @@ function decodeSellerCursor(value: string): SellerOrderPage['after'] | undefined
 export interface SellerListInput {
   readonly limit?: unknown;
   readonly cursor?: unknown;
-  /** One fulfilment step: `to-ship`, `shipped` or `delivered`. */
+  /**
+   * One fulfilment step (`to-ship`, `shipped`, `delivered`) or one accept-flow stage
+   * (`awaiting-acceptance`, `preparing`, `ready`, `closed`).
+   */
   readonly status?: unknown;
   /**
    * With `page` the list answers an offset page with its total (the page-number mode of the List
@@ -201,8 +210,6 @@ function offsetRequest(
 }
 
 const FULFILMENTS: readonly Fulfilment[] = ['to-ship', 'shipped', 'delivered'];
-/** The list's `status` filter: a fulfilment step, or the part of To ship waiting for an answer. */
-const AWAITING_ACCEPTANCE = 'awaiting-acceptance';
 
 /** The seller's paid seller orders, newest payment first. */
 export async function listSellerOrders(
@@ -230,13 +237,15 @@ export async function listSellerOrders(
     if (decoded === undefined) fields.push({ path: 'cursor', code: 'format' });
     else after = decoded;
   }
+  // The list's `status` filter: a fulfilment step, or one stage of the accept flow. The open
+  // stages are parts of To ship; `closed` is the cancelled orders, which To ship leaves out.
   let fulfilment: Fulfilment | null = null;
-  let awaitingAcceptance = false;
+  let stage: SellerListStage | null = null;
   if (input?.status !== undefined) {
     if (FULFILMENTS.includes(input.status as Fulfilment)) fulfilment = input.status as Fulfilment;
-    else if (input.status === AWAITING_ACCEPTANCE) {
-      fulfilment = 'to-ship';
-      awaitingAcceptance = true;
+    else if (SELLER_LIST_STAGES.includes(input.status as SellerListStage)) {
+      stage = input.status as SellerListStage;
+      if (stage !== 'closed') fulfilment = 'to-ship';
     } else fields.push({ path: 'status', code: 'value' });
   }
   const from = instantOf(fields, 'from', input?.from);
@@ -254,7 +263,7 @@ export async function listSellerOrders(
   }
   const request = offsetRequest(input ?? {}, fields);
   if (fields.length > 0) return err({ code: 'validation.failed', fields });
-  const filter = { fulfilment, awaitingAcceptance, reference, from, to };
+  const filter = { fulfilment, stage, reference, from, to };
   const read = await deps.unitOfWork.run<
     SellerOrderPageView & {
       readonly counts: SellerOrderCounts;

@@ -80,6 +80,7 @@ import type {
   OrderPage,
   OrderRepository,
   AccountSellerTotals,
+  SellerListStage,
   SellerOrderFilter,
   SellerOrderSort,
   SellerOrderPage,
@@ -715,7 +716,7 @@ export class MemoryOrders implements OrderRepository {
     return (
       (filter.fulfilment === null || r.sellerOrder.fulfilment === filter.fulfilment) &&
       (filter.fulfilment !== 'to-ship' || r.sellerOrder.cancelledAt === null) &&
-      (filter.awaitingAcceptance !== true || r.sellerOrder.acceptedAt === null) &&
+      fakeStageMatches(r, filter.stage ?? null) &&
       (filter.reference === undefined ||
         filter.reference === null ||
         sellerOrderMatches(r, filter.reference)) &&
@@ -786,7 +787,19 @@ export class MemoryOrders implements OrderRepository {
         (r) =>
           r.sellerOrder.fulfilment === 'to-ship' &&
           r.sellerOrder.cancelledAt === null &&
-          r.sellerOrder.acceptedAt === null,
+          fakeStageMatches(r, 'awaiting-acceptance'),
+      ).length,
+      preparing: paid.filter(
+        (r) =>
+          r.sellerOrder.fulfilment === 'to-ship' &&
+          r.sellerOrder.cancelledAt === null &&
+          fakeStageMatches(r, 'preparing'),
+      ).length,
+      ready: paid.filter(
+        (r) =>
+          r.sellerOrder.fulfilment === 'to-ship' &&
+          r.sellerOrder.cancelledAt === null &&
+          fakeStageMatches(r, 'ready'),
       ).length,
       cancelled: count('to-ship', true),
       shipped: count('shipped'),
@@ -2351,5 +2364,21 @@ export class FakeSellerZones implements SellerZones {
   zoneOf(_context: CallContext, sellerId: Id<'Seller'>): Promise<string> {
     if (this.down) return Promise.reject(new Error('sellers unavailable'));
     return Promise.resolve(this.zones.get(sellerId) ?? this.fallback);
+  }
+}
+
+/** The fake twin of the Prisma repository's stage `where` (SellerOrderFilter.stage). */
+function fakeStageMatches(r: SellerOrderRecord, stage: SellerListStage | null): boolean {
+  switch (stage) {
+    case null:
+      return true;
+    case 'awaiting-acceptance':
+      return r.sellerOrder.acceptedAt === null;
+    case 'preparing':
+      return r.sellerOrder.acceptedAt !== null && r.sellerOrder.readyAt === null;
+    case 'ready':
+      return r.sellerOrder.readyAt !== null;
+    case 'closed':
+      return r.sellerOrder.cancelledAt !== null;
   }
 }

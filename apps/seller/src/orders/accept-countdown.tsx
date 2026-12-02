@@ -18,14 +18,21 @@ export function useNow(everyMs = 30_000): number {
  * The time left to answer an order, as text ("23 min left", "1 h 5 min left", "Overdue"). It
  * changes at most every 30 seconds and is not a live region, so a screen reader is not interrupted.
  */
-export function AcceptCountdown({ acceptBy }: { readonly acceptBy: string }) {
+export function AcceptCountdown({
+  acceptBy,
+  compact = false,
+}: {
+  readonly acceptBy: string;
+  /** A list cell or a board card: the overdue text is one word (the order page explains it). */
+  readonly compact?: boolean;
+}) {
   const t = useTranslations('orders.accept.deadline');
   const now = useNow();
   const left = deadlineLeft(acceptBy, now);
   if (left === null) return null;
   const text =
     left.kind === 'overdue'
-      ? t('overdue')
+      ? t(compact ? 'overdue-short' : 'overdue')
       : left.kind === 'soon'
         ? t('soon')
         : left.hours > 0

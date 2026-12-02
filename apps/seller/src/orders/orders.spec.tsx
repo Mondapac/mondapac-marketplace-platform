@@ -717,6 +717,12 @@ describe('Pickup handover', () => {
 });
 
 describe('SellerOrders board', () => {
+  const soon = () => new Date(Date.now() + 25 * 60_000).toISOString();
+  const waiting = () => order({ acceptedAt: null, acceptBy: soon(), stage: 'awaiting-acceptance' });
+  const preparing = order({
+    sellerOrderId: '0190a000-0000-7000-8000-0000000000a4',
+    reference: 'MP-7K3D-9QXA-4',
+  });
   const shipped = order({
     sellerOrderId: '0190a000-0000-7000-8000-0000000000a2',
     reference: 'MP-7K3D-9QXA-2',
@@ -727,9 +733,22 @@ describe('SellerOrders board', () => {
     reference: 'MP-7K3D-9QXA-3',
     readyAt: '2026-10-14T11:00:00.000Z',
   });
+  /** A page whose rows carry the given row actions (the server lists them per caller and row). */
+  const pageWith = (
+    rows: SellerOrderView[],
+    actions: string[],
+    nextCursor: string | null = null,
+  ): SellerOrderPage => ({
+    ...page(rows, nextCursor),
+    sellerOrders: rows.map((entry) => ({ ...entry, actions })),
+  });
   const answer = (status: string): SellerOrderPage => {
+    if (status === 'awaiting-acceptance') {
+      return pageWith([waiting()], ['open', 'accept', 'reject'], '1.more');
+    }
+    if (status === 'preparing') return pageWith([preparing], ['open', 'ready']);
+    if (status === 'ready') return pageWith([readyOne], ['open', 'hand-over']);
     if (status === 'shipped') return page([shipped]);
-    if (status === 'to-ship') return page([order(), readyOne], '1.more');
     return page([]);
   };
   const mockApi = () =>
@@ -737,6 +756,13 @@ describe('SellerOrders board', () => {
       const status = new URL(path, 'http://x').searchParams.get('status') ?? '';
       return Promise.resolve({ ok: true, status: 200, body: answer(status) });
     });
+  const column = (stage: string) =>
+    document.querySelector(`section[data-stage="${stage}"]`) as HTMLElement;
+  const openBoard = async (cards = 4) => {
+    mountList();
+    fireEvent.click(screen.getByRole('button', { name: 'Board' }));
+    await waitFor(() => expect(screen.getAllByRole('link', { name: /^MP-/ })).toHaveLength(cards));
+  };
 
   afterEach(() => {
     window.history.replaceState(null, '', '/');
@@ -744,42 +770,76 @@ describe('SellerOrders board', () => {
 
   it('opens the board and asks for each stage by its own status, by cursor', async () => {
     mockApi();
-    mountList();
-    fireEvent.click(screen.getByRole('button', { name: 'Board' }));
-    await waitFor(() => expect(screen.getAllByRole('link', { name: /^MP-/ })).toHaveLength(3));
+    await openBoard();
     const asked = call.mock.calls.map((c) => c[1]).sort();
     expect(asked).toEqual([
+      'ordering/seller/orders?limit=20&status=awaiting-acceptance',
       'ordering/seller/orders?limit=20&status=delivered',
+      'ordering/seller/orders?limit=20&status=preparing',
+      'ordering/seller/orders?limit=20&status=ready',
       'ordering/seller/orders?limit=20&status=shipped',
-      'ordering/seller/orders?limit=20&status=to-ship',
     ]);
     expect(window.location.search).toBe('?view=board');
   });
 
-  it('puts a ready order in the Ready column and the rest in To ship', async () => {
+  it('shows the stages as the list tabs, each order in its own column', async () => {
     mockApi();
-    mountList();
-    fireEvent.click(screen.getByRole('button', { name: 'Board' }));
-    await waitFor(() => expect(screen.getAllByRole('link', { name: /^MP-/ })).toHaveLength(3));
-    const column = (stage: string) =>
-      document.querySelector(`section[data-stage="${stage}"]`) as HTMLElement;
-    expect(column('to-ship').textContent).toContain('MP-7K3D-9QXA-1');
-    expect(column('to-ship').textContent).not.toContain('MP-7K3D-9QXA-3');
+    await openBoard();
+    const headings = screen
+      .getAllByRole('heading', { level: 2 })
+      .map((h) => h.textContent?.replace(/[0-9+]+$/, ''));
+    expect(headings).toEqual(['New orders', 'Preparing', 'Ready', 'Shipped', 'Delivered']);
+    expect(column('awaiting-acceptance').textContent).toContain('MP-7K3D-9QXA-1');
+    expect(column('preparing').textContent).toContain('MP-7K3D-9QXA-4');
     expect(column('ready').textContent).toContain('MP-7K3D-9QXA-3');
     expect(column('shipped').textContent).toContain('MP-7K3D-9QXA-2');
     expect(column('delivered').textContent).toContain('No orders at this stage.');
   });
 
+  it('gives a new order its time left with Accept and Reject, and a preparing one Mark ready', async () => {
+    mockApi();
+    await openBoard();
+    const fresh = within(column('awaiting-acceptance'));
+    expect(fresh.getByText(/^2[45] min left$/)).toBeTruthy();
+    expect(fresh.getByRole('button', { name: 'Accept…' })).toBeTruthy();
+    expect(fresh.getByRole('button', { name: 'Reject…' })).toBeTruthy();
+    expect(within(column('preparing')).getByRole('button', { name: 'Mark ready…' })).toBeTruthy();
+    expect(within(column('preparing')).queryByText(/min left/)).toBeNull();
+    // Only the step of the card's own stage: a ready card's further steps are on its page.
+    expect(within(column('ready')).queryByRole('button')).toBeNull();
+    expect(within(column('shipped')).queryByRole('button')).toBeNull();
+  });
+
+  it('accepts from a card after asking, then reads every stage again', async () => {
+    mockApi();
+    await openBoard();
+    call.mockClear();
+    mockApi();
+    fireEvent.click(within(column('awaiting-acceptance')).getByRole('button', { name: 'Accept…' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(call.mock.calls.some(([m]) => m === 'POST')).toBe(false);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Accept order' }));
+    await waitFor(() =>
+      expect(call).toHaveBeenCalledWith(
+        'POST',
+        'ordering/seller/orders/0190a000-0000-7000-8000-0000000000a1/accept',
+        {},
+        '',
+      ),
+    );
+    await waitFor(() =>
+      expect(call.mock.calls.filter(([m]) => m === 'GET').map((c) => c[1])).toHaveLength(5),
+    );
+  });
+
   it('shows more of a stage by its cursor and returns to the table', async () => {
     mockApi();
-    mountList();
-    fireEvent.click(screen.getByRole('button', { name: 'Board' }));
-    await waitFor(() => expect(screen.getAllByRole('link', { name: /^MP-/ })).toHaveLength(3));
+    await openBoard();
     call.mockClear();
     fireEvent.click(screen.getAllByRole('button', { name: 'Show more' })[0]!);
     await waitFor(() =>
       expect(call.mock.calls[0]?.[1]).toBe(
-        'ordering/seller/orders?limit=20&status=to-ship&cursor=1.more',
+        'ordering/seller/orders?limit=20&status=awaiting-acceptance&cursor=1.more',
       ),
     );
     fireEvent.click(screen.getByRole('button', { name: 'Table' }));
@@ -793,50 +853,45 @@ describe('SellerOrders board', () => {
       failure: { status: 503, kind: 'unavailable' },
     } as never);
     render(wrap(<SellerOrders initial={page([order()])} initialView="board" />));
-    await waitFor(() => expect(screen.getAllByText(/not available right now/).length).toBe(4));
-    expect(screen.getAllByRole('button', { name: 'Try again' }).length).toBe(4);
+    await waitFor(() => expect(screen.getAllByText(/not available right now/).length).toBe(5));
+    expect(screen.getAllByRole('button', { name: 'Try again' }).length).toBe(5);
   });
 
   it('shows one stage at a time on a phone, from the stage buttons', async () => {
     mockApi();
     render(wrap(<SellerOrders initial={page([order()])} initialView="board" />));
-    await waitFor(() => expect(screen.getAllByRole('link', { name: /^MP-/ })).toHaveLength(3));
+    await waitFor(() => expect(screen.getAllByRole('link', { name: /^MP-/ })).toHaveLength(4));
     const stages = screen.getByRole('group', { name: 'Order stages' });
-    expect(within(stages).getAllByRole('button')).toHaveLength(4);
+    expect(within(stages).getAllByRole('button')).toHaveLength(5);
     const shippedButton = within(stages).getByRole('button', { name: /^Shipped/ });
     fireEvent.click(shippedButton);
     expect(shippedButton.getAttribute('aria-pressed')).toBe('true');
-    const shippedColumn = document.querySelector('section[data-stage="shipped"]') as HTMLElement;
-    expect(shippedColumn.className).toContain('flex');
-    expect(shippedColumn.className).not.toContain('max-md:hidden');
-    const toShip = document.querySelector('section[data-stage="to-ship"]') as HTMLElement;
-    expect(toShip.className).toContain('max-md:hidden');
-    expect(within(stages).getByRole('button', { name: /^Awaiting you/ }).textContent).toContain(
-      '1+',
-    );
+    expect(column('shipped').className).toContain('flex');
+    expect(column('shipped').className).not.toContain('max-md:hidden');
+    expect(column('awaiting-acceptance').className).toContain('max-md:hidden');
+    expect(within(stages).getByRole('button', { name: /^New orders/ }).textContent).toContain('1+');
   });
 
   it('appends the next page of a stage under the first', async () => {
     const more = order({
       sellerOrderId: '0190a000-0000-7000-8000-0000000000a9',
       reference: 'MP-7K3D-9QXA-9',
+      acceptedAt: null,
+      stage: 'awaiting-acceptance',
     });
     call.mockImplementation((_method, path) => {
       const url = new URL(path, 'http://x').searchParams;
       const status = url.get('status') ?? '';
-      if (status === 'to-ship' && url.get('cursor') === '1.more') {
+      if (status === 'awaiting-acceptance' && url.get('cursor') === '1.more') {
         return Promise.resolve({ ok: true, status: 200, body: page([more]) });
       }
       return Promise.resolve({ ok: true, status: 200, body: answer(status) });
     });
-    mountList();
-    fireEvent.click(screen.getByRole('button', { name: 'Board' }));
-    await waitFor(() => expect(screen.getAllByRole('link', { name: /^MP-/ })).toHaveLength(3));
+    await openBoard();
     fireEvent.click(screen.getAllByRole('button', { name: 'Show more' })[0]!);
-    await waitFor(() => expect(screen.getAllByRole('link', { name: /^MP-/ })).toHaveLength(4));
-    const toShip = document.querySelector('section[data-stage="to-ship"]') as HTMLElement;
-    expect(toShip.textContent).toContain('MP-7K3D-9QXA-1');
-    expect(toShip.textContent).toContain('MP-7K3D-9QXA-9');
+    await waitFor(() => expect(screen.getAllByRole('link', { name: /^MP-/ })).toHaveLength(5));
+    expect(column('awaiting-acceptance').textContent).toContain('MP-7K3D-9QXA-1');
+    expect(column('awaiting-acceptance').textContent).toContain('MP-7K3D-9QXA-9');
     expect(screen.queryByRole('button', { name: 'Show more' })).toBeNull();
   });
 
@@ -846,16 +901,17 @@ describe('SellerOrders board', () => {
       return Promise.resolve({
         ok: true,
         status: 200,
-        body: status === 'to-ship' ? page([order()], '1.more') : page([]),
+        body:
+          status === 'awaiting-acceptance'
+            ? page([order()], '1.more')
+            : status === 'ready'
+              ? page([], '2.more')
+              : page([]),
       });
     });
-    mountList();
-    fireEvent.click(screen.getByRole('button', { name: 'Board' }));
-    await waitFor(() => expect(screen.getAllByRole('link', { name: /^MP-/ })).toHaveLength(1));
-    const ready = document.querySelector('section[data-stage="ready"]') as HTMLElement;
-    expect(ready.textContent).not.toContain('No orders at this stage.');
-    const shipped = document.querySelector('section[data-stage="shipped"]') as HTMLElement;
-    expect(shipped.textContent).toContain('No orders at this stage.');
+    await openBoard(1);
+    expect(column('ready').textContent).not.toContain('No orders at this stage.');
+    expect(column('shipped').textContent).toContain('No orders at this stage.');
   });
 
   it('retries a failed Show more with the same cursor and keeps the rows shown', async () => {
@@ -867,7 +923,7 @@ describe('SellerOrders board', () => {
     call.mockImplementation((_method, path) => {
       const url = new URL(path, 'http://x').searchParams;
       const status = url.get('status') ?? '';
-      if (status === 'to-ship' && url.get('cursor') === '1.more') {
+      if (status === 'awaiting-acceptance' && url.get('cursor') === '1.more') {
         if (failNext) {
           failNext = false;
           return Promise.resolve({
@@ -879,15 +935,13 @@ describe('SellerOrders board', () => {
       }
       return Promise.resolve({ ok: true, status: 200, body: answer(status) });
     });
-    mountList();
-    fireEvent.click(screen.getByRole('button', { name: 'Board' }));
-    await waitFor(() => expect(screen.getAllByRole('link', { name: /^MP-/ })).toHaveLength(3));
+    await openBoard();
     fireEvent.click(screen.getAllByRole('button', { name: 'Show more' })[0]!);
     await waitFor(() => screen.getAllByRole('button', { name: 'Try again' }));
-    expect(screen.getAllByRole('link', { name: /^MP-/ })).toHaveLength(3);
+    expect(screen.getAllByRole('link', { name: /^MP-/ })).toHaveLength(4);
     call.mockClear();
     fireEvent.click(screen.getAllByRole('button', { name: 'Try again' })[0]!);
-    await waitFor(() => expect(screen.getAllByRole('link', { name: /^MP-/ })).toHaveLength(4));
+    await waitFor(() => expect(screen.getAllByRole('link', { name: /^MP-/ })).toHaveLength(5));
     expect(call.mock.calls[0]?.[1]).toContain('cursor=1.more');
   });
 
@@ -916,9 +970,8 @@ describe('SellerOrders board', () => {
       return Promise.resolve({ ok: true, status: 200, body: answer(status) });
     });
     render(wrap(<SellerOrders initial={page([order()])} initialView="board" />));
-    await waitFor(() => expect(screen.getAllByRole('link', { name: /^MP-/ })).toHaveLength(2));
-    const shipped = document.querySelector('section[data-stage="shipped"]') as HTMLElement;
-    expect(shipped.textContent).toContain('not available right now');
+    await waitFor(() => expect(screen.getAllByRole('link', { name: /^MP-/ })).toHaveLength(3));
+    expect(column('shipped').textContent).toContain('not available right now');
     expect(screen.getAllByText(/not available right now/)).toHaveLength(1);
   });
 

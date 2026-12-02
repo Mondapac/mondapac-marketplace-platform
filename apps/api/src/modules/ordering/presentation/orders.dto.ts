@@ -838,7 +838,15 @@ export class SellerOrderCountsBody {
       "The part of toShip that waits for the seller's answer (not accepted, not cancelled).",
   })
   awaitingAcceptance!: number;
-  @ApiProperty() cancelled!: number;
+  @ApiProperty({ description: 'The part of toShip accepted and not ready yet.' })
+  preparing!: number;
+  @ApiProperty({ description: 'The part of toShip marked ready and not handed over yet.' })
+  ready!: number;
+  @ApiProperty({
+    description:
+      'Cancelled orders (the Closed tab): rejected, expired, or cancelled by an admin or the buyer.',
+  })
+  cancelled!: number;
   @ApiProperty() shipped!: number;
   @ApiProperty() delivered!: number;
 }

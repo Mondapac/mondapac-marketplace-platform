@@ -81,8 +81,17 @@ const details = (size: string) =>
 const panel = (size: string) => within(screen.getByRole('group', { name: size }));
 const ok = (body: unknown) => ({ ok: true as const, status: 200, body });
 
-beforeEach(() => vi.clearAllMocks());
-afterEach(cleanup);
+// The dates typed below are meant to be in the future, so the clock is pinned before them.
+// Only Date is faked: waitFor and the toast helpers keep their real timers.
+const NOW = new Date('2026-11-25T00:00:00Z');
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.useFakeTimers({ toFake: ['Date'], now: NOW });
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 describe('special price in Details', () => {
   it('saves a new special with Save, in the seller zone, and counts it as one change', async () => {

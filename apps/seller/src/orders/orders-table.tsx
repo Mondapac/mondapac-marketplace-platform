@@ -11,6 +11,7 @@ import { useLocale, useTimeZone, useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 import { shortInstant } from '../catalog/format.ts';
 import { formatMinor } from '../price/money.ts';
+import { AcceptCountdown } from './accept-countdown.tsx';
 import type { OrderColumn } from './orders-columns.ts';
 import { statusOf, TONE } from './status.ts';
 import type { SellerOrderRow } from './types.ts';
@@ -74,7 +75,18 @@ export function OrdersTable({
       id: 'status',
       header: t('col.status'),
       corner: true,
-      cell: (order) => <Badge tone={TONE[statusOf(order)]}>{t(`status.${statusOf(order)}`)}</Badge>,
+      // An order waiting for the shop's answer shows the time left under its status.
+      cell: (order) => {
+        const status = statusOf(order);
+        const badge = <Badge tone={TONE[status]}>{t(`status.${status}`)}</Badge>;
+        if (status !== 'awaiting-acceptance' || order.acceptBy === null) return badge;
+        return (
+          <span className="flex flex-col items-start gap-1 text-sm">
+            {badge}
+            <AcceptCountdown acceptBy={order.acceptBy} compact />
+          </span>
+        );
+      },
     },
     ...columns.map((column): SuperColumn<SellerOrderRow> => ({
       id: column,

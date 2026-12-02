@@ -59,3 +59,48 @@ describe('Sidebar footer', () => {
     expect(out).not.toContain('aria-expanded');
   });
 });
+
+describe('Sidebar compact group', () => {
+  const grouped: readonly NavItem[] = [
+    { id: 'a', labelKey: 'nav.a', icon: 'inbox', href: '/a', group: 'inbox' },
+    { id: 'b', labelKey: 'nav.b', icon: 'inbox', href: '/b', group: 'inbox' },
+    { id: 'c', labelKey: 'nav.c', icon: 'receipt', href: '/c', group: 'sales' },
+    { id: 'd', labelKey: 'nav.d', icon: 'receipt', href: '/d', group: 'sales' },
+  ];
+  const out = renderToStaticMarkup(
+    <Sidebar
+      panelName="Admin"
+      items={grouped}
+      groups={[
+        { id: 'inbox', labelKey: 'nav.group.inbox', icon: 'inbox', compact: true },
+        { id: 'sales', labelKey: 'nav.group.sales', icon: 'clipboard' },
+      ]}
+      activeId="a"
+      label={label}
+      openGroups={['inbox', 'sales']}
+    />,
+  );
+  const linkClass = (href: string) =>
+    out.match(new RegExp(`<a href="${href}"[^>]*class="([^"]*)"`))?.[1];
+
+  it('draws the links of a compact group one step smaller from md up only', () => {
+    const classes = linkClass('/a')?.split(' ') ?? [];
+    for (const name of ['px-3', 'md:px-2', 'md:gap-1.5', 'md:text-[13.5px]']) {
+      expect(classes).toContain(name);
+    }
+    expect(out).toMatch(/class="[^"]*\bmd:ms-3\b[^"]*\bmd:ps-1\b/);
+    expect(out).toMatch(/<a href="\/a"[^>]*data-nav-stop="link-in-group"/);
+  });
+
+  it('keeps the header of a compact group at the regular size', () => {
+    const header = out.match(/<button[^>]*data-nav-group="inbox"[^>]*class="([^"]*)"/)?.[1] ?? '';
+    expect(header).not.toContain('13.5px');
+    expect(header).toContain('px-3');
+  });
+
+  it('keeps the regular size in a group that is not compact', () => {
+    expect(linkClass('/c')).not.toContain('13.5px');
+    expect(linkClass('/c')?.split(' ')).not.toContain('md:px-2');
+    expect(out.match(/md:ms-3/g)).toHaveLength(1);
+  });
+});

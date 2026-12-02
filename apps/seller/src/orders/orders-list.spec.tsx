@@ -77,7 +77,15 @@ const row = (
   ...over,
   actions,
 });
-const COUNTS = { toShip: 3, awaitingAcceptance: 0, cancelled: 0, shipped: 20, delivered: 2 };
+const COUNTS = {
+  toShip: 3,
+  awaitingAcceptance: 0,
+  preparing: 2,
+  ready: 1,
+  cancelled: 0,
+  shipped: 20,
+  delivered: 2,
+};
 const pageOf = (rows: SellerOrderRow[], over: Partial<SellerOrderPage> = {}): SellerOrderPage => ({
   sellerOrders: rows,
   nextCursor: null,
@@ -122,6 +130,7 @@ const isDefaultRead = (path: string): boolean => {
       ['page', '1'],
       ['pageSize', '25'],
       ['sort', 'paid'],
+      ['status', 'awaiting-acceptance'],
     ])
   );
 };
@@ -164,24 +173,48 @@ describe('seller orders list', () => {
   it('says so when the shop has no order at all, with no filter', () => {
     mount(
       pageOf([], {
-        counts: { toShip: 0, awaitingAcceptance: 0, cancelled: 0, shipped: 0, delivered: 0 },
+        counts: {
+          toShip: 0,
+          awaitingAcceptance: 0,
+          preparing: 0,
+          ready: 0,
+          cancelled: 0,
+          shipped: 0,
+          delivered: 0,
+        },
       }),
     );
     expect(screen.getByRole('heading', { name: 'No paid orders yet' })).toBeTruthy();
   });
 
-  it('offers the fulfilment tabs with their counts and asks for a tab by its status', async () => {
+  it('offers a tab per stage, New orders first and open, with their counts, and asks for a tab by its status', async () => {
     mount();
-    const tabs = within(screen.getByRole('navigation', { name: 'Filter orders by fulfilment' }))
+    const nav = screen.getByRole('navigation', { name: 'Filter orders by fulfilment' });
+    const tabs = within(nav)
       .getAllByRole('button')
       .map((tab) => tab.textContent);
     expect(tabs).toEqual([
-      'All (25)',
-      'Needs your answer (0)',
-      'To ship (3)',
+      'New orders (0)',
+      'Preparing (2)',
+      'Ready (1)',
       'Shipped (20)',
       'Delivered (2)',
+      'Closed (0)',
+      'All (25)',
     ]);
+    expect(
+      within(nav).getByRole('button', { name: 'New orders (0)' }).getAttribute('aria-pressed'),
+    ).toBe('true');
+    for (const [name, status] of [
+      [/^Preparing/, 'preparing'],
+      [/^Ready/, 'ready'],
+      [/^Closed/, 'closed'],
+    ] as const) {
+      fireEvent.click(within(nav).getByRole('button', { name }));
+      await waitFor(() => expect(paramsOf(lastUrl())['status']).toBe(status));
+    }
+    fireEvent.click(within(nav).getByRole('button', { name: /^All/ }));
+    await waitFor(() => expect(paramsOf(lastUrl())['status']).toBeUndefined());
     serve((url) => pageOf(paramsOf(url)['status'] === 'delivered' ? [] : [row()]));
     fireEvent.click(screen.getByRole('button', { name: /^Delivered/ }));
     await waitFor(() => expect(paramsOf(lastUrl())['status']).toBe('delivered'));
@@ -415,8 +448,36 @@ describe('seller orders selection, row actions and bulk', () => {
   it('asks for the orders waiting for an answer by their own status, with their count', async () => {
     mount(pageOf([row()], { counts: { ...COUNTS, awaitingAcceptance: 2 } }));
     serve(() => pageOf([row({ acceptedAt: null, stage: 'awaiting-acceptance' })]));
-    fireEvent.click(screen.getByRole('button', { name: 'Needs your answer (2)' }));
+    serve(() => pageOf([row()], { counts: { ...COUNTS, awaitingAcceptance: 2 } }));
+    fireEvent.click(screen.getByRole('button', { name: /^Shipped/ }));
+    await waitFor(() => expect(lastUrl()).toContain('status=shipped'));
+    fireEvent.click(screen.getByRole('button', { name: 'New orders (2)' }));
     await waitFor(() => expect(lastUrl()).toContain('status=awaiting-acceptance'));
+  });
+
+  it('shows the time left to answer under the status of an order waiting for an answer', () => {
+    const acceptBy = new Date(Date.now() + 25 * 60_000).toISOString();
+    mount(
+      pageOf([
+        row({ acceptedAt: null, acceptBy, stage: 'awaiting-acceptance' }),
+        row({
+          sellerOrderId: '0190a000-0000-7000-8000-0000000000a2',
+          reference: 'MP-7K3D-9QXA-2',
+          stage: 'preparing',
+        }),
+      ]),
+    );
+    expect(screen.getAllByText(/^2[45] min left$/)).toHaveLength(1);
+  });
+
+  it('opens a filter saved on the old To ship tab with its own status', async () => {
+    serve(
+      () => pageOf([row()]),
+      savedAnswer([saved({ name: 'Packing', payload: { v: 1, tab: 'to-ship', filters: {} } })]),
+    );
+    mount();
+    fireEvent.click(await screen.findByRole('button', { name: 'Packing' }));
+    await waitFor(() => expect(paramsOf(lastTabUrl())['status']).toBe('to-ship'));
   });
 
   it('rejects from the Actions menu with a reason, after the dialog asks for one', async () => {
@@ -594,7 +655,15 @@ describe('seller orders saved filters', () => {
 
   it("keeps the built-in tabs' counts when a saved filter is open", async () => {
     // The API counts for the request's own filters, so a saved tab's answer is narrow.
-    const narrow = { toShip: 0, awaitingAcceptance: 0, cancelled: 0, shipped: 1, delivered: 0 };
+    const narrow = {
+      toShip: 0,
+      awaitingAcceptance: 0,
+      preparing: 0,
+      ready: 0,
+      cancelled: 0,
+      shipped: 1,
+      delivered: 0,
+    };
     serve(
       (url) => pageOf([row()], { counts: paramsOf(url)['from'] === undefined ? COUNTS : narrow }),
       savedAnswer([saved()]),
@@ -603,7 +672,7 @@ describe('seller orders saved filters', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Old shipped' }));
     await waitFor(() => expect(paramsOf(lastTabUrl())['from']).toBeDefined());
     expect(await screen.findByRole('button', { name: 'All (25)' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'To ship (3)' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Preparing (2)' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Shipped (20)' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Delivered (2)' })).toBeTruthy();
   });
