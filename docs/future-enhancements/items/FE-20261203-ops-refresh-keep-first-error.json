@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261203-ops-refresh-keep-first-error",
+  "area": "infra",
+  "title": "ops refresh: keep the first error when a later step also fails",
+  "desc": "scripts/ops-data/refresh.mjs runs the price-history step after a failed orders step and rethrows the first error; if the price-history step also throws, the first error stays only in the log. Chain both errors (AggregateError) so the exit shows both.",
+  "src": "PR 1596 review (Sajad QA)",
+  "date": "2026-12-03",
+  "trig": "next change to scripts/ops-data/refresh.mjs",
+  "prio": "پایین",
+  "status": "موکول"
+}
