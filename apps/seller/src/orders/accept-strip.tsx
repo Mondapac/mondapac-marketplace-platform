@@ -14,7 +14,7 @@ const TEXT: Record<DeadlineBand, string> = {
 
 // Overdue is not "the bar drained": it is a different picture, a full red bar with diagonal stripes.
 const OVERDUE_FILL =
-  'bg-critical-solid bg-[repeating-linear-gradient(135deg,transparent_0_6px,rgb(255_255_255/0.35)_6px_12px)]';
+  'bg-critical-solid bg-[repeating-linear-gradient(135deg,transparent_0_6px,color-mix(in_srgb,var(--color-surface)_40%,transparent)_6px_12px)]';
 
 const FILL: Record<DeadlineBand, string> = {
   green: 'bg-success-fg',
