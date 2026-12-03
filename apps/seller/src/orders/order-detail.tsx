@@ -232,7 +232,7 @@ export function OrderDetail({
         </>
       ) : null}
       <div
-        className={`grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:items-start ${strip && !desktop ? 'pb-20' : ''}`}
+        className={`grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:items-start ${strip && !desktop ? 'pb-[calc(9.5rem+env(safe-area-inset-bottom))] md:pb-24' : ''}`}
       >
         <div className="flex min-w-0 flex-col gap-6">
           {nextStepVisible ? (

@@ -6,6 +6,16 @@ import { AcceptCountdown, useNow } from './accept-countdown.tsx';
 import { deadlineShare, type DeadlineBand } from './acceptance.ts';
 import { shortInstant } from '../catalog/format.ts';
 
+const TEXT: Record<DeadlineBand, string> = {
+  green: 'text-fg',
+  orange: 'text-attention-fg',
+  red: 'text-critical-fg',
+};
+
+// Overdue is not "the bar drained": it is a different picture, a full red bar with diagonal stripes.
+const OVERDUE_FILL =
+  'bg-critical-solid bg-[repeating-linear-gradient(135deg,transparent_0_6px,rgb(255_255_255/0.35)_6px_12px)]';
+
 const FILL: Record<DeadlineBand, string> = {
   green: 'bg-success-fg',
   orange: 'bg-attention-solid',
@@ -57,7 +67,10 @@ export function AcceptStrip({
       {problem === null ? null : <Banner tone="critical">{t(`error.${problem}`)}</Banner>}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-base font-semibold text-fg" data-testid="accept-deadline">
+          <p
+            className={`text-base font-semibold ${overdue ? TEXT.red : TEXT[share?.band ?? 'red']}`}
+            data-testid="accept-deadline"
+          >
             <AcceptCountdown acceptBy={acceptBy} form="within" />
           </p>
           <p className="text-sm text-fg-muted">
@@ -87,7 +100,8 @@ export function AcceptStrip({
         <div aria-hidden="true" className="h-2 w-full overflow-hidden rounded-full bg-muted">
           <div
             data-testid="accept-bar"
-            className={`h-full rounded-full ${FILL[share.band]}`}
+            data-overdue={overdue ? 'true' : undefined}
+            className={`h-full rounded-full ${overdue ? OVERDUE_FILL : FILL[share.band]}`}
             style={{ width: `${Math.round(share.fraction * 100)}%` }}
           />
         </div>
