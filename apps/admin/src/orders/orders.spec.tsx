@@ -565,3 +565,45 @@ describe('order detail photo zoom', () => {
     expect(screen.queryByRole('button', { name: /View photo of/ })).toBeNull();
   });
 });
+
+describe('order detail step times', () => {
+  it('lights a delivered part with no delivery time but shows no made-up time under it', () => {
+    render(
+      wrap(
+        <OrderDetail
+          {...DETAIL_PROPS}
+          canViewCustomer={false}
+          order={order({ sellerOrders: [part({ fulfilment: 'delivered' })] })}
+        />,
+      ),
+    );
+    const steps = screen.getByRole('list', { name: 'Order progress' });
+    const delivered = within(steps)
+      .getAllByRole('listitem')
+      .find((li) => li.textContent?.startsWith('Delivered'))!;
+    expect(delivered.querySelector('.sr-only')?.textContent).toBe(' (done)');
+    expect(delivered.textContent).not.toMatch(/Oct|UTC/);
+  });
+
+  it('labels a recorded time as UTC', () => {
+    render(
+      wrap(
+        <OrderDetail
+          {...DETAIL_PROPS}
+          canViewCustomer={false}
+          order={order({ sellerOrders: [part({ readyAt: '2026-10-13T02:00:00.000Z' })] })}
+        />,
+      ),
+    );
+    expect(
+      within(screen.getByRole('list', { name: 'Order progress' })).getAllByText(/UTC/).length,
+    ).toBeGreaterThan(0);
+  });
+
+  it('shows a quantity above one as one badge, not a badge plus "x"', () => {
+    render(wrap(<OrderDetail {...DETAIL_PROPS} canViewCustomer={false} order={order()} />));
+    const badge = screen.getByTestId('qty-badge');
+    expect(badge.parentElement?.textContent).toMatch(/×\u00a02 \$10\.00 each/);
+    expect(badge.parentElement?.textContent).not.toMatch(/ x /);
+  });
+});

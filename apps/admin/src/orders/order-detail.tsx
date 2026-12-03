@@ -391,12 +391,19 @@ function PartSteps({ part, paidAt }: { readonly part: SellerPart; readonly paidA
   const pickup = part.deliveryMethod === 'pickup';
   const delivered = part.deliveredAt !== null || part.fulfilment === 'delivered';
   const shipped = part.shippedAt !== null || part.fulfilment === 'shipped' || delivered;
+  // A step the part has reached without a recorded time still lights up, with no time under it.
+  const actual: Record<string, string | null> = {
+    paid: paidAt,
+    accepted: part.acceptedAt,
+    ready: part.readyAt,
+    shipped: part.shippedAt,
+    delivered: part.deliveredAt,
+  };
   const steps = buildOrderSteps({
     paidAt,
     acceptedAt: part.acceptedAt,
-    // A state without its own time still lights its step, so the bar never lags the badge.
-    readyAt: part.readyAt ?? (shipped ? (part.shippedAt ?? paidAt) : null),
-    shippedAt: part.shippedAt ?? (shipped ? (part.deliveredAt ?? paidAt) : null),
+    readyAt: part.readyAt ?? (shipped ? paidAt : null),
+    shippedAt: part.shippedAt ?? (shipped ? paidAt : null),
     deliveredAt: part.deliveredAt ?? (delivered ? paidAt : null),
     pickup,
   });
@@ -417,7 +424,10 @@ function PartSteps({ part, paidAt }: { readonly part: SellerPart; readonly paidA
         key: step.key,
         label: label(step.key),
         reached: step.at !== null,
-        when: step.at === null ? '' : shortInstant(step.at, locale),
+        when:
+          step.at === null || actual[step.key] === null
+            ? ''
+            : `${shortInstant(step.at, locale)} UTC`,
       }))}
     />
   );
@@ -559,9 +569,17 @@ function LineRow({ line }: { readonly line: OrderLine }) {
             {' · '}
             {t('line.offer', { id: shortId(line.offerId) })}
             {' · '}
-            <QuantityBadge quantity={line.quantity} />
-            {' x '}
-            {formatMoney(line.unitPrice, locale)}
+            {line.quantity > 1 ? (
+              <>
+                <QuantityBadge quantity={line.quantity} />{' '}
+                {t('line.each', { price: formatMoney(line.unitPrice, locale) })}
+              </>
+            ) : (
+              t('line.quantity', {
+                quantity: line.quantity,
+                price: formatMoney(line.unitPrice, locale),
+              })
+            )}
             {line.taxInclusive ? ` · ${t('line.tax-included')}` : ''}
             {line.tax !== null && line.taxRateBps !== null
               ? ` · ${t('line.tax', {
