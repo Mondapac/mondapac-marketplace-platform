@@ -2060,8 +2060,8 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     sort: /^(requested|settled|amount)$/,
     direction: /^(asc|desc)$/,
     reason:
-      /^(not-received|damaged|wrong-item|not-as-described|seller-cancelled|item-unavailable|other)$/,
-    actor: /^(admin|seller)$/,
+      /^(not-received|damaged|wrong-item|not-as-described|seller-cancelled|item-unavailable|seller-rejected|customer-cancelled|acceptance-expired|not-ready-in-time|not-collected|other)$/,
+    actor: /^(admin|seller|customer|system)$/,
     lossBearer: /^(seller|platform)$/,
     ledger: /^(waiting|recorded)$/,
     sellerId: UUID,
@@ -2099,8 +2099,8 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     zone: EXPORT_ZONE,
     state: /^(pending|succeeded|failed)$/,
     reason:
-      /^(not-received|damaged|wrong-item|not-as-described|seller-cancelled|item-unavailable|other)$/,
-    actor: /^(admin|seller)$/,
+      /^(not-received|damaged|wrong-item|not-as-described|seller-cancelled|item-unavailable|seller-rejected|customer-cancelled|acceptance-expired|not-ready-in-time|not-collected|other)$/,
+    actor: /^(admin|seller|customer|system)$/,
     lossBearer: /^(seller|platform)$/,
     ledger: /^(waiting|recorded)$/,
     sellerId: UUID,

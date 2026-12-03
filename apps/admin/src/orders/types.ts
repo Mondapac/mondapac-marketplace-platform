@@ -178,8 +178,20 @@ export const ADMIN_REFUND_REASONS = [
   'seller-cancelled',
   'other',
 ] as const;
-/** Every stored reason: an admin's, or the seller's own `item-unavailable` (REFUND_REASONS). */
-export const REFUND_REASONS = [...ADMIN_REFUND_REASONS, 'item-unavailable'] as const;
+/**
+ * Every stored reason (REFUND_REASONS): an admin's; the seller's `item-unavailable` and
+ * `seller-rejected`; the buyer's `customer-cancelled`; the platform's `acceptance-expired`,
+ * `not-ready-in-time` and `not-collected` (seller accept flow).
+ */
+export const REFUND_REASONS = [
+  ...ADMIN_REFUND_REASONS,
+  'item-unavailable',
+  'seller-rejected',
+  'customer-cancelled',
+  'acceptance-expired',
+  'not-ready-in-time',
+  'not-collected',
+] as const;
 export const LOSS_BEARERS = ['seller', 'platform'] as const;
 export const LOSS_REASON_CODES = [
   'platform-error',

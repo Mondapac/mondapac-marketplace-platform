@@ -254,6 +254,12 @@ export const REFUNDS_SPEC: MoneyListSpec<RefundRow, ListAnswer<RefundRow>> = {
       'seller-cancelled',
       'other',
       'item-unavailable',
+      // The seller accept flow's full refunds of a cancelled seller order.
+      'seller-rejected',
+      'customer-cancelled',
+      'acceptance-expired',
+      'not-ready-in-time',
+      'not-collected',
     ],
   },
   fixed: ['order', 'amount'],
