@@ -62,6 +62,13 @@ export interface SellUnitLabel {
    * null when the revision has none. For a picture only: never a decision.
    */
   readonly categoryId: Id<'Category'> | null;
+  /** The product, so a caller can build the photo address; the product is published. */
+  readonly productId: Id<'Product'>;
+  /**
+   * The first photo of the PUBLISHED revision, only while it is clean (the one the storefront
+   * shows), else null. Served by the public image route for `productId`. For a picture only.
+   */
+  readonly primaryImageId: Id<'ProductImage'> | null;
 }
 
 /** The answer of `sellUnitLabels`, keyed by {@link sellUnitKey}. */

@@ -56,6 +56,8 @@ export class FacadeOrderLabels implements OrderLabels {
             productName: label.productName,
             variantLabel: label.variantLabel,
             categoryId: label.categoryId,
+            productId: label.productId,
+            primaryImageId: label.primaryImageId,
           });
         }
       }

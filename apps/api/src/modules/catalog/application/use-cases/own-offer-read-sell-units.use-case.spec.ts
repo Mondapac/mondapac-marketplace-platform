@@ -1,5 +1,5 @@
 import { Temporal } from '@mondapac/shared-kernel';
-import type { CallContext, MarketContext, MarketId, Result } from '@mondapac/shared-kernel';
+import type { CallContext, Id, MarketContext, MarketId, Result } from '@mondapac/shared-kernel';
 import {
   FixedClock,
   SequenceIdGenerator,
@@ -114,7 +114,13 @@ describe.each(['AU', 'ZZ'] as const)('own-offer.read-sell-units in market %s', (
                 .filter((key) => key.variantId === v1)
                 .map((key) => [
                   `${key.offerId}:${key.variantId}`,
-                  { productName: 'Rice', variantLabel: 'Small', categoryId: null },
+                  {
+                    productName: 'Rice',
+                    variantLabel: 'Small',
+                    categoryId: null,
+                    productId: '0192b3c4-d5e6-7f80-91a2-b3c4d5e6f708' as Id<'Product'>,
+                    primaryImageId: null,
+                  },
                 ]),
             ),
           );

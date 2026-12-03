@@ -177,6 +177,9 @@ export interface LabelledLineView extends OrderLineView {
   readonly variantLabel: string | null;
   /** The product's primary category (published), for the line's picture only; null if unknown. */
   readonly categoryId: string | null;
+  /** The product and its first clean published photo, for a thumbnail only; null if unknown. */
+  readonly productId: string | null;
+  readonly primaryImageId: string | null;
 }
 
 /** A seller's part of an order with the public store name (null when unknown). */

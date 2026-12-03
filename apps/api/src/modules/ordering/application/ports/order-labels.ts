@@ -16,6 +16,9 @@ export interface OrderUnitLabel {
   readonly variantLabel: string | null;
   /** The product's primary category (published), for the line's picture only; null if none. */
   readonly categoryId: Id<'Category'> | null;
+  /** The product and its first clean published photo, for the line's thumbnail only. */
+  readonly productId: Id<'Product'>;
+  readonly primaryImageId: Id<'ProductImage'> | null;
 }
 
 /** Who placed an order, for an admin entitled to see it. PERSONAL DATA: never logged. */

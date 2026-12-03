@@ -57,6 +57,8 @@ describe.each(TEST_MARKETS)('sellUnitLabels in market %s', (code) => {
             productName: row.productName,
             variantLabel: null,
             categoryId: null,
+            productId: '0192b3c4-d5e6-7f80-91a2-b3c4d5e6f708' as Id<'Product'>,
+            primaryImageId: null,
           });
       }
       return Promise.resolve(answer);

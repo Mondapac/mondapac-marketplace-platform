@@ -136,6 +136,35 @@ describe('order detail', () => {
     expect(screen.getByText('Customer name').nextElementSibling?.textContent).toBe('Not set');
   });
 
+  it('shows the product photo of a line through the admin relay, or the tile without one', () => {
+    const productId = '0192b3c4-d5e6-7f80-91a2-b3c4d5e6f708';
+    const imageId = '0192b3c4-d5e6-7f80-91a2-b3c4d5e6f709';
+    const base = part().lines[0]!;
+    const { container } = render(
+      wrap(
+        <OrderDetail
+          {...DETAIL_PROPS}
+          canViewCustomer
+          order={order({
+            sellerOrders: [
+              part({
+                lines: [
+                  { ...base, lineId: 'p1', productId, primaryImageId: imageId },
+                  { ...base, lineId: 'p2', productId, primaryImageId: null },
+                ],
+              }),
+            ],
+          })}
+        />,
+      ),
+    );
+    const photos = container.querySelectorAll('li img');
+    expect(photos).toHaveLength(1);
+    expect(photos[0]?.getAttribute('src')).toBe(
+      `/api/catalog/admin/products/${productId}/images/${imageId}/thumb`,
+    );
+  });
+
   it('shows carrier, tracking and times once shipped, and the cancel reason when cancelled', () => {
     render(
       wrap(

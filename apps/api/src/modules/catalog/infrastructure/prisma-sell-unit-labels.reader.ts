@@ -17,7 +17,7 @@ function pick(texts: Readonly<Record<string, string>>, locale: string): string |
 
 /**
  * {@link SellUnitLabelsReader}: the Offers by `(market_id, id)`, their products' PUBLISHED
- * revision, then that revision's texts and Variant labels. Five statements, no join, every one
+ * revision, then that revision's texts and Variant labels. Seven statements, no join, every one
  * scoped by `market_id`. A product without a published revision has no name, so its keys are
  * absent; the Variant label comes from the same published revision only.
  */
@@ -91,6 +91,29 @@ export class PrismaSellUnitLabelsReader implements SellUnitLabelsReader {
         });
       }
     }
+    const firstImages = await tx.catalogProductRevisionImage.findMany({
+      where: { marketId: market.marketId, revisionId: { in: revisionIds }, position: 1 },
+      select: { revisionId: true, imageId: true },
+    });
+    const cleanImages = new Set(
+      firstImages.length === 0
+        ? []
+        : (
+            await tx.catalogProductImage.findMany({
+              where: {
+                marketId: market.marketId,
+                id: { in: firstImages.map((row) => row.imageId) },
+                state: 'clean',
+              },
+              select: { id: true },
+            })
+          ).map((row) => row.id),
+    );
+    const imageOf = new Map(
+      firstImages
+        .filter((row) => cleanImages.has(row.imageId))
+        .map((row) => [row.revisionId, row.imageId as Id<'ProductImage'>] as const),
+    );
     const productOf = new Map(offers.map((o) => [o.id as Id<'Offer'>, o.productId] as const));
     for (const key of keys) {
       const productId = productOf.get(key.offerId);
@@ -105,6 +128,8 @@ export class PrismaSellUnitLabelsReader implements SellUnitLabelsReader {
         productName,
         variantLabel: label ?? null,
         categoryId: categoryOf.get(revisionId)?.id ?? null,
+        productId: productId as Id<'Product'>,
+        primaryImageId: imageOf.get(revisionId) ?? null,
       });
     }
     return result;

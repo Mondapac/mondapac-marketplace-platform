@@ -397,6 +397,35 @@ describe('OrderDetail', () => {
     expect(screen.queryByText(/Discount/)).toBeNull();
   });
 
+  it('shows each line with its product photo, or the package tile without one', () => {
+    const productId = '0192b3c4-d5e6-7f80-91a2-b3c4d5e6f708';
+    const imageId = '0192b3c4-d5e6-7f80-91a2-b3c4d5e6f709';
+    const { container } = render(
+      wrap(
+        <OrderDetail
+          initial={order({
+            lines: [
+              line({ lineId: 'l1', productId, primaryImageId: imageId }),
+              line({ lineId: 'l2', productId, primaryImageId: null }),
+            ],
+          })}
+          marketId="AU"
+          csrfToken="csrf"
+          canMarkReady
+          canDeliver
+        />,
+      ),
+    );
+    const photos = container.querySelectorAll('tbody img');
+    expect(photos).toHaveLength(1);
+    expect(photos[0]?.getAttribute('src')).toBe(
+      `/api/catalog/public-images/AU/${productId}/${imageId}/thumb`,
+    );
+    // The second line has no photo: the tile stands in, with the same fixed size.
+    expect(container.querySelectorAll('tbody tr')).toHaveLength(2);
+    expect(container.querySelectorAll('tbody span.size-10')).toHaveLength(1);
+  });
+
   it('puts the next step in its own card above the lines', () => {
     mountDetail();
     const card = screen.getByRole('heading', { name: 'Next step' }).closest('section');

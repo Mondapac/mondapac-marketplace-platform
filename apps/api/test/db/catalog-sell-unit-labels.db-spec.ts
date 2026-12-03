@@ -68,9 +68,13 @@ describe.each(TEST_MARKETS)('catalog sell-unit labels in market %s (database)', 
     labels: Record<string, string>;
     /** Categories of the revision in position order; at most one is primary. */
     categories?: { primary?: boolean }[];
+    /** A photo at position 1 of the revision, in this state (none when absent). */
+    photo?: 'clean' | 'taken-down';
   }
   /** Ids of the categories `unit` seeded for the last revision it built, in position order. */
   let seededCategories: string[] = [];
+  /** The id of the photo `unit` seeded for the last revision it built, if any. */
+  let seededPhoto: string | null = null;
 
   async function seedCategory(target: typeof market): Promise<string> {
     const id = uuid7();
@@ -101,7 +105,7 @@ describe.each(TEST_MARKETS)('catalog sell-unit labels in market %s (database)', 
     target: typeof market,
     published: Spec | null,
     draft: Spec | null = null,
-  ): Promise<{ offerId: Id<'Offer'>; variantId: Id<'Variant'> }> {
+  ): Promise<{ offerId: Id<'Offer'>; variantId: Id<'Variant'>; productId: Id<'Product'> }> {
     const variantId = uuid7() as Id<'Variant'>;
     const created = Product.create({
       id: uuid7() as Id<'Product'>,
@@ -167,6 +171,36 @@ describe.each(TEST_MARKETS)('catalog sell-unit labels in market %s (database)', 
         await insert('product_revision_texts', { ...base, revision_id: revisionId, locale, name });
       }
       seededCategories = [];
+      seededPhoto = null;
+      if (spec.photo !== undefined) {
+        seededPhoto = uuid7();
+        await insert('product_images', {
+          id: seededPhoto,
+          ...base,
+          product_id: productId,
+          uploader_account_id: uuid7(),
+          state: 'clean',
+          pixel_width: 800,
+          pixel_height: 800,
+          byte_size: 1000,
+          created_at: T0.toString(),
+        });
+        await insert('product_revision_images', {
+          ...base,
+          revision_id: revisionId,
+          product_id: productId,
+          image_id: seededPhoto,
+          position: 1,
+        });
+        // A photo is taken down after it joined the revision (a takedown never edits revisions).
+        if (spec.photo === 'taken-down') {
+          await owner.query(
+            `UPDATE catalog.product_images SET state = 'taken-down', taken_down_at = now(),
+               taken_down_by_account_id = $2, takedown_reason_code = 'other' WHERE id = $1`,
+            [seededPhoto, uuid7()],
+          );
+        }
+      }
       for (const [index, entry] of (spec.categories ?? []).entries()) {
         const categoryId = await seedCategory(target);
         seededCategories.push(categoryId);
@@ -211,7 +245,7 @@ describe.each(TEST_MARKETS)('catalog sell-unit labels in market %s (database)', 
     });
     if (!offer.ok) throw new Error(offer.error.code);
     await run(target, () => offers.add(target, offer.value, actor));
-    return { offerId: offer.value.state.id, variantId };
+    return { offerId: offer.value.state.id, variantId, productId };
   }
 
   const read = (
@@ -230,6 +264,8 @@ describe.each(TEST_MARKETS)('catalog sell-unit labels in market %s (database)', 
       productName: 'Dates',
       variantLabel: '500 g',
       categoryId: null,
+      productId: a.productId,
+      primaryImageId: null,
     });
     expect(JSON.stringify([...answer])).not.toContain('DRAFT');
   });
@@ -242,12 +278,33 @@ describe.each(TEST_MARKETS)('catalog sell-unit labels in market %s (database)', 
       productName: 'Fallback name',
       variantLabel: 'Fallback',
       categoryId: null,
+      productId: a.productId,
+      primaryImageId: null,
     });
     expect(answer.get(sellUnitKey(b))).toEqual({
       productName: 'Plain',
       variantLabel: null,
       categoryId: null,
+      productId: b.productId,
+      primaryImageId: null,
     });
+  });
+
+  it('gives the first clean photo of the published revision, never a taken-down one', async () => {
+    const withPhoto = await unit(market, {
+      texts: { 'en-AU': 'Photo' },
+      labels: {},
+      photo: 'clean',
+    });
+    const photoId = seededPhoto;
+    const takenDown = await unit(market, {
+      texts: { 'en-AU': 'Taken down' },
+      labels: {},
+      photo: 'taken-down',
+    });
+    const answer = await read([withPhoto, takenDown]);
+    expect(answer.get(sellUnitKey(withPhoto))?.primaryImageId).toBe(photoId);
+    expect(answer.get(sellUnitKey(takenDown))?.primaryImageId).toBeNull();
   });
 
   it('gives the primary category of the published revision, else the first by position', async () => {
@@ -289,6 +346,12 @@ describe.each(TEST_MARKETS)('catalog sell-unit labels in market %s (database)', 
     const crossVariant = await read([{ offerId: mine.offerId, variantId: foreign.variantId }]);
     expect(
       crossVariant.get(sellUnitKey({ offerId: mine.offerId, variantId: foreign.variantId })),
-    ).toEqual({ productName: 'Mine', variantLabel: null, categoryId: null });
+    ).toEqual({
+      productName: 'Mine',
+      variantLabel: null,
+      categoryId: null,
+      productId: mine.productId,
+      primaryImageId: null,
+    });
   });
 });
