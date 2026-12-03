@@ -19,12 +19,14 @@ type Refusal = 'wrong' | 'throttled' | 'failed';
  * account's password. On success the sign-in email is swapped, every session of the account has
  * ended and none is opened here: the page says so and leads to Log in with the new address. A link
  * that cannot be used (unknown, expired, used, replaced, cancelled; one answer for every cause)
- * cannot be sent again from here, since only support starts a change: the page points to Help.
+ * cannot be sent again from here, since only support starts a change: the page offers the support
+ * email (the Help contact page is not built yet; Reza, PR 1608 C1).
  * Sample mode has no links: the page says the link cannot be used.
  */
 export function ConfirmEmailChange() {
   const t = useTranslations('account.auth.email-change');
   const auth = useTranslations('account.auth');
+  const footer = useTranslations('footer');
   const { live, checkSessionEnded } = useStore();
   const link = useLinkToken();
   const [password, setPassword] = useState('');
@@ -75,14 +77,14 @@ export function ConfirmEmailChange() {
           {t('rejected-title')}
         </h1>
         <p>{t('rejected-body')}</p>
-        <div className="ac-acts">
-          <Link className="btn" href="/help">
-            {t('to-help')}
-          </Link>
-          <Link className="btn ghost" href="/account">
-            {auth('log-in')}
-          </Link>
+        <div>
+          <a className="btn" href={`mailto:${footer('email')}`}>
+            {t('contact', { email: footer('email') })}
+          </a>
         </div>
+        <Link className="lnk" href="/account">
+          {auth('log-in')}
+        </Link>
       </Frame>
     );
   const token = link.token;

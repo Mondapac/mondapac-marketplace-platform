@@ -2,7 +2,7 @@
   "id": "FE-20261203-storefront-relay-no-cookies-anonymous-identity",
   "area": "storefront",
   "title": "Send no cookies on the buyer site's anonymous identity routes",
-  "desc": "The buyer site's relay (apps/web/src/storefront/session-relay.ts) forwards the customer session and guest-cart cookies on every allowed route, including the anonymous identity POSTs (password-reset-email, reset-password, sign-up, verification-email). The API ignores them there, but a 'none' cookie scope would send none upstream and pass none back. Optional hardening (Hassan, PR 1606 H-3).",
+  "desc": "The buyer site's relay (apps/web/src/storefront/session-relay.ts) forwards the customer session and guest-cart cookies on every allowed route, including the anonymous identity POSTs (password-reset-email, reset-password, email-change/confirm, sign-up, verification-email). The API ignores them there, but a 'none' cookie scope would send none upstream and pass none back. Optional hardening (Hassan, PR 1606 H-3 and PR 1608 E-2).",
   "src": "PR 1606 security review (Hassan H-3), buyer sign-in redesign phase 0",
   "date": "2026-12-03",
   "trig": "Next change to the storefront relay's cookie handling, or the buyer sign-in redesign phase 1",

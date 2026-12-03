@@ -288,15 +288,15 @@
       "email-change": {
         "title": "Confirm your new email",
         "checking": "Checking your link…",
-        "body": "Our support team was asked to change your sign-in email to the address this link was sent to. Enter your account password to confirm. You are then logged out on every device and log in with the new email.",
+        "body": "Our support team asked to change your sign-in email to this address. Enter your account password to confirm. You are then logged out on every device and log in with the new email. If you did not ask for this, do not enter a password: close this page and contact us.",
         "submit": "Confirm new email",
         "confirming": "Confirming…",
-        "wrong": "That password is not right. Enter the password of your account.",
+        "wrong": "That password is not right. Enter the password you use to log in.",
         "throttled": "Too many attempts. Wait a few minutes and try again.",
         "failed": "We could not confirm your new email. Try again in a moment.",
         "rejected-title": "This link cannot be used",
-        "rejected-body": "The link has expired or was already used, or the change was cancelled. Your sign-in email has not changed. If you still want to change it, contact our support team.",
-        "to-help": "Get help",
+        "rejected-body": "The link has expired, was already used, or the change was cancelled. Your sign-in email has not changed. To change it, contact our support team.",
+        "contact": "Email {email}",
         "done-title": "Email changed",
         "done-body": "You now log in with your new email. For your safety you are logged out on every device."
       }

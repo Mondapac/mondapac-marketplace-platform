@@ -847,7 +847,7 @@ describe('confirm a new email (the link support asked for)', () => {
     expect((await within(main()).findByRole('alert')).textContent).toContain(message);
   });
 
-  it('a link that cannot be used says the email did not change and points to Help', async () => {
+  it('a link that cannot be used says the email did not change and offers the support email', async () => {
     answers = {
       ...signedOut,
       'POST identity/customer/email-change/confirm': {
@@ -863,9 +863,11 @@ describe('confirm a new email (the link support asked for)', () => {
     });
     expect(document.activeElement).toBe(heading);
     expect(within(main()).getByText(/Your sign-in email has not changed/)).toBeTruthy();
-    expect(within(main()).getByRole('link', { name: 'Get help' }).getAttribute('href')).toBe(
-      '/help',
-    );
+    expect(
+      within(main())
+        .getByRole('link', { name: 'Email support@mondapac.com.au' })
+        .getAttribute('href'),
+    ).toBe('mailto:support@mondapac.com.au');
   });
 
   it('a page opened without a token says the link cannot be used', async () => {
