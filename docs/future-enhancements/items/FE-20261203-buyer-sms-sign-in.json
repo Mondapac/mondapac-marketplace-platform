@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261203-buyer-sms-sign-in",
+  "area": "users",
+  "title": "ورود خریدار با تلفن و پیامک",
+  "desc": "کد پیامکی با محافظت در برابر SMS pumping و SIM swap و ثبت فرستنده در استرالیا.",
+  "src": "design/storefront/buyer-sign-in/buyer-sign-in-design-fa.html (نسخهٔ ۳، ۳ دسامبر ۲۰۲۶)",
+  "date": "2026-12-03",
+  "trig": "وقتی تقاضای خریدار یا نیاز پیک دیده شد",
+  "prio": "پایین",
+  "status": "موکول"
+}

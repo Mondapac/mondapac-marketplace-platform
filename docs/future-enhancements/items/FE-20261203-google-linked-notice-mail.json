@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261203-google-linked-notice-mail",
+  "area": "users",
+  "title": "ایمیل اطلاع اتصال حساب Google",
+  "desc": "پس از وصل شدن Google به حساب خریدار یک ایمیل اطلاع فرستاده شود (باقی‌مانده از PR 438).",
+  "src": "design/storefront/buyer-sign-in/buyer-sign-in-design-fa.html (نسخهٔ ۳، ۳ دسامبر ۲۰۲۶)؛ handoffs/social-login-done.md",
+  "date": "2026-12-03",
+  "trig": "همراه یا پس از فاز ۳ (وصل کردن Google)",
+  "prio": "متوسط",
+  "status": "موکول"
+}
