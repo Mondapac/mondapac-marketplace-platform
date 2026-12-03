@@ -56,6 +56,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // the link's token. Neither reads a session.
     'identity/customer/password-reset-email',
     'identity/customer/reset-password',
+    // A new sign-in email support asked for: the mailed link's token and the account's password.
+    // Reads no session and opens none.
+    'identity/customer/email-change/confirm',
     // The customer's own password: the current one and the new one.
     'identity/customer/change-password',
     'customers/me/addresses',
