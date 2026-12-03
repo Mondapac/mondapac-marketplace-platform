@@ -162,6 +162,22 @@ describe('first publications tab', () => {
     expect(asked.get('paging')).toBe('pages');
   });
 
+  it('shows the count of every tab at all times, not only the active one', async () => {
+    call.mockImplementation((_method: string, path: string) =>
+      Promise.resolve(
+        path.startsWith('catalog/admin/offer-post-reviews')
+          ? { ok: true, status: 200, body: { items: [], totalOpen: 142 } }
+          : path.startsWith('catalog/admin/offer-changes')
+            ? { ok: true, status: 200, body: { items: [], totalPending: 5 } }
+            : { ok: true, status: 200, body: (firstPage([row(1)]) as { body: unknown }).body },
+      ),
+    );
+    mount('first');
+    expect(await screen.findByRole('link', { name: 'First publications (3)' })).toBeTruthy();
+    expect(await screen.findByRole('link', { name: 'Edits (5)' })).toBeTruthy();
+    expect(await screen.findByRole('link', { name: 'Published (142)' })).toBeTruthy();
+  });
+
   it('says nothing waits when the queue is empty', async () => {
     call.mockResolvedValue(firstPage([]));
     mount('first');
