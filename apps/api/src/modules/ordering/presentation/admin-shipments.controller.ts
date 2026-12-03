@@ -175,7 +175,7 @@ export class AdminShipmentsController {
     name: 'columns',
     required: false,
     description:
-      'Comma-separated, in the order shown: sellerOrderId, store, customer, paid, delivery, carrier, carrierProgress, fleet, acceptBy, ready, shipped, delivered, cancellation, shipping, total, refunded. carrierProgress (progress, carrier status, when the platform recorded it) is empty without shipping.carrier-delivery.view.',
+      'Comma-separated, in the order shown: sellerOrderId, store, customer, paid, delivery, carrier, carrierProgress, fleet, acceptBy, ready, collectBy, shipped, delivered, cancellation, shipping, total, refunded. carrierProgress (progress, carrier status, when the platform recorded it) is empty without shipping.carrier-delivery.view.',
   })
   @ApiQuery({
     name: 'ids',

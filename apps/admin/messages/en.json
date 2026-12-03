@@ -16846,6 +16846,7 @@
       "awaiting-acceptance": "Awaiting acceptance",
       "to-prepare": "To prepare",
       "ready": "Ready",
+      "pickup-waiting": "Pickup waiting",
       "shipped": "Shipped",
       "delivered": "Delivered",
       "cancelled": "Cancelled",
@@ -16853,6 +16854,7 @@
     },
     "tab-title": {
       "awaiting-acceptance": "Paid orders the seller hasn't accepted or rejected yet. Past the deadline, the platform cancels and refunds them.",
+      "pickup-waiting": "Pickups the seller marked ready that the buyer hasn't collected yet. If not collected in time, the platform cancels and refunds them.",
       "cancelled": "Cancelled before shipping: by an admin, the seller, the buyer, or the platform at a deadline.",
       "refunded": "Not cancelled, but refunded in full before shipping."
     },
@@ -16900,6 +16902,11 @@
       "past": "Deadline passed {time}",
       "none": "No deadline"
     },
+    "collect-by": {
+      "until": "Cancels if not collected by {time}",
+      "past": "Collection time passed {time}",
+      "none": "No time limit"
+    },
     "search": {
       "label": "Search",
       "scope": "Search by",
@@ -16929,6 +16936,7 @@
       "field": {
         "paid": "Paid",
         "accept-by": "Accept by",
+        "ready": "Ready",
         "shipped": "Shipped",
         "delivered": "Delivered",
         "total": "Total"
@@ -16967,6 +16975,7 @@
       "refunded": "Refunded (incl. tax)",
       "seller-order": "Seller order ID",
       "accept-by": "Accept by",
+      "collect-by": "Collect by",
       "cancelled": "Cancelled"
     },
     "carrier-progress": {
@@ -17051,6 +17060,10 @@
       },
       "ready": {
         "title": "Nothing waiting for pickup by a courier"
+      },
+      "pickup-waiting": {
+        "title": "No pickups waiting",
+        "body": "Ready pickups the buyer hasn't collected yet show here, oldest first."
       },
       "shipped": {
         "title": "Nothing on the way"

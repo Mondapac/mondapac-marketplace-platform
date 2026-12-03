@@ -19,11 +19,23 @@ export const STAGES = [
 export type Stage = (typeof STAGES)[number];
 
 /**
- * The tabs: every shipment, those that need an admin, then one tab per stage. Needs attention
- * (no courier found), Awaiting acceptance and Cancelled are the admin queues of the seller accept
- * flow (phase 5).
+ * The tabs: every shipment, those that need an admin, then one tab per stage, with Pickup waiting
+ * (the ready pickups, `stage=ready&deliveryMethod=pickup`) after Ready. Needs attention (no
+ * courier found), Awaiting acceptance, Pickup waiting and Cancelled are the admin queues of the
+ * seller accept flow (phase 5).
  */
-export const TABS = ['all', 'attention', ...STAGES] as const;
+export const TABS = [
+  'all',
+  'attention',
+  'awaiting-acceptance',
+  'to-prepare',
+  'ready',
+  'pickup-waiting',
+  'shipped',
+  'delivered',
+  'cancelled',
+  'refunded',
+] as const;
 export type Tab = (typeof TABS)[number];
 
 export const ATTENTIONS = ['any', 'no-carrier', 'carrier-unknown', 'cancel-unknown'] as const;
@@ -47,7 +59,7 @@ export const REJECT_REASONS = ['unavailable', 'closed', 'over-capacity', 'other'
 export const DELIVERY_METHODS = ['pickup', 'instant', 'same_day', 'scheduled'] as const;
 export type DeliveryMethod = (typeof DELIVERY_METHODS)[number];
 
-export const SORTS = ['paid', 'accept-by', 'shipped', 'delivered', 'total'] as const;
+export const SORTS = ['paid', 'accept-by', 'ready', 'shipped', 'delivered', 'total'] as const;
 export type Sort = (typeof SORTS)[number];
 export type Direction = 'asc' | 'desc';
 /** Times start newest first, and so does the total (highest first). */
@@ -98,6 +110,11 @@ export interface ShipmentRow {
   /** The seller's deadline to accept or reject; null where the step is off. */
   readonly acceptBy: string | null;
   readonly readyAt: string | null;
+  /**
+   * A ready pickup's "cancelled if not collected by": null when no automatic cancel applies (an
+   * older order, refunds off, not a ready pickup) or the rule could not be read.
+   */
+  readonly collectBy: string | null;
   readonly cancelledAt: string | null;
   /** A code this panel does not know is shown as Cancelled only. */
   readonly cancelKind: string | null;
@@ -122,6 +139,8 @@ export interface ShipmentCounts {
   readonly awaitingAcceptance: number;
   readonly toPrepare: number;
   readonly ready: number;
+  /** The ready pickups: part of Ready, not a stage of its own. */
+  readonly pickupWaiting: number;
   readonly shipped: number;
   readonly delivered: number;
   readonly cancelled: number;
@@ -164,6 +183,8 @@ export function tabCount(counts: ShipmentCounts, tab: Tab): number {
       return counts.toPrepare;
     case 'ready':
       return counts.ready;
+    case 'pickup-waiting':
+      return counts.pickupWaiting;
     case 'shipped':
       return counts.shipped;
     case 'delivered':
@@ -217,26 +238,47 @@ export function filtersOf(values: Readonly<Record<string, string>>): Filters {
   return next;
 }
 
-/** "Any problem" is the Needs attention tab itself, so a filter of it there says nothing. */
+/**
+ * "Any problem" is the Needs attention tab itself, and Pickup is the Pickup waiting tab itself, so
+ * a filter of either there says nothing.
+ */
 export function filtersOnTab(filters: Filters, tab: Tab): Filters {
-  if (tab !== 'attention' || filters.attention !== 'any') return filters;
-  return Object.fromEntries(Object.entries(filters).filter(([field]) => field !== 'attention'));
+  const drop =
+    tab === 'attention' && filters.attention === 'any'
+      ? 'attention'
+      : tab === 'pickup-waiting' && filters.deliveryMethod !== undefined
+        ? 'deliveryMethod'
+        : null;
+  if (drop === null) return filters;
+  return Object.fromEntries(Object.entries(filters).filter(([field]) => field !== drop));
 }
 
+/** The sort a queue tab opens with (page numbers only), oldest deadline first. */
+const QUEUE_SORTS: Partial<Record<Tab, Sort>> = {
+  'awaiting-acceptance': 'accept-by',
+  'pickup-waiting': 'ready',
+};
+
 /**
- * The Awaiting acceptance queue opens soonest deadline first (page numbers only; Previous and next
- * walks newest payment first). Leaving it goes back to the default when that sort was the queue's.
+ * The queues open soonest deadline first: Awaiting acceptance by its accept-by time, Pickup waiting
+ * by the oldest ready mark (page numbers only; Previous and next walks newest payment first).
+ * Leaving a queue goes back to the default when the sort on show was a queue's own.
  */
 export function sortOnTab(
   query: Pick<Query, 'sort' | 'direction'>,
   tab: Tab,
 ): Pick<Query, 'sort' | 'direction'> {
+  const isQueueSort = Object.values(QUEUE_SORTS).some(
+    (sort) => query.sort === sort && query.direction === 'asc',
+  );
   const isDefault =
-    query.sort === DEFAULT_QUERY.sort && query.direction === DEFAULT_QUERY.direction;
-  if (tab === 'awaiting-acceptance') {
-    return isDefault ? { sort: 'accept-by', direction: 'asc' } : query;
+    isQueueSort ||
+    (query.sort === DEFAULT_QUERY.sort && query.direction === DEFAULT_QUERY.direction);
+  const queueSort = QUEUE_SORTS[tab];
+  if (queueSort !== undefined) {
+    return isDefault ? { sort: queueSort, direction: 'asc' } : query;
   }
-  return query.sort === 'accept-by' && query.direction === 'asc'
+  return isQueueSort
     ? { sort: DEFAULT_QUERY.sort, direction: DEFAULT_QUERY.direction }
     : { sort: query.sort, direction: query.direction };
 }

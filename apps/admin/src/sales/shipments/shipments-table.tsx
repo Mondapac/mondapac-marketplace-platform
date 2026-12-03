@@ -78,8 +78,30 @@ function AcceptByLine({ row, zone }: { readonly row: ShipmentRow; readonly zone:
 }
 
 /**
+ * A ready pickup's "cancelled if not collected by": the time, and a critical badge once it has
+ * passed (the platform cancels at its next run). Nothing when no automatic cancel applies.
+ */
+function CollectByLine({ row, zone }: { readonly row: ShipmentRow; readonly zone: string }) {
+  const t = useTranslations('shipments');
+  const locale = useLocale();
+  if (row.stage !== 'ready' || row.collectBy === null) return null;
+  const past = new Date(row.collectBy).getTime() <= Date.now();
+  const time = shortInstantInZone(row.collectBy, locale, zone, true);
+  return past ? (
+    <Badge tone="critical">
+      <Icon name="alert-triangle" />
+      {t('collect-by.past', { time })}
+    </Badge>
+  ) : (
+    <span className="text-sm whitespace-nowrap text-fg-muted">
+      {t('collect-by.until', { time })}
+    </span>
+  );
+}
+
+/**
  * The stage as a badge, and under it the delivery problem when there is one, the seller's
- * deadline while it waits for the seller, or who cancelled it.
+ * deadline while it waits for the seller, the buyer's while a pickup waits, or who cancelled it.
  */
 function StageCell({ row, zone }: { readonly row: ShipmentRow; readonly zone: string }) {
   const t = useTranslations('shipments');
@@ -92,6 +114,7 @@ function StageCell({ row, zone }: { readonly row: ShipmentRow; readonly zone: st
     <div className="flex flex-col items-start gap-1">
       <Badge tone={STAGE_TONE[stage] ?? 'neutral'}>{t(`stage.${stage}`)}</Badge>
       <AcceptByLine row={row} zone={zone} />
+      <CollectByLine row={row} zone={zone} />
       {stage === 'cancelled' && cancelledBy !== null ? (
         <span className="text-sm text-fg-muted">{cancelledBy}</span>
       ) : null}
@@ -311,6 +334,8 @@ export function ShipmentsTable({
         return <FallbackId id={row.sellerOrderId} label={row.reference} />;
       case 'accept-by':
         return <TimeCell at={row.acceptBy} zone={zone} empty={t('accept-by.none')} />;
+      case 'collect-by':
+        return <TimeCell at={row.collectBy} zone={zone} empty={t('collect-by.none')} />;
       case 'cancelled':
         return <CancelledCell row={row} zone={zone} />;
     }
@@ -337,7 +362,8 @@ export function ShipmentsTable({
       column === 'ready' ||
       column === 'shipped' ||
       column === 'delivered' ||
-      column === 'accept-by'
+      column === 'accept-by' ||
+      column === 'collect-by'
         ? { skeleton: 'date' as const }
         : {}),
       cell: (row) => content(column, row),

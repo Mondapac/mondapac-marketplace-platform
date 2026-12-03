@@ -103,6 +103,13 @@ export const SHIPMENT_EXPORT_COLUMNS: readonly Column<ShipmentListRow>[] = [
     cells: (row, at) => [zonedText(row.readyAt, at.zone)],
   },
   {
+    // A ready pickup waiting for its buyer: when the platform cancels it if not collected.
+    key: 'collectBy',
+    fixed: false,
+    headers: ['Collect by'],
+    cells: (row, at) => [zonedText(row.collectBy, at.zone)],
+  },
+  {
     key: 'shipped',
     fixed: false,
     headers: ['Shipped'],

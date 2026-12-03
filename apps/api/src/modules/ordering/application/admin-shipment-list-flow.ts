@@ -3,6 +3,7 @@ import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import {
   allShipments,
+  NO_SHIPMENT_COUNTS,
   type ShipmentCursor,
   SHIPMENT_SORT_KEYS,
   SHIPMENT_STAGES,
@@ -14,6 +15,7 @@ import {
   type ShipmentListRecord,
   type ShipmentSort,
 } from '../domain/admin-shipment-list';
+import { collectDeadlineOf } from '../domain/acceptance';
 import { DELIVERY_METHODS, type DeliveryAttention } from '../domain/delivery-method';
 import { CANCEL_KINDS, TRACKING } from '../domain/order';
 import { parseOrderReference, type ParsedOrderReference } from '../domain/order-reference';
@@ -22,6 +24,7 @@ import { settled } from './order-labels';
 import type { AdminShipmentListReader } from './ports/admin-shipment-list.reader';
 import type { CarrierProgressAnswer, CarrierProgressReader } from './ports/carrier-progress.reader';
 import type { OrderLabels } from './ports/order-labels';
+import type { OrderingPolicy } from './ports/ordering-policy';
 import {
   DEFAULT_PAGE_SIZE,
   MAX_PAGE_SIZE,
@@ -39,6 +42,8 @@ export interface AdminShipmentListDependencies {
   readonly shipments: AdminShipmentListReader;
   readonly labels: OrderLabels;
   readonly carrierProgress: CarrierProgressReader;
+  /** Refunds on, and the ready grace of the acceptance settings: when a waiting pickup cancels. */
+  readonly policy: Pick<OrderingPolicy, 'refundsEnabled' | 'acceptanceRules'>;
 }
 
 /** The query of the admin Shipments list; every field is optional and checked here. */
@@ -307,16 +312,7 @@ export async function listShipments(
         const [rows, counts] = await Promise.all([
           deps.shipments.page(context.market, filter, sort, 0, paging.limit + 1, paging.after),
           scope.skipCounts === true
-            ? Promise.resolve({
-                awaitingAcceptance: 0,
-                toPrepare: 0,
-                ready: 0,
-                shipped: 0,
-                delivered: 0,
-                cancelled: 0,
-                refunded: 0,
-                attention: 0,
-              })
+            ? Promise.resolve(NO_SHIPMENT_COUNTS)
             : deps.shipments.countByStage(context.market),
         ]);
         const records = rows.slice(0, paging.limit);
@@ -342,14 +338,25 @@ export async function listShipments(
   if (!read.ok) return read;
   const { records } = read.value;
   const sellerOrderIds = [...new Set(records.map((r) => r.sellerOrderId))];
-  const [storeAnswer, customerAnswer, progressAnswer] =
+  // The ready grace is read only when the page holds a pickup the automatic cancel applies to, and
+  // only while refunds are on (the deadline job does nothing otherwise).
+  const waitingPickup = records.some(
+    (r) => r.autoCancelApplies && r.deliveryMethod === 'pickup' && shipmentStage(r) === 'ready',
+  );
+  const askRules = waitingPickup && deps.policy.refundsEnabled(context.market);
+  const [storeAnswer, customerAnswer, progressAnswer, rulesAnswer] =
     records.length === 0
-      ? [undefined, undefined, undefined]
+      ? [undefined, undefined, undefined, undefined]
       : await Promise.allSettled([
           deps.labels.storeNamesOf(context, [...new Set(records.map((r) => r.sellerId))]),
           deps.labels.customersOf(context, [...new Set(records.map((r) => r.accountId))]),
           deps.carrierProgress.progressOf(context, sellerOrderIds),
+          askRules ? deps.policy.acceptanceRules(context) : Promise.resolve(null),
         ]);
+  const rules =
+    rulesAnswer === undefined || !askRules
+      ? null
+      : (settled(context, 'acceptance-rules', rulesAnswer) ?? null);
   const storeNames =
     storeAnswer === undefined ? undefined : settled(context, 'store-names', storeAnswer);
   const customers =
@@ -368,6 +375,11 @@ export async function listShipments(
       storeName: storeNames?.get(record.sellerId) ?? null,
       customer: customers?.get(record.accountId) ?? null,
       carrierProgress: progressOf(record.sellerOrderId),
+      // A ready pickup only (never one refunded in full: nothing is left to collect).
+      collectBy:
+        rules === null || !record.autoCancelApplies || shipmentStage(record) !== 'ready'
+          ? null
+          : collectDeadlineOf(record, rules.readyGraceHours),
       actions: shipmentRowActions(record),
     })),
     counts: read.value.counts,

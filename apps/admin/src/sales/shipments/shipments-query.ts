@@ -30,12 +30,15 @@ function setRange(
 export function queryString(query: Query, context: QueryContext): string {
   const params = new URLSearchParams();
   const { filters } = query;
-  if (query.tab !== 'all' && query.tab !== 'attention') params.set('stage', query.tab);
+  // Pickup waiting is the ready pickups: the Ready stage narrowed to the Pickup method.
+  if (query.tab === 'pickup-waiting') params.set('stage', 'ready');
+  else if (query.tab !== 'all' && query.tab !== 'attention') params.set('stage', query.tab);
   // The Needs attention tab is `attention=any`; the problem filter can narrow it to one code.
   const attention = filters.attention ?? (query.tab === 'attention' ? 'any' : undefined);
   if (attention !== undefined) params.set('attention', attention);
   if (filters.cancelKind !== undefined) params.set('cancelKind', filters.cancelKind);
-  if (filters.deliveryMethod !== undefined) params.set('deliveryMethod', filters.deliveryMethod);
+  const method = query.tab === 'pickup-waiting' ? 'pickup' : filters.deliveryMethod;
+  if (method !== undefined) params.set('deliveryMethod', method);
   const route = shipmentSearchRoute(query.q, query.scope);
   if (route.kind === 'q') params.set('q', route.value);
   else if (route.kind === 'search') params.set('search', route.value);

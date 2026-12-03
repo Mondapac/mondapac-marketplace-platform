@@ -161,6 +161,17 @@ export class ShipmentListRowBody {
   })
   carrierProgress!: ShipmentCarrierProgressBody | null;
   @ApiProperty({
+    type: String,
+    nullable: true,
+    format: 'date-time',
+    description:
+      'When the platform cancels and refunds a ready pickup its buyer has not collected (the ' +
+      "ready mark plus the Market's ready grace). Null for anything else, for older orders the " +
+      'automatic cancels do not apply to, while refunds are off, or when the acceptance ' +
+      'settings could not be read.',
+  })
+  collectBy!: string | null;
+  @ApiProperty({
     type: MoneyView,
     description:
       'What the buyer paid for delivery, tax included (fee plus its tax where excluded).',
@@ -188,6 +199,10 @@ export class ShipmentStageCountsBody {
   cancelled!: number;
   @ApiProperty({ description: 'Not cancelled, but refunded in full before shipping.' })
   refunded!: number;
+  @ApiProperty({
+    description: 'Ready pickups still waiting for their buyer (a part of `ready`).',
+  })
+  pickupWaiting!: number;
   @ApiProperty({ description: 'Seller orders that need an admin, any stage.' }) attention!: number;
 }
 
@@ -285,6 +300,7 @@ export function shipmentListPageBody(page: ShipmentListPage): ShipmentListPageBo
               proofOfDelivery: row.carrierProgress.proofOfDelivery,
               fleet: row.carrierProgress.fleet,
             },
+      collectBy: instant(row.collectBy),
       shipping: moneyBody(row.shipping),
       total: moneyBody(row.total),
       refunded: moneyBody(row.refunded),

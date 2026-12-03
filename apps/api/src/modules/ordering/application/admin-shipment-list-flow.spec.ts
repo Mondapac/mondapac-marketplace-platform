@@ -8,6 +8,7 @@ import {
   testMarketContext,
 } from '@mondapac/shared-kernel/testing';
 import { FakeCarrierProgress, FakeLabels } from '../../../../test/support/ordering-fakes';
+import { TEST_ACCEPTANCE_RULES } from '../../../../test/support/ordering-policy';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
 import type { AuthorisationCheck } from '../../../platform/authz';
 import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
@@ -22,6 +23,7 @@ import {
   type ShipmentListRecord,
   type ShipmentSort,
 } from '../domain/admin-shipment-list';
+import type { AcceptanceRules } from '../domain/acceptance';
 import type { AdminShipmentListReader } from './ports/admin-shipment-list.reader';
 import { AdminListShipments } from './use-cases/admin-list-shipments.use-case';
 
@@ -68,6 +70,7 @@ class RecordingReader implements AdminShipmentListReader {
       delivered: 4,
       cancelled: 8,
       refunded: 6,
+      pickupWaiting: 0,
       attention: 5,
     });
   }
@@ -105,11 +108,22 @@ describe.each(['AU', 'ZZ'] as const)('admin shipment list in market %s', (code) 
     const labels = new FakeLabels();
     const carrierProgress = new FakeCarrierProgress();
     carrierProgress.onCall = () => events.push('carrier-progress');
+    const policy = {
+      refunds: true,
+      rules: TEST_ACCEPTANCE_RULES as AcceptanceRules | null,
+      asked: 0,
+      refundsEnabled: () => policy.refunds,
+      acceptanceRules: () => {
+        policy.asked += 1;
+        return Promise.resolve(policy.rules);
+      },
+    };
     const list = new AdminListShipments(createUseCaseGate(markets, check), {
       unitOfWork,
       shipments: reader,
       labels,
       carrierProgress,
+      policy,
     });
     const context: CallContext = testCallContext(
       market,
@@ -120,7 +134,7 @@ describe.each(['AU', 'ZZ'] as const)('admin shipment list in market %s', (code) 
         sellerId: null,
       }),
     );
-    return { list, reader, labels, carrierProgress, events, context };
+    return { list, reader, labels, carrierProgress, policy, events, context };
   }
 
   const record = (overrides: Partial<ShipmentListRecord> = {}): ShipmentListRecord => ({
@@ -139,6 +153,7 @@ describe.each(['AU', 'ZZ'] as const)('admin shipment list in market %s', (code) 
     cancelledAt: null,
     cancelKind: null,
     rejectReason: null,
+    autoCancelApplies: true,
     shippedAt: null,
     deliveredAt: null,
     carrier: null,
@@ -181,6 +196,7 @@ describe.each(['AU', 'ZZ'] as const)('admin shipment list in market %s', (code) 
         delivered: 4,
         cancelled: 8,
         refunded: 6,
+        pickupWaiting: 0,
         attention: 5,
       },
     });
@@ -479,6 +495,48 @@ describe.each(['AU', 'ZZ'] as const)('admin shipment list in market %s', (code) 
     const result = await list.execute(context, {});
     expect(result.ok && result.value.carrierProgressAvailable).toBe(true);
     expect(carrierProgress.calls).toEqual([]);
+  });
+
+  it('gives a ready pickup the time it cancels if not collected, from the Market ready grace', async () => {
+    const { list, reader, policy, context } = setup();
+    const waiting = record({ deliveryMethod: 'pickup', readyAt: T0 });
+    const old = record({ deliveryMethod: 'pickup', readyAt: T0, autoCancelApplies: false });
+    const courier = record({ deliveryMethod: 'instant', readyAt: T0 });
+    const cancelled = record({
+      deliveryMethod: 'pickup',
+      readyAt: T0,
+      cancelledAt: T0.add({ hours: 25 }),
+      cancelKind: 'uncollected',
+    });
+    reader.records = [waiting, old, courier, cancelled];
+    const result = await list.execute(context, {});
+    if (!result.ok) throw new Error(result.error.code);
+    expect(result.value.rows.map((row) => row.collectBy?.toString() ?? null)).toEqual([
+      T0.add({ hours: TEST_ACCEPTANCE_RULES.readyGraceHours }).toString(),
+      null,
+      null,
+      null,
+    ]);
+    expect(policy.asked).toBe(1);
+  });
+
+  it('shows no collect deadline while refunds are off or the settings cannot be read', async () => {
+    const { list, reader, policy, context } = setup();
+    reader.records = [record({ deliveryMethod: 'pickup', readyAt: T0 })];
+    policy.refunds = false;
+    const off = await list.execute(context, {});
+    expect(off.ok && off.value.rows[0]!.collectBy).toBeNull();
+    // Off: the settings are not even read.
+    expect(policy.asked).toBe(0);
+    policy.refunds = true;
+    policy.rules = null;
+    const unread = await list.execute(context, {});
+    expect(unread.ok && unread.value.rows[0]!.collectBy).toBeNull();
+    // A page without a waiting pickup never reads them either.
+    policy.asked = 0;
+    reader.records = [record()];
+    await list.execute(context, {});
+    expect(policy.asked).toBe(0);
   });
 
   it('places each seller order on one stage', () => {

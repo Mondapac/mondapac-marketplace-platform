@@ -5095,7 +5095,7 @@ describe('relay of the shipments export', () => {
     ['an id that is not a UUID', '?ids=not-an-id'],
     ['a repeated ids', `?ids=${ids(1)}&ids=${ids(2)}`],
     ['a column that is not allowed', '?columns=store,secret'],
-    ['a repeated column', `?columns=${Array(18).fill('store').join(',')}`],
+    ['a repeated column', `?columns=${Array(19).fill('store').join(',')}`],
     ['a format that is not allowed', '?format=xls'],
     ['an upper case format', '?format=CSV'],
     ['a zone that is a path', '?zone=../etc'],

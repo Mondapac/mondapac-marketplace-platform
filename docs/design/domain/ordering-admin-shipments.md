@@ -27,10 +27,20 @@ already show on the admin order page). One row per seller order of a paid order.
   seller's reason of a reject, with the filter `cancelKind`. Row fields `acceptedAt`, `acceptBy`,
   `cancelledAt`, `cancelKind`, `rejectReason`; picker columns `accept-by` and `cancelled` (export
   `acceptBy`: Accept by, Accepted; `cancellation`: Cancelled, Cancelled by, Reject reason).
+  Pickup waiting (PR 2) is the ready pickups, `stage=ready&deliveryMethod=pickup` (not a stage
+  of its own; counted as `pickupWaiting`, part of Ready), opening oldest ready mark first (sort
+  `ready`, nulls last). Each ready pickup that the automatic cancel applies to (paid after the
+  deploy, refunds on) carries `collectBy` = `readyAt` + the Market's `readyGraceHours`
+  (`collectDeadlineOf`, the same rule as the job `ordering.cancel-uncollected-pickups`); the
+  rule is read once per page and only when the page has such a row, and when it cannot be read
+  the field is null and the page still answers. The Stage cell shows "Cancels if not collected
+  by" or "Collection time passed"; picker and export column `collect-by` (export `collectBy`:
+  Collect by). Pickups cancelled this way show on Cancelled with `cancelKind=uncollected`.
 - **Counts:** a group-by of the paid rows (fulfilment, attention) and one count per to-ship stage
-  (awaiting acceptance, to prepare, ready, cancelled, refunded) within the small to-ship set. A
-  filter that is only a tab takes its total from the counts; only a narrower filter is counted
-  again.
+  (awaiting acceptance, to prepare, ready, ready pickups, cancelled, refunded) within the small
+  to-ship set. A filter that is only a tab takes its total from the counts; only a narrower filter
+  is counted again. The cancelled and refunded counts read the plain to-ship index; a partial index on the
+  cancelled rows waits for their volume (FE-20261203-shipments-cancelled-index).
 - **Paging (List paging setting):** page numbers with a total (`page`, `pageSize`, `sort`,
   `direction`; page x pageSize up to 10,000, else `too-deep`), or Previous/Next with `limit`
   and `cursor` (`<paid-at ms>.<seller order id>`, newest payment first, no total), which also

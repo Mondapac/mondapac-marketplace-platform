@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261203-shipments-cancelled-index",
+  "area": "orders",
+  "title": "نمایه‌ی جزئی برای شمارش لغوها در Shipments ادمین",
+  "desc": "شمارش زبانه‌های Cancelled و Refunded فهرست Shipments ادمین روی نمایه‌ی پایه‌ی to-ship می‌خواند و با رشد لغوها کند می‌شود (نکته‌ی مجتبی (DB) در بازبینی PR 1591). وقتی تعداد سفارش‌های لغوشده‌ی to-ship زیاد شد، نمایه‌ی جزئی (market_id, paid_at) با شرط cancelled_at IS NOT NULL اضافه شود. شمارش زبانه‌ها هم اتمیک نیست (چند count جدا).",
+  "src": "apps/api/src/modules/ordering/infrastructure/prisma-admin-shipment-list.reader.ts (countByStage, stageWhere)",
+  "date": "2026-12-03",
+  "trig": "وقتی شمارش زبانه‌ی Cancelled در p95 کند شود یا لغوهای to-ship از چند هزار بگذرد",
+  "prio": "پایین",
+  "status": "موکول"
+}

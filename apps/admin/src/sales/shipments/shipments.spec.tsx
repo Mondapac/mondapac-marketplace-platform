@@ -50,6 +50,7 @@ const row = (over: Partial<ShipmentRow> = {}): ShipmentRow => ({
   acceptedAt: '2026-11-10T01:40:00.000Z',
   acceptBy: null,
   readyAt: '2026-11-10T03:00:00.000Z',
+  collectBy: null,
   cancelledAt: null,
   cancelKind: null,
   rejectReason: null,
@@ -70,6 +71,7 @@ const COUNTS = {
   awaitingAcceptance: 6,
   toPrepare: 5,
   ready: 4,
+  pickupWaiting: 9,
   shipped: 3,
   delivered: 2,
   cancelled: 8,
@@ -236,6 +238,53 @@ describe('Shipments page numbers', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Cancelled/ }));
     await waitFor(() => expect(paramsOf(lastUrl())['stage']).toBe('cancelled'));
     expect(paramsOf(lastUrl())).toMatchObject({ sort: 'paid', direction: 'desc' });
+  });
+
+  it('opens Pickup waiting oldest ready mark first, and goes back to the default sort after', async () => {
+    serve(() => pageOf([row()]));
+    mount();
+    await screen.findByText('Cedar Lane Halal Meats');
+    fireEvent.click(screen.getByRole('button', { name: /^Pickup waiting/ }));
+    await waitFor(() => expect(paramsOf(lastUrl())['deliveryMethod']).toBe('pickup'));
+    expect(paramsOf(lastUrl())).toMatchObject({ stage: 'ready', sort: 'ready', direction: 'asc' });
+    expect(screen.getByText('Sorted by Ready: Oldest first')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /^Shipped/ }));
+    await waitFor(() => expect(paramsOf(lastUrl())['stage']).toBe('shipped'));
+    expect(paramsOf(lastUrl())).toMatchObject({ sort: 'paid', direction: 'desc' });
+    expect(paramsOf(lastUrl())).not.toHaveProperty('deliveryMethod');
+  });
+
+  it('shows when a ready pickup is cancelled if not collected, and a badge once that has passed', async () => {
+    vi.useFakeTimers({ now: NOW, toFake: ['Date'] });
+    const pickup = {
+      stage: 'ready',
+      fulfilment: 'to-ship',
+      deliveryMethod: 'pickup',
+      shippedAt: null,
+      carrier: null,
+      trackingRef: null,
+    } as const;
+    serve(() =>
+      pageOf([
+        row({ ...pickup, collectBy: '2026-11-16T21:00:00.000Z' }),
+        row({
+          ...pickup,
+          sellerOrderId: '0190a000-0000-7000-8000-0000000000d2',
+          reference: 'MP-7K3D-9QXA-2',
+          collectBy: '2026-11-16T20:00:00.000Z',
+        }),
+        row({
+          ...pickup,
+          sellerOrderId: '0190a000-0000-7000-8000-0000000000d3',
+          reference: 'MP-7K3D-9QXA-3',
+        }),
+      ]),
+    );
+    mount();
+    // 21:00 UTC is 7:00 am on the 17th in Brisbane.
+    expect(await screen.findByText(/^Cancels if not collected by 17 Nov/)).toBeTruthy();
+    expect(screen.getByText(/^Collection time passed 17 Nov/)).toBeTruthy();
+    expect(screen.getAllByText(/collected by|Collection time/)).toHaveLength(2);
   });
 
   it('shows the deadline of an order awaiting acceptance, and who cancelled a cancelled one', async () => {
@@ -1280,6 +1329,11 @@ describe('Shipments states', () => {
       "Paid orders the seller hasn't answered yet show here, soonest deadline first.",
     ],
     [
+      'pickup-waiting',
+      'No pickups waiting',
+      "Ready pickups the buyer hasn't collected yet show here, oldest first.",
+    ],
+    [
       'cancelled',
       'No cancelled shipments',
       'Seller orders cancelled before shipping show here, with who cancelled them.',
@@ -1301,6 +1355,7 @@ describe('Shipments states', () => {
         shipped: /^Shipped/,
         delivered: /^Delivered/,
         'awaiting-acceptance': /^Awaiting acceptance/,
+        'pickup-waiting': /^Pickup waiting/,
         cancelled: /^Cancelled/,
         refunded: /^Refunded/,
       }[tab];
@@ -1705,7 +1760,7 @@ describe('Shipments Export', () => {
 
 describe('Shipments export column ids', () => {
   it('maps every column of the picker to the id the export endpoint reads', () => {
-    expect(OPTIONAL_COLUMNS).toHaveLength(16);
+    expect(OPTIONAL_COLUMNS).toHaveLength(17);
     expect(exportColumnIds(OPTIONAL_COLUMNS)).toEqual([
       'store',
       'customer',
@@ -1722,6 +1777,7 @@ describe('Shipments export column ids', () => {
       'refunded',
       'sellerOrderId',
       'acceptBy',
+      'collectBy',
       'cancellation',
     ]);
   });

@@ -25,6 +25,7 @@ export const OPTIONAL_COLUMNS = [
   'refunded',
   'seller-order',
   'accept-by',
+  'collect-by',
   'cancelled',
 ] as const;
 export type OptionalColumn = (typeof OPTIONAL_COLUMNS)[number];
@@ -54,6 +55,7 @@ const EXPORT_IDS: Readonly<Partial<Record<OptionalColumn, string>>> = {
   'seller-order': 'sellerOrderId',
   'carrier-progress': 'carrierProgress',
   'accept-by': 'acceptBy',
+  'collect-by': 'collectBy',
   cancelled: 'cancellation',
 };
 
