@@ -7,6 +7,7 @@ import messages from '../messages/en.json';
 import { AccountArea } from '../src/account/account-area.tsx';
 import { AccountAddresses } from '../src/account/addresses.tsx';
 import { ConfirmEmail } from '../src/account/confirm-email.tsx';
+import { ResetPassword } from '../src/account/reset-password.tsx';
 import { forgetCsrfToken } from '../src/account/customer-api.ts';
 import { forgetPasswordRules } from '../src/account/password-rules.ts';
 import { AccountLists } from '../src/account/lists.tsx';
@@ -492,6 +493,273 @@ describe('confirm email (the mailed link)', () => {
       await screen.findByRole('heading', { level: 1, name: 'This link cannot be used' }),
     ).toBeTruthy();
     expect(called('POST', 'identity/customer/confirm-email')).toHaveLength(0);
+  });
+});
+
+describe('forgot password', () => {
+  const signedOut = {
+    'GET identity/customer/session': { status: 401, body: { code: 'access.unauthenticated' } },
+  };
+  const ask = async (email: string) => {
+    renderLive(<p>Account page</p>);
+    await screen.findByRole('heading', { level: 1, name: 'Log in' });
+    fireEvent.click(within(main()).getByRole('button', { name: 'Forgot password?' }));
+    await screen.findByRole('heading', { level: 1, name: 'Reset your password' });
+    type('Email', email);
+    fireEvent.click(within(main()).getByRole('button', { name: 'Send reset link' }));
+  };
+
+  it('asks the API for a link without a session and says "sent" only after it answered', async () => {
+    answers = {
+      ...signedOut,
+      'POST identity/customer/password-reset-email': {
+        status: 202,
+        body: { code: 'password-reset.accepted' },
+      },
+    };
+    // The reset call waits until the test lets it answer: no "sent" before that.
+    let answer: () => void = () => undefined;
+    const answered = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    const recorded = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation((url: string, init?: RequestInit) =>
+      url === '/api/identity/customer/password-reset-email'
+        ? answered.then(() => recorded(url, init))
+        : recorded(url, init),
+    );
+    await ask(' jo.citizen@example.com ');
+    expect(await within(main()).findByRole('button', { name: 'Sending…' })).toBeTruthy();
+    expect(within(main()).queryByText(/If an account uses that email/)).toBeNull();
+    answer();
+    expect(await within(main()).findByText(/If an account uses that email/)).toBeTruthy();
+    const sent = called('POST', 'identity/customer/password-reset-email')[0];
+    expect(sent?.body).toEqual({ email: 'jo.citizen@example.com' });
+    // Made without a session: no token is asked for or sent.
+    expect(sent?.headers['x-csrf-token']).toBeUndefined();
+    // The keyboard is on the message, so a screen reader reads it.
+    expect(document.activeElement?.textContent).toContain('If an account uses that email');
+    fetchMock.mockImplementation(recorded);
+  });
+
+  it('"Send it again" on the sent step asks for a new link for the same address', async () => {
+    answers = {
+      ...signedOut,
+      'POST identity/customer/password-reset-email': {
+        status: 202,
+        body: { code: 'password-reset.accepted' },
+      },
+    };
+    await ask('jo.citizen@example.com');
+    await within(main()).findByText(/If an account uses that email, a reset link/);
+    fireEvent.click(within(main()).getByRole('button', { name: 'Send it again' }));
+    expect(await within(main()).findByText(/a new link is on its way/)).toBeTruthy();
+    const asked = called('POST', 'identity/customer/password-reset-email');
+    expect(asked).toHaveLength(2);
+    expect(asked[1]?.body).toEqual({ email: 'jo.citizen@example.com' });
+  });
+
+  it.each([
+    [429, 'request.throttled', 'Too many requests'],
+    [503, 'access.unavailable', 'We could not send the email'],
+  ])('%i %s says so and keeps the form', async (status, code, message) => {
+    answers = {
+      ...signedOut,
+      'POST identity/customer/password-reset-email': { status, body: { code } },
+    };
+    await ask('jo.citizen@example.com');
+    expect((await within(main()).findByRole('alert')).textContent).toContain(message);
+    expect(within(main()).queryByText(/If an account uses that email/)).toBeNull();
+    expect(within(main()).getByRole('button', { name: 'Send reset link' })).toBeTruthy();
+  });
+
+  it('a refused address is shown on the field', async () => {
+    answers = {
+      ...signedOut,
+      'POST identity/customer/password-reset-email': {
+        status: 400,
+        body: {
+          code: 'validation.failed',
+          details: { fields: [{ path: 'email', code: 'format' }] },
+        },
+      },
+    };
+    // The browser's own check would stop this address; the API's answer is the one shown.
+    await ask('jo@localhost');
+    expect(
+      await within(main()).findByText('Enter an email address like name@example.com.'),
+    ).toBeTruthy();
+    expect(within(main()).getByLabelText('Email').getAttribute('aria-invalid')).toBe('true');
+    expect(document.activeElement).toBe(within(main()).getByLabelText('Email'));
+    // Typing again takes the error away.
+    type('Email', 'jo.citizen@example.com');
+    expect(within(main()).getByLabelText('Email').getAttribute('aria-invalid')).toBeNull();
+  });
+});
+
+describe('reset password (the mailed link)', () => {
+  const TOKEN = 'ml1_reset-token';
+  const signedOut = {
+    'GET identity/customer/session': { status: 401, body: { code: 'access.unauthenticated' } },
+    'GET identity/customer/password-rules': {
+      status: 200,
+      body: { minLength: 16, maxLength: 100 },
+    },
+  };
+  function renderReset(fragment: string | null = TOKEN) {
+    window.history.replaceState(
+      null,
+      '',
+      fragment === null ? '/account/reset-password' : `/account/reset-password#${fragment}`,
+    );
+    return render(
+      <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
+        <StoreProvider live initialCustomer={null}>
+          <Header delivery={{ label: 'Kedron 4031' }} />
+          <main>
+            <ResetPassword />
+          </main>
+        </StoreProvider>
+      </NextIntlClientProvider>,
+    );
+  }
+  const save = (password: string) => {
+    type('New password', password);
+    fireEvent.click(within(main()).getByRole('button', { name: 'Save new password' }));
+  };
+
+  it('takes the token from the fragment, removes it from the address, saves and leads to Log in', async () => {
+    answers = {
+      ...signedOut,
+      'POST identity/customer/reset-password': {
+        status: 200,
+        body: { code: 'password-changed' },
+      },
+    };
+    renderReset();
+    await screen.findByRole('heading', { level: 1, name: 'Choose a new password' });
+    expect(window.location.hash).toBe('');
+    expect(await within(main()).findByText(/^16 to 100 characters\./)).toBeTruthy();
+    save('correct horse battery staple');
+    const done = await screen.findByRole('heading', { level: 1, name: 'Password changed' });
+    expect(document.activeElement).toBe(done);
+    expect(within(main()).getByRole('status').textContent).toContain('logged out on every device');
+    expect(within(main()).getByRole('link', { name: 'Log in' }).getAttribute('href')).toBe(
+      '/account',
+    );
+    const sent = called('POST', 'identity/customer/reset-password')[0];
+    expect(sent?.body).toEqual({ token: TOKEN, password: 'correct horse battery staple' });
+    // Made without a session: no token is asked for or sent.
+    expect(sent?.headers['x-csrf-token']).toBeUndefined();
+  });
+
+  it.each([
+    ['signed in to the reset account', 401, false],
+    ['signed in to another account', 200, true],
+  ])('a tab %s shows the right state after the reset', async (_, after, stillIn) => {
+    answers = {
+      ...signedOut,
+      'GET identity/customer/session': session(),
+      'GET customers/me/addresses': book(),
+      'POST identity/customer/reset-password': () => {
+        if (after === 401)
+          answers['GET identity/customer/session'] = {
+            status: 401,
+            body: { code: 'session.invalid' },
+          };
+        return { status: 200, body: { code: 'password-changed' } };
+      },
+    };
+    renderReset();
+    const banner = () => within(screen.getByRole('banner'));
+    expect(await banner().findByRole('button', { name: 'Log out' })).toBeTruthy();
+    await within(main()).findByText(/^16 to 100 characters\./);
+    const reads = called('GET', 'identity/customer/session').length;
+    save('correct horse battery staple');
+    await screen.findByRole('heading', { level: 1, name: 'Password changed' });
+    await waitFor(() =>
+      expect(called('GET', 'identity/customer/session').length).toBeGreaterThan(reads),
+    );
+    if (stillIn) {
+      expect(banner().getByRole('button', { name: 'Log out' })).toBeTruthy();
+    } else {
+      await waitFor(() => expect(banner().queryByRole('button', { name: 'Log out' })).toBeNull());
+    }
+  });
+
+  it('a password shorter than the rule is refused before any call', async () => {
+    answers = { ...signedOut };
+    renderReset();
+    await within(main()).findByText(/^16 to 100 characters\./);
+    save('too short');
+    expect(await within(main()).findByText('Use 16 to 100 characters.')).toBeTruthy();
+    expect(called('POST', 'identity/customer/reset-password')).toHaveLength(0);
+  });
+
+  it.each([
+    ['common', 'This password is too common'],
+    ['contains-identity', 'Do not use your email address'],
+  ])('a password the API refuses (%s) is shown on the field', async (rule, message) => {
+    answers = {
+      ...signedOut,
+      'POST identity/customer/reset-password': {
+        status: 400,
+        body: { code: 'password.rejected', details: { rule } },
+      },
+    };
+    renderReset();
+    await within(main()).findByText(/^16 to 100 characters\./);
+    save('correct horse battery staple');
+    expect(await within(main()).findByText(new RegExp(message))).toBeTruthy();
+    expect(within(main()).getByRole('button', { name: 'Save new password' })).toBeTruthy();
+  });
+
+  it('too many attempts says so and keeps the form', async () => {
+    answers = {
+      ...signedOut,
+      'POST identity/customer/reset-password': {
+        status: 429,
+        body: { code: 'request.throttled', details: { retryAfterSeconds: 60 } },
+      },
+    };
+    renderReset();
+    await within(main()).findByText(/^16 to 100 characters\./);
+    save('correct horse battery staple');
+    expect((await within(main()).findByRole('alert')).textContent).toContain('Too many attempts');
+  });
+
+  it('a link that cannot be used offers a new one for any address, with one answer', async () => {
+    answers = {
+      ...signedOut,
+      'POST identity/customer/reset-password': { status: 400, body: { code: 'link.rejected' } },
+      'POST identity/customer/password-reset-email': {
+        status: 202,
+        body: { code: 'password-reset.accepted' },
+      },
+    };
+    renderReset();
+    await within(main()).findByText(/^16 to 100 characters\./);
+    save('correct horse battery staple');
+    const heading = await screen.findByRole('heading', {
+      level: 1,
+      name: 'This link cannot be used',
+    });
+    expect(document.activeElement).toBe(heading);
+    type('Email', 'jo.citizen@example.com');
+    fireEvent.click(within(main()).getByRole('button', { name: 'Send a new link' }));
+    expect(await within(main()).findByText(/If an account uses that email/)).toBeTruthy();
+    expect(called('POST', 'identity/customer/password-reset-email')[0]?.body).toEqual({
+      email: 'jo.citizen@example.com',
+    });
+  });
+
+  it('a page opened without a token says the link cannot be used', async () => {
+    answers = { ...signedOut };
+    renderReset(null);
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'This link cannot be used' }),
+    ).toBeTruthy();
+    expect(called('POST', 'identity/customer/reset-password')).toHaveLength(0);
   });
 });
 

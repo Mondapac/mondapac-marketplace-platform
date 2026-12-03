@@ -7,7 +7,7 @@ import { Icon } from '../icons/icon.tsx';
 import { InviteSignUpLine } from '../invite/invite-ui.tsx';
 import type { SignInOutcome } from '../shell/store-context.tsx';
 import { SOCIAL_SIGN_IN_SHOWN } from '../storefront/features.ts';
-import { resendVerification, signUp } from './customer-api.ts';
+import { requestPasswordReset, resendVerification, signUp } from './customer-api.ts';
 import { AcField, PasswordField } from './fields.tsx';
 import { usePasswordRules } from './password-rules.ts';
 import {
@@ -26,6 +26,9 @@ type Mode = 'login' | 'new' | 'forgot' | 'sent' | 'check';
 /** Why Create account was refused, as the form words it. */
 type SignUpProblem = 'throttled' | 'failed';
 
+/** Why "Send reset link" did not send: the throttle, a refused address, or any other failure. */
+type ResetProblem = 'throttled' | 'email-invalid' | 'failed';
+
 /** How the last "Send it again" ended. */
 type Resend = 'idle' | 'pending' | 'sent' | 'throttled' | 'failed';
 
@@ -41,7 +44,10 @@ const legalLinks = {
  * has an account. Live (`signIn` given): Log in calls it and shows what went wrong; Create account
  * sends the email and password (`ux.md` A2, customer variant: no name) and shows "Check your
  * email" (A3) whatever the address, with "Send it again"; the mailed link opens
- * /account/confirm-email (A4). The password rule shown is the request Market's, read from the API.
+ * /account/confirm-email (A4). Forgot password asks the API for a reset link (F3 step 1) and says
+ * "sent" only once the API answered, in words that never tell whether the address has an account;
+ * the mailed link opens /account/reset-password. The password rule shown is the request Market's,
+ * read from the API.
  * A log-in with an unconfirmed email also leads to A3. Continue with Google or Apple shows only
  * with SOCIAL_SIGN_IN_SHOWN.
  */
@@ -72,20 +78,27 @@ export function AuthForms({
   // The address "Check your email" names and "Send it again" uses.
   const [checkEmail, setCheckEmail] = useState('');
   const [resend, setResend] = useState<Resend>('idle');
+  const [resetProblem, setResetProblem] = useState<ResetProblem | null>(null);
+  // The address Forgot password was asked for: "Send it again" on the sent step uses it.
+  const [resetEmail, setResetEmail] = useState('');
+  const [forgotEmail, setForgotEmail] = useState('');
   const live = signIn !== undefined;
   const rules = usePasswordRules(live);
   const id = useId();
   const box = useRef<HTMLDivElement>(null);
   const last = useRef<Mode>(mode);
-  // A new step keeps the keyboard in place: focus goes to its first field (or its button). The
-  // Log in and Create account switch keeps focus on the switch.
+  // A new step keeps the keyboard in place: focus goes to its first field, or on a "sent" or
+  // "check your email" step to its message, so a screen reader reads what happened. The Log in and
+  // Create account switch keeps focus on the switch.
   useEffect(() => {
     const from = last.current;
     last.current = mode;
     const tabs = (m: Mode) => m === 'login' || m === 'new';
     if (from === mode || (tabs(from) && tabs(mode))) return;
     box.current
-      ?.querySelector<HTMLElement>(mode === 'sent' || mode === 'check' ? '.btn' : 'input')
+      ?.querySelector<HTMLElement>(
+        mode === 'sent' || mode === 'check' ? ".ac-note[tabindex='-1']" : 'input',
+      )
       ?.focus({ preventScroll: true });
   }, [mode]);
 
@@ -97,6 +110,7 @@ export function AuthForms({
 
   function clearProblems() {
     setProblem(null);
+    setResetProblem(null);
     setSignUpProblem(null);
     setFieldErrors({});
   }
@@ -155,6 +169,41 @@ export function AuthForms({
     });
   }
 
+  /** Forgot password: "sent" only after the API answered (the answer is the same for every address). */
+  function sendResetLink(email: string) {
+    clearProblems();
+    const sent = () => {
+      setResetEmail(email);
+      setResend('idle');
+      setMode('sent');
+    };
+    if (!live) return sent();
+    setPending(true);
+    void requestPasswordReset(email).then((result) => {
+      setPending(false);
+      if (result.kind === 'ok') return sent();
+      if (result.kind === 'throttled') return setResetProblem('throttled');
+      if (result.kind === 'invalid' && result.code === 'validation.failed') {
+        setResetProblem('email-invalid');
+        // The field says what is wrong; the keyboard goes back to it.
+        box.current?.querySelector<HTMLElement>('input[name=email]')?.focus();
+        return;
+      }
+      setResetProblem('failed');
+    });
+  }
+
+  /** "Send it again" on the sent step: a new link for the same address, the same answer. */
+  function sendResetAgain() {
+    if (!live) return setResend('sent');
+    setResend('pending');
+    void requestPasswordReset(resetEmail).then((result) => {
+      setResend(
+        result.kind === 'ok' ? 'sent' : result.kind === 'throttled' ? 'throttled' : 'failed',
+      );
+    });
+  }
+
   function sendAgain() {
     setResend('pending');
     void resendVerification(checkEmail).then((result) => {
@@ -169,7 +218,7 @@ export function AuthForms({
       return (
         <>
           {heading(t('check.title'))}
-          <div className="ac-note" role="status">
+          <div className="ac-note" role="status" tabIndex={-1}>
             <Icon name="check" />
             <span>{t('check.body', { email: checkEmail })}</span>
           </div>
@@ -209,32 +258,80 @@ export function AuthForms({
           {heading(t('reset-title'))}
           {mode === 'sent' ? (
             <>
-              <div className="ac-note" role="status">
+              <div className="ac-note" role="status" tabIndex={-1}>
                 <Icon name="check" />
                 <span>{t('reset-sent')}</span>
               </div>
+              <p>{t('reset-spam')}</p>
+              <div className="ac-live" role="status">
+                {resend === 'sent' ? (
+                  <p className="ac-note">
+                    <Icon name="check" />
+                    <span>{t('reset-sent-again')}</span>
+                  </p>
+                ) : null}
+              </div>
+              {resend === 'throttled' || resend === 'failed' ? (
+                <p className="ac-note ac-warn" role="alert">
+                  <Icon name="info" />
+                  <span>{t(`reset-${resend}`)}</span>
+                </p>
+              ) : null}
               <div>
-                <button className="btn ghost" type="button" onClick={() => setMode('login')}>
-                  {t('back-to-log-in')}
+                <button
+                  className="btn ghost"
+                  type="button"
+                  disabled={resend === 'pending' || resetEmail === ''}
+                  onClick={sendResetAgain}
+                >
+                  {resend === 'pending' ? t('sending-link') : t('check.send-again')}
                 </button>
               </div>
+              <button className="lnk" type="button" onClick={() => setMode('login')}>
+                {t('back-to-log-in')}
+              </button>
             </>
           ) : (
             <form
               className="ac-f"
               onSubmit={(event) => {
                 event.preventDefault();
-                setMode('sent');
+                sendResetLink(forgotEmail.trim());
               }}
             >
               <p>{t('reset-intro')}</p>
-              <AcField label={t('email')} type="email" autoComplete="email" required />
+              <AcField
+                label={t('email')}
+                name="email"
+                type="email"
+                autoComplete="email"
+                required
+                value={forgotEmail}
+                onText={(text) => {
+                  if (resetProblem === 'email-invalid') setResetProblem(null);
+                  setForgotEmail(text);
+                }}
+                error={resetProblem === 'email-invalid' ? t('sign-up.email-invalid') : undefined}
+              />
+              {resetProblem === 'throttled' || resetProblem === 'failed' ? (
+                <p className="ac-note ac-warn" role="alert">
+                  <Icon name="info" />
+                  <span>{t(`reset-${resetProblem}`)}</span>
+                </p>
+              ) : null}
               <div>
-                <button className="btn" type="submit">
-                  {t('send-link')}
+                <button className="btn" type="submit" disabled={pending}>
+                  {pending ? t('sending-link') : t('send-link')}
                 </button>
               </div>
-              <button className="lnk" type="button" onClick={() => setMode('login')}>
+              <button
+                className="lnk"
+                type="button"
+                onClick={() => {
+                  clearProblems();
+                  setMode('login');
+                }}
+              >
                 {t('back-to-log-in')}
               </button>
             </form>
@@ -316,7 +413,14 @@ export function AuthForms({
             required
           />
           {login ? (
-            <button className="lnk" type="button" onClick={() => setMode('forgot')}>
+            <button
+              className="lnk"
+              type="button"
+              onClick={() => {
+                clearProblems();
+                setMode('forgot');
+              }}
+            >
               {t('forgot')}
             </button>
           ) : (

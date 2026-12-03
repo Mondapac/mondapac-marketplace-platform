@@ -11,6 +11,7 @@ decision of 30 Nov 2026. CI runs them in `.github/workflows/storefront-e2e.yml`.
 | `checkout-card.e2e.ts` | Checkout with Pickup, test card 4242 in the Payment Element, the confirmation page, Stripe's events delivered, the order paid in the account; Stripe holds exactly the total shown on Pay | G-35, BUG-040, 041, 044 |
 | `checkout-card-refused.e2e.ts` | Declined card 0002 (message, nothing charged, cart kept); 3D Secure card 3155 completed (paid, amount held = shown) and failed (declined, nothing paid) on Stripe's test page | G-36, W-12 |
 | `checkout-total.e2e.ts` | A seller's 10% sale shows as Discounts in the checkout summary and Pay charges that total; a price the seller raises while checkout is open is refused once ("Your total changed.", 409 `ordering.price-changed`), then Pay works at the new total. Each test puts its product back | BUG-054 |
+| `password-reset.e2e.ts` | Forgot password: the form asks the API for a link and answers the same for an address with no account; the mailed link opens /account/reset-password (fragment removed), the new password is saved, every session ends, the old password is refused, the new one logs in, and the link works once | Buyer sign-in redesign, phase 0 |
 | `pickup-code.e2e.ts` | Two Pickup orders of one buyer within a minute: the orders list shows each under its own reference; five wrong codes lock the first (423), "Get a new code" on its order page shows the new code and leaves the second order's code and tries as they were; the seller hands both over | R44, CI candidate 4 |
 
 ## How it works
