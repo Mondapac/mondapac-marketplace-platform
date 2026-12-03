@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261203-shipments-pipeline-cards",
+  "area": "admin",
+  "title": "Pipeline cards on the admin dashboard",
+  "desc": "Show the Shipments groups (Needs action, In progress, Closed) as stage cards on the admin dashboard, each linking to its group.",
+  "src": "Shipments grouped views (3 Dec 2026, design review)",
+  "date": "2026-12-03",
+  "trig": "when the dashboard gets its next round of cards",
+  "prio": "پایین",
+  "status": "موکول"
+}

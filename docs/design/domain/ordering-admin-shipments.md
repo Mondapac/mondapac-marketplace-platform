@@ -83,3 +83,13 @@ already show on the admin order page). One row per seller order of a paid order.
   parties is refused (`search` `too-broad`) rather than giving a short file; the tab counts are not
   read on the streamed pages; a failed customer lookup fails the file (a store name stays advisory:
   the Seller ID is there). File: `shipments-<day>.csv|xlsx`.
+- **Grouped views (2026-12-03, frontend only):** the ten tabs are shown in four groups, display only
+  (`apps/admin/src/sales/shipments/shipments-groups.ts`): Needs action (Awaiting acceptance, Pickup
+  waiting, Courier problems), In progress (To prepare, Ready, Shipped), Closed (Delivered,
+  Cancelled, Refunded) and All. Tab ids, `?tab=` links, saved filters, the API and the export are
+  unchanged; the chip "Needs attention" is now "Courier problems". A group opens the stage last
+  used in it (this browser, per Market and account), else its first stage with rows. With no link
+  the page opens on Needs action (All when its three queues are empty); the first load asks for
+  All, whose counts decide, and its rows are never shown. Group numbers are client-side sums, so
+  they need not add up to All (Pickup waiting is inside Ready). Saved filters sit in a
+  "Saved filters" menu; with one open no group is active. Deferred (FE-20261203-shipments-pipeline-cards, list-view-groups, saved-filters-menu-all-lists, shipments-all-of-group-chip).

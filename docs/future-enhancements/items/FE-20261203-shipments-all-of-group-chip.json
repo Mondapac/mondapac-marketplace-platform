@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261203-shipments-all-of-group-chip",
+  "area": "admin",
+  "title": "An All chip inside each Shipments group",
+  "desc": "A chip that shows every stage of a group at once needs the shipments API to accept several stages in one request (today stage is one value).",
+  "src": "Shipments grouped views (3 Dec 2026, Reza and Hadi reviews)",
+  "date": "2026-12-03",
+  "trig": "when the shipments API takes a list of stages",
+  "prio": "پایین",
+  "status": "موکول"
+}

@@ -34,7 +34,8 @@ interface Case {
   /** The built-in tab that is not the default, as its button reads, and its canonical id. */
   /** The sort field to choose in the Sort panel (radio name) and the sort id it saves. */
   readonly sortChoice: { readonly radio: string; readonly id: string };
-  readonly otherTab: { readonly button: RegExp; readonly id: string };
+  /** `group`: the list groups its tabs; the tab is a chip of that group, saved filters are in a menu. */
+  readonly otherTab: { readonly button: RegExp; readonly id: string; readonly group?: RegExp };
   /** The count the other tab shows in the unfiltered list, and a request part only the saved filter sends. */
   readonly otherTabCount: number;
   readonly narrowedBy: string;
@@ -56,9 +57,9 @@ const CASES: readonly Case[] = [
       searchScope: null,
       counts: { toPrepare: 5, ready: 4, shipped: 3, delivered: 2, refunded: 1, attention: 7 },
     },
-    element: (paging) => <ShipmentsList paging={paging} {...COMMON} />,
+    element: (paging) => <ShipmentsList paging={paging} tab="all" {...COMMON} />,
     sortChoice: { radio: 'Total', id: 'total' },
-    otherTab: { button: /^Shipped/, id: 'shipped' },
+    otherTab: { button: /^Shipped/, id: 'shipped', group: /^In progress/ },
     otherTabCount: 3,
     narrowedBy: 'deliveryMethod=pickup',
     open: {
@@ -211,6 +212,41 @@ const paramsOf = (url: string) => Object.fromEntries(new URL(`http://x/${url}`).
 const savedCalls = (method: string) =>
   call.mock.calls.filter((entry) => entry[0] === method && entry[1].startsWith(SAVED));
 
+// Shipments groups its tabs (chips under a group) and keeps its saved filters in a menu; the other
+// lists have one row of tab buttons. These helpers hide that difference.
+const grouped = (c: Case) => c.otherTab.group !== undefined;
+async function openSavedMenu() {
+  const trigger = await screen.findByRole('button', { name: /^Saved filters/ });
+  if (trigger.getAttribute('aria-expanded') !== 'true') fireEvent.click(trigger);
+}
+async function findManage(c: Case) {
+  if (!grouped(c)) return screen.findByRole('button', { name: 'Manage filters' });
+  await openSavedMenu();
+  return screen.findByRole('menuitem', { name: 'Manage filters' });
+}
+async function findSaved(c: Case, name: string) {
+  if (!grouped(c)) return screen.findByRole('button', { name });
+  await openSavedMenu();
+  return screen.findByRole('menuitemradio', { name });
+}
+const savedIsOpen = (c: Case, name: string) =>
+  grouped(c)
+    ? screen.queryByRole('button', { name: `Saved filters: ${name}` }) !== null
+    : screen.getByRole('button', { name }).getAttribute('aria-pressed') === 'true';
+const otherTab = (c: Case): HTMLElement => {
+  if (!grouped(c)) return screen.getByRole('button', { name: c.otherTab.button });
+  const found = screen.queryByRole('radio', { name: c.otherTab.button });
+  if (found !== null) return found;
+  fireEvent.click(screen.getByRole('tab', { name: c.otherTab.group! }));
+  return screen.getByRole('radio', { name: c.otherTab.button });
+};
+const otherIsOn = (c: Case) =>
+  otherTab(c).getAttribute(grouped(c) ? 'aria-checked' : 'aria-pressed') === 'true';
+const manageShown = (c: Case) =>
+  grouped(c)
+    ? screen.queryByRole('button', { name: /^Saved filters/ }) !== null
+    : screen.queryByRole('button', { name: 'Manage filters' }) !== null;
+
 function mount(c: Case, paging: 'pages' | 'prev-next' = 'pages') {
   return render(
     <NextIntlClientProvider locale="en-AU" messages={messages}>
@@ -257,8 +293,17 @@ describe.each(CASES)('$name saved filters', (c) => {
       }),
     ]);
     mount(c);
-    const mine = await screen.findByRole('button', { name: 'Mine' });
+    const mine = await findSaved(c, 'Mine');
     expect(call).toHaveBeenCalledWith('GET', `${SAVED}?listKey=${c.key}`);
+    if (grouped(c)) {
+      // A menu: the saved filters in their order, then Manage filters.
+      expect(screen.getAllByRole('menuitemradio').map((item) => item.textContent)).toEqual([
+        'Mine',
+        'Shared by Sam',
+      ]);
+      expect(screen.getByRole('menuitem', { name: 'Manage filters' })).toBeTruthy();
+      return;
+    }
     const tabs = screen
       .getAllByRole('button')
       .filter((button) => button.hasAttribute('aria-pressed'));
@@ -270,44 +315,40 @@ describe.each(CASES)('$name saved filters', (c) => {
   it("keeps the built-in tabs' counts when a saved filter is open", async () => {
     serve(c, [stored(c.key, { name: 'Mine', payload: c.open.payload })]);
     mount(c);
-    const other = await screen.findByRole('button', { name: c.otherTab.button });
-    await waitFor(() => expect(other.textContent).toContain(`(${c.otherTabCount})`));
-    fireEvent.click(await screen.findByRole('button', { name: 'Mine' }));
+    // Grouped: the group's number (To prepare 5 + Ready 4 + Shipped 3); else the tab's own.
+    const shown = () =>
+      grouped(c)
+        ? [screen.getByRole('tab', { name: c.otherTab.group! }).textContent, '12']
+        : [otherTab(c).textContent, `(${c.otherTabCount})`];
+    await waitFor(() => expect(shown()[0]).toContain(shown()[1]));
+    fireEvent.click(await findSaved(c, 'Mine'));
     await waitFor(() => expect(listUrls(c).some((url) => url.includes(c.narrowedBy))).toBe(true));
     // The saved filter narrows its own list only; the other tabs still count the whole list.
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: c.otherTab.button }).textContent).toContain(
-        `(${c.otherTabCount})`,
-      ),
-    );
-    expect(screen.getByRole('button', { name: 'Mine' }).getAttribute('aria-pressed')).toBe('true');
+    await waitFor(() => expect(shown()[0]).toContain(shown()[1]));
+    expect(savedIsOpen(c, 'Mine')).toBe(true);
   });
 
   it('opens a saved tab with its tab, filters and sort', async () => {
     serve(c, [stored(c.key, { name: 'Mine', payload: c.open.payload })]);
     mount(c);
-    fireEvent.click(await screen.findByRole('button', { name: 'Mine' }));
+    fireEvent.click(await findSaved(c, 'Mine'));
     await waitFor(() => {
       const last = listUrls(c).at(-1)!;
       expect(paramsOf(last)).toMatchObject(c.open.sends);
     });
-    expect(screen.getByRole('button', { name: 'Mine' }).getAttribute('aria-pressed')).toBe('true');
+    expect(savedIsOpen(c, 'Mine')).toBe(true);
     // Changing a filter leaves the saved tab: it is no longer that filter.
     expect(screen.queryByRole('button', { name: 'Save filter…' })).toBeNull();
     fireEvent.click(screen.getAllByRole('button', { name: /^Remove filter/ })[0]!);
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Mine' }).getAttribute('aria-pressed')).toBe(
-        'false',
-      ),
-    );
+    await waitFor(() => expect(savedIsOpen(c, 'Mine')).toBe(false));
   });
 
   it('saves the tab as the canonical payload (no search, no default sort) and shows it', async () => {
     serve(c, []);
     mount(c);
-    await screen.findByRole('button', { name: 'Manage filters' });
+    await findManage(c);
     expect(screen.queryByRole('button', { name: 'Save filter…' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: c.otherTab.button }));
+    fireEvent.click(otherTab(c));
     await withSearch();
     fireEvent.click(await screen.findByRole('button', { name: 'Save filter…' }));
     const dialog = await screen.findByRole('dialog', { name: 'Save this filter' });
@@ -316,39 +357,35 @@ describe.each(CASES)('$name saved filters', (c) => {
     ).toBeTruthy();
     fireEvent.change(within(dialog).getByLabelText('Name'), { target: { value: ' My view ' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save filter' }));
-    await screen.findByRole('button', { name: 'My view' });
+    await findSaved(c, 'My view');
     expect(call).toHaveBeenCalledWith(
       'POST',
       SAVED,
       { listKey: c.key, name: 'My view', visibility: 'me', payload: { v: 1, tab: c.otherTab.id } },
       CSRF,
     );
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'My view' }).getAttribute('aria-pressed')).toBe(
-        'true',
-      ),
-    );
+    await waitFor(() => expect(savedIsOpen(c, 'My view')).toBe(true));
   });
 
   it('offers Everyone only to an admin who can share, and sends it', async () => {
     serve(c, [], { canShare: true });
     mount(c);
-    await screen.findByRole('button', { name: 'Manage filters' });
-    fireEvent.click(screen.getByRole('button', { name: c.otherTab.button }));
+    await findManage(c);
+    fireEvent.click(otherTab(c));
     await withSearch();
     fireEvent.click(await screen.findByRole('button', { name: 'Save filter…' }));
     const dialog = await screen.findByRole('dialog', { name: 'Save this filter' });
     fireEvent.click(within(dialog).getByRole('radio', { name: 'Everyone' }));
     fireEvent.change(within(dialog).getByLabelText('Name'), { target: { value: 'Team' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save filter' }));
-    await screen.findByRole('button', { name: 'Team' });
+    await findSaved(c, 'Team');
     expect(savedCalls('POST')[0]?.[2]).toMatchObject({ visibility: 'everyone' });
   });
 
   it('does not offer sharing without the permission', async () => {
     serve(c, [stored(c.key, { name: 'Mine' })], { canShare: false });
     mount(c);
-    fireEvent.click(await screen.findByRole('button', { name: 'Manage filters' }));
+    fireEvent.click(await findManage(c));
     const dialog = await screen.findByRole('dialog', { name: 'Manage filters' });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Edit Mine' }));
     expect(within(dialog).queryByRole('radio', { name: 'Everyone' })).toBeNull();
@@ -370,7 +407,7 @@ describe.each(CASES)('$name saved filters', (c) => {
       }),
     ]);
     mount(c);
-    fireEvent.click(await screen.findByRole('button', { name: 'Manage filters' }));
+    fireEvent.click(await findManage(c));
     const dialog = await screen.findByRole('dialog', { name: 'Manage filters' });
 
     // The first own filter cannot move up; another admin's filter has no move buttons.
@@ -441,22 +478,20 @@ describe.each(CASES)('$name saved filters', (c) => {
       serve(c, [], { savedFails: status });
       mount(c);
       await waitFor(() => expect(listUrls(c).length).toBeGreaterThan(0));
-      fireEvent.click(screen.getByRole('button', { name: c.otherTab.button }));
+      fireEvent.click(otherTab(c));
       await waitFor(() =>
         expect(paramsOf(listUrls(c).at(-1)!)).not.toEqual(paramsOf(listUrls(c)[0]!)),
       );
-      expect(screen.queryByRole('button', { name: 'Manage filters' })).toBeNull();
+      expect(manageShown(c)).toBe(false);
       expect(screen.queryByRole('button', { name: 'Save filter…' })).toBeNull();
-      expect(
-        screen.getByRole('button', { name: c.otherTab.button }).getAttribute('aria-pressed'),
-      ).toBe('true');
+      expect(otherIsOn(c)).toBe(true);
     },
   );
 
   it('keeps the sort and direction through save and reopen under page numbers', async () => {
     serve(c, []);
     mount(c, 'pages');
-    await screen.findByRole('button', { name: 'Manage filters' });
+    await findManage(c);
     fireEvent.click(screen.getByRole('button', { name: 'Sort' }));
     const sort = await screen.findByRole('dialog', { name: 'Sort' });
     fireEvent.click(within(sort).getByRole('radio', { name: c.sortChoice.radio }));
@@ -466,14 +501,14 @@ describe.each(CASES)('$name saved filters', (c) => {
     const dialog = await screen.findByRole('dialog', { name: 'Save this filter' });
     fireEvent.change(within(dialog).getByLabelText('Name'), { target: { value: 'By amount' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save filter' }));
-    await screen.findByRole('button', { name: 'By amount' });
+    await findSaved(c, 'By amount');
     expect(savedCalls('POST')[0]?.[2]).toMatchObject({
       payload: { sort: c.sortChoice.id, direction: 'asc' },
     });
     // Leave the saved tab, then open it again: the sort comes back from the payload.
-    fireEvent.click(screen.getByRole('button', { name: c.otherTab.button }));
+    fireEvent.click(otherTab(c));
     await waitFor(() => expect(paramsOf(listUrls(c).at(-1)!)['direction']).toBe('desc'));
-    fireEvent.click(screen.getByRole('button', { name: 'By amount' }));
+    fireEvent.click(await findSaved(c, 'By amount'));
     await waitFor(() =>
       expect(paramsOf(listUrls(c).at(-1)!)).toMatchObject({
         sort: c.sortChoice.id,
@@ -485,14 +520,14 @@ describe.each(CASES)('$name saved filters', (c) => {
   it('saves and reopens without any sort under Previous and next', async () => {
     serve(c, []);
     mount(c, 'prev-next');
-    await screen.findByRole('button', { name: 'Manage filters' });
-    fireEvent.click(screen.getByRole('button', { name: c.otherTab.button }));
+    await findManage(c);
+    fireEvent.click(otherTab(c));
     await withSearch();
     fireEvent.click(await screen.findByRole('button', { name: 'Save filter…' }));
     const dialog = await screen.findByRole('dialog', { name: 'Save this filter' });
     fireEvent.change(within(dialog).getByLabelText('Name'), { target: { value: 'Tab only' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save filter' }));
-    await screen.findByRole('button', { name: 'Tab only' });
+    await findSaved(c, 'Tab only');
     expect(savedCalls('POST')[0]?.[2]).toMatchObject({
       payload: { v: 1, tab: c.otherTab.id },
     });
@@ -505,17 +540,17 @@ describe.each(CASES)('$name saved filters', (c) => {
   it('opens the new tab as its own reopen: first page, no cursor, no search', async () => {
     serve(c, []);
     mount(c, 'pages');
-    await screen.findByRole('button', { name: 'Manage filters' });
+    await findManage(c);
     fireEvent.change(screen.getByRole('searchbox', { name: 'Search' }), {
       target: { value: 'Cedar' },
     });
-    fireEvent.click(screen.getByRole('button', { name: c.otherTab.button }));
+    fireEvent.click(otherTab(c));
     await withSearch();
     fireEvent.click(await screen.findByRole('button', { name: 'Save filter…' }));
     const dialog = await screen.findByRole('dialog', { name: 'Save this filter' });
     fireEvent.change(within(dialog).getByLabelText('Name'), { target: { value: 'Fresh' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save filter' }));
-    await screen.findByRole('button', { name: 'Fresh' });
+    await findSaved(c, 'Fresh');
     await waitFor(() => {
       const sent = paramsOf(listUrls(c).at(-1)!);
       expect(sent['page']).toBe('1');
@@ -528,7 +563,7 @@ describe.each(CASES)('$name saved filters', (c) => {
   it('does not save the sort under Previous and next, which has no sort', async () => {
     serve(c, [stored(c.key, { name: 'Mine', payload: c.open.payload })]);
     mount(c, 'prev-next');
-    fireEvent.click(await screen.findByRole('button', { name: 'Mine' }));
+    fireEvent.click(await findSaved(c, 'Mine'));
     await waitFor(() => expect(listUrls(c).length).toBeGreaterThan(1));
     const sent = paramsOf(listUrls(c).at(-1)!);
     expect(sent).not.toHaveProperty('sort');
@@ -541,7 +576,7 @@ describe('Shipments saved filters: the payload keeps what the admin changed', ()
     const c = CASES[0]!;
     serve(c, []);
     mount(c);
-    await screen.findByRole('button', { name: 'Manage filters' });
+    await findManage(c);
     fireEvent.change(screen.getByRole('searchbox', { name: 'Search' }), {
       target: { value: 'Cedar' },
     });
@@ -560,7 +595,7 @@ describe('Shipments saved filters: the payload keeps what the admin changed', ()
     expect(within(dialog).getByText(/Paid is Today/)).toBeTruthy();
     fireEvent.change(within(dialog).getByLabelText('Name'), { target: { value: 'Cheap today' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save filter' }));
-    await screen.findByRole('button', { name: 'Cheap today' });
+    await findSaved(c, 'Cheap today');
     expect(savedCalls('POST')[0]?.[2]).toEqual({
       listKey: c.key,
       name: 'Cheap today',

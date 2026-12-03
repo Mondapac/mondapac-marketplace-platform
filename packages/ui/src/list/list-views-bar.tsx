@@ -157,14 +157,14 @@ function GroupedViewsBar({
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex items-stretch gap-3 border-b border-line">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-stretch sm:gap-3 sm:border-b sm:border-line">
         <div
           role="tablist"
           aria-label={groups.label}
           onKeyDown={(event) =>
             arrowKeys(event, groupIds, open?.id ?? groupIds[0] ?? '', groups.onSelect, groupId)
           }
-          className="grid min-w-0 flex-1 grid-cols-4 gap-1 sm:flex sm:gap-6"
+          className="grid min-w-0 grid-cols-[1.45fr_1.25fr_1fr_0.6fr] gap-1 border-b border-line sm:flex sm:flex-1 sm:gap-6 sm:border-b-0"
         >
           {groups.groups.map((group) => {
             const active = open?.id === group.id;
@@ -178,7 +178,7 @@ function GroupedViewsBar({
                 aria-selected={active}
                 tabIndex={active || (open === null && group === groups.groups[0]) ? 0 : -1}
                 onClick={() => groups.onSelect(group.id)}
-                className={`flex min-h-12 min-w-11 flex-col items-center justify-center whitespace-nowrap border-b-2 px-1 sm:flex-row sm:gap-1.5 ${FOCUS} ${
+                className={`flex min-h-12 min-w-11 flex-col items-center justify-center whitespace-nowrap border-b-2 px-0.5 text-sm sm:flex-row sm:gap-1.5 sm:px-1 sm:text-base ${FOCUS} ${
                   active
                     ? 'border-accent font-medium text-fg'
                     : 'border-transparent text-fg-muted hover:text-fg'
@@ -196,16 +196,20 @@ function GroupedViewsBar({
             );
           })}
         </div>
-        <div className="flex shrink-0 items-center pb-1">
-          <Menu
-            label={
-              openSaved === null ? groups.saved.label : `${groups.saved.label}: ${openSaved.label}`
-            }
-            text={openSaved === null ? groups.saved.label : openSaved.label}
-            items={menu}
-            width="default"
-          />
-        </div>
+        {menu.length === 0 ? null : (
+          <div className="flex shrink-0 items-center max-sm:justify-end sm:pb-1">
+            <Menu
+              label={
+                openSaved === null
+                  ? groups.saved.label
+                  : `${groups.saved.label}: ${openSaved.label}`
+              }
+              text={openSaved === null ? groups.saved.label : openSaved.label}
+              items={menu}
+              width="default"
+            />
+          </div>
+        )}
       </div>
       {chips.length === 0 ? null : (
         <div
