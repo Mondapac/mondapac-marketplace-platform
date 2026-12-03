@@ -16843,9 +16843,20 @@
     "no-access": "You don't have access to shipments.",
     "back-home": "Back to home",
     "tabs": "Shipment views",
+    "groups": "Shipment groups",
+    "group-views": "Shipment stages",
+    "group": {
+      "needs-action": "Needs action",
+      "in-progress": "In progress",
+      "closed": "Closed",
+      "all": "All"
+    },
+    "announce": "{view}, {count, plural, one {# shipment} other {# shipments}}",
+    "saved-filters": "Saved filters",
+    "save-current": "Save current filter",
     "tab": {
       "all": "All",
-      "attention": "Needs attention",
+      "attention": "Courier problems",
       "awaiting-acceptance": "Awaiting acceptance",
       "to-prepare": "To prepare",
       "ready": "Ready",
@@ -17051,7 +17062,7 @@
         "body": "Paid orders show here, one row for each seller."
       },
       "attention": {
-        "title": "Nothing needs attention",
+        "title": "No courier problems",
         "body": "Deliveries with a courier problem show here."
       },
       "awaiting-acceptance": {
@@ -17853,6 +17864,8 @@
         "about": "One row for each seller in each paid order.",
         "good": [
           "Add the Carrier progress column to see what the delivery fleet last reported.",
+          "The group numbers are sums of their stages, so they need not add up to All: pickups waiting are also counted in Ready, and courier problems are counted in their own stage too.",
+          "The page opens on Needs action, or on All when nothing needs action. A group opens the stage you used last in it.",
           "The platform picks the fleet; sellers never choose one.",
           "Dates and times are in your time zone ({zone}). Change it in My profile."
         ],

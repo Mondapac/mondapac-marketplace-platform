@@ -53,6 +53,15 @@ import {
 } from './shipments-search.ts';
 import { ShipmentsTable } from './shipments-table.tsx';
 import {
+  GROUPS,
+  groupCount,
+  readLastTabs,
+  startTab,
+  tabForGroup,
+  writeLastTab,
+  type GroupId,
+} from './shipments-groups.ts';
+import {
   DEFAULT_QUERY,
   FILTER_FIELDS,
   TABS,
@@ -182,6 +191,13 @@ export function ShipmentsList({
   // Any change of what is asked for starts again at the first page (and the first cursor).
   const change = (patch: Partial<Query>) => changeQuery({ cursors: [], ...patch });
 
+  // With no link the page opens on Needs action, or on All when its three queues are empty. The
+  // first load (All) carries the counts that decide it, so its rows are never shown on the way.
+  const starting = useRef(tab === null && sellerId === null);
+  const openViewNow = useRef(openView);
+  openViewNow.current = openView;
+  const lastKey = prefsKey('admin', marketId, accountId, 'shipments-last-tabs');
+
   const [answer, setAnswer] = useState<ShipmentsPage | null>(null);
   // The tab counts of the last answer: they stay while a search fails or a page loads.
   const [liveCounts, setCounts] = useState<ShipmentCounts | null>(null);
@@ -221,6 +237,19 @@ export function ShipmentsList({
       setFailure(null);
       const result = await callApi<ShipmentsPage>('GET', `ordering/admin/shipments?${request}`);
       if (ticket !== latest.current) return;
+      if (result.ok && starting.current) {
+        starting.current = false;
+        const first = startTab(
+          result.body.counts,
+          readLastTabs(browserStorage(), lastKey)['needs-action'] ?? null,
+        );
+        if (first !== 'all') {
+          // Another list is about to load: keep the skeleton, keep the counts.
+          setCounts(result.body.counts);
+          openViewNow.current(first);
+          return;
+        }
+      }
       setLoading(false);
       if (!result.ok) {
         const { status, code, details } = result.failure;
@@ -238,7 +267,7 @@ export function ShipmentsList({
       setAnswer(result.body);
       setCounts(result.body.counts);
     },
-    [paging, zone],
+    [paging, zone, lastKey],
   );
 
   // A saved filter is a tab of its own: it does not narrow the counts of the built-in tabs.
@@ -259,6 +288,11 @@ export function ShipmentsList({
   useEffect(() => {
     void load(queryNow.current);
   }, [load, queryKey]);
+
+  // The tab last used in each group is what the group opens next time (this browser).
+  useEffect(() => {
+    if (savedId === null && !starting.current) writeLastTab(browserStorage(), lastKey, query.tab);
+  }, [query.tab, savedId, lastKey]);
 
   // A new tab, search, filter or sort is another list: the selection does not follow it. Paging
   // keeps it, so rows can be ticked on several pages.
@@ -526,6 +560,7 @@ export function ShipmentsList({
         label: t('tabs'),
         activeId: savedId ?? query.tab,
         onSelect: (id) => {
+          starting.current = false;
           const filter = saved?.items.find((item) => item.id === id);
           if (filter === undefined) openView(id);
           else openSavedTab(id, queryOf(filter.payload, paging));
@@ -542,6 +577,31 @@ export function ShipmentsList({
           saved === null
             ? null
             : { label: ts('saved.manage-link'), onClick: () => setDialog('manage') },
+        groups: {
+          label: t('groups'),
+          chipsLabel: t('group-views'),
+          groups: GROUPS.map((group) => ({
+            id: group.id,
+            label: t(`group.${group.id}`),
+            ...(counts === null ? {} : { count: groupCount(counts, group.id) }),
+            ...(group.id === 'needs-action' ? { tone: 'attention' as const } : {}),
+            viewIds: group.tabs,
+            chips: group.chips,
+          })),
+          onSelect: (id) => {
+            starting.current = false;
+            const last = readLastTabs(browserStorage(), lastKey)[id as GroupId] ?? null;
+            openView(tabForGroup(id as GroupId, counts, last));
+          },
+          announce:
+            savedId !== null || counts === null
+              ? ''
+              : t('announce', { view: t(`tab.${query.tab}`), count: tabCount(counts, query.tab) }),
+          saved: {
+            label: t('saved-filters'),
+            save: canSave ? { label: t('save-current'), onClick: () => setDialog('save') } : null,
+          },
+        },
       }}
       search={{
         label: t('search.label'),

@@ -19,6 +19,7 @@ export type PrefsKind =
   | 'seller-attributions-columns'
   | 'customer-orders-columns'
   | 'shipments-columns'
+  | 'shipments-last-tabs'
   | 'refunds-columns'
   | 'invoices-columns'
   | 'seller-health-columns'

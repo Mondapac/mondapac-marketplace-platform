@@ -46,10 +46,20 @@ export interface MenuProps {
    * end of a row; `start` suits one at the start of a block, such as under a photo tile.
    */
   readonly align?: 'end' | 'start';
+  /** A visible name on the trigger, with a chevron, in place of the icon-only square. */
+  readonly text?: string;
 }
 
 /** A button that opens a menu of actions (WAI-ARIA menu button: arrows, Home, End, Escape). */
-export function Menu({ label, items, icon, title, width = 'default', align = 'end' }: MenuProps) {
+export function Menu({
+  label,
+  items,
+  icon,
+  title,
+  width = 'default',
+  align = 'end',
+  text,
+}: MenuProps) {
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLDivElement>(null);
@@ -157,9 +167,24 @@ export function Menu({ label, items, icon, title, width = 'default', align = 'en
             setOpen(true);
           }
         }}
-        className="inline-flex h-(--mp-size-control) w-(--mp-size-control) items-center justify-center rounded-md border border-line-control bg-surface text-fg hover:bg-muted"
+        className={
+          text === undefined
+            ? 'inline-flex h-(--mp-size-control) w-(--mp-size-control) items-center justify-center rounded-md border border-line-control bg-surface text-fg hover:bg-muted'
+            : 'inline-flex h-(--mp-size-control) max-w-56 items-center justify-center gap-1.5 rounded-md border border-line-control bg-surface px-3 text-sm text-fg hover:bg-muted'
+        }
       >
-        {icon === undefined ? <span aria-hidden="true">⋯</span> : <Icon name={icon} />}
+        {text === undefined ? (
+          icon === undefined ? (
+            <span aria-hidden="true">⋯</span>
+          ) : (
+            <Icon name={icon} />
+          )
+        ) : (
+          <>
+            <span className="min-w-0 truncate">{text}</span>
+            <Icon name="chevron-down" className="shrink-0" />
+          </>
+        )}
       </button>
       {open
         ? createPortal(

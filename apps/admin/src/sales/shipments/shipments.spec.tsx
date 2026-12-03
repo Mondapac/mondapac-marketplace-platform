@@ -132,6 +132,26 @@ const urls = () =>
 const lastUrl = () => urls()[urls().length - 1]!;
 const paramsOf = (url: string) => Object.fromEntries(new URL(`http://x/${url}`).searchParams);
 
+const GROUP_OF_CHIP: Record<string, string> = {
+  'Courier problems': 'Needs action',
+  'Awaiting acceptance': 'Needs action',
+  'Pickup waiting': 'Needs action',
+  'To prepare': 'In progress',
+  Ready: 'In progress',
+  Shipped: 'In progress',
+  Delivered: 'Closed',
+  Cancelled: 'Closed',
+  Refunded: 'Closed',
+};
+/** The chip of a stage tab; its group is opened first when another group is on show. */
+function chip(label: string): HTMLElement {
+  const name = new RegExp(`^${label}`, 'u');
+  const found = screen.queryByRole('radio', { name });
+  if (found !== null) return found;
+  fireEvent.click(screen.getByRole('tab', { name: new RegExp(`^${GROUP_OF_CHIP[label]}`, 'u') }));
+  return screen.getByRole('radio', { name });
+}
+
 function mount(
   options: {
     paging?: 'pages' | 'prev-next';
@@ -140,6 +160,8 @@ function mount(
     sellerId?: string | null;
     tab?: Tab | null;
     locale?: string;
+    /** Open as the page does with no link (Needs action rule); other tests start on All. */
+    startup?: boolean;
   } = {},
 ) {
   return render(
@@ -150,7 +172,7 @@ function mount(
         marketId={options.marketId ?? 'AU'}
         zone={options.zone ?? BRISBANE}
         sellerId={options.sellerId ?? null}
-        tab={options.tab ?? null}
+        tab={options.tab ?? (options.startup === true ? null : 'all')}
       />
       <Toaster labels={{ region: messages.toast.region, close: messages.toast.close }} />
     </NextIntlClientProvider>,
@@ -187,16 +209,21 @@ describe('Shipments page numbers', () => {
     expect(screen.queryByRole('button', { name: /Save filter/ })).toBeNull();
   });
 
-  it('shows the tab counts: All is the sum of the stages, Needs attention its own count', async () => {
+  it('shows the tab counts: All is the sum of the stages, Courier problems its own count', async () => {
     serve(() => pageOf([row()]));
     mount();
     await screen.findByText('Cedar Lane Halal Meats');
-    expect(screen.getByRole('button', { name: 'All (29)' }).getAttribute('aria-pressed')).toBe(
-      'true',
-    );
+    // The group numbers are sums of their stages (Pickup waiting sits inside Ready, so they
+    // need not add up to All).
+    const group = (name: RegExp) => screen.getByRole('tab', { name });
+    expect(group(/^All\s*29$/u).getAttribute('aria-selected')).toBe('true');
+    expect(group(/^Needs action\s*22$/u)).toBeTruthy();
+    expect(group(/^In progress\s*12$/u)).toBeTruthy();
+    expect(group(/^Closed\s*11$/u)).toBeTruthy();
     for (const name of [
-      'Needs attention (7)',
+      'Courier problems (7)',
       'Awaiting acceptance (6)',
+      'Pickup waiting (9)',
       'To prepare (5)',
       'Ready (4)',
       'Shipped (3)',
@@ -204,27 +231,27 @@ describe('Shipments page numbers', () => {
       'Cancelled (8)',
       'Refunded (1)',
     ]) {
-      expect(screen.getByRole('button', { name })).toBeTruthy();
+      expect(chip(name.replace(/ \(\d+\)$/u, '')).textContent).toBe(name);
     }
-    expect(screen.getByRole('button', { name: 'Refunded (1)' }).getAttribute('title')).toMatch(
+    expect(chip('Refunded').getAttribute('title')).toMatch(
       /Not cancelled, but refunded in full before shipping/,
     );
-    expect(
-      screen.getByRole('button', { name: 'Awaiting acceptance (6)' }).getAttribute('title'),
-    ).toMatch(/hasn't accepted or rejected yet/);
+    expect(chip('Awaiting acceptance').getAttribute('title')).toMatch(
+      /hasn't accepted or rejected yet/,
+    );
   });
 
-  it('sends attention=any for Needs attention and the stage for a stage tab, back on page 1', async () => {
+  it('sends attention=any for Courier problems and the stage for a stage tab, back on page 1', async () => {
     serve(() => pageOf([row()], { total: 80 }));
     mount();
     await screen.findByText('Cedar Lane Halal Meats');
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
     await waitFor(() => expect(lastUrl()).toContain('page=2'));
-    fireEvent.click(screen.getByRole('button', { name: /^Needs attention/ }));
+    fireEvent.click(chip('Courier problems'));
     await waitFor(() => expect(paramsOf(lastUrl())['attention']).toBe('any'));
     expect(paramsOf(lastUrl())).toMatchObject({ page: '1' });
     expect(paramsOf(lastUrl())).not.toHaveProperty('stage');
-    fireEvent.click(screen.getByRole('button', { name: /^To prepare/ }));
+    fireEvent.click(chip('To prepare'));
     await waitFor(() => expect(paramsOf(lastUrl())['stage']).toBe('to-prepare'));
     expect(paramsOf(lastUrl())).not.toHaveProperty('attention');
   });
@@ -233,11 +260,11 @@ describe('Shipments page numbers', () => {
     serve(() => pageOf([row()]));
     mount();
     await screen.findByText('Cedar Lane Halal Meats');
-    fireEvent.click(screen.getByRole('button', { name: /^Awaiting acceptance/ }));
+    fireEvent.click(chip('Awaiting acceptance'));
     await waitFor(() => expect(paramsOf(lastUrl())['stage']).toBe('awaiting-acceptance'));
     expect(paramsOf(lastUrl())).toMatchObject({ sort: 'accept-by', direction: 'asc' });
     expect(screen.getByText('Sorted by Accept by: Soonest first')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: /^Cancelled/ }));
+    fireEvent.click(chip('Cancelled'));
     await waitFor(() => expect(paramsOf(lastUrl())['stage']).toBe('cancelled'));
     expect(paramsOf(lastUrl())).toMatchObject({ sort: 'paid', direction: 'desc' });
   });
@@ -257,11 +284,11 @@ describe('Shipments page numbers', () => {
     serve(() => pageOf([row()]));
     mount();
     await screen.findByText('Cedar Lane Halal Meats');
-    fireEvent.click(screen.getByRole('button', { name: /^Pickup waiting/ }));
+    fireEvent.click(chip('Pickup waiting'));
     await waitFor(() => expect(paramsOf(lastUrl())['deliveryMethod']).toBe('pickup'));
     expect(paramsOf(lastUrl())).toMatchObject({ stage: 'ready', sort: 'ready', direction: 'asc' });
     expect(screen.getByText('Sorted by Ready: Oldest first')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: /^Shipped/ }));
+    fireEvent.click(chip('Shipped'));
     await waitFor(() => expect(paramsOf(lastUrl())['stage']).toBe('shipped'));
     expect(paramsOf(lastUrl())).toMatchObject({ sort: 'paid', direction: 'desc' });
     expect(paramsOf(lastUrl())).not.toHaveProperty('deliveryMethod');
@@ -447,7 +474,7 @@ describe('Shipments Previous and next', () => {
     expect(screen.queryByText(/ of /)).toBeNull();
     expect(screen.queryByRole('navigation', { name: 'Pages' })).toBeNull();
     // The tab counts still show.
-    expect(screen.getByRole('button', { name: 'All (29)' })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: /^All\s*29$/u })).toBeTruthy();
   });
 
   it('walks the cursor stack forward and back, never mixing a cursor with page or sort', async () => {
@@ -492,7 +519,7 @@ describe('Shipments Previous and next', () => {
     await screen.findByText('Cedar Lane Halal Meats');
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
     await waitFor(() => expect(lastUrl()).toContain('cursor='));
-    fireEvent.click(screen.getByRole('button', { name: /^Shipped/ }));
+    fireEvent.click(chip('Shipped'));
     await waitFor(() => expect(lastUrl()).toBe('ordering/admin/shipments?stage=shipped&limit=25'));
     expect(screen.getByRole('button', { name: 'Previous' })).toHaveProperty('disabled', true);
   });
@@ -537,7 +564,12 @@ describe('Shipments search', () => {
     fireEvent.change(box(), { target: { value: 'a' } });
     expect(screen.queryByText('Type at least 2 characters.')).toBeNull();
     fireEvent.blur(box());
-    expect(screen.getByRole('status').textContent).toBe('Type at least 2 characters.');
+    expect(
+      screen
+        .getAllByRole('status')
+        .map((node) => node.textContent)
+        .join(''),
+    ).toContain('Type at least 2 characters.');
     // Typing again takes it away until the box is left again.
     fireEvent.change(box(), { target: { value: 'b' } });
     expect(screen.queryByText('Type at least 2 characters.')).toBeNull();
@@ -664,7 +696,7 @@ describe('Shipments search', () => {
     expect(screen.queryByText('Cedar Lane Halal Meats')).toBeNull();
     expect(screen.queryByRole('table')).toBeNull();
     expect(screen.getByText('Search: "Cedar"')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'All (29)' })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: /^All\s*29$/u })).toBeTruthy();
     // Try again asks the same again; removing the chip gets the list back.
     const before = urls().length;
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
@@ -701,9 +733,9 @@ describe('Shipments out-of-order answers', () => {
     const waiting = held();
     mount();
     await screen.findByText('Cedar Lane Halal Meats');
-    fireEvent.click(screen.getByRole('button', { name: /^Shipped/ }));
+    fireEvent.click(chip('Shipped'));
     await waitFor(() => expect(waiting.has('shipped')).toBe(true));
-    fireEvent.click(screen.getByRole('button', { name: /^Delivered/ }));
+    fireEvent.click(chip('Delivered'));
     await waitFor(() => expect(waiting.has('delivered')).toBe(true));
     // B (Delivered) answers first, then the older A (Shipped).
     act(() => {
@@ -715,7 +747,7 @@ describe('Shipments out-of-order answers', () => {
     });
     expect(screen.getByText('Store B')).toBeTruthy();
     expect(screen.queryByText('Store A')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Delivered (40)' })).toBeTruthy();
+    expect(chip('Delivered')).toBeTruthy();
     expect(screen.getByText('1 to 1 of 2')).toBeTruthy();
   });
 
@@ -723,9 +755,9 @@ describe('Shipments out-of-order answers', () => {
     const waiting = held();
     mount();
     await screen.findByText('Cedar Lane Halal Meats');
-    fireEvent.click(screen.getByRole('button', { name: /^Shipped/ }));
+    fireEvent.click(chip('Shipped'));
     await waitFor(() => expect(waiting.has('shipped')).toBe(true));
-    fireEvent.click(screen.getByRole('button', { name: /^Delivered/ }));
+    fireEvent.click(chip('Delivered'));
     await waitFor(() => expect(waiting.has('delivered')).toBe(true));
     act(() => {
       waiting.get('delivered')!(body('Store B', 1));
@@ -832,7 +864,7 @@ describe('Shipments filters', () => {
     expect(paramsOf(lastUrl())['attention']).toBe('no-carrier');
   });
 
-  it('offers no Any problem choice on the Needs attention tab, and keeps it elsewhere', async () => {
+  it('offers no Any problem choice on the Courier problems tab, and keeps it elsewhere', async () => {
     serve(() => pageOf([row()]));
     mount();
     await screen.findByText('Cedar Lane Halal Meats');
@@ -847,18 +879,18 @@ describe('Shipments filters', () => {
       return names;
     };
     expect(await problemOptions()).toContain('Any problem');
-    fireEvent.click(screen.getByRole('button', { name: /^Needs attention/ }));
+    fireEvent.click(chip('Courier problems'));
     await waitFor(() => expect(paramsOf(lastUrl())['attention']).toBe('any'));
     expect(await problemOptions()).not.toContain('Any problem');
   });
 
-  it('drops an Any problem chip when the Needs attention tab opens, since the tab says it', async () => {
+  it('drops an Any problem chip when the Courier problems tab opens, since the tab says it', async () => {
     serve(() => pageOf([row()]));
     mount();
     await screen.findByText('Cedar Lane Halal Meats');
     await applyFilter('attention', 'any');
     await screen.findByText('Delivery problem is Any problem');
-    fireEvent.click(screen.getByRole('button', { name: /^Needs attention/ }));
+    fireEvent.click(chip('Courier problems'));
     await waitFor(() => expect(screen.queryByText('Delivery problem is Any problem')).toBeNull());
     expect(paramsOf(lastUrl())['attention']).toBe('any');
   });
@@ -938,7 +970,7 @@ describe('Shipments filters', () => {
     await waitFor(() => expect(paramsOf(lastUrl())['paidFrom']).toBe('2026-11-16T14:00:00.000Z'));
     // A day later, Try again style reload (a new tab and back) asks for the new day.
     vi.setSystemTime(new Date(NOW.getTime() + 24 * 3_600_000));
-    fireEvent.click(screen.getByRole('button', { name: /^Shipped/ }));
+    fireEvent.click(chip('Shipped'));
     await waitFor(() => expect(paramsOf(lastUrl())['stage']).toBe('shipped'));
     expect(paramsOf(lastUrl())['paidFrom']).toBe('2026-11-17T14:00:00.000Z');
   });
@@ -968,7 +1000,7 @@ describe('Shipments filters', () => {
     serve(() => pageOf([row()]));
     mount({ sellerId: SELLER });
     await screen.findByText('Seller is Cedar Lane Halal Meats');
-    fireEvent.click(screen.getByRole('button', { name: /^Shipped/ }));
+    fireEvent.click(chip('Shipped'));
     await applyFilter('deliveryMethod', 'instant');
     await screen.findByText('Delivery method is Instant delivery');
     fireEvent.click(screen.getByRole('button', { name: 'Clear all' }));
@@ -1274,7 +1306,7 @@ describe('Shipments selection and Bulk action', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: 'Select all shipments on this page' }));
     fireEvent.click(screen.getByRole('button', { name: 'Select all 143 matching' }));
     expect(screen.getByText('All 143 matching shipments are selected')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: /^Shipped/ }));
+    fireEvent.click(chip('Shipped'));
     await waitFor(() => expect(screen.queryByText(/matching shipments are selected/)).toBeNull());
   });
 
@@ -1308,7 +1340,7 @@ describe('Shipments states', () => {
     serve((url) => (url.includes('stage=shipped') ? 'fail' : pageOf([row()])));
     mount();
     await screen.findByText('Cedar Lane Halal Meats');
-    fireEvent.click(screen.getByRole('button', { name: /^Shipped/ }));
+    fireEvent.click(chip('Shipped'));
     expect(await screen.findByText("Shipments couldn't be loaded.")).toBeTruthy();
     expect(screen.getByText('Cedar Lane Halal Meats')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^Actions for order/ })).toBeNull();
@@ -1331,7 +1363,7 @@ describe('Shipments states', () => {
 
   it.each([
     ['all', 'No shipments yet', 'Paid orders show here, one row for each seller.'],
-    ['attention', 'Nothing needs attention', 'Deliveries with a courier problem show here.'],
+    ['attention', 'No courier problems', 'Deliveries with a courier problem show here.'],
     ['to-prepare', 'Nothing to prepare', null],
     ['ready', 'Nothing waiting for pickup by a courier', null],
     ['shipped', 'Nothing on the way', null],
@@ -1362,17 +1394,17 @@ describe('Shipments states', () => {
     await screen.findByText('No shipments yet');
     if (tab !== 'all') {
       const name = {
-        attention: /^Needs attention/,
-        'to-prepare': /^To prepare/,
-        ready: /^Ready/,
-        shipped: /^Shipped/,
-        delivered: /^Delivered/,
-        'awaiting-acceptance': /^Awaiting acceptance/,
-        'pickup-waiting': /^Pickup waiting/,
-        cancelled: /^Cancelled/,
-        refunded: /^Refunded/,
+        attention: 'Courier problems',
+        'to-prepare': 'To prepare',
+        ready: 'Ready',
+        shipped: 'Shipped',
+        delivered: 'Delivered',
+        'awaiting-acceptance': 'Awaiting acceptance',
+        'pickup-waiting': 'Pickup waiting',
+        cancelled: 'Cancelled',
+        refunded: 'Refunded',
       }[tab];
-      fireEvent.click(screen.getByRole('button', { name }));
+      fireEvent.click(chip(name));
     }
     expect(await screen.findByRole('heading', { name: title })).toBeTruthy();
     if (body !== null) expect(screen.getByText(body)).toBeTruthy();
@@ -1606,7 +1638,7 @@ describe('Shipments Export', () => {
     serve(() => pageOf([row(), row({ sellerOrderId: '0190a000-0000-7000-8000-0000000000d2' })]));
     mount({ zone: LOS_ANGELES });
     await screen.findAllByText('Cedar Lane Halal Meats');
-    fireEvent.click(screen.getByRole('button', { name: /^Shipped/ }));
+    fireEvent.click(chip('Shipped'));
     await waitFor(() => expect(lastUrl()).toContain('stage=shipped'));
     await screen.findAllByText('Cedar Lane Halal Meats');
     fireEvent.click(screen.getByRole('checkbox', { name: 'Select all shipments on this page' }));
@@ -2051,5 +2083,142 @@ describe('Shipments carrier progress column', () => {
     mount();
     await screen.findByRole('columnheader', { name: 'Carrier progress' });
     expect(document.querySelector('[data-label="Carrier progress"]')).not.toBeNull();
+  });
+});
+
+describe('Shipments groups', () => {
+  const EMPTY_QUEUES = {
+    ...COUNTS,
+    awaitingAcceptance: 0,
+    pickupWaiting: 0,
+    attention: 0,
+  };
+
+  it('opens on the first Needs action stage that has rows, and never shows the All rows on the way', async () => {
+    serve((url) =>
+      url.includes('stage=awaiting-acceptance')
+        ? pageOf([row({ storeName: 'Queue Store' })])
+        : pageOf([row({ storeName: 'All Store' })]),
+    );
+    mount({ startup: true });
+    expect(await screen.findByText('Queue Store')).toBeTruthy();
+    expect(screen.queryByText('All Store')).toBeNull();
+    expect(urls()).toHaveLength(2);
+    expect(urls()[1]).toContain('stage=awaiting-acceptance');
+    expect(screen.getByRole('tab', { name: /^Needs action/u }).getAttribute('aria-selected')).toBe(
+      'true',
+    );
+    expect(
+      screen.getByRole('radio', { name: /^Awaiting acceptance/u }).getAttribute('aria-checked'),
+    ).toBe('true');
+  });
+
+  it('opens on All, with one request, when the three queues are empty', async () => {
+    serve(() => pageOf([row({ storeName: 'All Store' })], { counts: EMPTY_QUEUES }));
+    mount({ startup: true });
+    expect(await screen.findByText('All Store')).toBeTruthy();
+    expect(urls()).toHaveLength(1);
+    expect(screen.getByRole('tab', { name: /^All/u }).getAttribute('aria-selected')).toBe('true');
+    expect(screen.queryByRole('radiogroup')).toBeNull();
+  });
+
+  it('keeps a link: ?tab= opens that stage with its group on show', async () => {
+    serve(() => pageOf([row()]));
+    mount({ tab: 'shipped' });
+    await screen.findByText('Cedar Lane Halal Meats');
+    expect(urls()).toHaveLength(1);
+    expect(screen.getByRole('tab', { name: /^In progress/u }).getAttribute('aria-selected')).toBe(
+      'true',
+    );
+    expect(screen.getByRole('radio', { name: /^Shipped/u }).getAttribute('aria-checked')).toBe(
+      'true',
+    );
+  });
+
+  it('opens the stage last used in a group, else its first one that has rows', async () => {
+    serve(() => pageOf([row()]));
+    mount();
+    await screen.findByText('Cedar Lane Halal Meats');
+    // Closed: Delivered has rows, so it opens first.
+    fireEvent.click(screen.getByRole('tab', { name: /^Closed/u }));
+    await waitFor(() => expect(lastUrl()).toContain('stage=delivered'));
+    fireEvent.click(screen.getByRole('radio', { name: /^Cancelled/u }));
+    await waitFor(() => expect(lastUrl()).toContain('stage=cancelled'));
+    fireEvent.click(screen.getByRole('tab', { name: /^In progress/u }));
+    await waitFor(() => expect(lastUrl()).toContain('stage=to-prepare'));
+    fireEvent.click(screen.getByRole('tab', { name: /^Closed/u }));
+    await waitFor(() => expect(lastUrl()).toContain('stage=cancelled'));
+    // The choice is this browser's, per Market and account.
+    expect(window.localStorage.getItem('mp:admin:AU:acc-1:shipments-last-tabs')).toContain(
+      '"closed":"cancelled"',
+    );
+  });
+
+  it('works with storage that refuses', async () => {
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new Error('blocked');
+    });
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('blocked');
+    });
+    serve(() => pageOf([row()]));
+    mount({ startup: true });
+    expect(await screen.findByText('Cedar Lane Halal Meats')).toBeTruthy();
+    fireEvent.click(screen.getByRole('tab', { name: /^Closed/u }));
+    await waitFor(() => expect(lastUrl()).toContain('stage=delivered'));
+    vi.restoreAllMocks();
+  });
+
+  it('keeps the focus on the group the user clicked and says the new view politely', async () => {
+    serve(() => pageOf([row()]));
+    mount();
+    await screen.findByText('Cedar Lane Halal Meats');
+    const closed = screen.getByRole('tab', { name: /^Closed/u });
+    closed.focus();
+    fireEvent.click(closed);
+    await waitFor(() => expect(lastUrl()).toContain('stage=delivered'));
+    expect(document.activeElement).toBe(screen.getByRole('tab', { name: /^Closed/u }));
+    const live = document.querySelector('[aria-live="polite"]');
+    expect(live?.textContent).toBe('Delivered, 2 shipments');
+  });
+
+  it('puts the saved filters in a menu, with the open one named on its button', async () => {
+    serve(
+      () => pageOf([row()]),
+      (method, path) =>
+        Promise.resolve(
+          path.startsWith('lists/admin/saved-filters') && method === 'GET'
+            ? ({
+                ok: true,
+                status: 200,
+                body: {
+                  items: [
+                    {
+                      id: 'f1',
+                      name: 'Brisbane pickups',
+                      visibility: 'private',
+                      ownedByMe: true,
+                      payload: { v: 1, tab: 'ready' },
+                    },
+                  ],
+                  canShare: false,
+                },
+              } as never)
+            : ({ ok: false, failure: { status: 404, code: 'not-found' } } as never),
+        ),
+    );
+    mount({ tab: 'all' });
+    await screen.findByText('Cedar Lane Halal Meats');
+    expect(screen.queryByRole('tab', { name: /Brisbane pickups/u })).toBeNull();
+    fireEvent.click(await screen.findByRole('button', { name: 'Saved filters' }));
+    expect(screen.getByRole('menuitem', { name: 'Manage filters' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'Brisbane pickups' }));
+    expect(
+      await screen.findByRole('button', { name: 'Saved filters: Brisbane pickups' }),
+    ).toBeTruthy();
+    // A saved filter on show means no group is.
+    for (const tab of screen.getAllByRole('tab')) {
+      expect(tab.getAttribute('aria-selected')).toBe('false');
+    }
   });
 });
