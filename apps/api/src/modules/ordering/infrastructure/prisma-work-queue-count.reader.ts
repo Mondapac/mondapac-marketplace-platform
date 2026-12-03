@@ -20,6 +20,23 @@ const earliest = (instants: readonly (Temporal.Instant | null)[]): Temporal.Inst
   );
 
 /**
+ * The paid orders still waiting for their seller's answer (seller accept flow: confirmed,
+ * `to-ship`, not cancelled, not accepted, not refunded in full), for the Market or one seller.
+ */
+const awaitingWhere = (market: MarketContext, scope: { readonly sellerId?: Id<'Seller'> }) =>
+  ({
+    marketId: market.marketId,
+    tenantId: market.tenantId,
+    ...scope,
+    paidAt: { not: null },
+    fulfilment: 'to-ship',
+    cancelledAt: null,
+    acceptedAt: null,
+    refundedInFull: false,
+    order: { status: 'confirmed' },
+  }) as const;
+
+/**
  * {@link WorkQueueCountReader} over Prisma (the late rule is documented on the port). The
  * not-ready orders read the to-ship partial index (`fulfilment = 'to-ship'`, small by nature);
  * their ready-by time is `accepted_at` plus the frozen minutes (seller accept flow: `paid_at`
@@ -131,16 +148,80 @@ export class PrismaWorkQueueCountReader implements WorkQueueCountReader {
     };
   }
 
-  async sellerPickupsUncollected(
+  sellerPickupsUncollected(
     market: MarketContext,
     sellerId: Id<'Seller'>,
+    staleBefore: Temporal.Instant,
+  ): Promise<WorkQueueCount> {
+    return this.uncollected(market, { sellerId }, staleBefore);
+  }
+
+  pickupsUncollected(
+    market: MarketContext,
+    staleBefore: Temporal.Instant,
+  ): Promise<WorkQueueCount> {
+    return this.uncollected(market, {}, staleBefore);
+  }
+
+  async sellerAwaitingAcceptance(
+    market: MarketContext,
+    sellerId: Id<'Seller'>,
+    now: Temporal.Instant,
+  ): Promise<WorkQueueCount> {
+    const orders = this.prisma.tx(market).orderingSellerOrder;
+    const waiting = awaitingWhere(market, { sellerId });
+    const [all, overdue] = await Promise.all([
+      orders.aggregate({ where: waiting, _count: { _all: true }, _min: { paidAt: true } }),
+      orders.count({ where: { ...waiting, acceptBy: { lte: toDate(now) } } }),
+    ]);
+    const oldest = all._min.paidAt;
+    return {
+      count: all._count._all,
+      overdue,
+      oldestAt: oldest === null || all._count._all === 0 ? null : toInstant(oldest),
+    };
+  }
+
+  /** The admin row is a deadline row: its `oldestAt` is the nearest acceptance deadline. */
+  async awaitingAcceptance(market: MarketContext, now: Temporal.Instant): Promise<WorkQueueCount> {
+    const orders = this.prisma.tx(market).orderingSellerOrder;
+    const waiting = awaitingWhere(market, {});
+    const [all, overdue] = await Promise.all([
+      orders.aggregate({ where: waiting, _count: { _all: true }, _min: { acceptBy: true } }),
+      orders.count({ where: { ...waiting, acceptBy: { lte: toDate(now) } } }),
+    ]);
+    const nearest = all._min.acceptBy;
+    return {
+      count: all._count._all,
+      overdue,
+      oldestAt: nearest === null || all._count._all === 0 ? null : toInstant(nearest),
+    };
+  }
+
+  /** Every paid seller order with a delivery problem; each one is overdue (an incident). */
+  async deliveryProblems(market: MarketContext): Promise<WorkQueueCount> {
+    const count = await this.prisma.tx(market).orderingSellerOrder.count({
+      where: {
+        marketId: market.marketId,
+        tenantId: market.tenantId,
+        paidAt: { not: null },
+        deliveryAttention: { not: null },
+      },
+    });
+    return { count, overdue: count, oldestAt: null };
+  }
+
+  /** The ready pickups not collected, for the Market or (with `scope`) one seller's. */
+  private async uncollected(
+    market: MarketContext,
+    scope: { readonly sellerId?: Id<'Seller'> },
     staleBefore: Temporal.Instant,
   ): Promise<WorkQueueCount> {
     const orders = this.prisma.tx(market).orderingSellerOrder;
     const ready = {
       marketId: market.marketId,
       tenantId: market.tenantId,
-      sellerId,
+      ...scope,
       paidAt: { not: null },
       deliveryMethod: 'pickup',
       fulfilment: 'to-ship',
@@ -154,35 +235,6 @@ export class PrismaWorkQueueCountReader implements WorkQueueCountReader {
       orders.count({ where: { ...ready, readyAt: { lt: toDate(staleBefore) } } }),
     ]);
     const oldest = all._min.readyAt;
-    return {
-      count: all._count._all,
-      overdue,
-      oldestAt: oldest === null || all._count._all === 0 ? null : toInstant(oldest),
-    };
-  }
-
-  async sellerAwaitingAcceptance(
-    market: MarketContext,
-    sellerId: Id<'Seller'>,
-    now: Temporal.Instant,
-  ): Promise<WorkQueueCount> {
-    const orders = this.prisma.tx(market).orderingSellerOrder;
-    const waiting = {
-      marketId: market.marketId,
-      tenantId: market.tenantId,
-      sellerId,
-      paidAt: { not: null },
-      fulfilment: 'to-ship',
-      cancelledAt: null,
-      acceptedAt: null,
-      refundedInFull: false,
-      order: { status: 'confirmed' },
-    } as const;
-    const [all, overdue] = await Promise.all([
-      orders.aggregate({ where: waiting, _count: { _all: true }, _min: { paidAt: true } }),
-      orders.count({ where: { ...waiting, acceptBy: { lte: toDate(now) } } }),
-    ]);
-    const oldest = all._min.paidAt;
     return {
       count: all._count._all,
       overdue,

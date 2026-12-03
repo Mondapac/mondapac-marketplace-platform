@@ -21,6 +21,9 @@ import type { WorkQueueCountReader } from './ports/work-queue-count.reader';
 import { CountLateDeliveries } from './use-cases/count-late-deliveries.use-case';
 import { CountFailedPayments } from './use-cases/count-failed-payments.use-case';
 import { CountPendingRefunds } from './use-cases/count-pending-refunds.use-case';
+import { CountAwaitingAcceptance } from './use-cases/count-awaiting-acceptance.use-case';
+import { CountPickupsUncollected } from './use-cases/count-pickups-uncollected.use-case';
+import { CountDeliveryProblems } from './use-cases/count-delivery-problems.use-case';
 
 // The ordering counts of the dashboard's work queue (dashboards upgrade, phase 1), on both Market
 // fixtures: the key `ordering.order.view`, platform admins only, the query's times passed to the
@@ -84,6 +87,18 @@ describe.each(TEST_MARKETS)('ordering work-queue counts in market %s', (code) =>
       reads.push({ method: 'failed', market: m, times: [now, staleBefore] });
       return failing ? Promise.reject(new Error('down')) : Promise.resolve(COUNT);
     },
+    awaitingAcceptance: (m, now) => {
+      reads.push({ method: 'awaiting', market: m, times: [now] });
+      return failing ? Promise.reject(new Error('down')) : Promise.resolve(COUNT);
+    },
+    pickupsUncollected: (m, staleBefore) => {
+      reads.push({ method: 'pickups', market: m, times: [staleBefore] });
+      return failing ? Promise.reject(new Error('down')) : Promise.resolve(COUNT);
+    },
+    deliveryProblems: (m) => {
+      reads.push({ method: 'problems', market: m, times: [] });
+      return failing ? Promise.reject(new Error('down')) : Promise.resolve(COUNT);
+    },
     // The seller tasks have their own spec (seller-work-queue-counts.spec.ts).
     sellerLateOrders: () => Promise.reject(new Error('not an admin count')),
     sellerToShipToday: () => Promise.reject(new Error('not an admin count')),
@@ -93,6 +108,9 @@ describe.each(TEST_MARKETS)('ordering work-queue counts in market %s', (code) =>
   const late = new CountLateDeliveries(gate, { unitOfWork, counts });
   const refunds = new CountPendingRefunds(gate, { unitOfWork, counts });
   const failed = new CountFailedPayments(gate, { unitOfWork, counts });
+  const awaiting = new CountAwaitingAcceptance(gate, { unitOfWork, counts });
+  const pickups = new CountPickupsUncollected(gate, { unitOfWork, counts });
+  const problems = new CountDeliveryProblems(gate, { unitOfWork, counts });
   const query = (signal: AbortSignal = new AbortController().signal) => ({
     now: NOW,
     staleBefore: STALE,
@@ -120,6 +138,38 @@ describe.each(TEST_MARKETS)('ordering work-queue counts in market %s', (code) =>
       { method: 'refunds', market, times: [STALE] },
       { method: 'failed', market, times: [NOW, STALE] },
     ]);
+  });
+
+  it('counts the seller accept flow queues of every seller behind ordering.order.view', async () => {
+    expect(await awaiting.execute(actor('admin'), query())).toEqual(ok(COUNT));
+    expect(await pickups.execute(actor('admin'), query())).toEqual(ok(COUNT));
+    expect(await problems.execute(actor('admin'), query())).toEqual(ok(COUNT));
+    expect(declarations.map((d) => [d.name, d.rule])).toEqual([
+      [
+        'ordering.count-awaiting-acceptance',
+        { kind: 'permissions', allOf: [ORDERING_ORDER_VIEW.key] },
+      ],
+      [
+        'ordering.count-pickups-uncollected',
+        { kind: 'permissions', allOf: [ORDERING_ORDER_VIEW.key] },
+      ],
+      [
+        'ordering.count-delivery-problems',
+        { kind: 'permissions', allOf: [ORDERING_ORDER_VIEW.key] },
+      ],
+    ]);
+    // The acceptance deadline is passed at now; an uncollected pickup ages against the limit.
+    expect(reads).toEqual([
+      { method: 'awaiting', market, times: [NOW] },
+      { method: 'pickups', market, times: [STALE] },
+      { method: 'problems', market, times: [] },
+    ]);
+    for (const useCase of [awaiting, pickups, problems]) {
+      expect(await useCase.execute(actor('seller'), query())).toEqual(
+        err({ code: 'access.denied' }),
+      );
+    }
+    expect(reads).toHaveLength(3);
   });
 
   it("hands the dashboard's signal to the late read, which stops between its rounds", async () => {

@@ -528,3 +528,19 @@ Not linked (no matching list filter, so no link is invented):
   order: no list of their items exists; a zero-result text never goes into an address.
 - Seller dashboard: the seller orders list reads no filter from the address (only `view=board`), so
   its cards and sales chart keep their plain links (FE-20261125-dashboard-drill-seller-orders).
+
+## Seller accept flow admin queues (phase 5, PR 4, 2026-12-03)
+
+Three admin queues, each a tab of the Shipments list (`/shipments?tab=...`; the page opens the tab
+a link names), all behind `ordering.order.view`, counted by ordering over the to-ship set for every
+seller of the Market:
+
+| Key | Level | Signal | Count, overdue and oldest |
+| --- | --- | --- | --- |
+| `ordering.awaiting-acceptance` | critical, live | deadline | Paid orders no seller answered yet (the seller task's rule). Overdue: the acceptance deadline is at or before now (the expiry job cancels them at its next run); oldest: the nearest deadline. Tab Awaiting acceptance. |
+| `ordering.delivery-problems` | critical, live | incident | Paid seller orders with `delivery_attention` set (no courier found, carrier state unknown, cancel not confirmed). Every one is overdue; the order keeps no time the problem started, so no oldest. Tab Needs attention. |
+| `ordering.pickups-uncollected` | today | age | Ready pickups not collected, not cancelled (the seller task's rule). Overdue: ready for more than 48 hours. Tab Pickup waiting. |
+
+The Shipments menu item (Sales) shows the sum of the three as its badge, read with the Inbox
+badges from the same work-queue answer (`inbox-badges.ts`), critical when any is overdue.
+

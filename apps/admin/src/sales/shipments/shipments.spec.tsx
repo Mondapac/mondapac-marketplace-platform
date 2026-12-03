@@ -20,7 +20,7 @@ import {
   cleanColumns,
   exportColumnIds,
 } from './shipments-columns.ts';
-import type { ShipmentRow, ShipmentsPage } from './shipments-types.ts';
+import type { ShipmentRow, ShipmentsPage, Tab } from './shipments-types.ts';
 
 const call = vi.mocked(callApi);
 const BRISBANE = 'Australia/Brisbane';
@@ -138,6 +138,7 @@ function mount(
     zone?: string;
     marketId?: string;
     sellerId?: string | null;
+    tab?: Tab | null;
     locale?: string;
   } = {},
 ) {
@@ -149,6 +150,7 @@ function mount(
         marketId={options.marketId ?? 'AU'}
         zone={options.zone ?? BRISBANE}
         sellerId={options.sellerId ?? null}
+        tab={options.tab ?? null}
       />
       <Toaster labels={{ region: messages.toast.region, close: messages.toast.close }} />
     </NextIntlClientProvider>,
@@ -238,6 +240,17 @@ describe('Shipments page numbers', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Cancelled/ }));
     await waitFor(() => expect(paramsOf(lastUrl())['stage']).toBe('cancelled'));
     expect(paramsOf(lastUrl())).toMatchObject({ sort: 'paid', direction: 'desc' });
+  });
+
+  it("opens the tab a work-queue link names, with that queue's own sort", async () => {
+    serve(() => pageOf([row()]));
+    mount({ tab: 'awaiting-acceptance' });
+    await screen.findByText('Cedar Lane Halal Meats');
+    expect(paramsOf(lastUrl())).toMatchObject({
+      stage: 'awaiting-acceptance',
+      sort: 'accept-by',
+      direction: 'asc',
+    });
   });
 
   it('opens Pickup waiting oldest ready mark first, and goes back to the default sort after', async () => {

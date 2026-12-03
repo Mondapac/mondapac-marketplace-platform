@@ -343,6 +343,70 @@ describe.each(TEST_MARKETS)('ordering work-queue counts in market %s (database)'
     ).rejects.toThrow();
   });
 
+  // The admin queues of the seller accept flow (phase 5) count every seller's orders, so these
+  // tests compare the counts before and after their own rows (other tests of this file add some).
+  const delta = (before: { count: number; overdue: number }, after: typeof before) => ({
+    count: after.count - before.count,
+    overdue: after.overdue - before.overdue,
+  });
+
+  it("counts every seller's orders waiting for acceptance, the oldest the nearest deadline", async () => {
+    const before = await read(() => reader.awaitingAcceptance(market, T0));
+    const paid = T0.subtract({ hours: 30 });
+    const nearest = T0.subtract({ hours: 20 });
+    await sellerOrder(paid, { acceptedAt: null, acceptBy: date(nearest) }); // overdue
+    await sellerOrder(paid, { acceptedAt: null, acceptBy: date(T0) }); // overdue: due now
+    await sellerOrder(paid, { acceptedAt: null, acceptBy: date(T0.add({ hours: 1 })) });
+    await sellerOrder(paid, {}); // accepted: not counted
+    await sellerOrder(paid, {
+      acceptedAt: null,
+      cancelledAt: date(T0),
+      cancelKind: 'expired',
+    }); // expired: not counted
+    await sellerOrder(paid, { acceptedAt: null }, undefined, true); // not paid: not counted
+    const after = await read(() => reader.awaitingAcceptance(market, T0));
+    expect(delta(before, after)).toEqual({ count: 3, overdue: 2 });
+    expect(after.oldestAt).toEqual(nearest);
+  });
+
+  it("counts every seller's ready pickups not collected, overdue by their ready time", async () => {
+    const stale = T0.subtract({ hours: 24 });
+    const before = await read(() => reader.pickupsUncollected(market, stale));
+    const paid = T0.subtract({ hours: 90 });
+    const oldest = T0.subtract({ hours: 80 });
+    const pickup = (data: Record<string, unknown>) =>
+      sellerOrder(paid, { deliveryMethod: 'pickup', readyPrepMinutes: 30, ...data });
+    await pickup({ readyAt: date(oldest) }); // overdue, the oldest
+    await pickup({ readyAt: date(stale) }); // counted, not overdue
+    await pickup({}); // not ready: not counted
+    await pickup({
+      readyAt: date(oldest),
+      cancelledAt: date(T0),
+      cancelKind: 'uncollected',
+    }); // cancelled by the platform: not counted
+    await sellerOrder(paid, { readyPrepMinutes: 30, readyAt: date(oldest) }); // not a pickup
+    const after = await read(() => reader.pickupsUncollected(market, stale));
+    expect(delta(before, after)).toEqual({ count: 2, overdue: 1 });
+    expect(after.oldestAt).toEqual(oldest);
+  });
+
+  it('counts the paid seller orders with a delivery problem, each one overdue', async () => {
+    const before = await read(() => reader.deliveryProblems(market));
+    const paid = T0.subtract({ hours: 3 });
+    await sellerOrder(paid, { readyPrepMinutes: 30, deliveryAttention: 'no-carrier' });
+    await sellerOrder(paid, {
+      readyPrepMinutes: 30,
+      fulfilment: 'shipped',
+      carrier: 'Swift Couriers',
+      shippedAt: date(T0),
+      deliveryAttention: 'carrier-unknown',
+    });
+    await sellerOrder(paid, { readyPrepMinutes: 30 }); // no problem: not counted
+    const after = await read(() => reader.deliveryProblems(market));
+    expect(delta(before, after)).toEqual({ count: 2, overdue: 2 });
+    expect(after.oldestAt).toBeNull();
+  });
+
   it('counts the pending refunds, overdue by their request time', async () => {
     const refund = (requestedAt: Temporal.Instant, state: 'pending' | 'succeeded') =>
       sellerOrder(

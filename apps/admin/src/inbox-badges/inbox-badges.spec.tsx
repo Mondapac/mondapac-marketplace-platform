@@ -67,7 +67,14 @@ describe('Inbox menu items', () => {
     const sources = adminNav.items
       .filter((item) => item.group === 'inbox' && item.id !== 'system-requests')
       .map((item) => item.badgeSource);
-    expect(sources.sort()).toEqual([...INBOX_BADGE_SOURCES].sort());
+    expect(sources.sort()).toEqual(
+      INBOX_BADGE_SOURCES.filter((source) => source !== 'shipments').sort(),
+    );
+  });
+
+  it('gives Shipments under Sales the counter of its admin queues', () => {
+    const shipments = adminNav.items.find((item) => item.id === 'shipments');
+    expect(shipments?.badgeSource).toBe('shipments');
   });
 });
 
@@ -160,8 +167,29 @@ describe('InboxNavBadges', () => {
     mount(true, true, true);
     await waitFor(() =>
       expect(screen.getByRole('status').textContent).toBe(
-        'inbox-seller-requests=-/-;inbox-certificates=4/info;inbox-review-queue=-/-;inbox-price-holds=-/-;inbox-offer-reviews=26/info',
+        'inbox-seller-requests=-/-;inbox-certificates=4/info;inbox-review-queue=-/-;inbox-price-holds=-/-;inbox-offer-reviews=26/info;shipments=-/-',
       ),
+    );
+  });
+
+  it('adds the seller accept flow queues on Shipments, critical when one is overdue', async () => {
+    call.mockImplementation((_m, path) =>
+      Promise.resolve(
+        ok(
+          path.startsWith('dashboard/')
+            ? answer([
+                queue('ordering.awaiting-acceptance', 3, 1),
+                queue('ordering.delivery-problems', 2, 2),
+                queue('ordering.pickups-uncollected', 4),
+                queue('ordering.late-deliveries', 9, 9),
+              ])
+            : { totalOpen: 0 },
+        ),
+      ),
+    );
+    mount(true, false);
+    await waitFor(() =>
+      expect(screen.getByRole('status').textContent).toContain('shipments=9/critical'),
     );
   });
 
@@ -183,7 +211,7 @@ describe('InboxNavBadges', () => {
     mount(true, true);
     await waitFor(() =>
       expect(screen.getByRole('status').textContent).toBe(
-        'inbox-seller-requests=4/critical;inbox-certificates=-/-;inbox-review-queue=-/-;inbox-price-holds=2/info;inbox-offer-reviews=6/info',
+        'inbox-seller-requests=4/critical;inbox-certificates=-/-;inbox-review-queue=-/-;inbox-price-holds=2/info;inbox-offer-reviews=6/info;shipments=-/-',
       ),
     );
   });

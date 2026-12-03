@@ -30,6 +30,21 @@ export interface OrderingWorkQueueFacade {
     query: WorkQueueCountQuery,
   ): Promise<Result<WorkQueueCount, AccessDenied>>;
 
+  /** Seller accept flow: every seller's paid orders still waiting for the seller's answer. */
+  awaitingAcceptance(
+    context: CallContext,
+    query: WorkQueueCountQuery,
+  ): Promise<Result<WorkQueueCount, AccessDenied>>;
+  /** Seller accept flow: every seller's ready pickups the buyer has not collected. */
+  pickupsUncollected(
+    context: CallContext,
+    query: WorkQueueCountQuery,
+  ): Promise<Result<WorkQueueCount, AccessDenied>>;
+  /** Paid seller orders with a delivery problem (no courier found, carrier state unknown). */
+  deliveryProblems(
+    context: CallContext,
+    query: WorkQueueCountQuery,
+  ): Promise<Result<WorkQueueCount, AccessDenied>>;
   // The seller tasks (seller panel): rule `ordering.seller-order.view`, the session's own seller.
 
   /** The seller's own paid orders past their promise (the admin late-delivery rule). */

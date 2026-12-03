@@ -50,6 +50,18 @@ export const ADMIN_QUEUES: readonly AdminQueue[] = [
     href: '/shipments',
     signal: 'age',
   },
+  {
+    key: 'ordering.awaiting-acceptance',
+    requires: 'ordering.order.view',
+    href: '/shipments?tab=awaiting-acceptance',
+    signal: 'deadline',
+  },
+  {
+    key: 'ordering.delivery-problems',
+    requires: 'ordering.order.view',
+    href: '/shipments?tab=attention',
+    signal: 'incident',
+  },
   // Today.
   {
     key: 'ordering.failed-payments',
@@ -75,6 +87,12 @@ export const ADMIN_QUEUES: readonly AdminQueue[] = [
     key: 'ordering.pending-refunds',
     requires: 'ordering.order.view',
     href: '/refunds',
+    signal: 'age',
+  },
+  {
+    key: 'ordering.pickups-uncollected',
+    requires: 'ordering.order.view',
+    href: '/shipments?tab=pickup-waiting',
     signal: 'age',
   },
   {

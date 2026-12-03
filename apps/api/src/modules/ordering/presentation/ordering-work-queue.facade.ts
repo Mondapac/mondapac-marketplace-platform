@@ -7,6 +7,9 @@ import type { CountSellerLateOrders } from '../application/use-cases/count-selle
 import type { CountSellerAwaitingAcceptance } from '../application/use-cases/count-seller-awaiting-acceptance.use-case';
 import type { CountSellerPickupsUncollected } from '../application/use-cases/count-seller-pickups-uncollected.use-case';
 import type { CountSellerToShipToday } from '../application/use-cases/count-seller-to-ship-today.use-case';
+import type { CountAwaitingAcceptance } from '../application/use-cases/count-awaiting-acceptance.use-case';
+import type { CountPickupsUncollected } from '../application/use-cases/count-pickups-uncollected.use-case';
+import type { CountDeliveryProblems } from '../application/use-cases/count-delivery-problems.use-case';
 import type { OrderingWorkQueueFacade } from '../contracts';
 
 /** Passes the caller's `CallContext` unchanged to the use case, so the gate runs. */
@@ -19,6 +22,9 @@ export class OrderingWorkQueueFacadeImplementation implements OrderingWorkQueueF
     private readonly sellerToShip: CountSellerToShipToday,
     private readonly sellerPickups: CountSellerPickupsUncollected,
     private readonly sellerAwaiting: CountSellerAwaitingAcceptance,
+    private readonly awaiting: CountAwaitingAcceptance,
+    private readonly pickups: CountPickupsUncollected,
+    private readonly problems: CountDeliveryProblems,
   ) {}
 
   lateDeliveries(context: CallContext, query: WorkQueueCountQuery) {
@@ -31,6 +37,18 @@ export class OrderingWorkQueueFacadeImplementation implements OrderingWorkQueueF
 
   failedPayments(context: CallContext, query: WorkQueueCountQuery) {
     return this.failed.execute(context, query);
+  }
+
+  awaitingAcceptance(context: CallContext, query: WorkQueueCountQuery) {
+    return this.awaiting.execute(context, query);
+  }
+
+  pickupsUncollected(context: CallContext, query: WorkQueueCountQuery) {
+    return this.pickups.execute(context, query);
+  }
+
+  deliveryProblems(context: CallContext, query: WorkQueueCountQuery) {
+    return this.problems.execute(context, query);
   }
 
   sellerLateOrders(context: CallContext, query: WorkQueueCountQuery) {

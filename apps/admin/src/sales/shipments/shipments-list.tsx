@@ -131,6 +131,7 @@ export function ShipmentsList({
   marketId,
   zone,
   sellerId = null,
+  tab = null,
   csrfToken = '',
 }: {
   /** The Market's "List paging" setting, Previous and next when it could not be read. */
@@ -141,6 +142,8 @@ export function ShipmentsList({
   readonly zone: string;
   /** One seller's shipments, from a link; shown as a chip that can be removed. */
   readonly sellerId?: string | null;
+  /** The tab a link opens (the work queue's rows); All when none. */
+  readonly tab?: Tab | null;
   /** The CSRF token of the session, for saving, renaming, moving and deleting saved filters. */
   readonly csrfToken?: string;
 }) {
@@ -162,7 +165,10 @@ export function ShipmentsList({
     forgetSaved,
     reset,
   } = useSuperListQuery<Query>({
-    defaultQuery: { ...DEFAULT_QUERY, sellerId },
+    defaultQuery:
+      tab === null
+        ? { ...DEFAULT_QUERY, sellerId }
+        : { ...DEFAULT_QUERY, sellerId, tab, ...sortOnTab(DEFAULT_QUERY, tab) },
     forView,
     withView,
     searchOf,

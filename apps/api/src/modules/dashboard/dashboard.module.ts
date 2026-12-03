@@ -153,6 +153,24 @@ export function workQueueSources(owners: WorkQueueOwners): readonly WorkQueueSou
       count: (context, query) => ordering.lateDeliveries(context, query),
     },
     {
+      // Seller accept flow phase 5: paid orders no seller has answered yet (Shipments tab).
+      key: 'ordering.awaiting-acceptance',
+      panel: 'admin',
+      level: 'critical',
+      requires: [ORDERING_ORDER_VIEW.key],
+      live: true,
+      count: (context, query) => ordering.awaitingAcceptance(context, query),
+    },
+    {
+      // No courier found, carrier state unknown: the Shipments Needs attention tab.
+      key: 'ordering.delivery-problems',
+      panel: 'admin',
+      level: 'critical',
+      requires: [ORDERING_ORDER_VIEW.key],
+      live: true,
+      count: (context, query) => ordering.deliveryProblems(context, query),
+    },
+    {
       key: 'ordering.failed-payments',
       panel: 'admin',
       level: 'today',
@@ -186,6 +204,15 @@ export function workQueueSources(owners: WorkQueueOwners): readonly WorkQueueSou
       requires: [ORDERING_ORDER_VIEW.key],
       live: false,
       count: (context, query) => ordering.pendingRefunds(context, query),
+    },
+    {
+      // Seller accept flow phase 5: ready pickups the buyer has not collected (Shipments tab).
+      key: 'ordering.pickups-uncollected',
+      panel: 'admin',
+      level: 'today',
+      requires: [ORDERING_ORDER_VIEW.key],
+      live: false,
+      count: (context, query) => ordering.pickupsUncollected(context, query),
     },
     {
       key: 'sellers.applications',

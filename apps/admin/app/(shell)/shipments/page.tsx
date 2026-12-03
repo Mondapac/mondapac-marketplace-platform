@@ -3,7 +3,7 @@ import { getTranslations } from 'next-intl/server';
 import { headers } from 'next/headers';
 import { toId } from '../../../src/sales/search-route.ts';
 import { ShipmentsList } from '../../../src/sales/shipments/shipments-list.tsx';
-import { VIEW_PERMISSION } from '../../../src/sales/shipments/shipments-types.ts';
+import { TABS, VIEW_PERMISSION } from '../../../src/sales/shipments/shipments-types.ts';
 import { serverGet } from '../../../src/server/server-fetch.ts';
 import { AdminShell } from '../../../src/server/admin-shell.tsx';
 import { panelHostFor } from '../../../src/server/bff.ts';
@@ -19,7 +19,10 @@ export async function generateMetadata() {
 export default async function ShipmentsPage({
   searchParams,
 }: {
-  readonly searchParams: Promise<{ readonly sellerId?: string | readonly string[] }>;
+  readonly searchParams: Promise<{
+    readonly sellerId?: string | readonly string[];
+    readonly tab?: string | readonly string[];
+  }>;
 }) {
   const gate = await requireSession();
   const t = await getTranslations();
@@ -33,8 +36,10 @@ export default async function ShipmentsPage({
   const paging = mode.kind === 'ok' && mode.body.listPaging === 'pages' ? 'pages' : 'prev-next';
   const marketId = panelHostFor(panelConfig(), (await headers()).get('host'))?.marketId ?? '';
   // A link from a seller page may name one seller; anything that is not a UUID v7 is ignored; the API wants it lower-case.
-  const { sellerId } = await searchParams;
+  const { sellerId, tab } = await searchParams;
   const seller = typeof sellerId === 'string' ? toId(sellerId) : null;
+  // A link from the work queue may open one tab (`?tab=awaiting-acceptance`); an unknown one is All.
+  const opening = TABS.find((value) => value === tab) ?? null;
   return (
     <AdminShell session={gate.session} activeId="shipments" title={title}>
       <PageHeader title={title} className="mb-4" />
@@ -46,6 +51,7 @@ export default async function ShipmentsPage({
           csrfToken={gate.session.csrfToken}
           zone={localZone(gate.session.timezone, gate.session.marketTimezone)}
           sellerId={seller}
+          tab={opening}
         />
       ) : (
         <>
