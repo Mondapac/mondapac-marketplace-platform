@@ -12,6 +12,8 @@ import {
   MIN_QUERY,
   forwardUrl,
   keepUrl,
+  localityOf,
+  localityUrl,
   parseMapboxConfig,
   placesWithPostcodes,
   postcodeOf,
@@ -182,11 +184,19 @@ export async function answerSearch(deps: PlacesDeps, incoming: Incoming, url: UR
   const token = deps.config!.token;
   const answer = await askMapbox(deps, forwardUrl(token, country, query, near), 'search');
   if (answer === null) return json({ code: 'places.unavailable' }, 503);
-  const places = await placesWithPostcodes(answer.body, async (point) => {
-    if (!deps.limiter.take(clientKey(clientOf(incoming)))) return '';
-    const found = await askMapbox(deps, postcodeUrl(token, country, point), 'postcode');
-    return found === null ? '' : postcodeOf(found.body);
-  });
+  const places = await placesWithPostcodes(
+    answer.body,
+    async (point) => {
+      if (!deps.limiter.take(clientKey(clientOf(incoming)))) return '';
+      const found = await askMapbox(deps, postcodeUrl(token, country, point), 'postcode');
+      return found === null ? '' : postcodeOf(found.body);
+    },
+    async (point) => {
+      if (!deps.limiter.take(clientKey(clientOf(incoming)))) return '';
+      const found = await askMapbox(deps, localityUrl(token, country, point), 'suburb-of-postcode');
+      return found === null ? '' : localityOf(found.body);
+    },
+  );
   return json({ places });
 }
 
