@@ -337,7 +337,8 @@
         "customer": "You cancelled this part. Its price, delivery included, goes back to your card in full.",
         "rejected": "{seller} could not fill this part, so it was cancelled and you are refunded in full.",
         "expired": "{seller} did not answer in time, so this part was cancelled and you are refunded in full.",
-        "not-ready": "{seller} did not get this part ready in time, so it was cancelled and you are refunded in full."
+        "not-ready": "{seller} did not get this part ready in time, so it was cancelled and you are refunded in full.",
+        "uncollected": "This part was not collected from {seller} in time, so it was cancelled, its pickup code no longer works and you are refunded in full."
       },
       "progress": "Delivery progress",
       "track": "Track delivery",

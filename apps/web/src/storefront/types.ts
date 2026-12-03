@@ -887,7 +887,8 @@ export type OrderPartStatus =
   | 'expired';
 
 /** Who or what cancelled a part: the API's `cancelKind` (the platform's `not-ready` and `expired` are told apart). */
-export type PartCancelKind = 'admin' | 'customer' | 'seller-rejected' | 'expired' | 'not-ready';
+export type PartCancelKind =
+  'admin' | 'customer' | 'seller-rejected' | 'expired' | 'not-ready' | 'uncollected';
 
 /** The whole order's state, as the Orders filter groups it. */
 export type OrderStatus = 'in-progress' | 'delivered' | 'cancelled';

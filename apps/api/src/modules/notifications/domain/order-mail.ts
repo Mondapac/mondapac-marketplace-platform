@@ -227,6 +227,8 @@ const PART_CANCEL_TEMPLATES: Readonly<Record<string, TemplateId>> = {
   'seller-rejected': 'part-rejected',
   'acceptance-expired': 'part-expired',
   'not-ready-in-time': 'part-not-ready',
+  // Part B2: a ready pickup the buyer did not collect in time.
+  'not-collected': 'part-not-collected',
   'customer-cancelled': 'part-cancelled-by-customer',
 };
 

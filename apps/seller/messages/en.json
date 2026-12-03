@@ -3450,7 +3450,8 @@
       "customer": "The customer cancelled this order and was refunded. There is nothing to prepare, and its units go back to your stock.",
       "seller-rejected": "You rejected this order and the customer was refunded. Its units go back to your stock.",
       "expired": "This order was cancelled and refunded because it was not answered in time. Its units go back to your stock.",
-      "not-ready": "This order was cancelled and refunded because it was not ready in time. Its units go back to your stock."
+      "not-ready": "This order was cancelled and refunded because it was not ready in time. Its units go back to your stock.",
+      "uncollected": "This order was cancelled and refunded because the customer did not collect it in time. Its pickup code no longer works, and its units go back to your stock."
     },
     "next-step": "Next step",
     "copy-id": "Copy order reference",

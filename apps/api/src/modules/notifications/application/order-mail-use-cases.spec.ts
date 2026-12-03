@@ -637,6 +637,13 @@ describe.each([['AU'], ['ZZ']] as const)('order emails in market %s', (code) => 
         'did not answer in time',
       ],
       ['not-ready-in-time', 'system', 'Part of your order was cancelled', 'did not get its part'],
+      // Part B2: a ready pickup the buyer did not collect in time.
+      [
+        'not-collected',
+        'system',
+        'Part of your order was cancelled',
+        'was not collected from the shop in time',
+      ],
       ['customer-cancelled', 'customer', 'You cancelled part of your order', 'As you asked'],
     ] as const)(
       'tells the customer in its own mail that a part was cancelled and refunded in full (%s)',

@@ -181,9 +181,10 @@ export interface SellerOrder {
    */
   readonly readyPrepMinutes: number | null;
   /**
-   * When the seller order was cancelled, set only while it was to-ship and not ready: by an admin
-   * (Cancel and refund of the whole order, BUG-017), by its seller rejecting it before accepting,
-   * or by the buyer until it is ready (seller accept flow). Final: it is never marked ready, and
+   * When the seller order was cancelled, set only while it was to-ship and (but for an uncollected
+   * pickup) not ready: by an admin (Cancel and refund of the whole order, BUG-017), by its seller
+   * rejecting it before accepting, by the buyer until it is ready (seller accept flow), or by the
+   * platform at a deadline (phase 2; a ready pickup its buyer did not collect, part B2). Final: it is never marked ready, and
    * the worker gives its stock back. The order's stored status stays `confirmed`.
    */
   readonly cancelledAt: Temporal.Instant | null;
@@ -530,14 +531,15 @@ export function confirmOrder(
  * Where one paid seller order stands, as the panels and the buyer see it (seller accept flow):
  * `awaiting-acceptance` until its seller answers, `preparing` once accepted, then `ready`,
  * `shipped`, `delivered`; once stamped cancelled (final) `rejected` (its seller), `expired` (the
- * platform: no answer by the deadline, or not ready in time) or `cancelled` (an admin or the
- * buyer). Derived from the stored
+ * platform: no answer by the deadline, not ready in time, or a ready pickup not collected in time)
+ * or `cancelled` (an admin or the buyer). Derived from the stored
  * times, never stored itself.
  */
 /**
  * Who cancelled a seller order (seller accept flow; database CHECK): an admin, its seller
  * (rejected), the buyer, or the platform: when its seller did not answer by the acceptance
- * deadline (`expired`, phase 2), or did not get the accepted order ready in time (`not-ready`).
+ * deadline (`expired`, phase 2), did not get the accepted order ready in time (`not-ready`), or
+ * its buyer did not collect the ready pickup order in time (`uncollected`, part B2).
  */
 export const CANCEL_KINDS = [
   'admin',
@@ -545,6 +547,7 @@ export const CANCEL_KINDS = [
   'customer',
   'expired',
   'not-ready',
+  'uncollected',
 ] as const;
 export type CancelKind = (typeof CANCEL_KINDS)[number];
 
@@ -572,7 +575,9 @@ export function sellerOrderStage(
   if (sellerOrder.fulfilment === 'shipped') return 'shipped';
   if (sellerOrder.cancelledAt !== null) {
     if (sellerOrder.cancelKind === 'seller-rejected') return 'rejected';
-    return sellerOrder.cancelKind === 'expired' || sellerOrder.cancelKind === 'not-ready'
+    return sellerOrder.cancelKind === 'expired' ||
+      sellerOrder.cancelKind === 'not-ready' ||
+      sellerOrder.cancelKind === 'uncollected'
       ? 'expired'
       : 'cancelled';
   }
@@ -622,7 +627,8 @@ export function cancelOrder(
  * `confirmed`), who cancelled them: `admin-cancelled` (Cancel and refund), `customer-cancelled`
  * (the buyer, before it was ready), `seller-rejected` (every seller rejected its part),
  * `acceptance-expired` (no seller answered by its deadline), `not-ready-in-time` (no seller got
- * its accepted part ready in time), or `cancelled-in-parts` when the parts were cancelled by different people.
+ * its accepted part ready in time), `not-collected` (no ready pickup part was collected in time),
+ * or `cancelled-in-parts` when the parts were cancelled by different people.
  */
 export type OrderViewCancelReason =
   | CancelReason
@@ -631,6 +637,7 @@ export type OrderViewCancelReason =
   | 'seller-rejected'
   | 'acceptance-expired'
   | 'not-ready-in-time'
+  | 'not-collected'
   | 'cancelled-in-parts';
 
 const KIND_REASON: Readonly<Record<CancelKind, OrderViewCancelReason>> = {
@@ -639,6 +646,7 @@ const KIND_REASON: Readonly<Record<CancelKind, OrderViewCancelReason>> = {
   'seller-rejected': 'seller-rejected',
   expired: 'acceptance-expired',
   'not-ready': 'not-ready-in-time',
+  uncollected: 'not-collected',
 };
 
 /**
@@ -733,11 +741,13 @@ export function markDelivered(sellerOrder: SellerOrder, now: Temporal.Instant): 
  * A pickup order the seller marked ready is handed over: `to-ship` to `delivered` in one step,
  * because no carrier is ever involved (no carrier name, no tracking reference). The pickup time
  * is both the shipped and the delivered time. Anything else is refused (null): another method,
- * an order not ready yet, or one that has already moved on.
+ * an order not ready yet, a cancelled one, or one that has already moved on.
  */
 export function markCollected(sellerOrder: SellerOrder, now: Temporal.Instant): SellerOrder | null {
   if (
     sellerOrder.deliveryMethod !== 'pickup' ||
+    // Cancelled (the platform, when the buyer did not come in time; part B2): the code is dead.
+    sellerOrder.cancelledAt !== null ||
     sellerOrder.fulfilment !== 'to-ship' ||
     sellerOrder.readyAt === null
   ) {

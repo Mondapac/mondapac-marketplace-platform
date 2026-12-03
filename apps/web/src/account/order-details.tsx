@@ -448,7 +448,11 @@ function CancelPart({
 /** The sentence for a part that is over: who ended it (the buyer, an admin, the seller or the clock). */
 function endedKey(part: OrderPart): string {
   if (part.status === 'rejected') return 'rejected';
-  if (part.status === 'expired') return part.cancelKind === 'not-ready' ? 'not-ready' : 'expired';
+  if (part.status === 'expired') {
+    return part.cancelKind === 'not-ready' || part.cancelKind === 'uncollected'
+      ? part.cancelKind
+      : 'expired';
+  }
   return part.cancelKind === 'customer' ? 'customer' : 'cancelled';
 }
 

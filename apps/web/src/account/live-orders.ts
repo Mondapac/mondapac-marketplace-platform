@@ -18,6 +18,7 @@ const PAID_CANCEL_REASONS: ReadonlySet<string> = new Set([
   'customer-cancelled',
   'acceptance-expired',
   'not-ready-in-time',
+  'not-collected',
   'cancelled-in-parts',
 ]);
 
@@ -99,6 +100,7 @@ const CANCEL_KINDS: ReadonlySet<unknown> = new Set<PartCancelKind>([
   'seller-rejected',
   'expired',
   'not-ready',
+  'uncollected',
 ]);
 
 /** Who cancelled a part: the API's `cancelKind`, or undefined when it is absent or unknown. */
@@ -120,7 +122,9 @@ function partStatus(
 ): OrderPartStatus | null {
   if (cancelled) {
     if (cancelKind === 'seller-rejected') return 'rejected';
-    if (cancelKind === 'expired' || cancelKind === 'not-ready') return 'expired';
+    if (cancelKind === 'expired' || cancelKind === 'not-ready' || cancelKind === 'uncollected') {
+      return 'expired';
+    }
     return 'cancelled';
   }
   if (fulfilment === 'delivered') return 'delivered';

@@ -19,6 +19,7 @@ export type TemplateId =
   | 'part-rejected'
   | 'part-expired'
   | 'part-not-ready'
+  | 'part-not-collected'
   | 'part-cancelled-by-customer'
   | 'order-cancelled'
   | 'marketing-footer'
@@ -279,6 +280,25 @@ const TEMPLATES: Readonly<Record<TemplateId, TemplateSet>> = {
         'Part of your order was cancelled',
         '',
         'Sorry: a seller did not get its part of your order ready in time, so that part was cancelled.',
+        '',
+        'Order reference: {reference}',
+        'Refunded in full: {amount}',
+        '',
+        'The refund goes back to the card you paid with. Your bank may take a few days to show it. If your order has other sellers, their parts go on as before.',
+        '',
+        'View your order (you will be asked to sign in):',
+        '{orderUrl}',
+        '',
+      ),
+    },
+  },
+  'part-not-collected': {
+    en: {
+      subject: 'Part of your order was cancelled',
+      body: lines(
+        'Part of your order was cancelled',
+        '',
+        'Your pickup order was not collected from the shop in time, so that part was cancelled.',
         '',
         'Order reference: {reference}',
         'Refunded in full: {amount}',

@@ -30,8 +30,11 @@ import { RemindUnansweredOrders } from '../../src/modules/ordering/application/u
 import { ExpireUnansweredOrders } from '../../src/modules/ordering/application/use-cases/expire-unanswered-orders.use-case';
 import {
   cancelOverdueSellerOrder,
+  cancelUncollectedPickup,
   expireUnansweredSellerOrder,
 } from '../../src/modules/ordering/application/part-cancel-flow';
+import { CancelUncollectedPickups } from '../../src/modules/ordering/application/use-cases/cancel-uncollected-pickups.use-case';
+import { SellerConfirmPickup } from '../../src/modules/ordering/application/use-cases/seller-confirm-pickup.use-case';
 import { CancelUnreadyOrders } from '../../src/modules/ordering/application/use-cases/cancel-unready-orders.use-case';
 import type { AcceptanceRules } from '../../src/modules/ordering/domain/acceptance';
 import type { AdminNoteDependencies } from '../../src/modules/ordering/application/admin-note-flow';
@@ -296,6 +299,8 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
     accountId: Id<'Account'> = ids.next<'Account'>(),
     /** The discounts the order was placed with (package T2): the seller funds the line's. */
     discounts: { readonly line: bigint; readonly shipping: bigint } = { line: 0n, shipping: 0n },
+    /** The buyer's delivery method (seller accept flow part B2 tests pickups). */
+    deliveryMethod: 'instant' | 'pickup' = 'instant',
   ) => {
     const orderId = ids.next<'Order'>();
     const sellerOrderId = ids.next<'SellerOrder'>();
@@ -341,7 +346,7 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
           inventoryRecordedAt: null,
           cancelledAt: null,
           ledgerState: 'pending',
-          deliveryMethod: 'instant',
+          deliveryMethod,
           deliveryWindow: null,
           readyAt: null,
           readyPrepMinutes: null,
@@ -2396,6 +2401,477 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
           await expect(insert('admin', 'seller')).rejects.toThrow(/refunds_seller_actor_check/);
           await expect(insert('seller', 'seller')).rejects.toThrow(/refunds_seller_actor_check/);
           await expect(insert('system', 'platform')).rejects.toThrow(/refunds_seller_actor_check/);
+        });
+      });
+
+      describe('the uncollected pickup (seller accept flow, phase 2, part B2)', () => {
+        /** Ready one hour after T0; past every Market's grace (AU 24 hours, ZZ 36) after that. */
+        const readyAt = T0.add({ hours: 1 });
+        const late = () => ({ ...deps, clock: new FixedClock(readyAt.add({ hours: 37 })) });
+        const uncollected = (
+          o: { orderId: Id<'Order'>; sellerOrderId: Id<'SellerOrder'> },
+          use: OrderingDependencies = late(),
+        ) =>
+          cancelUncollectedPickup(use, system, {
+            orderId: o.orderId,
+            sellerOrderId: o.sellerOrderId,
+          });
+        const readyRow = async (sellerOrderId: string) =>
+          (
+            await sql.query<{
+              fulfilment: string;
+              ready_at: Date | null;
+              cancelled_at: Date | null;
+              cancel_kind: string | null;
+              stock_released_at: Date | null;
+            }>(
+              `SELECT fulfilment, ready_at, cancelled_at, cancel_kind, stock_released_at
+                 FROM ordering.seller_orders WHERE market_id = $1 AND id = $2`,
+              [market.marketId, sellerOrderId],
+            )
+          ).rows[0]!;
+        /** A paid pickup order waiting for its seller, with the buyer's account. */
+        const pickupOrder = async () => {
+          const accountId = ids.next<'Account'>();
+          const o = await paidOrder(undefined, true, accountId, undefined, 'pickup');
+          return { ...o, accountId };
+        };
+        /** An accepted pickup order, marked ready at `readyAt`, with the buyer's code 4242. */
+        const waitingPickup = async () => {
+          const o = await pickupOrder();
+          expect((await accept(o)).ok).toBe(true);
+          await sql.query(
+            `UPDATE ordering.seller_orders SET ready_at = $3
+              WHERE market_id = $1 AND id = $2`,
+            [market.marketId, o.sellerOrderId, new Date(readyAt.epochMilliseconds)],
+          );
+          await db.unitOfWork.run(market, async () => {
+            await deps.pickupCodes.insert(market, {
+              sellerOrderId: o.sellerOrderId,
+              hash: `hash:${o.accountId}:${o.sellerOrderId}:4242`,
+              sealed: `sealed:${o.sellerOrderId}:4242`,
+              failedAttempts: 0,
+              lockedAt: null,
+              issuedAt: readyAt,
+            });
+            return ok(undefined);
+          });
+          written.length = 0;
+          events.length = 0;
+          return o;
+        };
+        const handOver = (
+          o: { sellerOrderId: Id<'SellerOrder'>; sellerId: Id<'Seller'> },
+          use: OrderingDependencies = late(),
+        ) =>
+          new SellerConfirmPickup(gate, use).execute(sellerOf(o.sellerId), {
+            sellerOrderId: o.sellerOrderId,
+            code: '4242',
+          });
+
+        it('cancels a ready pickup not collected past its grace: all of it back, on the seller, by the platform', async () => {
+          const o = await waitingPickup();
+
+          const result = await uncollected(o);
+
+          expect(result.ok && result.value).toMatchObject({
+            cancelKind: 'uncollected',
+            rejectReason: null,
+            refund: {
+              state: 'succeeded',
+              reason: 'not-collected',
+              lossBearer: 'seller',
+              lossReasonCode: null,
+            },
+          });
+          expect(await readyRow(o.sellerOrderId)).toMatchObject({
+            fulfilment: 'to-ship',
+            cancel_kind: 'uncollected',
+          });
+          expect((await readyRow(o.sellerOrderId)).ready_at).not.toBeNull();
+          expect(await refundRowOf(o.sellerOrderId)).toEqual([
+            {
+              actor_population: 'system',
+              reason: 'not-collected',
+              loss_bearer: 'seller',
+              loss_reason_code: null,
+              gross_amount: total.toString(),
+              shipping_gross_amount: (shipping + (inclusive ? 0n : shippingTax)).toString(),
+            },
+          ]);
+          expect(events.map((e) => e.payload)).toEqual([
+            {
+              orderId: o.orderId,
+              sellerOrderId: o.sellerOrderId,
+              sellerId: o.sellerId,
+              kind: 'uncollected',
+            },
+          ]);
+          // Its stock goes back like every cancel's: the worker's queue holds it.
+          const queued = await db.unitOfWork.run(
+            market,
+            async () => ok(await deps.orders.findStockToRelease(market, 500)),
+            { readOnly: true },
+          );
+          expect(queued.ok && queued.value.map((r) => r.sellerOrder.id)).toContain(o.sellerOrderId);
+        });
+
+        it('kills the pickup code: the right code no longer hands it over, and no try is counted', async () => {
+          const o = await waitingPickup();
+          expect((await uncollected(o)).ok).toBe(true);
+
+          expect(await handOver(o)).toEqual({
+            ok: false,
+            error: { code: 'ordering.fulfilment-conflict' },
+          });
+          expect(await readyRow(o.sellerOrderId)).toMatchObject({
+            fulfilment: 'to-ship',
+            cancel_kind: 'uncollected',
+          });
+          const [code] = (
+            await sql.query<{ failed_attempts: number }>(
+              'SELECT failed_attempts FROM ordering.pickup_codes WHERE seller_order_id = $1',
+              [o.sellerOrderId],
+            )
+          ).rows;
+          expect(code?.failed_attempts).toBe(0);
+        });
+
+        it('never cancels before the grace has passed, a pickup not ready, another method, or one collected', async () => {
+          const o = await waitingPickup();
+          const early = { ...deps, clock: new FixedClock(readyAt.add({ hours: 23 })) };
+          expect(await uncollected(o, early)).toEqual({
+            ok: false,
+            error: { code: 'ordering.collect-not-due' },
+          });
+          // Accepted, not ready: nothing waits for a buyer.
+          const preparing = await pickupOrder();
+          expect((await accept(preparing)).ok).toBe(true);
+          expect(await uncollected(preparing)).toEqual({
+            ok: false,
+            error: { code: 'ordering.pickup-not-waiting' },
+          });
+          // A ready instant order is the carrier's, never the buyer's to collect.
+          const instant = await waiting();
+          expect((await accept(instant)).ok).toBe(true);
+          await sql.query(
+            'UPDATE ordering.seller_orders SET ready_at = $3 WHERE market_id = $1 AND id = $2',
+            [market.marketId, instant.sellerOrderId, new Date(readyAt.epochMilliseconds)],
+          );
+          expect(await uncollected(instant)).toEqual({
+            ok: false,
+            error: { code: 'ordering.pickup-not-waiting' },
+          });
+          // Collected in time with the buyer's code.
+          expect((await handOver(o, early)).ok).toBe(true);
+          expect(await uncollected(o)).toEqual({
+            ok: false,
+            error: { code: 'ordering.cancel-too-late' },
+          });
+          for (const one of [o, preparing, instant]) {
+            expect(await refundRowOf(one.sellerOrderId)).toEqual([]);
+          }
+          expect(gateway.refunds).toHaveLength(0);
+        });
+
+        it('lets the handover win when the buyer collects between the read and the write', async () => {
+          const o = await waitingPickup();
+          const racing = Object.create(deps.refunds) as PrismaRefundRepository;
+          racing.findTarget = async (m, so, order) => {
+            const target = await deps.refunds.findTarget(m, so, order);
+            // The seller types the buyer's code meanwhile: the handover commits first (the stamp
+            // `saveFulfilment` writes, on another connection).
+            await sql.query(
+              `UPDATE ordering.seller_orders
+                  SET fulfilment = 'delivered', shipped_at = now(), delivered_at = now()
+                WHERE market_id = $1 AND id = $2`,
+              [market.marketId, o.sellerOrderId],
+            );
+            return target;
+          };
+
+          expect(await uncollected(o, { ...late(), refunds: racing })).toEqual({
+            ok: false,
+            error: { code: 'ordering.cancel-too-late' },
+          });
+          expect(await readyRow(o.sellerOrderId)).toMatchObject({
+            fulfilment: 'delivered',
+            cancelled_at: null,
+          });
+          expect(await refundRowOf(o.sellerOrderId)).toEqual([]);
+          expect(events).toEqual([]);
+        });
+
+        it('lets the cancel win when the seller types the code after it committed', async () => {
+          const o = await waitingPickup();
+          // The handover read the order open, then the cancel committed before its write (the code
+          // is digested between the two units).
+          const racingVault = Object.create(deps.pickupVault) as typeof deps.pickupVault;
+          racingVault.digest = async (m, account, id, code) => {
+            expect((await uncollected(o)).ok).toBe(true);
+            return deps.pickupVault.digest(m, account, id, code);
+          };
+
+          const answer = await handOver(o, { ...late(), pickupVault: racingVault });
+
+          expect(answer).toEqual({ ok: false, error: { code: 'ordering.fulfilment-conflict' } });
+          expect(await readyRow(o.sellerOrderId)).toMatchObject({
+            fulfilment: 'to-ship',
+            cancel_kind: 'uncollected',
+          });
+          expect(await refundRowOf(o.sellerOrderId)).toHaveLength(1);
+        });
+
+        it('is the job: cancels every uncollected pickup once, and leaves the ones still in time', async () => {
+          const o = await waitingPickup();
+          for (let run = 0; run < 40; run += 1) {
+            const result = await new CancelUncollectedPickups(gate, late()).execute(system, {});
+            expect(result.ok).toBe(true);
+            if ((await readyRow(o.sellerOrderId)).cancelled_at !== null) break;
+            if (result.ok && result.value.expired === 0 && result.value.answered === 0) break;
+          }
+          expect(await readyRow(o.sellerOrderId)).toMatchObject({ cancel_kind: 'uncollected' });
+          const inTime = await waitingPickup();
+          const again = await new CancelUncollectedPickups(gate, {
+            ...deps,
+            clock: new FixedClock(readyAt.add({ hours: 2 })),
+          }).execute(system, {});
+          expect(again.ok).toBe(true);
+          expect(await readyRow(inTime.sellerOrderId)).toMatchObject({ cancelled_at: null });
+          expect(await refundRowOf(o.sellerOrderId)).toHaveLength(1);
+        });
+
+        it('never cancels a ready pickup paid before the automatic cancels existed (owner decision: only new orders)', async () => {
+          // As 20261130100000 and 20261130190000 left it: accepted at its payment time, not marked.
+          const old = await waitingPickup();
+          await sql.query(
+            `UPDATE ordering.seller_orders
+                SET accepted_at = paid_at, accept_by = NULL, accept_target_at = NULL,
+                    accept_reminded_at = NULL, auto_cancel_applies = false
+              WHERE market_id = $1 AND id = $2`,
+            [market.marketId, old.sellerOrderId],
+          );
+          const fresh = await waitingPickup();
+          for (let run = 0; run < 40; run += 1) {
+            const result = await new CancelUncollectedPickups(gate, late()).execute(system, {});
+            expect(result.ok).toBe(true);
+            if ((await readyRow(fresh.sellerOrderId)).cancelled_at !== null) break;
+            if (result.ok && result.value.expired === 0 && result.value.answered === 0) break;
+          }
+          expect(await readyRow(fresh.sellerOrderId)).toMatchObject({ cancel_kind: 'uncollected' });
+          expect(await readyRow(old.sellerOrderId)).toMatchObject({
+            cancelled_at: null,
+            cancel_kind: null,
+          });
+          // Named directly, the guarded stamp still refuses it: nothing written, Stripe never called.
+          const calls = gateway.refunds.length;
+          expect((await uncollected(old)).ok).toBe(false);
+          expect(gateway.refunds).toHaveLength(calls);
+          expect(await readyRow(old.sellerOrderId)).toMatchObject({ cancelled_at: null });
+          expect(await refundRowOf(old.sellerOrderId)).toEqual([]);
+          // The buyer can still collect it with the code.
+          expect((await handOver(old)).ok).toBe(true);
+          // Closed in the database too.
+          const other = await waitingPickup();
+          await sql.query(
+            'UPDATE ordering.seller_orders SET auto_cancel_applies = false WHERE market_id = $1 AND id = $2',
+            [market.marketId, other.sellerOrderId],
+          );
+          await expect(
+            sql.query(
+              `UPDATE ordering.seller_orders SET cancelled_at = now(), cancel_kind = 'uncollected'
+                WHERE market_id = $1 AND id = $2`,
+              [market.marketId, other.sellerOrderId],
+            ),
+          ).rejects.toThrow(/seller_orders_auto_cancel_applies_check/);
+        });
+
+        it('is closed in the database: only an accepted ready pickup, never another ready order, and the reason only for the platform', async () => {
+          const instant = await waiting();
+          expect((await accept(instant)).ok).toBe(true);
+          await sql.query(
+            'UPDATE ordering.seller_orders SET ready_at = now() WHERE market_id = $1 AND id = $2',
+            [market.marketId, instant.sellerOrderId],
+          );
+          await expect(
+            sql.query(
+              `UPDATE ordering.seller_orders SET cancelled_at = now(), cancel_kind = 'uncollected'
+                WHERE market_id = $1 AND id = $2`,
+              [market.marketId, instant.sellerOrderId],
+            ),
+          ).rejects.toThrow(/seller_orders_uncollected_pickup_check/);
+          // Any other kind still never cancels a ready order.
+          await expect(
+            sql.query(
+              `UPDATE ordering.seller_orders SET cancelled_at = now(), cancel_kind = 'not-ready'
+                WHERE market_id = $1 AND id = $2`,
+              [market.marketId, instant.sellerOrderId],
+            ),
+          ).rejects.toThrow(/seller_orders_cancelled_check/);
+          const unready = await pickupOrder();
+          await expect(
+            sql.query(
+              `UPDATE ordering.seller_orders SET cancelled_at = now(), cancel_kind = 'uncollected'
+                WHERE market_id = $1 AND id = $2`,
+              [market.marketId, unready.sellerOrderId],
+            ),
+          ).rejects.toThrow(/seller_orders_uncollected_pickup_check/);
+          const a = await waitingPickup();
+          expect((await uncollected(a)).ok).toBe(true);
+          const [stored] = (
+            await sql.query<{ id: string }>(
+              'SELECT id FROM ordering.refunds WHERE market_id = $1 AND seller_order_id = $2',
+              [market.marketId, a.sellerOrderId],
+            )
+          ).rows;
+          const insert = (actor: string, bearer: string) =>
+            sql.query(
+              `INSERT INTO ordering.refunds (id, market_id, tenant_id, order_id, seller_order_id, seller_id,
+                 currency, gross_amount, tax_amount, shipping_gross_amount, shipping_tax_amount, reason,
+                 actor_population, actor_account_id, state, stripe_idempotency_key, requested_at,
+                 loss_bearer, loss_reason_code)
+               SELECT $1, market_id, tenant_id, order_id, seller_order_id, seller_id, currency, 1, 0, 0, 0,
+                      'not-collected', $2, $3::uuid, 'failed', $4, now(), $5,
+                      CASE WHEN $5 = 'platform' THEN 'goodwill' END
+                 FROM ordering.refunds WHERE market_id = $6 AND id = $7`,
+              [
+                ids.next(),
+                actor,
+                actor === 'system' ? null : ids.next(),
+                `k-${ids.next()}`,
+                bearer,
+                market.marketId,
+                stored!.id,
+              ],
+            );
+          await expect(insert('admin', 'seller')).rejects.toThrow(/refunds_seller_actor_check/);
+          await expect(insert('customer', 'seller')).rejects.toThrow(/refunds_seller_actor_check/);
+          await expect(insert('system', 'platform')).rejects.toThrow(/refunds_seller_actor_check/);
+        });
+
+        it('is due exactly at the ready mark plus the grace, and answers a repeat with the same cancellation', async () => {
+          const o = await waitingPickup();
+          const grace = (await deps.policy.acceptanceRules(system))!.readyGraceHours;
+          const before = {
+            ...deps,
+            clock: new FixedClock(readyAt.add({ hours: grace }).subtract({ milliseconds: 1 })),
+          };
+          expect(await uncollected(o, before)).toEqual({
+            ok: false,
+            error: { code: 'ordering.collect-not-due' },
+          });
+          const exactly = { ...deps, clock: new FixedClock(readyAt.add({ hours: grace })) };
+          const first = await uncollected(o, exactly);
+          expect(first.ok && first.value.cancelKind).toBe('uncollected');
+          const stripeCalls = gateway.refunds.length;
+
+          const again = await uncollected(o);
+
+          expect(again.ok && again.value).toMatchObject({
+            sellerOrderId: o.sellerOrderId,
+            cancelKind: 'uncollected',
+            refund: null,
+          });
+          expect(await refundRowOf(o.sellerOrderId)).toHaveLength(1);
+          expect(gateway.refunds).toHaveLength(stripeCalls);
+        });
+
+        it('holds each Market to its own grace (AU 24 hours, ZZ 36)', async () => {
+          class GraceByMarket extends AcceptanceOn {
+            override async acceptanceRules(c: CallContext): Promise<AcceptanceRules | null> {
+              const rules = await super.acceptanceRules(c);
+              return rules === null
+                ? null
+                : { ...rules, readyGraceHours: c.market.marketId === 'AU' ? 24 : 36 };
+            }
+          }
+          const o = await waitingPickup();
+          const at30 = {
+            ...deps,
+            policy: new GraceByMarket(markets, testAreas, testAcceptance),
+            clock: new FixedClock(readyAt.add({ hours: 30 })),
+          };
+
+          const result = await new CancelUncollectedPickups(gate, at30).execute(system, {});
+
+          expect(result.ok).toBe(true);
+          expect((await readyRow(o.sellerOrderId)).cancel_kind).toBe(
+            code === 'AU' ? 'uncollected' : null,
+          );
+          expect(await uncollected(o, at30)).toEqual(
+            code === 'AU'
+              ? expect.objectContaining({ ok: true })
+              : { ok: false, error: { code: 'ordering.collect-not-due' } },
+          );
+        });
+
+        it('does nothing while the Market switch is off: no cancel, Stripe never called', async () => {
+          const o = await waitingPickup();
+          const off = { ...late(), policy: new RefundsOff(markets, testAreas, testAcceptance) };
+
+          expect(await uncollected(o, off)).toEqual({
+            ok: false,
+            error: { code: 'ordering.refund-disabled' },
+          });
+          expect(await new CancelUncollectedPickups(gate, off).execute(system, {})).toEqual(
+            ok({ expired: 0, answered: 0, skipped: [] }),
+          );
+          expect(await readyRow(o.sellerOrderId)).toMatchObject({ cancelled_at: null });
+          expect(gateway.refunds).toHaveLength(0);
+        });
+
+        it('leaves an order with a refund waiting for Stripe out of the batch, so it never starves the due ones', async () => {
+          const stuck = await waitingPickup();
+          gateway.refundAnswers = 'pending';
+          expect((await refund({ ...stuck, lineId: stuck.lineId }, 1)).ok).toBe(true);
+          gateway.refundAnswers = 'succeeded';
+          expect(await uncollected(stuck)).toEqual({
+            ok: false,
+            error: { code: 'ordering.refund-in-progress' },
+          });
+          const due = await waitingPickup();
+
+          const found = await db.unitOfWork.run(
+            market,
+            async () =>
+              ok(
+                await deps.orders.findPickupUncollected(
+                  market,
+                  readyAt.add({ hours: 37 }),
+                  24,
+                  500,
+                ),
+              ),
+            { readOnly: true },
+          );
+
+          const ids = found.ok ? found.value.map((e) => e.sellerOrderId) : [];
+          expect(ids).toContain(due.sellerOrderId);
+          expect(ids).not.toContain(stuck.sellerOrderId);
+        });
+
+        it('keeps the cancel when Stripe refuses the refund: the code stays dead, an admin refunds by hand', async () => {
+          const o = await waitingPickup();
+          gateway.refundFails = { code: 'payment.provider-rejected' };
+
+          const result = await uncollected(o);
+
+          gateway.refundFails = null;
+          expect(result.ok && result.value).toMatchObject({
+            cancelKind: 'uncollected',
+            refund: { state: 'failed', reason: 'not-collected' },
+          });
+          expect(await readyRow(o.sellerOrderId)).toMatchObject({ cancel_kind: 'uncollected' });
+          expect(await handOver(o)).toEqual({
+            ok: false,
+            error: { code: 'ordering.fulfilment-conflict' },
+          });
+          // Never cancelled twice: the job leaves it to an admin.
+          const run = await new CancelUncollectedPickups(gate, late()).execute(system, {});
+          expect(run.ok).toBe(true);
+          expect((await refundRowOf(o.sellerOrderId)).map((r) => r.reason)).toEqual([
+            'not-collected',
+          ]);
         });
       });
     });

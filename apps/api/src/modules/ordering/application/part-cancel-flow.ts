@@ -10,7 +10,7 @@ import {
 import { RefundRequested } from '../domain/audit';
 import { SELLER_ORDER_EVENT_VERSION, SellerOrderCancelled } from '../domain/events';
 import { REJECT_REASONS, type RejectReason, type SellerOrder } from '../domain/order';
-import { readyDeadlineOf } from '../domain/acceptance';
+import { collectDeadlineOf, readyDeadlineOf } from '../domain/acceptance';
 import {
   planRefund,
   priceRefund,
@@ -254,6 +254,57 @@ export async function cancelOverdueSellerOrder(
 }
 
 /**
+ * The platform cancels one ready pickup seller order its buyer has not collected long after it was
+ * ready (seller accept flow, phase 2, part B2; owner decision "pickup not collected: auto-cancel and
+ * full refund after 24 h, loss on the seller"): `readyGraceHours` (the Market's
+ * `order-ready-grace-hours`, AU 24) past its ready mark (`collectDeadlineOf`). The same core as the
+ * other platform cancels, with the kind `uncollected`, the refund reason `not-collected`, the loss
+ * on the seller and the system as the actor. Only the deadline job calls it. A handover with the
+ * buyer's code that commits first wins under the row lock (`ordering.cancel-too-late`); once the
+ * cancel commits the pickup code is dead (`awaitsHandover`). A deadline still ahead is refused
+ * before anything is written (`ordering.collect-not-due`). The stock goes back to inventory like
+ * every cancel's (the worker): the goods are still at the shop.
+ */
+export async function cancelUncollectedPickup(
+  deps: OrderingDependencies,
+  context: CallContext,
+  input: { readonly orderId: Id<'Order'>; readonly sellerOrderId: Id<'SellerOrder'> },
+): Promise<
+  Result<PartCancelView, PartCancelFailure | { readonly code: 'ordering.collect-not-due' }>
+> {
+  if (context.actor.kind !== 'system') return err({ code: 'access.denied' });
+  if (!deps.policy.refundsEnabled(context.market)) return err({ code: 'ordering.refund-disabled' });
+  const rules = await deps.policy.acceptanceRules(context);
+  if (rules === null) return err({ code: 'ordering.collect-not-due' });
+  const { orderId, sellerOrderId } = input;
+  const now = deps.clock.now();
+  let notDue = false;
+  const result = await cancelPart(deps, context, {
+    kind: 'uncollected',
+    rejectReason: null,
+    actor: { population: 'system', accountId: null },
+    // The refund target first, then the order (see `PartRead`).
+    read: async () => {
+      const target = await deps.refunds.findTarget(context.market, sellerOrderId, orderId);
+      if (target === null) return null;
+      const order = await deps.orders.findById(context.market, orderId);
+      const sellerOrder = order?.sellerOrders.find((s) => s.id === sellerOrderId);
+      if (sellerOrder === undefined) return null;
+      // Only a pickup still waiting for its buyer has a deadline; anything else (collected,
+      // cancelled, not a pickup) goes on to the core, which answers why it is not cancelled.
+      const deadline = collectDeadlineOf(sellerOrder, rules.readyGraceHours);
+      if (deadline !== null && Temporal.Instant.compare(deadline, now) > 0) {
+        notDue = true;
+        return null;
+      }
+      return { orderId, sellerOrder, target };
+    },
+    notFound: { code: 'ordering.seller-order-not-found' },
+  });
+  return notDue ? err({ code: 'ordering.collect-not-due' }) : result;
+}
+
+/**
  * The caller's seller order and its refund target. The read unit is READ COMMITTED, so each query
  * sees its own snapshot, and a cancel (or rejection) that commits between the two is seen by one
  * and not the other. A cancel writes its stamp and its pending refund in one unit, so the reads go
@@ -330,6 +381,7 @@ async function cancelPart(
       ready: sellerOrder.readyAt !== null,
       accepted: sellerOrder.acceptedAt !== null,
       cancelled: sellerOrder.cancelledAt !== null,
+      pickup: sellerOrder.deliveryMethod === 'pickup',
     },
     how.kind,
   );
@@ -467,6 +519,13 @@ async function whyNotCancelled(
   const current = order?.sellerOrders.find((s) => s.id === sellerOrderId);
   if (current === undefined) return { code: 'conflict.retry' };
   if (current.cancelledAt !== null) return { code: 'ordering.seller-order-cancelled' };
+  if (kind === 'uncollected') {
+    // Collected with the buyer's code first: the handover won.
+    if (current.fulfilment !== 'to-ship') return { code: 'ordering.cancel-too-late' };
+    return current.deliveryMethod === 'pickup' && current.readyAt !== null
+      ? { code: 'conflict.retry' }
+      : { code: 'ordering.pickup-not-waiting' };
+  }
   if (current.fulfilment !== 'to-ship' || current.readyAt !== null) {
     return { code: 'ordering.cancel-too-late' };
   }
@@ -590,6 +649,54 @@ export async function cancelOverdueSellerOrders(
       result.error.code === 'ordering.seller-order-cancelled' ||
       result.error.code === 'ordering.cancel-too-late'
     ) {
+      answered += 1;
+    } else skipped.push({ sellerOrderId: entry.sellerOrderId, code: result.error.code });
+  }
+  return ok({ expired, answered, skipped });
+}
+
+/**
+ * The pickup deadline job's side (`ordering.cancel-uncollected-pickups`, seller accept flow, phase
+ * 2, part B2): every ready pickup seller order its buyer has not collected `readyGraceHours` after
+ * it was ready is cancelled and refunded in full, on the seller, one unit each
+ * (`cancelUncollectedPickup`). Off (`tax.refundCredit.enabled`), or acceptance settings that cannot
+ * be read: does nothing this run, and the orders wait.
+ */
+export async function cancelUncollectedPickups(
+  deps: OrderingDependencies,
+  context: CallContext,
+): Promise<Result<AcceptanceExpiry, never>> {
+  const none: AcceptanceExpiry = { expired: 0, answered: 0, skipped: [] };
+  const rules = await deps.policy.acceptanceRules(context);
+  if (!deps.policy.refundsEnabled(context.market) || rules === null) return ok(none);
+  const due = await deps.unitOfWork.run<
+    Awaited<ReturnType<typeof deps.orders.findPickupUncollected>>,
+    never
+  >(
+    context.market,
+    async () =>
+      ok(
+        await deps.orders.findPickupUncollected(
+          context.market,
+          deps.clock.now(),
+          rules.readyGraceHours,
+          EXPIRE_BATCH,
+        ),
+      ),
+    { readOnly: true },
+  );
+  if (!due.ok) return ok(none);
+  let expired = 0;
+  let answered = 0;
+  const skipped: { sellerOrderId: string; code: string }[] = [];
+  for (const entry of due.value) {
+    const result = await cancelUncollectedPickup(deps, context, entry);
+    if (result.ok) expired += 1;
+    else if (
+      result.error.code === 'ordering.seller-order-cancelled' ||
+      result.error.code === 'ordering.cancel-too-late'
+    ) {
+      // Collected (or cancelled another way) between the read and the stamp.
       answered += 1;
     } else skipped.push({ sellerOrderId: entry.sellerOrderId, code: result.error.code });
   }

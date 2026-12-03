@@ -187,6 +187,10 @@ describe.each(['AUD', 'JPY'])('a paid order in %s', (currency) => {
     });
     expect(cancelled('expired')).toMatchObject({ status: 'expired', cancelKind: 'expired' });
     expect(cancelled('not-ready')).toMatchObject({ status: 'expired', cancelKind: 'not-ready' });
+    expect(cancelled('uncollected')).toMatchObject({
+      status: 'expired',
+      cancelKind: 'uncollected',
+    });
     expect(cancelled('customer')).toMatchObject({ status: 'cancelled', cancelKind: 'customer' });
     expect(cancelled('admin')?.status).toBe('cancelled');
     expect(cancelled('something-new')).toMatchObject({ status: 'cancelled' });
@@ -297,6 +301,7 @@ describe.each(['AUD', 'JPY'])('a paid order in %s', (currency) => {
       'customer-cancelled',
       'acceptance-expired',
       'not-ready-in-time',
+      'not-collected',
       'cancelled-in-parts',
     ]) {
       const body = {

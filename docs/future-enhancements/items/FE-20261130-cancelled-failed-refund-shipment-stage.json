@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261130-cancelled-failed-refund-shipment-stage",
+  "area": "orders",
+  "title": "مرحلهٔ درست در فهرست ارسال‌های ادمین برای سفارش لغوشده با بازپرداخت ناموفق",
+  "desc": "فهرست ارسال‌های ادمین (prisma-admin-shipment-list.reader.ts و shipmentStage) سفارش لغوشده را فقط از روی refunded_in_full به مرحلهٔ «بازپرداخت‌شده» می‌برد. اگر بازپرداخت Stripe پس از لغو ناموفق شود، سفارش لغوشده دوباره در «آماده» (Pickup تحویل‌نگرفته، بخش B2) یا «در حال آماده‌سازی» (لغوهای دیگر) دیده می‌شود. پیشنهاد حسن، مجتبی و سجاد در بازبینی PR 1580: مرحلهٔ جداگانه یا نشانهٔ «لغوشده، بازپرداخت ناموفق». ساخت با صف بازپرداخت ناموفق (FE-20261130-part-cancel-failed-refund-alert) یا فاز ۵.",
+  "src": "apps/api/src/modules/ordering/infrastructure/prisma-admin-shipment-list.reader.ts (stageWhere); domain/admin-shipment-list.ts (shipmentStage); review of PR 1580",
+  "date": "2026-11-30",
+  "trig": "فاز ۵ جریان پذیرش فروشنده یا ساخت هشدار بازپرداخت ناموفق",
+  "prio": "متوسط",
+  "status": "موکول"
+}

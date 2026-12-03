@@ -285,6 +285,7 @@ describe('order page', () => {
       ['seller-rejected', 'Declined by the seller, refunded', /could not fill this part/u],
       ['expired', 'Not fulfilled in time, refunded', /did not answer in time/u],
       ['not-ready', 'Not fulfilled in time, refunded', /did not get this part ready in time/u],
+      ['uncollected', 'Not fulfilled in time, refunded', /was not collected from .* in time/u],
       ['customer', 'Cancelled', /You cancelled this part/u],
     ])(
       'shows a %s part as over, with its refund sentence and no progress line',

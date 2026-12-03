@@ -784,6 +784,7 @@
   { "name": "ordering.bought-together", "rule": "anonymous" },
   { "name": "ordering.cancel-carrier-after-refund", "rule": "system" },
   { "name": "ordering.cancel-payment", "rule": "system" },
+  { "name": "ordering.cancel-uncollected-pickups", "rule": "system" },
   { "name": "ordering.cancel-unready-orders", "rule": "system" },
   { "name": "ordering.checkout-summary", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   { "name": "ordering.checkouts-started", "rule": "system" },

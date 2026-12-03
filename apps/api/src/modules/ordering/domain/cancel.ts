@@ -9,6 +9,7 @@ import {
   ACCEPTANCE_EXPIRED_REASON,
   ADMIN_REFUND_REASONS,
   NOT_READY_REASON,
+  NOT_COLLECTED_REASON,
   CUSTOMER_CANCELLED_REASON,
   SELLER_REJECTED_REASON,
   shippingGross,
@@ -156,16 +157,18 @@ function restOf(target: RefundTarget): Pick<RefundRequest, 'lines' | 'shipping'>
 /**
  * Who cancels one seller order on its own (seller accept flow), and the refund reason it gives:
  * its seller (a rejection), the buyer, or the platform: when the seller did not answer by the
- * acceptance deadline (`expired`, phase 2), or did not get the accepted order ready in time
- * (`not-ready`).
+ * acceptance deadline (`expired`, phase 2), did not get the accepted order ready in time
+ * (`not-ready`), or the buyer did not collect a ready pickup order in time (`uncollected`, part B2).
  */
-export type PartCancelKind = 'seller-rejected' | 'customer' | 'expired' | 'not-ready';
+export type PartCancelKind =
+  'seller-rejected' | 'customer' | 'expired' | 'not-ready' | 'uncollected';
 
 const PART_CANCEL_REASON = {
   'seller-rejected': SELLER_REJECTED_REASON,
   customer: CUSTOMER_CANCELLED_REASON,
   expired: ACCEPTANCE_EXPIRED_REASON,
   'not-ready': NOT_READY_REASON,
+  uncollected: NOT_COLLECTED_REASON,
 } as const;
 
 /** Whether the kind cancels only a seller order its seller has not accepted. */
@@ -177,13 +180,19 @@ export const cancelsOnlyUnaccepted = (kind: PartCancelKind): boolean =>
  * platform at the acceptance deadline (seller accept flow, owner decisions of 30 Nov 2026):
  * allowed only while the order is paid and captured and the part is still to ship, not ready and
  * not cancelled; a rejection or an expiry also only before the seller accepted it, and a
- * cancellation for not being ready only after. The refund
+ * cancellation for not being ready only after. The one exception is `uncollected` (part B2): only
+ * an accepted pickup order that IS ready and still waits for its buyer (`to-ship`). The refund
  * gives back everything left (units and shipping), and the loss is the seller's (decision Q5; for the buyer's cancel the platform loses only the card fee). Null
  * `request` when everything was refunded already (units the seller marked unavailable): the part
  * is still cancelled, with nothing to send to Stripe.
  */
 export function planPartCancel(
-  part: CancelPart & { readonly accepted: boolean; readonly cancelled: boolean },
+  part: CancelPart & {
+    readonly accepted: boolean;
+    readonly cancelled: boolean;
+    /** The buyer's method is `pickup` (only `uncollected` looks at it). */
+    readonly pickup: boolean;
+  },
   kind: PartCancelKind,
 ):
   | { readonly ok: true; readonly request: RefundRequest | null }
@@ -197,7 +206,14 @@ export function planPartCancel(
     return { ok: false, error: { code: 'ordering.refund-not-allowed' } };
   }
   if (part.cancelled) return { ok: false, error: { code: 'ordering.seller-order-cancelled' } };
-  if (!notStarted(part)) return { ok: false, error: { code: 'ordering.cancel-too-late' } };
+  if (kind === 'uncollected') {
+    // Collected (or gone another way): too late. Not a ready pickup: nothing waits for a buyer.
+    if (part.fulfilment !== 'to-ship')
+      return { ok: false, error: { code: 'ordering.cancel-too-late' } };
+    if (!part.pickup || !part.ready || !part.accepted) {
+      return { ok: false, error: { code: 'ordering.pickup-not-waiting' } };
+    }
+  } else if (!notStarted(part)) return { ok: false, error: { code: 'ordering.cancel-too-late' } };
   if (cancelsOnlyUnaccepted(kind) && part.accepted) {
     return { ok: false, error: { code: 'ordering.seller-order-accepted' } };
   }
@@ -222,4 +238,6 @@ export type PartCancelRefusal =
   /** The seller accepted the order: it can no longer reject it, and it no longer expires. */
   | { readonly code: 'ordering.seller-order-accepted' }
   /** The seller has not accepted the order: it is not late for being ready yet. */
-  | { readonly code: 'ordering.seller-order-not-accepted' };
+  | { readonly code: 'ordering.seller-order-not-accepted' }
+  /** Not a ready pickup order waiting for its buyer: it cannot be left uncollected (part B2). */
+  | { readonly code: 'ordering.pickup-not-waiting' };

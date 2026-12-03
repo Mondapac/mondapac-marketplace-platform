@@ -167,6 +167,7 @@ describe.each(TEST_MARKETS)('ordering seller task statements in market %s', (cod
       deliveryMethod: 'pickup',
       fulfilment: 'to-ship',
       readyAt: { not: null },
+      cancelledAt: null,
       refundedInFull: false,
     };
     expect(calls).toEqual([

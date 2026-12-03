@@ -145,6 +145,8 @@ export class PrismaWorkQueueCountReader implements WorkQueueCountReader {
       deliveryMethod: 'pickup',
       fulfilment: 'to-ship',
       readyAt: { not: null },
+      // A ready pickup the platform cancelled (not collected in time) waits for nobody.
+      cancelledAt: null,
       refundedInFull: false,
     } as const;
     const [all, overdue] = await Promise.all([

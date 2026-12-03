@@ -272,8 +272,9 @@ export class SellerOrderBody {
     description:
       'Who cancelled this part: admin (Cancel and refund), seller-rejected (the seller rejected ' +
       'it before accepting), customer (the buyer cancelled it before ready), expired (the ' +
-      'platform, because the seller did not answer by acceptBy) or not-ready (the platform, ' +
-      'because the accepted part was not ready in time); null while not cancelled.',
+      'platform, because the seller did not answer by acceptBy), not-ready (the platform, ' +
+      'because the accepted part was not ready in time) or uncollected (the platform, because ' +
+      'the buyer did not collect the ready pickup part in time); null while not cancelled.',
   })
   cancelKind!: string | null;
   @ApiProperty({
@@ -309,6 +310,7 @@ export class OrderBody {
       'seller-rejected',
       'acceptance-expired',
       'not-ready-in-time',
+      'not-collected',
       'cancelled-in-parts',
     ],
     nullable: true,
@@ -318,6 +320,7 @@ export class OrderBody {
       'customer-cancelled (the buyer, before it was ready), seller-rejected (every seller ' +
       'rejected its part), acceptance-expired (no seller answered by its deadline), ' +
       'not-ready-in-time (no seller got its accepted part ready in time), ' +
+      'not-collected (no ready pickup part was collected in time), ' +
       'cancelled-in-parts (the parts were cancelled by different people).',
   })
   cancelReason!: string | null;

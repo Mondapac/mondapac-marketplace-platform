@@ -152,6 +152,17 @@ describe('acceptSellerOrder', () => {
     expect(
       sellerOrderStage(sellerOrder({ acceptedAt: NOW, cancelledAt: NOW, cancelKind: 'not-ready' })),
     ).toBe('expired');
+    // A ready pickup cancelled because its buyer did not come is no longer ready (part B2).
+    expect(
+      sellerOrderStage(
+        sellerOrder({
+          acceptedAt: NOW,
+          readyAt: NOW,
+          cancelledAt: NOW,
+          cancelKind: 'uncollected',
+        }),
+      ),
+    ).toBe('expired');
     expect(sellerOrderStage(sellerOrder({ fulfilment: 'shipped', acceptedAt: NOW }))).toBe(
       'shipped',
     );
@@ -196,6 +207,10 @@ describe('paidOrderCancellation', () => {
     expect(paidOrderCancellation(order({ cancelledAt: NOW, cancelKind: 'not-ready' }))).toEqual({
       at: NOW,
       reason: 'not-ready-in-time',
+    });
+    expect(paidOrderCancellation(order({ cancelledAt: NOW, cancelKind: 'uncollected' }))).toEqual({
+      at: NOW,
+      reason: 'not-collected',
     });
     expect(
       paidOrderCancellation(

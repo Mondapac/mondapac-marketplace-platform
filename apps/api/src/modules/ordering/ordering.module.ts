@@ -131,6 +131,7 @@ import { SettleRefunds } from './application/use-cases/settle-refunds.use-case';
 import { RemindUnansweredOrders } from './application/use-cases/remind-unanswered-orders.use-case';
 import { ExpireUnansweredOrders } from './application/use-cases/expire-unanswered-orders.use-case';
 import { CancelUnreadyOrders } from './application/use-cases/cancel-unready-orders.use-case';
+import { CancelUncollectedPickups } from './application/use-cases/cancel-uncollected-pickups.use-case';
 import { SettleStaleRedemptions } from './application/use-cases/settle-stale-redemptions.use-case';
 import { AdminExportOrders } from './application/use-cases/admin-export-orders.use-case';
 import { AdminListOrders } from './application/use-cases/admin-list-orders.use-case';
@@ -250,6 +251,7 @@ import { settleRefundsJob } from './presentation/jobs/settle-refunds.job';
 import { remindUnansweredOrdersJob } from './presentation/jobs/remind-unanswered-orders.job';
 import { expireUnansweredOrdersJob } from './presentation/jobs/expire-unanswered-orders.job';
 import { cancelUnreadyOrdersJob } from './presentation/jobs/cancel-unready-orders.job';
+import { cancelUncollectedPickupsJob } from './presentation/jobs/cancel-uncollected-pickups.job';
 import { settleStaleRedemptionsJob } from './presentation/jobs/settle-stale-redemptions.job';
 import { OrdersController } from './presentation/orders.controller';
 import { SellerOrdersController } from './presentation/seller-orders.controller';
@@ -597,6 +599,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       ExpireUnansweredOrders,
       RemindUnansweredOrders,
       CancelUnreadyOrders,
+      CancelUncollectedPickups,
       SettleStaleRedemptions,
     ].map((type) => useCaseProvider(type as UseCaseClass<unknown>)),
     refundLimitsProvider(AdminSetRefundLimit),
@@ -1050,6 +1053,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         ExpireUnansweredOrders,
         RemindUnansweredOrders,
         CancelUnreadyOrders,
+        CancelUncollectedPickups,
       ],
       (
         shipments: RecordShipments,
@@ -1062,6 +1066,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         expireUnanswered: ExpireUnansweredOrders,
         remindUnanswered: RemindUnansweredOrders,
         cancelUnready: CancelUnreadyOrders,
+        cancelUncollected: CancelUncollectedPickups,
       ) => [
         recordShipmentsJob(shipments),
         recordLedgerJob(ledger),
@@ -1073,6 +1078,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         expireUnansweredOrdersJob(expireUnanswered),
         remindUnansweredOrdersJob(remindUnanswered),
         cancelUnreadyOrdersJob(cancelUnready),
+        cancelUncollectedPickupsJob(cancelUncollected),
       ],
     ),
   ],

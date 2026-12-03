@@ -19398,7 +19398,7 @@
     },
     "order-ready-grace-hours": {
       "label": "Hours past ready-by before cancelling",
-      "help": "An accepted order that is still not ready this many hours after its ready-by time is cancelled and refunded. From {min} to {max}."
+      "help": "An accepted order that is still not ready this many hours after its ready-by time is cancelled and refunded. A ready pickup order not collected this many hours after it was ready is cancelled and refunded too. From {min} to {max}."
     },
     "error": {
       "invalid": "One of these values isn't allowed.",
