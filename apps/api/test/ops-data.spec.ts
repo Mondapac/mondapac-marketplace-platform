@@ -460,6 +460,29 @@ describe('the ops-data orders pack: Stripe test mode and the replayed webhook', 
   });
 });
 
+describe('the ops-data order fulfilment (manual order acceptance)', () => {
+  it('accepts the seller order before marking it ready, so a Manual Market does not stop the run', () => {
+    const answer = run(`
+      import { fulfil } from './scripts/ops-data/packs/orders.mjs';
+      const calls = [];
+      const store = { ok: async (method, path) => { calls.push(method + ' ' + path); return {}; } };
+      const state = { orders: { o1: { orderId: 'ord', stage: 'paid' } } };
+      const ctx = {
+        admin: { ok: async () => ({ sellerOrders: [{ sellerOrderId: 'so1', sellerId: 's1', readyAt: null, lines: [] }] }) },
+        sessions: new Map([['shop', store]]),
+        sellerKeyOf: () => 'shop',
+        state,
+        save: () => {},
+      };
+      await fulfil(ctx, { key: 'o1', outcome: 'ready' }, {}, 'order o1');
+      console.log(calls.join(' | '), state.orders.o1.stage);
+    `);
+    expect(answer.out.trim()).toBe(
+      'POST /ordering/seller/orders/so1/accept | POST /ordering/seller/orders/so1/ready ready',
+    );
+  });
+});
+
 describe('the ops-data AU buyers and orders', () => {
   it('uses fictional buyers, sells only what approved stores list, meets each minimum and stays within stock', () => {
     const answer = run(`

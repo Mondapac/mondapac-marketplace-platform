@@ -85,19 +85,29 @@ try {
     password: PASSWORD,
     log,
   });
-  await refreshPack({
-    admin,
-    reviewer,
-    scenario: SCENARIO,
-    state,
-    save,
-    password: PASSWORD,
-    log,
-    orders: withOrders ? orders : 0,
-  });
+  // A failed step must not skip the later ones silently: the price history is healed and the
+  // run still ends with the error and a failing exit status.
+  let failure = null;
+  try {
+    await refreshPack({
+      admin,
+      reviewer,
+      scenario: SCENARIO,
+      state,
+      save,
+      password: PASSWORD,
+      log,
+      orders: withOrders ? orders : 0,
+    });
+  } catch (error) {
+    failure = error;
+    console.error(`The orders and shelves step failed: ${error?.message ?? error}`);
+    console.error('Continuing with the remaining steps; the run will end as failed.');
+  }
   // Heals a database built before the loader gave regular prices a history (the "was" price).
   const aged = await backdateFirstRegularPrices(db);
   if (aged > 0) log(`  ${aged} regular prices given a history (for the "was" price)`);
+  if (failure) throw failure;
   log('Done.');
 } finally {
   await db?.end();
