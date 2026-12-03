@@ -539,7 +539,9 @@ describe('forgot password', () => {
     // Made without a session: no token is asked for or sent.
     expect(sent?.headers['x-csrf-token']).toBeUndefined();
     // The keyboard is on the message, so a screen reader reads it.
-    expect(document.activeElement?.textContent).toContain('If an account uses that email');
+    await waitFor(() =>
+      expect(document.activeElement?.textContent).toContain('If an account uses that email'),
+    );
     fetchMock.mockImplementation(recorded);
   });
 
@@ -591,7 +593,10 @@ describe('forgot password', () => {
       await within(main()).findByText('Enter an email address like name@example.com.'),
     ).toBeTruthy();
     expect(within(main()).getByLabelText('Email').getAttribute('aria-invalid')).toBe('true');
-    expect(document.activeElement).toBe(within(main()).getByLabelText('Email'));
+    // Focus moves in an effect after the new state is drawn: wait for it.
+    await waitFor(() =>
+      expect(document.activeElement).toBe(within(main()).getByLabelText('Email')),
+    );
     // Typing again takes the error away.
     type('Email', 'jo.citizen@example.com');
     expect(within(main()).getByLabelText('Email').getAttribute('aria-invalid')).toBeNull();
@@ -643,7 +648,8 @@ describe('reset password (the mailed link)', () => {
     expect(await within(main()).findByText(/^16 to 100 characters\./)).toBeTruthy();
     save('correct horse battery staple');
     const done = await screen.findByRole('heading', { level: 1, name: 'Password changed' });
-    expect(document.activeElement).toBe(done);
+    // Focus moves in an effect after the new state is drawn: wait for it.
+    await waitFor(() => expect(document.activeElement).toBe(done));
     expect(within(main()).getByRole('status').textContent).toContain('logged out on every device');
     expect(within(main()).getByRole('link', { name: 'Log in' }).getAttribute('href')).toBe(
       '/account',
@@ -745,7 +751,8 @@ describe('reset password (the mailed link)', () => {
       level: 1,
       name: 'This link cannot be used',
     });
-    expect(document.activeElement).toBe(heading);
+    // Focus moves in an effect after the new state is drawn: wait for it.
+    await waitFor(() => expect(document.activeElement).toBe(heading));
     type('Email', 'jo.citizen@example.com');
     fireEvent.click(within(main()).getByRole('button', { name: 'Send a new link' }));
     expect(await within(main()).findByText(/If an account uses that email/)).toBeTruthy();
@@ -816,7 +823,8 @@ describe('confirm a new email (the link support asked for)', () => {
     await confirm('correct horse battery staple');
     const done = await screen.findByRole('heading', { level: 1, name: 'Email changed' });
     expect(window.location.hash).toBe('');
-    expect(document.activeElement).toBe(done);
+    // Focus moves in an effect after the new state is drawn: wait for it.
+    await waitFor(() => expect(document.activeElement).toBe(done));
     expect(within(main()).getByRole('status').textContent).toContain('logged out on every device');
     expect(within(main()).getByRole('link', { name: 'Log in' }).getAttribute('href')).toBe(
       '/account',
@@ -840,7 +848,8 @@ describe('confirm a new email (the link support asked for)', () => {
     expect(await within(main()).findByText(/That password is not right/)).toBeTruthy();
     const field = within(main()).getByLabelText('Password');
     expect(field.getAttribute('aria-invalid')).toBe('true');
-    expect(document.activeElement).toBe(field);
+    // Focus moves in an effect after the new state is drawn: wait for it.
+    await waitFor(() => expect(document.activeElement).toBe(field));
     expect(within(main()).getByRole('button', { name: 'Confirm new email' })).toBeTruthy();
   });
 
@@ -871,7 +880,8 @@ describe('confirm a new email (the link support asked for)', () => {
       level: 1,
       name: 'This link cannot be used',
     });
-    expect(document.activeElement).toBe(heading);
+    // Focus moves in an effect after the new state is drawn: wait for it.
+    await waitFor(() => expect(document.activeElement).toBe(heading));
     expect(within(main()).getByText(/Your sign-in email has not changed/)).toBeTruthy();
     expect(
       within(main())
