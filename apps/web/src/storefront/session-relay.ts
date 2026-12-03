@@ -52,6 +52,10 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // Create account (email and password) and "send it again"; the same answer for every address.
     'identity/customer/sign-up',
     'identity/customer/verification-email',
+    // Forgot password: the mailed link (one answer for every address), then the new password with
+    // the link's token. Neither reads a session.
+    'identity/customer/password-reset-email',
+    'identity/customer/reset-password',
     // The customer's own password: the current one and the new one.
     'identity/customer/change-password',
     'customers/me/addresses',

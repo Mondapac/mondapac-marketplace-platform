@@ -7502,6 +7502,12 @@ button.login {
   text-align: justify;
   hyphens: auto;
 }
+/* Log-in, reset and confirm cards: short sentences in a narrow card read better unjustified (Reza,
+   PR 1606 R7). */
+.ac-auth p:not(.ac-note) {
+  text-align: start;
+  hyphens: manual;
+}
 .ac-sub {
   color: var(--sf-slate);
 }

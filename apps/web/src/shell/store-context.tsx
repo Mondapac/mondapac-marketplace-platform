@@ -147,6 +147,12 @@ interface StoreState {
   /** Ends the session (live) and clears `customer`. */
   /** False when the API could not end the session: the buyer stays signed in. */
   readonly signOut: () => Promise<boolean>;
+  /**
+   * After something else ended sessions (a password reset): reads the session again and, when
+   * this browser's has ended, clears the signed-in state as Log out does, without calling the API.
+   * A session of another account stays signed in.
+   */
+  readonly checkSessionEnded: () => Promise<void>;
   readonly placedOrder: PlacedOrder | null;
   readonly setPlacedOrder: (order: PlacedOrder | null) => void;
   readonly browseOpen: boolean;
@@ -527,10 +533,9 @@ export function StoreProvider({
   );
   // The buyer is logged out here only once the API ended the session (or it had already ended):
   // on a shared computer a live cookie would sign them back in on the next page.
-  const signOut = useCallback(async (): Promise<boolean> => {
+  /** The signed-in state of this browser, cleared once its session has ended. */
+  const clearSignedIn = useCallback(() => {
     if (live) {
-      const result = await api.signOut();
-      if (result.kind !== 'ok' && result.kind !== 'signed-out') return false;
       // The account's cart and list are not this browser's: show the (empty) guest cart.
       customerRef.current = null;
       savedIds.current = {};
@@ -542,8 +547,22 @@ export function StoreProvider({
     // signs in on it (a shared computer).
     clearInvite();
     setCustomer(null);
-    return true;
   }, [live, readCart]);
+  const signOut = useCallback(async (): Promise<boolean> => {
+    if (live) {
+      const result = await api.signOut();
+      if (result.kind !== 'ok' && result.kind !== 'signed-out') return false;
+    }
+    clearSignedIn();
+    return true;
+  }, [live, clearSignedIn]);
+  const checkSessionEnded = useCallback(async (): Promise<void> => {
+    if (!live) return;
+    // The token belonged to a session that may have ended; the read gives the current one.
+    api.forgetCsrfToken();
+    const session = await api.readSession();
+    if (session.kind === 'signed-out') clearSignedIn();
+  }, [live, clearSignedIn]);
   const value = useMemo(
     () => ({
       cart,
@@ -579,6 +598,7 @@ export function StoreProvider({
       signIn,
       confirmEmail,
       signOut,
+      checkSessionEnded,
       placedOrder,
       setPlacedOrder,
       browseOpen,
@@ -631,6 +651,7 @@ export function StoreProvider({
       signIn,
       confirmEmail,
       signOut,
+      checkSessionEnded,
       placedOrder,
       browseOpen,
       searchOpen,

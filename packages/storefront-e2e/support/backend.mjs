@@ -10,7 +10,7 @@
 // before it confirms anything, so a replayed event is only a nudge. Never prints a key or secret.
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { adminSignIn, sleep } from '../../../scripts/ops-data/lib.mjs';
+import { adminSignIn, mailLink, Session, sleep } from '../../../scripts/ops-data/lib.mjs';
 import { ensureAddresses, signedInBuyer } from '../../../scripts/ops-data/packs/orders.mjs';
 import { ROOT } from '../../../scripts/ops-data/guard.mjs';
 import { readState } from '../../../scripts/ops-data/state.mjs';
@@ -333,4 +333,39 @@ export async function pickupCodeOf(buyerSession, orderId) {
   const [pickup] = order.pickupCodes ?? [];
   if (!pickup) throw new Error(`Order ${orderId} has no pickup code`);
   return { code: pickup.code, attemptsLeft: pickup.attemptsLeft, locked: pickup.locked };
+}
+
+/**
+ * The token of the newest password reset mail to `email` sent after `since` (Mailpit), once the
+ * API knows the link: the worker sends the mail before it stores the link's hash (identity design
+ * 9), so the link is probed with a password the rules refuse. A known link answers
+ * `password.rejected` and stays usable (the rules come before the link is used; nothing is
+ * counted). A link not stored yet answers `link.rejected`, and each such try IS counted in the
+ * client address's sign-in limit, so the probe tries at most 5 times, 1 s apart (Hassan, PR 1606
+ * H-2). Any other answer throws with its status and code.
+ */
+export async function resetLinkToken(email, since) {
+  const token = await mailLink(email, /reset-password#(\S+)/, { since });
+  const client = new Session('customer', MARKET);
+  for (let attempt = 1; ; attempt += 1) {
+    const probe = await client.request('POST', '/identity/customer/reset-password', {
+      token,
+      password: 'x',
+    });
+    if (probe.status === 400 && probe.body?.code === 'password.rejected') return token;
+    if (probe.body?.code !== 'link.rejected' || attempt >= 5) {
+      throw new Error(`Reset link probe -> ${probe.status} ${probe.body?.code ?? ''}`);
+    }
+    await sleep(1000);
+  }
+}
+
+/** The status of a sign-in with this email and password, from a new client. */
+export async function signInStatus(email, password) {
+  const answer = await new Session('customer', MARKET).request(
+    'POST',
+    '/identity/customer/sign-in',
+    { email, password },
+  );
+  return answer.status;
 }

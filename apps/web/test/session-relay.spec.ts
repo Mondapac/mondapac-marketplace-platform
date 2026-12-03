@@ -197,6 +197,16 @@ describe('storefront session relay: what may cross', () => {
     expect(isSessionPathAllowed('POST', ['identity', 'customer', 'sign-up', 'x'])).toBe(false);
   });
 
+  it('allows Forgot password and the reset with the link, by POST only and for customers only', () => {
+    expect(isSessionPathAllowed('POST', ['identity', 'customer', 'password-reset-email'])).toBe(
+      true,
+    );
+    expect(isSessionPathAllowed('POST', ['identity', 'customer', 'reset-password'])).toBe(true);
+    expect(isSessionPathAllowed('GET', ['identity', 'customer', 'reset-password'])).toBe(false);
+    expect(isSessionPathAllowed('POST', ['identity', 'seller', 'reset-password'])).toBe(false);
+    expect(isSessionPathAllowed('POST', ['identity', 'admin', 'password-reset-email'])).toBe(false);
+  });
+
   it("allows only the buyer's own reviews routes, each with its own method", () => {
     const ID = '3f2504e0-4f89-41d3-9a0c-0305e82c3301';
     expect(isSessionPathAllowed('GET', ['reviews', 'me'])).toBe(true);

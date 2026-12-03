@@ -240,14 +240,21 @@ describe('payout list paging', () => {
   it('walks the API cursor with Previous and Next, with no total', async () => {
     mount(pageOf([row(1)], { nextCursor: 'slot.1793998800000.a' }));
     expect(screen.queryByText(/ of /)).toBeNull();
-    serve(() => pageOf([row(2)], { nextCursor: null }));
+    // Page 2 has an amount of its own: every row reads "Paid", so the status cannot tell the
+    // answer from the first page that is still on screen.
+    serve(() =>
+      pageOf([row(2, { transfer: { amountMinor: '250000', currency: 'AUD' } })], {
+        nextCursor: null,
+      }),
+    );
     fireEvent.click(OPEN('Next'));
-    expect(await screen.findByText('Paid')).toBeTruthy();
+    expect(await screen.findByText('$2,500.00')).toBeTruthy();
     expect(paramsOf(lastUrl())).toEqual({ limit: '25', cursor: 'slot.1793998800000.a' });
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Next' }).disabled).toBe(true);
     serve(() => pageOf([row(1)], { nextCursor: 'slot.1793998800000.a' }));
     fireEvent.click(OPEN('Previous'));
-    await waitFor(() => expect(paramsOf(lastUrl())).toEqual({ limit: '25' }));
+    expect(await screen.findByText('$1,204.10')).toBeTruthy();
+    expect(paramsOf(lastUrl())).toEqual({ limit: '25' });
   });
 
   it('starts again from the first page, with no cursor, when the view changes', async () => {

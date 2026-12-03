@@ -170,8 +170,8 @@ describe('log in', () => {
     fireEvent.click(within(page).getByRole('button', { name: 'Forgot password?' }));
     expect(within(page).getByRole('heading', { name: 'Reset your password' })).toBeTruthy();
     fireEvent.submit(within(page).getByLabelText('Email').closest('form')!);
-    expect(within(page).getByRole('status').textContent).toContain(
-      'If an account exists for that email',
+    expect(within(page).getAllByRole('status')[0]?.textContent).toContain(
+      'If an account uses that email',
     );
   });
 
