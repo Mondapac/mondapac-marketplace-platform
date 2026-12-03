@@ -632,3 +632,13 @@ export { PagedSuperList, pagedQueryString } from './paged-list/paged-super-list.
 export * from './paged-list/types.ts';
 export { SelectionBar, type SelectionBarLabels } from './paged-list/selection-bar.tsx';
 export { cleanColumnIds } from './paged-list/columns.ts';
+export {
+  OrderStepBar,
+  buildOrderSteps,
+  currentOrderStep,
+  type OrderStepBarProps,
+  type OrderStepBarStep,
+  type OrderStepKey,
+  type OrderStepTimes,
+} from './order/order-step-bar.tsx';
+export { PhotoZoom, QuantityBadge, type PhotoZoomProps } from './order/photo-zoom.tsx';

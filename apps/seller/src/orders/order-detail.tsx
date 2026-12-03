@@ -11,6 +11,7 @@ import {
   useDesktop,
   toast,
   PageHeader,
+  QuantityBadge,
 } from '@mondapac/ui';
 import { useLocale, useTimeZone, useTranslations } from 'next-intl';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
@@ -589,19 +590,5 @@ export function OrderDetail({
         </div>
       </div>
     </div>
-  );
-}
-
-/** Quantity: plain for one, a bold "x N" badge above one so a multi-unit line cannot be missed. */
-function QuantityBadge({ quantity }: { readonly quantity: number }) {
-  if (quantity <= 1) return <>{quantity}</>;
-  return (
-    <span
-      data-testid="qty-badge"
-      className="inline-flex items-center rounded-md bg-attention-bg px-2 py-0.5 text-sm font-bold text-attention-fg"
-    >
-      ×{'\u00a0'}
-      {quantity}
-    </span>
   );
 }
