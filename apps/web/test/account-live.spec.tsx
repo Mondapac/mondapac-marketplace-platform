@@ -794,6 +794,16 @@ describe('confirm a new email (the link support asked for)', () => {
     fireEvent.click(within(main()).getByRole('button', { name: 'Confirm new email' }));
   };
 
+  it('tells someone who did not ask for the change not to enter a password, with the support email', async () => {
+    answers = { ...signedOut };
+    renderChange();
+    await screen.findByRole('heading', { level: 1, name: 'Confirm your new email' });
+    expect(within(main()).getByText(/Did not ask for this\? Do not enter a password/)).toBeTruthy();
+    expect(
+      within(main()).getByRole('link', { name: 'support@mondapac.com.au' }).getAttribute('href'),
+    ).toBe('mailto:support@mondapac.com.au');
+  });
+
   it('takes the token from the fragment, removes it, confirms and leads to Log in', async () => {
     answers = {
       ...signedOut,

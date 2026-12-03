@@ -288,7 +288,8 @@
       "email-change": {
         "title": "Confirm your new email",
         "checking": "Checking your link…",
-        "body": "Our support team asked to change your sign-in email to this address. Enter your account password to confirm. You are then logged out on every device and log in with the new email. If you did not ask for this, do not enter a password: close this page and contact us.",
+        "body": "Our support team was asked to change your sign-in email to this address. Enter your account password to confirm. You are then logged out on every device and log in with the new email.",
+        "not-you": "Did not ask for this? Do not enter a password. Close this page and email <mail>{email}</mail>.",
         "submit": "Confirm new email",
         "confirming": "Confirming…",
         "wrong": "That password is not right. Enter the password you use to log in.",

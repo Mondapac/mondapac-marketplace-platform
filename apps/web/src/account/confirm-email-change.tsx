@@ -120,6 +120,15 @@ export function ConfirmEmailChange() {
         }}
       >
         <p>{t('body')}</p>
+        <p className="ac-note ac-warn">
+          <Icon name="info" />
+          <span>
+            {t.rich('not-you', {
+              email: footer('email'),
+              mail: (chunks) => <a href={`mailto:${footer('email')}`}>{chunks}</a>,
+            })}
+          </span>
+        </p>
         <PasswordField
           label={auth('password')}
           name="password"
