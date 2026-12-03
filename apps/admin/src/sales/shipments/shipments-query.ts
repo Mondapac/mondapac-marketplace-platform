@@ -34,6 +34,7 @@ export function queryString(query: Query, context: QueryContext): string {
   // The Needs attention tab is `attention=any`; the problem filter can narrow it to one code.
   const attention = filters.attention ?? (query.tab === 'attention' ? 'any' : undefined);
   if (attention !== undefined) params.set('attention', attention);
+  if (filters.cancelKind !== undefined) params.set('cancelKind', filters.cancelKind);
   if (filters.deliveryMethod !== undefined) params.set('deliveryMethod', filters.deliveryMethod);
   const route = shipmentSearchRoute(query.q, query.scope);
   if (route.kind === 'q') params.set('q', route.value);

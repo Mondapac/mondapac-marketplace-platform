@@ -16843,20 +16843,26 @@
     "tab": {
       "all": "All",
       "attention": "Needs attention",
+      "awaiting-acceptance": "Awaiting acceptance",
       "to-prepare": "To prepare",
       "ready": "Ready",
       "shipped": "Shipped",
       "delivered": "Delivered",
+      "cancelled": "Cancelled",
       "refunded": "Refunded"
     },
     "tab-title": {
-      "refunded": "Refunded in full before shipping, as an admin cancellation leaves it."
+      "awaiting-acceptance": "Paid orders the seller hasn't accepted or rejected yet. Past the deadline, the platform cancels and refunds them.",
+      "cancelled": "Cancelled before shipping: by an admin, the seller, the buyer, or the platform at a deadline.",
+      "refunded": "Not cancelled, but refunded in full before shipping."
     },
     "stage": {
+      "awaiting-acceptance": "Awaiting acceptance",
       "to-prepare": "To prepare",
       "ready": "Ready",
       "shipped": "Shipped",
       "delivered": "Delivered",
+      "cancelled": "Cancelled",
       "refunded": "Refunded",
       "unknown": "Unknown"
     },
@@ -16871,6 +16877,28 @@
       "no-carrier": "No courier found",
       "carrier-unknown": "Courier booking unclear",
       "cancel-unknown": "Cancellation not confirmed"
+    },
+    "cancel-kind": {
+      "admin": "Cancelled by an admin",
+      "seller-rejected": "Rejected by the seller",
+      "customer": "Cancelled by the buyer",
+      "expired": "No answer from the seller in time",
+      "not-ready": "Not ready in time",
+      "uncollected": "Pickup not collected",
+      "unknown": "Cancelled"
+    },
+    "reject-reason": {
+      "unavailable": "Items not available",
+      "closed": "Store closed",
+      "over-capacity": "Too many orders",
+      "other": "Another reason",
+      "unknown": "Another reason"
+    },
+    "cancelled-reason": "{kind}: {reason}",
+    "accept-by": {
+      "until": "Accept by {time}",
+      "past": "Deadline passed {time}",
+      "none": "No deadline"
     },
     "search": {
       "label": "Search",
@@ -16890,6 +16918,7 @@
       "name": {
         "deliveryMethod": "Delivery method",
         "attention": "Delivery problem",
+        "cancelKind": "Cancelled by",
         "paid": "Paid",
         "shipped": "Shipped"
       }
@@ -16899,6 +16928,7 @@
       "order": "Order",
       "field": {
         "paid": "Paid",
+        "accept-by": "Accept by",
         "shipped": "Shipped",
         "delivered": "Delivered",
         "total": "Total"
@@ -16910,6 +16940,10 @@
       "amount": {
         "first": "Highest first",
         "second": "Lowest first"
+      },
+      "deadline": {
+        "first": "Latest first",
+        "second": "Soonest first"
       }
     },
     "sorted": "Sorted by {field}: {order}",
@@ -16931,7 +16965,9 @@
       "fleet": "Fleet",
       "fee": "Delivery fee (incl. tax)",
       "refunded": "Refunded (incl. tax)",
-      "seller-order": "Seller order ID"
+      "seller-order": "Seller order ID",
+      "accept-by": "Accept by",
+      "cancelled": "Cancelled"
     },
     "carrier-progress": {
       "label": {
@@ -16957,6 +16993,7 @@
     },
     "not-yet": "Not yet",
     "not-recorded": "Not recorded",
+    "not-cancelled": "Not cancelled",
     "none": "None",
     "row-name": "order {id}",
     "select": {
@@ -17005,6 +17042,10 @@
         "title": "Nothing needs attention",
         "body": "Deliveries with a courier problem show here."
       },
+      "awaiting-acceptance": {
+        "title": "No orders awaiting acceptance",
+        "body": "Paid orders the seller hasn't answered yet show here, soonest deadline first."
+      },
       "to-prepare": {
         "title": "Nothing to prepare"
       },
@@ -17017,9 +17058,13 @@
       "delivered": {
         "title": "Nothing delivered yet"
       },
-      "refunded": {
+      "cancelled": {
         "title": "No cancelled shipments",
-        "body": "Seller orders refunded in full before shipping show here."
+        "body": "Seller orders cancelled before shipping show here, with who cancelled them."
+      },
+      "refunded": {
+        "title": "No refunded shipments",
+        "body": "Seller orders refunded in full before shipping, without a cancellation, show here."
       }
     }
   },

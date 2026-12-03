@@ -85,8 +85,19 @@ describe('Shipments query: tabs', () => {
   });
 
   it('counts All as the sum of the stages, and the others from their own count', () => {
-    const counts = { toPrepare: 5, ready: 4, shipped: 3, delivered: 2, refunded: 1, attention: 7 };
-    expect(tabCount(counts, 'all')).toBe(15);
+    const counts = {
+      awaitingAcceptance: 6,
+      toPrepare: 5,
+      ready: 4,
+      shipped: 3,
+      delivered: 2,
+      cancelled: 8,
+      refunded: 1,
+      attention: 7,
+    };
+    expect(tabCount(counts, 'all')).toBe(29);
+    expect(tabCount(counts, 'awaiting-acceptance')).toBe(6);
+    expect(tabCount(counts, 'cancelled')).toBe(8);
     expect(tabCount(counts, 'attention')).toBe(7);
     expect(tabCount(counts, 'to-prepare')).toBe(5);
     expect(tabCount(counts, 'refunded')).toBe(1);

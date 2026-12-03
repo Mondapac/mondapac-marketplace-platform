@@ -100,10 +100,12 @@ class ShipmentReader
     // A narrower filter is counted; this answers the tab totals only.
     const n = this.total ?? this.records.length;
     return Promise.resolve({
+      awaitingAcceptance: 0,
       toPrepare: n,
       ready: 0,
       shipped: 0,
       delivered: 0,
+      cancelled: 0,
       refunded: 0,
       attention: 0,
     });
@@ -246,7 +248,12 @@ describe.each(['AU', 'ZZ'] as const)('admin Sales list exports in market %s', (c
     deliveryMethod: 'instant',
     deliveryWindow: null,
     fulfilment: 'to-ship',
+    acceptedAt: T0,
+    acceptBy: null,
     readyAt: null,
+    cancelledAt: null,
+    cancelKind: null,
+    rejectReason: null,
     shippedAt: null,
     deliveredAt: null,
     carrier: null,
@@ -285,6 +292,7 @@ describe.each(['AU', 'ZZ'] as const)('admin Sales list exports in market %s', (c
       deliveryMethod: 'scheduled',
       deliveryWindow: { start: T0, end: T0.add({ hours: 2 }) },
       fulfilment: 'shipped',
+      acceptBy: T0.add({ minutes: 30 }),
       readyAt: T0,
       shippedAt: T0,
       carrier: 'Acme, Couriers',
@@ -313,8 +321,9 @@ describe.each(['AU', 'ZZ'] as const)('admin Sales list exports in market %s', (c
     expect(header).toBe(
       'Order ID,Seller order ID,Stage,Delivery problem,Store,Seller ID,Customer,Customer email,' +
         'Paid,Delivery method,Window start,Window end,Carrier,Tracking reference,' +
-        'Carrier progress,Carrier status,Carrier updated,Fleet,Ready,' +
-        'Shipped,Delivered,Delivery fee (incl. tax),Delivery fee (incl. tax) currency,' +
+        'Carrier progress,Carrier status,Carrier updated,Fleet,Accept by,Accepted,Ready,' +
+        'Shipped,Delivered,Cancelled,Cancelled by,Reject reason,' +
+        'Delivery fee (incl. tax),Delivery fee (incl. tax) currency,' +
         'Total (incl. tax),Total (incl. tax) currency,Refunded (incl. tax),' +
         'Refunded (incl. tax) currency',
     );
@@ -340,8 +349,13 @@ describe.each(['AU', 'ZZ'] as const)('admin Sales list exports in market %s', (c
         'PICKED_UP',
         zonedText(T0.add({ minutes: 5 }), zone),
         'acme',
+        zonedText(T0.add({ minutes: 30 }), zone),
         at,
         at,
+        at,
+        '',
+        '',
+        '',
         '',
         amount(500n),
         currency,
@@ -350,6 +364,25 @@ describe.each(['AU', 'ZZ'] as const)('admin Sales list exports in market %s', (c
         amount(0n),
         currency,
       ].join(','),
+    );
+  });
+
+  it('writes who cancelled a shipment and the seller reason of a reject', async () => {
+    const { exportShipments, shipments, context } = setup();
+    shipments.records = [
+      shipment({
+        acceptedAt: null,
+        cancelledAt: T0,
+        cancelKind: 'seller-rejected',
+        rejectReason: 'over-capacity',
+      }),
+    ];
+    const result = await exportShipments.execute(context, { columns: 'cancellation' });
+    if (!result.ok) throw new Error(result.error.code);
+    const [header, line] = await linesOf(result.value.chunks);
+    expect(header).toBe('Order ID,Stage,Delivery problem,Cancelled,Cancelled by,Reject reason');
+    expect(line!.endsWith(`,cancelled,,${zonedText(T0, zone)},seller-rejected,over-capacity`)).toBe(
+      true,
     );
   });
 

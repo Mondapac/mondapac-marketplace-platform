@@ -11,7 +11,7 @@ import type {
   ShipmentStageCounts,
 } from '../domain/admin-shipment-list';
 import type { DeliveryAttention, DeliveryMethod } from '../domain/delivery-method';
-import type { Fulfilment } from '../domain/order';
+import type { CancelKind, Fulfilment, RejectReason } from '../domain/order';
 import { formatSellerOrderReference, type OrderReferenceCode } from '../domain/order-reference';
 import { sellerOrderReferenceWhere } from './order-reference-where';
 
@@ -29,7 +29,12 @@ const SELECT = {
   deliveryWindowStart: true,
   deliveryWindowEnd: true,
   fulfilment: true,
+  acceptedAt: true,
+  acceptBy: true,
   readyAt: true,
+  cancelledAt: true,
+  cancelKind: true,
+  rejectReason: true,
   shippedAt: true,
   deliveredAt: true,
   carrier: true,
@@ -46,18 +51,24 @@ const SELECT = {
 } as const;
 
 /**
- * The WHERE of one stage, the same rule as `shipmentStage`: refunded in full (kept beside the
- * refunded gross, CHECK) wins over to-prepare and ready. The to-ship stages carry
- * `fulfilment = 'to-ship'` so that they read the to-ship partial index.
+ * The WHERE of one stage, the same rule as `shipmentStage`: a cancellation wins over everything
+ * still to ship, then a refund in full (kept beside the refunded gross, CHECK); an unaccepted
+ * order waits for its seller. The to-ship stages carry `fulfilment = 'to-ship'` so that they read
+ * the to-ship partial index (a CHECK keeps `cancelled_at` on to-ship seller orders only).
  */
 function stageWhere(stage: ShipmentStage): object {
+  const open = { fulfilment: 'to-ship', cancelledAt: null, refundedInFull: false };
   switch (stage) {
+    case 'awaiting-acceptance':
+      return { ...open, acceptedAt: null, readyAt: null };
     case 'to-prepare':
-      return { fulfilment: 'to-ship', readyAt: null, refundedInFull: false };
+      return { ...open, acceptedAt: { not: null }, readyAt: null };
     case 'ready':
-      return { fulfilment: 'to-ship', readyAt: { not: null }, refundedInFull: false };
+      return { ...open, readyAt: { not: null } };
+    case 'cancelled':
+      return { fulfilment: 'to-ship', cancelledAt: { not: null } };
     case 'refunded':
-      return { fulfilment: 'to-ship', refundedInFull: true };
+      return { fulfilment: 'to-ship', cancelledAt: null, refundedInFull: true };
     case 'shipped':
       return { fulfilment: 'shipped' };
     default:
@@ -85,6 +96,7 @@ function where(market: MarketContext, filter: ShipmentListFilter) {
     and.push({ OR: [{ id: filter.reference }, { orderId: filter.reference }] });
   }
   if (filter.orderReference != null) and.push(sellerOrderReferenceWhere(filter.orderReference));
+  if (filter.cancelKind !== null) and.push({ cancelKind: filter.cancelKind });
   if (filter.attention !== null) {
     and.push({
       deliveryAttention: filter.attention === 'any' ? { not: null } : filter.attention,
@@ -122,7 +134,7 @@ function where(market: MarketContext, filter: ShipmentListFilter) {
 
 function orderBy(sort: ShipmentSort) {
   const tie = { id: sort.direction };
-  const last = (field: 'shippedAt' | 'deliveredAt') => ({
+  const last = (field: 'shippedAt' | 'deliveredAt' | 'acceptBy') => ({
     [field]: { sort: sort.direction, nulls: 'last' as const },
   });
   switch (sort.key) {
@@ -133,6 +145,9 @@ function orderBy(sort: ShipmentSort) {
       return [last('shippedAt'), tie];
     case 'delivered':
       return [last('deliveredAt'), tie];
+    case 'accept-by':
+      // No deadline (the step is off, or answered on an older order): last either way.
+      return [last('acceptBy'), tie];
     default:
       return [{ paidAt: sort.direction }, tie];
   }
@@ -210,7 +225,12 @@ export class PrismaAdminShipmentListReader implements AdminShipmentListReader {
             ? null
             : { start: toInstant(row.deliveryWindowStart), end: toInstant(row.deliveryWindowEnd) },
         fulfilment: row.fulfilment as Fulfilment,
+        acceptedAt: orNull(row.acceptedAt),
+        acceptBy: orNull(row.acceptBy),
         readyAt: orNull(row.readyAt),
+        cancelledAt: orNull(row.cancelledAt),
+        cancelKind: row.cancelKind as CancelKind | null,
+        rejectReason: row.rejectReason as RejectReason | null,
         shippedAt: orNull(row.shippedAt),
         deliveredAt: orNull(row.deliveredAt),
         carrier: row.carrier,
@@ -229,29 +249,35 @@ export class PrismaAdminShipmentListReader implements AdminShipmentListReader {
   }
 
   /**
-   * The tab counts in two reads: one pass over the paid seller orders grouped by fulfilment,
-   * refunded-in-full and attention, and one count of ready within the small to-ship set (to
-   * prepare is the rest of to-ship).
+   * The tab counts: one pass over the paid seller orders grouped by fulfilment and attention, and
+   * one count of each to-ship stage within the small to-ship set (over the to-ship partial index).
    */
   async countByStage(market: MarketContext): Promise<ShipmentStageCounts> {
     const tx = this.prisma.tx(market);
     const base = paid(market);
-    const [groups, ready] = await Promise.all([
+    const stage = (name: ShipmentStage) =>
+      tx.orderingSellerOrder.count({ where: { ...base, ...stageWhere(name) } });
+    const [groups, awaitingAcceptance, toPrepare, ready, cancelled, refunded] = await Promise.all([
       tx.orderingSellerOrder.groupBy({
-        by: ['fulfilment', 'refundedInFull', 'deliveryAttention'],
+        by: ['fulfilment', 'deliveryAttention'],
         where: base,
         _count: { _all: true },
       }),
-      tx.orderingSellerOrder.count({ where: { ...base, ...stageWhere('ready') } }),
+      stage('awaiting-acceptance'),
+      stage('to-prepare'),
+      stage('ready'),
+      stage('cancelled'),
+      stage('refunded'),
     ]);
     const sum = (keep: (group: (typeof groups)[number]) => boolean) =>
       groups.filter(keep).reduce((n, group) => n + group._count._all, 0);
-    const refunded = sum((group) => group.fulfilment === 'to-ship' && group.refundedInFull);
     return {
-      toPrepare: sum((group) => group.fulfilment === 'to-ship') - refunded - ready,
+      awaitingAcceptance,
+      toPrepare,
       ready,
       shipped: sum((group) => group.fulfilment === 'shipped'),
       delivered: sum((group) => group.fulfilment === 'delivered'),
+      cancelled,
       refunded,
       attention: sum((group) => group.deliveryAttention !== null),
     };

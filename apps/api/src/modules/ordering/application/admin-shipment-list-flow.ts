@@ -2,6 +2,7 @@ import { Logger } from '@nestjs/common';
 import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import {
+  allShipments,
   type ShipmentCursor,
   SHIPMENT_SORT_KEYS,
   SHIPMENT_STAGES,
@@ -14,7 +15,7 @@ import {
   type ShipmentSort,
 } from '../domain/admin-shipment-list';
 import { DELIVERY_METHODS, type DeliveryAttention } from '../domain/delivery-method';
-import { TRACKING } from '../domain/order';
+import { CANCEL_KINDS, TRACKING } from '../domain/order';
 import { parseOrderReference, type ParsedOrderReference } from '../domain/order-reference';
 import type { UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
 import { settled } from './order-labels';
@@ -61,6 +62,8 @@ export interface ShipmentListInput {
   readonly search?: unknown;
   readonly deliveryMethod?: unknown;
   readonly attention?: unknown;
+  /** Who cancelled it: one of the cancel kinds (admin, seller-rejected, customer, ...). */
+  readonly cancelKind?: unknown;
   readonly fleet?: unknown;
   readonly sellerId?: unknown;
   /** ISO instants: paid, and shipped, at or after `...From`, before `...To`. */
@@ -151,6 +154,7 @@ function parse(input: ShipmentListInput): Result<Parsed, ReadFailure> {
   const stage = oneOf('stage', input.stage, SHIPMENT_STAGES);
   const deliveryMethod = oneOf('deliveryMethod', input.deliveryMethod, DELIVERY_METHODS);
   const attention = oneOf('attention', input.attention, ATTENTION);
+  const cancelKind = oneOf('cancelKind', input.cancelKind, CANCEL_KINDS);
 
   let reference: string | null = null;
   let orderReference: ParsedOrderReference | null = null;
@@ -230,6 +234,7 @@ function parse(input: ShipmentListInput): Result<Parsed, ReadFailure> {
       trackingRef,
       deliveryMethod,
       attention,
+      cancelKind,
       fleet,
       sellerId,
       paidFrom,
@@ -303,10 +308,12 @@ export async function listShipments(
           deps.shipments.page(context.market, filter, sort, 0, paging.limit + 1, paging.after),
           scope.skipCounts === true
             ? Promise.resolve({
+                awaitingAcceptance: 0,
                 toPrepare: 0,
                 ready: 0,
                 shipped: 0,
                 delivered: 0,
+                cancelled: 0,
                 refunded: 0,
                 attention: 0,
               })
@@ -384,12 +391,12 @@ export function tabTotal(
 ): number | null {
   const { stage, attention, ...rest } = filter;
   if (Object.values(rest).some((value) => value !== null)) return null;
-  if (stage === null && attention === null) {
-    return counts.toPrepare + counts.ready + counts.shipped + counts.delivered + counts.refunded;
-  }
+  if (stage === null && attention === null) return allShipments(counts);
   if (stage === null && attention === 'any') return counts.attention;
   if (attention !== null) return null;
   switch (stage) {
+    case 'awaiting-acceptance':
+      return counts.awaitingAcceptance;
     case 'to-prepare':
       return counts.toPrepare;
     case 'ready':
@@ -398,6 +405,8 @@ export function tabTotal(
       return counts.shipped;
     case 'delivered':
       return counts.delivered;
+    case 'cancelled':
+      return counts.cancelled;
     case 'refunded':
       return counts.refunded;
     default:

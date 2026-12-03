@@ -90,6 +90,13 @@ export const SHIPMENT_EXPORT_COLUMNS: readonly Column<ShipmentListRow>[] = [
   },
   { key: 'fleet', fixed: false, headers: ['Fleet'], cells: (row) => [text(row.fleet)] },
   {
+    // Seller accept flow: the seller's deadline to answer and when it accepted.
+    key: 'acceptBy',
+    fixed: false,
+    headers: ['Accept by', 'Accepted'],
+    cells: (row, at) => [zonedText(row.acceptBy, at.zone), zonedText(row.acceptedAt, at.zone)],
+  },
+  {
     key: 'ready',
     fixed: false,
     headers: ['Ready'],
@@ -106,6 +113,17 @@ export const SHIPMENT_EXPORT_COLUMNS: readonly Column<ShipmentListRow>[] = [
     fixed: false,
     headers: ['Delivered'],
     cells: (row, at) => [zonedText(row.deliveredAt, at.zone)],
+  },
+  {
+    // Who cancelled it before shipping, and the seller's reason for a reject (codes).
+    key: 'cancellation',
+    fixed: false,
+    headers: ['Cancelled', 'Cancelled by', 'Reject reason'],
+    cells: (row, at) => [
+      zonedText(row.cancelledAt, at.zone),
+      text(row.cancelKind),
+      text(row.rejectReason),
+    ],
   },
   {
     key: 'shipping',

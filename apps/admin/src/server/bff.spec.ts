@@ -2001,7 +2001,7 @@ describe('relay of the shipments list', () => {
 
   it('drops a value of the wrong shape and keeps the rest', async () => {
     const params = await sent(
-      '?stage=cancelled&sort=name&direction=up&deliveryMethod=drone&attention=all' +
+      '?stage=lost&sort=name&direction=up&deliveryMethod=drone&attention=all' +
         '&sellerId=nope&page=0x&pageSize=1000&limit=-1&cursor=abc&paidFrom=yesterday' +
         '&shippedTo=2026-11-16&q=ok',
     );
@@ -5095,7 +5095,7 @@ describe('relay of the shipments export', () => {
     ['an id that is not a UUID', '?ids=not-an-id'],
     ['a repeated ids', `?ids=${ids(1)}&ids=${ids(2)}`],
     ['a column that is not allowed', '?columns=store,secret'],
-    ['a repeated column', `?columns=${Array(16).fill('store').join(',')}`],
+    ['a repeated column', `?columns=${Array(18).fill('store').join(',')}`],
     ['a format that is not allowed', '?format=xls'],
     ['an upper case format', '?format=CSV'],
     ['a zone that is a path', '?zone=../etc'],

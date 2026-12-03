@@ -10,15 +10,27 @@ already show on the admin order page). One row per seller order of a paid order.
   `20261115230000_ordering_seller_orders_paid_at`. The list filters and sorts on it over the
   partial index `seller_orders_market_id_paid_at_id_idx` (paid rows only). Only a customer
   search joins `orders` (for the account id).
-- **Stages (tabs):** `to-prepare` (paid, not ready), `ready`, `shipped`, `delivered`, and
-  `refunded`: refunded in full before shipping, as an admin cancellation leaves it (the order
-  stays `confirmed` and the seller order `to-ship`). `refunded_in_full` is kept by the refund
-  unit in the same statement that raises `refunded_amount` to the total, and cleared when a
-  refund fails; a CHECK holds it equal to `total_amount > 0 AND refunded_amount = total_amount`.
-  The to-ship tabs read the partial index `seller_orders_market_id_to_ship_paid_at_idx`.
-- **Counts:** two reads per request: a group-by of the paid rows (fulfilment, refunded in full,
-  attention) and a count of ready within to-ship. A filter that is only a tab takes its total
-  from the counts; only a narrower filter is counted again.
+- **Stages (tabs):** `awaiting-acceptance` (paid, the seller has neither accepted nor rejected
+  it), `to-prepare` (accepted, not ready), `ready`, `shipped`, `delivered`, `cancelled`
+  (cancelled before shipping: `cancelled_at` set; `cancelKind` says who: admin, seller-rejected,
+  customer, or the platform at a deadline: expired, not-ready, uncollected) and `refunded`: not
+  cancelled, but refunded in full before shipping (Mark unavailable of every line). A
+  cancellation wins over everything still to ship (a cancelled pickup can be ready), then a full
+  refund. `refunded_in_full` is kept by the refund unit in the same statement that raises
+  `refunded_amount` to the total, and cleared when a refund fails; a CHECK holds it equal to
+  `total_amount > 0 AND refunded_amount = total_amount`. The to-ship tabs read the partial index
+  `seller_orders_market_id_to_ship_paid_at_idx`.
+- **Admin queues (seller accept flow phase 5, 2026-12-03, owner decision: tabs in Shipments):**
+  Needs attention is the "no courier found" queue; Awaiting acceptance opens soonest deadline
+  first (sort `accept-by`, nulls last; the panel switches to it on that tab and back after) and
+  the Stage cell shows "Accept by" or "Deadline passed"; Cancelled shows who cancelled it and the
+  seller's reason of a reject, with the filter `cancelKind`. Row fields `acceptedAt`, `acceptBy`,
+  `cancelledAt`, `cancelKind`, `rejectReason`; picker columns `accept-by` and `cancelled` (export
+  `acceptBy`: Accept by, Accepted; `cancellation`: Cancelled, Cancelled by, Reject reason).
+- **Counts:** a group-by of the paid rows (fulfilment, attention) and one count per to-ship stage
+  (awaiting acceptance, to prepare, ready, cancelled, refunded) within the small to-ship set. A
+  filter that is only a tab takes its total from the counts; only a narrower filter is counted
+  again.
 - **Paging (List paging setting):** page numbers with a total (`page`, `pageSize`, `sort`,
   `direction`; page x pageSize up to 10,000, else `too-deep`), or Previous/Next with `limit`
   and `cursor` (`<paid-at ms>.<seller order id>`, newest payment first, no total), which also

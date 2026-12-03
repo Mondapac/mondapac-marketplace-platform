@@ -22,6 +22,7 @@ import { AdminExportShipments } from '../application/use-cases/admin-export-ship
 import { sendOrdersExport } from './export-response';
 import { SHIPMENT_SORT_KEYS, SHIPMENT_STAGES } from '../domain/admin-shipment-list';
 import { DELIVERY_METHODS } from '../domain/delivery-method';
+import { CANCEL_KINDS } from '../domain/order';
 import { ShipmentListPageBody, shipmentListPageBody } from './admin-shipment-list.dto';
 import { refusal } from './http-answers';
 
@@ -94,6 +95,12 @@ export class AdminShipmentsController {
     required: false,
     enum: ['any', 'no-carrier', 'carrier-unknown', 'cancel-unknown'],
   })
+  @ApiQuery({
+    name: 'cancelKind',
+    required: false,
+    enum: CANCEL_KINDS,
+    description: 'Who cancelled it (cancelled seller orders only).',
+  })
   @ApiQuery({ name: 'fleet', required: false, description: 'The fleet code quoted at placement.' })
   @ApiQuery({ name: 'sellerId', required: false, description: "One seller's shipments." })
   @ApiQuery({ name: 'paidFrom', required: false, description: 'ISO instant: paid at or after.' })
@@ -130,6 +137,7 @@ export class AdminShipmentsController {
       search: query['search'],
       deliveryMethod: query['deliveryMethod'],
       attention: query['attention'],
+      cancelKind: query['cancelKind'],
       fleet: query['fleet'],
       sellerId: query['sellerId'],
       paidFrom: query['paidFrom'],
@@ -152,7 +160,7 @@ export class AdminShipmentsController {
     summary: 'The shipments of the list as a CSV or XLSX file (admin)',
     description:
       'Needs ordering.order.view. The selected rows (`ids`) or every row matching ' +
-      'the same filter as the list (stage, q, search, deliveryMethod, attention, fleet, sellerId, paidFrom, paidTo, shippedFrom, shippedTo), ' +
+      'the same filter as the list (stage, q, search, deliveryMethod, attention, cancelKind, fleet, sellerId, paidFrom, paidTo, shippedFrom, shippedTo), ' +
       'newest payment first, at most 10,000: more is 413 batch.too-large (details.max, details.total) and ' +
       'the filter is narrowed. No paging or sort keys. Columns: the fixed ones (order, stage) and ' +
       'the `columns` given, in that order; without `columns`, every column. A money value is ' +
@@ -167,7 +175,7 @@ export class AdminShipmentsController {
     name: 'columns',
     required: false,
     description:
-      'Comma-separated, in the order shown: sellerOrderId, store, customer, paid, delivery, carrier, carrierProgress, fleet, ready, shipped, delivered, shipping, total, refunded. carrierProgress (progress, carrier status, when the platform recorded it) is empty without shipping.carrier-delivery.view.',
+      'Comma-separated, in the order shown: sellerOrderId, store, customer, paid, delivery, carrier, carrierProgress, fleet, acceptBy, ready, shipped, delivered, cancellation, shipping, total, refunded. carrierProgress (progress, carrier status, when the platform recorded it) is empty without shipping.carrier-delivery.view.',
   })
   @ApiQuery({
     name: 'ids',

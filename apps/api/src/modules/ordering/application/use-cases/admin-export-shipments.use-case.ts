@@ -19,6 +19,7 @@ const SHIPMENT_FILTER_KEYS = new Set([
   'search',
   'deliveryMethod',
   'attention',
+  'cancelKind',
   'fleet',
   'sellerId',
   'paidFrom',

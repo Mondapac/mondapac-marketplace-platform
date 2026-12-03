@@ -53,6 +53,7 @@ import {
   TABS,
   filterCount,
   filtersOnTab,
+  sortOnTab,
   tabCount,
   type Filters,
   type Query,
@@ -78,12 +79,21 @@ function failureOf(status: number, code: string): Failure {
 
 const noActions = () => [];
 
+/** How a sort field's two orders are worded: times, the total, or the acceptance deadline. */
+const sortKind = (sort: Query['sort']): 'amount' | 'deadline' | 'date' =>
+  sort === 'total' ? 'amount' : sort === 'accept-by' ? 'deadline' : 'date';
+
 // The query rules of the kit hook, kept at module level so they stay the same between renders.
-const forView = (view: string): Query => ({ ...DEFAULT_QUERY, tab: view as Tab });
+const forView = (view: string): Query => ({
+  ...DEFAULT_QUERY,
+  tab: view as Tab,
+  ...sortOnTab(DEFAULT_QUERY, view as Tab),
+});
 const withView = (current: Query, view: string): Query => ({
   ...current,
   tab: view as Tab,
   filters: filtersOnTab(current.filters, view as Tab),
+  ...sortOnTab(current, view as Tab),
   cursors: [],
 });
 const searchOf = (current: Query): string => current.q;
@@ -312,6 +322,8 @@ export function ShipmentsList({
         return to(`delivery-method.${value}`);
       case 'attention':
         return t(`problem-filter.${value}`);
+      case 'cancelKind':
+        return t(`cancel-kind.${value}`);
       case 'paid':
       case 'shipped':
         return ts(`date-preset.${value}`);
@@ -371,7 +383,7 @@ export function ShipmentsList({
       ? [
           ts('saved.summary-sort', {
             field: `${t(`sort.field.${query.sort}`)}, ${t(
-              `sort.${query.sort === 'total' ? 'amount' : 'date'}.${query.direction === 'desc' ? 'first' : 'second'}`,
+              `sort.${sortKind(query.sort)}.${query.direction === 'desc' ? 'first' : 'second'}`,
             )}`,
           }),
         ]
@@ -431,7 +443,7 @@ export function ShipmentsList({
   const start = (page - 1) * PAGE_SIZE;
   const sortField = t(`sort.field.${query.sort}`);
   const sortOrder = t(
-    `sort.${query.sort === 'total' ? 'amount' : 'date'}.${query.direction === 'desc' ? 'first' : 'second'}`,
+    `sort.${sortKind(query.sort)}.${query.direction === 'desc' ? 'first' : 'second'}`,
   );
 
   const table = searchDown ? (
@@ -511,7 +523,7 @@ export function ShipmentsList({
           ...TABS.map((tab) => ({
             id: tab,
             label: `${t(`tab.${tab}`)}${counts === null ? '' : ` (${number(tabCount(counts, tab))})`}`,
-            ...(tab === 'refunded' ? { title: t('tab-title.refunded') } : {}),
+            ...(t.has(`tab-title.${tab}`) ? { title: t(`tab-title.${tab}`) } : {}),
           })),
           ...(saved?.items ?? []).map((item) => ({ id: item.id, label: item.name })),
         ],
