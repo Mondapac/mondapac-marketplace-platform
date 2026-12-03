@@ -61,10 +61,12 @@ class RecordingReader implements AdminShipmentListReader {
   }
   countByStage() {
     return Promise.resolve({
+      awaitingAcceptance: 7,
       toPrepare: 1,
       ready: 2,
       shipped: 3,
       delivered: 4,
+      cancelled: 8,
       refunded: 6,
       attention: 5,
     });
@@ -131,7 +133,12 @@ describe.each(['AU', 'ZZ'] as const)('admin shipment list in market %s', (code) 
     deliveryMethod: 'instant',
     deliveryWindow: null,
     fulfilment: 'to-ship',
+    acceptedAt: T0,
+    acceptBy: null,
     readyAt: null,
+    cancelledAt: null,
+    cancelKind: null,
+    rejectReason: null,
     shippedAt: null,
     deliveredAt: null,
     carrier: null,
@@ -163,10 +170,19 @@ describe.each(['AU', 'ZZ'] as const)('admin shipment list in market %s', (code) 
     const result = await list.execute(context, {});
     if (!result.ok) throw new Error(result.error.code);
     expect(result.value).toMatchObject({
-      total: 16,
+      total: 31,
       page: 1,
       pageSize: 25,
-      counts: { toPrepare: 1, ready: 2, shipped: 3, delivered: 4, refunded: 6, attention: 5 },
+      counts: {
+        awaitingAcceptance: 7,
+        toPrepare: 1,
+        ready: 2,
+        shipped: 3,
+        delivered: 4,
+        cancelled: 8,
+        refunded: 6,
+        attention: 5,
+      },
     });
     expect(reader.counted).toBe(0);
     expect(reader.asked[0]).toMatchObject({
@@ -200,6 +216,7 @@ describe.each(['AU', 'ZZ'] as const)('admin shipment list in market %s', (code) 
       q: reference,
       deliveryMethod: 'scheduled',
       attention: 'any',
+      cancelKind: 'customer',
       fleet: 'uber_direct',
       sellerId,
       paidFrom: '2026-11-01T00:00:00Z',
@@ -217,6 +234,7 @@ describe.each(['AU', 'ZZ'] as const)('admin shipment list in market %s', (code) 
         trackingRef: null,
         deliveryMethod: 'scheduled',
         attention: 'any',
+        cancelKind: 'customer',
         fleet: 'uber_direct',
         sellerId,
         paidFrom: Temporal.Instant.from('2026-11-01T00:00:00Z'),

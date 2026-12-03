@@ -6,9 +6,10 @@ import {
   testCallContext,
 } from '@mondapac/shared-kernel/testing';
 import { AdminListShipments } from '../../src/modules/ordering/application/use-cases/admin-list-shipments.use-case';
-import type {
-  ShipmentListFilter,
-  ShipmentSort,
+import {
+  shipmentStage,
+  type ShipmentListFilter,
+  type ShipmentSort,
 } from '../../src/modules/ordering/domain/admin-shipment-list';
 import type { OrderState } from '../../src/modules/ordering/domain/order';
 import { parseOrderReference } from '../../src/modules/ordering/domain/order-reference';
@@ -40,6 +41,7 @@ const NO_FILTER: ShipmentListFilter = {
   trackingRef: null,
   deliveryMethod: null,
   attention: null,
+  cancelKind: null,
   fleet: null,
   sellerId: null,
   paidFrom: null,
@@ -272,6 +274,84 @@ describe.each(TEST_MARKETS)('admin shipment list in market %s (database)', (code
     expect(counts.value.ready).toBeGreaterThanOrEqual(1);
     expect(counts.value.shipped).toBeGreaterThanOrEqual(1);
     expect(counts.value.delivered).toBeGreaterThanOrEqual(1);
+  });
+
+  it('splits awaiting acceptance from to prepare, and lists cancellations by who cancelled', async () => {
+    // Seller accept flow, phase 5: the admin queues. Rows are set straight in the table, as the
+    // accept, reject and cancel flows leave them (each flow has its own tests).
+    const sellerId = ids.next<'Seller'>();
+    const soon = await shipment(sellerId, 'to-prepare');
+    const later = await shipment(sellerId, 'to-prepare');
+    const accepted = await shipment(sellerId, 'to-prepare');
+    const rejected = await shipment(sellerId, 'to-prepare');
+    const byBuyer = await shipment(sellerId, 'to-prepare');
+    const at = (minutes: number) => new Date(clock.now().add({ minutes }).epochMilliseconds);
+    const set = async (sellerOrderId: string, data: Record<string, unknown>) => {
+      const done = await db.unitOfWork.run(market, async () => {
+        await db.service.tx(market).orderingSellerOrder.updateMany({
+          where: { marketId: market.marketId, id: sellerOrderId },
+          data,
+        });
+        return ok(undefined);
+      });
+      if (!done.ok) throw new Error('could not update the seller order');
+    };
+    await set(soon.sellerOrderId, { acceptedAt: null, acceptBy: at(30) });
+    await set(later.sellerOrderId, { acceptedAt: null, acceptBy: at(90) });
+    await set(rejected.sellerOrderId, {
+      acceptedAt: null,
+      cancelledAt: at(1),
+      cancelKind: 'seller-rejected',
+      rejectReason: 'closed',
+    });
+    await set(byBuyer.sellerOrderId, { cancelledAt: at(2), cancelKind: 'customer' });
+
+    // Soonest deadline first in the awaiting queue.
+    expect(
+      await idsOf(
+        { sellerId, stage: 'awaiting-acceptance' },
+        { key: 'accept-by', direction: 'asc' },
+      ),
+    ).toEqual([soon.sellerOrderId, later.sellerOrderId]);
+    expect(await idsOf({ sellerId, stage: 'to-prepare' })).toEqual([accepted.sellerOrderId]);
+    expect(await idsOf({ sellerId, stage: 'cancelled' })).toEqual([
+      byBuyer.sellerOrderId,
+      rejected.sellerOrderId,
+    ]);
+    expect(await idsOf({ sellerId, stage: 'cancelled', cancelKind: 'seller-rejected' })).toEqual([
+      rejected.sellerOrderId,
+    ]);
+    expect(await idsOf({ sellerId, cancelKind: 'expired' })).toEqual([]);
+
+    const rows = await db.unitOfWork.run(
+      market,
+      async () => ok(await reader.page(market, { ...NO_FILTER, sellerId }, NEWEST, 0, 10)),
+      { readOnly: true },
+    );
+    if (!rows.ok) throw new Error('read failed');
+    const byId = new Map(rows.value.map((row) => [row.sellerOrderId, row]));
+    expect(shipmentStage(byId.get(soon.sellerOrderId)!)).toBe('awaiting-acceptance');
+    expect(byId.get(soon.sellerOrderId)!.acceptBy?.toString()).toBe(
+      clock.now().add({ minutes: 30 }).toString(),
+    );
+    expect(shipmentStage(byId.get(rejected.sellerOrderId)!)).toBe('cancelled');
+    expect(byId.get(rejected.sellerOrderId)).toMatchObject({
+      cancelKind: 'seller-rejected',
+      rejectReason: 'closed',
+      acceptedAt: null,
+    });
+
+    const after = await db.unitOfWork.run(
+      market,
+      async () => ok(await reader.countByStage(market)),
+      {
+        readOnly: true,
+      },
+    );
+    if (!after.ok) throw new Error('count failed');
+    // Other files write the same Market at the same time: compare with lower bounds only.
+    expect(after.value.awaitingAcceptance).toBeGreaterThanOrEqual(2);
+    expect(after.value.cancelled).toBeGreaterThanOrEqual(2);
   });
 
   it('lists an order once it is paid: the confirming save writes the payment time', async () => {

@@ -7,10 +7,22 @@ import type { SearchScope } from './shipments-search.ts';
 
 export const VIEW_PERMISSION = 'ordering.order.view';
 
-export const STAGES = ['to-prepare', 'ready', 'shipped', 'delivered', 'refunded'] as const;
+export const STAGES = [
+  'awaiting-acceptance',
+  'to-prepare',
+  'ready',
+  'shipped',
+  'delivered',
+  'cancelled',
+  'refunded',
+] as const;
 export type Stage = (typeof STAGES)[number];
 
-/** The tabs: every shipment, those that need an admin, then one tab per stage. */
+/**
+ * The tabs: every shipment, those that need an admin, then one tab per stage. Needs attention
+ * (no courier found), Awaiting acceptance and Cancelled are the admin queues of the seller accept
+ * flow (phase 5).
+ */
 export const TABS = ['all', 'attention', ...STAGES] as const;
 export type Tab = (typeof TABS)[number];
 
@@ -18,10 +30,24 @@ export const ATTENTIONS = ['any', 'no-carrier', 'carrier-unknown', 'cancel-unkno
 export type Attention = (typeof ATTENTIONS)[number];
 export const DELIVERY_ATTENTIONS = ['no-carrier', 'carrier-unknown', 'cancel-unknown'] as const;
 
+/** Who cancelled a seller order before it shipped (the API's `cancelKind`). */
+export const CANCEL_KINDS = [
+  'admin',
+  'seller-rejected',
+  'customer',
+  'expired',
+  'not-ready',
+  'uncollected',
+] as const;
+export type CancelKind = (typeof CANCEL_KINDS)[number];
+
+/** The seller's reasons for a reject (the API's `rejectReason`). */
+export const REJECT_REASONS = ['unavailable', 'closed', 'over-capacity', 'other'] as const;
+
 export const DELIVERY_METHODS = ['pickup', 'instant', 'same_day', 'scheduled'] as const;
 export type DeliveryMethod = (typeof DELIVERY_METHODS)[number];
 
-export const SORTS = ['paid', 'shipped', 'delivered', 'total'] as const;
+export const SORTS = ['paid', 'accept-by', 'shipped', 'delivered', 'total'] as const;
 export type Sort = (typeof SORTS)[number];
 export type Direction = 'asc' | 'desc';
 /** Times start newest first, and so does the total (highest first). */
@@ -67,7 +93,15 @@ export interface ShipmentRow {
   readonly deliveryWindow: { readonly start: string; readonly end: string } | null;
   readonly stage: string;
   readonly fulfilment: string;
+  /** When the seller accepted it; null while it waits for the seller. */
+  readonly acceptedAt: string | null;
+  /** The seller's deadline to accept or reject; null where the step is off. */
+  readonly acceptBy: string | null;
   readonly readyAt: string | null;
+  readonly cancelledAt: string | null;
+  /** A code this panel does not know is shown as Cancelled only. */
+  readonly cancelKind: string | null;
+  readonly rejectReason: string | null;
   readonly shippedAt: string | null;
   readonly deliveredAt: string | null;
   /** Seller text. */
@@ -85,10 +119,12 @@ export interface ShipmentRow {
 }
 
 export interface ShipmentCounts {
+  readonly awaitingAcceptance: number;
   readonly toPrepare: number;
   readonly ready: number;
   readonly shipped: number;
   readonly delivered: number;
+  readonly cancelled: number;
   readonly refunded: number;
   readonly attention: number;
 }
@@ -111,9 +147,19 @@ export interface ShipmentsPage {
 export function tabCount(counts: ShipmentCounts, tab: Tab): number {
   switch (tab) {
     case 'all':
-      return counts.toPrepare + counts.ready + counts.shipped + counts.delivered + counts.refunded;
+      return (
+        counts.awaitingAcceptance +
+        counts.toPrepare +
+        counts.ready +
+        counts.shipped +
+        counts.delivered +
+        counts.cancelled +
+        counts.refunded
+      );
     case 'attention':
       return counts.attention;
+    case 'awaiting-acceptance':
+      return counts.awaitingAcceptance;
     case 'to-prepare':
       return counts.toPrepare;
     case 'ready':
@@ -122,18 +168,27 @@ export function tabCount(counts: ShipmentCounts, tab: Tab): number {
       return counts.shipped;
     case 'delivered':
       return counts.delivered;
+    case 'cancelled':
+      return counts.cancelled;
     case 'refunded':
       return counts.refunded;
   }
 }
 
-export const FILTER_FIELDS = ['deliveryMethod', 'attention', 'paid', 'shipped'] as const;
+export const FILTER_FIELDS = [
+  'deliveryMethod',
+  'attention',
+  'cancelKind',
+  'paid',
+  'shipped',
+] as const;
 export type FilterField = (typeof FILTER_FIELDS)[number];
 
 /** The conditions of the filter panel; each is one value. */
 export interface Filters {
   readonly deliveryMethod?: DeliveryMethod;
   readonly attention?: Attention;
+  readonly cancelKind?: CancelKind;
   readonly paid?: DatePreset;
   readonly shipped?: DatePreset;
 }
@@ -145,6 +200,7 @@ export function filtersOf(values: Readonly<Record<string, string>>): Filters {
   const next: {
     deliveryMethod?: DeliveryMethod;
     attention?: Attention;
+    cancelKind?: CancelKind;
     paid?: DatePreset;
     shipped?: DatePreset;
   } = {};
@@ -152,6 +208,8 @@ export function filtersOf(values: Readonly<Record<string, string>>): Filters {
   if (method !== undefined) next.deliveryMethod = method;
   const attention = ATTENTIONS.find((value) => value === values['attention']);
   if (attention !== undefined) next.attention = attention;
+  const cancelKind = CANCEL_KINDS.find((value) => value === values['cancelKind']);
+  if (cancelKind !== undefined) next.cancelKind = cancelKind;
   const paid = values['paid'];
   if (isDatePreset(paid)) next.paid = paid;
   const shipped = values['shipped'];
@@ -163,6 +221,24 @@ export function filtersOf(values: Readonly<Record<string, string>>): Filters {
 export function filtersOnTab(filters: Filters, tab: Tab): Filters {
   if (tab !== 'attention' || filters.attention !== 'any') return filters;
   return Object.fromEntries(Object.entries(filters).filter(([field]) => field !== 'attention'));
+}
+
+/**
+ * The Awaiting acceptance queue opens soonest deadline first (page numbers only; Previous and next
+ * walks newest payment first). Leaving it goes back to the default when that sort was the queue's.
+ */
+export function sortOnTab(
+  query: Pick<Query, 'sort' | 'direction'>,
+  tab: Tab,
+): Pick<Query, 'sort' | 'direction'> {
+  const isDefault =
+    query.sort === DEFAULT_QUERY.sort && query.direction === DEFAULT_QUERY.direction;
+  if (tab === 'awaiting-acceptance') {
+    return isDefault ? { sort: 'accept-by', direction: 'asc' } : query;
+  }
+  return query.sort === 'accept-by' && query.direction === 'asc'
+    ? { sort: DEFAULT_QUERY.sort, direction: DEFAULT_QUERY.direction }
+    : { sort: query.sort, direction: query.direction };
 }
 
 export interface Query {

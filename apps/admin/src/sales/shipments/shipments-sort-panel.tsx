@@ -6,7 +6,8 @@ import { SORTS, defaultDirection, type Direction, type Sort } from './shipments-
 
 /**
  * The sort menu (page numbers only): one field and the direction, applied as they are chosen.
- * Times read "Newest first / Oldest first"; the total reads "Highest first / Lowest first".
+ * Times read "Newest first / Oldest first"; the total reads "Highest first / Lowest first"; the
+ * acceptance deadline reads "Latest first / Soonest first".
  */
 export function ShipmentsSortPanel({
   sort,
@@ -25,7 +26,7 @@ export function ShipmentsSortPanel({
       fields={SORTS.map((value) => ({ id: value, label: t(`field.${value}`) }))}
       defaultDirection={() => defaultDirection()}
       orderLabels={(value) => {
-        const kind = value === 'total' ? 'amount' : 'date';
+        const kind = value === 'total' ? 'amount' : value === 'accept-by' ? 'deadline' : 'date';
         return [t(`${kind}.first`), t(`${kind}.second`)];
       }}
       labels={{ by: t('by'), order: t('order') }}

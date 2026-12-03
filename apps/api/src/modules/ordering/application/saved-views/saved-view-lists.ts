@@ -259,15 +259,29 @@ const LISTS: readonly SavedFilterListDefinition[] = [
     population: 'admin',
     shareable: true,
     parsePayload: salesListParser({
-      tabs: ['all', 'attention', 'to-prepare', 'ready', 'shipped', 'delivered', 'refunded'],
+      tabs: [
+        'all',
+        'attention',
+        'awaiting-acceptance',
+        'to-prepare',
+        'ready',
+        'shipped',
+        'delivered',
+        'cancelled',
+        'refunded',
+      ],
       defaultTab: 'all',
       filters: [
         ['deliveryMethod', ['pickup', 'instant', 'same_day', 'scheduled']],
         ['attention', ['any', 'no-carrier', 'carrier-unknown', 'cancel-unknown']],
+        [
+          'cancelKind',
+          ['admin', 'seller-rejected', 'customer', 'expired', 'not-ready', 'uncollected'],
+        ],
         ['paid', DATE_PRESETS],
         ['shipped', DATE_PRESETS],
       ],
-      sorts: ['paid', 'shipped', 'delivered', 'total'],
+      sorts: ['paid', 'accept-by', 'shipped', 'delivered', 'total'],
     }),
   },
   {

@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import { DATE_PRESETS } from '../date-presets.ts';
 import {
   ATTENTIONS,
+  CANCEL_KINDS,
   DELIVERY_METHODS,
   FILTER_FIELDS,
   filtersOf,
@@ -13,7 +14,7 @@ import {
 } from './shipments-types.ts';
 
 /**
- * The filter builder: Delivery method, Delivery problem, Paid and Shipped, each one select (the
+ * The filter builder: Delivery method, Delivery problem, Cancelled by, Paid and Shipped, each one select (the
  * dates are presets, worked out on the clock of the list's zone). On the Needs attention tab
  * "Any problem" is the tab itself, so the problem field offers the three codes only.
  */
@@ -45,6 +46,8 @@ export function ShipmentsFilterPanel({
             label: t(`problem-filter.${value}`),
           }),
         );
+      case 'cancelKind':
+        return CANCEL_KINDS.map((value) => ({ value, label: t(`cancel-kind.${value}`) }));
       case 'paid':
       case 'shipped':
         return DATE_PRESETS.map((value) => ({ value, label: ts(`date-preset.${value}`) }));

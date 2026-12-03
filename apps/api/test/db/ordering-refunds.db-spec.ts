@@ -123,6 +123,7 @@ const NO_SHIPMENT_FILTER: ShipmentListFilter = {
   trackingRef: null,
   deliveryMethod: null,
   attention: null,
+  cancelKind: null,
   fleet: null,
   sellerId: null,
   paidFrom: null,
@@ -3638,7 +3639,8 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
       });
       expect(gateway.refunds.map((r) => r.amount)).toEqual([total]);
       expect((await rowsOf(o.sellerOrderId)).refunded).toBe(total.toString());
-      // The Shipments list moves it from To prepare to Refunded (it is still a paid order).
+      // The Shipments list moves it from To prepare to Cancelled (it is still a paid order; a
+      // cancellation wins over the refund in full, seller accept flow phase 5).
       expect(await inFull(o.sellerOrderId)).toBe(true);
       const listed = await db.unitOfWork.run(
         market,
@@ -3655,7 +3657,8 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
         { readOnly: true },
       );
       if (!listed.ok) throw new Error('shipments read failed');
-      expect(listed.value.map(shipmentStage)).toEqual(['refunded']);
+      expect(listed.value.map(shipmentStage)).toEqual(['cancelled']);
+      expect(listed.value[0]).toMatchObject({ cancelKind: 'admin', rejectReason: null });
       const tab = await db.unitOfWork.run(
         market,
         async () =>
@@ -3671,14 +3674,20 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
         { readOnly: true },
       );
       expect(tab.ok && tab.value).toEqual([]);
-      // The Refunded tab finds it, and the counts move it from To prepare to Refunded.
+      // The Cancelled tab finds it (also by who cancelled it), and the counts move it from To
+      // prepare to Cancelled; the Refunded tab no longer holds it.
       const refundedTab = await db.unitOfWork.run(
         market,
         async () =>
           ok(
             await shipments.page(
               market,
-              { ...NO_SHIPMENT_FILTER, reference: o.sellerOrderId, stage: 'refunded' },
+              {
+                ...NO_SHIPMENT_FILTER,
+                reference: o.sellerOrderId,
+                stage: 'cancelled',
+                cancelKind: 'admin',
+              },
               { key: 'paid', direction: 'desc' },
               0,
               10,
@@ -3690,7 +3699,8 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
       expect(refundedTab.value.map((r) => r.sellerOrderId)).toEqual([o.sellerOrderId]);
       const after = await stageCounts();
       if (!after.ok) throw new Error('shipment counts failed');
-      expect(after.value.refunded).toBe(before.value.refunded + 1);
+      expect(after.value.cancelled).toBe(before.value.cancelled + 1);
+      expect(after.value.refunded).toBe(before.value.refunded);
       expect(after.value.toPrepare).toBe(before.value.toPrepare - 1);
       const audit = await sql.query<{ action: string; after: unknown }>(
         `SELECT action, after FROM platform.audit_log

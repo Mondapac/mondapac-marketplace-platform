@@ -12,6 +12,10 @@
       },
       {
         "v": 1,
+        "tab": "awaiting-acceptance"
+      },
+      {
+        "v": 1,
         "tab": "to-prepare"
       },
       {
@@ -25,6 +29,10 @@
       {
         "v": 1,
         "tab": "delivered"
+      },
+      {
+        "v": 1,
+        "tab": "cancelled"
       },
       {
         "v": 1,
@@ -178,6 +186,17 @@
       {
         "v": 1,
         "tab": "all"
+      },
+      {
+        "v": 1,
+        "tab": "all",
+        "sort": "accept-by",
+        "direction": "asc"
+      },
+      {
+        "v": 1,
+        "tab": "all",
+        "sort": "accept-by"
       },
       {
         "v": 1,

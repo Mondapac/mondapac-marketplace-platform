@@ -6,6 +6,7 @@ import {
   type ShipmentListPage,
 } from '../domain/admin-shipment-list';
 import { DELIVERY_METHODS } from '../domain/delivery-method';
+import { CANCEL_KINDS, REJECT_REASONS } from '../domain/order';
 import { moneyBody } from './http-answers';
 import { MoneyView, OrderCustomerBody } from './orders.dto';
 
@@ -83,7 +84,49 @@ export class ShipmentListRowBody {
   deliveryWindow!: ShipmentWindowBody | null;
   @ApiProperty({ enum: SHIPMENT_STAGES }) stage!: string;
   @ApiProperty({ enum: ['to-ship', 'shipped', 'delivered'] }) fulfilment!: string;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    format: 'date-time',
+    description:
+      'When the seller accepted it (the payment time where the acceptance step is off); null ' +
+      'while it waits for the seller.',
+  })
+  acceptedAt!: string | null;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    format: 'date-time',
+    description:
+      "The seller's deadline to accept or reject; past it the platform cancels and refunds. " +
+      'Null where the acceptance step is off and on older orders.',
+  })
+  acceptBy!: string | null;
   @ApiProperty({ type: String, nullable: true, format: 'date-time' }) readyAt!: string | null;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    format: 'date-time',
+    description: 'When it was cancelled before shipping; null otherwise.',
+  })
+  cancelledAt!: string | null;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    enum: CANCEL_KINDS,
+    description:
+      'Who cancelled it: admin, seller-rejected, customer, or the platform at a deadline ' +
+      '(expired: no answer; not-ready; uncollected: a pickup not collected). Set exactly with ' +
+      '`cancelledAt`.',
+  })
+  cancelKind!: string | null;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    enum: REJECT_REASONS,
+    description: "The seller's reason, exactly when `cancelKind` is seller-rejected.",
+  })
+  rejectReason!: string | null;
   @ApiProperty({ type: String, nullable: true, format: 'date-time' }) shippedAt!: string | null;
   @ApiProperty({ type: String, nullable: true, format: 'date-time' }) deliveredAt!: string | null;
   @ApiProperty({
@@ -135,11 +178,15 @@ export class ShipmentListRowBody {
 }
 
 export class ShipmentStageCountsBody {
-  @ApiProperty() toPrepare!: number;
+  @ApiProperty({ description: 'Paid, not yet accepted or rejected by the seller.' })
+  awaitingAcceptance!: number;
+  @ApiProperty({ description: 'Accepted, not ready.' }) toPrepare!: number;
   @ApiProperty() ready!: number;
   @ApiProperty() shipped!: number;
   @ApiProperty() delivered!: number;
-  @ApiProperty({ description: 'Refunded in full before shipping (an admin cancellation).' })
+  @ApiProperty({ description: 'Cancelled before shipping (any `cancelKind`).' })
+  cancelled!: number;
+  @ApiProperty({ description: 'Not cancelled, but refunded in full before shipping.' })
   refunded!: number;
   @ApiProperty({ description: 'Seller orders that need an admin, any stage.' }) attention!: number;
 }
@@ -216,7 +263,12 @@ export function shipmentListPageBody(page: ShipmentListPage): ShipmentListPageBo
           : { start: row.deliveryWindow.start.toString(), end: row.deliveryWindow.end.toString() },
       stage: row.stage,
       fulfilment: row.fulfilment,
+      acceptedAt: instant(row.acceptedAt),
+      acceptBy: instant(row.acceptBy),
       readyAt: instant(row.readyAt),
+      cancelledAt: instant(row.cancelledAt),
+      cancelKind: row.cancelKind,
+      rejectReason: row.rejectReason,
       shippedAt: instant(row.shippedAt),
       deliveredAt: instant(row.deliveredAt),
       carrier: row.carrier,

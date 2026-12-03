@@ -1,7 +1,7 @@
 import type { ParsedOrderReference } from './order-reference';
 import type { Id, Money, Temporal } from '@mondapac/shared-kernel';
 import type { DeliveryAttention, DeliveryMethod } from './delivery-method';
-import type { Fulfilment } from './order';
+import type { CancelKind, Fulfilment, RejectReason } from './order';
 import type { OrderCustomerView } from './order-views';
 
 // The admin Shipments list (panel menu v2, Sales > Shipments; a super list, CLAUDE.md rule 14):
@@ -10,18 +10,30 @@ import type { OrderCustomerView } from './order-views';
 // progress lives in `shipping` and is not read here.
 
 /**
- * Where a shipment stands, as the list's tabs show it: `to-prepare` (paid, not ready), `ready`
- * (ready, not handed over), `shipped`, `delivered`, and `refunded` (refunded in full before it
- * was shipped, as an admin cancellation leaves it: nothing is left to send). Delivery attention
- * is its own filter.
+ * Where a shipment stands, as the list's tabs show it (seller accept flow, phase 5: the admin
+ * queues): `awaiting-acceptance` (paid, the seller has neither accepted nor rejected it),
+ * `to-prepare` (accepted, not ready), `ready` (ready, not handed over), `shipped`, `delivered`,
+ * `cancelled` (cancelled before it was shipped: by an admin, the seller's reject, the buyer, or the
+ * platform at a deadline; `cancelKind` says which) and `refunded` (not cancelled, but refunded in
+ * full before it was shipped, as Mark unavailable of every line leaves it: nothing is left to
+ * send). Delivery attention is its own filter.
  */
-export const SHIPMENT_STAGES = ['to-prepare', 'ready', 'shipped', 'delivered', 'refunded'] as const;
+export const SHIPMENT_STAGES = [
+  'awaiting-acceptance',
+  'to-prepare',
+  'ready',
+  'shipped',
+  'delivered',
+  'cancelled',
+  'refunded',
+] as const;
 export type ShipmentStage = (typeof SHIPMENT_STAGES)[number];
 
 export const SHIPMENT_ROW_ACTIONS = ['view-order', 'copy-tracking-reference'] as const;
 export type ShipmentRowAction = (typeof SHIPMENT_ROW_ACTIONS)[number];
 
-export const SHIPMENT_SORT_KEYS = ['paid', 'shipped', 'delivered', 'total'] as const;
+/** `accept-by`: the seller's deadline to answer, soonest first ascending (the awaiting queue). */
+export const SHIPMENT_SORT_KEYS = ['paid', 'accept-by', 'shipped', 'delivered', 'total'] as const;
 export type ShipmentSortKey = (typeof SHIPMENT_SORT_KEYS)[number];
 
 /** Where a Previous/Next page starts: after this row, newest payment first. */
@@ -49,6 +61,8 @@ export interface ShipmentListFilter {
   readonly deliveryMethod: DeliveryMethod | null;
   /** `any`: every seller order that needs an admin; or one attention code. */
   readonly attention: DeliveryAttention | 'any' | null;
+  /** Who cancelled it (cancelled seller orders only). */
+  readonly cancelKind: CancelKind | null;
   /** The fleet quoted at placement (shipping's fleet code). */
   readonly fleet: string | null;
   readonly sellerId: Id<'Seller'> | null;
@@ -78,7 +92,15 @@ export interface ShipmentListRecord {
     readonly end: Temporal.Instant;
   } | null;
   readonly fulfilment: Fulfilment;
+  /** When the seller accepted it (or the payment time where the step is off); null until then. */
+  readonly acceptedAt: Temporal.Instant | null;
+  /** The seller's deadline to accept or reject; null where the Market's step is off. */
+  readonly acceptBy: Temporal.Instant | null;
   readonly readyAt: Temporal.Instant | null;
+  /** When it was cancelled before shipping, who did, and the seller's reason for a reject. */
+  readonly cancelledAt: Temporal.Instant | null;
+  readonly cancelKind: CancelKind | null;
+  readonly rejectReason: RejectReason | null;
   readonly shippedAt: Temporal.Instant | null;
   readonly deliveredAt: Temporal.Instant | null;
   /** The carrier the seller named when shipping, and its tracking reference. */
@@ -98,10 +120,12 @@ export interface ShipmentListRecord {
 }
 
 export interface ShipmentStageCounts {
+  readonly awaitingAcceptance: number;
   readonly toPrepare: number;
   readonly ready: number;
   readonly shipped: number;
   readonly delivered: number;
+  readonly cancelled: number;
   readonly refunded: number;
   /** Seller orders of paid orders that need an admin (any stage). */
   readonly attention: number;
@@ -167,14 +191,33 @@ export interface ShipmentListPage {
   readonly carrierProgressAvailable: boolean;
 }
 
+/**
+ * The stage of a row. A cancellation wins over everything still to ship (a cancelled pickup can
+ * be ready, part B2), then a full refund; an unaccepted order waits for its seller.
+ */
 export function shipmentStage(
-  record: Pick<ShipmentListRecord, 'fulfilment' | 'readyAt' | 'total' | 'refunded'>,
+  record: Pick<
+    ShipmentListRecord,
+    'fulfilment' | 'acceptedAt' | 'readyAt' | 'cancelledAt' | 'total' | 'refunded'
+  >,
 ): ShipmentStage {
   if (record.fulfilment === 'delivered') return 'delivered';
   if (record.fulfilment === 'shipped') return 'shipped';
+  if (record.cancelledAt !== null) return 'cancelled';
   if (record.total.amount > 0n && record.refunded.amount === record.total.amount) return 'refunded';
-  return record.readyAt === null ? 'to-prepare' : 'ready';
+  if (record.readyAt !== null) return 'ready';
+  return record.acceptedAt === null ? 'awaiting-acceptance' : 'to-prepare';
 }
+
+/** The sum of the stage counts: every paid seller order once (the All tab). */
+export const allShipments = (counts: ShipmentStageCounts): number =>
+  counts.awaitingAcceptance +
+  counts.toPrepare +
+  counts.ready +
+  counts.shipped +
+  counts.delivered +
+  counts.cancelled +
+  counts.refunded;
 
 /**
  * The row actions of one shipment. Opening the order needs the same view key as the list; the

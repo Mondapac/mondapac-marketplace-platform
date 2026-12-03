@@ -47,7 +47,12 @@ const row = (over: Partial<ShipmentRow> = {}): ShipmentRow => ({
   deliveryWindow: null,
   stage: 'shipped',
   fulfilment: 'shipped',
+  acceptedAt: '2026-11-10T01:40:00.000Z',
+  acceptBy: null,
   readyAt: '2026-11-10T03:00:00.000Z',
+  cancelledAt: null,
+  cancelKind: null,
+  rejectReason: null,
   shippedAt: '2026-11-10T05:00:00.000Z',
   deliveredAt: null,
   carrier: 'Swift Couriers',
@@ -61,7 +66,16 @@ const row = (over: Partial<ShipmentRow> = {}): ShipmentRow => ({
   actions: ['view-order', 'copy-tracking-reference'],
   ...over,
 });
-const COUNTS = { toPrepare: 5, ready: 4, shipped: 3, delivered: 2, refunded: 1, attention: 7 };
+const COUNTS = {
+  awaitingAcceptance: 6,
+  toPrepare: 5,
+  ready: 4,
+  shipped: 3,
+  delivered: 2,
+  cancelled: 8,
+  refunded: 1,
+  attention: 7,
+};
 const pageOf = (shipments: ShipmentRow[], over: Partial<ShipmentsPage> = {}): ShipmentsPage => ({
   shipments,
   counts: COUNTS,
@@ -173,22 +187,27 @@ describe('Shipments page numbers', () => {
     serve(() => pageOf([row()]));
     mount();
     await screen.findByText('Cedar Lane Halal Meats');
-    expect(screen.getByRole('button', { name: 'All (15)' }).getAttribute('aria-pressed')).toBe(
+    expect(screen.getByRole('button', { name: 'All (29)' }).getAttribute('aria-pressed')).toBe(
       'true',
     );
     for (const name of [
       'Needs attention (7)',
+      'Awaiting acceptance (6)',
       'To prepare (5)',
       'Ready (4)',
       'Shipped (3)',
       'Delivered (2)',
+      'Cancelled (8)',
       'Refunded (1)',
     ]) {
       expect(screen.getByRole('button', { name })).toBeTruthy();
     }
     expect(screen.getByRole('button', { name: 'Refunded (1)' }).getAttribute('title')).toMatch(
-      /Refunded in full before shipping/,
+      /Not cancelled, but refunded in full before shipping/,
     );
+    expect(
+      screen.getByRole('button', { name: 'Awaiting acceptance (6)' }).getAttribute('title'),
+    ).toMatch(/hasn't accepted or rejected yet/);
   });
 
   it('sends attention=any for Needs attention and the stage for a stage tab, back on page 1', async () => {
@@ -204,6 +223,95 @@ describe('Shipments page numbers', () => {
     fireEvent.click(screen.getByRole('button', { name: /^To prepare/ }));
     await waitFor(() => expect(paramsOf(lastUrl())['stage']).toBe('to-prepare'));
     expect(paramsOf(lastUrl())).not.toHaveProperty('attention');
+  });
+
+  it('opens Awaiting acceptance soonest deadline first, and goes back to the default sort after', async () => {
+    serve(() => pageOf([row()]));
+    mount();
+    await screen.findByText('Cedar Lane Halal Meats');
+    fireEvent.click(screen.getByRole('button', { name: /^Awaiting acceptance/ }));
+    await waitFor(() => expect(paramsOf(lastUrl())['stage']).toBe('awaiting-acceptance'));
+    expect(paramsOf(lastUrl())).toMatchObject({ sort: 'accept-by', direction: 'asc' });
+    expect(screen.getByText('Sorted by Accept by: Soonest first')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /^Cancelled/ }));
+    await waitFor(() => expect(paramsOf(lastUrl())['stage']).toBe('cancelled'));
+    expect(paramsOf(lastUrl())).toMatchObject({ sort: 'paid', direction: 'desc' });
+  });
+
+  it('shows the deadline of an order awaiting acceptance, and who cancelled a cancelled one', async () => {
+    vi.useFakeTimers({ now: NOW, toFake: ['Date'] });
+    serve(() =>
+      pageOf([
+        row({
+          sellerOrderId: '0190a000-0000-7000-8000-0000000000d2',
+          reference: 'MP-7K3D-9QXA-2',
+          stage: 'awaiting-acceptance',
+          fulfilment: 'to-ship',
+          acceptedAt: null,
+          acceptBy: '2026-11-16T21:00:00.000Z',
+          readyAt: null,
+          shippedAt: null,
+          carrier: null,
+          trackingRef: null,
+        }),
+        row({
+          sellerOrderId: '0190a000-0000-7000-8000-0000000000d3',
+          reference: 'MP-7K3D-9QXA-3',
+          stage: 'awaiting-acceptance',
+          fulfilment: 'to-ship',
+          acceptedAt: null,
+          acceptBy: '2026-11-16T20:00:00.000Z',
+          readyAt: null,
+          shippedAt: null,
+          carrier: null,
+          trackingRef: null,
+        }),
+        row({
+          sellerOrderId: '0190a000-0000-7000-8000-0000000000d4',
+          reference: 'MP-7K3D-9QXA-4',
+          stage: 'cancelled',
+          fulfilment: 'to-ship',
+          acceptedAt: null,
+          readyAt: null,
+          shippedAt: null,
+          carrier: null,
+          trackingRef: null,
+          cancelledAt: '2026-11-16T19:00:00.000Z',
+          cancelKind: 'seller-rejected',
+          rejectReason: 'closed',
+        }),
+        row({
+          sellerOrderId: '0190a000-0000-7000-8000-0000000000d5',
+          reference: 'MP-7K3D-9QXA-5',
+          stage: 'cancelled',
+          fulfilment: 'to-ship',
+          cancelledAt: '2026-11-16T19:30:00.000Z',
+          cancelKind: 'something-new',
+        }),
+      ]),
+    );
+    mount();
+    // 21:00 UTC is 7:00 am on the 17th in Brisbane.
+    expect(await screen.findByText(/^Accept by 17 Nov/)).toBeTruthy();
+    expect(screen.getByText(/^Deadline passed 17 Nov/)).toBeTruthy();
+    expect(screen.getByText('Rejected by the seller: Store closed')).toBeTruthy();
+    // A cancel code this panel does not know yet still says Cancelled.
+    expect(screen.getAllByText('Cancelled').length).toBeGreaterThan(0);
+  });
+
+  it('filters by who cancelled, with its chip', async () => {
+    serve(() => pageOf([row()]));
+    mount();
+    await screen.findByText('Cedar Lane Halal Meats');
+    fireEvent.click(screen.getByRole('button', { name: 'Filter' }));
+    const panel = await screen.findByRole('dialog', { name: 'Filter' });
+    fireEvent.change(within(panel).getByLabelText('Field'), { target: { value: 'cancelKind' } });
+    fireEvent.change(within(panel).getByLabelText('Value'), { target: { value: 'expired' } });
+    fireEvent.click(within(panel).getByRole('button', { name: 'Apply' }));
+    await waitFor(() => expect(paramsOf(lastUrl())['cancelKind']).toBe('expired'));
+    expect(
+      screen.getByText('Cancelled by is No answer from the seller in time', { exact: false }),
+    ).toBeTruthy();
   });
 
   it('sorts by Total, highest first, and then lowest first', async () => {
@@ -277,7 +385,7 @@ describe('Shipments Previous and next', () => {
     expect(screen.queryByText(/ of /)).toBeNull();
     expect(screen.queryByRole('navigation', { name: 'Pages' })).toBeNull();
     // The tab counts still show.
-    expect(screen.getByRole('button', { name: 'All (15)' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'All (29)' })).toBeTruthy();
   });
 
   it('walks the cursor stack forward and back, never mixing a cursor with page or sort', async () => {
@@ -494,7 +602,7 @@ describe('Shipments search', () => {
     expect(screen.queryByText('Cedar Lane Halal Meats')).toBeNull();
     expect(screen.queryByRole('table')).toBeNull();
     expect(screen.getByText('Search: "Cedar"')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'All (15)' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'All (29)' })).toBeTruthy();
     // Try again asks the same again; removing the chip gets the list back.
     const before = urls().length;
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
@@ -1167,9 +1275,19 @@ describe('Shipments states', () => {
     ['shipped', 'Nothing on the way', null],
     ['delivered', 'Nothing delivered yet', null],
     [
-      'refunded',
+      'awaiting-acceptance',
+      'No orders awaiting acceptance',
+      "Paid orders the seller hasn't answered yet show here, soonest deadline first.",
+    ],
+    [
+      'cancelled',
       'No cancelled shipments',
-      'Seller orders refunded in full before shipping show here.',
+      'Seller orders cancelled before shipping show here, with who cancelled them.',
+    ],
+    [
+      'refunded',
+      'No refunded shipments',
+      'Seller orders refunded in full before shipping, without a cancellation, show here.',
     ],
   ] as const)('shows the %s tab empty state', async (tab, title, body) => {
     serve(() => pageOf([], { counts: { ...COUNTS } }));
@@ -1182,6 +1300,8 @@ describe('Shipments states', () => {
         ready: /^Ready/,
         shipped: /^Shipped/,
         delivered: /^Delivered/,
+        'awaiting-acceptance': /^Awaiting acceptance/,
+        cancelled: /^Cancelled/,
         refunded: /^Refunded/,
       }[tab];
       fireEvent.click(screen.getByRole('button', { name }));
@@ -1585,7 +1705,7 @@ describe('Shipments Export', () => {
 
 describe('Shipments export column ids', () => {
   it('maps every column of the picker to the id the export endpoint reads', () => {
-    expect(OPTIONAL_COLUMNS).toHaveLength(14);
+    expect(OPTIONAL_COLUMNS).toHaveLength(16);
     expect(exportColumnIds(OPTIONAL_COLUMNS)).toEqual([
       'store',
       'customer',
@@ -1601,6 +1721,8 @@ describe('Shipments export column ids', () => {
       'shipping',
       'refunded',
       'sellerOrderId',
+      'acceptBy',
+      'cancellation',
     ]);
   });
 });
