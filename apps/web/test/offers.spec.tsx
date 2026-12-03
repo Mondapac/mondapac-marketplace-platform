@@ -93,6 +93,28 @@ describe('loadOffers', () => {
     expect(page).toMatchObject({ kind: 'ok', items: [{ name: 'Special 1' }] });
   });
 
+  it('gives a card the department of its category, so its illustration is the right one', async () => {
+    const dept = '0199aaaa-0000-7000-8000-0000000000d1';
+    const child = '0199aaaa-0000-7000-8000-0000000000c1';
+    reads.answers.set('catalog/categories', {
+      kind: 'ok',
+      body: {
+        categories: [
+          { id: dept, parentId: null, slug: 'meat', name: 'Meat' },
+          { id: child, parentId: dept, slug: 'beef', name: 'Beef' },
+        ],
+      },
+    });
+    reads.answers.set('search/specials', {
+      kind: 'ok',
+      body: { items: [special(1, { categoryIds: [child] })] },
+    });
+    const page = await loadOffers();
+    // The card's category is the department ("meat"), not the deeper category ("beef"), which has
+    // no illustration of its own and would show the general shopping bag.
+    expect(page).toMatchObject({ kind: 'ok', items: [{ category: 'meat' }] });
+  });
+
   it('is failed, not empty, when the read fails', async () => {
     expect(await loadOffers()).toEqual({ kind: 'failed' });
   });

@@ -448,7 +448,7 @@ export async function loadOffers(): Promise<OffersPage> {
   ]);
   if (answer.kind === 'off') return sampleOffers();
   if (answer.kind !== 'ok') return { kind: 'failed' };
-  const slugs = categoriesOf(tree.kind === 'ok' ? tree.body : null).slugs;
+  const slugs = categoriesOf(tree.kind === 'ok' ? tree.body : null).departments;
   return offersOf(answer.body, slugs, photo);
 }
 
