@@ -17,6 +17,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { AcceptBar, AcceptStrip } from './accept-strip.tsx';
 import { LinePhoto } from './line-photo.tsx';
 import { OrderNotes } from './order-notes.tsx';
+import { OrderSteps } from './order-steps.tsx';
 import { OrderTimeline } from './order-timeline.tsx';
 import { RejectDialog } from './reject-dialog.tsx';
 import { UnavailableDialog } from './unavailable-dialog.tsx';
@@ -198,6 +199,7 @@ export function OrderDetail({
           {t('items-count', { count })}
         </p>
       </div>
+      {cancelled ? null : <OrderSteps order={order} />}
       <DisputeNotice dispute={dispute} />
       {cancelled ? (
         <Banner tone="info">

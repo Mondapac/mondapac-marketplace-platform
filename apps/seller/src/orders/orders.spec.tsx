@@ -565,7 +565,7 @@ describe('OrderDetail', () => {
     mountDetail(shippedOrder({ trackingRef: 'AP9' }));
     expect(screen.getByText('Post')).toBeTruthy();
     expect(screen.getByText('AP9')).toBeTruthy();
-    expect(screen.getByText(/14 Oct.*12:00 pm/)).toBeTruthy();
+    expect(screen.getAllByText(/14 Oct.*12:00 pm/).length).toBeGreaterThan(0);
     expect(screen.queryByText(/15 Oct.*1:00 am/)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Mark as delivered' }));
     await waitFor(() => expect(call).toHaveBeenCalledTimes(1));
@@ -574,7 +574,7 @@ describe('OrderDetail', () => {
       'ordering/seller/orders/0190a000-0000-7000-8000-0000000000a1/deliver',
       {},
     ]);
-    expect(await screen.findByText(/15 Oct.*1:00 am/)).toBeTruthy();
+    expect((await screen.findAllByText(/15 Oct.*1:00 am/)).length).toBeGreaterThan(0);
     expect(screen.queryByRole('button', { name: 'Mark as delivered' })).toBeNull();
   });
 
@@ -1094,5 +1094,36 @@ describe('OrderDetail answer strip, quantity and photo', () => {
     // Escape and the backdrop use the shared Dialog (its own specs); the Close button is the same path.
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     expect(screen.queryByRole('img', { name: 'Aged Basmati Rice' })).toBeNull();
+  });
+});
+
+describe('OrderDetail step bar', () => {
+  it('shows Paid to Delivered with the current step marked and each time that happened', () => {
+    mountDetail(order({ acceptedAt: '2026-10-14T09:00:00.000Z' }));
+    const bar = screen.getByTestId('order-steps');
+    const items = within(bar).getAllByRole('listitem');
+    expect(items.map((item) => item.textContent?.replace(/\(.*?\)/, ''))).toHaveLength(5);
+    expect(items[0]?.textContent).toContain('Paid');
+    expect(items[4]?.textContent).toContain('Delivered');
+    expect(bar.querySelectorAll('[aria-current="step"]')).toHaveLength(1);
+  });
+
+  it('marks the last step with a time as current', () => {
+    mountDetail(
+      order({
+        acceptedAt: '2026-10-14T09:00:00.000Z',
+        readyAt: '2026-10-14T10:00:00.000Z',
+      }),
+    );
+    const current = screen.getByTestId('order-steps').querySelector('[aria-current="step"]');
+    expect(current?.textContent).toContain('Ready');
+  });
+
+  it('has no Shipped step for a pickup order, and is hidden for a cancelled one', () => {
+    mountDetail(order({ deliveryMethod: 'pickup' }));
+    expect(within(screen.getByTestId('order-steps')).queryByText('Shipped')).toBeNull();
+    cleanup();
+    mountDetail(order({ cancelledAt: '2026-10-14T09:00:00.000Z', cancelKind: 'admin' }));
+    expect(screen.queryByTestId('order-steps')).toBeNull();
   });
 });

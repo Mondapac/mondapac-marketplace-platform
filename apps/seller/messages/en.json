@@ -3445,6 +3445,17 @@
     "optional": "optional",
     "ref": "{id}",
     "detail-title": "Order {id}",
+    "steps": {
+      "label": "Order progress",
+      "paid": "Paid",
+      "accepted": "Accepted",
+      "ready": "Ready",
+      "shipped": "Shipped",
+      "delivered": "Delivered",
+      "done": " (done)",
+      "pending": " (not yet)",
+      "phone": "Step {n} of {total} · {name}"
+    },
     "cancelled-notice": {
       "admin": "An admin cancelled this order and refunded the customer. There is nothing to prepare, and its units go back to your stock.",
       "customer": "The customer cancelled this order and was refunded. There is nothing to prepare, and its units go back to your stock.",
