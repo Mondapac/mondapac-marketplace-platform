@@ -46,7 +46,9 @@ const IDLE = `${BASE} border-transparent text-fg-muted hover:text-fg`;
 
 /**
  * The one tab row of both panels. It stays one line and scrolls sideways when the tabs do not
- * fit; a fade on the cut edge shows there is more, and the current tab is scrolled into view.
+ * fit; a fade on the cut edge shows there is more, round arrow buttons appear only on the side
+ * that has hidden tabs (not tab stops: keyboard users use the arrow keys or Tab), and the current
+ * tab is centred in the row.
  * A link tab marks the current page with aria-current; a button tab is a toggle (aria-pressed).
  */
 export function Tabs({ label, items, activeId, onSelect, panelId }: TabsProps) {
@@ -89,12 +91,16 @@ export function Tabs({ label, items, activeId, onSelect, panelId }: TabsProps) {
         rtl: getComputedStyle(element).direction === 'rtl',
       });
     };
-    // Older engines (and jsdom) lack these; the row still scrolls without them.
+    // Centre the current tab in the row, so a tab at the edge is not left under the fade. Only the
+    // row scrolls (never the page). Older engines (and jsdom) lack scrollBy; the row still scrolls.
     const current = element.querySelector<HTMLElement>(
       '[aria-current="page"], [aria-pressed="true"], [aria-selected="true"]',
     );
-    if (typeof current?.scrollIntoView === 'function') {
-      current.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    if (current !== null && typeof element.scrollBy === 'function') {
+      const tab = current.getBoundingClientRect();
+      const box = element.getBoundingClientRect();
+      const shift = tab.left + tab.width / 2 - (box.left + box.width / 2);
+      if (Math.abs(shift) > 1) element.scrollBy({ left: shift });
     }
     update();
     element.addEventListener('scroll', update, { passive: true });
@@ -105,6 +111,32 @@ export function Tabs({ label, items, activeId, onSelect, panelId }: TabsProps) {
       observer?.disconnect();
     };
   }, [activeId, items.length]);
+
+  // Arrows sit on the physical left and right; in a right-to-left row the start is the right.
+  const hiddenLeft = fade.rtl ? fade.end : fade.start;
+  const hiddenRight = fade.rtl ? fade.start : fade.end;
+  const scrollRow = (direction: -1 | 1) => {
+    const element = row.current;
+    if (element === null || typeof element.scrollBy !== 'function') return;
+    element.scrollBy({ left: direction * element.clientWidth * 0.8, behavior: 'smooth' });
+  };
+  const arrow = (side: 'left' | 'right') => (
+    <button
+      type="button"
+      tabIndex={-1}
+      aria-label={`Scroll tabs ${side}`}
+      onClick={() => scrollRow(side === 'left' ? -1 : 1)}
+      className={`absolute bottom-2 ${(side === 'left') !== fade.rtl ? 'start-0' : 'end-0'} z-10 inline-flex size-8 items-center justify-center rounded-full border border-line bg-surface text-fg-muted shadow-sm hover:bg-muted hover:text-fg`}
+    >
+      <Icon name={side === 'left' ? 'chevron-left' : 'chevron-right'} className="size-4" />
+    </button>
+  );
+  const arrows = (
+    <>
+      {hiddenLeft ? arrow('left') : null}
+      {hiddenRight ? arrow('right') : null}
+    </>
+  );
 
   const mask =
     fade.start || fade.end
@@ -117,71 +149,77 @@ export function Tabs({ label, items, activeId, onSelect, panelId }: TabsProps) {
 
   if (aria && panelId !== undefined) {
     return (
-      <div
-        ref={row}
-        role="tablist"
-        aria-label={label}
-        style={style}
-        className={rowClass}
-        onKeyDown={onKeyDown}
-      >
-        {items.map((item) => {
-          const active = item.id === activeId;
-          return (
-            <button
-              key={item.id}
-              id={tabIdOf(panelId, item.id)}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              aria-controls={panelId}
-              tabIndex={active ? 0 : -1}
-              onClick={() => onSelect?.(item.id)}
-              className={`${active ? ACTIVE : IDLE} gap-1`}
-            >
-              {item.label}
-              {item.icon === undefined ? null : <Icon name={item.icon} className="size-4" />}
-              {item.srHint === undefined ? null : <span className="sr-only">{item.srHint}</span>}
-            </button>
-          );
-        })}
+      <div className="relative">
+        <div
+          ref={row}
+          role="tablist"
+          aria-label={label}
+          style={style}
+          className={rowClass}
+          onKeyDown={onKeyDown}
+        >
+          {items.map((item) => {
+            const active = item.id === activeId;
+            return (
+              <button
+                key={item.id}
+                id={tabIdOf(panelId, item.id)}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                aria-controls={panelId}
+                tabIndex={active ? 0 : -1}
+                onClick={() => onSelect?.(item.id)}
+                className={`${active ? ACTIVE : IDLE} gap-1`}
+              >
+                {item.label}
+                {item.icon === undefined ? null : <Icon name={item.icon} className="size-4" />}
+                {item.srHint === undefined ? null : <span className="sr-only">{item.srHint}</span>}
+              </button>
+            );
+          })}
+        </div>
+        {arrows}
       </div>
     );
   }
 
   return (
-    <nav ref={row} aria-label={label} style={style} className={rowClass}>
-      {items.map((item) => {
-        const active = item.id === activeId;
-        const className =
-          item.tone === 'critical'
-            ? `${BASE} text-critical-fg ${active ? 'border-accent font-medium' : 'border-transparent'}`
-            : active
-              ? ACTIVE
-              : IDLE;
-        return item.href === undefined ? (
-          <button
-            key={item.id}
-            type="button"
-            aria-pressed={active}
-            {...(item.title === undefined ? {} : { title: item.title })}
-            onClick={() => onSelect?.(item.id)}
-            className={className}
-          >
-            {item.label}
-          </button>
-        ) : (
-          <a
-            key={item.id}
-            href={item.href}
-            aria-current={active ? 'page' : undefined}
-            {...(item.title === undefined ? {} : { title: item.title })}
-            className={className}
-          >
-            {item.label}
-          </a>
-        );
-      })}
-    </nav>
+    <div className="relative">
+      <nav ref={row} aria-label={label} style={style} className={rowClass}>
+        {items.map((item) => {
+          const active = item.id === activeId;
+          const className =
+            item.tone === 'critical'
+              ? `${BASE} text-critical-fg ${active ? 'border-accent font-medium' : 'border-transparent'}`
+              : active
+                ? ACTIVE
+                : IDLE;
+          return item.href === undefined ? (
+            <button
+              key={item.id}
+              type="button"
+              aria-pressed={active}
+              {...(item.title === undefined ? {} : { title: item.title })}
+              onClick={() => onSelect?.(item.id)}
+              className={className}
+            >
+              {item.label}
+            </button>
+          ) : (
+            <a
+              key={item.id}
+              href={item.href}
+              aria-current={active ? 'page' : undefined}
+              {...(item.title === undefined ? {} : { title: item.title })}
+              className={className}
+            >
+              {item.label}
+            </a>
+          );
+        })}
+      </nav>
+      {arrows}
+    </div>
   );
 }
