@@ -58,6 +58,9 @@ export interface OrderLineView {
   readonly productName: string | null;
   /** The variant's label (such as a size); null when it has none. */
   readonly variantLabel: string | null;
+  /** The product and its first clean published photo (thumbnail only); null when unknown. */
+  readonly productId?: string | null;
+  readonly primaryImageId?: string | null;
   readonly quantity: number;
   readonly unitPrice: Money;
   /** The unit price times the quantity, before any discount. */

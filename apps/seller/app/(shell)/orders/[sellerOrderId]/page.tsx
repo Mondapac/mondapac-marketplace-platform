@@ -1,5 +1,6 @@
 import { BackLink, EmptyState, LoadError, PageHeader } from '@mondapac/ui';
 import { getTranslations } from 'next-intl/server';
+import { headers } from 'next/headers';
 import { notFound } from 'next/navigation';
 import { OrderDetail } from '../../../../src/orders/order-detail.tsx';
 import {
@@ -9,7 +10,9 @@ import {
   ORDER_READY_PERMISSION,
   ORDER_UNAVAILABLE_PERMISSION,
 } from '../../../../src/orders/types.ts';
+import { panelHostFor } from '../../../../src/server/bff.ts';
 import { isUuid } from '../../../../src/server/catalog-page.ts';
+import { panelConfig } from '../../../../src/server/config.ts';
 import { loadOrderDetailPage } from '../../../../src/server/orders-page.ts';
 import { SellerShell } from '../../../../src/server/seller-shell.tsx';
 
@@ -68,10 +71,12 @@ export default async function OrderPage({
     );
   }
   const { permissionKeys, csrfToken } = page.session;
+  const marketId = panelHostFor(panelConfig(), (await headers()).get('host'))?.marketId ?? '';
   return (
     <SellerShell session={page.session} activeId="s_orders" title={title}>
       <OrderDetail
         initial={page.order}
+        marketId={marketId}
         dispute={page.dispute}
         showExtras
         notes={page.notes}

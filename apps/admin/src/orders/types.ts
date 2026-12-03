@@ -59,6 +59,9 @@ export interface OrderLine {
   readonly productName: string | null;
   /** Null when the Variant has no label or it is unknown. */
   readonly variantLabel: string | null;
+  /** The product and its first clean published photo (thumbnail only); null when unknown. */
+  readonly productId?: string | null;
+  readonly primaryImageId?: string | null;
 }
 
 export interface SellerPart {

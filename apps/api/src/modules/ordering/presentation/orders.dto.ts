@@ -535,6 +535,23 @@ export class LabelledOrderLineBody extends OrderLineBody {
       "The product's primary category (published); for the picture only; null if unknown.",
   })
   categoryId!: string | null;
+  @ApiProperty({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description: 'The product of the line; for the thumbnail only; null if unknown.',
+  })
+  productId!: string | null;
+  @ApiProperty({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description:
+      "The product's first clean published photo, or null. Panels serve it as a thumbnail: the " +
+      'seller panel at catalog/public-images/{market}/{productId}/{primaryImageId}/thumb, the ' +
+      'admin panel at catalog/admin/products/{productId}/images/{primaryImageId}/thumb.',
+  })
+  primaryImageId!: string | null;
 }
 
 export class OwnSellerOrderBody extends SellerOrderBody {
@@ -706,6 +723,8 @@ const labelledLineBody = (
   productName: line.productName,
   variantLabel: line.variantLabel,
   categoryId: line.categoryId,
+  productId: line.productId,
+  primaryImageId: line.primaryImageId,
 });
 
 const sellerOrderBody = (seller: SellerOrderLike): SellerOrderBody => ({

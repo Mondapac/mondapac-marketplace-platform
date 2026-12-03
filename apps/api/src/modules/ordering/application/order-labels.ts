@@ -122,7 +122,13 @@ function labelLines(
   unitLabels:
     | ReadonlyMap<
         string,
-        { productName: string; variantLabel: string | null; categoryId: string | null }
+        {
+          productName: string;
+          variantLabel: string | null;
+          categoryId: string | null;
+          productId: string;
+          primaryImageId: string | null;
+        }
       >
     | undefined,
 ): LabelledLineView[] {
@@ -133,6 +139,8 @@ function labelLines(
       productName: unit?.productName ?? null,
       variantLabel: unit?.variantLabel ?? null,
       categoryId: unit?.categoryId ?? null,
+      productId: unit?.productId ?? null,
+      primaryImageId: unit?.primaryImageId ?? null,
     };
   });
 }

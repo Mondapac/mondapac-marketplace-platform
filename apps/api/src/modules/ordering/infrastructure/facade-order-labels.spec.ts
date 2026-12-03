@@ -36,12 +36,33 @@ describe.each(['AU', 'ZZ'] as const)('order label adapter in market %s', (code) 
             new Map([
               ...batch.map((k) => [
                 sellUnitKey(k),
-                { productName: 'Dates', variantLabel: null, categoryId: 'cat-1' },
+                {
+                  productName: 'Dates',
+                  variantLabel: null,
+                  categoryId: 'cat-1',
+                  productId: 'product-1',
+                  primaryImageId: 'image-1',
+                },
               ]),
-              ['extra:key', { productName: 'Extra', variantLabel: null, categoryId: null }],
+              [
+                'extra:key',
+                {
+                  productName: 'Extra',
+                  variantLabel: null,
+                  categoryId: null,
+                  productId: 'product-2',
+                  primaryImageId: null,
+                },
+              ],
             ] as [
               string,
-              { productName: string; variantLabel: null; categoryId: string | null },
+              {
+                productName: string;
+                variantLabel: null;
+                categoryId: string | null;
+                productId: string;
+                primaryImageId: string | null;
+              },
             ][]),
           ),
         );
@@ -63,6 +84,8 @@ describe.each(['AU', 'ZZ'] as const)('order label adapter in market %s', (code) 
       productName: 'Dates',
       variantLabel: null,
       categoryId: 'cat-1',
+      productId: 'product-1',
+      primaryImageId: 'image-1',
     });
   });
 

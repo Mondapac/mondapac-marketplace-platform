@@ -8,6 +8,7 @@ import {
   Card,
   CARD_TABLE,
   DataList,
+  ListThumb,
   toast,
   PageHeader,
 } from '@mondapac/ui';
@@ -22,6 +23,7 @@ import { callApi } from '../api/client.ts';
 import { DisputeNotice } from '../disputes/dispute-notice.tsx';
 import type { OwnDispute } from '../disputes/types.ts';
 import { formatInstant, shortInstant, windowRange } from '../catalog/format.ts';
+import { productThumbSrc } from '../catalog/product-thumb.ts';
 import { formatMinor } from '../price/money.ts';
 import { orderProblemOf } from './errors.ts';
 import { PickupHandover } from './pickup-handover.tsx';
@@ -43,6 +45,7 @@ import {
  */
 export function OrderDetail({
   initial,
+  marketId = '',
   csrfToken,
   canMarkReady,
   canDeliver,
@@ -55,6 +58,8 @@ export function OrderDetail({
   showExtras = false,
 }: {
   readonly initial: SellerOrderView;
+  /** The panel's Market, for the product photo addresses; empty shows the package tile. */
+  readonly marketId?: string;
   readonly csrfToken: string;
   readonly canMarkReady: boolean;
   readonly canDeliver: boolean;
@@ -369,19 +374,39 @@ export function OrderDetail({
                     return (
                       <tr key={line.lineId} className={CARD_TABLE.row}>
                         <td className={`${CARD_TABLE.cell} break-words lg:px-5`}>
-                          <div className="font-medium text-fg">
-                            {name === '' ? t('line.fallback', { id: shortId(line.offerId) }) : name}
-                            {variant !== '' ? ` · ${variant}` : ''}
+                          <div className="flex min-w-0 items-center gap-3">
+                            <ListThumb
+                              src={
+                                marketId === '' || !line.productId
+                                  ? null
+                                  : productThumbSrc(marketId, {
+                                      productId: line.productId,
+                                      // The photo is the published one: the public image route.
+                                      scope: 'PLATFORM',
+                                      primaryImageId: line.primaryImageId ?? null,
+                                    })
+                              }
+                            />
+                            <div className="min-w-0 font-medium text-fg">
+                              {name === ''
+                                ? t('line.fallback', { id: shortId(line.offerId) })
+                                : name}
+                              {variant !== '' ? ` · ${variant}` : ''}
+                            </div>
                           </div>
                         </td>
-                        <td className={`${CARD_TABLE.cell} tabular-nums max-lg:hidden lg:text-end`}>
+                        <td
+                          className={`${CARD_TABLE.cell} tabular-nums max-lg:hidden lg:text-end lg:align-middle`}
+                        >
                           {line.quantity}
                         </td>
-                        <td className={`${CARD_TABLE.cell} tabular-nums max-lg:hidden lg:text-end`}>
+                        <td
+                          className={`${CARD_TABLE.cell} tabular-nums max-lg:hidden lg:text-end lg:align-middle`}
+                        >
                           {money(line.unitPrice)}
                         </td>
                         <td
-                          className={`${CARD_TABLE.corner} font-medium tabular-nums lg:px-5 lg:text-end`}
+                          className={`${CARD_TABLE.corner} font-medium tabular-nums lg:px-5 lg:text-end lg:align-middle`}
                         >
                           {money(line.lineAmount)}
                           {isPositive(line.discount) ? (

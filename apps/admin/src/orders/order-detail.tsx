@@ -6,6 +6,7 @@ import {
   DataList,
   EmailText,
   LinkButton,
+  ListThumb,
   type BadgeTone,
   type DataListRow,
   PageHeader,
@@ -521,33 +522,42 @@ function LineRow({ line }: { readonly line: OrderLine }) {
   const t = useTranslations('orders');
   const locale = useLocale();
   return (
-    <li className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-3 first:pt-3">
-      <div className="min-w-0">
-        <div className="font-medium break-words" title={line.variantId}>
-          {line.productName?.trim() || <FallbackId id={line.offerId} />}
-          {line.variantLabel?.trim() ? ` · ${line.variantLabel}` : ''}
-        </div>
-        <div className="text-sm text-fg-muted">
-          {t('line.variant', { id: shortId(line.variantId) })}
-          {' · '}
-          {t('line.offer', { id: shortId(line.offerId) })}
-          {' · '}
-          {t('line.quantity', {
-            quantity: line.quantity,
-            price: formatMoney(line.unitPrice, locale),
-          })}
-          {line.taxInclusive ? ` · ${t('line.tax-included')}` : ''}
-          {line.tax !== null && line.taxRateBps !== null
-            ? ` · ${t('line.tax', {
-                rate: numberFormat(locale, { style: 'percent', maximumFractionDigits: 2 }).format(
-                  line.taxRateBps / 10_000,
-                ),
-                amount: formatMoney(line.tax, locale),
-              })}`
-            : ''}
-          {isPositive(line.discount)
-            ? ` · ${t('line.discount', { amount: formatMoney(line.discount, locale) })}`
-            : ''}
+    <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3 first:pt-3">
+      <div className="flex min-w-0 items-center gap-3">
+        <ListThumb
+          src={
+            line.productId && line.primaryImageId
+              ? `/api/catalog/admin/products/${line.productId}/images/${line.primaryImageId}/thumb`
+              : null
+          }
+        />
+        <div className="min-w-0">
+          <div className="font-medium break-words" title={line.variantId}>
+            {line.productName?.trim() || <FallbackId id={line.offerId} />}
+            {line.variantLabel?.trim() ? ` · ${line.variantLabel}` : ''}
+          </div>
+          <div className="text-sm text-fg-muted">
+            {t('line.variant', { id: shortId(line.variantId) })}
+            {' · '}
+            {t('line.offer', { id: shortId(line.offerId) })}
+            {' · '}
+            {t('line.quantity', {
+              quantity: line.quantity,
+              price: formatMoney(line.unitPrice, locale),
+            })}
+            {line.taxInclusive ? ` · ${t('line.tax-included')}` : ''}
+            {line.tax !== null && line.taxRateBps !== null
+              ? ` · ${t('line.tax', {
+                  rate: numberFormat(locale, { style: 'percent', maximumFractionDigits: 2 }).format(
+                    line.taxRateBps / 10_000,
+                  ),
+                  amount: formatMoney(line.tax, locale),
+                })}`
+              : ''}
+            {isPositive(line.discount)
+              ? ` · ${t('line.discount', { amount: formatMoney(line.discount, locale) })}`
+              : ''}
+          </div>
         </div>
       </div>
       <div className="font-medium tabular-nums">{formatMoney(line.lineAmount, locale)}</div>

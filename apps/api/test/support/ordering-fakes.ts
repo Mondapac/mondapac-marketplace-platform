@@ -243,6 +243,9 @@ class EmptyRefunds implements RefundRepository {
     return this.unexpected('removeRefundLimit');
   }
 }
+/** The product every fake label names (tests need only a well-formed id). */
+const PRODUCT_OF_LABELS = '0192b3c4-d5e6-7f80-91a2-b3c4d5e6f708' as Id<'Product'>;
+
 export const NO_REFUNDS: RefundRepository = new EmptyRefunds();
 
 /**
@@ -1936,8 +1939,15 @@ export class FakeLabels implements OrderLabels {
     productName: string,
     variantLabel: string | null,
     categoryId: Id<'Category'> | null = null,
+    primaryImageId: Id<'ProductImage'> | null = null,
   ): void {
-    this.units.set(orderUnitKey(key), { productName, variantLabel, categoryId });
+    this.units.set(orderUnitKey(key), {
+      productName,
+      variantLabel,
+      categoryId,
+      productId: PRODUCT_OF_LABELS,
+      primaryImageId,
+    });
   }
 }
 
