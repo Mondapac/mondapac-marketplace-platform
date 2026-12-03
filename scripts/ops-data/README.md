@@ -43,6 +43,17 @@ node scripts/ops-data/index.mjs              # --market AU (default), --only sel
 file only: every local client is 127.0.0.1, and the committed limit (10 an hour) would stop the
 sellers pack after ten sign-ups. The limit per account stays as committed.
 
+### Price history for the "was" price
+
+The buyer site shows a special's struck-through regular price only when the product sold at that
+price on at least 28 of the last 90 days (AU, promotions). The loader writes a regular price and its
+special on the same day through the API, and the API takes no effective date from input, so the
+measured history would be zero days. After the `products` pack (and in every refresh) the loader
+therefore moves the first regular price of each series that has a special price 60 days back, in
+one transaction on the operational test database, with that table's write-once trigger switched off
+for the transaction only (`scripts/ops-data/packs/price-history.mjs`). A price an operator changed
+later is never touched, and a rerun changes nothing.
+
 ### The orders pack and Stripe
 
 The `orders` pack pays with Stripe in **test mode** and needs, in `.env` (read by the API and the

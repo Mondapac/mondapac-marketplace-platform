@@ -30,6 +30,7 @@ import { catalogPack } from './packs/catalog.mjs';
 import { certificatesPack } from './packs/certificates.mjs';
 import { contentPack } from './packs/content.mjs';
 import { ordersPack } from './packs/orders.mjs';
+import { backdateFirstRegularPrices } from './packs/price-history.mjs';
 import { productsPack } from './packs/products.mjs';
 import { promotionsPack } from './packs/promotions.mjs';
 import { sellersPack } from './packs/sellers.mjs';
@@ -245,6 +246,9 @@ try {
       log,
     });
     await approveOpen(reviewer, 'catalogue', log);
+    // The buyer site shows a special's "was" price only after the regular price has a history.
+    const aged = await backdateFirstRegularPrices(db);
+    if (aged > 0) log(`  ${aged} regular prices given a history (for the "was" price)`);
     state.packs = { ...state.packs, products: 'done' };
     save();
   }
