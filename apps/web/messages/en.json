@@ -205,6 +205,10 @@
       "reset-intro": "Enter your email and we will send you a link.",
       "send-link": "Send reset link",
       "reset-sent": "If an account exists for that email, we have sent a link to reset the password. The link works for 1 hour.",
+      "reset-spam": "No email after a few minutes? Check your spam folder, or ask for a new link.",
+      "sending-link": "Sending…",
+      "reset-throttled": "Too many emails were asked for. Wait a while and try again.",
+      "reset-failed": "We could not send the email. Try again in a moment.",
       "back-to-log-in": "Back to log in",
       "agree": "By creating an account you agree to the <terms>Terms of use</terms> and <privacy>Privacy policy</privacy>.",
       "cart-kept": "Your cart is kept. Items you added before logging in are merged into your account cart.",
@@ -264,6 +268,21 @@
         "done-body": "Your account is ready and you are logged in.",
         "to-account": "Go to your account",
         "to-shop": "Continue shopping"
+      },
+      "reset": {
+        "title": "Choose a new password",
+        "checking": "Checking your link…",
+        "body": "Choose a new password for your account. When it is saved, you are logged out everywhere and log in again with the new password.",
+        "new-password": "New password",
+        "submit": "Save new password",
+        "saving": "Saving…",
+        "throttled": "Too many attempts. Wait a few minutes and try again.",
+        "failed": "We could not save your new password. Try again in a moment.",
+        "rejected-title": "This link cannot be used",
+        "rejected-body": "The link has expired or was already used, or a newer link replaced it. Enter your email and we will send a new one.",
+        "send-new": "Send a new link",
+        "done-title": "Password changed",
+        "done-body": "Your new password is saved. For your safety you are logged out on every device. Log in with the new password."
       }
     },
     "overview": {

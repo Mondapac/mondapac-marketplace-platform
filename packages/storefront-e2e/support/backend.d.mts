@@ -87,3 +87,5 @@ export interface PickupCode {
   readonly locked: boolean;
 }
 export function pickupCodeOf(session: ApiSession, orderId: string): Promise<PickupCode>;
+export function resetLinkToken(email: string, since: number): Promise<string>;
+export function signInStatus(email: string, password: string): Promise<number>;

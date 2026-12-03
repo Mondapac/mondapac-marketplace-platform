@@ -10,7 +10,7 @@
 // before it confirms anything, so a replayed event is only a nudge. Never prints a key or secret.
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { adminSignIn, sleep } from '../../../scripts/ops-data/lib.mjs';
+import { adminSignIn, mailLink, Session, sleep } from '../../../scripts/ops-data/lib.mjs';
 import { ensureAddresses, signedInBuyer } from '../../../scripts/ops-data/packs/orders.mjs';
 import { ROOT } from '../../../scripts/ops-data/guard.mjs';
 import { readState } from '../../../scripts/ops-data/state.mjs';
@@ -333,4 +333,31 @@ export async function pickupCodeOf(buyerSession, orderId) {
   const [pickup] = order.pickupCodes ?? [];
   if (!pickup) throw new Error(`Order ${orderId} has no pickup code`);
   return { code: pickup.code, attemptsLeft: pickup.attemptsLeft, locked: pickup.locked };
+}
+
+/**
+ * The token of the newest password reset mail to `email` sent after `since` (Mailpit), once the
+ * API knows the link: the worker sends the mail before it stores the link's hash (identity design
+ * 9), so the link is probed with a password the rules refuse until the answer is no longer
+ * `link.rejected`. That probe leaves the link usable (the rules come before the link is used).
+ */
+export async function resetLinkToken(email, since) {
+  const token = await mailLink(email, /reset-password#(\S+)/, { since });
+  const probe = await new Session('customer', MARKET).requestLink(
+    'POST',
+    '/identity/customer/reset-password',
+    { token, password: 'x' },
+  );
+  if (probe.body?.code === 'link.rejected') throw new Error('The API never knew the reset link');
+  return token;
+}
+
+/** The status of a sign-in with this email and password, from a new client. */
+export async function signInStatus(email, password) {
+  const answer = await new Session('customer', MARKET).request(
+    'POST',
+    '/identity/customer/sign-in',
+    { email, password },
+  );
+  return answer.status;
 }

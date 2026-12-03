@@ -238,6 +238,8 @@ const NO_SESSION_PATHS: ReadonlySet<string> = new Set([
   'identity/customer/sign-up',
   'identity/customer/verification-email',
   'identity/customer/confirm-email',
+  'identity/customer/password-reset-email',
+  'identity/customer/reset-password',
 ]);
 
 /** The buyer's "Get a new code" route of one pickup part. */
@@ -338,6 +340,28 @@ export function signUp(email: string, password: string): Promise<ApiResult<true>
 /** "Send it again" (`POST identity/customer/verification-email`): one answer for every address. */
 export function resendVerification(email: string): Promise<ApiResult<true>> {
   return call('POST', 'identity/customer/verification-email', { email }, () => true as const);
+}
+
+/**
+ * Forgot password (`POST identity/customer/password-reset-email`, `ux.md` F3 step 1): one answer
+ * for every address, whether or not it has an account (AC 21). Only an active account with a
+ * confirmed email gets the mail, with a link valid for 60 minutes that replaces any earlier one.
+ */
+export function requestPasswordReset(email: string): Promise<ApiResult<true>> {
+  return call('POST', 'identity/customer/password-reset-email', { email }, (json) =>
+    json.code === 'password-reset.accepted' ? (true as const) : undefined,
+  );
+}
+
+/**
+ * Chooses a new password with the mailed reset link's token (`POST identity/customer/reset-password`,
+ * `ux.md` F3 steps 3 and 4). The link works once; on success every session of the account ends and
+ * no session is opened: the customer logs in with the new password.
+ */
+export function resetPassword(token: string, password: string): Promise<ApiResult<true>> {
+  return call('POST', 'identity/customer/reset-password', { token, password }, (json) =>
+    json.code === 'password-changed' ? (true as const) : undefined,
+  );
 }
 
 /**
