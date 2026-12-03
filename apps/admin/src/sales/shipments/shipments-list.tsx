@@ -31,7 +31,12 @@ import {
 } from '../cursor-paging.ts';
 import { SelectionBar } from '../selection-bar.tsx';
 import { ShipmentsBulk } from './shipments-bulk.tsx';
-import { DEFAULT_COLUMNS, cleanColumns, type OptionalColumn } from './shipments-columns.ts';
+import {
+  DEFAULT_COLUMNS,
+  cleanColumns,
+  columnsOnTab,
+  type OptionalColumn,
+} from './shipments-columns.ts';
 import { ShipmentsColumnsPanel } from './shipments-columns-panel.tsx';
 import { ShipmentsFilterPanel } from './shipments-filter-panel.tsx';
 import { queryString } from './shipments-query.ts';
@@ -491,7 +496,7 @@ export function ShipmentsList({
       <div ref={listTop} tabIndex={-1} className="outline-none">
         <ShipmentsTable
           rows={shown}
-          columns={columns}
+          columns={columnsOnTab(columns, query.tab)}
           zone={zone}
           carrierProgressAvailable={answer?.carrierProgressAvailable === true}
           empty={empty}

@@ -61,3 +61,21 @@ const EXPORT_IDS: Readonly<Partial<Record<OptionalColumn, string>>> = {
 
 export const exportColumnIds = (columns: readonly OptionalColumn[]): readonly string[] =>
   columns.map((id) => EXPORT_IDS[id] ?? id);
+
+/**
+ * The columns a tab never fills: an order awaiting its seller or cancelled before shipping has no
+ * carrier, so the table leaves those out there (Reza, UI/UX, PR 1591). The picker and the export
+ * keep the admin's own choice.
+ */
+const NEVER_FILLED: Readonly<Partial<Record<string, readonly OptionalColumn[]>>> = {
+  'awaiting-acceptance': ['carrier', 'carrier-progress'],
+  cancelled: ['carrier', 'carrier-progress'],
+};
+
+export const columnsOnTab = (
+  columns: readonly OptionalColumn[],
+  tab: string,
+): readonly OptionalColumn[] => {
+  const hidden = NEVER_FILLED[tab];
+  return hidden === undefined ? columns : columns.filter((column) => !hidden.includes(column));
+};
