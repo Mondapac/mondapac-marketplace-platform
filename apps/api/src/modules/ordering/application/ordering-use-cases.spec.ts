@@ -3834,6 +3834,69 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
         expect(written.filter((e) => e.type === 'ordering.order-shipped.v1')).toHaveLength(1);
       });
 
+      describe('a carrier problem', () => {
+        const attentionOf = (orderId: Id<'Order'>, sellerOrderId: Id<'SellerOrder'>) =>
+          orders.rows.get(orderId)!.sellerOrders.find((s) => s.id === sellerOrderId)!
+            .deliveryAttention;
+        const setProgress = (
+          sellerOrderId: Id<'SellerOrder'>,
+          value: 'booked' | 'picked-up' | 'delivered' | 'exception' | 'cancelled',
+        ) =>
+          shipping.carrierShipments.set(sellerOrderId, {
+            sellerOrderId,
+            carrierName: 'Mondapac Drive',
+            trackingRef: '01990000-0000-7000-8000-00000000d101',
+            trackingUrl: null,
+            progress: value,
+          });
+
+        it('flags a failed or returned delivery, once, and a later delivery clears it', async () => {
+          const order = await paid();
+          const a = sellerOrderIdOf(order.id, SELLER_A);
+          setProgress(a, 'picked-up');
+          await progress(order.id, a, 1);
+          setProgress(a, 'exception');
+          expect(await progress(order.id, a, 2)).toEqual(ok({ code: 'ordering.carrier.handled' }));
+          expect(attentionOf(order.id, a)).toBe('carrier-exception');
+          // The fulfilment is untouched: the parcel is still with the carrier.
+          expect(orders.rows.get(order.id)!.sellerOrders.find((s) => s.id === a)!.fulfilment).toBe(
+            'shipped',
+          );
+          // A repeated delivery of the event, and a second exception event, change nothing.
+          expect(await progress(order.id, a, 2)).toEqual(
+            ok({ code: 'ordering.carrier.already-handled' }),
+          );
+          await progress(order.id, a, 3);
+          expect(attentionOf(order.id, a)).toBe('carrier-exception');
+
+          setProgress(a, 'delivered');
+          await progress(order.id, a, 4);
+          expect(attentionOf(order.id, a)).toBeNull();
+        });
+
+        it('flags a booking the fleet cancelled, and keeps an older admin follow-up reason', async () => {
+          const order = await paid();
+          const a = sellerOrderIdOf(order.id, SELLER_A);
+          const b = sellerOrderIdOf(order.id, SELLER_B);
+          setProgress(a, 'cancelled');
+          await progress(order.id, a, 1);
+          expect(attentionOf(order.id, a)).toBe('carrier-cancelled');
+
+          // An unconfirmed booking or cancel stays what it is: an admin must check with the fleet.
+          orders.rows.set(order.id, {
+            ...orders.rows.get(order.id)!,
+            sellerOrders: orders.rows
+              .get(order.id)!
+              .sellerOrders.map((s) =>
+                s.id === b ? { ...s, deliveryAttention: 'cancel-unknown' as const } : s,
+              ),
+          });
+          setProgress(b, 'exception');
+          await progress(order.id, b, 2);
+          expect(attentionOf(order.id, b)).toBe('cancel-unknown');
+        });
+      });
+
       it('retries while shipping is down and drops an event without a booking', async () => {
         const order = await paid();
         const a = sellerOrderIdOf(order.id, SELLER_A);

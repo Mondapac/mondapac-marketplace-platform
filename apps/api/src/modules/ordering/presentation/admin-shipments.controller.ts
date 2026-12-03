@@ -93,7 +93,14 @@ export class AdminShipmentsController {
   @ApiQuery({
     name: 'attention',
     required: false,
-    enum: ['any', 'no-carrier', 'carrier-unknown', 'cancel-unknown'],
+    enum: [
+      'any',
+      'no-carrier',
+      'carrier-unknown',
+      'cancel-unknown',
+      'carrier-exception',
+      'carrier-cancelled',
+    ],
   })
   @ApiQuery({
     name: 'cancelKind',

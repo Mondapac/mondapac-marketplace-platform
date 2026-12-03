@@ -1688,6 +1688,65 @@ describe.each(TEST_MARKETS)('order repository in market %s (database)', (code) =
       const read = await value(market, () => repository.findById(market, order.id));
       expect(read?.sellerOrders[0]?.deliveryAttention).toBe('no-carrier');
     });
+
+    it('saves a carrier problem on a shipped seller order, replaces an earlier one and keeps other reasons', async () => {
+      const order = newOrder();
+      await value(market, () => repository.insert(market, order));
+      const base = order.sellerOrders[0]!;
+      const shipped = {
+        ...base,
+        fulfilment: 'shipped' as const,
+        shippedAt: T0,
+        carrier: 'Drive',
+        trackingRef: 'TRK1',
+      };
+      await value(market, () => repository.saveFulfilment(market, shipped, 'to-ship'));
+
+      const failed = { ...shipped, deliveryAttention: 'carrier-exception' as const };
+      expect(await value(market, () => repository.saveCarrierProblem(market, failed))).toBe(
+        'saved',
+      );
+      const cancelled = { ...shipped, deliveryAttention: 'carrier-cancelled' as const };
+      expect(await value(market, () => repository.saveCarrierProblem(market, cancelled))).toBe(
+        'saved',
+      );
+      let read = await value(market, () => repository.findById(market, order.id));
+      expect(read?.sellerOrders[0]?.deliveryAttention).toBe('carrier-cancelled');
+
+      // A delivery clears it (the domain function does; the fulfilment write stores the result).
+      const delivered = {
+        ...shipped,
+        fulfilment: 'delivered' as const,
+        deliveredAt: T0,
+        deliveryAttention: null,
+      };
+      expect(
+        await value(market, () => repository.saveFulfilment(market, delivered, 'shipped')),
+      ).toBe('saved');
+      read = await value(market, () => repository.findById(market, order.id));
+      expect(read?.sellerOrders[0]?.deliveryAttention).toBeNull();
+      // A delivered seller order is never flagged afterwards.
+      expect(await value(market, () => repository.saveCarrierProblem(market, failed))).toBe(
+        'stale',
+      );
+    });
+
+    it('does not overwrite an admin follow-up reason with a carrier problem', async () => {
+      const order = newOrder();
+      await value(market, () => repository.insert(market, order));
+      const base = order.sellerOrders[0]!;
+      await value(market, () =>
+        repository.saveAttention(market, { ...base, deliveryAttention: 'carrier-unknown' }),
+      );
+      expect(
+        await value(market, () =>
+          repository.saveCarrierProblem(market, {
+            ...base,
+            deliveryAttention: 'carrier-exception',
+          }),
+        ),
+      ).toBe('stale');
+    });
   });
 
   describe('seller health feed', () => {

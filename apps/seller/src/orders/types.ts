@@ -134,7 +134,13 @@ export interface SellerOrderView {
   /** The shop's reason, set only when `cancelKind` is `seller-rejected`. */
   readonly rejectReason: RejectReason | null;
   /** Set when the platform must arrange the delivery itself; the shop does nothing. */
-  readonly deliveryAttention: 'no-carrier' | 'carrier-unknown' | 'cancel-unknown' | null;
+  readonly deliveryAttention:
+    | 'no-carrier'
+    | 'carrier-unknown'
+    | 'cancel-unknown'
+    | 'carrier-exception'
+    | 'carrier-cancelled'
+    | null;
   /** Tries left and the lock of a ready pickup order; null for any other order. */
   readonly pickup?: PickupStatus | null;
   /** Every refund of this order; absent on list rows. */

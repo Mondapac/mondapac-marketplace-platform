@@ -503,12 +503,16 @@ function SellerPartCard({
   );
 }
 
-function attentionKey(
-  value: string,
-): 'no-carrier' | 'carrier-unknown' | 'cancel-unknown' | 'other' {
-  return value === 'no-carrier' || value === 'carrier-unknown' || value === 'cancel-unknown'
-    ? value
-    : 'other';
+const ATTENTION_KEYS = [
+  'no-carrier',
+  'carrier-unknown',
+  'cancel-unknown',
+  'carrier-exception',
+  'carrier-cancelled',
+] as const;
+
+function attentionKey(value: string): (typeof ATTENTION_KEYS)[number] | 'other' {
+  return ATTENTION_KEYS.find((key) => key === value) ?? 'other';
 }
 
 /** Whether the part's tax is inside its prices, added on top of them, or a mix of both. */

@@ -249,12 +249,19 @@ export class SellerOrderBody {
   })
   readyAt!: string | null;
   @ApiProperty({
-    enum: ['no-carrier', 'carrier-unknown', 'cancel-unknown'],
+    enum: [
+      'no-carrier',
+      'carrier-unknown',
+      'cancel-unknown',
+      'carrier-exception',
+      'carrier-cancelled',
+    ],
     nullable: true,
     description:
       'Set when the platform must look at the delivery: no-carrier (no fleet can carry it), ' +
       'carrier-unknown (a fleet may already hold the booking) or cancel-unknown (a cancel was not ' +
-      'confirmed). The seller never delivers instead.',
+      'confirmed), carrier-exception (a failed or returned delivery) or carrier-cancelled (the ' +
+      'fleet cancelled the booking). The seller never delivers instead.',
   })
   deliveryAttention!: string | null;
   @ApiProperty({

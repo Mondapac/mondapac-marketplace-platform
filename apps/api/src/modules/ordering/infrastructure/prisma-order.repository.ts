@@ -1153,6 +1153,8 @@ export class PrismaOrderRepository implements OrderRepository {
         trackingRef: sellerOrder.trackingRef,
         shippedAt: sellerOrder.shippedAt === null ? null : toDate(sellerOrder.shippedAt),
         deliveredAt: sellerOrder.deliveredAt === null ? null : toDate(sellerOrder.deliveredAt),
+        // A pickup or delivery ends a carrier problem (the domain clears it).
+        deliveryAttention: sellerOrder.deliveryAttention,
       },
     });
     return updated.count === 0 ? 'stale' : 'saved';
@@ -1200,6 +1202,25 @@ export class PrismaOrderRepository implements OrderRepository {
         id: sellerOrder.id,
         fulfilment: 'to-ship',
         deliveryAttention: null,
+      },
+      data: { deliveryAttention: sellerOrder.deliveryAttention },
+    });
+    return updated.count === 0 ? 'stale' : 'saved';
+  }
+
+  async saveCarrierProblem(market: MarketContext, sellerOrder: SellerOrder) {
+    if (sellerOrder.deliveryAttention === null) return 'stale';
+    const updated = await this.prisma.tx(market).orderingSellerOrder.updateMany({
+      where: {
+        marketId: market.marketId,
+        id: sellerOrder.id,
+        fulfilment: { in: ['to-ship', 'shipped'] },
+        cancelledAt: null,
+        refundedInFull: false,
+        OR: [
+          { deliveryAttention: null },
+          { deliveryAttention: { in: ['carrier-exception', 'carrier-cancelled'] } },
+        ],
       },
       data: { deliveryAttention: sellerOrder.deliveryAttention },
     });

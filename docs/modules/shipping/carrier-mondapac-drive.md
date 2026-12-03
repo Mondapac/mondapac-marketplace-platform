@@ -189,6 +189,13 @@ others (`CarrierGateway`: `fleet`, `capabilities(market)`, `book`, `quote`, `can
   `assigned`, `picked_up`, `delivered`, `cancelled`, `returned`, `failed`. The Drive webhook maps
   its status through it and then onto the booking progress; its signature check is unchanged. A
   Drive event for a booking of another fleet is refused.
+- **Courier problems.** A carrier progress of `exception` (failed, returning or returned) or
+  `cancelled` (the fleet cancelled) sets `delivery_attention = carrier-exception` or
+  `carrier-cancelled` on a to-ship or shipped seller order (not one cancelled or refunded in full;
+  an older `no-carrier`, `carrier-unknown` or `cancel-unknown` stays). A later delivery clears it
+  (a pickup after a failed attempt does not, only `carrier-cancelled` clears on pickup); a part later
+  cancelled or refunded in full drops out of the filter, the counts and the badge,
+  so the order shows in Shipments, Needs action, Courier problems and in the menu badge until then.
 - **Admin.** `GET/POST/PUT shipping/admin/fleet-selection[...]` (permissions
   `shipping.fleet-selection.view` and the protected `.manage`); every create, edit, activation
   and reliability change is audited. The page (active model per method and reliability per fleet)

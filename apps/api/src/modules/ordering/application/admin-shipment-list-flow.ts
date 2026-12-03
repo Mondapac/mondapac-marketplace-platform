@@ -83,6 +83,8 @@ const ATTENTION: readonly (DeliveryAttention | 'any')[] = [
   'no-carrier',
   'carrier-unknown',
   'cancel-unknown',
+  'carrier-exception',
+  'carrier-cancelled',
 ];
 const FLEET = /^[a-z0-9_]{1,40}$/;
 

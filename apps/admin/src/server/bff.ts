@@ -2011,7 +2011,8 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     sort: /^(paid|accept-by|ready|shipped|delivered|total)$/,
     direction: /^(asc|desc)$/,
     deliveryMethod: /^(pickup|instant|same_day|scheduled)$/,
-    attention: /^(any|no-carrier|carrier-unknown|cancel-unknown)$/,
+    attention:
+      /^(any|no-carrier|carrier-unknown|cancel-unknown|carrier-exception|carrier-cancelled)$/,
     cancelKind: /^(admin|seller-rejected|customer|expired|not-ready|uncollected)$/,
     sellerId: UUID,
     page: /^[0-9]{1,4}$/,
@@ -2052,7 +2053,8 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     zone: EXPORT_ZONE,
     stage: /^(awaiting-acceptance|to-prepare|ready|shipped|delivered|cancelled|refunded)$/,
     deliveryMethod: /^(pickup|instant|same_day|scheduled)$/,
-    attention: /^(any|no-carrier|carrier-unknown|cancel-unknown)$/,
+    attention:
+      /^(any|no-carrier|carrier-unknown|cancel-unknown|carrier-exception|carrier-cancelled)$/,
     cancelKind: /^(admin|seller-rejected|customer|expired|not-ready|uncollected)$/,
     sellerId: UUID,
     q: SEARCH_TEXT,

@@ -7,6 +7,7 @@ import { OrderShipped, SELLER_ORDER_EVENT_VERSION } from '../domain/events';
 import {
   markDelivered,
   markNeedsAttention,
+  markCarrierProblem,
   markShipped,
   parseShipment,
   type OrderState,
@@ -335,7 +336,8 @@ export async function bookAcceptedCarrierDelivery(
  * today's state), then, in the inbox unit, picked up is recorded as shipped (carrier name and the
  * carrier's id as the tracking reference, with `ordering.order-shipped.v1`) and delivered as
  * delivered (shipped first when the pickup was never reported). An exception or a cancellation
- * changes nothing here: an admin follows it up.
+ * changes no fulfilment: the seller order is flagged `carrier-exception` or `carrier-cancelled`
+ * for an admin (a later delivery clears it).
  */
 export async function recordCarrierProgress(
   deps: OrderingDependencies,
@@ -372,6 +374,22 @@ export async function recordCarrierProgress(
     market,
     input.delivery,
     async () => {
+      if (progress === 'exception' || progress === 'cancelled') {
+        // A failed or returned delivery, or a booking the fleet cancelled: the seller order stays
+        // as it is and is flagged for an admin (Shipments, Courier problems). A cancelled or fully
+        // refunded seller order is not flagged: its own cancellation is what cancelled the booking.
+        const problemOrder = await deps.orders.findById(market, orderId.value);
+        const problem = problemOrder?.sellerOrders.find((s) => s.id === sellerOrderId.value);
+        if (problemOrder === null || problemOrder.status !== 'confirmed' || problem === undefined) {
+          return ok(false);
+        }
+        const flagged = markCarrierProblem(
+          problem,
+          progress === 'exception' ? 'carrier-exception' : 'carrier-cancelled',
+        );
+        if (flagged === null) return ok(false);
+        return ok((await deps.orders.saveCarrierProblem(market, flagged)) === 'saved');
+      }
       if (progress !== 'picked-up' && progress !== 'delivered') return ok(false);
       const order = await deps.orders.findById(market, orderId.value);
       const current = order?.sellerOrders.find((s) => s.id === sellerOrderId.value);

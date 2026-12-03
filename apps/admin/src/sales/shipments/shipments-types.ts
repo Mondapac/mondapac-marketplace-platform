@@ -38,9 +38,22 @@ export const TABS = [
 ] as const;
 export type Tab = (typeof TABS)[number];
 
-export const ATTENTIONS = ['any', 'no-carrier', 'carrier-unknown', 'cancel-unknown'] as const;
+export const ATTENTIONS = [
+  'any',
+  'no-carrier',
+  'carrier-unknown',
+  'cancel-unknown',
+  'carrier-exception',
+  'carrier-cancelled',
+] as const;
 export type Attention = (typeof ATTENTIONS)[number];
-export const DELIVERY_ATTENTIONS = ['no-carrier', 'carrier-unknown', 'cancel-unknown'] as const;
+export const DELIVERY_ATTENTIONS = [
+  'no-carrier',
+  'carrier-unknown',
+  'cancel-unknown',
+  'carrier-exception',
+  'carrier-cancelled',
+] as const;
 
 /** Who cancelled a seller order before it shipped (the API's `cancelKind`). */
 export const CANCEL_KINDS = [

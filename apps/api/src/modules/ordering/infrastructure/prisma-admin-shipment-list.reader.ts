@@ -10,7 +10,11 @@ import type {
   ShipmentStage,
   ShipmentStageCounts,
 } from '../domain/admin-shipment-list';
-import type { DeliveryAttention, DeliveryMethod } from '../domain/delivery-method';
+import {
+  attentionWhere,
+  type DeliveryAttention,
+  type DeliveryMethod,
+} from '../domain/delivery-method';
 import type { CancelKind, Fulfilment, RejectReason } from '../domain/order';
 import { formatSellerOrderReference, type OrderReferenceCode } from '../domain/order-reference';
 import { sellerOrderReferenceWhere } from './order-reference-where';
@@ -99,9 +103,7 @@ function where(market: MarketContext, filter: ShipmentListFilter) {
   if (filter.orderReference != null) and.push(sellerOrderReferenceWhere(filter.orderReference));
   if (filter.cancelKind !== null) and.push({ cancelKind: filter.cancelKind });
   if (filter.attention !== null) {
-    and.push({
-      deliveryAttention: filter.attention === 'any' ? { not: null } : filter.attention,
-    });
+    and.push(attentionWhere(filter.attention));
   }
   if (filter.parties !== null) {
     and.push({
@@ -262,23 +264,32 @@ export class PrismaAdminShipmentListReader implements AdminShipmentListReader {
     const base = paid(market);
     const stage = (name: ShipmentStage) =>
       tx.orderingSellerOrder.count({ where: { ...base, ...stageWhere(name) } });
-    const [groups, awaitingAcceptance, toPrepare, ready, cancelled, refunded, pickupWaiting] =
-      await Promise.all([
-        tx.orderingSellerOrder.groupBy({
-          by: ['fulfilment', 'deliveryAttention'],
-          where: base,
-          _count: { _all: true },
-        }),
-        stage('awaiting-acceptance'),
-        stage('to-prepare'),
-        stage('ready'),
-        stage('cancelled'),
-        stage('refunded'),
-        // Over the pickup ready partial index (seller_orders_market_id_pickup_ready_open_idx).
-        tx.orderingSellerOrder.count({
-          where: { ...base, ...stageWhere('ready'), deliveryMethod: 'pickup' },
-        }),
-      ]);
+    const [
+      groups,
+      attention,
+      awaitingAcceptance,
+      toPrepare,
+      ready,
+      cancelled,
+      refunded,
+      pickupWaiting,
+    ] = await Promise.all([
+      tx.orderingSellerOrder.groupBy({
+        by: ['fulfilment'],
+        where: base,
+        _count: { _all: true },
+      }),
+      tx.orderingSellerOrder.count({ where: { ...base, ...attentionWhere('any') } }),
+      stage('awaiting-acceptance'),
+      stage('to-prepare'),
+      stage('ready'),
+      stage('cancelled'),
+      stage('refunded'),
+      // Over the pickup ready partial index (seller_orders_market_id_pickup_ready_open_idx).
+      tx.orderingSellerOrder.count({
+        where: { ...base, ...stageWhere('ready'), deliveryMethod: 'pickup' },
+      }),
+    ]);
     const sum = (keep: (group: (typeof groups)[number]) => boolean) =>
       groups.filter(keep).reduce((n, group) => n + group._count._all, 0);
     return {
@@ -290,7 +301,7 @@ export class PrismaAdminShipmentListReader implements AdminShipmentListReader {
       cancelled,
       refunded,
       pickupWaiting,
-      attention: sum((group) => group.deliveryAttention !== null),
+      attention,
     };
   }
 }
