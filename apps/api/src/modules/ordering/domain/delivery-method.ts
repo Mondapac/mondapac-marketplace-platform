@@ -160,3 +160,26 @@ export const CARRIER_PROBLEM_ATTENTIONS: readonly DeliveryAttention[] = [
   'carrier-exception',
   'carrier-cancelled',
 ];
+
+/**
+ * The WHERE of a seller order that needs the platform's attention (Prisma `where`, `attention`
+ * `any` or one value). A carrier problem on a seller order that was cancelled or refunded in full
+ * is over: the money is back and nobody delivers, so it no longer needs action. The other reasons
+ * stay (`cancel-unknown` is set because of a refund). Shared by the list filter, the tab counts and
+ * the work queue so that the three never disagree.
+ */
+export function attentionWhere(attention: DeliveryAttention | 'any'): object {
+  const problems = [...CARRIER_PROBLEM_ATTENTIONS];
+  const open = { cancelledAt: null, refundedInFull: false };
+  if (attention === 'any') {
+    return {
+      OR: [
+        { deliveryAttention: { not: null, notIn: problems } },
+        { deliveryAttention: { in: problems }, ...open },
+      ],
+    };
+  }
+  return CARRIER_PROBLEM_ATTENTIONS.includes(attention)
+    ? { deliveryAttention: attention, ...open }
+    : { deliveryAttention: attention };
+}

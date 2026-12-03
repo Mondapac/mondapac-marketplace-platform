@@ -478,6 +478,30 @@ describe.each(TEST_MARKETS)('admin shipment list in market %s (database)', (code
     expect(await idsOf({ sellerId, attention: 'carrier-cancelled' })).toEqual([
       cancelled.sellerOrderId,
     ]);
+
+    // The part is then cancelled (an admin cancelled and refunded it): the problem is over, so the
+    // filter and the Needs action count drop it, while the row keeps its stored reason.
+    const countBefore = await db.unitOfWork.run(
+      market,
+      async () => ok(await reader.countByStage(market)),
+      { readOnly: true },
+    );
+    await db.unitOfWork.run(market, async () => {
+      await db.service.tx(market).orderingSellerOrder.updateMany({
+        where: { marketId: market.marketId, id: cancelled.sellerOrderId },
+        data: { cancelledAt: new Date(clock.now().epochMilliseconds), cancelKind: 'admin' },
+      });
+      return ok(undefined);
+    });
+    expect(await idsOf({ sellerId, attention: 'any' })).toEqual([failed.sellerOrderId]);
+    expect(await idsOf({ sellerId, attention: 'carrier-cancelled' })).toEqual([]);
+    const countAfter = await db.unitOfWork.run(
+      market,
+      async () => ok(await reader.countByStage(market)),
+      { readOnly: true },
+    );
+    if (!countBefore.ok || !countAfter.ok) throw new Error('count failed');
+    expect(countAfter.value.attention).toBe(countBefore.value.attention - 1);
   });
 
   it('narrows to the selected seller orders of an export, beside the filter', async () => {
