@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Tabs, tabIdOf } from './tabs.tsx';
 
 afterEach(cleanup);
@@ -65,5 +65,63 @@ describe('Tabs', () => {
     expect(screen.getByRole('tab', { name: 'Gamma' }).getAttribute('aria-selected')).toBe('true');
     fireEvent.keyDown(document.activeElement!, { key: 'Home' });
     expect(screen.getByRole('tab', { name: 'Alpha' }).getAttribute('aria-selected')).toBe('true');
+  });
+
+  describe('overflow arrows', () => {
+    // jsdom has no layout: give the row a size and a scroll position.
+    const sizeRow = (scrollWidth: number, clientWidth: number, scrollLeft: number) => {
+      const row = screen.getByRole('tablist', { name: 'Sections' });
+      Object.defineProperty(row, 'scrollWidth', { configurable: true, value: scrollWidth });
+      Object.defineProperty(row, 'clientWidth', { configurable: true, value: clientWidth });
+      row.scrollLeft = scrollLeft;
+      fireEvent.scroll(row);
+      return row;
+    };
+    const names = () =>
+      screen
+        .queryAllByRole('button', { hidden: true })
+        .map((button) => button.getAttribute('aria-label'))
+        .filter((name) => name?.startsWith('Scroll tabs'));
+
+    it('shows no arrows when every tab fits', () => {
+      render(<Switcher />);
+      sizeRow(300, 300, 0);
+      expect(names()).toEqual([]);
+    });
+
+    it('shows only the arrow on the side that has hidden tabs', () => {
+      render(<Switcher />);
+      const row = sizeRow(600, 300, 0);
+      expect(names()).toEqual(['Scroll tabs right']);
+      sizeRow(600, 300, 150);
+      expect(names()).toEqual(['Scroll tabs left', 'Scroll tabs right']);
+      sizeRow(600, 300, 300);
+      expect(names()).toEqual(['Scroll tabs left']);
+      expect(row).toBeTruthy();
+    });
+
+    it('keeps the arrows out of the tab order and scrolls the row on click', () => {
+      render(<Switcher />);
+      const row = sizeRow(600, 300, 0);
+      const scrollBy = vi.fn();
+      row.scrollBy = scrollBy;
+      const arrow = screen.getByRole('button', { name: 'Scroll tabs right', hidden: true });
+      expect(arrow.tabIndex).toBe(-1);
+      fireEvent.click(arrow);
+      expect(scrollBy).toHaveBeenCalledWith({ left: 240, behavior: 'smooth' });
+    });
+
+    it('swaps the sides in a right-to-left row', () => {
+      render(
+        <div dir="rtl">
+          <Switcher />
+        </div>,
+      );
+      // Scrolled 0 from the start (the right edge): the hidden tabs are on the left.
+      sizeRow(600, 300, 0);
+      expect(names()).toEqual(['Scroll tabs left']);
+      sizeRow(600, 300, -300);
+      expect(names()).toEqual(['Scroll tabs right']);
+    });
   });
 });
