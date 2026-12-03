@@ -204,10 +204,11 @@
       "reset-title": "Reset your password",
       "reset-intro": "Enter your email and we will send you a link.",
       "send-link": "Send reset link",
-      "reset-sent": "If an account exists for that email, we have sent a link to reset the password. The link works for 1 hour.",
-      "reset-spam": "No email after a few minutes? Check your spam folder, or ask for a new link.",
+      "reset-sent": "If an account uses that email, a reset link is on its way. It works for 1 hour.",
+      "reset-spam": "No email after a few minutes? Check your spam folder, or send it again.",
+      "reset-sent-again": "If an account uses that email, a new link is on its way. Earlier links stop working.",
       "sending-link": "Sending…",
-      "reset-throttled": "Too many emails were asked for. Wait a while and try again.",
+      "reset-throttled": "Too many requests. Wait a few minutes and try again.",
       "reset-failed": "We could not send the email. Try again in a moment.",
       "back-to-log-in": "Back to log in",
       "agree": "By creating an account you agree to the <terms>Terms of use</terms> and <privacy>Privacy policy</privacy>.",
@@ -247,7 +248,7 @@
         "spam": "No email after a few minutes? Check your spam folder, or send it again.",
         "send-again": "Send it again",
         "sent-again": "If the address is waiting to be confirmed, a new link is on its way. Earlier links stop working.",
-        "resend-throttled": "Too many emails were asked for. Wait a while and try again.",
+        "resend-throttled": "Too many requests. Wait a few minutes and try again.",
         "resend-failed": "We could not send the email. Try again in a moment."
       },
       "confirm": {
@@ -272,7 +273,7 @@
       "reset": {
         "title": "Choose a new password",
         "checking": "Checking your link…",
-        "body": "Choose a new password for your account. When it is saved, you are logged out everywhere and log in again with the new password.",
+        "body": "After you save it, you are logged out on every device and log in again with the new password.",
         "new-password": "New password",
         "submit": "Save new password",
         "saving": "Saving…",

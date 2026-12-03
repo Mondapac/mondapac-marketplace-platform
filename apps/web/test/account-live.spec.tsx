@@ -530,18 +530,37 @@ describe('forgot password', () => {
     );
     await ask(' jo.citizen@example.com ');
     expect(await within(main()).findByRole('button', { name: 'Sending…' })).toBeTruthy();
-    expect(within(main()).queryByText(/If an account exists for that email/)).toBeNull();
+    expect(within(main()).queryByText(/If an account uses that email/)).toBeNull();
     answer();
-    expect(await within(main()).findByText(/If an account exists for that email/)).toBeTruthy();
+    expect(await within(main()).findByText(/If an account uses that email/)).toBeTruthy();
     const sent = called('POST', 'identity/customer/password-reset-email')[0];
     expect(sent?.body).toEqual({ email: 'jo.citizen@example.com' });
     // Made without a session: no token is asked for or sent.
     expect(sent?.headers['x-csrf-token']).toBeUndefined();
+    // The keyboard is on the message, so a screen reader reads it.
+    expect(document.activeElement?.textContent).toContain('If an account uses that email');
     fetchMock.mockImplementation(recorded);
   });
 
+  it('"Send it again" on the sent step asks for a new link for the same address', async () => {
+    answers = {
+      ...signedOut,
+      'POST identity/customer/password-reset-email': {
+        status: 202,
+        body: { code: 'password-reset.accepted' },
+      },
+    };
+    await ask('jo.citizen@example.com');
+    await within(main()).findByText(/If an account uses that email, a reset link/);
+    fireEvent.click(within(main()).getByRole('button', { name: 'Send it again' }));
+    expect(await within(main()).findByText(/a new link is on its way/)).toBeTruthy();
+    const asked = called('POST', 'identity/customer/password-reset-email');
+    expect(asked).toHaveLength(2);
+    expect(asked[1]?.body).toEqual({ email: 'jo.citizen@example.com' });
+  });
+
   it.each([
-    [429, 'request.throttled', 'Too many emails were asked for'],
+    [429, 'request.throttled', 'Too many requests'],
     [503, 'access.unavailable', 'We could not send the email'],
   ])('%i %s says so and keeps the form', async (status, code, message) => {
     answers = {
@@ -550,7 +569,7 @@ describe('forgot password', () => {
     };
     await ask('jo.citizen@example.com');
     expect((await within(main()).findByRole('alert')).textContent).toContain(message);
-    expect(within(main()).queryByText(/If an account exists for that email/)).toBeNull();
+    expect(within(main()).queryByText(/If an account uses that email/)).toBeNull();
     expect(within(main()).getByRole('button', { name: 'Send reset link' })).toBeTruthy();
   });
 
@@ -571,6 +590,10 @@ describe('forgot password', () => {
       await within(main()).findByText('Enter an email address like name@example.com.'),
     ).toBeTruthy();
     expect(within(main()).getByLabelText('Email').getAttribute('aria-invalid')).toBe('true');
+    expect(document.activeElement).toBe(within(main()).getByLabelText('Email'));
+    // Typing again takes the error away.
+    type('Email', 'jo.citizen@example.com');
+    expect(within(main()).getByLabelText('Email').getAttribute('aria-invalid')).toBeNull();
   });
 });
 
@@ -628,6 +651,40 @@ describe('reset password (the mailed link)', () => {
     expect(sent?.body).toEqual({ token: TOKEN, password: 'correct horse battery staple' });
     // Made without a session: no token is asked for or sent.
     expect(sent?.headers['x-csrf-token']).toBeUndefined();
+  });
+
+  it.each([
+    ['signed in to the reset account', 401, false],
+    ['signed in to another account', 200, true],
+  ])('a tab %s shows the right state after the reset', async (_, after, stillIn) => {
+    answers = {
+      ...signedOut,
+      'GET identity/customer/session': session(),
+      'GET customers/me/addresses': book(),
+      'POST identity/customer/reset-password': () => {
+        if (after === 401)
+          answers['GET identity/customer/session'] = {
+            status: 401,
+            body: { code: 'session.invalid' },
+          };
+        return { status: 200, body: { code: 'password-changed' } };
+      },
+    };
+    renderReset();
+    const banner = () => within(screen.getByRole('banner'));
+    expect(await banner().findByRole('button', { name: 'Log out' })).toBeTruthy();
+    await within(main()).findByText(/^16 to 100 characters\./);
+    const reads = called('GET', 'identity/customer/session').length;
+    save('correct horse battery staple');
+    await screen.findByRole('heading', { level: 1, name: 'Password changed' });
+    await waitFor(() =>
+      expect(called('GET', 'identity/customer/session').length).toBeGreaterThan(reads),
+    );
+    if (stillIn) {
+      expect(banner().getByRole('button', { name: 'Log out' })).toBeTruthy();
+    } else {
+      await waitFor(() => expect(banner().queryByRole('button', { name: 'Log out' })).toBeNull());
+    }
   });
 
   it('a password shorter than the rule is refused before any call', async () => {
@@ -690,7 +747,7 @@ describe('reset password (the mailed link)', () => {
     expect(document.activeElement).toBe(heading);
     type('Email', 'jo.citizen@example.com');
     fireEvent.click(within(main()).getByRole('button', { name: 'Send a new link' }));
-    expect(await within(main()).findByText(/If an account exists for that email/)).toBeTruthy();
+    expect(await within(main()).findByText(/If an account uses that email/)).toBeTruthy();
     expect(called('POST', 'identity/customer/password-reset-email')[0]?.body).toEqual({
       email: 'jo.citizen@example.com',
     });

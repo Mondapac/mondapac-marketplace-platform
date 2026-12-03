@@ -25,7 +25,7 @@ test('a buyer resets a forgotten password with the mailed link', async ({ page }
   await page.getByLabel('Email').fill(`nobody-${Date.now().toString(36)}@buyers.example`);
   await page.getByRole('button', { name: 'Send reset link' }).click();
   expect((await unknownAsked).status()).toBe(202);
-  const sent = page.getByText('If an account exists for that email');
+  const sent = page.getByText('If an account uses that email');
   await expect(sent).toBeVisible();
   const unknownText = await page.locator('main').innerText();
 

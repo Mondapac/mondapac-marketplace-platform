@@ -338,18 +338,26 @@ export async function pickupCodeOf(buyerSession, orderId) {
 /**
  * The token of the newest password reset mail to `email` sent after `since` (Mailpit), once the
  * API knows the link: the worker sends the mail before it stores the link's hash (identity design
- * 9), so the link is probed with a password the rules refuse until the answer is no longer
- * `link.rejected`. That probe leaves the link usable (the rules come before the link is used).
+ * 9), so the link is probed with a password the rules refuse. A known link answers
+ * `password.rejected` and stays usable (the rules come before the link is used; nothing is
+ * counted). A link not stored yet answers `link.rejected`, and each such try IS counted in the
+ * client address's sign-in limit, so the probe tries at most 5 times, 1 s apart (Hassan, PR 1606
+ * H-2). Any other answer throws with its status and code.
  */
 export async function resetLinkToken(email, since) {
   const token = await mailLink(email, /reset-password#(\S+)/, { since });
-  const probe = await new Session('customer', MARKET).requestLink(
-    'POST',
-    '/identity/customer/reset-password',
-    { token, password: 'x' },
-  );
-  if (probe.body?.code === 'link.rejected') throw new Error('The API never knew the reset link');
-  return token;
+  const client = new Session('customer', MARKET);
+  for (let attempt = 1; ; attempt += 1) {
+    const probe = await client.request('POST', '/identity/customer/reset-password', {
+      token,
+      password: 'x',
+    });
+    if (probe.status === 400 && probe.body?.code === 'password.rejected') return token;
+    if (probe.body?.code !== 'link.rejected' || attempt >= 5) {
+      throw new Error(`Reset link probe -> ${probe.status} ${probe.body?.code ?? ''}`);
+    }
+    await sleep(1000);
+  }
 }
 
 /** The status of a sign-in with this email and password, from a new client. */

@@ -25,7 +25,7 @@ type Refusal = 'too-short' | 'common' | 'identity' | 'length' | 'throttled' | 'f
 export function ResetPassword() {
   const t = useTranslations('account.auth.reset');
   const auth = useTranslations('account.auth');
-  const { live, setCustomer } = useStore();
+  const { live, checkSessionEnded } = useStore();
   const link = useLinkToken();
   const rules = usePasswordRules(live);
   const [password, setPassword] = useState('');
@@ -34,6 +34,12 @@ export function ResetPassword() {
   const [rejected, setRejected] = useState(false);
   const [done, setDone] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
+  const form = useRef<HTMLFormElement>(null);
+  // A refused password: the field says why, and the keyboard goes back to it.
+  useEffect(() => {
+    if (refusal !== null && refusal !== 'throttled' && refusal !== 'failed')
+      form.current?.querySelector<HTMLElement>('input[name=password]')?.focus();
+  }, [refusal]);
   // A new state moves the keyboard to its heading, so a screen reader hears what changed.
   useEffect(() => {
     if (done || rejected) heading.current?.focus({ preventScroll: true });
@@ -87,6 +93,7 @@ export function ResetPassword() {
     <Frame>
       <h1 className="ac-ah">{t('title')}</h1>
       <form
+        ref={form}
         className="ac-f"
         noValidate
         onSubmit={(event) => {
@@ -100,8 +107,9 @@ export function ResetPassword() {
             setPending(false);
             if (result.kind === 'ok') {
               setPassword('');
-              // Every session of the account has ended, this tab's too.
-              setCustomer(null);
+              // Every session of the reset account has ended: when this browser was signed in to
+              // it, it now shows the guest state, as after Log out (Hassan, PR 1606 H-1).
+              void checkSessionEnded();
               return setDone(true);
             }
             if (result.kind === 'throttled') return setRefusal('throttled');
@@ -184,6 +192,7 @@ function NewLink({ live }: { readonly live: boolean }) {
       onSubmit={(event) => {
         event.preventDefault();
         if (!live) return setState('sent');
+        if (state === 'pending') return;
         setState('pending');
         void requestPasswordReset(email.trim()).then((result) =>
           setState(
@@ -228,7 +237,7 @@ function NewLink({ live }: { readonly live: boolean }) {
       ) : null}
       <div>
         <button className="btn" type="submit" disabled={state === 'pending'}>
-          {t('send-new')}
+          {state === 'pending' ? auth('sending-link') : t('send-new')}
         </button>
       </div>
       <Link className="lnk" href="/account">
