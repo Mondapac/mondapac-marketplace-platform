@@ -24,6 +24,7 @@ import {
 import { API, MAILPIT } from './lib.mjs';
 import { acquireRun } from './lock.mjs';
 import { adminPack } from './packs/admin.mjs';
+import { backdateFirstRegularPrices } from './packs/price-history.mjs';
 import { refreshPack } from './packs/refresh.mjs';
 import { DATA_VERSION, STATE_DIR, readState, stateFile, writeState } from './state.mjs';
 
@@ -94,6 +95,9 @@ try {
     log,
     orders: withOrders ? orders : 0,
   });
+  // Heals a database built before the loader gave regular prices a history (the "was" price).
+  const aged = await backdateFirstRegularPrices(db);
+  if (aged > 0) log(`  ${aged} regular prices given a history (for the "was" price)`);
   log('Done.');
 } finally {
   await db?.end();
