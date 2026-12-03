@@ -6829,6 +6829,11 @@
         "not-as-described": "Not as described",
         "seller-cancelled": "Seller cancelled",
         "item-unavailable": "Item unavailable",
+        "seller-rejected": "Seller rejected the order",
+        "customer-cancelled": "Customer cancelled",
+        "acceptance-expired": "Seller didn't answer in time",
+        "not-ready-in-time": "Not ready in time",
+        "not-collected": "Pickup not collected",
         "other": "Other",
         "unknown": "Other"
       },
@@ -17025,6 +17030,8 @@
     "actor": {
       "admin": "Admin",
       "seller": "Seller",
+      "customer": "Customer",
+      "system": "Platform",
       "unknown": "Unknown"
     },
     "ledger": {

@@ -577,9 +577,14 @@ describe('Refunds filters', () => {
       'Not as described',
       'Seller cancelled',
       'Item unavailable',
+      'Seller rejected the order',
+      'Customer cancelled',
+      "Seller didn't answer in time",
+      'Not ready in time',
+      'Pickup not collected',
       'Other',
     ]);
-    expect(values('actor')).toEqual(['Admin', 'Seller']);
+    expect(values('actor')).toEqual(['Admin', 'Seller', 'Customer', 'Platform']);
     expect(values('lossBearer')).toEqual(['Seller', 'Platform']);
     expect(values('ledger')).toEqual(['Waiting', 'Recorded']);
     expect(values('requested')).toEqual([
@@ -841,7 +846,7 @@ describe('Refunds rows', () => {
     expect(within(body[3]!).getByText('Platform')).toBeTruthy();
   });
 
-  it('shows every reason, including Item unavailable, in the order page words', async () => {
+  it('shows every reason, including the seller accept flow ones, in the order page words', async () => {
     const reasons = [
       'not-received',
       'damaged',
@@ -849,6 +854,11 @@ describe('Refunds rows', () => {
       'not-as-described',
       'seller-cancelled',
       'item-unavailable',
+      'seller-rejected',
+      'customer-cancelled',
+      'acceptance-expired',
+      'not-ready-in-time',
+      'not-collected',
       'other',
     ];
     serve(() => pageOf(reasons.map((reason, n) => row({ refundId: refundId(n), reason }))));
@@ -862,7 +872,28 @@ describe('Refunds rows', () => {
       'Not as described',
       'Seller cancelled',
       'Item unavailable',
+      'Seller rejected the order',
+      'Customer cancelled',
+      "Seller didn't answer in time",
+      'Not ready in time',
+      'Pickup not collected',
       'Other',
+    ]);
+  });
+
+  it('names a buyer and the platform as the requester', async () => {
+    serve(() =>
+      pageOf([
+        row({ refundId: refundId(1), actor: 'customer', reason: 'customer-cancelled' }),
+        row({ refundId: refundId(2), actor: 'system', reason: 'not-collected' }),
+      ]),
+    );
+    mount();
+    await screen.findAllByText(STORE);
+    const cells = screen.getAllByRole('row').slice(1);
+    expect(cells.map((tr) => within(tr).getAllByRole('cell')[5]?.textContent)).toEqual([
+      'Customer',
+      'Platform',
     ]);
   });
 

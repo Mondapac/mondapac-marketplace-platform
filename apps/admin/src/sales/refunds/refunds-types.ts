@@ -20,11 +20,19 @@ export const REASONS = [
   'not-as-described',
   'seller-cancelled',
   'item-unavailable',
+  // The seller accept flow's full refunds of a cancelled seller order: the seller's reject, the
+  // buyer's cancel, and the platform's at a deadline (no answer, not ready, pickup not collected).
+  'seller-rejected',
+  'customer-cancelled',
+  'acceptance-expired',
+  'not-ready-in-time',
+  'not-collected',
   'other',
 ] as const;
 export type Reason = (typeof REASONS)[number];
 
-export const ACTORS = ['admin', 'seller'] as const;
+/** Who asked for the refund: `system` is the platform itself, at a deadline (no account). */
+export const ACTORS = ['admin', 'seller', 'customer', 'system'] as const;
 export type Actor = (typeof ACTORS)[number];
 
 export const LOSS_BEARERS = ['seller', 'platform'] as const;

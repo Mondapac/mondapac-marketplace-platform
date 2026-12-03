@@ -17,6 +17,11 @@ const REASONS = [
   'not-as-described',
   'seller-cancelled',
   'item-unavailable',
+  'seller-rejected',
+  'customer-cancelled',
+  'acceptance-expired',
+  'not-ready-in-time',
+  'not-collected',
   'other',
 ] as const;
 
