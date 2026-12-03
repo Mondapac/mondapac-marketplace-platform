@@ -593,7 +593,12 @@ export {
   type FilterChipRowChip,
   type FilterChipRowProps,
 } from './list/filter-chip-row.tsx';
-export { ListViewsBar, type ListViewsBarProps } from './list/list-views-bar.tsx';
+export {
+  ListViewsBar,
+  type ListViewsBarProps,
+  type ViewGroup,
+  type ViewGroupsProps,
+} from './list/list-views-bar.tsx';
 export {
   DescriptionWriter,
   mergeDraft,

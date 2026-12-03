@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261203-saved-filters-menu-all-lists",
+  "area": "admin",
+  "title": "Saved filters menu for every list",
+  "desc": "The Saved filters menu (saved filters out of the tab row, with Save current filter and Manage filters) is used by Shipments only; move every super list to it.",
+  "src": "Shipments grouped views (3 Dec 2026, design review)",
+  "date": "2026-12-03",
+  "trig": "with the next super-list kit round",
+  "prio": "پایین",
+  "status": "موکول"
+}

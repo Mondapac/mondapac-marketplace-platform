@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261203-list-view-groups",
+  "area": "admin",
+  "title": "Grouped views for other long lists",
+  "desc": "Other lists with many tabs (seller Orders table, Refunds, Disputes) can use the same ViewGroups bar of the list kit (groups over existing tabs, stage chips).",
+  "src": "Shipments grouped views (3 Dec 2026, design review)",
+  "date": "2026-12-03",
+  "trig": "when a list needs more than about seven tabs",
+  "prio": "پایین",
+  "status": "موکول"
+}
