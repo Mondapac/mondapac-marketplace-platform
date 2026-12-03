@@ -8,13 +8,14 @@ import {
   Card,
   CARD_TABLE,
   DataList,
-  ListThumb,
+  useDesktop,
   toast,
   PageHeader,
 } from '@mondapac/ui';
 import { useLocale, useTimeZone, useTranslations } from 'next-intl';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import { AcceptCountdown } from './accept-countdown.tsx';
+import { AcceptBar, AcceptStrip } from './accept-strip.tsx';
+import { LinePhoto } from './line-photo.tsx';
 import { OrderNotes } from './order-notes.tsx';
 import { OrderTimeline } from './order-timeline.tsx';
 import { RejectDialog } from './reject-dialog.tsx';
@@ -78,6 +79,7 @@ export function OrderDetail({
   readonly showExtras?: boolean;
 }) {
   const t = useTranslations('orders');
+  const desktop = useDesktop();
   const locale = useLocale();
   const zone = useTimeZone();
   const [order, setOrder] = useState(initial);
@@ -149,6 +151,8 @@ export function OrderDetail({
   // person cannot deliver would leave it empty.
   const cancelled = order.cancelledAt !== null;
   const awaiting = !cancelled && order.fulfilment === 'to-ship' && order.acceptedAt === null;
+  // The strip (with Accept and Reject) shows while the order waits and has a deadline.
+  const strip = awaiting && order.acceptBy !== null;
   const nextStepVisible =
     !cancelled &&
     (order.fulfilment === 'to-ship' || (order.fulfilment === 'shipped' && canDeliver));
@@ -169,7 +173,9 @@ export function OrderDetail({
           title={t('detail-title', { id: reference })}
           badges={
             <>
-              <Badge tone={TONE[statusOf(order)]}>{t(`status.${statusOf(order)}`)}</Badge>
+              {strip ? null : (
+                <Badge tone={TONE[statusOf(order)]}>{t(`status.${statusOf(order)}`)}</Badge>
+              )}
               <Button variant="secondary" onClick={() => void copyReference()}>
                 {t('copy-id')}
               </Button>
@@ -201,50 +207,66 @@ export function OrderDetail({
             : ''}
         </Banner>
       ) : null}
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:items-start">
+      {strip && order.acceptBy !== null ? (
+        <>
+          <AcceptStrip
+            acceptBy={order.acceptBy}
+            windowStart={order.paidAt}
+            problem={problem}
+            pending={pending}
+            canAccept={canMarkReady}
+            canReject={canMarkUnavailable}
+            showButtons={desktop}
+            onAccept={() => void step('accept')}
+            onReject={() => setRejectOpen(true)}
+          />
+          {desktop ? null : (
+            <AcceptBar
+              pending={pending}
+              canAccept={canMarkReady}
+              canReject={canMarkUnavailable}
+              onAccept={() => void step('accept')}
+              onReject={() => setRejectOpen(true)}
+            />
+          )}
+        </>
+      ) : null}
+      <div
+        className={`grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:items-start ${strip && !desktop ? 'pb-20' : ''}`}
+      >
         <div className="flex min-w-0 flex-col gap-6">
           {nextStepVisible ? (
             <Card title={t('next-step')}>
               {awaiting ? (
                 <>
-                  {problem === null ? null : (
+                  {strip || problem === null ? null : (
                     <Banner tone="critical">{t(`error.${problem}`)}</Banner>
                   )}
                   <p className="text-sm text-balance text-fg-muted">{t('accept.hint')}</p>
-                  {order.acceptBy === null ? null : (
-                    <p className="text-sm" data-testid="accept-deadline">
-                      {t('accept.deadline.label', {
-                        by: shortInstant(order.acceptBy, locale, zone),
-                      })}{' '}
-                      <AcceptCountdown acceptBy={order.acceptBy} />
-                    </p>
+                  {strip ? null : (
+                    <>
+                      {canMarkReady || canMarkUnavailable ? (
+                        <div className="flex flex-wrap gap-2">
+                          {canMarkReady ? (
+                            <Button loading={pending} onClick={() => void step('accept')}>
+                              {t('accept.submit')}
+                            </Button>
+                          ) : null}
+                          {canMarkUnavailable ? (
+                            <Button
+                              variant="destructive"
+                              disabled={pending}
+                              onClick={() => setRejectOpen(true)}
+                            >
+                              {t('reject.open')}
+                            </Button>
+                          ) : null}
+                        </div>
+                      ) : (
+                        <p className="text-sm text-fg-muted">{t('accept.not-allowed')}</p>
+                      )}
+                    </>
                   )}
-                  {canMarkReady || canMarkUnavailable ? (
-                    <div className="flex flex-wrap gap-2">
-                      {canMarkReady ? (
-                        <Button loading={pending} onClick={() => void step('accept')}>
-                          {t('accept.submit')}
-                        </Button>
-                      ) : null}
-                      {canMarkUnavailable ? (
-                        <Button
-                          variant="destructive"
-                          disabled={pending}
-                          onClick={() => setRejectOpen(true)}
-                        >
-                          {t('reject.open')}
-                        </Button>
-                      ) : null}
-                    </div>
-                  ) : (
-                    <p className="text-sm text-fg-muted">{t('accept.not-allowed')}</p>
-                  )}
-                  <RejectDialog
-                    open={rejectOpen}
-                    onClose={() => setRejectOpen(false)}
-                    order={order}
-                    csrfToken={csrfToken}
-                  />
                 </>
               ) : null}
               {!awaiting && order.fulfilment === 'to-ship' && order.readyAt === null ? (
@@ -325,6 +347,14 @@ export function OrderDetail({
               ) : null}
             </Card>
           ) : null}
+          {awaiting ? (
+            <RejectDialog
+              open={rejectOpen}
+              onClose={() => setRejectOpen(false)}
+              order={order}
+              csrfToken={csrfToken}
+            />
+          ) : null}
           {canUnavailable ? (
             <Card title={t('unavailable.card')}>
               <p className="text-sm text-balance text-fg-muted">{t('unavailable.hint')}</p>
@@ -371,20 +401,30 @@ export function OrderDetail({
                   {order.lines.map((line) => {
                     const name = line.productName?.trim() ?? '';
                     const variant = line.variantLabel?.trim() ?? '';
+                    const photoSrc = (l: typeof line, size: 'thumb' | 'medium') =>
+                      marketId === '' || !l.productId
+                        ? null
+                        : productThumbSrc(
+                            marketId,
+                            {
+                              productId: l.productId,
+                              // The photo is the published one: the public image route.
+                              scope: 'PLATFORM',
+                              primaryImageId: l.primaryImageId ?? null,
+                            },
+                            size,
+                          );
                     return (
                       <tr key={line.lineId} className={CARD_TABLE.row}>
                         <td className={`${CARD_TABLE.cell} break-words lg:px-5`}>
                           <div className="flex min-w-0 items-center gap-3">
-                            <ListThumb
-                              src={
-                                marketId === '' || !line.productId
-                                  ? null
-                                  : productThumbSrc(marketId, {
-                                      productId: line.productId,
-                                      // The photo is the published one: the public image route.
-                                      scope: 'PLATFORM',
-                                      primaryImageId: line.primaryImageId ?? null,
-                                    })
+                            <LinePhoto
+                              thumb={photoSrc(line, 'thumb')}
+                              medium={photoSrc(line, 'medium')}
+                              name={
+                                name === ''
+                                  ? t('line.fallback', { id: shortId(line.offerId) })
+                                  : name
                               }
                             />
                             <div className="min-w-0 font-medium text-fg">
@@ -398,7 +438,7 @@ export function OrderDetail({
                         <td
                           className={`${CARD_TABLE.cell} tabular-nums max-lg:hidden lg:text-end lg:align-middle`}
                         >
-                          {line.quantity}
+                          <QuantityBadge quantity={line.quantity} />
                         </td>
                         <td
                           className={`${CARD_TABLE.cell} tabular-nums max-lg:hidden lg:text-end lg:align-middle`}
@@ -417,10 +457,17 @@ export function OrderDetail({
                         </td>
                         {/* Phones: quantity and unit price on one line under the name. */}
                         <td className="text-fg-muted max-lg:col-span-2 lg:hidden">
-                          {t('line.qty-price', {
-                            quantity: line.quantity,
-                            price: money(line.unitPrice),
-                          })}
+                          {line.quantity > 1 ? (
+                            <>
+                              <QuantityBadge quantity={line.quantity} />{' '}
+                              {t('line.each', { price: money(line.unitPrice) })}
+                            </>
+                          ) : (
+                            t('line.qty-price', {
+                              quantity: line.quantity,
+                              price: money(line.unitPrice),
+                            })
+                          )}
                         </td>
                       </tr>
                     );
@@ -540,5 +587,19 @@ export function OrderDetail({
         </div>
       </div>
     </div>
+  );
+}
+
+/** Quantity: plain for one, a bold "x N" badge above one so a multi-unit line cannot be missed. */
+function QuantityBadge({ quantity }: { readonly quantity: number }) {
+  if (quantity <= 1) return <>{quantity}</>;
+  return (
+    <span
+      data-testid="qty-badge"
+      className="inline-flex items-center rounded-md bg-attention-bg px-2 py-0.5 text-sm font-bold text-attention-fg"
+    >
+      ×{'\u00a0'}
+      {quantity}
+    </span>
   );
 }

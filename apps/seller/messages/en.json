@@ -3541,6 +3541,10 @@
     "line": {
       "fallback": "Item {id}",
       "qty-price": "{quantity} × {price}",
+      "each": "{price} each",
+      "photo-open": "View photo of {name}",
+      "photo-close": "Close",
+      "photo-failed": "The photo could not be shown.",
       "col": {
         "item": "Item",
         "quantity": "Qty",
@@ -3935,7 +3939,15 @@
         "minutes": "{minutes} min left",
         "soon": "Less than a minute left",
         "overdue": "Overdue. MondaPac cancels and refunds the order if you do not answer.",
-        "overdue-short": "Overdue"
+        "overdue-short": "Overdue",
+        "within-hours": "Answer within {hours} h {minutes} min",
+        "within-minutes": "Answer within {minutes} min",
+        "within-soon": "Answer within a minute"
+      },
+      "strip": {
+        "label": "Answer needed",
+        "by": "Answer by {by}",
+        "overdue-note": "MondaPac cancels and refunds the order if you do not answer."
       }
     },
     "reject": {

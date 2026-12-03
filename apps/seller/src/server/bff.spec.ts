@@ -948,6 +948,18 @@ describe('relay of the platform product thumbnail', () => {
       ...(method === 'GET' ? {} : { body: '{}' }),
     });
 
+  it("relays the medium size of the host's own Market only", async () => {
+    const path = ['catalog', 'public-images', 'AU', PRODUCT, IMAGE, 'medium'];
+    const upstream = upstreamOk();
+    const response = await relay(config, read(path), path, upstream);
+    expect(response.status).toBe(200);
+    expect(upstream).toHaveBeenCalledTimes(1);
+    const other = ['catalog', 'public-images', 'NZ', PRODUCT, IMAGE, 'medium'];
+    const refused = upstreamOk();
+    expect((await relay(config, read(other), other, refused)).status).toBe(404);
+    expect(refused).not.toHaveBeenCalled();
+  });
+
   it("relays the thumb of the host's own Market to the public image route", async () => {
     const upstream = upstreamOk();
     const path = ['catalog', 'public-images', 'AU', PRODUCT, IMAGE, 'thumb'];
@@ -1039,7 +1051,8 @@ describe('relay of the platform product thumbnail', () => {
     const refused: { readonly path: readonly string[]; readonly method?: string }[] = [
       { path: ['catalog', 'public-images', 'NZ', PRODUCT, IMAGE, 'thumb'] },
       { path: ['catalog', 'public-images', 'au', PRODUCT, IMAGE, 'thumb'] },
-      { path: ['catalog', 'public-images', 'AU', PRODUCT, IMAGE, 'medium'] },
+      { path: ['catalog', 'public-images', 'AU', PRODUCT, IMAGE, 'large'] },
+      { path: ['catalog', 'public-images', 'AU', PRODUCT, IMAGE, 'medium', 'x'] },
       { path: ['catalog', 'public-images', 'AU', PRODUCT, IMAGE, 'large.webp'] },
       { path: ['catalog', 'public-images', 'AU', 'not-a-uuid', IMAGE, 'thumb'] },
       { path: ['catalog', 'public-images', 'AU', PRODUCT, 'not-a-uuid', 'thumb'] },

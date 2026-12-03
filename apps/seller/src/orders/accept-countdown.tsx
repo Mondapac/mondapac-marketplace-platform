@@ -21,23 +21,27 @@ export function useNow(everyMs = 30_000): number {
 export function AcceptCountdown({
   acceptBy,
   compact = false,
+  form = 'left',
 }: {
   readonly acceptBy: string;
   /** A list cell or a board card: the overdue text is one word (the order page explains it). */
   readonly compact?: boolean;
+  /** `within`: the whole sentence for the order page's strip ("Answer within 23 min"). */
+  readonly form?: 'left' | 'within';
 }) {
   const t = useTranslations('orders.accept.deadline');
   const now = useNow();
   const left = deadlineLeft(acceptBy, now);
   if (left === null) return null;
+  const k = form === 'within' ? 'within-' : '';
   const text =
     left.kind === 'overdue'
-      ? t(compact ? 'overdue-short' : 'overdue')
+      ? t(form === 'within' || compact ? 'overdue-short' : 'overdue')
       : left.kind === 'soon'
-        ? t('soon')
+        ? t(`${k}soon`)
         : left.hours > 0
-          ? t('hours', { hours: left.hours, minutes: left.minutes })
-          : t('minutes', { minutes: left.minutes });
+          ? t(`${k}hours`, { hours: left.hours, minutes: left.minutes })
+          : t(`${k}minutes`, { minutes: left.minutes });
   return (
     <span className={isUrgent(left) ? 'font-medium text-critical-fg' : 'font-medium'}>{text}</span>
   );
