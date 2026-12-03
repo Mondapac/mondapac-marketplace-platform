@@ -3452,6 +3452,7 @@
       "ready": "Ready",
       "shipped": "Shipped",
       "delivered": "Delivered",
+      "collected": "Collected",
       "done": " (done)",
       "pending": " (not yet)",
       "phone": "Step {n} of {total} · {name}"

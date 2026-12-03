@@ -37,9 +37,10 @@ export function OrderSteps({ order }: { readonly order: SellerOrderView }) {
   const zone = useTimeZone();
   const desktop = useDesktop();
   const steps = orderSteps(order);
-  const done = steps.filter((step) => step.at !== null).length;
-  const current = Math.max(0, done - 1);
-  const label = (key: StepKey) => t(key);
+  // The last step that has a time, not the count of them, so a gap never lights the wrong step.
+  const current = Math.max(0, steps.map((step) => step.at !== null).lastIndexOf(true));
+  const pickup = order.deliveryMethod === 'pickup';
+  const label = (key: StepKey) => (pickup && key === 'delivered' ? t('collected') : t(key));
   if (!desktop) {
     return (
       <p data-testid="order-steps-phone" className="text-sm font-medium text-fg">
@@ -75,7 +76,7 @@ export function OrderSteps({ order }: { readonly order: SellerOrderView }) {
               <span
                 aria-hidden="true"
                 className={`h-0.5 flex-1 rounded-full ${
-                  index < done - 1 ? 'bg-success-fg' : 'bg-muted'
+                  index < current ? 'bg-success-fg' : 'bg-muted'
                 } ${index === steps.length - 1 ? 'invisible' : ''}`}
               />
             </div>

@@ -1098,6 +1098,18 @@ describe('OrderDetail answer strip, quantity and photo', () => {
 });
 
 describe('OrderDetail step bar', () => {
+  it('takes the current step from the last step with a time, even across a gap', () => {
+    mountDetail(
+      order({
+        acceptedAt: '2026-10-14T09:00:00.000Z',
+        shippedAt: null,
+        deliveredAt: '2026-10-15T09:00:00.000Z',
+      }),
+    );
+    const current = screen.getByTestId('order-steps').querySelector('[aria-current="step"]');
+    expect(current?.textContent).toContain('Delivered');
+  });
+
   it('shows Paid to Delivered with the current step marked and each time that happened', () => {
     mountDetail(order({ acceptedAt: '2026-10-14T09:00:00.000Z' }));
     const bar = screen.getByTestId('order-steps');
@@ -1121,7 +1133,10 @@ describe('OrderDetail step bar', () => {
 
   it('has no Shipped step for a pickup order, and is hidden for a cancelled one', () => {
     mountDetail(order({ deliveryMethod: 'pickup' }));
-    expect(within(screen.getByTestId('order-steps')).queryByText('Shipped')).toBeNull();
+    const bar = screen.getByTestId('order-steps');
+    expect(within(bar).queryByText('Shipped')).toBeNull();
+    expect(within(bar).getAllByRole('listitem')).toHaveLength(4);
+    expect(within(bar).getByText('Collected')).toBeTruthy();
     cleanup();
     mountDetail(order({ cancelledAt: '2026-10-14T09:00:00.000Z', cancelKind: 'admin' }));
     expect(screen.queryByTestId('order-steps')).toBeNull();
