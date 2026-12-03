@@ -90,6 +90,8 @@ export const adminNav: NavConfig = {
       icon: 'package',
       labelKey: 'nav.shipments',
       href: '/shipments',
+      // Orders awaiting acceptance, delivery problems and uncollected pickups (work queue).
+      badgeSource: 'shipments',
       group: 'sales',
       anyOf: ['ordering.order.view'],
     },

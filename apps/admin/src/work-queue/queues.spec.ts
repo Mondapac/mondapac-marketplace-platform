@@ -18,8 +18,15 @@ describe('the admin queues against the API', () => {
       .filter((match) => match[2] === 'admin')
       .map((match) => `${match[1]}:${match[3]}`);
     expect(bound.length).toBeGreaterThan(0);
-    const levelOf = (index: number) => (index < 4 ? 'critical' : index < 15 ? 'today' : 'review');
+    const levelOf = (index: number) => (index < 6 ? 'critical' : index < 18 ? 'today' : 'review');
     expect(ADMIN_QUEUES.map((queue, index) => `${queue.key}:${levelOf(index)}`)).toEqual(bound);
+  });
+
+  it('opens the seller accept flow queues on their Shipments tabs', () => {
+    const href = (key: string) => ADMIN_QUEUES.find((queue) => queue.key === key)?.href;
+    expect(href('ordering.awaiting-acceptance')).toBe('/shipments?tab=awaiting-acceptance');
+    expect(href('ordering.delivery-problems')).toBe('/shipments?tab=attention');
+    expect(href('ordering.pickups-uncollected')).toBe('/shipments?tab=pickup-waiting');
   });
 
   it('opens failed payments on the cancelled orders (drill-down, a status the list knows)', () => {

@@ -31,7 +31,12 @@ import {
 } from '../cursor-paging.ts';
 import { SelectionBar } from '../selection-bar.tsx';
 import { ShipmentsBulk } from './shipments-bulk.tsx';
-import { DEFAULT_COLUMNS, cleanColumns, type OptionalColumn } from './shipments-columns.ts';
+import {
+  DEFAULT_COLUMNS,
+  cleanColumns,
+  columnsOnTab,
+  type OptionalColumn,
+} from './shipments-columns.ts';
 import { ShipmentsColumnsPanel } from './shipments-columns-panel.tsx';
 import { ShipmentsFilterPanel } from './shipments-filter-panel.tsx';
 import { queryString } from './shipments-query.ts';
@@ -131,6 +136,7 @@ export function ShipmentsList({
   marketId,
   zone,
   sellerId = null,
+  tab = null,
   csrfToken = '',
 }: {
   /** The Market's "List paging" setting, Previous and next when it could not be read. */
@@ -141,6 +147,8 @@ export function ShipmentsList({
   readonly zone: string;
   /** One seller's shipments, from a link; shown as a chip that can be removed. */
   readonly sellerId?: string | null;
+  /** The tab a link opens (the work queue's rows); All when none. */
+  readonly tab?: Tab | null;
   /** The CSRF token of the session, for saving, renaming, moving and deleting saved filters. */
   readonly csrfToken?: string;
 }) {
@@ -162,7 +170,10 @@ export function ShipmentsList({
     forgetSaved,
     reset,
   } = useSuperListQuery<Query>({
-    defaultQuery: { ...DEFAULT_QUERY, sellerId },
+    defaultQuery:
+      tab === null
+        ? { ...DEFAULT_QUERY, sellerId }
+        : { ...DEFAULT_QUERY, sellerId, tab, ...sortOnTab(DEFAULT_QUERY, tab) },
     forView,
     withView,
     searchOf,
@@ -485,7 +496,7 @@ export function ShipmentsList({
       <div ref={listTop} tabIndex={-1} className="outline-none">
         <ShipmentsTable
           rows={shown}
-          columns={columns}
+          columns={columnsOnTab(columns, query.tab)}
           zone={zone}
           carrierProgressAvailable={answer?.carrierProgressAvailable === true}
           empty={empty}

@@ -62,6 +62,29 @@ export interface WorkQueueCountReader {
   ): Promise<WorkQueueCount>;
 
   /**
+   * Admin (seller accept flow phase 5): every seller's paid orders still waiting for the seller's
+   * answer, the rule of {@link sellerAwaitingAcceptance}. Overdue: the acceptance deadline
+   * (`accept_by`) is at or before `now` (the expiry job cancels them at its next run); `oldestAt`
+   * the nearest deadline, so the row can say "Due in".
+   */
+  awaitingAcceptance(market: MarketContext, now: Temporal.Instant): Promise<WorkQueueCount>;
+
+  /**
+   * Admin (seller accept flow phase 5): every seller's ready pickups not collected yet, the rule of
+   * {@link sellerPickupsUncollected}. Overdue: ready since before `staleBefore`; `oldestAt` the
+   * earliest ready time.
+   */
+  pickupsUncollected(market: MarketContext, staleBefore: Temporal.Instant): Promise<WorkQueueCount>;
+
+  /**
+   * Admin (seller accept flow phase 5): the paid seller orders with a delivery problem
+   * (`delivery_attention`: no courier found, carrier state unknown, a cancel the carrier did not
+   * confirm), the Shipments list's Needs attention tab. Each one is an incident, so every item is
+   * overdue; the order keeps no time the problem started, so `oldestAt` is null.
+   */
+  deliveryProblems(market: MarketContext): Promise<WorkQueueCount>;
+
+  /**
    * Seller tasks: {@link lateDeliveries} for one seller's orders only (the same late rule).
    */
   sellerLateOrders(

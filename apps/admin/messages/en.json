@@ -644,8 +644,11 @@
       },
       "ordering": {
         "late-deliveries": "Orders past their delivery promise",
+        "awaiting-acceptance": "Orders waiting for the seller to accept",
+        "delivery-problems": "Deliveries with a courier problem",
         "failed-payments": "Failed customer payments (last 24 hours)",
-        "pending-refunds": "Refunds pending"
+        "pending-refunds": "Refunds pending",
+        "pickups-uncollected": "Pickups the buyer hasn't collected"
       },
       "payments": {
         "failed-webhooks": "Payment events not applied",

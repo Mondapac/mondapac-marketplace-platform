@@ -20,12 +20,16 @@ export const ISSUER_REQUESTS_PATH =
   'certification/admin/issuer-requests/list?paging=pages&pageSize=1';
 export const ISSUER_REQUESTS_PERMISSION = 'certification.issuer.view';
 
-/** The keys that open a work-queue read for the Inbox: one per queue behind a badge. */
+/**
+ * The keys that open a work-queue read for the badges: one per queue behind a badge (the Inbox
+ * items, and Shipments under Sales).
+ */
 export const INBOX_QUEUE_KEYS = [
   'sellers.seller.view',
   'certification.seller-certificate.view',
   'catalog.product.view',
   'pricing.price-hold.view',
+  'ordering.order.view',
 ] as const;
 
 /** The `badgeSource` of each Inbox menu item that has a counter (nav.ts). */
@@ -35,6 +39,7 @@ export const INBOX_BADGE_SOURCES = [
   'inbox-review-queue',
   'inbox-price-holds',
   'inbox-offer-reviews',
+  'shipments',
 ] as const;
 
 /** The work-queue keys behind each badge; a badge adds up its keys. */
@@ -43,6 +48,12 @@ const QUEUES: Readonly<Record<string, readonly string[]>> = {
   'inbox-certificates': ['certification.seller-certificates'],
   'inbox-review-queue': ['catalog.pending-revisions', 'catalog.pending-offers'],
   'inbox-price-holds': ['pricing.price-holds'],
+  // The admin queues of the seller accept flow (phase 5), each a tab of the Shipments list.
+  shipments: [
+    'ordering.awaiting-acceptance',
+    'ordering.delivery-problems',
+    'ordering.pickups-uncollected',
+  ],
 };
 
 export interface InboxBadge {

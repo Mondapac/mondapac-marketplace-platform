@@ -209,6 +209,9 @@ import { CountFailedPayments } from './application/use-cases/count-failed-paymen
 import { CountSellerLateOrders } from './application/use-cases/count-seller-late-orders.use-case';
 import { CountSellerAwaitingAcceptance } from './application/use-cases/count-seller-awaiting-acceptance.use-case';
 import { CountSellerPickupsUncollected } from './application/use-cases/count-seller-pickups-uncollected.use-case';
+import { CountAwaitingAcceptance } from './application/use-cases/count-awaiting-acceptance.use-case';
+import { CountPickupsUncollected } from './application/use-cases/count-pickups-uncollected.use-case';
+import { CountDeliveryProblems } from './application/use-cases/count-delivery-problems.use-case';
 import { CountSellerToShipToday } from './application/use-cases/count-seller-to-ship-today.use-case';
 import { SELLER_ZONES, type SellerZones } from './application/ports/seller-zones';
 import {
@@ -959,6 +962,9 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       CountSellerLateOrders,
       CountSellerPickupsUncollected,
       CountSellerAwaitingAcceptance,
+      CountAwaitingAcceptance,
+      CountPickupsUncollected,
+      CountDeliveryProblems,
     ].map((type) => ({
       provide: type,
       inject: [USE_CASE_GATE, UNIT_OF_WORK, WORK_QUEUE_COUNT_READER],
@@ -985,6 +991,9 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         CountSellerToShipToday,
         CountSellerPickupsUncollected,
         CountSellerAwaitingAcceptance,
+        CountAwaitingAcceptance,
+        CountPickupsUncollected,
+        CountDeliveryProblems,
       ],
       useFactory: (
         late: CountLateDeliveries,
@@ -994,6 +1003,9 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         sellerToShip: CountSellerToShipToday,
         sellerPickups: CountSellerPickupsUncollected,
         sellerAwaiting: CountSellerAwaitingAcceptance,
+        awaiting: CountAwaitingAcceptance,
+        pickups: CountPickupsUncollected,
+        problems: CountDeliveryProblems,
       ) =>
         new OrderingWorkQueueFacadeImplementation(
           late,
@@ -1003,6 +1015,9 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
           sellerToShip,
           sellerPickups,
           sellerAwaiting,
+          awaiting,
+          pickups,
+          problems,
         ),
     },
     // Dashboards upgrade phase 3: what reporting reads of ordering (ids and money, rule `system`).
