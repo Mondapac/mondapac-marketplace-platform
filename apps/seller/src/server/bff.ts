@@ -306,6 +306,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     // the API's public image route. Only the thumb size, and only the Market of this panel's host
     // (`:market`): the API takes that route's Market from the path, not from `x-market-id`.
     'catalog/public-images/:market/:id/:id/thumb',
+    // The medium size of the same photo: the order page's photo view (PLATFORM scope only).
+    'catalog/public-images/:market/:id/:id/medium',
     'sellers/store-profile/images/:id/:size',
     // An import (polled) and its CSV report (query: `kind`).
     'catalog/seller/imports/:id',

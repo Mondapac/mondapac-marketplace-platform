@@ -13,15 +13,17 @@ export function productThumbSrc(
     readonly scope: 'PLATFORM' | 'SELLER' | null;
     readonly primaryImageId: string | null;
   },
+  /** `medium` is for the order page's photo view; only PLATFORM photos have it through the relay. */
+  size: 'thumb' | 'medium' = 'thumb',
 ): string | null {
   const { productId, scope, primaryImageId } = product;
   // Only ids of the expected shape go into a path: a bad value can never name another route.
   if (primaryImageId === null || !UUID.test(productId) || !UUID.test(primaryImageId)) return null;
   if (scope === 'PLATFORM') {
-    return `/api/catalog/public-images/${encodeURIComponent(marketId)}/${productId}/${primaryImageId}/thumb`;
+    return `/api/catalog/public-images/${encodeURIComponent(marketId)}/${productId}/${primaryImageId}/${size}`;
   }
   if (scope === 'SELLER') {
-    return `/api/catalog/seller/products/${productId}/images/${primaryImageId}/thumb`;
+    return `/api/catalog/seller/products/${productId}/images/${primaryImageId}/${size}`;
   }
   return null;
 }

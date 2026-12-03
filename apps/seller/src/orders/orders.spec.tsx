@@ -154,8 +154,10 @@ const awaitingOrder = (over: Partial<SellerOrderView> = {}) =>
 describe("OrderDetail waiting for the shop's answer", () => {
   it('shows the status, the deadline with its countdown and Accept, with no Mark ready yet', () => {
     mountDetail(awaitingOrder());
-    expect(screen.getByText('Needs your answer', { selector: 'span' })).toBeTruthy();
-    expect(screen.getByTestId('accept-deadline').textContent).toMatch(/Answer by .*2[45] min left/);
+    // The tag leaves the header: the strip above the cards says it.
+    expect(screen.queryByText('Needs your answer', { selector: 'span' })).toBeNull();
+    expect(screen.getByTestId('accept-strip')).toBeTruthy();
+    expect(screen.getByTestId('accept-deadline').textContent).toMatch(/Answer within 2[45] min/);
     expect(screen.getByRole('button', { name: 'Accept order' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Mark ready' })).toBeNull();
     // Rejecting moves money: it needs the protected permission.
@@ -1008,5 +1010,89 @@ describe('SellerOrders board', () => {
     call.mockResolvedValue({ ok: true, status: 200, body: page([]) });
     render(wrap(<SellerOrders initial={page([])} initialView="board" />));
     await waitFor(() => screen.getByRole('heading', { name: 'No paid orders yet' }));
+  });
+});
+
+describe('OrderDetail answer strip, quantity and photo', () => {
+  const MARKET = 'AU';
+  const PRODUCT_ID = '0190a000-0000-7000-8000-0000000000f1';
+  const IMAGE_ID = '0190a000-0000-7000-8000-0000000000f2';
+  const mountWithPhoto = (initial: SellerOrderView) =>
+    render(
+      wrap(
+        <OrderDetail
+          initial={initial}
+          marketId={MARKET}
+          csrfToken="csrf"
+          canMarkReady
+          canDeliver
+          canMarkUnavailable
+        />,
+      ),
+    );
+
+  it('colours the strip bar by the share of the order own window left, with text always shown', () => {
+    const paidAt = new Date(Date.now() - 5 * 60_000).toISOString();
+    mountWithPhoto(
+      awaitingOrder({ paidAt, acceptBy: new Date(Date.now() + 25 * 60_000).toISOString() }),
+    );
+    expect(screen.getByTestId('accept-strip').getAttribute('data-band')).toBe('green');
+    expect(screen.getByTestId('accept-deadline').textContent).toMatch(/Answer within/);
+    cleanup();
+    mountWithPhoto(
+      awaitingOrder({
+        paidAt: new Date(Date.now() - 50 * 60_000).toISOString(),
+        acceptBy: new Date(Date.now() + 5 * 60_000).toISOString(),
+      }),
+    );
+    expect(screen.getByTestId('accept-strip').getAttribute('data-band')).toBe('red');
+  });
+
+  it('shows a full red bar and Overdue once the deadline passed', () => {
+    mountWithPhoto(awaitingOrder({ acceptBy: new Date(Date.now() - 60_000).toISOString() }));
+    expect(screen.getByTestId('accept-strip').getAttribute('data-band')).toBe('red');
+    expect(screen.getByTestId('accept-bar').getAttribute('style')).toContain('100%');
+    expect(screen.getByTestId('accept-deadline').textContent).toBe('Overdue');
+  });
+
+  it('shows a quantity above one as a bold badge, and one as a plain number', () => {
+    mountWithPhoto(
+      order({
+        lines: [
+          line({ lineId: '0190a000-0000-7000-8000-0000000000c1', quantity: 3 }),
+          line({ lineId: '0190a000-0000-7000-8000-0000000000c2', quantity: 1 }),
+        ],
+      }),
+    );
+    const badges = screen.getAllByTestId('qty-badge');
+    expect(badges.length).toBeGreaterThan(0);
+    expect(badges[0]?.textContent).toMatch(/×\s*3/);
+    expect(badges.every((badge) => !/×\s*1$/.test(badge.textContent ?? ''))).toBe(true);
+  });
+
+  it('opens the medium photo in a modal that closes again; a line without a photo is not clickable', () => {
+    mountWithPhoto(
+      order({
+        lines: [
+          line({ productId: PRODUCT_ID, primaryImageId: IMAGE_ID }),
+          line({
+            lineId: '0190a000-0000-7000-8000-0000000000c2',
+            productName: 'No photo',
+            productId: PRODUCT_ID,
+            primaryImageId: null,
+          }),
+        ],
+      }),
+    );
+    const opens = screen.getAllByRole('button', { name: /View photo of/ });
+    expect(opens).toHaveLength(1);
+    fireEvent.click(opens[0] as HTMLElement);
+    const img = screen.getAllByRole('img', { name: 'Aged Basmati Rice' })[0] as HTMLImageElement;
+    expect(img.getAttribute('src')).toBe(
+      `/api/catalog/public-images/${MARKET}/${PRODUCT_ID}/${IMAGE_ID}/medium`,
+    );
+    // Escape and the backdrop use the shared Dialog (its own specs); the Close button is the same path.
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('img', { name: 'Aged Basmati Rice' })).toBeNull();
   });
 });
