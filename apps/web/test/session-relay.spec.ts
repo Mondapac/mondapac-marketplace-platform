@@ -207,6 +207,19 @@ describe('storefront session relay: what may cross', () => {
     expect(isSessionPathAllowed('POST', ['identity', 'admin', 'password-reset-email'])).toBe(false);
   });
 
+  it('allows confirming a new email with the mailed link, by POST only and for customers only', () => {
+    expect(isSessionPathAllowed('POST', ['identity', 'customer', 'email-change', 'confirm'])).toBe(
+      true,
+    );
+    expect(isSessionPathAllowed('GET', ['identity', 'customer', 'email-change', 'confirm'])).toBe(
+      false,
+    );
+    expect(isSessionPathAllowed('POST', ['identity', 'customer', 'email-change'])).toBe(false);
+    expect(isSessionPathAllowed('POST', ['identity', 'seller', 'email-change', 'confirm'])).toBe(
+      false,
+    );
+  });
+
   it("allows only the buyer's own reviews routes, each with its own method", () => {
     const ID = '3f2504e0-4f89-41d3-9a0c-0305e82c3301';
     expect(isSessionPathAllowed('GET', ['reviews', 'me'])).toBe(true);

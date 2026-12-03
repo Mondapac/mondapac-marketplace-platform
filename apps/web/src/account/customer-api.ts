@@ -240,6 +240,7 @@ const NO_SESSION_PATHS: ReadonlySet<string> = new Set([
   'identity/customer/confirm-email',
   'identity/customer/password-reset-email',
   'identity/customer/reset-password',
+  'identity/customer/email-change/confirm',
 ]);
 
 /** The buyer's "Get a new code" route of one pickup part. */
@@ -361,6 +362,17 @@ export function requestPasswordReset(email: string): Promise<ApiResult<true>> {
 export function resetPassword(token: string, password: string): Promise<ApiResult<true>> {
   return call('POST', 'identity/customer/reset-password', { token, password }, (json) =>
     json.code === 'password-changed' ? (true as const) : undefined,
+  );
+}
+
+/**
+ * Confirms a new sign-in email support asked for (`POST identity/customer/email-change/confirm`),
+ * with the token of the link mailed to the new address and the account's password. On success the
+ * sign-in email is swapped and every session of the account ends; no session is opened.
+ */
+export function confirmEmailChange(token: string, password: string): Promise<ApiResult<true>> {
+  return call('POST', 'identity/customer/email-change/confirm', { token, password }, (json) =>
+    json.code === 'email-change.confirmed' ? (true as const) : undefined,
   );
 }
 
