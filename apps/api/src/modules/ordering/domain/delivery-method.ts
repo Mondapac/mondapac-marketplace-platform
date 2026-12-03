@@ -148,4 +148,15 @@ export function parseDeliveryChoices(
  * so it may exist; `cancel-unknown`: such a fleet refused a cancel, which does not say whether the
  * delivery is still booked.
  */
-export type DeliveryAttention = 'no-carrier' | 'carrier-unknown' | 'cancel-unknown';
+export type DeliveryAttention =
+  'no-carrier' | 'carrier-unknown' | 'cancel-unknown' | 'carrier-exception' | 'carrier-cancelled';
+
+/**
+ * The attention values the carrier's own progress sets and clears: `carrier-exception` (a failed
+ * or returned delivery) and `carrier-cancelled` (the fleet cancelled the booking). A later
+ * delivery clears them; the other values stay until an admin acts.
+ */
+export const CARRIER_PROBLEM_ATTENTIONS: readonly DeliveryAttention[] = [
+  'carrier-exception',
+  'carrier-cancelled',
+];

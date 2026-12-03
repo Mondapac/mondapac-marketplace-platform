@@ -986,6 +986,18 @@ export class MemoryOrders implements OrderRepository {
       (current) => ({ ...current, deliveryAttention: sellerOrder.deliveryAttention }),
     );
   }
+  saveCarrierProblem(_m: MarketContext, sellerOrder: SellerOrder) {
+    return this.patchSeller(
+      sellerOrder,
+      (current) =>
+        (current.fulfilment === 'to-ship' || current.fulfilment === 'shipped') &&
+        current.cancelledAt === null &&
+        (current.deliveryAttention === null ||
+          current.deliveryAttention === 'carrier-exception' ||
+          current.deliveryAttention === 'carrier-cancelled'),
+      (current) => ({ ...current, deliveryAttention: sellerOrder.deliveryAttention }),
+    );
+  }
   findUnrecordedShipments(_m: MarketContext, limit: number) {
     return Promise.resolve(
       this.paid(null)

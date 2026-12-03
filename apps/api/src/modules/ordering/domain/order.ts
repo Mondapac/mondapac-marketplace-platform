@@ -1,7 +1,12 @@
 import { Temporal } from '@mondapac/shared-kernel';
 import type { Id, MarketId, Money } from '@mondapac/shared-kernel';
 import type { BuyerFirst } from './buyer-first';
-import type { DeliveryAttention, DeliveryMethod, DeliveryWindow } from './delivery-method';
+import {
+  CARRIER_PROBLEM_ATTENTIONS,
+  type DeliveryAttention,
+  type DeliveryMethod,
+  type DeliveryWindow,
+} from './delivery-method';
 import type { OrderReferenceCode } from './order-reference';
 
 // The order aggregate and the pure rules around it (ordering design, simplified for speed mode).
@@ -715,6 +720,35 @@ export function markNeedsAttention(
   return { ...sellerOrder, deliveryAttention: reason };
 }
 
+/**
+ * Records a carrier problem (`carrier-exception` or `carrier-cancelled`) on a to-ship or shipped
+ * seller order. Null when nothing changes: delivered, cancelled, or the same reason or another
+ * admin-follow-up reason is already recorded. A carrier problem replaces an earlier carrier problem.
+ */
+export function markCarrierProblem(
+  sellerOrder: SellerOrder,
+  reason: 'carrier-exception' | 'carrier-cancelled',
+): SellerOrder | null {
+  if (
+    (sellerOrder.fulfilment !== 'to-ship' && sellerOrder.fulfilment !== 'shipped') ||
+    sellerOrder.cancelledAt !== null ||
+    sellerOrder.deliveryAttention === reason ||
+    (sellerOrder.deliveryAttention !== null &&
+      !CARRIER_PROBLEM_ATTENTIONS.includes(sellerOrder.deliveryAttention))
+  ) {
+    return null;
+  }
+  return { ...sellerOrder, deliveryAttention: reason };
+}
+
+/** The attention a delivery or pickup leaves: a carrier problem is over, any other value stays. */
+function withoutCarrierProblem(sellerOrder: SellerOrder): DeliveryAttention | null {
+  const { deliveryAttention } = sellerOrder;
+  return deliveryAttention !== null && CARRIER_PROBLEM_ATTENTIONS.includes(deliveryAttention)
+    ? null
+    : deliveryAttention;
+}
+
 /** `to-ship` to `shipped`. Anything else is refused (null): a shipment is recorded once. */
 export function markShipped(
   sellerOrder: SellerOrder,
@@ -728,13 +762,20 @@ export function markShipped(
     carrier: shipment.carrier,
     trackingRef: shipment.trackingRef,
     shippedAt: now,
+    deliveryAttention:
+      sellerOrder.deliveryAttention === 'carrier-cancelled' ? null : sellerOrder.deliveryAttention,
   };
 }
 
 /** `shipped` to `delivered`. A seller order that was never shipped cannot be delivered. */
 export function markDelivered(sellerOrder: SellerOrder, now: Temporal.Instant): SellerOrder | null {
   if (sellerOrder.fulfilment !== 'shipped') return null;
-  return { ...sellerOrder, fulfilment: 'delivered', deliveredAt: now };
+  return {
+    ...sellerOrder,
+    fulfilment: 'delivered',
+    deliveredAt: now,
+    deliveryAttention: withoutCarrierProblem(sellerOrder),
+  };
 }
 
 /**

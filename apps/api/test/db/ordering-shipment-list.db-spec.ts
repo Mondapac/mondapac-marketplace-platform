@@ -96,7 +96,7 @@ describe.each(TEST_MARKETS)('admin shipment list in market %s (database)', (code
       fleet?: string;
       total?: bigint;
       tracking?: string;
-      attention?: 'no-carrier';
+      attention?: 'no-carrier' | 'carrier-exception' | 'carrier-cancelled';
       /**
        * A delivery fee and its tax; the tax is outside the fee unless `inclusive`. A null tax is a
        * fee placed before its tax was recorded.
@@ -461,6 +461,23 @@ describe.each(TEST_MARKETS)('admin shipment list in market %s (database)', (code
     expect(await idsOf({ sellerId, shippedFrom: middle })).toEqual([carried.sellerOrderId]);
     // The stage and the attention filters narrow each other.
     expect(await idsOf({ sellerId, attention: 'any', stage: 'shipped' })).toEqual([]);
+  });
+
+  it('lists carrier problems under any attention, also on a shipped seller order', async () => {
+    const sellerId = ids.next<'Seller'>();
+    const failed = await shipment(sellerId, 'shipped', { attention: 'carrier-exception' });
+    const cancelled = await shipment(sellerId, 'to-prepare', { attention: 'carrier-cancelled' });
+    await shipment(sellerId, 'shipped');
+
+    expect((await idsOf({ sellerId, attention: 'any' })).sort()).toEqual(
+      [failed.sellerOrderId, cancelled.sellerOrderId].sort(),
+    );
+    expect(await idsOf({ sellerId, attention: 'carrier-exception' })).toEqual([
+      failed.sellerOrderId,
+    ]);
+    expect(await idsOf({ sellerId, attention: 'carrier-cancelled' })).toEqual([
+      cancelled.sellerOrderId,
+    ]);
   });
 
   it('narrows to the selected seller orders of an export, beside the filter', async () => {

@@ -6768,6 +6768,8 @@
         "title": "Delivery needs a look",
         "carrier-unknown": "The carrier may already hold a booking. Check before booking again.",
         "cancel-unknown": "A courier cancellation was not confirmed.",
+        "carrier-exception": "The courier could not deliver this order, or it is being returned.",
+        "carrier-cancelled": "The courier cancelled this delivery.",
         "other": "Check the delivery with the carrier.",
         "no-carrier": "No courier could take this delivery."
       },
@@ -16886,13 +16888,17 @@
       "no-carrier": "No courier found",
       "carrier-unknown": "Courier booking unclear",
       "cancel-unknown": "Cancellation not confirmed",
+      "carrier-exception": "Delivery failed or returned",
+      "carrier-cancelled": "Courier cancelled",
       "unknown": "Delivery problem"
     },
     "problem-filter": {
       "any": "Any problem",
       "no-carrier": "No courier found",
       "carrier-unknown": "Courier booking unclear",
-      "cancel-unknown": "Cancellation not confirmed"
+      "cancel-unknown": "Cancellation not confirmed",
+      "carrier-exception": "Delivery failed or returned",
+      "carrier-cancelled": "Courier cancelled"
     },
     "cancel-kind": {
       "admin": "Cancelled by an admin",
