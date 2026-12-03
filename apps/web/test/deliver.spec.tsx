@@ -186,7 +186,7 @@ describe('Deliver to modal', () => {
     await type('zzz');
     const status = dialog.querySelector('.lmnone')!;
     expect(status.getAttribute('role')).toBe('status');
-    expect(status.textContent).toBe('No match. Try the street and suburb.');
+    expect(status.textContent).toBe('No match. Try the street and suburb, or a 4-digit postcode.');
     expect(within(dialog).queryByRole('listbox')).toBeNull();
     expect(within(dialog).getByRole('combobox').getAttribute('aria-expanded')).toBe('false');
     fireEvent.keyDown(within(dialog).getByRole('combobox'), { key: 'Escape' });

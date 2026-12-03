@@ -59,16 +59,23 @@ export const MAX_QUERY = 120;
 
 /** Most suburbs (localities) of one answer whose postcode is looked up: each is one more call. */
 export const MAX_LOCALITIES = 2;
+/** Most postcodes of one answer whose suburb is looked up: each is one more call. */
+export const MAX_POSTCODES = 3;
+
+/** A query that is only digits (3 or 4, an Australian postcode or its start) is a postcode search. */
+const POSTCODE_QUERY = /^\d{3,4}$/u;
+export const isPostcodeQuery = (query: string): boolean => POSTCODE_QUERY.test(query.trim());
 
 /**
  * Forward geocoding while the buyer types: street addresses and suburbs in the Market's country,
- * ranked towards `near` (the modal's pin) when given.
+ * ranked towards `near` (the modal's pin) when given. A query of only digits searches postcodes
+ * instead: the address and locality types never match a bare postcode.
  */
 export function forwardUrl(token: string, country: string, query: string, near?: GeoPoint): string {
   const params = new URLSearchParams({
     q: query,
     country,
-    types: 'address,locality',
+    types: isPostcodeQuery(query) ? 'postcode' : 'address,locality',
     autocomplete: 'true',
     limit: String(MAX_SUGGESTIONS),
     access_token: token,
@@ -122,6 +129,28 @@ export function postcodeOf(body: unknown): string {
   return first?.properties?.feature_type === 'postcode' ? text(first.properties.name) : '';
 }
 
+/** The suburb (locality) at a point: a postcode answer carries none of its own. */
+export function localityUrl(token: string, country: string, point: GeoPoint): string {
+  const params = new URLSearchParams({
+    longitude: point.lng.toFixed(6),
+    latitude: point.lat.toFixed(6),
+    country,
+    types: 'locality',
+    limit: '1',
+    access_token: token,
+  });
+  return `${BASE}/reverse?${params}`;
+}
+
+/** The suburb name of a reverse `types=locality` answer, or '' when there is none. */
+export function localityOf(body: unknown): string {
+  const features = (body as { features?: unknown } | null)?.features;
+  if (!Array.isArray(features)) return '';
+  const first = features[0] as
+    { properties?: { feature_type?: unknown; name?: unknown } } | undefined;
+  return first?.properties?.feature_type === 'locality' ? text(first.properties.name) : '';
+}
+
 /** Reverse geocoding of a pin or the device location: the nearest street address. */
 export function reverseUrl(token: string, country: string, point: GeoPoint): string {
   const params = new URLSearchParams({
@@ -149,7 +178,11 @@ function text(value: unknown): string {
  * addresses carry no postcode therefore gets no results: onboarding such a Market needs another
  * area key first.
  */
-export function placeOfFeature(feature: unknown, postcodeFound = ''): Place | null {
+export function placeOfFeature(
+  feature: unknown,
+  postcodeFound = '',
+  suburbFound = '',
+): Place | null {
   if (typeof feature !== 'object' || feature === null) return null;
   const properties = (feature as { properties?: unknown }).properties;
   if (typeof properties !== 'object' || properties === null) return null;
@@ -171,6 +204,20 @@ export function placeOfFeature(feature: unknown, postcodeFound = ''): Place | nu
   if (!Number.isFinite(lng) || !Number.isFinite(lat)) return null;
   const context = p.context ?? {};
   const region = text(context.region?.region_code) || text(context.region?.name);
+  if (p.feature_type === 'postcode') {
+    // A postcode: its own number, and the suburb looked up at its centre (or the one in context).
+    const postcode = text(p.name);
+    const suburb = text(suburbFound) || text(context.locality?.name) || text(context.place?.name);
+    if (suburb === '' || postcode === '') return null;
+    return {
+      id: `${postcode}:${suburb}`,
+      street: '',
+      suburb,
+      region,
+      postcode,
+      point: { lat, lng },
+    };
+  }
   if (p.feature_type === 'locality') {
     // A suburb: its own name, and the postcode looked up at its centre.
     const suburb = text(p.name);
@@ -198,9 +245,9 @@ function featuresOf(body: unknown): readonly unknown[] {
   return Array.isArray(features) ? features : [];
 }
 
-function localityPoint(feature: unknown): GeoPoint | null {
+function pointOfType(feature: unknown, type: string): GeoPoint | null {
   const p = (feature as { properties?: Record<string, unknown> } | null)?.properties;
-  if (p?.['feature_type'] !== 'locality') return null;
+  if (p?.['feature_type'] !== type) return null;
   const c = p['coordinates'] as { longitude?: unknown; latitude?: unknown } | undefined;
   return typeof c?.latitude === 'number' && typeof c.longitude === 'number'
     ? { lat: c.latitude, lng: c.longitude }
@@ -214,18 +261,30 @@ function localityPoint(feature: unknown): GeoPoint | null {
 export async function placesWithPostcodes(
   body: unknown,
   postcodeAt: (point: GeoPoint) => Promise<string>,
+  suburbAt: (point: GeoPoint) => Promise<string> = () => Promise.resolve(''),
 ): Promise<readonly Place[]> {
   const features = featuresOf(body);
   let localities = 0;
-  const postcodes = await Promise.all(
-    features.map((feature) => {
-      const point = localityPoint(feature);
-      if (point === null || localities >= MAX_LOCALITIES) return Promise.resolve('');
-      localities += 1;
-      return postcodeAt(point).catch(() => '');
+  let postcodeFeatures = 0;
+  const found = await Promise.all(
+    features.map(async (feature) => {
+      const locality = pointOfType(feature, 'locality');
+      if (locality !== null) {
+        if (localities >= MAX_LOCALITIES) return { postcode: '', suburb: '' };
+        localities += 1;
+        return { postcode: await postcodeAt(locality).catch(() => ''), suburb: '' };
+      }
+      const area = pointOfType(feature, 'postcode');
+      if (area !== null && postcodeFeatures < MAX_POSTCODES) {
+        postcodeFeatures += 1;
+        return { postcode: '', suburb: await suburbAt(area).catch(() => '') };
+      }
+      return { postcode: '', suburb: '' };
     }),
   );
-  const places = dedupe(features.map((feature, i) => placeOfFeature(feature, postcodes[i])));
+  const places = dedupe(
+    features.map((feature, i) => placeOfFeature(feature, found[i]?.postcode, found[i]?.suburb)),
+  );
   // Suburbs first, then streets, each in Mapbox's order (towards the pin).
   return [...places.filter((p) => p.street === ''), ...places.filter((p) => p.street !== '')];
 }

@@ -15,6 +15,9 @@ import {
   pointOf,
   postcodeOf,
   postcodeUrl,
+  localityUrl,
+  localityOf,
+  isPostcodeQuery,
   reverseUrl,
 } from '../src/delivery/mapbox.ts';
 import {
@@ -135,6 +138,49 @@ describe('Mapbox requests and answers', () => {
     expect(url.searchParams.get('types')).toBe('address,locality');
     expect(url.searchParams.get('autocomplete')).toBe('true');
     expect(url.searchParams.has('proximity')).toBe(false);
+  });
+
+  it('searches postcodes when only 3 or 4 digits are typed', async () => {
+    expect(['4116', ' 411 '].map(isPostcodeQuery)).toEqual([true, true]);
+    expect(['41', '41160', '4116 St', '12 Main'].map(isPostcodeQuery)).toEqual([
+      false,
+      false,
+      false,
+      false,
+    ]);
+    expect(new URL(forwardUrl(TOKEN, 'au', '4116')).searchParams.get('types')).toBe('postcode');
+    expect(new URL(forwardUrl(TOKEN, 'au', 'Kedron')).searchParams.get('types')).toBe(
+      'address,locality',
+    );
+    const url = new URL(localityUrl(TOKEN, 'au', { lat: -27.6, lng: 153.1 }));
+    expect(url.pathname).toBe('/search/geocode/v6/reverse');
+    expect(url.searchParams.get('types')).toBe('locality');
+    expect(
+      localityOf({ features: [{ properties: { feature_type: 'locality', name: 'Calamvale' } }] }),
+    ).toBe('Calamvale');
+    expect(localityOf({ features: [] })).toBe('');
+    const postcode = {
+      type: 'Feature',
+      properties: {
+        mapbox_id: 'pc-4116',
+        feature_type: 'postcode',
+        name: '4116',
+        coordinates: { longitude: 153.04, latitude: -27.62 },
+        context: { region: { name: 'Queensland', region_code: 'QLD' } },
+      },
+    };
+    const places = await placesWithPostcodes(
+      { features: [postcode] },
+      () => Promise.resolve(''),
+      () => Promise.resolve('Calamvale'),
+    );
+    expect(places.map((p) => `${p.suburb}|${p.postcode}|${p.id}|${p.street}`)).toEqual([
+      'Calamvale|4116|4116:Calamvale|',
+    ]);
+    // No suburb found for the postcode: left out.
+    expect(await placesWithPostcodes({ features: [postcode] }, () => Promise.resolve(''))).toEqual(
+      [],
+    );
   });
 
   it('ranks towards the pin when one is given', () => {
@@ -783,7 +829,9 @@ describe('Deliver to modal with the live lookup', () => {
     browserFetch.mockResolvedValue(new Response('', { status: 429 }));
     await typeLive('12 Example');
     expect(screen.getByText('Too many searches. Wait a minute, then try again.')).toBeTruthy();
-    expect(screen.queryByText('No match. Try the street and suburb.')).toBeNull();
+    expect(
+      screen.queryByText('No match. Try the street and suburb, or a 4-digit postcode.'),
+    ).toBeNull();
   });
 
   it('says when the search service failed', async () => {
@@ -809,7 +857,9 @@ describe('Deliver to modal with the live lookup', () => {
     await act(() => Promise.resolve());
     expect(screen.queryByText('Searching…')).toBeNull();
     expect(box.getAttribute('aria-busy')).toBeNull();
-    expect(screen.getByText('No match. Try the street and suburb.')).toBeTruthy();
+    expect(
+      screen.getByText('No match. Try the street and suburb, or a 4-digit postcode.'),
+    ).toBeTruthy();
   });
 
   it('announces the settled pick once, not the whole summary box', async () => {
