@@ -20,6 +20,7 @@ import { UuidV7IdGenerator } from '../../src/platform/ids/uuid-v7-id-generator';
 import { loadMarketConfigs } from '../../src/platform/market-config/market-config';
 import { MarketRegistry } from '../../src/platform/market-config/market-registry';
 import { FakeCarrierProgress, FakeLabels, testReference } from '../support/ordering-fakes';
+import { testOrderingPolicy } from '../support/ordering-policy';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS, TEST_MARKETS } from '../support/test-config';
 import { createPersistence, marketOf, type Persistence } from './persistence-support';
 
@@ -354,6 +355,43 @@ describe.each(TEST_MARKETS)('admin shipment list in market %s (database)', (code
     expect(after.value.cancelled).toBeGreaterThanOrEqual(2);
   });
 
+  it('counts the ready pickups waiting for their buyer, and sorts them oldest ready mark first', async () => {
+    // Seller accept flow, phase 5: the "Pickup not collected" queue is Ready with Pickup.
+    const sellerId = ids.next<'Seller'>();
+    const first = await shipment(sellerId, 'ready', { method: 'pickup' });
+    const second = await shipment(sellerId, 'ready', { method: 'pickup' });
+    await shipment(sellerId, 'ready', { method: 'instant' });
+    await shipment(sellerId, 'to-prepare', { method: 'pickup' });
+    // The first one is marked ready later than the second: the sort follows the ready mark.
+    const later = new Date(clock.now().add({ hours: 2 }).epochMilliseconds);
+    const moved = await db.unitOfWork.run(market, async () => {
+      await db.service.tx(market).orderingSellerOrder.updateMany({
+        where: { marketId: market.marketId, id: first.sellerOrderId },
+        data: { readyAt: later },
+      });
+      return ok(undefined);
+    });
+    if (!moved.ok) throw new Error('could not move the ready mark');
+
+    expect(
+      await idsOf(
+        { sellerId, stage: 'ready', deliveryMethod: 'pickup' },
+        { key: 'ready', direction: 'asc' },
+      ),
+    ).toEqual([second.sellerOrderId, first.sellerOrderId]);
+    const counts = await db.unitOfWork.run(
+      market,
+      async () => ok(await reader.countByStage(market)),
+      {
+        readOnly: true,
+      },
+    );
+    if (!counts.ok) throw new Error('count failed');
+    // Other files write the same Market at the same time: a lower bound only.
+    expect(counts.value.pickupWaiting).toBeGreaterThanOrEqual(2);
+    expect(counts.value.ready).toBeGreaterThanOrEqual(counts.value.pickupWaiting);
+  });
+
   it('lists an order once it is paid: the confirming save writes the payment time', async () => {
     const sellerId = ids.next<'Seller'>();
     const unpaid = await shipment(sellerId, 'to-prepare', { paid: false });
@@ -538,6 +576,7 @@ describe.each(TEST_MARKETS)('admin shipment list in market %s (database)', (code
       shipments: reader,
       labels: new FakeLabels(),
       carrierProgress: new FakeCarrierProgress(),
+      policy: testOrderingPolicy(markets),
     });
     const page = await list.execute(admin, { sellerId, pageSize: 2 });
     if (!page.ok) throw new Error(page.error.code);
@@ -563,6 +602,7 @@ describe.each(TEST_MARKETS)('admin shipment list in market %s (database)', (code
       shipments: reader,
       labels: new FakeLabels(),
       carrierProgress: new FakeCarrierProgress(),
+      policy: testOrderingPolicy(markets),
     });
     const one = await list.execute(admin, { sellerId, limit: 2 });
     if (!one.ok) throw new Error(one.error.code);
@@ -590,6 +630,7 @@ describe.each(TEST_MARKETS)('admin shipment list in market %s (database)', (code
       shipments: reader,
       labels: new FakeLabels(),
       carrierProgress: new FakeCarrierProgress(),
+      policy: testOrderingPolicy(markets),
     });
     const seen: string[] = [];
     let cursor: string | null | undefined;

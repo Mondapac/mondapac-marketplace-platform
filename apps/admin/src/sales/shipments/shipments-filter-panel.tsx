@@ -16,7 +16,8 @@ import {
 /**
  * The filter builder: Delivery method, Delivery problem, Cancelled by, Paid and Shipped, each one select (the
  * dates are presets, worked out on the clock of the list's zone). On the Needs attention tab
- * "Any problem" is the tab itself, so the problem field offers the three codes only.
+ * "Any problem" is the tab itself, so the problem field offers the three codes only; on the Pickup
+ * waiting tab the method is the tab itself, so the method field is not offered.
  */
 export function ShipmentsFilterPanel({
   filters,
@@ -53,7 +54,9 @@ export function ShipmentsFilterPanel({
         return DATE_PRESETS.map((value) => ({ value, label: ts(`date-preset.${value}`) }));
     }
   };
-  const fields: ListFilterField[] = FILTER_FIELDS.map((field) => ({
+  const fields: ListFilterField[] = FILTER_FIELDS.filter(
+    (field) => tab !== 'pickup-waiting' || field !== 'deliveryMethod',
+  ).map((field) => ({
     id: field,
     label: t(`filter.name.${field}`),
     options: options(field),

@@ -83,7 +83,7 @@ import { PICKUP_CODE_REPOSITORY } from './application/ports/pickup-code.reposito
 import { PICKUP_CODE_VAULT } from './application/ports/pickup-code-vault';
 import { ORDER_REFERENCE_SOURCE } from './application/ports/order-reference-source';
 import { REFUND_REPOSITORY } from './application/ports/refund.repository';
-import { ORDERING_POLICY } from './application/ports/ordering-policy';
+import { ORDERING_POLICY, type OrderingPolicy } from './application/ports/ordering-policy';
 import { SHIP_TO_CIPHER } from './application/ports/ship-to-cipher';
 import { SAVED_FILTER_REPOSITORY } from './application/ports/saved-filter.repository';
 import type { SavedViewDependencies } from './application/saved-views/saved-view-shared';
@@ -613,6 +613,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         ADMIN_SHIPMENT_LIST_READER,
         ORDER_LABELS,
         CARRIER_PROGRESS_READER,
+        ORDERING_POLICY,
       ],
       useFactory: (
         gate: UseCaseGate,
@@ -620,7 +621,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         shipments: AdminShipmentListReader,
         labels: OrderLabels,
         carrierProgress: CarrierProgressReader,
-      ) => new AdminListShipments(gate, { unitOfWork, shipments, labels, carrierProgress }),
+        policy: OrderingPolicy,
+      ) => new AdminListShipments(gate, { unitOfWork, shipments, labels, carrierProgress, policy }),
     },
     {
       provide: AdminListDocuments,
@@ -649,6 +651,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         UNIT_OF_WORK,
         ADMIN_SHIPMENT_LIST_READER,
         CARRIER_PROGRESS_READER,
+        ORDERING_POLICY,
         ...EXPORT_PORTS,
       ],
       useFactory: (
@@ -656,12 +659,14 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         unitOfWork: UnitOfWork,
         shipments: AdminShipmentListReader,
         carrierProgress: CarrierProgressReader,
+        policy: OrderingPolicy,
         ...ports: ExportPorts
       ) =>
         new AdminExportShipments(gate, {
           unitOfWork,
           shipments,
           carrierProgress,
+          policy,
           ...exportDeps(ports),
         }),
     },

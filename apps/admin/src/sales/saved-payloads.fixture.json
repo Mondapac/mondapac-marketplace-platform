@@ -24,6 +24,10 @@
       },
       {
         "v": 1,
+        "tab": "pickup-waiting"
+      },
+      {
+        "v": 1,
         "tab": "shipped"
       },
       {
@@ -197,6 +201,17 @@
         "v": 1,
         "tab": "all",
         "sort": "accept-by"
+      },
+      {
+        "v": 1,
+        "tab": "all",
+        "sort": "ready",
+        "direction": "asc"
+      },
+      {
+        "v": 1,
+        "tab": "all",
+        "sort": "ready"
       },
       {
         "v": 1,

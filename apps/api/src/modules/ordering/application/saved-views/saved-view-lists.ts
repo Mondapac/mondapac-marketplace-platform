@@ -265,6 +265,7 @@ const LISTS: readonly SavedFilterListDefinition[] = [
         'awaiting-acceptance',
         'to-prepare',
         'ready',
+        'pickup-waiting',
         'shipped',
         'delivered',
         'cancelled',
@@ -281,7 +282,7 @@ const LISTS: readonly SavedFilterListDefinition[] = [
         ['paid', DATE_PRESETS],
         ['shipped', DATE_PRESETS],
       ],
-      sorts: ['paid', 'accept-by', 'shipped', 'delivered', 'total'],
+      sorts: ['paid', 'accept-by', 'ready', 'shipped', 'delivered', 'total'],
     }),
   },
   {

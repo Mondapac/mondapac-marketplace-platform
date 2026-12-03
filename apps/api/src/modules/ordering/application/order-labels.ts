@@ -20,6 +20,7 @@ export type Lookup =
   | 'customers'
   | 'customer-short-names'
   | 'carrier-progress'
+  | 'acceptance-rules'
   | 'seller-customers';
 
 export function settled<T>(

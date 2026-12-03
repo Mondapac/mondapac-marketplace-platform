@@ -2008,7 +2008,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
   },
   'ordering/admin/shipments': {
     stage: /^(awaiting-acceptance|to-prepare|ready|shipped|delivered|cancelled|refunded)$/,
-    sort: /^(paid|accept-by|shipped|delivered|total)$/,
+    sort: /^(paid|accept-by|ready|shipped|delivered|total)$/,
     direction: /^(asc|desc)$/,
     deliveryMethod: /^(pickup|instant|same_day|scheduled)$/,
     attention: /^(any|no-carrier|carrier-unknown|cancel-unknown)$/,
@@ -2039,6 +2039,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
       'carrierProgress',
       'fleet',
       'acceptBy',
+      'collectBy',
       'ready',
       'shipped',
       'delivered',

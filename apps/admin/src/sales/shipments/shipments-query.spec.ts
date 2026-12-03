@@ -84,11 +84,25 @@ describe('Shipments query: tabs', () => {
     });
   });
 
+  it('sends Pickup waiting as the Ready stage narrowed to Pickup, whatever the method filter', () => {
+    const sent = params(
+      queryString(of({ tab: 'pickup-waiting', filters: { deliveryMethod: 'instant' } }), pages),
+    );
+    expect(sent).toMatchObject({ stage: 'ready', deliveryMethod: 'pickup' });
+    expect(filtersOnTab({ deliveryMethod: 'instant', paid: 'today' }, 'pickup-waiting')).toEqual({
+      paid: 'today',
+    });
+    expect(filtersOnTab({ deliveryMethod: 'instant' }, 'ready')).toEqual({
+      deliveryMethod: 'instant',
+    });
+  });
+
   it('counts All as the sum of the stages, and the others from their own count', () => {
     const counts = {
       awaitingAcceptance: 6,
       toPrepare: 5,
       ready: 4,
+      pickupWaiting: 9,
       shipped: 3,
       delivered: 2,
       cancelled: 8,
@@ -101,6 +115,8 @@ describe('Shipments query: tabs', () => {
     expect(tabCount(counts, 'attention')).toBe(7);
     expect(tabCount(counts, 'to-prepare')).toBe(5);
     expect(tabCount(counts, 'refunded')).toBe(1);
+    // Pickup waiting is part of Ready, so it is not added to All again.
+    expect(tabCount(counts, 'pickup-waiting')).toBe(9);
   });
 });
 

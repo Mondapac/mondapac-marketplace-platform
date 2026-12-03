@@ -32,8 +32,19 @@ export type ShipmentStage = (typeof SHIPMENT_STAGES)[number];
 export const SHIPMENT_ROW_ACTIONS = ['view-order', 'copy-tracking-reference'] as const;
 export type ShipmentRowAction = (typeof SHIPMENT_ROW_ACTIONS)[number];
 
-/** `accept-by`: the seller's deadline to answer, soonest first ascending (the awaiting queue). */
-export const SHIPMENT_SORT_KEYS = ['paid', 'accept-by', 'shipped', 'delivered', 'total'] as const;
+/**
+ * `accept-by`: the seller's deadline to answer, soonest first ascending (the awaiting queue);
+ * `ready`: the ready mark, oldest first ascending (the pickups waiting for their buyer, whose
+ * automatic cancel counts from it).
+ */
+export const SHIPMENT_SORT_KEYS = [
+  'paid',
+  'accept-by',
+  'ready',
+  'shipped',
+  'delivered',
+  'total',
+] as const;
 export type ShipmentSortKey = (typeof SHIPMENT_SORT_KEYS)[number];
 
 /** Where a Previous/Next page starts: after this row, newest payment first. */
@@ -101,6 +112,11 @@ export interface ShipmentListRecord {
   readonly cancelledAt: Temporal.Instant | null;
   readonly cancelKind: CancelKind | null;
   readonly rejectReason: RejectReason | null;
+  /**
+   * Whether the platform's automatic cancels apply (paid after they existed; owner decision of
+   * 30 Nov 2026, only new orders). Older orders are never cancelled at a deadline.
+   */
+  readonly autoCancelApplies: boolean;
   readonly shippedAt: Temporal.Instant | null;
   readonly deliveredAt: Temporal.Instant | null;
   /** The carrier the seller named when shipping, and its tracking reference. */
@@ -127,6 +143,11 @@ export interface ShipmentStageCounts {
   readonly delivered: number;
   readonly cancelled: number;
   readonly refunded: number;
+  /**
+   * Ready pickups still waiting for their buyer (not cancelled, not refunded in full): the
+   * "Pickup not collected" queue, a part of `ready`.
+   */
+  readonly pickupWaiting: number;
   /** Seller orders of paid orders that need an admin (any stage). */
   readonly attention: number;
 }
@@ -164,6 +185,13 @@ export interface ShipmentListRow extends ShipmentListRecord {
    * from `carrier`, the carrier the seller named, which this never touches.
    */
   readonly carrierProgress: ShipmentCarrierProgress | null;
+  /**
+   * When the platform cancels a ready pickup its buyer has not collected (`collectDeadlineOf`:
+   * the ready mark plus the Market's ready grace). Null for anything else, for an order the
+   * automatic cancels do not apply to, while refunds are off, or when the Market's acceptance
+   * settings could not be read.
+   */
+  readonly collectBy: Temporal.Instant | null;
   readonly storeName: string | null;
   /** PERSONAL DATA; null without the customer key or when the lookup failed. */
   readonly customer: OrderCustomerView | null;
@@ -208,6 +236,19 @@ export function shipmentStage(
   if (record.readyAt !== null) return 'ready';
   return record.acceptedAt === null ? 'awaiting-acceptance' : 'to-prepare';
 }
+
+/** Every count at zero: an export's pages, which never show the tabs. */
+export const NO_SHIPMENT_COUNTS: ShipmentStageCounts = {
+  awaitingAcceptance: 0,
+  toPrepare: 0,
+  ready: 0,
+  shipped: 0,
+  delivered: 0,
+  cancelled: 0,
+  refunded: 0,
+  pickupWaiting: 0,
+  attention: 0,
+};
 
 /** The sum of the stage counts: every paid seller order once (the All tab). */
 export const allShipments = (counts: ShipmentStageCounts): number =>

@@ -35,6 +35,7 @@ const SELECT = {
   cancelledAt: true,
   cancelKind: true,
   rejectReason: true,
+  autoCancelApplies: true,
   shippedAt: true,
   deliveredAt: true,
   carrier: true,
@@ -134,7 +135,7 @@ function where(market: MarketContext, filter: ShipmentListFilter) {
 
 function orderBy(sort: ShipmentSort) {
   const tie = { id: sort.direction };
-  const last = (field: 'shippedAt' | 'deliveredAt' | 'acceptBy') => ({
+  const last = (field: 'shippedAt' | 'deliveredAt' | 'acceptBy' | 'readyAt') => ({
     [field]: { sort: sort.direction, nulls: 'last' as const },
   });
   switch (sort.key) {
@@ -145,6 +146,9 @@ function orderBy(sort: ShipmentSort) {
       return [last('shippedAt'), tie];
     case 'delivered':
       return [last('deliveredAt'), tie];
+    case 'ready':
+      // Not ready yet: last either way.
+      return [last('readyAt'), tie];
     case 'accept-by':
       // No deadline (the step is off, or answered on an older order): last either way.
       return [last('acceptBy'), tie];
@@ -231,6 +235,7 @@ export class PrismaAdminShipmentListReader implements AdminShipmentListReader {
         cancelledAt: orNull(row.cancelledAt),
         cancelKind: row.cancelKind as CancelKind | null,
         rejectReason: row.rejectReason as RejectReason | null,
+        autoCancelApplies: row.autoCancelApplies,
         shippedAt: orNull(row.shippedAt),
         deliveredAt: orNull(row.deliveredAt),
         carrier: row.carrier,
@@ -257,18 +262,23 @@ export class PrismaAdminShipmentListReader implements AdminShipmentListReader {
     const base = paid(market);
     const stage = (name: ShipmentStage) =>
       tx.orderingSellerOrder.count({ where: { ...base, ...stageWhere(name) } });
-    const [groups, awaitingAcceptance, toPrepare, ready, cancelled, refunded] = await Promise.all([
-      tx.orderingSellerOrder.groupBy({
-        by: ['fulfilment', 'deliveryAttention'],
-        where: base,
-        _count: { _all: true },
-      }),
-      stage('awaiting-acceptance'),
-      stage('to-prepare'),
-      stage('ready'),
-      stage('cancelled'),
-      stage('refunded'),
-    ]);
+    const [groups, awaitingAcceptance, toPrepare, ready, cancelled, refunded, pickupWaiting] =
+      await Promise.all([
+        tx.orderingSellerOrder.groupBy({
+          by: ['fulfilment', 'deliveryAttention'],
+          where: base,
+          _count: { _all: true },
+        }),
+        stage('awaiting-acceptance'),
+        stage('to-prepare'),
+        stage('ready'),
+        stage('cancelled'),
+        stage('refunded'),
+        // Over the pickup ready partial index (seller_orders_market_id_pickup_ready_open_idx).
+        tx.orderingSellerOrder.count({
+          where: { ...base, ...stageWhere('ready'), deliveryMethod: 'pickup' },
+        }),
+      ]);
     const sum = (keep: (group: (typeof groups)[number]) => boolean) =>
       groups.filter(keep).reduce((n, group) => n + group._count._all, 0);
     return {
@@ -279,6 +289,7 @@ export class PrismaAdminShipmentListReader implements AdminShipmentListReader {
       delivered: sum((group) => group.fulfilment === 'delivered'),
       cancelled,
       refunded,
+      pickupWaiting,
       attention: sum((group) => group.deliveryAttention !== null),
     };
   }

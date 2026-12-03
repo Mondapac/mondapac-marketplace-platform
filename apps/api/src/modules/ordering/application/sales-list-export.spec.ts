@@ -9,6 +9,7 @@ import {
 } from '@mondapac/shared-kernel/testing';
 import ExcelJS from 'exceljs';
 import { FakeCarrierProgress, FakeLabels } from '../../../../test/support/ordering-fakes';
+import { TEST_ACCEPTANCE_RULES } from '../../../../test/support/ordering-policy';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
 import type { AuthorisationCheck } from '../../../platform/authz';
 import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
@@ -107,6 +108,7 @@ class ShipmentReader
       delivered: 0,
       cancelled: 0,
       refunded: 0,
+      pickupWaiting: 0,
       attention: 0,
     });
   }
@@ -230,7 +232,15 @@ describe.each(['AU', 'ZZ'] as const)('admin Sales list exports in market %s', (c
       refunds,
       documents,
       carrierProgress,
-      exportShipments: new AdminExportShipments(gate, { ...shared, shipments, carrierProgress }),
+      exportShipments: new AdminExportShipments(gate, {
+        ...shared,
+        shipments,
+        carrierProgress,
+        policy: {
+          refundsEnabled: () => true,
+          acceptanceRules: () => Promise.resolve(TEST_ACCEPTANCE_RULES),
+        },
+      }),
       exportRefunds: new AdminExportRefunds(gate, { ...shared, refunds }),
       exportDocuments: new AdminExportDocuments(gate, { ...shared, documents }),
     };
@@ -254,6 +264,7 @@ describe.each(['AU', 'ZZ'] as const)('admin Sales list exports in market %s', (c
     cancelledAt: null,
     cancelKind: null,
     rejectReason: null,
+    autoCancelApplies: true,
     shippedAt: null,
     deliveredAt: null,
     carrier: null,
@@ -322,7 +333,7 @@ describe.each(['AU', 'ZZ'] as const)('admin Sales list exports in market %s', (c
       'Order ID,Seller order ID,Stage,Delivery problem,Store,Seller ID,Customer,Customer email,' +
         'Paid,Delivery method,Window start,Window end,Carrier,Tracking reference,' +
         'Carrier progress,Carrier status,Carrier updated,Fleet,Accept by,Accepted,Ready,' +
-        'Shipped,Delivered,Cancelled,Cancelled by,Reject reason,' +
+        'Collect by,Shipped,Delivered,Cancelled,Cancelled by,Reject reason,' +
         'Delivery fee (incl. tax),Delivery fee (incl. tax) currency,' +
         'Total (incl. tax),Total (incl. tax) currency,Refunded (incl. tax),' +
         'Refunded (incl. tax) currency',
@@ -352,6 +363,8 @@ describe.each(['AU', 'ZZ'] as const)('admin Sales list exports in market %s', (c
         zonedText(T0.add({ minutes: 30 }), zone),
         at,
         at,
+        // Shipped: no collect deadline.
+        '',
         at,
         '',
         '',

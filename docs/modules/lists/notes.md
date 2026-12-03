@@ -35,9 +35,9 @@ Speed mode (CLAUDE.md): no G1/G2 or design document. The owner approved the supe
 closed (`v: 1`; date filters are relative presets, never dates; search text is never saved):
 
 - `admin.ordering.shipments`: tab
-  `all|attention|awaiting-acceptance|to-prepare|ready|shipped|delivered|cancelled|refunded`;
+  `all|attention|awaiting-acceptance|to-prepare|ready|pickup-waiting|shipped|delivered|cancelled|refunded`;
   filters `deliveryMethod`, `attention`, `cancelKind`, `paid`, `shipped`; sort
-  `paid|accept-by|shipped|delivered|total` (seller accept flow phase 5, 2026-12-03).
+  `paid|accept-by|ready|shipped|delivered|total` (seller accept flow phase 5, 2026-12-03).
 - `admin.ordering.refunds`: tab `all|pending|succeeded|failed`; filters `reason`, `actor`,
   `lossBearer`, `ledger`, `requested`; sort `requested|settled|amount`.
 - `admin.ordering.documents` (the Invoices page): tab `order-confirmation|credit-note`; filter
