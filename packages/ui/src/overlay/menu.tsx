@@ -48,6 +48,8 @@ export interface MenuProps {
   readonly align?: 'end' | 'start';
   /** A visible name on the trigger, with a chevron, in place of the icon-only square. */
   readonly text?: string;
+  /** With `text`: the menu's choice is on show; the trigger gets the accent border and a heavier name. */
+  readonly active?: boolean;
 }
 
 /** A button that opens a menu of actions (WAI-ARIA menu button: arrows, Home, End, Escape). */
@@ -59,6 +61,7 @@ export function Menu({
   width = 'default',
   align = 'end',
   text,
+  active = false,
 }: MenuProps) {
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -170,7 +173,7 @@ export function Menu({
         className={
           text === undefined
             ? 'inline-flex h-(--mp-size-control) w-(--mp-size-control) items-center justify-center rounded-md border border-line-control bg-surface text-fg hover:bg-muted'
-            : 'inline-flex h-(--mp-size-control) max-w-56 items-center justify-center gap-1.5 rounded-md border border-line-control bg-surface px-3 text-sm text-fg hover:bg-muted'
+            : `inline-flex h-(--mp-size-control) max-w-56 items-center justify-center gap-1.5 rounded-md border bg-surface px-3 text-sm text-fg hover:bg-muted ${active ? 'border-accent border-2 font-medium' : 'border-line-control'}`
         }
       >
         {text === undefined ? (

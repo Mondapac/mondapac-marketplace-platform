@@ -205,6 +205,7 @@ function GroupedViewsBar({
                   : `${groups.saved.label}: ${openSaved.label}`
               }
               text={openSaved === null ? groups.saved.label : openSaved.label}
+              active={openSaved !== null}
               items={menu}
               width="default"
             />
@@ -238,7 +239,7 @@ function GroupedViewsBar({
                 tabIndex={checked ? 0 : -1}
                 {...(chip.title === undefined ? {} : { title: chip.title })}
                 onClick={() => onSelect?.(chip.id)}
-                className={`inline-flex min-h-8 items-center whitespace-nowrap rounded-full border px-3 text-sm ${FOCUS} ${
+                className={`inline-flex min-h-11 items-center sm:min-h-8 whitespace-nowrap rounded-full border px-3 text-sm ${FOCUS} ${
                   checked
                     ? 'border-accent bg-muted font-medium text-fg'
                     : 'border-line-control text-fg-secondary hover:bg-muted'

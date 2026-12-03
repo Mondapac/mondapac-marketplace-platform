@@ -2221,4 +2221,28 @@ describe('Shipments groups', () => {
       expect(tab.getAttribute('aria-selected')).toBe('false');
     }
   });
+
+  it('decides the start on the retry when the first load fails', async () => {
+    let calls = 0;
+    serve(() => {
+      calls += 1;
+      return calls === 1 ? 'fail' : pageOf([row({ storeName: 'Queue Store' })]);
+    });
+    mount({ startup: true });
+    fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('Queue Store')).toBeTruthy();
+    expect(lastUrl()).toContain('stage=awaiting-acceptance');
+  });
+
+  it('opens the first stage of a group when none has rows', async () => {
+    serve(() =>
+      pageOf([row()], {
+        counts: { ...COUNTS, delivered: 0, cancelled: 0, refunded: 0 },
+      }),
+    );
+    mount();
+    await screen.findByText('Cedar Lane Halal Meats');
+    fireEvent.click(screen.getByRole('tab', { name: /^Closed/u }));
+    await waitFor(() => expect(lastUrl()).toContain('stage=delivered'));
+  });
 });
