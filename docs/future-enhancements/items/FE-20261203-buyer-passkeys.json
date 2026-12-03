@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261203-buyer-passkeys",
+  "area": "users",
+  "title": "Passkey برای خریدار",
+  "desc": "Passkey به‌عنوان روش دوم ورود پس از ساخت حساب با کد ایمیلی؛ ضد فیشینگ.",
+  "src": "design/storefront/buyer-sign-in/buyer-sign-in-design-fa.html (نسخهٔ ۳، ۳ دسامبر ۲۰۲۶)",
+  "date": "2026-12-03",
+  "trig": "پس از پایدار شدن ورود با کد ایمیلی",
+  "prio": "متوسط",
+  "status": "موکول"
+}

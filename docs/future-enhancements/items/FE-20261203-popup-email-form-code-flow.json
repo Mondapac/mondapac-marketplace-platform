@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261203-popup-email-form-code-flow",
+  "area": "storefront",
+  "title": "یکی کردن فرم ایمیل popup با ورود کدی",
+  "desc": "فاز ۲ popup به‌جای فرم جدا، مسیر ایمیل و کد را باز کند تا یک تأیید ایمیل هم حساب و هم رضایت خبرنامه بدهد.",
+  "src": "design/storefront/buyer-sign-in/buyer-sign-in-design-fa.html (نسخهٔ ۳، ۳ دسامبر ۲۰۲۶)",
+  "date": "2026-12-03",
+  "trig": "هنگام طراحی ساخت فاز ۲ popup تبلیغات",
+  "prio": "متوسط",
+  "status": "موکول"
+}

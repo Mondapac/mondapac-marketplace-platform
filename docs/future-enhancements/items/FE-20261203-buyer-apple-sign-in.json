@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261203-buyer-apple-sign-in",
+  "area": "users",
+  "title": "ورود و ثبت‌نام خریدار با Apple",
+  "desc": "سمت سرور تازه برای Sign in with Apple؛ ایمیل‌های پنهان (relay) و پیوند حساب بررسی شود؛ حساب Apple Developer لازم است.",
+  "src": "design/storefront/buyer-sign-in/buyer-sign-in-design-fa.html (نسخهٔ ۳، ۳ دسامبر ۲۰۲۶)",
+  "date": "2026-12-03",
+  "trig": "تصمیم صاحب پروژه ۳ دسامبر: فعلاً فقط Google؛ پس از دیدن سهم کاربران iPhone",
+  "prio": "پایین",
+  "status": "موکول"
+}
