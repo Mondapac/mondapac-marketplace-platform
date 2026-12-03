@@ -283,6 +283,16 @@ async function giveBack(ctx, path, body, label) {
   return true;
 }
 
+/**
+ * A paid order waits for its seller to accept it before it can be marked ready (409
+ * ordering.seller-order-not-accepted) when the Market's order acceptance is Manual. The accept
+ * endpoint is idempotent (a repeat answers the current state, and a Market without an acceptance
+ * step accepted the order at payment), so the loader always sends it and needs no switch to read.
+ */
+export async function acceptPart(store, part) {
+  await store.ok('POST', `/ordering/seller/orders/${part.sellerOrderId}/accept`, {});
+}
+
 /** Takes a paid order as far as its outcome: ready, collected, refunded, or cancelled. */
 export async function fulfil(ctx, entry, buyer, label) {
   const { admin, sessions, state, save, sellerKeyOf } = ctx;
@@ -310,6 +320,7 @@ export async function fulfil(ctx, entry, buyer, label) {
     const store = sessions.get(sellerKeyOf(part.sellerId));
     if (!store) throw new Error(`${label}: no signed-in store for seller ${part.sellerId}`);
     if (!reached(record.stage, 'ready') && reached(target, 'ready') && part.readyAt === null) {
+      await acceptPart(store, part);
       await store.ok('POST', `/ordering/seller/orders/${part.sellerOrderId}/ready`, {});
     }
     if (!reached(record.stage, 'collected') && reached(target, 'collected')) {
