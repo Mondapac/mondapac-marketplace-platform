@@ -8,7 +8,11 @@ import type {
   RejectReason,
   SellerOrder,
 } from '../../domain/order';
-import type { OrderStatusCounts, OwnOrderTabCounts, SellerOrderCounts } from '../../domain/order-views';
+import type {
+  OrderStatusCounts,
+  OwnOrderTabCounts,
+  SellerOrderCounts,
+} from '../../domain/order-views';
 import type { AcceptRecord, ReadyRecord } from '../../domain/seller-health-counts';
 import type { OrderReferenceCode, OrderReferenceMatch } from '../../domain/order-reference';
 import type { DeliveryAttention, DeliveryMethod } from '../../domain/delivery-method';

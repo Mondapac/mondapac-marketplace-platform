@@ -742,7 +742,7 @@ export class PrismaOrderRepository implements OrderRepository {
         },
       }),
     ]);
-    return { all, inProgress: all - cancelled - delivered, delivered, cancelled };
+    return { all, inProgress: Math.max(0, all - cancelled - delivered), delivered, cancelled };
   }
 
   async listOwn(market: MarketContext, accountId: Id<'Account'>, page: OrderPage) {

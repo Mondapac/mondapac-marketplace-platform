@@ -7842,15 +7842,14 @@ button.login {
   }
 }
 @media (max-width: 699.98px) {
+  /* Wrap, so every tab and its count stay in view at 375px (no hidden tab behind a scroll). */
   .ac-seg {
-    flex-wrap: nowrap;
-    overflow-x: auto;
+    flex-wrap: wrap;
     padding: 2px;
-    scroll-padding-inline: 16px;
-    scrollbar-width: none;
   }
   .ac-seg button {
     flex: none;
+    padding: 0 12px;
   }
   .ac-oh {
     display: grid;
