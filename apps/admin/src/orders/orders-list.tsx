@@ -613,6 +613,8 @@ export function OrdersList({
             columns={shownColumns}
             nameSearch={routeSearch(query.q).kind === 'search'}
             empty={answer !== null && shown.length === 0}
+            // Every order of the result is ticked and the result is one page: the same as all matching.
+            wholeResult={wholePageTicked && !moreThanPage}
           />
         ),
       }}

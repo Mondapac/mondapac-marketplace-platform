@@ -1281,6 +1281,26 @@ describe('orders export', () => {
     expect(params).not.toHaveProperty('columns');
   });
 
+  it('exports seller parts when every order of a one-page result is ticked', async () => {
+    serve(() => pageOf([row()], { total: 1 }));
+    mountWithToasts();
+    await screen.findByRole('table');
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select all on this page' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Bulk action' }));
+    const item = await screen.findByRole('menuitem', { name: /^Export seller parts/ });
+    expect(item.getAttribute('aria-disabled')).not.toBe('true');
+    fireEvent.click(item);
+    const dialog = await screen.findByRole('dialog');
+    const fetched = answer(
+      () => new Response('Shipment\r\nrow\r\n', { status: 200, headers: CSV }),
+    );
+    confirm(dialog);
+    expect(await screen.findByText('Exported 1 row.')).toBeTruthy();
+    const { params } = sent(fetched);
+    expect(params['mode']).toBe('parts');
+    expect(params).not.toHaveProperty('ids');
+  });
+
   it('names the ticked orders and sends no filter', async () => {
     serve(() => pageOf([row()], { total: 60 }));
     mountWithToasts();
