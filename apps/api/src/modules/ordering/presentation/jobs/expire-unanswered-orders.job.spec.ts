@@ -49,6 +49,19 @@ describe.each(['AU', 'ZZ'] as const)(
       expect(warn).not.toHaveBeenCalled();
     });
 
+    it('warns while the refund switch is off and orders are past their deadline (BUG-F02)', async () => {
+      await job(ok({ ...none, heldRefundsOff: 3 })).definition.run(context);
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(warn).toHaveBeenCalledWith(
+        expect.objectContaining({
+          msg: 'ordering.acceptance-expiry.refunds-off',
+          held: 3,
+          marketId: code,
+        }),
+      );
+      expect(log).not.toHaveBeenCalled();
+    });
+
     it('logs what it expired, and warns once per order left for the next run', async () => {
       await job(ok({ ...none, expired: 2, answered: 1 })).definition.run(context);
       expect(log).toHaveBeenCalledWith(

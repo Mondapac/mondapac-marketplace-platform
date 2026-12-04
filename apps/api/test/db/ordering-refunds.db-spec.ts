@@ -2074,10 +2074,14 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
         it('does nothing while the refund switch is off, and refuses any caller but the system', async () => {
           const o = await waiting();
           const off = { ...after(), policy: new RefundsOff(markets, testAreas, testAcceptance) };
-          expect(await new ExpireUnansweredOrders(gate, off).execute(system, {})).toEqual({
+          // Nothing is cancelled; the due orders (this one, and any an earlier test left due) are
+          // counted for the job's warning (BUG-F02).
+          const held = await new ExpireUnansweredOrders(gate, off).execute(system, {});
+          expect(held).toMatchObject({
             ok: true,
             value: { expired: 0, answered: 0, skipped: [] },
           });
+          expect(held.ok && held.value.heldRefundsOff).toBeGreaterThanOrEqual(1);
           expect(await expire(o, off)).toEqual({
             ok: false,
             error: { code: 'ordering.refund-disabled' },
