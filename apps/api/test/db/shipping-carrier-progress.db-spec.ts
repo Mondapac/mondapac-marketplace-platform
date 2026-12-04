@@ -33,7 +33,7 @@ import { ownerTestDatabaseUrl } from './test-database';
 // M2). The volume rows carry their own carrier status and are removed after the file.
 
 const T0 = Temporal.Instant.from('2026-11-16T09:00:00Z');
-const INDEX = 'carrier_bookings_market_id_seller_order_id_key';
+const INDEX = 'carrier_bookings_live_seller_order_key';
 const VOLUME_STATUS = 'VOLUME_SEED_PROGRESS';
 const VOLUME_PER_MARKET = 50_000;
 const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
