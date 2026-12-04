@@ -97,6 +97,8 @@ export interface SellerPart {
   /** The customer's window (scheduled delivery only), UTC instants. */
   readonly deliveryWindowStart: string | null;
   readonly deliveryWindowEnd: string | null;
+  /** When the seller accepted the paid part; null while it waits for the answer. */
+  readonly acceptedAt: string | null;
   /** When the seller marked the part ready; null until then. */
   readonly readyAt: string | null;
   /** A delivery problem the platform must look at (carrier trouble); null when none. */

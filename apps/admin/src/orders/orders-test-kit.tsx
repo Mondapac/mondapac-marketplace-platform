@@ -23,6 +23,7 @@ export const part = (over: Partial<SellerPart> = {}): SellerPart => ({
   deliveryMethod: 'scheduled',
   deliveryWindowStart: null,
   deliveryWindowEnd: null,
+  acceptedAt: null,
   readyAt: null,
   deliveryAttention: null,
   cancelledAt: null,

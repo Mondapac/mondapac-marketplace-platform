@@ -6743,9 +6743,26 @@
       "variant": "Variant {id}",
       "offer": "Offer {id}",
       "quantity": "{quantity} x {price}",
+      "each": "{price} each",
       "tax-included": "Tax included",
       "tax": "Tax {rate}: {amount}",
-      "discount": "Discount: {amount}"
+      "discount": "Discount: {amount}",
+      "fallback": "Offer {id}",
+      "photo-open": "View photo of {name}",
+      "photo-close": "Close",
+      "photo-failed": "The photo could not be shown."
+    },
+    "steps": {
+      "label": "Order progress",
+      "paid": "Paid",
+      "accepted": "Accepted",
+      "ready": "Ready",
+      "shipped": "Shipped",
+      "delivered": "Delivered",
+      "collected": "Collected",
+      "done": " (done)",
+      "pending": " (not yet)",
+      "phone": "Step {n} of {total} · {name}"
     },
     "detail": {
       "page-title": "Order",

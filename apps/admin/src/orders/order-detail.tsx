@@ -6,7 +6,11 @@ import {
   DataList,
   EmailText,
   LinkButton,
-  ListThumb,
+  PhotoZoom,
+  QuantityBadge,
+  buildOrderSteps,
+  currentOrderStep,
+  OrderStepBar,
   type BadgeTone,
   type DataListRow,
   PageHeader,
@@ -15,7 +19,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 import { formatMoney } from '../pricing/format.ts';
 import { known } from '../sellers/format.ts';
-import { formatInstant } from '../shared/format.ts';
+import { formatInstant, shortInstant } from '../shared/format.ts';
 import { numberFormat } from '../shared/intl.ts';
 import { shortId } from '../shared/short-id.ts';
 import { CopyOrderId } from './copy-order-id.tsx';
@@ -126,7 +130,7 @@ export function OrderDetail({
               <SellerPartCard
                 key={part.sellerId}
                 part={part}
-                paid={order.status === 'confirmed'}
+                paidAt={order.status === 'confirmed' ? order.confirmedAt : null}
                 index={index + 1}
                 count={order.sellerOrders.length}
                 action={
@@ -377,59 +381,68 @@ function eventText(event: OrderEvent, t: ReturnType<typeof useTranslations>): st
 }
 
 /**
- * Ready, shipped and delivered as they stand: done with a time, or waiting. A pickup part has no
- * shipping: Ready for pickup, then Collected. Nothing is shown before payment or after a cancel.
+ * Where the seller's part is: Paid, Accepted, Ready, Shipped, Delivered (a pickup part ends at
+ * Collected, with no Shipped). The last step with a time is the current one; a phone shows one
+ * line. The same bar as the seller's order page. Nothing is shown before payment or after a cancel.
  */
-function FulfilmentSteps({ part }: { readonly part: SellerPart }) {
-  const t = useTranslations('orders');
+function PartSteps({ part, paidAt }: { readonly part: SellerPart; readonly paidAt: string }) {
+  const t = useTranslations('orders.steps');
   const locale = useLocale();
   const pickup = part.deliveryMethod === 'pickup';
   const delivered = part.deliveredAt !== null || part.fulfilment === 'delivered';
   const shipped = part.shippedAt !== null || part.fulfilment === 'shipped' || delivered;
-  const ready = part.readyAt !== null || shipped;
-  const steps = pickup
-    ? ([
-        { key: 'ready-pickup', done: ready, at: part.readyAt },
-        { key: 'collected', done: delivered, at: part.deliveredAt },
-      ] as const)
-    : ([
-        { key: 'ready', done: ready, at: part.readyAt },
-        { key: 'shipped', done: shipped, at: part.shippedAt },
-        { key: 'delivered', done: delivered, at: part.deliveredAt },
-      ] as const);
+  // A step the part has reached without a recorded time still lights up, with no time under it.
+  const actual: Record<string, string | null> = {
+    paid: paidAt,
+    accepted: part.acceptedAt,
+    ready: part.readyAt,
+    shipped: part.shippedAt,
+    delivered: part.deliveredAt,
+  };
+  const steps = buildOrderSteps({
+    paidAt,
+    acceptedAt: part.acceptedAt,
+    readyAt: part.readyAt ?? (shipped ? paidAt : null),
+    shippedAt: part.shippedAt ?? (shipped ? paidAt : null),
+    deliveredAt: part.deliveredAt ?? (delivered ? paidAt : null),
+    pickup,
+  });
+  const current = currentOrderStep(steps);
+  const label = (key: string) => (pickup && key === 'delivered' ? t('collected') : t(key));
   return (
-    <ol
-      aria-label={t('detail.steps')}
-      className={`grid gap-2 ${pickup ? 'sm:grid-cols-2' : 'sm:grid-cols-3'}`}
-    >
-      {steps.map((step) => (
-        <li
-          key={step.key}
-          className={`rounded-md border px-3 py-2 ${step.done ? 'border-line bg-surface' : 'border-line-row text-fg-muted'}`}
-        >
-          <div className="font-medium">{t(`step.${step.key}`)}</div>
-          <div className="text-sm">
-            {step.done
-              ? step.at === null
-                ? t('detail.step-done')
-                : formatInstant(step.at, locale)
-              : t('detail.step-pending')}
-          </div>
-        </li>
-      ))}
-    </ol>
+    <OrderStepBar
+      ariaLabel={t('label')}
+      doneText={t('done')}
+      pendingText={t('pending')}
+      current={current}
+      phoneText={t('phone', {
+        n: current + 1,
+        total: steps.length,
+        name: label(steps[current]?.key ?? 'paid'),
+      })}
+      steps={steps.map((step) => ({
+        key: step.key,
+        label: label(step.key),
+        reached: step.at !== null,
+        when:
+          step.at === null || actual[step.key] === null
+            ? ''
+            : `${shortInstant(step.at, locale)} UTC`,
+      }))}
+    />
   );
 }
 
 function SellerPartCard({
   part,
-  paid,
+  paidAt,
   index,
   count,
   action,
 }: {
   readonly part: SellerPart;
-  readonly paid: boolean;
+  /** When the order was paid; null while it is not (no steps are shown). */
+  readonly paidAt: string | null;
   readonly index: number;
   readonly count: number;
   /** Refund… for this part (rendered by the page with the admin's permission). */
@@ -467,7 +480,9 @@ function SellerPartCard({
           {t(`detail.attention.${attentionKey(part.deliveryAttention)}`)}
         </Banner>
       )}
-      {paid && part.cancelledAt === null ? <FulfilmentSteps part={part} /> : null}
+      {paidAt !== null && part.cancelledAt === null ? (
+        <PartSteps part={part} paidAt={paidAt} />
+      ) : null}
       <DataList rows={rows} missing={t('none')} />
       <ul className="flex flex-col divide-y divide-line-row border-t border-line">
         {part.lines.map((line) => (
@@ -524,22 +539,30 @@ function taxLabel(part: SellerPart): 'tax-included' | 'tax-added' | 'tax' {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** The relay address of a line's thumbnail; only well-formed ids ever go into a path. */
-function lineThumbSrc(line: OrderLine): string | null {
+/** The relay address of a line's photo; only well-formed ids ever go into a path. */
+function linePhotoSrc(line: OrderLine, size: 'thumb' | 'large'): string | null {
   const { productId, primaryImageId } = line;
   if (!productId || !primaryImageId || !UUID.test(productId) || !UUID.test(primaryImageId)) {
     return null;
   }
-  return `/api/catalog/admin/products/${productId}/images/${primaryImageId}/thumb`;
+  return `/api/catalog/admin/products/${productId}/images/${primaryImageId}/${size}`;
 }
 
 function LineRow({ line }: { readonly line: OrderLine }) {
   const t = useTranslations('orders');
   const locale = useLocale();
+  const name = line.productName?.trim() || t('line.fallback', { id: shortId(line.offerId) });
   return (
     <li className="flex items-center justify-between gap-x-4 py-3 first:pt-3">
       <div className="flex min-w-0 flex-1 items-center gap-3">
-        <ListThumb src={lineThumbSrc(line)} />
+        <PhotoZoom
+          thumb={linePhotoSrc(line, 'thumb')}
+          medium={linePhotoSrc(line, 'large')}
+          name={name}
+          openLabel={t('line.photo-open', { name })}
+          closeLabel={t('line.photo-close')}
+          failedText={t('line.photo-failed')}
+        />
         <div className="min-w-0">
           <div className="font-medium break-words" title={line.variantId}>
             {line.productName?.trim() || <FallbackId id={line.offerId} />}
@@ -550,10 +573,17 @@ function LineRow({ line }: { readonly line: OrderLine }) {
             {' · '}
             {t('line.offer', { id: shortId(line.offerId) })}
             {' · '}
-            {t('line.quantity', {
-              quantity: line.quantity,
-              price: formatMoney(line.unitPrice, locale),
-            })}
+            {line.quantity > 1 ? (
+              <>
+                <QuantityBadge quantity={line.quantity} />{' '}
+                {t('line.each', { price: formatMoney(line.unitPrice, locale) })}
+              </>
+            ) : (
+              t('line.quantity', {
+                quantity: line.quantity,
+                price: formatMoney(line.unitPrice, locale),
+              })
+            )}
             {line.taxInclusive ? ` · ${t('line.tax-included')}` : ''}
             {line.tax !== null && line.taxRateBps !== null
               ? ` · ${t('line.tax', {
