@@ -1837,5 +1837,10 @@
     "join-help": "Joining makes {store} your store and follows it. The store sees your first name and a customer code, never your email.",
     "decline": "No thanks",
     "joining": "Joining…"
+  },
+  "popup": {
+    "close": "Close offer",
+    "no-thanks": "No, thanks",
+    "region": "Offer"
   }
 }

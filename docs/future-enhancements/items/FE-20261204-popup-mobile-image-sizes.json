@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261204-popup-mobile-image-sizes",
+  "area": "storefront",
+  "title": "تصویر موبایل و اندازهٔ کوچک popup",
+  "desc": "API نشانی تصویر موبایل و اندازهٔ کوچک را می‌دهد ولی سایت فعلاً فقط تصویر دسکتاپ را نشان می‌دهد.",
+  "src": "docs/modules/storefront/storefront.md (Promotional popups, PR 3)",
+  "date": "2026-12-04",
+  "trig": "نمایش popup در PR 3",
+  "prio": "پایین",
+  "status": "موکول"
+}

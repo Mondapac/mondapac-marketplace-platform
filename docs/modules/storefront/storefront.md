@@ -334,3 +334,29 @@ A popup may advertise one offer: the Market's first-order discount or one platfo
   the offer in the Market's locale and time zone, never edited by an admin. A popup can lag a change of its offer by up to about 40 seconds (30 s browser cache + 10 s in-process); the approval check and the hide-on-end rule are the real controls.
 - Not here: showing a first-order or returning-customer offer only to eligible visitors (needs the
   customer's orders and a non-public answer); registered as a future enhancement.
+
+## Promotional popups (PR 3: buyer site render, 4 Dec 2026)
+
+Code: `apps/web/src/popup/` (`popup-page.ts` path to page kind, `popup-answer.ts` checks the API
+answer, `popup-memory.ts` browser memory, `promo-popup.tsx` the component, `popup-source.ts` the
+server read) and `apps/web/app/api/popup/route.ts`. The browser asks `GET /api/popup?path&device`
+and never the API; the route turns a category slug into its id, asks `storefront/popup` and
+returns `{ popup }` (always 200, `no-store`; any failure is no popup).
+
+- Pages: home, category (`/c/<slug>`) and product (`/p/<slug>-<id>`). Cart, checkout, sign-in,
+  account, legal and every other page never get a popup (the API has no kind for them).
+- Timing: `delay` (0 to 60 s), `scroll` (half the page), `second-page`, `exit-intent` (desktop only).
+  One popup per visit (`sessionStorage` `mp-popup-visit`). Never while the cookie bar or a panel
+  (browse, search, filters, cart, log-in, account, Deliver to, a page dialog) is open; a panel
+  opening while the popup is up hides it without counting a close. A phone visitor from a search
+  engine never gets a popup on the first page.
+- Memory: `localStorage` key `mp-popup:<id>` = views, closedAt, clicked, keepUntil; rest days after a
+  close (or never again), no return after the button, most views; keys past 120 days are pruned.
+  No user id, nothing sent, not used by analytics; storage failures mean no memory.
+- Look: modal centred from 700 px and a bottom sheet (max 60 % height, drag down to close) on an
+  upright phone (the drag works from the handle only: `touch-action: none` plus pointer capture); a top bar is a region, one line (two on a phone) that sits above the header, pushes the page down by its measured height and scrolls away with it. Real text only, 44 px close button named
+  "Close offer", Esc, backdrop click and "No, thanks"; focus goes to the heading and stays inside;
+  the page is inert while a modal is open; reduced motion removes the animation; the assistant
+  bubble hides while a popup is open.
+- Not here (registered in `docs/future-enhancements`): popups on seller and CMS pages, delivery-area
+  targeting, top bar without the one-time page shift, mobile picture sizes, signed-in memory, analytics (PR 4).
