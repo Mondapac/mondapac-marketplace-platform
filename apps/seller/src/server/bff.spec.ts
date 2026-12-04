@@ -2498,8 +2498,8 @@ describe('the seller order steps', () => {
       body: '{}',
     });
 
-  it('relays mark ready, confirm pickup and mark delivered of one order', async () => {
-    for (const step of ['ready', 'confirm-pickup', 'deliver']) {
+  it('relays accept, reject, mark ready, confirm pickup and mark delivered of one order', async () => {
+    for (const step of ['accept', 'reject', 'ready', 'confirm-pickup', 'deliver']) {
       const path = `ordering/seller/orders/${ID}/${step}`;
       const upstream = upstreamOk();
       const response = await relay(config, request(path), path.split('/'), upstream);
