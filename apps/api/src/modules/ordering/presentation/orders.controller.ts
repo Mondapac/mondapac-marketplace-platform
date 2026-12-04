@@ -39,6 +39,7 @@ import {
   RoutePopulation,
 } from '../../../platform/call-context/route-population.decorator';
 import { DeliveryQuotes } from '../application/use-cases/delivery-quotes.use-case';
+import { CountOwnOrders } from '../application/use-cases/count-own-orders.use-case';
 import { ListOrders } from '../application/use-cases/list-orders.use-case';
 import { RegeneratePickupCode } from '../application/use-cases/regenerate-pickup-code.use-case';
 import { CustomerCancelSellerOrder } from '../application/use-cases/customer-cancel-seller-order.use-case';
@@ -66,6 +67,7 @@ import {
   ownOrderBody,
   ownPickupCodeBody,
   pageBody,
+  OwnOrderTabCountsBody,
 } from './orders.dto';
 
 const CSRF = { name: CSRF_HEADER, required: true, description: 'The CSRF token of the session' };
@@ -97,6 +99,7 @@ export class OrdersController {
     private readonly quotes: DeliveryQuotes,
     private readonly view: ViewOrder,
     private readonly list: ListOrders,
+    private readonly countOwn: CountOwnOrders,
     private readonly documentOf: ViewOrderDocument,
     private readonly regenerate: RegeneratePickupCode,
     private readonly cancelPart: CustomerCancelSellerOrder,
@@ -373,6 +376,21 @@ export class OrdersController {
     this.log('ordering.list-orders-route', context, result.ok ? 'listed' : result.error.code);
     if (!result.ok) throw refusal(result.error, context, this.#logger);
     return pageBody(result.value, ownListOrderBody);
+  }
+
+  @Get('counts')
+  @ApiOperation({
+    summary: "The customer's paid orders per Orders tab (all, in progress, delivered, cancelled)",
+  })
+  @ApiOkResponse({ type: OwnOrderTabCountsBody })
+  @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })
+  @ApiServiceUnavailableResponse({ ...ERROR, description: 'access.unavailable' })
+  async orderCounts(@Call() context: CallContext, @Res({ passthrough: true }) response: Response) {
+    response.setHeader('Cache-Control', 'no-store');
+    const result = await this.countOwn.execute(context, {});
+    this.log('ordering.count-own-orders-route', context, result.ok ? 'counted' : result.error.code);
+    if (!result.ok) throw refusal(result.error, context, this.#logger);
+    return result.value;
   }
 
   @Get(':orderId')

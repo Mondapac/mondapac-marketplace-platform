@@ -194,6 +194,7 @@ import { SellerCustomerOrdersQuery } from './application/use-cases/seller-custom
 import { OrderNoticeQuery } from './application/use-cases/order-notice.use-case';
 import { OrderPaymentRefQuery } from './application/use-cases/order-payment-ref.use-case';
 import { DeliveredSellerOrderFactsQuery } from './application/use-cases/delivered-seller-order-facts.use-case';
+import { CountOwnOrders } from './application/use-cases/count-own-orders.use-case';
 import { ListOrders } from './application/use-cases/list-orders.use-case';
 import { RecordLedger } from './application/use-cases/record-ledger.use-case';
 import { RecordRefundLedger } from './application/use-cases/record-refund-ledger.use-case';
@@ -627,6 +628,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       ViewOrder,
       ViewOrderDocument,
       ListOrders,
+      CountOwnOrders,
       AdminViewOrder,
       AdminViewOrderActivity,
       AdminViewOrderDocument,

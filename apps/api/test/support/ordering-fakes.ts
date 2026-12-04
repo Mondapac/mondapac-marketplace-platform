@@ -550,6 +550,28 @@ export class MemoryOrders implements OrderRepository {
       .sort();
     return Promise.resolve(ids.slice(0, limit));
   }
+  countOwnTabs(_m: MarketContext, accountId: Id<'Account'>) {
+    const paid = [...this.rows.values()].filter(
+      (o) => o.accountId === accountId && o.confirmedAt !== null && o.status !== 'pending-payment',
+    );
+    const cancelled = paid.filter(
+      (o) =>
+        o.status === 'cancelled' ||
+        (o.sellerOrders.length > 0 && o.sellerOrders.every((s) => s.cancelledAt !== null)),
+    ).length;
+    const delivered = paid.filter(
+      (o) =>
+        o.status === 'confirmed' &&
+        o.sellerOrders.length > 0 &&
+        o.sellerOrders.every((s) => s.fulfilment === 'delivered'),
+    ).length;
+    return Promise.resolve({
+      all: paid.length,
+      inProgress: paid.length - cancelled - delivered,
+      delivered,
+      cancelled,
+    });
+  }
   countOpenOf(_m: MarketContext, accountId: Id<'Account'>) {
     const openOrders = [...this.rows.values()].filter(
       (o) =>

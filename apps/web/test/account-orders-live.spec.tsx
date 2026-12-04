@@ -141,6 +141,46 @@ const mainWithContent = async (): Promise<HTMLElement> => {
 };
 
 describe('orders list', () => {
+  it('shows the API counts on the tabs, which cover more orders than the page loaded', async () => {
+    const orders = [accountOrderOf(body(), { unnamedItem: 'Item', unnamedSeller: 'Seller' })!];
+    render(
+      <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
+        <StoreProvider live initialLiveCart={null}>
+          <main>
+            <AccountArea
+              source={{
+                ...sample,
+                live: true,
+                orders,
+                orderCounts: { all: 140, 'in-progress': 12, delivered: 120, cancelled: 8 },
+              }}
+            >
+              <AccountOrders />
+            </AccountArea>
+          </main>
+        </StoreProvider>
+      </NextIntlClientProvider>,
+    );
+    const page = await mainWithContent();
+    const tabs = within(page).getByRole('group', { name: 'Filter orders' });
+    const numbers = within(tabs)
+      .getAllByRole('button')
+      .map((b) => b.textContent);
+    expect(numbers).toEqual(['All140', 'In progress12', 'Delivered120', 'Cancelled8']);
+  });
+
+  it('shows no number when the API counts are missing', async () => {
+    const orders = [accountOrderOf(body(), { unnamedItem: 'Item', unnamedSeller: 'Seller' })!];
+    renderLive(orders, <AccountOrders />);
+    const page = await mainWithContent();
+    const tabs = within(page).getByRole('group', { name: 'Filter orders' });
+    expect(
+      within(tabs)
+        .getAllByRole('button')
+        .map((b) => b.textContent),
+    ).toEqual(['All', 'In progress', 'Delivered', 'Cancelled']);
+  });
+
   it('shows two orders placed together under their own references, with no duplicate-key error', async () => {
     // Order ids are time-ordered: orders placed within about a minute share their first eight
     // characters. The API's reference is unique, and the list keys on the id.

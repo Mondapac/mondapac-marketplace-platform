@@ -992,6 +992,14 @@ export interface EmailChoices {
 }
 
 /** The signed-in buyer's account: profile, orders, address book, lists and email choices. */
+/** The buyer's paid orders per Orders tab, counted by the API over every order (not the page read). */
+export interface OrderTabCounts {
+  readonly all: number;
+  readonly 'in-progress': number;
+  readonly delivered: number;
+  readonly cancelled: number;
+}
+
 export interface AccountSource {
   /** True when the storefront talks to the API: the session, profile and address book are real. */
   readonly live: boolean;
@@ -999,6 +1007,8 @@ export interface AccountSource {
   readonly mobile: string;
   /** Newest first. */
   readonly orders: readonly AccountOrder[];
+  /** Live only: the API's counts per Orders tab; absent when they could not be read. */
+  readonly orderCounts?: OrderTabCounts;
   /** The Market's IANA time zone, from the session (live only): order days are counted in it. */
   readonly marketTimezone?: string;
   readonly lists: readonly NamedList[];

@@ -8,7 +8,11 @@ import type {
   RejectReason,
   SellerOrder,
 } from '../../domain/order';
-import type { OrderStatusCounts, SellerOrderCounts } from '../../domain/order-views';
+import type {
+  OrderStatusCounts,
+  OwnOrderTabCounts,
+  SellerOrderCounts,
+} from '../../domain/order-views';
 import type { AcceptRecord, ReadyRecord } from '../../domain/seller-health-counts';
 import type { OrderReferenceCode, OrderReferenceMatch } from '../../domain/order-reference';
 import type { DeliveryAttention, DeliveryMethod } from '../../domain/delivery-method';
@@ -275,6 +279,9 @@ export interface OrderRepository {
     market: MarketContext,
     accountId: Id<'Account'>,
   ): Promise<{ readonly openOrders: number; readonly pendingRefunds: number }>;
+
+  /** The account's paid orders per tab of its Orders list (all, in progress, delivered, cancelled). */
+  countOwnTabs(market: MarketContext, accountId: Id<'Account'>): Promise<OwnOrderTabCounts>;
 
   listOwn(
     market: MarketContext,

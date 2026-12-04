@@ -66,6 +66,7 @@ import { SettleStaleRedemptions } from './use-cases/settle-stale-redemptions.use
 import { AdminRebookDelivery } from './use-cases/admin-rebook-delivery.use-case';
 import { AdminMarkDeliveryChecked } from './use-cases/admin-mark-delivery-checked.use-case';
 import { ConfirmPayment } from './use-cases/confirm-payment.use-case';
+import { CountOwnOrders } from './use-cases/count-own-orders.use-case';
 import { ListOrders } from './use-cases/list-orders.use-case';
 import { AdminCustomerRefunds } from './use-cases/admin-customer-refunds.use-case';
 import { AdminOrderAccountOf } from './use-cases/admin-order-account-of.use-case';
@@ -1153,6 +1154,40 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
         ok: false,
         error: { code: 'validation.failed' },
       });
+    });
+
+    it('counts only the own paid orders per Orders tab, over more than a page', async () => {
+      const unpaid = await start();
+      if (!unpaid.ok) throw new Error('checkout failed');
+      const paid = await start();
+      if (!paid.ok) throw new Error('checkout failed');
+      expect(await confirm(paid.value.orderId)).toEqual(ok('confirmed'));
+      const count = new CountOwnOrders(gate, deps);
+
+      // The unpaid order is not an order the buyer placed; the paid one is still in progress.
+      expect(await count.execute(customer, {})).toEqual(
+        ok({ all: 1, inProgress: 1, delivered: 0, cancelled: 0 }),
+      );
+
+      const row = orders.rows.get(paid.value.orderId)!;
+      orders.rows.set(row.id, {
+        ...row,
+        sellerOrders: row.sellerOrders.map((s) => ({ ...s, fulfilment: 'delivered' as const })),
+      });
+      expect(await count.execute(customer, {})).toEqual(
+        ok({ all: 1, inProgress: 0, delivered: 1, cancelled: 0 }),
+      );
+
+      orders.rows.set(row.id, {
+        ...row,
+        sellerOrders: row.sellerOrders.map((s) => ({ ...s, cancelledAt: clock.now() })),
+      });
+      expect(await count.execute(customer, {})).toEqual(
+        ok({ all: 1, inProgress: 0, delivered: 0, cancelled: 1 }),
+      );
+      expect(await count.execute(customerOf(OTHER), {})).toEqual(
+        ok({ all: 0, inProgress: 0, delivered: 0, cancelled: 0 }),
+      );
     });
 
     it("answers another customer's order exactly as an unknown one", async () => {

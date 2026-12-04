@@ -19,6 +19,7 @@ export type SessionReadPath =
   | 'cart'
   | 'identity/customer/session'
   | 'orders?limit=100'
+  | 'orders/counts'
   | `orders/${string}`
   | `promotions/cashback/upcoming?orderId=${string}`;
 
