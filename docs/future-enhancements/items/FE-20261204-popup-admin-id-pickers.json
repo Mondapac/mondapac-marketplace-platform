@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261204-popup-admin-id-pickers",
+  "area": "admin",
+  "title": "Pickers for popup targeting ids",
+  "desc": "The popup editor takes category, product, seller, landing page and delivery area ids as UUID text; replace them with searchable pickers.",
+  "src": "docs/modules/storefront/storefront.md (Popups admin)",
+  "date": "2026-12-04",
+  "trig": "After the first popups are in use",
+  "prio": "پایین",
+  "status": "موکول"
+}

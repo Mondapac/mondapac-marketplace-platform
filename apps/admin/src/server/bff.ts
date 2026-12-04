@@ -77,6 +77,13 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // The storefront slide library (storefront), read-only: the list (query: `state`, `position`);
     // one slide is read by the page server.
     'storefront/admin/slides',
+    // The storefront popups super list (storefront; query: `view`, `q`, `kind`, `endsFrom`,
+    // `endsTo`, `sort`, `direction`, `page`, `pageSize`, `paging`), the tabs' counts and the
+    // export as a file. Fixed paths, so `counts` and `export` are never read as a popup id: the
+    // popup route reads a UUID only, and one popup is read by the page server.
+    'storefront/admin/popups',
+    'storefront/admin/popups/counts',
+    'storefront/admin/popups/export',
     // The saved order of the live slides of one position (storefront), read-only (query:
     // `position`, `scope`, `scopeId`). A fixed path, so `order` is never read as a slide id: the
     // slide route reads a UUID only, and one slide is read by the page server.
@@ -443,6 +450,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'tax/admin/strategies/active',
     // A new storefront slide, as a draft (storefront).
     'storefront/admin/slides',
+    // A new storefront popup, as a draft (storefront).
+    'storefront/admin/popups',
     // A new storefront page from a template, as a draft (storefront).
     'storefront/admin/pages',
     // Admin store credit (wallet), behind a fresh two-step code.
@@ -746,6 +755,13 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'storefront/admin/slides/:id/resume',
     'storefront/admin/slides/:id/archive',
     'storefront/admin/slides/:id/restore',
+    // A storefront popup's approval side and its other changes (storefront): send the draft for
+    // approval, approve it (a second admin), pause, resume and archive.
+    'storefront/admin/popups/:id/submit',
+    'storefront/admin/popups/:id/approve',
+    'storefront/admin/popups/:id/pause',
+    'storefront/admin/popups/:id/resume',
+    'storefront/admin/popups/:id/archive',
     // Approve or reject another admin's credit request (wallet), behind a two-step code.
     'wallet/admin/credit-requests/:id/approve',
     'wallet/admin/credit-requests/:id/reject',
@@ -823,6 +839,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'commission-payouts/admin/sellers/:id/payout-terms',
     // A storefront slide's whole draft (storefront).
     'storefront/admin/slides/:id',
+    // A storefront popup's whole draft (storefront).
+    'storefront/admin/popups/:id',
     // The names and position of a blog category (blog).
     'blog/admin/taxonomy/categories/:id',
     // A blog post's whole draft: the content and the address (blog).
@@ -1270,6 +1288,32 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
   'lists/admin/saved-filters': ['listKey'],
   'notifications/admin/notices': ['show', 'before'],
   'storefront/admin/slides': ['state', 'position'],
+  // The view, search, filters, sort and page mode of the Popups super list, its counts and export.
+  'storefront/admin/popups': [
+    'view',
+    'q',
+    'kind',
+    'endsFrom',
+    'endsTo',
+    'sort',
+    'direction',
+    'page',
+    'pageSize',
+    'paging',
+  ],
+  'storefront/admin/popups/counts': ['q', 'kind', 'endsFrom', 'endsTo'],
+  'storefront/admin/popups/export': [
+    'format',
+    'columns',
+    'ids',
+    'view',
+    'q',
+    'kind',
+    'endsFrom',
+    'endsTo',
+    'sort',
+    'direction',
+  ],
   'storefront/admin/slides/order': ['position', 'scope', 'scopeId'],
   'blog/admin/media': ['page'],
   // The view, search, filters and page mode of the Blog posts super list.

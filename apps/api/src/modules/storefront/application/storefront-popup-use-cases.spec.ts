@@ -23,7 +23,8 @@ import {
   STOREFRONT_POPUP_READ,
 } from '../contracts/permissions';
 import { STOREFRONT_AUDIT_ACTIONS } from '../domain/audit';
-import type { PopupDetailView, PopupSummaryView } from './popup-flow';
+import type { PopupDetailView } from './popup-flow';
+import type { PopupListPage } from './popup-list-flow';
 import type { PublishedPopupAnswer } from './public-popup-flow';
 import { MemorySlideImageStore } from './slide-images/memory-slide-image-store';
 import { IntlPopupTerms } from '../infrastructure/intl-popup-terms';
@@ -33,6 +34,8 @@ import type { StorefrontDependencies } from './storefront-dependencies';
 import { ApproveStorefrontPopup } from './use-cases/approve-popup.use-case';
 import { ArchiveStorefrontPopup } from './use-cases/archive-popup.use-case';
 import { CreateStorefrontPopup } from './use-cases/create-popup.use-case';
+import { CountStorefrontPopups } from './use-cases/count-popups.use-case';
+import { ExportStorefrontPopups } from './use-cases/export-popups.use-case';
 import { ListStorefrontPopups } from './use-cases/list-popups.use-case';
 import { PauseStorefrontPopup } from './use-cases/pause-popup.use-case';
 import { ResumeStorefrontPopup } from './use-cases/resume-popup.use-case';
@@ -362,9 +365,9 @@ describe.each([
   describe('access', () => {
     it('lets a reader read and nothing more', async () => {
       const popup = await made();
-      expect(
-        (await value<readonly PopupSummaryView[]>(run(ListStorefrontPopups, reader, {}))).length,
-      ).toBe(1);
+      expect((await value<PopupListPage>(run(ListStorefrontPopups, reader, {}))).items.length).toBe(
+        1,
+      );
       expect(
         (await value<PopupDetailView>(run(ViewStorefrontPopup, reader, { popup: popup.id }))).id,
       ).toBe(popup.id);
@@ -663,27 +666,132 @@ describe.each([
     it('shows the status that follows the clock, and filters by it', async () => {
       await live({ startsAt: T0.add({ hours: 5 }).toString() });
       await made();
-      const all = await value<readonly PopupSummaryView[]>(run(ListStorefrontPopups, reader, {}));
-      expect(all.map((p) => p.status).sort()).toEqual(['draft', 'scheduled']);
+      const all = await value<PopupListPage>(run(ListStorefrontPopups, reader, {}));
+      expect(all.items.map((p) => p.status).sort()).toEqual(['draft', 'scheduled']);
       expect(
         (
-          await value<readonly PopupSummaryView[]>(
-            run(ListStorefrontPopups, reader, { state: 'scheduled' }),
+          await value<PopupListPage>(
+            run(ListStorefrontPopups, reader, { query: { view: 'scheduled' } }),
           )
-        ).length,
+        ).items.length,
       ).toBe(1);
       clock.set(T0.add({ hours: 6 }));
       expect(
-        (
-          await value<readonly PopupSummaryView[]>(
-            run(ListStorefrontPopups, reader, { state: 'live' }),
-          )
-        ).length,
+        (await value<PopupListPage>(run(ListStorefrontPopups, reader, { query: { view: 'live' } })))
+          .items.length,
       ).toBe(1);
-      expect(await errorOf(run(ListStorefrontPopups, reader, { state: 'bogus' }))).toEqual({
+      expect(
+        await errorOf(run(ListStorefrontPopups, reader, { query: { view: 'bogus' } })),
+      ).toEqual({
         code: 'validation.failed',
-        fields: [{ path: 'state', code: 'enum' }],
+        fields: [{ path: 'view', code: 'value' }],
       });
+    });
+  });
+
+  describe('the list as a super list', () => {
+    const list = (query: object, context: CallContext = reader) =>
+      value<PopupListPage>(run(ListStorefrontPopups, context, { query }));
+
+    it('searches, filters by format, sorts and pages in the list contract', async () => {
+      await made(editor, { internalName: 'Beta welcome', priority: 10 });
+      await made(editor, { internalName: 'alpha welcome', priority: 90 });
+      await made(editor, { internalName: 'Gamma bar', format: 'top-bar', priority: 50 });
+      expect((await list({ q: 'WELCOME' })).items.length).toBe(2);
+      expect((await list({ kind: 'top-bar' })).items.map((p) => p.internalName)).toEqual([
+        'Gamma bar',
+      ]);
+      expect(
+        (await list({ sort: 'name', direction: 'asc' })).items.map((p) => p.internalName),
+      ).toEqual(['alpha welcome', 'Beta welcome', 'Gamma bar']);
+      expect(
+        (await list({ sort: 'priority', direction: 'desc' })).items.map((p) => p.priority),
+      ).toEqual([90, 50, 10]);
+      const second = await list({ page: 2, pageSize: 2, sort: 'name', direction: 'asc' });
+      expect(second).toMatchObject({
+        page: 2,
+        pageSize: 2,
+        total: 3,
+        hasNext: false,
+        paging: 'pages',
+      });
+      expect(second.items.map((p) => p.internalName)).toEqual(['Gamma bar']);
+      const prevNext = await list({
+        pageSize: 2,
+        paging: 'prev-next',
+        sort: 'name',
+        direction: 'asc',
+      });
+      expect(prevNext).toMatchObject({ total: null, hasNext: true });
+      expect(prevNext.items.length).toBe(2);
+    });
+
+    it('filters by the end of the window', async () => {
+      await made(editor, { internalName: 'Short', endsAt: T0.add({ hours: 48 }).toString() });
+      await made(editor, { internalName: 'Long' });
+      const found = await list({ endsFrom: T0.add({ hours: 72 }).toString() });
+      expect(found.items.map((p) => p.internalName)).toEqual(['Long']);
+    });
+
+    it('refuses an unknown key, a repeated key and a bad value, naming the field', async () => {
+      expect(await errorOf(run(ListStorefrontPopups, reader, { query: { bogus: '1' } }))).toEqual({
+        code: 'validation.failed',
+        fields: [{ path: 'bogus', code: 'unknown-field' }],
+      });
+      expect(
+        await errorOf(run(ListStorefrontPopups, reader, { query: { q: ['a', 'b'] } })),
+      ).toEqual({
+        code: 'validation.failed',
+        fields: [{ path: 'q', code: 'type' }],
+      });
+      expect(await errorOf(run(ListStorefrontPopups, reader, { query: { sort: 'nope' } }))).toEqual(
+        {
+          code: 'validation.failed',
+          fields: [{ path: 'sort', code: 'value' }],
+        },
+      );
+    });
+
+    it('counts each view under the same search and filters', async () => {
+      await live({ internalName: 'Live one' });
+      await made(editor, { internalName: 'Draft one' });
+      await submitted(editor, { internalName: 'Pending one' });
+      const counts = await value<Record<string, number>>(run(CountStorefrontPopups, reader, {}));
+      expect(counts).toMatchObject({ all: 3, live: 1, draft: 1, pending: 1, paused: 0 });
+      const some = await value<Record<string, number>>(
+        run(CountStorefrontPopups, reader, { query: { q: 'pending' } }),
+      );
+      expect(some).toMatchObject({ all: 1, pending: 1, live: 0 });
+    });
+
+    it('exports what the list shows, or the chosen ids, and guards a formula name', async () => {
+      const a = await made(editor, { internalName: '=HYPERLINK("x")' });
+      await made(editor, { internalName: 'Other' });
+      const exporter = new ExportStorefrontPopups(gate, {
+        ...deps,
+        sheetWriter: undefined as never,
+      });
+      const text = async (query: object): Promise<string> => {
+        const answer = await exporter.execute(reader, { query });
+        if (!answer.ok) throw new Error(`refused: ${JSON.stringify(answer.error)}`);
+        let out = '';
+        for await (const chunk of answer.value.chunks) {
+          out += typeof chunk === 'string' ? chunk : Buffer.from(chunk).toString('utf8');
+        }
+        return out;
+      };
+      const all = await text({ columns: 'priority,draft' });
+      expect(all.split('\n').filter((line) => line !== '').length).toBe(3);
+      expect(all).toContain(
+        'Popup ID,Name,Format,Status,Starts (UTC),Ends (UTC),Priority,Has draft',
+      );
+      expect(all).toContain("'=HYPERLINK");
+      expect((await text({ ids: a.id })).includes('Other')).toBe(false);
+      const missing = await exporter.execute(reader, {
+        query: { ids: '01990000-0000-7000-8000-0000000000aa' },
+      });
+      expect(missing).toMatchObject({ ok: false, error: NOT_FOUND });
+      expect(await exporter.execute(buyer, { query: {} })).toMatchObject({ ok: false });
     });
   });
 
@@ -708,8 +816,7 @@ describe.each([
         NOT_FOUND,
       );
       expect(
-        (await value<readonly PopupSummaryView[]>(run(ListStorefrontPopups, otherEditor, {})))
-          .length,
+        (await value<PopupListPage>(run(ListStorefrontPopups, otherEditor, {}))).items.length,
       ).toBe(0);
       expect((await ask(otherBuyer)).popup).toBeNull();
       expect((await ask()).popup?.id).toBe(popup.id);

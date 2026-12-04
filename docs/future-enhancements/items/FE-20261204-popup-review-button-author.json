@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261204-popup-review-button-author",
+  "area": "admin",
+  "title": "Disable Review for the popup draft's author",
+  "desc": "The Review button of a waiting popup is active for its author and the API refuses on click; show it disabled with a reason.",
+  "src": "PR 1622 review (Reza)",
+  "date": "2026-12-04",
+  "trig": "Next polish of the Popups admin",
+  "prio": "پایین",
+  "status": "موکول"
+}

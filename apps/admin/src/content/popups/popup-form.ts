@@ -1,0 +1,415 @@
+import { instantToLocal, localToInstant } from '../slides/zone-time.ts';
+import {
+  ALT_MAX,
+  BODY_MAX,
+  CTA_MAX,
+  CTA_PATH_ROOTS,
+  DEFAULT_PRIORITY,
+  DEFAULT_WINDOW_DAYS,
+  EYEBROW_MAX,
+  HEADLINE_MAX,
+  MAX_AREAS,
+  MAX_PAGES,
+  MAX_WINDOW_DAYS,
+  NAME_MAX,
+  PRIORITY_MAX,
+  PRIORITY_MIN,
+  SCOPES_WITH_ID,
+  currentVersion,
+  type PopupDetail,
+  type PopupDevices,
+  type PopupFormat,
+  type PopupPageScope,
+  type PopupTrigger,
+} from './popup-types.ts';
+
+// The popup editor as form state, the request body it makes and the checks that run before a
+// request is sent. The API checks the same things and answers `validation.failed` with
+// `details.fields`; those paths are mapped back onto the fields here.
+
+export interface PageRow {
+  /** A stable key for the row in the list (not sent). */
+  readonly key: string;
+  readonly scope: PopupPageScope;
+  readonly scopeId: string;
+  readonly includeSubcategories: boolean;
+}
+
+export interface PopupFormState {
+  readonly format: PopupFormat;
+  readonly internalName: string;
+  readonly eyebrow: string;
+  readonly headline: string;
+  readonly body: string;
+  readonly ctaLabel: string;
+  readonly ctaPath: string;
+  readonly dismissLabel: string;
+  readonly imageRef: string;
+  readonly alt: string;
+  readonly decorative: boolean;
+  readonly devices: PopupDevices;
+  /** Delivery area ids, one per line or separated by commas. */
+  readonly areas: string;
+  readonly pages: readonly PageRow[];
+  readonly trigger: PopupTrigger;
+  readonly delaySeconds: string;
+  readonly restDays: string;
+  /** No rest: a closed popup is never shown to that browser again. */
+  readonly neverAgain: boolean;
+  readonly maxViews: string;
+  readonly priority: string;
+  readonly startsAt: string;
+  readonly endsAt: string;
+}
+
+let rowCounter = 0;
+export const newRow = (scope: PopupPageScope = 'home'): PageRow => ({
+  key: `row-${(rowCounter += 1)}`,
+  scope,
+  scopeId: '',
+  includeSubcategories: false,
+});
+
+/** A new popup: a modal for the home page, shown after 8 seconds, resting 7 days. */
+export function emptyForm(now: Date, zone: string): PopupFormState {
+  const end = new Date(now.getTime() + DEFAULT_WINDOW_DAYS * 24 * 60 * 60 * 1000);
+  return {
+    format: 'modal',
+    internalName: '',
+    eyebrow: '',
+    headline: '',
+    body: '',
+    ctaLabel: '',
+    ctaPath: '/offers',
+    dismissLabel: '',
+    imageRef: '',
+    alt: '',
+    decorative: false,
+    devices: 'all',
+    areas: '',
+    pages: [newRow('home')],
+    trigger: 'delay',
+    delaySeconds: '8',
+    restDays: '7',
+    neverAgain: false,
+    maxViews: '3',
+    priority: String(DEFAULT_PRIORITY),
+    startsAt: instantToLocal(now.toISOString(), zone),
+    endsAt: instantToLocal(end.toISOString(), zone),
+  };
+}
+
+export function formOf(popup: PopupDetail, zone: string): PopupFormState {
+  const version = currentVersion(popup);
+  const content = version?.content ?? null;
+  const targeting = version?.targeting ?? null;
+  const timing = version?.timing ?? null;
+  return {
+    format: popup.format,
+    internalName: version?.internalName ?? popup.internalName,
+    eyebrow: content?.eyebrow ?? '',
+    headline: content?.headline ?? '',
+    body: content?.body ?? '',
+    ctaLabel: content?.ctaLabel ?? '',
+    ctaPath: content?.ctaPath ?? '/offers',
+    dismissLabel: content?.dismissLabel ?? '',
+    imageRef: content?.image?.ref ?? '',
+    alt: content?.image?.alt ?? '',
+    decorative: content?.image?.decorative ?? false,
+    devices: targeting?.devices ?? 'all',
+    areas: (targeting?.areas ?? []).join('\n'),
+    pages:
+      targeting === null || targeting.pages.length === 0
+        ? [newRow('home')]
+        : targeting.pages.map((page) => ({
+            ...newRow(page.scope),
+            scopeId: page.scopeId ?? '',
+            includeSubcategories: page.includeSubcategories,
+          })),
+    trigger: timing?.trigger ?? 'delay',
+    delaySeconds: String(timing?.delaySeconds ?? 8),
+    restDays: timing?.restDays === null ? '7' : String(timing?.restDays ?? 7),
+    neverAgain: timing !== null && timing.restDays === null,
+    maxViews: String(timing?.maxViews ?? 3),
+    priority: String(version?.priority ?? popup.priority),
+    startsAt: instantToLocal(version?.startsAt ?? popup.startsAt, zone),
+    endsAt: instantToLocal(version?.endsAt ?? popup.endsAt, zone),
+  };
+}
+
+/** Whether two forms hold the same values (a row's key is not a value). */
+const valuesOf = (form: PopupFormState): string =>
+  JSON.stringify({
+    ...form,
+    pages: form.pages.map((row) => [row.scope, row.scopeId, row.includeSubcategories]),
+  });
+export const sameForm = (a: PopupFormState, b: PopupFormState): boolean =>
+  valuesOf(a) === valuesOf(b);
+
+/** Characters as the API counts them (code points, after trimming). */
+export const countOf = (value: string): number => Array.from(value.trim()).length;
+
+export type FormField =
+  | 'internalName'
+  | 'eyebrow'
+  | 'headline'
+  | 'body'
+  | 'ctaLabel'
+  | 'ctaPath'
+  | 'dismissLabel'
+  | 'imageRef'
+  | 'alt'
+  | 'areas'
+  | 'pages'
+  | 'delaySeconds'
+  | 'restDays'
+  | 'maxViews'
+  | 'priority'
+  | 'startsAt'
+  | 'endsAt';
+
+export type FieldCode =
+  | 'required'
+  | 'length'
+  | 'markup'
+  | 'url'
+  | 'format'
+  | 'path'
+  | 'range'
+  | 'count'
+  | 'duplicate'
+  | 'before-start'
+  | 'too-long'
+  | 'not-allowed'
+  | 'invalid';
+
+export type FieldErrors = { readonly [K in FormField]?: FieldCode };
+/** A problem of one page row, by the row's key. */
+export type RowErrors = Readonly<Record<string, FieldCode>>;
+
+const MARKUP = /[<>]/u;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
+export const isUuid = (value: string): boolean => UUID.test(value.trim());
+
+/** Whether a button path is a site path of the allowed first segments (as the API checks it). */
+export function ctaPathAllowed(value: string): boolean {
+  if (!/^\/[^\s\\]*$/u.test(value) || value.startsWith('//') || value.includes('..')) {
+    return false;
+  }
+  const root = value.slice(1).split(/[/?]/u)[0] ?? '';
+  return CTA_PATH_ROOTS.includes(root);
+}
+
+export const areaIds = (areas: string): string[] =>
+  areas
+    .split(/[\s,]+/u)
+    .map((part) => part.trim().toLowerCase())
+    .filter((part) => part !== '');
+
+const whole = (value: string): number | null => {
+  const trimmed = value.trim();
+  return /^\d{1,4}$/u.test(trimmed) ? Number(trimmed) : null;
+};
+
+function textProblem(value: string, max: number, optional: boolean): FieldCode | undefined {
+  const trimmed = value.trim();
+  if (trimmed === '') return optional ? undefined : 'required';
+  if (MARKUP.test(trimmed)) return 'markup';
+  if (Array.from(trimmed).length > max) return 'length';
+  return undefined;
+}
+
+export interface Checked {
+  readonly fields: FieldErrors;
+  readonly rows: RowErrors;
+}
+
+export function validate(form: PopupFormState, zone: string): Checked {
+  const fields: { -readonly [K in FormField]?: FieldCode } = {};
+  const rows: Record<string, FieldCode> = {};
+  const set = (field: FormField, code: FieldCode | undefined) => {
+    if (code !== undefined) fields[field] = code;
+  };
+  set('internalName', textProblem(form.internalName, NAME_MAX, false));
+  set('eyebrow', textProblem(form.eyebrow, EYEBROW_MAX, true));
+  set('headline', textProblem(form.headline, HEADLINE_MAX, false));
+  set('body', textProblem(form.body, BODY_MAX, true));
+  set('ctaLabel', textProblem(form.ctaLabel, CTA_MAX, false));
+  set('dismissLabel', textProblem(form.dismissLabel, CTA_MAX, true));
+  set('ctaPath', ctaPathAllowed(form.ctaPath.trim()) ? undefined : 'path');
+  if (form.imageRef !== '' && !form.decorative) set('alt', textProblem(form.alt, ALT_MAX, false));
+
+  const ids = areaIds(form.areas);
+  if (ids.length > MAX_AREAS) fields.areas = 'count';
+  else if (ids.some((id) => !UUID.test(id))) fields.areas = 'format';
+  else if (new Set(ids).size !== ids.length) fields.areas = 'duplicate';
+
+  if (form.pages.length < 1 || form.pages.length > MAX_PAGES) fields.pages = 'count';
+  const seen = new Set<string>();
+  for (const row of form.pages) {
+    const id = row.scopeId.trim().toLowerCase();
+    const needsId = row.scope === 'seller' || row.scope === 'landing';
+    if (needsId && id === '') rows[row.key] = 'required';
+    else if (id !== '' && !UUID.test(id)) rows[row.key] = 'format';
+    else if (seen.has(`${row.scope}|${id}`)) rows[row.key] = 'duplicate';
+    seen.add(`${row.scope}|${id}`);
+  }
+
+  if (form.trigger === 'delay') {
+    const delay = whole(form.delaySeconds);
+    if (delay === null || delay > 60) fields.delaySeconds = 'range';
+  }
+  if (!form.neverAgain) {
+    const rest = whole(form.restDays);
+    if (rest === null || rest < 1 || rest > 30) fields.restDays = 'range';
+  }
+  const views = whole(form.maxViews);
+  if (views === null || views < 1 || views > 10) fields.maxViews = 'range';
+  const priority = whole(form.priority);
+  if (priority === null || priority < PRIORITY_MIN || priority > PRIORITY_MAX) {
+    fields.priority = 'range';
+  }
+
+  const startIso = localToInstant(form.startsAt, zone);
+  const endIso = localToInstant(form.endsAt, zone);
+  if (form.startsAt === '') fields.startsAt = 'required';
+  else if (startIso === null) fields.startsAt = 'format';
+  if (form.endsAt === '') fields.endsAt = 'required';
+  else if (endIso === null) fields.endsAt = 'format';
+  if (startIso !== null && endIso !== null) {
+    const span = Date.parse(endIso) - Date.parse(startIso);
+    if (span <= 0) fields.endsAt = 'before-start';
+    else if (span > MAX_WINDOW_DAYS * 24 * 60 * 60 * 1000) fields.endsAt = 'too-long';
+  }
+  return { fields, rows };
+}
+
+export const hasErrors = (checked: Checked): boolean =>
+  Object.keys(checked.fields).length > 0 || Object.keys(checked.rows).length > 0;
+
+const clean = (value: string): string | null => {
+  const trimmed = value.trim();
+  return trimmed === '' ? null : trimmed;
+};
+
+/** The body of create (with `format`) or of a whole-draft change (the format is the popup's own). */
+export function requestOf(
+  form: PopupFormState,
+  zone: string,
+  creating: boolean,
+): Record<string, unknown> | null {
+  const startsAt = localToInstant(form.startsAt, zone);
+  const endsAt = localToInstant(form.endsAt, zone);
+  if (startsAt === null || endsAt === null) return null;
+  return {
+    ...(creating ? { format: form.format } : {}),
+    internalName: form.internalName.trim(),
+    content: {
+      eyebrow: clean(form.eyebrow),
+      headline: form.headline.trim(),
+      body: clean(form.body),
+      ctaLabel: form.ctaLabel.trim(),
+      ctaPath: form.ctaPath.trim(),
+      dismissLabel: clean(form.dismissLabel),
+      image:
+        form.imageRef === ''
+          ? null
+          : {
+              ref: form.imageRef,
+              alt: form.decorative ? '' : form.alt.trim(),
+              decorative: form.decorative,
+            },
+    },
+    targeting: {
+      audience: 'everyone',
+      devices: form.devices,
+      areas: areaIds(form.areas),
+      pages: form.pages.map((row) => {
+        const id = row.scopeId.trim().toLowerCase();
+        return {
+          scope: row.scope,
+          ...(SCOPES_WITH_ID.includes(row.scope) && id !== '' ? { scopeId: id } : {}),
+          ...(row.scope === 'category' && id !== ''
+            ? { includeSubcategories: row.includeSubcategories }
+            : {}),
+        };
+      }),
+    },
+    timing: {
+      trigger: form.trigger,
+      ...(form.trigger === 'delay' ? { delaySeconds: whole(form.delaySeconds) ?? 0 } : {}),
+      restDays: form.neverAgain ? null : (whole(form.restDays) ?? 7),
+      maxViews: whole(form.maxViews) ?? 3,
+    },
+    priority: whole(form.priority) ?? DEFAULT_PRIORITY,
+    startsAt,
+    endsAt,
+  };
+}
+
+const API_FIELDS: Readonly<Record<string, FormField>> = {
+  internalName: 'internalName',
+  'content.eyebrow': 'eyebrow',
+  'content.headline': 'headline',
+  'content.body': 'body',
+  'content.ctaLabel': 'ctaLabel',
+  'content.ctaPath': 'ctaPath',
+  'content.dismissLabel': 'dismissLabel',
+  'content.image': 'imageRef',
+  'content.image.ref': 'imageRef',
+  'content.image.alt': 'alt',
+  'content.image.decorative': 'alt',
+  'targeting.areas': 'areas',
+  'targeting.pages': 'pages',
+  'timing.delaySeconds': 'delaySeconds',
+  'timing.restDays': 'restDays',
+  'timing.maxViews': 'maxViews',
+  priority: 'priority',
+  startsAt: 'startsAt',
+  endsAt: 'endsAt',
+};
+
+const API_CODES: Readonly<Record<string, FieldCode>> = {
+  required: 'required',
+  length: 'length',
+  markup: 'markup',
+  url: 'url',
+  format: 'format',
+  path: 'path',
+  range: 'range',
+  count: 'count',
+  duplicate: 'duplicate',
+  'before-start': 'before-start',
+  'too-long': 'too-long',
+  'not-allowed': 'not-allowed',
+};
+
+export interface MappedProblems {
+  readonly fields: FieldErrors;
+  readonly rows: RowErrors;
+  /** Problems this form has no field for. */
+  readonly other: readonly { readonly path: string; readonly code: string }[];
+}
+
+/** The API's `details.fields` as errors of this form's fields and page rows. */
+export function mapProblems(
+  form: PopupFormState,
+  problems: readonly { readonly path: string; readonly code: string }[],
+): MappedProblems {
+  const fields: { -readonly [K in FormField]?: FieldCode } = {};
+  const rows: Record<string, FieldCode> = {};
+  const other: { path: string; code: string }[] = [];
+  for (const problem of problems) {
+    const code = API_CODES[problem.code] ?? 'invalid';
+    const pageRow = /^targeting\.pages\[(\d+)\]/u.exec(problem.path);
+    if (pageRow !== null) {
+      const row = form.pages[Number(pageRow[1])];
+      if (row !== undefined && rows[row.key] === undefined) rows[row.key] = code;
+      continue;
+    }
+    const field = API_FIELDS[problem.path];
+    if (field === undefined) other.push(problem);
+    else if (fields[field] === undefined) fields[field] = code;
+  }
+  return { fields, rows, other };
+}

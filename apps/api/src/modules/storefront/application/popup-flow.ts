@@ -128,7 +128,7 @@ export function versionView(version: PopupVersionRecord): PopupVersionView {
   };
 }
 
-function summaryOf(popup: PopupRecord, now: Temporal.Instant): PopupSummaryView {
+export function summaryOf(popup: PopupRecord, now: Temporal.Instant): PopupSummaryView {
   return {
     id: popup.id,
     format: popup.format,
@@ -363,42 +363,6 @@ export async function viewPopup(
       const popup = await deps.popups.findPopup(context.market, id);
       if (popup === null) return err({ code: 'storefront.popup-not-found' } as const);
       return ok(await detailOf(deps, context, popup));
-    },
-    { readOnly: true },
-  );
-}
-
-const STATUSES: readonly PopupStatus[] = [
-  'draft',
-  'pending',
-  'scheduled',
-  'live',
-  'ended',
-  'paused',
-  'archived',
-];
-
-/** The popups of the Market, newest first; optionally only one status. */
-export async function listPopups(
-  deps: StorefrontDependencies,
-  context: CallContext,
-  input: { readonly state?: unknown },
-): Promise<Result<readonly PopupSummaryView[], PopupFailure>> {
-  if (adminOf(context) === null) return err({ code: 'access.denied' });
-  const state = input?.state ?? undefined;
-  if (state !== undefined && !STATUSES.includes(state as PopupStatus)) {
-    return err({ code: 'validation.failed', fields: [{ path: 'state', code: 'enum' }] });
-  }
-  const now = deps.clock.now();
-  return deps.unitOfWork.run<readonly PopupSummaryView[], PopupFailure>(
-    context.market,
-    async () => {
-      const popups = await deps.popups.listPopups(context.market, MAX_POPUPS_LISTED);
-      return ok(
-        popups
-          .map((popup) => summaryOf(popup, now))
-          .filter((s) => state === undefined || s.status === state),
-      );
     },
     { readOnly: true },
   );
