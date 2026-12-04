@@ -4,6 +4,7 @@ import { ListColumnsPanel } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { cleanColumns, columnsOfScope, type OptionalColumn } from './shipments-columns.ts';
 import type { Scope } from './shipments-types.ts';
+import { useListWords } from './shipments-t.ts';
 
 /** The column picker: Order and Stage are always shown, the rest can be hidden, shown and moved. */
 export function ShipmentsColumnsPanel({
@@ -17,7 +18,7 @@ export function ShipmentsColumnsPanel({
   readonly onSave: (columns: readonly OptionalColumn[]) => void;
   readonly close: () => void;
 }) {
-  const t = useTranslations('shipments');
+  const t = useListWords(scope);
   const ts = useTranslations('sales-lists.columns');
   const { optional, defaults } = columnsOfScope(scope);
   return (

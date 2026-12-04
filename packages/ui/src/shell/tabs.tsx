@@ -200,7 +200,7 @@ export function Tabs({ label, items, activeId, onSelect, panelId }: TabsProps) {
               key={item.id}
               type="button"
               aria-pressed={active}
-              {...(item.title === undefined ? {} : { title: item.title })}
+              {...(item.title === undefined ? {} : { title: item.title, 'aria-label': item.label })}
               onClick={() => onSelect?.(item.id)}
               className={className}
             >
@@ -211,7 +211,7 @@ export function Tabs({ label, items, activeId, onSelect, panelId }: TabsProps) {
               key={item.id}
               href={item.href}
               aria-current={active ? 'page' : undefined}
-              {...(item.title === undefined ? {} : { title: item.title })}
+              {...(item.title === undefined ? {} : { title: item.title, 'aria-label': item.label })}
               className={className}
             >
               {item.label}
