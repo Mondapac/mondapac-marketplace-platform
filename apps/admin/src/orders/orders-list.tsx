@@ -577,6 +577,7 @@ export function OrdersList({
           rows={shown}
           columns={shownColumns}
           zone={zone}
+          tab={query.tab}
           {...(customerAccountId === undefined
             ? {}
             : { fromCustomer: { accountId: customerAccountId, tab: 'orders' as const } })}

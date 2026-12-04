@@ -7083,7 +7083,11 @@
       "customer": "Customer",
       "sellers": "Sellers",
       "total": "Total",
-      "payment": "Payment"
+      "payment": "Payment",
+      "items": "Items",
+      "steps": "Progress",
+      "deadline": "Next deadline",
+      "next-step": "Next step"
     },
     "reference": "Order {id}",
     "tax": {
@@ -7202,7 +7206,8 @@
       "collected": "Collected",
       "done": " (done)",
       "pending": " (not yet)",
-      "phone": "Step {n} of {total} · {name}"
+      "phone": "Step {n} of {total} · {name}",
+      "none": "None"
     },
     "detail": {
       "page-title": "Order",
@@ -7591,7 +7596,40 @@
     "announce": "{view}, {count, plural, one {# order} other {# orders}}",
     "saved-filters": "Saved filters",
     "multi-view-note": "An order can appear in more than one view.",
-    "chip-seller": "Seller is {id}"
+    "chip-seller": "Seller is {id}",
+    "items-more": "+{count} more",
+    "part-stage": {
+      "awaiting-acceptance": "Awaiting acceptance",
+      "to-prepare": "To prepare",
+      "ready": "Ready",
+      "shipped": "Shipped",
+      "delivered": "Delivered",
+      "cancelled": "Cancelled",
+      "refunded": "Refunded",
+      "unpaid": "Awaiting payment",
+      "unknown": "Unknown"
+    },
+    "part-badge": {
+      "badge": "{store}: {state}",
+      "more": "+{count} more",
+      "less": "Show fewer"
+    },
+    "deadline": {
+      "accept-by": "Seller to answer",
+      "collect-by": "Buyer to collect",
+      "none": "None"
+    },
+    "next-step": {
+      "check-delivery": "Check the delivery",
+      "review-cost": "Review the delivery cost",
+      "wait-seller": "Waiting for the seller",
+      "wait-buyer-collect": "Waiting for the buyer to collect",
+      "wait-courier": "Waiting for a courier",
+      "wait-prepare": "Seller is preparing",
+      "on-the-way": "On the way",
+      "wait-payment": "Waiting for payment",
+      "none": "None"
+    }
   },
   "load": {
     "retry": "Try again",
