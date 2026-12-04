@@ -6632,7 +6632,18 @@
     "back-home": "Back to home",
     "tabs": "Order statuses",
     "tab": {
-      "all": "All"
+      "all": "All",
+      "awaiting-acceptance": "Awaiting acceptance",
+      "pickup-waiting": "Pickup waiting",
+      "courier-problems": "Courier problems",
+      "cost-over-cap": "Cost over cap",
+      "awaiting-payment": "Awaiting payment",
+      "to-prepare": "To prepare",
+      "ready": "Ready",
+      "shipped": "Shipped",
+      "delivered": "Delivered",
+      "cancelled": "Cancelled",
+      "refunded": "Refunded"
     },
     "status": {
       "pending-payment": "Awaiting payment",
@@ -6686,17 +6697,45 @@
         "title": "No orders yet",
         "body": "Orders appear here when a customer starts checkout."
       },
-      "pending-payment": {
+      "awaiting-acceptance": {
+        "title": "No orders awaiting acceptance",
+        "body": "Orders with a paid part the seller hasn't answered yet show here, soonest deadline first."
+      },
+      "pickup-waiting": {
+        "title": "No pickups waiting",
+        "body": "Orders with a ready pickup the buyer hasn't collected yet show here, oldest first."
+      },
+      "courier-problems": {
+        "title": "No courier problems",
+        "body": "Orders with a delivery problem show here."
+      },
+      "cost-over-cap": {
+        "title": "No deliveries over the cost cap",
+        "body": "Orders whose delivery went to a pricier courier than charged, past the Market's limit, show here until delivered, cancelled or refunded."
+      },
+      "awaiting-payment": {
         "title": "No orders awaiting payment",
         "body": "Orders that are waiting for the customer to pay appear here."
       },
-      "confirmed": {
-        "title": "No paid orders",
-        "body": "Orders appear here once the customer's payment is confirmed."
+      "to-prepare": {
+        "title": "Nothing to prepare"
+      },
+      "ready": {
+        "title": "Nothing ready for handover"
+      },
+      "shipped": {
+        "title": "Nothing on the way"
+      },
+      "delivered": {
+        "title": "Nothing delivered yet"
       },
       "cancelled": {
         "title": "No cancelled orders",
-        "body": "Orders that expired or failed to be paid appear here."
+        "body": "Orders cancelled before payment or before shipping appear here."
+      },
+      "refunded": {
+        "title": "No refunded orders",
+        "body": "Orders refunded in full before shipping, without a cancellation, appear here."
       },
       "filtered": {
         "title": "No orders match",
@@ -6999,7 +7038,9 @@
       "order": "Order",
       "field": {
         "created": "Placed",
-        "total": "Total"
+        "total": "Total",
+        "accept-by": "Accept by",
+        "ready": "Ready"
       },
       "date": {
         "first": "Newest first",
@@ -7008,6 +7049,10 @@
       "amount": {
         "first": "Highest first",
         "second": "Lowest first"
+      },
+      "deadline": {
+        "first": "Latest first",
+        "second": "Soonest first"
       }
     },
     "saved": {
@@ -7066,7 +7111,13 @@
       "name": {
         "paymentState": "Payment",
         "fulfilment": "Fulfilment",
-        "placed": "Placed"
+        "placed": "Placed",
+        "status": "Status",
+        "deliveryMethod": "Delivery method",
+        "attention": "Delivery problem",
+        "cancelKind": "Cancelled by",
+        "paid": "Part paid",
+        "shipped": "Part shipped"
       }
     },
     "search": {
@@ -7097,7 +7148,11 @@
       "all-open": "All matching orders selected",
       "export-help": "CSV or XLSX, with the columns shown",
       "export-name-search": "Export can’t cover a search. Clear it, or tick the orders you want.",
-      "none-selected": "Tick the orders you want to export."
+      "none-selected": "Tick the orders you want to export.",
+      "export-orders": "Export orders",
+      "export-orders-help": "One row per order, with the columns shown",
+      "export-parts": "Export seller parts",
+      "export-parts-help": "One row per seller part. Needs Select all matching"
     },
     "row-actions": {
       "header": "Actions",
@@ -7114,7 +7169,28 @@
     "search-stores": "Only store names were searched. Searching customer names needs access to customer accounts.",
     "search-capped": "More than 200 customers or stores match, so some results are left out. Type more of the name.",
     "customer-intro": "This customer’s orders in this market, newest first.",
-    "export": {}
+    "export": {},
+    "tab-title": {
+      "awaiting-acceptance": "Orders with a paid part the seller hasn't accepted or rejected yet. Past the deadline, the platform cancels and refunds the part.",
+      "pickup-waiting": "Orders with a pickup the seller marked ready that the buyer hasn't collected yet. If not collected in time, the platform cancels and refunds it.",
+      "courier-problems": "Orders with a part whose delivery has a courier problem.",
+      "cost-over-cap": "Orders with a delivery the platform sent to a pricier courier than the buyer was charged for, with the extra cost over the Market's limit. Not a courier problem: nothing failed.",
+      "awaiting-payment": "Orders waiting for the customer to pay.",
+      "cancelled": "Orders cancelled before payment, and orders whose parts were all cancelled before shipping.",
+      "refunded": "Orders paid and refunded in full before shipping, without a cancellation."
+    },
+    "groups": "Order groups",
+    "group-views": "Order stages",
+    "group": {
+      "needs-action": "Needs action",
+      "in-progress": "In progress",
+      "closed": "Closed",
+      "all": "All"
+    },
+    "announce": "{view}, {count, plural, one {# order} other {# orders}}",
+    "saved-filters": "Saved filters",
+    "multi-view-note": "An order can appear in more than one view.",
+    "chip-seller": "Seller is {id}"
   },
   "load": {
     "retry": "Try again",

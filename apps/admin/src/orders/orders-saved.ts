@@ -5,14 +5,16 @@ import type { SavedViewProblem, SavedViewVisibility } from '@mondapac/ui';
 import type { ApiFailure } from '../api/client.ts';
 import {
   DEFAULT_QUERY,
+  filtersOf,
   presetDays,
   savedDays,
   sortIdOf,
   sortOf,
+  sortOnTab,
+  tabOfWord,
   type Query,
   type SortId,
 } from './orders-query.ts';
-import { FILTERS, type StatusFilter } from './types.ts';
 
 /** The list the order page's saved views belong to. */
 export const LIST_KEY = 'admin.ordering.orders';
@@ -20,13 +22,18 @@ export const LIST_KEY = 'admin.ordering.orders';
 /** The closed document of a saved view; keys the page does not set are left out. */
 export interface SavedPayload {
   readonly v: 1;
-  /** The status tab: all, or one status. */
+  /** All, a stage chip, or one of the older status words (they still open). */
   readonly tab: string;
   readonly filters?: {
     readonly paymentState?: string;
     readonly fulfilment?: string;
     readonly from?: string;
     readonly to?: string;
+    readonly deliveryMethod?: string;
+    readonly attention?: string;
+    readonly cancelKind?: string;
+    readonly paid?: string;
+    readonly shipped?: string;
   };
   readonly sort?: SortId;
 }
@@ -59,6 +66,11 @@ export function payloadOf(query: Query, zone: string, now: Date): SavedPayload {
   const conditions = {
     ...(filters.paymentState === undefined ? {} : { paymentState: filters.paymentState }),
     ...(filters.fulfilment === undefined ? {} : { fulfilment: filters.fulfilment }),
+    ...(filters.deliveryMethod === undefined ? {} : { deliveryMethod: filters.deliveryMethod }),
+    ...(filters.attention === undefined ? {} : { attention: filters.attention }),
+    ...(filters.cancelKind === undefined ? {} : { cancelKind: filters.cancelKind }),
+    ...(filters.paid === undefined ? {} : { paid: filters.paid }),
+    ...(filters.shipped === undefined ? {} : { shipped: filters.shipped }),
     ...(days === null
       ? {}
       : {
@@ -69,7 +81,8 @@ export function payloadOf(query: Query, zone: string, now: Date): SavedPayload {
   const sort = sortIdOf(query.sort, query.direction);
   return {
     v: 1,
-    tab: query.tab,
+    // The Paid status has no chip: it is saved under its own word, which the list still opens.
+    tab: query.status ?? query.tab,
     ...(Object.keys(conditions).length === 0 ? {} : { filters: conditions }),
     ...(sort === 'newest' ? {} : { sort }),
   };
@@ -78,24 +91,27 @@ export function payloadOf(query: Query, zone: string, now: Date): SavedPayload {
 /** The query a saved view opens: its tab, filters and sort, on the first page. */
 export function queryOf(payload: SavedPayload): Query {
   const { from, to } = payload.filters ?? {};
-  const { sort, direction } = sortOf(payload.sort ?? 'newest');
-  return {
+  const { tab, status } = tabOfWord(payload.tab);
+  const asked = sortOf(payload.sort ?? 'newest');
+  // A saved status word (an older filter) opens the chip that replaced it.
+  const query: Query = {
     ...DEFAULT_QUERY,
-    tab: (FILTERS as readonly string[]).includes(payload.tab)
-      ? (payload.tab as StatusFilter)
-      : 'all',
-    filters: {
-      ...(payload.filters?.paymentState === undefined
-        ? {}
-        : { paymentState: payload.filters.paymentState }),
-      ...(payload.filters?.fulfilment === undefined
-        ? {}
-        : { fulfilment: payload.filters.fulfilment }),
-    },
+    tab,
+    status,
+    filters: filtersOf(
+      Object.fromEntries(
+        Object.entries(payload.filters ?? {}).filter(
+          (entry): entry is [string, string] =>
+            typeof entry[1] === 'string' && entry[0] !== 'from' && entry[0] !== 'to',
+        ),
+      ),
+    ),
     days: savedDays(from, to),
-    sort,
-    direction,
+    sort: asked.sort,
+    direction: asked.direction,
   };
+  // A queue chip opens soonest-deadline first unless the filter chose a sort of its own.
+  return payload.sort === undefined ? { ...query, ...sortOnTab(query, tab) } : query;
 }
 
 /** What a refused save, rename or delete says (one message per cause). */

@@ -377,6 +377,37 @@ describe('the admin Sales lists that keep saved filters', () => {
       });
       expect(parse({ v: 1, direction: 'asc' })).toEqual(refused('payload.direction', 'unknown'));
     });
+
+    it('takes the stage chips, the part filters of Shipments and the queue sorts', () => {
+      expect(
+        parse({
+          v: 1,
+          tab: 'awaiting-acceptance',
+          filters: { deliveryMethod: 'pickup', attention: 'no-carrier', paid: 'today' },
+          sort: 'accept-by',
+        }),
+      ).toEqual({
+        ok: true,
+        value: {
+          v: 1,
+          tab: 'awaiting-acceptance',
+          filters: { deliveryMethod: 'pickup', attention: 'no-carrier', paid: 'today' },
+          sort: 'accept-by',
+        },
+      });
+      expect(parse({ v: 1, tab: 'courier-problems', sort: 'ready' })).toMatchObject({ ok: true });
+    });
+
+    it('refuses a part filter outside its vocabulary and a chip it does not know', () => {
+      expect(parse({ v: 1, tab: 'attention' })).toEqual(refused('payload.tab', 'value'));
+      expect(parse({ v: 1, filters: { attention: 'any' } })).toEqual(
+        refused('payload.filters.attention', 'value'),
+      );
+      expect(parse({ v: 1, filters: { paid: 'someday' } })).toEqual(
+        refused('payload.filters.paid', 'value'),
+      );
+      expect(parse({ v: 1, sort: 'paid' })).toEqual(refused('payload.sort', 'value'));
+    });
   });
 });
 

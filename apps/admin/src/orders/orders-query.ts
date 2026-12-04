@@ -6,7 +6,39 @@
 import { DAY, startOfDay } from '../sales/day-start.ts';
 import { isDatePreset, presetRange, todayIn, type DatePreset } from '../sales/date-presets.ts';
 import { routeSearch } from '../sales/search-route.ts';
-import { FILTERS, type StatusFilter } from './types.ts';
+import {
+  CANCEL_KINDS,
+  DELIVERY_ATTENTIONS,
+  DELIVERY_METHODS,
+} from '../sales/shipments/shipments-types.ts';
+import { STAGE_CHIPS } from './types.ts';
+
+/**
+ * The views of the list: every order, then one chip per stage (grouped by the groups bar). A chip
+ * keeps an order with at least one part in the stage, so an order can be in two chips.
+ */
+export const TABS = ['all', ...STAGE_CHIPS] as const;
+export type Tab = (typeof TABS)[number];
+
+/** The status words of links and filters saved before the chips: the chip that replaced each. */
+const LEGACY_TABS: Readonly<Record<string, Tab>> = {
+  'pending-payment': 'awaiting-payment',
+  cancelled: 'cancelled',
+};
+/** `confirmed` (Paid) has no chip: it stays a status filter on All. */
+export const LEGACY_STATUS = 'confirmed';
+export type LegacyStatus = typeof LEGACY_STATUS;
+
+/** The tab and status a stored or linked word means; All when it is none of them. */
+export function tabOfWord(word: string | undefined): {
+  readonly tab: Tab;
+  readonly status: LegacyStatus | null;
+} {
+  if (word === LEGACY_STATUS) return { tab: 'all', status: LEGACY_STATUS };
+  const tab =
+    TABS.find((value) => value === word) ?? (word === undefined ? undefined : LEGACY_TABS[word]);
+  return { tab: tab ?? 'all', status: null };
+}
 
 export type ListPaging = 'pages' | 'prev-next';
 
@@ -16,14 +48,24 @@ export const MAX_PAGED_ROWS = 10_000;
 
 export const PAYMENT_FILTERS = ['none', 'authorised', 'captured', 'voided'] as const;
 export const FULFILMENT_FILTERS = ['to-ship', 'shipped', 'delivered'] as const;
-export const FILTER_FIELDS = ['paymentState', 'fulfilment', 'placed'] as const;
+export const FILTER_FIELDS = [
+  'paymentState',
+  'fulfilment',
+  'placed',
+  'deliveryMethod',
+  'attention',
+  'cancelKind',
+  'paid',
+  'shipped',
+] as const;
+export { CANCEL_KINDS, DELIVERY_ATTENTIONS, DELIVERY_METHODS };
 export type FilterField = (typeof FILTER_FIELDS)[number];
 
 /** The saved filter's sort ids, kept as the saved documents hold them. */
-export const SORTS = ['newest', 'oldest', 'total-high', 'total-low'] as const;
+export const SORTS = ['newest', 'oldest', 'total-high', 'total-low', 'accept-by', 'ready'] as const;
 export type SortId = (typeof SORTS)[number];
 
-export const SORT_FIELDS = ['created', 'total'] as const;
+export const SORT_FIELDS = ['created', 'total', 'accept-by', 'ready'] as const;
 export type SortField = (typeof SORT_FIELDS)[number];
 export type Direction = 'asc' | 'desc';
 
@@ -32,6 +74,9 @@ const SORT_PARAMS: Readonly<Record<SortId, { sort: SortField; direction: Directi
   oldest: { sort: 'created', direction: 'asc' },
   'total-high': { sort: 'total', direction: 'desc' },
   'total-low': { sort: 'total', direction: 'asc' },
+  // The queues: the soonest deadline first (the order's nearest open acceptance or ready mark).
+  'accept-by': { sort: 'accept-by', direction: 'asc' },
+  ready: { sort: 'ready', direction: 'asc' },
 };
 
 export const sortOf = (id: SortId) => SORT_PARAMS[id];
@@ -43,7 +88,7 @@ export function sortIdOf(sort: SortField, direction: Direction): SortId {
   );
 }
 
-/** Times start newest first and the total highest first. */
+/** Times start newest first and the total highest first; the queues open oldest first (`sortOnTab`). */
 export const defaultDirection = (): Direction => 'desc';
 
 /** The conditions of the filter panel; each is one value. */
@@ -52,6 +97,12 @@ export interface Filters {
   readonly fulfilment?: string;
   /** A preset of the day the order was placed; worked out at each load. */
   readonly placed?: DatePreset;
+  /** The part filters of Shipments: one part of the order must meet each of them (with the chip). */
+  readonly deliveryMethod?: (typeof DELIVERY_METHODS)[number];
+  readonly attention?: (typeof DELIVERY_ATTENTIONS)[number];
+  readonly cancelKind?: (typeof CANCEL_KINDS)[number];
+  readonly paid?: DatePreset;
+  readonly shipped?: DatePreset;
 }
 
 /** Calendar days (yyyy-mm-dd, both included) of a saved filter or a range typed in a link. */
@@ -68,7 +119,11 @@ export type DayRange =
     };
 
 export interface Query {
-  readonly tab: StatusFilter;
+  readonly tab: Tab;
+  /** The old Paid status (`?status=confirmed`), a chip that can be removed; only on All. */
+  readonly status: LegacyStatus | null;
+  /** One seller's orders, from a link (`?sellerId=`); the panel has no picker for it. */
+  readonly sellerId: string | null;
   /** What was typed, trimmed. */
   readonly q: string;
   readonly filters: Filters;
@@ -81,6 +136,8 @@ export interface Query {
 
 export const DEFAULT_QUERY: Query = {
   tab: 'all',
+  status: null,
+  sellerId: null,
   q: '',
   filters: {},
   days: null,
@@ -91,18 +148,61 @@ export const DEFAULT_QUERY: Query = {
 
 export const filterCount = (query: Query): number =>
   Object.keys(query.filters).length +
-  (query.days !== null && query.filters.placed === undefined ? 1 : 0);
+  (query.days !== null && query.filters.placed === undefined ? 1 : 0) +
+  (query.status === null ? 0 : 1) +
+  (query.sellerId === null ? 0 : 1);
 
 /** The filters a panel answer holds: only a known value of a known field. */
 export function filtersOf(values: Readonly<Record<string, string>>): Filters {
-  const next: { paymentState?: string; fulfilment?: string; placed?: DatePreset } = {};
+  const next: {
+    -readonly [K in keyof Filters]: Filters[K];
+  } = {};
   const payment = PAYMENT_FILTERS.find((value) => value === values['paymentState']);
   if (payment !== undefined) next.paymentState = payment;
   const fulfilment = FULFILMENT_FILTERS.find((value) => value === values['fulfilment']);
   if (fulfilment !== undefined) next.fulfilment = fulfilment;
   const placed = values['placed'];
   if (isDatePreset(placed)) next.placed = placed;
+  const method = DELIVERY_METHODS.find((value) => value === values['deliveryMethod']);
+  if (method !== undefined) next.deliveryMethod = method;
+  const attention = DELIVERY_ATTENTIONS.find((value) => value === values['attention']);
+  if (attention !== undefined) next.attention = attention;
+  const cancelKind = CANCEL_KINDS.find((value) => value === values['cancelKind']);
+  if (cancelKind !== undefined) next.cancelKind = cancelKind;
+  const paid = values['paid'];
+  if (isDatePreset(paid)) next.paid = paid;
+  const shipped = values['shipped'];
+  if (isDatePreset(shipped)) next.shipped = shipped;
   return next;
+}
+
+const QUEUE_SORTS: Partial<Record<Tab, SortField>> = {
+  'awaiting-acceptance': 'accept-by',
+  'pickup-waiting': 'ready',
+};
+
+/**
+ * The queues open soonest deadline first: Awaiting acceptance by its accept-by time, Pickup waiting
+ * by the oldest ready mark. Leaving a queue goes back to the default when the sort on show was a
+ * queue's own; a sort the admin chose stays.
+ */
+export function sortOnTab(
+  query: Pick<Query, 'sort' | 'direction'>,
+  tab: Tab,
+): Pick<Query, 'sort' | 'direction'> {
+  const isQueueSort = Object.values(QUEUE_SORTS).some(
+    (sort) => query.sort === sort && query.direction === 'asc',
+  );
+  const isDefault =
+    isQueueSort ||
+    (query.sort === DEFAULT_QUERY.sort && query.direction === DEFAULT_QUERY.direction);
+  const queueSort = QUEUE_SORTS[tab];
+  if (queueSort !== undefined) {
+    return isDefault ? { sort: queueSort, direction: 'asc' } : query;
+  }
+  return isQueueSort
+    ? { sort: DEFAULT_QUERY.sort, direction: DEFAULT_QUERY.direction }
+    : { sort: query.sort, direction: query.direction };
 }
 
 /**
@@ -142,9 +242,24 @@ export interface QueryContext {
 export function queryString(query: Query, context: QueryContext): string {
   const params = new URLSearchParams();
   const { filters } = query;
-  if (query.tab !== 'all') params.set('status', query.tab);
+  if (query.tab !== 'all') params.set('stage', query.tab);
+  if (query.status !== null) params.set('status', query.status);
+  if (query.sellerId !== null) params.set('sellerId', query.sellerId);
   if (filters.paymentState !== undefined) params.set('paymentState', filters.paymentState);
   if (filters.fulfilment !== undefined) params.set('fulfilment', filters.fulfilment);
+  if (filters.deliveryMethod !== undefined) params.set('deliveryMethod', filters.deliveryMethod);
+  if (filters.attention !== undefined) params.set('attention', filters.attention);
+  if (filters.cancelKind !== undefined) params.set('cancelKind', filters.cancelKind);
+  for (const [preset, names] of [
+    [filters.paid, ['paidFrom', 'paidTo']],
+    [filters.shipped, ['shippedFrom', 'shippedTo']],
+  ] as const) {
+    const range = preset === undefined ? null : presetRange(preset, context.zone, context.now);
+    if (range !== null) {
+      params.set(names[0], range.from);
+      params.set(names[1], range.to);
+    }
+  }
   const route = routeSearch(query.q);
   if (route.kind === 'q') params.set('q', route.value);
   else if (route.kind === 'search') params.set('search', route.value);
@@ -195,13 +310,16 @@ export function savedDays(from: string | undefined, to: string | undefined): Day
 }
 
 /**
- * The query a link opens the Orders list on (`/orders?status=confirmed&fulfilment=to-ship`): a
+ * The query a link opens the Orders list on (`/orders?status=confirmed&fulfilment=to-ship`, or `/orders?tab=awaiting-acceptance`): a
  * dashboard card links here with the status tab, the payment and shipping filters, a placed-day
  * preset (`placed=last-7-days`) or a day range (`from`/`to`, yyyy-mm-dd, both included). Values
  * the list does not know are dropped, so a stale link opens the plain list and never errors.
  */
 export function queryFromParams(params: Readonly<Record<string, string | undefined>>): Query {
-  const status = FILTERS.find((tab) => tab === params['status']);
+  // `tab` is a chip (a Shipments link's word); `status` is the older status link.
+  const fromTab = tabOfWord(params['tab']);
+  const fromStatus = tabOfWord(params['status']);
+  const { tab, status } = fromTab.tab !== 'all' ? fromTab : fromStatus;
   const filters = filtersOf(
     Object.fromEntries(
       FILTER_FIELDS.flatMap((field) => {
@@ -214,5 +332,16 @@ export function queryFromParams(params: Readonly<Record<string, string | undefin
     value !== undefined && startOfDay(value, 'UTC') !== null ? value : undefined;
   const days =
     filters.placed === undefined ? savedDays(valid(params['from']), valid(params['to'])) : null;
-  return { ...DEFAULT_QUERY, tab: status ?? 'all', filters, days };
+  const seller = params['sellerId'];
+  const query: Query = {
+    ...DEFAULT_QUERY,
+    tab,
+    status,
+    sellerId: seller !== undefined && UUID.test(seller) ? seller.toLowerCase() : null,
+    filters,
+    days,
+  };
+  return { ...query, ...sortOnTab(query, tab) };
 }
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

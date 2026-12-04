@@ -20,29 +20,43 @@ import { callApi } from '../api/client.ts';
 import { SelectionBar } from '../sales/selection-bar.tsx';
 import { SEARCH_MAX, routeSearch } from '../sales/search-route.ts';
 import { numberFormat } from '../shared/intl.ts';
+import { shortId } from '../shared/short-id.ts';
 import { OrdersBulk } from './orders-bulk.tsx';
 import { DEFAULT_COLUMNS, cleanColumns, type OrderColumn } from './orders-columns.ts';
 import { OrdersColumnsPanel } from './orders-columns-panel.tsx';
 import { OrdersFilterPanel } from './orders-filter-panel.tsx';
 import {
+  GROUPS,
+  groupCount,
+  readLastTabs,
+  startTab,
+  tabCount,
+  tabForGroup,
+  writeLastTab,
+  type GroupId,
+} from './orders-groups.ts';
+import {
   DEFAULT_QUERY,
   MAX_PAGED_ROWS,
   PAGE_SIZE,
+  TABS,
   daysLabel,
   filterCount,
   queryString,
   rangeIsBackwards,
+  sortOnTab,
   type Direction,
   type ListPaging,
   type Query,
   type SortField,
+  type Tab,
 } from './orders-query.ts';
 import { useOrderRowActions } from './orders-row-actions.tsx';
 import { OrdersSavedViews } from './orders-saved-views.tsx';
 import { LIST_KEY, queryOf, type SavedFilter, type SavedFiltersAnswer } from './orders-saved.ts';
 import { OrdersSortPanel } from './orders-sort-panel.tsx';
 import { OrdersTable } from './orders-table.tsx';
-import { FILTERS, type AdminOrderPage, type OrderCounts, type StatusFilter } from './types.ts';
+import type { AdminOrderPage, OrderStageCounts } from './types.ts';
 
 /** Rows that can be ticked one by one; "Select all matching" has no such limit. */
 const SELECTION_MAX = 100;
@@ -59,33 +73,42 @@ function failureOf(status: number, code: string): Failure {
 
 const noActions = () => [];
 
+/** The part filters of Shipments, in the order their chips are shown. */
+const PART_FILTER_CHIPS = ['deliveryMethod', 'attention', 'cancelKind', 'paid', 'shipped'] as const;
+
+/** The `?sellerId=` of a link is only a start: removing its chip should not come back on reload. */
+function forgetSellerInUrl() {
+  try {
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has('sellerId')) return;
+    url.searchParams.delete('sellerId');
+    window.history.replaceState(window.history.state, '', url);
+  } catch {
+    // The address bar is a convenience; the list works without it.
+  }
+}
+
 // The query rules of the kit hook, kept at module level so they stay the same between renders.
-const forView = (view: string): Query => ({ ...DEFAULT_QUERY, tab: view as StatusFilter });
+const forView = (view: string): Query => ({
+  ...DEFAULT_QUERY,
+  tab: view as Tab,
+  ...sortOnTab(DEFAULT_QUERY, view as Tab),
+});
+// A chip is its own list: the old Paid status ends, the part filters stay, a queue sorts by its deadline.
 const withView = (current: Query, view: string): Query => ({
   ...current,
-  tab: view as StatusFilter,
+  tab: view as Tab,
+  status: null,
+  ...sortOnTab(current, view as Tab),
 });
 const searchOf = (current: Query): string => current.q;
 // One character asks for nothing: the query keeps the search it had.
 const withSearch = (current: Query, text: string): Query =>
   routeSearch(text).kind === 'too-short' ? current : { ...current, q: text };
 
-function countOf(counts: OrderCounts, tab: StatusFilter): number {
-  switch (tab) {
-    case 'all':
-      return counts.pendingPayment + counts.confirmed + counts.cancelled;
-    case 'pending-payment':
-      return counts.pendingPayment;
-    case 'confirmed':
-      return counts.confirmed;
-    case 'cancelled':
-      return counts.cancelled;
-  }
-}
-
 /**
- * The Market's orders (Orders; a super list): a tab for each status and for each saved filter,
- * one search box (an order id, or a customer or store name), the filter, sort and column panels with
+ * The Market's orders (Orders; a super list): the groups bar (Needs action, In progress, Closed, All)
+ * with a chip for each stage under the open group, the saved filters in a menu, one search box (an order id, or a customer or store name), the filter, sort and column panels with
  * their chips, then one page of orders. It follows the Market's List paging setting: page numbers
  * with a total, or Previous and next (the API answers whether a next page exists). The column
  * choice is the admin's own and lives in this browser's storage; a saved filter keeps the tab,
@@ -101,6 +124,7 @@ export function OrdersList({
   customerAccountId,
   title,
   initialQuery = DEFAULT_QUERY,
+  opened = false,
 }: {
   readonly paging?: ListPaging;
   readonly accountId: string;
@@ -118,9 +142,12 @@ export function OrdersList({
   readonly title?: string;
   /** The query a link opened the page on (a dashboard card's `?status=`); the plain list when left out. */
   readonly initialQuery?: Query;
+  /** True when a link named the view: the page then opens there and not on Needs action. */
+  readonly opened?: boolean;
 }) {
   const t = useTranslations('orders');
   const ts = useTranslations('sales-lists');
+  const tp = useTranslations('shipments');
   const tl = useTranslations('load');
   const daysWords = {
     range: (from: string, to: string) => t('days.range', { from, to }),
@@ -147,9 +174,17 @@ export function OrdersList({
     withSearch,
   });
 
+  // With no link the Orders page opens on Needs action, or on All when it has no orders. The first
+  // load (All) carries the counts that decide it, so its rows are never shown on the way. A
+  // customer's tab and a link keep what they were asked for.
+  const starting = useRef(customerAccountId === undefined && !opened);
+  const openViewNow = useRef(openView);
+  openViewNow.current = openView;
+  const lastKey = prefsKey('admin', marketId, accountId, 'orders-last-tabs');
+
   const [answer, setAnswer] = useState<AdminOrderPage | null>(null);
-  // The tab counts of the last answer: they stay while a search fails or a page loads.
-  const [liveCounts, setCounts] = useState<OrderCounts | null>(null);
+  // The stage counts of the last answer: they stay while a search fails or a page loads.
+  const [liveCounts, setCounts] = useState<OrderStageCounts | null>(null);
   const [loading, setLoading] = useState(true);
   const [failure, setFailure] = useState<Failure | null>(null);
   const [hinted, setHinted] = useState(false);
@@ -224,6 +259,19 @@ export function OrdersList({
       setFailure(null);
       const result = await callApi<AdminOrderPage>('GET', `ordering/admin/orders?${request}`);
       if (ticket !== latest.current) return;
+      if (result.ok && starting.current && result.body.stages !== undefined) {
+        starting.current = false;
+        const first = startTab(
+          result.body.stages,
+          readLastTabs(browserStorage(), lastKey)['needs-action'] ?? null,
+        );
+        if (first !== 'all') {
+          // Another list is about to load: keep the skeleton, keep the counts.
+          setCounts(result.body.stages);
+          openViewNow.current(first);
+          return;
+        }
+      }
       setLoading(false);
       if (!result.ok) {
         const { status, code } = result.failure;
@@ -235,13 +283,14 @@ export function OrdersList({
         return;
       }
       setAnswer(result.body);
-      setCounts(result.body.counts);
+      // An answer without the stage counts (an older API) leaves the numbers out, never crashes.
+      setCounts(result.body.stages ?? null);
     },
-    [paging, zone, customerAccountId],
+    [paging, zone, customerAccountId, lastKey],
   );
 
   // A saved filter is a tab of its own: it does not narrow the counts of the built-in tabs.
-  const counts = useBaseTabCounts<OrderCounts>({
+  const counts = useBaseTabCounts<OrderStageCounts>({
     savedId,
     live: liveCounts,
     load: async () => {
@@ -253,7 +302,7 @@ export function OrdersList({
               .filter(Boolean)
               .join('&');
       const result = await callApi<AdminOrderPage>('GET', `ordering/admin/orders?${request}`);
-      return result.ok ? result.body.counts : null;
+      return result.ok ? (result.body.stages ?? null) : null;
     },
   });
 
@@ -265,10 +314,19 @@ export function OrdersList({
     void load(queryNow.current);
   }, [load, queryKey]);
 
+  // The chip last used in each group is what the group opens next time (this browser).
+  useEffect(() => {
+    if (customerAccountId === undefined && savedId === null && !starting.current) {
+      writeLastTab(browserStorage(), lastKey, query.tab);
+    }
+  }, [query.tab, savedId, lastKey, customerAccountId]);
+
   // A new tab, search, filter or sort is another list: the selection does not follow it. Paging
   // keeps it, so rows can be ticked on several pages.
   const listKey = JSON.stringify([
     query.tab,
+    query.status,
+    query.sellerId,
     query.q,
     query.filters,
     query.days,
@@ -326,7 +384,7 @@ export function OrdersList({
     setColumns(next);
     writeIds(browserStorage(), storageKey, next);
   };
-  const clearAll = () => reset({ q: '', filters: {}, days: null });
+  const clearAll = () => reset({ q: '', filters: {}, days: null, status: null, sellerId: null });
   const withoutFilter = (field: keyof Query['filters']): Query['filters'] =>
     Object.fromEntries(Object.entries(query.filters).filter(([name]) => name !== field));
 
@@ -340,6 +398,30 @@ export function OrdersList({
           },
         ]
       : []),
+    ...(query.status === null
+      ? []
+      : [
+          {
+            key: 'status',
+            label: ts('chip', {
+              field: t('filter.name.status'),
+              value: t(`status.${query.status}`),
+            }),
+            onRemove: () => change({ status: null }),
+          },
+        ]),
+    ...(query.sellerId === null
+      ? []
+      : [
+          {
+            key: 'seller',
+            label: t('chip-seller', { id: shortId(query.sellerId) }),
+            onRemove: () => {
+              forgetSellerInUrl();
+              change({ sellerId: null });
+            },
+          },
+        ]),
     ...(query.filters.paymentState === undefined
       ? []
       : [
@@ -387,6 +469,25 @@ export function OrdersList({
             onRemove: () => change({ filters: withoutFilter('placed') }),
           },
         ]),
+    ...PART_FILTER_CHIPS.flatMap((field) => {
+      const value = query.filters[field];
+      if (value === undefined) return [];
+      const word =
+        field === 'deliveryMethod'
+          ? t(`delivery-method.${value}`)
+          : field === 'attention'
+            ? tp(`problem-filter.${value}`)
+            : field === 'cancelKind'
+              ? tp(`cancel-kind.${value}`)
+              : ts(`date-preset.${value}`);
+      return [
+        {
+          key: field,
+          label: ts('chip', { field: t(`filter.name.${field}`), value: word }),
+          onRemove: () => change({ filters: withoutFilter(field) }),
+        },
+      ];
+    }),
   ].map((chip) => ({ ...chip, removeLabel: ts('chip-remove', { filter: chip.label }) }));
   const filtered = chips.length > 0;
 
@@ -395,7 +496,7 @@ export function OrdersList({
     customerAccountId === undefined ? undefined : { accountId: customerAccountId, tab: 'orders' },
   );
   const summary = [
-    t(query.tab === 'all' ? 'tab.all' : `status.${query.tab}`),
+    t(`tab.${query.tab}`),
     ...chips.filter((chip) => chip.key !== 'search').map((chip) => chip.label),
   ].join(' · ');
 
@@ -404,7 +505,13 @@ export function OrdersList({
       size="compact"
       icon={filtered || backwards ? 'search' : 'receipt'}
       title={filtered || backwards ? t('empty.filtered.title') : t(`empty.${query.tab}.title`)}
-      body={filtered || backwards ? t('empty.filtered.body') : t(`empty.${query.tab}.body`)}
+      body={
+        filtered || backwards
+          ? t('empty.filtered.body')
+          : t.has(`empty.${query.tab}.body`)
+            ? t(`empty.${query.tab}.body`)
+            : undefined
+      }
       action={
         filtered ? (
           <Button variant="secondary" onClick={clearAll}>
@@ -427,7 +534,7 @@ export function OrdersList({
     mode === 'pages' ? (answer?.total ?? 0) > shown.length : answer?.hasNext === true || page > 1;
   const start = (page - 1) * PAGE_SIZE;
   const sortOrder = t(
-    `sort.${query.sort === 'total' ? 'amount' : 'date'}.${query.direction === 'desc' ? 'first' : 'second'}`,
+    `sort.${query.sort === 'total' ? 'amount' : query.sort === 'accept-by' ? 'deadline' : 'date'}.${query.direction === 'desc' ? 'first' : 'second'}`,
   );
 
   const table = (
@@ -512,16 +619,16 @@ export function OrdersList({
         label: t('tabs'),
         activeId: savedId ?? query.tab,
         onSelect: (id) => {
+          starting.current = false;
           const filter = saved?.items.find((item) => item.id === id);
           if (filter !== undefined) openSavedTab(id, queryOf(filter.payload));
           else openView(id);
         },
         items: [
-          ...FILTERS.map((id) => ({
-            id,
-            label: `${t(id === 'all' ? 'tab.all' : `status.${id}`)}${
-              counts === null ? '' : ` (${number(countOf(counts, id))})`
-            }`,
+          ...TABS.map((tab) => ({
+            id: tab,
+            label: `${t(`tab.${tab}`)}${counts === null ? '' : ` (${number(tabCount(counts, tab))})`}`,
+            ...(t.has(`tab-title.${tab}`) ? { title: t(`tab-title.${tab}`) } : {}),
           })),
           ...(saved?.items ?? []).map((item) => ({ id: item.id, label: item.name })),
         ],
@@ -529,6 +636,37 @@ export function OrdersList({
           saved === null
             ? null
             : { label: t('saved.manage-link'), onClick: () => setDialog('manage') },
+        groups: {
+          label: t('groups'),
+          chipsLabel: t('group-views'),
+          groups: GROUPS.map((group) => ({
+            id: group.id,
+            label: t(`group.${group.id}`),
+            ...(counts === null
+              ? {}
+              : { count: group.id === 'all' ? counts.all : groupCount(counts, group.id) }),
+            ...(group.id === 'needs-action' ? { tone: 'attention' as const } : {}),
+            viewIds: group.tabs,
+            chips: group.chips,
+          })),
+          onSelect: (id) => {
+            starting.current = false;
+            const last = readLastTabs(browserStorage(), lastKey)[id as GroupId] ?? null;
+            openView(tabForGroup(id as GroupId, counts, last));
+          },
+          note: t('multi-view-note'),
+          announce:
+            savedId !== null || counts === null
+              ? ''
+              : t('announce', { view: t(`tab.${query.tab}`), count: tabCount(counts, query.tab) }),
+          saved: {
+            label: t('saved-filters'),
+            save:
+              saved === null || savedId !== null || !filtered
+                ? null
+                : { label: t('saved.save-link'), onClick: () => setDialog('save') },
+          },
+        },
       }}
       search={{
         label: t('search.label'),
