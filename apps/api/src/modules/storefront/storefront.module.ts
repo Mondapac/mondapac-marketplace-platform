@@ -44,6 +44,8 @@ import { AdminSlideImageController } from './presentation/admin-slide-image.cont
 import { PAGE_REPOSITORY } from './application/ports/page.repository';
 import { LINK_TARGETS } from './application/ports/link-targets';
 import { SLIDE_REPOSITORY } from './application/ports/slide.repository';
+import { POPUP_OFFERS } from './application/ports/popup-offers';
+import { POPUP_TERMS } from './application/ports/popup-terms';
 import { SLIDE_TARGETS } from './application/ports/slide-targets';
 import type {
   SeoDependencies,
@@ -113,6 +115,8 @@ const PORTS: readonly [keyof StorefrontDependencies, InjectionToken][] = [
   ['slides', SLIDE_REPOSITORY],
   ['popups', POPUP_REPOSITORY],
   ['targets', SLIDE_TARGETS],
+  ['offers', POPUP_OFFERS],
+  ['terms', POPUP_TERMS],
   ['links', LINK_TARGETS],
   ['slideImages', SLIDE_IMAGE_STORE],
   ['imageProcessor', SLIDE_IMAGE_PROCESSOR],
@@ -273,6 +277,6 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         new StorefrontFacadeImplementation(servedPlacements),
     },
   ],
-  exports: [STOREFRONT_FACADE],
+  exports: [STOREFRONT_FACADE, POPUP_OFFERS],
 })
 export class StorefrontModule {}

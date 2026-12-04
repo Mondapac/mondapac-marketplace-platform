@@ -110,6 +110,10 @@ export class FakePromotions implements PromotionsFacade {
     );
   }
 
+  describeOffer(): Promise<Result<null, PromotionsFacadeFailure>> {
+    return Promise.resolve(ok(null));
+  }
+
   wasPriceEligible(): Promise<Result<{ readonly eligible: boolean }, PromotionsFacadeFailure>> {
     return Promise.resolve(ok({ eligible: false }));
   }

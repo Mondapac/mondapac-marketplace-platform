@@ -9,6 +9,8 @@ import type { PageRepository } from './ports/page.repository';
 import type { LinkTargets } from './ports/link-targets';
 import type { SlideImageProcessor } from './ports/slide-image-processor';
 import type { SlideImageStore } from './ports/slide-image.store';
+import type { PopupOffers } from './ports/popup-offers';
+import type { PopupTerms } from './ports/popup-terms';
 import type { PopupRepository } from './ports/popup.repository';
 import type { SlideRepository } from './ports/slide.repository';
 import type { SlideTargets } from './ports/slide-targets';
@@ -22,6 +24,10 @@ export interface StorefrontDependencies {
   readonly slides: SlideRepository;
   readonly popups: PopupRepository;
   readonly targets: SlideTargets;
+  /** The offer a popup advertises (promotions' public facade). */
+  readonly offers: PopupOffers;
+  /** The words next to an offer, written from the offer itself. */
+  readonly terms: PopupTerms;
   /** The slide image library and the shared image pipeline (file storage pilot F9). */
   readonly slideImages: SlideImageStore;
   readonly imageProcessor: SlideImageProcessor;

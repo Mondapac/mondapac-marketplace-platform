@@ -1,4 +1,4 @@
-import { parseId, Temporal } from '@mondapac/shared-kernel';
+import { money, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { AuditEntry, CallContext, Id, MarketContext } from '@mondapac/shared-kernel';
 import {
   FixedClock,
@@ -26,6 +26,9 @@ import { STOREFRONT_AUDIT_ACTIONS } from '../domain/audit';
 import type { PopupDetailView, PopupSummaryView } from './popup-flow';
 import type { PublishedPopupAnswer } from './public-popup-flow';
 import { MemorySlideImageStore } from './slide-images/memory-slide-image-store';
+import { IntlPopupTerms } from '../infrastructure/intl-popup-terms';
+import type { PopupOfferFacts } from './ports/popup-offers';
+import type { PopupOfferRef } from '../domain/popups';
 import type { StorefrontDependencies } from './storefront-dependencies';
 import { ApproveStorefrontPopup } from './use-cases/approve-popup.use-case';
 import { ArchiveStorefrontPopup } from './use-cases/archive-popup.use-case';
@@ -71,6 +74,23 @@ const KEYS = new Map<string, string[]>([
   [ADMIN, APPROVER_KEYS],
   [ADMIN2, APPROVER_KEYS],
 ]);
+
+/** The offers promotions would answer; a key is `first-order` or `promotion:<id>`. */
+class MemoryOffers {
+  readonly offers = new Map<string, PopupOfferFacts>();
+  down = false;
+  asked = 0;
+  describe(_context: CallContext, ref: PopupOfferRef) {
+    this.asked += 1;
+    if (this.down) return Promise.resolve({ status: 'unavailable' } as const);
+    const found = this.offers.get(ref.kind === 'first-order' ? 'first-order' : ref.id);
+    return Promise.resolve(
+      found === undefined
+        ? ({ status: 'missing' } as const)
+        : ({ status: 'found', offer: found } as const),
+    );
+  }
+}
 
 class RecordingAudit implements AuditWriter {
   readonly entries: AuditEntry[] = [];
@@ -127,6 +147,7 @@ describe.each([
 
   let popups: MemoryPopups;
   let targets: MemoryTargets;
+  let offers: MemoryOffers;
   let pageIds: Map<string, { archivedAt: Temporal.Instant | null }>;
   let slideImages: MemorySlideImageStore;
   let audit: RecordingAudit;
@@ -136,6 +157,7 @@ describe.each([
     popups = new MemoryPopups();
     audit = new RecordingAudit();
     targets = new MemoryTargets();
+    offers = new MemoryOffers();
     pageIds = new Map();
     slideImages = new MemorySlideImageStore();
     for (const m of [market, otherMarket]) targets.add(m.marketId, 'category', CATEGORY);
@@ -147,6 +169,8 @@ describe.each([
           Promise.resolve(m.marketId === market.marketId ? (pageIds.get(pageId) ?? null) : null),
       } as never,
       targets,
+      offers,
+      terms: new IntlPopupTerms(markets),
       slides: undefined as never,
       links: {
         categories: () =>
@@ -250,6 +274,89 @@ describe.each([
     clock.set(clock.now().add({ seconds: 11 }));
     return ask();
   };
+
+  describe('the offer a popup advertises', () => {
+    const PROMOTION = '01930000-0000-7000-8000-000000000001';
+    const facts = (extra: Partial<PopupOfferFacts> = {}): PopupOfferFacts => ({
+      reward: { kind: 'fixed', amount: money(1000n, 'AUD') },
+      cap: null,
+      minSpend: money(3500n, 'AUD'),
+      endsAt: T0.add({ hours: 24 * 10 }),
+      audience: 'first-order',
+      returningMinDays: null,
+      oncePerCustomer: true,
+      limitedAreas: false,
+      timeZone: 'Australia/Brisbane',
+      live: true,
+      ...extra,
+    });
+    const withOffer = (ref: unknown = { kind: 'promotion', id: PROMOTION }) => ({
+      content: { ...body().content, offer: ref },
+    });
+    const approvalOf = async (extra = {}) => {
+      const popup = await submitted(editor, extra);
+      return run(ApproveStorefrontPopup, admin, {
+        popup: (popup as { id: string }).id,
+        body: { versionNo: 1 },
+      });
+    };
+
+    it('writes the terms and the big number from the offer, and ends with it', async () => {
+      offers.offers.set(PROMOTION, facts());
+      await value(approvalOf(withOffer()));
+      const answer = await ask();
+      expect(answer.popup).toMatchObject({
+        offerText: '$10 off',
+        terms: `First order only · Min. spend $35 · Ends ${new Intl.DateTimeFormat(
+          markets.get(market.marketId).defaultLocale,
+          { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Australia/Brisbane' },
+        ).format(new Date(T0.add({ hours: 24 * 10 }).epochMilliseconds - 1))}.`,
+      });
+      // The offer ends before the popup window does, so the answer says when it changes.
+      expect(answer.nextChangeAt?.toString()).toBe(T0.add({ hours: 24 * 10 }).toString());
+      expect(answer.maxAgeSeconds).toBeLessThanOrEqual(30);
+    });
+
+    it('hides the popup while the offer is not live, ended, gone or cannot be read', async () => {
+      offers.offers.set(PROMOTION, facts());
+      await value(approvalOf(withOffer()));
+      expect((await ask()).popup).not.toBeNull();
+      offers.offers.set(PROMOTION, facts({ live: false }));
+      expect((await askLater()).popup).toBeNull();
+      offers.offers.set(PROMOTION, facts({ endsAt: T0.add({ seconds: 1 }) }));
+      expect((await askLater()).popup).toBeNull();
+      offers.offers.delete(PROMOTION);
+      expect((await askLater()).popup).toBeNull();
+      offers.down = true;
+      const down = await askLater();
+      expect(down).toMatchObject({ popup: null, maxAgeSeconds: 0 });
+    });
+
+    it('refuses approval when the offer is missing, ended or cannot be checked', async () => {
+      const refusal = (code: string) => ({
+        code: 'storefront.popup-target-invalid',
+        fields: [{ path: 'content.offer', code }],
+      });
+      expect(await errorOf(approvalOf(withOffer()))).toEqual(refusal('not-found'));
+      offers.offers.set(PROMOTION, facts({ endsAt: T0.subtract({ hours: 1 }) }));
+      expect(await errorOf(approvalOf(withOffer()))).toEqual(refusal('ended'));
+      offers.down = true;
+      expect(await errorOf(approvalOf(withOffer()))).toEqual(refusal('unverifiable'));
+    });
+
+    it('takes the first-order discount by kind, and refuses a malformed reference', async () => {
+      offers.offers.set('first-order', facts());
+      await value(approvalOf(withOffer({ kind: 'first-order' })));
+      expect((await ask()).popup?.terms).toContain('First order only');
+      for (const bad of [{ kind: 'promotion', id: 'nope' }, { kind: 'cashback' }, 'x']) {
+        expect(
+          await errorOf(run(CreateStorefrontPopup, editor, body(withOffer(bad)))),
+        ).toMatchObject({
+          code: 'validation.failed',
+        });
+      }
+    });
+  });
 
   describe('access', () => {
     it('lets a reader read and nothing more', async () => {

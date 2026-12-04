@@ -311,3 +311,24 @@ column-level and nothing is deleted.
 Review of PR 1614 (3 Dec 2026): the public read keeps a 10-second in-process cache per query and
 answers no popup, uncached, when a read fails. A dedicated rate-limit class for this route needs
 a platform migration and is registered as a future enhancement; the route uses the default class.
+
+### Popup offer link (PR 1b, 4 Dec 2026)
+
+A popup may advertise one offer: the Market's first-order discount or one platform promotion
+(`content.offer`: `{kind: 'first-order'}` or `{kind: 'promotion', id}`).
+
+- `promotions` owns the facts: facade method `describeOffer` (use case `promotions.describe-offer`,
+  anonymous) returns the public facts only (reward, cap, minimum spend, end, audience, `live`);
+  never a budget, code, funding split or seller. A seller's own promotion, a type that is not a
+  plain discount, a test-mode promotion and platform money before the tax ruling are not live.
+- Storefront cannot import promotions (module cycle through engagement). It owns the port
+  `POPUP_OFFERS` (exported by `StorefrontModule`); `PromotionsModule` imports `StorefrontModule`
+  and registers itself as the source. With no source registered an offer popup is hidden.
+- Approval checks the offer once: missing, ended or unreadable refuses with
+  `storefront.popup-target-invalid` on `content.offer`.
+- The public read shows an offer popup only while the offer is live; an unreadable offer hides the
+  popup and keeps the answer out of every cache. The answer carries `offerText` ("$10 off") and
+  `terms` ("First order only · Min. spend $35 · Ends 31 Dec 2026."), written by the server from
+  the offer in the Market's locale and time zone, never edited by an admin. Cache is at most 30 s.
+- Not here: showing a first-order or returning-customer offer only to eligible visitors (needs the
+  customer's orders and a non-public answer); registered as a future enhancement.

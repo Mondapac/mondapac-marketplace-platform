@@ -158,6 +158,8 @@ describe.each([
       unitOfWork: new FakeUnitOfWork(),
       pages: pagesStub as never,
       popups: undefined as never,
+      offers: undefined as never,
+      terms: undefined as never,
       slides,
       targets,
       links: setLinks,

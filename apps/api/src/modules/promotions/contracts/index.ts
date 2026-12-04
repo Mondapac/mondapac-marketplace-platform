@@ -31,6 +31,9 @@ export {
 export {
   PROMOTIONS_FACADE,
   type PromotionsFacade,
+  type OfferAudience,
+  type OfferRef,
+  type PublicOffer,
   type PromotionsFacadeFailure,
   type DiscountSummary,
   type RedeemFacadeFailure,

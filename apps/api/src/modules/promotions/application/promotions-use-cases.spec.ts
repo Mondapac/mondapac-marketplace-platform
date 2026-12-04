@@ -45,6 +45,7 @@ import { setOptIn, decideReview } from './review-flow';
 import { canPreview } from './quote-flow';
 import { setStatus } from './settings-flow';
 import { createPromotion } from './write-flow';
+import { DescribeOffer } from './use-cases/describe-offer.use-case';
 import { CheckWasPrice } from './use-cases/check-was-price.use-case';
 import { CreateOwnPromotion } from './use-cases/create-own-promotion.use-case';
 import { CreatePromotion } from './use-cases/create-promotion.use-case';
@@ -274,6 +275,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
         make(RedeemOwnDiscounts),
         make(ListStaleRedemptions),
         make(SettleRedemptions),
+        make(DescribeOffer),
       ).quote(system, {
         lines: [
           {
@@ -1469,6 +1471,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
         make(RedeemOwnDiscounts),
         make(ListStaleRedemptions),
         make(SettleRedemptions),
+        make(DescribeOffer),
       );
       const before = await facade.quote(system, request());
       expect(before.ok && before.value.applied).toEqual([]);
@@ -1491,6 +1494,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
         make(RedeemOwnDiscounts),
         make(ListStaleRedemptions),
         make(SettleRedemptions),
+        make(DescribeOffer),
       );
       const created = await make(CreateOwnPromotion).execute(seller(), sale());
       if (!created.ok) throw new Error('create failed');
@@ -1511,6 +1515,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
         make(RedeemOwnDiscounts),
         make(ListStaleRedemptions),
         make(SettleRedemptions),
+        make(DescribeOffer),
       );
       await make(CreateOwnPromotion).execute(
         seller(),
@@ -1538,6 +1543,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
         make(RedeemOwnDiscounts),
         make(ListStaleRedemptions),
         make(SettleRedemptions),
+        make(DescribeOffer),
       );
       await make(CreatePromotion).execute(
         admin(),
@@ -1647,6 +1653,103 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
       expect(await ask()).toEqual({ ok: true, value: { eligible: true } });
     });
   });
+  describe('the public facts of an offer', () => {
+    beforeEach(switchOn);
+
+    const describeOffer = (ref: unknown) => make(DescribeOffer).execute(anonymous, ref);
+    const create = async (extra: Record<string, unknown> = {}) => {
+      const created = await make(CreatePromotion).execute(admin(), platformCart(extra));
+      if (!created.ok) throw new Error('create failed');
+      return created.value.id;
+    };
+
+    it('says what a platform promotion is, and whether a customer can use it now', async () => {
+      const id = await create({
+        endsAt: T0.add(DAY).toString(),
+        minSpendMinor: '3500',
+        capMinor: '2000',
+      });
+      const answer = await describeOffer({ kind: 'promotion', id });
+      expect(answer.ok).toBe(true);
+      if (!answer.ok || answer.value === null) throw new Error('no offer');
+      expect(answer.value).toMatchObject({
+        ref: { kind: 'promotion', id },
+        reward: { kind: 'percent', bps: 500 },
+        audience: 'everyone',
+        minSpend: { amount: 3500n, currency },
+        cap: { amount: 2000n, currency },
+        oncePerCustomer: false,
+        limitedAreas: false,
+        live: rules.gstRulingConfirmed,
+      });
+      expect(answer.value.endsAt?.toString()).toBe(T0.add(DAY).toString());
+      // Never a budget, a code or a funding split.
+      expect(Object.keys(answer.value)).not.toContain('budgetMinor');
+      expect(Object.keys(answer.value)).not.toContain('funding');
+    });
+
+    it('is not live once its end has passed, and says nothing of a seller sale or an unknown id', async () => {
+      const id = await create({ endsAt: T0.add(DAY).toString() });
+      clock.set(T0.add({ hours: 48 }));
+      const ended = await describeOffer({ kind: 'promotion', id });
+      expect(ended.ok && ended.value?.live).toBe(false);
+      const own = await make(CreateOwnPromotion).execute(seller(), sale());
+      if (!own.ok) throw new Error('own failed');
+      expect(await describeOffer({ kind: 'promotion', id: own.value.id })).toEqual({
+        ok: true,
+        value: null,
+      });
+      expect(await describeOffer({ kind: 'promotion', id: unit(9).offerId })).toEqual({
+        ok: true,
+        value: null,
+      });
+    });
+
+    it('describes the first-order discount only while it is switched on', async () => {
+      await make(SetFirstOrderSettings).execute(admin(), {
+        enabled: false,
+        kind: 'FIXED',
+        amountMinor: '1000',
+        minSpendMinor: '3500',
+        monthlyBudgetMinor: '50000',
+      });
+      expect(await describeOffer({ kind: 'first-order' })).toEqual({ ok: true, value: null });
+      const saved = await make(SetFirstOrderSettings).execute(admin(), {
+        enabled: true,
+        kind: 'FIXED',
+        amountMinor: '1000',
+        minSpendMinor: '3500',
+        monthlyBudgetMinor: '50000',
+      });
+      expect(saved.ok).toBe(true);
+      const answer = await describeOffer({ kind: 'first-order' });
+      expect(answer.ok && answer.value).toMatchObject({
+        ref: { kind: 'first-order' },
+        reward: { kind: 'fixed', amount: { amount: 1000n, currency } },
+        minSpend: { amount: 3500n, currency },
+        audience: 'first-order',
+        oncePerCustomer: true,
+        live: rules.gstRulingConfirmed,
+      });
+    });
+
+    it('refuses a malformed reference, and answers disabled with the switch off', async () => {
+      expect(await describeOffer({ kind: 'promotion', id: 'x' })).toMatchObject({
+        ok: false,
+        error: { code: 'validation.failed' },
+      });
+      expect(await describeOffer({ kind: 'nothing' })).toMatchObject({
+        ok: false,
+        error: { code: 'validation.failed' },
+      });
+      await make(SetPromotionsStatus).execute(admin(), { status: 'off' });
+      expect(await describeOffer({ kind: 'first-order' })).toEqual({
+        ok: false,
+        error: { code: 'promotions.disabled' },
+      });
+    });
+  });
+
   describe('after the security review', () => {
     beforeEach(switchOn);
 
@@ -1979,6 +2082,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
           make(RedeemOwnDiscounts),
           make(ListStaleRedemptions),
           make(SettleRedemptions),
+          make(DescribeOffer),
         );
       const mismatch = {
         ok: false,
@@ -2173,6 +2277,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
           make(RedeemOwnDiscounts),
           make(ListStaleRedemptions),
           make(SettleRedemptions),
+          make(DescribeOffer),
         ).quote(system, request);
         expect(quoted.ok).toBe(true);
         expect(promotions.lastScope).toEqual({

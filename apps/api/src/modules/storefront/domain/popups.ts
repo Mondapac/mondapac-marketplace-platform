@@ -77,6 +77,36 @@ export interface PopupContent {
   /** The "No thanks" text; null: the buyer app's own wording. */
   readonly dismissLabel: string | null;
   readonly image: SlideImage | null;
+  /** The offer the popup advertises: its terms line is built from the offer itself; null: none. */
+  readonly offer: PopupOfferRef | null;
+}
+
+/** The Market's first-order discount, or one promotion by id (promotions' public contract). */
+export type PopupOfferRef =
+  { readonly kind: 'first-order' } | { readonly kind: 'promotion'; readonly id: string };
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
+
+function parseOffer(problems: Problems, path: string, value: unknown): PopupOfferRef | null {
+  if (value === undefined || value === null) return null;
+  if (!isRecord(value)) {
+    problem(problems, path, 'type');
+    return null;
+  }
+  if (value.kind === 'first-order') {
+    if (!closedObject(problems, path, value, ['kind'])) return null;
+    return { kind: 'first-order' };
+  }
+  if (value.kind === 'promotion') {
+    if (!closedObject(problems, path, value, ['kind', 'id'])) return null;
+    if (typeof value.id !== 'string' || !UUID.test(value.id)) {
+      problem(problems, at(path, 'id'), 'format');
+      return null;
+    }
+    return { kind: 'promotion', id: value.id };
+  }
+  problem(problems, at(path, 'kind'), 'value');
+  return null;
 }
 
 export const DEVICES = ['all', 'desktop', 'mobile'] as const;
@@ -140,6 +170,7 @@ function parseContent(problems: Problems, path: string, value: unknown): PopupCo
       'ctaPath',
       'dismissLabel',
       'image',
+      'offer',
     ])
   ) {
     return null;
@@ -161,10 +192,11 @@ function parseContent(problems: Problems, path: string, value: unknown): PopupCo
     value.image === undefined || value.image === null
       ? null
       : parseImage(problems, at(path, 'image'), value.image);
+  const offer = parseOffer(problems, at(path, 'offer'), value.offer);
   if (problems.length > before || headline === null || ctaLabel === null || ctaPath === null) {
     return null;
   }
-  return { eyebrow, headline, body, ctaLabel, ctaPath, dismissLabel, image };
+  return { eyebrow, headline, body, ctaLabel, ctaPath, dismissLabel, image, offer };
 }
 
 function parsePages(problems: Problems, path: string, value: unknown): PopupPage[] | null {
