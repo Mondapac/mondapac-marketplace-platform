@@ -10,6 +10,7 @@ export const REFUND_PERMISSION = 'ordering.order.refund';
 /** Write an internal note (reading needs only the view key). */
 export const NOTE_PERMISSION = 'ordering.order.note';
 /** Issue a new pickup code for a ready pickup part (BUG-016). */
+export const DELIVERY_REBOOK_PERMISSION = 'ordering.order.delivery-rebook';
 export const DELIVERY_CHECK_PERMISSION = 'ordering.order.delivery-check';
 export const PICKUP_REISSUE_PERMISSION = 'ordering.order.pickup-code-reissue';
 

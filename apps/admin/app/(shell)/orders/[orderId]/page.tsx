@@ -6,6 +6,7 @@ import { backHrefOf, customerOriginOf } from '../../../../src/orders/order-href.
 import {
   NOTE_PERMISSION,
   DELIVERY_CHECK_PERMISSION,
+  DELIVERY_REBOOK_PERMISSION,
   PICKUP_REISSUE_PERMISSION,
   REFUND_PERMISSION,
   VIEW_PERMISSION,
@@ -76,6 +77,7 @@ export default async function OrderPage({
         canViewCustomer={keys.includes('identity.customer-account.view')}
         canRefund={keys.includes(REFUND_PERMISSION)}
         canReissuePickupCode={keys.includes(PICKUP_REISSUE_PERMISSION)}
+        canRebookDelivery={keys.includes(DELIVERY_REBOOK_PERMISSION)}
         canCheckDelivery={keys.includes(DELIVERY_CHECK_PERMISSION)}
         canNote={keys.includes(NOTE_PERMISSION)}
         notes={notes.kind === 'ok' ? notes.body.notes : null}
