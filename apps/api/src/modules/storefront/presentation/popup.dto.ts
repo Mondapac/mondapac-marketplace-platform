@@ -1,5 +1,8 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import type { PopupSummaryView } from '../application/use-cases/list-popups.use-case';
+import type {
+  PopupListPage,
+  PopupSummaryView,
+} from '../application/use-cases/list-popups.use-case';
 import type {
   PopupDetailView,
   PopupVersionView,
@@ -28,7 +31,21 @@ export class PopupSummaryBody {
 }
 
 export class PopupListBody {
-  @ApiProperty({ type: [PopupSummaryBody] }) popups!: PopupSummaryBody[];
+  @ApiProperty({ type: [PopupSummaryBody] }) items!: PopupSummaryBody[];
+  @ApiProperty({ nullable: true, type: Number, description: 'Null with prev-next paging.' })
+  total!: number | null;
+  @ApiProperty() page!: number;
+  @ApiProperty() pageSize!: number;
+  @ApiProperty({ enum: ['pages', 'prev-next'] }) paging!: string;
+  @ApiProperty() hasNext!: boolean;
+}
+
+export class PopupCountsBody {
+  @ApiProperty({
+    type: Object,
+    description: 'all, draft, pending, scheduled, live, paused, ended and archived.',
+  })
+  counts!: Record<string, number>;
 }
 
 export class PopupVersionBody {
@@ -123,6 +140,17 @@ export function popupSummaryBody(view: PopupSummaryView): PopupSummaryBody {
     priority: view.priority,
     hasDraft: view.hasDraft,
     updatedAt: view.updatedAt.toString(),
+  };
+}
+
+export function popupListBody(page: PopupListPage): PopupListBody {
+  return {
+    items: page.items.map(popupSummaryBody),
+    total: page.total,
+    page: page.page,
+    pageSize: page.pageSize,
+    paging: page.paging,
+    hasNext: page.hasNext,
   };
 }
 

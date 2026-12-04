@@ -1,0 +1,116 @@
+'use client';
+
+import { useRouter } from 'next/navigation';
+import { useCallback, useRef, useState } from 'react';
+import { callApi, type ApiFailure } from '../../api/client.ts';
+import { commandPath, type PopupCommand, type PopupDetail } from './popup-types.ts';
+
+// How the panel reads a refused popup command (submit, approve, pause, resume, archive): one
+// message id per answer of the API (apps/api storefront `http-answers.ts`). The panel never
+// guesses from the text of an error; it reads the code.
+
+export type CommandMessage =
+  | 'network'
+  | 'denied'
+  | 'not-found'
+  | 'archived'
+  | 'version-limit'
+  | 'no-draft'
+  | 'draft-changed'
+  | 'not-submitted'
+  | 'own-draft'
+  | 'ended'
+  | 'not-live'
+  | 'not-paused'
+  | 'target-invalid'
+  | 'invalid'
+  | 'generic';
+
+const BY_CODE: Readonly<Record<string, CommandMessage>> = {
+  'storefront.popup-not-found': 'not-found',
+  'storefront.popup-archived': 'archived',
+  'storefront.popup-version-limit': 'version-limit',
+  'storefront.popup-no-draft': 'no-draft',
+  'storefront.popup-draft-changed': 'draft-changed',
+  'storefront.popup-not-submitted': 'not-submitted',
+  'storefront.popup-own-draft': 'own-draft',
+  'storefront.popup-ended': 'ended',
+  'storefront.popup-not-live': 'not-live',
+  'storefront.popup-not-paused': 'not-paused',
+  'storefront.popup-target-invalid': 'target-invalid',
+  'validation.failed': 'invalid',
+};
+
+export function messageOf(failure: ApiFailure): CommandMessage {
+  if (failure.code === 'network') return 'network';
+  const known = BY_CODE[failure.code];
+  if (known !== undefined) return known;
+  if (failure.status === 403) return 'denied';
+  return 'generic';
+}
+
+/**
+ * The popup changed while the admin looked at it (someone else sent, approved, paused or
+ * archived it): the dialog says so and the page is read again.
+ */
+const STALE: ReadonlySet<CommandMessage> = new Set([
+  'not-found',
+  'archived',
+  'no-draft',
+  'draft-changed',
+  'not-submitted',
+  'ended',
+  'not-live',
+  'not-paused',
+]);
+export const isStale = (message: CommandMessage): boolean => STALE.has(message);
+
+export interface CommandProblem {
+  readonly message: CommandMessage;
+  /** The popup changed meanwhile: the dialog says so and the page is read again on close. */
+  readonly stale: boolean;
+}
+
+/** Runs one command of a popup (a POST) at a time, even when a button is pressed twice. */
+export function usePopupCommand(csrfToken: string) {
+  const router = useRouter();
+  const inFlight = useRef(false);
+  const [pending, setPending] = useState(false);
+  const [problem, setProblem] = useState<CommandProblem | null>(null);
+
+  const run = useCallback(
+    async (
+      popupId: string,
+      command: PopupCommand,
+      body: Record<string, unknown> = {},
+    ): Promise<PopupDetail | null> => {
+      if (inFlight.current) return null;
+      inFlight.current = true;
+      setPending(true);
+      setProblem(null);
+      try {
+        const result = await callApi<PopupDetail>(
+          'POST',
+          commandPath(popupId, command),
+          body,
+          csrfToken,
+        );
+        if (result.ok) return result.body;
+        if (result.failure.status === 401) {
+          router.replace('/session-ended');
+          return null;
+        }
+        const message = messageOf(result.failure);
+        setProblem({ message, stale: isStale(message) });
+        return null;
+      } finally {
+        inFlight.current = false;
+        setPending(false);
+      }
+    },
+    [csrfToken, router],
+  );
+
+  const reset = useCallback(() => setProblem(null), []);
+  return { pending, problem, run, reset };
+}

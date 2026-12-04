@@ -118,6 +118,7 @@
     "payout-accounts": "Seller accounts",
     "content": "Pages",
     "slides": "Slides",
+    "popups": "Popups",
     "menus": "Menus",
     "seller-requests": "Seller requests",
     "blog": "Blog",
@@ -3761,6 +3762,406 @@
         }
       },
       "intro": "Slides on the buyer site, for this Market."
+    },
+    "popups": {
+      "title": "Popups",
+      "new": "New popup",
+      "no-access": "You do not have access to the popups.",
+      "format": {
+        "modal": "Popup window",
+        "top-bar": "Top bar"
+      },
+      "status": {
+        "live": "Live",
+        "scheduled": "Scheduled",
+        "pending": "Waiting for approval",
+        "draft": "Draft",
+        "paused": "Paused",
+        "ended": "Ended",
+        "archived": "Archived",
+        "unknown": "Unknown"
+      },
+      "list": {
+        "intro": "Popups the buyer site shows by page, device and timing. Every change needs a second platform admin’s approval.",
+        "tabs": "Popup views",
+        "tab": {
+          "all": "All",
+          "draft": "Draft",
+          "pending": "Waiting for approval",
+          "scheduled": "Scheduled",
+          "live": "Live",
+          "paused": "Paused",
+          "ended": "Ended",
+          "archived": "Archived"
+        },
+        "search": {
+          "label": "Search popups",
+          "placeholder": "Internal name"
+        },
+        "filter": {
+          "title": "Filter popups",
+          "name": {
+            "kind": "Format",
+            "ends": "Ends"
+          }
+        },
+        "sort": {
+          "by": "Sort by",
+          "order": "Order",
+          "field": {
+            "updated": "Last updated",
+            "name": "Name",
+            "status": "Status",
+            "starts": "Start",
+            "ends": "End",
+            "priority": "Priority"
+          },
+          "az": {
+            "first": "A to Z",
+            "second": "Z to A"
+          },
+          "date": {
+            "first": "Newest first",
+            "second": "Oldest first"
+          },
+          "status": {
+            "first": "Needs attention first",
+            "second": "Finished first"
+          },
+          "priority": {
+            "first": "Highest first",
+            "second": "Lowest first"
+          }
+        },
+        "sorted": "Sorted by {field}, {order}",
+        "col": {
+          "name": "Popup",
+          "format": "Format",
+          "window": "Live window",
+          "priority": "Priority",
+          "updated": "Last updated",
+          "status": "Status"
+        },
+        "chip-search": "Search: {text}",
+        "window": "{from} – {to}",
+        "has-draft": "Has an unsent draft",
+        "loading": "Loading popups",
+        "match": "{count, plural, one {# popup matches} other {# popups match}}",
+        "range": "{from}–{to} of {total}",
+        "too-many": "More than {limit} popups match. Add a search to see the rest.",
+        "row-name": "{name}",
+        "error": {
+          "unavailable": "The popups could not be loaded. Check your connection and try again.",
+          "refused": "The search cannot be used. Change it and try again."
+        },
+        "empty": {
+          "title": "No popups yet",
+          "body": "A popup is a window or a top bar that tells buyers about an offer or a news item. Create the first one.",
+          "no-match": "No popups match",
+          "no-match-help": "Change the search or the filters, or clear them."
+        },
+        "select": {
+          "page": "Select all popups on this page",
+          "page-short": "Select all on this page",
+          "row": "Select {name}"
+        },
+        "selection": {
+          "selected": "{count, plural, one {# popup selected} other {# popups selected}}",
+          "all": "{count, plural, one {The # matching popup is selected} other {All # matching popups are selected}}",
+          "all-open": "All matching popups are selected",
+          "select-all": "Select all {count, number} matching",
+          "select-all-open": "Select all matching",
+          "clear": "Clear selection"
+        },
+        "actions": {
+          "header": "Actions",
+          "for": "Actions for {name}",
+          "edit": "Edit",
+          "view": "View",
+          "review": "Review…",
+          "pause": "Pause…",
+          "resume": "Resume…",
+          "archive": "Archive…"
+        },
+        "bulk": {
+          "button": "Bulk action",
+          "selected": "{count, plural, one {# popup selected} other {# popups selected}}",
+          "all-open": "All matching popups selected",
+          "export": "Export…",
+          "pause": "Pause…",
+          "archive": "Archive…"
+        },
+        "export": {
+          "title": "Export popups",
+          "body": "The file holds every popup the current view, search and filters match, in the list’s order.",
+          "legend": "File format",
+          "csv": "CSV",
+          "csv-help": "Plain text. Opens in any spreadsheet or tool.",
+          "xlsx": "XLSX",
+          "xlsx-help": "An Excel workbook. Every cell is plain text, so nothing runs as a formula.",
+          "confirm": "Export",
+          "cancel": "Cancel",
+          "pending": "Preparing the file",
+          "done": "File downloaded",
+          "too-large": "More than {max} popups match. Narrow the filter and export again.",
+          "unavailable": "The file could not be made. Try again in a moment."
+        },
+        "done": {
+          "pause": "Paused “{name}”. Buyers stop seeing it within a minute.",
+          "resume": "Resumed “{name}”. Buyers see it again within a minute.",
+          "archive": "Archived “{name}”. It is never shown again."
+        },
+        "stale": "That popup changed while you were looking at it. The list shows it as it is now."
+      },
+      "bulk-dialog": {
+        "pause": {
+          "title": "Pause {count, plural, one {# popup} other {# popups}}?",
+          "body": "{count, plural, one {Buyers stop seeing this popup} other {Buyers stop seeing these popups}} within a minute. Popups that are not live or scheduled are left out.",
+          "action": "Pause now",
+          "none": "None of the ticked popups is live or scheduled, so there is nothing to pause."
+        },
+        "archive": {
+          "title": "Archive {count, plural, one {# popup} other {# popups}}?",
+          "body": "{count, plural, one {This popup is} other {These popups are}} never shown again and cannot be changed. This cannot be undone.",
+          "action": "Archive now",
+          "none": "All the ticked popups are archived already."
+        },
+        "more": "and {count} more",
+        "result": "{done, plural, =0 {Nothing was changed.} one {# popup was changed.} other {# popups were changed.}} {failed, plural, =0 {} one {# could not be changed and stays as it was.} other {# could not be changed and stay as they were.}}",
+        "cancel": "Cancel",
+        "close": "Close"
+      },
+      "dialog": {
+        "cancel": "Cancel",
+        "close": "Close",
+        "pause": {
+          "title": "Pause “{name}”?",
+          "body": "Buyers stop seeing this popup within a minute.",
+          "action": "Pause now"
+        },
+        "resume": {
+          "title": "Resume “{name}”?",
+          "body": "Buyers see this popup again within a minute, if its window is still open.",
+          "action": "Resume"
+        },
+        "archive": {
+          "title": "Archive “{name}”?",
+          "body": "The popup is never shown again and cannot be changed. This cannot be undone.",
+          "action": "Archive"
+        },
+        "approve": {
+          "title": "Approve “{name}”",
+          "action": "Approve",
+          "no-draft": "There is no draft waiting for approval. Someone may have changed this popup.",
+          "sent": "Draft v{version} was sent for approval on {when}.",
+          "window": "It would run from {from} to {to} ({zone}).",
+          "checks": "What the system checks",
+          "checks-body": "When you approve, the system checks that the window has not ended and that every page the popup is aimed at still exists. If something is wrong, nothing is approved and it says what.",
+          "confirm": "I have read the popup as buyers will see it, and where and when it shows.",
+          "confirm-needed": "Tick the box to confirm you have reviewed it."
+        },
+        "problem": {
+          "network": "No connection. Nothing was changed; try again.",
+          "denied": "You don’t have permission to do this.",
+          "not-found": "This popup no longer exists.",
+          "archived": "This popup is archived and can no longer be changed.",
+          "version-limit": "This popup has reached its limit of saved versions.",
+          "no-draft": "There is no draft to send or approve. Someone may have changed this popup.",
+          "draft-changed": "The editor changed the draft after you opened it. Close this window, read the new version and approve again.",
+          "not-submitted": "The draft is not waiting for approval any more. Someone may have changed this popup.",
+          "own-draft": "You saved or sent this draft yourself. A second platform admin must approve it.",
+          "ended": "This popup’s window has already ended. Change its dates first.",
+          "not-live": "This popup is not live, so it cannot be paused. Someone may have changed it.",
+          "not-paused": "This popup is not paused. Someone may have changed it.",
+          "target-invalid": "A page this popup is aimed at is not live in this Market any more, so nothing was approved. Change the pages and send it again.",
+          "invalid": "The dates or pages saved with this draft are not valid. Ask the editor to fix them.",
+          "generic": "This could not be done. Nothing was changed; try again."
+        }
+      },
+      "actions": {
+        "submit": "Send for approval",
+        "submit-unsaved": "Save your changes to the draft first.",
+        "review": "Review…",
+        "more": "More actions",
+        "pause": "Pause…",
+        "resume": "Resume…",
+        "archive": "Archive…",
+        "done": {
+          "submit": "Sent “{name}” for approval.",
+          "approve": "Approved “{name}”. Buyers see it within a minute, in its window.",
+          "pause": "Paused “{name}”.",
+          "resume": "Resumed “{name}”.",
+          "archive": "Archived “{name}”."
+        }
+      },
+      "preview": {
+        "title": "Preview",
+        "device": "Preview device",
+        "device-desktop": "Desktop",
+        "device-mobile": "Phone",
+        "frame-desktop": "Preview of the popup window on a desktop",
+        "frame-mobile": "Preview of the popup as a bottom sheet on a phone",
+        "frame-bar": "Preview of the top bar",
+        "headline": "Your headline",
+        "dismiss-default": "No thanks",
+        "note": "A simplified preview. The buyer site shows the real popup, in its own colours."
+      },
+      "editor": {
+        "back": "Popups",
+        "title-new": "New popup",
+        "versions": "Versions of this popup",
+        "version": "{status} v{version}",
+        "draft-pending": "Draft v{version} · waiting for approval",
+        "draft-open": "Draft v{version} · not sent for approval",
+        "not-live": "Not live yet",
+        "pending-title": "Waiting for approval",
+        "pending-body": "A second platform admin must approve this draft. Buyers keep seeing the live version until then, and saving a change withdraws the request.",
+        "form": "Popup",
+        "read-only": "You can view popups but not change them.",
+        "archived": "This popup is archived. It cannot be changed.",
+        "new-note": "A new popup is saved as a draft. Buyers see nothing until you send it for approval and a second platform admin approves it.",
+        "section": {
+          "content": "What buyers read",
+          "where": "Where and to whom",
+          "timing": "When and how often"
+        },
+        "format": "Format",
+        "format-fixed": "Format: {format} · chosen when the popup was created",
+        "format-help": {
+          "modal": "A window in the middle of the page on a desktop, a bottom sheet on a phone.",
+          "top-bar": "One line at the top of the page. For small messages."
+        },
+        "name": "Internal name",
+        "name-help": "Only admins see this.",
+        "eyebrow": "Small line above the headline",
+        "eyebrow-help": "For example “New”. Plain text.",
+        "headline": "Headline",
+        "headline-help": "Plain text. No prices; link to the real offer instead.",
+        "body": "Text",
+        "body-help": "Plain text.",
+        "cta": "Button label",
+        "cta-help": "Plain text",
+        "cta-path": "Button opens",
+        "cta-path-help": "A page of this site, for example /offers or /c/<category>. Outside links are not allowed.",
+        "dismiss": "“No thanks” text",
+        "dismiss-help": "Leave empty for the site’s own wording.",
+        "optional": "optional",
+        "image": "Image",
+        "image-none": "No image",
+        "image-help": "A ready-made picture of the buyer site.",
+        "image-key": {
+          "apple": "Apples",
+          "banana": "Bananas",
+          "bread": "Bread",
+          "cheese": "Cheese",
+          "chicken": "Chicken",
+          "coconut": "Coconuts",
+          "egg": "Eggs",
+          "fruits": "Fruit basket",
+          "meat": "Meat",
+          "orange": "Oranges",
+          "salmon": "Salmon",
+          "watermelon": "Watermelon"
+        },
+        "decorative": "This picture is decoration",
+        "decorative-help": "Screen readers skip it. The words say everything.",
+        "alt": "Picture description",
+        "alt-help": "What the picture shows, for people who cannot see it.",
+        "devices": "Devices",
+        "devices-help": "Which devices see this popup.",
+        "device": {
+          "all": "All devices",
+          "desktop": "Desktop only",
+          "mobile": "Phones only"
+        },
+        "audience-note": "Everyone sees it. Narrowing it to first-time or returning customers comes with the offer link.",
+        "areas": "Delivery areas",
+        "areas-help": "Area ids, one per line. Empty: every area.",
+        "areas-format": "Each area must be an id, one per line.",
+        "pages": "Pages",
+        "pages-help": "Where the popup may show. Cart, checkout, sign-in, account and legal pages are never allowed.",
+        "add-page": "Add a page",
+        "page-scope": "Page {n}",
+        "remove-page": "Remove page {n}",
+        "scope": {
+          "all": "Every page",
+          "home": "Home page",
+          "category": "A category",
+          "product": "A product",
+          "seller": "A seller’s store",
+          "landing": "A landing page"
+        },
+        "scope-id": {
+          "category": "Category ID",
+          "product": "Product ID",
+          "seller": "Seller ID",
+          "landing": "Landing page ID"
+        },
+        "scope-id-help": "The id of the item, as the catalogue shows it.",
+        "subcategories": "Include subcategories",
+        "trigger": "Shows",
+        "trigger-option": {
+          "delay": "After a delay",
+          "scroll": "When the buyer scrolls",
+          "second-page": "On the second page",
+          "exit-intent": "When the buyer is about to leave"
+        },
+        "trigger-help": {
+          "delay": "A few seconds after the page is ready.",
+          "scroll": "After the buyer has scrolled part of the page.",
+          "second-page": "On the second page the buyer visits, never the first.",
+          "exit-intent": "When the cursor leaves the page. On a phone it falls back to a delay."
+        },
+        "delay": "Delay in seconds",
+        "delay-help": "0 to 60.",
+        "rest": "Rest after closing, in days",
+        "rest-help": "1 to 30. A closed popup stays away this long.",
+        "never-again": "Never show again after it is closed",
+        "max-views": "Most times one browser sees it",
+        "max-views-help": "1 to 10.",
+        "starts": "Starts",
+        "ends": "Ends",
+        "ends-help": "At most {days} days after the start.",
+        "zone": "Times are on the clock of {zone}.",
+        "priority": "Priority",
+        "priority-help": "{min} to {max}. When two popups fit, the higher number shows first. Only one popup shows per visit.",
+        "counter": "{count} / {max}",
+        "save": "Save to draft",
+        "bar-new": "New popup",
+        "approval-note": "Buyers see it after a second platform admin approves it.",
+        "saved": "Saved as draft v{version}.",
+        "versions-title": "Saved versions",
+        "version-no": "v{version}",
+        "version-saved": "saved {when}",
+        "version-not-approved": "not approved",
+        "version-approved": "approved {when}",
+        "error": {
+          "summary": "Some fields need attention. Nothing was saved.",
+          "generic": "This could not be saved. Nothing was changed; try again.",
+          "network": "No connection. Nothing was saved; try again.",
+          "denied": "You don’t have permission to save popups.",
+          "archived": "This popup is archived and can no longer be changed.",
+          "version-limit": "This popup has reached its limit of saved versions.",
+          "not-found": "This popup no longer exists.",
+          "required": "This is required.",
+          "length": "Too long. Use at most {max} characters.",
+          "markup": "Use plain text only: no < or > characters.",
+          "url": "Links are not allowed in the text. Use the button to link to a page.",
+          "format": "This value is not valid.",
+          "path": "Use a page of this site, such as /offers.",
+          "range": "This number is out of range.",
+          "count": "The number of items is out of range.",
+          "duplicate": "This is a duplicate.",
+          "before-start": "The end must be after the start.",
+          "too-long": "A popup runs for at most 90 days.",
+          "not-allowed": "This is not allowed here.",
+          "invalid": "This value is not valid.",
+          "alt-required": "Describe the picture, or mark it as decoration.",
+          "scope-id-required": "This page needs an id.",
+          "scope-id-format": "This must be an id.",
+          "page-duplicate": "This page is already in the list."
+        }
+      }
     },
     "pages": {
       "status": {
@@ -18484,6 +18885,57 @@
           {
             "label": "Blog",
             "href": "/content/blog"
+          }
+        ]
+      },
+      "content-popups": {
+        "title": "Popups",
+        "about": "Promotional popups and top bars on the buyer site, for this Market.",
+        "good": [
+          "Live and scheduled popups come first, then waiting, drafts, paused, ended and archived."
+        ],
+        "related": [
+          {
+            "label": "Slides",
+            "href": "/content/slides"
+          },
+          {
+            "label": "Pages",
+            "href": "/content"
+          }
+        ]
+      },
+      "content-popups-new": {
+        "title": "New popup",
+        "about": "Create a popup. Choose its message, where it shows and when.",
+        "good": [
+          "Live and scheduled popups come first, then waiting, drafts, paused, ended and archived."
+        ],
+        "related": [
+          {
+            "label": "Slides",
+            "href": "/content/slides"
+          },
+          {
+            "label": "Pages",
+            "href": "/content"
+          }
+        ]
+      },
+      "content-popups-popupId": {
+        "title": "Popup",
+        "about": "Edit one popup, send it for approval and see its versions.",
+        "good": [
+          "Live and scheduled popups come first, then waiting, drafts, paused, ended and archived."
+        ],
+        "related": [
+          {
+            "label": "Slides",
+            "href": "/content/slides"
+          },
+          {
+            "label": "Pages",
+            "href": "/content"
           }
         ]
       },
