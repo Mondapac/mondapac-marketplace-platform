@@ -19,6 +19,8 @@ export type ShippingFailure =
  * carrier and never stores, logs or forwards it anywhere else.
  */
 export interface CarrierDeliveryRequest {
+  /** Set by `rebookCarrierDelivery` only; ignored by `bookCarrierDelivery`. */
+  readonly rebook?: boolean;
   readonly orderId: string;
   readonly sellerOrderId: string;
   readonly sellerId: string;
@@ -115,7 +117,9 @@ export type CarrierDeliveryFailure =
     }
   /** The carrier or a read is out of reach: the caller retries later; nothing was booked. */
   | { readonly code: 'shipping.carrier-unavailable' }
-  | { readonly code: 'shipping.carrier-delivery-not-found' };
+  | { readonly code: 'shipping.carrier-delivery-not-found' }
+  /** A rebook of a delivery that is still moving (booked, picked up or delivered). */
+  | { readonly code: 'shipping.rebook-not-allowed' };
 
 /**
  * Where the buyer's order goes, as a quote takes it: the postcode of a saved address, and its
@@ -300,6 +304,19 @@ export interface ShippingFacade {
    * `shipping.carrier-unavailable` means try again later.
    */
   bookCarrierDelivery(
+    context: CallContext,
+    request: CarrierDeliveryRequest,
+  ): Promise<Result<CarrierBookingOutcome, CarrierDeliveryFailure>>;
+
+  /**
+   * Books another fleet for a seller order whose delivery failed or was cancelled, or that no fleet
+   * took (Fulfilment phase 6). Rule `system`, for ordering's admin command. The old booking is
+   * closed first (the fleet is asked to drop it) and stays as history; the router never offers a
+   * fleet that already held a booking of the seller order. The platform absorbs what the new fleet
+   * costs above what the buyer was charged, flagged when it passes the Market's cap. Answers like
+   * {@link bookCarrierDelivery}; `shipping.rebook-not-allowed` when the delivery is still moving.
+   */
+  rebookCarrierDelivery(
     context: CallContext,
     request: CarrierDeliveryRequest,
   ): Promise<Result<CarrierBookingOutcome, CarrierDeliveryFailure>>;

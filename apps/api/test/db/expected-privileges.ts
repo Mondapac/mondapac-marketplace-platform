@@ -1262,7 +1262,10 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     // a fee a fleet charged the platform is written once; a fallback booking is written once.
     'shipping.delivery_quotes': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
     'shipping.fleet_fees': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
-    'shipping.delivery_fallbacks': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'shipping.delivery_fallbacks': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['booked_fleet', 'booked_price', 'cap_minor', 'difference', 'over_cap', 'recorded_at'],
+    },
     // Engagement (personalization 1d-3): a block count is inserted by its first event of the day,
     // then only its counters and time change (the upsert); the retention purge deletes it.
     'engagement.block_counts': {
@@ -1281,6 +1284,7 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
         'pod_recorded_at',
         'polled_at',
         'progress',
+        'superseded_at',
         'updated_at',
         'version',
       ],

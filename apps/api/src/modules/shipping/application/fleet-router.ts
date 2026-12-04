@@ -146,6 +146,8 @@ export async function routeBooking(
      * fleet (a fallback) only when the charged one is off, cannot carry it or says no.
      */
     readonly charged?: FleetCode | null;
+    /** Fleets never offered: those that already held a booking of the seller order (rebook). */
+    readonly exclude?: readonly FleetCode[];
   },
 ): Promise<RoutedBooking | { readonly kind: 'store-unavailable' }> {
   const { market } = context;
@@ -164,7 +166,10 @@ export async function routeBooking(
   if (!state.ok) return { kind: 'store-unavailable' };
   const { attempt, rule, reliability } = state.value;
 
-  const capable = capableFleets(deps, context, need);
+  const excluded = input.exclude ?? [];
+  const capable = capableFleets(deps, context, need).filter(
+    ({ gateway }) => !excluded.includes(gateway.fleet),
+  );
 
   // An earlier try went quiet: it may have booked. A fleet that dedupes is asked again, first;
   // one that cannot is never asked again (and nobody else is asked instead).

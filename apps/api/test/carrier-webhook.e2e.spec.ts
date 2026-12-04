@@ -82,6 +82,12 @@ class MemoryBookings implements CarrierBookingRepository {
     this.rows.set(key, booking);
     return Promise.resolve('saved' as const);
   }
+  fleetsHeld() {
+    return Promise.resolve([]);
+  }
+  supersede() {
+    return Promise.resolve('stale' as const);
+  }
   findAttempt() {
     return Promise.resolve(null);
   }

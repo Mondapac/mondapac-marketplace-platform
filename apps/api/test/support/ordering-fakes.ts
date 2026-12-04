@@ -1541,6 +1541,19 @@ export class FakeShipping implements ShippingFacade {
       this.carrierBookings.get(request.sellerOrderId) ?? ok('no-carrier' as const),
     );
   }
+  /** What `rebookCarrierDelivery` answers per seller order id; `no-carrier` when absent. */
+  rebookAnswers = new Map<string, Result<CarrierBookingOutcome, CarrierDeliveryFailure>>();
+  /** Every rebook request, as shipping received it. */
+  rebookRequests: CarrierDeliveryRequest[] = [];
+  rebookCarrierDelivery(
+    _c: CallContext,
+    request: CarrierDeliveryRequest,
+  ): Promise<Result<CarrierBookingOutcome, CarrierDeliveryFailure>> {
+    this.rebookRequests.push(request);
+    return Promise.resolve(
+      this.rebookAnswers.get(request.sellerOrderId) ?? ok('no-carrier' as const),
+    );
+  }
   carrierShipment(
     _c: CallContext,
     sellerOrderId: string,

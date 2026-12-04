@@ -73,6 +73,27 @@ export class MemoryBookings implements CarrierBookingRepository {
     }
     return Promise.resolve(out);
   }
+  /** Bookings an admin replaced (rebook), kept as history. */
+  readonly history: CarrierBooking[] = [];
+  fleetsHeld(m: MarketContext, sellerOrderId: Id<'SellerOrder'>) {
+    const live = this.rows.get(`${m.marketId}|${sellerOrderId}`);
+    return Promise.resolve([
+      ...new Set([
+        ...this.history.filter((b) => b.sellerOrderId === sellerOrderId).map((b) => b.fleet),
+        ...(live === undefined ? [] : [live.fleet]),
+      ]),
+    ]);
+  }
+  supersede(m: MarketContext, bookingId: Id<'CarrierBooking'>, _at: Temporal.Instant) {
+    for (const [key, b] of this.rows) {
+      if (key.startsWith(`${m.marketId}|`) && b.id === bookingId) {
+        this.history.push(b);
+        this.rows.delete(key);
+        return Promise.resolve('superseded' as const);
+      }
+    }
+    return Promise.resolve('stale' as const);
+  }
   findByCarrierReference(m: MarketContext, fleet: FleetCode, carrierReference: string) {
     return Promise.resolve(
       [...this.rows.entries()].find(
@@ -412,6 +433,10 @@ export class MemoryFleetLedger implements FleetLedgerRepository {
     if (this.fallbacks.has(key)) return Promise.resolve('exists' as const);
     this.fallbacks.set(key, fallback);
     return Promise.resolve('recorded' as const);
+  }
+  replaceFallback(m: MarketContext, fallback: DeliveryFallbackRecord) {
+    this.fallbacks.set(`${m.marketId}|${fallback.sellerOrderId}`, fallback);
+    return Promise.resolve();
   }
   findFallback(m: MarketContext, sellerOrderId: Id<'SellerOrder'>) {
     return Promise.resolve(this.fallbacks.get(`${m.marketId}|${sellerOrderId}`) ?? null);

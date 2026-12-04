@@ -201,8 +201,10 @@ export async function bookCarrierDelivery(
     readonly service: unknown;
     readonly parcel?: unknown;
     readonly charged?: unknown;
+    readonly rebook?: unknown;
   },
 ): Promise<Result<CarrierBookingOutcome, CarrierDeliveryFailure>> {
+  const rebook = input?.rebook === true;
   const orderId = idOf<'Order'>(input?.orderId);
   const sellerOrderId = idOf<'SellerOrder'>(input?.sellerOrderId);
   const sellerId = idOf<'Seller'>(input?.sellerId);
@@ -243,7 +245,12 @@ export async function bookCarrierDelivery(
     { readOnly: true },
   );
   if (!existing.ok) return err(UNAVAILABLE);
-  if (existing.value !== null) return ok('already-booked');
+  const old = existing.value;
+  if (old !== null && !rebook) return ok('already-booked');
+  // A rebook replaces a delivery that failed or was cancelled; one still moving is never replaced.
+  if (rebook && old !== null && old.progress !== 'exception' && old.progress !== 'cancelled') {
+    return err({ code: 'shipping.rebook-not-allowed' });
+  }
 
   const pickup = await deps.pickups.pickupOf(context, { sellerId, sellerOrderId });
   if (!pickup.ok) {
@@ -277,6 +284,27 @@ export async function bookCarrierDelivery(
     return ok('no-carrier');
   }
 
+  // The old booking is closed first: a failed delivery is dropped at its fleet (a fleet that says
+  // it is final already is left), so two couriers never hold one parcel.
+  if (rebook && old !== null && old.progress === 'exception') {
+    const earlier = deps.fleets.get(old.fleet);
+    const dropped =
+      earlier === undefined ? null : await earlier.cancel(market, old.carrierReference);
+    if (dropped !== null && !dropped.ok && dropped.error.code === 'carrier.unavailable') {
+      return err(UNAVAILABLE);
+    }
+  }
+  let exclude: readonly FleetCode[] = [];
+  if (rebook) {
+    const held = await deps.unitOfWork.run(
+      market,
+      async () => ok(await deps.bookings.fleetsHeld(market, sellerOrderId)),
+      { readOnly: true },
+    );
+    if (!held.ok) return err(UNAVAILABLE);
+    exclude = held.value;
+  }
+
   const routedRequest: CarrierBookingRequest = {
     externalReference: sellerOrderId,
     pickup: pickupStop.stop,
@@ -291,6 +319,7 @@ export async function bookCarrierDelivery(
     method: service.service.method,
     need,
     charged: charged.charged?.fleet ?? null,
+    exclude,
     request: routedRequest,
   });
   switch (routed.kind) {
@@ -344,6 +373,28 @@ export async function bookCarrierDelivery(
       recordedAt: deps.clock.now(),
     };
   }
+  // A rebook to the fleet the buyer was charged for leaves nothing to absorb: the earlier fallback
+  // row, when there was one, is rewritten to say so.
+  if (rebook && fallback === null && charged.charged !== null) {
+    const previous = await deps.unitOfWork.run(
+      market,
+      async () => ok(await deps.ledger.findFallback(market, sellerOrderId)),
+      { readOnly: true },
+    );
+    if (previous.ok && previous.value !== null) {
+      fallback = {
+        sellerOrderId,
+        chargedFleet: charged.charged.fleet,
+        bookedFleet: routed.fleet,
+        chargedQuote: charged.charged.quote,
+        bookedPrice: charged.charged.quote,
+        difference: money(0n, charged.charged.quote.currency),
+        capMinor: deps.policy.fleetFallbackCapMinor(market),
+        overCap: false,
+        recordedAt: deps.clock.now(),
+      };
+    }
+  }
   const booking = newBooking({
     id: deps.ids.next<'CarrierBooking'>(),
     sellerOrderId,
@@ -359,10 +410,23 @@ export async function bookCarrierDelivery(
     market,
     async () => {
       await deps.bookings.clearAttempt(market, sellerOrderId);
+      // The old booking is closed in the same unit that stores the new one: a webhook of the old
+      // delivery finds no live booking (and is refused), and one that moved it first makes this a
+      // conflict that stores nothing.
+      if (rebook && old !== null) {
+        const current = await deps.bookings.findBySellerOrder(market, sellerOrderId);
+        if (current === null || current.id !== old.id || current.version !== old.version) {
+          return err(UNAVAILABLE);
+        }
+        if ((await deps.bookings.supersede(market, old.id, deps.clock.now())) === 'stale') {
+          return err(UNAVAILABLE);
+        }
+      }
       // A concurrent call booked the same reference first: the fleet holds one delivery.
       if ((await deps.bookings.insert(market, booking)) === 'exists') return ok('already-booked');
       if (fallback !== null) {
-        await deps.ledger.recordFallback(market, fallback);
+        if (rebook) await deps.ledger.replaceFallback(market, fallback);
+        else await deps.ledger.recordFallback(market, fallback);
       }
       try {
         await deps.outbox.append(context, [

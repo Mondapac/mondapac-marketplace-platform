@@ -134,7 +134,8 @@ export class ShippingFacadeImplementation implements ShippingFacade {
   }
 
   bookCarrierDelivery(context: CallContext, request: CarrierDeliveryRequest) {
-    return this.useCases.book.execute(context, request);
+    // `rebook` is only ever set by `rebookCarrierDelivery`.
+    return this.useCases.book.execute(context, { ...request, rebook: false });
   }
 
   carrierShipment(context: CallContext, sellerOrderId: string) {
@@ -170,6 +171,10 @@ export class ShippingFacadeImplementation implements ShippingFacade {
 
   async adminCarrierDetail(context: CallContext, sellerOrderId: Id<'SellerOrder'>) {
     return failuresOf(await this.useCases.detail.execute(context, { sellerOrderId }));
+  }
+
+  rebookCarrierDelivery(context: CallContext, request: CarrierDeliveryRequest) {
+    return this.useCases.book.execute(context, { ...request, rebook: true });
   }
 
   cancelCarrierDelivery(context: CallContext, sellerOrderId: string) {

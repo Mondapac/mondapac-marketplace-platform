@@ -64,6 +64,21 @@ export class PrismaFleetLedgerRepository implements FleetLedgerRepository {
     return created.count === 1 ? ('recorded' as const) : ('exists' as const);
   }
 
+  async replaceFallback(market: MarketContext, fallback: DeliveryFallbackRecord) {
+    const updated = await this.prisma.tx(market).shippingDeliveryFallback.updateMany({
+      where: { marketId: market.marketId, sellerOrderId: fallback.sellerOrderId },
+      data: {
+        bookedFleet: fallback.bookedFleet,
+        bookedPrice: fallback.bookedPrice === null ? null : fallback.bookedPrice.amount,
+        difference: fallback.difference === null ? null : fallback.difference.amount,
+        capMinor: fallback.capMinor,
+        overCap: fallback.overCap,
+        recordedAt: toDate(fallback.recordedAt),
+      },
+    });
+    if (updated.count === 0) await this.recordFallback(market, fallback);
+  }
+
   async costsOf(market: MarketContext, sellerOrderIds: readonly Id<'SellerOrder'>[]) {
     const ids = [...sellerOrderIds];
     const tx = this.prisma.tx(market);
