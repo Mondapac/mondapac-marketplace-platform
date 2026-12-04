@@ -407,6 +407,24 @@ const LISTS: readonly SavedFilterListDefinition[] = [
     }),
   },
   {
+    key: 'admin.ordering.delivery-costs',
+    population: 'admin',
+    shareable: true,
+    parsePayload: salesListParser({
+      tabs: ['all', 'cost-over-cap', 'in-progress', 'delivered', 'cancelled'],
+      defaultTab: 'all',
+      filters: [
+        ['deliveryMethod', ['instant', 'same_day', 'scheduled']],
+        [
+          'fleet',
+          ['mondapac_drive', 'uber_direct', 'zoom2u', 'doordash_drive', 'auspost', 'fake_test'],
+        ],
+        ['paid', DATE_PRESETS],
+      ],
+      sorts: ['paid', 'buyer-paid', 'fleet-price', 'margin'],
+    }),
+  },
+  {
     key: 'admin.ordering.refunds',
     population: 'admin',
     shareable: true,

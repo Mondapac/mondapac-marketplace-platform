@@ -55,6 +55,18 @@ export interface FleetLedgerRepository {
    * none. All fees of one order share the Market currency.
    */
   feesTotalOf(market: MarketContext, sellerOrderId: Id<'SellerOrder'>): Promise<Money | null>;
+
+  /**
+   * The fallback bookings and the summed fleet fees of some seller orders (at most 100), in two
+   * reads. A seller order without either is absent from its map.
+   */
+  costsOf(
+    market: MarketContext,
+    sellerOrderIds: readonly Id<'SellerOrder'>[],
+  ): Promise<{
+    readonly fallbacks: ReadonlyMap<Id<'SellerOrder'>, DeliveryFallbackRecord>;
+    readonly fees: ReadonlyMap<Id<'SellerOrder'>, Money>;
+  }>;
 }
 
 export const FLEET_LEDGER_REPOSITORY = Symbol('FLEET_LEDGER_REPOSITORY');

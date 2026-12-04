@@ -416,6 +416,21 @@ export class MemoryFleetLedger implements FleetLedgerRepository {
   findFallback(m: MarketContext, sellerOrderId: Id<'SellerOrder'>) {
     return Promise.resolve(this.fallbacks.get(`${m.marketId}|${sellerOrderId}`) ?? null);
   }
+  costsOf(m: MarketContext, sellerOrderIds: readonly Id<'SellerOrder'>[]) {
+    const fallbacks = new Map<Id<'SellerOrder'>, DeliveryFallbackRecord>();
+    const fees = new Map<Id<'SellerOrder'>, Money>();
+    for (const id of sellerOrderIds) {
+      const fallback = this.fallbacks.get(`${m.marketId}|${id}`);
+      if (fallback !== undefined) fallbacks.set(id, fallback);
+      const mine = this.fees.filter((fee) => fee.sellerOrderId === id);
+      const first = mine[0];
+      if (first !== undefined) {
+        const total = mine.reduce((sum, fee) => sum + fee.amount.amount, 0n);
+        fees.set(id, money(total, first.amount.currency));
+      }
+    }
+    return Promise.resolve({ fallbacks, fees });
+  }
   feesTotalOf(_m: MarketContext, sellerOrderId: Id<'SellerOrder'>) {
     const mine = this.fees.filter((fee) => fee.sellerOrderId === sellerOrderId);
     const first = mine[0];

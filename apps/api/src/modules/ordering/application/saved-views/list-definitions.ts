@@ -32,6 +32,7 @@ const ADMIN_LIST_KEYS = [
   'admin.ordering.orders',
   'admin.ordering.shipments',
   'admin.ordering.pickups',
+  'admin.ordering.delivery-costs',
   'admin.ordering.refunds',
   'admin.ordering.documents',
 ] as const;

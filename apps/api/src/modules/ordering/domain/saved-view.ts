@@ -19,6 +19,7 @@ export const SAVED_FILTER_LIST_KEYS = [
   'seller.ordering.orders',
   'admin.ordering.shipments',
   'admin.ordering.pickups',
+  'admin.ordering.delivery-costs',
   'admin.ordering.refunds',
   'admin.ordering.documents',
 ] as const;

@@ -23,6 +23,11 @@ import {
   type AdminShipmentListReader,
 } from '../src/modules/ordering/application/ports/admin-shipment-list.reader';
 import type { ShipmentListRecord } from '../src/modules/ordering/domain/admin-shipment-list';
+import {
+  ADMIN_DELIVERY_COST_LIST_READER,
+  type AdminDeliveryCostListReader,
+} from '../src/modules/ordering/application/ports/admin-delivery-cost-list.reader';
+import type { DeliveryCostRecord } from '../src/modules/ordering/domain/admin-delivery-cost-list';
 import { ORDER_STAGES } from '../src/modules/ordering/domain/fulfilment-stage';
 import {
   ADMIN_DOCUMENT_LIST_READER,
@@ -223,6 +228,8 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
   let shipToRetention: MemoryShipToRetention;
   /** The admin Shipments list's rows, served in memory (the SQL is in the db spec). */
   let shipmentRows: ShipmentListRecord[];
+  /** The admin Delivery costs list's rows, served in memory (the SQL is in the db spec). */
+  let deliveryCostRows: DeliveryCostRecord[];
   /** The admin Invoices list's rows, served in memory (the SQL is in the db spec). */
   let documentRows: DocumentListRecord[];
   /** The admin Refunds list's rows, served in memory (the SQL is in the db spec). */
@@ -247,7 +254,21 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
     refundLimits = new MemoryRefundLimits();
     shipToRetention = new MemoryShipToRetention();
     shipmentRows = [];
+    deliveryCostRows = [];
     documentRows = [];
+    const deliveryCostReader: AdminDeliveryCostListReader = {
+      page: (_market, _filter, _sort, offset, limit) =>
+        Promise.resolve(deliveryCostRows.slice(offset, offset + limit)),
+      count: () => Promise.resolve(deliveryCostRows.length),
+      countByTab: () =>
+        Promise.resolve({
+          all: deliveryCostRows.length,
+          costOverCap: 1,
+          inProgress: deliveryCostRows.length,
+          delivered: 0,
+          cancelled: 0,
+        }),
+    };
     const documentReader: AdminDocumentListReader = {
       page: (_market, _filter, _sort, offset, limit) =>
         Promise.resolve(documentRows.slice(offset, offset + limit)),
@@ -316,6 +337,8 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
           .useValue(orders)
           .overrideProvider(ADMIN_SHIPMENT_LIST_READER)
           .useValue(shipmentReader)
+          .overrideProvider(ADMIN_DELIVERY_COST_LIST_READER)
+          .useValue(deliveryCostReader)
           .overrideProvider(ADMIN_DOCUMENT_LIST_READER)
           .useValue(documentReader)
           .overrideProvider(ADMIN_REFUND_LIST_READER)
@@ -1535,6 +1558,128 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
       );
       expect(withoutChanceFields).not.toContain('0123');
       expect(JSON.stringify(logged)).not.toMatch(/JD( |%20|\+)0123/);
+    });
+
+    it('lists the delivery costs behind ordering.order.view, with shipping costs added and never failing on them', async () => {
+      await seedAdmins();
+      const row = (n: number): DeliveryCostRecord => ({
+        sellerOrderId: id<'SellerOrder'>(0x9000 + n),
+        reference: 'MP-0000-0000-1',
+        orderId: id<'Order'>(0xa000 + n),
+        sellerId: SELLER,
+        accountId: CUSTOMER,
+        paidAt: START,
+        deliveryMethod: 'instant',
+        fulfilment: 'to-ship',
+        acceptedAt: START,
+        readyAt: null,
+        cancelledAt: null,
+        deliveredAt: null,
+        fleet: 'uber_direct',
+        fleetPrice: money(1000n, currency),
+        margin: money(300n, currency),
+        buyerPaid: money(1300n, currency),
+        total: money(5000n, currency),
+        refunded: money(0n, currency),
+        costOverCap: true,
+      });
+      deliveryCostRows = [row(1), row(2), row(3)];
+      shipping.deliveryCosts.set(id<'SellerOrder'>(0x9001), {
+        sellerOrderId: id<'SellerOrder'>(0x9001),
+        fallbackFleet: 'zoom2u',
+        bookedPrice: money(1900n, currency),
+        absorbed: money(900n, currency),
+        capMinor: 500,
+        overCap: true,
+        feesPaid: null,
+      });
+
+      const paged = await http()
+        .get('/ordering/admin/delivery-costs?page=1&pageSize=2')
+        .set(adminHeaders(VIEWER, 61));
+      const walked = await http()
+        .get('/ordering/admin/delivery-costs?limit=2')
+        .set(adminHeaders(VIEWER, 62));
+      const bad = await http()
+        .get('/ordering/admin/delivery-costs?tab=nope&sort=total&deliveryMethod=pickup')
+        .set(adminHeaders(VIEWER, 63));
+      const noKey = await http()
+        .get('/ordering/admin/delivery-costs')
+        .set(adminHeaders(NO_KEY, 64));
+      const customerTries = await http()
+        .get('/ordering/admin/delivery-costs')
+        .set({ 'x-market-id': code, ...panelHeaders(code, 'admin'), cookie: customer().cookie });
+      shipping.deliveryCostsRefusal = 'access.denied';
+      const denied = await http()
+        .get('/ordering/admin/delivery-costs?page=1&pageSize=2')
+        .set(adminHeaders(VIEWER, 66));
+      shipping.deliveryCostsRefusal = 'shipping.unavailable';
+      const down = await http()
+        .get('/ordering/admin/delivery-costs?page=1&pageSize=2')
+        .set(adminHeaders(VIEWER, 67));
+      shipping.deliveryCostsRefusal = null;
+
+      expect(paged.status).toBe(200);
+      expect(paged.headers['cache-control']).toBe('no-store');
+      expect(body(paged)).toMatchObject({
+        total: 3,
+        page: 1,
+        pageSize: 2,
+        nextCursor: null,
+        costsAvailable: true,
+        counts: { all: 3, costOverCap: 1 },
+        deliveryCosts: [
+          {
+            sellerOrderId: id<'SellerOrder'>(0x9001),
+            stage: 'to-prepare',
+            fleet: 'uber_direct',
+            fleetPrice: { amount: '1000', currency },
+            margin: { amount: '300', currency },
+            buyerPaid: { amount: '1300', currency },
+            costOverCap: true,
+            extra: {
+              fallbackFleet: 'zoom2u',
+              absorbed: { amount: '900', currency },
+              capMinor: 500,
+              overCap: true,
+              feesPaid: null,
+            },
+            // 300 margin less 900 absorbed.
+            net: { amount: '-600', currency },
+            actions: ['view-order'],
+          },
+          { sellerOrderId: id<'SellerOrder'>(0x9002), extra: { fallbackFleet: null } },
+        ],
+      });
+      expect(body(walked)).toMatchObject({
+        total: null,
+        page: null,
+        pageSize: 2,
+        nextCursor: `${START.epochMilliseconds}.${id<'SellerOrder'>(0x9002)}`,
+      });
+      expect(bad.status).toBe(400);
+      expect(body(bad)).toMatchObject({
+        details: {
+          fields: [
+            { path: 'sort', code: 'value' },
+            { path: 'tab', code: 'value' },
+            { path: 'deliveryMethod', code: 'value' },
+          ],
+        },
+      });
+      expect(noKey.status).toBe(403);
+      expect([401, 403]).toContain(customerTries.status);
+      // Shipping's side is advisory: the list answers without it.
+      for (const res of [denied, down]) {
+        expect(res.status).toBe(200);
+        expect(body(res)).toMatchObject({
+          costsAvailable: false,
+          deliveryCosts: [
+            { extra: null, net: null },
+            { extra: null, net: null },
+          ],
+        });
+      }
     });
 
     it('lists order confirmations and credit notes behind ordering.order.view, unnumbered', async () => {

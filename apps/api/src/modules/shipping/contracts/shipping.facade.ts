@@ -2,6 +2,7 @@ import type { CallContext, Id, Money, Result } from '@mondapac/shared-kernel';
 import type { AccessDenied } from '../../../platform/authz';
 import type { AdminCarrierDetailView } from '../domain/admin-carrier-detail';
 import type { CarrierProgressView } from '../domain/carrier-progress';
+import type { DeliveryCostView } from '../domain/delivery-cost';
 import type { PricedDelivery } from '../domain/delivery-margin';
 import type { QuotedDelivery, SellerDeliveryQuotes } from '../domain/delivery-quote';
 import type { ChoiceRefusal, SellerDeliveryAvailability } from '../domain/delivery-settings';
@@ -90,6 +91,9 @@ export type CarrierDeliveryProgress =
  * duplicates are removed: the admin lists' largest page (ordering's `MAX_PAGE_SIZE`).
  */
 export const MAX_CARRIER_PROGRESS_IDS = 100;
+
+/** The most seller order ids one {@link ShippingFacade.deliveryCostsOf} call takes. */
+export const MAX_DELIVERY_COST_IDS = 100;
 
 /** A seller order's carrier delivery, for `ordering` to record the shipment and the delivery. */
 export interface CarrierShipment {
@@ -341,6 +345,21 @@ export interface ShippingFacade {
     context: CallContext,
     sellerOrderIds: readonly Id<'SellerOrder'>[],
   ): Promise<Result<ReadonlyMap<Id<'SellerOrder'>, CarrierProgressView>, ShippingFailure>>;
+
+  /**
+   * What the platform paid fleets beyond the buyer's delivery quote, for an admin list (the
+   * Delivery costs list), keyed by seller order id: the fallback booking (the fleet that took
+   * over, its price, what the platform absorbed, the cap, whether it passed it) and the sum of the
+   * fees fleets charged. A seller order with neither, or of another Market, is absent. Duplicates
+   * are removed; more than {@link MAX_DELIVERY_COST_IDS} distinct ids, or one that is not an id, is
+   * `validation.failed`. Rule `permissions [shipping.carrier-delivery.view]` under the admin's own
+   * context: an admin without the key gets `access.denied`. One read; a failed read is
+   * `shipping.unavailable`. Not exposed over HTTP.
+   */
+  deliveryCostsOf(
+    context: CallContext,
+    sellerOrderIds: readonly Id<'SellerOrder'>[],
+  ): Promise<Result<ReadonlyMap<Id<'SellerOrder'>, DeliveryCostView>, ShippingFailure>>;
 
   /**
    * The courier and fleet cost of ONE seller order's carrier delivery, for the delivery section
