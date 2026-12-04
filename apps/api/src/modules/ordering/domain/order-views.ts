@@ -89,8 +89,12 @@ export interface SellerOrderView {
   readonly acceptedAt: Temporal.Instant | null;
   /** The seller's deadline to accept or reject; null where the Market has no acceptance step. */
   readonly acceptBy: Temporal.Instant | null;
-  /** Where the seller order stands, derived from its times (seller accept flow). */
-  readonly stage: SellerOrderStage;
+  /**
+   * Where the seller order stands, derived from its times (seller accept flow). Null for a part of
+   * an order nobody paid: it never reached its seller, so it has no stage (as the admin Orders
+   * list's `parts[].stage` says).
+   */
+  readonly stage: SellerOrderStage | null;
   /** When the seller said the order is ready; null until then. */
   readonly readyAt: Temporal.Instant | null;
   /** Set when the platform must look at the delivery (no carrier could take it). */
@@ -426,6 +430,8 @@ const shippingGrossView = (seller: SellerOrder, currency: string): Money | null 
 
 /** A seller order as a seller sees it in the panel: its own part of one paid order. */
 export interface SellerOrderDetailView extends SellerOrderView {
+  /** A seller sees only paid seller orders, so its view always has a stage. */
+  readonly stage: SellerOrderStage;
   readonly sellerOrderId: Id<'SellerOrder'>;
   readonly orderId: Id<'Order'>;
   readonly paidAt: Temporal.Instant;
@@ -523,7 +529,8 @@ export function orderView(order: OrderState): OrderView {
         deliveryWindow: seller.deliveryWindow,
         acceptedAt: seller.acceptedAt,
         acceptBy: seller.acceptBy,
-        stage: sellerOrderStage(seller),
+        // An order nobody paid never reached its sellers: its parts have no stage (BUG-F07).
+        stage: order.confirmedAt === null ? null : sellerOrderStage(seller),
         readyAt: seller.readyAt,
         deliveryAttention: seller.deliveryAttention,
         cancelledAt: seller.cancelledAt,

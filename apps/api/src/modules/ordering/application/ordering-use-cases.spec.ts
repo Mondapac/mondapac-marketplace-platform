@@ -4338,6 +4338,32 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
         expect(written).toEqual([]);
       });
 
+      it('gives the parts of an order nobody paid no stage, before and after it is cancelled (BUG-F07)', async () => {
+        turnOn();
+        const admin = testCallContext(
+          market,
+          testAuthenticatedActor(market, {
+            population: 'admin',
+            accountId: id<'Account'>(0xad),
+            sessionId: id<'Session'>(0x62),
+            sellerId: null,
+          }),
+          'order-0007-abcd',
+        );
+        const stagesOf = async (orderId: string) => {
+          const view = await new AdminViewOrder(gate, deps).execute(admin, { orderId });
+          return view.ok ? view.value.sellerOrders.map((s) => s.stage) : view;
+        };
+        const unpaid = await placed();
+        expect(await stagesOf(unpaid.id)).toEqual([null, null]);
+        Object.assign(orders.rows.get(unpaid.id)!, { status: 'cancelled', cancelledAt: T0 });
+        expect(await stagesOf(unpaid.id)).toEqual([null, null]);
+
+        // Once paid, every part has its stage: it waits for its seller.
+        const order = await paid();
+        expect(await stagesOf(order.id)).toEqual(['awaiting-acceptance', 'awaiting-acceptance']);
+      });
+
       it('lists only the orders waiting for an answer under awaiting-acceptance, and counts them', async () => {
         turnOn();
         const first = await paid();
