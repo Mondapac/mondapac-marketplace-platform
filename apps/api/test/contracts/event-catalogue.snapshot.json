@@ -800,6 +800,13 @@
     }
   },
   {
+    "type": "identity.email-sign-in-code-requested.v1",
+    "aggregateType": "email-sign-in-code",
+    "fields": {
+      "codeId": "id"
+    }
+  },
+  {
     "type": "identity.invitation-accepted.v1",
     "aggregateType": "invitation",
     "fields": {

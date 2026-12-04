@@ -118,6 +118,8 @@ export const SignInFailed = defineSecurityEvent({
       'link-rejected',
       'challenge-rejected',
       'account-disabled',
+      // Buyer sign-in phase 1: a wrong emailed sign-in code (the address is never in the payload).
+      'email-code-invalid',
     ] as const),
   },
 });

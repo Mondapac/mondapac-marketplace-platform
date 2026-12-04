@@ -7,6 +7,7 @@ import type {
   SignInThrottleRules,
 } from '../application/ports/identity-market-policy';
 import type { LinkPage, LinkTargets } from '../application/ports/link-secrets';
+import type { EmailCodePolicy } from '../domain/email-sign-in-code';
 import type { InvitationKind } from '../domain/invitation';
 import type { LinkPurpose } from '../domain/one-time-link';
 import type { PasswordRules } from '../domain/password-policy';
@@ -100,6 +101,16 @@ export class MarketConfigIdentityPolicy implements IdentityMarketPolicy, LinkTar
   /** The code step's challenge (6.8): at most 5 checks and 5 minutes; null without admin sign-in. */
   challengePolicy(market: MarketContext): ChallengePolicy | null {
     return this.markets.get(market.marketId).identity.challenges ?? null;
+  }
+
+  /**
+   * Buyer sign-in phase 1: `identity.emailCode` with the Market's challenge policy (the code's
+   * lifetime and attempts); null unless both are configured, so the email-code routes fail closed.
+   */
+  emailCodePolicy(market: MarketContext): EmailCodePolicy | null {
+    const identity = this.markets.get(market.marketId).identity;
+    if (identity.emailCode === undefined || identity.challenges === undefined) return null;
+    return { challenge: identity.challenges, ...identity.emailCode };
   }
 
   /** `second-factor.account` (6.8, HF2); null without admin sign-in, so its flows fail closed. */

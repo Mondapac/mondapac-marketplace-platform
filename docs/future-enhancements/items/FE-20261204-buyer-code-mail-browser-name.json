@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261204-buyer-code-mail-browser-name",
+  "area": "users",
+  "title": "Name the browser and device in the sign-in code mail",
+  "desc": "The code mail says when the code was asked for but not from which browser or device. Adding a coarse browser and platform name (never the IP address) helps an owner spot a request that was not theirs.",
+  "src": "PR 1 of buyer sign-in redesign phase 1 (email sign-in code)",
+  "date": "2026-12-04",
+  "trig": "Next change to identity mails",
+  "prio": "پایین",
+  "status": "موکول"
+}

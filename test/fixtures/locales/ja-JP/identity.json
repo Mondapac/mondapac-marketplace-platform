@@ -111,6 +111,10 @@
   "identity.mail.common.account-line.admin": "このメールは管理者アカウントについてです。",
   "identity.mail.common.ignore": "心当たりがない場合は、このメールを無視してください。",
   "identity.mail.common.not-you": "心当たりがない場合は、すぐにサインインページからパスワードを再設定してください。",
+  "identity.mail.sign-in-code.customer.subject": "MondaPac のサインインコード",
+  "identity.mail.sign-in-code.customer.heading": "サインインコード",
+  "identity.mail.sign-in-code.customer.body": "リクエストした MondaPac のページにこのコードを入力してください：",
+  "identity.mail.sign-in-code.customer.details": "コードの有効期間は{duration}で、リクエストしたブラウザでのみ使えます。リクエスト日時：{time}。このコードは誰にも教えないでください。",
   "identity.mail.common.contact-support": "心当たりがない場合は、すぐにMondaPacサポートにお問い合わせください。",
   "identity.mail.common.footer": "このメールは自動送信です。返信は読まれません。"
 }

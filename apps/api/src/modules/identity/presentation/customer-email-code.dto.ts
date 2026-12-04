@@ -1,0 +1,62 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+
+export class EmailCodeStartRequest {
+  @ApiProperty({ description: 'The address to send the code to', example: 'sam@example.com' })
+  email!: string;
+}
+
+/** The one answer for every address (design v3 section 8). */
+export class EmailCodeSent {
+  @ApiProperty({ enum: ['email-code.sent'] })
+  code!: 'email-code.sent';
+
+  @ApiProperty({ description: 'How long the code works, in seconds' })
+  expiresInSeconds!: number;
+
+  @ApiProperty({ description: 'The shortest wait before "Send a new code", in seconds' })
+  resendAfterSeconds!: number;
+}
+
+export class EmailCodeVerifyRequest {
+  @ApiProperty({ description: 'The six digits from the mail; spaces and dashes are ignored' })
+  code!: string;
+}
+
+/**
+ * The correct code. `signed-in`: the session cookie is set and `csrfToken` is present.
+ * `welcome-required`: the address has no account yet; show the "Welcome" step and call
+ * `email-code/sign-up` within `windowSeconds`.
+ */
+export class EmailCodeVerified {
+  @ApiProperty({ enum: ['signed-in', 'welcome-required'] })
+  code!: 'signed-in' | 'welcome-required';
+
+  @ApiPropertyOptional({ description: 'signed-in only: send as x-csrf-token on unsafe requests' })
+  csrfToken?: string;
+
+  @ApiPropertyOptional({ description: 'welcome-required only: the address as typed' })
+  email?: string;
+
+  @ApiPropertyOptional({ description: 'welcome-required only: seconds left for the Welcome step' })
+  windowSeconds?: number;
+}
+
+export class EmailCodeSignUpRequest {
+  @ApiPropertyOptional({
+    description: 'The optional first name of the Welcome step; empty or absent means none',
+    nullable: true,
+    type: String,
+  })
+  firstName?: string | null;
+}
+
+export class EmailCodeSignedUp {
+  @ApiProperty({ enum: ['signed-in'] })
+  code!: 'signed-in';
+
+  @ApiProperty({ description: 'Whether this call created the account' })
+  created!: boolean;
+
+  @ApiProperty({ description: 'Send as x-csrf-token on every POST, PUT, PATCH and DELETE.' })
+  csrfToken!: string;
+}

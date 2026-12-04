@@ -511,6 +511,40 @@ model IdentitySignInChallenge {
   @@schema("identity")
 }
 
+/// A sign-in code request (buyer sign-in redesign phase 1): the state between "Continue" with an
+/// email and a customer session. One row per address and Market; a new request replaces the
+/// older one. It holds no account id: the request never reads whether the address has an account.
+/// Not versioned: it changes only by single guarded statements (an attempt reserved before the
+/// code is checked, the verification, the completion). Only the SHA-256 of the browser token and
+/// the HMAC of the code are stored. Rows live minutes and are purged hourly. The CHECKs and the
+/// grants are hand-written in the migration.
+model IdentityEmailSignInCode {
+  /// UUIDv7; the codeId of identity.email-sign-in-code-requested.v1.
+  id                String    @id @db.Uuid
+  marketId          String    @map("market_id") @db.VarChar(8)
+  tenantId          String    @map("tenant_id")
+  /// As typed, for the mail only; personal data that lives minutes.
+  emailTyped        String    @map("email_typed")
+  emailNormalized   String    @map("email_normalized")
+  /// SHA-256 of the token in the requesting browser's cookie (32 bytes).
+  browserTokenHash  Bytes     @map("browser_token_hash")
+  /// HMAC-SHA-256 of the code (32 bytes); NULL until the mail handler mints and mails it.
+  codeHash          Bytes?    @map("code_hash")
+  /// Reserved checks; the limit is policy (identity.challenges.maxAttempts).
+  attempts          Int       @db.SmallInt
+  expiresAt         DateTime  @map("expires_at") @db.Timestamptz(6)
+  verifiedAt        DateTime? @map("verified_at") @db.Timestamptz(6)
+  completedAt       DateTime? @map("completed_at") @db.Timestamptz(6)
+  createdAt         DateTime  @map("created_at") @db.Timestamptz(6)
+
+  /// One request per address: a new one replaces the older (a new code voids the old).
+  @@unique([marketId, emailNormalized])
+  /// The lookup when the browser presents its cookie.
+  @@unique([marketId, browserTokenHash])
+  @@map("email_sign_in_codes")
+  @@schema("identity")
+}
+
 /// An invitation (identity design 2.1, 3.4; data design 3.10): kind admin (slice 7), seller-owner
 /// (slice 9) or staff (slice 11). The invited address is personal and plain, present only while
 /// pending; acceptance and revocation clear it. `expired` is not stored: a pending row past

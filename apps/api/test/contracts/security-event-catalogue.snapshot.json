@@ -99,7 +99,7 @@
       "ip": true,
       "payload": {
         "population": "enumOf(customer|seller|admin)",
-        "reason": "enumOf(credentials-invalid|link-rejected|challenge-rejected|account-disabled)"
+        "reason": "enumOf(credentials-invalid|link-rejected|challenge-rejected|account-disabled|email-code-invalid)"
       }
     },
     {

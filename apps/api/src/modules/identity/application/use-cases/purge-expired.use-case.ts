@@ -4,6 +4,7 @@ import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work'
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import { INVITATION_KINDS, type InvitationKind } from '../../domain/invitation';
 import type { EmailChangeStore } from '../ports/account.repository';
+import type { EmailSignInCodeRepository } from '../ports/email-sign-in-code.repository';
 import type { IdentityMarketPolicy } from '../ports/identity-market-policy';
 import type { InvitationRepository } from '../ports/invitation.repository';
 import type { OneTimeLinkRepository } from '../ports/one-time-link.repository';
@@ -32,6 +33,8 @@ export interface PurgeExpiredOutput {
   readonly invitations: number;
   /** Pending email changes cleared because their link's lifetime has passed (when wired). */
   readonly pendingEmails?: number;
+  /** Buyer sign-in phase 1: sign-in code requests that can no longer be used. */
+  readonly emailCodes?: number;
 }
 
 export type PurgeExpiredFailure = { readonly code: 'access.denied' };
@@ -51,6 +54,8 @@ export interface PurgeExpiredDependencies {
    * is cleared here; absent in tests that do not cover it.
    */
   readonly emailChanges?: EmailChangeStore;
+  /** Buyer sign-in phase 1: the sign-in code requests (absent in tests that predate them). */
+  readonly emailSignInCodes?: EmailSignInCodeRepository;
 }
 
 /**
@@ -165,7 +170,22 @@ export class PurgeExpired extends UseCase<
               ),
             ),
           );
+    const codes = this.deps.emailSignInCodes;
+    const codePolicy = this.deps.policy.emailCodePolicy(market);
+    const purgedCodes =
+      codes === undefined || codePolicy === null
+        ? null
+        : await unitOfWork.run(market, async () =>
+            ok(
+              await codes.purgeExpired(
+                market,
+                now,
+                now.subtract({ minutes: codePolicy.signUpWindowMinutes }),
+              ),
+            ),
+          );
     return ok({
+      ...(purgedCodes === null ? {} : { emailCodes: purgedCodes.ok ? purgedCodes.value : 0 }),
       ...(purgedPending === null
         ? {}
         : { pendingEmails: purgedPending.ok ? purgedPending.value : 0 }),

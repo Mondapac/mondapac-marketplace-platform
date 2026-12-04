@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261204-buyer-code-lock-owner-notice",
+  "area": "users",
+  "title": "Tell the address owner when sign-in codes are locked for a day",
+  "desc": "After 10 wrong codes in a day the address is locked from code sign-in for 24 hours, and the visitor sees the lock. The mailbox owner is not told. A short notice mail (no code, no link) would warn a real owner that someone is guessing.",
+  "src": "PR 1 of buyer sign-in redesign phase 1 (email sign-in code)",
+  "date": "2026-12-04",
+  "trig": "Support reports of locked buyers, or a security review asking for it",
+  "prio": "پایین",
+  "status": "موکول"
+}

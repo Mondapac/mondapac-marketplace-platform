@@ -6,6 +6,8 @@ import { Temporal } from '@mondapac/shared-kernel';
  * each other in a cycle.
  */
 export const THROTTLE_KINDS = [
+  'email-code.account',
+  'email-code.global',
   'mail.account',
   'mail.origin',
   'second-factor.account',

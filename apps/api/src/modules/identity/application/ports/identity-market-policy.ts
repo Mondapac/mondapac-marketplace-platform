@@ -1,6 +1,7 @@
 import type { MarketContext, Population } from '@mondapac/shared-kernel';
 import type { InvitationKind } from '../../domain/invitation';
 import type { LinkPurpose } from '../../domain/one-time-link';
+import type { EmailCodePolicy } from '../../domain/email-sign-in-code';
 import type { ChallengePolicy } from '../../domain/sign-in-challenge';
 import type { PasswordRules } from '../../domain/password-policy';
 import type { SessionLifetime } from '../../domain/session';
@@ -116,6 +117,12 @@ export interface IdentityMarketPolicy {
    * configures none, so inviting Staff fails closed (`access.unavailable`).
    */
   sellerMemberLimit(market: MarketContext): number | null;
+
+  /**
+   * Buyer sign-in phase 1: the email-code policy (`identity.emailCode` with `identity.challenges`);
+   * null when the Market offers no sign-in code, so its routes answer `email-code.unavailable`.
+   */
+  emailCodePolicy(market: MarketContext): EmailCodePolicy | null;
 }
 
 /** The `From` of a Market's mail. */

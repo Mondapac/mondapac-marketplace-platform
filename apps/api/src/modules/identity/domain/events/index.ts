@@ -58,6 +58,18 @@ export const OneTimeLinkRequested = defineEvent({
 });
 
 /**
+ * A sign-in code was requested for an address (buyer sign-in phase 1). Ids only: the address and
+ * the code never reach an event. Recorded only when the mail counters let the code go; the mail
+ * handler mints the code, mails it and stores its keyed hash. Nothing in it tells whether the
+ * address has an account (the request never reads it).
+ */
+export const EmailSignInCodeRequested = defineEvent({
+  type: 'identity.email-sign-in-code-requested.v1',
+  aggregateType: 'email-sign-in-code',
+  payload: { codeId: eventField.id() },
+});
+
+/**
  * The account's email was confirmed through its link and password (identity design 3.2, 8.2).
  * Consumers: the seller welcome mail only (slice 5, sent on `identity.seller-registered.v1`,
  * recorded in the same unit). The reviewer notice is not sent on it: it follows a seller's
@@ -413,6 +425,7 @@ export const IDENTITY_EVENTS: readonly EventDefinition[] = [
   CustomerAccountRegistered,
   SignUpRepeated,
   OneTimeLinkRequested,
+  EmailSignInCodeRequested,
   AccountEmailVerified,
   AccountEmailChangeRequested,
   AccountEmailChanged,

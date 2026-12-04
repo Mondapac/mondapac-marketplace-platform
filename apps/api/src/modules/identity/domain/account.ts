@@ -193,6 +193,30 @@ export class Account {
   }
 
   /**
+   * Customer sign-up with an emailed code (buyer sign-in phase 1): an active customer account,
+   * verified now because the correct code proved the mailbox, with the optional first name of
+   * the "Welcome" step (parsed by the caller, `parseDisplayName`). As for a provider sign-up,
+   * `passwordHash` is the hash of a random secret nobody holds: the password is optional and is
+   * set later through Settings or the reset link. The same event as a password sign-up.
+   */
+  static registerCustomerWithEmailCode(input: {
+    readonly id: Id<'Account'>;
+    readonly marketId: MarketId;
+    readonly email: EmailAddress;
+    readonly passwordHash: string;
+    readonly displayName: string | null;
+    readonly now: Temporal.Instant;
+  }): Account {
+    const account = Account.registerCustomer(input);
+    account.#state = Object.freeze({
+      ...account.#state,
+      emailVerifiedAt: input.now,
+      displayName: input.displayName,
+    });
+    return account;
+  }
+
+  /**
    * Seller sign-up (identity design 3.1; slice 5): an active, unverified seller account with
    * the display name the caller parsed (`parseDisplayName`, HF13). No event: 8.2 has none for a
    * seller account; the seller is published by its `SellerAccess` at the email verification.

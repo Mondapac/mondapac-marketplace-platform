@@ -123,6 +123,11 @@ import {
   type SubjectKeyService,
 } from '../../src/platform/subject-keys/subject-key-service';
 import {
+  EMAIL_SIGN_IN_CODE_REPOSITORY,
+  type EmailSignInCodeRepository,
+} from '../../src/modules/identity/application/ports/email-sign-in-code.repository';
+import type { EmailSignInCode } from '../../src/modules/identity/domain/email-sign-in-code';
+import {
   SIGN_IN_CHALLENGE_REPOSITORY,
   type SignInChallengeRepository,
 } from '../../src/modules/identity/application/ports/sign-in-challenge.repository';
@@ -204,6 +209,14 @@ export class IdentityFakes {
   /** Sign-in challenges by id, with the hex of their token hash (slice 7). */
   readonly challenges = new Map<string, { challenge: SignInChallenge; tokenHash: string }>();
   readonly invitations = new Map<string, InvitationState>();
+  /**
+   * Sign-in code requests by "market|email" (buyer sign-in phase 1), with the hex of their
+   * browser-token hash and code hash.
+   */
+  readonly emailCodes = new Map<
+    string,
+    { code: EmailSignInCode; browserTokenHash: string; codeHash: string | null }
+  >();
   /** The invitations whose acceptance lock was taken, in order (Hassan M2). */
   readonly invitationLocks: string[] = [];
   /** Seller step-up rules by "market|seller|action", and proofs by "market|session|action". */
@@ -278,6 +291,7 @@ export class IdentityFakes {
     this.subjectKeys.clear();
     this.factors.clear();
     this.challenges.clear();
+    this.emailCodes.clear();
     this.invitations.clear();
     this.stepUpPolicies.clear();
     this.stepUpProofs.clear();
@@ -1807,6 +1821,94 @@ export class IdentityFakes {
     purgeExpired: () => Promise.resolve(0),
   };
 
+  /** The request with this id in this Market, or undefined. */
+  private emailCodeEntry(marketId: string, id: string) {
+    return [...this.emailCodes.values()].find(
+      (entry) => entry.code.id === id && entry.code.marketId === marketId,
+    );
+  }
+
+  readonly emailSignInCodeRepository: EmailSignInCodeRepository = {
+    findByEmail: (market, emailNormalized) =>
+      Promise.resolve(this.emailCodes.get(`${market.marketId}|${emailNormalized}`)?.code ?? null),
+    findByBrowserTokenHash: (market, browserTokenHash) => {
+      const wanted = hex(browserTokenHash);
+      const found = [...this.emailCodes.values()].find(
+        (entry) => entry.browserTokenHash === wanted && entry.code.marketId === market.marketId,
+      );
+      return Promise.resolve(found?.code ?? null);
+    },
+    findById: (market, id) =>
+      Promise.resolve(this.emailCodeEntry(market.marketId, id)?.code ?? null),
+    replace: (market, code, browserTokenHash) => {
+      this.emailCodes.set(`${market.marketId}|${code.emailNormalized}`, {
+        code: { ...code, mailed: false },
+        browserTokenHash: hex(browserTokenHash),
+        codeHash: null,
+      });
+      return Promise.resolve();
+    },
+    storeCode: (market, id, codeHash, now) => {
+      const entry = this.emailCodeEntry(market.marketId, id);
+      if (
+        entry === undefined ||
+        entry.codeHash !== null ||
+        entry.code.verifiedAt !== null ||
+        Temporal.Instant.compare(entry.code.expiresAt, now) <= 0
+      ) {
+        return Promise.resolve(false);
+      }
+      entry.codeHash = hex(codeHash);
+      entry.code = { ...entry.code, mailed: true };
+      return Promise.resolve(true);
+    },
+    reserveAttempt: (market, id, maxAttempts, now) => {
+      const entry = this.emailCodeEntry(market.marketId, id);
+      if (
+        entry === undefined ||
+        entry.codeHash === null ||
+        entry.code.attempts >= maxAttempts ||
+        entry.code.verifiedAt !== null ||
+        Temporal.Instant.compare(entry.code.expiresAt, now) <= 0
+      ) {
+        return Promise.resolve(false);
+      }
+      entry.code = { ...entry.code, attempts: entry.code.attempts + 1 };
+      return Promise.resolve(true);
+    },
+    codeMatches: (market, id, codeHash) => {
+      const entry = this.emailCodeEntry(market.marketId, id);
+      return Promise.resolve(entry?.codeHash != null && entry.codeHash === hex(codeHash));
+    },
+    markVerified: (market, id, now) => {
+      const entry = this.emailCodeEntry(market.marketId, id);
+      if (
+        entry === undefined ||
+        entry.codeHash === null ||
+        entry.code.verifiedAt !== null ||
+        Temporal.Instant.compare(entry.code.expiresAt, now) <= 0
+      ) {
+        return Promise.resolve(false);
+      }
+      entry.code = { ...entry.code, verifiedAt: now };
+      return Promise.resolve(true);
+    },
+    markCompleted: (market, id, now, notAfter) => {
+      const entry = this.emailCodeEntry(market.marketId, id);
+      if (
+        entry === undefined ||
+        entry.code.verifiedAt === null ||
+        entry.code.completedAt !== null ||
+        (notAfter !== null && Temporal.Instant.compare(now, notAfter) > 0)
+      ) {
+        return Promise.resolve(false);
+      }
+      entry.code = { ...entry.code, completedAt: now };
+      return Promise.resolve(true);
+    },
+    purgeExpired: () => Promise.resolve(0),
+  };
+
   readonly invitationRepository: InvitationRepository = {
     // The in-memory store runs one unit at a time, so the lock only records that it was taken.
     lockForAcceptance: (_market, id) => {
@@ -2118,6 +2220,8 @@ export class IdentityFakes {
       .useValue(this.factorRepository)
       .overrideProvider(SIGN_IN_CHALLENGE_REPOSITORY)
       .useValue(this.challengeRepository)
+      .overrideProvider(EMAIL_SIGN_IN_CODE_REPOSITORY)
+      .useValue(this.emailSignInCodeRepository)
       .overrideProvider(INVITATION_REPOSITORY)
       .useValue(this.invitationRepository)
       .overrideProvider(MAIL_TRANSPORT)

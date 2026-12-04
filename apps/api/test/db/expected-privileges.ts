@@ -86,6 +86,12 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       columnUpdate: [],
     },
     'identity.inbox': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // Buyer sign-in phase 1: one code request per address, replaced by a new one, changed by
+    // guarded updates (store, attempt, verify, complete) and purged when it can no longer be used.
+    'identity.email_sign_in_codes': {
+      table: ['DELETE', 'INSERT', 'SELECT', 'UPDATE'],
+      columnUpdate: [],
+    },
     // docs/design/data/identity.md section 7 (slice 5): ordinary tables, except the keys of a
     // role, which are added or removed and never edited.
     'identity.seller_access': {
