@@ -316,7 +316,9 @@ export function OrderDetail({
                       : t(order.deliveryAttention === null ? 'ready.arranged' : 'ready.attention')}
                   </p>
                   {order.deliveryMethod === 'pickup' && order.collectBy != null ? (
-                    <p>{t('ready.collect-by', { when: shortInstant(order.collectBy, locale, zone) })}</p>
+                    <p>
+                      {t('ready.collect-by', { when: shortInstant(order.collectBy, locale, zone) })}
+                    </p>
                   ) : null}
                 </div>
               ) : null}
