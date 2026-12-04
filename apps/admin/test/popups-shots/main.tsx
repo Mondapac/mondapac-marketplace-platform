@@ -63,14 +63,13 @@ const version = (): PopupVersion =>
     createdAt: '2026-12-03T00:00:00Z',
     approvedAt: null,
   }) as unknown as PopupVersion;
-const detail = (status: PopupDetail['status']): PopupDetail =>
-  ({
-    ...row(3, 'Eid specials', status),
-    draft: version(),
-    live: null,
-    pending: status === 'pending',
-    versions: [{ id: 'v1', versionNo: 2, createdAt: '2026-12-03T00:00:00Z', approvedAt: null }],
-  }) as PopupDetail;
+const detail = (status: PopupDetail['status']): PopupDetail => ({
+  ...row(3, 'Eid specials', status),
+  draft: version(),
+  live: null,
+  pending: status === 'pending',
+  versions: [{ id: 'v1', versionNo: 2, createdAt: '2026-12-03T00:00:00Z', approvedAt: null }],
+});
 
 const view = window.location.hash.slice(1);
 window.fetch = ((input: string) => {
