@@ -1,6 +1,7 @@
 import { LoadError, PageHeader } from '@mondapac/ui';
 import { getTranslations } from 'next-intl/server';
 import { headers } from 'next/headers';
+import { PICKUP_REISSUE_PERMISSION } from '../../../src/orders/types.ts';
 import { toId } from '../../../src/sales/search-route.ts';
 import { ShipmentsList } from '../../../src/sales/shipments/shipments-list.tsx';
 import { PICKUP_TABS, VIEW_PERMISSION } from '../../../src/sales/shipments/shipments-types.ts';
@@ -53,6 +54,7 @@ export default async function PickupsPage({
           accountId={gate.session.accountId}
           marketId={marketId}
           csrfToken={gate.session.csrfToken}
+          canReissuePickupCode={gate.session.permissionKeys.includes(PICKUP_REISSUE_PERMISSION)}
           zone={localZone(gate.session.timezone, gate.session.marketTimezone)}
           sellerId={seller}
           tab={opening ?? null}

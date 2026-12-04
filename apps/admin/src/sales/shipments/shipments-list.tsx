@@ -10,6 +10,7 @@ import {
   listSkeletonRowCount,
   prefsKey,
   readIds,
+  toast,
   useListLoading,
   useRowSelection,
   useBaseTabCounts,
@@ -19,6 +20,7 @@ import {
 import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { callApi } from '../../api/client.ts';
+import { PickupCodeDialog } from '../../orders/pickup-code-action.tsx';
 import { shortId } from '../../shared/short-id.ts';
 import { numberFormat } from '../../shared/intl.ts';
 import {
@@ -69,6 +71,7 @@ import {
   type Query,
   type Scope,
   type ShipmentCounts,
+  type ShipmentRow,
   type ShipmentsPage,
   type Tab,
 } from './shipments-types.ts';
@@ -145,6 +148,7 @@ export function ShipmentsList({
   sellerId = null,
   tab = null,
   csrfToken = '',
+  canReissuePickupCode = false,
 }: {
   /** Which list: Shipments (courier tabs) or Pickups (the pickup tabs). */
   readonly scope?: Scope;
@@ -160,6 +164,8 @@ export function ShipmentsList({
   readonly tab?: Tab | null;
   /** The CSRF token of the session, for saving, renaming, moving and deleting saved filters. */
   readonly csrfToken?: string;
+  /** Pickups: the admin holds ordering.order.pickup-code-reissue, so a ready row offers a new code. */
+  readonly canReissuePickupCode?: boolean;
 }) {
   const t = useListWords(scope);
   const ts = useTranslations('sales-lists');
@@ -436,7 +442,10 @@ export function ShipmentsList({
   ].join(' · ');
 
   const total = failure === null && mode === 'pages' ? (answer?.total ?? null) : null;
-  const rowActions = useShipmentRowActions();
+  const [reissueRow, setReissueRow] = useState<ShipmentRow | null>(null);
+  const rowActions = useShipmentRowActions(
+    scope === 'pickups' && canReissuePickupCode ? setReissueRow : null,
+  );
 
   const empty = (
     <EmptyState
@@ -712,26 +721,40 @@ export function ShipmentsList({
       slowLabel={tl('slow')}
       ready={answer !== null || searchDown}
       dialogs={
-        saved === null ? undefined : (
-          <SalesSavedViews
-            dialog={dialog}
-            onClose={() => setDialog(null)}
-            listKey={listKeyOf(scope)}
-            payload={payloadOf(query, paging)}
-            summary={summary}
-            saved={saved}
-            csrfToken={csrfToken}
-            idPrefix={scope === 'pickups' ? 'pickups' : 'shipments'}
-            onSaved={(filter) => {
-              void loadSaved().then((items) => {
-                // Only a filter that is in the reloaded list can be the tab on show.
-                if (items?.some((item) => item.id === filter.id) === true)
-                  openSavedTab(filter.id, queryOf(filter.payload, paging, scope));
-              });
-            }}
-            onChanged={() => void loadSaved()}
-          />
-        )
+        <>
+          {reissueRow === null ? null : (
+            <PickupCodeDialog
+              orderId={reissueRow.orderId}
+              sellerOrderId={reissueRow.sellerOrderId}
+              csrfToken={csrfToken}
+              onClose={() => setReissueRow(null)}
+              onDone={() => {
+                setReissueRow(null);
+                toast.success(to('actions.pickup.done'));
+              }}
+            />
+          )}
+          {saved === null ? null : (
+            <SalesSavedViews
+              dialog={dialog}
+              onClose={() => setDialog(null)}
+              listKey={listKeyOf(scope)}
+              payload={payloadOf(query, paging)}
+              summary={summary}
+              saved={saved}
+              csrfToken={csrfToken}
+              idPrefix={scope === 'pickups' ? 'pickups' : 'shipments'}
+              onSaved={(filter) => {
+                void loadSaved().then((items) => {
+                  // Only a filter that is in the reloaded list can be the tab on show.
+                  if (items?.some((item) => item.id === filter.id) === true)
+                    openSavedTab(filter.id, queryOf(filter.payload, paging, scope));
+                });
+              }}
+              onChanged={() => void loadSaved()}
+            />
+          )}
+        </>
       }
       table={table}
       pagination={
