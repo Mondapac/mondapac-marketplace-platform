@@ -41,7 +41,7 @@ describe('a saved range with one date bound', () => {
 
   it('round-trips through the saved document with only the bounds that exist', () => {
     for (const days of [{ from: '2026-10-01' }, { to: '2026-10-31' }]) {
-      const payload = payloadOf({ ...DEFAULT_QUERY, days }, 'Australia/Brisbane', NOW);
+      const payload = payloadOf({ ...DEFAULT_QUERY, days });
       expect(payload.filters).toEqual(days);
       expect(queryOf(payload).days).toEqual(days);
     }
