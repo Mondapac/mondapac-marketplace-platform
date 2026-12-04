@@ -6,7 +6,11 @@ import type { PrefsStore } from '@mondapac/ui';
 import { tabCount, type ShipmentCounts, type Tab } from './shipments-types.ts';
 
 export const GROUPS = [
-  { id: 'needs-action', tabs: ['awaiting-acceptance', 'pickup-waiting', 'attention'], chips: true },
+  {
+    id: 'needs-action',
+    tabs: ['awaiting-acceptance', 'pickup-waiting', 'attention', 'cost-over-cap'],
+    chips: true,
+  },
   { id: 'in-progress', tabs: ['to-prepare', 'ready', 'shipped'], chips: true },
   { id: 'closed', tabs: ['delivered', 'cancelled', 'refunded'], chips: true },
   { id: 'all', tabs: ['all'], chips: false },

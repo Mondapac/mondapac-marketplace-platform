@@ -32,7 +32,11 @@ export function queryString(query: Query, context: QueryContext): string {
   const { filters } = query;
   // Pickup waiting is the ready pickups: the Ready stage narrowed to the Pickup method.
   if (query.tab === 'pickup-waiting') params.set('stage', 'ready');
-  else if (query.tab !== 'all' && query.tab !== 'attention') params.set('stage', query.tab);
+  else if (query.tab !== 'all' && query.tab !== 'attention' && query.tab !== 'cost-over-cap') {
+    params.set('stage', query.tab);
+  }
+  // Cost over cap is not a courier problem: its own flag, never `attention`.
+  if (query.tab === 'cost-over-cap') params.set('costOverCap', 'true');
   // The Needs attention tab is `attention=any`; the problem filter can narrow it to one code.
   const attention = filters.attention ?? (query.tab === 'attention' ? 'any' : undefined);
   if (attention !== undefined) params.set('attention', attention);

@@ -1731,6 +1731,23 @@ describe.each(TEST_MARKETS)('order repository in market %s (database)', (code) =
       );
     });
 
+    it('records the over-cap fallback once and never touches the attention', async () => {
+      const order = newOrder();
+      await value(market, () => repository.insert(market, order));
+      const id = order.sellerOrders[0]!.id;
+      expect(await value(market, () => repository.saveFallbackOverCap(market, id, T0))).toBe(
+        'saved',
+      );
+      expect(
+        await value(market, () =>
+          repository.saveFallbackOverCap(market, id, T0.add({ minutes: 1 })),
+        ),
+      ).toBe('stale');
+      expect(await value(other, () => repository.saveFallbackOverCap(other, id, T0))).toBe('stale');
+      const read = await value(market, () => repository.findById(market, order.id));
+      expect(read?.sellerOrders[0]?.deliveryAttention).toBeNull();
+    });
+
     it('does not overwrite an admin follow-up reason with a carrier problem', async () => {
       const order = newOrder();
       await value(market, () => repository.insert(market, order));

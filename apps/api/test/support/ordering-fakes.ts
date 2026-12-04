@@ -986,6 +986,12 @@ export class MemoryOrders implements OrderRepository {
       (current) => ({ ...current, deliveryAttention: sellerOrder.deliveryAttention }),
     );
   }
+  readonly fallbackOverCap = new Map<string, Temporal.Instant>();
+  saveFallbackOverCap(_m: MarketContext, sellerOrderId: Id<'SellerOrder'>, at: Temporal.Instant) {
+    if (this.fallbackOverCap.has(sellerOrderId)) return Promise.resolve('stale' as const);
+    this.fallbackOverCap.set(sellerOrderId, at);
+    return Promise.resolve('saved' as const);
+  }
   saveCarrierProblem(_m: MarketContext, sellerOrder: SellerOrder) {
     return this.patchSeller(
       sellerOrder,

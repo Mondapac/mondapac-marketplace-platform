@@ -262,6 +262,7 @@ const LISTS: readonly SavedFilterListDefinition[] = [
       tabs: [
         'all',
         'attention',
+        'cost-over-cap',
         'awaiting-acceptance',
         'to-prepare',
         'ready',

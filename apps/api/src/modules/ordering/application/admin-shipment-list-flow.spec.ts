@@ -72,6 +72,7 @@ class RecordingReader implements AdminShipmentListReader {
       refunded: 6,
       pickupWaiting: 0,
       attention: 5,
+      costOverCap: 0,
     });
   }
 }
@@ -160,6 +161,7 @@ describe.each(['AU', 'ZZ'] as const)('admin shipment list in market %s', (code) 
     trackingRef: null,
     fleet: null,
     deliveryAttention: null,
+    costOverCap: false,
     shipping: { amount: 500n, currency },
     total: { amount: 1500n, currency },
     refunded: { amount: 0n, currency },

@@ -46,6 +46,8 @@ const SELECT = {
   trackingRef: true,
   deliveryQuoteFleet: true,
   deliveryAttention: true,
+  fallbackOverCapAt: true,
+  refundedInFull: true,
   shippingAmount: true,
   shippingTaxAmount: true,
   shippingTaxInclusive: true,
@@ -81,6 +83,17 @@ function stageWhere(stage: ShipmentStage): object {
   }
 }
 
+/**
+ * "Cost over cap": flagged by shipping's event and still open. A seller order that is delivered,
+ * cancelled or refunded in full is done, so the flag no longer asks for a look.
+ */
+const costOverCapWhere = {
+  fallbackOverCapAt: { not: null },
+  fulfilment: { not: 'delivered' },
+  cancelledAt: null,
+  refundedInFull: false,
+};
+
 const range = (from: Temporal.Instant | null, to: Temporal.Instant | null) => ({
   ...(from === null ? {} : { gte: toDate(from) }),
   ...(to === null ? {} : { lt: toDate(to) }),
@@ -102,6 +115,7 @@ function where(market: MarketContext, filter: ShipmentListFilter) {
   }
   if (filter.orderReference != null) and.push(sellerOrderReferenceWhere(filter.orderReference));
   if (filter.cancelKind !== null) and.push({ cancelKind: filter.cancelKind });
+  if (filter.costOverCap === true) and.push(costOverCapWhere);
   if (filter.attention !== null) {
     and.push(attentionWhere(filter.attention));
   }
@@ -244,6 +258,11 @@ export class PrismaAdminShipmentListReader implements AdminShipmentListReader {
         trackingRef: row.trackingRef,
         fleet: row.deliveryQuoteFleet,
         deliveryAttention: row.deliveryAttention as DeliveryAttention | null,
+        costOverCap:
+          row.fallbackOverCapAt !== null &&
+          row.fulfilment !== 'delivered' &&
+          row.cancelledAt === null &&
+          !row.refundedInFull,
         shipping: { amount: shippingGross(row), currency },
         total: { amount: row.totalAmount, currency },
         refunded: { amount: row.refundedAmount, currency },
@@ -267,6 +286,7 @@ export class PrismaAdminShipmentListReader implements AdminShipmentListReader {
     const [
       groups,
       attention,
+      costOverCap,
       awaitingAcceptance,
       toPrepare,
       ready,
@@ -280,6 +300,7 @@ export class PrismaAdminShipmentListReader implements AdminShipmentListReader {
         _count: { _all: true },
       }),
       tx.orderingSellerOrder.count({ where: { ...base, ...attentionWhere('any') } }),
+      tx.orderingSellerOrder.count({ where: { ...base, ...costOverCapWhere } }),
       stage('awaiting-acceptance'),
       stage('to-prepare'),
       stage('ready'),
@@ -302,6 +323,7 @@ export class PrismaAdminShipmentListReader implements AdminShipmentListReader {
       refunded,
       pickupWaiting,
       attention,
+      costOverCap,
     };
   }
 }

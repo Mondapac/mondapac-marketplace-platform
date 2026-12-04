@@ -2,11 +2,12 @@ import {
   subscription,
   type RegisteredSubscription,
 } from '../../../../platform/events/event-subscriptions';
-import { CarrierDeliveryProgressed } from '../../../shipping';
+import { CarrierDeliveryProgressed, DeliveryFallbackOverCap } from '../../../shipping';
 import type { CancelCarrierAfterRefund } from '../../application/use-cases/cancel-carrier-after-refund.use-case';
 import type { BookAcceptedCarrierDelivery } from '../../application/use-cases/book-accepted-carrier-delivery.use-case';
 import type { BookReadyCarrierDelivery } from '../../application/use-cases/book-ready-carrier-delivery.use-case';
 import type { RecordCarrierProgress } from '../../application/use-cases/record-carrier-progress.use-case';
+import type { RecordFallbackOverCap } from '../../application/use-cases/record-fallback-over-cap.use-case';
 import { RefundSucceeded, SellerOrderAccepted, SellerOrderReady } from '../../domain/events';
 
 /** The subscriber names: also the `handler` of `ordering.inbox`. */
@@ -14,6 +15,7 @@ export const BOOK_ACCEPTED_CARRIER_DELIVERY_SUBSCRIBER = 'ordering.book-accepted
 export const BOOK_READY_CARRIER_DELIVERY_SUBSCRIBER = 'ordering.book-ready-carrier-delivery';
 export const RECORD_CARRIER_PROGRESS_SUBSCRIBER = 'ordering.record-carrier-progress';
 export const CANCEL_CARRIER_AFTER_REFUND_SUBSCRIBER = 'ordering.cancel-carrier-after-refund';
+export const RECORD_FALLBACK_OVER_CAP_SUBSCRIBER = 'ordering.record-fallback-over-cap';
 
 /**
  * Ordering's subscriptions for the real-time carrier (SHP-02/03): its own
@@ -31,6 +33,7 @@ export function carrierSubscriptions(
   bookReady: BookReadyCarrierDelivery,
   record: RecordCarrierProgress,
   cancel: CancelCarrierAfterRefund,
+  overCap: RecordFallbackOverCap,
 ): RegisteredSubscription[] {
   return [
     subscription({
@@ -92,6 +95,20 @@ export function carrierSubscriptions(
           throw new Error(
             `${CANCEL_CARRIER_AFTER_REFUND_SUBSCRIBER} refused: ${result.error.code}`,
           );
+        }
+      },
+    }),
+    subscription({
+      name: RECORD_FALLBACK_OVER_CAP_SUBSCRIBER,
+      event: DeliveryFallbackOverCap,
+      handle: async (event, delivery, context) => {
+        const result = await overCap.execute(context, {
+          delivery,
+          orderId: event.payload.orderId,
+          sellerOrderId: event.payload.sellerOrderId,
+        });
+        if (!result.ok) {
+          throw new Error(`${RECORD_FALLBACK_OVER_CAP_SUBSCRIBER} refused: ${result.error.code}`);
         }
       },
     }),

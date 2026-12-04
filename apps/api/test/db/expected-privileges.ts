@@ -578,6 +578,7 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
         'carrier',
         'delivered_at',
         'delivery_attention',
+        'fallback_over_cap_at',
         'fulfilment',
         'inventory_recorded_at',
         'ledger_attempts',

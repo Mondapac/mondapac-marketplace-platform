@@ -400,6 +400,8 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
   'ordering.seller_orders_market_id_accepted_at_open_idx':
     "CREATE INDEX seller_orders_market_id_accepted_at_open_idx ON ordering.seller_orders USING btree (market_id, accepted_at) WHERE ((accepted_at IS NOT NULL) AND (ready_at IS NULL) AND (cancelled_at IS NULL) AND (fulfilment = 'to-ship'::text))",
   // The pickup deadline job (seller accept flow, phase 2, part B2): ready pickups not collected yet.
+  'ordering.seller_orders_market_id_fallback_over_cap_idx':
+    'CREATE INDEX seller_orders_market_id_fallback_over_cap_idx ON ordering.seller_orders USING btree (market_id, paid_at) WHERE (fallback_over_cap_at IS NOT NULL)',
   'ordering.seller_orders_market_id_pickup_ready_open_idx':
     "CREATE INDEX seller_orders_market_id_pickup_ready_open_idx ON ordering.seller_orders USING btree (market_id, ready_at) WHERE ((delivery_method = 'pickup'::text) AND (ready_at IS NOT NULL) AND (cancelled_at IS NULL) AND (fulfilment = 'to-ship'::text))",
   // The admin Shipments and Invoices lists: paid seller orders, and the to-ship working tabs.

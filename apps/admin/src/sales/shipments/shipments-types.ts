@@ -27,6 +27,7 @@ export type Stage = (typeof STAGES)[number];
 export const TABS = [
   'all',
   'attention',
+  'cost-over-cap',
   'awaiting-acceptance',
   'to-prepare',
   'ready',
@@ -140,6 +141,8 @@ export interface ShipmentRow {
   readonly trackingRef: string | null;
   readonly fleet: string | null;
   readonly deliveryAttention: string | null;
+  /** The platform's fallback fleet cost passed the cap and the part is still open (not a courier problem). */
+  readonly costOverCap: boolean;
   /** Null when the order has no carrier booking. */
   readonly carrierProgress: CarrierProgress | null;
   readonly shipping: Money;
@@ -159,6 +162,8 @@ export interface ShipmentCounts {
   readonly cancelled: number;
   readonly refunded: number;
   readonly attention: number;
+  /** Open seller orders flagged Cost over cap (not a courier problem). */
+  readonly costOverCap: number;
 }
 
 export interface ShipmentsPage {
@@ -190,6 +195,8 @@ export function tabCount(counts: ShipmentCounts, tab: Tab): number {
       );
     case 'attention':
       return counts.attention;
+    case 'cost-over-cap':
+      return counts.costOverCap;
     case 'awaiting-acceptance':
       return counts.awaitingAcceptance;
     case 'to-prepare':

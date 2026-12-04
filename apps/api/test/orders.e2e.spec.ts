@@ -268,6 +268,7 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
           refunded: 0,
           pickupWaiting: 0,
           attention: 0,
+          costOverCap: 0,
         }),
     };
     refundRows = [];
@@ -1344,6 +1345,7 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
         trackingRef: 'JD 0123 4567',
         fleet: null,
         deliveryAttention: null,
+        costOverCap: false,
         shipping: money(500n, currency),
         total: money(1500n, currency),
         refunded: money(0n, currency),
@@ -1785,6 +1787,7 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
         trackingRef: `=TR${n}`,
         fleet: null,
         deliveryAttention: null,
+        costOverCap: false,
         shipping: money(500n, currency),
         total: money(1500n, currency),
         refunded: money(0n, currency),
@@ -1917,6 +1920,7 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
           trackingRef: null,
           fleet: null,
           deliveryAttention: null,
+          costOverCap: false,
           shipping: money(500n, currency),
           total: money(1500n, currency),
           refunded: money(0n, currency),

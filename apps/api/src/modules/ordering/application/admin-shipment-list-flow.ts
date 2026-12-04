@@ -67,6 +67,8 @@ export interface ShipmentListInput {
   readonly search?: unknown;
   readonly deliveryMethod?: unknown;
   readonly attention?: unknown;
+  /** `true`: only open seller orders flagged Cost over cap. */
+  readonly costOverCap?: unknown;
   /** Who cancelled it: one of the cancel kinds (admin, seller-rejected, customer, ...). */
   readonly cancelKind?: unknown;
   readonly fleet?: unknown;
@@ -162,6 +164,7 @@ function parse(input: ShipmentListInput): Result<Parsed, ReadFailure> {
   const deliveryMethod = oneOf('deliveryMethod', input.deliveryMethod, DELIVERY_METHODS);
   const attention = oneOf('attention', input.attention, ATTENTION);
   const cancelKind = oneOf('cancelKind', input.cancelKind, CANCEL_KINDS);
+  const costOverCap = oneOf('costOverCap', input.costOverCap, ['true'] as const) !== null;
 
   let reference: string | null = null;
   let orderReference: ParsedOrderReference | null = null;
@@ -241,6 +244,7 @@ function parse(input: ShipmentListInput): Result<Parsed, ReadFailure> {
       trackingRef,
       deliveryMethod,
       attention,
+      ...(costOverCap ? { costOverCap: true } : {}),
       cancelKind,
       fleet,
       sellerId,
@@ -403,8 +407,9 @@ export function tabTotal(
   filter: ShipmentListFilter,
   counts: ShipmentListPage['counts'],
 ): number | null {
-  const { stage, attention, ...rest } = filter;
+  const { stage, attention, costOverCap, ...rest } = filter;
   if (Object.values(rest).some((value) => value !== null)) return null;
+  if (costOverCap === true) return stage === null && attention === null ? counts.costOverCap : null;
   if (stage === null && attention === null) return allShipments(counts);
   if (stage === null && attention === 'any') return counts.attention;
   if (attention !== null) return null;

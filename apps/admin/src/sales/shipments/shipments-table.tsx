@@ -118,6 +118,11 @@ function StageCell({ row, zone }: { readonly row: ShipmentRow; readonly zone: st
       {stage === 'cancelled' && cancelledBy !== null ? (
         <span className="text-sm text-fg-muted">{cancelledBy}</span>
       ) : null}
+      {row.costOverCap ? (
+        <span title={t('cost-over-cap-title')}>
+          <Badge tone="attention">{t('problem.cost-over-cap')}</Badge>
+        </span>
+      ) : null}
       {code === null ? null : (
         <span title={to(code === 'unknown' ? 'other' : code)}>
           <Badge tone="critical">

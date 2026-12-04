@@ -2013,6 +2013,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     deliveryMethod: /^(pickup|instant|same_day|scheduled)$/,
     attention:
       /^(any|no-carrier|carrier-unknown|cancel-unknown|carrier-exception|carrier-cancelled)$/,
+    costOverCap: /^true$/,
     cancelKind: /^(admin|seller-rejected|customer|expired|not-ready|uncollected)$/,
     sellerId: UUID,
     page: /^[0-9]{1,4}$/,
@@ -2055,6 +2056,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     deliveryMethod: /^(pickup|instant|same_day|scheduled)$/,
     attention:
       /^(any|no-carrier|carrier-unknown|cancel-unknown|carrier-exception|carrier-cancelled)$/,
+    costOverCap: /^true$/,
     cancelKind: /^(admin|seller-rejected|customer|expired|not-ready|uncollected)$/,
     sellerId: UUID,
     q: SEARCH_TEXT,

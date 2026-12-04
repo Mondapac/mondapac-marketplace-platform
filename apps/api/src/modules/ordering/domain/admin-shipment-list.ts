@@ -72,6 +72,12 @@ export interface ShipmentListFilter {
   readonly deliveryMethod: DeliveryMethod | null;
   /** `any`: every seller order that needs an admin; or one attention code. */
   readonly attention: DeliveryAttention | 'any' | null;
+  /**
+   * True: only seller orders flagged "Cost over cap" (the platform's fallback fleet cost passed the
+   * Market's cap) that are still open (not delivered, cancelled or refunded in full). Not a courier
+   * problem; separate from `attention`. Absent or false leaves it out.
+   */
+  readonly costOverCap?: boolean;
   /** Who cancelled it (cancelled seller orders only). */
   readonly cancelKind: CancelKind | null;
   /** The fleet quoted at placement (shipping's fleet code). */
@@ -125,6 +131,8 @@ export interface ShipmentListRecord {
   /** The fleet quoted at placement; null for a pickup and older orders. */
   readonly fleet: string | null;
   readonly deliveryAttention: DeliveryAttention | null;
+  /** The platform's fallback fleet cost passed the cap and the seller order is still open. */
+  readonly costOverCap: boolean;
   /**
    * What the buyer paid for delivery, tax included (the fee plus its tax where the price excluded
    * it), and the seller order's total.
@@ -150,6 +158,8 @@ export interface ShipmentStageCounts {
   readonly pickupWaiting: number;
   /** Seller orders of paid orders that need an admin (any stage). */
   readonly attention: number;
+  /** Open seller orders flagged "Cost over cap" (not a courier problem; not in `attention`). */
+  readonly costOverCap: number;
 }
 
 /** Where shipping's real-time carrier delivery stands (shipping's own five progress values). */
@@ -248,6 +258,7 @@ export const NO_SHIPMENT_COUNTS: ShipmentStageCounts = {
   refunded: 0,
   pickupWaiting: 0,
   attention: 0,
+  costOverCap: 0,
 };
 
 /** The sum of the stage counts: every paid seller order once (the All tab). */

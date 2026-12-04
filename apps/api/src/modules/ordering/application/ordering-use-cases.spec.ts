@@ -73,6 +73,7 @@ import { DeliveryQuotes } from './use-cases/delivery-quotes.use-case';
 import { PayByCard } from './use-cases/pay-by-card.use-case';
 import { formatOrderReference } from '../domain/order-reference';
 import { RecordCarrierProgress } from './use-cases/record-carrier-progress.use-case';
+import { RecordFallbackOverCap } from './use-cases/record-fallback-over-cap.use-case';
 import { RecordDeliveryAnchor } from './use-cases/record-delivery-anchor.use-case';
 import { RecordLedger } from './use-cases/record-ledger.use-case';
 import { RecordShipments } from './use-cases/record-shipments.use-case';
@@ -3832,6 +3833,29 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
           'delivered',
         );
         expect(written.filter((e) => e.type === 'ordering.order-shipped.v1')).toHaveLength(1);
+      });
+
+      describe('a fallback fleet over the cap', () => {
+        it('marks the seller order once, whatever the delivery repeats', async () => {
+          const order = await paid();
+          const a = sellerOrderIdOf(order.id, SELLER_A);
+          const record = (n: number) =>
+            new RecordFallbackOverCap(gate, deps).execute(system, {
+              delivery: delivery(n, 'ordering.record-fallback-over-cap'),
+              orderId: order.id,
+              sellerOrderId: a,
+            });
+          expect(await record(1)).toEqual(ok({ code: 'ordering.carrier.handled' }));
+          expect(orders.fallbackOverCap.has(a)).toBe(true);
+          expect(orders.fallbackOverCap.size).toBe(1);
+          // The same event again, and another event for the same seller order: nothing changes.
+          expect(await record(1)).toEqual(ok({ code: 'ordering.carrier.already-handled' }));
+          expect(await record(2)).toEqual(ok({ code: 'ordering.carrier.not-applicable' }));
+          // Not a courier problem: the attention and the fulfilment are untouched.
+          const part = orders.rows.get(order.id)!.sellerOrders.find((s) => s.id === a)!;
+          expect(part.deliveryAttention).toBeNull();
+          expect(part.fulfilment).toBe('to-ship');
+        });
       });
 
       describe('a carrier problem', () => {

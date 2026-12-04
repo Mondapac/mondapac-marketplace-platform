@@ -16853,12 +16853,14 @@
       "closed": "Closed",
       "all": "All"
     },
+    "cost-over-cap-title": "The platform paid a pricier courier than the buyer was charged for, over the Market's limit.",
     "announce": "{view}, {count, plural, one {# shipment} other {# shipments}}",
     "saved-filters": "Saved filters",
     "save-current": "Save current filter",
     "tab": {
       "all": "All",
       "attention": "Courier problems",
+      "cost-over-cap": "Cost over cap",
       "awaiting-acceptance": "Awaiting acceptance",
       "to-prepare": "To prepare",
       "ready": "Ready",
@@ -16869,6 +16871,7 @@
       "refunded": "Refunded"
     },
     "tab-title": {
+      "cost-over-cap": "Deliveries the platform sent to a pricier courier than the buyer was charged for, with the extra cost over the Market's limit. Not a courier problem: nothing failed. Shown until the order is delivered, cancelled or refunded.",
       "awaiting-acceptance": "Paid orders the seller hasn't accepted or rejected yet. Past the deadline, the platform cancels and refunds them.",
       "pickup-waiting": "Pickups the seller marked ready that the buyer hasn't collected yet. If not collected in time, the platform cancels and refunds them.",
       "cancelled": "Cancelled before shipping: by an admin, the seller, the buyer, or the platform at a deadline.",
@@ -16890,6 +16893,7 @@
       "cancel-unknown": "Cancellation not confirmed",
       "carrier-exception": "Delivery failed or returned",
       "carrier-cancelled": "Courier cancelled",
+      "cost-over-cap": "Cost over cap",
       "unknown": "Delivery problem"
     },
     "problem-filter": {
@@ -17066,6 +17070,10 @@
       "all": {
         "title": "No shipments yet",
         "body": "Paid orders show here, one row for each seller."
+      },
+      "cost-over-cap": {
+        "title": "No deliveries over the cost cap",
+        "body": "Deliveries the platform sent to a pricier courier than charged, past the Market's limit, show here until they are delivered, cancelled or refunded."
       },
       "attention": {
         "title": "No courier problems",
