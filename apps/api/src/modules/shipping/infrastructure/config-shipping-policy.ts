@@ -35,6 +35,10 @@ export class ConfigShippingPolicy implements ShippingPolicy {
     return this.markets.get(market.marketId).shipping?.fleetFallbackAbsorbCapMinor ?? 0;
   }
 
+  fleetNoUpdateMinutes(market: MarketContext): number {
+    return this.markets.get(market.marketId).shipping?.fleetNoUpdateMinutes ?? 30;
+  }
+
   quoteBounds(market: MarketContext) {
     return this.markets.get(market.marketId).shipping?.realTimeCarrier?.quoteBounds ?? null;
   }

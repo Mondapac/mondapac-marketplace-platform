@@ -17453,6 +17453,38 @@
   },
   "shipments": {
     "title": "Shipments",
+    "fleet-board": {
+      "button": "Fleet board",
+      "title": "Fleet board",
+      "back": "Back to shipments",
+      "range-label": "Period",
+      "range": {
+        "today": "Today",
+        "7d": "Last 7 days"
+      },
+      "loading": "Loading the fleet board",
+      "failed": "The fleet board could not be loaded.",
+      "retry": "Try again",
+      "no-access": "You don't have access to the fleet board.",
+      "col": {
+        "fleet": "Fleet",
+        "active": "Active now",
+        "problems": "Problems",
+        "no-update": "No status change > {minutes} min",
+        "median": "Median booked to delivered",
+        "feed": "Feed health"
+      },
+      "inactive": "Not active in this Market",
+      "empty-today": "No deliveries today",
+      "empty-7d": "No deliveries in the last 7 days",
+      "median-none": "No deliveries finished yet",
+      "duration-minutes": "{minutes} min",
+      "duration-hours": "{hours} h {minutes} min",
+      "feed-webhook": "Sends updates",
+      "feed-poll": "Checked by the platform",
+      "feed-last": "Last news {time}",
+      "feed-never": "No news received yet"
+    },
     "page-title": "Shipments",
     "no-access": "You don't have access to shipments.",
     "back-home": "Back to home",
@@ -18639,6 +18671,25 @@
           "Fleet price, margin, fallback, absorbed, fees and net need access to delivery costs. Without it, or when they can't be read, their columns are hidden, never shown as zero.",
           "Filters never use what was paid beyond the quote. Sorting by fleet price or margin needs the same access; without it the list stays newest first.",
           "Dates and times are in your time zone ({zone}). Change it in My profile."
+        ],
+        "related": [
+          {
+            "label": "Shipments",
+            "href": "/shipments"
+          },
+          {
+            "label": "Delivery fleets",
+            "href": "/settings/fleets"
+          }
+        ]
+      },
+      "shipments-fleet-board": {
+        "title": "Fleet board",
+        "about": "How each delivery fleet is doing today or over the last 7 days.",
+        "good": [
+          "Active now and Problems count open deliveries; the period only changes what finished.",
+          "No status change means a delivery is open and its status has not changed, and the platform has not polled the fleet for it, for longer than the limit of the Market.",
+          "A fleet that is off, or has no deliveries in the period, is named in words instead of zeros."
         ],
         "related": [
           {

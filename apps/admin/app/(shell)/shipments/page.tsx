@@ -1,9 +1,13 @@
-import { LoadError, PageHeader } from '@mondapac/ui';
+import { LinkButton, LoadError, PageHeader } from '@mondapac/ui';
 import { getTranslations } from 'next-intl/server';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { LINK_TABS, ordersHrefFromShipments } from '../../../src/orders/from-shipments.ts';
 import { toId } from '../../../src/sales/search-route.ts';
+import {
+  FLEET_BOARD_HREF,
+  FLEET_BOARD_PERMISSION,
+} from '../../../src/sales/shipments/fleet-board-types.ts';
 import { ShipmentsList } from '../../../src/sales/shipments/shipments-list.tsx';
 import { TABS, VIEW_PERMISSION } from '../../../src/sales/shipments/shipments-types.ts';
 import { serverGet } from '../../../src/server/server-fetch.ts';
@@ -52,7 +56,17 @@ export default async function ShipmentsPage({
   const opening = TABS.find((value) => value === tab) ?? null;
   return (
     <AdminShell session={gate.session} activeId="shipments" title={title}>
-      <PageHeader title={title} className="mb-4" />
+      <PageHeader
+        title={title}
+        className="mb-4"
+        actions={
+          gate.session.permissionKeys.includes(FLEET_BOARD_PERMISSION) ? (
+            <LinkButton variant="secondary" href={FLEET_BOARD_HREF}>
+              {t('shipments.fleet-board.button')}
+            </LinkButton>
+          ) : undefined
+        }
+      />
       {gate.session.permissionKeys.includes(VIEW_PERMISSION) ? (
         <ShipmentsList
           paging={paging}

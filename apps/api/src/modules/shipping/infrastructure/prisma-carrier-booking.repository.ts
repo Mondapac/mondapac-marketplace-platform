@@ -23,6 +23,8 @@ interface Row {
   readonly trackingUrl: string | null;
   readonly podRecordedAt: Date | null;
   readonly polledAt: Date | null;
+  readonly pickedUpAt: Date | null;
+  readonly deliveredAt: Date | null;
   readonly createdAt: Date;
   readonly updatedAt: Date;
 }
@@ -41,6 +43,8 @@ const toBooking = (row: Row): CarrierBooking => ({
   trackingUrl: row.trackingUrl,
   podRecordedAt: row.podRecordedAt === null ? null : toInstant(row.podRecordedAt),
   polledAt: row.polledAt === null ? null : toInstant(row.polledAt),
+  pickedUpAt: row.pickedUpAt === null ? null : toInstant(row.pickedUpAt),
+  deliveredAt: row.deliveredAt === null ? null : toInstant(row.deliveredAt),
   createdAt: toInstant(row.createdAt),
   updatedAt: toInstant(row.updatedAt),
 });
@@ -95,6 +99,72 @@ export class PrismaCarrierBookingRepository implements CarrierBookingRepository 
     return row === null ? null : toBooking(row);
   }
 
+  async fleetBoardData(market: MarketContext, since: Temporal.Instant) {
+    const tx = this.prisma.tx(market);
+    const select = {
+      fleet: true,
+      progress: true,
+      createdAt: true,
+      updatedAt: true,
+      polledAt: true,
+      deliveredAt: true,
+    } as const;
+    const [open, recent, webhooks, polls] = await Promise.all([
+      // Every open booking, whatever its age: a cap must never drop the oldest of them.
+      tx.shippingCarrierBooking.findMany({
+        where: { marketId: market.marketId, progress: { in: ['booked', 'picked-up'] } },
+        select,
+        take: 20_000,
+      }),
+      // The others that changed in the period (a change is never before the creation).
+      tx.shippingCarrierBooking.findMany({
+        where: {
+          marketId: market.marketId,
+          progress: { notIn: ['booked', 'picked-up'] },
+          updatedAt: { gte: toDate(since) },
+        },
+        select,
+        orderBy: { updatedAt: 'desc' },
+        take: 20_000,
+      }),
+      tx.shippingCarrierEvent.groupBy({
+        by: ['carrier'],
+        where: { marketId: market.marketId },
+        _max: { receivedAt: true },
+      }),
+      tx.shippingCarrierBooking.groupBy({
+        by: ['fleet'],
+        where: { marketId: market.marketId, polledAt: { not: null } },
+        _max: { polledAt: true },
+      }),
+    ]);
+    return {
+      bookings: [...open, ...recent].map((row) => ({
+        // The CHECKs hold both to their closed lists.
+        fleet: row.fleet as FleetCode,
+        progress: row.progress as CarrierProgress,
+        createdAt: toInstant(row.createdAt),
+        updatedAt: toInstant(row.updatedAt),
+        polledAt: row.polledAt === null ? null : toInstant(row.polledAt),
+        deliveredAt: row.deliveredAt === null ? null : toInstant(row.deliveredAt),
+      })),
+      feed: {
+        lastWebhookAt: new Map(
+          webhooks.flatMap((row) =>
+            row._max.receivedAt === null ? [] : [[row.carrier, toInstant(row._max.receivedAt)]],
+          ),
+        ),
+        lastPollAt: new Map(
+          polls.flatMap((row) =>
+            row._max.polledAt === null || row._max.polledAt === undefined
+              ? []
+              : [[row.fleet, toInstant(row._max.polledAt)]],
+          ),
+        ),
+      },
+    };
+  }
+
   async listOpen(market: MarketContext, fleet: FleetCode, limit: number) {
     const rows = await this.prisma.tx(market).shippingCarrierBooking.findMany({
       where: { marketId: market.marketId, fleet, progress: { in: ['booked', 'picked-up'] } },
@@ -129,6 +199,8 @@ export class PrismaCarrierBookingRepository implements CarrierBookingRepository 
           trackingUrl: booking.trackingUrl,
           podRecordedAt: booking.podRecordedAt === null ? null : toDate(booking.podRecordedAt),
           polledAt: booking.polledAt === null ? null : toDate(booking.polledAt),
+          pickedUpAt: booking.pickedUpAt === null ? null : toDate(booking.pickedUpAt),
+          deliveredAt: booking.deliveredAt === null ? null : toDate(booking.deliveredAt),
           createdAt: toDate(booking.createdAt),
           updatedAt: toDate(booking.updatedAt),
         },
@@ -150,6 +222,8 @@ export class PrismaCarrierBookingRepository implements CarrierBookingRepository 
         carrierStatus: booking.carrierStatus,
         version: booking.version,
         podRecordedAt: booking.podRecordedAt === null ? null : toDate(booking.podRecordedAt),
+        pickedUpAt: booking.pickedUpAt === null ? null : toDate(booking.pickedUpAt),
+        deliveredAt: booking.deliveredAt === null ? null : toDate(booking.deliveredAt),
         updatedAt: toDate(booking.updatedAt),
       },
     });

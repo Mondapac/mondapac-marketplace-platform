@@ -71,6 +71,7 @@ import { ViewSellerDeliveryMethods } from './application/use-cases/view-seller-d
 import { CreateFleetSelectionModel } from './application/use-cases/create-fleet-selection-model.use-case';
 import { SetFleetSelection } from './application/use-cases/set-fleet-selection.use-case';
 import { UpdateFleetSelectionModel } from './application/use-cases/update-fleet-selection-model.use-case';
+import { ViewFleetBoard } from './application/use-cases/view-fleet-board.use-case';
 import { ViewFleetSelection } from './application/use-cases/view-fleet-selection.use-case';
 import { BookCarrierDelivery } from './application/use-cases/book-carrier-delivery.use-case';
 import { CancelCarrierDelivery } from './application/use-cases/cancel-carrier-delivery.use-case';
@@ -95,6 +96,7 @@ import { pollFleetStatusJob } from './presentation/jobs/poll-fleet-status.job';
 import { UberWebhookController } from './presentation/uber-webhook.controller';
 import { CarrierWebhookController } from './presentation/carrier-webhook.controller';
 import { DeliverySettingsController } from './presentation/delivery-settings.controller';
+import { FleetBoardController } from './presentation/fleet-board.controller';
 import { FleetSelectionController } from './presentation/fleet-selection.controller';
 import { DeliveryAreaController } from './presentation/delivery-area.controller';
 import { DeliveryAreaMapController } from './presentation/delivery-area-map.controller';
@@ -198,6 +200,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     CarrierWebhookController,
     UberWebhookController,
     FleetSelectionController,
+    FleetBoardController,
     DeliverySettingsController,
   ],
   providers: [
@@ -264,6 +267,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       ReceiveUberWebhook,
       PollFleetStatus,
       ViewFleetSelection,
+      ViewFleetBoard,
       ViewFleetSelectionHistory,
       ViewDeliverySettingsHistory,
       UpdateFleetSelectionModel,

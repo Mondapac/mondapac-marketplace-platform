@@ -44,6 +44,9 @@ export interface CarrierBooking {
   readonly podRecordedAt: Temporal.Instant | null;
   /** When the status poll last asked the fleet; null if never. Not a business change. */
   readonly polledAt: Temporal.Instant | null;
+  /** When it was first reported picked up and delivered (set once, by its progress). */
+  readonly pickedUpAt: Temporal.Instant | null;
+  readonly deliveredAt: Temporal.Instant | null;
   readonly createdAt: Temporal.Instant;
   readonly updatedAt: Temporal.Instant;
 }
@@ -129,6 +132,8 @@ export function advanceBooking(
     carrierStatus: report.carrierStatus,
     podRecordedAt:
       booking.podRecordedAt ?? (to === 'delivered' && report.proofOfDelivery === true ? now : null),
+    pickedUpAt: booking.pickedUpAt ?? (to === 'picked-up' ? now : null),
+    deliveredAt: booking.deliveredAt ?? (to === 'delivered' ? now : null),
     version: booking.version + 1,
     updatedAt: now,
   };
@@ -159,6 +164,8 @@ export function newBooking(input: {
     trackingUrl: safeTrackingUrl(input.trackingUrl),
     podRecordedAt: null,
     polledAt: null,
+    pickedUpAt: null,
+    deliveredAt: null,
     createdAt: input.now,
     updatedAt: input.now,
   };
