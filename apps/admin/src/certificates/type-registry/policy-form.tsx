@@ -149,7 +149,7 @@ export function PolicyForm({
   const nameOf = (path: string) =>
     path.startsWith('row:') && (POLICY_HANDLINGS as readonly string[]).includes(path.slice(4))
       ? t(`handling.${path.slice(4)}` as never)
-      : (names.get(path) ?? path.slice(4));
+      : (names.get(path) ?? t('category-gone', { id: shortId(path.slice(4)) }));
   const basis = (value: string | null) =>
     value === null ? t('no-row') : tb.has(value as never) ? tb(value as never) : value;
   const known = new Set(categories.map((category) => category.id));
