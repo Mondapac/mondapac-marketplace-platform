@@ -49,6 +49,7 @@ export function termsLine(locale: string, offer: PopupOfferFacts): string {
   }
   if (offer.minSpend !== null) parts.push(`Min. spend ${moneyText(locale, offer.minSpend)}`);
   if (offer.cap !== null) parts.push(`Up to ${moneyText(locale, offer.cap)} off`);
+  if (offer.limitedItems) parts.push('Selected products only');
   if (offer.limitedAreas) parts.push('Selected delivery areas only');
   if (offer.oncePerCustomer && offer.audience !== 'first-order') parts.push('One per customer');
   if (offer.endsAt !== null) parts.push(`Ends ${lastDay(locale, offer.endsAt, offer.timeZone)}`);

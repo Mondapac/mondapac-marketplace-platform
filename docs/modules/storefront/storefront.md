@@ -44,20 +44,20 @@ go live only after a platform admin approves them.
 
 ## Permissions
 
-| Key | Protected | Use |
-|---|---|---|
-| `storefront.page.read` | no | page list, page detail, catalogue, navigation draft |
-| `storefront.page.edit` | no | page settings and draft modules, restore a version |
-| `storefront.page.create` | no | create a landing page |
-| `storefront.page.publish` | yes | publish a page's draft |
-| `storefront.page.archive` | yes | archive a landing page |
-| `storefront.page.stats` | no | block impression and click counts of a page (read in engagement, `GET /engagement/admin/block-stats`) |
-| `storefront.navigation.edit` | no | replace the navigation draft, restore a version |
-| `storefront.navigation.approve` | yes | approve the navigation draft |
-| `storefront.slide.read` | no | slide list, detail, copy package |
-| `storefront.slide.edit` | no | create, replace draft, restore, submit for approval, archive, reorder the live slides of a position (no approval) |
-| `storefront.slide.pause` | no | pause an approved slide (stops at once, no approval) |
-| `storefront.slide.publish` | yes | approve a submitted draft, resume a paused slide |
+| Key                             | Protected | Use                                                                                                               |
+| ------------------------------- | --------- | ----------------------------------------------------------------------------------------------------------------- |
+| `storefront.page.read`          | no        | page list, page detail, catalogue, navigation draft                                                               |
+| `storefront.page.edit`          | no        | page settings and draft modules, restore a version                                                                |
+| `storefront.page.create`        | no        | create a landing page                                                                                             |
+| `storefront.page.publish`       | yes       | publish a page's draft                                                                                            |
+| `storefront.page.archive`       | yes       | archive a landing page                                                                                            |
+| `storefront.page.stats`         | no        | block impression and click counts of a page (read in engagement, `GET /engagement/admin/block-stats`)             |
+| `storefront.navigation.edit`    | no        | replace the navigation draft, restore a version                                                                   |
+| `storefront.navigation.approve` | yes       | approve the navigation draft                                                                                      |
+| `storefront.slide.read`         | no        | slide list, detail, copy package                                                                                  |
+| `storefront.slide.edit`         | no        | create, replace draft, restore, submit for approval, archive, reorder the live slides of a position (no approval) |
+| `storefront.slide.pause`        | no        | pause an approved slide (stops at once, no approval)                                                              |
+| `storefront.slide.publish`      | yes       | approve a submitted draft, resume a paused slide                                                                  |
 
 No default role holds a key (role seed unchanged, slide keys included: the role seed snapshot holds no `storefront.` key); a platform admin gives the editor keys to a
 custom role. Publishing, archiving and approving stay with the Platform Administrator, who may
@@ -134,7 +134,7 @@ version, with its window, so caps and the later buyer read need no join) and `sl
   Platform Administrator may also edit, so one admin can approve their own draft (flagged
   `selfApproved` in the audit entry); revisit if another role ever holds the publish key.
 - **Reordering the live slides** (john, 24 Oct 2026; `storefront.slide.edit`, no approval): `PUT
-  storefront/admin/slides/order` with `{ position, scope?, scopeId?, slideIds[] }` saves the order of
+storefront/admin/slides/order` with `{ position, scope?, scopeId?, slideIds[] }` saves the order of
   the slides that are approved at one position and scope (within the request's Market; for a scoped
   position, the same scope and scope id), and it takes effect at once. The list must be the whole set:
   every approved slide whose window has not ended at that position and scope (scheduled ones,
@@ -145,12 +145,12 @@ version, with its window, so caps and the later buyer read need no join) and `sl
   `slideIds[i]: not-found`), a list that leaves a live slide out and a slide that is not live there
   (paused, draft, archived, ended, another position or scope) are refused: the first group with 400
   `validation.failed`, the last two with 409 `storefront.slide-order-mismatch` (`slideIds[i]:
-  not-live-here`, or `slideIds: incomplete`), which also covers a list that went stale because an
+not-live-here`, or `slideIds: incomplete`), which also covers a list that went stale because an
   approval or resume changed the set. Only the order changes (sort orders 0..n-1 in list order);
   content, window, scope, autoplay, flags and every other field of a placement still need the publish
   key through submit and approve. Pinned slides are still shown before unpinned ones; the order
   applies inside each group.
-  - *Where the order lives.* The version's `placements[].sortOrder` is write-once after approval, so
+  - _Where the order lives._ The version's `placements[].sortOrder` is write-once after approval, so
     it is only the starting order of a placement. The live order is the `sort_order` of the
     `slide_placements` rows (which the public read sorts by) and is also saved per slide, position
     and scope in `slide_saved_orders`, because the projection is deleted when a slide is paused and
@@ -169,17 +169,17 @@ version, with its window, so caps and the later buyer read need no join) and `sl
     case: a slide paused while the others are reordered comes back with its old number, which may
     equal another slide's; ties are broken by start time then id, deterministically, and the next
     reorder makes the numbers unique again.
-  - *Locks.* One unit of work: the named slide rows in id order (`lockSlide`), then the position row
+  - _Locks._ One unit of work: the named slide rows in id order (`lockSlide`), then the position row
     (`lockPositions`), then the set of live placements is read (so an approval that committed before
     the lock is seen, and one after it waits). Approve, pause and resume lock one slide and then
     their positions, so no cycle is possible between a reorder and any of them, or between reorders.
-  - *Audit*: `storefront.slide.reorder` (target type `storefront.slide-order`, target id the position
+  - _Audit_: `storefront.slide.reorder` (target type `storefront.slide-order`, target id the position
     key) with `before` and `after` `{ scope, scopeId, order[] }`.
-  - *What buyers see and when*: there is no in-process cache of slides; the public read queries the
+  - _What buyers see and when_: there is no in-process cache of slides; the public read queries the
     projection. The order is therefore in the next uncached answer, and the read's `Cache-Control:
-    public, max-age` is at most 60 seconds (and never past the next start or end), so the new order
+public, max-age` is at most 60 seconds (and never past the next start or end), so the new order
     reaches every buyer within 60 seconds at the latest (CDN or browser caches that honour it).
-  - *Follow-up (not in this PR)*: the admin app needs the current order to show. Today the list gives
+  - _Follow-up (not in this PR)_: the admin app needs the current order to show. Today the list gives
     status and positions but not the sort order; a read of the live order of a position is the next
     small step.
 - **Targets are checked at approval**: under the slide lock and before the stamp, `content.link` and
@@ -244,9 +244,11 @@ apart. `engagement` uses it to count a block's impressions and clicks only for p
 really served. storefront does not depend on `engagement`.
 
 ## Buyer site languages (web i18n base, W2, 25 Oct 2026)
+
 The buyer site launches in English only. Another language (Arabic, Persian first, both right to
 left) is published per Market by an admin (W3) and chosen only in the signed-in buyer's profile
 (W5): no URL prefix, no public switcher, no Accept-Language; guests and crawlers always get English.
+
 - `apps/web/src/i18n/locale.ts`: `resolveLocale(profileLocale, published)` returns the profile
   language only when it is published, else `en`. Two seams: `publishedLocales()` (a constant
   `['en']`; W3 replaces it with the Market's list) and `profileLocale()` in `src/i18n/request.ts`
@@ -329,6 +331,6 @@ A popup may advertise one offer: the Market's first-order discount or one platfo
 - The public read shows an offer popup only while the offer is live; an unreadable offer hides the
   popup and keeps the answer out of every cache. The answer carries `offerText` ("$10 off") and
   `terms` ("First order only · Min. spend $35 · Ends 31 Dec 2026."), written by the server from
-  the offer in the Market's locale and time zone, never edited by an admin. Cache is at most 30 s.
+  the offer in the Market's locale and time zone, never edited by an admin. A popup can lag a change of its offer by up to about 40 seconds (30 s browser cache + 10 s in-process); the approval check and the hide-on-end rule are the real controls.
 - Not here: showing a first-order or returning-customer offer only to eligible visitors (needs the
   customer's orders and a non-public answer); registered as a future enhancement.

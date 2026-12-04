@@ -33,6 +33,8 @@ export interface PublicOffer {
   readonly oncePerCustomer: boolean;
   /** The offer applies to chosen delivery areas only. */
   readonly limitedAreas: boolean;
+  /** The offer applies to chosen products or sellers only, not the whole store. */
+  readonly limitedItems: boolean;
   /** The Market's IANA zone, for writing the end date. */
   readonly timeZone: string;
   /** A customer can use it right now (active, in its window, not used up, real money allowed). */

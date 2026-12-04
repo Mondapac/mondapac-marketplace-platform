@@ -33,6 +33,7 @@ export class StorefrontPopupOffers implements PopupOffers {
           returningMinDays,
           oncePerCustomer: answer.value.oncePerCustomer,
           limitedAreas: answer.value.limitedAreas,
+          limitedItems: answer.value.limitedItems,
           timeZone: answer.value.timeZone,
           live: answer.value.live,
         },

@@ -1680,6 +1680,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
         cap: { amount: 2000n, currency },
         oncePerCustomer: false,
         limitedAreas: false,
+        limitedItems: false,
         live: rules.gstRulingConfirmed,
       });
       expect(answer.value.endsAt?.toString()).toBe(T0.add(DAY).toString());
@@ -1700,6 +1701,18 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
         value: null,
       });
       expect(await describeOffer({ kind: 'promotion', id: unit(9).offerId })).toEqual({
+        ok: true,
+        value: null,
+      });
+    });
+
+    it('says when an offer is for chosen sellers only, and does not advertise a code', async () => {
+      const aimed = await create({ sellerIds: [SELLER] });
+      const answer = await describeOffer({ kind: 'promotion', id: aimed });
+      expect(answer.ok && answer.value?.limitedItems).toBe(true);
+      // A buyer cannot use a code the popup does not give, so a code is never advertised.
+      const code = await create({ type: 'CART_CODE', code: 'SPRING10' });
+      expect(await describeOffer({ kind: 'promotion', id: code })).toEqual({
         ok: true,
         value: null,
       });

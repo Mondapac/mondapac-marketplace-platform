@@ -10,16 +10,10 @@ import { effectiveFirstOrder } from './admin-settings-flow';
 
 // What a public page may be told about an offer. A seller's own promotion is never advertised by
 // the platform; only the plain discounts a buyer can understand in a line are: the first-order
-// discount, a cart discount, a code, a co-funded campaign, a flash sale, and the returning-customer
+// discount, a cart discount, a co-funded campaign, a flash sale, and the returning-customer
 // segment. The facts are read here, on the server, so a page never states them itself.
 
-const LINKABLE = new Set([
-  'CART_DISCOUNT',
-  'CART_CODE',
-  'CO_FUNDED_CAMPAIGN',
-  'FLASH_SALE',
-  'CUSTOMER_GROUP',
-]);
+const LINKABLE = new Set(['CART_DISCOUNT', 'CO_FUNDED_CAMPAIGN', 'FLASH_SALE', 'CUSTOMER_GROUP']);
 
 function audienceOfRecord(record: PromotionRecord): {
   readonly audience: OfferAudience;
@@ -63,6 +57,7 @@ export async function describeOffer(
           returningMinDays: null,
           oncePerCustomer: true,
           limitedAreas: false,
+          limitedItems: false,
           timeZone: settings.timeZone,
           // The first-order discount is the platform's money: real orders only once the tax
           // ruling is confirmed (the quote applies the same rule).
@@ -120,6 +115,11 @@ export async function describeOffer(
         returningMinDays: audience.days,
         oncePerCustomer: record.maxUsesPerCustomer === 1,
         limitedAreas: record.zones.length > 0,
+        // Aimed at chosen products or sellers, or a campaign sellers opt in to: not store-wide.
+        limitedItems:
+          record.productIds.length > 0 ||
+          record.sellerIds.length > 0 ||
+          record.type === 'CO_FUNDED_CAMPAIGN',
         timeZone: settings.timeZone,
         live,
       });

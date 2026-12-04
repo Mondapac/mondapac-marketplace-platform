@@ -286,6 +286,7 @@ describe.each([
       returningMinDays: null,
       oncePerCustomer: true,
       limitedAreas: false,
+      limitedItems: false,
       timeZone: 'Australia/Brisbane',
       live: true,
       ...extra,

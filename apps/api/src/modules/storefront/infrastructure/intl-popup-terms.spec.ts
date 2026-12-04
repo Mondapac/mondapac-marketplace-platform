@@ -13,6 +13,7 @@ const base: PopupOfferFacts = {
   returningMinDays: null,
   oncePerCustomer: true,
   limitedAreas: false,
+  limitedItems: false,
   timeZone: 'Australia/Brisbane',
   live: true,
 };
@@ -31,10 +32,11 @@ describe('the terms line of an offer', () => {
       returningMinDays: 60,
       cap: money(2000n, 'AUD'),
       limitedAreas: true,
+      limitedItems: true,
       reward: { kind: 'percent', bps: 1500 },
     });
     expect(text).toBe(
-      'For customers with no order in 60 days · Min. spend $35 · Up to $20 off · Selected delivery areas only · One per customer · Ends 31 Dec 2026.',
+      'For customers with no order in 60 days · Min. spend $35 · Up to $20 off · Selected products only · Selected delivery areas only · One per customer · Ends 31 Dec 2026.',
     );
     expect(rewardText(LOCALE, { ...base, reward: { kind: 'percent', bps: 1500 } })).toBe('15% off');
     expect(rewardText(LOCALE, { ...base, reward: { kind: 'percent', bps: 750 } })).toBe('7.5% off');

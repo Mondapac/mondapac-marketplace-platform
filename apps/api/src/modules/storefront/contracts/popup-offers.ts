@@ -13,6 +13,7 @@ export interface PopupOfferFacts {
   readonly returningMinDays: number | null;
   readonly oncePerCustomer: boolean;
   readonly limitedAreas: boolean;
+  readonly limitedItems: boolean;
   readonly timeZone: string;
   /** A customer can use the offer right now. */
   readonly live: boolean;
