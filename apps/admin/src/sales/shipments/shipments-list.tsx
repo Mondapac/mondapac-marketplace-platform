@@ -610,26 +610,28 @@ export function ShipmentsList({
         },
         extra: (
           <>
-            <div className="w-full sm:w-48 [&_label]:sr-only">
-              <Select
-                label={t('search.scope')}
-                value={query.scope}
-                // A pickup has no courier, so no tracking reference to look for.
-                options={SEARCH_SCOPES.filter(
-                  (value) => scope !== 'pickups' || value !== 'tracking',
-                ).map((value) => ({
-                  value,
-                  label: t(`search.scope-${value}`),
-                }))}
-                onChange={(event) => {
-                  const scope = event.target.value as SearchScope;
-                  // The text that fits one scope may be too short for the other: drop it then.
-                  change(
-                    asksNothing(shipmentSearchRoute(query.q, scope)) ? { scope, q: '' } : { scope },
-                  );
-                }}
-              />
-            </div>
+            {/* A pickup has no courier, so no tracking reference to look for: nothing to choose. */}
+            {scope === 'pickups' ? null : (
+              <div className="w-full sm:w-48 [&_label]:sr-only">
+                <Select
+                  label={t('search.scope')}
+                  value={query.scope}
+                  options={SEARCH_SCOPES.map((value) => ({
+                    value,
+                    label: t(`search.scope-${value}`),
+                  }))}
+                  onChange={(event) => {
+                    const scope = event.target.value as SearchScope;
+                    // The text that fits one scope may be too short for the other: drop it then.
+                    change(
+                      asksNothing(shipmentSearchRoute(query.q, scope))
+                        ? { scope, q: '' }
+                        : { scope },
+                    );
+                  }}
+                />
+              </div>
+            )}
             {showHint ? (
               <p role="status" className="w-full text-sm text-fg-muted">
                 {t(

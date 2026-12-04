@@ -279,6 +279,7 @@ describe('Pickups words (BUG-F06, BUG-F09)', () => {
     expect(
       within(screen.getByRole('table')).getByText('Pickups', { selector: 'caption' }),
     ).toBeTruthy();
+    expect(screen.queryByRole('combobox')).toBeNull();
     expect(screen.queryByRole('option', { name: 'Tracking reference' })).toBeNull();
   });
 
