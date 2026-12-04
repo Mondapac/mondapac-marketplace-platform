@@ -23,6 +23,7 @@ export function OrdersBulk({
   columns,
   nameSearch,
   empty,
+  wholeResult = false,
 }: {
   readonly selection: BulkSelection;
   /** The filters of the list as the export route reads them (no paging, no sort). */
@@ -33,11 +34,14 @@ export function OrdersBulk({
   readonly nameSearch: boolean;
   /** True when the list shows no orders: there is nothing to export. */
   readonly empty: boolean;
+  /** Every order of the result is ticked and the result fits one page: as good as all matching. */
+  readonly wholeResult?: boolean;
 }) {
   const t = useTranslations('orders.bulk');
   const count = selection.allMatching ? (selection.total ?? 0) : selection.ids.length;
   const selected = selection.allMatching || selection.ids.length > 0;
   const blocked = empty || (nameSearch && selection.allMatching);
+  const wholeFilter = selection.allMatching || wholeResult;
   const { item, dialog, busy } = useSalesExport({
     path: 'ordering/admin/orders/export',
     fallbackName: 'orders',
@@ -54,10 +58,11 @@ export function OrdersBulk({
   const parts = useSalesExport({
     path: 'ordering/admin/orders/export',
     fallbackName: 'order-parts',
-    listQuery: selection.allMatching ? `${exportQuery()}&mode=parts` : '',
+    listQuery: wholeFilter ? `${exportQuery()}&mode=parts` : '',
     columns: [],
     zone: null,
-    selection,
+    // Ticking the whole one-page result names the filter, not the ids.
+    selection: wholeFilter ? { ...selection, ids: [], allMatching: true } : selection,
     menu: { label: t('export-parts'), description: t('export-parts-help') },
   });
   return (
@@ -74,7 +79,11 @@ export function OrdersBulk({
           {
             ...parts.item,
             id: 'export-parts',
-            disabled: parts.item.disabled === true || blocked || !selection.allMatching,
+            disabled:
+              parts.item.disabled === true ||
+              blocked ||
+              !wholeFilter ||
+              (nameSearch && wholeFilter),
           },
         ]}
         disabled={!selected || busy || parts.busy}

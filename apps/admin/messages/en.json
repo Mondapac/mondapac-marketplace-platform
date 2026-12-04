@@ -7152,7 +7152,7 @@
       "export-orders": "Export orders",
       "export-orders-help": "One row per order, with the columns shown",
       "export-parts": "Export seller parts",
-      "export-parts-help": "One row per seller part. Needs Select all matching"
+      "export-parts-help": "One row per seller part. Needs every matching order ticked (Select all matching)"
     },
     "row-actions": {
       "header": "Actions",
