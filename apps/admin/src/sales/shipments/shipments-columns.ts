@@ -39,11 +39,43 @@ export const DEFAULT_COLUMNS: readonly OptionalColumn[] = [
   'total',
 ];
 
+/** What the Pickups list can show (a pickup has no courier, fleet, fee or carrier progress). */
+export const PICKUP_COLUMNS: readonly OptionalColumn[] = [
+  'store',
+  'customer',
+  'paid',
+  'ready',
+  'collect-by',
+  'delivered',
+  'cancelled',
+  'total',
+  'refunded',
+  'seller-order',
+];
+export const PICKUP_DEFAULT_COLUMNS: readonly OptionalColumn[] = [
+  'store',
+  'customer',
+  'ready',
+  'collect-by',
+  'total',
+];
+
+/** The columns a list can show, and its defaults. */
+export const columnsOfScope = (scope: 'courier' | 'pickups') =>
+  scope === 'pickups'
+    ? { optional: PICKUP_COLUMNS, defaults: PICKUP_DEFAULT_COLUMNS }
+    : { optional: OPTIONAL_COLUMNS, defaults: DEFAULT_COLUMNS };
+
 /** Columns whose cells are money, which end with their header. */
 export const MONEY_COLUMNS: readonly OptionalColumn[] = ['total', 'fee', 'refunded'];
 
-export const cleanColumns = (saved: readonly unknown[] | undefined): readonly OptionalColumn[] =>
-  cleanColumnIds(saved, OPTIONAL_COLUMNS, DEFAULT_COLUMNS);
+export const cleanColumns = (
+  saved: readonly unknown[] | undefined,
+  scope: 'courier' | 'pickups' = 'courier',
+): readonly OptionalColumn[] => {
+  const { optional, defaults } = columnsOfScope(scope);
+  return cleanColumnIds(saved, optional, defaults);
+};
 
 /**
  * The ids the export endpoint reads, where the picker's id is another: the delivery fee is
@@ -69,6 +101,11 @@ export const exportColumnIds = (columns: readonly OptionalColumn[]): readonly st
  */
 const NEVER_FILLED: Readonly<Partial<Record<string, readonly OptionalColumn[]>>> = {
   // The courier tabs list parts that have or need a courier: every column can be filled there.
+  // A pickup waiting is not handed over or cancelled; a collected one has no collect-by; an
+  // uncollected one was cancelled, never handed over.
+  'pickup-waiting': ['delivered', 'cancelled'],
+  'pickup-collected': ['collect-by', 'cancelled'],
+  'pickup-uncollected': ['collect-by', 'delivered'],
 };
 
 export const columnsOnTab = (

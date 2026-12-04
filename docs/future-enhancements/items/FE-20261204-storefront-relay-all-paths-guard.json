@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261204-storefront-relay-all-paths-guard",
+  "area": "storefront",
+  "title": "آزمون نگهبان همهٔ مسیرهای رلهٔ سایت فروشگاه",
+  "desc": "مثل پنل ادمین و فروشنده، آزمونی که همهٔ فراخوانی‌های مرورگر سایت (call و fetch به /api) را از فهرست مجاز session-relay عبور دهد. بررسی دستی ۴ دسامبر: ۵۳ مسیر ثابت همه مجاز بودند.",
+  "src": "PR رفع دکمهٔ Accept order پنل فروشنده (apps/seller/src/server/bff-all-client-paths.spec.ts)",
+  "date": "2026-12-04",
+  "trig": "پیش از افزودن فراخوانی تازه در سایت، یا در اولین کار بعدی روی session-relay",
+  "prio": "متوسط",
+  "status": "موکول"
+}

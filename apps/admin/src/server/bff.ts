@@ -48,6 +48,10 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // The export of the Shipments list as a CSV or XLSX file (ordering): the list's own filter,
     // the visible columns, the chosen ids and the zone (see QUERY_KEYS).
     'ordering/admin/shipments/export',
+    // The Market's delivery costs (ordering, Fulfilment > Delivery costs), read-only: the list
+    // (query: the tab, search, filters and paging; see QUERY_KEYS) and its export.
+    'ordering/admin/delivery-costs',
+    'ordering/admin/delivery-costs/export',
     // The Market's refunds (ordering, Sales > Refunds), read-only: the list (query: the tab,
     // search, filters and paging; see QUERY_KEYS).
     'ordering/admin/refunds',
@@ -1192,6 +1196,7 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
     'direction',
     'stage',
     'courier',
+    'pickup',
     'q',
     'search',
     'deliveryMethod',
@@ -1212,6 +1217,7 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
     'zone',
     'stage',
     'courier',
+    'pickup',
     'q',
     'search',
     'deliveryMethod',
@@ -1222,6 +1228,40 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
     'paidTo',
     'shippedFrom',
     'shippedTo',
+  ],
+  // The Delivery costs list: the tab, the search (`q` or `search`), the filters and the paging of
+  // either List paging mode (the API refuses the two modes mixed).
+  'ordering/admin/delivery-costs': [
+    'page',
+    'pageSize',
+    'cursor',
+    'limit',
+    'sort',
+    'direction',
+    'tab',
+    'q',
+    'search',
+    'deliveryMethod',
+    'fleet',
+    'sellerId',
+    'paidFrom',
+    'paidTo',
+  ],
+  // The Delivery costs export: the list's filter keys (no paging or sort), the file's format and
+  // columns, the chosen ids and the zone of its times.
+  'ordering/admin/delivery-costs/export': [
+    'format',
+    'columns',
+    'ids',
+    'zone',
+    'tab',
+    'q',
+    'search',
+    'deliveryMethod',
+    'fleet',
+    'sellerId',
+    'paidFrom',
+    'paidTo',
   ],
   // The Refunds list: the tab (`state`), the search (`q` or `search`), the filters and the paging
   // of either List paging mode. No amount filters: the panel has no input for them (spec Q3).
@@ -1946,7 +1986,7 @@ const EXPORT_ZONE = /^[A-Za-z][A-Za-z0-9_+-]*(\/[A-Za-z0-9_+-]+){0,2}$/;
 const exportColumns = (keys: readonly string[]): RegExp =>
   new RegExp(`^(?:(?:${keys.join('|')})(?:,(?:${keys.join('|')})){0,${keys.length - 1}})?$`);
 /** The Sales list exports: a malformed key there is refused (400), never dropped. */
-const SALES_EXPORT_PATH = /^ordering\/admin\/(shipments|refunds|documents)\/export$/;
+const SALES_EXPORT_PATH = /^ordering\/admin\/(shipments|refunds|documents|delivery-costs)\/export$/;
 const SALES_EXPORT_STRICT_KEYS = ['ids', 'columns', 'kind', 'format', 'zone'] as const;
 /**
  * True when an export key that narrows or shapes the file is present but malformed, repeated or
@@ -2068,6 +2108,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
       /^(any|no-carrier|carrier-unknown|cancel-unknown|carrier-exception|carrier-cancelled)$/,
     costOverCap: /^true$/,
     courier: /^(waiting|problems|booked|on-the-way|delivered|all)$/,
+    pickup: /^(waiting|collected|uncollected|all)$/,
     cancelKind: /^(admin|seller-rejected|customer|expired|not-ready|uncollected)$/,
     sellerId: UUID,
     page: /^[0-9]{1,4}$/,
@@ -2082,6 +2123,52 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     paidTo: ISO_INSTANT,
     shippedFrom: ISO_INSTANT,
     shippedTo: ISO_INSTANT,
+  },
+  'ordering/admin/delivery-costs': {
+    sort: /^(paid|buyer-paid|fleet-price|margin)$/,
+    direction: /^(asc|desc)$/,
+    tab: /^(all|cost-over-cap|in-progress|delivered|cancelled)$/,
+    deliveryMethod: /^(instant|same_day|scheduled)$/,
+    fleet: /^(mondapac_drive|uber_direct|zoom2u|doordash_drive|auspost|fake_test)$/,
+    sellerId: UUID,
+    page: /^[0-9]{1,4}$/,
+    pageSize: /^[0-9]{1,3}$/,
+    limit: /^[0-9]{1,3}$/,
+    // The API's own cursor: epoch milliseconds of the payment, a dot and the seller order id.
+    cursor: /^[0-9]{1,15}\.[0-9a-f-]{36}$/,
+    q: SEARCH_TEXT,
+    search: SEARCH_TEXT,
+    paidFrom: ISO_INSTANT,
+    paidTo: ISO_INSTANT,
+  },
+  'ordering/admin/delivery-costs/export': {
+    format: /^(csv|xlsx)$/,
+    columns: exportColumns([
+      'sellerOrderId',
+      'store',
+      'customer',
+      'paid',
+      'delivery',
+      'fleet',
+      'fleetPrice',
+      'margin',
+      'buyerPaid',
+      'fallback',
+      'absorbed',
+      'fees',
+      'net',
+      'overCap',
+    ]),
+    ids: EXPORT_IDS,
+    zone: EXPORT_ZONE,
+    tab: /^(all|cost-over-cap|in-progress|delivered|cancelled)$/,
+    deliveryMethod: /^(instant|same_day|scheduled)$/,
+    fleet: /^(mondapac_drive|uber_direct|zoom2u|doordash_drive|auspost|fake_test)$/,
+    sellerId: UUID,
+    q: SEARCH_TEXT,
+    search: SEARCH_TEXT,
+    paidFrom: ISO_INSTANT,
+    paidTo: ISO_INSTANT,
   },
   'ordering/admin/shipments/export': {
     format: /^(csv|xlsx)$/,
@@ -2108,6 +2195,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     zone: EXPORT_ZONE,
     stage: /^(awaiting-acceptance|to-prepare|ready|shipped|delivered|cancelled|refunded)$/,
     courier: /^(waiting|problems|booked|on-the-way|delivered|all)$/,
+    pickup: /^(waiting|collected|uncollected|all)$/,
     deliveryMethod: /^(pickup|instant|same_day|scheduled)$/,
     attention:
       /^(any|no-carrier|carrier-unknown|cancel-unknown|carrier-exception|carrier-cancelled)$/,
@@ -3083,6 +3171,7 @@ const QUERY_VALUE_MAX_FOR: Readonly<Record<string, number>> = {
   'ordering/admin/documents/export:ids': 7400,
   'ordering/admin/refunds/export:ids': 7400,
   'ordering/admin/shipments/export:ids': 7400,
+  'ordering/admin/delivery-costs/export:ids': 7400,
   'commission-payouts/admin/payouts/export:ids': 7400,
   'blog/admin/posts/export:ids': 7400,
   'customers/admin/deletion-requests/export:ids': 7400,

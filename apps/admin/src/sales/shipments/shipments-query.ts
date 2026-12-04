@@ -5,7 +5,7 @@
 import { PAGE_SIZE, cursorOf, type ListPagingMode } from '../cursor-paging.ts';
 import { presetRange, type DatePreset } from '../date-presets.ts';
 import { shipmentSearchRoute } from './shipments-search.ts';
-import { courierOfTab, type Query } from './shipments-types.ts';
+import { courierOfTab, isPickupTab, pickupOfTab, type Query } from './shipments-types.ts';
 
 export interface QueryContext {
   readonly paging: ListPagingMode;
@@ -30,8 +30,10 @@ function setRange(
 export function queryString(query: Query, context: QueryContext): string {
   const params = new URLSearchParams();
   const { filters } = query;
-  // The tab is a courier tab: only parts that have or need a courier, by fleet stage.
-  params.set('courier', courierOfTab(query.tab));
+  // A courier tab: only parts that have or need a courier, by fleet stage. A pickup tab: only
+  // pickup parts, by where the handover stands.
+  if (isPickupTab(query.tab)) params.set('pickup', pickupOfTab(query.tab));
+  else params.set('courier', courierOfTab(query.tab));
   // The Problems tab is `courier=problems`; the problem filter can narrow it to one code.
   const attention = filters.attention;
   if (attention !== undefined) params.set('attention', attention);

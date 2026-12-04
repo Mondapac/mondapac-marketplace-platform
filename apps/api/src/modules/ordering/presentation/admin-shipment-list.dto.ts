@@ -226,6 +226,13 @@ export class ShipmentStageCountsBody {
     example: { waiting: 4, problems: 3, booked: 5, 'on-the-way': 9, delivered: 31, all: 52 },
   })
   courier!: Record<'waiting' | 'problems' | 'booked' | 'on-the-way' | 'delivered' | 'all', number>;
+  @ApiProperty({
+    description:
+      'The pickup tabs: pickup parts only, by where the handover stands. Each part is in one ' +
+      'tab except `all`, which is every pickup part.',
+    example: { waiting: 2, collected: 40, uncollected: 3, all: 48 },
+  })
+  pickup!: Record<'waiting' | 'collected' | 'uncollected' | 'all', number>;
 }
 
 export class ShipmentListPageBody {

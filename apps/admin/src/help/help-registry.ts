@@ -31,6 +31,8 @@ export const HELP_REGISTRY: HelpRegistry = {
     { route: '/orders/[orderId]', slug: 'orders-orderId' },
     { route: '/orders/[orderId]/document', slug: 'orders-orderId-document' },
     { route: '/shipments', slug: 'shipments' },
+    { route: '/pickups', slug: 'pickups' },
+    { route: '/delivery-costs', slug: 'delivery-costs' },
     { route: '/shipments/fleet-board', slug: 'shipments-fleet-board' },
     { route: '/refunds', slug: 'refunds' },
     { route: '/disputes', slug: 'disputes' },

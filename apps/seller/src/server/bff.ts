@@ -247,6 +247,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'catalog/seller/products/:id/topic-suggestions',
     'catalog/seller/products/:id/images',
     'catalog/seller/offers/:id/submit',
+    // What would happen on Submit (a read, nothing changes): live at once or to review, and why.
+    'catalog/seller/offers/:id/submit-preview',
     // Add a certification badge (a tag of one certificate type) to an offer, and sell without a
     // suspended one (Offer page, badges). The API judges the type, the certificate and the state.
     'catalog/seller/offers/:id/tags',
@@ -260,13 +262,16 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'catalog/seller/imports/:id/resume',
     'catalog/seller/imports/:id/discard',
     'catalog/seller/imports/:id/photos',
-    // The seller's steps on an order: mark ready, hand over a pickup, mark delivered.
+    // The seller's steps on an order: accept it, mark ready, hand over a pickup, mark delivered.
+    'ordering/seller/orders/:id/accept',
     'ordering/seller/orders/:id/ship',
     'ordering/seller/orders/:id/ready',
     'ordering/seller/orders/:id/confirm-pickup',
     'ordering/seller/orders/:id/deliver',
     // Mark units unavailable and refund them (protected: step-up), and add a note to the order.
     'ordering/seller/orders/:id/unavailable',
+    // Reject a new order with a reason from the fixed list (protected: step-up; refunds in full).
+    'ordering/seller/orders/:id/reject',
     'ordering/seller/orders/:id/notes',
     'pricing/seller/offers/:id/variants/:id/special-price/withdraw',
     'notifications/seller/notices/:id/read',

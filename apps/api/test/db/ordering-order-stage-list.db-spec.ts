@@ -39,6 +39,8 @@ interface PartSpec {
   readonly state: PartState;
   readonly method?: 'pickup' | 'instant';
   readonly attention?: 'carrier-exception' | 'no-carrier';
+  /** Who cancelled a cancelled part; the admin when absent. */
+  readonly cancelKind?: 'uncollected' | 'customer';
   /** Shipping answered `booked` for it (`courier_booked_at`). */
   readonly booked?: boolean;
   /** Minutes after the clock: the accept deadline of an awaiting part, or the ready mark. */
@@ -188,7 +190,12 @@ describe.each(TEST_MARKETS)('admin order stages in market %s (database)', (code)
             });
             break;
           case 'cancelled':
-            Object.assign(data, { cancelledAt: at(2), cancelKind: 'admin' });
+            // An uncollected pickup was ready (the CHECK keeps the ready mark on it).
+            Object.assign(data, {
+              cancelledAt: at(2),
+              cancelKind: spec.cancelKind ?? 'admin',
+              ...(spec.cancelKind === 'uncollected' ? { readyAt: at(1) } : {}),
+            });
             break;
           case 'refunded': {
             // The refunded gross and its refund in one unit (a deferred check compares them).
@@ -664,6 +671,72 @@ describe.each(TEST_MARKETS)('admin order stages in market %s (database)', (code)
         counts.value.courier.booked +
         counts.value.courier['on-the-way'] +
         counts.value.courier.delivered,
+    );
+  });
+
+  it('splits the pickup parts into the Pickups tabs, a courier part into none, and counts each once', async () => {
+    const account = ids.next<'Account'>();
+    const sellerOf = () => ({ seller: ids.next<'Seller'>() });
+    const mine = { accountIds: [account], sellerIds: [] };
+    await place(account, 'paid', [
+      // Waiting for collection: a ready pickup nobody collected.
+      { ...sellerOf(), state: 'ready', method: 'pickup' },
+      { ...sellerOf(), state: 'ready', method: 'pickup' },
+      // Not ready yet: only in All.
+      { ...sellerOf(), state: 'prepare', method: 'pickup' },
+      // Collected (a pickup is handed over as `delivered`).
+      { ...sellerOf(), state: 'delivered', method: 'pickup' },
+      // Not collected: cancelled by the platform for want of collection; another cancel is only in All.
+      { ...sellerOf(), state: 'cancelled', method: 'pickup', cancelKind: 'uncollected' },
+      { ...sellerOf(), state: 'cancelled', method: 'pickup', cancelKind: 'customer' },
+      // Courier parts are never in a pickup tab.
+      { ...sellerOf(), state: 'ready' },
+      { ...sellerOf(), state: 'delivered', booked: true },
+    ]);
+    const base = {
+      ids: null,
+      stage: null,
+      reference: null,
+      trackingRef: null,
+      deliveryMethod: null,
+      attention: null,
+      cancelKind: null,
+      fleet: null,
+      sellerId: null,
+      paidFrom: null,
+      paidTo: null,
+      shippedFrom: null,
+      shippedTo: null,
+      parties: mine,
+    } as const;
+    const tab = async (pickup: 'waiting' | 'collected' | 'uncollected' | 'all') => {
+      const result = await db.unitOfWork.run(
+        market,
+        async () => ok(await parts.count(market, { ...base, pickup })),
+        { readOnly: true },
+      );
+      if (!result.ok) throw new Error('read failed');
+      return result.value;
+    };
+    expect({
+      waiting: await tab('waiting'),
+      collected: await tab('collected'),
+      uncollected: await tab('uncollected'),
+      all: await tab('all'),
+    }).toEqual({ waiting: 2, collected: 1, uncollected: 1, all: 6 });
+    const counts = await db.unitOfWork.run(
+      market,
+      async () => ok(await parts.countByStage(market)),
+      { readOnly: true },
+    );
+    if (!counts.ok) throw new Error('read failed');
+    // The Market-wide counts hold at least this order's parts (other files write orders too).
+    expect(counts.value.pickup.waiting).toBeGreaterThanOrEqual(2);
+    expect(counts.value.pickup.collected).toBeGreaterThanOrEqual(1);
+    expect(counts.value.pickup.uncollected).toBeGreaterThanOrEqual(1);
+    expect(counts.value.pickup.all).toBeGreaterThanOrEqual(6);
+    expect(counts.value.pickup.all).toBeGreaterThanOrEqual(
+      counts.value.pickup.waiting + counts.value.pickup.collected + counts.value.pickup.uncollected,
     );
   });
 });

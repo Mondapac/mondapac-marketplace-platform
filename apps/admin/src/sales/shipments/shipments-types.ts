@@ -33,11 +33,41 @@ export const TABS = [
   'courier-delivered',
   'all',
 ] as const;
-export type Tab = (typeof TABS)[number];
+export type CourierTabId = (typeof TABS)[number];
 
-/** The API's `courier` value of a tab. */
-export const courierOfTab = (tab: Tab): string =>
+/**
+ * The tabs of the Pickups list (Fulfilment phase 5): the pickup parts by where the handover
+ * stands. Their ids carry the `pickup-` prefix, so a tab id names its list on its own.
+ */
+export const PICKUP_TABS = [
+  'pickup-waiting',
+  'pickup-collected',
+  'pickup-uncollected',
+  'pickup-all',
+] as const;
+export type PickupTab = (typeof PICKUP_TABS)[number];
+
+/** A tab of either list; its id names the list (`scopeOfTab`). */
+export type Tab = CourierTabId | PickupTab;
+
+/** The two lists that share this page's machinery: Shipments (courier) and Pickups. */
+export type Scope = 'courier' | 'pickups';
+export const SCOPES: readonly Scope[] = ['courier', 'pickups'];
+
+export const isPickupTab = (tab: string): tab is PickupTab =>
+  (PICKUP_TABS as readonly string[]).includes(tab);
+export const scopeOfTab = (tab: Tab): Scope => (isPickupTab(tab) ? 'pickups' : 'courier');
+
+/** The tabs of a list, in the order shown, and the one a link or a reset opens. */
+export const tabsOf = (scope: Scope): readonly Tab[] => (scope === 'pickups' ? PICKUP_TABS : TABS);
+export const defaultTabOf = (scope: Scope): Tab => (scope === 'pickups' ? 'pickup-all' : 'all');
+
+/** The API's `courier` value of a courier tab. */
+export const courierOfTab = (tab: CourierTabId): string =>
   tab === 'all' ? 'all' : tab.slice('courier-'.length);
+
+/** The API's `pickup` value of a pickup tab. */
+export const pickupOfTab = (tab: PickupTab): string => tab.slice('pickup-'.length);
 
 export const ATTENTIONS = [
   'any',
@@ -168,6 +198,8 @@ export interface ShipmentCounts {
   readonly courier: Readonly<
     Record<'waiting' | 'problems' | 'booked' | 'on-the-way' | 'delivered' | 'all', number>
   >;
+  /** The pickup tabs: pickup parts only; `all` is every pickup part. */
+  readonly pickup: Readonly<Record<'waiting' | 'collected' | 'uncollected' | 'all', number>>;
 }
 
 export interface ShipmentsPage {
@@ -186,11 +218,18 @@ export interface ShipmentsPage {
 
 /** The count a tab shows: courier parts only, each in one tab; All is every courier part. */
 export const tabCount = (counts: ShipmentCounts, tab: Tab): number =>
-  counts.courier[courierOfTab(tab) as keyof ShipmentCounts['courier']];
+  isPickupTab(tab)
+    ? counts.pickup[pickupOfTab(tab) as keyof ShipmentCounts['pickup']]
+    : counts.courier[courierOfTab(tab) as keyof ShipmentCounts['courier']];
 
-/** The tab the page opens on: the first of them with something to do, in order; All when none. */
-export function startTab(counts: ShipmentCounts): Tab {
-  return TABS.slice(0, -1).find((tab) => tabCount(counts, tab) > 0) ?? 'all';
+/**
+ * The tab a list opens on: the first of its tabs with something to do, in order; All when none.
+ * On Pickups that is Waiting for collection or, with nothing waiting, All (the other two tabs are
+ * history, not work).
+ */
+export function startTab(counts: ShipmentCounts, scope: Scope = 'courier'): Tab {
+  const work = scope === 'pickups' ? PICKUP_TABS.slice(0, 1) : TABS.slice(0, -1);
+  return work.find((tab) => tabCount(counts, tab) > 0) ?? defaultTabOf(scope);
 }
 
 export const FILTER_FIELDS = [
@@ -201,6 +240,12 @@ export const FILTER_FIELDS = [
   'shipped',
 ] as const;
 export type FilterField = (typeof FILTER_FIELDS)[number];
+
+/** The filter fields and sort fields each list offers (Pickups has no courier, fleet or carrier). */
+export const filterFieldsOf = (scope: Scope): readonly FilterField[] =>
+  scope === 'pickups' ? ['cancelKind', 'paid'] : FILTER_FIELDS;
+export const sortsOf = (scope: Scope): readonly Sort[] =>
+  scope === 'pickups' ? ['paid', 'ready', 'delivered', 'total'] : SORTS;
 
 /** The conditions of the filter panel; each is one value. */
 export interface Filters {
@@ -248,6 +293,8 @@ export function filtersOnTab(filters: Filters, tab: Tab): Filters {
 /** The sort a queue tab opens with (page numbers only): Waiting for courier, longest waiting first. */
 const QUEUE_SORTS: Partial<Record<Tab, Sort>> = {
   'courier-waiting': 'ready',
+  // Waiting for collection: the oldest ready mark first, the one the automatic cancel reaches first.
+  'pickup-waiting': 'ready',
 };
 
 /**

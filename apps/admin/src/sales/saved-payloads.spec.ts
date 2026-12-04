@@ -3,6 +3,11 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { DATE_PRESETS } from './date-presets.ts';
 import {
+  payloadOf as deliveryCostsPayload,
+  queryOf as deliveryCostsQuery,
+} from './delivery-costs/delivery-costs-saved.ts';
+import * as deliveryCosts from './delivery-costs/delivery-costs-types.ts';
+import {
   payloadOf as invoicesPayload,
   queryOf as invoicesQuery,
 } from './invoices/invoices-saved.ts';
@@ -47,6 +52,31 @@ const SPECS = {
     },
     payloadOf: shipmentsPayload,
     queryOf: shipmentsQuery,
+  },
+  pickups: {
+    key: 'admin.ordering.pickups',
+    base: { ...shipments.DEFAULT_QUERY, tab: 'pickup-all' as const },
+    tabs: shipments.PICKUP_TABS,
+    sorts: shipments.sortsOf('pickups'),
+    filters: {
+      cancelKind: shipments.CANCEL_KINDS,
+      paid: DATE_PRESETS,
+    },
+    payloadOf: shipmentsPayload,
+    queryOf: (payload: never, paging: 'pages') => shipmentsQuery(payload, paging, 'pickups'),
+  },
+  deliveryCosts: {
+    key: 'admin.ordering.delivery-costs',
+    base: deliveryCosts.DEFAULT_QUERY,
+    tabs: deliveryCosts.TABS,
+    sorts: deliveryCosts.SORTS,
+    filters: {
+      deliveryMethod: deliveryCosts.DELIVERY_METHODS,
+      fleet: deliveryCosts.FLEETS,
+      paid: DATE_PRESETS,
+    },
+    payloadOf: deliveryCostsPayload,
+    queryOf: deliveryCostsQuery,
   },
   refunds: {
     key: 'admin.ordering.refunds',

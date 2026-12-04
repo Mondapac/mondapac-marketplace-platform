@@ -14,11 +14,12 @@ import { savedFilterListOf } from './saved-view-lists';
 
 const SALES_LISTS = [
   'admin.ordering.shipments',
+  'admin.ordering.pickups',
   'admin.ordering.refunds',
   'admin.ordering.documents',
 ] as const;
 
-/** The Delivery costs list (Fulfilment phase 5): its panel fixture arrives with its page. */
+/** The Delivery costs list (Fulfilment phase 5); its documents come from the panel fixture too. */
 const DELIVERY_COSTS = 'admin.ordering.delivery-costs';
 
 const DATE_PRESETS = [
@@ -65,6 +66,7 @@ describe('the admin Sales lists that keep saved filters', () => {
     expect(ORDERING_LISTS.map((list) => list.listKey)).toEqual([
       'admin.ordering.orders',
       'admin.ordering.shipments',
+      'admin.ordering.pickups',
       DELIVERY_COSTS,
       'admin.ordering.refunds',
       'admin.ordering.documents',
@@ -474,8 +476,12 @@ describe('the documents the admin panel saves for the Sales lists', () => {
     ),
   ) as Record<string, { listKey: string; payloads: unknown[] }>;
 
-  it('covers the three lists', () => {
-    expect(Object.values(fixture).map((entry) => entry.listKey)).toEqual([...SALES_LISTS]);
+  it('covers the Sales lists and the Delivery costs list', () => {
+    expect(
+      Object.values(fixture)
+        .map((entry) => entry.listKey)
+        .sort(),
+    ).toEqual([...SALES_LISTS, DELIVERY_COSTS].sort());
   });
 
   it.each(Object.entries(fixture))('%s: every document parses and is canonical', (_name, entry) => {

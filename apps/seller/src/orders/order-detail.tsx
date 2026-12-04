@@ -172,12 +172,17 @@ export function OrderDetail({
       <div className="flex flex-col items-start gap-2">
         <BackLink href="/orders" label={t('back')} />
         <PageHeader
+          className="w-full"
           title={t('detail-title', { id: reference })}
           badges={
             <>
               {strip ? null : (
                 <Badge tone={TONE[statusOf(order)]}>{t(`status.${statusOf(order)}`)}</Badge>
               )}
+            </>
+          }
+          actions={
+            <>
               <Button variant="secondary" onClick={() => void copyReference()}>
                 {t('copy-id')}
               </Button>
@@ -479,6 +484,36 @@ export function OrderDetail({
               </table>
             </div>
           </Card>
+          <div className="flex justify-end">
+            <div className="w-full lg:max-w-sm">
+              <Card title={t('totals')}>
+                <DataList
+                  variant="totals"
+                  missing={t('not-given')}
+                  rows={[
+                    { label: t('subtotal'), value: money(order.subtotal) },
+                    ...(isPositive(order.discount)
+                      ? [{ label: t('discount'), value: `−${money(order.discount)}` }]
+                      : []),
+                    {
+                      label: t('delivery'),
+                      value:
+                        order.shipping.amount === '0' ? t('delivery-free') : money(order.shipping),
+                    },
+                    ...(isPositive(order.shippingDiscount)
+                      ? [
+                          {
+                            label: t('delivery-discount'),
+                            value: `−${money(order.shippingDiscount)}`,
+                          },
+                        ]
+                      : []),
+                    { label: t('total'), value: money(order.total), emphasis: true },
+                  ]}
+                />
+              </Card>
+            </div>
+          </div>
         </div>
         <div className="flex min-w-0 flex-col gap-6">
           {order.customer === undefined ? null : (
@@ -503,26 +538,6 @@ export function OrderDetail({
               </div>
             </Card>
           )}
-          <Card title={t('totals')}>
-            <DataList
-              variant="totals"
-              missing={t('not-given')}
-              rows={[
-                { label: t('subtotal'), value: money(order.subtotal) },
-                ...(isPositive(order.discount)
-                  ? [{ label: t('discount'), value: `−${money(order.discount)}` }]
-                  : []),
-                {
-                  label: t('delivery'),
-                  value: order.shipping.amount === '0' ? t('delivery-free') : money(order.shipping),
-                },
-                ...(isPositive(order.shippingDiscount)
-                  ? [{ label: t('delivery-discount'), value: `−${money(order.shippingDiscount)}` }]
-                  : []),
-                { label: t('total'), value: money(order.total), emphasis: true },
-              ]}
-            />
-          </Card>
           <Card title={t('fulfilment')}>
             <div className="flex flex-col gap-4">
               <div className="flex flex-col gap-3">

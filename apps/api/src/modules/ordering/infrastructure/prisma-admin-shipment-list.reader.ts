@@ -4,6 +4,7 @@ import type { PrismaService } from '../../../platform/persistence/prisma.service
 import type { AdminShipmentListReader } from '../application/ports/admin-shipment-list.reader';
 import {
   COURIER_TABS,
+  PICKUP_TABS,
   type ShipmentCursor,
   type ShipmentListFilter,
   type ShipmentListRecord,
@@ -19,7 +20,7 @@ import {
 import type { CancelKind, Fulfilment, RejectReason } from '../domain/order';
 import { formatSellerOrderReference, type OrderReferenceCode } from '../domain/order-reference';
 import type { OrderFilter } from '../application/ports/order.repository';
-import { costOverCapWhere, courierWhere, stageWhere } from './fulfilment-stage-where';
+import { costOverCapWhere, courierWhere, pickupWhere, stageWhere } from './fulfilment-stage-where';
 import { filterWhere as orderWhere } from './prisma-order.repository';
 import { sellerOrderReferenceWhere } from './order-reference-where';
 
@@ -90,6 +91,7 @@ function where(
   if (filter.cancelKind !== null) and.push({ cancelKind: filter.cancelKind });
   if (filter.costOverCap === true) and.push(costOverCapWhere);
   if (filter.courier != null) and.push(courierWhere(filter.courier));
+  if (filter.pickup != null) and.push(pickupWhere(filter.pickup));
   if (filter.attention !== null) {
     and.push(attentionWhere(filter.attention));
   }
@@ -275,6 +277,7 @@ export class PrismaAdminShipmentListReader implements AdminShipmentListReader {
       refunded,
       pickupWaiting,
       courier,
+      pickup,
     ] = await Promise.all([
       tx.orderingSellerOrder.groupBy({
         by: ['fulfilment'],
@@ -297,6 +300,11 @@ export class PrismaAdminShipmentListReader implements AdminShipmentListReader {
           tx.orderingSellerOrder.count({ where: { ...base, ...courierWhere(tab) } }),
         ),
       ),
+      Promise.all(
+        PICKUP_TABS.map((tab) =>
+          tx.orderingSellerOrder.count({ where: { ...base, ...pickupWhere(tab) } }),
+        ),
+      ),
     ]);
     const sum = (keep: (group: (typeof groups)[number]) => boolean) =>
       groups.filter(keep).reduce((n, group) => n + group._count._all, 0);
@@ -314,6 +322,9 @@ export class PrismaAdminShipmentListReader implements AdminShipmentListReader {
       courier: Object.fromEntries(
         COURIER_TABS.map((tab, index) => [tab, courier[index] ?? 0]),
       ) as ShipmentStageCounts['courier'],
+      pickup: Object.fromEntries(
+        PICKUP_TABS.map((tab, index) => [tab, pickup[index] ?? 0]),
+      ) as ShipmentStageCounts['pickup'],
     };
   }
 }

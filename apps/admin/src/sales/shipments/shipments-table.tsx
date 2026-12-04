@@ -304,9 +304,17 @@ export function ShipmentsTable({
   const content = (column: OptionalColumn, row: ShipmentRow): ReactNode => {
     switch (column) {
       case 'store':
-        return <StoreCell storeName={row.storeName} sellerId={row.sellerId} />;
+        return (
+          <div className="min-w-28">
+            <StoreCell storeName={row.storeName} sellerId={row.sellerId} />
+          </div>
+        );
       case 'customer':
-        return <CustomerCell customer={row.customer} accountId={row.accountId} />;
+        return (
+          <div className="min-w-40">
+            <CustomerCell customer={row.customer} accountId={row.accountId} />
+          </div>
+        );
       case 'paid':
         return <TimeCell at={row.paidAt} zone={zone} />;
       case 'delivery':
