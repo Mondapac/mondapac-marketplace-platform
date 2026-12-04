@@ -311,3 +311,29 @@ column-level and nothing is deleted.
 Review of PR 1614 (3 Dec 2026): the public read keeps a 10-second in-process cache per query and
 answers no popup, uncached, when a read fails. A dedicated rate-limit class for this route needs
 a platform migration and is registered as a future enhancement; the route uses the default class.
+
+## Promotional popups (PR 3: buyer site render, 4 Dec 2026)
+
+Code: `apps/web/src/popup/` (`popup-page.ts` path to page kind, `popup-answer.ts` checks the API
+answer, `popup-memory.ts` browser memory, `promo-popup.tsx` the component, `popup-source.ts` the
+server read) and `apps/web/app/api/popup/route.ts`. The browser asks `GET /api/popup?path&device`
+and never the API; the route turns a category slug into its id, asks `storefront/popup` and
+returns `{ popup }` (always 200, `no-store`; any failure is no popup).
+
+- Pages: home, category (`/c/<slug>`) and product (`/p/<slug>-<id>`). Cart, checkout, sign-in,
+  account, legal and every other page never get a popup (the API has no kind for them).
+- Timing: `delay` (0 to 60 s), `scroll` (half the page), `second-page`, `exit-intent` (desktop only).
+  One popup per visit (`sessionStorage` `mp-popup-visit`). Never while the cookie bar or a panel
+  (browse, search, filters, cart, log-in, account, Deliver to, a page dialog) is open; a panel
+  opening while the popup is up hides it without counting a close. A phone visitor from a search
+  engine never gets a popup on the first page.
+- Memory: `localStorage` key `mp-popup:<id>` = views, closedAt, clicked, keepUntil; rest days after a
+  close (or never again), no return after the button, most views; keys past 120 days are pruned.
+  No user id, nothing sent, not used by analytics; storage failures mean no memory.
+- Look: modal centred from 700 px and a bottom sheet (max 60 % height, drag down to close) on an
+  upright phone; a top bar is a region, one line. Real text only, 44 px close button named
+  "Close offer", Esc, backdrop click and "No, thanks"; focus goes to the heading and stays inside;
+  the page is inert while a modal is open; reduced motion removes the animation; the assistant
+  bubble hides while a popup is open.
+- Not here (registered in `docs/future-enhancements`): popups on seller and CMS pages, delivery-area
+  targeting, top bar in page flow, mobile picture sizes, signed-in memory, analytics (PR 4).

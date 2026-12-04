@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261204-popup-seller-landing-pages",
+  "area": "storefront",
+  "title": "popup روی صفحهٔ فروشگاه فروشنده و صفحهٔ CMS",
+  "desc": "خواندن عمومی فروشگاه شناسهٔ فروشنده نمی‌دهد و صفحهٔ landing مسیر ندارد، پس در PR 3 روی این صفحه‌ها popup نمایش داده نمی‌شود (popup با محدودهٔ همه فقط روی خانه، دسته و محصول). وقتی شناسه در دسترس بود به popupPageOf اضافه شود.",
+  "src": "docs/modules/storefront/storefront.md (Promotional popups, PR 3)",
+  "date": "2026-12-04",
+  "trig": "نمایش popup در PR 3",
+  "prio": "متوسط",
+  "status": "موکول"
+}
