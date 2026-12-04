@@ -3570,7 +3570,8 @@
       "code": "Customer code",
       "first-name": "First name",
       "pending": "The customer's code is not ready yet. Check again in a minute.",
-      "hint": "You see the customer's code and first name only. MondaPac's courier has the delivery address."
+      "hint": "You see the customer's code and first name only. MondaPac's courier has the delivery address.",
+      "hint-pickup": "You see the customer's code and first name only. The customer comes to you in person."
     },
     "totals": "Totals",
     "fulfilment": "Fulfilment",
@@ -3614,6 +3615,7 @@
       "hint-pickup": "Tell MondaPac this order is packed. The customer collects it from you with a pickup code.",
       "done": "You marked this order ready {when}.",
       "pickup": "The customer collects it from you in person. They will show you a 4-digit pickup code to type in here.",
+      "collect-by": "The customer must collect it by {when}. After that MondaPac cancels the order.",
       "arranged": "MondaPac is arranging the delivery. You do not need to do anything else.",
       "attention": "MondaPac is still assigning a courier. Keep the order packed and ready. No action needed."
     },
