@@ -423,7 +423,11 @@ export async function bookCarrierDelivery(
         }
       }
       // A concurrent call booked the same reference first: the fleet holds one delivery.
-      if ((await deps.bookings.insert(market, booking)) === 'exists') return ok('already-booked');
+      if ((await deps.bookings.insert(market, booking)) === 'exists') {
+        // A rebook never answers already-booked: the unit would commit with the old booking closed
+        // and no live one, so the whole unit is rolled back instead.
+        return rebook ? err(UNAVAILABLE) : ok('already-booked');
+      }
       if (fallback !== null) {
         if (rebook) await deps.ledger.replaceFallback(market, fallback);
         else await deps.ledger.recordFallback(market, fallback);
@@ -458,6 +462,11 @@ export async function bookCarrierDelivery(
       ? {}
       : { fallbackFrom: fallback.chargedFleet, fallbackOverCap: fallback.overCap }),
   });
+  // A rebook stored nothing (a concurrent change, or the unit failed) after the new fleet took the
+  // parcel: the new delivery is dropped at its fleet so no courier is left unrecorded.
+  if (rebook && !stored.ok) {
+    await deps.fleets.get(routed.fleet)?.cancel(market, booking.carrierReference);
+  }
   return stored;
 }
 
