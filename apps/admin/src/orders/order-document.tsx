@@ -173,8 +173,7 @@ export function OrderDocumentView({
                   {section.lines.map((line) => (
                     <tr key={line.lineId} className="border-t border-line-row">
                       <td className="py-1 break-words">
-                        {names.get(line.lineId)?.trim() ||
-                          to('line.variant', { id: shortId(line.variantId) })}
+                        {names.get(line.lineId)?.trim() || t('item')}
                       </td>
                       <td className="py-1 text-end tabular-nums">{line.quantity}</td>
                       <td className="py-1 text-end tabular-nums">
