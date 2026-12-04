@@ -19,8 +19,10 @@ filters (list key `admin.ordering.delivery-costs`, shareable, generic lists rout
   `shipping.delivery_fallbacks` and `shipping.fleet_fees`) answers the fallback fleet, its price, what the
   platform absorbed, the cap and whether it passed it, and the fees fleets charged. It is read after
   the list's read unit has closed. An admin without the key, or a shipping failure, leaves every
-  shipping field and the net null (`costsAvailable: false`); the list still answers. No filter or
-  sort uses the shipping side.
+  shipping field, the net, the fleet price and the margin null (`costsAvailable: false`); the list
+  still answers (owner decision 4 Dec, after the security review: the platform's margin needs the
+  shipping key too). A sort by `fleet-price` or `margin` without the key falls back to newest
+  payment first, so the order never shows hidden figures. No filter uses the shipping side.
 - **Net** = margin less absorbed less fleet fees, in the Market currency; negative means the
   platform lost money on the delivery. Null while the shipping side is not available, and null when a fallback happened but what it
   absorbed is unknown (a net there would look better than it may be).

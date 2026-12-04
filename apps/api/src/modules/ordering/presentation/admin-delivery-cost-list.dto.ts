@@ -74,10 +74,20 @@ export class DeliveryCostRowBody {
   @ApiProperty({ enum: SHIPMENT_STAGES }) stage!: string;
   @ApiProperty({ description: "The fleet quoted at placement (shipping's code)." })
   fleet!: string;
-  @ApiProperty({ type: MoneyView, description: "The fleet's price at placement (the quote)." })
-  fleetPrice!: MoneyView;
-  @ApiProperty({ type: MoneyView, description: "The platform's margin on top of the quote." })
-  margin!: MoneyView;
+  @ApiProperty({
+    type: MoneyView,
+    nullable: true,
+    description:
+      "The fleet's price at placement (the quote). Null without shipping.carrier-delivery.view (`costsAvailable` false).",
+  })
+  fleetPrice!: MoneyView | null;
+  @ApiProperty({
+    type: MoneyView,
+    nullable: true,
+    description:
+      "The platform's margin on top of the quote. Null without shipping.carrier-delivery.view (`costsAvailable` false).",
+  })
+  margin!: MoneyView | null;
   @ApiProperty({
     type: MoneyView,
     description: 'What the buyer paid for delivery, tax included.',
@@ -164,8 +174,8 @@ export function deliveryCostPageBody(page: DeliveryCostPage): DeliveryCostPageBo
       deliveryMethod: row.deliveryMethod,
       stage: row.stage,
       fleet: row.fleet,
-      fleetPrice: moneyBody(row.fleetPrice),
-      margin: moneyBody(row.margin),
+      fleetPrice: money(row.fleetPrice),
+      margin: money(row.margin),
       buyerPaid: moneyBody(row.buyerPaid),
       costOverCap: row.costOverCap,
       extra:

@@ -3,6 +3,7 @@ import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import {
   COURIER_METHODS,
+  COST_SORT_KEYS,
   DELIVERY_COST_SORT_KEYS,
   DELIVERY_COST_TABS,
   NO_DELIVERY_COST_COUNTS,
@@ -220,6 +221,21 @@ function parse(input: DeliveryCostListInput): Result<Parsed, ReadFailure> {
   });
 }
 
+/** A valid id no seller order has: it only asks shipping whether the caller holds its key. */
+const PROBE_ID = '01900000-0000-7000-8000-000000000000' as Id<'SellerOrder'>;
+
+/** Whether the caller may see delivery costs (shipping's key); any failure answers no. */
+async function maySeeCosts(
+  deps: AdminDeliveryCostListDependencies,
+  context: CallContext,
+): Promise<boolean> {
+  try {
+    return (await deps.costReader.costsOf(context, [PROBE_ID])).available;
+  } catch {
+    return false;
+  }
+}
+
 /** True when the filter is only a tab: its total is then the tab's own count. */
 function onlyTab(filter: DeliveryCostFilter): boolean {
   return (
@@ -250,7 +266,13 @@ export async function listDeliveryCosts(
 ): Promise<Result<DeliveryCostPage, ReadFailure>> {
   const parsed = parse(input ?? {});
   if (!parsed.ok) return parsed;
-  const { sort, paging } = parsed.value;
+  const { paging } = parsed.value;
+  let { sort } = parsed.value;
+  // Sorting by the fleet price or the margin would rank rows by figures the caller may not see:
+  // without shipping's key such a sort falls back to the default (newest payment first).
+  if (COST_SORT_KEYS.includes(sort.key) && !(await maySeeCosts(deps, context))) {
+    sort = { key: 'paid', direction: 'desc' };
+  }
   // An export's selected rows narrow the list's own filter (an AND).
   let filter = { ...parsed.value.filter, ids: scope.ids ?? null };
   let searchCapped = false;
@@ -356,6 +378,9 @@ export async function listDeliveryCosts(
       const extra = extraOf(record.sellerOrderId);
       return {
         ...record,
+        // The cost figures follow shipping's key: without it, "not available", never a number.
+        fleetPrice: available ? record.fleetPrice : null,
+        margin: available ? record.margin : null,
         stage: deliveryCostStage(record),
         extra,
         net: deliveryNet(record.margin, extra),
