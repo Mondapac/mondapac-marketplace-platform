@@ -130,6 +130,8 @@ function appearance(): Record<string, unknown> {
 export interface StripeCardKeys {
   readonly publishableKey: string;
   readonly paymentMethodConfiguration: string;
+  /** The Market's country: the field starts there instead of where Stripe guesses the buyer is. */
+  readonly country?: string;
 }
 
 /**
@@ -144,6 +146,7 @@ export interface StripeCardKeys {
 export function useStripeCard(keys: StripeCardKeys | null, total: Money | null) {
   const publishableKey = keys?.publishableKey ?? null;
   const paymentMethodConfiguration = keys?.paymentMethodConfiguration ?? null;
+  const country = keys?.country ?? null;
   const target = useRef<HTMLDivElement>(null);
   const stripe = useRef<{
     js: StripeJs;
@@ -182,6 +185,10 @@ export function useStripeCard(keys: StripeCardKeys | null, total: Money | null) 
         element = elements.create('payment', {
           layout: 'tabs',
           wallets: { applePay: 'auto', googlePay: 'auto' },
+          // The country starts on the Market's (BUG-F11): Stripe's own guess follows the buyer's network.
+          ...(country === null
+            ? {}
+            : { defaultValues: { billingDetails: { address: { country } } } }),
         });
         element.on('ready', () => live && setState('ready'));
         element.on('change', (event) => {
@@ -199,7 +206,7 @@ export function useStripeCard(keys: StripeCardKeys | null, total: Money | null) 
       element?.destroy();
       stripe.current = null;
     };
-  }, [publishableKey, paymentMethodConfiguration, attempt]);
+  }, [publishableKey, paymentMethodConfiguration, country, attempt]);
 
   const amount = total?.amount;
   const currency = total?.currency;
