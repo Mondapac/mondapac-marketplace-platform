@@ -7066,6 +7066,7 @@
       "to-ship": "To ship",
       "shipped": "Shipped",
       "delivered": "Delivered",
+      "collected": "Collected",
       "unknown": "Unknown"
     },
     "payment": {
@@ -7739,6 +7740,7 @@
       "ready": "Ready",
       "shipped": "Shipped",
       "delivered": "Delivered",
+      "collected": "Collected",
       "cancelled": "Cancelled",
       "refunded": "Refunded",
       "unpaid": "Awaiting payment",
@@ -17784,6 +17786,17 @@
     "title": "Pickups",
     "page-title": "Pickups",
     "no-access": "You don't have access to pickups.",
+    "stage": {
+      "delivered": "Collected"
+    },
+    "col": {
+      "delivered": "Collected"
+    },
+    "sort": {
+      "field": {
+        "delivered": "Collected"
+      }
+    },
     "tabs": "Pickup views",
     "tab": {
       "pickup-waiting": "Waiting for collection",

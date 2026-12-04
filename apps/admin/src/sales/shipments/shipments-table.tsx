@@ -24,8 +24,10 @@ import {
   REJECT_REASONS,
   DELIVERY_METHODS,
   STAGES,
+  type Scope,
   type ShipmentRow,
 } from './shipments-types.ts';
+import { useListWords } from './shipments-t.ts';
 import { windowParts } from './shipments-window.ts';
 
 const STAGE_TONE: Record<string, BadgeTone> = {
@@ -103,8 +105,16 @@ function CollectByLine({ row, zone }: { readonly row: ShipmentRow; readonly zone
  * The stage as a badge, and under it the delivery problem when there is one, the seller's
  * deadline while it waits for the seller, the buyer's while a pickup waits, or who cancelled it.
  */
-function StageCell({ row, zone }: { readonly row: ShipmentRow; readonly zone: string }) {
-  const t = useTranslations('shipments');
+function StageCell({
+  row,
+  zone,
+  scope,
+}: {
+  readonly row: ShipmentRow;
+  readonly zone: string;
+  readonly scope: Scope;
+}) {
+  const t = useListWords(scope);
   const to = useTranslations('orders.detail.attention');
   const stage = known(row.stage, STAGES);
   const problem = row.deliveryAttention;
@@ -286,7 +296,10 @@ export function ShipmentsTable({
   empty,
   skeletonRows,
   actions,
+  scope = 'courier',
 }: {
+  /** Which list the table is in: Pickups has its own words (Collected, its title). */
+  readonly scope?: Scope;
   readonly rows: readonly ShipmentRow[];
   readonly columns: readonly OptionalColumn[];
   readonly zone: string;
@@ -300,7 +313,7 @@ export function ShipmentsTable({
   /** The Actions menu of a row; a row with no items has none. */
   readonly actions: (row: ShipmentRow) => readonly MenuItem[];
 }) {
-  const t = useTranslations('shipments');
+  const t = useListWords(scope);
   const content = (column: OptionalColumn, row: ShipmentRow): ReactNode => {
     switch (column) {
       case 'store':
@@ -365,7 +378,7 @@ export function ShipmentsTable({
       id: 'stage',
       header: t('col.stage'),
       corner: true,
-      cell: (row) => <StageCell row={row} zone={zone} />,
+      cell: (row) => <StageCell row={row} zone={zone} scope={scope} />,
     },
     ...columns.map((column): SuperColumn<ShipmentRow> => ({
       id: column,

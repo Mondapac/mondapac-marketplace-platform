@@ -63,7 +63,10 @@ function stateWords(
     case 'problem':
       return t.has(`problem.${state.code}`) ? t(`problem.${state.code}`) : t('problem.unknown');
     case 'stage':
-      return to(`part-stage.${state.stage}`);
+      // A pickup that was handed over was collected, not delivered.
+      return state.stage === 'delivered' && part.deliveryMethod === 'pickup'
+        ? to('part-stage.collected')
+        : to(`part-stage.${state.stage}`);
     case 'unpaid':
       return to('part-stage.unpaid');
     case 'unknown':

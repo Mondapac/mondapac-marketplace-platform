@@ -1,7 +1,6 @@
 'use client';
 
 import { ListSortPanel } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
 import {
   defaultDirection,
   sortsOf,
@@ -9,6 +8,7 @@ import {
   type Scope,
   type Sort,
 } from './shipments-types.ts';
+import { useListWords } from './shipments-t.ts';
 
 /**
  * The sort menu (page numbers only): one field and the direction, applied as they are chosen.
@@ -26,7 +26,8 @@ export function ShipmentsSortPanel({
   readonly direction: Direction;
   readonly onChange: (sort: Sort, direction: Direction) => void;
 }) {
-  const t = useTranslations('shipments.sort');
+  const words = useListWords(scope);
+  const t = (key: string) => words(`sort.${key}`);
   return (
     <ListSortPanel
       sort={sort}
