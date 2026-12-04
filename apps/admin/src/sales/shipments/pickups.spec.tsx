@@ -101,13 +101,17 @@ const lastUrl = () => listUrls()[listUrls().length - 1]!;
 const paramsOf = (url: string) => Object.fromEntries(new URL(`http://x/${url}`).searchParams);
 const chip = (label: string) => screen.getByRole('button', { name: new RegExp(`^${label}`, 'u') });
 
-function mount(options: { tab?: Tab | null; paging?: 'pages' | 'prev-next' } = {}) {
+function mount(
+  options: { tab?: Tab | null; paging?: 'pages' | 'prev-next'; canReissue?: boolean } = {},
+) {
   return render(
     <NextIntlClientProvider locale="en-AU" messages={messages}>
       <ShipmentsList
         scope="pickups"
         paging={options.paging ?? 'pages'}
         accountId="acc-1"
+        canReissuePickupCode={options.canReissue ?? false}
+        csrfToken="csrf"
         marketId="AU"
         zone="Australia/Brisbane"
         tab={options.tab === undefined ? 'pickup-all' : options.tab}
@@ -247,6 +251,68 @@ describe('Pickups columns, filters and saved filters', () => {
     expect(PICKUP_COLUMNS).not.toContain('carrier');
     expect(PICKUP_COLUMNS).not.toContain('fleet');
     expect(PICKUP_COLUMNS).not.toContain('fee');
+  });
+});
+
+describe('Pickups row action: Issue a new pickup code (BUG-F08)', () => {
+  const menuOf = (reference: string) => {
+    fireEvent.click(screen.getByRole('button', { name: `Actions for order ${reference}` }));
+    return screen.getAllByRole('menuitem').map((item) => item.textContent);
+  };
+
+  it('offers it on a ready pickup, only to an admin who may issue codes', async () => {
+    serve(() => pageOf([row()]));
+    mount({ canReissue: true });
+    await screen.findByText('Halal Bakery');
+    expect(menuOf('MP-7K3D-9QXA-1')).toEqual(['View order', 'Issue a new pickup code…']);
+    cleanup();
+    mount();
+    await screen.findByText('Halal Bakery');
+    expect(menuOf('MP-7K3D-9QXA-1')).toEqual(['View order']);
+  });
+
+  it('is not offered on a collected or cancelled pickup', async () => {
+    serve(() =>
+      pageOf([
+        row({
+          stage: 'delivered',
+          fulfilment: 'delivered',
+          deliveredAt: '2026-11-11T02:00:00.000Z',
+        }),
+      ]),
+    );
+    mount({ canReissue: true });
+    await screen.findByText('Halal Bakery');
+    expect(menuOf('MP-7K3D-9QXA-1')).toEqual(['View order']);
+  });
+
+  it('asks first, then posts the reissue for that seller order', async () => {
+    serve(() => pageOf([row()]));
+    HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) {
+      this.setAttribute('open', '');
+    };
+    HTMLDialogElement.prototype.close = function close(this: HTMLDialogElement) {
+      this.removeAttribute('open');
+    };
+    mount({ canReissue: true });
+    await screen.findByText('Halal Bakery');
+    menuOf('MP-7K3D-9QXA-1');
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Issue a new pickup code…' }));
+    expect(await screen.findByText('Issue a new pickup code?')).toBeTruthy();
+    expect(call.mock.calls.some((entry) => String(entry[1]).includes('pickup-code/reissue'))).toBe(
+      false,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Issue new code' }));
+    await waitFor(() =>
+      expect(
+        call.mock.calls.some(
+          (entry) =>
+            entry[0] === 'POST' &&
+            entry[1] ===
+              'ordering/admin/orders/0190a000-0000-7000-8000-000000000001/seller-orders/0190a000-0000-7000-8000-0000000000d1/pickup-code/reissue',
+        ),
+      ).toBe(true),
+    );
   });
 });
 

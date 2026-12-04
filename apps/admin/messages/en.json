@@ -17743,6 +17743,7 @@
     "actions": {
       "header": "Actions",
       "for": "Actions for {name}",
+      "reissue-code": "Issue a new pickup code…",
       "view-order": "View order",
       "copy-tracking": "Copy tracking reference",
       "copied": "Copied",

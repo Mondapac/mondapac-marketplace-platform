@@ -28,6 +28,85 @@ const PROBLEMS = [
   'network',
 ] as const;
 
+/**
+ * The question and the call behind "Issue a new pickup code…", from the order page's card and from
+ * a Pickups row: the dialog, the two-step code asked in place, and what a refusal says. `onDone`
+ * runs after the code was issued (the dialog is already closed); `onClose` on Keep.
+ */
+export function PickupCodeDialog({
+  orderId,
+  sellerOrderId,
+  csrfToken,
+  onClose,
+  onDone,
+}: {
+  readonly orderId: string;
+  readonly sellerOrderId: string;
+  readonly csrfToken: string;
+  readonly onClose: () => void;
+  readonly onDone: () => void;
+}) {
+  const t = useTranslations('orders.actions.pickup');
+  const guarded = useGuardedCall();
+  const busy = useRef(false);
+  const keep = useRef<HTMLButtonElement>(null);
+  const [pending, setPending] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+
+  async function confirm() {
+    if (busy.current) return;
+    busy.current = true;
+    setPending(true);
+    setProblem(null);
+    const result = await guarded<unknown>(
+      'POST',
+      `ordering/admin/orders/${orderId}/seller-orders/${sellerOrderId}/pickup-code/reissue`,
+      {},
+      csrfToken,
+    );
+    busy.current = false;
+    setPending(false);
+    if (result.ok) {
+      onDone();
+      return;
+    }
+    if (isStepUpCancelled(result)) return;
+    if (result.failure.status === 401) {
+      window.location.assign('/session-ended');
+      return;
+    }
+    const code = result.failure.code;
+    setProblem((PROBLEMS as readonly string[]).includes(code) ? code : 'unknown');
+  }
+
+  return (
+    <Dialog
+      open
+      size="form"
+      title={t('title')}
+      onClose={() => (pending ? undefined : onClose())}
+      initialFocus={keep}
+      actions={
+        <>
+          <Button ref={keep} variant="secondary" disabled={pending} onClick={onClose}>
+            {t('keep')}
+          </Button>
+          <Button loading={pending} onClick={() => void confirm()}>
+            {t('confirm')}
+          </Button>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-4">
+        <p>{t('body')}</p>
+        {problem === null ? null : (
+          <Banner tone="critical">{t(`problem.${problem.replace(/\./g, '-')}`)}</Banner>
+        )}
+      </div>
+    </Dialog>
+  );
+}
+
 export function PickupCodeButton({
   order,
   part,
@@ -41,42 +120,9 @@ export function PickupCodeButton({
 }) {
   const t = useTranslations('orders.actions.pickup');
   const router = useRouter();
-  const guarded = useGuardedCall();
-  const busy = useRef(false);
-  const keep = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const [done, setDone] = useState(false);
-  const [pending, setPending] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
   if (!canReissue || !hasLivePickupCode(order, part)) return null;
-
-  async function confirm() {
-    if (busy.current) return;
-    busy.current = true;
-    setPending(true);
-    setProblem(null);
-    const result = await guarded<unknown>(
-      'POST',
-      `ordering/admin/orders/${order.orderId}/seller-orders/${part.sellerOrderId}/pickup-code/reissue`,
-      {},
-      csrfToken,
-    );
-    busy.current = false;
-    setPending(false);
-    if (result.ok) {
-      setOpen(false);
-      setDone(true);
-      router.refresh();
-      return;
-    }
-    if (isStepUpCancelled(result)) return;
-    if (result.failure.status === 401) {
-      window.location.assign('/session-ended');
-      return;
-    }
-    const code = result.failure.code;
-    setProblem((PROBLEMS as readonly string[]).includes(code) ? code : 'unknown');
-  }
 
   return (
     <div className="flex flex-col items-start gap-2">
@@ -85,42 +131,23 @@ export function PickupCodeButton({
         variant="secondary"
         onClick={() => {
           setDone(false);
-          setProblem(null);
           setOpen(true);
         }}
       >
         {t('open')}
       </Button>
       {open ? (
-        <Dialog
-          open
-          size="form"
-          title={t('title')}
-          onClose={() => (pending ? undefined : setOpen(false))}
-          initialFocus={keep}
-          actions={
-            <>
-              <Button
-                ref={keep}
-                variant="secondary"
-                disabled={pending}
-                onClick={() => setOpen(false)}
-              >
-                {t('keep')}
-              </Button>
-              <Button loading={pending} onClick={() => void confirm()}>
-                {t('confirm')}
-              </Button>
-            </>
-          }
-        >
-          <div className="flex flex-col gap-4">
-            <p>{t('body')}</p>
-            {problem === null ? null : (
-              <Banner tone="critical">{t(`problem.${problem.replace(/\./g, '-')}`)}</Banner>
-            )}
-          </div>
-        </Dialog>
+        <PickupCodeDialog
+          orderId={order.orderId}
+          sellerOrderId={part.sellerOrderId}
+          csrfToken={csrfToken}
+          onClose={() => setOpen(false)}
+          onDone={() => {
+            setOpen(false);
+            setDone(true);
+            router.refresh();
+          }}
+        />
       ) : null}
     </div>
   );
