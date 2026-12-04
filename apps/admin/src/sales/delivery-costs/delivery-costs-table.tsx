@@ -66,7 +66,9 @@ function NetCell({
   if (!available || row.net === null) {
     return (
       <EmptyWord>
-        <span title={t('not-available-title')}>{t('not-available')}</span>
+        <span className="whitespace-nowrap" title={t('not-available-title')}>
+          {t('not-available')}
+        </span>
       </EmptyWord>
     );
   }
@@ -120,7 +122,9 @@ export function DeliveryCostsTable({
   const fleetName = useFleetName();
   const unavailable = (
     <EmptyWord>
-      <span title={t('not-available-title')}>{t('not-available')}</span>
+      <span className="whitespace-nowrap" title={t('not-available-title')}>
+        {t('not-available')}
+      </span>
     </EmptyWord>
   );
   /** Shipping's money: not available without shipping's side, none when nothing was paid beyond. */
@@ -146,9 +150,9 @@ export function DeliveryCostsTable({
       case 'fleet':
         return <span className="break-words">{fleetName(row.fleet)}</span>;
       case 'fleet-price':
-        return <MoneyCell money={row.fleetPrice} />;
+        return row.fleetPrice === null ? unavailable : <MoneyCell money={row.fleetPrice} />;
       case 'margin':
-        return <MoneyCell money={row.margin} />;
+        return row.margin === null ? unavailable : <MoneyCell money={row.margin} />;
       case 'buyer-paid':
         return <MoneyCell money={row.buyerPaid} />;
       case 'fallback': {
@@ -189,6 +193,8 @@ export function DeliveryCostsTable({
       id: column,
       header: t(`col.${column}`),
       numeric: MONEY_COLUMNS.includes(column),
+      // A store name keeps a readable width when the money columns are crowded.
+      ...(column === 'store' ? { headClassName: 'lg:min-w-28' } : {}),
       ...(column === 'paid' ? { skeleton: 'date' as const } : {}),
       cell: (row) => content(column, row),
     })),
@@ -217,14 +223,14 @@ export function DeliveryCostsTable({
       empty={empty}
       {...(skeletonRows === undefined ? {} : { skeletonRows })}
       // The money columns are narrow, so the table gets the width of its columns and no more:
-      // seven fit a 1280 px screen without a sideways scroll.
+      // seven fit a 1280 px screen without a sideways scroll, with or without the cost figures.
       minWidthClass={
         columns.length > 9
           ? 'lg:min-w-480'
           : columns.length > 7
-            ? 'lg:min-w-360'
+            ? 'lg:min-w-320'
             : columns.length > 4
-              ? 'lg:min-w-300'
+              ? 'lg:min-w-240'
               : 'lg:min-w-240'
       }
     />

@@ -17731,12 +17731,12 @@
     "cost-over-cap": "Cost over cap",
     "cost-over-cap-title": "The platform paid a pricier courier than the buyer was charged for, over the Market's limit.",
     "loss": "Loss",
-    "not-available": "Not available",
-    "not-available-title": "Fleet costs could not be read. Showing the quote side only.",
+    "not-available": "Unavailable",
+    "not-available-title": "Not available: this needs access to delivery costs, or shipping did not answer.",
     "none": "None",
     "no-fallback": "No fallback",
     "price-unreadable": "Price not readable",
-    "costs-unavailable": "What the platform paid fleets beyond the quote isn't available right now. Fallback, absorbed, fees and net show as Not available. You may also lack access to delivery costs.",
+    "costs-unavailable": "Delivery cost figures aren't available to you right now, so the fleet price, margin, fallback, absorbed, fees and net columns are hidden. This needs access to delivery costs, or shipping is not answering.",
     "sorted": "Sorted by {field}: {order}",
     "sorted-newest": "Newest first",
     "match": "{count, plural, one {# delivery matches} other {# deliveries match}}",
@@ -18636,8 +18636,8 @@
         "good": [
           "Net is the platform's margin less what it paid a pricier fleet than the buyer was charged for, and less fleet fees. A negative net is marked Loss.",
           "Cost over cap opens first when something needs a look: the fallback fleet cost more than the Market's limit and the order is still open.",
-          "Fallback, absorbed, fees and net come from delivery records. When they can't be read they show Not available, never zero.",
-          "Filters and sorting use the quote and the margin only, not what was paid beyond the quote.",
+          "Fleet price, margin, fallback, absorbed, fees and net need access to delivery costs. Without it, or when they can't be read, their columns are hidden, never shown as zero.",
+          "Filters never use what was paid beyond the quote. Sorting by fleet price or margin needs the same access; without it the list stays newest first.",
           "Dates and times are in your time zone ({zone}). Change it in My profile."
         ],
         "related": [

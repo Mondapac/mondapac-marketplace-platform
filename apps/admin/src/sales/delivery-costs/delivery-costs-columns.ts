@@ -57,3 +57,13 @@ const EXPORT_IDS: Readonly<Partial<Record<OptionalColumn, string>>> = {
 
 export const exportColumnIds = (columns: readonly OptionalColumn[]): readonly string[] =>
   columns.map((id) => EXPORT_IDS[id] ?? id);
+
+/** The columns that need shipping's key: hidden while the cost figures are not available. */
+export const COST_COLUMNS: readonly OptionalColumn[] = [
+  'fleet-price',
+  'margin',
+  'fallback',
+  'absorbed',
+  'fees',
+  'net',
+];

@@ -33,7 +33,12 @@ import { useSavedFilters } from '../sales-saved.ts';
 import { SEARCH_MAX, SEARCH_MIN, routeSearch } from '../search-route.ts';
 import { SelectionBar } from '../selection-bar.tsx';
 import { DeliveryCostsBulk } from './delivery-costs-bulk.tsx';
-import { DEFAULT_COLUMNS, cleanColumns, type OptionalColumn } from './delivery-costs-columns.ts';
+import {
+  COST_COLUMNS,
+  DEFAULT_COLUMNS,
+  cleanColumns,
+  type OptionalColumn,
+} from './delivery-costs-columns.ts';
 import { DeliveryCostsColumnsPanel } from './delivery-costs-columns-panel.tsx';
 import { DeliveryCostsFilterPanel } from './delivery-costs-filter-panel.tsx';
 import { queryString } from './delivery-costs-query.ts';
@@ -43,6 +48,7 @@ import { DeliveryCostsSortPanel } from './delivery-costs-sort-panel.tsx';
 import { DeliveryCostsTable } from './delivery-costs-table.tsx';
 import {
   DEFAULT_QUERY,
+  COST_SORTS,
   FILTER_FIELDS,
   TABS,
   filterCount,
@@ -356,9 +362,13 @@ export function DeliveryCostsList({
   ].map((chip) => ({ ...chip, removeLabel: ts('chip-remove', { filter: chip.label }) }));
   const filtered = chips.length > 0;
   const canSave = saved !== null && savedId === null && filtered;
-  const sortField = t(`sort.field.${query.sort}`);
+  // Without shipping's key the API ranks a cost sort by the newest payment instead: say so.
+  const fellBack = answer?.costsAvailable === false && COST_SORTS.includes(query.sort);
+  const shownSort = fellBack ? 'paid' : query.sort;
+  const shownDirection = fellBack ? 'desc' : query.direction;
+  const sortField = t(`sort.field.${shownSort}`);
   const sortOrder = t(
-    `sort.${sortKind(query.sort)}.${query.direction === 'desc' ? 'first' : 'second'}`,
+    `sort.${sortKind(shownSort)}.${shownDirection === 'desc' ? 'first' : 'second'}`,
   );
   const summary = [
     t(`tab.${query.tab}`),
@@ -465,7 +475,12 @@ export function DeliveryCostsList({
       <div ref={listTop} tabIndex={-1} className="outline-none">
         <DeliveryCostsTable
           rows={shown}
-          columns={columns}
+          // Without the cost figures those columns would be a wall of "Unavailable": the banner says why.
+          columns={
+            answer?.costsAvailable === false
+              ? columns.filter((column) => !COST_COLUMNS.includes(column))
+              : columns
+          }
           zone={zone}
           costsAvailable={answer?.costsAvailable === true}
           empty={empty}
@@ -554,6 +569,7 @@ export function DeliveryCostsList({
                   sort={query.sort}
                   direction={query.direction}
                   onChange={(sort, direction) => change({ sort, direction })}
+                  costsAvailable={answer?.costsAvailable !== false}
                 />
               ),
             },

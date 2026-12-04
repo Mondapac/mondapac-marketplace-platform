@@ -222,9 +222,29 @@ describe('Delivery costs list', () => {
     serve(() => pageOf([row({ extra: null, net: null })], { costsAvailable: false }));
     mount();
     await screen.findByText('Cedar Lane Halal Meats');
-    expect(screen.getAllByText('Not available').length).toBeGreaterThan(0);
+    // The cost columns are hidden, not filled with zeros or a wall of "Unavailable".
+    expect(screen.queryByRole('columnheader', { name: 'Net' })).toBeNull();
+    expect(screen.queryByRole('columnheader', { name: 'Margin' })).toBeNull();
+    expect(screen.getByRole('columnheader', { name: 'Fleet quoted' })).toBeTruthy();
     expect(screen.queryByText('Loss')).toBeNull();
-    expect(screen.getByText(/isn't available right now/u)).toBeTruthy();
+    expect(screen.getByText(/cost figures aren't available to you/u)).toBeTruthy();
+  });
+
+  it('hides the fleet price and margin, and their sorts, without shipping data', async () => {
+    serve(() =>
+      pageOf([row({ extra: null, net: null, fleetPrice: null, margin: null })], {
+        costsAvailable: false,
+      }),
+    );
+    mount();
+    await screen.findByText('Cedar Lane Halal Meats');
+    expect(screen.queryByText('$9.00')).toBeNull();
+    expect(screen.queryByText('$1.50')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Sort' }));
+    const sort = await screen.findByRole('dialog', { name: 'Sort' });
+    expect(within(sort).queryByRole('radio', { name: 'Margin' })).toBeNull();
+    expect(within(sort).queryByRole('radio', { name: 'Fleet price' })).toBeNull();
+    expect(within(sort).getByRole('radio', { name: 'Paid' })).toBeTruthy();
   });
 
   it('sends a tab, a filter and a sort, back on page 1', async () => {

@@ -95,7 +95,7 @@ window.fetch = ((input: string) => {
     return Promise.resolve(new Response('{}', { status: 404 }));
   }
   const rows = (BY_TAB[url.searchParams.get('tab') ?? 'all'] ?? []).map((row) =>
-    unavailable ? { ...row, extra: null, net: null } : row,
+    unavailable ? { ...row, extra: null, net: null, fleetPrice: null, margin: null } : row,
   );
   const body = {
     deliveryCosts: rows,

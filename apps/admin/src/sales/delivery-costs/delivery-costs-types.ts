@@ -29,6 +29,8 @@ export type Fleet = (typeof FLEETS)[number];
 
 export const SORTS = ['paid', 'buyer-paid', 'fleet-price', 'margin'] as const;
 export type Sort = (typeof SORTS)[number];
+/** The sorts that rank by figures needing shipping's key (the API ignores them without it). */
+export const COST_SORTS: readonly Sort[] = ['fleet-price', 'margin'];
 export type Direction = 'asc' | 'desc';
 /** Every sort starts with the highest or newest first. */
 export const defaultDirection = (): Direction => 'desc';
@@ -69,8 +71,9 @@ export interface DeliveryCostRow {
   readonly deliveryMethod: string;
   readonly stage: string;
   readonly fleet: string;
-  readonly fleetPrice: Money;
-  readonly margin: Money;
+  /** Null without shipping's key (`costsAvailable` false): hidden, never zero. */
+  readonly fleetPrice: Money | null;
+  readonly margin: Money | null;
   readonly buyerPaid: Money;
   readonly costOverCap: boolean;
   /** Null when `costsAvailable` is false. */
