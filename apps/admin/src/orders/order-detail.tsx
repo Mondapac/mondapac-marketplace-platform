@@ -22,6 +22,7 @@ import { known } from '../sellers/format.ts';
 import { formatInstant, shortInstant } from '../shared/format.ts';
 import { numberFormat } from '../shared/intl.ts';
 import { shortId } from '../shared/short-id.ts';
+import { CopyIdButton } from './copy-id-button.tsx';
 import { CopyOrderId } from './copy-order-id.tsx';
 import { NotesCard } from './notes-card.tsx';
 import { backHrefOf, type CustomerOrigin } from './order-href.ts';
@@ -106,6 +107,7 @@ export function OrderDetail({
       <header className="flex flex-col gap-2">
         <PageHeader
           title={t('reference', { id: order.reference })}
+          actions={<CopyOrderId orderId={order.orderId} />}
           badges={
             <>
               <OrderStatusBadge status={displayStatusOf(order)} />
@@ -118,7 +120,6 @@ export function OrderDetail({
             </>
           }
         />
-        <p className="text-sm text-fg-muted break-all">{order.orderId}</p>
         <p className="text-sm text-fg-muted">
           {t('detail.meta', {
             placed: formatInstant(order.createdAt, locale),
@@ -126,7 +127,6 @@ export function OrderDetail({
             total: formatMoney(order.total, locale),
           })}
         </p>
-        <CopyOrderId orderId={order.orderId} />
       </header>
       {order.cancelReason === null ? null : (
         <Banner tone="info">
@@ -354,14 +354,33 @@ function CustomerCard({
   readonly canView: boolean;
 }) {
   const t = useTranslations('orders');
+  const name = order.customer?.displayName?.trim() || null;
   const rows: readonly DataListRow[] = [
+    {
+      label: t('field.customer-name'),
+      value: (
+        <span className="inline-flex flex-wrap items-center gap-1">
+          {canView && order.customer !== null ? (
+            <a
+              className="font-medium text-link underline focus-visible:outline-2 focus-visible:outline-focus"
+              href={`/customers/${encodeURIComponent(order.accountId)}`}
+            >
+              {name ?? t('detail.customer-unnamed')}
+            </a>
+          ) : (
+            (name ?? t('none'))
+          )}
+          {canView ? (
+            <CopyIdButton id={order.accountId} label={t('detail.copy-customer-id')} />
+          ) : null}
+        </span>
+      ),
+    },
     ...(order.customer === null
       ? []
       : [
-          { label: t('field.customer-name'), value: order.customer.displayName?.trim() || null },
           { label: t('field.customer-email'), value: <EmailText address={order.customer.email} /> },
         ]),
-    { label: t('field.customer'), value: <FullId id={order.accountId} /> },
   ];
   return (
     <Card title={t('detail.customer')}>
@@ -482,7 +501,20 @@ function SellerPartCard({
   const hasCourier =
     delivery?.parts.some((each) => each.sellerOrderId === part.sellerOrderId) === true;
   const rows: readonly DataListRow[] = [
-    { label: t('field.seller-account'), value: <FullId id={part.sellerId} /> },
+    {
+      label: t('field.seller'),
+      value: (
+        <span className="inline-flex flex-wrap items-center gap-1">
+          <a
+            className="font-medium text-link underline focus-visible:outline-2 focus-visible:outline-focus"
+            href={`/sellers/${encodeURIComponent(part.sellerId)}`}
+          >
+            {part.storeName?.trim() || t('detail.seller', { id: shortId(part.sellerId) })}
+          </a>
+          <CopyIdButton id={part.sellerId} label={t('detail.copy-seller-id')} />
+        </span>
+      ),
+    },
     {
       label: t('field.fulfilment'),
       value: (
@@ -601,10 +633,6 @@ function LineRow({ line }: { readonly line: OrderLine }) {
             {line.variantLabel?.trim() ? ` · ${line.variantLabel}` : ''}
           </div>
           <div className="text-sm text-fg-muted">
-            {t('line.variant', { id: shortId(line.variantId) })}
-            {' · '}
-            {t('line.offer', { id: shortId(line.offerId) })}
-            {' · '}
             {line.quantity > 1 ? (
               <>
                 <QuantityBadge quantity={line.quantity} />{' '}

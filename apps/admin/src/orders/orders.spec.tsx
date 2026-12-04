@@ -73,8 +73,6 @@ describe('order detail', () => {
     expect(screen.getByText('Captured')).toBeTruthy();
     expect(screen.getByText('pi_123')).toBeTruthy();
     expect(screen.getByText('000000C1').getAttribute('title')).toContain('0000000000c1');
-    expect(screen.getByText(/Offer 000000C1/)).toBeTruthy();
-    expect(screen.getByText(/Variant 000000D1/)).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Seller 000000A1' })).toBeTruthy();
     expect(screen.queryByText('Customer email')).toBeNull();
     expect(screen.getByTestId('qty-badge').textContent).toContain('2');
@@ -112,8 +110,33 @@ describe('order detail', () => {
     expect(screen.getByText('amira@example.com')).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Al Noor Butchery' })).toBeTruthy();
     expect(screen.getByText('Lamb shoulder · 1 kg')).toBeTruthy();
-    expect(screen.getByText('0190a000-0000-7000-8000-0000000000a1')).toBeTruthy();
-    expect(screen.getByText('0190a000-0000-7000-8000-0000000000e1')).toBeTruthy();
+    expect(screen.queryByText('0190a000-0000-7000-8000-0000000000a1')).toBeNull();
+    expect(screen.queryByText('0190a000-0000-7000-8000-0000000000e1')).toBeNull();
+    expect(screen.getByRole('link', { name: 'Al Noor Butchery' }).getAttribute('href')).toBe(
+      '/sellers/0190a000-0000-7000-8000-0000000000a1',
+    );
+    // Without the customer-view key the name is plain text: no link to a page they cannot open.
+    expect(screen.queryByRole('link', { name: 'Amira Haddad' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Copy customer ID' })).toBeNull();
+    expect(screen.queryByText(order().accountId)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Copy seller ID' })).toBeTruthy();
+  });
+
+  it('links the customer name to the customer page when the admin may view customers', () => {
+    render(
+      wrap(
+        <OrderDetail
+          {...DETAIL_PROPS}
+          canViewCustomer
+          order={order({ customer: { displayName: 'Amira Haddad', email: 'amira@example.com' } })}
+        />,
+      ),
+    );
+    expect(screen.getByRole('link', { name: 'Amira Haddad' }).getAttribute('href')).toBe(
+      `/customers/${order().accountId}`,
+    );
+    expect(screen.queryByText(order().accountId)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Copy customer ID' })).toBeTruthy();
   });
 
   it('shows a null customer name as not set, and a null variant label as the product only', () => {
