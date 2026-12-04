@@ -67,6 +67,14 @@ export interface OrderFilter {
   } | null;
 }
 
+/** What the Orders list shows of a part that the order does not carry. */
+export interface PartFacts {
+  readonly refundedInFull: boolean;
+  readonly autoCancelApplies: boolean;
+  /** Shipping booked a fleet over the Market's cap and the part is still open. */
+  readonly costOverCap: boolean;
+}
+
 /** The sort of an offset page; ties break on the order id in the same direction. */
 export interface OrderSort {
   /**
@@ -313,9 +321,7 @@ export interface OrderRepository {
   partFactsOf(
     market: MarketContext,
     orderIds: readonly Id<'Order'>[],
-  ): Promise<
-    ReadonlyMap<Id<'SellerOrder'>, { refundedInFull: boolean; autoCancelApplies: boolean }>
-  >;
+  ): Promise<ReadonlyMap<Id<'SellerOrder'>, PartFacts>>;
 
   /**
    * Writes the mutable columns (status, reason, payment state, Stripe ids, times) under the

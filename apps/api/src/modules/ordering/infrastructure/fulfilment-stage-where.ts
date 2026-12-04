@@ -74,6 +74,7 @@ const LEAVES: Readonly<
   'awaiting-acceptance': { order: {}, part: part('awaiting-acceptance') },
   'pickup-waiting': { order: {}, part: PICKUP_WAITING },
   'courier-problems': { order: {}, part: COURIER_PROBLEMS },
+  'cost-over-cap': { order: {}, part: COST_OVER_CAP },
   'awaiting-payment': { order: { status: 'pending-payment' }, part: null },
   'to-prepare': { order: {}, part: part('to-prepare') },
   ready: { order: {}, part: part('ready') },

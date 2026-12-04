@@ -41,9 +41,9 @@ describe('fulfilmentStage', () => {
     expect(shipmentStage({ ...row, total: money(0n, 'AUD') })).toBe('awaiting-acceptance');
   });
 
-  it('lists the three groups and ten chips of the Orders list once each', () => {
+  it('lists the three groups and eleven chips of the Orders list once each', () => {
     expect(ORDER_STAGE_GROUPS).toEqual(['needs-action', 'in-progress', 'closed']);
-    expect(ORDER_STAGE_CHIPS).toHaveLength(10);
-    expect(new Set(ORDER_STAGES).size).toBe(13);
+    expect(ORDER_STAGE_CHIPS).toHaveLength(11);
+    expect(new Set(ORDER_STAGES).size).toBe(14);
   });
 });

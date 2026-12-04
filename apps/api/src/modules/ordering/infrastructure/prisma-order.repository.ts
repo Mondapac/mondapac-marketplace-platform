@@ -792,12 +792,27 @@ export class PrismaOrderRepository implements OrderRepository {
         ? []
         : await this.prisma.tx(market).orderingSellerOrder.findMany({
             where: { marketId: market.marketId, orderId: { in: [...orderIds] } },
-            select: { id: true, refundedInFull: true, autoCancelApplies: true },
+            select: {
+              id: true,
+              fulfilment: true,
+              cancelledAt: true,
+              refundedInFull: true,
+              autoCancelApplies: true,
+              fallbackOverCapAt: true,
+            },
           });
     return new Map(
       rows.map((row) => [
         row.id as Id<'SellerOrder'>,
-        { refundedInFull: row.refundedInFull, autoCancelApplies: row.autoCancelApplies },
+        {
+          refundedInFull: row.refundedInFull,
+          autoCancelApplies: row.autoCancelApplies,
+          costOverCap:
+            row.fallbackOverCapAt !== null &&
+            row.fulfilment !== 'delivered' &&
+            row.cancelledAt === null &&
+            !row.refundedInFull,
+        },
       ]),
     );
   }

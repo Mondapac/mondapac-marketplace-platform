@@ -79,6 +79,7 @@ import type {
   OrderSort,
   OrderPage,
   OrderRepository,
+  PartFacts,
   AccountSellerTotals,
   SellerListStage,
   SellerOrderFilter,
@@ -629,13 +630,10 @@ export class MemoryOrders implements OrderRepository {
     );
   }
   partFactsOf(_m: MarketContext, orderIds: readonly Id<'Order'>[]) {
-    const facts = new Map<
-      Id<'SellerOrder'>,
-      { refundedInFull: boolean; autoCancelApplies: boolean }
-    >();
+    const facts = new Map<Id<'SellerOrder'>, PartFacts>();
     for (const id of orderIds) {
       for (const part of this.rows.get(id)?.sellerOrders ?? []) {
-        facts.set(part.id, { refundedInFull: false, autoCancelApplies: true });
+        facts.set(part.id, { refundedInFull: false, autoCancelApplies: true, costOverCap: false });
       }
     }
     return Promise.resolve(facts);

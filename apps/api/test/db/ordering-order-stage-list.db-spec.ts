@@ -25,7 +25,14 @@ import { createPersistence, marketOf, type Persistence } from './persistence-sup
 const T0 = Temporal.Instant.from('2026-12-01T10:00:00Z');
 
 type PartState =
-  'awaiting' | 'prepare' | 'ready' | 'shipped' | 'delivered' | 'cancelled' | 'refunded';
+  | 'awaiting'
+  | 'prepare'
+  | 'ready'
+  | 'shipped'
+  | 'delivered'
+  | 'cancelled'
+  | 'refunded'
+  | 'over-cap';
 
 interface PartSpec {
   readonly seller: Id<'Seller'>;
@@ -209,6 +216,10 @@ describe.each(TEST_MARKETS)('admin order stages in market %s (database)', (code)
             Object.assign(data, { refundedInFull: true, refundedAmount: 1000n });
             break;
           }
+          case 'over-cap':
+            // Accepted, being prepared, and shipping booked a fleet over the Market's cap.
+            Object.assign(data, { fallbackOverCapAt: at(4) });
+            break;
           default:
             break;
         }
@@ -538,5 +549,40 @@ describe.each(TEST_MARKETS)('admin order stages in market %s (database)', (code)
       rows: 0,
       total: 0,
     });
+  });
+
+  it('puts an order with an open Cost over cap part in Needs action, and takes it out once the part is done', async () => {
+    const account = ids.next<'Account'>();
+    const s1 = ids.next<'Seller'>();
+    const s2 = ids.next<'Seller'>();
+    const flagged = await place(account, 'paid', [
+      { seller: s1, state: 'over-cap' },
+      { seller: s2, state: 'delivered' },
+    ]);
+    const done = await place(account, 'paid', [{ seller: s1, state: 'delivered' }]);
+    await db.unitOfWork.run(market, async () => {
+      // The flag stays on a delivered part, but the chip asks for a look only while it is open.
+      await db.service.tx(market).orderingSellerOrder.updateMany({
+        where: { marketId: market.marketId, orderId: done },
+        data: { fallbackOverCapAt: new Date(T0.epochMilliseconds) },
+      });
+      return ok(undefined);
+    });
+    const of = (filter: Partial<OrderFilter>) => read({ accountId: account, ...filter });
+    expect(await of({ stage: 'cost-over-cap' })).toEqual([flagged]);
+    expect(await of({ stage: 'needs-action' })).toEqual([flagged]);
+    expect(await of({ stage: 'cost-over-cap', sellerId: s2 })).toEqual([]);
+    expect(await of({ stage: 'cost-over-cap', sellerId: s1 })).toEqual([flagged]);
+    const facts = await db.unitOfWork.run(
+      market,
+      async () => ok(await orders.partFactsOf(market, [flagged, done])),
+      { readOnly: true },
+    );
+    if (!facts.ok) throw new Error('read failed');
+    expect([...facts.value.values()].map((fact) => fact.costOverCap).sort()).toEqual([
+      false,
+      false,
+      true,
+    ]);
   });
 });

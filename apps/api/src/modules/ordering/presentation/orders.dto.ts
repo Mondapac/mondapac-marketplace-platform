@@ -652,6 +652,10 @@ export class AdminOrderPartBody {
   @ApiProperty({ type: String }) deliveryMethod!: string;
   @ApiProperty({ type: String, nullable: true }) deliveryAttention!: string | null;
   @ApiProperty({
+    description: 'The platform’s fallback fleet cost passed the cap and the part is still open.',
+  })
+  costOverCap!: boolean;
+  @ApiProperty({
     type: String,
     nullable: true,
     description: 'ISO instant: the seller’s deadline to answer, while the part awaits it.',
@@ -711,6 +715,7 @@ export class OrderStageCountsBody {
   @ApiProperty({ name: 'awaiting-acceptance' }) 'awaiting-acceptance'!: number;
   @ApiProperty({ name: 'pickup-waiting' }) 'pickup-waiting'!: number;
   @ApiProperty({ name: 'courier-problems' }) 'courier-problems'!: number;
+  @ApiProperty({ name: 'cost-over-cap' }) 'cost-over-cap'!: number;
   @ApiProperty({ name: 'awaiting-payment' }) 'awaiting-payment'!: number;
   @ApiProperty({ name: 'to-prepare' }) 'to-prepare'!: number;
   @ApiProperty() ready!: number;
@@ -1121,6 +1126,7 @@ export const adminOrderPageBody = (page: AdminOrderListView): AdminOrderPageBody
       stage: part.stage,
       deliveryMethod: part.deliveryMethod,
       deliveryAttention: part.deliveryAttention,
+      costOverCap: part.costOverCap,
       acceptBy: part.acceptBy?.toString() ?? null,
       collectBy: part.collectBy?.toString() ?? null,
     })),

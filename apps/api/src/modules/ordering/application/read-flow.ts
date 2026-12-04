@@ -565,6 +565,7 @@ async function withParts(
         stage,
         deliveryMethod: part.deliveryMethod,
         deliveryAttention: part.deliveryAttention,
+        costOverCap: facts.get(part.sellerOrderId)?.costOverCap ?? false,
         acceptBy: stage === 'awaiting-acceptance' ? part.acceptBy : null,
         collectBy:
           graceHours === null ||

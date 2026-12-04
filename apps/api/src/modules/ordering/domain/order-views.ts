@@ -345,6 +345,8 @@ export interface AdminOrderPartView {
   readonly stage: ShipmentStage | null;
   readonly deliveryMethod: DeliveryMethod;
   readonly deliveryAttention: DeliveryAttention | null;
+  /** The platform's fallback fleet cost passed the Market's cap and the part is still open. */
+  readonly costOverCap: boolean;
   /** The seller's deadline to answer, while the part awaits it; otherwise null. */
   readonly acceptBy: Temporal.Instant | null;
   /** When the platform cancels a ready pickup its buyer has not collected; otherwise null. */
