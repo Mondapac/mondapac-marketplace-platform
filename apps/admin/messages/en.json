@@ -5063,7 +5063,6 @@
       "total": "Total: {total}"
     },
     "order": {
-      "open-order": "Open order",
       "title": "Fleet order",
       "help": "The fleets in the order they are tried. Add or remove fleets below.",
       "up": "Move {fleet} up",
@@ -11003,6 +11002,7 @@
       "evidence": "Evidence due",
       "reason": "Reason",
       "order": "Order",
+      "open-order": "Open order",
       "opened": "Opened",
       "stripe": "Stripe"
     },
