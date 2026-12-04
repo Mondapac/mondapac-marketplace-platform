@@ -1,6 +1,8 @@
 import { LoadError, PageHeader } from '@mondapac/ui';
 import { getTranslations } from 'next-intl/server';
 import { headers } from 'next/headers';
+import { redirect } from 'next/navigation';
+import { LINK_TABS, ordersHrefFromShipments } from '../../../src/orders/from-shipments.ts';
 import { toId } from '../../../src/sales/search-route.ts';
 import { ShipmentsList } from '../../../src/sales/shipments/shipments-list.tsx';
 import { TABS, VIEW_PERMISSION } from '../../../src/sales/shipments/shipments-types.ts';
@@ -24,6 +26,14 @@ export default async function ShipmentsPage({
     readonly tab?: string | readonly string[];
   }>;
 }) {
+  const { tab: wanted, sellerId: wantedSeller } = await searchParams;
+  // The work queue's three tabs moved to the Orders list's stage chips (Orders page, phase 3).
+  const moved = LINK_TABS.find((value) => value === wanted);
+  if (moved !== undefined) {
+    const seller = typeof wantedSeller === 'string' ? toId(wantedSeller) : null;
+    const href = ordersHrefFromShipments({ tab: moved, sellerId: seller });
+    if (href !== null) redirect(href);
+  }
   const gate = await requireSession();
   const t = await getTranslations();
   if (gate.kind === 'unavailable') {

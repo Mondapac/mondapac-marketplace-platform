@@ -53,13 +53,13 @@ export const ADMIN_QUEUES: readonly AdminQueue[] = [
   {
     key: 'ordering.awaiting-acceptance',
     requires: 'ordering.order.view',
-    href: '/shipments?tab=awaiting-acceptance',
+    href: '/orders?tab=awaiting-acceptance',
     signal: 'deadline',
   },
   {
     key: 'ordering.delivery-problems',
     requires: 'ordering.order.view',
-    href: '/shipments?tab=attention',
+    href: '/orders?tab=courier-problems',
     signal: 'incident',
   },
   // Today.
@@ -92,7 +92,7 @@ export const ADMIN_QUEUES: readonly AdminQueue[] = [
   {
     key: 'ordering.pickups-uncollected',
     requires: 'ordering.order.view',
-    href: '/shipments?tab=pickup-waiting',
+    href: '/orders?tab=pickup-waiting',
     signal: 'age',
   },
   {

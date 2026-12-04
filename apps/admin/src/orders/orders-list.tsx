@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  Banner,
   Button,
   EmptyState,
   SuperList,
@@ -125,6 +126,7 @@ export function OrdersList({
   title,
   initialQuery = DEFAULT_QUERY,
   opened = false,
+  movedFrom = null,
 }: {
   readonly paging?: ListPaging;
   readonly accountId: string;
@@ -144,6 +146,8 @@ export function OrdersList({
   readonly initialQuery?: Query;
   /** True when a link named the view: the page then opens there and not on Needs action. */
   readonly opened?: boolean;
+  /** The name of the Shipments saved filter this page was opened from; a notice says so. */
+  readonly movedFrom?: string | null;
 }) {
   const t = useTranslations('orders');
   const ts = useTranslations('sales-lists');
@@ -593,6 +597,20 @@ export function OrdersList({
 
   return (
     <SuperList
+      {...(movedFrom === null
+        ? {}
+        : {
+            notice: (
+              <Banner tone="info" title={t('moved.title', { name: movedFrom })}>
+                <p>{t('moved.body')}</p>
+                <p className="mt-2">
+                  <Button variant="link" size="sm" onClick={() => setDialog('save')}>
+                    {t('moved.save')}
+                  </Button>
+                </p>
+              </Banner>
+            ),
+          })}
       heading={{
         ...(title === undefined ? {} : { title }),
         // Inside a customer's tab the page's own header is the customer's, not this list's.

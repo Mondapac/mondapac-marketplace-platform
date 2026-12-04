@@ -65,12 +65,12 @@ const CASES: readonly Case[] = [
     open: {
       payload: {
         v: 1,
-        tab: 'delivered',
+        tab: 'all',
         filters: { deliveryMethod: 'pickup' },
         sort: 'total',
         direction: 'asc',
       },
-      sends: { stage: 'delivered', deliveryMethod: 'pickup', sort: 'total', direction: 'asc' },
+      sends: { deliveryMethod: 'pickup', sort: 'total', direction: 'asc' },
     },
   },
   {

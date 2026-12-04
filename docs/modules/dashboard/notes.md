@@ -531,8 +531,9 @@ Not linked (no matching list filter, so no link is invented):
 
 ## Seller accept flow admin queues (phase 5, PR 4, 2026-12-03)
 
-Three admin queues, each a tab of the Shipments list (`/shipments?tab=...`; the page opens the tab
-a link names), all behind `ordering.order.view`, counted by ordering over the to-ship set for every
+Three admin queues, each a stage chip of the Orders list (`/orders?tab=...`; since Orders page phase 3
+the old `/shipments?tab=awaiting-acceptance|pickup-waiting|attention` links redirect there, `attention`
+being the `courier-problems` chip), all behind `ordering.order.view`, counted by ordering over the to-ship set for every
 seller of the Market:
 
 | Key | Level | Signal | Count, overdue and oldest |

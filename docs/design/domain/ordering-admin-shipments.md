@@ -110,3 +110,17 @@ already show on the admin order page). One row per seller order of a paid order.
   one row per order (the list's columns) and one row per seller part (only after "Select all
   matching": the Shipments file, its own columns). Deferred (FE-20261204-orders-seller-picker-filter,
   orders-parts-export-ticked, orders-customer-tab-stage-counts).
+
+## Orders page phase 3, PR 2 and 3 (2026-12-04)
+
+- Rows: Items (two photos with zoom, "+N more"), Sellers ("Store: state" badges; delivery problems
+  never hidden), Progress (`OrderStepDots`), Next deadline, Next step. Defaults: Items, Customer,
+  Sellers, Progress, Next deadline, Total.
+- Menu: a Fulfilment group (map-pin icon, `alwaysGroup`) under Sales holds Shipments; Pickups and
+  Delivery costs join in phase 5. The Orders item carries the Needs action count (`stages['needs-action']`
+  of `ordering/admin/orders?stage=needs-action&pageSize=1`); the Shipments badge is unchanged.
+- Links: `/shipments?tab=awaiting-acceptance|pickup-waiting|attention` redirect to
+  `/orders?tab=<chip>` (`attention` is `courier-problems`), the work queue and dashboard rows link
+  to Orders. A saved Shipments filter on a stage tab opens in Orders on the same chip with its part
+  filters and a notice (`movedFrom`); FE-20261204-shipments-saved-filters-migrate covers a server-side
+  conversion.

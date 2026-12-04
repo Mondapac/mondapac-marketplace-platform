@@ -123,7 +123,7 @@ describe('admin nav: Catalogue', () => {
     const everyKey = new Set(adminNav.items.flatMap((item) => item.anyOf ?? []));
     const sections = navSections(adminNav.groups, visibleNavItems(adminNav, everyKey));
     const catalogue = sections.filter(
-      (section) => section.kind === 'group' && section.group.icon === 'package',
+      (section) => section.kind === 'group' && section.group.id === 'catalogue',
     );
     expect(catalogue).toHaveLength(1);
     expect(catalogue[0]?.kind === 'group' && catalogue[0].group.id).toBe('catalogue');

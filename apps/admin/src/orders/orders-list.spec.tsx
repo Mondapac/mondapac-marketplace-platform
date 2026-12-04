@@ -365,6 +365,22 @@ describe('orders list', () => {
   });
 });
 
+describe('orders list opened from a Shipments saved filter', () => {
+  it('says which saved filter moved here, and offers to save it again', async () => {
+    serve(() => pageOf([row()]));
+    mount({ movedFrom: 'Late couriers', opened: true });
+    expect(await screen.findByText('"Late couriers" was a Shipments saved filter')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Save as an Orders filter' })).toBeTruthy();
+  });
+
+  it('shows no notice on a plain visit', async () => {
+    serve(() => pageOf([row()]));
+    mount();
+    await screen.findByRole('table');
+    expect(screen.queryByText(/was a Shipments saved filter/)).toBeNull();
+  });
+});
+
 describe('orders list search, filters and sort', () => {
   async function applyFilter(field: string, value: string) {
     fireEvent.click(screen.getByRole('button', { name: /^Filter/ }));

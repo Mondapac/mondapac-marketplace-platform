@@ -7,12 +7,14 @@ import { callApi } from '../api/client.ts';
 import {
   INBOX_BADGE_SOURCES,
   ISSUER_REQUESTS_PATH,
+  ORDERS_NEEDS_ACTION_PATH,
   OFFER_EDITS_PATH,
   OFFER_FIRST_PATH,
   OFFER_REVIEWS_PATH,
   WORK_QUEUE_BADGE_PATH,
   inboxBadgesFromQueues,
   offerReviewsTotalBadge,
+  ordersNeedsActionBadge,
   withIssuerRequests,
   type InboxBadge,
 } from './inbox-badges.ts';
@@ -68,7 +70,7 @@ export function InboxNavBadges({
     const refresh = async () => {
       last = Date.now();
       const none = Promise.resolve(null);
-      const [queues, first, edits, after, issuers] = await Promise.all([
+      const [queues, first, edits, after, issuers, orders] = await Promise.all([
         workQueue ? callApi<WorkQueueAnswer>('GET', WORK_QUEUE_BADGE_PATH) : none,
         offerReviews
           ? callApi<{ totals?: Record<string, unknown> }>('GET', OFFER_FIRST_PATH)
@@ -76,14 +78,26 @@ export function InboxNavBadges({
         offerReviews ? callApi<{ totalPending?: unknown }>('GET', OFFER_EDITS_PATH) : none,
         offerReviews ? callApi<{ totalOpen?: unknown }>('GET', OFFER_REVIEWS_PATH) : none,
         issuerRequests ? callApi<{ total?: unknown }>('GET', ISSUER_REQUESTS_PATH) : none,
+        workQueue
+          ? callApi<{ stages?: Record<string, unknown> | null }>('GET', ORDERS_NEEDS_ACTION_PATH)
+          : none,
       ]);
       if (!live) return;
       const found = workQueue && queues?.ok === true ? inboxBadgesFromQueues(queues.body) : {};
       if (workQueue) {
         for (const source of INBOX_BADGE_SOURCES) {
-          if (source === 'inbox-offer-reviews' || source === 'inbox-certificates') continue;
+          if (
+            source === 'inbox-offer-reviews' ||
+            source === 'inbox-certificates' ||
+            source === 'orders'
+          ) {
+            continue;
+          }
           show(source, found[source] ?? null);
         }
+      }
+      if (workQueue) {
+        show('orders', orders?.ok === true ? ordersNeedsActionBadge(orders.body) : null);
       }
       if (workQueue || issuerRequests) {
         // Certification: the seller certificates to review plus the open issuer requests.

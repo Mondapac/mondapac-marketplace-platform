@@ -24,9 +24,9 @@ describe('the admin queues against the API', () => {
 
   it('opens the seller accept flow queues on their Shipments tabs', () => {
     const href = (key: string) => ADMIN_QUEUES.find((queue) => queue.key === key)?.href;
-    expect(href('ordering.awaiting-acceptance')).toBe('/shipments?tab=awaiting-acceptance');
-    expect(href('ordering.delivery-problems')).toBe('/shipments?tab=attention');
-    expect(href('ordering.pickups-uncollected')).toBe('/shipments?tab=pickup-waiting');
+    expect(href('ordering.awaiting-acceptance')).toBe('/orders?tab=awaiting-acceptance');
+    expect(href('ordering.delivery-problems')).toBe('/orders?tab=courier-problems');
+    expect(href('ordering.pickups-uncollected')).toBe('/orders?tab=pickup-waiting');
   });
 
   it('opens failed payments on the cancelled orders (drill-down, a status the list knows)', () => {
