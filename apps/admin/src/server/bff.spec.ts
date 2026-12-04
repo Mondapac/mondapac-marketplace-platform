@@ -825,6 +825,22 @@ describe('relay allowlist for seller decisions', () => {
     expect((await call('PUT', `${base}/models`)).status).toBe(404);
   });
 
+  it('relays the Fleet board as a read only, with the period as its only query key', async () => {
+    const base = 'shipping/admin/fleet-board';
+    const fetchImpl = vi.fn<typeof fetch>(() => Promise.resolve(new Response('{}')));
+    const read = (query: string) =>
+      relay(
+        config,
+        new Request(`http://admin.localhost:3002/api/${base}${query}`, { headers: sameOrigin }),
+        base.split('/'),
+        fetchImpl,
+      );
+    expect((await read('?range=7d&junk=1')).status).toBe(200);
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe(`http://api.test/${base}?range=7d`);
+    expect((await call('POST', base)).status).toBe(404);
+    expect((await call('PUT', base)).status).toBe(404);
+  });
+
   it('relays the service areas: a read, and the name edit as a POST on its exact path', async () => {
     const base = 'sellers/admin/service-areas';
     const read = new Request(`http://admin.localhost:3002/api/${base}`, { headers: sameOrigin });

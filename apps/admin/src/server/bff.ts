@@ -74,6 +74,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // The fleet-selection models, the active model per method and the fleets (shipping), read
     // again after a save.
     'shipping/admin/fleet-selection',
+    // The Fleet board of the Shipments page (shipping), read-only (query: `range`).
+    'shipping/admin/fleet-board',
     // The storefront slide library (storefront), read-only: the list (query: `state`, `position`);
     // one slide is read by the page server.
     'storefront/admin/slides',
@@ -1035,6 +1037,8 @@ const GENERIC_LIST_KEY = /^admin(\.[a-z][a-z0-9-]*){2,3}$/;
 const SYSTEM_REQUESTS_EXPORT = 'system-requests/admin/requests/export';
 
 const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
+  // The Fleet board: the period.
+  'shipping/admin/fleet-board': ['range'],
   // The history of one AI Gateway setting: its code and how many versions (the API validates both).
   'settings/admin/ai-gateway/history': ['code', 'limit'],
   'settings/admin/ai-models/history': ['code', 'limit'],
@@ -2052,6 +2056,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     sort: /^(applied|due|number)$/,
     direction: /^(asc|desc)$/,
   },
+  'shipping/admin/fleet-board': { range: /^(today|7d)$/ },
   'ordering/admin/shipments': {
     stage: /^(awaiting-acceptance|to-prepare|ready|shipped|delivered|cancelled|refunded)$/,
     sort: /^(paid|accept-by|ready|shipped|delivered|total)$/,

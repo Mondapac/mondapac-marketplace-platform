@@ -1276,6 +1276,8 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['INSERT', 'SELECT'],
       columnUpdate: [
         'carrier_status',
+        'delivered_at',
+        'picked_up_at',
         'pod_recorded_at',
         'polled_at',
         'progress',
