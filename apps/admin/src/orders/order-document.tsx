@@ -62,7 +62,6 @@ export function OrderDocumentView({
       <header className="flex flex-col gap-1">
         <PageHeader title={t('title')} />
         <p>{to('reference', { id: document.reference })}</p>
-        <p className="text-sm text-fg-muted break-all">{document.orderId}</p>
         <p className="text-sm text-fg-muted">
           {t('paid', { at: formatInstant(document.paidAt, locale) })}
         </p>

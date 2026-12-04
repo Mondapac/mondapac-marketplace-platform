@@ -631,10 +631,6 @@ function LineRow({ line }: { readonly line: OrderLine }) {
             {line.variantLabel?.trim() ? ` · ${line.variantLabel}` : ''}
           </div>
           <div className="text-sm text-fg-muted">
-            {t('line.variant', { id: shortId(line.variantId) })}
-            {' · '}
-            {t('line.offer', { id: shortId(line.offerId) })}
-            {' · '}
             {line.quantity > 1 ? (
               <>
                 <QuantityBadge quantity={line.quantity} />{' '}

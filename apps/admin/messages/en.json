@@ -7195,7 +7195,6 @@
     },
     "line": {
       "variant": "Variant {id}",
-      "offer": "Offer {id}",
       "quantity": "{quantity} x {price}",
       "each": "{price} each",
       "tax-included": "Tax included",
