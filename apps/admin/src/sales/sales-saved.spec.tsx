@@ -15,6 +15,7 @@ vi.mock('../api/client.ts', () => ({ callApi: vi.fn() }));
 import { callApi } from '../api/client.ts';
 import { InvoicesList } from './invoices/invoices-list.tsx';
 import { RefundsList } from './refunds/refunds-list.tsx';
+import { DeliveryCostsList } from './delivery-costs/delivery-costs-list.tsx';
 import { ShipmentsList } from './shipments/shipments-list.tsx';
 
 // The saved filters of the three Sales lists, end to end against a fake of the generic routes
@@ -79,6 +80,33 @@ const CASES: readonly Case[] = [
         direction: 'asc',
       },
       sends: { deliveryMethod: 'instant', sort: 'total', direction: 'asc' },
+    },
+  },
+  {
+    name: 'Delivery costs',
+    key: 'admin.ordering.delivery-costs',
+    path: 'ordering/admin/delivery-costs',
+    page: {
+      ...base,
+      deliveryCosts: [],
+      searchScope: null,
+      costsAvailable: true,
+      counts: { all: 52, costOverCap: 3, inProgress: 11, delivered: 9, cancelled: 2 },
+    },
+    element: (paging) => <DeliveryCostsList paging={paging} tab="all" {...COMMON} />,
+    sortChoice: { radio: 'Margin', id: 'margin' },
+    otherTab: { button: /^Delivered/, id: 'delivered' },
+    otherTabCount: 9,
+    narrowedBy: 'fleet=zoom2u',
+    open: {
+      payload: {
+        v: 1,
+        tab: 'in-progress',
+        filters: { fleet: 'zoom2u' },
+        sort: 'margin',
+        direction: 'asc',
+      },
+      sends: { tab: 'in-progress', fleet: 'zoom2u', sort: 'margin', direction: 'asc' },
     },
   },
   {
