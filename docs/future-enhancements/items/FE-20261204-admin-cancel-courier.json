@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261204-admin-cancel-courier",
+  "area": "admin",
+  "title": "Admin action: cancel the courier",
+  "desc": "Let an admin cancel a courier booking from the order page's delivery section, with a cost confirm dialog, its own permission key, audit and step-up if protected.",
+  "src": "Fulfilment phase 6 (4 Dec 2026): first round is rebook and mark as checked",
+  "date": "2026-12-04",
+  "trig": "after rebook and mark as checked have run in production for a while",
+  "prio": "متوسط",
+  "status": "موکول"
+}

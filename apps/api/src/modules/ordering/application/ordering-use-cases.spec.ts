@@ -43,6 +43,7 @@ import {
   TEST_DELIVERY_ADDRESS,
   FakeReferences,
   fakeReference,
+  OrderingAuditWriter,
 } from '../../../../test/support/ordering-fakes';
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
@@ -61,6 +62,7 @@ import { AdminViewOrderDocument } from './use-cases/admin-view-order-document.us
 import { AdminViewOrder } from './use-cases/admin-view-order.use-case';
 import { CancelPayment } from './use-cases/cancel-payment.use-case';
 import { SettleStaleRedemptions } from './use-cases/settle-stale-redemptions.use-case';
+import { AdminMarkDeliveryChecked } from './use-cases/admin-mark-delivery-checked.use-case';
 import { ConfirmPayment } from './use-cases/confirm-payment.use-case';
 import { ListOrders } from './use-cases/list-orders.use-case';
 import { AdminCustomerRefunds } from './use-cases/admin-customer-refunds.use-case';
@@ -3494,6 +3496,62 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
           });
           // The delivery is taken: it is not retried (a retry would only ask the same question).
           expect(shipping.carrierRequests).toHaveLength(1);
+        });
+
+        it('lets an admin mark a carrier-unknown flag as checked, with a reason, audited (phase 6)', async () => {
+          const order = await paidWith(methodsOf({ method: 'instant' }));
+          const a = sellerOrderIdOf(order.id, SELLER_A);
+          shipping.carrierBookings.set(a, ok('unknown'));
+          await readyAndBook(order, SELLER_A);
+          const audit = new OrderingAuditWriter();
+          const adminContext = testCallContext(
+            market,
+            testAuthenticatedActor(market, {
+              population: 'admin',
+              accountId: id<'Account'>(0xad),
+              sessionId: id<'Session'>(0x63),
+              sellerId: null,
+            }),
+            'delivery-check-abcd',
+          );
+          const check = (context: CallContext, reason: unknown = 'handled-outside') =>
+            new AdminMarkDeliveryChecked(gate, { ...deps, audit }).execute(context, {
+              orderId: order.id,
+              sellerOrderId: a,
+              reason,
+            });
+
+          expect(await check(customer)).toMatchObject({ ok: false });
+          expect(await check(adminContext, 'because')).toMatchObject({
+            ok: false,
+            error: { code: 'validation.failed' },
+          });
+          expect(await check(adminContext)).toEqual(
+            ok({ sellerOrderId: a, reason: 'handled-outside' }),
+          );
+          expect(
+            orders.rows.get(order.id)!.sellerOrders.find((s) => s.id === a)!.deliveryAttention,
+          ).toBeNull();
+          // Books and cancels nothing.
+          expect(shipping.carrierRequests).toHaveLength(1);
+          expect(audit.rows).toHaveLength(1);
+          expect(audit.rows[0]).toMatchObject({
+            action: 'ordering.delivery-flag.checked',
+            targetId: a,
+            before: { attention: 'carrier-unknown' },
+            after: { orderId: order.id, reason: 'handled-outside' },
+          });
+          // A second check finds no flag.
+          expect(await check(adminContext)).toEqual(err({ code: 'ordering.fulfilment-conflict' }));
+          // A flag an admin cannot check (no courier found) stays.
+          const other = await paidWith(methodsOf({ method: 'instant' }));
+          await readyAndBook(other, SELLER_A, 5);
+          const b = sellerOrderIdOf(other.id, SELLER_A);
+          const refused = await new AdminMarkDeliveryChecked(gate, { ...deps, audit }).execute(
+            adminContext,
+            { orderId: other.id, sellerOrderId: b, reason: 'false-alarm' },
+          );
+          expect(refused).toEqual(err({ code: 'ordering.fulfilment-conflict' }));
         });
 
         it('records the attention state for a scheduled order no carrier can serve at payment', async () => {

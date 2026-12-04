@@ -27,6 +27,7 @@ import { NotesCard } from './notes-card.tsx';
 import { backHrefOf, type CustomerOrigin } from './order-href.ts';
 import { OrderMoreMenu, RefundButton } from './order-actions.tsx';
 import { linePhotoSrc } from './line-photo.ts';
+import { DeliveryCheckButton } from './delivery-check-action.tsx';
 import { PickupCodeButton } from './pickup-code-action.tsx';
 import { DeliverySection } from './delivery-section.tsx';
 import { FallbackId, FullId } from './fallback-id.tsx';
@@ -61,6 +62,7 @@ export function OrderDetail({
   canViewCustomer,
   canRefund,
   canReissuePickupCode = false,
+  canCheckDelivery = false,
   canNote,
   notes,
   delivery = null,
@@ -75,6 +77,8 @@ export function OrderDetail({
   readonly canRefund: boolean;
   /** The admin holds ordering.order.pickup-code-reissue (BUG-016). */
   readonly canReissuePickupCode?: boolean;
+  /** The admin holds ordering.order.delivery-check (Fulfilment phase 6). */
+  readonly canCheckDelivery?: boolean;
   /** ordering.order.note: add an internal note. */
   readonly canNote: boolean;
   /** The internal notes; null when they did not load. */
@@ -152,6 +156,12 @@ export function OrderDetail({
                       order={order}
                       part={part}
                       canReissue={canReissuePickupCode}
+                      csrfToken={csrfToken}
+                    />
+                    <DeliveryCheckButton
+                      order={order}
+                      part={part}
+                      canCheck={canCheckDelivery}
                       csrfToken={csrfToken}
                     />
                   </div>
