@@ -86,6 +86,11 @@ import { FacadeAcceptanceRules } from './facade-acceptance-rules';
 import { SETTINGS_FACADE, type SettingsFacade } from '../../settings';
 import { FacadeOrderLabels } from './facade-order-labels';
 import { FacadeCarrierProgressReader } from './facade-carrier-progress.reader';
+import { FacadeCarrierDetailReader } from './facade-carrier-detail.reader';
+import {
+  CARRIER_DETAIL_READER,
+  type CarrierDetailReader,
+} from '../application/ports/carrier-detail.reader';
 import {
   CARRIER_PROGRESS_READER,
   type CarrierProgressReader,
@@ -329,6 +334,12 @@ export const orderingProviders: readonly FactoryProvider[] = [
     inject: [SHIPPING_FACADE],
     useFactory: (shipping: ShippingFacade): CarrierProgressReader =>
       new FacadeCarrierProgressReader(shipping),
+  },
+  {
+    provide: CARRIER_DETAIL_READER,
+    inject: [SHIPPING_FACADE],
+    useFactory: (shipping: ShippingFacade): CarrierDetailReader =>
+      new FacadeCarrierDetailReader(shipping),
   },
   {
     provide: CUSTOMER_PAYMENTS_READER,

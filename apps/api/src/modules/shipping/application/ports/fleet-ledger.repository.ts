@@ -43,6 +43,18 @@ export interface FleetLedgerRepository {
     market: MarketContext,
     fallback: DeliveryFallbackRecord,
   ): Promise<'recorded' | 'exists'>;
+
+  /** The fallback booking of a seller order, or null when its fleet is the one charged. */
+  findFallback(
+    market: MarketContext,
+    sellerOrderId: Id<'SellerOrder'>,
+  ): Promise<DeliveryFallbackRecord | null>;
+
+  /**
+   * The sum of the fees fleets charged the platform for a seller order, or null when there are
+   * none. All fees of one order share the Market currency.
+   */
+  feesTotalOf(market: MarketContext, sellerOrderId: Id<'SellerOrder'>): Promise<Money | null>;
 }
 
 export const FLEET_LEDGER_REPOSITORY = Symbol('FLEET_LEDGER_REPOSITORY');

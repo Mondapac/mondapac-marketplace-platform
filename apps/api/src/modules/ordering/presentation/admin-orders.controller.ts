@@ -50,6 +50,8 @@ import { AdminReissuePickupCode } from '../application/use-cases/admin-reissue-p
 import { AdminRefundOrder } from '../application/use-cases/admin-refund-order.use-case';
 import { AdminViewOrderDocument } from '../application/use-cases/admin-view-order-document.use-case';
 import { AdminViewOrder } from '../application/use-cases/admin-view-order.use-case';
+import { AdminViewOrderDelivery } from '../application/use-cases/admin-view-order-delivery.use-case';
+import { AdminOrderDeliveryBody, adminOrderDeliveryBody } from './admin-order-delivery.dto';
 import { AdminViewOrderActivity } from '../application/use-cases/admin-view-order-activity.use-case';
 import { OrderActivityBody, orderActivityBody } from './order-activity.dto';
 import { AdminOrderDetailBody, adminOrderDetailBody } from './admin-order-detail.dto';
@@ -112,6 +114,7 @@ export class AdminOrdersController {
     private readonly addNote: AdminAddOrderNote,
     private readonly activityOf: AdminViewOrderActivity,
     private readonly reissuePickup: AdminReissuePickupCode,
+    private readonly deliveryOf: AdminViewOrderDelivery,
   ) {}
 
   @Get()
@@ -619,6 +622,36 @@ export class AdminOrdersController {
     );
     if (!result.ok) throw refusal(result.error, context, this.#logger);
     return pickupReissueBody(result.value);
+  }
+
+  @Get(':orderId/delivery')
+  @ApiOperation({
+    summary: "The courier and fleet cost of an order's seller parts (admin)",
+    description:
+      'Needs ordering.order.view; the carrier reference, tracking link and fleet cost also need ' +
+      'shipping.carrier-delivery.view. Without it, or when shipping fails, `available` is false.',
+  })
+  @ApiParam({ name: 'orderId', format: 'uuid' })
+  @ApiOkResponse({ type: AdminOrderDeliveryBody })
+  @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed' })
+  @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })
+  @ApiForbiddenResponse({ ...ERROR, description: 'access.denied' })
+  @ApiNotFoundResponse({ ...ERROR, description: 'ordering.order-not-found' })
+  @ApiServiceUnavailableResponse({ ...ERROR, description: 'access.unavailable' })
+  async delivery(
+    @Call() context: CallContext,
+    @Param('orderId') orderId: string,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    const result = await this.deliveryOf.execute(context, { orderId });
+    this.log(
+      'ordering.admin-view-order-delivery-route',
+      context,
+      result.ok ? 'read' : result.error.code,
+    );
+    if (!result.ok) throw refusal(result.error, context, this.#logger);
+    return adminOrderDeliveryBody(result.value);
   }
 
   @Get(':orderId/notes')

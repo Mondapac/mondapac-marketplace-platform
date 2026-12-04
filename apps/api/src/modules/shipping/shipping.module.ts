@@ -75,6 +75,7 @@ import { ViewFleetSelection } from './application/use-cases/view-fleet-selection
 import { BookCarrierDelivery } from './application/use-cases/book-carrier-delivery.use-case';
 import { CancelCarrierDelivery } from './application/use-cases/cancel-carrier-delivery.use-case';
 import { CarrierTrackingLinks } from './application/use-cases/carrier-tracking-links.use-case';
+import { AdminCarrierDetail } from './application/use-cases/admin-carrier-detail.use-case';
 import { CarrierProgressOf } from './application/use-cases/carrier-progress-of.use-case';
 import { DeliveryRegionsQuery } from './application/use-cases/delivery-regions.use-case';
 import { CarrierShipmentQuery } from './application/use-cases/carrier-shipment.use-case';
@@ -255,6 +256,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       CarrierShipmentQuery,
       CarrierTrackingLinks,
       CarrierProgressOf,
+      AdminCarrierDetail,
       CancelCarrierDelivery,
       ReceiveCarrierWebhook,
       ReceiveUberWebhook,
@@ -286,6 +288,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         CancelCarrierDelivery,
         CarrierTrackingLinks,
         CarrierProgressOf,
+        AdminCarrierDetail,
         DeliveryAvailability,
         DeliveryChoice,
         PriceDelivery,
@@ -301,6 +304,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         cancel: CancelCarrierDelivery,
         trackingLinks: CarrierTrackingLinks,
         progress: CarrierProgressOf,
+        detail: AdminCarrierDetail,
         availability: DeliveryAvailability,
         choice: DeliveryChoice,
         price: PriceDelivery,
@@ -316,6 +320,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
           cancel,
           trackingLinks,
           progress,
+          detail,
           availability,
           choice,
           price,

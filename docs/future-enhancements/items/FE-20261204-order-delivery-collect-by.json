@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261204-order-delivery-collect-by",
+  "area": "orders",
+  "title": "مهلت جمع‌آوری (collect-by) در بخش تحویل صفحهٔ سفارش",
+  "desc": "مهلت پذیرش در کارت فروشنده هست ولی مهلت جمع‌آوری تحویل حضوری فقط در فهرست Orders می‌آید؛ بخش تحویل برای تحویل حضوری هنوز نمایش داده نمی‌شود.",
+  "src": "apps/admin/src/orders/delivery-section.tsx",
+  "date": "2026-12-04",
+  "trig": "همراه با صفحهٔ Pickups در فاز ۵",
+  "prio": "پایین",
+  "status": "موکول"
+}

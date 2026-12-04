@@ -78,7 +78,7 @@ import {
 } from './application/ports/carrier-progress.reader';
 import { ORDER_TAX_CATEGORIES } from './application/ports/order-tax-categories';
 import { ORDER_PRODUCTS } from './application/ports/order-products';
-import { ORDER_REPOSITORY } from './application/ports/order.repository';
+import { ORDER_REPOSITORY, type OrderRepository } from './application/ports/order.repository';
 import { PAYMENT_ATTEMPT_LIMITS } from './application/ports/payment-attempt-limits';
 import { PICKUP_CODE_REPOSITORY } from './application/ports/pickup-code.repository';
 import { PICKUP_CODE_VAULT } from './application/ports/pickup-code-vault';
@@ -138,6 +138,11 @@ import { AdminExportOrders } from './application/use-cases/admin-export-orders.u
 import { AdminListOrders } from './application/use-cases/admin-list-orders.use-case';
 import { SellerExportOrders } from './application/use-cases/seller-export-orders.use-case';
 import { AdminViewOrder } from './application/use-cases/admin-view-order.use-case';
+import { AdminViewOrderDelivery } from './application/use-cases/admin-view-order-delivery.use-case';
+import {
+  CARRIER_DETAIL_READER,
+  type CarrierDetailReader,
+} from './application/ports/carrier-detail.reader';
 import { AdminViewOrderDocument } from './application/use-cases/admin-view-order-document.use-case';
 import { CancelPayment } from './application/use-cases/cancel-payment.use-case';
 import { ConfirmPayment } from './application/use-cases/confirm-payment.use-case';
@@ -631,6 +636,16 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         carrierProgress: CarrierProgressReader,
         policy: OrderingPolicy,
       ) => new AdminListShipments(gate, { unitOfWork, shipments, labels, carrierProgress, policy }),
+    },
+    {
+      provide: AdminViewOrderDelivery,
+      inject: [USE_CASE_GATE, UNIT_OF_WORK, ORDER_REPOSITORY, CARRIER_DETAIL_READER],
+      useFactory: (
+        gate: UseCaseGate,
+        unitOfWork: UnitOfWork,
+        orders: OrderRepository,
+        carrierDetail: CarrierDetailReader,
+      ) => new AdminViewOrderDelivery(gate, { unitOfWork, orders, carrierDetail }),
     },
     {
       provide: AdminListDocuments,

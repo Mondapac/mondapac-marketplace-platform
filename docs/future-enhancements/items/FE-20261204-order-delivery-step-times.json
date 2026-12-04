@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261204-order-delivery-step-times",
+  "area": "orders",
+  "title": "زمان واقعی «برداشت شد» و «تحویل شد» در گام‌های پیک",
+  "desc": "گام‌های پیک فقط زمان رزرو و آخرین تغییر را دارند چون picked_up_at و delivered_at ذخیره نمی‌شود؛ این دو ستون در فاز ۵ اضافه می‌شود و گام‌ها بعد از آن زمان واقعی می‌گیرند.",
+  "src": "handoffs/orders-fulfilment-pr4-6.md فاز ۵",
+  "date": "2026-12-04",
+  "trig": "ادغام مهاجرت picked_up_at و delivered_at در فاز ۵",
+  "prio": "متوسط",
+  "status": "موکول"
+}
