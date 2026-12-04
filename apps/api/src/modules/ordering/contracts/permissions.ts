@@ -156,8 +156,20 @@ export const ORDERING_ORDER_DELIVERY_CHECK = definePermission('ordering', {
   protected: false,
 });
 
+/**
+ * Book another courier for a part whose delivery failed, was cancelled or found no fleet
+ * (Fulfilment phase 6). Protected, with a fresh two-step code on every use: the platform absorbs what
+ * the new fleet costs above what the buyer paid, so no default role lists it (R11).
+ */
+export const ORDERING_ORDER_DELIVERY_REBOOK = definePermission('ordering', {
+  key: 'ordering.order.delivery-rebook',
+  scope: 'platform',
+  protected: true,
+});
+
 export const ORDERING_PERMISSIONS = declarePermissions('ordering', [
   ORDERING_ORDER_DELIVERY_CHECK,
+  ORDERING_ORDER_DELIVERY_REBOOK,
   ORDERING_ORDER_PICKUP_CODE_REISSUE,
   ORDERING_ORDER_NOTE,
   ORDERING_ORDER_REFUND,

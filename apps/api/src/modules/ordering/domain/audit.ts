@@ -260,6 +260,29 @@ export const DeliveryFlagChecked = defineAuditAction({
   },
 });
 
+/** The attentions an admin can rebook, and what a rebook can come to. */
+export const DELIVERY_REBOOK_OUTCOMES = ['booked', 'no-carrier', 'unknown'] as const;
+
+/**
+ * An admin booked another courier for a part (Fulfilment phase 6), after a fresh two-step code. The
+ * flag it had before, how the booking came out, and the proof spent. The target is the seller order.
+ * No address, no fleet reference, no price.
+ */
+export const DeliveryRebooked = defineAuditAction({
+  action: 'ordering.delivery.rebooked',
+  targetType: SELLER_ORDER_TARGET,
+  actors: ['authenticated'],
+  before: {
+    attention: auditField.enumOf(['no-carrier', 'carrier-exception', 'carrier-cancelled'] as const),
+  },
+  after: {
+    orderId: auditField.id(),
+    outcome: auditField.enumOf(DELIVERY_REBOOK_OUTCOMES),
+    stepUpSessionId: auditField.id(),
+    stepUpVerifiedAt: auditField.instant(),
+  },
+});
+
 /** The audit target type of a customer's data an admin exported; the target id is the account id. */
 export const CUSTOMER_ACCOUNT_TARGET = 'ordering.customer-account';
 
@@ -295,4 +318,5 @@ export const ORDERING_AUDIT_ACTIONS = [
   CustomerRefundsExported,
   PickupCodeReissued,
   DeliveryFlagChecked,
+  DeliveryRebooked,
 ] as const;

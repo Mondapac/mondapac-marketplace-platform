@@ -46,6 +46,7 @@ import {
   OrderingAuditWriter,
 } from '../../../../test/support/ordering-fakes';
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
+import { FakeStepUp } from '../../../../test/support/reviews-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
 import { OutboxWriteRefusedError } from '../../../platform/events/outbox-writer';
 import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
@@ -62,6 +63,7 @@ import { AdminViewOrderDocument } from './use-cases/admin-view-order-document.us
 import { AdminViewOrder } from './use-cases/admin-view-order.use-case';
 import { CancelPayment } from './use-cases/cancel-payment.use-case';
 import { SettleStaleRedemptions } from './use-cases/settle-stale-redemptions.use-case';
+import { AdminRebookDelivery } from './use-cases/admin-rebook-delivery.use-case';
 import { AdminMarkDeliveryChecked } from './use-cases/admin-mark-delivery-checked.use-case';
 import { ConfirmPayment } from './use-cases/confirm-payment.use-case';
 import { ListOrders } from './use-cases/list-orders.use-case';
@@ -3552,6 +3554,124 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
             { orderId: other.id, sellerOrderId: b, reason: 'false-alarm' },
           );
           expect(refused).toEqual(err({ code: 'ordering.fulfilment-conflict' }));
+        });
+
+        describe('rebook another courier (Fulfilment phase 6)', () => {
+          const adminContext = testCallContext(
+            market,
+            testAuthenticatedActor(market, {
+              population: 'admin',
+              accountId: id<'Account'>(0xad),
+              sessionId: id<'Session'>(0x64),
+              sellerId: null,
+            }),
+            'delivery-rebook-abcd',
+          );
+          const flagOf = (orderId: string, sellerOrderId: string) =>
+            orders.rows.get(orderId)!.sellerOrders.find((s) => s.id === sellerOrderId)!;
+          const flag = (orderId: string, sellerOrderId: string, attention: string | null) => {
+            const current = orders.rows.get(orderId)!;
+            orders.rows.set(orderId, {
+              ...current,
+              sellerOrders: current.sellerOrders.map((s) =>
+                s.id === sellerOrderId
+                  ? { ...s, deliveryAttention: attention as typeof s.deliveryAttention }
+                  : s,
+              ),
+            });
+          };
+          let stepUp: FakeStepUp;
+          let audit: OrderingAuditWriter;
+          beforeEach(() => {
+            stepUp = new FakeStepUp();
+            audit = new OrderingAuditWriter();
+          });
+          const rebook = (orderId: string, sellerOrderId: string, context = adminContext) =>
+            new AdminRebookDelivery(gate, { ...deps, audit, stepUp }).execute(context, {
+              orderId,
+              sellerOrderId,
+            });
+          const flagged = async (attention: string) => {
+            const order = await paidWith(methodsOf({ method: 'instant' }));
+            const a = sellerOrderIdOf(order.id, SELLER_A);
+            await readyAndBook(order, SELLER_A);
+            flag(order.id, a, attention);
+            shipping.carrierRequests.length = 0;
+            return { order, a };
+          };
+
+          it('books another courier, clears the flag, records the booking, audits with the proof', async () => {
+            const { order, a } = await flagged('carrier-cancelled');
+            shipping.rebookAnswers.set(a, ok('booked'));
+
+            const done = await rebook(order.id, a);
+
+            expect(done).toEqual(ok({ sellerOrderId: a, outcome: 'booked' }));
+            expect(flagOf(order.id, a).deliveryAttention).toBeNull();
+            expect(orders.courierBooked.has(a)).toBe(true);
+            expect(shipping.rebookRequests).toHaveLength(1);
+            expect(shipping.carrierRequests).toHaveLength(0);
+            expect(stepUp.spent).toEqual(['ordering.delivery.rebook']);
+            expect(audit.rows).toHaveLength(1);
+            expect(audit.rows[0]).toMatchObject({
+              action: 'ordering.delivery.rebooked',
+              targetId: a,
+              before: { attention: 'carrier-cancelled' },
+              after: { orderId: order.id, outcome: 'booked' },
+            });
+          });
+
+          it('keeps the flag when no other fleet can take it, and flags carrier-unknown when the fleet is silent', async () => {
+            const { order, a } = await flagged('carrier-exception');
+            shipping.rebookAnswers.set(a, ok('no-carrier'));
+            expect(await rebook(order.id, a)).toEqual(
+              ok({ sellerOrderId: a, outcome: 'no-carrier' }),
+            );
+            expect(flagOf(order.id, a).deliveryAttention).toBe('carrier-exception');
+
+            shipping.rebookAnswers.set(a, ok('unknown'));
+            expect(await rebook(order.id, a)).toEqual(ok({ sellerOrderId: a, outcome: 'unknown' }));
+            expect(flagOf(order.id, a).deliveryAttention).toBe('carrier-unknown');
+          });
+
+          it('needs a fresh two-step code and books nothing without it', async () => {
+            const { order, a } = await flagged('no-carrier');
+            stepUp.proofs = 0;
+            const refused = await rebook(order.id, a);
+            expect(refused).toEqual(
+              err({ code: 'second-factor.required', actionKey: 'ordering.delivery.rebook' }),
+            );
+            expect(shipping.rebookRequests).toHaveLength(0);
+            expect(audit.rows).toEqual([]);
+          });
+
+          it('is for an admin session only, and only for a flag that can be rebooked', async () => {
+            const { order, a } = await flagged('carrier-unknown');
+            expect(await rebook(order.id, a, customer)).toEqual(err({ code: 'access.denied' }));
+            expect(await rebook(order.id, a)).toEqual(
+              err({ code: 'ordering.fulfilment-conflict' }),
+            );
+            flag(order.id, a, null);
+            expect(await rebook(order.id, a)).toEqual(
+              err({ code: 'ordering.fulfilment-conflict' }),
+            );
+            expect(stepUp.spent).toEqual([]);
+            expect(shipping.rebookRequests).toHaveLength(0);
+          });
+
+          it('answers carrier-unavailable and conflict from shipping, changing nothing', async () => {
+            const { order, a } = await flagged('carrier-cancelled');
+            shipping.rebookAnswers.set(a, err({ code: 'shipping.carrier-unavailable' }));
+            expect(await rebook(order.id, a)).toEqual(
+              err({ code: 'ordering.carrier-unavailable' }),
+            );
+            shipping.rebookAnswers.set(a, err({ code: 'shipping.rebook-not-allowed' }));
+            expect(await rebook(order.id, a)).toEqual(
+              err({ code: 'ordering.fulfilment-conflict' }),
+            );
+            expect(flagOf(order.id, a).deliveryAttention).toBe('carrier-cancelled');
+            expect(audit.rows).toEqual([]);
+          });
         });
 
         it('records the attention state for a scheduled order no carrier can serve at payment', async () => {

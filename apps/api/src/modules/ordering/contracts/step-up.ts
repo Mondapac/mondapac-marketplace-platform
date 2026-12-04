@@ -14,6 +14,9 @@ import type { StepUpActionDeclaration } from '../../../platform/authz';
  * - `ordering.pickup-code.reissue`: giving the buyer of a ready pickup order a new pickup code
  *   (`POST /ordering/admin/orders/:orderId/seller-orders/:sellerOrderId/pickup-code/reissue`;
  *   BUG-016, test G-41): whoever holds the code can collect the goods.
+ * - `ordering.delivery.rebook`: booking another courier for a part whose delivery failed, was
+ *   cancelled or found no fleet (`POST /ordering/admin/orders/:orderId/seller-orders/:sellerOrderId/
+ *   delivery-rebook`; Fulfilment phase 6): it can cost the platform money.
  */
 export const ORDERING_STEP_UP_ACTIONS: readonly StepUpActionDeclaration[] = [
   {
@@ -34,7 +37,15 @@ export const ORDERING_STEP_UP_ACTIONS: readonly StepUpActionDeclaration[] = [
     locked: true,
     audience: 'admin',
   },
+  {
+    key: 'ordering.delivery.rebook',
+    defaultRequired: true,
+    locked: true,
+    audience: 'admin',
+  },
 ];
+
+export const ORDERING_DELIVERY_REBOOK_STEP_UP = 'ordering.delivery.rebook';
 
 export const ORDERING_PICKUP_CODE_REISSUE_STEP_UP = 'ordering.pickup-code.reissue';
 
