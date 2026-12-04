@@ -2,7 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Icon } from '../icons/icon.tsx';
 import {
   giveMarketingConsent,
@@ -81,8 +81,11 @@ export function EmailCodeSignIn({
   const [welcomeEmail, setWelcomeEmail] = useState('');
 
   // A new step puts the keyboard on its first field, whose description says what happened.
+  // A layout effect moves focus in the same commit that shows the field: a passive effect
+  // runs in a later scheduler task, so the field could be on screen (and read by a test or
+  // typed into by a fast buyer) before focus arrived.
   const shown = useRef<Step | null>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (shown.current === step) return;
     const first = shown.current === null;
     shown.current = step;
