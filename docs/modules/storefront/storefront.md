@@ -308,6 +308,19 @@ column-level and nothing is deleted.
   read facade on promotions and orders); the storefront render and frequency memory (PR 3);
   admin screens (PR 2); analytics (PR 4); e-mail capture form (phase 2).
 
+### Popups admin (PR 2, 4 Dec 2026)
+
+Admin panel group Content, page **Popups** (`/content/popups`, new, edit). The list is a super
+list: views per status with counts, search, kind and end-date filters, sort, column picker,
+saved filters (list key `admin.storefront.popups`, personal and shared with `STOREFRONT_POPUP_EDIT`),
+row selection with bulk Pause and Archive, CSV and XLSX export and the Market's list paging.
+The list route now takes the list query contract (`view`, `q`, `kind`, `endsFrom`, `endsTo`,
+`sort`, `direction`, `page`, `pageSize`, `paging`) and answers `{items,total,page,pageSize,paging,hasNext}`;
+`GET .../popups/counts` and `GET .../popups/export` are new fixed paths. Filtering and sorting run in
+memory over the Market's popups (a few dozen rows; no migration). The editor has Content, Where
+and to whom, and When and how often sections with a live preview, the versions list, Send for
+approval, Review (second person) and Pause, Resume and Archive. No new permission.
+
 Review of PR 1614 (3 Dec 2026): the public read keeps a 10-second in-process cache per query and
 answers no popup, uncached, when a read fails. A dedicated rate-limit class for this route needs
 a platform migration and is registered as a future enhancement; the route uses the default class.

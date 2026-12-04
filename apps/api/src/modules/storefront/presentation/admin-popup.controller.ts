@@ -7,7 +7,6 @@ import {
   Param,
   Post,
   Put,
-  Query,
   Req,
   Res,
 } from '@nestjs/common';
@@ -22,12 +21,14 @@ import {
   ApiOkResponse,
   ApiOperation,
   ApiParam,
+  ApiProduces,
   ApiQuery,
   ApiTags,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
 import type { CallContext, Result } from '@mondapac/shared-kernel';
 import type { Request, Response } from 'express';
+import { writeChunks } from '../../../platform/list-export';
 import { Call } from '../../../platform/call-context/call-context.decorator';
 import { CSRF_HEADER } from '../../../platform/call-context/csrf';
 import {
@@ -36,6 +37,8 @@ import {
 } from '../../../platform/call-context/route-population.decorator';
 import { ApproveStorefrontPopup } from '../application/use-cases/approve-popup.use-case';
 import { ArchiveStorefrontPopup } from '../application/use-cases/archive-popup.use-case';
+import { CountStorefrontPopups } from '../application/use-cases/count-popups.use-case';
+import { ExportStorefrontPopups } from '../application/use-cases/export-popups.use-case';
 import { CreateStorefrontPopup } from '../application/use-cases/create-popup.use-case';
 import { ListStorefrontPopups } from '../application/use-cases/list-popups.use-case';
 import { PauseStorefrontPopup } from '../application/use-cases/pause-popup.use-case';
@@ -46,11 +49,12 @@ import { ViewStorefrontPopup } from '../application/use-cases/view-popup.use-cas
 import { closedBody, refusal } from './http-answers';
 import {
   PopupApproveRequest,
+  PopupCountsBody,
   PopupDetailBody,
   PopupListBody,
   PopupRequest,
   popupDetailBody,
-  popupSummaryBody,
+  popupListBody,
 } from './popup.dto';
 
 const CSRF = { name: CSRF_HEADER, required: true, description: 'The CSRF token of the session' };
@@ -93,6 +97,8 @@ export class AdminPopupController {
 
   constructor(
     private readonly list: ListStorefrontPopups,
+    private readonly count: CountStorefrontPopups,
+    private readonly exportList: ExportStorefrontPopups,
     private readonly create: CreateStorefrontPopup,
     private readonly view: ViewStorefrontPopup,
     private readonly update: UpdateStorefrontPopupDraft,
@@ -121,24 +127,115 @@ export class AdminPopupController {
 
   @Get()
   @ApiOperation({
-    summary: 'The popups of the Market (admin)',
-    description: 'Needs storefront.popup.read. Optionally only one status.',
+    summary: 'The popups of the Market, as a super list (admin)',
+    description:
+      'Needs storefront.popup.read. The list query contract: `view` (all, or one status), `q` ' +
+      '(part of the name), `kind` (modal or top-bar), `endsFrom` and `endsTo` (ISO instants), `sort` ' +
+      '(updated, name, starts, ends, priority, status), `direction`, `page`, `pageSize` and ' +
+      '`paging` (pages or prev-next). An unknown key is refused.',
   })
-  @ApiQuery({ name: 'state', required: false })
+  @ApiQuery({ name: 'view', required: false })
+  @ApiQuery({ name: 'q', required: false })
+  @ApiQuery({ name: 'kind', required: false })
+  @ApiQuery({ name: 'endsFrom', required: false })
+  @ApiQuery({ name: 'endsTo', required: false })
+  @ApiQuery({ name: 'sort', required: false })
+  @ApiQuery({ name: 'direction', required: false })
+  @ApiQuery({ name: 'page', required: false })
+  @ApiQuery({ name: 'pageSize', required: false })
+  @ApiQuery({ name: 'paging', required: false })
   @ApiOkResponse({ type: PopupListBody })
   @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (details.fields)' })
   @ApiUnauthorizedResponse(UNAUTHORIZED)
   @ApiForbiddenResponse({ ...ERROR, description: 'access.denied' })
   async index(
     @Call() context: CallContext,
-    @Query('state') state: string | undefined,
+    @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
   ) {
     response.setHeader('Cache-Control', 'no-store');
-    const result = await this.list.execute(context, { state });
-    return this.answer('storefront.list-popups-route', context, result, (popups) => ({
-      popups: popups.map(popupSummaryBody),
-    }));
+    const result = await this.list.execute(context, { query: request.query });
+    return this.answer('storefront.list-popups-route', context, result, popupListBody);
+  }
+
+  @Get('counts')
+  @ApiOperation({
+    summary: 'How many popups each view holds (admin)',
+    description:
+      'Needs storefront.popup.read. Under the same `q`, `kind`, `endsFrom` and `endsTo` as the ' +
+      'list; the views are the tabs of the list.',
+  })
+  @ApiOkResponse({ type: PopupCountsBody })
+  @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse(UNAUTHORIZED)
+  @ApiForbiddenResponse({ ...ERROR, description: 'access.denied' })
+  async counts(
+    @Call() context: CallContext,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    const result = await this.count.execute(context, { query: request.query });
+    return this.answer('storefront.count-popups-route', context, result, (counts) => ({ counts }));
+  }
+
+  @Get('export')
+  @ApiOperation({
+    summary: 'The popups list as a CSV or XLSX file (admin)',
+    description:
+      'Needs storefront.popup.read. `format` csv (default) or xlsx; `columns` adds priority, ' +
+      'updated, draft (comma-separated); popup id, name, format, status, starts and ends are ' +
+      'always there. The popups are `ids` (comma-separated, at most 200; an id that is not a popup ' +
+      'of the Market refuses the whole file as not found) or the view, filters and sort of the ' +
+      'list, at most 10,000. Names are text (a CSV cell that starts like a formula is guarded).',
+  })
+  @ApiQuery({ name: 'format', required: false })
+  @ApiQuery({ name: 'columns', required: false })
+  @ApiQuery({ name: 'ids', required: false })
+  @ApiProduces('text/csv', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+  @ApiOkResponse({ description: 'popups-<date>.csv or popups-<date>.xlsx, as an attachment' })
+  @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse(UNAUTHORIZED)
+  @ApiForbiddenResponse({ ...ERROR, description: 'access.denied' })
+  @ApiNotFoundResponse(NOT_FOUND)
+  async download(
+    @Call() context: CallContext,
+    @Req() request: Request,
+    @Res() response: Response,
+  ): Promise<void> {
+    const result = await this.exportList.execute(context, { query: request.query });
+    this.#logger.log({
+      msg: 'storefront.export-popups-route',
+      outcome: result.ok ? 'ok' : result.error.code,
+      marketId: context.market.marketId,
+      correlationId: context.correlationId,
+    });
+    if (!result.ok) {
+      const error = refusal(result.error, context, this.#logger);
+      response
+        .status(error.getStatus())
+        .setHeader('Cache-Control', 'no-store')
+        .json(error.getResponse());
+      return;
+    }
+    const { filename, contentType, chunks } = result.value;
+    response.status(200);
+    response.setHeader('Content-Type', contentType);
+    response.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    response.setHeader('Cache-Control', 'no-store');
+    response.setHeader('X-Content-Type-Options', 'nosniff');
+    try {
+      await writeChunks(response, chunks);
+    } catch {
+      // The status line is gone: end the connection, so the client sees a failed download.
+      this.#logger.warn({
+        msg: 'storefront.export-popups-route',
+        code: 'stream-failed',
+        marketId: context.market.marketId,
+        correlationId: context.correlationId,
+      });
+      response.destroy();
+    }
   }
 
   @Post()

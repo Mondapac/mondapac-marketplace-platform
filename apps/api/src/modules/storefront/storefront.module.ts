@@ -1,7 +1,9 @@
 import { Module, type FactoryProvider, type InjectionToken } from '@nestjs/common';
 import { CatalogModule } from '../catalog';
 import { changeTrailProvider, IdentityModule } from '../identity';
+import { ListsModule, registerLists } from '../lists';
 import { SellersModule } from '../sellers';
+import { STOREFRONT_LISTS } from './application/saved-filters/list-definitions';
 import { registerAuditActions } from '../../platform/audit/audit-action-catalogue';
 import { AUDIT_WRITER } from '../../platform/audit/audit-writer';
 import { CHANGE_TRAIL } from '../../platform/audit/change-trail';
@@ -15,6 +17,7 @@ import {
 import { registerEvents } from '../../platform/events/event-catalogue';
 import { OUTBOX_WRITER } from '../../platform/events/outbox-writer';
 import { CLOCK } from '../../platform/clock/clock.module';
+import { ExceljsSheetWriter, SHEET_WRITER, type SheetWriter } from '../../platform/list-export';
 import { ID_GENERATOR } from '../../platform/ids/ids.module';
 import { PersistenceModule } from '../../platform/persistence/persistence.module';
 import { OBJECT_STORE } from '../../platform/storage/object-store';
@@ -86,6 +89,8 @@ import { ViewStorefrontSlideOrder } from './application/use-cases/view-slide-ord
 import { ApproveStorefrontPopup } from './application/use-cases/approve-popup.use-case';
 import { ArchiveStorefrontPopup } from './application/use-cases/archive-popup.use-case';
 import { CreateStorefrontPopup } from './application/use-cases/create-popup.use-case';
+import { CountStorefrontPopups } from './application/use-cases/count-popups.use-case';
+import { ExportStorefrontPopups } from './application/use-cases/export-popups.use-case';
 import { ListStorefrontPopups } from './application/use-cases/list-popups.use-case';
 import { PauseStorefrontPopup } from './application/use-cases/pause-popup.use-case';
 import { ResumeStorefrontPopup } from './application/use-cases/resume-popup.use-case';
@@ -166,6 +171,19 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
   };
 }
 
+/** The popups export also needs the writer of the XLSX file, so it has its own provider. */
+const exportPopupsProvider: FactoryProvider<ExportStorefrontPopups> = {
+  provide: ExportStorefrontPopups,
+  inject: [USE_CASE_GATE, ...PORTS.map(([, token]) => token), SHEET_WRITER],
+  useFactory: (gate: UseCaseGate, ...values: unknown[]) =>
+    new ExportStorefrontPopups(gate, {
+      ...(Object.fromEntries(
+        PORTS.map(([name], index) => [name, values[index]]),
+      ) as unknown as StorefrontDependencies),
+      sheetWriter: values[PORTS.length] as SheetWriter,
+    }),
+};
+
 /**
  * Storefront: the content of the buyer site (content-management analysis, option 2; john 17 Oct).
  * Page templates, their slots and the closed module catalogue are code; admins fill the slots of
@@ -176,7 +194,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
  * their own modules' routes.
  */
 @Module({
-  imports: [CatalogModule, SellersModule, IdentityModule],
+  imports: [CatalogModule, SellersModule, IdentityModule, ListsModule],
   controllers: [
     AdminStorefrontController,
     AdminNavigationController,
@@ -189,8 +207,10 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     PublicSeoController,
   ],
   providers: [
+    { provide: SHEET_WRITER, useFactory: (): SheetWriter => new ExceljsSheetWriter() },
     PersistenceModule.auditWriterFor('storefront'),
     registerAuditActions('storefront', STOREFRONT_AUDIT_ACTIONS),
+    registerLists('storefront', STOREFRONT_LISTS),
     registerPermissions('storefront', STOREFRONT_PERMISSIONS),
     registerStepUpActions('storefront', STOREFRONT_STEP_UP_ACTIONS),
     registerEvents('storefront', STOREFRONT_EVENTS),
@@ -247,6 +267,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       ViewStorefrontSlideImage,
       ApproveStorefrontPopup,
       ArchiveStorefrontPopup,
+      CountStorefrontPopups,
       CreateStorefrontPopup,
       ListStorefrontPopups,
       PauseStorefrontPopup,
@@ -256,6 +277,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       ViewStorefrontPopup,
       ViewPublishedStorefrontPopup,
     ].map((type) => useCaseProvider(type as UseCaseClass<unknown>)),
+    exportPopupsProvider,
     ...[
       ViewStorefrontSeoSettings,
       ViewStorefrontSeoSettingsHistory,
