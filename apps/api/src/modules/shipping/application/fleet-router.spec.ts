@@ -535,10 +535,8 @@ describe.each([
 
       // The charged fleet already held it: the router never offers it again.
       expect(drive.booked).toHaveLength(1);
-      expect(asLive()).toMatchObject({
-        fleet: expect.not.stringMatching(/mondapac_drive/),
-        progress: 'booked',
-      });
+      expect(asLive()?.fleet).not.toBe('mondapac_drive');
+      expect(asLive()?.progress).toBe('booked');
       expect(bookings.history.map((b) => [b.fleet, b.progress])).toEqual([
         ['mondapac_drive', 'cancelled'],
       ]);
@@ -594,10 +592,8 @@ describe.each([
       expect(await rebook({ charged })).toEqual(ok('booked'));
 
       const row = ledger.fallbacks.get(`${code}|${SELLER_ORDER}`);
-      expect(row).toMatchObject({
-        chargedFleet: 'mondapac_drive',
-        bookedFleet: expect.any(String),
-      });
+      expect(row?.chargedFleet).toBe('mondapac_drive');
+      expect(row?.bookedFleet).toBe(asLive()?.fleet);
       expect(row?.chargedQuote).toEqual(money(800));
     });
 

@@ -494,6 +494,9 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
   'settings.outbox_market_id_event_id_unpublished_idx':
     'CREATE INDEX outbox_market_id_event_id_unpublished_idx ON settings.outbox USING btree (market_id, event_id) WHERE (published_at IS NULL)',
   // Shipping (package 5e): the status poll's order, never-asked first, over the open bookings.
+  // Rebook (Fulfilment phase 6): one live booking per seller order; the closed ones stay as history.
+  'shipping.carrier_bookings_live_seller_order_key':
+    'CREATE UNIQUE INDEX carrier_bookings_live_seller_order_key ON shipping.carrier_bookings USING btree (market_id, seller_order_id) WHERE (superseded_at IS NULL)',
   'shipping.carrier_bookings_market_id_fleet_polled_at_open_idx':
     "CREATE INDEX carrier_bookings_market_id_fleet_polled_at_open_idx ON shipping.carrier_bookings USING btree (market_id, fleet, polled_at NULLS FIRST, created_at) WHERE (progress = ANY (ARRAY['booked'::text, 'picked-up'::text]))",
   'sellers.seller_files_market_id_identifier_index_idx':

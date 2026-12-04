@@ -84,7 +84,7 @@ export class MemoryBookings implements CarrierBookingRepository {
       ]),
     ]);
   }
-  supersede(m: MarketContext, bookingId: Id<'CarrierBooking'>, _at: Temporal.Instant) {
+  supersede(m: MarketContext, bookingId: Id<'CarrierBooking'>) {
     for (const [key, b] of this.rows) {
       if (key.startsWith(`${m.marketId}|`) && b.id === bookingId) {
         this.history.push(b);
