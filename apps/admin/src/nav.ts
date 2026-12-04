@@ -100,6 +100,14 @@ export const adminNav: NavConfig = {
       group: 'fulfilment',
       anyOf: ['ordering.order.view'],
     },
+    {
+      id: 'delivery-costs',
+      icon: 'wallet',
+      labelKey: 'nav.delivery-costs',
+      href: '/delivery-costs',
+      group: 'fulfilment',
+      anyOf: ['ordering.order.view'],
+    },
     // The Transactions item goes between Shipments and Refunds when its page ships.
     {
       id: 'refunds',
