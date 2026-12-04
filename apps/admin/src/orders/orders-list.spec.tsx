@@ -354,6 +354,7 @@ describe('orders list', () => {
 
   it('writes the times on the clock of the zone and names the zone', async () => {
     serve(() => pageOf([row({ createdAt: '2026-10-12T15:30:00.000Z' })]));
+    window.localStorage.setItem(COLUMNS_KEY, JSON.stringify(['placed']));
     mount({ zone: 'Australia/Brisbane' });
     const table = await screen.findByRole('table');
     // The zone is no longer written on the page: it is in the Help panel, the account menu and the row times.
@@ -563,8 +564,18 @@ describe('order list columns', () => {
         .getAllByRole('columnheader')
         .map((header) => header.textContent),
     ).toEqual(
-      expect.arrayContaining(['Order', 'Status', 'Placed', 'Customer', 'Sellers', 'Total']),
+      expect.arrayContaining([
+        'Order',
+        'Status',
+        'Items',
+        'Customer',
+        'Sellers',
+        'Progress',
+        'Next deadline',
+        'Total',
+      ]),
     );
+    expect(within(table).queryByRole('columnheader', { name: 'Placed' })).toBeNull();
     expect(within(table).queryByRole('columnheader', { name: 'Paid' })).toBeNull();
     expect(within(table).queryByRole('columnheader', { name: 'Payment' })).toBeNull();
   });
@@ -588,7 +599,7 @@ describe('order list columns', () => {
     await screen.findByRole('table');
     fireEvent.click(screen.getByRole('button', { name: 'Columns' }));
     const panel = await screen.findByRole('dialog', { name: 'Columns' });
-    for (const name of ['Placed', 'Customer', 'Sellers']) {
+    for (const name of ['Items', 'Customer', 'Sellers', 'Progress', 'Next deadline']) {
       fireEvent.click(within(panel).getByRole('checkbox', { name }));
     }
     fireEvent.click(within(panel).getByRole('button', { name: 'Move Total up' }));
@@ -1229,8 +1240,8 @@ describe('orders export', () => {
     expect(path).toBe('/api/ordering/admin/orders/export');
     expect(params['stage']).toBe('delivered');
     expect(params['format']).toBe('csv');
-    // The default columns: Placed, Customer, Total and Sellers; the file adds what each stands for.
-    expect(params['columns']).toBe('currency,total,tax,sellers,stores,fulfilment');
+    // The default columns: Sellers and Total stand for file columns; the file adds what each stands for.
+    expect(params['columns']).toBe('sellers,stores,currency,total,tax,fulfilment');
     for (const key of ['ids', 'page', 'pageSize', 'sort', 'direction', 'zone']) {
       expect(params).not.toHaveProperty(key);
     }

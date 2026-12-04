@@ -6,24 +6,12 @@ import type { ReactNode } from 'react';
 import { CustomerCell } from '../sales/customer-cell.tsx';
 import { MoneyCell, OrderLink, TimeCell } from '../sales/cells.tsx';
 import { known } from '../sellers/format.ts';
-import { FallbackId } from './fallback-id.tsx';
+import { DeadlineCell, ItemsCell, NextStepCell, SellersCell, StepsCell } from './orders-cells.tsx';
+import type { Tab } from './orders-query.ts';
 import type { OrderColumn } from './orders-columns.ts';
 import { orderHref, type CustomerOrigin } from './order-href.ts';
 import { displayStatusOf, OrderStatusBadge } from './status-badge.tsx';
 import { PAYMENT_STATES, type AdminOrderRow } from './types.ts';
-
-/** One line per seller part: the shop name, or the short id when the name is unknown. */
-function SellerNames({ order }: { readonly order: AdminOrderRow }) {
-  return (
-    <ul className="flex min-w-0 flex-col gap-1 break-words">
-      {order.sellerOrders.map((part) => (
-        <li key={part.sellerId} title={part.sellerId}>
-          {part.storeName?.trim() || <FallbackId id={part.sellerId} />}
-        </li>
-      ))}
-    </ul>
-  );
-}
 
 /**
  * The orders of one page, from one column definition (`SuperTable`): a box to select the row, the
@@ -36,6 +24,8 @@ export function OrdersTable({
   rows,
   columns,
   zone,
+  tab = 'all',
+  now = new Date(),
   selection,
   empty,
   skeletonRows,
@@ -45,6 +35,10 @@ export function OrdersTable({
   readonly rows: readonly AdminOrderRow[];
   readonly columns: readonly OrderColumn[];
   readonly zone: string;
+  /** The chip on show: the part that put the order in it is drawn bold in the Sellers column. */
+  readonly tab?: Tab;
+  /** The clock the deadlines are measured from (the page's render). */
+  readonly now?: Date;
   readonly selection: RowSelectionState;
   /** Shown in place of the rows when there are none, under the column headers. */
   readonly empty?: ReactNode;
@@ -67,7 +61,15 @@ export function OrdersTable({
       case 'customer':
         return <CustomerCell customer={order.customer} accountId={order.accountId} />;
       case 'sellers':
-        return <SellerNames order={order} />;
+        return <SellersCell order={order} tab={tab} />;
+      case 'items':
+        return <ItemsCell order={order} />;
+      case 'steps':
+        return <StepsCell order={order} tab={tab} />;
+      case 'deadline':
+        return <DeadlineCell order={order} zone={zone} now={now} />;
+      case 'next-step':
+        return <NextStepCell order={order} tab={tab} />;
       case 'total':
         return <MoneyCell money={order.total} strong />;
     }

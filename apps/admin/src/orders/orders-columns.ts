@@ -5,21 +5,33 @@
 import { cleanColumnIds } from '../sales/columns.ts';
 
 export const OPTIONAL_COLUMNS = [
+  'items',
   'placed',
   'paid',
   'payment',
   'customer',
   'sellers',
+  'steps',
+  'deadline',
   'total',
+  'next-step',
 ] as const;
 export type OrderColumn = (typeof OPTIONAL_COLUMNS)[number];
 
 /**
- * The columns shown until the admin chooses others. Four fit beside the sidebar at 1280 px with
- * the money column in view; Paid is one click away in the column picker. Total comes before the
- * sellers, so a narrow screen never cuts the money off.
+ * The columns shown until the admin chooses others: the photos, the customer, the seller badges,
+ * the compact steps, the next deadline, the total and the next step. Placed, Paid and Payment are
+ * one click away in the column picker. A wide choice scrolls sideways from 1024 px (the table's
+ * own scroller); the order and its status stay in view first.
  */
-export const DEFAULT_COLUMNS: readonly OrderColumn[] = ['placed', 'customer', 'total', 'sellers'];
+export const DEFAULT_COLUMNS: readonly OrderColumn[] = [
+  'items',
+  'customer',
+  'sellers',
+  'steps',
+  'deadline',
+  'total',
+];
 
 /**
  * The columns a stored choice names, in its order: unknown and repeated ids are dropped. Nothing

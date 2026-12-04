@@ -26,6 +26,7 @@ import { CopyOrderId } from './copy-order-id.tsx';
 import { NotesCard } from './notes-card.tsx';
 import { backHrefOf, type CustomerOrigin } from './order-href.ts';
 import { OrderMoreMenu, RefundButton } from './order-actions.tsx';
+import { linePhotoSrc } from './line-photo.ts';
 import { PickupCodeButton } from './pickup-code-action.tsx';
 import { FallbackId, FullId } from './fallback-id.tsx';
 import { orderEvents, type OrderEvent } from './order-activity.ts';
@@ -535,17 +536,6 @@ function taxLabel(part: SellerPart): 'tax-included' | 'tax-added' | 'tax' {
   if (part.lines.every((line) => line.taxInclusive)) return 'tax-included';
   if (part.lines.every((line) => !line.taxInclusive)) return 'tax-added';
   return 'tax';
-}
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-/** The relay address of a line's photo; only well-formed ids ever go into a path. */
-function linePhotoSrc(line: OrderLine, size: 'thumb' | 'large'): string | null {
-  const { productId, primaryImageId } = line;
-  if (!productId || !primaryImageId || !UUID.test(productId) || !UUID.test(primaryImageId)) {
-    return null;
-  }
-  return `/api/catalog/admin/products/${productId}/images/${primaryImageId}/${size}`;
 }
 
 function LineRow({ line }: { readonly line: OrderLine }) {

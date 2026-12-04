@@ -641,4 +641,5 @@ export {
   type OrderStepKey,
   type OrderStepTimes,
 } from './order/order-step-bar.tsx';
+export { OrderStepDots, type OrderStepDotsProps } from './order/order-step-dots.tsx';
 export { PhotoZoom, QuantityBadge, type PhotoZoomProps } from './order/photo-zoom.tsx';
