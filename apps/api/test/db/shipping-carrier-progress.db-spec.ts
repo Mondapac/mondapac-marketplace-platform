@@ -34,6 +34,9 @@ import { ownerTestDatabaseUrl } from './test-database';
 
 const T0 = Temporal.Instant.from('2026-11-16T09:00:00Z');
 const INDEX = 'carrier_bookings_live_seller_order_key';
+// The history index of a seller order (superseded rows too) serves the same lookup; the planner may
+// choose either of the two, and both lead with the Market and the seller order.
+const INDEXES = [INDEX, 'carrier_bookings_market_id_seller_order_id_idx'];
 const VOLUME_STATUS = 'VOLUME_SEED_PROGRESS';
 const VOLUME_PER_MARKET = 50_000;
 const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
@@ -255,7 +258,7 @@ describe.each(TEST_MARKETS)('carrier progress read in market %s (database)', (co
     };
     walk(explained.rows[0]?.['QUERY PLAN']);
     expect(nodes.filter((node) => node['Node Type'] === 'Seq Scan')).toEqual([]);
-    const probe = nodes.find((node) => node['Index Name'] === INDEX);
+    const probe = nodes.find((node) => INDEXES.includes(String(node['Index Name'])));
     expect(probe).toBeDefined();
     // Any probe of that index is fine: the planner may pick an index-only or a bitmap scan.
     expect(['Index Scan', 'Index Only Scan', 'Bitmap Index Scan']).toContain(probe!['Node Type']);
