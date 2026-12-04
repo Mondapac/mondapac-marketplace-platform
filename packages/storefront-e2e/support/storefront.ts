@@ -13,6 +13,8 @@ export async function logIn(page: Page, buyer: Buyer): Promise<void> {
   await page.goto('/account/sign-in');
   // The cookie banner: necessary cookies only, so no analytics script loads in the test.
   await page.getByRole('button', { name: 'Necessary only' }).click();
+  // The emailed-code steps lead the log-in page; these tests use the password form.
+  await page.getByRole('button', { name: 'Use password instead' }).click();
   await page.getByLabel('Email').fill(buyer.email);
   await page.getByRole('textbox', { name: 'Password' }).fill(buyer.password);
   const signedIn = page.waitForResponse(

@@ -79,8 +79,6 @@ export function AuthForms({
   const codeFirst = emailCode && signIn !== undefined && finishCodeSignIn !== undefined;
   // An invite link's Create account button keeps the password form until invites use the code.
   const [mode, setMode] = useState<Mode>(startMode === 'new' || !codeFirst ? startMode : 'code');
-  // Where "Back to log in" leads: the code steps when they lead, else the password form.
-  const home: Mode = codeFirst ? 'code' : 'login';
   // Live: a refused sign-in or sign-up, and a call in flight.
   const [problem, setProblem] = useState<SignInOutcome | null>(null);
   const [signUpProblem, setSignUpProblem] = useState<SignUpProblem | null>(null);
@@ -278,7 +276,7 @@ export function AuthForms({
               {t('check.send-again')}
             </button>
           </div>
-          <button className="lnk" type="button" onClick={() => setMode(home)}>
+          <button className="lnk" type="button" onClick={() => setMode('login')}>
             {t('back-to-log-in')}
           </button>
         </>
@@ -318,7 +316,7 @@ export function AuthForms({
                   {resend === 'pending' ? t('sending-link') : t('check.send-again')}
                 </button>
               </div>
-              <button className="lnk" type="button" onClick={() => setMode(home)}>
+              <button className="lnk" type="button" onClick={() => setMode('login')}>
                 {t('back-to-log-in')}
               </button>
             </>
@@ -360,7 +358,7 @@ export function AuthForms({
                 type="button"
                 onClick={() => {
                   clearProblems();
-                  setMode(home);
+                  setMode('login');
                 }}
               >
                 {t('back-to-log-in')}
