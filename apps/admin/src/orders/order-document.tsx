@@ -1,10 +1,17 @@
-import { BackLink, PageHeader } from '@mondapac/ui';
+import { PageHeader } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { formatMoney } from '../pricing/format.ts';
-import { formatInstant } from '../shared/format.ts';
+import { known } from '../sellers/format.ts';
+import { formatInstantInZone } from '../shared/format.ts';
 import { shortId } from '../shared/short-id.ts';
-import { PrintButton } from './print-button.tsx';
-import { isPositive, type Money, type SellerPart } from './types.ts';
+import { DocumentActions } from './document-actions.tsx';
+import {
+  DELIVERY_METHODS,
+  isPositive,
+  type Money,
+  type OrderCustomer,
+  type SellerPart,
+} from './types.ts';
 
 /** The order document of the API (presentation/documents.dto.ts OrderDocumentBody). */
 export interface OrderDocument {
@@ -37,47 +44,121 @@ export interface OrderDocument {
   readonly tax: Money | null;
 }
 
+const isZero = (money: Money): boolean => !isPositive(money);
+
 /**
  * The order confirmation of a paid order, laid out to print (order detail, Documents). Built only
- * from the values frozen at placement; product and store names come from the order itself. It is
- * not a tax invoice: numbering is not built (AG-11).
+ * from the values frozen at placement; product and store names, the buyer and the delivery come
+ * from the admin order itself. Times are on the Market's clock. It is not a tax invoice: numbering,
+ * the payment method and the seller's business details are not built (AG-11).
  */
 export function OrderDocumentView({
   document,
   parts,
+  customer,
+  zone,
+  collectBy = {},
 }: {
   readonly document: OrderDocument;
-  /** The order's seller parts, for store and product names. */
+  /** The order's seller parts, for store and product names and the delivery; empty when unknown. */
   readonly parts: readonly SellerPart[];
+  /** The buyer; null without the customer-view key, undefined when the order did not load. */
+  readonly customer?: OrderCustomer | null;
+  /** The Market's IANA time zone. */
+  readonly zone: string;
+  /** A ready pickup's collect-by time, by seller order id (the orders list's `collectBy`). */
+  readonly collectBy?: Readonly<Record<string, string | null>>;
 }) {
   const t = useTranslations('orders.document');
   const to = useTranslations('orders');
   const locale = useLocale();
+  const at = (iso: string) => formatInstantInZone(iso, locale, zone);
+  const storeOf = (part: SellerPart | undefined, sellerId: string) =>
+    part?.storeName?.trim() || to('detail.seller', { id: shortId(sellerId) });
+  const deliveryOf = (part: SellerPart): string => {
+    const method = to(`delivery-method.${known(part.deliveryMethod, DELIVERY_METHODS)}`);
+    const deadline = collectBy[part.sellerOrderId] ?? null;
+    if (part.deliveryMethod === 'pickup' && deadline !== null) {
+      return t('collect-by', { method, at: at(deadline) });
+    }
+    if (part.deliveryWindowStart !== null && part.deliveryWindowEnd !== null) {
+      return t('window', {
+        method,
+        from: at(part.deliveryWindowStart),
+        to: at(part.deliveryWindowEnd),
+      });
+    }
+    return method;
+  };
+  const inclusive = document.parts.every((part) => part.lines.every((line) => line.taxInclusive));
   return (
     <article className="print-only-document flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
-        <BackLink href={`/orders/${document.orderId}`} label={t('back')} />
-        <PrintButton label={t('print')} />
-      </div>
+      <DocumentActions
+        backHref={`/orders/${document.orderId}`}
+        backLabel={t('back')}
+        printLabel={t('print')}
+        pdfLabel={t('pdf')}
+        fileName={t('file-name', { reference: document.reference })}
+      />
       <header className="flex flex-col gap-1">
         <PageHeader title={t('title')} />
         <p>{to('reference', { id: document.reference })}</p>
-        <p className="text-sm text-fg-muted">
-          {t('paid', { at: formatInstant(document.paidAt, locale) })}
-        </p>
+        <p className="text-sm text-fg-muted">{t('paid', { at: at(document.paidAt) })}</p>
         <p className="text-sm text-fg-muted">{t('not-invoice')}</p>
       </header>
+      {customer === undefined ? null : (
+        <section
+          aria-labelledby="document-buyer"
+          className="flex flex-col gap-2 rounded-lg border border-line bg-surface p-4"
+        >
+          <h2 id="document-buyer" className="font-semibold">
+            {t('buyer')}
+          </h2>
+          <dl className="grid grid-cols-1 gap-x-3 gap-y-1 text-sm sm:grid-cols-[8rem_1fr]">
+            {customer === null ? (
+              <dd className="text-fg-muted sm:col-span-2">{t('buyer-hidden')}</dd>
+            ) : (
+              <>
+                <dt className="text-fg-muted">{t('buyer-name')}</dt>
+                <dd className="break-words">{customer.displayName?.trim() || t('no-name')}</dd>
+                <dt className="text-fg-muted">{t('buyer-email')}</dt>
+                <dd className="break-all">{customer.email}</dd>
+              </>
+            )}
+            {parts.length === 0 ? null : (
+              <>
+                <dt className="text-fg-muted">{t('delivery')}</dt>
+                <dd>
+                  {parts.length === 1 ? (
+                    deliveryOf(parts[0]!)
+                  ) : (
+                    <ul className="flex flex-col gap-1">
+                      {parts.map((part) => (
+                        <li key={part.sellerOrderId} className="break-words">
+                          {t('part-delivery', {
+                            store: storeOf(part, part.sellerId),
+                            delivery: deliveryOf(part),
+                          })}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </dd>
+              </>
+            )}
+          </dl>
+        </section>
+      )}
       {document.parts.map((section) => {
         const part = parts.find((each) => each.sellerId === section.sellerId);
         const names = new Map(part?.lines.map((line) => [line.lineId, line.productName]) ?? []);
+        const freePickup = part?.deliveryMethod === 'pickup' && isZero(section.shipping);
         return (
           <section
             key={section.sellerId}
             className="flex flex-col gap-2 rounded-lg border border-line bg-surface p-4"
           >
-            <h2 className="font-semibold">
-              {part?.storeName?.trim() || to('detail.seller', { id: shortId(section.sellerId) })}
-            </h2>
+            <h2 className="font-semibold">{storeOf(part, section.sellerId)}</h2>
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
@@ -94,9 +175,6 @@ export function OrderDocumentView({
                       <td className="py-1 break-words">
                         {names.get(line.lineId)?.trim() ||
                           to('line.variant', { id: shortId(line.variantId) })}
-                        {line.taxInclusive ? (
-                          <span className="text-fg-muted"> · {t('tax-included')}</span>
-                        ) : null}
                       </td>
                       <td className="py-1 text-end tabular-nums">{line.quantity}</td>
                       <td className="py-1 text-end tabular-nums">
@@ -127,7 +205,9 @@ export function OrderDocumentView({
                 </>
               ) : null}
               <dt className="text-fg-muted">{to('field.shipping')}</dt>
-              <dd className="text-end tabular-nums">{formatMoney(section.shipping, locale)}</dd>
+              <dd className="text-end tabular-nums">
+                {freePickup ? t('pickup-free') : formatMoney(section.shipping, locale)}
+              </dd>
               {isPositive(section.shippingDiscount) ? (
                 <>
                   <dt className="text-fg-muted">{to('field.shipping-discount')}</dt>
@@ -136,10 +216,6 @@ export function OrderDocumentView({
                   </dd>
                 </>
               ) : null}
-              <dt className="text-fg-muted">{to('field.tax')}</dt>
-              <dd className="text-end tabular-nums">
-                {section.tax === null ? to('tax.not-recorded') : formatMoney(section.tax, locale)}
-              </dd>
               <dt className="font-semibold">{to('field.part-total')}</dt>
               <dd className="text-end font-semibold tabular-nums">
                 {formatMoney(section.total, locale)}
@@ -149,13 +225,13 @@ export function OrderDocumentView({
         );
       })}
       <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 border-t border-line pt-3">
-        <dt className="text-fg-muted">{to('field.tax')}</dt>
-        <dd className="text-end tabular-nums">
-          {document.tax === null ? to('tax.not-recorded') : formatMoney(document.tax, locale)}
-        </dd>
         <dt className="font-semibold">{to('field.total')}</dt>
         <dd className="text-end font-semibold tabular-nums">
           {formatMoney(document.total, locale)}
+        </dd>
+        <dt className="text-sm text-fg-muted">{t(inclusive ? 'gst-included' : 'gst-added')}</dt>
+        <dd className="text-end text-sm text-fg-muted tabular-nums">
+          {document.tax === null ? to('tax.not-recorded') : formatMoney(document.tax, locale)}
         </dd>
       </dl>
     </article>
