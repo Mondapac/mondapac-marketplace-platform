@@ -217,8 +217,7 @@
       "show-password": "Show password",
       "hide-password": "Hide password",
       "providers": {
-        "google": "Google",
-        "apple": "Apple"
+        "google": "Google"
       },
       "continue-with": "Continue with {provider}",
       "connecting": "Connecting to {provider}…",
@@ -343,6 +342,25 @@
           "submit": "Create account",
           "creating": "Creating your account…"
         }
+      },
+      "google": {
+        "signed-up": "Welcome to Mondapac. Your account is ready. Next time, log in with Google.",
+        "linked": "Google is now connected. Next time, you can log in with Google.",
+        "link-required": "You already have an account with this email. Log in once with an emailed code or your password, then connect Google.",
+        "sign-in-required": "You were logged out before Google finished. Log in again, then connect Google.",
+        "email-unverified": "Google has not confirmed the email of that account, so we cannot use it. Log in with your email instead.",
+        "email-mismatch": "That Google account uses a different email from your Mondapac account. Choose the Google account with the same email.",
+        "already-linked": "That Google account is already connected to an account, or this account already has a Google account. Nothing was changed.",
+        "account-disabled": "This account is not available. Contact support if you think this is a mistake.",
+        "cancelled": "Google sign-in was cancelled. Try again, or log in with your email.",
+        "expired": "That took too long. Press Continue with Google again.",
+        "not-configured": "Google sign-in is not available right now. Log in with your email instead.",
+        "failed": "We could not log you in with Google. Try again, or log in with your email.",
+        "connect-title": "Connect Google",
+        "connect-body": "Connect your Google account? Then you can log in with Google next time.",
+        "connect": "Connect Google",
+        "connecting": "Connecting to Google…",
+        "not-now": "Not now"
       }
     },
     "overview": {

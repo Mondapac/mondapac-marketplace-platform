@@ -14,6 +14,8 @@ import { usePasswordRules } from './password-rules.ts';
 import {
   SocialSignIn,
   sampleSocialSignIn,
+  startProviderSignIn,
+  useSignInProviders,
   type SocialProvider,
   type SocialResult,
 } from './social-sign-in.tsx';
@@ -49,14 +51,15 @@ const legalLinks = {
  * "sent" only once the API answered, in words that never tell whether the address has an account;
  * the mailed link opens /account/reset-password. The password rule shown is the request Market's,
  * read from the API.
- * A log-in with an unconfirmed email also leads to A3. Continue with Google or Apple shows only
- * with SOCIAL_SIGN_IN_SHOWN.
+ * A log-in with an unconfirmed email also leads to A3. Continue with Google shows with
+ * SOCIAL_SIGN_IN_SHOWN; live, only once the Market's providers read names Google (it needs
+ * john's Google Cloud client), and it leaves for Google's page (the way back is /account).
  */
 export function AuthForms({
   heading,
   onSignedIn,
   social = SOCIAL_SIGN_IN_SHOWN,
-  startSocial = sampleSocialSignIn,
+  startSocial,
   signIn,
   finishCodeSignIn,
   emailCode = EMAIL_CODE_SIGN_IN_SHOWN,
@@ -93,6 +96,8 @@ export function AuthForms({
   const [forgotEmail, setForgotEmail] = useState('');
   const live = signIn !== undefined;
   const rules = usePasswordRules(live);
+  const providers = useSignInProviders(live && social);
+  const start = startSocial ?? (live ? startProviderSignIn : sampleSocialSignIn);
   const id = useId();
   const box = useRef<HTMLDivElement>(null);
   const last = useRef<Mode>(mode);
@@ -235,10 +240,18 @@ export function AuthForms({
           }}
           onUnavailable={() => setMode('login')}
         >
-          {social ? (
+          {social && providers.length > 0 ? (
             <>
-              <p className="ac-or">{t('code.or')}</p>
-              <SocialSignIn start={startSocial} onSignedIn={onSignedIn} legal={false} />
+              <p className="ac-or">
+                <span>{t('code.or')}</span>
+              </p>
+              <SocialSignIn
+                providers={providers}
+                start={start}
+                onSignedIn={onSignedIn}
+                legal={false}
+                separator={false}
+              />
             </>
           ) : null}
         </EmailCodeSignIn>
@@ -396,7 +409,9 @@ export function AuthForms({
             {t('create-account')}
           </button>
         </div>
-        {social ? <SocialSignIn start={startSocial} onSignedIn={onSignedIn} legal={login} /> : null}
+        {social ? (
+          <SocialSignIn providers={providers} start={start} onSignedIn={onSignedIn} legal={login} />
+        ) : null}
         <form
           className="ac-f"
           id={`${id}-form`}

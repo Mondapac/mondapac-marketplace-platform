@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261204-buyer-google-settings-disconnect",
+  "area": "users",
+  "title": "فهرست حساب‌های وصل‌شده و قطع Google در تنظیمات خریدار",
+  "desc": "در صفحهٔ Settings خریدار فهرست حساب‌های وصل‌شده (Google) با دکمهٔ Disconnect بیاید. سرور هنوز مسیر خواندن فهرست و قطع اتصال ندارد (use case تازه در identity، بازبینی حسن). تا آن وقت اتصال فقط از صفحهٔ ورود (link-required) انجام می‌شود و قطع آن ممکن نیست.",
+  "src": "design/storefront/buyer-sign-in/build-brief.md (فاز ۳)؛ PR سوم فاز ۱ ورود خریدار (۴ دسامبر ۲۰۲۶)",
+  "date": "2026-12-04",
+  "trig": "پس از ادغام ورود با Google و پیش از روشن کردن آن برای خریداران واقعی",
+  "prio": "متوسط",
+  "status": "موکول"
+}

@@ -202,10 +202,11 @@ describe('social sign-in', () => {
     return signedIn;
   }
 
-  it('stays hidden until the server side ships', () => {
-    expect(SOCIAL_SIGN_IN_SHOWN).toBe(false);
-    renderStore(<AccountOverview />, false);
-    expect(screen.queryByRole('button', { name: /Continue with/ })).toBeNull();
+  it('is on, and offers Google only (no Apple)', () => {
+    expect(SOCIAL_SIGN_IN_SHOWN).toBe(true);
+    renderForms(() => Promise.resolve('cancelled'));
+    expect(screen.getByRole('button', { name: 'Continue with Google' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Apple/ })).toBeNull();
   });
 
   it('waits on the pressed provider, then signs in', async () => {
@@ -214,9 +215,7 @@ describe('social sign-in', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Continue with Google' }));
     const busy = screen.getByRole('button', { name: 'Connecting to Google…' });
     expect(busy.getAttribute('aria-busy')).toBe('true');
-    expect(
-      screen.getByRole('button', { name: 'Continue with Apple' }).getAttribute('aria-disabled'),
-    ).toBe('true');
+    expect(busy.getAttribute('aria-disabled')).toBe('true');
     await act(async () => {
       finish('signed-in');
       await Promise.resolve();
@@ -227,10 +226,10 @@ describe('social sign-in', () => {
   it('says a failure and keeps the email form; a cancel says nothing', async () => {
     const signedIn = renderForms(() => Promise.resolve('failed'));
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Continue with Apple' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Continue with Google' }));
       await Promise.resolve();
     });
-    expect(screen.getByRole('alert').textContent).toContain('could not log you in with Apple');
+    expect(screen.getByRole('alert').textContent).toContain('could not log you in with Google');
     expect(screen.getByLabelText('Email')).toBeTruthy();
     expect(signedIn).not.toHaveBeenCalled();
     cleanup();
