@@ -513,12 +513,22 @@ function PickupCodeCard({
   const [renewed, setRenewed] = useState<PickupCode | null>(null);
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<'renewed' | 'renew-gone' | 'renew-failed' | null>(null);
-  // A new code from the server (a new page load) replaces the one this card renewed.
+  // A new code from the server (a new page load) replaces the one this card renewed. The page
+  // re-reads the order on a page change, which hands this card a new object with the same code
+  // (or the code this card just renewed): that is not a new code, so the renewal and its message
+  // stay. The comparison is by value, never by object identity.
   const [seen, setSeen] = useState(given);
   if (seen !== given) {
     setSeen(given);
-    setRenewed(null);
-    setSaid(null);
+    const same =
+      seen.code === given.code &&
+      seen.attemptsLeft === given.attemptsLeft &&
+      seen.locked === given.locked;
+    const ownRenewal = renewed !== null && renewed.code === given.code;
+    if (!same && !ownRenewal) {
+      setRenewed(null);
+      setSaid(null);
+    }
   }
   const pickup = renewed ?? given;
   // The part has no code any more (collected, cancelled or no longer ready): the old code is not

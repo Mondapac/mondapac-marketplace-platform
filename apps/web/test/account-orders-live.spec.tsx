@@ -546,6 +546,37 @@ describe('order page', () => {
       expect(screen.getByLabelText('code').textContent).toBe('5180');
     });
 
+    it('keeps the renewed code and its message when the page hands the card the same code again', async () => {
+      answers[renew] = {
+        status: 200,
+        body: { sellerId: SELLER, code: '5180', attemptsLeft: 5, locked: false },
+      };
+      const read = () =>
+        accountOrderOf(pickupBody({ attemptsLeft: 0, locked: true }), LABELS, '') as AccountOrder;
+      const view = (order: AccountOrder) => (
+        <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
+          <StoreProvider live initialLiveCart={null}>
+            <main>
+              <AccountArea source={{ ...sample, live: true, orders: [] }}>
+                <OrderDetails reference={ORDER} order={order} />
+              </AccountArea>
+            </main>
+          </StoreProvider>
+        </NextIntlClientProvider>
+      );
+      const page = render(view(read()));
+      const main = await mainWithContent();
+      fireEvent.click(await within(main).findByRole('button', { name: 'Get a new code' }));
+      expect(
+        await within(main).findByText('New code ready. The old one no longer works.'),
+      ).toBeTruthy();
+      // A re-read of the page (an older read: still the locked code) is a new object, same code.
+      page.rerender(view(read()));
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(within(main).getByText('New code ready. The old one no longer works.')).toBeTruthy();
+      expect(shownCode(main)).toBe('5 1 8 0');
+    });
+
     it.each([
       [409, 'ordering.fulfilment-conflict'],
       [404, 'ordering.order-not-found'],
