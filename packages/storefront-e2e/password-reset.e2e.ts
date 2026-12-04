@@ -15,6 +15,8 @@ test('a buyer resets a forgotten password with the mailed link', async ({ page }
 
   await page.goto('/account');
   await page.getByRole('button', { name: 'Necessary only' }).click();
+  // The emailed-code steps lead the log-in page; Forgot password? is on the password form.
+  await page.getByRole('button', { name: 'Use password instead' }).click();
   await page.getByRole('button', { name: 'Forgot password?' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Reset your password' })).toBeVisible();
 
@@ -62,6 +64,7 @@ test('a buyer resets a forgotten password with the mailed link', async ({ page }
   expect(await signInStatus(buyer.email, buyer.password)).toBe(401);
   // Logged in on the page (the cookie banner was answered at the start, so not logIn()).
   await page.goto('/account');
+  await page.getByRole('button', { name: 'Use password instead' }).click();
   await page.getByLabel('Email').fill(buyer.email);
   await page.getByRole('textbox', { name: 'Password' }).fill(NEW_PASSWORD);
   const signedIn = page.waitForResponse(

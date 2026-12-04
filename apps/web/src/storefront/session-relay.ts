@@ -52,6 +52,11 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // Create account (email and password) and "send it again"; the same answer for every address.
     'identity/customer/sign-up',
     'identity/customer/verification-email',
+    // Sign in with an emailed code: ask for it, check it, and (new address) create the account on
+    // the Welcome step. These three alone carry the code cookie (scope 'code').
+    'identity/customer/email-code',
+    'identity/customer/email-code/verify',
+    'identity/customer/email-code/sign-up',
     // Forgot password: the mailed link (one answer for every address), then the new password with
     // the link's token. Neither reads a session.
     'identity/customer/password-reset-email',
@@ -81,6 +86,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'identity/customer/profile/display-name',
     'identity/customer/profile/appearance',
     'identity/customer/profile/language',
+    // Marketing email consent: the Welcome step's box, sent only when the buyer ticked it.
+    'customers/me/email-preferences',
   ]),
   DELETE: new Set([
     // The customer cancels their own pending deletion request.
@@ -134,6 +141,16 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
 const SIGNS_IN: ReadonlySet<string> = new Set([
   'identity/customer/sign-in',
   'identity/customer/confirm-email',
+  // A correct code (an existing account) or the Welcome step; not the `welcome-required` answer.
+  'identity/customer/email-code/verify',
+  'identity/customer/email-code/sign-up',
+]);
+
+/** The three routes of the emailed code: the only ones whose cookies include the code cookie. */
+const CODE_TARGETS: ReadonlySet<string> = new Set([
+  'identity/customer/email-code',
+  'identity/customer/email-code/verify',
+  'identity/customer/email-code/sign-up',
 ]);
 
 /** A message position of an assistant conversation (1 to 60): 1 to 60, no leading zero. */
@@ -288,16 +305,31 @@ export function sessionCookieNames(marketId: string): {
   readonly guestCart: string;
   /** The assistant's own guest cookie; crosses on the assistant routes only. */
   readonly assistantGuest: string;
+  /** The emailed-code cookie; crosses on the three email-code routes only. */
+  readonly code: string;
 } {
   return {
     session: `__Host-session-customer-${marketId}`,
     guestCart: `__Host-cart-guest-${marketId}`,
     assistantGuest: `__Host-assistant-guest-${marketId}`,
+    /** The emailed-code cookie of the browser that asked; crosses on the three code routes only. */
+    code: `__Host-code-customer-${marketId}`,
   };
 }
 
-/** Which cookies a path may carry: the cart and session ones, or the session and assistant ones. */
-export type CookieScope = 'session' | 'assistant';
+/**
+ * Which cookies a path may carry: the cart and session ones, the session and assistant ones, or on
+ * the three email-code routes the code cookie (and, back to the browser, the session and guest-cart
+ * cookies a sign-in sets).
+ */
+function allowedNames(marketId: string, scope: CookieScope): readonly string[] {
+  const names = sessionCookieNames(marketId);
+  if (scope === 'assistant') return [names.session, names.assistantGuest];
+  if (scope === 'code') return [names.code];
+  return [names.session, names.guestCart];
+}
+
+export type CookieScope = 'session' | 'assistant' | 'code';
 
 /** The `name=value` pairs of a Cookie header. */
 function cookiePairs(header: string | null): { name: string; pair: string }[] {
@@ -318,11 +350,7 @@ export function upstreamCookie(
   marketId: string,
   scope: CookieScope = 'session',
 ): string | null {
-  const names = sessionCookieNames(marketId);
-  const allowed =
-    scope === 'assistant'
-      ? [names.session, names.assistantGuest]
-      : [names.session, names.guestCart];
+  const allowed = allowedNames(marketId, scope);
   const kept = cookiePairs(header)
     .filter(({ name }) => allowed.includes(name))
     .map(({ pair }) => pair);
@@ -348,10 +376,8 @@ export function passedSetCookies(
   scope: CookieScope = 'session',
 ): string[] {
   const names = sessionCookieNames(marketId);
-  const allowed =
-    scope === 'assistant'
-      ? [names.session, names.assistantGuest]
-      : [names.session, names.guestCart];
+  // A sign-in on the code routes sets the session cookie and clears the code cookie.
+  const allowed = scope === 'code' ? [names.code, names.session] : allowedNames(marketId, scope);
   return upstream.headers.getSetCookie().filter((value) => allowed.includes(setCookieName(value)));
 }
 
@@ -544,7 +570,11 @@ export async function relaySession(
   if (path.some(unsafeSegment)) return notFound();
   const target = path.join('/');
   const assistant = target === 'assistant' || target.startsWith('assistant/');
-  const scope: CookieScope = assistant ? 'assistant' : 'session';
+  const scope: CookieScope = assistant
+    ? 'assistant'
+    : CODE_TARGETS.has(target)
+      ? 'code'
+      : 'session';
   // What is logged: the route, never the conversation id.
   const orderRead = isOrderStatusRead(request.method, path);
   const logged =
@@ -671,7 +701,12 @@ export async function relaySession(
         : jsonError(502, 'access.unavailable');
     }
   }
-  if (upstream.status === 200 && SIGNS_IN.has(target) && answer !== null) {
+  if (
+    upstream.status === 200 &&
+    SIGNS_IN.has(target) &&
+    answer !== null &&
+    (!CODE_TARGETS.has(target) || answerSaysSignedIn(answer))
+  ) {
     setCookies.push(
       ...(await mergeGuestCart(
         config,
@@ -692,6 +727,19 @@ export async function relaySession(
   }
   return new Response(answer, { status: upstream.status, headers });
 }
+
+/** Whether an email-code answer is `{ code: 'signed-in' }` (not `welcome-required`). */
+function answerSaysSignedIn(answer: ArrayBuffer): boolean {
+  try {
+    const json: unknown = JSON.parse(new TextDecoder().decode(answer));
+    return isPlainRecord(json) && json.code === 'signed-in';
+  } catch {
+    return false;
+  }
+}
+
+const isPlainRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /** `GET orders/:id`: the confirmation page's read of the buyer's own order (BUG-044). */
 function isOrderStatusRead(method: string, path: readonly string[]): boolean {

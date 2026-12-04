@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261204-buyer-code-invite-sign-up",
+  "area": "storefront",
+  "title": "Invite-link Create account uses the emailed code",
+  "desc": "The store invite link's Create account button still opens the password form (the code steps lead only the plain log-in). Let an invited buyer create the account through the emailed code and Welcome step, keeping the kept invite.",
+  "src": "PR 2 of buyer sign-in redesign phase 1 (storefront code flow)",
+  "date": "2026-12-04",
+  "trig": "When the invite flow is next touched, or when most new buyers sign up by code",
+  "prio": "متوسط",
+  "status": "موکول"
+}

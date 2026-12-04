@@ -32,7 +32,12 @@ export type ApiResult<T> =
       readonly fields: readonly FieldProblem[];
       readonly details: Readonly<Record<string, unknown>>;
     }
-  | { readonly kind: 'throttled'; readonly retryAfterSeconds: number | undefined }
+  | {
+      readonly kind: 'throttled';
+      readonly retryAfterSeconds: number | undefined;
+      /** The error `code` when the API sent one that is not the plain throttle (`code.locked`). */
+      readonly code?: string;
+    }
   /** 401: no session (for sign-in, `code` is `credentials.invalid`). */
   | { readonly kind: 'signed-out'; readonly code: string }
   | { readonly kind: 'failed' };
@@ -187,6 +192,7 @@ async function callOnce<T>(
             : Number.isSafeInteger(header) && header > 0
               ? header
               : undefined,
+        ...(code === 'code.locked' ? { code } : {}),
       };
     }
     // A 409 is a refusal to show only for the deletion request (its blockers and states); every
@@ -241,6 +247,10 @@ const NO_SESSION_PATHS: ReadonlySet<string> = new Set([
   'identity/customer/password-reset-email',
   'identity/customer/reset-password',
   'identity/customer/email-change/confirm',
+  // Sign in with an emailed code: the code cookie of this browser is the proof, not a token.
+  'identity/customer/email-code',
+  'identity/customer/email-code/verify',
+  'identity/customer/email-code/sign-up',
 ]);
 
 /** The buyer's "Get a new code" route of one pickup part. */
@@ -307,6 +317,70 @@ export function signIn(email: string, password: string): Promise<ApiResult<true>
     takeToken(json);
     return true as const;
   });
+}
+
+/** How the emailed code was sent: how long it works and when "Send it again" is allowed. */
+export interface CodeSent {
+  readonly expiresInSeconds: number;
+  readonly resendAfterSeconds: number;
+}
+
+const seconds = (value: unknown, fallback: number): number =>
+  typeof value === 'number' && Number.isFinite(value) && value >= 0 ? Math.floor(value) : fallback;
+
+/** `POST identity/customer/email-code`: "Continue" with an email. The same answer for every address. */
+export function startEmailCode(email: string): Promise<ApiResult<CodeSent>> {
+  return call('POST', 'identity/customer/email-code', { email }, (json) =>
+    json.code === 'email-code.sent'
+      ? {
+          expiresInSeconds: seconds(json.expiresInSeconds, 300),
+          resendAfterSeconds: seconds(json.resendAfterSeconds, 45),
+        }
+      : undefined,
+  );
+}
+
+/** What a correct code did: an account signed in, or a new address that needs the Welcome step. */
+export type CodeVerified =
+  | { readonly kind: 'signed-in' }
+  | { readonly kind: 'welcome'; readonly email: string; readonly windowSeconds: number };
+
+/** `POST identity/customer/email-code/verify`: the six digits, with this browser's code cookie. */
+export function verifyEmailCode(code: string): Promise<ApiResult<CodeVerified>> {
+  return call('POST', 'identity/customer/email-code/verify', { code }, (json) => {
+    if (json.code === 'signed-in') {
+      takeToken(json);
+      return { kind: 'signed-in' } as const;
+    }
+    const email = text(json.email);
+    if (json.code === 'welcome-required' && email !== undefined)
+      return { kind: 'welcome', email, windowSeconds: seconds(json.windowSeconds, 1800) } as const;
+    return undefined;
+  });
+}
+
+/** `POST identity/customer/email-code/sign-up`: "Create account" on the Welcome step. */
+export function signUpWithCode(firstName: string): Promise<ApiResult<true>> {
+  return call(
+    'POST',
+    'identity/customer/email-code/sign-up',
+    firstName === '' ? {} : { firstName },
+    (json) => {
+      if (json.code !== 'signed-in') return undefined;
+      takeToken(json);
+      return true as const;
+    },
+  );
+}
+
+/** `PUT customers/me/email-preferences`: marketing consent given on the Welcome step (source `sign-up`). */
+export function giveMarketingConsent(): Promise<ApiResult<true>> {
+  return call(
+    'PUT',
+    'customers/me/email-preferences',
+    { marketing: true, source: 'sign-up' },
+    () => true as const,
+  );
 }
 
 /** The Market's password length rule, for the Create account form (`GET identity/customer/password-rules`). */
