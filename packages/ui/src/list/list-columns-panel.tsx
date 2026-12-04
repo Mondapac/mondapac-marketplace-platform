@@ -15,6 +15,8 @@ export interface ListColumnsLabels {
   readonly down: (column: string) => string;
   readonly reset: string;
   readonly save: string;
+  /** Shown beside Save while the choice differs from what is kept; English by default. */
+  readonly unsaved?: string;
 }
 
 export interface ListColumnsPanelProps {
@@ -52,6 +54,7 @@ export function ListColumnsPanel({
   const columns = shownNow.filter((column) => column !== ROW_ACTIONS_COLUMN_ID);
   const optional = optionalIn.filter((column) => column !== ROW_ACTIONS_COLUMN_ID);
   const [shown, setShown] = useState<readonly string[]>(columns);
+  const changed = shown.length !== columns.length || shown.some((id, at) => id !== columns[at]);
   // The shown columns first, in their order, then the hidden ones in the standard order.
   const all = [...shown, ...optional.filter((column) => !shown.includes(column))];
   const move = (column: string, by: -1 | 1) =>
@@ -123,7 +126,8 @@ export function ListColumnsPanel({
           );
         })}
       </ul>
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line-row pt-3">
+      {/* Sticky, so Save stays in view when the list of columns is taller than the screen. */}
+      <div className="sticky bottom-0 -mb-1 flex flex-wrap items-center justify-between gap-2 border-t border-line-row bg-surface pb-1 pt-3">
         <Button
           variant="link"
           className="min-h-(--mp-size-control-sm)"
@@ -131,6 +135,11 @@ export function ListColumnsPanel({
         >
           {labels.reset}
         </Button>
+        {changed ? (
+          <span role="status" className="text-sm text-fg-muted">
+            {labels.unsaved ?? 'Not saved yet'}
+          </span>
+        ) : null}
         <Button type="submit">{labels.save}</Button>
       </div>
     </form>
