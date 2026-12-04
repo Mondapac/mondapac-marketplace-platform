@@ -1,5 +1,5 @@
 import type { Id, Money, Temporal } from '@mondapac/shared-kernel';
-import type { CarrierBooking, CarrierProgress } from './carrier-booking';
+import { safeTrackingUrl, type CarrierBooking, type CarrierProgress } from './carrier-booking';
 import { shownCarrierStatus } from './carrier-progress';
 
 // What an admin sees of one seller order's carrier delivery on the order page: the courier card
@@ -71,7 +71,8 @@ export function adminCarrierDetailView(
     progress: booking.progress,
     carrierStatus: shownCarrierStatus(booking.carrierStatus),
     carrierReference: booking.carrierReference,
-    trackingUrl: booking.trackingUrl,
+    // Checked again here: whatever a fleet adapter stored, an admin screen gets a plain https link.
+    trackingUrl: safeTrackingUrl(booking.trackingUrl),
     proofOfDelivery: booking.podRecordedAt !== null,
     bookedAt: booking.createdAt,
     updatedAt: booking.updatedAt,

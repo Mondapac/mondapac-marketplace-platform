@@ -262,6 +262,17 @@ describe.each(['AU', 'ZZ'] as const)(
       ).toEqual(err({ code: 'validation.failed' }));
     });
 
+    it('answers no tracking link when the stored one is not a plain https link', async () => {
+      book(market, SO1);
+      const row = bookings.rows.get(`${market.marketId}|${SO1}`)!;
+      bookings.rows.set(`${market.marketId}|${SO1}`, {
+        ...row,
+        trackingUrl: 'http://track.example/x',
+      });
+      const answer = await facade.adminCarrierDetail(admin, SO1);
+      expect(answer.ok && answer.value?.trackingUrl).toBeNull();
+    });
+
     it('answers shipping.unavailable when the read unit fails', async () => {
       unitOfWork.run = <T, E>(): Promise<Result<T, E>> =>
         Promise.resolve(err({ code: 'unit.failed' }) as unknown as Result<T, E>);
