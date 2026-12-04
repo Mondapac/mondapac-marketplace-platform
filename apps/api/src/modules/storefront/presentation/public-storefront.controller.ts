@@ -19,9 +19,11 @@ import type {
 import { ViewPublishedLandingPage } from '../application/use-cases/view-published-landing-page.use-case';
 import { ViewPublishedStorefrontNavigation } from '../application/use-cases/view-published-navigation.use-case';
 import { ViewPublishedStorefrontPage } from '../application/use-cases/view-published-page.use-case';
+import { ViewPublishedStorefrontPopup } from '../application/use-cases/view-published-popup.use-case';
 import { ViewPublishedStorefrontSlides } from '../application/use-cases/view-published-slides.use-case';
 import { refusal } from './http-answers';
 import { PublishedSlidesBody, publishedSlidesBody } from './public-slide.dto';
+import { PublishedPopupAnswerBody, publishedPopupBody } from './popup.dto';
 import { PublishedBody, publishedBody } from './storefront.dto';
 
 const ERROR = { type: Object };
@@ -43,6 +45,7 @@ export class PublicStorefrontController {
     private readonly landing: ViewPublishedLandingPage,
     private readonly navigation: ViewPublishedStorefrontNavigation,
     private readonly slides: ViewPublishedStorefrontSlides,
+    private readonly popup: ViewPublishedStorefrontPopup,
   ) {}
 
   private answer(
@@ -164,5 +167,49 @@ export class PublicStorefrontController {
       result.value.maxAgeSeconds > 0 ? `public, max-age=${result.value.maxAgeSeconds}` : 'no-store',
     );
     return publishedSlidesBody(result.value);
+  }
+
+  @Get('popup')
+  @ApiOperation({
+    summary: 'The popup to show on a page, if any (public)',
+    description:
+      'No session needed. At most one popup: approved, inside its window, its device, delivery area ' +
+      "and page rules meet the request. The answer carries the popup's timing rules; the browser " +
+      'keeps what it has seen (key mp-popup:<id>). Cart, checkout, sign-in, account and legal pages ' +
+      'have no page kind, so they never get a popup. `Cache-Control: public, max-age` is at most 60 ' +
+      'and never past `nextChangeAt`; the answer varies by `X-Market-Id`.',
+  })
+  @ApiQuery({ name: 'page', enum: ['home', 'category', 'product', 'seller', 'landing'] })
+  @ApiQuery({
+    name: 'id',
+    required: false,
+    description: 'The entity id of the page; none for home.',
+  })
+  @ApiQuery({ name: 'device', enum: ['desktop', 'mobile'] })
+  @ApiQuery({ name: 'area', required: false, description: 'The delivery area the buyer chose.' })
+  @ApiOkResponse({ type: PublishedPopupAnswerBody })
+  @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed' })
+  async publishedPopup(
+    @Call() context: CallContext,
+    @Query() query: Record<string, unknown>,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    response.vary('X-Market-Id');
+    const result = await this.popup.execute(context, query);
+    this.#logger.log({
+      msg: 'storefront.view-published-popup-route',
+      outcome: result.ok ? (result.value.popup === null ? 'none' : 'popup') : result.error.code,
+      marketId: context.market.marketId,
+      correlationId: context.correlationId,
+    });
+    if (!result.ok) {
+      response.setHeader('Cache-Control', 'no-store');
+      throw refusal(result.error, context, this.#logger);
+    }
+    response.setHeader(
+      'Cache-Control',
+      result.value.maxAgeSeconds > 0 ? `public, max-age=${result.value.maxAgeSeconds}` : 'no-store',
+    );
+    return publishedPopupBody(result.value);
   }
 }

@@ -9,6 +9,7 @@ import type { PageRepository } from './ports/page.repository';
 import type { LinkTargets } from './ports/link-targets';
 import type { SlideImageProcessor } from './ports/slide-image-processor';
 import type { SlideImageStore } from './ports/slide-image.store';
+import type { PopupRepository } from './ports/popup.repository';
 import type { SlideRepository } from './ports/slide.repository';
 import type { SlideTargets } from './ports/slide-targets';
 import type { SeoEnvironment, SeoManageProbe } from './ports/seo-environment';
@@ -19,6 +20,7 @@ export interface StorefrontDependencies {
   readonly unitOfWork: UnitOfWork;
   readonly pages: PageRepository;
   readonly slides: SlideRepository;
+  readonly popups: PopupRepository;
   readonly targets: SlideTargets;
   /** The slide image library and the shared image pipeline (file storage pilot F9). */
   readonly slideImages: SlideImageStore;

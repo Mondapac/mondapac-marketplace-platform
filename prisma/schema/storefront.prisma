@@ -232,6 +232,88 @@ model StorefrontSlidePositionLock {
   @@schema("storefront")
 }
 
+/// A storefront popup of a Market (promotion popup module, phase 1 PR1): a modal or a top bar that
+/// the buyer site shows by audience, page, device and timing rules. Same lifecycle as a slide:
+/// `state` is draft (never approved), approved (has a live version; scheduled, live or ended
+/// follows from the window and the clock), paused (live version kept, not served) or archived
+/// (CHECK). `draftVersionId` is the version admins edit, `submittedVersionId` the version sent for
+/// approval and `liveVersionId` the approved version buyers see; `submittedBy` is the editor who
+/// sent it, who may not approve it. The window and priority are those of the live version, or of
+/// the draft while there is none.
+model StorefrontPopup {
+  id                 String                   @id @db.Uuid
+  marketId           String                   @map("market_id") @db.VarChar(8)
+  tenantId           String                   @map("tenant_id")
+  /// modal or top-bar (CHECK).
+  format             String
+  internalName       String                   @map("internal_name")
+  state              String
+  startsAt           DateTime                 @map("starts_at") @db.Timestamptz(6)
+  /// Required, after startsAt and at most 2160 hours (90 days) later (CHECK).
+  endsAt             DateTime                 @map("ends_at") @db.Timestamptz(6)
+  /// 1 to 100; the larger number is shown first when several popups qualify (CHECK).
+  priority           Int
+  liveVersionId      String?                  @map("live_version_id") @db.Uuid
+  draftVersionId     String?                  @map("draft_version_id") @db.Uuid
+  submittedVersionId String?                  @map("submitted_version_id") @db.Uuid
+  /// The admin who sent the draft for approval; null when nothing is submitted.
+  submittedBy        String?                  @map("submitted_by") @db.Uuid
+  createdAt          DateTime                 @map("created_at") @db.Timestamptz(6)
+  createdBy          String                   @map("created_by") @db.Uuid
+  updatedAt          DateTime                 @map("updated_at") @db.Timestamptz(6)
+  updatedBy          String                   @map("updated_by") @db.Uuid
+  /// Raised by every lock of the row (`lockPopup`), so a lock never writes an older `updatedAt`.
+  rowVersion         Int                      @default(0) @map("row_version")
+  versions           StorefrontPopupVersion[] @relation("PopupVersions")
+  /// The version pointers are composite foreign keys into this popup's own versions.
+  liveVersion        StorefrontPopupVersion?  @relation("PopupLive", fields: [marketId, id, liveVersionId], references: [marketId, popupId, id], onDelete: Restrict, onUpdate: Restrict)
+  draftVersion       StorefrontPopupVersion?  @relation("PopupDraft", fields: [marketId, id, draftVersionId], references: [marketId, popupId, id], onDelete: Restrict, onUpdate: Restrict)
+  submittedVersion   StorefrontPopupVersion?  @relation("PopupSubmitted", fields: [marketId, id, submittedVersionId], references: [marketId, popupId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  /// The foreign-key target of the versions.
+  @@unique([marketId, id])
+  @@index([marketId, createdAt(sort: Desc), id(sort: Desc)])
+  /// The buyer read: approved popups whose window is not over.
+  @@index([marketId, state, endsAt])
+  @@map("popups")
+  @@schema("storefront")
+}
+
+/// One version of a popup, insert-only: its content, targeting, timing, window and priority never
+/// change (the application role may update only `approvedBy` and `approvedAt`, once, at approval).
+/// `content`, `targeting` and `timing` are closed JSON objects checked by the application.
+model StorefrontPopupVersion {
+  id           String            @id @db.Uuid
+  marketId     String            @map("market_id") @db.VarChar(8)
+  tenantId     String            @map("tenant_id")
+  popupId      String            @map("popup_id") @db.Uuid
+  /// 1 to 100 (CHECK), per popup, in creation order; raising the cap needs a migration.
+  versionNo    Int               @map("version_no")
+  format       String
+  internalName String            @map("internal_name")
+  content      Json
+  targeting    Json
+  timing       Json
+  priority     Int
+  startsAt     DateTime          @map("starts_at") @db.Timestamptz(6)
+  endsAt       DateTime          @map("ends_at") @db.Timestamptz(6)
+  createdAt    DateTime          @map("created_at") @db.Timestamptz(6)
+  createdBy    String            @map("created_by") @db.Uuid
+  /// The platform admin who approved this version; both or neither with `approvedAt` (CHECK).
+  approvedBy   String?           @map("approved_by") @db.Uuid
+  approvedAt   DateTime?         @map("approved_at") @db.Timestamptz(6)
+  popup        StorefrontPopup   @relation("PopupVersions", fields: [marketId, popupId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
+  liveOf       StorefrontPopup[] @relation("PopupLive")
+  draftOf      StorefrontPopup[] @relation("PopupDraft")
+  submittedOf  StorefrontPopup[] @relation("PopupSubmitted")
+
+  /// The foreign-key target of the popup's version pointers.
+  @@unique([marketId, popupId, id])
+  @@unique([marketId, popupId, versionNo])
+  @@map("popup_versions")
+  @@schema("storefront")
+}
+
 /// An image of the slide library (file storage pilot F9): uploaded once by an admin and named by a
 /// slide's `content.image.ref`. The desktop picture is always there; the mobile one is optional
 /// (`hasMobile`). Rows are insert-only. The raw upload is never stored.

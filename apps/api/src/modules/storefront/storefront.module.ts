@@ -83,6 +83,18 @@ import { UpdateStorefrontSlideDraft } from './application/use-cases/update-slide
 import { ViewStorefrontSlide } from './application/use-cases/view-slide.use-case';
 import { ViewServedPlacements } from './application/use-cases/view-served-placements.use-case';
 import { ViewStorefrontSlideOrder } from './application/use-cases/view-slide-order.use-case';
+import { ApproveStorefrontPopup } from './application/use-cases/approve-popup.use-case';
+import { ArchiveStorefrontPopup } from './application/use-cases/archive-popup.use-case';
+import { CreateStorefrontPopup } from './application/use-cases/create-popup.use-case';
+import { ListStorefrontPopups } from './application/use-cases/list-popups.use-case';
+import { PauseStorefrontPopup } from './application/use-cases/pause-popup.use-case';
+import { ResumeStorefrontPopup } from './application/use-cases/resume-popup.use-case';
+import { SubmitStorefrontPopup } from './application/use-cases/submit-popup.use-case';
+import { UpdateStorefrontPopupDraft } from './application/use-cases/update-popup-draft.use-case';
+import { ViewStorefrontPopup } from './application/use-cases/view-popup.use-case';
+import { ViewPublishedStorefrontPopup } from './application/use-cases/view-published-popup.use-case';
+import { POPUP_REPOSITORY } from './application/ports/popup.repository';
+import { AdminPopupController } from './presentation/admin-popup.controller';
 import { STOREFRONT_FACADE, STOREFRONT_PERMISSIONS } from './contracts';
 import { STOREFRONT_AUDIT_ACTIONS } from './domain/audit';
 import { storefrontProviders } from './infrastructure/storefront-providers';
@@ -99,6 +111,7 @@ const PORTS: readonly [keyof StorefrontDependencies, InjectionToken][] = [
   ['unitOfWork', UNIT_OF_WORK],
   ['pages', PAGE_REPOSITORY],
   ['slides', SLIDE_REPOSITORY],
+  ['popups', POPUP_REPOSITORY],
   ['targets', SLIDE_TARGETS],
   ['links', LINK_TARGETS],
   ['slideImages', SLIDE_IMAGE_STORE],
@@ -168,6 +181,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     AdminStorefrontController,
     AdminNavigationController,
     AdminSlideController,
+    AdminPopupController,
     AdminSlideImageController,
     PublicStorefrontController,
     PublicSlideImageController,
@@ -231,6 +245,16 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       ViewServedPlacements,
       UploadStorefrontSlideImage,
       ViewStorefrontSlideImage,
+      ApproveStorefrontPopup,
+      ArchiveStorefrontPopup,
+      CreateStorefrontPopup,
+      ListStorefrontPopups,
+      PauseStorefrontPopup,
+      ResumeStorefrontPopup,
+      SubmitStorefrontPopup,
+      UpdateStorefrontPopupDraft,
+      ViewStorefrontPopup,
+      ViewPublishedStorefrontPopup,
     ].map((type) => useCaseProvider(type as UseCaseClass<unknown>)),
     ...[
       ViewStorefrontSeoSettings,

@@ -1127,6 +1127,29 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: ['sort_order'],
     },
+    // Promotional popups: insert-only versions with a one-time approval stamp; the popup row moves
+    // through its lifecycle (nothing is deleted).
+    'storefront.popups': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: [
+        'draft_version_id',
+        'ends_at',
+        'internal_name',
+        'live_version_id',
+        'priority',
+        'row_version',
+        'starts_at',
+        'state',
+        'submitted_by',
+        'submitted_version_id',
+        'updated_at',
+        'updated_by',
+      ],
+    },
+    'storefront.popup_versions': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['approved_at', 'approved_by'],
+    },
     // File storage pilot F9: a slide image and its renditions are inserted once and never changed.
     'storefront.slide_images': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // SEO settings (S1): insert-only versions, and the module's outbox.

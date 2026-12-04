@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261204-popup-area-targeting-web",
+  "area": "storefront",
+  "title": "هدف‌گیری popup بر اساس منطقهٔ تحویل در سایت",
+  "desc": "سایت فقط حومه و کد پستی را نگه می‌دارد نه شناسهٔ ServiceArea؛ تا آن وصل نشود popup با منطقهٔ انتخابی در سایت نمایش داده نمی‌شود (پارامتر area ارسال نمی‌شود).",
+  "src": "docs/modules/storefront/storefront.md (Promotional popups, PR 3)",
+  "date": "2026-12-04",
+  "trig": "نمایش popup در PR 3",
+  "prio": "متوسط",
+  "status": "موکول"
+}

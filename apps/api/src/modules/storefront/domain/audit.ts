@@ -2,6 +2,7 @@ import { auditField, defineAuditAction } from '@mondapac/shared-kernel';
 import { MODULE_KEYS } from './modules';
 import { SEO_SETTING_CODES } from './seo-settings';
 import { POSITION_KEYS, SLIDE_SCOPES } from './slide-positions';
+import { POPUP_FORMATS } from './popups';
 import { MAX_REORDER_SLIDES, SLIDE_KINDS } from './slides';
 import { LINKED_TYPES, TEMPLATES } from './templates';
 
@@ -152,6 +153,67 @@ export const StorefrontSlideArchived = defineAuditAction({
   after: { wasApproved: auditField.boolean() },
 });
 
+/** The audit target type of a storefront popup. */
+export const STOREFRONT_POPUP_TARGET = 'storefront.popup';
+
+const POPUP_FORMAT = auditField.enumOf(POPUP_FORMATS);
+
+/** An editor created a popup (a draft). */
+export const StorefrontPopupCreated = defineAuditAction({
+  action: 'storefront.popup.create',
+  targetType: STOREFRONT_POPUP_TARGET,
+  actors: ['authenticated'],
+  after: { format: POPUP_FORMAT, versionNo: auditField.integer() },
+});
+
+/** An editor changed a popup's draft (a new version). */
+export const StorefrontPopupDraftChanged = defineAuditAction({
+  action: 'storefront.popup.draft-change',
+  targetType: STOREFRONT_POPUP_TARGET,
+  actors: ['authenticated'],
+  after: { versionNo: auditField.integer() },
+});
+
+/** An editor sent a popup's draft for approval. */
+export const StorefrontPopupSubmitted = defineAuditAction({
+  action: 'storefront.popup.submit',
+  targetType: STOREFRONT_POPUP_TARGET,
+  actors: ['authenticated'],
+  after: { versionNo: auditField.integer() },
+});
+
+/** A second platform admin approved a popup's draft, so it is live (or scheduled). */
+export const StorefrontPopupPublished = defineAuditAction({
+  action: 'storefront.popup.publish',
+  targetType: STOREFRONT_POPUP_TARGET,
+  actors: ['authenticated'],
+  after: { versionNo: auditField.integer(), pageCount: auditField.integer() },
+});
+
+/** An editor paused a popup: it stops being served at once, with no approval. */
+export const StorefrontPopupPaused = defineAuditAction({
+  action: 'storefront.popup.pause',
+  targetType: STOREFRONT_POPUP_TARGET,
+  actors: ['authenticated'],
+  after: { versionNo: auditField.integer() },
+});
+
+/** A platform admin resumed a paused popup. */
+export const StorefrontPopupResumed = defineAuditAction({
+  action: 'storefront.popup.resume',
+  targetType: STOREFRONT_POPUP_TARGET,
+  actors: ['authenticated'],
+  after: { versionNo: auditField.integer() },
+});
+
+/** An editor archived a popup; `wasApproved` says it had a live version that stopped being served. */
+export const StorefrontPopupArchived = defineAuditAction({
+  action: 'storefront.popup.archive',
+  targetType: STOREFRONT_POPUP_TARGET,
+  actors: ['authenticated'],
+  after: { wasApproved: auditField.boolean() },
+});
+
 /** The audit target type of a slide library image. */
 export const STOREFRONT_SLIDE_IMAGE_TARGET = 'storefront.slide-image';
 
@@ -233,4 +295,11 @@ export const STOREFRONT_AUDIT_ACTIONS = [
   StorefrontSlideArchived,
   StorefrontSlideReordered,
   StorefrontSlideImageUploaded,
+  StorefrontPopupCreated,
+  StorefrontPopupDraftChanged,
+  StorefrontPopupSubmitted,
+  StorefrontPopupPublished,
+  StorefrontPopupPaused,
+  StorefrontPopupResumed,
+  StorefrontPopupArchived,
 ] as const;

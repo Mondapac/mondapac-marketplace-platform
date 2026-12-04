@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261203-popup-restore-version",
+  "area": "storefront",
+  "title": "بازگردانی نسخهٔ قدیمی popup",
+  "desc": "ساخت پیش‌نویس تازه از یک نسخهٔ قدیمی.",
+  "src": "docs/modules/storefront/storefront.md (Promotional popups)",
+  "date": "2026-12-03",
+  "trig": "درخواست صاحب پروژه",
+  "prio": "پایین",
+  "status": "موکول"
+}

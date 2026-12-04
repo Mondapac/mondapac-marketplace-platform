@@ -286,3 +286,54 @@ Read routes for product detail, seller page and list, and the `category`, `selle
 `manual` shelf sources; brands (no brand in catalog yet, so no brand
 source or link), uploaded images for modules other than slides, CDN caching of published layouts,
 preview links, per-city layouts, scheduled publishing of a future draft.
+
+## Promotional popups (PR 1: data and API, 3 Dec 2026)
+
+Design: `design/storefront/promo-popup/promo-popup-design-fa.html` (v2, all four decisions made).
+A popup copies the slide lifecycle: draft, submit, approve by a second person, pause at once;
+versions are insert-only and the live version is stamped once (database trigger). Tables
+`popups` and `popup_versions` (migration `20261204010000_storefront_popups`), grants are
+column-level and nothing is deleted.
+
+- Admin routes under `storefront/admin/popups`: list, create, view, update draft, submit, approve,
+  pause, resume, archive. Permissions `STOREFRONT_POPUP_READ`, `_EDIT`, `_PAUSE`, `_APPROVE`
+  (the last is protected). Approver is never the draft's author or the submitter.
+- Buyer read `GET /storefront/popup?page&id&device&area`: at most one popup per answer (priority,
+  then later start, then id); cached up to 60 s and never past the next change; `no-store`
+  when the category tree is unavailable. Formats: `modal`, `top-bar`.
+- Content is plain text (headline 60, body 160, button 24); the button goes to a site path from a
+  fixed allow-list only. Scope (category, product, seller, landing page) is checked live at approval.
+- PR 1 ships the `everyone` audience only. Not here: offer link and eligibility (first order,
+  returning customer), the generated terms line and auto-hide of an ended offer (PR 1b, needs a
+  read facade on promotions and orders); the storefront render and frequency memory (PR 3);
+  admin screens (PR 2); analytics (PR 4); e-mail capture form (phase 2).
+
+Review of PR 1614 (3 Dec 2026): the public read keeps a 10-second in-process cache per query and
+answers no popup, uncached, when a read fails. A dedicated rate-limit class for this route needs
+a platform migration and is registered as a future enhancement; the route uses the default class.
+
+## Promotional popups (PR 3: buyer site render, 4 Dec 2026)
+
+Code: `apps/web/src/popup/` (`popup-page.ts` path to page kind, `popup-answer.ts` checks the API
+answer, `popup-memory.ts` browser memory, `promo-popup.tsx` the component, `popup-source.ts` the
+server read) and `apps/web/app/api/popup/route.ts`. The browser asks `GET /api/popup?path&device`
+and never the API; the route turns a category slug into its id, asks `storefront/popup` and
+returns `{ popup }` (always 200, `no-store`; any failure is no popup).
+
+- Pages: home, category (`/c/<slug>`) and product (`/p/<slug>-<id>`). Cart, checkout, sign-in,
+  account, legal and every other page never get a popup (the API has no kind for them).
+- Timing: `delay` (0 to 60 s), `scroll` (half the page), `second-page`, `exit-intent` (desktop only).
+  One popup per visit (`sessionStorage` `mp-popup-visit`). Never while the cookie bar or a panel
+  (browse, search, filters, cart, log-in, account, Deliver to, a page dialog) is open; a panel
+  opening while the popup is up hides it without counting a close. A phone visitor from a search
+  engine never gets a popup on the first page.
+- Memory: `localStorage` key `mp-popup:<id>` = views, closedAt, clicked, keepUntil; rest days after a
+  close (or never again), no return after the button, most views; keys past 120 days are pruned.
+  No user id, nothing sent, not used by analytics; storage failures mean no memory.
+- Look: modal centred from 700 px and a bottom sheet (max 60 % height, drag down to close) on an
+  upright phone (the drag works from the handle only: `touch-action: none` plus pointer capture); a top bar is a region, one line (two on a phone) that sits above the header, pushes the page down by its measured height and scrolls away with it. Real text only, 44 px close button named
+  "Close offer", Esc, backdrop click and "No, thanks"; focus goes to the heading and stays inside;
+  the page is inert while a modal is open; reduced motion removes the animation; the assistant
+  bubble hides while a popup is open.
+- Not here (registered in `docs/future-enhancements`): popups on seller and CMS pages, delivery-area
+  targeting, top bar without the one-time page shift, mobile picture sizes, signed-in memory, analytics (PR 4).

@@ -1,0 +1,279 @@
+import { Temporal } from '@mondapac/shared-kernel';
+import {
+  ctaPathAllowed,
+  nextChange,
+  parseDraft,
+  parseNewPopup,
+  parsePopupAsk,
+  showNow,
+  targetingMatches,
+  type PopupAsk,
+  type PopupTargeting,
+} from './popups';
+
+const T0 = Temporal.Instant.from('2026-12-01T00:00:00Z');
+const CATEGORY = '00000000-0000-4000-8000-0000000000ca';
+const PARENT = '00000000-0000-4000-8000-0000000000cb';
+const SELLER = '00000000-0000-4000-8000-0000000000e1';
+const AREA = '00000000-0000-4000-8000-0000000000a1';
+
+const draft = (overrides: Record<string, unknown> = {}) => ({
+  internalName: 'Delivery to Logan',
+  format: 'modal',
+  content: {
+    headline: 'Now delivering to Logan',
+    ctaLabel: 'See what delivers',
+    ctaPath: '/offers',
+  },
+  targeting: { pages: [{ scope: 'home' }] },
+  startsAt: T0.toString(),
+  endsAt: T0.add({ hours: 24 * 7 }).toString(),
+  ...overrides,
+});
+
+const problemsOf = (body: unknown, fixed = null as 'modal' | 'top-bar' | null) => {
+  const parsed = parseDraft(body, fixed);
+  return parsed.ok ? [] : parsed.problems.map((p) => `${p.path}:${p.code}`);
+};
+
+describe('popup draft', () => {
+  it('accepts a minimal draft and fills the defaults of the design', () => {
+    const parsed = parseNewPopup(draft());
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(parsed.value.priority).toBe(50);
+    expect(parsed.value.targeting.audience).toBe('everyone');
+    expect(parsed.value.targeting.devices).toBe('all');
+    expect(parsed.value.timing).toEqual({
+      trigger: 'delay',
+      delaySeconds: 8,
+      restDays: 7,
+      maxViews: 3,
+    });
+  });
+
+  it.each([
+    [
+      'markup in the headline',
+      { content: { headline: '<b>Hi</b>', ctaLabel: 'Go', ctaPath: '/' } },
+      'content.headline:markup',
+    ],
+    [
+      'a URL in the body',
+      { content: { headline: 'Hi', body: 'see www.evil.com', ctaLabel: 'Go', ctaPath: '/' } },
+      'content.body:url',
+    ],
+    [
+      'an external link',
+      { content: { headline: 'Hi', ctaLabel: 'Go', ctaPath: 'https://evil.com' } },
+      'content.ctaPath:path',
+    ],
+    [
+      'a protocol-relative path',
+      { content: { headline: 'Hi', ctaLabel: 'Go', ctaPath: '//evil.com' } },
+      'content.ctaPath:path',
+    ],
+    [
+      'the cart as a target',
+      { content: { headline: 'Hi', ctaLabel: 'Go', ctaPath: '/cart' } },
+      'content.ctaPath:path',
+    ],
+    [
+      'a long headline',
+      { content: { headline: 'x'.repeat(61), ctaLabel: 'Go', ctaPath: '/' } },
+      'content.headline:length',
+    ],
+    [
+      'a window that is too long',
+      { endsAt: T0.add({ hours: 24 * 91 }).toString() },
+      'endsAt:too-long',
+    ],
+    ['a window that ends first', { endsAt: T0.toString() }, 'endsAt:before-start'],
+    ['a priority of 0', { priority: 0 }, 'priority:range'],
+    ['an unknown field', { colour: 'red' }, 'colour:unknown-field'],
+    [
+      'a page scope without a seller',
+      { targeting: { pages: [{ scope: 'seller' }] } },
+      'targeting.pages[0].scopeId:required',
+    ],
+    [
+      'subcategories without a category',
+      { targeting: { pages: [{ scope: 'home', includeSubcategories: true }] } },
+      'targeting.pages[0].includeSubcategories:not-allowed',
+    ],
+    [
+      'a non-listed page kind',
+      { targeting: { pages: [{ scope: 'cart' }] } },
+      'targeting.pages[0].scope:enum',
+    ],
+    [
+      'the same page twice',
+      { targeting: { pages: [{ scope: 'home' }, { scope: 'home' }] } },
+      'targeting.pages[1]:duplicate',
+    ],
+    [
+      'an audience that needs the offer link',
+      { targeting: { audience: 'first-order', pages: [{ scope: 'home' }] } },
+      'targeting.audience:enum',
+    ],
+    [
+      'exit intent for mobile only',
+      {
+        targeting: { devices: 'mobile', pages: [{ scope: 'home' }] },
+        timing: { trigger: 'exit-intent' },
+      },
+      'timing.trigger:desktop-only',
+    ],
+    [
+      'a delay with a scroll trigger',
+      { timing: { trigger: 'scroll', delaySeconds: 5 } },
+      'timing.delaySeconds:not-allowed',
+    ],
+    ['rest of 31 days', { timing: { restDays: 31 } }, 'timing.restDays:range'],
+    ['11 views', { timing: { maxViews: 11 } }, 'timing.maxViews:range'],
+  ])('refuses %s', (_name, overrides, expected) => {
+    expect(problemsOf(draft(overrides))).toContain(expected);
+  });
+
+  it('keeps the format of an existing popup and refuses to change it', () => {
+    expect(problemsOf(draft({ format: 'top-bar' }), 'modal')).toContain('format:enum');
+    expect(problemsOf(draft({ format: undefined }), 'modal')).toEqual([]);
+  });
+
+  it('allows "never again" as null rest days and refuses exit intent on a top bar', () => {
+    expect(problemsOf(draft({ timing: { restDays: null } }))).toEqual([]);
+    expect(problemsOf(draft({ format: 'top-bar', timing: { trigger: 'exit-intent' } }))).toContain(
+      'timing.trigger:not-allowed-here',
+    );
+  });
+
+  it('allows only the site paths of the list', () => {
+    for (const path of ['/', '/offers', '/c/fresh-meat', '/p/abc?x=1', '/l/eid-2026', '/sellers']) {
+      expect(ctaPathAllowed(path)).toBe(true);
+    }
+    for (const path of [
+      '/cart',
+      '/checkout',
+      '/account',
+      '/login',
+      '/admin',
+      '/a/../c',
+      '//x',
+      'offers',
+      '/%2e%2e/c',
+    ]) {
+      expect(ctaPathAllowed(path)).toBe(false);
+    }
+  });
+});
+
+describe('popup ask', () => {
+  it('needs a page kind, a device and an id for every page but home', () => {
+    expect(parsePopupAsk({ page: 'home', device: 'mobile' }).ok).toBe(true);
+    expect(parsePopupAsk({ page: 'category', device: 'mobile' }).ok).toBe(false);
+    expect(parsePopupAsk({ page: 'home', id: CATEGORY, device: 'mobile' }).ok).toBe(false);
+    expect(parsePopupAsk({ page: 'cart', device: 'mobile' }).ok).toBe(false);
+    expect(parsePopupAsk({ page: 'home', device: 'tablet' }).ok).toBe(false);
+    expect(parsePopupAsk({ page: 'home', device: 'mobile', other: '1' }).ok).toBe(false);
+  });
+});
+
+describe('popup targeting', () => {
+  const targeting = (overrides: Partial<PopupTargeting> = {}): PopupTargeting => ({
+    audience: 'everyone',
+    devices: 'all',
+    areas: [],
+    pages: [{ scope: 'home', scopeId: null, includeSubcategories: false }],
+    ...overrides,
+  });
+  const ask = (overrides: Partial<PopupAsk> = {}): PopupAsk => ({
+    page: { kind: 'home', id: null },
+    device: 'desktop',
+    area: null,
+    ...overrides,
+  });
+
+  it('matches the page kinds', () => {
+    expect(targetingMatches(targeting(), ask(), [])).toBe(true);
+    expect(
+      targetingMatches(targeting(), ask({ page: { kind: 'category', id: CATEGORY } }), []),
+    ).toBe(false);
+    const everywhere = targeting({
+      pages: [{ scope: 'all', scopeId: null, includeSubcategories: false }],
+    });
+    for (const kind of ['home', 'category', 'product', 'seller', 'landing'] as const) {
+      expect(
+        targetingMatches(
+          everywhere,
+          ask({ page: { kind, id: kind === 'home' ? null : SELLER } }),
+          [],
+        ),
+      ).toBe(true);
+    }
+  });
+
+  it('matches one category, with or without its subcategories', () => {
+    const exact = targeting({
+      pages: [{ scope: 'category', scopeId: PARENT, includeSubcategories: false }],
+    });
+    const tree = targeting({
+      pages: [{ scope: 'category', scopeId: PARENT, includeSubcategories: true }],
+    });
+    const child = ask({ page: { kind: 'category', id: CATEGORY } });
+    expect(targetingMatches(exact, child, [CATEGORY, PARENT])).toBe(false);
+    expect(targetingMatches(tree, child, [CATEGORY, PARENT])).toBe(true);
+    expect(targetingMatches(exact, ask({ page: { kind: 'category', id: PARENT } }), [PARENT])).toBe(
+      true,
+    );
+  });
+
+  it('matches one seller only on that seller page', () => {
+    const one = targeting({
+      pages: [{ scope: 'seller', scopeId: SELLER, includeSubcategories: false }],
+    });
+    expect(targetingMatches(one, ask({ page: { kind: 'seller', id: SELLER } }), [])).toBe(true);
+    expect(targetingMatches(one, ask({ page: { kind: 'seller', id: CATEGORY } }), [])).toBe(false);
+    expect(targetingMatches(one, ask(), [])).toBe(false);
+  });
+
+  it('keeps to the device and the delivery area', () => {
+    expect(targetingMatches(targeting({ devices: 'mobile' }), ask(), [])).toBe(false);
+    expect(targetingMatches(targeting({ devices: 'desktop' }), ask(), [])).toBe(true);
+    const inArea = targeting({ areas: [AREA] });
+    expect(targetingMatches(inArea, ask(), [])).toBe(false);
+    expect(targetingMatches(inArea, ask({ area: SELLER }), [])).toBe(false);
+    expect(targetingMatches(inArea, ask({ area: AREA }), [])).toBe(true);
+  });
+});
+
+describe('popup order and cache', () => {
+  const p = (id: string, priority: number, startHours: number, endHours: number) => ({
+    popupId: id,
+    priority,
+    startsAt: T0.add({ hours: startHours }),
+    endsAt: T0.add({ hours: endHours }),
+  });
+
+  it('shows the larger priority first, then the later start, and only live ones', () => {
+    const now = T0.add({ hours: 5 });
+    const shown = showNow(
+      [
+        p('a', 10, 0, 10),
+        p('b', 90, 4, 10),
+        p('c', 90, 2, 10),
+        p('d', 99, 6, 10),
+        p('e', 99, 0, 5),
+      ],
+      now,
+    );
+    expect(shown.map((x) => x.popupId)).toEqual(['b', 'c', 'a']);
+  });
+
+  it('finds the nearest start or end ahead', () => {
+    const now = T0.add({ hours: 5 });
+    expect(nextChange([p('a', 1, 0, 10), p('b', 1, 7, 20)], now)?.toString()).toBe(
+      T0.add({ hours: 7 }).toString(),
+    );
+    expect(nextChange([p('a', 1, 0, 3)], now)).toBeNull();
+  });
+});

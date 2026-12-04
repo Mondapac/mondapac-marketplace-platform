@@ -95,6 +95,37 @@ export const STOREFRONT_SLIDE_PUBLISH = definePermission('storefront', {
   protected: true,
 });
 
+/** See the popup list, a popup's draft and versions. */
+export const STOREFRONT_POPUP_READ = definePermission('storefront', {
+  key: 'storefront.popup.read',
+  scope: 'platform',
+  protected: false,
+});
+
+/** Create popups, change drafts, send them for approval and archive. */
+export const STOREFRONT_POPUP_EDIT = definePermission('storefront', {
+  key: 'storefront.popup.edit',
+  scope: 'platform',
+  protected: false,
+});
+
+/** Pause a live popup (it stops being served at once, no approval). Resuming needs approve. */
+export const STOREFRONT_POPUP_PAUSE = definePermission('storefront', {
+  key: 'storefront.popup.pause',
+  scope: 'platform',
+  protected: false,
+});
+
+/**
+ * Approve a popup's draft so buyers see it, and resume a paused popup. Never the admin who saved
+ * or sent that draft (two people). Protected: only the Platform Administrator holds it by default.
+ */
+export const STOREFRONT_POPUP_APPROVE = definePermission('storefront', {
+  key: 'storefront.popup.approve',
+  scope: 'platform',
+  protected: true,
+});
+
 /** See the SEO settings of the Market, their history and which fields can be changed. Read only. */
 export const STOREFRONT_SEO_VIEW = definePermission('storefront', {
   key: 'storefront.seo.view',
@@ -138,6 +169,10 @@ export const STOREFRONT_PERMISSIONS = declarePermissions('storefront', [
   STOREFRONT_SLIDE_EDIT,
   STOREFRONT_SLIDE_PAUSE,
   STOREFRONT_SLIDE_PUBLISH,
+  STOREFRONT_POPUP_READ,
+  STOREFRONT_POPUP_EDIT,
+  STOREFRONT_POPUP_PAUSE,
+  STOREFRONT_POPUP_APPROVE,
   STOREFRONT_SEO_VIEW,
   STOREFRONT_SEO_EDIT,
   STOREFRONT_SEO_MANAGE,

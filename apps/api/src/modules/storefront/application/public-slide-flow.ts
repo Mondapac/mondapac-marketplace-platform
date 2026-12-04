@@ -146,7 +146,7 @@ function categoryPaths(rows: readonly LiveCategoryRow[]): Map<string, string> {
 }
 
 /** The asked category and its ancestors, nearest first. */
-function chainOf(rows: readonly LiveCategoryRow[], category: string | undefined): string[] {
+export function chainOf(rows: readonly LiveCategoryRow[], category: string | undefined): string[] {
   const byId = new Map(rows.map((row) => [row.id, row]));
   const chain: string[] = [];
   let current = category === undefined ? undefined : byId.get(category);
