@@ -235,14 +235,16 @@ export class SellerOrderBody {
       'expired',
       'cancelled',
     ],
+    nullable: true,
     description:
-      'Where this part of the order stands, derived from its times: awaiting-acceptance until ' +
+      'Where this part of the order stands, derived from its times: null for a part of an order ' +
+      'nobody paid (it never reached its seller); awaiting-acceptance until ' +
       'the seller answers, preparing once accepted, then ready, shipped and delivered; rejected ' +
       '(the seller rejected it), expired (the seller did not answer by acceptBy, or did not get ' +
       'it ready in time; the platform cancelled and refunded it) and cancelled (by the customer ' +
       'or an admin) are final.',
   })
-  stage!: string;
+  stage!: string | null;
   @ApiProperty({
     format: 'date-time',
     nullable: true,

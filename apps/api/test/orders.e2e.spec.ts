@@ -1958,7 +1958,10 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
       const lines = String(file.text).replace('\uFEFF', '').split('\r\n').filter(Boolean);
       expect(lines[0]).toMatch(/^Order,Placed,Status,Payment,/);
       expect(lines).toHaveLength(2);
-      expect(lines[1]).toContain(orderId);
+      // The Order column is the order's reference (MP-XXXX-XXXX), not its id (BUG-F05).
+      const reference = lines[1]!.split(',')[0]!;
+      expect(reference).toMatch(/^MP-[0-9A-Z]{4}-[0-9A-Z]{4}$/);
+      expect(lines[1]).not.toContain(orderId);
       expect(String(empty.text).split('\r\n').filter(Boolean)).toHaveLength(1);
       expect(noKey.status).toBe(403);
       expect(customerTries.status).toBeGreaterThanOrEqual(401);
@@ -1971,7 +1974,7 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
       expect(picked.status).toBe(200);
       const pickedLines = String(picked.text).replace('\uFEFF', '').split('\r\n').filter(Boolean);
       expect(pickedLines).toHaveLength(2);
-      expect(pickedLines[1]).toContain(orderId);
+      expect(pickedLines[1]!.startsWith(`${reference},`)).toBe(true);
       expect(unknownId.status).toBe(404);
     });
 

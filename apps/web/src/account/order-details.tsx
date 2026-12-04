@@ -7,7 +7,14 @@ import { formatMoney } from '../format/money.ts';
 import { Icon } from '../icons/icon.tsx';
 import { TAX_INVOICE_SHOWN } from '../storefront/features.ts';
 import type { AccountOrder, OrderPart, PickupCode, UpcomingCashback } from '../storefront/types.ts';
-import { AccountFrame, LineThumb, OrderBadge, PartBadge, useDay } from './account-area.tsx';
+import {
+  AccountFrame,
+  LineThumb,
+  OrderBadge,
+  PartBadge,
+  useDay,
+  useInstantDay,
+} from './account-area.tsx';
 import {
   cancellable,
   orderTotals,
@@ -83,6 +90,7 @@ export function OrderDetails({
   const tc = useTranslations('checkout');
   const locale = useLocale();
   const day = useDay();
+  const instantDay = useInstantDay();
   const { orders, cancelOrder, cancelPart, renewPickupCode } = useAccount();
   const [asking, setAsking] = useState(false);
   // The parts this buyer cancelled on this page: the page's order was read on the server, so it
@@ -118,7 +126,9 @@ export function OrderDetails({
             <h2 id="order-title" tabIndex={-1}>
               {t('order.title', { reference: order.reference })}
             </h2>
-            <small className="ac-sub">{t('order.placed', { date: day(order.placedOn) })}</small>
+            <small className="ac-sub">
+              {t('order.placed', { date: instantDay(order.placedAt, order.placedOn) })}
+            </small>
           </div>
           <OrderBadge status={order.status} pickup={allPickup} />
         </div>
@@ -151,9 +161,7 @@ export function OrderDetails({
               : part.deliveredOn
                 ? t(
                     part.deliveryMethod === 'pickup' ? 'order.collected-on' : 'order.delivered-on',
-                    {
-                      date: day(part.deliveredOn, false),
-                    },
+                    { date: instantDay(part.deliveredAt, part.deliveredOn, false) },
                   )
                 : tc('method-label', { method: part.deliveryMethod })}
           </small>
@@ -513,12 +521,22 @@ function PickupCodeCard({
   const [renewed, setRenewed] = useState<PickupCode | null>(null);
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<'renewed' | 'renew-gone' | 'renew-failed' | null>(null);
-  // A new code from the server (a new page load) replaces the one this card renewed.
+  // A new code from the server (a new page load) replaces the one this card renewed. The page
+  // re-reads the order on a page change, which hands this card a new object with the same code
+  // (or the code this card just renewed): that is not a new code, so the renewal and its message
+  // stay. The comparison is by value, never by object identity.
   const [seen, setSeen] = useState(given);
   if (seen !== given) {
     setSeen(given);
-    setRenewed(null);
-    setSaid(null);
+    const same =
+      seen.code === given.code &&
+      seen.attemptsLeft === given.attemptsLeft &&
+      seen.locked === given.locked;
+    const ownRenewal = renewed !== null && renewed.code === given.code;
+    if (!same && !ownRenewal) {
+      setRenewed(null);
+      setSaid(null);
+    }
   }
   const pickup = renewed ?? given;
   // The part has no code any more (collected, cancelled or no longer ready): the old code is not

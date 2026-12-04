@@ -172,9 +172,9 @@ describe.each(TEST_MARKETS)('SearchCustomerAccounts in market %s', (code) => {
       unitOfWork: fakes.unitOfWork,
       accounts: {
         ...fakes.accountRepository,
-        searchCustomerIdsByName: (m, term, limit) => {
+        searchCustomerIdsByName: (m, term, limit, email) => {
           accountReads.push(CUSTOMER);
-          return fakes.accountRepository.searchCustomerIdsByName(m, term, limit);
+          return fakes.accountRepository.searchCustomerIdsByName(m, term, limit, email);
         },
       },
       grants: fakes.grantReader,
@@ -211,6 +211,19 @@ describe.each(TEST_MARKETS)('SearchCustomerAccounts in market %s', (code) => {
       value: { accountIds: [], capped: false },
     });
     expect(units).toEqual([{ readOnly: true }, { readOnly: true }, { readOnly: true }]);
+  });
+
+  it('finds the customer whose sign-in address is the whole term, in any case (BUG-F03)', async () => {
+    const found = { ok: true, value: { accountIds: [CUSTOMER], capped: false } };
+    const none = { ok: true, value: { accountIds: [], capped: false } };
+    expect(await read.execute(asAdmin(ROOT), { term: ' JANE.DOE@example.com ' })).toEqual(found);
+    // Only a whole address: never a part of one, nor a seller's or an admin's address.
+    expect(await read.execute(asAdmin(ROOT), { term: 'jane.doe@example' })).toEqual(none);
+    expect(await read.execute(asAdmin(ROOT), { term: 'example.com' })).toEqual(none);
+    expect(await read.execute(asAdmin(ROOT), { term: 'shop@example.com' })).toEqual(none);
+    expect(await read.execute(asAdmin(ROOT), { term: 'a1@x.test' })).toEqual(none);
+    // Only this Market's customers.
+    expect(await read.execute(asAdmin(ROOT), { term: 'abroad@example.com' })).toEqual(none);
   });
 
   it('answers at most 200 accounts and flags a wider match as capped', async () => {

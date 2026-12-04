@@ -54,6 +54,7 @@ import { sampleSellers } from './sample-sellers.ts';
 import { sampleClosedStore, sampleUnavailableProduct } from './sample-unavailable.ts';
 import { keepProductAnswer, keepStoreAnswer } from './page-read-cache.ts';
 import { orderReferencesOf } from '../account/customer-api.ts';
+import { isTimeZone } from '../format/instant.ts';
 import {
   accountOrderOf,
   accountOrdersOf,
@@ -558,14 +559,18 @@ export async function loadSellers(query: SellerQuery): Promise<SellerResults> {
  */
 export async function loadAccount(): Promise<AccountSource> {
   if (!storefrontIsLive()) return { ...SAMPLE_ACCOUNT, live: false };
-  const [read, counted, labels, departments] = await Promise.all([
+  const [read, counted, labels, departments, session] = await Promise.all([
     sessionGet('orders?limit=100'),
     sessionGet('orders/counts'),
     orderLabels(),
     loadDepartments(),
+    sessionGet<{ marketTimezone?: unknown }>('identity/customer/session'),
   ]);
   const orders = read.kind === 'ok' ? accountOrdersOf(read.body, labels, departments) : null;
   const orderCounts = counted.kind === 'ok' ? orderTabCountsOf(counted.body) : null;
+  // The Market's zone, in which order days are counted (BUG-F16); without it the UTC dates show.
+  const zone = session.kind === 'ok' ? session.body.marketTimezone : undefined;
+  const marketTimezone = isTimeZone(zone) ? zone : undefined;
   // Live, nothing of the sample reaches the page: the named lists and email choices have no API
   // yet (they show an honest "not available yet" state), and the profile and address book are the
   // session's (account-area.tsx replaces the sample customer and mobile).
@@ -574,6 +579,7 @@ export async function loadAccount(): Promise<AccountSource> {
     live: true,
     orders: orders ?? [],
     ...(orderCounts === null ? {} : { orderCounts }),
+    ...(marketTimezone === undefined ? {} : { marketTimezone }),
     lists: [],
     emails: { offers: false, recommendations: false, sellerMessages: false },
   };

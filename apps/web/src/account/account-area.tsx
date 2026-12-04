@@ -5,11 +5,12 @@ import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useMemo, type ReactNode } from 'react';
 import { formatDate } from '../format/date.ts';
+import { formatInstantDay } from '../format/instant.ts';
 import { CategoryArt } from '../icons/category-icon.tsx';
 import { Icon } from '../icons/icon.tsx';
 import { useStore } from '../shell/store-context.tsx';
 import type { AccountSource, OrderPartStatus, OrderStatus } from '../storefront/types.ts';
-import { AccountProvider } from './account-state.tsx';
+import { AccountProvider, useAccount } from './account-state.tsx';
 import { AuthForms } from './auth-forms.tsx';
 import { SocialOutcomeNotice } from './social-outcome.tsx';
 
@@ -182,6 +183,28 @@ export function useDay(): (iso: string, withYear?: boolean) => string {
       month: 'short',
       ...(withYear ? { year: 'numeric' } : {}),
     });
+}
+
+/**
+ * The day of an order time as the buyer reads it: the instant's day in the Market's time zone
+ * (BUG-F16: the UTC date said 4 Dec for an order paid on 5 Dec in Brisbane), else the UTC date the
+ * order carried (sample orders, or a session that gave no zone).
+ */
+export function useInstantDay(): (
+  instant: string | undefined,
+  day: string,
+  withYear?: boolean,
+) => string {
+  const locale = useLocale();
+  const { marketTimezone } = useAccount();
+  return (instant, day, withYear = true) =>
+    instant !== undefined && marketTimezone !== null
+      ? formatInstantDay(instant, locale, withYear, marketTimezone)
+      : formatDate(day, locale, {
+          day: 'numeric',
+          month: 'short',
+          ...(withYear ? { year: 'numeric' } : {}),
+        });
 }
 
 /** The "nothing here yet" box of a page. */

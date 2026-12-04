@@ -1265,7 +1265,10 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
         expect(exported.value.filename).toMatch(/^orders-\d{4}-\d{2}-\d{2}\.csv$/);
         expect(text.startsWith('\uFEFFOrder,Placed,Status,Payment,')).toBe(true);
         expect(lines).toHaveLength(2);
-        expect(lines[1]).toContain(result.value.orderId);
+        // The Order column is the reference the list shows, not the internal id (BUG-F05).
+        const reference = formatOrderReference(orders.rows.get(result.value.orderId)!.reference);
+        expect(lines[1]!.startsWith(`${reference},`)).toBe(true);
+        expect(lines[1]).not.toContain(result.value.orderId);
         expect(lines[1]).toContain("'=Corner Butcher");
         expect(text).not.toContain('jane@example.com');
         expect(text).not.toContain('Jane Doe');
@@ -2368,7 +2371,14 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
 
         expect(exported.value.filename).toMatch(/^seller-orders-\d{4}-\d{2}-\d{2}\.csv$/);
         expect(text.startsWith('\uFEFFSeller order,Order,Paid at,Fulfilment,')).toBe(true);
-        expect(text).toContain(mine);
+        // References as the seller sees them in the list, not internal ids (BUG-F05).
+        const state = orders.rows.get(order.id)!;
+        const reference = formatOrderReference(state.reference);
+        const position = (sellerId: Id<'Seller'>) =>
+          state.sellerOrders.find((s) => s.sellerId === sellerId)!.position;
+        expect(text).toContain(`${reference}-${position(SELLER_A)},${reference},`);
+        expect(text).not.toContain(`${reference}-${position(SELLER_B)}`);
+        expect(text).not.toContain(mine);
         expect(text).not.toContain(theirs);
         expect(text.split('\r\n').filter((line) => line !== '')).toHaveLength(2);
         expect(text).not.toMatch(/@|shipTo|recipient/i);
@@ -2411,7 +2421,11 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
         const picked = await exportOf(sellerA, { ids: mine });
         if (!picked.ok) throw new Error('export failed');
         const text = await textOf(picked.value.chunks);
-        expect(text).toContain(mine);
+        const reference = formatOrderReference(orders.rows.get(first.id)!.reference);
+        const position = orders.rows
+          .get(first.id)!
+          .sellerOrders.find((s) => s.id === mine)!.position;
+        expect(text).toContain(`\r\n${reference}-${position},${reference},`);
         expect(text.split('\r\n').filter(Boolean)).toHaveLength(2);
         expect(await exportOf(sellerA, { ids: `${mine},${theirs}` })).toEqual(
           err({ code: 'ordering.seller-order-not-found' }),
@@ -4371,6 +4385,32 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
         );
         expect(stored(order.id, a).readyAt).toBeNull();
         expect(written).toEqual([]);
+      });
+
+      it('gives the parts of an order nobody paid no stage, before and after it is cancelled (BUG-F07)', async () => {
+        turnOn();
+        const admin = testCallContext(
+          market,
+          testAuthenticatedActor(market, {
+            population: 'admin',
+            accountId: id<'Account'>(0xad),
+            sessionId: id<'Session'>(0x62),
+            sellerId: null,
+          }),
+          'order-0007-abcd',
+        );
+        const stagesOf = async (orderId: string) => {
+          const view = await new AdminViewOrder(gate, deps).execute(admin, { orderId });
+          return view.ok ? view.value.sellerOrders.map((s) => s.stage) : view;
+        };
+        const unpaid = await placed();
+        expect(await stagesOf(unpaid.id)).toEqual([null, null]);
+        Object.assign(orders.rows.get(unpaid.id)!, { status: 'cancelled', cancelledAt: T0 });
+        expect(await stagesOf(unpaid.id)).toEqual([null, null]);
+
+        // Once paid, every part has its stage: it waits for its seller.
+        const order = await paid();
+        expect(await stagesOf(order.id)).toEqual(['awaiting-acceptance', 'awaiting-acceptance']);
       });
 
       it('lists only the orders waiting for an answer under awaiting-acceptance, and counts them', async () => {

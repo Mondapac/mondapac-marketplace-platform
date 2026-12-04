@@ -14,7 +14,7 @@ import {
   LineThumb,
   OrderBadge,
   PartBadge,
-  useDay,
+  useInstantDay,
 } from './account-area.tsx';
 import { orderTotals, useAccount } from './account-state.tsx';
 import { ReviewsPrompt } from './reviews.tsx';
@@ -33,7 +33,7 @@ const tabCountsOf = (orders: readonly AccountOrder[]): OrderTabCounts => ({
 export function AccountOrders() {
   const t = useTranslations('account');
   const locale = useLocale();
-  const day = useDay();
+  const placedDay = useInstantDay();
   const { orders, source } = useAccount();
   const [filter, setFilter] = useState<Filter>('all');
   // Future enhancement (docs/future-enhancements, orders-list-load-more): the list reads 100 orders,
@@ -80,7 +80,7 @@ export function AccountOrders() {
                 </div>
                 <div>
                   <small>{t('overview.placed')}</small>
-                  <b>{day(order.placedOn)}</b>
+                  <b>{placedDay(order.placedAt, order.placedOn)}</b>
                 </div>
                 <div>
                   <small>{t('overview.total')}</small>

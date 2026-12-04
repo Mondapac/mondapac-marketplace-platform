@@ -91,6 +91,13 @@ export class LanguageChanged {
 
 /** The actor summary of identity design 8.6 rows 2 and 9 (customer). */
 export class CustomerSessionSummary {
+  @ApiProperty({
+    description:
+      "The Market's IANA time zone (ADR-0005): the buyer site shows order dates and times in it, " +
+      'not in UTC.',
+  })
+  marketTimezone!: string;
+
   @ApiProperty({ format: 'uuid' })
   accountId!: string;
 
