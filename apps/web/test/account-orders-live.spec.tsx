@@ -413,6 +413,47 @@ describe('order page', () => {
       expect(within(page).queryByText('Out for delivery')).toBeNull();
     });
 
+    describe('a collected pickup order (BUG-F17)', () => {
+      const collected = (method: string) =>
+        body({
+          sellerOrders: [
+            {
+              ...body().sellerOrders[0]!,
+              fulfilment: 'delivered',
+              deliveredAt: '2026-10-21T05:00:00.000Z',
+              deliveryMethod: method,
+            },
+          ],
+        });
+
+      it('says Collected, not Delivered, and shows no delivery address', async () => {
+        const order = accountOrderOf(
+          collected('pickup'),
+          LABELS,
+          'Jo Citizen: 1 Main St',
+        ) as AccountOrder;
+        renderLive([], <OrderDetails reference={ORDER} order={order} />);
+        const page = await mainWithContent();
+        expect(within(page).getAllByText('Collected').length).toBeGreaterThan(1);
+        expect(within(page).queryByText('Delivered')).toBeNull();
+        expect(within(page).queryByText('Delivered to')).toBeNull();
+        expect(within(page).queryByText(/Delivered Oct/u)).toBeNull();
+        expect(within(page).getByText(/Collected Oct/u)).toBeTruthy();
+      });
+
+      it('keeps Delivered and the address for a courier order', async () => {
+        const order = accountOrderOf(
+          collected('instant'),
+          LABELS,
+          'Jo Citizen: 1 Main St',
+        ) as AccountOrder;
+        renderLive([], <OrderDetails reference={ORDER} order={order} />);
+        const page = await mainWithContent();
+        expect(within(page).getAllByText('Delivered').length).toBeGreaterThan(0);
+        expect(within(page).getByText('Delivered to')).toBeTruthy();
+      });
+    });
+
     it('shows the five delivery steps for a courier part', async () => {
       const order = accountOrderOf(body(), LABELS, '') as AccountOrder;
       renderLive([], <OrderDetails reference={ORDER} order={order} />);

@@ -103,6 +103,8 @@ export function OrderDetails({
   const totals = orderTotals(order);
   const money = (m: Parameters<typeof formatMoney>[0]) => formatMoney(m, locale);
   const canCancel = cancellable(order);
+  // Every part is collected from its seller: nothing is delivered, so no delivery address and no "Delivered".
+  const allPickup = order.parts.every((x) => x.deliveryMethod === 'pickup');
 
   return (
     <AccountFrame title={t('titles.order')}>
@@ -118,7 +120,7 @@ export function OrderDetails({
             </h2>
             <small className="ac-sub">{t('order.placed', { date: day(order.placedOn) })}</small>
           </div>
-          <OrderBadge status={order.status} />
+          <OrderBadge status={order.status} pickup={allPickup} />
         </div>
         {order.parts.length > 1 ? (
           <p className="ac-note">
@@ -140,14 +142,19 @@ export function OrderDetails({
         <section className="ac-card" key={part.sellerId} aria-labelledby={`part-${n}`}>
           <div className="ac-row">
             <h2 id={`part-${n}`}>{part.sellerName}</h2>
-            <PartBadge status={part.status} />
+            <PartBadge status={part.status} pickup={part.deliveryMethod === 'pickup'} />
           </div>
           <small className="ac-sub">
             {t('order.part', { reference: part.reference })} ·{' '}
             {ENDED.has(part.status)
               ? t('order.cancelled-part')
               : part.deliveredOn
-                ? t('order.delivered-on', { date: day(part.deliveredOn, false) })
+                ? t(
+                    part.deliveryMethod === 'pickup' ? 'order.collected-on' : 'order.delivered-on',
+                    {
+                      date: day(part.deliveredOn, false),
+                    },
+                  )
                 : tc('method-label', { method: part.deliveryMethod })}
           </small>
           {ENDED.has(part.status) ? (
@@ -297,7 +304,7 @@ export function OrderDetails({
           </p>
         ) : null}
       </section>
-      {order.deliveredTo === '' ? null : (
+      {order.deliveredTo === '' || allPickup ? null : (
         <section className="ac-card" aria-labelledby="order-address">
           <h2 id="order-address">{t('order.delivered-to')}</h2>
           <p>{order.deliveredTo}</p>
