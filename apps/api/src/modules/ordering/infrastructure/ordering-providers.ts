@@ -86,6 +86,16 @@ import { FacadeAcceptanceRules } from './facade-acceptance-rules';
 import { SETTINGS_FACADE, type SettingsFacade } from '../../settings';
 import { FacadeOrderLabels } from './facade-order-labels';
 import { FacadeCarrierProgressReader } from './facade-carrier-progress.reader';
+import { FacadeDeliveryCostReader } from './facade-delivery-cost.reader';
+import { PrismaAdminDeliveryCostListReader } from './prisma-admin-delivery-cost-list.reader';
+import {
+  ADMIN_DELIVERY_COST_LIST_READER,
+  type AdminDeliveryCostListReader,
+} from '../application/ports/admin-delivery-cost-list.reader';
+import {
+  DELIVERY_COST_READER,
+  type DeliveryCostReader,
+} from '../application/ports/delivery-cost.reader';
 import { FacadeCarrierDetailReader } from './facade-carrier-detail.reader';
 import {
   CARRIER_DETAIL_READER,
@@ -178,6 +188,12 @@ export const orderingProviders: readonly FactoryProvider[] = [
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): AdminShipmentListReader =>
       new PrismaAdminShipmentListReader(prisma),
+  },
+  {
+    provide: ADMIN_DELIVERY_COST_LIST_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): AdminDeliveryCostListReader =>
+      new PrismaAdminDeliveryCostListReader(prisma),
   },
   {
     provide: WORK_QUEUE_COUNT_READER,
@@ -334,6 +350,12 @@ export const orderingProviders: readonly FactoryProvider[] = [
     inject: [SHIPPING_FACADE],
     useFactory: (shipping: ShippingFacade): CarrierProgressReader =>
       new FacadeCarrierProgressReader(shipping),
+  },
+  {
+    provide: DELIVERY_COST_READER,
+    inject: [SHIPPING_FACADE],
+    useFactory: (shipping: ShippingFacade): DeliveryCostReader =>
+      new FacadeDeliveryCostReader(shipping),
   },
   {
     provide: CARRIER_DETAIL_READER,

@@ -1,5 +1,5 @@
 import { money, Temporal } from '@mondapac/shared-kernel';
-import type { Id } from '@mondapac/shared-kernel';
+import type { Id, Money } from '@mondapac/shared-kernel';
 import type { FleetCode } from '../domain/fleet';
 import type { MarketContext } from '@mondapac/shared-kernel';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
@@ -62,6 +62,45 @@ export class PrismaFleetLedgerRepository implements FleetLedgerRepository {
       skipDuplicates: true,
     });
     return created.count === 1 ? ('recorded' as const) : ('exists' as const);
+  }
+
+  async costsOf(market: MarketContext, sellerOrderIds: readonly Id<'SellerOrder'>[]) {
+    const ids = [...sellerOrderIds];
+    const tx = this.prisma.tx(market);
+    const [fallbackRows, feeRows] = await Promise.all([
+      tx.shippingDeliveryFallback.findMany({
+        where: { marketId: market.marketId, sellerOrderId: { in: ids } },
+      }),
+      tx.shippingFleetFee.groupBy({
+        by: ['sellerOrderId', 'currency'],
+        where: { marketId: market.marketId, sellerOrderId: { in: ids } },
+        _sum: { amount: true },
+      }),
+    ]);
+    const fallbacks = new Map<Id<'SellerOrder'>, DeliveryFallbackRecord>();
+    for (const row of fallbackRows) {
+      const as = (amount: bigint) => money(amount, row.currency);
+      const sellerOrderId = row.sellerOrderId as Id<'SellerOrder'>;
+      fallbacks.set(sellerOrderId, {
+        sellerOrderId,
+        chargedFleet: row.chargedFleet as FleetCode,
+        bookedFleet: row.bookedFleet as FleetCode,
+        chargedQuote: as(row.chargedQuote),
+        bookedPrice: row.bookedPrice === null ? null : as(row.bookedPrice),
+        difference: row.difference === null ? null : as(row.difference),
+        capMinor: row.capMinor,
+        overCap: row.overCap,
+        recordedAt: Temporal.Instant.fromEpochMilliseconds(row.recordedAt.getTime()),
+      });
+    }
+    const fees = new Map<Id<'SellerOrder'>, Money>();
+    for (const row of feeRows) {
+      const sum = row._sum.amount;
+      if (sum !== null && sum !== undefined) {
+        fees.set(row.sellerOrderId as Id<'SellerOrder'>, money(sum, row.currency));
+      }
+    }
+    return { fallbacks, fees };
   }
 
   async findFallback(market: MarketContext, sellerOrderId: Id<'SellerOrder'>) {

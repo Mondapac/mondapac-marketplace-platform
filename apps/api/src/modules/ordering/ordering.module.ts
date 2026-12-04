@@ -43,6 +43,17 @@ import { PurgeSettledShipTo } from './application/use-cases/purge-settled-ship-t
 import { ORDERING_STEP_UP_ACTIONS } from './contracts/step-up';
 import { AdminShipToRetentionController } from './presentation/admin-ship-to-retention.controller';
 import { AdminShipmentsController } from './presentation/admin-shipments.controller';
+import { AdminDeliveryCostsController } from './presentation/admin-delivery-costs.controller';
+import { AdminListDeliveryCosts } from './application/use-cases/admin-list-delivery-costs.use-case';
+import { AdminExportDeliveryCosts } from './application/use-cases/admin-export-delivery-costs.use-case';
+import {
+  ADMIN_DELIVERY_COST_LIST_READER,
+  type AdminDeliveryCostListReader,
+} from './application/ports/admin-delivery-cost-list.reader';
+import {
+  DELIVERY_COST_READER,
+  type DeliveryCostReader,
+} from './application/ports/delivery-cost.reader';
 import { AdminListShipments } from './application/use-cases/admin-list-shipments.use-case';
 import {
   ADMIN_SHIPMENT_LIST_READER,
@@ -510,6 +521,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     AdminCustomerRefundsController,
     AdminShipToRetentionController,
     AdminShipmentsController,
+    AdminDeliveryCostsController,
     AdminDocumentsController,
     AdminRefundsController,
     SellerOrdersController,
@@ -636,6 +648,46 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         carrierProgress: CarrierProgressReader,
         policy: OrderingPolicy,
       ) => new AdminListShipments(gate, { unitOfWork, shipments, labels, carrierProgress, policy }),
+    },
+    {
+      provide: AdminListDeliveryCosts,
+      inject: [
+        USE_CASE_GATE,
+        UNIT_OF_WORK,
+        ADMIN_DELIVERY_COST_LIST_READER,
+        ORDER_LABELS,
+        DELIVERY_COST_READER,
+      ],
+      useFactory: (
+        gate: UseCaseGate,
+        unitOfWork: UnitOfWork,
+        deliveryCosts: AdminDeliveryCostListReader,
+        labels: OrderLabels,
+        costReader: DeliveryCostReader,
+      ) => new AdminListDeliveryCosts(gate, { unitOfWork, deliveryCosts, labels, costReader }),
+    },
+    {
+      provide: AdminExportDeliveryCosts,
+      inject: [
+        USE_CASE_GATE,
+        UNIT_OF_WORK,
+        ADMIN_DELIVERY_COST_LIST_READER,
+        DELIVERY_COST_READER,
+        ...EXPORT_PORTS,
+      ],
+      useFactory: (
+        gate: UseCaseGate,
+        unitOfWork: UnitOfWork,
+        deliveryCosts: AdminDeliveryCostListReader,
+        costReader: DeliveryCostReader,
+        ...ports: ExportPorts
+      ) =>
+        new AdminExportDeliveryCosts(gate, {
+          unitOfWork,
+          deliveryCosts,
+          costReader,
+          ...exportDeps(ports),
+        }),
     },
     {
       provide: AdminViewOrderDelivery,

@@ -20,6 +20,7 @@ export type Lookup =
   | 'customers'
   | 'customer-short-names'
   | 'carrier-progress'
+  | 'delivery-costs'
   | 'acceptance-rules'
   | 'seller-customers';
 

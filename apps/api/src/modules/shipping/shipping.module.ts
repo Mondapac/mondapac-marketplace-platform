@@ -77,6 +77,7 @@ import { CancelCarrierDelivery } from './application/use-cases/cancel-carrier-de
 import { CarrierTrackingLinks } from './application/use-cases/carrier-tracking-links.use-case';
 import { AdminCarrierDetail } from './application/use-cases/admin-carrier-detail.use-case';
 import { CarrierProgressOf } from './application/use-cases/carrier-progress-of.use-case';
+import { DeliveryCostsOf } from './application/use-cases/delivery-costs-of.use-case';
 import { DeliveryRegionsQuery } from './application/use-cases/delivery-regions.use-case';
 import { CarrierShipmentQuery } from './application/use-cases/carrier-shipment.use-case';
 import { DeliveryArea } from './application/use-cases/delivery-area.use-case';
@@ -256,6 +257,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       CarrierShipmentQuery,
       CarrierTrackingLinks,
       CarrierProgressOf,
+      DeliveryCostsOf,
       AdminCarrierDetail,
       CancelCarrierDelivery,
       ReceiveCarrierWebhook,
@@ -288,6 +290,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         CancelCarrierDelivery,
         CarrierTrackingLinks,
         CarrierProgressOf,
+        DeliveryCostsOf,
         AdminCarrierDetail,
         DeliveryAvailability,
         DeliveryChoice,
@@ -305,6 +308,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         trackingLinks: CarrierTrackingLinks,
         progress: CarrierProgressOf,
         detail: AdminCarrierDetail,
+        costs: DeliveryCostsOf,
         availability: DeliveryAvailability,
         choice: DeliveryChoice,
         price: PriceDelivery,
@@ -321,6 +325,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
           trackingLinks,
           progress,
           detail,
+          costs,
           availability,
           choice,
           price,

@@ -39,9 +39,11 @@ export {
   SHIPPING_EVENTS,
 } from '../domain/events';
 export type { CarrierProgressView } from '../domain/carrier-progress';
+export type { DeliveryCostView } from '../domain/delivery-cost';
 export type { AdminCarrierDetailView, AdminFleetCost } from '../domain/admin-carrier-detail';
 export {
   MAX_CARRIER_PROGRESS_IDS,
+  MAX_DELIVERY_COST_IDS,
   SHIPPING_FACADE,
   type CarrierBookingOutcome,
   type CarrierDeliveryProgress,

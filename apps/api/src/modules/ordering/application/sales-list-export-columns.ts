@@ -1,4 +1,5 @@
 import type { ExportCell } from '../../../platform/list-export';
+import type { DeliveryCostRow } from '../domain/admin-delivery-cost-list';
 import type { DocumentListRow } from '../domain/admin-document-list';
 import type { RefundListRow } from '../domain/admin-refund-list';
 import type { ShipmentListRow } from '../domain/admin-shipment-list';
@@ -290,4 +291,84 @@ export const CREDIT_NOTE_EXPORT_COLUMNS: readonly Column<DocumentListRow>[] = [
     cells: (row) => [text(row.refundReason)],
   },
   ...people,
+];
+
+/** Delivery costs: fixed Order and Stage, then the picker's columns. */
+export const DELIVERY_COST_EXPORT_COLUMNS: readonly Column<DeliveryCostRow>[] = [
+  { key: 'order', fixed: true, headers: ['Order ID'], cells: (row) => [row.orderId] },
+  {
+    key: 'sellerOrderId',
+    fixed: false,
+    headers: ['Seller order ID'],
+    cells: (row) => [row.sellerOrderId],
+  },
+  { key: 'stage', fixed: true, headers: ['Stage'], cells: (row) => [row.stage] },
+  storeColumn(),
+  customerColumn(),
+  {
+    key: 'paid',
+    fixed: false,
+    headers: ['Paid'],
+    cells: (row, at) => [zonedText(row.paidAt, at.zone)],
+  },
+  {
+    key: 'delivery',
+    fixed: false,
+    headers: ['Delivery method'],
+    cells: (row) => [row.deliveryMethod],
+  },
+  { key: 'fleet', fixed: false, headers: ['Fleet quoted'], cells: (row) => [row.fleet] },
+  {
+    key: 'fleetPrice',
+    fixed: false,
+    headers: moneyHeaders('Fleet price'),
+    cells: (row) => moneyCells(row.fleetPrice),
+  },
+  {
+    key: 'margin',
+    fixed: false,
+    headers: moneyHeaders('Margin'),
+    cells: (row) => moneyCells(row.margin),
+  },
+  {
+    key: 'buyerPaid',
+    fixed: false,
+    headers: moneyHeaders('Buyer paid (incl. tax)'),
+    cells: (row) => moneyCells(row.buyerPaid),
+  },
+  {
+    // Advisory, from shipping: empty without shipping.carrier-delivery.view, and when nothing
+    // beyond the quote was paid.
+    key: 'fallback',
+    fixed: false,
+    headers: ['Fallback fleet', ...moneyHeaders('Fallback fleet price')],
+    cells: (row) => [
+      text(row.extra?.fallbackFleet ?? null),
+      ...moneyCells(row.extra?.bookedPrice ?? null),
+    ],
+  },
+  {
+    key: 'absorbed',
+    fixed: false,
+    headers: moneyHeaders('Absorbed by platform'),
+    cells: (row) => moneyCells(row.extra?.absorbed ?? null),
+  },
+  {
+    key: 'fees',
+    fixed: false,
+    headers: moneyHeaders('Fleet fees paid'),
+    cells: (row) => moneyCells(row.extra?.feesPaid ?? null),
+  },
+  {
+    key: 'net',
+    fixed: false,
+    headers: moneyHeaders('Net (margin less absorbed and fees)'),
+    cells: (row) => moneyCells(row.net),
+  },
+  {
+    key: 'overCap',
+    fixed: false,
+    headers: ['Over cap'],
+    cells: (row) => [row.costOverCap || row.extra?.overCap === true ? 'yes' : 'no'],
+  },
 ];
