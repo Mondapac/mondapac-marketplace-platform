@@ -4,6 +4,9 @@ import { ListFilterPanel, type ListFilterField } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { DATE_PRESETS } from '../sales/date-presets.ts';
 import {
+  CANCEL_KINDS,
+  DELIVERY_ATTENTIONS,
+  DELIVERY_METHODS,
   FILTER_FIELDS,
   FULFILMENT_FILTERS,
   PAYMENT_FILTERS,
@@ -12,8 +15,10 @@ import {
 } from './orders-query.ts';
 
 /**
- * The filter builder: Payment, Fulfilment and Placed (the day the order was placed, as a preset
- * worked out on the clock of the list's zone). The status is the tab, so it is not a field here.
+ * The filter builder: Payment, Fulfilment and Placed (the day the order was placed), then the part
+ * filters of Shipments (Delivery method, Delivery problem, Cancelled by, Paid on and Shipped on:
+ * one seller part of the order must meet them with the chip), each one select; the days are
+ * presets worked out on the clock of the list's zone. The chip is the stage, so it is not a field.
  */
 export function OrdersFilterPanel({
   filters,
@@ -26,13 +31,25 @@ export function OrdersFilterPanel({
 }) {
   const t = useTranslations('orders');
   const ts = useTranslations('sales-lists');
+  const tp = useTranslations('shipments');
   const options = (field: (typeof FILTER_FIELDS)[number]): ListFilterField['options'] => {
     switch (field) {
       case 'paymentState':
         return PAYMENT_FILTERS.map((value) => ({ value, label: t(`payment.${value}`) }));
       case 'fulfilment':
         return FULFILMENT_FILTERS.map((value) => ({ value, label: t(`fulfilment.${value}`) }));
+      case 'deliveryMethod':
+        return DELIVERY_METHODS.map((value) => ({ value, label: t(`delivery-method.${value}`) }));
+      case 'attention':
+        return DELIVERY_ATTENTIONS.map((value) => ({
+          value,
+          label: tp(`problem-filter.${value}`),
+        }));
+      case 'cancelKind':
+        return CANCEL_KINDS.map((value) => ({ value, label: tp(`cancel-kind.${value}`) }));
       case 'placed':
+      case 'paid':
+      case 'shipped':
         return DATE_PRESETS.map((value) => ({ value, label: ts(`date-preset.${value}`) }));
     }
   };

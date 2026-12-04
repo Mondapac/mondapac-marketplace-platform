@@ -30,6 +30,8 @@ export interface ViewGroupsProps {
   readonly onSelect: (groupId: string) => void;
   /** Said politely to screen readers after a change ("Courier problems, 3 shipments"). */
   readonly announce: string;
+  /** A muted line under the chip row ("An order can appear in more than one view"); only while chips show. */
+  readonly note?: string;
   /** The saved filters menu at the end of the row. Items not in any group are saved filters. */
   readonly saved: {
     /** The button's name and the menu's: "Saved filters". */
@@ -250,6 +252,9 @@ function GroupedViewsBar({
             );
           })}
         </div>
+      )}
+      {chips.length === 0 || groups.note === undefined ? null : (
+        <p className="text-sm text-fg-muted">{groups.note}</p>
       )}
       <p role="status" aria-live="polite" className="sr-only">
         {groups.announce}

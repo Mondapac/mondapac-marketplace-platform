@@ -5,13 +5,15 @@
 
 import { isDatePreset } from '../sales/date-presets.ts';
 import { DAY, startOfDay } from '../sales/day-start.ts';
-import { FULFILMENT_FILTERS, PAYMENT_FILTERS } from './orders-query.ts';
+import { FULFILMENT_FILTERS, PAYMENT_FILTERS, TABS } from './orders-query.ts';
 import { STATUSES } from './types.ts';
 
 export const ORDERS_PATH = '/orders';
 
 /** What a link asks the list for; each value is checked against the list's own set. */
 export interface OrdersLink {
+  /** A stage chip (`awaiting-acceptance`, `courier-problems`, ...); `all` or nothing is every order. */
+  readonly tab?: string;
   /** The status tab (`pending-payment`, `confirmed`, `cancelled`). */
   readonly status?: string;
   /** `to-ship`, `shipped` or `delivered`. */
@@ -36,6 +38,8 @@ const day = (value: string | undefined): string | undefined =>
 /** `/orders` with the known filters of `link`, in a fixed order, URL-encoded. */
 export function ordersHref(link: OrdersLink = {}): string {
   const params = new URLSearchParams();
+  const tab = known(TABS, link.tab);
+  if (tab !== undefined && tab !== 'all') params.set('tab', tab);
   const status = known(STATUSES, link.status);
   if (status !== undefined) params.set('status', status);
   const fulfilment = known(FULFILMENT_FILTERS, link.fulfilment);

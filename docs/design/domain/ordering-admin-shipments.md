@@ -93,3 +93,20 @@ already show on the admin order page). One row per seller order of a paid order.
   All, whose counts decide, and its rows are never shown. Group numbers are client-side sums, so
   they need not add up to All (Pickup waiting is inside Ready). Saved filters sit in a
   "Saved filters" menu; with one open no group is active. Deferred (FE-20261203-shipments-pipeline-cards, list-view-groups, saved-filters-menu-all-lists, shipments-all-of-group-chip).
+- **Orders page takes the groups (2026-12-04, Fulfilment phase 3, PR 1 of 3):** the admin Orders
+  list (`apps/admin/src/orders`) shows the same groups bar over ALL orders, from the phase 2
+  `GET ordering/admin/orders` (`stage`, `stages`, `parts`): Needs action (Awaiting acceptance,
+  Pickup waiting, Courier problems, Cost over cap), In progress (Awaiting payment, To prepare, Ready,
+  Shipped), Closed (Delivered, Cancelled, Refunded) and All. The numbers are ORDERS from the API's
+  `stages` (an order is in every chip one of its parts matches, so a small note says so). The page
+  opens on Needs action, or All when it is empty; a group opens the chip last used in it
+  (`orders-last-tabs`). Queue chips open soonest-deadline first (`accept-by`, `ready` sorts).
+  Filters add the Shipments part filters (delivery method, delivery problem, cancelled by, part
+  paid, part shipped); `?sellerId=` is a removable chip; `?tab=<chip>` links open a chip. The old
+  `?status=` words keep working: `pending-payment` opens Awaiting payment, `cancelled` opens the
+  Cancelled chip, `confirmed` (Paid) stays a removable status chip on All. Saved filters moved to
+  the "Saved filters" menu; the saved document (`admin.ordering.orders`) accepts the chips, the new
+  part filters and the two queue sorts, and still opens older status words. Export has two items:
+  one row per order (the list's columns) and one row per seller part (only after "Select all
+  matching": the Shipments file, its own columns). Deferred (FE-20261204-orders-seller-picker-filter,
+  orders-parts-export-ticked, orders-customer-tab-stage-counts).

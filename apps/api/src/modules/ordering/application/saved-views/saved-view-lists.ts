@@ -19,7 +19,56 @@ export const invalid = (path: string, code: string): { ok: false; error: Validat
     error: ValidationFailure;
   };
 
-const ADMIN_TABS = ['all', 'pending-payment', 'confirmed', 'cancelled'] as const;
+// The status tabs of before the stage chips stay valid (saved filters keep opening), then the chips
+// of the Orders list's groups (design "Shipments and Orders", section 3).
+const ADMIN_TABS = [
+  'all',
+  'pending-payment',
+  'confirmed',
+  'cancelled',
+  'awaiting-acceptance',
+  'pickup-waiting',
+  'courier-problems',
+  'cost-over-cap',
+  'awaiting-payment',
+  'to-prepare',
+  'ready',
+  'shipped',
+  'delivered',
+  'refunded',
+] as const;
+const DELIVERY_METHOD_FILTERS = ['pickup', 'instant', 'same_day', 'scheduled'] as const;
+const ATTENTION_FILTERS = [
+  'no-carrier',
+  'carrier-unknown',
+  'cancel-unknown',
+  'carrier-exception',
+  'carrier-cancelled',
+] as const;
+const CANCEL_KIND_FILTERS = [
+  'admin',
+  'seller-rejected',
+  'customer',
+  'expired',
+  'not-ready',
+  'uncollected',
+] as const;
+const PRESET_FILTERS = [
+  'today',
+  'yesterday',
+  'last-7-days',
+  'last-30-days',
+  'this-month',
+  'last-month',
+] as const;
+/** The part filters the Orders list took from Shipments, each one word of its own vocabulary. */
+const VOCABULARY_FILTERS: Readonly<Record<string, readonly string[]>> = {
+  deliveryMethod: DELIVERY_METHOD_FILTERS,
+  attention: ATTENTION_FILTERS,
+  cancelKind: CANCEL_KIND_FILTERS,
+  paid: PRESET_FILTERS,
+  shipped: PRESET_FILTERS,
+};
 // to-ship stays valid for filters saved before the accept-flow tabs (its own tab is gone).
 const SELLER_TABS = [
   'all',
@@ -43,6 +92,11 @@ export interface OrderFilterPayload {
     readonly fulfilment?: string;
     readonly from?: string;
     readonly to?: string;
+    readonly deliveryMethod?: string;
+    readonly attention?: string;
+    readonly cancelKind?: string;
+    readonly paid?: string;
+    readonly shipped?: string;
   };
   readonly sort?: string;
 }
@@ -89,7 +143,19 @@ function oneOf<T extends string>(
 
 function payloadParser(options: {
   readonly tabs: readonly string[];
-  readonly filterKeys: readonly ('paymentState' | 'fulfilment' | 'from' | 'to')[];
+  readonly filterKeys: readonly (
+    | 'paymentState'
+    | 'fulfilment'
+    | 'from'
+    | 'to'
+    | 'deliveryMethod'
+    | 'attention'
+    | 'cancelKind'
+    | 'paid'
+    | 'shipped'
+  )[];
+  /** Sort ids the list takes besides the shared ones. */
+  readonly extraSorts?: readonly string[];
 }): (value: unknown) => Result<OrderFilterPayload, ValidationFailure> {
   return (value) => {
     if (typeof value !== 'object' || value === null || Array.isArray(value)) {
@@ -130,6 +196,10 @@ function payloadParser(options: {
           const found = oneOf(entry, FULFILMENTS, path);
           if (!found.ok) return found;
           filters.fulfilment = found.value;
+        } else if (key in VOCABULARY_FILTERS) {
+          const found = oneOf(entry, VOCABULARY_FILTERS[key] ?? [], path);
+          if (!found.ok) return found;
+          filters[key] = found.value;
         } else {
           if (!isDay(entry)) return invalid(path, 'format');
           filters[key] = entry;
@@ -142,7 +212,11 @@ function payloadParser(options: {
 
     let sort: string | undefined;
     if (record['sort'] !== undefined && record['sort'] !== null) {
-      const found = oneOf(record['sort'], SORT_IDS, 'payload.sort');
+      const found = oneOf(
+        record['sort'],
+        [...SORT_IDS, ...(options.extraSorts ?? [])],
+        'payload.sort',
+      );
       if (!found.ok) return found;
       if (found.value !== 'newest') sort = found.value;
     }
@@ -242,7 +316,18 @@ const LISTS: readonly SavedFilterListDefinition[] = [
     shareable: true,
     parsePayload: payloadParser({
       tabs: ADMIN_TABS,
-      filterKeys: ['paymentState', 'fulfilment', 'from', 'to'],
+      filterKeys: [
+        'paymentState',
+        'fulfilment',
+        'from',
+        'to',
+        'deliveryMethod',
+        'attention',
+        'cancelKind',
+        'paid',
+        'shipped',
+      ],
+      extraSorts: ['accept-by', 'ready'],
     }),
   },
   {

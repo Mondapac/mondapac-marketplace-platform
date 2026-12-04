@@ -91,9 +91,26 @@ describe('the query a link opens the list on', () => {
       from: '2026-11-01',
       to: '2026-11-30',
     });
-    expect(query.tab).toBe('confirmed');
+    // Paid has no chip: it stays a status on All.
+    expect(query.tab).toBe('all');
+    expect(query.status).toBe('confirmed');
     expect(query.filters).toEqual({ fulfilment: 'to-ship' });
     expect(query.days).toEqual({ from: '2026-11-01', to: '2026-11-30' });
+  });
+
+  it('reads a stage chip, the older status words that became chips, and a seller', () => {
+    expect(queryFromParams({ tab: 'courier-problems' }).tab).toBe('courier-problems');
+    expect(queryFromParams({ status: 'pending-payment' })).toMatchObject({
+      tab: 'awaiting-payment',
+      status: null,
+    });
+    expect(queryFromParams({ status: 'cancelled' }).tab).toBe('cancelled');
+    // A queue chip opens soonest deadline first.
+    expect(queryFromParams({ tab: 'pickup-waiting' })).toMatchObject({
+      sort: 'ready',
+      direction: 'asc',
+    });
+    expect(queryFromParams({ sellerId: 'not-an-id' }).sellerId).toBeNull();
   });
 
   it('prefers a placed preset to a range and drops unknown values', () => {

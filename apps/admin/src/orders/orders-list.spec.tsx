@@ -27,7 +27,7 @@ import {
 } from './orders-saved.ts';
 import messages from '../../messages/en.json';
 import { order, part, wrap } from './orders-test-kit.tsx';
-import { FILTERS, type AdminOrder, type AdminOrderPage, type AdminOrderRow } from './types.ts';
+import type { AdminOrder, AdminOrderPage, AdminOrderRow, OrderStageCounts } from './types.ts';
 
 const call = vi.mocked(callApi);
 const LIST = { accountId: '0190a000-0000-7000-8000-0000000000f1', marketId: 'AU' } as const;
@@ -40,14 +40,34 @@ const row = (
   actions: string[] = ['open', 'copy-number'],
 ): AdminOrderRow => ({
   ...order(),
+  parts: [],
+  nextDeadline: null,
   ...over,
   actions,
 });
 const COUNTS = { pendingPayment: 3, confirmed: 20, cancelled: 2 };
+const STAGES: OrderStageCounts = {
+  all: 25,
+  'needs-action': 0,
+  'in-progress': 6,
+  closed: 19,
+  'awaiting-acceptance': 0,
+  'pickup-waiting': 0,
+  'courier-problems': 0,
+  'cost-over-cap': 0,
+  'awaiting-payment': 3,
+  'to-prepare': 2,
+  ready: 1,
+  shipped: 0,
+  delivered: 17,
+  cancelled: 2,
+  refunded: 0,
+};
 const pageOf = (orders: AdminOrderRow[], over: Partial<AdminOrderPage> = {}): AdminOrderPage => ({
   orders,
   nextCursor: null,
   counts: COUNTS,
+  stages: STAGES,
   total: null,
   paging: 'prev-next',
   hasNext: false,
@@ -72,6 +92,17 @@ const lastUrl = (): string => {
   return String(calls[calls.length - 1]?.[1]);
 };
 const paramsOf = (url: string) => Object.fromEntries(new URL(`http://x/${url}`).searchParams);
+/** The saved filters live in the menu beside the groups: open it, then pick one by its name. */
+const openSavedMenu = async () =>
+  fireEvent.click(await screen.findByRole('button', { name: /^Saved filters/ }));
+const openSaved = async (name: string) => {
+  await openSavedMenu();
+  fireEvent.click(await screen.findByRole('menuitemradio', { name }));
+};
+const openManage = async () => {
+  await openSavedMenu();
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Manage filters' }));
+};
 const mount = (props: Partial<React.ComponentProps<typeof OrdersList>> = {}) =>
   render(wrap(<OrdersList {...LIST} zone="UTC" {...props} />));
 
@@ -131,37 +162,113 @@ describe('orders list', () => {
     });
   });
 
-  it('offers exactly the statuses the admin API accepts, with their counts', async () => {
-    expect(FILTERS).toEqual(['all', 'pending-payment', 'confirmed', 'cancelled']);
-    serve(() => pageOf([]));
-    mount();
-    await screen.findByText('No orders yet');
-    const tabs = within(screen.getByRole('navigation', { name: 'Order statuses' })).getAllByRole(
-      'button',
+  it('offers the groups with their counts and the chips of the open group', async () => {
+    serve(() =>
+      pageOf([], {
+        stages: { ...STAGES, 'needs-action': 4, 'awaiting-acceptance': 3, 'courier-problems': 1 },
+      }),
     );
-    expect(tabs.map((tab) => tab.textContent)).toEqual([
-      'All (25)',
-      'Awaiting payment (3)',
-      'Paid (20)',
-      'Cancelled (2)',
+    mount({ opened: true });
+    await screen.findByText('No orders yet');
+    const groups = within(screen.getByRole('tablist', { name: 'Order groups' })).getAllByRole(
+      'tab',
+    );
+    expect(groups.map((tab) => tab.textContent)).toEqual([
+      'Needs action4',
+      'In progress6',
+      'Closed19',
+      'All25',
     ]);
+    // All is open: no chip row. Needs action shows its four chips, each with its count.
+    fireEvent.click(groups[0]!);
+    const chips = within(await screen.findByRole('radiogroup', { name: 'Order stages' }));
+    expect(chips.getAllByRole('radio').map((chip) => chip.textContent)).toEqual([
+      'Awaiting acceptance (3)',
+      'Pickup waiting (0)',
+      'Courier problems (1)',
+      'Cost over cap (0)',
+    ]);
+    // The group opens its first chip that has orders, soonest deadline first.
+    await waitFor(() =>
+      expect(paramsOf(lastUrl())).toMatchObject({
+        stage: 'awaiting-acceptance',
+        sort: 'accept-by',
+        direction: 'asc',
+      }),
+    );
+    expect(screen.getByText('An order can appear in more than one view.')).toBeTruthy();
   });
 
-  it('opens on the status and filters of a link', async () => {
+  it('opens on Needs action when it has orders, and on All when it has none', async () => {
+    serve(() =>
+      pageOf([row()], {
+        stages: { ...STAGES, 'needs-action': 2, 'courier-problems': 2 },
+      }),
+    );
+    mount();
+    await screen.findByRole('table');
+    await waitFor(() => expect(paramsOf(lastUrl())['stage']).toBe('courier-problems'));
+    cleanup();
+    serve(() => pageOf([row()]));
+    mount();
+    await screen.findByRole('table');
+    expect(paramsOf(lastUrl())['stage']).toBeUndefined();
+  });
+
+  it('reopens each group on the chip last used in it', async () => {
+    serve(() => pageOf([row()]));
+    mount({ opened: true });
+    await screen.findByRole('table');
+    fireEvent.click(screen.getByRole('tab', { name: /^Closed/ }));
+    fireEvent.click(await screen.findByRole('radio', { name: /^Cancelled/ }));
+    await waitFor(() => expect(paramsOf(lastUrl())['stage']).toBe('cancelled'));
+    fireEvent.click(screen.getByRole('tab', { name: /^All/ }));
+    await waitFor(() => expect(paramsOf(lastUrl())['stage']).toBeUndefined());
+    fireEvent.click(screen.getByRole('tab', { name: /^Closed/ }));
+    await waitFor(() => expect(paramsOf(lastUrl())['stage']).toBe('cancelled'));
+  });
+
+  it('opens on the status and filters of a link, with the old status as a chip that can go', async () => {
     serve(() => pageOf([row()]));
     mount({
       initialQuery: queryFromParams({ status: 'confirmed', fulfilment: 'to-ship' }),
+      opened: true,
     });
     await waitFor(() => expect(call).toHaveBeenCalled());
     expect(paramsOf(lastUrl())).toMatchObject({ status: 'confirmed', fulfilment: 'to-ship' });
+    fireEvent.click(await screen.findByRole('button', { name: /Remove.*Status is Paid/ }));
+    await waitFor(() => expect(paramsOf(lastUrl())['status']).toBeUndefined());
   });
 
-  it('filters by status and says which status is empty', async () => {
-    serve((url) => pageOf(paramsOf(url)['status'] === 'cancelled' ? [] : [row()]));
+  it('opens on the chip of a link, keeps the part filters and sorts a queue by its deadline', async () => {
+    serve(() => pageOf([row()]));
+    mount({
+      initialQuery: queryFromParams({
+        tab: 'awaiting-acceptance',
+        deliveryMethod: 'pickup',
+        paid: 'today',
+        sellerId: '0190A000-0000-7000-8000-0000000000A1',
+      }),
+      opened: true,
+    });
+    await waitFor(() => expect(call).toHaveBeenCalled());
+    expect(paramsOf(lastUrl())).toMatchObject({
+      stage: 'awaiting-acceptance',
+      deliveryMethod: 'pickup',
+      sellerId: '0190a000-0000-7000-8000-0000000000a1',
+      sort: 'accept-by',
+      direction: 'asc',
+    });
+    expect(paramsOf(lastUrl())['paidFrom']).toBeDefined();
+  });
+
+  it('filters by chip and says which chip is empty', async () => {
+    serve((url) => pageOf(paramsOf(url)['stage'] === 'cancelled' ? [] : [row()]));
     mount();
     await screen.findByRole('table');
-    fireEvent.click(screen.getByRole('button', { name: /^Cancelled/ }));
-    await waitFor(() => expect(paramsOf(lastUrl())['status']).toBe('cancelled'));
+    fireEvent.click(screen.getByRole('tab', { name: /^Closed/ }));
+    fireEvent.click(await screen.findByRole('radio', { name: /^Cancelled/ }));
+    await waitFor(() => expect(paramsOf(lastUrl())['stage']).toBe('cancelled'));
     expect(await screen.findByText('No cancelled orders')).toBeTruthy();
   });
 
@@ -214,9 +321,10 @@ describe('orders list', () => {
     await waitFor(() =>
       expect(document.activeElement).toBe(screen.getByRole('table').parentElement?.parentElement),
     );
-    fireEvent.click(screen.getByRole('button', { name: /^Cancelled/ }));
+    fireEvent.click(screen.getByRole('tab', { name: /^Closed/ }));
+    fireEvent.click(await screen.findByRole('radio', { name: /^Cancelled/ }));
     await waitFor(() =>
-      expect(paramsOf(lastUrl())).toMatchObject({ status: 'cancelled', page: '1' }),
+      expect(paramsOf(lastUrl())).toMatchObject({ stage: 'cancelled', page: '1' }),
     );
   });
 
@@ -600,8 +708,7 @@ describe('order list saved filters', () => {
     serve(() => pageOf([row()]), savedAnswer([saved()]));
     mount({ paging: 'pages' });
     await screen.findByRole('table');
-    const tab = await screen.findByRole('button', { name: 'Paid, captured' });
-    fireEvent.click(tab);
+    await openSaved('Paid, captured');
     await waitFor(() =>
       expect(paramsOf(lastUrl())).toMatchObject({
         status: 'confirmed',
@@ -612,41 +719,39 @@ describe('order list saved filters', () => {
         direction: 'desc',
       }),
     );
-    expect(
-      screen.getByRole('button', { name: 'Paid, captured' }).getAttribute('aria-pressed'),
-    ).toBe('true');
+    expect(screen.getByRole('button', { name: 'Saved filters: Paid, captured' })).toBeTruthy();
     expect(screen.getByText('Placed is 2026-11-01 to 2026-11-05')).toBeTruthy();
   });
 
-  it("keeps the built-in tabs' counts when a saved filter is open", async () => {
+  it("keeps the groups' counts when a saved filter is open", async () => {
     // Like the API, the list route counts for the filters of the request.
     serve(
       (url) =>
         pageOf([row()], {
-          counts: url.includes('paymentState=captured')
-            ? { pendingPayment: 0, confirmed: 1, cancelled: 0 }
-            : COUNTS,
+          stages: url.includes('paymentState=captured') ? { ...STAGES, closed: 1, all: 1 } : STAGES,
         }),
       savedAnswer([saved()]),
     );
     mount({ paging: 'pages' });
-    expect(await screen.findByRole('button', { name: 'Cancelled (2)' })).toBeTruthy();
-    fireEvent.click(await screen.findByRole('button', { name: 'Paid, captured' }));
+    expect(await screen.findByRole('tab', { name: /^Closed19/ })).toBeTruthy();
+    await openSaved('Paid, captured');
     await waitFor(() => expect(paramsOf(lastUrl())['paymentState']).toBe('captured'));
     await waitFor(() => expect(call.mock.calls.length).toBeGreaterThan(3));
-    expect(await screen.findByRole('button', { name: 'Cancelled (2)' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Paid (20)' })).toBeTruthy();
+    expect(await screen.findByRole('tab', { name: /^Closed19/ })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: /^All25/ })).toBeTruthy();
   });
 
-  it('never carries the saved filter over to a built-in tab (john: a saved filter belongs to its tab)', async () => {
+  it('never carries the saved filter over to a chip (john: a saved filter belongs to its tab)', async () => {
     serve(() => pageOf([row()]), savedAnswer([saved()]));
     mount({ paging: 'pages' });
-    fireEvent.click(await screen.findByRole('button', { name: 'Paid, captured' }));
+    await screen.findByRole('table');
+    await openSaved('Paid, captured');
     await waitFor(() => expect(paramsOf(lastUrl())['paymentState']).toBe('captured'));
-    fireEvent.click(screen.getByRole('button', { name: /^Cancelled/ }));
-    await waitFor(() => expect(paramsOf(lastUrl())['status']).toBe('cancelled'));
+    fireEvent.click(screen.getByRole('tab', { name: /^Closed/ }));
+    fireEvent.click(await screen.findByRole('radio', { name: /^Cancelled/ }));
+    await waitFor(() => expect(paramsOf(lastUrl())['stage']).toBe('cancelled'));
     expect(paramsOf(lastUrl())).toEqual({
-      status: 'cancelled',
+      stage: 'cancelled',
       page: '1',
       pageSize: '25',
       paging: 'pages',
@@ -657,22 +762,30 @@ describe('order list saved filters', () => {
     expect(screen.queryByText(/Placed is/)).toBeNull();
   });
 
+  it('opens an older saved status word on the chip that replaced it', async () => {
+    serve(
+      () => pageOf([row()]),
+      savedAnswer([saved({ name: 'Unpaid', payload: { v: 1, tab: 'pending-payment' } })]),
+    );
+    mount();
+    await screen.findByRole('table');
+    await openSaved('Unpaid');
+    await waitFor(() => expect(paramsOf(lastUrl())['stage']).toBe('awaiting-payment'));
+    expect(paramsOf(lastUrl())['status']).toBeUndefined();
+  });
+
   it('leaves the saved tab as soon as a filter or the sort changes', async () => {
     serve(() => pageOf([row()], { total: 1, paging: 'pages' }), savedAnswer([saved()]));
     mount({ paging: 'pages' });
-    fireEvent.click(await screen.findByRole('button', { name: 'Paid, captured' }));
-    await waitFor(() =>
-      expect(
-        screen.getByRole('button', { name: 'Paid, captured' }).getAttribute('aria-pressed'),
-      ).toBe('true'),
-    );
+    await openSaved('Paid, captured');
+    expect(
+      await screen.findByRole('button', { name: 'Saved filters: Paid, captured' }),
+    ).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Sort' }));
     const panel = await screen.findByRole('dialog', { name: 'Sort' });
     fireEvent.click(within(panel).getByRole('radio', { name: 'Lowest first' }));
     await waitFor(() =>
-      expect(
-        screen.getByRole('button', { name: 'Paid, captured' }).getAttribute('aria-pressed'),
-      ).toBe('false'),
+      expect(screen.queryByRole('button', { name: 'Saved filters: Paid, captured' })).toBeNull(),
     );
     expect(screen.getByRole('button', { name: 'Save filter…' })).toBeTruthy();
   });
@@ -686,7 +799,7 @@ describe('order list saved filters', () => {
     );
     mount();
     await screen.findByRole('table');
-    fireEvent.click(await screen.findByRole('button', { name: 'Paid, captured' }));
+    await openSaved('Paid, captured');
     expect(await screen.findByText('No orders match')).toBeTruthy();
     // Nothing is asked for the backwards range: the only list reads are the default read (the
     // first load and the base counts of the built-in tabs), with no filter, search or range.
@@ -740,7 +853,7 @@ describe('order list saved filters', () => {
       target: { value: ' Big captured ' },
     });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save filter' }));
-    await screen.findByRole('button', { name: 'Big captured' });
+    await screen.findByRole('button', { name: 'Saved filters: Big captured' });
     expect(call).toHaveBeenCalledWith(
       'POST',
       'ordering/admin/saved-filters',
@@ -751,11 +864,6 @@ describe('order list saved filters', () => {
         payload: { v: 1, tab: 'all', filters: { paymentState: 'captured' } },
       },
       'csrf-1',
-    );
-    await waitFor(() =>
-      expect(
-        screen.getByRole('button', { name: 'Big captured' }).getAttribute('aria-pressed'),
-      ).toBe('true'),
     );
   });
 
@@ -768,9 +876,9 @@ describe('order list saved filters', () => {
     serve(() => pageOf([row()]));
     mount();
     await screen.findByRole('table');
-    fireEvent.click(screen.getByRole('button', { name: /^Paid/ }));
+    fireEvent.click(screen.getByRole('tab', { name: /^Closed/ }));
     expect(screen.queryByRole('button', { name: 'Save filter…' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Manage filters' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Saved filters/ })).toBeNull();
   });
 
   it('manages filters: renames, and deletes after asking once', async () => {
@@ -797,17 +905,19 @@ describe('order list saved filters', () => {
       return Promise.resolve(ok(pageOf([row()])));
     }) as never);
     mount({ csrfToken: 'csrf-2' });
-    await screen.findByRole('button', { name: 'Shared by Sam' });
-    fireEvent.click(screen.getByRole('button', { name: 'Manage filters' }));
+    await openSavedMenu();
+    expect(await screen.findByRole('menuitemradio', { name: 'Shared by Sam' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Manage filters' }));
     const dialog = await screen.findByRole('dialog', { name: 'Manage filters' });
     expect(within(dialog).queryByRole('button', { name: 'Edit Shared by Sam' })).toBeNull();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Edit Paid, captured' }));
     fireEvent.change(within(dialog).getByLabelText('Name'), { target: { value: 'Captured' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save changes' }));
-    await screen.findByRole('button', { name: 'Captured' });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Delete Captured' }));
+    fireEvent.click(await within(dialog).findByRole('button', { name: 'Delete Captured' }));
     fireEvent.click(within(dialog).getByRole('button', { name: 'Delete filter' }));
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Captured' })).toBeNull());
+    await waitFor(() =>
+      expect(within(dialog).queryByRole('button', { name: 'Edit Captured' })).toBeNull(),
+    );
   });
 
   it("moves an own filter and saves the order of the admin's own filters, as tabs", async () => {
@@ -837,8 +947,7 @@ describe('order list saved filters', () => {
         </>,
       ),
     );
-    await screen.findByRole('button', { name: 'Big orders' });
-    fireEvent.click(screen.getByRole('button', { name: 'Manage filters' }));
+    await openManage();
     const dialog = await screen.findByRole('dialog', { name: 'Manage filters' });
     expect(within(dialog).getByRole('button', { name: 'Move Paid, captured up' })).toHaveProperty(
       'disabled',
@@ -855,13 +964,13 @@ describe('order list saved filters', () => {
       ),
     );
     expect(await screen.findByText('Moved “Paid, captured”')).toBeTruthy();
-    // The tabs follow the new order.
+    // The filters follow the new order.
     await waitFor(() => {
-      const tabs = screen
-        .getAllByRole('button')
-        .map((button) => button.textContent ?? '')
-        .filter((text) => text === 'Big orders' || text === 'Paid, captured');
-      expect(tabs).toEqual(['Big orders', 'Paid, captured']);
+      const names = within(dialog)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent ?? '');
+      expect(names[0]).toContain('Big orders');
+      expect(names[1]).toContain('Paid, captured');
     });
     toast.dismiss();
   });
@@ -888,8 +997,7 @@ describe('order list saved filters', () => {
       return Promise.resolve(ok(pageOf([row()])));
     }) as never);
     mount({ csrfToken: 'csrf-2' });
-    await screen.findByRole('button', { name: 'Big orders' });
-    fireEvent.click(screen.getByRole('button', { name: 'Manage filters' }));
+    await openManage();
     const dialog = await screen.findByRole('dialog', { name: 'Manage filters' });
     const before = reads;
     fireEvent.click(within(dialog).getByRole('button', { name: 'Move Paid, captured down' }));
@@ -960,11 +1068,19 @@ describe('order list query and saved documents', () => {
   it('asks for a page with the paging mode, sort and the filters', () => {
     expect(
       queryString(
-        { ...DEFAULT_QUERY, tab: 'confirmed', q: 'Al Noor', filters: { paymentState: 'captured' } },
+        {
+          ...DEFAULT_QUERY,
+          tab: 'awaiting-acceptance',
+          q: 'Al Noor',
+          filters: { paymentState: 'captured', deliveryMethod: 'pickup', paid: 'today' },
+        },
         context,
       ),
     ).toBe(
-      'status=confirmed&paymentState=captured&search=Al+Noor&page=1&pageSize=25&paging=pages&sort=created&direction=desc',
+      'stage=awaiting-acceptance&paymentState=captured&deliveryMethod=pickup&paidFrom=2026-11-16T00%3A00%3A00.000Z&paidTo=2026-11-17T00%3A00%3A00.000Z&search=Al+Noor&page=1&pageSize=25&paging=pages&sort=created&direction=desc',
+    );
+    expect(queryString({ ...DEFAULT_QUERY, status: 'confirmed' }, context)).toContain(
+      'status=confirmed',
     );
   });
 
@@ -993,8 +1109,8 @@ describe('order list query and saved documents', () => {
   it('round-trips the page state and leaves out what is empty', () => {
     const query = {
       ...DEFAULT_QUERY,
-      tab: 'confirmed' as const,
-      filters: { paymentState: 'captured' },
+      status: 'confirmed' as const,
+      filters: { paymentState: 'captured', deliveryMethod: 'pickup' as const },
       days: { from: '2026-11-01', to: '2026-11-05' },
       sort: 'total' as const,
       direction: 'asc' as const,
@@ -1003,7 +1119,12 @@ describe('order list query and saved documents', () => {
     expect(payload).toEqual({
       v: 1,
       tab: 'confirmed',
-      filters: { paymentState: 'captured', from: '2026-11-01', to: '2026-11-05' },
+      filters: {
+        paymentState: 'captured',
+        deliveryMethod: 'pickup',
+        from: '2026-11-01',
+        to: '2026-11-05',
+      },
       sort: 'total-low',
     });
     expect(queryOf(payload)).toEqual(query);
@@ -1058,7 +1179,7 @@ describe('orders export', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: 'Select all on this page' }));
     if (all) fireEvent.click(await screen.findByRole('button', { name: /^Select all .*matching/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Bulk action' }));
-    fireEvent.click(await screen.findByRole('menuitem', { name: /^Export/ }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: /^Export orders/ }));
     return screen.findByRole('dialog');
   };
   const confirm = (dialog: HTMLElement, format: 'CSV' | 'XLSX' = 'CSV') => {
@@ -1087,8 +1208,9 @@ describe('orders export', () => {
     serve(() => pageOf([row()], { total: 60, hasNext: true }));
     mountWithToasts();
     await screen.findByRole('table');
-    fireEvent.click(screen.getByRole('button', { name: /^Paid/ }));
-    await waitFor(() => expect(lastUrl()).toContain('status=confirmed'));
+    fireEvent.click(screen.getByRole('tab', { name: /^Closed/ }));
+    fireEvent.click(await screen.findByRole('radio', { name: /^Delivered/ }));
+    await waitFor(() => expect(lastUrl()).toContain('stage=delivered'));
     await screen.findByRole('table');
     const dialog = await openExport(true);
     const fetched = answer(
@@ -1105,7 +1227,7 @@ describe('orders export', () => {
     expect(await screen.findByText('Exported 1 row.')).toBeTruthy();
     const { path, params } = sent(fetched);
     expect(path).toBe('/api/ordering/admin/orders/export');
-    expect(params['status']).toBe('confirmed');
+    expect(params['stage']).toBe('delivered');
     expect(params['format']).toBe('csv');
     // The default columns: Placed, Customer, Total and Sellers; the file adds what each stands for.
     expect(params['columns']).toBe('currency,total,tax,sellers,stores,fulfilment');
@@ -1113,6 +1235,59 @@ describe('orders export', () => {
       expect(params).not.toHaveProperty(key);
     }
     expect(click).toHaveBeenCalledTimes(1);
+  });
+
+  it('exports one row per seller part for all matching orders, with the Shipments columns', async () => {
+    serve(() => pageOf([row()], { total: 60, hasNext: true }));
+    mountWithToasts();
+    await screen.findByRole('table');
+    fireEvent.click(screen.getByRole('tab', { name: /^Closed/ }));
+    fireEvent.click(await screen.findByRole('radio', { name: /^Delivered/ }));
+    await waitFor(() => expect(lastUrl()).toContain('stage=delivered'));
+    await screen.findByRole('table');
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select all on this page' }));
+    // Ticked rows name orders, not parts: the parts file needs "Select all matching".
+    fireEvent.click(screen.getByRole('button', { name: 'Bulk action' }));
+    expect(
+      (await screen.findByRole('menuitem', { name: /^Export seller parts/ })).getAttribute(
+        'aria-disabled',
+      ),
+    ).toBe('true');
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+    fireEvent.click(await screen.findByRole('button', { name: /^Select all .*matching/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Bulk action' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: /^Export seller parts/ }));
+    const dialog = await screen.findByRole('dialog');
+    const fetched = answer(
+      () => new Response('Shipment\r\nrow\r\n', { status: 200, headers: CSV }),
+    );
+    confirm(dialog);
+    expect(await screen.findByText('Exported 1 row.')).toBeTruthy();
+    const { params } = sent(fetched);
+    expect(params['mode']).toBe('parts');
+    expect(params['stage']).toBe('delivered');
+    // The parts file has its own fixed columns: none of the list's are asked for.
+    expect(params).not.toHaveProperty('columns');
+  });
+
+  it('exports seller parts when every order of a one-page result is ticked', async () => {
+    serve(() => pageOf([row()], { total: 1 }));
+    mountWithToasts();
+    await screen.findByRole('table');
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select all on this page' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Bulk action' }));
+    const item = await screen.findByRole('menuitem', { name: /^Export seller parts/ });
+    expect(item.getAttribute('aria-disabled')).not.toBe('true');
+    fireEvent.click(item);
+    const dialog = await screen.findByRole('dialog');
+    const fetched = answer(
+      () => new Response('Shipment\r\nrow\r\n', { status: 200, headers: CSV }),
+    );
+    confirm(dialog);
+    expect(await screen.findByText('Exported 1 row.')).toBeTruthy();
+    const { params } = sent(fetched);
+    expect(params['mode']).toBe('parts');
+    expect(params).not.toHaveProperty('ids');
   });
 
   it('names the ticked orders and sends no filter', async () => {

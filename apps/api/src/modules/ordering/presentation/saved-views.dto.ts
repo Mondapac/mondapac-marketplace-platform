@@ -24,6 +24,31 @@ export class OrderFilterConditionsDto {
 
   @ApiPropertyOptional({ description: 'A calendar day (yyyy-mm-dd, UTC), included.' })
   to?: string;
+
+  @ApiPropertyOptional({ enum: ['pickup', 'instant', 'same_day', 'scheduled'] })
+  deliveryMethod?: string;
+
+  @ApiPropertyOptional({
+    enum: [
+      'no-carrier',
+      'carrier-unknown',
+      'cancel-unknown',
+      'carrier-exception',
+      'carrier-cancelled',
+    ],
+  })
+  attention?: string;
+
+  @ApiPropertyOptional({
+    enum: ['admin', 'seller-rejected', 'customer', 'expired', 'not-ready', 'uncollected'],
+  })
+  cancelKind?: string;
+
+  @ApiPropertyOptional({ description: 'A relative day preset: a part paid in it.' })
+  paid?: string;
+
+  @ApiPropertyOptional({ description: 'A relative day preset: a part shipped in it.' })
+  shipped?: string;
 }
 
 /**
@@ -42,7 +67,7 @@ export class OrderFilterPayloadDto {
 
   @ApiProperty({
     description:
-      'The tab: all or one status (admin: pending-payment, confirmed, cancelled; seller: to-ship, shipped, delivered).',
+      'The tab: all, one status or, for the admin list, one stage chip (awaiting-acceptance, pickup-waiting, courier-problems, cost-over-cap, awaiting-payment, to-prepare, ready, shipped, delivered, cancelled, refunded); seller: to-ship, shipped, delivered.',
   })
   tab!: string;
 

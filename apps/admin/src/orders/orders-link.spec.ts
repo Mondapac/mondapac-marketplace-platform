@@ -78,4 +78,13 @@ describe('ordersHref', () => {
     expect(written).toBe('/orders?status=pending-payment&from=2026-01-05');
     expect(new URL(written, 'http://x').searchParams.get('status')).toBe('pending-payment');
   });
+
+  it('writes a stage chip, and nothing for All or a word it does not know', () => {
+    expect(ordersHref({ tab: 'awaiting-acceptance' })).toBe('/orders?tab=awaiting-acceptance');
+    expect(ordersHref({ tab: 'courier-problems', fulfilment: 'shipped' })).toBe(
+      '/orders?tab=courier-problems&fulfilment=shipped',
+    );
+    expect(ordersHref({ tab: 'all' })).toBe('/orders');
+    expect(ordersHref({ tab: 'attention&x=1' })).toBe('/orders');
+  });
 });

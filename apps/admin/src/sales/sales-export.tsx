@@ -206,6 +206,8 @@ export function useSalesExport(input: {
   readonly buildQuery?: (format: ExportFormat) => string;
   /** The file keeps the list's sort (`sort` and `direction` of `listQuery`). */
   readonly keepOrder?: boolean;
+  /** Words for the menu item when a list offers two exports (the default is "Export"). */
+  readonly menu?: { readonly label: string; readonly description: string };
 }): { readonly item: ActionMenuItem; readonly dialog: ReactNode; readonly busy: boolean } {
   const t = useTranslations('sales-lists.export');
   const locale = useLocale();
@@ -271,8 +273,8 @@ export function useSalesExport(input: {
     busy,
     item: {
       id: 'export',
-      label: t('menu'),
-      description: t('menu-help'),
+      label: input.menu?.label ?? t('menu'),
+      description: input.menu?.description ?? t('menu-help'),
       icon: 'download' as const,
       disabled: nothingToExport,
       onSelect: () => setOpen(true),

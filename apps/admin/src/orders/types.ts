@@ -148,8 +148,31 @@ export const ROW_ACTIONS = [
 ] as const;
 export type RowAction = (typeof ROW_ACTIONS)[number];
 
+/** One seller part of a list row, as the Sellers column shows it (GET ordering/admin/orders `parts`). */
+export interface AdminOrderPart {
+  readonly sellerOrderId: string;
+  readonly reference: string;
+  readonly sellerId: string;
+  /** Seller text; null when unknown. */
+  readonly storeName: string | null;
+  /** Where the part stands; null for a part of an order nobody paid. A word this panel does not know reads as Unknown. */
+  readonly stage: string | null;
+  readonly deliveryMethod: string;
+  readonly deliveryAttention: string | null;
+  /** The platform's fallback fleet cost passed the cap and the part is still open. */
+  readonly costOverCap: boolean;
+  /** The seller's deadline to answer, while the part awaits it. */
+  readonly acceptBy: string | null;
+  /** When the platform cancels a ready pickup nobody collected. */
+  readonly collectBy: string | null;
+}
+
 /** One row of the list: the order and what the caller may run on it. */
 export interface AdminOrderRow extends AdminOrder {
+  /** Every seller part in order position. */
+  readonly parts: readonly AdminOrderPart[];
+  /** The soonest of the parts' accept-by and collect-by; null when none is open. */
+  readonly nextDeadline: string | null;
   readonly actions: readonly string[];
 }
 
@@ -159,11 +182,35 @@ export interface OrderCounts {
   readonly cancelled: number;
 }
 
+/** The groups and chips of the Orders list (design "Shipments and Orders", section 3). */
+export const STAGE_GROUPS = ['needs-action', 'in-progress', 'closed'] as const;
+export const STAGE_CHIPS = [
+  'awaiting-acceptance',
+  'pickup-waiting',
+  'courier-problems',
+  'cost-over-cap',
+  'awaiting-payment',
+  'to-prepare',
+  'ready',
+  'shipped',
+  'delivered',
+  'cancelled',
+  'refunded',
+] as const;
+export type StageChip = (typeof STAGE_CHIPS)[number];
+
+/** Orders per group, chip and `all`; an order is counted in every stage it matches. */
+export type OrderStageCounts = Readonly<
+  Record<(typeof STAGE_GROUPS)[number] | StageChip | 'all', number>
+>;
+
 export interface AdminOrderPage {
   readonly orders: readonly AdminOrderRow[];
   readonly nextCursor: string | null;
   /** The Market's orders per status, whatever the filter. */
   readonly counts: OrderCounts;
+  /** The Market's orders per group and chip, whatever the filter. */
+  readonly stages: OrderStageCounts;
   /** `pages` mode only: the orders matching the filter. */
   readonly total: number | null;
   readonly paging: 'pages' | 'prev-next' | null;

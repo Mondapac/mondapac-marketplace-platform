@@ -1,7 +1,7 @@
 import { LoadError, PageHeader } from '@mondapac/ui';
 import { getTranslations } from 'next-intl/server';
 import { headers } from 'next/headers';
-import { queryFromParams } from '../../../src/orders/orders-query.ts';
+import { DEFAULT_QUERY, queryFromParams } from '../../../src/orders/orders-query.ts';
 import { OrdersList } from '../../../src/orders/orders-list.tsx';
 import { VIEW_PERMISSION } from '../../../src/orders/types.ts';
 import { serverGet } from '../../../src/server/server-fetch.ts';
@@ -46,6 +46,7 @@ export default async function OrdersPage({
           title={title}
           paging={paging}
           initialQuery={initialQuery}
+          opened={JSON.stringify(initialQuery) !== JSON.stringify(DEFAULT_QUERY)}
           accountId={gate.session.accountId}
           marketId={marketId}
           csrfToken={gate.session.csrfToken}
