@@ -70,6 +70,9 @@ const files = [
   ...readdirSync(path.join(src, 'sales', 'shipments'))
     .filter((name) => /\.tsx?$/.test(name) && !name.includes('.spec.'))
     .map((name) => path.join(src, 'sales', 'shipments', name)),
+  ...readdirSync(path.join(src, 'sales', 'delivery-costs'))
+    .filter((name) => /\.tsx?$/.test(name) && !name.includes('.spec.'))
+    .map((name) => path.join(src, 'sales', 'delivery-costs', name)),
   ...readdirSync(path.join(src, 'sales', 'refunds'))
     .filter((name) => /\.tsx?$/.test(name) && !name.includes('.spec.'))
     .map((name) => path.join(src, 'sales', 'refunds', name)),
@@ -177,6 +180,7 @@ describe('every path the wallet, dispute, review moderation, account deletion, s
         'GET ordering/admin/orders',
         'GET blog/admin/posts',
         'GET ordering/admin/shipments',
+        'GET ordering/admin/delivery-costs',
         'GET ordering/admin/refunds',
         'GET ordering/admin/documents',
         'GET ordering/admin/saved-filters',

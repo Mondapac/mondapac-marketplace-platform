@@ -195,6 +195,7 @@ describe('admin nav: daily work only', () => {
       'system-requests',
       'orders',
       'shipments',
+      'delivery-costs',
       'refunds',
       'invoices',
       'products',

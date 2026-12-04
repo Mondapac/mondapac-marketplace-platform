@@ -258,6 +258,189 @@
       }
     ]
   },
+  "deliveryCosts": {
+    "listKey": "admin.ordering.delivery-costs",
+    "payloads": [
+      {
+        "v": 1,
+        "tab": "cost-over-cap"
+      },
+      {
+        "v": 1,
+        "tab": "in-progress"
+      },
+      {
+        "v": 1,
+        "tab": "delivered"
+      },
+      {
+        "v": 1,
+        "tab": "cancelled"
+      },
+      {
+        "v": 1,
+        "tab": "all"
+      },
+      {
+        "v": 1,
+        "tab": "cost-over-cap",
+        "filters": {
+          "deliveryMethod": "instant"
+        }
+      },
+      {
+        "v": 1,
+        "tab": "cost-over-cap",
+        "filters": {
+          "deliveryMethod": "same_day"
+        }
+      },
+      {
+        "v": 1,
+        "tab": "cost-over-cap",
+        "filters": {
+          "deliveryMethod": "scheduled"
+        }
+      },
+      {
+        "v": 1,
+        "tab": "cost-over-cap",
+        "filters": {
+          "fleet": "mondapac_drive"
+        }
+      },
+      {
+        "v": 1,
+        "tab": "cost-over-cap",
+        "filters": {
+          "fleet": "uber_direct"
+        }
+      },
+      {
+        "v": 1,
+        "tab": "cost-over-cap",
+        "filters": {
+          "fleet": "zoom2u"
+        }
+      },
+      {
+        "v": 1,
+        "tab": "cost-over-cap",
+        "filters": {
+          "fleet": "doordash_drive"
+        }
+      },
+      {
+        "v": 1,
+        "tab": "cost-over-cap",
+        "filters": {
+          "fleet": "auspost"
+        }
+      },
+      {
+        "v": 1,
+        "tab": "cost-over-cap",
+        "filters": {
+          "fleet": "fake_test"
+        }
+      },
+      {
+        "v": 1,
+        "tab": "cost-over-cap",
+        "filters": {
+          "paid": "today"
+        }
+      },
+      {
+        "v": 1,
+        "tab": "cost-over-cap",
+        "filters": {
+          "paid": "yesterday"
+        }
+      },
+      {
+        "v": 1,
+        "tab": "cost-over-cap",
+        "filters": {
+          "paid": "last-7-days"
+        }
+      },
+      {
+        "v": 1,
+        "tab": "cost-over-cap",
+        "filters": {
+          "paid": "last-30-days"
+        }
+      },
+      {
+        "v": 1,
+        "tab": "cost-over-cap",
+        "filters": {
+          "paid": "this-month"
+        }
+      },
+      {
+        "v": 1,
+        "tab": "cost-over-cap",
+        "filters": {
+          "paid": "last-month"
+        }
+      },
+      {
+        "v": 1,
+        "tab": "all",
+        "direction": "asc"
+      },
+      {
+        "v": 1,
+        "tab": "all"
+      },
+      {
+        "v": 1,
+        "tab": "all",
+        "sort": "buyer-paid",
+        "direction": "asc"
+      },
+      {
+        "v": 1,
+        "tab": "all",
+        "sort": "buyer-paid"
+      },
+      {
+        "v": 1,
+        "tab": "all",
+        "sort": "fleet-price",
+        "direction": "asc"
+      },
+      {
+        "v": 1,
+        "tab": "all",
+        "sort": "fleet-price"
+      },
+      {
+        "v": 1,
+        "tab": "all",
+        "sort": "margin",
+        "direction": "asc"
+      },
+      {
+        "v": 1,
+        "tab": "all",
+        "sort": "margin"
+      },
+      {
+        "v": 1,
+        "tab": "all",
+        "filters": {
+          "deliveryMethod": "scheduled",
+          "fleet": "fake_test",
+          "paid": "last-month"
+        },
+        "sort": "margin",
+        "direction": "asc"
+      }
+    ]
+  },
   "refunds": {
     "listKey": "admin.ordering.refunds",
     "payloads": [

@@ -4770,7 +4770,7 @@ describe('relay of the saved views of the Sales lists', () => {
       ...(method === 'GET' || method === 'DELETE' ? {} : { body: '{}' }),
     });
 
-  it.each(['shipments', 'refunds', 'documents'])(
+  it.each(['shipments', 'refunds', 'documents', 'delivery-costs'])(
     'relays the saved views of admin.ordering.%s with the list key only',
     async (name) => {
       const upstream = upstreamOk();
@@ -5975,4 +5975,84 @@ describe('relay of the Offer review queue (risk-based Offer approval slice 5)', 
       'http://api.test/catalog/admin/offer-changes/export?format=xlsx&reasons=probation&q=oil',
     );
   });
+});
+
+describe('relay of the delivery costs list and export', () => {
+  const FLEET_SELLER = '0190a000-0000-7000-8000-0000000000b1';
+  const CURSOR = '1763300000000.0190a000-0000-7000-8000-0000000000aa';
+  const get = (target: string, query: string) =>
+    new Request(`http://admin.localhost:3002/api/${target}${query}`, {
+      method: 'GET',
+      headers: sameOrigin,
+    });
+  const sentTo = async (path: string[], query: string) => {
+    const upstream = upstreamOk();
+    const response = await relay(config, get(path.join('/'), query), path, upstream);
+    return { response, upstream };
+  };
+  const LIST = ['ordering', 'admin', 'delivery-costs'];
+  const EXPORT = [...LIST, 'export'];
+
+  it('forwards the tab, the filters, the dates and the paging of the list, and drops other keys', async () => {
+    const q =
+      'page=2&pageSize=25&sort=margin&direction=asc&tab=cost-over-cap&deliveryMethod=same_day' +
+      `&fleet=zoom2u&search=Cedar+Lane&sellerId=${FLEET_SELLER}` +
+      '&paidFrom=2026-11-16T14%3A00%3A00.000Z&paidTo=2026-11-17T14%3A00%3A00.000Z';
+    const { response, upstream } = await sentTo(LIST, `?${q}&x=1&stage=shipped`);
+    expect(response.status).toBe(200);
+    const url = new URL(upstream.mock.calls[0]?.[0] as string);
+    expect(url.origin + url.pathname).toBe('http://api.test/ordering/admin/delivery-costs');
+    expect(Object.fromEntries(url.searchParams)).toEqual(
+      Object.fromEntries(new URLSearchParams(q)),
+    );
+  });
+
+  it('forwards the Previous and next mode: limit, cursor and an exact q', async () => {
+    const { upstream } = await sentTo(LIST, `?limit=25&cursor=${CURSOR}&q=MP-7K3D-9QXA`);
+    const url = new URL(upstream.mock.calls[0]?.[0] as string);
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      limit: '25',
+      cursor: CURSOR,
+      q: 'MP-7K3D-9QXA',
+    });
+  });
+
+  it('drops a value out of shape instead of forwarding it', async () => {
+    const { upstream } = await sentTo(
+      LIST,
+      '?fleet=nope&sort=total&tab=ready&deliveryMethod=pickup',
+    );
+    const url = new URL(upstream.mock.calls[0]?.[0] as string);
+    expect(Object.fromEntries(url.searchParams)).toEqual({});
+  });
+
+  it('relays the export with the filter, the format, the columns, the ids and the zone, and drops paging and sort', async () => {
+    const ids = '0190a000-0000-7000-8000-000000000001,0190a000-0000-7000-8000-000000000002';
+    const columns =
+      'store,customer,paid,delivery,fleet,fleetPrice,margin,buyerPaid,fallback,absorbed,fees,net,overCap,sellerOrderId';
+    const { response, upstream } = await sentTo(
+      EXPORT,
+      `?tab=in-progress&fleet=auspost&format=xlsx&columns=${columns}&ids=${ids}&zone=Australia/Brisbane&page=2&sort=margin&limit=25`,
+    );
+    expect(response.status).toBe(200);
+    const url = new URL(upstream.mock.calls[0]?.[0] as string);
+    expect(url.origin + url.pathname).toBe('http://api.test/ordering/admin/delivery-costs/export');
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      tab: 'in-progress',
+      fleet: 'auspost',
+      format: 'xlsx',
+      columns,
+      ids,
+      zone: 'Australia/Brisbane',
+    });
+  });
+
+  it.each(['?ids=not-an-id', '?columns=store,unknown', '?format=pdf', '?zone=%3Cscript%3E'])(
+    'refuses a malformed export key %s with 400, never widening the file',
+    async (query) => {
+      const { response, upstream } = await sentTo(EXPORT, query);
+      expect(response.status).toBe(400);
+      expect(upstream).not.toHaveBeenCalled();
+    },
+  );
 });

@@ -110,6 +110,7 @@
     "sellers": "Sellers",
     "orders": "Orders",
     "shipments": "Shipments",
+    "delivery-costs": "Delivery costs",
     "refunds": "Refunds",
     "invoices": "Invoices",
     "price-holds": "Pricing",
@@ -17689,6 +17690,161 @@
       }
     }
   },
+  "delivery-costs": {
+    "title": "Delivery costs",
+    "page-title": "Delivery costs",
+    "no-access": "You don't have access to delivery costs.",
+    "back-home": "Back to home",
+    "tabs": "Delivery cost views",
+    "tab": {
+      "cost-over-cap": "Cost over cap",
+      "in-progress": "In progress",
+      "delivered": "Delivered",
+      "cancelled": "Cancelled",
+      "all": "All"
+    },
+    "tab-title": {
+      "cost-over-cap": "The platform paid a pricier courier than the buyer was charged for, over the Market's limit, and the order is still open.",
+      "in-progress": "Not delivered, cancelled or refunded in full yet.",
+      "delivered": "Delivered by a courier.",
+      "cancelled": "Cancelled, or refunded in full, before shipping.",
+      "all": "Every paid delivery that had a courier quote."
+    },
+    "stage": {
+      "awaiting-acceptance": "Awaiting acceptance",
+      "to-prepare": "To prepare",
+      "ready": "Ready",
+      "shipped": "Shipped",
+      "delivered": "Delivered",
+      "cancelled": "Cancelled",
+      "refunded": "Refunded",
+      "unknown": "Unknown"
+    },
+    "fleet": {
+      "mondapac_drive": "MondaPac Drive",
+      "uber_direct": "Uber Direct",
+      "zoom2u": "Zoom2u",
+      "doordash_drive": "DoorDash Drive",
+      "auspost": "Australia Post",
+      "fake_test": "Test fleet"
+    },
+    "cost-over-cap": "Cost over cap",
+    "cost-over-cap-title": "The platform paid a pricier courier than the buyer was charged for, over the Market's limit.",
+    "loss": "Loss",
+    "not-available": "Not available",
+    "not-available-title": "Fleet costs could not be read. Showing the quote side only.",
+    "none": "None",
+    "no-fallback": "No fallback",
+    "price-unreadable": "Price not readable",
+    "costs-unavailable": "What the platform paid fleets beyond the quote isn't available right now. Fallback, absorbed, fees and net show as Not available. You may also lack access to delivery costs.",
+    "sorted": "Sorted by {field}: {order}",
+    "sorted-newest": "Newest first",
+    "match": "{count, plural, one {# delivery matches} other {# deliveries match}}",
+    "search": {
+      "label": "Search",
+      "placeholder": "Customer, store, or order reference",
+      "too-short": "Type at least {min} characters."
+    },
+    "chip-search": "Search: \"{text}\"",
+    "chip-seller": "Seller is {name}",
+    "filter": {
+      "title": "Filter delivery costs",
+      "name": {
+        "deliveryMethod": "Delivery method",
+        "fleet": "Fleet quoted",
+        "paid": "Paid"
+      }
+    },
+    "sort": {
+      "by": "Sort by",
+      "order": "Order",
+      "field": {
+        "paid": "Paid",
+        "buyer-paid": "Buyer paid",
+        "fleet-price": "Fleet price",
+        "margin": "Margin"
+      },
+      "date": {
+        "first": "Newest first",
+        "second": "Oldest first"
+      },
+      "amount": {
+        "first": "Highest first",
+        "second": "Lowest first"
+      }
+    },
+    "col": {
+      "order": "Order",
+      "stage": "Stage",
+      "store": "Store",
+      "customer": "Customer",
+      "paid": "Paid",
+      "delivery": "Delivery",
+      "fleet": "Fleet quoted",
+      "fleet-price": "Fleet price",
+      "margin": "Margin",
+      "buyer-paid": "Buyer paid (incl. tax)",
+      "fallback": "Fallback fleet",
+      "absorbed": "Absorbed by platform",
+      "fees": "Fleet fees paid",
+      "net": "Net",
+      "seller-order": "Seller order ID"
+    },
+    "bulk": {
+      "button": "Bulk action",
+      "selected": "{count, plural, one {# delivery selected} other {# deliveries selected}}",
+      "all-open": "All matching deliveries selected"
+    },
+    "actions": {
+      "header": "Actions",
+      "for": "Actions for {name}",
+      "view-order": "View order"
+    },
+    "select": {
+      "page": "Select all deliveries on this page",
+      "page-short": "Select all on this page",
+      "row": "Select {name}"
+    },
+    "selection": {
+      "selected": "{count, plural, one {# delivery selected} other {# deliveries selected}}",
+      "all": "{count, plural, one {The # matching delivery is selected} other {All # matching deliveries are selected}}",
+      "all-open": "All matching deliveries are selected",
+      "select-all": "Select all {count, number} matching",
+      "select-all-open": "Select all matching",
+      "clear": "Clear selection"
+    },
+    "row-name": "order {id}",
+    "search-stores": "Only store names were searched. Searching customer names needs access to customer accounts.",
+    "search-capped": "More than 200 customers or stores match, so some results are left out. Type more of the name.",
+    "too-many": "Page numbers stop at the first {limit} deliveries. Narrow the filters to reach the rest, or switch List paging to Previous and next in Settings.",
+    "loading": "Loading delivery costs...",
+    "error": {
+      "unavailable": "Delivery costs couldn't be loaded.",
+      "refused": "This search can't be run. Change the text or the filters, or clear them.",
+      "search-unavailable": "Name search isn't available right now. Try again, or search by ID."
+    },
+    "empty": {
+      "no-match": "No deliveries match",
+      "no-match-help": "Try other filters or clear them.",
+      "all": {
+        "title": "No delivery costs yet",
+        "body": "Paid orders with a courier quote show here, one row for each seller."
+      },
+      "cost-over-cap": {
+        "title": "Nothing is over the cap",
+        "body": "Open deliveries where the platform paid more than the Market's limit show here."
+      },
+      "in-progress": {
+        "title": "No delivery in progress"
+      },
+      "delivered": {
+        "title": "Nothing delivered yet"
+      },
+      "cancelled": {
+        "title": "No cancelled delivery"
+      }
+    }
+  },
   "refunds": {
     "title": "Refunds",
     "page-title": "Refunds",
@@ -18467,6 +18623,27 @@
           {
             "label": "Orders",
             "href": "/orders"
+          },
+          {
+            "label": "Delivery fleets",
+            "href": "/settings/fleets"
+          }
+        ]
+      },
+      "delivery-costs": {
+        "title": "Delivery costs",
+        "about": "What each courier delivery cost the platform, one row for each seller in each paid order.",
+        "good": [
+          "Net is the platform's margin less what it paid a pricier fleet than the buyer was charged for, and less fleet fees. A negative net is marked Loss.",
+          "Cost over cap opens first when something needs a look: the fallback fleet cost more than the Market's limit and the order is still open.",
+          "Fallback, absorbed, fees and net come from delivery records. When they can't be read they show Not available, never zero.",
+          "Filters and sorting use the quote and the margin only, not what was paid beyond the quote.",
+          "Dates and times are in your time zone ({zone}). Change it in My profile."
+        ],
+        "related": [
+          {
+            "label": "Shipments",
+            "href": "/shipments"
           },
           {
             "label": "Delivery fleets",
