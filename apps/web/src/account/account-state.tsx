@@ -229,16 +229,41 @@ export function AccountProvider({
   const router = useRouter();
   const path = usePathname();
   const firstPath = useRef(true);
+  const routerRef = useRef(router);
+  routerRef.current = router;
   useEffect(() => {
     if (!live) return;
     if (firstPath.current) {
       firstPath.current = false;
       return;
     }
-    router.refresh();
-  }, [live, path, router]);
+    routerRef.current.refresh();
+  }, [live, path]);
+  // An order the buyer changed here (cancelled, a new pickup code) keeps its local version when a
+  // fresh read arrives, which can have been made before that change (the pickup-code e2e).
+  const touched = useRef(new Set<string>());
+  const orderKey = (o: AccountOrder): string => o.id ?? o.reference;
+  const changeOrders = useCallback(
+    (change: (current: readonly AccountOrder[]) => readonly AccountOrder[]) =>
+      setOrders((current) => {
+        const next = change(current);
+        next.forEach((o, i) => {
+          if (o !== current[i]) touched.current.add(o.id ?? o.reference);
+        });
+        return next;
+      }),
+    [],
+  );
   useEffect(() => {
-    if (live) setOrders(source.orders);
+    if (!live) return;
+    setOrders((current) =>
+      source.orders.map((o) => {
+        const mine = touched.current.has(orderKey(o))
+          ? current.find((c) => orderKey(c) === orderKey(o))
+          : undefined;
+        return mine ?? o;
+      }),
+    );
   }, [live, source.orders]);
   const [addresses, setAddresses] = useState(source.customer.addresses);
   const [lists, setLists] = useState(source.lists);
@@ -247,7 +272,7 @@ export function AccountProvider({
 
   const cancelOrder = useCallback(
     (order: AccountOrder) =>
-      setOrders((current) =>
+      changeOrders((current) =>
         current.map((o) =>
           sameOrder(o, order) && cancellable(o)
             ? {
@@ -267,7 +292,7 @@ export function AccountProvider({
         return { ok: false, reason: 'too-late' };
       }
       const settled = (): CancelPartOutcome => {
-        setOrders((current) =>
+        changeOrders((current) =>
           current.map((o) => (sameOrder(o, order) ? withPartCancelled(o, sellerOrderId) : o)),
         );
         return { ok: true };
@@ -302,7 +327,7 @@ export function AccountProvider({
         if (result.kind !== 'ok') return { ok: false, reason: 'failed' };
         pickup = result.value;
       }
-      setOrders((current) =>
+      changeOrders((current) =>
         current.map((o) =>
           sameOrder(o, order)
             ? {

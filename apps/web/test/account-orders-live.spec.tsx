@@ -8,6 +8,7 @@ import { AccountArea } from '../src/account/account-area.tsx';
 import { forgetCsrfToken } from '../src/account/customer-api.ts';
 import { accountOrderOf } from '../src/account/live-orders.ts';
 import { OrderDetails } from '../src/account/order-details.tsx';
+import { useAccount } from '../src/account/account-state.tsx';
 import { AccountOrders } from '../src/account/orders.tsx';
 import { StoreProvider } from '../src/shell/store-context.tsx';
 import { loadAccount } from '../src/storefront/source.ts';
@@ -503,6 +504,46 @@ describe('order page', () => {
       expect(within(page).queryByText(/this code is locked/)).toBeNull();
       const sent = calls.filter((c) => `${c.method} ${c.path}` === renew);
       expect(sent).toEqual([{ method: 'POST', path: sent[0]!.path, body: {} }]);
+    });
+
+    it('keeps a code the buyer renewed when an older read of the orders arrives afterwards', async () => {
+      answers[renew] = {
+        status: 200,
+        body: { sellerId: SELLER, code: '5180', attemptsLeft: 5, locked: false },
+      };
+      const locked = () =>
+        accountOrderOf(pickupBody({ attemptsLeft: 0, locked: true }), LABELS, '') as AccountOrder;
+      function Probe() {
+        const { orders, renewPickupCode } = useAccount();
+        const [first] = orders;
+        return (
+          <div>
+            <output aria-label="code">{first?.parts[0]?.pickup?.code ?? 'none'}</output>
+            <button type="button" onClick={() => first && void renewPickupCode(first, SELLER)}>
+              renew
+            </button>
+          </div>
+        );
+      }
+      const view = (orders: readonly AccountOrder[]) => (
+        <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
+          <StoreProvider live initialLiveCart={null}>
+            <main>
+              <AccountArea source={{ ...sample, live: true, orders }}>
+                <Probe />
+              </AccountArea>
+            </main>
+          </StoreProvider>
+        </NextIntlClientProvider>
+      );
+      const page = render(view([locked()]));
+      expect((await screen.findByLabelText('code')).textContent).toBe('0427');
+      fireEvent.click(screen.getByRole('button', { name: 'renew' }));
+      await waitFor(() => expect(screen.getByLabelText('code').textContent).toBe('5180'));
+      // A read made before the renewal arrives: the renewed code stays.
+      page.rerender(view([locked()]));
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(screen.getByLabelText('code').textContent).toBe('5180');
     });
 
     it.each([
