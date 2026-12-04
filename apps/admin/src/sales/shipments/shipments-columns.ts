@@ -57,6 +57,7 @@ export const PICKUP_DEFAULT_COLUMNS: readonly OptionalColumn[] = [
   'customer',
   'ready',
   'collect-by',
+  'delivered',
   'total',
 ];
 

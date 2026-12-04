@@ -393,6 +393,7 @@
     "status": {
       "in-progress": "In progress",
       "delivered": "Delivered",
+      "collected": "Collected",
       "cancelled": "Cancelled"
     },
     "part-status": {
@@ -403,6 +404,7 @@
       "confirmed": "Ready, confirmed by the seller",
       "out-for-delivery": "Out for delivery",
       "delivered": "Delivered",
+      "collected": "Collected",
       "cancelled": "Cancelled",
       "rejected": "Declined by the seller, refunded",
       "expired": "Not fulfilled in time, refunded"
@@ -414,6 +416,7 @@
       "parts-note": "This order comes from {count} sellers. {kind, select, pickup {You collect each part from its seller, so they may be ready at different times.} mixed {Each seller handles its own part, so some arrive as separate deliveries and some are for pickup.} other {It arrives in {count} separate deliveries.}}",
       "part": "Order {reference}",
       "delivered-on": "Delivered {date}",
+      "collected-on": "Collected {date}",
       "cancelled-part": "Cancelled",
       "awaiting-note": "{seller} has to accept this order first. If it does not answer in time, the order is cancelled and you are refunded in full.",
       "cancel-part": "Cancel this part",

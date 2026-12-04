@@ -38,11 +38,14 @@ export const ADMIN_ORDERS_HEADER: readonly string[] = [
   'Cancelled at',
 ];
 
-/** One admin order as a row: the order, never its buyer. */
+/**
+ * One admin order as a row: the order, never its buyer. The Order column is the reference people
+ * see in the list and search by (`MP-7K3D-9QXA`), not the internal id (BUG-F05).
+ */
 export function adminOrderRow(order: LabelledAdminOrderView): readonly Cell[] {
   const steps = [...new Set(order.sellerOrders.map((seller) => seller.fulfilment))];
   return [
-    order.orderId,
+    order.reference,
     order.createdAt.toString(),
     order.status,
     order.paymentState,
@@ -76,11 +79,22 @@ export const SELLER_ORDERS_HEADER: readonly string[] = [
   'Delivered at',
 ];
 
-/** One seller order as a row: no buyer name, email, phone or address. */
+/**
+ * The order's reference from one of its seller orders' (`MP-7K3D-9QXA-2` -> `MP-7K3D-9QXA`): the
+ * seller order's is always the order's plus `-` and its place (formatSellerOrderReference).
+ */
+const orderReferenceOf = (sellerOrderReference: string): string =>
+  sellerOrderReference.slice(0, sellerOrderReference.lastIndexOf('-'));
+
+/**
+ * One seller order as a row: no buyer name, email, phone or address. The Seller order and Order
+ * columns are the references the seller sees in the list (`MP-7K3D-9QXA-2`, `MP-7K3D-9QXA`), not
+ * internal ids (BUG-F05).
+ */
 export function sellerOrderRow(order: LabelledSellerOrderDetailView): readonly Cell[] {
   return [
-    order.sellerOrderId,
-    order.orderId,
+    order.reference,
+    orderReferenceOf(order.reference),
     order.paidAt.toString(),
     order.fulfilment,
     order.deliveryMethod,

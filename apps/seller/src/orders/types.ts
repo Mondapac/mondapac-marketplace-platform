@@ -143,6 +143,8 @@ export interface SellerOrderView {
     | null;
   /** Tries left and the lock of a ready pickup order; null for any other order. */
   readonly pickup?: PickupStatus | null;
+  /** For a ready pickup order not yet collected: when the platform cancels it if nobody comes. */
+  readonly collectBy?: string | null;
   /** Every refund of this order; absent on list rows. */
   readonly refunds?: readonly SellerOrderRefund[];
   /** Absent on list rows; null while the shop's customer code is not given yet. */

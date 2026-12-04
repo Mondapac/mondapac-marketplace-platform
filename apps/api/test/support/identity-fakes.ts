@@ -371,15 +371,21 @@ export class IdentityFakes {
           (a) => a.marketId === market.marketId && a.population === population,
         ),
       ),
-    searchCustomerIdsByName: (market: MarketContext, term: string, limit: number) =>
+    searchCustomerIdsByName: (
+      market: MarketContext,
+      term: string,
+      limit: number,
+      emailNormalized: string | null = null,
+    ) =>
       Promise.resolve(
         [...this.accounts.values()]
           .filter(
             (state) =>
               state.marketId === market.marketId &&
               state.population === 'customer' &&
-              state.displayName !== null &&
-              state.displayName.toLowerCase().includes(term.toLowerCase()),
+              ((state.displayName !== null &&
+                state.displayName.toLowerCase().includes(term.toLowerCase())) ||
+                (emailNormalized !== null && state.email.normalized === emailNormalized)),
           )
           .map((state) => state.id)
           .sort()

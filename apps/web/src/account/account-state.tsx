@@ -1,6 +1,16 @@
 'use client';
 
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
+import { usePathname, useRouter } from 'next/navigation';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import type { Palette, TextSize } from '../preferences/preferences.ts';
 import { useStore } from '../shell/store-context.tsx';
 import * as api from './customer-api.ts';
@@ -110,6 +120,8 @@ interface AccountState {
   /** Changes the password. Sample: always done. */
   readonly changePassword: (current: string, next: string) => Promise<PasswordOutcome>;
   readonly orders: readonly AccountOrder[];
+  /** The Market's IANA time zone (live only), in which order days are counted; null: the sample's own dates. */
+  readonly marketTimezone: string | null;
   /**
    * Cancels an order no seller has confirmed yet; others are left as they are. Takes the order
    * (its id), never the short reference: the reference is only the first characters of a
@@ -212,6 +224,49 @@ export function AccountProvider({
     mobile: source.mobile,
   });
   const [orders, setOrders] = useState(source.orders);
+  // The account layout reads the orders once and stays mounted while the buyer moves between its
+  // pages (and returns from checkout), so a page opened later would show the orders of the first
+  // read (BUG-F15: "No orders yet" with an order). Live, each page change asks for a fresh read, and
+  // a new read replaces the list. Sample mode keeps its tab-only changes.
+  const router = useRouter();
+  const path = usePathname();
+  const firstPath = useRef(true);
+  const routerRef = useRef(router);
+  routerRef.current = router;
+  useEffect(() => {
+    if (!live) return;
+    if (firstPath.current) {
+      firstPath.current = false;
+      return;
+    }
+    routerRef.current.refresh();
+  }, [live, path]);
+  // An order the buyer changed here (cancelled, a new pickup code) keeps its local version when a
+  // fresh read arrives, which can have been made before that change (the pickup-code e2e).
+  const touched = useRef(new Set<string>());
+  const orderKey = (o: AccountOrder): string => o.id ?? o.reference;
+  const changeOrders = useCallback(
+    (change: (current: readonly AccountOrder[]) => readonly AccountOrder[]) =>
+      setOrders((current) => {
+        const next = change(current);
+        next.forEach((o, i) => {
+          if (o !== current[i]) touched.current.add(o.id ?? o.reference);
+        });
+        return next;
+      }),
+    [],
+  );
+  useEffect(() => {
+    if (!live) return;
+    setOrders((current) =>
+      source.orders.map((o) => {
+        const mine = touched.current.has(orderKey(o))
+          ? current.find((c) => orderKey(c) === orderKey(o))
+          : undefined;
+        return mine ?? o;
+      }),
+    );
+  }, [live, source.orders]);
   const [addresses, setAddresses] = useState(source.customer.addresses);
   const [lists, setLists] = useState(source.lists);
   const [emails, setEmails] = useState(source.emails);
@@ -219,7 +274,7 @@ export function AccountProvider({
 
   const cancelOrder = useCallback(
     (order: AccountOrder) =>
-      setOrders((current) =>
+      changeOrders((current) =>
         current.map((o) =>
           sameOrder(o, order) && cancellable(o)
             ? {
@@ -239,7 +294,7 @@ export function AccountProvider({
         return { ok: false, reason: 'too-late' };
       }
       const settled = (): CancelPartOutcome => {
-        setOrders((current) =>
+        changeOrders((current) =>
           current.map((o) => (sameOrder(o, order) ? withPartCancelled(o, sellerOrderId) : o)),
         );
         return { ok: true };
@@ -274,7 +329,7 @@ export function AccountProvider({
         if (result.kind !== 'ok') return { ok: false, reason: 'failed' };
         pickup = result.value;
       }
-      setOrders((current) =>
+      changeOrders((current) =>
         current.map((o) =>
           sameOrder(o, order)
             ? {
@@ -448,6 +503,7 @@ export function AccountProvider({
       saveProfile,
       changePassword,
       orders,
+      marketTimezone: source.marketTimezone ?? null,
       cancelOrder,
       cancelPart,
       renewPickupCode,
@@ -468,6 +524,7 @@ export function AccountProvider({
       saveProfile,
       changePassword,
       orders,
+      source.marketTimezone,
       cancelOrder,
       cancelPart,
       renewPickupCode,

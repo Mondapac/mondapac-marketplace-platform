@@ -66,6 +66,7 @@ const VOCABULARY_FILTERS: Readonly<Record<string, readonly string[]>> = {
   deliveryMethod: DELIVERY_METHOD_FILTERS,
   attention: ATTENTION_FILTERS,
   cancelKind: CANCEL_KIND_FILTERS,
+  placed: PRESET_FILTERS,
   paid: PRESET_FILTERS,
   shipped: PRESET_FILTERS,
 };
@@ -95,6 +96,7 @@ export interface OrderFilterPayload {
     readonly deliveryMethod?: string;
     readonly attention?: string;
     readonly cancelKind?: string;
+    readonly placed?: string;
     readonly paid?: string;
     readonly shipped?: string;
   };
@@ -151,6 +153,7 @@ function payloadParser(options: {
     | 'deliveryMethod'
     | 'attention'
     | 'cancelKind'
+    | 'placed'
     | 'paid'
     | 'shipped'
   )[];
@@ -324,6 +327,7 @@ const LISTS: readonly SavedFilterListDefinition[] = [
         'deliveryMethod',
         'attention',
         'cancelKind',
+        'placed',
         'paid',
         'shipped',
       ],

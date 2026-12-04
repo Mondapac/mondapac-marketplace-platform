@@ -70,6 +70,7 @@ describe.each(['AUD', 'JPY'])('a paid order in %s', (currency) => {
       id: ORDER.toLowerCase(),
       reference: 'MP-7K3D-9QXA',
       placedOn: '2026-10-20',
+      placedAt: '2026-10-20T23:30:00.000Z',
       status: 'in-progress',
       deliveredTo: 'Jo Smith: 1 Main St, Kedron 4031',
       includedTax: { amount: 341, currency },
@@ -81,6 +82,7 @@ describe.each(['AUD', 'JPY'])('a paid order in %s', (currency) => {
           status: 'delivered',
           deliveryMethod: 'instant',
           deliveredOn: '2026-10-22',
+          deliveredAt: '2026-10-22T02:00:00.000Z',
           deliveryFee: { amount: 750, currency },
           note: 'Ring twice',
           lines: [

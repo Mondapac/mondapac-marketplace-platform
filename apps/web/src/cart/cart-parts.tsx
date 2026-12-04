@@ -11,12 +11,24 @@ import type { CartGroupLine, CartView } from './cart.ts';
 
 // Pieces the cart drawer, the cart page and checkout share.
 
-/** A line's photo, or its department's illustration when there is none. */
+/**
+ * A line's photo, or its department's illustration when there is none or the photo cannot be
+ * loaded (BUG-F12: a broken-image icon in the order summary).
+ */
 export function ItemThumb({ item }: { readonly item: CartItem }) {
+  const [broken, setBroken] = useState<string | null>(null);
   return (
     <span className="cim" aria-hidden="true">
-      {item.imageUrl ? (
-        <img src={item.imageUrl} alt="" width={64} height={64} loading="lazy" decoding="async" />
+      {item.imageUrl && broken !== item.imageUrl ? (
+        <img
+          src={item.imageUrl}
+          alt=""
+          width={64}
+          height={64}
+          loading="lazy"
+          decoding="async"
+          onError={() => setBroken(item.imageUrl ?? null)}
+        />
       ) : (
         <CategoryArt code={item.category} />
       )}

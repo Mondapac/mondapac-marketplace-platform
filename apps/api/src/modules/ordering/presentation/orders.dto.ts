@@ -235,14 +235,16 @@ export class SellerOrderBody {
       'expired',
       'cancelled',
     ],
+    nullable: true,
     description:
-      'Where this part of the order stands, derived from its times: awaiting-acceptance until ' +
+      'Where this part of the order stands, derived from its times: null for a part of an order ' +
+      'nobody paid (it never reached its seller); awaiting-acceptance until ' +
       'the seller answers, preparing once accepted, then ready, shipped and delivered; rejected ' +
       '(the seller rejected it), expired (the seller did not answer by acceptBy, or did not get ' +
       'it ready in time; the platform cancelled and refunded it) and cancelled (by the customer ' +
       'or an admin) are final.',
   })
-  stage!: string;
+  stage!: string | null;
   @ApiProperty({
     format: 'date-time',
     nullable: true,
@@ -928,6 +930,15 @@ export class SellerOrderShipBody extends SellerOrderDetailBody {
       'Never the code. Null for every other order.',
   })
   pickup!: PickupStatusBody | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'ISO instant: when the platform cancels a ready pickup its buyer has not collected. Null for ' +
+      'every other order or when the automatic cancel is off.',
+  })
+  collectBy!: string | null;
 }
 
 export class SellerOrderCountsBody {
@@ -1032,6 +1043,7 @@ export const sellerOrderShipBody = (order: LabelledSellerOrderShipView): SellerO
     order.pickup === null
       ? null
       : { attemptsLeft: order.pickup.attemptsLeft, locked: order.pickup.locked },
+  collectBy: order.collectBy?.toString() ?? null,
 });
 
 export const sellerOrderPageBody = (page: SellerOrderListView): SellerOrderPageBody => ({

@@ -14,7 +14,7 @@ import {
   LineThumb,
   OrderBadge,
   PartBadge,
-  useDay,
+  useInstantDay,
 } from './account-area.tsx';
 import { orderTotals, useAccount } from './account-state.tsx';
 import { ReviewsPrompt } from './reviews.tsx';
@@ -26,7 +26,7 @@ const FILTERS: readonly Filter[] = ['all', 'in-progress', 'delivered', 'cancelle
 export function AccountOrders() {
   const t = useTranslations('account');
   const locale = useLocale();
-  const day = useDay();
+  const placedDay = useInstantDay();
   const { orders } = useAccount();
   const [filter, setFilter] = useState<Filter>('all');
   const shown = orders.filter((o) => filter === 'all' || o.status === filter);
@@ -68,20 +68,23 @@ export function AccountOrders() {
                 </div>
                 <div>
                   <small>{t('overview.placed')}</small>
-                  <b>{day(order.placedOn)}</b>
+                  <b>{placedDay(order.placedAt, order.placedOn)}</b>
                 </div>
                 <div>
                   <small>{t('overview.total')}</small>
                   <b className="num">{formatMoney(orderTotals(order).total, locale)}</b>
                 </div>
-                <OrderBadge status={order.status} />
+                <OrderBadge
+                  status={order.status}
+                  pickup={order.parts.every((x) => x.deliveryMethod === 'pickup')}
+                />
               </div>
               <div className="ac-ob">
                 {order.parts.map((part) => (
                   <div className="ac-part" key={part.sellerId}>
                     <h3>
                       {part.sellerName}
-                      <PartBadge status={part.status} />
+                      <PartBadge status={part.status} pickup={part.deliveryMethod === 'pickup'} />
                     </h3>
                     <div className="ac-thumbs">
                       {part.lines.map((line) => (

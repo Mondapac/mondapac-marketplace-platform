@@ -8,6 +8,7 @@ import { AccountArea } from '../src/account/account-area.tsx';
 import { forgetCsrfToken } from '../src/account/customer-api.ts';
 import { accountOrderOf } from '../src/account/live-orders.ts';
 import { OrderDetails } from '../src/account/order-details.tsx';
+import { useAccount } from '../src/account/account-state.tsx';
 import { AccountOrders } from '../src/account/orders.tsx';
 import { StoreProvider } from '../src/shell/store-context.tsx';
 import { loadAccount } from '../src/storefront/source.ts';
@@ -20,7 +21,7 @@ import type { AccountOrder } from '../src/storefront/types.ts';
 vi.mock('next/navigation', () => ({
   usePathname: () => '/account/orders',
   useSearchParams: () => new URLSearchParams(),
-  useRouter: () => ({ push: () => undefined, replace: () => undefined }),
+  useRouter: () => ({ push: () => undefined, replace: () => undefined, refresh: () => undefined }),
 }));
 
 const ORDER = '3f2504e0-4f89-41d3-9a0c-0305e82c3301';
@@ -110,12 +111,21 @@ afterEach(() => {
 
 const sample = await loadAccount();
 
-function renderLive(orders: readonly AccountOrder[], children: ReactNode) {
+function renderLive(orders: readonly AccountOrder[], children: ReactNode, marketTimezone?: string) {
   return render(
     <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
       <StoreProvider live initialLiveCart={null}>
         <main>
-          <AccountArea source={{ ...sample, live: true, orders }}>{children}</AccountArea>
+          <AccountArea
+            source={{
+              ...sample,
+              live: true,
+              orders,
+              ...(marketTimezone === undefined ? {} : { marketTimezone }),
+            }}
+          >
+            {children}
+          </AccountArea>
         </main>
       </StoreProvider>
     </NextIntlClientProvider>,
@@ -145,6 +155,36 @@ describe('orders list', () => {
     expect(hrefs).toEqual([`/account/orders/${ORDER}`, `/account/orders/${twin}`]);
     expect(errors.mock.calls.flat().join(' ')).not.toMatch(/same key/u);
     errors.mockRestore();
+  });
+
+  it('shows an order a fresh read brings after the page opened with none (BUG-F15)', async () => {
+    const view = (orders: readonly AccountOrder[]) => (
+      <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
+        <StoreProvider live initialLiveCart={null}>
+          <main>
+            <AccountArea source={{ ...sample, live: true, orders }}>
+              <AccountOrders />
+            </AccountArea>
+          </main>
+        </StoreProvider>
+      </NextIntlClientProvider>
+    );
+    const page = render(view([]));
+    expect(await screen.findByText('No orders yet')).toBeTruthy();
+    page.rerender(view([real()]));
+    expect(await screen.findByRole('article', { name: 'MP-7K3D-9QXA' })).toBeTruthy();
+  });
+
+  it("counts the placed day in the Market's time zone, not UTC (BUG-F16)", async () => {
+    // Paid 20 Oct 23:30 UTC = 21 Oct in Brisbane.
+    const order = real({ confirmedAt: '2026-10-20T23:30:00.000Z' });
+    renderLive([order], <AccountOrders />, 'Australia/Brisbane');
+    const card = await screen.findByRole('article', { name: 'MP-7K3D-9QXA' });
+    expect(within(card).getByText('Oct 21, 2026')).toBeTruthy();
+    cleanup();
+    renderLive([order], <AccountOrders />);
+    const utc = await screen.findByRole('article', { name: 'MP-7K3D-9QXA' });
+    expect(within(utc).getByText('Oct 20, 2026')).toBeTruthy();
   });
 
   it('links a real order by its id and shows its short reference', async () => {
@@ -413,6 +453,47 @@ describe('order page', () => {
       expect(within(page).queryByText('Out for delivery')).toBeNull();
     });
 
+    describe('a collected pickup order (BUG-F17)', () => {
+      const collected = (method: string) =>
+        body({
+          sellerOrders: [
+            {
+              ...body().sellerOrders[0]!,
+              fulfilment: 'delivered',
+              deliveredAt: '2026-10-21T05:00:00.000Z',
+              deliveryMethod: method,
+            },
+          ],
+        });
+
+      it('says Collected, not Delivered, and shows no delivery address', async () => {
+        const order = accountOrderOf(
+          collected('pickup'),
+          LABELS,
+          'Jo Citizen: 1 Main St',
+        ) as AccountOrder;
+        renderLive([], <OrderDetails reference={ORDER} order={order} />);
+        const page = await mainWithContent();
+        expect(within(page).getAllByText('Collected').length).toBeGreaterThan(1);
+        expect(within(page).queryByText('Delivered')).toBeNull();
+        expect(within(page).queryByText('Delivered to')).toBeNull();
+        expect(within(page).queryByText(/Delivered Oct/u)).toBeNull();
+        expect(within(page).getByText(/Collected Oct/u)).toBeTruthy();
+      });
+
+      it('keeps Delivered and the address for a courier order', async () => {
+        const order = accountOrderOf(
+          collected('instant'),
+          LABELS,
+          'Jo Citizen: 1 Main St',
+        ) as AccountOrder;
+        renderLive([], <OrderDetails reference={ORDER} order={order} />);
+        const page = await mainWithContent();
+        expect(within(page).getAllByText('Delivered').length).toBeGreaterThan(0);
+        expect(within(page).getByText('Delivered to')).toBeTruthy();
+      });
+    });
+
     it('shows the five delivery steps for a courier part', async () => {
       const order = accountOrderOf(body(), LABELS, '') as AccountOrder;
       renderLive([], <OrderDetails reference={ORDER} order={order} />);
@@ -444,6 +525,77 @@ describe('order page', () => {
       expect(within(page).queryByText(/this code is locked/)).toBeNull();
       const sent = calls.filter((c) => `${c.method} ${c.path}` === renew);
       expect(sent).toEqual([{ method: 'POST', path: sent[0]!.path, body: {} }]);
+    });
+
+    it('keeps a code the buyer renewed when an older read of the orders arrives afterwards', async () => {
+      answers[renew] = {
+        status: 200,
+        body: { sellerId: SELLER, code: '5180', attemptsLeft: 5, locked: false },
+      };
+      const locked = () =>
+        accountOrderOf(pickupBody({ attemptsLeft: 0, locked: true }), LABELS, '') as AccountOrder;
+      function Probe() {
+        const { orders, renewPickupCode } = useAccount();
+        const [first] = orders;
+        return (
+          <div>
+            <output aria-label="code">{first?.parts[0]?.pickup?.code ?? 'none'}</output>
+            <button type="button" onClick={() => first && void renewPickupCode(first, SELLER)}>
+              renew
+            </button>
+          </div>
+        );
+      }
+      const view = (orders: readonly AccountOrder[]) => (
+        <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
+          <StoreProvider live initialLiveCart={null}>
+            <main>
+              <AccountArea source={{ ...sample, live: true, orders }}>
+                <Probe />
+              </AccountArea>
+            </main>
+          </StoreProvider>
+        </NextIntlClientProvider>
+      );
+      const page = render(view([locked()]));
+      expect((await screen.findByLabelText('code')).textContent).toBe('0427');
+      fireEvent.click(screen.getByRole('button', { name: 'renew' }));
+      await waitFor(() => expect(screen.getByLabelText('code').textContent).toBe('5180'));
+      // A read made before the renewal arrives: the renewed code stays.
+      page.rerender(view([locked()]));
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(screen.getByLabelText('code').textContent).toBe('5180');
+    });
+
+    it('keeps the renewed code and its message when the page hands the card the same code again', async () => {
+      answers[renew] = {
+        status: 200,
+        body: { sellerId: SELLER, code: '5180', attemptsLeft: 5, locked: false },
+      };
+      const read = () =>
+        accountOrderOf(pickupBody({ attemptsLeft: 0, locked: true }), LABELS, '') as AccountOrder;
+      const view = (order: AccountOrder) => (
+        <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
+          <StoreProvider live initialLiveCart={null}>
+            <main>
+              <AccountArea source={{ ...sample, live: true, orders: [] }}>
+                <OrderDetails reference={ORDER} order={order} />
+              </AccountArea>
+            </main>
+          </StoreProvider>
+        </NextIntlClientProvider>
+      );
+      const page = render(view(read()));
+      const main = await mainWithContent();
+      fireEvent.click(await within(main).findByRole('button', { name: 'Get a new code' }));
+      expect(
+        await within(main).findByText('New code ready. The old one no longer works.'),
+      ).toBeTruthy();
+      // A re-read of the page (an older read: still the locked code) is a new object, same code.
+      page.rerender(view(read()));
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(within(main).getByText('New code ready. The old one no longer works.')).toBeTruthy();
+      expect(shownCode(main)).toBe('5 1 8 0');
     });
 
     it.each([

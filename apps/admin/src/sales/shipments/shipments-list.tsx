@@ -544,6 +544,7 @@ export function ShipmentsList({
           carrierProgressAvailable={answer?.carrierProgressAvailable === true}
           empty={empty}
           skeletonRows={skeleton ? listSkeletonRowCount(PAGE_SIZE) : undefined}
+          scope={scope}
           // Rows kept after a failed refresh belong to another list than the query: no actions.
           actions={failure === null ? rowActions : noActions}
           selection={selection}
@@ -618,23 +619,28 @@ export function ShipmentsList({
         },
         extra: (
           <>
-            <div className="w-full sm:w-48 [&_label]:sr-only">
-              <Select
-                label={t('search.scope')}
-                value={query.scope}
-                options={SEARCH_SCOPES.map((value) => ({
-                  value,
-                  label: t(`search.scope-${value}`),
-                }))}
-                onChange={(event) => {
-                  const scope = event.target.value as SearchScope;
-                  // The text that fits one scope may be too short for the other: drop it then.
-                  change(
-                    asksNothing(shipmentSearchRoute(query.q, scope)) ? { scope, q: '' } : { scope },
-                  );
-                }}
-              />
-            </div>
+            {/* A pickup has no courier, so no tracking reference to look for: nothing to choose. */}
+            {scope === 'pickups' ? null : (
+              <div className="w-full sm:w-48 [&_label]:sr-only">
+                <Select
+                  label={t('search.scope')}
+                  value={query.scope}
+                  options={SEARCH_SCOPES.map((value) => ({
+                    value,
+                    label: t(`search.scope-${value}`),
+                  }))}
+                  onChange={(event) => {
+                    const scope = event.target.value as SearchScope;
+                    // The text that fits one scope may be too short for the other: drop it then.
+                    change(
+                      asksNothing(shipmentSearchRoute(query.q, scope))
+                        ? { scope, q: '' }
+                        : { scope },
+                    );
+                  }}
+                />
+              </div>
+            )}
             {showHint ? (
               <p role="status" className="w-full text-sm text-fg-muted">
                 {t(

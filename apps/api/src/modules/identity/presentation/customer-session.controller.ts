@@ -198,11 +198,10 @@ export class CustomerSessionController {
       throw fail(ACCESS_DENIED_STATUS['access.denied'], 'access.denied');
     }
     response.setHeader('Cache-Control', 'no-store');
-    // The Market zone is for the admin panel only (ADR-0005); the storefront answer is unchanged.
-    const { marketTimezone: _adminOnly, ...customerSummary } = result.value;
-    void _adminOnly;
+    // The Market's zone (not a secret) lets the buyer site show order times in the Market's day
+    // (ADR-0005; BUG-F16).
     return {
-      ...customerSummary,
+      ...result.value,
       population: 'customer',
       permissionKeys: [...result.value.permissionKeys],
       csrfToken,

@@ -54,6 +54,7 @@ import { sampleSellers } from './sample-sellers.ts';
 import { sampleClosedStore, sampleUnavailableProduct } from './sample-unavailable.ts';
 import { keepProductAnswer, keepStoreAnswer } from './page-read-cache.ts';
 import { orderReferencesOf } from '../account/customer-api.ts';
+import { isTimeZone } from '../format/instant.ts';
 import { accountOrderOf, accountOrdersOf, isOrderId, shipToLine } from '../account/live-orders.ts';
 import type {
   AccountOrder,
@@ -203,11 +204,18 @@ export async function loadLiveCart(): Promise<LiveCart | null> {
  * reaches the API; with API_BASE_URL set, a new address's postcode is checked by the API.
  */
 export async function loadCheckout(): Promise<CheckoutSource> {
-  return Promise.resolve({
+  const config = storefrontApiConfig();
+  const card = cardSetup();
+  // The Market's country (its code, a two-letter ISO country code) is where the card fields start.
+  let country: string | undefined;
+  if (config !== null && card.kind === 'stripe') {
+    country = storefrontHostFor(config, (await headers()).get('host'))?.marketId;
+  }
+  return {
     ...SAMPLE_CHECKOUT,
-    areaCheck: storefrontApiConfig() === null ? 'sample' : 'api',
-    card: cardSetup(),
-  });
+    areaCheck: config === null ? 'sample' : 'api',
+    card: country === undefined || card.kind !== 'stripe' ? card : { ...card, country },
+  };
 }
 
 /** What the API's postcode rule accepts (shipping `delivery-area`): printable ASCII, 1 to 16. */
@@ -545,12 +553,16 @@ export async function loadSellers(query: SellerQuery): Promise<SellerResults> {
  */
 export async function loadAccount(): Promise<AccountSource> {
   if (!storefrontIsLive()) return { ...SAMPLE_ACCOUNT, live: false };
-  const [read, labels, departments] = await Promise.all([
+  const [read, labels, departments, session] = await Promise.all([
     sessionGet('orders?limit=100'),
     orderLabels(),
     loadDepartments(),
+    sessionGet<{ marketTimezone?: unknown }>('identity/customer/session'),
   ]);
   const orders = read.kind === 'ok' ? accountOrdersOf(read.body, labels, departments) : null;
+  // The Market's zone, in which order days are counted (BUG-F16); without it the UTC dates show.
+  const zone = session.kind === 'ok' ? session.body.marketTimezone : undefined;
+  const marketTimezone = isTimeZone(zone) ? zone : undefined;
   // Live, nothing of the sample reaches the page: the named lists and email choices have no API
   // yet (they show an honest "not available yet" state), and the profile and address book are the
   // session's (account-area.tsx replaces the sample customer and mobile).
@@ -558,6 +570,7 @@ export async function loadAccount(): Promise<AccountSource> {
     ...SAMPLE_ACCOUNT,
     live: true,
     orders: orders ?? [],
+    ...(marketTimezone === undefined ? {} : { marketTimezone }),
     lists: [],
     emails: { offers: false, recommendations: false, sellerMessages: false },
   };

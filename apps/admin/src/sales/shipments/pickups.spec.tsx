@@ -315,3 +315,46 @@ describe('Pickups row action: Issue a new pickup code (BUG-F08)', () => {
     );
   });
 });
+
+describe('Pickups words (BUG-F06, BUG-F09)', () => {
+  const collected = row({
+    stage: 'delivered',
+    fulfilment: 'delivered',
+    deliveredAt: '2026-11-11T02:00:00.000Z',
+    collectBy: null,
+  });
+
+  it('calls a handed-over pickup Collected, with a Collected column on the Collected tab', async () => {
+    serve(() => pageOf([collected]));
+    mount({ tab: 'pickup-collected' });
+    await screen.findByText('Halal Bakery');
+    const table = screen.getByRole('table');
+    expect(within(table).getAllByText('Collected').length).toBeGreaterThan(0);
+    expect(within(table).queryByText('Delivered')).toBeNull();
+    expect(
+      within(table)
+        .getAllByRole('columnheader')
+        .map((cell) => cell.textContent),
+    ).toContain('Collected');
+  });
+
+  it('names the table Pickups and offers no tracking reference search', async () => {
+    serve(() => pageOf([row()]));
+    mount();
+    await screen.findByText('Halal Bakery');
+    expect(
+      within(screen.getByRole('table')).getByText('Pickups', { selector: 'caption' }),
+    ).toBeTruthy();
+    expect(screen.queryByRole('combobox')).toBeNull();
+    expect(screen.queryByRole('option', { name: 'Tracking reference' })).toBeNull();
+  });
+
+  it('gives each tab its visible label as its name, and the help text only as a hint', async () => {
+    serve(() => pageOf([row()]));
+    mount();
+    await screen.findByText('Halal Bakery');
+    const tab = chip('Not collected');
+    expect(tab.getAttribute('aria-label')).toBe('Not collected (3)');
+    expect(tab.getAttribute('title')).toMatch(/Cancelled and refunded/);
+  });
+});

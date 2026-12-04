@@ -103,13 +103,16 @@ export interface AccountRepository {
 
   /**
    * The ids of the Market's customer accounts whose display name contains `term` (case
-   * insensitive, `%` and `_` taken literally), at most `limit`, in id order. Reads no address.
-   * The term is PERSONAL DATA: never logged.
+   * insensitive, `%` and `_` taken literally), and, when `emailNormalized` is given, the one
+   * whose normalised sign-in address equals it exactly (never a part of an address), at most
+   * `limit`, in id order. Reads no postal address. The term and the address are PERSONAL DATA:
+   * never logged.
    */
   searchCustomerIdsByName(
     market: MarketContext,
     term: string,
     limit: number,
+    emailNormalized?: string | null,
   ): Promise<readonly Id<'Account'>[]>;
 
   /**

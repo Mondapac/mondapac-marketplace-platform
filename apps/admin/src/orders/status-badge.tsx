@@ -39,12 +39,17 @@ export function OrderStatusBadge({ status }: { readonly status: string }) {
 export function FulfilmentBadge({
   fulfilment,
   cancelled = false,
+  pickup = false,
 }: {
   readonly fulfilment: string;
   readonly cancelled?: boolean;
+  /** A pickup that was handed over reads Collected, not Delivered. */
+  readonly pickup?: boolean;
 }) {
   const t = useTranslations('orders');
   if (cancelled) return <Badge tone="neutral">{t('status.cancelled')}</Badge>;
   const key = known(fulfilment, FULFILMENTS);
+  if (pickup && key === 'delivered')
+    return <Badge tone="success">{t('fulfilment.collected')}</Badge>;
   return <Badge tone={FULFILMENT_TONE[key] ?? 'neutral'}>{t(`fulfilment.${key}`)}</Badge>;
 }

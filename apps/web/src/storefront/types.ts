@@ -461,6 +461,11 @@ export type CardSetup =
       readonly kind: 'stripe';
       readonly publishableKey: string;
       readonly paymentMethodConfiguration: string;
+      /**
+       * The Market's country (ISO 3166-1 alpha-2), the country the Payment Element starts on.
+       * Without it Stripe guesses from the buyer's network address (BUG-F11: France in an AU Market).
+       */
+      readonly country?: string;
     }
   | { readonly kind: 'sample' };
 
@@ -936,6 +941,8 @@ export interface OrderPart {
   readonly deliveryMethod: DeliveryMethod;
   /** The day the part was delivered (ISO date), once it is. */
   readonly deliveredOn?: string;
+  /** The instant (ISO 8601 UTC) behind `deliveredOn`, to show the day in the Market's zone. */
+  readonly deliveredAt?: string;
   /** The delivery fee, GST included, before any discount; zero for a pickup. */
   readonly deliveryFee: Money;
   /** What promotions took off this seller's items (absent: none). */
@@ -958,6 +965,8 @@ export interface AccountOrder {
   readonly reference: string;
   /** The day it was placed (ISO date). */
   readonly placedOn: string;
+  /** The instant (ISO 8601 UTC) behind `placedOn`; live orders only. The page shows its day in the Market's time zone. */
+  readonly placedAt?: string;
   readonly status: OrderStatus;
   /** The delivery address, as one line with its label. */
   readonly deliveredTo: string;
@@ -990,6 +999,8 @@ export interface AccountSource {
   readonly mobile: string;
   /** Newest first. */
   readonly orders: readonly AccountOrder[];
+  /** The Market's IANA time zone, from the session (live only): order days are counted in it. */
+  readonly marketTimezone?: string;
   readonly lists: readonly NamedList[];
   readonly emails: EmailChoices;
   readonly serviceArea: ServiceArea;

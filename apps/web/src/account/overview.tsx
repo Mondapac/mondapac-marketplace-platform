@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { formatMoney } from '../format/money.ts';
 import { Icon } from '../icons/icon.tsx';
 import { useStore } from '../shell/store-context.tsx';
-import { AccountEmpty, AccountFrame, OrderBadge, useDay } from './account-area.tsx';
+import { AccountEmpty, AccountFrame, OrderBadge, useInstantDay } from './account-area.tsx';
 import { AccountMenuList } from './account-menu-list.tsx';
 import { orderTotals, useAccount } from './account-state.tsx';
 
@@ -13,7 +13,7 @@ import { orderTotals, useAccount } from './account-state.tsx';
 export function AccountOverview() {
   const t = useTranslations('account');
   const locale = useLocale();
-  const day = useDay();
+  const placedDay = useInstantDay();
   const { profile, orders, addresses, lists } = useAccount();
   const { saved } = useStore();
   const [latest] = orders;
@@ -35,7 +35,10 @@ export function AccountOverview() {
         <section className="ac-card" aria-labelledby="latest-order">
           <div className="ac-row">
             <h2 id="latest-order">{t('overview.latest')}</h2>
-            <OrderBadge status={latest.status} />
+            <OrderBadge
+              status={latest.status}
+              pickup={latest.parts.every((x) => x.deliveryMethod === 'pickup')}
+            />
           </div>
           <dl className="ac-dl">
             <div>
@@ -44,7 +47,7 @@ export function AccountOverview() {
             </div>
             <div>
               <dt>{t('overview.placed')}</dt>
-              <dd>{day(latest.placedOn)}</dd>
+              <dd>{placedDay(latest.placedAt, latest.placedOn)}</dd>
             </div>
             <div>
               <dt>{t('overview.total')}</dt>
