@@ -1,0 +1,508 @@
+import { Temporal } from '@mondapac/shared-kernel';
+import {
+  at,
+  closedObject,
+  isRecord,
+  list,
+  oneOf,
+  problem,
+  sitePath,
+  uuid,
+  wholeNumber,
+  type Problems,
+} from './fields';
+import {
+  instant,
+  parseImage,
+  plain,
+  statusOf,
+  type Parsed,
+  type SlideImage,
+  type SlideStatus,
+  type StateFacts,
+} from './slides';
+
+// The promotion popup (john, 3 Dec; design promo-popup-design-fa v2): a modal or a top bar the buyer
+// site shows by audience, page, device and timing. Content is data: plain text, one internal site
+// path, no markup and no URL. All checks push `{ path, code }` onto the problems of the input.
+
+export const POPUP_FORMATS = ['modal', 'top-bar'] as const;
+export type PopupFormat = (typeof POPUP_FORMATS)[number];
+
+export const HEADLINE_MAX = 60;
+export const BODY_MAX = 160;
+export const CTA_MAX = 24;
+export const EYEBROW_MAX = 40;
+export const NAME_MAX = 80;
+export const MAX_PAGES = 10;
+export const MAX_AREAS = 20;
+/** A popup runs for at most 90 days: 2160 hours, in absolute time (no daylight-saving drift). */
+export const MAX_WINDOW_HOURS = 90 * 24;
+export const MAX_VERSIONS_PER_POPUP = 100;
+export const PRIORITY_MIN = 1;
+export const PRIORITY_MAX = 100;
+export const DEFAULT_PRIORITY = 50;
+
+/**
+ * The first path segments a button may open: the buyer site's public pages. A list in code, so a
+ * popup cannot send a buyer anywhere else (the path is also a plain site path: one slash, no
+ * scheme, no `//`, no `..`).
+ */
+export const CTA_PATH_ROOTS: readonly string[] = [
+  '',
+  'offers',
+  'express',
+  'certified',
+  'sellers',
+  'search',
+  'c',
+  'p',
+  's',
+  'l',
+];
+
+export function ctaPathAllowed(value: string): boolean {
+  if (!sitePath(value)) return false;
+  const root = value.slice(1).split(/[/?]/u)[0] ?? '';
+  return CTA_PATH_ROOTS.includes(root);
+}
+
+export interface PopupContent {
+  readonly eyebrow: string | null;
+  readonly headline: string;
+  readonly body: string | null;
+  readonly ctaLabel: string;
+  /** A site path of {@link CTA_PATH_ROOTS}. */
+  readonly ctaPath: string;
+  /** The "No thanks" text; null: the buyer app's own wording. */
+  readonly dismissLabel: string | null;
+  readonly image: SlideImage | null;
+}
+
+export const DEVICES = ['all', 'desktop', 'mobile'] as const;
+export type PopupDevices = (typeof DEVICES)[number];
+/** Phase 1 knows one audience; first order, returning and guest/signed-in arrive with the offer link. */
+export const AUDIENCES = ['everyone'] as const;
+export type PopupAudience = (typeof AUDIENCES)[number];
+/** The page kinds a popup may be aimed at. Cart, checkout, sign-in, account, legal pages are not here, ever. */
+export const PAGE_SCOPES = ['all', 'home', 'category', 'product', 'seller', 'landing'] as const;
+export type PopupPageScope = (typeof PAGE_SCOPES)[number];
+
+export interface PopupPage {
+  readonly scope: PopupPageScope;
+  readonly scopeId: string | null;
+  readonly includeSubcategories: boolean;
+}
+
+export interface PopupTargeting {
+  readonly audience: PopupAudience;
+  readonly devices: PopupDevices;
+  /** Delivery areas (ServiceArea ids); empty: every area. */
+  readonly areas: readonly string[];
+  readonly pages: readonly PopupPage[];
+}
+
+export const TRIGGERS = ['delay', 'scroll', 'second-page', 'exit-intent'] as const;
+export type PopupTrigger = (typeof TRIGGERS)[number];
+
+export interface PopupTiming {
+  readonly trigger: PopupTrigger;
+  /** Seconds after the page is ready; only for the `delay` trigger (0 to 60). */
+  readonly delaySeconds: number;
+  /** Days a closed popup rests (1 to 30); null: never shown again after it is closed. */
+  readonly restDays: number | null;
+  /** Most times one buyer's browser may be shown this popup in its life (1 to 10). */
+  readonly maxViews: number;
+}
+
+export interface PopupWindow {
+  readonly startsAt: Temporal.Instant;
+  readonly endsAt: Temporal.Instant;
+}
+
+export interface PopupDraftInput extends PopupWindow {
+  readonly internalName: string;
+  readonly format: PopupFormat;
+  readonly content: PopupContent;
+  readonly targeting: PopupTargeting;
+  readonly timing: PopupTiming;
+  readonly priority: number;
+}
+
+function parseContent(problems: Problems, path: string, value: unknown): PopupContent | null {
+  const before = problems.length;
+  if (
+    !closedObject(problems, path, value, [
+      'eyebrow',
+      'headline',
+      'body',
+      'ctaLabel',
+      'ctaPath',
+      'dismissLabel',
+      'image',
+    ])
+  ) {
+    return null;
+  }
+  const eyebrow = plain(problems, at(path, 'eyebrow'), value.eyebrow, EYEBROW_MAX, true);
+  const headline = plain(problems, at(path, 'headline'), value.headline, HEADLINE_MAX, false);
+  const body = plain(problems, at(path, 'body'), value.body, BODY_MAX, true);
+  const ctaLabel = plain(problems, at(path, 'ctaLabel'), value.ctaLabel, CTA_MAX, false);
+  const dismissLabel = plain(problems, at(path, 'dismissLabel'), value.dismissLabel, CTA_MAX, true);
+  let ctaPath: string | null = null;
+  if (typeof value.ctaPath !== 'string') {
+    problem(problems, at(path, 'ctaPath'), value.ctaPath === undefined ? 'required' : 'type');
+  } else if (!ctaPathAllowed(value.ctaPath)) {
+    problem(problems, at(path, 'ctaPath'), 'path');
+  } else {
+    ctaPath = value.ctaPath;
+  }
+  const image =
+    value.image === undefined || value.image === null
+      ? null
+      : parseImage(problems, at(path, 'image'), value.image);
+  if (problems.length > before || headline === null || ctaLabel === null || ctaPath === null) {
+    return null;
+  }
+  return { eyebrow, headline, body, ctaLabel, ctaPath, dismissLabel, image };
+}
+
+function parsePages(problems: Problems, path: string, value: unknown): PopupPage[] | null {
+  const seen = new Set<string>();
+  return list(problems, path, value, 1, MAX_PAGES, (itemPath, entry) => {
+    const before = problems.length;
+    if (!closedObject(problems, itemPath, entry, ['scope', 'scopeId', 'includeSubcategories'])) {
+      return null;
+    }
+    const scope = oneOf(problems, at(itemPath, 'scope'), entry.scope, PAGE_SCOPES);
+    let scopeId: string | null = null;
+    if (scope === 'seller' || scope === 'landing') {
+      scopeId = uuid(problems, at(itemPath, 'scopeId'), entry.scopeId)?.toLowerCase() ?? null;
+    } else if (scope === 'category' || scope === 'product') {
+      if (entry.scopeId !== undefined && entry.scopeId !== null) {
+        scopeId = uuid(problems, at(itemPath, 'scopeId'), entry.scopeId)?.toLowerCase() ?? null;
+      }
+    } else if (entry.scopeId !== undefined && entry.scopeId !== null) {
+      problem(problems, at(itemPath, 'scopeId'), 'not-allowed');
+    }
+    const includeSubcategories = entry.includeSubcategories ?? false;
+    if (typeof includeSubcategories !== 'boolean') {
+      problem(problems, at(itemPath, 'includeSubcategories'), 'type');
+    } else if (includeSubcategories && (scope !== 'category' || scopeId === null)) {
+      problem(problems, at(itemPath, 'includeSubcategories'), 'not-allowed');
+    }
+    const key = `${scope}|${scopeId}`;
+    if (seen.has(key)) problem(problems, itemPath, 'duplicate');
+    seen.add(key);
+    if (problems.length > before || scope === null || typeof includeSubcategories !== 'boolean') {
+      return null;
+    }
+    return { scope, scopeId, includeSubcategories };
+  });
+}
+
+function parseTargeting(problems: Problems, path: string, value: unknown): PopupTargeting | null {
+  const before = problems.length;
+  if (!closedObject(problems, path, value, ['audience', 'devices', 'areas', 'pages'])) {
+    return null;
+  }
+  const audience = oneOf(problems, at(path, 'audience'), value.audience ?? 'everyone', AUDIENCES);
+  const devices = oneOf(problems, at(path, 'devices'), value.devices ?? 'all', DEVICES);
+  const seenAreas = new Set<string>();
+  const areas =
+    value.areas === undefined
+      ? []
+      : list(problems, at(path, 'areas'), value.areas, 0, MAX_AREAS, (itemPath, entry) => {
+          const id = uuid(problems, itemPath, entry)?.toLowerCase() ?? null;
+          if (id === null) return null;
+          if (seenAreas.has(id)) {
+            problem(problems, itemPath, 'duplicate');
+            return null;
+          }
+          seenAreas.add(id);
+          return id;
+        });
+  const pages = parsePages(problems, at(path, 'pages'), value.pages);
+  if (
+    problems.length > before ||
+    audience === null ||
+    devices === null ||
+    areas === null ||
+    pages === null
+  ) {
+    return null;
+  }
+  return { audience, devices, areas, pages };
+}
+
+function parseTiming(problems: Problems, path: string, value: unknown): PopupTiming | null {
+  const before = problems.length;
+  if (!closedObject(problems, path, value, ['trigger', 'delaySeconds', 'restDays', 'maxViews'])) {
+    return null;
+  }
+  const trigger = oneOf(problems, at(path, 'trigger'), value.trigger ?? 'delay', TRIGGERS);
+  let delaySeconds = 0;
+  if (value.delaySeconds !== undefined) {
+    const checked = wholeNumber(problems, at(path, 'delaySeconds'), value.delaySeconds, 0, 60);
+    if (checked !== null) delaySeconds = checked;
+    if (trigger !== null && trigger !== 'delay') {
+      problem(problems, at(path, 'delaySeconds'), 'not-allowed');
+    }
+  } else if (trigger === 'delay') {
+    delaySeconds = 8;
+  }
+  let restDays: number | null = 7;
+  if (value.restDays === null) restDays = null;
+  else if (value.restDays !== undefined) {
+    const checked = wholeNumber(problems, at(path, 'restDays'), value.restDays, 1, 30);
+    if (checked !== null) restDays = checked;
+  }
+  const maxViews =
+    value.maxViews === undefined
+      ? 3
+      : wholeNumber(problems, at(path, 'maxViews'), value.maxViews, 1, 10);
+  if (problems.length > before || trigger === null || maxViews === null) return null;
+  return { trigger, delaySeconds, restDays, maxViews };
+}
+
+/** The 90-day rule: the end is after the start and at most 2160 hours later. */
+export function windowProblems(window: PopupWindow): Problems {
+  const problems: Problems = [];
+  if (Temporal.Instant.compare(window.endsAt, window.startsAt) <= 0) {
+    problem(problems, 'endsAt', 'before-start');
+  } else if (
+    Temporal.Instant.compare(window.endsAt, window.startsAt.add({ hours: MAX_WINDOW_HOURS })) > 0
+  ) {
+    problem(problems, 'endsAt', 'too-long');
+  }
+  return problems;
+}
+
+const DRAFT_FIELDS = [
+  'internalName',
+  'format',
+  'content',
+  'targeting',
+  'timing',
+  'priority',
+  'startsAt',
+  'endsAt',
+] as const;
+
+/** A body of create (`format` is chosen here) or of a draft change (`format` is the popup's own). */
+export function parseDraft(
+  body: unknown,
+  fixedFormat: PopupFormat | null,
+): Parsed<PopupDraftInput> {
+  const problems: Problems = [];
+  if (!closedObject(problems, '', body, DRAFT_FIELDS)) return { ok: false, problems };
+  const internalName = plain(problems, 'internalName', body.internalName, NAME_MAX, false);
+  const format =
+    fixedFormat === null
+      ? oneOf(problems, 'format', body.format, POPUP_FORMATS)
+      : oneOf(problems, 'format', body.format ?? fixedFormat, [fixedFormat]);
+  const content = parseContent(problems, 'content', body.content);
+  const targeting = parseTargeting(problems, 'targeting', body.targeting);
+  const timing = parseTiming(problems, 'timing', body.timing ?? {});
+  const priority =
+    body.priority === undefined
+      ? DEFAULT_PRIORITY
+      : wholeNumber(problems, 'priority', body.priority, PRIORITY_MIN, PRIORITY_MAX);
+  const startsAt = instant(problems, 'startsAt', body.startsAt);
+  const endsAt = instant(problems, 'endsAt', body.endsAt);
+  if (startsAt !== null && endsAt !== null) {
+    for (const entry of windowProblems({ startsAt, endsAt })) problems.push(entry);
+  }
+  // The exit-intent trigger needs a pointer leaving the window, so it is for desktops only.
+  if (timing?.trigger === 'exit-intent' && targeting?.devices === 'mobile') {
+    problem(problems, 'timing.trigger', 'desktop-only');
+  }
+  // A top bar is not interrupting: it shows on load, and has no exit-intent form.
+  if (format === 'top-bar' && timing !== null && timing.trigger === 'exit-intent') {
+    problem(problems, 'timing.trigger', 'not-allowed-here');
+  }
+  if (
+    problems.length > 0 ||
+    internalName === null ||
+    format === null ||
+    content === null ||
+    targeting === null ||
+    timing === null ||
+    priority === null ||
+    startsAt === null ||
+    endsAt === null
+  ) {
+    return { ok: false, problems };
+  }
+  return {
+    ok: true,
+    value: { internalName, format, content, targeting, timing, priority, startsAt, endsAt },
+  };
+}
+
+export const parseNewPopup = (body: unknown): Parsed<PopupDraftInput> => parseDraft(body, null);
+
+/** The stored forms (jsonb): an absent optional field is left out, not stored as null. */
+export const storedContent = (content: PopupContent): Record<string, unknown> =>
+  Object.fromEntries(Object.entries(content).filter(([, value]) => value !== null));
+export const storedTargeting = (targeting: PopupTargeting): Record<string, unknown> => ({
+  audience: targeting.audience,
+  devices: targeting.devices,
+  areas: [...targeting.areas],
+  pages: targeting.pages.map((page) => ({
+    scope: page.scope,
+    ...(page.scopeId === null ? {} : { scopeId: page.scopeId }),
+    includeSubcategories: page.includeSubcategories,
+  })),
+});
+export const storedTiming = (timing: PopupTiming): Record<string, unknown> => ({
+  trigger: timing.trigger,
+  ...(timing.trigger === 'delay' ? { delaySeconds: timing.delaySeconds } : {}),
+  restDays: timing.restDays,
+  maxViews: timing.maxViews,
+});
+
+/** Reads stored JSON back through the same checks; a row that no longer passes is not served. */
+export function readContent(stored: unknown): PopupContent | null {
+  const problems: Problems = [];
+  const content = parseContent(problems, 'content', stored);
+  return problems.length === 0 ? content : null;
+}
+export function readTargeting(stored: unknown): PopupTargeting | null {
+  const problems: Problems = [];
+  const targeting = parseTargeting(problems, 'targeting', stored);
+  return problems.length === 0 ? targeting : null;
+}
+export function readTiming(stored: unknown): PopupTiming | null {
+  const problems: Problems = [];
+  const timing = parseTiming(problems, 'timing', stored);
+  return problems.length === 0 ? timing : null;
+}
+
+// ---- state --------------------------------------------------------------------------------
+
+export type StoredPopupState = 'draft' | 'approved' | 'paused' | 'archived';
+export type PopupStatus = SlideStatus;
+export type PopupStateFacts = StateFacts;
+/** The status the admin sees: the same lifecycle as a slide. */
+export const popupStatusOf = statusOf;
+
+// ---- the buyer read -------------------------------------------------------------------------
+
+/** The page kinds the buyer app asks about; there is no kind for a page that never has a popup. */
+export const PAGE_KINDS = ['home', 'category', 'product', 'seller', 'landing'] as const;
+export type PageKind = (typeof PAGE_KINDS)[number];
+
+/** The page the buyer is on: its kind and, but for the home page, the entity id. */
+export interface PopupPageRequest {
+  readonly kind: PageKind;
+  readonly id: string | null;
+}
+
+export interface PopupAsk {
+  readonly page: PopupPageRequest;
+  readonly device: 'desktop' | 'mobile';
+  /** The delivery area the buyer chose; null: none chosen yet. */
+  readonly area: string | null;
+}
+
+export function parsePopupAsk(input: unknown): Parsed<PopupAsk> {
+  const problems: Problems = [];
+  const raw = isRecord(input) ? input : {};
+  for (const key of Object.keys(raw)) {
+    if (!['page', 'id', 'device', 'area'].includes(key)) problem(problems, key, 'unknown-field');
+  }
+  const kind = oneOf(problems, 'page', raw.page, PAGE_KINDS);
+  const device = oneOf(problems, 'device', raw.device, ['desktop', 'mobile'] as const);
+  let id: string | null = null;
+  if (raw.id !== undefined) {
+    id = uuid(problems, 'id', raw.id)?.toLowerCase() ?? null;
+    if (kind === 'home') problem(problems, 'id', 'not-allowed');
+  } else if (kind !== null && kind !== 'home') {
+    problem(problems, 'id', 'required');
+  }
+  const area =
+    raw.area === undefined ? null : (uuid(problems, 'area', raw.area)?.toLowerCase() ?? null);
+  if (problems.length > 0 || kind === null || device === null) return { ok: false, problems };
+  return { ok: true, value: { page: { kind, id }, device, area } };
+}
+
+/** Whether a page entry of a popup covers the page asked for (`categoryChain`: the category and its ancestors). */
+export function pageCovers(
+  entry: PopupPage,
+  page: PopupPageRequest,
+  categoryChain: readonly string[],
+): boolean {
+  switch (entry.scope) {
+    case 'all':
+      return true;
+    case 'home':
+      return page.kind === 'home';
+    case 'category':
+      if (page.kind !== 'category') return false;
+      if (entry.scopeId === null) return true;
+      return entry.includeSubcategories
+        ? categoryChain.includes(entry.scopeId)
+        : entry.scopeId === page.id;
+    case 'product':
+      return page.kind === 'product' && (entry.scopeId === null || entry.scopeId === page.id);
+    case 'seller':
+      return page.kind === 'seller' && entry.scopeId === page.id;
+    case 'landing':
+      return page.kind === 'landing' && entry.scopeId === page.id;
+  }
+}
+
+/** Whether the targeting of a popup meets this buyer's page, device and area. */
+export function targetingMatches(
+  targeting: PopupTargeting,
+  ask: PopupAsk,
+  categoryChain: readonly string[],
+): boolean {
+  if (targeting.devices !== 'all' && targeting.devices !== ask.device) return false;
+  if (targeting.areas.length > 0 && (ask.area === null || !targeting.areas.includes(ask.area))) {
+    return false;
+  }
+  return targeting.pages.some((entry) => pageCovers(entry, ask.page, categoryChain));
+}
+
+export interface ServedPopup {
+  readonly popupId: string;
+  readonly priority: number;
+  readonly startsAt: Temporal.Instant;
+  readonly endsAt: Temporal.Instant;
+}
+
+const isLive = (p: PopupWindow, now: Temporal.Instant): boolean =>
+  Temporal.Instant.compare(p.startsAt, now) <= 0 && Temporal.Instant.compare(now, p.endsAt) < 0;
+
+/** The popups to show now, best first: the larger priority, then the later start, then the id. */
+export function showNow<T extends ServedPopup>(popups: readonly T[], now: Temporal.Instant): T[] {
+  return popups
+    .filter((p) => isLive(p, now))
+    .sort(
+      (a, b) =>
+        b.priority - a.priority ||
+        Temporal.Instant.compare(b.startsAt, a.startsAt) ||
+        (a.popupId < b.popupId ? -1 : a.popupId > b.popupId ? 1 : 0),
+    );
+}
+
+/** The nearest start or end after `now` among the candidates; null when none is ahead. */
+export function nextChange(
+  candidates: readonly PopupWindow[],
+  now: Temporal.Instant,
+): Temporal.Instant | null {
+  let next: Temporal.Instant | null = null;
+  for (const c of candidates) {
+    for (const t of [c.startsAt, c.endsAt]) {
+      if (
+        Temporal.Instant.compare(t, now) > 0 &&
+        (next === null || Temporal.Instant.compare(t, next) < 0)
+      ) {
+        next = t;
+      }
+    }
+  }
+  return next;
+}

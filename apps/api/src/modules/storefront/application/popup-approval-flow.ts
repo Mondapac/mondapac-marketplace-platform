@@ -1,0 +1,288 @@
+import { err, ok, Temporal } from '@mondapac/shared-kernel';
+import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
+import {
+  StorefrontPopupPaused,
+  StorefrontPopupPublished,
+  StorefrontPopupResumed,
+  StorefrontPopupSubmitted,
+} from '../domain/audit';
+import type { Problems } from '../domain/fields';
+import {
+  readContent,
+  readTargeting,
+  readTiming,
+  windowProblems,
+  type PopupWindow,
+} from '../domain/popups';
+import { adminOf } from './page-flow';
+import {
+  detailOf,
+  invalidField,
+  lockForChange,
+  popupIdOf,
+  type PopupDetailView,
+  type PopupFailure,
+} from './popup-flow';
+import type { PopupRecord, PopupStamp } from './ports/popup.repository';
+import { targetKey, type SlideTarget } from './ports/slide-targets';
+import type { StorefrontDependencies } from './storefront-dependencies';
+
+// The approval side of the popups: an editor sends a draft for approval; a platform admin with
+// storefront.popup.approve who is neither the person who saved the draft nor the one who sent it
+// approves it, which makes it the live version; an editor with storefront.popup.pause stops a
+// popup at once with no approval; resuming needs the approve key again. Every change locks the
+// popup first, and is audited.
+
+const isEnded = (window: PopupWindow, now: Temporal.Instant): boolean =>
+  Temporal.Instant.compare(now, window.endsAt) >= 0;
+
+const reload = async (deps: StorefrontDependencies, context: CallContext, popup: PopupRecord) =>
+  detailOf(deps, context, (await deps.popups.findPopup(context.market, popup.id))!);
+
+/** The page scopes of a draft that name an entity, each with the field it is in. */
+function targetsOf(
+  targeting: NonNullable<ReturnType<typeof readTargeting>>,
+): { path: string; scope: string; id: string }[] {
+  const wanted: { path: string; scope: string; id: string }[] = [];
+  for (const [index, page] of targeting.pages.entries()) {
+    if (page.scopeId !== null) {
+      wanted.push({
+        path: `targeting.pages[${index}].scopeId`,
+        scope: page.scope,
+        id: page.scopeId,
+      });
+    }
+  }
+  return wanted;
+}
+
+const facadeTargets = (wanted: readonly { scope: string; id: string }[]): SlideTarget[] =>
+  wanted.flatMap((entry) =>
+    entry.scope === 'category' || entry.scope === 'product' || entry.scope === 'seller'
+      ? [{ type: entry.scope, id: entry.id }]
+      : [],
+  );
+
+/**
+ * What catalog and sellers say is live among the page scopes of the draft version `versionNo`,
+ * asked before the approving unit opens: their facades run their own read-only units, and a unit
+ * never opens inside another. Versions never change and a saved draft is always a new version, so
+ * the approving unit's own check that the draft is still `versionNo` means these are its targets.
+ * Null: an answer could not be had, which fails closed.
+ */
+async function liveTargetsOfDraft(
+  deps: StorefrontDependencies,
+  context: CallContext,
+  popupInput: unknown,
+  versionNo: number,
+): Promise<ReadonlySet<string> | null> {
+  const id = popupIdOf(popupInput);
+  if (id === null) return new Set();
+  const read = await deps.unitOfWork.run<SlideTarget[], never>(
+    context.market,
+    async () => {
+      const popup = await deps.popups.findPopup(context.market, id);
+      const draft =
+        popup === null || popup.draftVersionId === null
+          ? null
+          : await deps.popups.findVersion(context.market, popup.id, popup.draftVersionId);
+      if (popup === null || draft === null || draft.versionNo !== versionNo) return ok([]);
+      const targeting = readTargeting(draft.targeting);
+      return ok(targeting === null ? [] : facadeTargets(targetsOf(targeting)));
+    },
+    { readOnly: true },
+  );
+  if (!read.ok) return null;
+  if (read.value.length === 0) return new Set();
+  return deps.targets.live(context, read.value);
+}
+
+/** The page scopes of the draft that do not point at something live in this Market (fail closed). */
+async function unresolvedTargets(
+  deps: StorefrontDependencies,
+  context: CallContext,
+  targeting: NonNullable<ReturnType<typeof readTargeting>>,
+  live: ReadonlySet<string> | null,
+): Promise<Problems> {
+  const failed: Problems = [];
+  for (const entry of targetsOf(targeting)) {
+    if (entry.scope === 'landing') {
+      const page = await deps.pages.findPage(context.market, entry.id as Id<'StorefrontPage'>);
+      if (page === null || page.archivedAt !== null) {
+        failed.push({ path: entry.path, code: 'not-found' });
+      }
+    } else if (
+      entry.scope === 'category' ||
+      entry.scope === 'product' ||
+      entry.scope === 'seller'
+    ) {
+      const key = targetKey({ type: entry.scope, id: entry.id });
+      if (live === null) failed.push({ path: entry.path, code: 'unverifiable' });
+      else if (!live.has(key)) failed.push({ path: entry.path, code: 'not-found' });
+    }
+  }
+  return failed;
+}
+
+/** An editor sends the draft for approval; buyers still see the live version, if any. */
+export async function submitPopup(
+  deps: StorefrontDependencies,
+  context: CallContext,
+  input: { readonly popup: unknown },
+): Promise<Result<PopupDetailView, PopupFailure>> {
+  const admin = adminOf(context);
+  if (admin === null) return err({ code: 'access.denied' });
+  const stamp: PopupStamp = { at: deps.clock.now(), by: admin.accountId };
+  return deps.unitOfWork.run<PopupDetailView, PopupFailure>(context.market, async () => {
+    const locked = await lockForChange(deps, context, input?.popup);
+    if (!locked.ok) return err(locked.error);
+    const popup = locked.popup;
+    if (popup.draftVersionId === null) return err({ code: 'storefront.popup-no-draft' } as const);
+    const draft = await deps.popups.findVersion(context.market, popup.id, popup.draftVersionId);
+    if (draft === null) return err({ code: 'storefront.popup-no-draft' } as const);
+    if (isEnded(draft, stamp.at)) return err({ code: 'storefront.popup-ended' } as const);
+    await deps.popups.updatePopup(
+      context.market,
+      popup.id,
+      { submittedVersionId: draft.id, submittedBy: stamp.by },
+      stamp,
+    );
+    await deps.audit.record(
+      context,
+      StorefrontPopupSubmitted.entry(popup.id, { after: { versionNo: draft.versionNo } }),
+    );
+    return ok(await reload(deps, context, popup));
+  });
+}
+
+/**
+ * A platform admin approves the submitted draft the admin reviewed (`versionNo`): it becomes the
+ * live version (with the approver and time on it) and the popup takes its window and priority.
+ * Never by the admin who saved the draft or sent it for approval (two people).
+ */
+export async function approvePopup(
+  deps: StorefrontDependencies,
+  context: CallContext,
+  input: { readonly popup: unknown; readonly body: unknown },
+): Promise<Result<PopupDetailView, PopupFailure>> {
+  const admin = adminOf(context);
+  if (admin === null) return err({ code: 'access.denied' });
+  const reviewed = (input?.body as { versionNo?: unknown } | null)?.versionNo;
+  if (typeof reviewed !== 'number' || !Number.isInteger(reviewed) || reviewed < 1) {
+    return err(invalidField('versionNo', reviewed === undefined ? 'required' : 'format'));
+  }
+  const stamp: PopupStamp = { at: deps.clock.now(), by: admin.accountId };
+  const live = await liveTargetsOfDraft(deps, context, input.popup, reviewed);
+  return deps.unitOfWork.run<PopupDetailView, PopupFailure>(context.market, async () => {
+    const locked = await lockForChange(deps, context, input.popup);
+    if (!locked.ok) return err(locked.error);
+    const popup = locked.popup;
+    const draft =
+      popup.draftVersionId === null
+        ? null
+        : await deps.popups.findVersion(context.market, popup.id, popup.draftVersionId);
+    if (draft === null) return err({ code: 'storefront.popup-no-draft' } as const);
+    if (draft.versionNo !== reviewed) {
+      return err({ code: 'storefront.popup-draft-changed' } as const);
+    }
+    if (popup.submittedVersionId !== draft.id) {
+      return err({ code: 'storefront.popup-not-submitted' } as const);
+    }
+    if (draft.createdBy === admin.accountId || popup.submittedBy === admin.accountId) {
+      return err({ code: 'storefront.popup-own-draft' } as const);
+    }
+    const problems = windowProblems(draft);
+    const content = readContent(draft.content);
+    const targeting = readTargeting(draft.targeting);
+    if (content === null) problems.push({ path: 'content', code: 'invalid' });
+    if (targeting === null) problems.push({ path: 'targeting', code: 'invalid' });
+    if (readTiming(draft.timing) === null) problems.push({ path: 'timing', code: 'invalid' });
+    if (problems.length > 0 || targeting === null) {
+      return err({ code: 'validation.failed', fields: problems } as const);
+    }
+    if (isEnded(draft, stamp.at)) return err({ code: 'storefront.popup-ended' } as const);
+    const unresolved = await unresolvedTargets(deps, context, targeting, live);
+    if (unresolved.length > 0) {
+      return err({ code: 'storefront.popup-target-invalid', fields: unresolved } as const);
+    }
+    await deps.popups.markApproved(context.market, draft.id, stamp);
+    await deps.popups.updatePopup(
+      context.market,
+      popup.id,
+      {
+        // A popup paused before stays paused: resuming serves the new version.
+        state: popup.state === 'paused' ? 'paused' : 'approved',
+        liveVersionId: draft.id,
+        draftVersionId: null,
+        submittedVersionId: null,
+        submittedBy: null,
+        internalName: draft.internalName,
+        startsAt: draft.startsAt,
+        endsAt: draft.endsAt,
+        priority: draft.priority,
+      },
+      stamp,
+    );
+    await deps.audit.record(
+      context,
+      StorefrontPopupPublished.entry(popup.id, {
+        after: { versionNo: draft.versionNo, pageCount: targeting.pages.length },
+      }),
+    );
+    return ok(await reload(deps, context, popup));
+  });
+}
+
+/** An editor with the pause key stops an approved popup at once. */
+export async function pausePopup(
+  deps: StorefrontDependencies,
+  context: CallContext,
+  input: { readonly popup: unknown },
+): Promise<Result<PopupDetailView, PopupFailure>> {
+  const admin = adminOf(context);
+  if (admin === null) return err({ code: 'access.denied' });
+  const stamp: PopupStamp = { at: deps.clock.now(), by: admin.accountId };
+  return deps.unitOfWork.run<PopupDetailView, PopupFailure>(context.market, async () => {
+    const locked = await lockForChange(deps, context, input?.popup);
+    if (!locked.ok) return err(locked.error);
+    const popup = locked.popup;
+    if (popup.state !== 'approved' || popup.liveVersionId === null || isEnded(popup, stamp.at)) {
+      return err({ code: 'storefront.popup-not-live' } as const);
+    }
+    const live = await deps.popups.findVersion(context.market, popup.id, popup.liveVersionId);
+    await deps.popups.updatePopup(context.market, popup.id, { state: 'paused' }, stamp);
+    await deps.audit.record(
+      context,
+      StorefrontPopupPaused.entry(popup.id, { after: { versionNo: live?.versionNo ?? 0 } }),
+    );
+    return ok(await reload(deps, context, popup));
+  });
+}
+
+/** A platform admin resumes a paused popup: its live version is served again. */
+export async function resumePopup(
+  deps: StorefrontDependencies,
+  context: CallContext,
+  input: { readonly popup: unknown },
+): Promise<Result<PopupDetailView, PopupFailure>> {
+  const admin = adminOf(context);
+  if (admin === null) return err({ code: 'access.denied' });
+  const stamp: PopupStamp = { at: deps.clock.now(), by: admin.accountId };
+  return deps.unitOfWork.run<PopupDetailView, PopupFailure>(context.market, async () => {
+    const locked = await lockForChange(deps, context, input?.popup);
+    if (!locked.ok) return err(locked.error);
+    const popup = locked.popup;
+    if (popup.state !== 'paused' || popup.liveVersionId === null) {
+      return err({ code: 'storefront.popup-not-paused' } as const);
+    }
+    if (isEnded(popup, stamp.at)) return err({ code: 'storefront.popup-ended' } as const);
+    const live = await deps.popups.findVersion(context.market, popup.id, popup.liveVersionId);
+    if (live === null) return err({ code: 'storefront.popup-not-paused' } as const);
+    await deps.popups.updatePopup(context.market, popup.id, { state: 'approved' }, stamp);
+    await deps.audit.record(
+      context,
+      StorefrontPopupResumed.entry(popup.id, { after: { versionNo: live.versionNo } }),
+    );
+    return ok(await reload(deps, context, popup));
+  });
+}

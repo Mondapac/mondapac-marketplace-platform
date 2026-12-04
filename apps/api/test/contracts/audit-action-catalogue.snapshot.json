@@ -4211,6 +4211,78 @@
     }
   },
   {
+    "action": "storefront.popup.archive",
+    "targetType": "storefront.popup",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "wasApproved": "boolean"
+    }
+  },
+  {
+    "action": "storefront.popup.create",
+    "targetType": "storefront.popup",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "format": "enumOf(modal|top-bar)",
+      "versionNo": "integer"
+    }
+  },
+  {
+    "action": "storefront.popup.draft-change",
+    "targetType": "storefront.popup",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "versionNo": "integer"
+    }
+  },
+  {
+    "action": "storefront.popup.pause",
+    "targetType": "storefront.popup",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "versionNo": "integer"
+    }
+  },
+  {
+    "action": "storefront.popup.publish",
+    "targetType": "storefront.popup",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "pageCount": "integer",
+      "versionNo": "integer"
+    }
+  },
+  {
+    "action": "storefront.popup.resume",
+    "targetType": "storefront.popup",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "versionNo": "integer"
+    }
+  },
+  {
+    "action": "storefront.popup.submit",
+    "targetType": "storefront.popup",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "versionNo": "integer"
+    }
+  },
+  {
     "action": "system-requests.policy.changed",
     "targetType": "system-requests.policy",
     "targetId": "enumOf(people|money|delivery|catalogue|certification|marketplace|content|review-due-days)",

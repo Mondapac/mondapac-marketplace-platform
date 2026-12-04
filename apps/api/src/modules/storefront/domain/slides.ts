@@ -121,7 +121,7 @@ const URL_LIKE = new RegExp(
 );
 
 /** A plain text: no markup characters and no URL-like text. */
-function plain(
+export function plain(
   problems: Problems,
   path: string,
   value: unknown,
@@ -153,7 +153,7 @@ function parseLink(problems: Problems, path: string, value: unknown): SlideLink 
   return id === null ? null : { type, id };
 }
 
-function parseImage(problems: Problems, path: string, value: unknown): SlideImage | null {
+export function parseImage(problems: Problems, path: string, value: unknown): SlideImage | null {
   if (!closedObject(problems, path, value, ['ref', 'alt', 'decorative'])) return null;
   const decorative = value.decorative ?? false;
   if (typeof decorative !== 'boolean') {
@@ -303,7 +303,7 @@ export function parsePlacements(
 }
 
 /** An ISO instant with an offset or `Z`; the window is stored as instants (ADR-0005). */
-function instant(problems: Problems, path: string, value: unknown): Temporal.Instant | null {
+export function instant(problems: Problems, path: string, value: unknown): Temporal.Instant | null {
   if (typeof value !== 'string') {
     problem(problems, path, value === undefined ? 'required' : 'type');
     return null;

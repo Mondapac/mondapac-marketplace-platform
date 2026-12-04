@@ -1,0 +1,353 @@
+import { ok, Temporal } from '@mondapac/shared-kernel';
+import type { Id, MarketContext } from '@mondapac/shared-kernel';
+import { FixedClock } from '@mondapac/shared-kernel/testing';
+import { Client } from 'pg';
+import type { PopupRecord } from '../../src/modules/storefront/application/ports/popup.repository';
+import { PrismaPopupRepository } from '../../src/modules/storefront/infrastructure/prisma-popup.repository';
+import { UuidV7IdGenerator } from '../../src/platform/ids/uuid-v7-id-generator';
+import { TEST_MARKETS } from '../support/test-config';
+import {
+  createPersistence,
+  marketOf,
+  otherMarketOf,
+  type Persistence,
+} from './persistence-support';
+import { testDatabaseUrl } from './test-database';
+
+// The popup store as the application role, in both Market fixtures: popups and insert-only
+// versions, the buyer read of approved popups, the window, format, state, priority and content
+// CHECKs, the write-once approval stamp, the grants (a version's content is never updated, nothing
+// is deleted), and never a read across Markets.
+
+const T0 = Temporal.Instant.from('2026-12-03T00:00:00Z');
+const CHECK = '23514';
+const WRITE_ONCE = '23001';
+const DENIED = '42501';
+
+describe.each(TEST_MARKETS)('storefront popup store in market %s (database)', (code) => {
+  const market = marketOf(code);
+  const other = marketOf(otherMarketOf(code));
+  const ids = new UuidV7IdGenerator(new FixedClock(T0));
+  const by = ids.next<'Account'>();
+  const second = ids.next<'Account'>();
+  const stamp = (hours: number, who = by) => ({ at: T0.add({ hours }), by: who });
+  let db: Persistence;
+  let popups: PrismaPopupRepository;
+  let sql: Client;
+
+  beforeAll(async () => {
+    db = createPersistence();
+    popups = new PrismaPopupRepository(db.service);
+    sql = new Client({ connectionString: testDatabaseUrl() });
+    await sql.connect();
+  });
+  afterAll(async () => {
+    await db.close();
+    await sql.end();
+  });
+
+  const value = async <T>(target: MarketContext, work: () => Promise<T>): Promise<T> => {
+    const result = await db.unitOfWork.run(target, async () => ok(await work()));
+    if (!result.ok) throw new Error('unit failed');
+    return result.value;
+  };
+  const codeOf = (promise: Promise<unknown>) =>
+    promise.then(
+      () => 'allowed',
+      (error: { code?: string }) => error.code,
+    );
+  const popupRecord = (overrides: Partial<PopupRecord> = {}): PopupRecord => ({
+    id: ids.next<'StorefrontPopup'>(),
+    format: 'modal',
+    internalName: 'Delivery to Logan',
+    state: 'draft',
+    startsAt: T0,
+    endsAt: T0.add({ hours: 48 }),
+    priority: 50,
+    liveVersionId: null,
+    draftVersionId: null,
+    submittedVersionId: null,
+    submittedBy: null,
+    createdAt: T0,
+    updatedAt: T0,
+    ...overrides,
+  });
+  const content = {
+    headline: 'Now delivering to Logan',
+    ctaLabel: 'See what delivers',
+    ctaPath: '/offers',
+  };
+  const version = (popupId: Id<'StorefrontPopup'>, versionNo: number) => ({
+    id: ids.next<'StorefrontPopupVersion'>(),
+    popupId,
+    versionNo,
+    format: 'modal' as const,
+    internalName: 'Delivery to Logan',
+    content,
+    targeting: {
+      audience: 'everyone',
+      devices: 'all',
+      areas: [],
+      pages: [{ scope: 'home', includeSubcategories: false }],
+    },
+    timing: { trigger: 'delay', delaySeconds: 8, restDays: 7, maxViews: 3 },
+    priority: 50,
+    startsAt: T0,
+    endsAt: T0.add({ hours: 48 }),
+    createdAt: T0.add({ hours: versionNo }),
+    createdBy: by,
+  });
+  const insert = (popup: PopupRecord) => value(market, () => popups.insertPopup(market, popup, by));
+
+  it('stores a popup and reads it back, never across Markets', async () => {
+    const popup = popupRecord({ priority: 70 });
+    await insert(popup);
+    expect(await value(market, () => popups.findPopup(market, popup.id))).toMatchObject({
+      id: popup.id,
+      format: 'modal',
+      state: 'draft',
+      priority: 70,
+      startsAt: T0,
+      submittedBy: null,
+    });
+    expect(await value(other, () => popups.findPopup(other, popup.id))).toBeNull();
+    expect(
+      (await value(other, () => popups.listPopups(other, 500))).map((p) => p.id),
+    ).not.toContain(popup.id);
+    expect((await value(market, () => popups.listPopups(market, 500))).map((p) => p.id)).toContain(
+      popup.id,
+    );
+  });
+
+  it('locks a popup row and answers null for a missing one or another Market', async () => {
+    const popup = popupRecord();
+    await insert(popup);
+    expect(await value(market, () => popups.lockPopup(market, popup.id))).toMatchObject({
+      id: popup.id,
+    });
+    expect(await value(other, () => popups.lockPopup(other, popup.id))).toBeNull();
+    expect(
+      await value(market, () => popups.lockPopup(market, ids.next<'StorefrontPopup'>())),
+    ).toBeNull();
+  });
+
+  it('keeps versions insert-only, numbered, and stamps the approval once', async () => {
+    const popup = popupRecord();
+    await insert(popup);
+    const first = version(popup.id, 1);
+    await value(market, () => popups.insertVersion(market, first));
+    await value(market, () => popups.insertVersion(market, version(popup.id, 2)));
+    expect(await value(market, () => popups.lastVersionNo(market, popup.id))).toBe(2);
+    expect(await value(other, () => popups.lastVersionNo(other, popup.id))).toBe(0);
+    expect(
+      await codeOf(value(market, () => popups.insertVersion(market, { ...version(popup.id, 2) }))),
+    ).toBe('P2002');
+    await value(market, () => popups.markApproved(market, first.id, stamp(5, second)));
+    // A second stamp changes nothing (the write is for an unstamped version only).
+    await value(market, () => popups.markApproved(market, first.id, stamp(9, by)));
+    const read = await value(market, () => popups.findVersion(market, popup.id, first.id));
+    expect(read).toMatchObject({ approvedBy: second, versionNo: 1, content, priority: 50 });
+    expect(read?.approvedAt?.toString()).toBe(T0.add({ hours: 5 }).toString());
+    expect(await value(other, () => popups.findVersion(other, popup.id, first.id))).toBeNull();
+    const listed = await value(market, () => popups.versions(market, popup.id, 10));
+    expect(listed.map((v) => v.versionNo)).toEqual([2, 1]);
+  });
+
+  it('points the popup at its own versions only', async () => {
+    const popup = popupRecord();
+    const stranger = popupRecord();
+    await insert(popup);
+    await insert(stranger);
+    const foreign = version(stranger.id, 1);
+    await value(market, () => popups.insertVersion(market, foreign));
+    expect(
+      await codeOf(
+        value(market, () =>
+          popups.updatePopup(market, popup.id, { draftVersionId: foreign.id }, stamp(1)),
+        ),
+      ),
+    ).toBe('P2003');
+    const own = version(popup.id, 1);
+    await value(market, () => popups.insertVersion(market, own));
+    await value(market, () =>
+      popups.updatePopup(market, popup.id, { draftVersionId: own.id }, stamp(1)),
+    );
+    expect((await value(market, () => popups.findPopup(market, popup.id)))?.draftVersionId).toBe(
+      own.id,
+    );
+  });
+
+  it('reads the approved popups whose window is not over, of its own Market', async () => {
+    const own = popupRecord({ startsAt: T0.add({ hours: 1000 }), endsAt: T0.add({ hours: 1010 }) });
+    const ended = popupRecord({
+      startsAt: T0.add({ hours: 1000 }),
+      endsAt: T0.add({ hours: 1005 }),
+    });
+    const paused = popupRecord({
+      startsAt: T0.add({ hours: 1000 }),
+      endsAt: T0.add({ hours: 1010 }),
+    });
+    const foreign = popupRecord({
+      startsAt: T0.add({ hours: 1000 }),
+      endsAt: T0.add({ hours: 1010 }),
+    });
+    for (const [target, popup, state] of [
+      [market, own, 'approved'],
+      [market, ended, 'approved'],
+      [market, paused, 'paused'],
+      [other, foreign, 'approved'],
+    ] as const) {
+      const live = version(popup.id, 1);
+      await value(target, () => popups.insertPopup(target, popup, by));
+      await value(target, () => popups.insertVersion(target, live));
+      await value(target, () =>
+        popups.updatePopup(target, popup.id, { state, liveVersionId: live.id }, stamp(1)),
+      );
+    }
+    const served = await value(market, () =>
+      popups.servedAfter(market, T0.add({ hours: 1006 }), 200),
+    );
+    expect(served.map((p) => p.id)).toContain(own.id);
+    expect(served.map((p) => p.id)).not.toContain(ended.id);
+    expect(served.map((p) => p.id)).not.toContain(paused.id);
+    expect(served.map((p) => p.id)).not.toContain(foreign.id);
+  });
+
+  describe('the database defends itself', () => {
+    const insertPopupRow = (overrides: Record<string, unknown> = {}) => {
+      const r = {
+        format: 'modal',
+        state: 'draft',
+        priority: 50,
+        starts_at: T0.toString(),
+        ends_at: T0.add({ hours: 24 }).toString(),
+        live_version_id: null,
+        market_id: market.marketId,
+        ...overrides,
+      };
+      return codeOf(
+        sql.query(
+          `INSERT INTO storefront.popups (id, market_id, tenant_id, format, internal_name, state, starts_at, ends_at, priority, live_version_id, created_at, created_by, updated_at, updated_by)
+           VALUES ($1, $2, $3, $4, 'N', $5, $6, $7, $8, $9, now(), $10, now(), $10)`,
+          [
+            ids.next(),
+            r.market_id,
+            market.tenantId,
+            r.format,
+            r.state,
+            r.starts_at,
+            r.ends_at,
+            r.priority,
+            r.live_version_id,
+            by,
+          ],
+        ),
+      );
+    };
+
+    it('refuses a bad format, state, priority, window and a live state without a version', async () => {
+      expect(await insertPopupRow()).toBe('allowed');
+      expect(await insertPopupRow({ format: 'banner' })).toBe(CHECK);
+      expect(await insertPopupRow({ state: 'live' })).toBe(CHECK);
+      expect(await insertPopupRow({ state: 'approved' })).toBe(CHECK);
+      expect(await insertPopupRow({ priority: 0 })).toBe(CHECK);
+      expect(await insertPopupRow({ priority: 101 })).toBe(CHECK);
+      expect(await insertPopupRow({ ends_at: T0.toString() })).toBe(CHECK);
+      expect(await insertPopupRow({ ends_at: T0.add({ hours: 2160 }).toString() })).toBe('allowed');
+      expect(await insertPopupRow({ ends_at: T0.add({ hours: 2161 }).toString() })).toBe(CHECK);
+      expect(await insertPopupRow({ market_id: 'au' })).toBe(CHECK);
+    });
+
+    it('refuses content without a headline, label or a site path, and a bad version number', async () => {
+      const popup = popupRecord();
+      await insert(popup);
+      const insertVersionRow = (patch: Record<string, unknown>, versionNo = 1) =>
+        codeOf(
+          sql.query(
+            `INSERT INTO storefront.popup_versions (id, market_id, tenant_id, popup_id, version_no, format, internal_name, content, targeting, timing, priority, starts_at, ends_at, created_at, created_by)
+             VALUES ($1, $2, $3, $4, $5, 'modal', 'N', $6, '{}', '{}', 50, $7, $8, now(), $9)`,
+            [
+              ids.next(),
+              market.marketId,
+              market.tenantId,
+              popup.id,
+              versionNo,
+              JSON.stringify({ ...content, ...patch }),
+              T0.toString(),
+              T0.add({ hours: 24 }).toString(),
+              by,
+            ],
+          ),
+        );
+      expect(await insertVersionRow({})).toBe('allowed');
+      expect(await insertVersionRow({ headline: '' }, 2)).toBe(CHECK);
+      expect(await insertVersionRow({ headline: 'x'.repeat(61) }, 2)).toBe(CHECK);
+      expect(await insertVersionRow({ ctaLabel: 'x'.repeat(25) }, 2)).toBe(CHECK);
+      expect(await insertVersionRow({ ctaPath: 'https://evil.example' }, 2)).toBe(CHECK);
+      expect(await insertVersionRow({ ctaPath: '//evil.example' }, 2)).toBe(CHECK);
+      expect(await insertVersionRow({ body: 'x'.repeat(161) }, 2)).toBe(CHECK);
+      expect(await insertVersionRow({}, 0)).toBe(CHECK);
+      expect(await insertVersionRow({}, 101)).toBe(CHECK);
+    });
+
+    it('freezes an approved version and keeps content out of any update', async () => {
+      const popup = popupRecord();
+      await insert(popup);
+      const v = version(popup.id, 1);
+      await value(market, () => popups.insertVersion(market, v));
+      await value(market, () => popups.markApproved(market, v.id, stamp(1, second)));
+      expect(
+        await codeOf(
+          sql.query(`UPDATE storefront.popup_versions SET approved_by = $2 WHERE id = $1`, [
+            v.id,
+            by,
+          ]),
+        ),
+      ).toBe(WRITE_ONCE);
+      expect(
+        await codeOf(
+          sql.query(`UPDATE storefront.popup_versions SET priority = 1 WHERE id = $1`, [v.id]),
+        ),
+      ).toBe(DENIED);
+      expect(
+        await codeOf(
+          sql.query(`UPDATE storefront.popups SET format = 'top-bar' WHERE id = $1`, [popup.id]),
+        ),
+      ).toBe(DENIED);
+      expect(
+        await codeOf(sql.query(`DELETE FROM storefront.popups WHERE id = $1`, [popup.id])),
+      ).toBe(DENIED);
+      expect(
+        await codeOf(sql.query(`DELETE FROM storefront.popup_versions WHERE id = $1`, [v.id])),
+      ).toBe(DENIED);
+    });
+
+    it('wants a submission with its submitter, and both or neither', async () => {
+      const popup = popupRecord();
+      await insert(popup);
+      const v = version(popup.id, 1);
+      await value(market, () => popups.insertVersion(market, v));
+      await value(market, () =>
+        popups.updatePopup(market, popup.id, { draftVersionId: v.id }, stamp(1)),
+      );
+      expect(
+        await codeOf(
+          value(market, () =>
+            popups.updatePopup(market, popup.id, { submittedVersionId: v.id }, stamp(1)),
+          ),
+        ),
+      ).toBe('P2039');
+      await value(market, () =>
+        popups.updatePopup(
+          market,
+          popup.id,
+          { submittedVersionId: v.id, submittedBy: second },
+          stamp(1),
+        ),
+      );
+      expect((await value(market, () => popups.findPopup(market, popup.id)))?.submittedBy).toBe(
+        second,
+      );
+    });
+  });
+});

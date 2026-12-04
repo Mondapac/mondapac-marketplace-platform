@@ -307,6 +307,7 @@ describe.each([['AU'], ['ZZ']] as const)('storefront pages and navigation in mar
       unitOfWork: new FakeUnitOfWork(),
       pages,
       slides: new MemorySlides(),
+      popups: undefined as never,
       targets: new MemoryTargets(),
       links: undefined as never,
       slideImages: new MemorySlideImageStore(),

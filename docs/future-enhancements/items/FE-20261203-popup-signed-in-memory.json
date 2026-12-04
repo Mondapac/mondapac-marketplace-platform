@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261203-popup-signed-in-memory",
+  "area": "storefront",
+  "title": "حافظهٔ popup برای کاربر واردشده",
+  "desc": "ذخیرهٔ بستن و تعداد نمایش در حساب کاربر، نه فقط مرورگر.",
+  "src": "docs/modules/storefront/storefront.md (Promotional popups)",
+  "date": "2026-12-03",
+  "trig": "PR 3 و ۴ popup",
+  "prio": "متوسط",
+  "status": "موکول"
+}

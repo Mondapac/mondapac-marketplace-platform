@@ -146,6 +146,7 @@ describe.each([
     }
     deps = {
       unitOfWork: new FakeUnitOfWork(),
+      popups: undefined as never,
       // Only `findPage` is read by the slide flow: a page of this Market, archived or not.
       pages: {
         findPage: (m: MarketContext, pageId: string) =>
