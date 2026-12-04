@@ -247,6 +247,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'catalog/seller/products/:id/topic-suggestions',
     'catalog/seller/products/:id/images',
     'catalog/seller/offers/:id/submit',
+    // What would happen on Submit (a read, nothing changes): live at once or to review, and why.
+    'catalog/seller/offers/:id/submit-preview',
     // Add a certification badge (a tag of one certificate type) to an offer, and sell without a
     // suspended one (Offer page, badges). The API judges the type, the certificate and the state.
     'catalog/seller/offers/:id/tags',
