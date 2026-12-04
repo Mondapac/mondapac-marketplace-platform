@@ -485,7 +485,13 @@ function SellerPartCard({
     { label: t('field.seller-account'), value: <FullId id={part.sellerId} /> },
     {
       label: t('field.fulfilment'),
-      value: <FulfilmentBadge fulfilment={part.fulfilment} cancelled={part.cancelledAt !== null} />,
+      value: (
+        <FulfilmentBadge
+          fulfilment={part.fulfilment}
+          cancelled={part.cancelledAt !== null}
+          pickup={part.deliveryMethod === 'pickup'}
+        />
+      ),
     },
     {
       label: t('field.delivery-method'),

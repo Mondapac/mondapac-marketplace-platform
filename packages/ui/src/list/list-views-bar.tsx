@@ -238,6 +238,8 @@ function GroupedViewsBar({
                 type="button"
                 role="radio"
                 aria-checked={checked}
+                // The name is the label; the title is a hint and must not replace it.
+                aria-label={chip.label}
                 tabIndex={checked ? 0 : -1}
                 {...(chip.title === undefined ? {} : { title: chip.title })}
                 onClick={() => onSelect?.(chip.id)}

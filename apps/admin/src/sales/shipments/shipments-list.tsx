@@ -535,6 +535,7 @@ export function ShipmentsList({
           carrierProgressAvailable={answer?.carrierProgressAvailable === true}
           empty={empty}
           skeletonRows={skeleton ? listSkeletonRowCount(PAGE_SIZE) : undefined}
+          scope={scope}
           // Rows kept after a failed refresh belong to another list than the query: no actions.
           actions={failure === null ? rowActions : noActions}
           selection={selection}
@@ -613,7 +614,10 @@ export function ShipmentsList({
               <Select
                 label={t('search.scope')}
                 value={query.scope}
-                options={SEARCH_SCOPES.map((value) => ({
+                // A pickup has no courier, so no tracking reference to look for.
+                options={SEARCH_SCOPES.filter(
+                  (value) => scope !== 'pickups' || value !== 'tracking',
+                ).map((value) => ({
                   value,
                   label: t(`search.scope-${value}`),
                 }))}
