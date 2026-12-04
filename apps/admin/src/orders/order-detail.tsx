@@ -5,7 +5,6 @@ import {
   Card,
   DataList,
   EmailText,
-  LinkButton,
   PhotoZoom,
   QuantityBadge,
   buildOrderSteps,
@@ -23,6 +22,7 @@ import { formatInstant, shortInstant } from '../shared/format.ts';
 import { numberFormat } from '../shared/intl.ts';
 import { shortId } from '../shared/short-id.ts';
 import { CopyOrderId } from './copy-order-id.tsx';
+import { DocumentsCard, type OrderDocuments } from './documents-card.tsx';
 import { NotesCard } from './notes-card.tsx';
 import { backHrefOf, type CustomerOrigin } from './order-href.ts';
 import { OrderMoreMenu, RefundButton } from './order-actions.tsx';
@@ -68,6 +68,8 @@ export function OrderDetail({
   canNote,
   notes,
   delivery = null,
+  documents = null,
+  zone = 'UTC',
   csrfToken,
   from,
   startCancel = false,
@@ -89,6 +91,10 @@ export function OrderDetail({
   readonly notes: readonly AdminNote[] | null;
   /** The courier of each part; null when the route failed to load (the section says so). */
   readonly delivery?: OrderDelivery | null;
+  /** The order's documents (Invoices route); null when they did not load. */
+  readonly documents?: OrderDocuments | null;
+  /** The Market's IANA time zone, for the documents' issue times. */
+  readonly zone?: string;
   readonly csrfToken: string;
   /** The customer page tab the order was opened from; Back returns there. */
   readonly from?: CustomerOrigin;
@@ -184,7 +190,7 @@ export function OrderDetail({
         <div className="flex min-w-0 flex-col gap-4">
           <CustomerCard order={order} canView={canViewCustomer} />
           <ActivityCard order={order} />
-          <DocumentsCard order={order} />
+          <DocumentsCard order={order} documents={documents} zone={zone} />
           <div id="notes" className="scroll-mt-4">
             <NotesCard
               orderId={order.orderId}
@@ -317,32 +323,6 @@ function RefundRow({
         <div className="font-medium tabular-nums">{formatMoney(refund.amount, locale)}</div>
       )}
     </li>
-  );
-}
-
-/**
- * The order's document: an order confirmation, printed from its own page, once the order is
- * paid. A credit note is named on its refund when one exists.
- */
-function DocumentsCard({ order }: { readonly order: AdminOrderDetail }) {
-  const t = useTranslations('orders.documents');
-  const paid = order.status === 'confirmed' && order.confirmedAt !== null;
-  const credits = order.refunds.filter((refund) => refund.creditNoteId !== null).length;
-  return (
-    <Card title={t('title')}>
-      {paid ? (
-        <div className="flex flex-col items-start gap-2">
-          <LinkButton variant="secondary" href={`/orders/${order.orderId}/document`}>
-            {t('confirmation')}
-          </LinkButton>
-          {credits === 0 ? null : (
-            <p className="text-sm text-fg-muted">{t('credit-notes', { count: credits })}</p>
-          )}
-        </div>
-      ) : (
-        <p className="text-sm text-fg-muted">{t('not-paid')}</p>
-      )}
-    </Card>
   );
 }
 

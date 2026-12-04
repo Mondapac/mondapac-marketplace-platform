@@ -7556,8 +7556,21 @@
     "documents": {
       "title": "Documents",
       "confirmation": "Order confirmation",
-      "credit-notes": "{count, plural, one {# refund has} other {# refunds have}} a credit note.",
-      "not-paid": "Documents are available once the order is paid."
+      "credit-note": "Credit note",
+      "issued-at": "Issued {at}",
+      "status": {
+        "issued": "Issued",
+        "not-issued": "Not issued"
+      },
+      "view": "View",
+      "pdf": "Download PDF",
+      "view-label": "View order confirmation {reference}",
+      "pdf-label": "Download order confirmation {reference} as PDF",
+      "no-copy": "No printable copy yet.",
+      "when-paid": "Issued when the order is paid.",
+      "never-paid": "Not issued: the order was never paid.",
+      "when-refunded": "Issued when the refund goes through.",
+      "unavailable": "The document list didn't load. Reload the page to try again."
     },
     "document": {
       "title": "Order confirmation",
