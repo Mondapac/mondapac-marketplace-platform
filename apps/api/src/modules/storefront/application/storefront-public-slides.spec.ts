@@ -157,6 +157,7 @@ describe.each([
     const deps = {
       unitOfWork: new FakeUnitOfWork(),
       pages: pagesStub as never,
+      popups: undefined as never,
       slides,
       targets,
       links: setLinks,

@@ -286,3 +286,28 @@ Read routes for product detail, seller page and list, and the `category`, `selle
 `manual` shelf sources; brands (no brand in catalog yet, so no brand
 source or link), uploaded images for modules other than slides, CDN caching of published layouts,
 preview links, per-city layouts, scheduled publishing of a future draft.
+
+## Promotional popups (PR 1: data and API, 3 Dec 2026)
+
+Design: `design/storefront/promo-popup/promo-popup-design-fa.html` (v2, all four decisions made).
+A popup copies the slide lifecycle: draft, submit, approve by a second person, pause at once;
+versions are insert-only and the live version is stamped once (database trigger). Tables
+`popups` and `popup_versions` (migration `20261204010000_storefront_popups`), grants are
+column-level and nothing is deleted.
+
+- Admin routes under `storefront/admin/popups`: list, create, view, update draft, submit, approve,
+  pause, resume, archive. Permissions `STOREFRONT_POPUP_READ`, `_EDIT`, `_PAUSE`, `_APPROVE`
+  (the last is protected). Approver is never the draft's author or the submitter.
+- Buyer read `GET /storefront/popup?page&id&device&area`: at most one popup per answer (priority,
+  then later start, then id); cached up to 60 s and never past the next change; `no-store`
+  when the category tree is unavailable. Formats: `modal`, `top-bar`.
+- Content is plain text (headline 60, body 160, button 24); the button goes to a site path from a
+  fixed allow-list only. Scope (category, product, seller, landing page) is checked live at approval.
+- PR 1 ships the `everyone` audience only. Not here: offer link and eligibility (first order,
+  returning customer), the generated terms line and auto-hide of an ended offer (PR 1b, needs a
+  read facade on promotions and orders); the storefront render and frequency memory (PR 3);
+  admin screens (PR 2); analytics (PR 4); e-mail capture form (phase 2).
+
+Review of PR 1614 (3 Dec 2026): the public read keeps a 10-second in-process cache per query and
+answers no popup, uncached, when a read fails. A dedicated rate-limit class for this route needs
+a platform migration and is registered as a future enhancement; the route uses the default class.

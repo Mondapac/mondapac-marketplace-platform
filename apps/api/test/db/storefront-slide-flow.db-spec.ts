@@ -75,6 +75,7 @@ describe.each(TEST_MARKETS)('storefront slide flows in market %s (database)', (c
     deps = {
       unitOfWork: db.unitOfWork,
       pages: undefined as never,
+      popups: undefined as never,
       // Facades are covered by their own specs; here every target is live.
       targets: { live: (_c, targets) => Promise.resolve(new Set(targets.map(targetKey))) },
       slides,

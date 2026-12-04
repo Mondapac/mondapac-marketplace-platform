@@ -1,0 +1,439 @@
+import { err, ok, parseId } from '@mondapac/shared-kernel';
+import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel';
+import {
+  StorefrontPopupArchived,
+  StorefrontPopupCreated,
+  StorefrontPopupDraftChanged,
+} from '../domain/audit';
+import type { Problems } from '../domain/fields';
+import {
+  MAX_VERSIONS_PER_POPUP,
+  parseDraft,
+  parseNewPopup,
+  popupStatusOf,
+  readContent,
+  readTargeting,
+  readTiming,
+  storedContent,
+  storedTargeting,
+  storedTiming,
+  type PopupContent,
+  type PopupDraftInput,
+  type PopupStatus,
+  type PopupTargeting,
+  type PopupTiming,
+} from '../domain/popups';
+import { adminOf } from './page-flow';
+import { libraryImageOf } from './slide-images/slide-image';
+import type { PopupRecord, PopupStamp, PopupVersionRecord } from './ports/popup.repository';
+import type { StorefrontDependencies } from './storefront-dependencies';
+
+// The admin side of the promotion popups: popups of one Market, each with insert-only versions. An
+// editor creates a popup (a draft) and changes the draft (every save is a new version); sending it
+// for approval, approving, pausing and resuming are in popup-approval-flow. Every method works in
+// one unit of work in the request's Market, so a popup of another Market is never found; every
+// change locks the popup row first, and is audited.
+
+export type PopupFailure =
+  | { readonly code: 'access.denied' }
+  | { readonly code: 'validation.failed'; readonly fields: Problems }
+  | { readonly code: 'storefront.popup-not-found' }
+  | { readonly code: 'storefront.popup-archived' }
+  | { readonly code: 'storefront.popup-version-limit' }
+  /** Submit or approve with no draft: there is nothing new to send. */
+  | { readonly code: 'storefront.popup-no-draft' }
+  /** Approve of a draft that is not the version the admin reviewed. */
+  | { readonly code: 'storefront.popup-draft-changed' }
+  /** Approve of a draft that was not sent for approval. */
+  | { readonly code: 'storefront.popup-not-submitted' }
+  /** Approve by the admin who saved or sent the draft: a second person must approve. */
+  | { readonly code: 'storefront.popup-own-draft' }
+  /** Approve, submit or resume of a popup whose window has ended. */
+  | { readonly code: 'storefront.popup-ended' }
+  /** Pause of a popup that is not approved, or has ended. */
+  | { readonly code: 'storefront.popup-not-live' }
+  | { readonly code: 'storefront.popup-not-paused' }
+  /** Approve of a draft whose page scope points at something that is not live in this Market. */
+  | { readonly code: 'storefront.popup-target-invalid'; readonly fields: Problems };
+
+export const MAX_POPUPS_LISTED = 500;
+export const MAX_POPUP_VERSIONS_SHOWN = 50;
+
+export interface PopupVersionView {
+  readonly id: Id<'StorefrontPopupVersion'>;
+  readonly versionNo: number;
+  readonly internalName: string;
+  readonly format: PopupRecord['format'];
+  readonly content: PopupContent | null;
+  readonly targeting: PopupTargeting | null;
+  readonly timing: PopupTiming | null;
+  readonly priority: number;
+  readonly startsAt: Temporal.Instant;
+  readonly endsAt: Temporal.Instant;
+  readonly createdAt: Temporal.Instant;
+  readonly approvedAt: Temporal.Instant | null;
+}
+
+export interface PopupSummaryView {
+  readonly id: Id<'StorefrontPopup'>;
+  readonly format: PopupRecord['format'];
+  readonly internalName: string;
+  readonly status: PopupStatus;
+  readonly startsAt: Temporal.Instant;
+  readonly endsAt: Temporal.Instant;
+  readonly priority: number;
+  readonly hasDraft: boolean;
+  readonly updatedAt: Temporal.Instant;
+}
+
+export interface PopupDetailView extends PopupSummaryView {
+  readonly draft: PopupVersionView | null;
+  readonly live: PopupVersionView | null;
+  /** The draft was sent for approval. */
+  readonly pending: boolean;
+  /** Newest first, at most {@link MAX_POPUP_VERSIONS_SHOWN}. */
+  readonly versions: readonly {
+    readonly id: Id<'StorefrontPopupVersion'>;
+    readonly versionNo: number;
+    readonly createdAt: Temporal.Instant;
+    readonly approvedAt: Temporal.Instant | null;
+  }[];
+}
+
+export function popupIdOf(value: unknown): Id<'StorefrontPopup'> | null {
+  if (typeof value !== 'string') return null;
+  const parsed = parseId<'StorefrontPopup'>(value);
+  return parsed.ok ? parsed.value : null;
+}
+
+export const invalidField = (path: string, code = 'format'): PopupFailure => ({
+  code: 'validation.failed',
+  fields: [{ path, code }],
+});
+
+export function versionView(version: PopupVersionRecord): PopupVersionView {
+  return {
+    id: version.id,
+    versionNo: version.versionNo,
+    internalName: version.internalName,
+    format: version.format,
+    content: readContent(version.content),
+    targeting: readTargeting(version.targeting),
+    timing: readTiming(version.timing),
+    priority: version.priority,
+    startsAt: version.startsAt,
+    endsAt: version.endsAt,
+    createdAt: version.createdAt,
+    approvedAt: version.approvedAt,
+  };
+}
+
+function summaryOf(popup: PopupRecord, now: Temporal.Instant): PopupSummaryView {
+  return {
+    id: popup.id,
+    format: popup.format,
+    internalName: popup.internalName,
+    status: popupStatusOf(popup, now),
+    startsAt: popup.startsAt,
+    endsAt: popup.endsAt,
+    priority: popup.priority,
+    hasDraft: popup.draftVersionId !== null,
+    updatedAt: popup.updatedAt,
+  };
+}
+
+/** The detail of a popup as it now stands, read inside the caller's unit. */
+export async function detailOf(
+  deps: StorefrontDependencies,
+  context: CallContext,
+  popup: PopupRecord,
+): Promise<PopupDetailView> {
+  const market = context.market;
+  const versions = await deps.popups.versions(market, popup.id, MAX_POPUP_VERSIONS_SHOWN);
+  const draftRow =
+    popup.draftVersionId === null
+      ? null
+      : await deps.popups.findVersion(market, popup.id, popup.draftVersionId);
+  const liveRow =
+    popup.liveVersionId === null
+      ? null
+      : await deps.popups.findVersion(market, popup.id, popup.liveVersionId);
+  return {
+    ...summaryOf(popup, deps.clock.now()),
+    draft: draftRow === null ? null : versionView(draftRow),
+    live: liveRow === null ? null : versionView(liveRow),
+    pending: popup.draftVersionId !== null && popup.draftVersionId === popup.submittedVersionId,
+    versions: versions.map((v) => ({
+      id: v.id,
+      versionNo: v.versionNo,
+      createdAt: v.createdAt,
+      approvedAt: v.approvedAt,
+    })),
+  };
+}
+
+/** Locks a popup for change: found in this Market, not archived. */
+export async function lockForChange(
+  deps: StorefrontDependencies,
+  context: CallContext,
+  idInput: unknown,
+): Promise<
+  | { readonly ok: true; readonly popup: PopupRecord }
+  | { readonly ok: false; readonly error: PopupFailure }
+> {
+  const id = popupIdOf(idInput);
+  if (id === null) return { ok: false, error: { code: 'storefront.popup-not-found' } };
+  const popup = await deps.popups.lockPopup(context.market, id);
+  if (popup === null) return { ok: false, error: { code: 'storefront.popup-not-found' } };
+  if (popup.state === 'archived') {
+    return { ok: false, error: { code: 'storefront.popup-archived' } };
+  }
+  return { ok: true, popup };
+}
+
+function storedDraft(input: PopupDraftInput) {
+  return {
+    format: input.format,
+    internalName: input.internalName,
+    content: storedContent(input.content),
+    targeting: storedTargeting(input.targeting),
+    timing: storedTiming(input.timing),
+    priority: input.priority,
+    startsAt: input.startsAt,
+    endsAt: input.endsAt,
+  };
+}
+
+/** Inserts the next version of a popup as its draft; the version is never changed again. */
+async function insertDraftVersion(
+  deps: StorefrontDependencies,
+  context: CallContext,
+  popup: PopupRecord,
+  source: ReturnType<typeof storedDraft>,
+  stamp: PopupStamp,
+): Promise<
+  | { readonly ok: true; readonly version: PopupVersionRecord }
+  | { readonly ok: false; readonly error: PopupFailure }
+> {
+  const last = await deps.popups.lastVersionNo(context.market, popup.id);
+  if (last >= MAX_VERSIONS_PER_POPUP) {
+    return { ok: false, error: { code: 'storefront.popup-version-limit' } };
+  }
+  const version = {
+    id: deps.ids.next<'StorefrontPopupVersion'>(),
+    popupId: popup.id,
+    versionNo: last + 1,
+    ...source,
+    createdAt: stamp.at,
+    createdBy: stamp.by,
+  };
+  await deps.popups.insertVersion(context.market, version);
+  return { ok: true, version: { ...version, approvedBy: null, approvedAt: null } };
+}
+
+/** A library image the content names must exist in this Market (a ready-made key is not checked). */
+async function libraryImageProblems(
+  deps: StorefrontDependencies,
+  context: CallContext,
+  content: PopupContent,
+): Promise<Problems> {
+  const imageId = content.image === null ? null : libraryImageOf(content.image.ref);
+  if (imageId === null) return [];
+  const found = await deps.slideImages.existing(context.market, [imageId]);
+  return found.has(imageId) ? [] : [{ path: 'content.image.ref', code: 'not-found' }];
+}
+
+/** An editor creates a popup; its first version is the draft. */
+export async function createPopup(
+  deps: StorefrontDependencies,
+  context: CallContext,
+  body: unknown,
+): Promise<Result<PopupDetailView, PopupFailure>> {
+  const admin = adminOf(context);
+  if (admin === null) return err({ code: 'access.denied' });
+  const parsed = parseNewPopup(body);
+  if (!parsed.ok) return err({ code: 'validation.failed', fields: parsed.problems });
+  const input = parsed.value;
+  const stamp: PopupStamp = { at: deps.clock.now(), by: admin.accountId };
+  return deps.unitOfWork.run<PopupDetailView, PopupFailure>(context.market, async () => {
+    const missing = await libraryImageProblems(deps, context, input.content);
+    if (missing.length > 0) return err({ code: 'validation.failed', fields: missing });
+    const popup: PopupRecord = {
+      id: deps.ids.next<'StorefrontPopup'>(),
+      format: input.format,
+      internalName: input.internalName,
+      state: 'draft',
+      startsAt: input.startsAt,
+      endsAt: input.endsAt,
+      priority: input.priority,
+      liveVersionId: null,
+      draftVersionId: null,
+      submittedVersionId: null,
+      submittedBy: null,
+      createdAt: stamp.at,
+      updatedAt: stamp.at,
+    };
+    await deps.popups.insertPopup(context.market, popup, stamp.by);
+    const inserted = await insertDraftVersion(deps, context, popup, storedDraft(input), stamp);
+    if (!inserted.ok) return err(inserted.error);
+    await deps.popups.updatePopup(
+      context.market,
+      popup.id,
+      { draftVersionId: inserted.version.id },
+      stamp,
+    );
+    await deps.audit.record(
+      context,
+      StorefrontPopupCreated.entry(popup.id, {
+        after: { format: input.format, versionNo: inserted.version.versionNo },
+      }),
+    );
+    return ok(
+      await detailOf(deps, context, (await deps.popups.findPopup(context.market, popup.id))!),
+    );
+  });
+}
+
+/** An editor replaces the draft: the whole body again, saved as a new version. */
+export async function updatePopupDraft(
+  deps: StorefrontDependencies,
+  context: CallContext,
+  input: { readonly popup: unknown; readonly body: unknown },
+): Promise<Result<PopupDetailView, PopupFailure>> {
+  const admin = adminOf(context);
+  if (admin === null) return err({ code: 'access.denied' });
+  const stamp: PopupStamp = { at: deps.clock.now(), by: admin.accountId };
+  return deps.unitOfWork.run<PopupDetailView, PopupFailure>(context.market, async () => {
+    const locked = await lockForChange(deps, context, input?.popup);
+    if (!locked.ok) return err(locked.error);
+    const popup = locked.popup;
+    const parsed = parseDraft(input.body, popup.format);
+    if (!parsed.ok) return err({ code: 'validation.failed', fields: parsed.problems });
+    const missing = await libraryImageProblems(deps, context, parsed.value.content);
+    if (missing.length > 0) return err({ code: 'validation.failed', fields: missing });
+    const inserted = await insertDraftVersion(
+      deps,
+      context,
+      popup,
+      storedDraft(parsed.value),
+      stamp,
+    );
+    if (!inserted.ok) return err(inserted.error);
+    const version = inserted.version;
+    // A new draft withdraws any submission; a never-approved popup shows the draft's facts.
+    await deps.popups.updatePopup(
+      context.market,
+      popup.id,
+      {
+        draftVersionId: version.id,
+        submittedVersionId: null,
+        submittedBy: null,
+        ...(popup.liveVersionId === null
+          ? {
+              internalName: version.internalName,
+              startsAt: version.startsAt,
+              endsAt: version.endsAt,
+              priority: version.priority,
+            }
+          : {}),
+      },
+      stamp,
+    );
+    await deps.audit.record(
+      context,
+      StorefrontPopupDraftChanged.entry(popup.id, { after: { versionNo: version.versionNo } }),
+    );
+    return ok(
+      await detailOf(deps, context, (await deps.popups.findPopup(context.market, popup.id))!),
+    );
+  });
+}
+
+export async function viewPopup(
+  deps: StorefrontDependencies,
+  context: CallContext,
+  input: { readonly popup: unknown },
+): Promise<Result<PopupDetailView, PopupFailure>> {
+  if (adminOf(context) === null) return err({ code: 'access.denied' });
+  const id = popupIdOf(input?.popup);
+  if (id === null) return err({ code: 'storefront.popup-not-found' });
+  return deps.unitOfWork.run<PopupDetailView, PopupFailure>(
+    context.market,
+    async () => {
+      const popup = await deps.popups.findPopup(context.market, id);
+      if (popup === null) return err({ code: 'storefront.popup-not-found' } as const);
+      return ok(await detailOf(deps, context, popup));
+    },
+    { readOnly: true },
+  );
+}
+
+const STATUSES: readonly PopupStatus[] = [
+  'draft',
+  'pending',
+  'scheduled',
+  'live',
+  'ended',
+  'paused',
+  'archived',
+];
+
+/** The popups of the Market, newest first; optionally only one status. */
+export async function listPopups(
+  deps: StorefrontDependencies,
+  context: CallContext,
+  input: { readonly state?: unknown },
+): Promise<Result<readonly PopupSummaryView[], PopupFailure>> {
+  if (adminOf(context) === null) return err({ code: 'access.denied' });
+  const state = input?.state ?? undefined;
+  if (state !== undefined && !STATUSES.includes(state as PopupStatus)) {
+    return err({ code: 'validation.failed', fields: [{ path: 'state', code: 'enum' }] });
+  }
+  const now = deps.clock.now();
+  return deps.unitOfWork.run<readonly PopupSummaryView[], PopupFailure>(
+    context.market,
+    async () => {
+      const popups = await deps.popups.listPopups(context.market, MAX_POPUPS_LISTED);
+      return ok(
+        popups
+          .map((popup) => summaryOf(popup, now))
+          .filter((s) => state === undefined || s.status === state),
+      );
+    },
+    { readOnly: true },
+  );
+}
+
+/** An editor archives a popup: it is never served again and takes no further change. */
+export async function archivePopup(
+  deps: StorefrontDependencies,
+  context: CallContext,
+  input: { readonly popup: unknown },
+): Promise<Result<PopupDetailView, PopupFailure>> {
+  const admin = adminOf(context);
+  if (admin === null) return err({ code: 'access.denied' });
+  const stamp: PopupStamp = { at: deps.clock.now(), by: admin.accountId };
+  return deps.unitOfWork.run<PopupDetailView, PopupFailure>(context.market, async () => {
+    const locked = await lockForChange(deps, context, input?.popup);
+    if (!locked.ok) return err(locked.error);
+    await deps.popups.updatePopup(
+      context.market,
+      locked.popup.id,
+      { state: 'archived', draftVersionId: null, submittedVersionId: null, submittedBy: null },
+      stamp,
+    );
+    await deps.audit.record(
+      context,
+      StorefrontPopupArchived.entry(locked.popup.id, {
+        after: { wasApproved: locked.popup.liveVersionId !== null },
+      }),
+    );
+    return ok(
+      await detailOf(
+        deps,
+        context,
+        (await deps.popups.findPopup(context.market, locked.popup.id))!,
+      ),
+    );
+  });
+}

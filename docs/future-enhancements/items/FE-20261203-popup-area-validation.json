@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261203-popup-area-validation",
+  "area": "storefront",
+  "title": "اعتبارسنجی وجود ناحیه در popup",
+  "desc": "ناحیه‌های هدف هنگام تأیید با ServiceArea سنجیده شوند.",
+  "src": "docs/modules/storefront/storefront.md (Promotional popups)",
+  "date": "2026-12-03",
+  "trig": "پس از PR 1b",
+  "prio": "پایین",
+  "status": "موکول"
+}

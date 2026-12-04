@@ -1,6 +1,7 @@
 import type { FactoryProvider } from '@nestjs/common';
 import { PrismaService } from '../../../platform/persistence/prisma.service';
 import { LINK_TARGETS, type LinkTargets } from '../application/ports/link-targets';
+import { POPUP_REPOSITORY, type PopupRepository } from '../application/ports/popup.repository';
 import { PAGE_REPOSITORY, type PageRepository } from '../application/ports/page.repository';
 import { SLIDE_REPOSITORY, type SlideRepository } from '../application/ports/slide.repository';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
@@ -30,6 +31,7 @@ import {
 import { SLIDE_IMAGE_STORE, type SlideImageStore } from '../application/ports/slide-image.store';
 import { PrismaSlideImageStore } from './prisma-slide-image.store';
 import { SharpSlideImageProcessor } from './sharp-slide-image-processor';
+import { PrismaPopupRepository } from './prisma-popup.repository';
 import { PrismaSlideRepository } from './prisma-slide.repository';
 
 /** Binds the ports of the storefront. Only this layer may reach `PrismaService`. */
@@ -43,6 +45,11 @@ export const storefrontProviders: readonly FactoryProvider[] = [
     provide: SLIDE_REPOSITORY,
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): SlideRepository => new PrismaSlideRepository(prisma),
+  },
+  {
+    provide: POPUP_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): PopupRepository => new PrismaPopupRepository(prisma),
   },
   {
     provide: SEO_SETTINGS_REPOSITORY,

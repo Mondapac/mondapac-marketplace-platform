@@ -1,0 +1,36 @@
+import type { CallContext } from '@mondapac/shared-kernel';
+import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
+import {
+  viewPublishedPopup,
+  type PublicPopupFailure,
+  type PublishedPopupAnswer,
+} from '../public-popup-flow';
+import type { StorefrontDependencies } from '../storefront-dependencies';
+
+export type { PublicPopupFailure, PublishedPopupAnswer };
+
+/**
+ * `storefront.view-published-popup`: A buyer with no session reads the popup, if any, for one page,
+ * device and delivery area: only approved popups inside their window whose targeting meets the page.
+ */
+export class ViewPublishedStorefrontPopup extends UseCase<
+  unknown,
+  PublishedPopupAnswer,
+  PublicPopupFailure
+> {
+  static override readonly access: AccessDeclaration = {
+    name: 'storefront.view-published-popup',
+    rule: { kind: 'anonymous' },
+  };
+
+  constructor(
+    gate: UseCaseGate,
+    private readonly deps: StorefrontDependencies,
+  ) {
+    super(gate);
+  }
+
+  protected handle(context: CallContext, input: unknown) {
+    return viewPublishedPopup(this.deps, context, input);
+  }
+}

@@ -1,0 +1,192 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import type { PopupSummaryView } from '../application/use-cases/list-popups.use-case';
+import type {
+  PopupDetailView,
+  PopupVersionView,
+} from '../application/use-cases/view-popup.use-case';
+import type { PublishedPopupAnswer } from '../application/use-cases/view-published-popup.use-case';
+
+// Bodies of the popup routes. Popup content is data (plain texts, an allow-listed site path, ids,
+// a ready-made image key or a library image); the buyer app renders every text as text.
+
+const STATUSES = ['draft', 'pending', 'scheduled', 'live', 'ended', 'paused', 'archived'];
+
+export class PopupSummaryBody {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty({ enum: ['modal', 'top-bar'] }) format!: string;
+  @ApiProperty() internalName!: string;
+  @ApiProperty({
+    enum: STATUSES,
+    description: 'scheduled, live and ended follow from the window and the clock.',
+  })
+  status!: string;
+  @ApiProperty({ format: 'date-time' }) startsAt!: string;
+  @ApiProperty({ format: 'date-time' }) endsAt!: string;
+  @ApiProperty({ description: '1 to 100; the larger number is shown first.' }) priority!: number;
+  @ApiProperty() hasDraft!: boolean;
+  @ApiProperty({ format: 'date-time' }) updatedAt!: string;
+}
+
+export class PopupListBody {
+  @ApiProperty({ type: [PopupSummaryBody] }) popups!: PopupSummaryBody[];
+}
+
+export class PopupVersionBody {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty() versionNo!: number;
+  @ApiProperty() internalName!: string;
+  @ApiProperty({ enum: ['modal', 'top-bar'] }) format!: string;
+  @ApiProperty({
+    type: Object,
+    nullable: true,
+    description:
+      '{ eyebrow, headline, body, ctaLabel, ctaPath, dismissLabel, image: { ref, alt, decorative } | null }',
+  })
+  content!: object | null;
+  @ApiProperty({
+    type: Object,
+    nullable: true,
+    description:
+      '{ audience, devices, areas: uuid[], pages: [{ scope, scopeId, includeSubcategories }] }',
+  })
+  targeting!: object | null;
+  @ApiProperty({
+    type: Object,
+    nullable: true,
+    description: '{ trigger, delaySeconds, restDays | null, maxViews }',
+  })
+  timing!: object | null;
+  @ApiProperty() priority!: number;
+  @ApiProperty({ format: 'date-time' }) startsAt!: string;
+  @ApiProperty({ format: 'date-time' }) endsAt!: string;
+  @ApiProperty({ format: 'date-time' }) createdAt!: string;
+  @ApiProperty({ format: 'date-time', nullable: true, type: String }) approvedAt!: string | null;
+}
+
+export class PopupDetailBody extends PopupSummaryBody {
+  @ApiProperty({ type: PopupVersionBody, nullable: true }) draft!: PopupVersionBody | null;
+  @ApiProperty({ type: PopupVersionBody, nullable: true }) live!: PopupVersionBody | null;
+  @ApiProperty({ description: 'The draft was sent for approval.' }) pending!: boolean;
+  @ApiProperty({
+    type: [Object],
+    description: 'Newest first: { id, versionNo, createdAt, approvedAt }',
+  })
+  versions!: object[];
+}
+
+export class PopupRequest {
+  @ApiProperty({ enum: ['modal', 'top-bar'], description: 'Chosen on create; never changes.' })
+  format?: string;
+  @ApiProperty() internalName!: string;
+  @ApiProperty({ type: Object }) content!: object;
+  @ApiProperty({ type: Object }) targeting!: object;
+  @ApiPropertyOptional({ type: Object }) timing?: object;
+  @ApiPropertyOptional({ description: '1 to 100, default 50.' }) priority?: number;
+  @ApiProperty({ format: 'date-time' }) startsAt!: string;
+  @ApiProperty({ format: 'date-time', description: 'Required; at most 90 days after startsAt.' })
+  endsAt!: string;
+}
+
+export class PopupApproveRequest {
+  @ApiProperty({ description: 'The version number of the draft the admin reviewed.' })
+  versionNo!: number;
+}
+
+const iso = (value: { toString(): string } | null): string | null =>
+  value === null ? null : value.toString();
+
+export function popupVersionBody(version: PopupVersionView): PopupVersionBody {
+  return {
+    id: version.id,
+    versionNo: version.versionNo,
+    internalName: version.internalName,
+    format: version.format,
+    content: version.content,
+    targeting: version.targeting,
+    timing: version.timing,
+    priority: version.priority,
+    startsAt: version.startsAt.toString(),
+    endsAt: version.endsAt.toString(),
+    createdAt: version.createdAt.toString(),
+    approvedAt: iso(version.approvedAt),
+  };
+}
+
+export function popupSummaryBody(view: PopupSummaryView): PopupSummaryBody {
+  return {
+    id: view.id,
+    format: view.format,
+    internalName: view.internalName,
+    status: view.status,
+    startsAt: view.startsAt.toString(),
+    endsAt: view.endsAt.toString(),
+    priority: view.priority,
+    hasDraft: view.hasDraft,
+    updatedAt: view.updatedAt.toString(),
+  };
+}
+
+export function popupDetailBody(view: PopupDetailView): PopupDetailBody {
+  return {
+    ...popupSummaryBody(view),
+    draft: view.draft === null ? null : popupVersionBody(view.draft),
+    live: view.live === null ? null : popupVersionBody(view.live),
+    pending: view.pending,
+    versions: view.versions.map((v) => ({
+      id: v.id,
+      versionNo: v.versionNo,
+      createdAt: v.createdAt.toString(),
+      approvedAt: iso(v.approvedAt),
+    })),
+  };
+}
+
+// ---- the public read ----------------------------------------------------------------------
+
+export class PublishedPopupImageBody {
+  @ApiProperty({ description: 'A key of the ready-made image set; never a URL.' }) key!: string;
+  @ApiProperty({ description: 'Empty only when the image is decorative.' }) alt!: string;
+  @ApiProperty() decorative!: boolean;
+  @ApiPropertyOptional() desktopUrl?: string;
+  @ApiPropertyOptional() desktopSmallUrl?: string;
+  @ApiPropertyOptional() mobileUrl?: string;
+  @ApiPropertyOptional() mobileSmallUrl?: string;
+}
+
+export class PublishedPopupBody {
+  @ApiProperty({
+    format: 'uuid',
+    description: 'The key of the buyer browser memory: mp-popup:<id>.',
+  })
+  id!: string;
+  @ApiProperty() versionNo!: number;
+  @ApiProperty({ enum: ['modal', 'top-bar'] }) format!: string;
+  @ApiProperty({ nullable: true, type: String }) eyebrow!: string | null;
+  @ApiProperty() headline!: string;
+  @ApiProperty({ nullable: true, type: String }) body!: string | null;
+  @ApiProperty() ctaLabel!: string;
+  @ApiProperty({ description: 'A site path, never a URL.' }) href!: string;
+  @ApiProperty({ nullable: true, type: String }) dismissLabel!: string | null;
+  @ApiProperty({ nullable: true, type: PublishedPopupImageBody })
+  image!: PublishedPopupImageBody | null;
+  @ApiProperty({ enum: ['delay', 'scroll', 'second-page', 'exit-intent'] }) trigger!: string;
+  @ApiProperty({ description: 'Seconds after the page is ready; 0 unless the trigger is delay.' })
+  delaySeconds!: number;
+  @ApiProperty({
+    nullable: true,
+    type: Number,
+    description: 'Days of rest after a close; null: never again.',
+  })
+  restDays!: number | null;
+  @ApiProperty({ description: 'Most times one browser is shown this popup.' }) maxViews!: number;
+}
+
+export class PublishedPopupAnswerBody {
+  @ApiProperty({ type: PublishedPopupBody, nullable: true }) popup!: PublishedPopupBody | null;
+  @ApiProperty({ nullable: true, type: String, format: 'date-time' }) nextChangeAt!: string | null;
+}
+
+export const publishedPopupBody = (answer: PublishedPopupAnswer): PublishedPopupAnswerBody => ({
+  popup: answer.popup === null ? null : { ...answer.popup },
+  nextChangeAt: answer.nextChangeAt === null ? null : answer.nextChangeAt.toString(),
+});

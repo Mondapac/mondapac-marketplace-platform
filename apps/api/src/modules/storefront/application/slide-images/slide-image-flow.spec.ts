@@ -79,6 +79,7 @@ describe.each([
     deps = {
       unitOfWork: new FakeUnitOfWork(),
       pages: undefined as never,
+      popups: undefined as never,
       slides: undefined as never,
       targets: undefined as never,
       links: undefined as never,

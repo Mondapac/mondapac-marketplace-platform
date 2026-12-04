@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261203-popup-offer-link",
+  "area": "storefront",
+  "title": "پیوند popup به پیشنهاد واقعی",
+  "desc": "مخاطب اولین سفارش و مشتری بازگشتی، متن شرایط تولیدشده از تخفیف و پنهان‌شدن خودکار پس از پایان پیشنهاد؛ نیاز به facade خواندنی در promotions و orders (PR 1b).",
+  "src": "docs/modules/storefront/storefront.md (Promotional popups)",
+  "date": "2026-12-03",
+  "trig": "پس از ادغام PR 1 popup",
+  "prio": "بالا",
+  "status": "موکول"
+}
