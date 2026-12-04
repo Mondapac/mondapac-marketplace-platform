@@ -1,6 +1,5 @@
 import { Badge } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
-import { shortId } from '../../shared/short-id.ts';
 import { When } from '../../shared/when.tsx';
 import { FileDownload } from '../file-download.tsx';
 import { AnswerForm } from './answer-form.tsx';
@@ -61,9 +60,12 @@ export function RequestView({
       <header className="flex flex-col gap-2">
         <h2 className="text-xl font-semibold wrap-anywhere">
           {request.storeName ?? t('seller-fallback')}{' '}
-          <span className="text-base font-normal text-fg-muted">
-            {t('seller-id', { id: shortId(request.sellerId) })}
-          </span>
+          <a
+            className="text-base font-normal text-link underline"
+            href={`/sellers/${encodeURIComponent(request.sellerId)}`}
+          >
+            {t('open-seller')}
+          </a>
         </h2>
         <p className="flex flex-wrap items-center gap-2 text-sm">
           <span>{typeName}</span>

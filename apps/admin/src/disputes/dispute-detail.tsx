@@ -108,7 +108,15 @@ export function DisputeDetailView({
     { label: t('summary.reason'), value: reasonText(detail.reason) },
     {
       label: t('summary.order'),
-      value: <span title={detail.orderId}>{shortId(detail.orderId)}</span>,
+      value: (
+        <a
+          className="font-medium text-link underline"
+          href={`/orders/${encodeURIComponent(detail.orderId)}`}
+          title={t('summary.open-order')}
+        >
+          {shortId(detail.orderId)}
+        </a>
+      ),
     },
     { label: t('summary.opened'), value: when(detail.openedAt) },
     {

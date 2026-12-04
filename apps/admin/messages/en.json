@@ -2288,6 +2288,7 @@
       "unavailable": "This certificate could not be loaded.",
       "seller-fallback": "Not yet approved",
       "seller-id": "Seller ID {id}",
+      "open-seller": "Open seller",
       "none": "Not given",
       "yes": "Yes",
       "no": "No",
@@ -2555,6 +2556,7 @@
       },
       "seller-fallback": "Not yet approved",
       "seller-id": "Seller ID {id}",
+      "open-seller": "Open seller",
       "back": "Back to issuer requests",
       "state": {
         "open": "Open",
@@ -2970,6 +2972,7 @@
           "reason": "Keep the reason to {max} characters."
         },
         "no-row": "No row",
+        "category-gone": "Category {id} (no longer in the tree)",
         "confirm": {
           "title": "Save these changes?",
           "body": "These rows change:",
@@ -5060,6 +5063,7 @@
       "total": "Total: {total}"
     },
     "order": {
+      "open-order": "Open order",
       "title": "Fleet order",
       "help": "The fleets in the order they are tried. Add or remove fleets below.",
       "up": "Move {fleet} up",
@@ -6721,6 +6725,7 @@
         }
       },
       "offers": {
+        "open-seller": "Open seller",
         "title": "Offers",
         "intro": "Offers waiting for their first publication, oldest first.",
         "search": {
@@ -7103,7 +7108,8 @@
     "reference": "Order {id}",
     "tax": {
       "not-recorded": "Not recorded",
-      "built-in": "Market default"
+      "built-in": "Market default",
+      "custom": "Custom strategy"
     },
     "none": "Not set",
     "loading": "Loading orders...",
@@ -7225,6 +7231,7 @@
       "no-parts": "This order has no seller parts.",
       "copy-id": "Copy order ID",
       "copy-seller-id": "Copy seller ID",
+      "copy-tax-strategy-id": "Copy tax strategy ID",
       "copy-customer-id": "Copy customer ID",
       "customer-unnamed": "Customer (no name)",
       "copied": "Copied",

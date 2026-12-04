@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261204-admin-readable-names-api",
+  "area": "admin",
+  "title": "Admin lists and details show names and references instead of 8-character ids",
+  "desc": "Several admin pages still show a short id (000000A1) because their API rows carry no name or order reference: offer review rows (seller store name), wallet credit requests and credit form (customer name), disputes, customer money and usages, dashboard top sellers and orders, payout holds and items (order reference MP-...). Add the names or references to those API rows, then replace the short ids with links and keep ids only behind CopyIdButton.",
+  "src": "Admin readable-ids PR (john 4 Dec 2026)",
+  "date": "2026-12-04",
+  "trig": "Next API change to the named lists",
+  "prio": "پایین",
+  "status": "موکول"
+}

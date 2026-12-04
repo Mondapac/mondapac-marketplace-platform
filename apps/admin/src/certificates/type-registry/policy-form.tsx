@@ -10,6 +10,7 @@ import {
   useUnsavedChangesGuard,
 } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
+import { shortId } from '../../shared/short-id.ts';
 import { useRef, useState, type FormEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { REVIEW_NOTE_MAX, ReviewNoteField, trimmedNote } from '../../shared/review-note.tsx';
@@ -161,7 +162,10 @@ export function PolicyForm({
     ...rows
       .filter((row) => row.selector === 'platform-category' && row.categoryId !== '')
       .filter((row) => !known.has(row.categoryId))
-      .map((row) => ({ value: row.categoryId, label: row.categoryId })),
+      .map((row) => ({
+        value: row.categoryId,
+        label: t('category-gone', { id: shortId(row.categoryId) }),
+      })),
   ];
 
   const problems = problemsOf(rows);

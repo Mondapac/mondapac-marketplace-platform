@@ -423,7 +423,7 @@ describe('order tax', () => {
     expect(screen.getByText(/Tax 10%: \$1\.82/)).toBeTruthy();
   });
 
-  it('names a stored strategy by id and labels tax added on top of the prices', () => {
+  it('shows a stored strategy as custom, with its id only behind a copy button, and labels tax added on top of the prices', () => {
     const exclusive = part({
       lines: part().lines.map((line) => ({ ...line, taxInclusive: false, tax: money('200') })),
       tax: money('200'),
@@ -442,7 +442,9 @@ describe('order tax', () => {
       ),
     );
     expect(screen.queryByText('Market default')).toBeNull();
-    expect(screen.getByText('0190a000-0000-7000-8000-0000000000f1')).toBeTruthy();
+    expect(screen.queryByText('0190a000-0000-7000-8000-0000000000f1')).toBeNull();
+    expect(screen.getByText('Custom strategy')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Copy tax strategy ID' })).toBeTruthy();
     expect(screen.getByText('Tax added')).toBeTruthy();
     expect(screen.queryByText(/Tax included/)).toBeNull();
   });
