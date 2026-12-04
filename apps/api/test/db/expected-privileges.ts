@@ -584,6 +584,7 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
         'cancel_kind',
         'cancelled_at',
         'carrier',
+        'courier_booked_at',
         'delivered_at',
         'delivery_attention',
         'fallback_over_cap_at',
