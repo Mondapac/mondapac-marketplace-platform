@@ -117,8 +117,9 @@ describe('order detail', () => {
     );
     // Without the customer-view key the name is plain text: no link to a page they cannot open.
     expect(screen.queryByRole('link', { name: 'Amira Haddad' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Copy customer ID' })).toBeNull();
+    expect(screen.queryByText(order().accountId)).toBeNull();
     expect(screen.getByRole('button', { name: 'Copy seller ID' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Copy customer ID' })).toBeTruthy();
   });
 
   it('links the customer name to the customer page when the admin may view customers', () => {
@@ -135,6 +136,7 @@ describe('order detail', () => {
       `/customers/${order().accountId}`,
     );
     expect(screen.queryByText(order().accountId)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Copy customer ID' })).toBeTruthy();
   });
 
   it('shows a null customer name as not set, and a null variant label as the product only', () => {

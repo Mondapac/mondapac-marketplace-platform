@@ -368,9 +368,11 @@ function CustomerCard({
               {name ?? t('detail.customer-unnamed')}
             </a>
           ) : (
-            (name ?? (order.customer === null ? <FallbackId id={order.accountId} /> : t('none')))
+            (name ?? t('none'))
           )}
-          <CopyIdButton id={order.accountId} label={t('detail.copy-customer-id')} />
+          {canView ? (
+            <CopyIdButton id={order.accountId} label={t('detail.copy-customer-id')} />
+          ) : null}
         </span>
       ),
     },
