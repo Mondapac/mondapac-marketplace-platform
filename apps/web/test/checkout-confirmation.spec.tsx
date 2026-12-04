@@ -5,11 +5,12 @@ import { useLayoutEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import messages from '../messages/en.json';
 import { viewCart, type Cart } from '../src/cart/cart.ts';
-import type { ApiResult, OrderOutcome } from '../src/account/customer-api.ts';
+import type { ApiResult, OrderOutcome, OrderReferences } from '../src/account/customer-api.ts';
 import {
   Confirmation,
   OUTCOME_READ_DELAYS_MS,
   useConfirmationState,
+  useLateReferences,
 } from '../src/checkout/payment-result.tsx';
 import { StoreProvider, useStore } from '../src/shell/store-context.tsx';
 import { SAMPLE_CART_SOURCE, SAMPLE_CHECKOUT } from '../src/storefront/sample-cart.ts';
@@ -204,5 +205,36 @@ describe('useConfirmationState', () => {
     unmount();
     await wait(100);
     expect(read).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('useLateReferences (BUG-F13)', () => {
+  const refs: OrderReferences = { reference: 'MP-7K3D-9QXA', parts: {} };
+
+  it('reads the references again when Pay did not get them, and keeps them', async () => {
+    const read = vi
+      .fn<(id: string) => Promise<ApiResult<OrderReferences>>>()
+      .mockResolvedValueOnce({ kind: 'failed' })
+      .mockResolvedValue({ kind: 'ok', value: refs });
+    const { result, rerender } = renderHook(
+      ({ state }: { state: 'confirming' | 'confirmed' }) =>
+        useLateReferences(null, ORDER, state, read),
+      { initialProps: { state: 'confirming' } },
+    );
+    await act(() => wait(0));
+    expect(result.current).toBeNull();
+    rerender({ state: 'confirmed' });
+    await act(() => wait(0));
+    expect(result.current).toEqual(refs);
+    rerender({ state: 'confirmed' });
+    await act(() => wait(0));
+    expect(read).toHaveBeenCalledTimes(2);
+  });
+
+  it('reads nothing when Pay already gave the reference', async () => {
+    const read = vi.fn<(id: string) => Promise<ApiResult<OrderReferences>>>();
+    renderHook(() => useLateReferences('MP-7K3D-9QXA', ORDER, 'confirmed', read));
+    await act(() => wait(0));
+    expect(read).not.toHaveBeenCalled();
   });
 });
