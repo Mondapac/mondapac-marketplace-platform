@@ -1,5 +1,6 @@
 import type { CallContext, Id, Money, Result } from '@mondapac/shared-kernel';
 import type { AccessDenied } from '../../../platform/authz';
+import type { AdminCarrierDetailView } from '../domain/admin-carrier-detail';
 import type { CarrierProgressView } from '../domain/carrier-progress';
 import type { PricedDelivery } from '../domain/delivery-margin';
 import type { QuotedDelivery, SellerDeliveryQuotes } from '../domain/delivery-quote';
@@ -340,6 +341,22 @@ export interface ShippingFacade {
     context: CallContext,
     sellerOrderIds: readonly Id<'SellerOrder'>[],
   ): Promise<Result<ReadonlyMap<Id<'SellerOrder'>, CarrierProgressView>, ShippingFailure>>;
+
+  /**
+   * The courier and fleet cost of ONE seller order's carrier delivery, for the delivery section
+   * of the admin order page: the fleet, progress, the carrier's raw status code, the carrier
+   * reference and tracking link, whether proof of delivery exists, when the platform recorded the
+   * last change, and (when another fleet than the charged one holds the booking) what the
+   * platform absorbs against the Market's cap, plus the fees fleets charged the platform. A
+   * seller order without a booking, or of another Market, answers `null`. Rule `permissions
+   * [shipping.carrier-delivery.view, ordering.order.view]` under the admin's own context: the
+   * carrier reference and tracking link never reach an admin who cannot open the order. One
+   * read; a failed read is `shipping.unavailable`. Not exposed over HTTP.
+   */
+  adminCarrierDetail(
+    context: CallContext,
+    sellerOrderId: Id<'SellerOrder'>,
+  ): Promise<Result<AdminCarrierDetailView | null, ShippingFailure>>;
 
   /**
    * Asks the carrier to drop the delivery of a seller order that is not picked up yet. Rule

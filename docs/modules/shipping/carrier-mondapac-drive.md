@@ -212,6 +212,18 @@ others (`CarrierGateway`: `fleet`, `capabilities(market)`, `book`, `quote`, `can
   version (`shipping.fleet_selection_settings`, one row per Market, 0 before the first save; `GET`
   returns it as `version`); a stale `expectedVersion` answers 409
   `shipping.fleet-selection-conflict`. The per-method and per-fleet PUTs are removed.
+- **Admin carrier detail for the order page (2026-12-04, Fulfilment phase 4).** Facade
+  `adminCarrierDetail(context, sellerOrderId)` (use case `shipping.admin-carrier-detail`, rule
+  `permissions [shipping.carrier-delivery.view, ordering.order.view]`; the order key is named by its
+  string because shipping may not import `ordering`). Answers `AdminCarrierDetailView` or `null`
+  when the seller order has no booking: fleet, progress, `carrierStatus` (same shown shape),
+  `carrierReference`, `trackingUrl`, `proofOfDelivery`, `bookedAt`, `updatedAt`, `lastPolledAt`,
+  the fallback `fleetCost` (charged and booked fleet, prices, what the platform absorbs, cap,
+  over-cap) and `feesPaid` (sum of `fleet_fees`). One read-only unit: the booking row, the
+  `delivery_fallbacks` row and a `groupBy` sum of `fleet_fees`, all by `(market_id,
+  seller_order_id)`. `ordering` reads it through `GET ordering/admin/orders/:orderId/delivery`
+  (`ordering.admin-view-order-delivery`), one call per part; a refusal or failure answers
+  `available: false`, never "no courier".
 - **Carrier progress for admin lists (2026-11-16).** Facade `carrierProgressOf(context,
   sellerOrderIds)` (use case `shipping.carrier-progress-of`, rule `permissions
   [shipping.carrier-delivery.view]`: a plain key of scope `platform`, not protected, held by the Viewer seed role from

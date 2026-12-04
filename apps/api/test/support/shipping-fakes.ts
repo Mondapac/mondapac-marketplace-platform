@@ -1,5 +1,5 @@
 import type { Id, MarketContext, Money } from '@mondapac/shared-kernel';
-import { err, ok, Temporal } from '@mondapac/shared-kernel';
+import { err, money, ok, Temporal } from '@mondapac/shared-kernel';
 import type { Result } from '@mondapac/shared-kernel';
 import type { CarrierBookingRepository } from '../../src/modules/shipping/application/ports/carrier-booking.repository';
 import type {
@@ -396,5 +396,15 @@ export class MemoryFleetLedger implements FleetLedgerRepository {
     if (this.fallbacks.has(key)) return Promise.resolve('exists' as const);
     this.fallbacks.set(key, fallback);
     return Promise.resolve('recorded' as const);
+  }
+  findFallback(m: MarketContext, sellerOrderId: Id<'SellerOrder'>) {
+    return Promise.resolve(this.fallbacks.get(`${m.marketId}|${sellerOrderId}`) ?? null);
+  }
+  feesTotalOf(_m: MarketContext, sellerOrderId: Id<'SellerOrder'>) {
+    const mine = this.fees.filter((fee) => fee.sellerOrderId === sellerOrderId);
+    const first = mine[0];
+    if (first === undefined) return Promise.resolve(null);
+    const total = mine.reduce((sum, fee) => sum + fee.amount.amount, 0n);
+    return Promise.resolve(money(total, first.amount.currency));
   }
 }

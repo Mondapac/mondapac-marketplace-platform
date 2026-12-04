@@ -7245,6 +7245,78 @@
       "customer-unavailable": "Customer details couldn't be loaded. Reload the page to try again.",
       "back-customer": "Back to customer"
     },
+    "delivery": {
+      "title": "Delivery",
+      "none": "None",
+      "status": {
+        "unavailable": "Not available",
+        "needs-courier": "Needs a courier",
+        "no-courier": "No courier yet"
+      },
+      "progress": {
+        "booked": "Courier booked",
+        "picked-up": "On the way",
+        "delivered": "Delivered",
+        "exception": "Delivery failed",
+        "cancelled": "Cancelled by courier"
+      },
+      "line": {
+        "booked": "{fleet} · updated {when}",
+        "no-booking": "No courier holds this part.",
+        "unavailable": "Courier details aren’t available: your role may not include them, or they could not load."
+      },
+      "body": {
+        "no-booking": "No courier has been booked for this part yet. Once the seller marks it ready, the platform books one.",
+        "unavailable": "The courier isn’t shown: your role may not include it, or it did not load. Reload the page to try again."
+      },
+      "steps": {
+        "label": "Courier steps",
+        "booked": "Courier booked",
+        "picked-up": "Picked up",
+        "delivered": "Delivered",
+        "exception": "Delivery failed",
+        "cancelled": "Cancelled by courier",
+        "state": {
+          "done": "(done)",
+          "current": "(current)",
+          "pending": "(waiting)",
+          "failed": "(stopped here)"
+        }
+      },
+      "courier": {
+        "title": "Courier",
+        "fleet": "Fleet",
+        "reference": "Carrier reference",
+        "status": "Carrier status",
+        "updated": "Last update",
+        "polled": "Fleet last asked",
+        "proof": "Proof of delivery",
+        "proof-yes": "Reported by the fleet",
+        "proof-none": "None reported",
+        "tracking": "Tracking",
+        "open-tracking": "Open tracking",
+        "new-tab": "(opens in a new tab)"
+      },
+      "cost": {
+        "title": "Fleet cost",
+        "charged": "Buyer was quoted",
+        "booked": "Booked with",
+        "absorbed": "Platform absorbs",
+        "cap": "Cap",
+        "unread": "Price not available",
+        "over-cap": "Over the cap",
+        "never-more": "The buyer is never charged more than they paid.",
+        "fees": "Fleet fees charged to the platform: {amount}"
+      },
+      "fleet": {
+        "mondapac_drive": "Mondapac Drive",
+        "uber_direct": "Uber Direct",
+        "zoom2u": "Zoom2u",
+        "doordash_drive": "DoorDash Drive",
+        "auspost": "Australia Post",
+        "fake_test": "Test fleet"
+      }
+    },
     "delivery-method": {
       "pickup": "Pickup",
       "instant": "Instant delivery",

@@ -1,4 +1,6 @@
-import type { Temporal } from '@mondapac/shared-kernel';
+import { money, Temporal } from '@mondapac/shared-kernel';
+import type { Id } from '@mondapac/shared-kernel';
+import type { FleetCode } from '../domain/fleet';
 import type { MarketContext } from '@mondapac/shared-kernel';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
 import type {
@@ -60,5 +62,38 @@ export class PrismaFleetLedgerRepository implements FleetLedgerRepository {
       skipDuplicates: true,
     });
     return created.count === 1 ? ('recorded' as const) : ('exists' as const);
+  }
+
+  async findFallback(market: MarketContext, sellerOrderId: Id<'SellerOrder'>) {
+    const row = await this.prisma
+      .tx(market)
+      .shippingDeliveryFallback.findFirst({ where: { marketId: market.marketId, sellerOrderId } });
+    if (row === null) return null;
+    const as = (amount: bigint) => money(amount, row.currency);
+    return {
+      sellerOrderId,
+      // The CHECKs hold both to the closed list of fleets.
+      chargedFleet: row.chargedFleet as FleetCode,
+      bookedFleet: row.bookedFleet as FleetCode,
+      chargedQuote: as(row.chargedQuote),
+      bookedPrice: row.bookedPrice === null ? null : as(row.bookedPrice),
+      difference: row.difference === null ? null : as(row.difference),
+      capMinor: row.capMinor,
+      overCap: row.overCap,
+      recordedAt: Temporal.Instant.fromEpochMilliseconds(row.recordedAt.getTime()),
+    };
+  }
+
+  async feesTotalOf(market: MarketContext, sellerOrderId: Id<'SellerOrder'>) {
+    const rows = await this.prisma.tx(market).shippingFleetFee.groupBy({
+      by: ['currency'],
+      where: { marketId: market.marketId, sellerOrderId },
+      _sum: { amount: true },
+    });
+    const first = rows[0];
+    const sum = first?._sum.amount;
+    return first === undefined || sum === null || sum === undefined
+      ? null
+      : money(sum, first.currency);
   }
 }

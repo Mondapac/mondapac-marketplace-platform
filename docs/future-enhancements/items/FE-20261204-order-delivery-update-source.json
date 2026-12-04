@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261204-order-delivery-update-source",
+  "area": "orders",
+  "title": "منبع آخرین به‌روزرسانی پیک (webhook یا poll) در کارت پیک",
+  "desc": "کارت پیک فقط زمان آخرین ثبت و آخرین پرسش از ناوگان را نشان می‌دهد؛ ذخیرهٔ منبع تغییر (webhook یا poll) لازم است تا نمایش داده شود.",
+  "src": "design/admin/shipments-delivery/shipments-delivery-fa.html بخش ۴؛ prisma/schema/shipping.prisma",
+  "date": "2026-12-04",
+  "trig": "وقتی ادمین‌ها برای عیب‌یابی ناوگان به منبع خبر نیاز داشتند",
+  "prio": "متوسط",
+  "status": "موکول"
+}

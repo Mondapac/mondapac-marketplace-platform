@@ -10,6 +10,7 @@ import {
   VIEW_PERMISSION,
   type AdminNote,
   type AdminOrderDetail,
+  type OrderDelivery,
 } from '../../../../src/orders/types.ts';
 import { AdminShell } from '../../../../src/server/admin-shell.tsx';
 import { serverGet } from '../../../../src/server/server-fetch.ts';
@@ -60,9 +61,10 @@ export default async function OrderPage({
       </div>,
     );
   if (!gate.session.permissionKeys.includes(VIEW_PERMISSION)) return message('no-access');
-  const [result, notes] = await Promise.all([
+  const [result, notes, delivery] = await Promise.all([
     serverGet<AdminOrderDetail>(`ordering/admin/orders/${orderId}`),
     serverGet<{ readonly notes: readonly AdminNote[] }>(`ordering/admin/orders/${orderId}/notes`),
+    serverGet<OrderDelivery>(`ordering/admin/orders/${orderId}/delivery`),
   ]);
   if (result.kind === 'signed-out') redirect('/session-ended');
   const keys = gate.session.permissionKeys;
@@ -75,6 +77,7 @@ export default async function OrderPage({
         canReissuePickupCode={keys.includes(PICKUP_REISSUE_PERMISSION)}
         canNote={keys.includes(NOTE_PERMISSION)}
         notes={notes.kind === 'ok' ? notes.body.notes : null}
+        delivery={delivery.kind === 'ok' ? delivery.body : null}
         csrfToken={gate.session.csrfToken}
         {...(from === undefined ? {} : { from })}
         startCancel={startCancel}

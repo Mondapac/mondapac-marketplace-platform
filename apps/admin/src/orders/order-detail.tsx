@@ -28,6 +28,7 @@ import { backHrefOf, type CustomerOrigin } from './order-href.ts';
 import { OrderMoreMenu, RefundButton } from './order-actions.tsx';
 import { linePhotoSrc } from './line-photo.ts';
 import { PickupCodeButton } from './pickup-code-action.tsx';
+import { DeliverySection } from './delivery-section.tsx';
 import { FallbackId, FullId } from './fallback-id.tsx';
 import { orderEvents, type OrderEvent } from './order-activity.ts';
 import { displayStatusOf, FulfilmentBadge, OrderStatusBadge } from './status-badge.tsx';
@@ -42,6 +43,7 @@ import {
   type AdminNote,
   type AdminOrder,
   type AdminOrderDetail,
+  type OrderDelivery,
   type OrderLine,
   type Refund,
   type SellerPart,
@@ -61,6 +63,7 @@ export function OrderDetail({
   canReissuePickupCode = false,
   canNote,
   notes,
+  delivery = null,
   csrfToken,
   from,
   startCancel = false,
@@ -76,6 +79,8 @@ export function OrderDetail({
   readonly canNote: boolean;
   /** The internal notes; null when they did not load. */
   readonly notes: readonly AdminNote[] | null;
+  /** The courier of each part; null when the route failed to load (the section says so). */
+  readonly delivery?: OrderDelivery | null;
   readonly csrfToken: string;
   /** The customer page tab the order was opened from; Back returns there. */
   readonly from?: CustomerOrigin;
@@ -134,6 +139,7 @@ export function OrderDetail({
                 paidAt={order.status === 'confirmed' ? order.confirmedAt : null}
                 index={index + 1}
                 count={order.sellerOrders.length}
+                delivery={delivery}
                 action={
                   <div className="flex flex-wrap items-start gap-2">
                     <RefundButton
@@ -439,6 +445,7 @@ function SellerPartCard({
   paidAt,
   index,
   count,
+  delivery,
   action,
 }: {
   readonly part: SellerPart;
@@ -446,6 +453,7 @@ function SellerPartCard({
   readonly paidAt: string | null;
   readonly index: number;
   readonly count: number;
+  readonly delivery: OrderDelivery | null;
   /** Refund… for this part (rendered by the page with the admin's permission). */
   readonly action: ReactNode;
 }) {
@@ -484,6 +492,7 @@ function SellerPartCard({
       {paidAt !== null && part.cancelledAt === null ? (
         <PartSteps part={part} paidAt={paidAt} />
       ) : null}
+      <DeliverySection part={part} index={index} paid={paidAt !== null} delivery={delivery} />
       <DataList rows={rows} missing={t('none')} />
       <ul className="flex flex-col divide-y divide-line-row border-t border-line">
         {part.lines.map((line) => (

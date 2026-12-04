@@ -280,6 +280,46 @@ export interface Refund {
 }
 
 /** The order page's answer: the order with its refunds and the Market's refund switch. */
+/** The fleet-cost card of a part whose booking another fleet than the charged one holds. */
+export interface PartFleetCost {
+  readonly chargedFleet: string;
+  readonly bookedFleet: string;
+  readonly chargedQuote: Money;
+  /** The booked fleet's price; null when it could not be read. */
+  readonly bookedPrice: Money | null;
+  /** What the platform absorbs; null when the booked price is. */
+  readonly absorbed: Money | null;
+  readonly capMinor: number;
+  readonly overCap: boolean;
+}
+
+/** The courier of one seller part (GET ordering/admin/orders/:id/delivery `parts`). */
+export interface PartDelivery {
+  readonly sellerOrderId: string;
+  readonly fleet: string;
+  /** booked | picked-up | delivered | exception | cancelled; a word this panel does not know reads as booked. */
+  readonly progress: string;
+  /** The carrier's last raw status code; null when it was not of a safe shape. */
+  readonly carrierStatus: string | null;
+  /** The fleet's own id of the delivery. */
+  readonly carrierReference: string;
+  readonly trackingUrl: string | null;
+  readonly proofOfDelivery: boolean;
+  readonly bookedAt: string;
+  /** When the platform recorded the last change (not the carrier's own event time). */
+  readonly updatedAt: string;
+  readonly lastPolledAt: string | null;
+  readonly fleetCost: PartFleetCost | null;
+  readonly feesPaid: Money | null;
+}
+
+/** The answer of the order's delivery route. */
+export interface OrderDelivery {
+  /** False when the admin may not see carrier detail, or shipping failed: never "no courier". */
+  readonly available: boolean;
+  readonly parts: readonly PartDelivery[];
+}
+
 export interface AdminOrderDetail extends AdminOrder {
   readonly refunds: readonly Refund[];
   /** tax.refundCredit.enabled: off, the page offers no refund or cancel. */
