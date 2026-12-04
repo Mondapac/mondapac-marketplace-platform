@@ -836,7 +836,7 @@ describe('relay allowlist for seller decisions', () => {
         fetchImpl,
       );
     expect((await read('?range=7d&junk=1')).status).toBe(200);
-    expect(String(fetchImpl.mock.calls[0]?.[0])).toBe(`http://api.test/${base}?range=7d`);
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe(`http://api.test/${base}?range=7d`);
     expect((await call('POST', base)).status).toBe(404);
     expect((await call('PUT', base)).status).toBe(404);
   });
