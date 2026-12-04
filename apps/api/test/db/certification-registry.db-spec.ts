@@ -9,6 +9,10 @@ import { PrismaCertificationRegistryRepository } from '../../src/modules/certifi
 import { PrismaSellerCertificateRepository } from '../../src/modules/certification/infrastructure/prisma-seller-certificate.repository';
 import { SubjectKeyRegistryCipher } from '../../src/modules/certification/infrastructure/subject-key-registry-cipher';
 import { loadMarketConfigs } from '../../src/platform/market-config/market-config';
+import {
+  shareCertificationIssuerStatement,
+  shareCertificationTypeStatement,
+} from '../../src/platform/persistence/named-statements';
 import { PrismaSubjectKeyStore } from '../../src/platform/persistence/prisma-subject-key-store';
 import { LocalKeyWrapper } from '../../src/platform/subject-keys/local-key-wrapper';
 import { NodeSubjectKeyService } from '../../src/platform/subject-keys/node-subject-key-service';
@@ -21,9 +25,9 @@ import {
 } from '../support/test-config';
 import {
   createPersistence,
-  gate,
   marketOf,
   otherMarketOf,
+  timed,
   type Persistence,
 } from './persistence-support';
 import { testDatabaseUrl } from './test-database';
@@ -44,7 +48,59 @@ let sequence = 0;
 const uuid7 = (): string =>
   uuidV7(Date.now() + sequence++, crypto.getRandomValues(new Uint8Array(10)));
 const idGenerator: IdGenerator = { next: <K extends string>() => uuid7() as Id<K> };
-const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * Sent by a connection that holds the share locks of an approval in an open transaction: waits on
+ * the server until another session has waited at least 500 ms for one of its locks (or 10 s have
+ * passed), then commits. The waiting unit has only the role's 3 s lock_timeout; a holder released
+ * from this process (a timer, a gate, then COMMIT) could be held up past that by a pause of this
+ * Jest worker on a busy CI runner, and the unit would end with 55P03 (4 Dec 2026, main b9d5072).
+ */
+const RELEASE_AFTER_A_WAIT_OF_500_MS = `
+  DO $$
+  DECLARE
+    deadline timestamptz := clock_timestamp() + interval '10 seconds';
+  BEGIN
+    WHILE clock_timestamp() < deadline AND NOT EXISTS (
+      SELECT 1 FROM pg_stat_activity AS waiting
+       WHERE pg_backend_pid() = ANY (pg_blocking_pids(waiting.pid))
+         AND clock_timestamp() - waiting.query_start >= interval '500 milliseconds'
+    ) LOOP
+      PERFORM pg_sleep(0.01);
+      -- pg_stat_activity is read once per transaction unless the snapshot is cleared.
+      PERFORM pg_stat_clear_snapshot();
+    END LOOP;
+  END $$;
+  COMMIT;
+`;
+
+/**
+ * Takes the share locks of an approval (the statements `shareRegistryRows` sends) on a plain
+ * connection of the units' login (pg_stat_activity shows query_start only for one's own role),
+ * runs `change` meanwhile, and lets PostgreSQL release the locks once it has waited 500 ms.
+ */
+async function whileShareLocked(
+  statements: readonly { text: string; values: unknown[] }[],
+  change: () => Promise<unknown>,
+): Promise<{ ms: number; error?: unknown }> {
+  const holder = new Client({ connectionString: testDatabaseUrl() });
+  await holder.connect();
+  try {
+    await holder.query('BEGIN');
+    for (const statement of statements) {
+      expect((await holder.query(statement.text, statement.values)).rowCount).toBe(1);
+    }
+    const released = holder.query(RELEASE_AFTER_A_WAIT_OF_500_MS);
+    // Awaited below; a rejection before then must not surface as unhandled.
+    released.catch(() => undefined);
+    const outcome = await timed(change());
+    await released;
+    return outcome;
+  } finally {
+    await holder.query('ROLLBACK').catch(() => undefined);
+    await holder.end();
+  }
+}
 
 describe.each(TEST_MARKETS)('certification registry in market %s (database)', (code) => {
   const market = marketOf(code);
@@ -474,24 +530,17 @@ describe.each(TEST_MARKETS)('certification registry in market %s (database)', (c
 
   it('makes a type status change wait behind the share lock of an approval (Hassan L3)', async () => {
     const { typeId } = await type();
-    const held = gate();
-    let shared: unknown = null;
-    const approval = inUnit(async () => {
-      shared = await reviews.shareRegistryRows(market, typeId, null);
-      await held.opened;
+    // What an approval reads under its share lock.
+    expect(await inUnit(() => reviews.shareRegistryRows(market, typeId, null))).toEqual({
+      typeStatus: 'active',
+      issuer: null,
     });
-    await delay(200);
-    let changed = false;
-    const change = inUnit(async () => {
-      await registry.setTypeStatus(market, typeId, 'inactive', 1);
-      changed = true;
-    });
-    await delay(300);
-    expect(shared).toEqual({ typeStatus: 'active', issuer: null });
-    expect(changed).toBe(false);
-    held.open();
-    await Promise.all([approval, change]);
-    expect(changed).toBe(true);
+    const change = await whileShareLocked([shareCertificationTypeStatement(market, typeId)], () =>
+      inUnit(() => registry.setTypeStatus(market, typeId, 'inactive', 1)),
+    );
+    expect(change.error).toBeUndefined();
+    // It went through only after the approval had held it back for 500 ms.
+    expect(change.ms).toBeGreaterThanOrEqual(500);
     expect(await read(() => registry.type(market, typeId))).toMatchObject({
       status: 'inactive',
       version: 2,
@@ -529,31 +578,30 @@ describe.each(TEST_MARKETS)('certification registry in market %s (database)', (c
   it('makes an issuer state change wait behind the share lock of an approval', async () => {
     const { typeId } = await type();
     const issuerId = await issuer(typeId);
-    const held = gate();
-    let shared: unknown = null;
-    const approval = inUnit(async () => {
-      shared = await reviews.shareRegistryRows(market, typeId, issuerId);
-      await held.opened;
+    expect(await inUnit(() => reviews.shareRegistryRows(market, typeId, issuerId))).toEqual({
+      typeStatus: 'active',
+      issuer: { state: 'proposed', typeId },
     });
-    await delay(200);
-    let changed = false;
-    const change = inUnit(async () => {
-      await registry.setIssuerState(market, {
-        id: issuerId,
-        expectedVersion: 1,
-        state: 'active',
-        expertReferenceCiphertext: ENVELOPE,
-        accountId: uuid7() as Id<'Account'>,
-        changedAt: T1,
-      });
-      changed = true;
-    });
-    await delay(300);
-    expect(shared).toEqual({ typeStatus: 'active', issuer: { state: 'proposed', typeId } });
-    expect(changed).toBe(false);
-    held.open();
-    await Promise.all([approval, change]);
-    expect(changed).toBe(true);
+    const change = await whileShareLocked(
+      [
+        shareCertificationTypeStatement(market, typeId),
+        shareCertificationIssuerStatement(market, issuerId),
+      ],
+      () =>
+        inUnit(() =>
+          registry.setIssuerState(market, {
+            id: issuerId,
+            expectedVersion: 1,
+            state: 'active',
+            expertReferenceCiphertext: ENVELOPE,
+            accountId: uuid7() as Id<'Account'>,
+            changedAt: T1,
+          }),
+        ),
+    );
+    expect(change.error).toBeUndefined();
+    expect(change.ms).toBeGreaterThanOrEqual(500);
+    expect(await read(() => registry.issuer(market, issuerId))).toMatchObject({ state: 'active' });
   }, 30_000);
 
   it('creates a proposed type that only the any-status read sees, under one code per Market (FE-091)', async () => {
