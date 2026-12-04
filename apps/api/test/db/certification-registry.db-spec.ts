@@ -528,13 +528,24 @@ describe.each(TEST_MARKETS)('certification registry in market %s (database)', (c
     expect(await read(() => registry.approvedCertificateCount(market, otherIssuer))).toBe(1);
   }, 30_000);
 
+  /** A row that an open unit holds: an outside writer that will not wait is refused (55P03). */
+  async function expectRowLocked(table: 'certification_types' | 'issuers', id: string) {
+    await expect(
+      sql.query(`SELECT 1 FROM certification.${table} WHERE id = $1 FOR UPDATE NOWAIT`, [id]),
+    ).rejects.toMatchObject({ code: '55P03' });
+  }
+
   it('makes a type status change wait behind the share lock of an approval (Hassan L3)', async () => {
     const { typeId } = await type();
-    // What an approval reads under its share lock.
-    expect(await inUnit(() => reviews.shareRegistryRows(market, typeId, null))).toEqual({
-      typeStatus: 'active',
-      issuer: null,
-    });
+    // What an approval reads, and that it holds the row: a writer that will not wait is refused
+    // at once while the unit is open (no timing involved).
+    expect(
+      await inUnit(async () => {
+        const shared = await reviews.shareRegistryRows(market, typeId, null);
+        await expectRowLocked('certification_types', typeId);
+        return shared;
+      }),
+    ).toEqual({ typeStatus: 'active', issuer: null });
     const change = await whileShareLocked([shareCertificationTypeStatement(market, typeId)], () =>
       inUnit(() => registry.setTypeStatus(market, typeId, 'inactive', 1)),
     );
@@ -578,10 +589,14 @@ describe.each(TEST_MARKETS)('certification registry in market %s (database)', (c
   it('makes an issuer state change wait behind the share lock of an approval', async () => {
     const { typeId } = await type();
     const issuerId = await issuer(typeId);
-    expect(await inUnit(() => reviews.shareRegistryRows(market, typeId, issuerId))).toEqual({
-      typeStatus: 'active',
-      issuer: { state: 'proposed', typeId },
-    });
+    expect(
+      await inUnit(async () => {
+        const shared = await reviews.shareRegistryRows(market, typeId, issuerId);
+        await expectRowLocked('certification_types', typeId);
+        await expectRowLocked('issuers', issuerId);
+        return shared;
+      }),
+    ).toEqual({ typeStatus: 'active', issuer: { state: 'proposed', typeId } });
     const change = await whileShareLocked(
       [
         shareCertificationTypeStatement(market, typeId),
