@@ -233,7 +233,7 @@ describe.each(['AU', 'ZZ'] as const)('order list saved filters in market %s', (c
     });
 
     it.each([
-      ['an unknown tab', { payload: { ...PAYLOAD, tab: 'refunded' } }, 'payload.tab'],
+      ['an unknown tab', { payload: { ...PAYLOAD, tab: 'archived' } }, 'payload.tab'],
       ['an unknown key', { payload: { ...PAYLOAD, q: 'x' } }, 'payload.q'],
       [
         'a payment state that does not exist',
