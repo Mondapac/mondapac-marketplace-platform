@@ -24,6 +24,9 @@ export type DeliveryCostTab = (typeof DELIVERY_COST_TABS)[number];
 export const DELIVERY_COST_SORT_KEYS = ['paid', 'buyer-paid', 'fleet-price', 'margin'] as const;
 export type DeliveryCostSortKey = (typeof DELIVERY_COST_SORT_KEYS)[number];
 
+/** The sort keys that rank by the platform's own cost figures (they need shipping's key too). */
+export const COST_SORT_KEYS: readonly DeliveryCostSortKey[] = ['fleet-price', 'margin'];
+
 export const DELIVERY_COST_ROW_ACTIONS = ['view-order'] as const;
 export type DeliveryCostRowAction = (typeof DELIVERY_COST_ROW_ACTIONS)[number];
 
@@ -101,8 +104,14 @@ export interface DeliveryCostExtra {
   readonly feesPaid: Money | null;
 }
 
-export interface DeliveryCostRow extends DeliveryCostRecord {
+export interface DeliveryCostRow extends Omit<DeliveryCostRecord, 'fleetPrice' | 'margin'> {
   readonly stage: ShipmentStage;
+  /**
+   * The fleet's price and the platform's margin: financial detail that needs
+   * `shipping.carrier-delivery.view` too. Null without it, or when shipping cannot answer.
+   */
+  readonly fleetPrice: Money | null;
+  readonly margin: Money | null;
   /** Null when shipping's side is not available (see `costsAvailable`). */
   readonly extra: DeliveryCostExtra | null;
   /**

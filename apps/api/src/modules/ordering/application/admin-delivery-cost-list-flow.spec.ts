@@ -303,13 +303,41 @@ describe.each(['AU', 'ZZ'] as const)('admin delivery cost list in market %s', (c
     const denied = await list.execute(context, {});
     if (!denied.ok) throw new Error('refused');
     expect(denied.value.costsAvailable).toBe(false);
-    expect(denied.value.rows[0]).toMatchObject({ extra: null, net: null });
+    // Without shipping's key the cost figures are hidden too, not only the shipping side.
+    expect(denied.value.rows[0]).toMatchObject({
+      extra: null,
+      net: null,
+      fleetPrice: null,
+      margin: null,
+    });
     costReader.denied = false;
     costReader.fail = true;
     const down = await list.execute(context, {});
     if (!down.ok) throw new Error('refused');
     expect(down.value.costsAvailable).toBe(false);
     expect(down.value.rows).toHaveLength(1);
+  });
+
+  it('shows the fleet price and margin with the key, and ranks by them only then', async () => {
+    const { list, reader, costReader, context } = setup();
+    reader.records = [record()];
+    const allowed = await list.execute(context, { sort: 'margin', direction: 'asc' });
+    if (!allowed.ok) throw new Error('refused');
+    expect(allowed.value.rows[0]?.margin).not.toBeNull();
+    expect(allowed.value.rows[0]?.fleetPrice).not.toBeNull();
+    expect(reader.asked[reader.asked.length - 1]?.sort).toEqual({
+      key: 'margin',
+      direction: 'asc',
+    });
+    costReader.denied = true;
+    const denied = await list.execute(context, { sort: 'fleet-price', direction: 'asc' });
+    if (!denied.ok) throw new Error('refused');
+    // The ranking would show the hidden figures: it falls back to the newest payment first.
+    expect(reader.asked[reader.asked.length - 1]?.sort).toEqual({ key: 'paid', direction: 'desc' });
+    costReader.fail = true;
+    costReader.denied = false;
+    await list.execute(context, { sort: 'margin' });
+    expect(reader.asked[reader.asked.length - 1]?.sort).toEqual({ key: 'paid', direction: 'desc' });
   });
 
   it('leaves names blank when a lookup fails, and asks nothing for an empty page', async () => {
