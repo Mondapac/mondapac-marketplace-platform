@@ -53,12 +53,15 @@ export interface DocumentListInput {
   readonly q?: unknown;
   readonly search?: unknown;
   readonly sellerId?: unknown;
+  /** Up to 100 order ids, comma separated: only those orders' documents. */
+  readonly orderIds?: unknown;
   readonly from?: unknown;
   readonly to?: unknown;
   readonly minAmount?: unknown;
   readonly maxAmount?: unknown;
 }
 
+const MAX_ORDER_IDS = 100;
 const AMOUNT = /^[0-9]{1,15}$/;
 
 /** A cursor is `<issued-at ms>.<document id>`: opaque to callers, checked on the way in. */
@@ -159,6 +162,17 @@ function parse(input: DocumentListInput): Result<Parsed, ReadFailure> {
     if (parsed !== null && parsed.ok) sellerId = parsed.value;
     else fields.push({ path: 'sellerId', code: 'format' });
   }
+  let orderIds: Id<'Order'>[] | null = null;
+  if (input.orderIds !== undefined) {
+    const parts = typeof input.orderIds === 'string' ? input.orderIds.split(',') : null;
+    const parsedIds =
+      parts === null || parts.length > MAX_ORDER_IDS
+        ? null
+        : parts.map((p) => parseId<'Order'>(p.trim().toLowerCase()));
+    if (parsedIds === null || parsedIds.some((p) => !p.ok))
+      fields.push({ path: 'orderIds', code: 'format' });
+    else orderIds = parsedIds.map((p) => (p as { ok: true; value: Id<'Order'> }).value);
+  }
   const instant = (path: 'from' | 'to', value: unknown): Temporal.Instant | null => {
     if (value === undefined) return null;
     try {
@@ -198,6 +212,7 @@ function parse(input: DocumentListInput): Result<Parsed, ReadFailure> {
       reference,
       orderReference,
       sellerId,
+      orderIds,
       from,
       to,
       minAmount,

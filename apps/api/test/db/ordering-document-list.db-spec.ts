@@ -366,6 +366,18 @@ describe.each(TEST_MARKETS)('admin document list in market %s (database)', (code
     }
   });
 
+  it('narrows both kinds to the orders of orderIds', async () => {
+    const sellerId = ids.next<'Seller'>();
+    const done = await refunded(sellerId, 1, 'succeeded', { reason: 'wrong-item' });
+    await paidOrder(sellerId);
+    const orderIds = [done.orderId];
+    expect((await idsOf({ sellerId, orderIds })).map((r) => r.orderId)).toEqual([done.orderId]);
+    expect(
+      (await idsOf({ kind: 'credit-note', sellerId, orderIds })).map((r) => r.refundId),
+    ).toEqual([done.refundId]);
+    expect(await idsOf({ sellerId, orderIds: [] })).toEqual([]);
+  });
+
   it('finds both kinds by the order reference people type, and shows the seller order reference', async () => {
     const sellerId = ids.next<'Seller'>();
     await paidOrder(sellerId);

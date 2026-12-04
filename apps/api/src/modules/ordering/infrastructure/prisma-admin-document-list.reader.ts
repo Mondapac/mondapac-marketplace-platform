@@ -74,6 +74,7 @@ function confirmationWhere(market: MarketContext, filter: DocumentListFilter) {
     and.push({ OR: [{ id: filter.reference }, { orderId: filter.reference }] });
   }
   if (filter.orderReference != null) and.push(sellerOrderReferenceWhere(filter.orderReference));
+  if (filter.orderIds != null) and.push({ orderId: { in: [...filter.orderIds] } });
   if (filter.parties !== null) {
     and.push({
       OR: [
@@ -115,6 +116,7 @@ function creditNoteWhere(market: MarketContext, filter: DocumentListFilter) {
   if (filter.orderReference != null) {
     and.push({ refund: { sellerOrder: sellerOrderReferenceWhere(filter.orderReference) } });
   }
+  if (filter.orderIds != null) and.push({ orderId: { in: [...filter.orderIds] } });
   if (filter.parties !== null) {
     and.push({
       OR: [

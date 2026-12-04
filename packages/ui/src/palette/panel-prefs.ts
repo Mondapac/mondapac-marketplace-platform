@@ -23,6 +23,7 @@ export type PrefsKind =
   | 'orders-last-tabs'
   | 'refunds-columns'
   | 'invoices-columns'
+  | 'invoices-view'
   | 'seller-health-columns'
   | 'system-requests-columns'
   | 'system-requests-view'

@@ -94,6 +94,11 @@ export class AdminDocumentsController {
       'identity.customer-account.view; without it only store names match.',
   })
   @ApiQuery({ name: 'sellerId', required: false, description: "One seller's documents." })
+  @ApiQuery({
+    name: 'orderIds',
+    required: false,
+    description: "Up to 100 order ids, comma separated: only those orders' documents.",
+  })
   @ApiQuery({ name: 'from', required: false, description: 'ISO instant: issued at or after.' })
   @ApiQuery({ name: 'to', required: false, description: 'ISO instant: issued before.' })
   @ApiQuery({ name: 'minAmount', required: false, description: 'Total, minor units, included.' })
@@ -123,6 +128,7 @@ export class AdminDocumentsController {
       q: query['q'],
       search: query['search'],
       sellerId: query['sellerId'],
+      orderIds: query['orderIds'],
       from: query['from'],
       to: query['to'],
       minAmount: query['minAmount'],

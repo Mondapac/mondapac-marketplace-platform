@@ -1334,6 +1334,7 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
     'q',
     'search',
     'sellerId',
+    'orderIds',
     'from',
     'to',
   ],
@@ -2296,6 +2297,8 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     // An id or a name: free text, up to the box's 80 characters.
     q: SEARCH_TEXT,
     search: SEARCH_TEXT,
+    // Up to 100 order ids, comma separated: an order's other documents under it.
+    orderIds: /^[0-9a-f-]{36}(,[0-9a-f-]{36}){0,99}$/,
     from: ISO_INSTANT,
     to: ISO_INSTANT,
   },

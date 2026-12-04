@@ -44,6 +44,11 @@ export interface DocumentListFilter {
   /** An order reference typed as `MP-XXXX-XXXX` (seller part optional); matches the order's rows. */
   readonly orderReference?: ParsedOrderReference | null;
   readonly sellerId: Id<'Seller'> | null;
+  /**
+   * Only the documents of these orders (at most 100); the Invoices list uses it to show an order's
+   * other kind of document under it. Absent or null: no narrowing.
+   */
+  readonly orderIds?: readonly Id<'Order'>[] | null;
   /** Issued at or after `from`, before `to`. */
   readonly from: Temporal.Instant | null;
   readonly to: Temporal.Instant | null;
