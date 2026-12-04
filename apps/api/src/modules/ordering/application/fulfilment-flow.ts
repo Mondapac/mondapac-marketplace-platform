@@ -45,6 +45,7 @@ import type { IssuedPickupCode } from './ports/pickup-code-vault';
 import { awaitsHandover, pickupStatusFor } from './pickup-flow';
 import { linesRefundedInFull, refundedInFull } from '../domain/refund';
 import { sellerMaySeeShipTo } from '../domain/ship-to-retention';
+import { collectDeadlineOf } from '../domain/acceptance';
 import { DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, MAX_PAGED_ROWS, openShipTo } from './read-flow';
 
 // The seller's side of an order once it is paid: see it and tell the platform it is ready; the
@@ -60,7 +61,7 @@ const logger = new Logger('OrderingFulfilmentFlow');
 /** A seller order's detail and the sealed address it is shipped to, read in one unit. */
 interface Detailed {
   readonly view: SellerOrderDetailView;
-  readonly record: Pick<SellerOrderRecord, 'accountId' | 'shipToSealed'>;
+  readonly record: Pick<SellerOrderRecord, 'accountId' | 'shipToSealed' | 'sellerOrder'>;
   /** For a ready pickup order not collected yet: the tries left and the lock, never the code. */
   readonly pickup?: PickupStatus | null;
 }
@@ -369,6 +370,31 @@ export async function viewSellerOrder(
       { readOnly: true },
     ),
   );
+}
+
+/**
+ * When the platform cancels a ready pickup its buyer has not collected (the Market's ready grace
+ * after the ready mark), for the shop to see. Null for any other order, while refunds are off (the
+ * deadline job does nothing then) and when the rules cannot be read: advisory, it never fails the
+ * order page (as the admin lists).
+ */
+async function collectByFor(
+  deps: OrderingDependencies,
+  context: CallContext,
+  sellerOrder: SellerOrderRecord['sellerOrder'],
+): Promise<Temporal.Instant | null> {
+  if (!awaitsHandover(sellerOrder) || !deps.policy.refundsEnabled(context.market)) return null;
+  try {
+    const rules = await deps.policy.acceptanceRules(context);
+    return rules === null ? null : collectDeadlineOf(sellerOrder, rules.readyGraceHours);
+  } catch {
+    logger.warn({
+      msg: 'ordering.seller-order.collect-by-rules-failed',
+      marketId: context.market.marketId,
+      correlationId: context.correlationId,
+    });
+    return null;
+  }
 }
 
 /**
@@ -833,6 +859,7 @@ export async function labelled(
     ? await openShipTo(deps, context, record.accountId, record.shipToSealed)
     : null;
   const customer = customers?.get(record.accountId) ?? null;
+  const collectBy = await collectByFor(deps, context, record.sellerOrder);
   return ok({
     ...one!,
     // Built field by field, so nothing else of the sealed details reaches the seller.
@@ -840,6 +867,7 @@ export async function labelled(
     buyerNote: shipTo?.sellerNotes?.[view.sellerId] ?? null,
     refunds: refunds.ok ? refunds.value.map((r) => sellerOrderRefundView(r)) : [],
     pickup: result.value.pickup ?? null,
+    collectBy,
   });
 }
 

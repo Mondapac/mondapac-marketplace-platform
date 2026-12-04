@@ -492,6 +492,12 @@ describe('Customer card on the order page', () => {
     expect(screen.getByText(/courier has the delivery address/)).toBeTruthy();
   });
 
+  it('does not say a courier has the address on a pickup order', () => {
+    mount({}, order({ customer: CUSTOMER, deliveryMethod: 'pickup' }));
+    expect(screen.queryByText(/courier has the delivery address/)).toBeNull();
+    expect(screen.getByText(/The customer comes to you in person/)).toBeTruthy();
+  });
+
   it('says when the code is not ready, and shows no card on a list row', () => {
     mount({}, order({ customer: null }));
     expect(screen.getByText(/code is not ready yet/)).toBeTruthy();

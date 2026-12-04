@@ -684,6 +684,16 @@ describe('Pickup handover', () => {
     expect(screen.queryByText('Carrier')).toBeNull();
   });
 
+  it('tells the shop when the customer must collect by, and not on other methods', () => {
+    mountDetail(readyPickup({ collectBy: '2026-10-15T11:00:00.000Z' }));
+    expect(
+      screen.getByText(/The customer must collect it by .* MondaPac cancels the order/),
+    ).toBeTruthy();
+    cleanup();
+    mountDetail(readyPickup({ collectBy: null }));
+    expect(screen.queryByText(/must collect it by/)).toBeNull();
+  });
+
   it('spreads a pasted code over the boxes', () => {
     mountDetail(readyPickup());
     fireEvent.paste(boxes()[0]!, { clipboardData: { getData: () => '1 2-3 4' } });
