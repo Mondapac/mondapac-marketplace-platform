@@ -400,6 +400,17 @@ export interface OrderRepository {
    */
   saveCarrierProblem(market: MarketContext, sellerOrder: SellerOrder): Promise<'saved' | 'stale'>;
 
+  /**
+   * Records, once, that shipping booked a fleet over the Market's cap for this seller order
+   * (`fallback_over_cap_at`). `stale` when it is already recorded or the seller order does not
+   * exist; a repeated or concurrent delivery of the event writes nothing.
+   */
+  saveFallbackOverCap(
+    market: MarketContext,
+    sellerOrderId: Id<'SellerOrder'>,
+    at: Temporal.Instant,
+  ): Promise<'saved' | 'stale'>;
+
   /** Shipped or delivered seller orders whose lines inventory has not recorded yet. */
   findUnrecordedShipments(
     market: MarketContext,

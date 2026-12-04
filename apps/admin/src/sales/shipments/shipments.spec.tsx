@@ -60,6 +60,7 @@ const row = (over: Partial<ShipmentRow> = {}): ShipmentRow => ({
   trackingRef: 'SC 4471 99',
   fleet: 'swift',
   deliveryAttention: null,
+  costOverCap: false,
   carrierProgress: null,
   shipping: money('990'),
   total: money('12550'),
@@ -77,6 +78,7 @@ const COUNTS = {
   cancelled: 8,
   refunded: 1,
   attention: 7,
+  costOverCap: 0,
 };
 const pageOf = (shipments: ShipmentRow[], over: Partial<ShipmentsPage> = {}): ShipmentsPage => ({
   shipments,
@@ -1092,6 +1094,28 @@ describe('Shipments rows', () => {
     expect(problem.querySelector('svg')).not.toBeNull();
     expect(within(body[1]!).getByText('Courier booking unclear')).toBeTruthy();
     expect(within(body[2]!).getByText('Cancellation not confirmed')).toBeTruthy();
+  });
+
+  it('marks a seller order over the cost cap with its own badge, apart from a courier problem', async () => {
+    serve(() =>
+      pageOf([
+        row({ stage: 'to-prepare', fulfilment: 'to-ship', costOverCap: true }),
+        row({
+          sellerOrderId: '0190a000-0000-7000-8000-0000000000d2',
+          stage: 'to-prepare',
+          fulfilment: 'to-ship',
+        }),
+      ]),
+    );
+    mount();
+    await screen.findAllByText('Cedar Lane Halal Meats');
+    const body = screen.getAllByRole('row').slice(1);
+    const badge = within(body[0]!).getByText('Cost over cap');
+    expect(badge.closest('[title]')?.getAttribute('title')).toBe(
+      messages.shipments['cost-over-cap-title'],
+    );
+    expect(within(body[0]!).queryByText('No courier found')).toBeNull();
+    expect(within(body[1]!).queryByText('Cost over cap')).toBeNull();
   });
 
   it('shows the carrier column words: pickup, not shipped yet, not recorded', async () => {

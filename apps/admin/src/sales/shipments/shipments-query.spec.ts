@@ -7,6 +7,18 @@ const SELLER = '0190a000-0000-7000-8000-0000000000b1';
 const NOW = new Date('2026-11-16T20:30:00.000Z');
 const pages: QueryContext = { paging: 'pages', zone: 'Australia/Brisbane', now: NOW };
 const prevNext: QueryContext = { paging: 'prev-next', zone: 'Australia/Brisbane', now: NOW };
+const COUNTS_FOR_CAP = {
+  awaitingAcceptance: 0,
+  toPrepare: 0,
+  ready: 0,
+  pickupWaiting: 0,
+  shipped: 0,
+  delivered: 0,
+  cancelled: 0,
+  refunded: 0,
+  attention: 0,
+  costOverCap: 0,
+};
 const of = (over: Partial<Query>) => ({ ...DEFAULT_QUERY, ...over });
 const params = (text: string) => Object.fromEntries(new URLSearchParams(text));
 
@@ -69,6 +81,14 @@ describe('Shipments query: tabs', () => {
     expect(attention).not.toHaveProperty('stage');
   });
 
+  it('asks for Cost over cap with its own flag, never as a stage or a courier problem', () => {
+    const text = params(queryString(of({ tab: 'cost-over-cap' }), pages));
+    expect(text).toMatchObject({ costOverCap: 'true' });
+    expect(text).not.toHaveProperty('stage');
+    expect(text).not.toHaveProperty('attention');
+    expect(tabCount({ ...COUNTS_FOR_CAP, costOverCap: 4 }, 'cost-over-cap')).toBe(4);
+  });
+
   it('narrows Needs attention to one code with the problem filter', () => {
     const text = queryString(of({ tab: 'attention', filters: { attention: 'no-carrier' } }), pages);
     expect(params(text)['attention']).toBe('no-carrier');
@@ -108,6 +128,7 @@ describe('Shipments query: tabs', () => {
       cancelled: 8,
       refunded: 1,
       attention: 7,
+      costOverCap: 0,
     };
     expect(tabCount(counts, 'all')).toBe(29);
     expect(tabCount(counts, 'awaiting-acceptance')).toBe(6);

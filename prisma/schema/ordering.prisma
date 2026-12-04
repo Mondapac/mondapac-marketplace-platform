@@ -174,6 +174,11 @@ model OrderingSellerOrder {
   /// cancel whose answer was lost) (CHECK). The seller
   /// never delivers instead; an admin follows it up.
   deliveryAttention      String?                         @map("delivery_attention")
+  /// When shipping booked a fleet other than the one the buyer was charged for and the platform's
+  /// extra cost passed the Market's cap (or could not be worked out): an admin looks. Not a courier
+  /// problem and never in `delivery_attention`. Set once, from `shipping.delivery-fallback-over-cap.v1`;
+  /// the list shows it only until the seller order is delivered, cancelled or refunded in full.
+  fallbackOverCapAt      DateTime?                       @map("fallback_over_cap_at") @db.Timestamptz(6)
   /// The delivery quote charged for this seller order (delivery models, package 5), frozen at
   /// placement: shipping's quote id (a plain id), the fleet quoted, the fleet's price, the
   /// platform's margin and when the quote stopped holding. `shipping_amount` is what the buyer paid

@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261204-over-cap-backfill",
+  "area": "admin",
+  "title": "پر کردن چیپ Cost over cap برای رویدادهای قدیمی",
+  "desc": "رویدادهای over-cap پیش از ستون fallback_over_cap_at پر نمی‌شوند؛ چون هنوز دادهٔ واقعی نداریم لازم نیست. اگر روزی چنین ردیف‌هایی بود: بازپخش رویدادهای outbox یا اسکریپت یک‌باره با خواندن از facade شیپینگ.",
+  "src": "docs/modules/shipping/carrier-mondapac-drive.md (Cost over cap)؛ PR 1613",
+  "date": "2026-12-04",
+  "trig": "تصمیم john، ۴ دسامبر: هنوز دادهٔ over-cap واقعی نداریم؛ اگر پیش از استقرار چنین ردیفی ساخته شد",
+  "prio": "پایین",
+  "status": "موکول"
+}

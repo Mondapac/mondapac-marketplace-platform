@@ -538,3 +538,38 @@ export async function cancelCarrierAfterRefund(
   if (!marked.ok) return err({ code: 'ordering.try-again' });
   return ok(output(marked.value.handled, cancelled));
 }
+
+/**
+ * `record-fallback-over-cap`, for `shipping.delivery-fallback-over-cap.v1`: shipping booked another
+ * fleet than the one the buyer was charged for and the platform's extra cost passed the Market's
+ * cap. The seller order gets a timestamp (once; a repeated delivery finds it set) that the admin
+ * Shipments list shows as "Cost over cap" until the part is delivered, cancelled or refunded.
+ * It never changes the seller order's fulfilment or attention. The inbox mark is written in the
+ * same unit.
+ */
+export async function recordFallbackOverCap(
+  deps: OrderingDependencies,
+  context: CallContext,
+  input: {
+    readonly delivery: EventDelivery;
+    readonly orderId: unknown;
+    readonly sellerOrderId: unknown;
+  },
+): Promise<Result<CarrierStepOutput, CarrierStepFailure>> {
+  const orderId = typeof input?.orderId === 'string' ? parseId<'Order'>(input.orderId) : null;
+  const sellerOrderId =
+    typeof input?.sellerOrderId === 'string' ? parseId<'SellerOrder'>(input.sellerOrderId) : null;
+  if (orderId === null || !orderId.ok || sellerOrderId === null || !sellerOrderId.ok) {
+    return err({ code: 'validation.failed' });
+  }
+  const { market } = context;
+  const now = deps.clock.now();
+  const marked = await deps.unitOfWork.runOnce<boolean, CarrierStepFailure>(
+    market,
+    input.delivery,
+    async () =>
+      ok((await deps.orders.saveFallbackOverCap(market, sellerOrderId.value, now)) === 'saved'),
+  );
+  if (!marked.ok) return marked;
+  return ok(output(marked.value.handled, marked.value.handled && marked.value.value));
+}

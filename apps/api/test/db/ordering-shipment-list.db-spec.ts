@@ -97,6 +97,8 @@ describe.each(TEST_MARKETS)('admin shipment list in market %s (database)', (code
       total?: bigint;
       tracking?: string;
       attention?: 'no-carrier' | 'carrier-exception' | 'carrier-cancelled';
+      /** Flagged Cost over cap by shipping's event. */
+      costOverCap?: boolean;
       /**
        * A delivery fee and its tax; the tax is outside the fee unless `inclusive`. A null tax is a
        * fee placed before its tax was recorded.
@@ -225,6 +227,7 @@ describe.each(TEST_MARKETS)('admin shipment list in market %s (database)', (code
             : {}),
           ...(stage === 'delivered' ? { deliveredAt: at(20) } : {}),
           ...(options.attention === undefined ? {} : { deliveryAttention: options.attention }),
+          ...(options.costOverCap === true ? { fallbackOverCapAt: at(1) } : {}),
         },
       });
       return ok(undefined);
@@ -461,6 +464,38 @@ describe.each(TEST_MARKETS)('admin shipment list in market %s (database)', (code
     expect(await idsOf({ sellerId, shippedFrom: middle })).toEqual([carried.sellerOrderId]);
     // The stage and the attention filters narrow each other.
     expect(await idsOf({ sellerId, attention: 'any', stage: 'shipped' })).toEqual([]);
+  });
+
+  it('lists the open Cost over cap seller orders apart from the courier problems', async () => {
+    const sellerId = ids.next<'Seller'>();
+    const flagged = await shipment(sellerId, 'to-prepare', { costOverCap: true });
+    const onTheWay = await shipment(sellerId, 'shipped', { costOverCap: true });
+    const done = await shipment(sellerId, 'delivered', { costOverCap: true });
+    await shipment(sellerId, 'to-prepare');
+    const refunded = await shipment(sellerId, 'to-prepare', { costOverCap: true });
+    await db.unitOfWork.run(market, async () => {
+      await db.service.tx(market).orderingSellerOrder.updateMany({
+        where: { marketId: market.marketId, id: refunded.sellerOrderId },
+        data: { cancelledAt: new Date(clock.now().epochMilliseconds), cancelKind: 'admin' },
+      });
+      return ok(undefined);
+    });
+
+    const flaggedIds = [flagged.sellerOrderId, onTheWay.sellerOrderId].sort();
+    expect((await idsOf({ sellerId, costOverCap: true })).sort()).toEqual(flaggedIds);
+    // Not a courier problem: the attention filter never shows it.
+    expect(await idsOf({ sellerId, attention: 'any' })).toEqual([]);
+    // Delivered or cancelled is done, so the row says it is no longer over cap.
+    const rows = await db.unitOfWork.run(
+      market,
+      async () => ok(await reader.page(market, { ...NO_FILTER, sellerId }, NEWEST, 0, 50)),
+      { readOnly: true },
+    );
+    if (!rows.ok) throw new Error('page failed');
+    const overCap = new Map(rows.value.map((row) => [row.sellerOrderId, row.costOverCap]));
+    expect(overCap.get(flagged.sellerOrderId)).toBe(true);
+    expect(overCap.get(done.sellerOrderId)).toBe(false);
+    expect(overCap.get(refunded.sellerOrderId)).toBe(false);
   });
 
   it('lists carrier problems under any attention, also on a shipped seller order', async () => {

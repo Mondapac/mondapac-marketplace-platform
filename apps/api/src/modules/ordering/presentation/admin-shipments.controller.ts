@@ -91,6 +91,12 @@ export class AdminShipmentsController {
   })
   @ApiQuery({ name: 'deliveryMethod', required: false, enum: DELIVERY_METHODS })
   @ApiQuery({
+    name: 'costOverCap',
+    required: false,
+    enum: ['true'],
+    description: 'Only open seller orders flagged Cost over cap (not a courier problem).',
+  })
+  @ApiQuery({
     name: 'attention',
     required: false,
     enum: [
@@ -144,6 +150,7 @@ export class AdminShipmentsController {
       search: query['search'],
       deliveryMethod: query['deliveryMethod'],
       attention: query['attention'],
+      costOverCap: query['costOverCap'],
       cancelKind: query['cancelKind'],
       fleet: query['fleet'],
       sellerId: query['sellerId'],

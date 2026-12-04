@@ -110,6 +110,7 @@ class ShipmentReader
       refunded: 0,
       pickupWaiting: 0,
       attention: 0,
+      costOverCap: 0,
     });
   }
 }
@@ -271,6 +272,7 @@ describe.each(['AU', 'ZZ'] as const)('admin Sales list exports in market %s', (c
     trackingRef: null,
     fleet: null,
     deliveryAttention: null,
+    costOverCap: false,
     shipping: money(500n),
     total: money(1500n),
     refunded: money(0n),

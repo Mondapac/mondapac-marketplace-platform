@@ -11,6 +11,7 @@ import type { ShipmentCounts } from './shipments-types.ts';
 
 const counts = (over: Partial<ShipmentCounts> = {}): ShipmentCounts => ({
   awaitingAcceptance: 0,
+  costOverCap: 0,
   toPrepare: 0,
   ready: 0,
   pickupWaiting: 0,

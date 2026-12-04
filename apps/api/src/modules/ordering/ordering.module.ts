@@ -146,6 +146,7 @@ import { SellerOrderCustomerNames } from './application/use-cases/seller-order-c
 import { RefundNoticeQuery } from './application/use-cases/refund-notice.use-case';
 import { ShipmentNoticeQuery } from './application/use-cases/shipment-notice.use-case';
 import { RecordCarrierProgress } from './application/use-cases/record-carrier-progress.use-case';
+import { RecordFallbackOverCap } from './application/use-cases/record-fallback-over-cap.use-case';
 import { RecordDeliveryAnchor } from './application/use-cases/record-delivery-anchor.use-case';
 import { CancelCarrierAfterRefund } from './application/use-cases/cancel-carrier-after-refund.use-case';
 import { AdminOrderAccountOf } from './application/use-cases/admin-order-account-of.use-case';
@@ -523,13 +524,15 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         BookReadyCarrierDelivery,
         RecordCarrierProgress,
         CancelCarrierAfterRefund,
+        RecordFallbackOverCap,
       ],
       (
         bookAccepted: BookAcceptedCarrierDelivery,
         bookReady: BookReadyCarrierDelivery,
         record: RecordCarrierProgress,
         cancel: CancelCarrierAfterRefund,
-      ) => carrierSubscriptions(bookAccepted, bookReady, record, cancel),
+        overCap: RecordFallbackOverCap,
+      ) => carrierSubscriptions(bookAccepted, bookReady, record, cancel, overCap),
     ),
     // Payout eligibility (package 6b): a delivered seller order's facts go to commission-payouts.
     registerSubscriptionsFrom('ordering', [RecordDeliveryAnchor], (record: RecordDeliveryAnchor) =>
@@ -592,6 +595,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       BookReadyCarrierDelivery,
       RecordCarrierProgress,
       CancelCarrierAfterRefund,
+      RecordFallbackOverCap,
       RecordDeliveryAnchor,
       AdminRefundOrder,
       AdminCancelOrder,

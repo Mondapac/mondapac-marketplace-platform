@@ -157,6 +157,11 @@ export class ShipmentListRowBody {
   })
   deliveryAttention!: string | null;
   @ApiProperty({
+    description:
+      "The platform's fallback fleet cost passed the Market's cap and the seller order is still open (not delivered, cancelled or refunded in full). Not a courier problem.",
+  })
+  costOverCap!: boolean;
+  @ApiProperty({
     type: ShipmentCarrierProgressBody,
     nullable: true,
     description:
@@ -210,6 +215,10 @@ export class ShipmentStageCountsBody {
   })
   pickupWaiting!: number;
   @ApiProperty({ description: 'Seller orders that need an admin, any stage.' }) attention!: number;
+  @ApiProperty({
+    description: 'Open seller orders flagged Cost over cap (not a courier problem).',
+  })
+  costOverCap!: number;
 }
 
 export class ShipmentListPageBody {
@@ -296,6 +305,7 @@ export function shipmentListPageBody(page: ShipmentListPage): ShipmentListPageBo
       trackingRef: row.trackingRef,
       fleet: row.fleet,
       deliveryAttention: row.deliveryAttention,
+      costOverCap: row.costOverCap,
       carrierProgress:
         row.carrierProgress === null
           ? null

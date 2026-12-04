@@ -189,6 +189,15 @@ others (`CarrierGateway`: `fleet`, `capabilities(market)`, `book`, `quote`, `can
   `assigned`, `picked_up`, `delivered`, `cancelled`, `returned`, `failed`. The Drive webhook maps
   its status through it and then onto the booking progress; its signature check is unchanged. A
   Drive event for a booking of another fleet is refused.
+- **Cost over cap.** When a fallback fleet's extra cost passes the Market's cap,
+  `shipping.delivery-fallback-over-cap.v1` (besides the admin notice) is consumed by
+  `ordering.record-fallback-over-cap`, which sets `seller_orders.fallback_over_cap_at` once. It is
+  not a courier problem and never touches `delivery_attention`. Shipments shows it as the "Cost over
+  cap" chip of Needs action (`costOverCap=true`, its own count) and a badge on the row, only while
+  the seller order is not delivered, cancelled or refunded in full. Seller orders flagged by an event
+  before this column existed are not backfilled: the platform had no real over-cap data at the time
+  (4 Dec 2026), and a migration may not read shipping's schema. If such rows ever exist, replay the
+  outbox events or add a shipping facade read in a one-off script.
 - **Courier problems.** A carrier progress of `exception` (failed, returning or returned) or
   `cancelled` (the fleet cancelled) sets `delivery_attention = carrier-exception` or
   `carrier-cancelled` on a to-ship or shipped seller order (not one cancelled or refunded in full;
