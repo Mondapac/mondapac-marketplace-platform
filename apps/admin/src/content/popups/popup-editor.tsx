@@ -17,6 +17,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import { callApi } from '../../api/client.ts';
 import { FormSaveBar, useEditorLeaveGuard } from '../../shared/form-save-bar.tsx';
 import { shortInstantInZone } from '../../shared/format.ts';
+import { localToInstant } from '../slides/zone-time.ts';
 import { PopupHeaderActions } from './popup-header-actions.tsx';
 import {
   countOf,
@@ -144,6 +145,16 @@ export function PopupEditor({
   const tformat = useTranslations('content.popups.format');
   const locale = useLocale();
   const router = useRouter();
+  const written = (local: string): string | null => {
+    const instant = localToInstant(local, zone);
+    return instant === null
+      ? null
+      : new Intl.DateTimeFormat(locale, {
+          dateStyle: 'long',
+          timeStyle: 'short',
+          timeZone: zone,
+        }).format(new Date(instant));
+  };
   const formRef = useRef<HTMLFormElement>(null);
   const inFlight = useRef(false);
   const [detail, setDetail] = useState<PopupDetail | null>(popup);
@@ -151,6 +162,12 @@ export function PopupEditor({
     popup === null ? emptyForm(new Date(), zone) : formOf(popup, zone),
   );
   const [form, setForm] = useState<PopupFormState>(baseline);
+  const startsWritten = written(form.startsAt);
+  const endsWritten = written(form.endsAt);
+  const windowText =
+    startsWritten === null || endsWritten === null
+      ? null
+      : { starts: startsWritten, ends: endsWritten };
   const [errors, setErrors] = useState<FieldErrors>({});
   const [rowErrors, setRowErrors] = useState<RowErrors>({});
   const [problem, setProblem] = useState<Problem>(null);
@@ -351,6 +368,9 @@ export function PopupEditor({
       ) : null}
       {!gates.edit ? <Banner tone="info">{t('read-only')}</Banner> : null}
       {gates.edit && archived ? <Banner tone="info">{t('archived')}</Banner> : null}
+      <a href="#popup-preview" className="text-sm text-link underline xl:hidden">
+        {t('jump-to-preview')}
+      </a>
       {creating && gates.edit ? <Banner tone="info">{t('new-note')}</Banner> : null}
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,28rem)]">
         <form
@@ -679,7 +699,10 @@ export function PopupEditor({
                   onChange={(event) => change({ endsAt: event.target.value }, 'endsAt')}
                 />
               </div>
-              <p className="text-sm text-fg-muted">{t('zone', { zone })}</p>
+              <p className="text-sm text-fg-muted">
+                {t('zone', { zone })}
+                {windowText === null ? null : ` ${t('window-written', windowText)}`}
+              </p>
               <TextField
                 label={t('priority')}
                 inputMode="numeric"
@@ -733,7 +756,7 @@ export function PopupEditor({
             </section>
           )}
         </form>
-        <div className="min-w-0 xl:sticky xl:top-20">
+        <div id="popup-preview" className="min-w-0 xl:sticky xl:top-20">
           <PopupPreview format={form.format} content={previewContentOf(form)} />
         </div>
       </div>
