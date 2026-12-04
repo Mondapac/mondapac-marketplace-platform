@@ -172,6 +172,7 @@ export function OrderDetail({
       <div className="flex flex-col items-start gap-2">
         <BackLink href="/orders" label={t('back')} />
         <PageHeader
+          className="w-full"
           title={t('detail-title', { id: reference })}
           badges={
             <>
