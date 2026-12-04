@@ -1346,12 +1346,12 @@ describe('Refunds column choice', () => {
 });
 
 describe('Refunds nav', () => {
-  it('sits in Sales right after Shipments, with the wallet icon, and needs the order view key', () => {
+  it('sits in Sales right after Orders, with the wallet icon, and needs the order view key', () => {
     const ids = (keys: string[]) => visibleNavItems(adminNav, new Set(keys)).map((item) => item.id);
     expect(ids([])).not.toContain('refunds');
     expect(ids(['ordering.order.view'])).toContain('refunds');
     const sales = adminNav.items.filter((item) => item.group === 'sales').map((item) => item.id);
-    expect(sales.slice(0, 3)).toEqual(['orders', 'shipments', 'refunds']);
+    expect(sales.slice(0, 2)).toEqual(['orders', 'refunds']);
     expect(adminNav.items.find((item) => item.id === 'refunds')).toMatchObject({
       icon: 'wallet',
       href: '/refunds',
