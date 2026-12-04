@@ -111,6 +111,10 @@
   "identity.mail.common.account-line.admin": "This email is about your MondaPac admin account.",
   "identity.mail.common.ignore": "If you didn't ask for this, you can ignore this email.",
   "identity.mail.common.not-you": "If this wasn't you, reset your password from the sign-in page straight away.",
+  "identity.mail.sign-in-code.customer.subject": "Your MondaPac sign-in code",
+  "identity.mail.sign-in-code.customer.heading": "Your sign-in code",
+  "identity.mail.sign-in-code.customer.body": "Enter this code on the MondaPac page where you asked for it:",
+  "identity.mail.sign-in-code.customer.details": "The code works for {duration} and only in the browser that asked for it. It was requested on {time}. Never share it: MondaPac will never ask you for it.",
   "identity.mail.common.contact-support": "If this wasn't you, contact MondaPac support straight away.",
   "identity.mail.common.footer": "This is an automatic message from MondaPac. Replies are not read."
 }

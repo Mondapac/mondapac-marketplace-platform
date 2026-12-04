@@ -17,11 +17,13 @@ import type {
   SendSellerAccessMailInput,
 } from '../../application/use-cases/send-seller-access-mail.use-case';
 import type { SendWelcomeMail } from '../../application/use-cases/send-welcome-mail.use-case';
+import type { SendEmailSignInCodeMail } from '../../application/use-cases/send-email-sign-in-code-mail.use-case';
 import {
   AccountEmailChanged,
   AccountEmailChangeRequested,
   AccountOtherSessionsSignedOut,
   AccountPasswordChanged,
+  EmailSignInCodeRequested,
   InvitationIssued,
   OneTimeLinkRequested,
   SecondFactorChanged,
@@ -51,6 +53,8 @@ export const SELLER_REINSTATED_MAIL_SUBSCRIBER = 'identity.seller-reinstated-mai
 /** Customers admin email change: the warning to the current address, the notice to the old one. */
 export const EMAIL_CHANGE_REQUESTED_MAIL_SUBSCRIBER = 'identity.email-change-requested-mail';
 export const EMAIL_CHANGED_MAIL_SUBSCRIBER = 'identity.email-changed-mail';
+/** Buyer sign-in phase 1: the sign-in code mail. */
+export const EMAIL_SIGN_IN_CODE_MAIL_SUBSCRIBER = 'identity.email-sign-in-code-mail';
 
 /**
  * Identity's subscriptions to its own events for mail (identity design 8, 9; decided by Ali,
@@ -70,6 +74,7 @@ export function identityMailSubscriptions(
   sendOtherSessionsSignedOutMail: SendOtherSessionsSignedOutMail,
   sendEmailChangeRequestedMail: SendEmailChangeRequestedMail,
   sendEmailChangedMail: SendEmailChangedMail,
+  sendEmailSignInCodeMail: SendEmailSignInCodeMail,
 ): RegisteredSubscription[] {
   /** One decision event's delivery to the decision mail handler. */
   const decisionMail = async (
@@ -88,6 +93,19 @@ export function identityMailSubscriptions(
     if (!result.ok) throw new Error(`${name} refused: ${result.error.code}`);
   };
   return [
+    subscription({
+      name: EMAIL_SIGN_IN_CODE_MAIL_SUBSCRIBER,
+      event: EmailSignInCodeRequested,
+      async handle(event, delivery, context) {
+        const result = await sendEmailSignInCodeMail.execute(context, {
+          delivery,
+          codeId: event.payload.codeId,
+        });
+        if (!result.ok) {
+          throw new Error(`${EMAIL_SIGN_IN_CODE_MAIL_SUBSCRIBER} refused: ${result.error.code}`);
+        }
+      },
+    }),
     subscription({
       name: SELLER_APPROVED_MAIL_SUBSCRIBER,
       event: SellerAccessApproved,

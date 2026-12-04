@@ -43,6 +43,20 @@ export type IdentityMail =
       readonly changedAt: Temporal.Instant;
     }
   | {
+      /**
+       * Buyer sign-in phase 1: the six-digit sign-in code, the same mail for an address with or
+       * without an account (design v3 section 8). The code is in the body only, never the
+       * subject, so a locked screen does not show it; no link (a code, deliberately not a magic
+       * link).
+       */
+      readonly template: 'sign-in-code';
+      readonly population: 'customer';
+      readonly code: string;
+      readonly lifetimeMinutes: number;
+      /** When it was requested: written in the Market's time zone and locale. */
+      readonly requestedAt: Temporal.Instant;
+    }
+  | {
       readonly template: 'existing-account';
       readonly population: Population;
       /** The sign-in page. */

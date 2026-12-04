@@ -236,6 +236,16 @@
       "maxAttempts": 4,
       "lifetimeSeconds": 240
     },
+    "emailCode": {
+      "resendSeconds": 60,
+      "signUpWindowMinutes": 20,
+      "failedThrottle": {
+        "limit": 8,
+        "windowMinutes": 1440,
+        "blockMinutes": 2880
+      },
+      "hourlyCap": 200
+    },
     "secondFactorThrottles": {
       "account": {
         "limit": 8,

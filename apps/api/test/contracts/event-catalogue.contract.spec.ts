@@ -158,6 +158,8 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       // Customers admin email change: the warning to the current address, the notice to the old.
       'identity.email-change-requested-mail',
       'identity.email-changed-mail',
+      // Buyer sign-in phase 1: the sign-in code mail.
+      'identity.email-sign-in-code-mail',
       'identity.existing-account-mail',
       'identity.invitation-mail',
       'identity.link-mail',
@@ -347,6 +349,9 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
     expect(subscriptions.subscribersOf('identity.account-email-changed.v1')).toEqual([
       'customers.read-model-email-changed',
       'identity.email-changed-mail',
+    ]);
+    expect(subscriptions.subscribersOf('identity.email-sign-in-code-requested.v1')).toEqual([
+      'identity.email-sign-in-code-mail',
     ]);
     expect(subscriptions.subscribersOf('identity.sign-up-repeated.v1')).toEqual([
       'identity.existing-account-mail',

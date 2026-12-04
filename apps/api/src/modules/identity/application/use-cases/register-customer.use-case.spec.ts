@@ -340,6 +340,7 @@ const policy: IdentityMarketPolicy = {
   marketTimezone: () => 'UTC',
   invitationLifetimeMinutes: () => null,
   challengePolicy: () => null,
+  emailCodePolicy: () => null,
   secondFactorThrottle: () => null,
   signOutOthersThrottle: () => null,
   sellerReapplyLimit: () => null,

@@ -488,6 +488,35 @@ const identitySchema = z
       })
       .optional(),
     /**
+     * Buyer sign-in with an emailed code (buyer sign-in redesign phase 1, design v3 section 8). The
+     * code's lifetime and attempts are `challenges` (required with it). `resendSeconds`: the gap
+     * between two codes for one address (45). `signUpWindowMinutes`: how long a correct code for a
+     * new address stays good for the "Welcome" step (30). `failedThrottle`: wrong codes per address
+     * across codes, at most 10 in a window of at least 24 hours, then a lock of at least 24 hours.
+     * `hourlyCap`: codes mailed per Market per hour, all addresses together. Absent: no sign-in
+     * code in the Market (its routes fail closed).
+     */
+    emailCode: z
+      .strictObject({
+        resendSeconds: z.number().int().min(30).max(300),
+        signUpWindowMinutes: z.number().int().min(5).max(60),
+        failedThrottle: z.strictObject({
+          limit: z.number().int().min(1).max(10),
+          windowMinutes: z
+            .number()
+            .int()
+            .min(24 * 60)
+            .max(7 * 24 * 60),
+          blockMinutes: z
+            .number()
+            .int()
+            .min(24 * 60)
+            .max(7 * 24 * 60),
+        }),
+        hourlyCap: z.number().int().min(1).max(1_000_000),
+      })
+      .optional(),
+    /**
      * The `second-factor.account` counter (identity design 6.8, HF2; slice 7b): at most 10 failed
      * codes in a window of at least 24 hours, then a block of at least 24 hours (never 0: the block
      * is the lock), both at most 7 days.
@@ -590,6 +619,14 @@ const identitySchema = z
         message:
           'keepSignedInSessions.seller.absoluteLifetimeMinutes must be greater than sessions.seller.absoluteLifetimeMinutes',
         path: ['keepSignedInSessions', 'seller', 'absoluteLifetimeMinutes'],
+      });
+    }
+    // The sign-in code takes its lifetime and attempts from the challenge policy.
+    if (identity.emailCode !== undefined && identity.challenges === undefined) {
+      context.addIssue({
+        code: 'custom',
+        message: 'emailCode needs challenges (the code lifetime and attempts)',
+        path: ['emailCode'],
       });
     }
     // Admin sign-in is configured whole or not at all (slice 7b): an admin session needs the

@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261204-buyer-code-bot-challenge",
+  "area": "users",
+  "title": "Bot challenge (Turnstile) on the sign-in code request after a threshold",
+  "desc": "The email sign-in code request has per-address, per-origin and Market-wide hourly limits but no bot challenge. Add a challenge (for example Cloudflare Turnstile) once an origin or Market passes a threshold, as the design v3 section 8 allows. Needs site and secret keys from the owner.",
+  "src": "PR 1 of buyer sign-in redesign phase 1 (email sign-in code)",
+  "date": "2026-12-04",
+  "trig": "Abuse of the code request seen in logs (hourly cap alert), or before a public marketing launch",
+  "prio": "بالا",
+  "status": "موکول"
+}

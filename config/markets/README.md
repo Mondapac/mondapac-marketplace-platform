@@ -82,7 +82,12 @@ while the assistant is off.
   `invitations.lifetimeMinutes` per kind (`admin` at most 72 hours, `seller-owner` and `staff`
   at most 7 days; 4320, 10080 and 10080 for AU; also the age at which a never-dispatched
   invitation is purged), `challenges` (`maxAttempts` 1 to 5, `lifetimeSeconds` 30 to 300; 5 and
-  300 for AU) and `secondFactorThrottles.account` (`limit` 1 to 10, `windowMinutes` and
+  300 for AU), the optional `emailCode` of the customer email sign-in code (buyer sign-in
+  phase 1; it requires `challenges`, whose attempts and lifetime the code uses): `resendSeconds` 30
+  to 300, `signUpWindowMinutes` 5 to 60, `failedThrottle` (`limit` 1 to 10, `windowMinutes` and
+  `blockMinutes` 1440 to 10080) and `hourlyCap` (codes per hour in the Market, an alert when
+  reached); 45, 30, 10/1440/1440 and 500 for AU; a Market without it answers
+  `email-code.unavailable` and `secondFactorThrottles.account` (`limit` 1 to 10, `windowMinutes` and
   `blockMinutes` 1440 to 10080, never 0: the block is the lock; 10, 1440 and 1440 for AU;
   identity design 6.8, HF2). The optional `signOutOthersThrottle` (`limit` 1 to 20,
   `windowMinutes` 10 to 1440, `blockMinutes` 0 to 1440; 5, 60 and 0 for AU) limits how often an

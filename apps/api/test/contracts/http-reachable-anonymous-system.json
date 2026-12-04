@@ -110,6 +110,11 @@
     "reason": "Second step of admin sign-in with the pending sign-in ticket: no session exists until it passes."
   },
   {
+    "name": "identity.complete-email-sign-up",
+    "rule": "anonymous",
+    "reason": "Customer sign-up on the Welcome step after a correct emailed code: the caller has no session yet."
+  },
+  {
     "name": "identity.complete-seller-sign-in",
     "rule": "anonymous",
     "reason": "Second step of seller sign-in with the pending sign-in ticket: no session exists until it passes."
@@ -205,6 +210,11 @@
     "reason": "Start of admin invitation acceptance with the mailed token: the invitee has no session yet."
   },
   {
+    "name": "identity.start-email-sign-in",
+    "rule": "anonymous",
+    "reason": "Sign-in code request by a visitor; the answer never reveals whether the account exists."
+  },
+  {
     "name": "identity.start-second-factor-enrolment",
     "rule": "anonymous",
     "reason": "Admin second-factor enrolment start with the mailed enrolment link's token and the password: the admin has no session yet."
@@ -213,6 +223,11 @@
     "name": "identity.start-social-sign-in",
     "rule": "anonymous",
     "reason": "The first step of signing in with a provider: the caller has no session yet; nothing is stored."
+  },
+  {
+    "name": "identity.verify-email-sign-in-code",
+    "rule": "anonymous",
+    "reason": "Customer sign-in with the emailed code: the caller has no session yet."
   },
   {
     "name": "identity.view-password-rules",

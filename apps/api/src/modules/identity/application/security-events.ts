@@ -31,6 +31,7 @@ const FAILED_REASONS = {
   'link.rejected': 'link-rejected',
   'challenge.rejected': 'challenge-rejected',
   'account.disabled': 'account-disabled',
+  'email-code.invalid': 'email-code-invalid',
 } as const;
 
 /**
@@ -51,7 +52,7 @@ export function securityEventOfSignIn(record: SignInOutcome): SecurityEventInput
       payload: { population, sessionId: record.sessionId },
     });
   }
-  if (outcome === 'request.throttled') {
+  if (outcome === 'request.throttled' || outcome === 'email-code.locked') {
     return SignInThrottled.event({ targetId: accountId, ip, payload: { population } });
   }
   if (Object.hasOwn(FAILED_REASONS, outcome)) {

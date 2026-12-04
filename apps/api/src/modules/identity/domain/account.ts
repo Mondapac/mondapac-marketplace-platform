@@ -193,6 +193,30 @@ export class Account {
   }
 
   /**
+   * Customer sign-up with an emailed code (buyer sign-in phase 1): an active customer account,
+   * verified now because the correct code proved the mailbox, with the optional first name of
+   * the "Welcome" step (parsed by the caller, `parseDisplayName`). As for a provider sign-up,
+   * `passwordHash` is the hash of a random secret nobody holds: the password is optional and is
+   * set later through Settings or the reset link. The same event as a password sign-up.
+   */
+  static registerCustomerWithEmailCode(input: {
+    readonly id: Id<'Account'>;
+    readonly marketId: MarketId;
+    readonly email: EmailAddress;
+    readonly passwordHash: string;
+    readonly displayName: string | null;
+    readonly now: Temporal.Instant;
+  }): Account {
+    const account = Account.registerCustomer(input);
+    account.#state = Object.freeze({
+      ...account.#state,
+      emailVerifiedAt: input.now,
+      displayName: input.displayName,
+    });
+    return account;
+  }
+
+  /**
    * Seller sign-up (identity design 3.1; slice 5): an active, unverified seller account with
    * the display name the caller parsed (`parseDisplayName`, HF13). No event: 8.2 has none for a
    * seller account; the seller is published by its `SellerAccess` at the email verification.
@@ -365,6 +389,39 @@ export class Account {
         payload: { accountId: this.#state.id, population: this.#state.population },
       }),
     );
+    return true;
+  }
+
+  /**
+   * The mailbox owner proved the address with an emailed sign-in code on a customer account whose
+   * email was never verified (buyer sign-in phase 1, on the "Welcome" step; Hassan, PR 1615). The
+   * unconfirmed sign-up proved nothing, so whoever made it may not keep a way in: the password is
+   * replaced by `passwordHash`, the hash of a random secret nobody holds (made by the caller
+   * outside any unit, HF12), the name becomes the one given on the step, and only then is the
+   * email verified. Records `identity.sign-up-repeated.v1` (`unverified-replaced`, which mails
+   * nothing) and `identity.account-email-verified.v1`, one version step each. An account already
+   * verified does not change; the answer says whether this call claimed it.
+   */
+  claimWithEmailCode(input: {
+    readonly passwordHash: string;
+    readonly displayName: string | null;
+    readonly now: Temporal.Instant;
+  }): boolean {
+    const { passwordHash, displayName, now } = input;
+    if (this.#state.population !== 'customer') {
+      throw new Error('claimWithEmailCode: a customer account only');
+    }
+    if (this.#state.emailVerifiedAt !== null) return false;
+    this.change(
+      {
+        displayName,
+        signedUpAt: now,
+        credential: Object.freeze({ passwordHash, changedAt: now }),
+      },
+      now,
+      'unverified-replaced',
+    );
+    this.verifyEmail(now);
     return true;
   }
 

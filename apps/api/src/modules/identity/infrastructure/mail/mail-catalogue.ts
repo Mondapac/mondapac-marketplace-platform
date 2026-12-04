@@ -116,6 +116,10 @@ export const MAIL_KEYS = [
   'identity.mail.email-changed.customer.subject',
   'identity.mail.email-changed.customer.heading',
   'identity.mail.email-changed.customer.body',
+  'identity.mail.sign-in-code.customer.subject',
+  'identity.mail.sign-in-code.customer.heading',
+  'identity.mail.sign-in-code.customer.body',
+  'identity.mail.sign-in-code.customer.details',
   'identity.mail.common.contact-support',
   'identity.mail.common.account-line.customer',
   'identity.mail.common.account-line.seller',
@@ -187,7 +191,9 @@ export class CatalogueMailComposer implements IdentityMailComposer {
         throw new MissingMailCatalogueError(marketId, locale, missing);
       }
       const reasonInSubject = MAIL_KEYS.filter(
-        (key) => key.endsWith('.subject') && messages[key]!.includes('{reason}'),
+        (key) =>
+          key.endsWith('.subject') &&
+          (messages[key]!.includes('{reason}') || messages[key]!.includes('{code}')),
       );
       if (reasonInSubject.length > 0) {
         throw new ReasonInSubjectError(marketId, locale, reasonInSubject);
@@ -210,6 +216,7 @@ export class CatalogueMailComposer implements IdentityMailComposer {
       return name as MailKey;
     };
     const values: Record<string, string> = {};
+    if (mail.template === 'sign-in-code') return this.composeSignInCode(market, locale, mail);
     if (
       mail.template === 'confirm-email' ||
       mail.template === 'reset-password' ||
@@ -290,6 +297,44 @@ export class CatalogueMailComposer implements IdentityMailComposer {
     // Subjects carry no personal data and no reason text (`ux.md` 3.4): the constructor refused
     // a catalogue that puts the reason in a subject (ReasonInSubjectError).
     return { subject: line(key('subject')), text: `${text}\n` };
+  }
+
+  /**
+   * The sign-in code (buyer sign-in phase 1): heading, the body with the code and its lifetime,
+   * the time of the request, "ignore this", the footer. The code is filled into the body only;
+   * the constructor's checks keep it out of the subject like any value.
+   */
+  private composeSignInCode(
+    market: MarketContext,
+    locale: string,
+    mail: Extract<IdentityMail, { template: 'sign-in-code' }>,
+  ): ComposedMail {
+    const catalogue = this.catalogueOf(market.marketId);
+    const timezone = this.markets.get(market.marketId).timezone;
+    const values: Record<string, string> = {
+      code: mail.code,
+      duration: formatDuration(locale, mail.lifetimeMinutes),
+      time: formatInstant(locale, timezone, mail.requestedAt),
+    };
+    const line = (name: MailKey): string =>
+      catalogue[name].replace(PLACEHOLDER, (_match, key: string) => {
+        const value = values[key];
+        if (value === undefined) throw new Error(`mail placeholder {${key}} has no value`);
+        return value;
+      });
+    const subject = line('identity.mail.sign-in-code.customer.subject');
+    if (subject.includes(mail.code))
+      throw new Error('the sign-in code mail puts the code in its subject');
+    const text = [
+      line('identity.mail.sign-in-code.customer.heading'),
+      line('identity.mail.sign-in-code.customer.body'),
+      mail.code,
+      line('identity.mail.sign-in-code.customer.details'),
+      line('identity.mail.common.account-line.customer'),
+      line('identity.mail.common.ignore'),
+      line('identity.mail.common.footer'),
+    ].join('\n\n');
+    return { subject, text: `${text}\n` };
   }
 
   private catalogueOf(marketId: MarketContext['marketId']): MailCatalogue {

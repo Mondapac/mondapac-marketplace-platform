@@ -256,6 +256,14 @@ import {
   SIGN_IN_PROVIDERS_PORT,
 } from './application/ports/sign-in-providers';
 import { socialSignInProviders } from './infrastructure/social/social-sign-in-providers';
+import { emailCodeProviders } from './infrastructure/email-code/email-code-providers';
+import { EMAIL_CODES } from './application/ports/email-code-secrets';
+import { EMAIL_SIGN_IN_CODE_REPOSITORY } from './application/ports/email-sign-in-code.repository';
+import { StartEmailSignIn } from './application/use-cases/start-email-sign-in.use-case';
+import { VerifyEmailSignInCode } from './application/use-cases/verify-email-sign-in-code.use-case';
+import { CompleteEmailSignUp } from './application/use-cases/complete-email-sign-up.use-case';
+import { SendEmailSignInCodeMail } from './application/use-cases/send-email-sign-in-code-mail.use-case';
+import { CustomerEmailCodeController } from './presentation/customer-email-code.controller';
 import { CustomerSocialSignInController } from './presentation/customer-social-sign-in.controller';
 import { SignInSeller } from './application/use-cases/sign-in-seller.use-case';
 import { SignOut } from './application/use-cases/sign-out.use-case';
@@ -375,6 +383,8 @@ const PORT = {
   emailChanges: EMAIL_CHANGE_STORE,
   review: SYSTEM_REQUEST_RECORDER,
   proposer: SYSTEM_ACTION_PROPOSER,
+  emailSignInCodes: EMAIL_SIGN_IN_CODE_REPOSITORY,
+  emailCodes: EMAIL_CODES,
 } as const satisfies Record<string, InjectionToken>;
 
 type PortName = keyof typeof PORT;
@@ -619,6 +629,7 @@ function useCaseProvider<D, U>(
     CustomerPasswordRulesController,
     CustomerSessionController,
     CustomerSocialSignInController,
+    CustomerEmailCodeController,
     CustomerEmailVerificationController,
     CustomerEmailChangeController,
     SellerSignUpController,
@@ -663,6 +674,7 @@ function useCaseProvider<D, U>(
     ...roleProviders,
     ...secondFactorProviders,
     ...socialSignInProviders,
+    ...emailCodeProviders,
     adminAccountReaderProvider,
     sellerAccountReaderProvider,
     {
@@ -767,6 +779,57 @@ function useCaseProvider<D, U>(
       clock: true,
       ids: true,
     }),
+    useCaseProvider(StartEmailSignIn, {
+      unitOfWork: true,
+      emailSignInCodes: true,
+      emailCodes: true,
+      throttles: true,
+      keys: true,
+      outbox: true,
+      policy: true,
+      clock: true,
+      ids: true,
+    }),
+    useCaseProvider(VerifyEmailSignInCode, {
+      unitOfWork: true,
+      emailSignInCodes: true,
+      emailCodes: true,
+      throttles: true,
+      keys: true,
+      accounts: true,
+      sessions: true,
+      records: true,
+      securityEvents: true,
+      tokens: true,
+      outbox: true,
+      policy: true,
+      clock: true,
+      ids: true,
+    }),
+    useCaseProvider(CompleteEmailSignUp, {
+      unitOfWork: true,
+      emailSignInCodes: true,
+      emailCodes: true,
+      hasher: true,
+      accounts: true,
+      sessions: true,
+      records: true,
+      securityEvents: true,
+      tokens: true,
+      outbox: true,
+      policy: true,
+      clock: true,
+      ids: true,
+    }),
+    useCaseProvider(SendEmailSignInCodeMail, {
+      unitOfWork: true,
+      emailSignInCodes: true,
+      emailCodes: true,
+      composer: true,
+      transport: true,
+      policy: true,
+      clock: true,
+    }),
     useCaseProvider(LinkSignInProvider, {
       unitOfWork: true,
       accounts: true,
@@ -798,6 +861,7 @@ function useCaseProvider<D, U>(
       policy: true,
       clock: true,
       emailChanges: true,
+      emailSignInCodes: true,
     }),
     // Customers admin email change (design note of 16 Nov 2026, Mohammad's and Hassan's reviews).
     useCaseProvider(AdminRequestCustomerEmailChange, {
@@ -2333,6 +2397,7 @@ function useCaseProvider<D, U>(
         SendOtherSessionsSignedOutMail,
         SendEmailChangeRequestedMail,
         SendEmailChangedMail,
+        SendEmailSignInCodeMail,
       ],
       (
         sendLinkMail: SendLinkMail,
@@ -2345,6 +2410,7 @@ function useCaseProvider<D, U>(
         sendOtherSessionsSignedOutMail: SendOtherSessionsSignedOutMail,
         sendEmailChangeRequestedMail: SendEmailChangeRequestedMail,
         sendEmailChangedMail: SendEmailChangedMail,
+        sendEmailSignInCodeMail: SendEmailSignInCodeMail,
       ) =>
         identityMailSubscriptions(
           sendLinkMail,
@@ -2357,6 +2423,7 @@ function useCaseProvider<D, U>(
           sendOtherSessionsSignedOutMail,
           sendEmailChangeRequestedMail,
           sendEmailChangedMail,
+          sendEmailSignInCodeMail,
         ),
     ),
   ],
