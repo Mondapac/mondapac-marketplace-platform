@@ -336,10 +336,23 @@ describe('orders', () => {
     renderStore(<AccountOrders />);
     const page = main();
     expect(within(page).getAllByRole('article')).toHaveLength(5);
-    fireEvent.click(within(page).getByRole('button', { name: 'Cancelled' }));
+    fireEvent.click(within(page).getByRole('button', { name: /^Cancelled/ }));
     const shown = within(page).getAllByRole('article');
     expect(shown.map((a) => a.getAttribute('aria-label'))).toEqual(['MP-20290']);
     expect(within(shown[0]!).queryByRole('button', { name: 'Buy again' })).toBeNull();
+  });
+
+  it('shows the number of orders on every tab, counted from the orders in hand without the API', () => {
+    renderStore(<AccountOrders />);
+    const tabs = within(main()).getByRole('group', { name: 'Filter orders' });
+    const count = (name: RegExp) =>
+      within(within(tabs).getByRole('button', { name })).getByText(/^\d+$/).textContent;
+    expect(count(/^All/)).toBe('5');
+    expect(count(/^Cancelled/)).toBe('1');
+    const parts = ['In progress', 'Delivered', 'Cancelled'].map((n) =>
+      Number(count(new RegExp(`^${n}`))),
+    );
+    expect(parts.reduce((a, b) => a + b, 0)).toBe(5);
   });
 
   it('Buy again puts the order lines in the cart', () => {

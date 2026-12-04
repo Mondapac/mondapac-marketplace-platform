@@ -700,6 +700,14 @@ export class OrderPageBody {
   @ApiProperty({ type: String, nullable: true }) nextCursor!: string | null;
 }
 
+export class OwnOrderTabCountsBody {
+  @ApiProperty({ description: 'Every paid order of the customer; the sum of the other three.' })
+  all!: number;
+  @ApiProperty() inProgress!: number;
+  @ApiProperty() delivered!: number;
+  @ApiProperty() cancelled!: number;
+}
+
 export class OrderStatusCountsBody {
   @ApiProperty() pendingPayment!: number;
   @ApiProperty() confirmed!: number;

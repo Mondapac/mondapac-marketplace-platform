@@ -32,4 +32,17 @@ describe.each(TEST_MARKETS)('open obligations store in market %s (database)', (c
     );
     expect(counted).toEqual({ ok: true, value: { openOrders: 0, pendingRefunds: 0 } });
   });
+
+  it('counts the Orders tabs of an account without orders as zero (the filters are valid SQL)', async () => {
+    const market = marketOf(code);
+    const counted = await db.unitOfWork.run(
+      market,
+      async () => ok(await new PrismaOrderRepository(db.service).countOwnTabs(market, ACCOUNT)),
+      { readOnly: true },
+    );
+    expect(counted).toEqual({
+      ok: true,
+      value: { all: 0, inProgress: 0, delivered: 0, cancelled: 0 },
+    });
+  });
 });

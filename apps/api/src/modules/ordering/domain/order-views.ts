@@ -297,6 +297,19 @@ export interface OrderStatusCounts {
   readonly cancelled: number;
 }
 
+/**
+ * The tab counts of a customer's own orders list, over every PAID order of the account (not just
+ * the page loaded): `all` is the sum of the other three. An order is cancelled when its stored status
+ * is cancelled or every one of its seller orders was cancelled; delivered when every seller order is
+ * delivered; in progress otherwise.
+ */
+export interface OwnOrderTabCounts {
+  readonly all: number;
+  readonly inProgress: number;
+  readonly delivered: number;
+  readonly cancelled: number;
+}
+
 export interface LabelledSellerOrderPageView {
   readonly sellerOrders: readonly LabelledSellerOrderDetailView[];
   readonly counts: SellerOrderCounts;

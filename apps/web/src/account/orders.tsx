@@ -7,7 +7,7 @@ import { lineLimit } from '../cart/cart.ts';
 import { unitOf } from '../cart/live-cart.ts';
 import { formatMoney } from '../format/money.ts';
 import { useStore } from '../shell/store-context.tsx';
-import type { AccountOrder, OrderStatus } from '../storefront/types.ts';
+import type { AccountOrder, OrderStatus, OrderTabCounts } from '../storefront/types.ts';
 import {
   AccountEmpty,
   AccountFrame,
@@ -22,13 +22,22 @@ import { ReviewsPrompt } from './reviews.tsx';
 type Filter = 'all' | OrderStatus;
 const FILTERS: readonly Filter[] = ['all', 'in-progress', 'delivered', 'cancelled'];
 
+const tabCountsOf = (orders: readonly AccountOrder[]): OrderTabCounts => ({
+  all: orders.length,
+  'in-progress': orders.filter((o) => o.status === 'in-progress').length,
+  delivered: orders.filter((o) => o.status === 'delivered').length,
+  cancelled: orders.filter((o) => o.status === 'cancelled').length,
+});
+
 /** Orders: a filter and one card per order with each seller's part, View order and Buy again. */
 export function AccountOrders() {
   const t = useTranslations('account');
   const locale = useLocale();
   const day = useDay();
-  const { orders } = useAccount();
+  const { orders, source } = useAccount();
   const [filter, setFilter] = useState<Filter>('all');
+  // Live, the API's counts cover every order; otherwise (sample data, a failed read) the orders in hand.
+  const counts = source.live ? source.orderCounts : tabCountsOf(orders);
   const shown = orders.filter((o) => filter === 'all' || o.status === filter);
   return (
     <AccountFrame title={t('titles.orders')}>
@@ -37,6 +46,7 @@ export function AccountOrders() {
         {FILTERS.map((f) => (
           <button key={f} type="button" aria-pressed={filter === f} onClick={() => setFilter(f)}>
             {t(`orders.${f}`)}
+            {counts === undefined ? null : <span className="ac-seg-n num">{counts[f]}</span>}
           </button>
         ))}
       </div>

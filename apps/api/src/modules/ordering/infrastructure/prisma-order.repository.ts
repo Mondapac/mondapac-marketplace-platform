@@ -714,6 +714,37 @@ export class PrismaOrderRepository implements OrderRepository {
     return { openOrders, pendingRefunds };
   }
 
+  async countOwnTabs(market: MarketContext, accountId: Id<'Account'>) {
+    const tx = this.prisma.tx(market);
+    // Paid: the orders the buyer's list shows (a never-paid order has no confirmation time).
+    const paid = {
+      marketId: market.marketId,
+      accountId,
+      confirmedAt: { not: null },
+      status: { in: ['confirmed', 'cancelled'] as ('confirmed' | 'cancelled')[] },
+    };
+    const [all, cancelled, delivered] = await Promise.all([
+      tx.orderingOrder.count({ where: paid }),
+      tx.orderingOrder.count({
+        where: {
+          ...paid,
+          OR: [
+            { status: 'cancelled' },
+            { status: 'confirmed', sellerOrders: { some: {}, none: { cancelledAt: null } } },
+          ],
+        },
+      }),
+      tx.orderingOrder.count({
+        where: {
+          ...paid,
+          status: 'confirmed',
+          sellerOrders: { some: {}, none: { fulfilment: { not: 'delivered' } } },
+        },
+      }),
+    ]);
+    return { all, inProgress: all - cancelled - delivered, delivered, cancelled };
+  }
+
   async listOwn(market: MarketContext, accountId: Id<'Account'>, page: OrderPage) {
     const rows = await this.prisma.tx(market).orderingOrder.findMany({
       where: { marketId: market.marketId, accountId, ...afterCursor(page) },

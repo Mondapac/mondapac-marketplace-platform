@@ -8,6 +8,7 @@ import type {
   OrderLine,
   OrderPart,
   OrderPartStatus,
+  OrderTabCounts,
   PickupCode,
 } from '../storefront/types.ts';
 
@@ -274,6 +275,19 @@ export function accountOrderOf(
     includedTax: tax ?? { amount: 0, currency: first.deliveryFee.currency },
     ...(tax === null ? { taxKnown: false } : {}),
   };
+}
+
+/** The tab counts of `GET /orders/counts`; null when the body is not four whole numbers. */
+export function orderTabCountsOf(body: unknown): OrderTabCounts | null {
+  if (!isRecord(body)) return null;
+  const whole = (value: unknown): number | null =>
+    typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : null;
+  const all = whole(body.all);
+  const inProgress = whole(body.inProgress);
+  const delivered = whole(body.delivered);
+  const cancelled = whole(body.cancelled);
+  if (all === null || inProgress === null || delivered === null || cancelled === null) return null;
+  return { all, 'in-progress': inProgress, delivered, cancelled };
 }
 
 /** The account's orders of a `GET /orders` page, newest first; null when it is not one. */

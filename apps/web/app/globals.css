@@ -7736,6 +7736,20 @@ button.login {
   background: var(--sf-teal);
   color: var(--sf-white);
 }
+.ac-seg-n {
+  display: inline-block;
+  min-width: 22px;
+  margin-inline-start: 8px;
+  padding: 3px 7px;
+  border-radius: var(--sf-radius-pill);
+  background: var(--sf-line);
+  font-size: calc(12px * var(--fs));
+  font-weight: 700;
+  text-align: center;
+}
+.ac-seg button[aria-pressed='true'] .ac-seg-n {
+  background: rgb(255 255 255 / 0.22);
+}
 .ac-back,
 .ac-menu {
   display: none;

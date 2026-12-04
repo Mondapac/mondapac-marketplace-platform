@@ -3,6 +3,7 @@ import {
   accountOrderOf,
   accountOrdersOf,
   isOrderId,
+  orderTabCountsOf,
   shipToLine,
 } from '../src/account/live-orders.ts';
 import { orderTotals } from '../src/account/account-state.tsx';
@@ -457,5 +458,23 @@ describe('ids and addresses', () => {
     );
     expect(shipToLine({ shipTo: { ...shipTo, suburb: '' } })).toBe('');
     expect(shipToLine({ shipTo: null })).toBe('');
+  });
+});
+
+describe('order tab counts', () => {
+  it('reads the four counts of GET /orders/counts', () => {
+    expect(orderTabCountsOf({ all: 9, inProgress: 4, delivered: 3, cancelled: 2 })).toEqual({
+      all: 9,
+      'in-progress': 4,
+      delivered: 3,
+      cancelled: 2,
+    });
+  });
+
+  it('refuses a body that is not four whole numbers', () => {
+    expect(orderTabCountsOf(null)).toBeNull();
+    expect(orderTabCountsOf({ all: 9, inProgress: 4, delivered: 3 })).toBeNull();
+    expect(orderTabCountsOf({ all: 9, inProgress: -1, delivered: 3, cancelled: 2 })).toBeNull();
+    expect(orderTabCountsOf({ all: '9', inProgress: 4, delivered: 3, cancelled: 2 })).toBeNull();
   });
 });
