@@ -11669,3 +11669,188 @@ button.login {
     border-radius: 18px 18px 0 0;
   }
 }
+
+/* Promotion popup (design promo-popup v2): a centred dialog from 700px and a bottom sheet on an
+   upright phone, or a one-line top bar. Terms and the offer are real text, never part of a picture. */
+.pu-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: var(--sf-scrim);
+}
+.pu-dialog {
+  position: relative;
+  display: grid;
+  gap: 16px;
+  width: min(420px, 100%);
+  max-height: min(92dvh, 100%);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 28px 24px 24px;
+  border-radius: var(--sf-radius-hero);
+  background: var(--sf-white);
+  color: var(--sf-ink);
+  box-shadow: 0 16px 48px var(--sf-shadow-modal);
+  touch-action: pan-y;
+}
+.pu-dialog .pu-x {
+  position: absolute;
+  inset-block-start: 4px;
+  inset-inline-end: 4px;
+}
+.pu-handle {
+  display: none;
+}
+/* The top bar takes its own height at the top of the page, so the header is never covered. */
+:root[data-popup-bar='open'] .page {
+  padding-block-start: var(--pu-bar-h, 0px);
+}
+.pu-img {
+  width: 100%;
+  max-height: 180px;
+  object-fit: cover;
+  border-radius: var(--sf-radius-tile);
+}
+.pu-text {
+  display: grid;
+  gap: 6px;
+}
+.pu-eyebrow {
+  font-size: calc(13px * var(--fs));
+  font-weight: 700;
+  color: var(--sf-teal);
+}
+.pu-text h2 {
+  font: 800 calc(26px * var(--fs)) / calc(32px * var(--fs)) var(--sf-font-head);
+  overflow-wrap: anywhere;
+}
+.pu-text h2:focus {
+  outline: none;
+}
+.pu-body {
+  color: var(--sf-slate);
+  overflow-wrap: anywhere;
+}
+.pu-actions {
+  display: grid;
+  gap: 8px;
+  justify-items: stretch;
+}
+.pu-no {
+  min-height: 44px;
+  border: 0;
+  background: none;
+  color: var(--sf-slate);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.pu-bar {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 0;
+  z-index: 40;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px 16px;
+  padding: 4px 56px 4px 16px;
+  min-height: 48px;
+  background: var(--sf-teal);
+  color: var(--sf-white);
+}
+.pu-bar .pu-text {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+}
+.pu-bar .pu-eyebrow {
+  color: inherit;
+}
+.pu-bar h2 {
+  font: 700 calc(15px * var(--fs)) / calc(20px * var(--fs)) var(--sf-font-body);
+}
+/* A top bar is one line (two on a phone): the headline and the button; the longer text is for the modal. */
+.pu-bar .pu-body,
+.pu-bar .pu-eyebrow {
+  display: none;
+}
+.pu-bar .pu-actions {
+  display: block;
+}
+.pu-bar .btn {
+  min-height: 36px;
+  background: var(--sf-white);
+  color: var(--sf-teal);
+}
+.pu-bar .pu-x {
+  position: absolute;
+  inset-block-start: 2px;
+  inset-inline-end: 4px;
+  color: var(--sf-white);
+}
+.pu-bar .pu-x:hover {
+  background: var(--sf-on-teal-glow);
+}
+.pu-bar :focus-visible,
+.pu-dialog :focus-visible {
+  outline: 3px solid var(--sf-saffron);
+  outline-offset: 2px;
+}
+@media (max-width: 699.98px) and (orientation: portrait) {
+  .pu-scrim {
+    place-items: end stretch;
+    padding: 0;
+  }
+  .pu-dialog {
+    width: 100%;
+    max-height: 60dvh;
+    padding-block-end: calc(24px + env(safe-area-inset-bottom, 0px));
+    border-end-start-radius: 0;
+    border-end-end-radius: 0;
+  }
+  /* The drag zone: 44px tall, the only part that takes the vertical gesture. */
+  .pu-handle {
+    display: block;
+    justify-self: stretch;
+    height: 44px;
+    margin-block: -28px -16px;
+    touch-action: none;
+  }
+  .pu-handle::before {
+    content: '';
+    display: block;
+    width: 40px;
+    height: 4px;
+    margin: 18px auto 0;
+    border-radius: var(--sf-radius-pill);
+    background: var(--sf-line);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pu-scrim {
+    animation: pu-fade 0.18s ease-out;
+  }
+  .pu-dialog {
+    animation: pu-rise 0.2s ease-out;
+  }
+  @keyframes pu-fade {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes pu-rise {
+    from {
+      transform: translateY(12px);
+      opacity: 0;
+    }
+  }
+}
+/* The assistant bubble steps aside while a popup is open. */
+:root[data-popup='open'] .aslaunch {
+  display: none;
+}

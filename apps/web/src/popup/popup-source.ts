@@ -1,0 +1,44 @@
+import 'server-only';
+import { apiGet } from '../storefront/api.ts';
+import { storefrontApiConfig } from '../storefront/config.ts';
+import { findInTree, treeOf } from '../storefront/category-tree.ts';
+import { popupOf, type PopupView } from './popup-answer.ts';
+import { popupPageOf } from './popup-page.ts';
+
+// The server side of the popup read (`GET /api/popup?path=&device=`): the browser sends its path
+// and device; this turns the path into the page the API knows (a category slug becomes its id),
+// asks `storefront/popup` and hands back the one popup, checked. Every failure is "no popup": a
+// page never waits for, or breaks on, a promotion.
+
+export type PopupDevice = 'desktop' | 'mobile';
+
+export const isDevice = (value: string | null): value is PopupDevice =>
+  value === 'desktop' || value === 'mobile';
+
+/** The query of the API read, or null when this path has no popup. */
+async function askOf(path: string, device: PopupDevice): Promise<string | null> {
+  const page = popupPageOf(path);
+  if (page === null) return null;
+  if (page.kind === 'home') return `page=home&device=${device}`;
+  if (page.kind === 'product') return `page=product&id=${page.id}&device=${device}`;
+  const answer = await apiGet<unknown>('catalog/categories');
+  if (answer.kind !== 'ok') return null;
+  const rows = treeOf(answer.body);
+  const found = rows === null ? undefined : findInTree(rows, page.slug);
+  return found === undefined ? null : `page=category&id=${found.node.id}&device=${device}`;
+}
+
+/** The popup for a path and device, or null. Sample data (no API) has none. */
+export async function loadPopup(path: string, device: PopupDevice): Promise<PopupView | null> {
+  const config = storefrontApiConfig();
+  if (config === null) return null;
+  try {
+    const query = await askOf(path, device);
+    if (query === null) return null;
+    const answer = await apiGet<unknown>(`storefront/popup?${query}`, { timeoutMs: 1500 });
+    if (answer.kind !== 'ok') return null;
+    return popupOf(answer.body, config.imageOrigin ?? null);
+  } catch {
+    return null;
+  }
+}
