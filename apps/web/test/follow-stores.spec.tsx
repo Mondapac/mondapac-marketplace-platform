@@ -24,7 +24,7 @@ const search = vi.hoisted(() => ({ value: '' }));
 vi.mock('next/navigation', () => ({
   usePathname: () => '/s/green-grocer',
   useSearchParams: () => new URLSearchParams(search.value),
-  useRouter: () => ({ push: () => undefined, replace: () => undefined }),
+  useRouter: () => ({ push: () => undefined, replace: () => undefined, refresh: () => undefined }),
 }));
 
 const SELLER = '11111111-1111-4111-8111-111111111111';
