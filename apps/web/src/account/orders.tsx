@@ -36,6 +36,8 @@ export function AccountOrders() {
   const day = useDay();
   const { orders, source } = useAccount();
   const [filter, setFilter] = useState<Filter>('all');
+  // Future enhancement (docs/future-enhancements, orders-list-load-more): the list reads 100 orders,
+  // the counts cover all of them; over 100 orders a Load more is needed.
   // Live, the API's counts cover every order; otherwise (sample data, a failed read) the orders in hand.
   const counts = source.live ? source.orderCounts : tabCountsOf(orders);
   const shown = orders.filter((o) => filter === 'all' || o.status === filter);
