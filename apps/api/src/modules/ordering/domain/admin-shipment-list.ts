@@ -3,31 +3,14 @@ import type { Id, Money, Temporal } from '@mondapac/shared-kernel';
 import type { DeliveryAttention, DeliveryMethod } from './delivery-method';
 import type { CancelKind, Fulfilment, RejectReason } from './order';
 import type { OrderCustomerView } from './order-views';
+import { fulfilmentStage, SHIPMENT_STAGES, type ShipmentStage } from './fulfilment-stage';
 
 // The admin Shipments list (panel menu v2, Sales > Shipments; a super list, CLAUDE.md rule 14):
 // one row per seller order of a paid order, with how it travels and where it stands. It only reads
 // `ordering.seller_orders` and its order; it never changes a seller order. The carrier's own
 // progress lives in `shipping` and is not read here.
 
-/**
- * Where a shipment stands, as the list's tabs show it (seller accept flow, phase 5: the admin
- * queues): `awaiting-acceptance` (paid, the seller has neither accepted nor rejected it),
- * `to-prepare` (accepted, not ready), `ready` (ready, not handed over), `shipped`, `delivered`,
- * `cancelled` (cancelled before it was shipped: by an admin, the seller's reject, the buyer, or the
- * platform at a deadline; `cancelKind` says which) and `refunded` (not cancelled, but refunded in
- * full before it was shipped, as Mark unavailable of every line leaves it: nothing is left to
- * send). Delivery attention is its own filter.
- */
-export const SHIPMENT_STAGES = [
-  'awaiting-acceptance',
-  'to-prepare',
-  'ready',
-  'shipped',
-  'delivered',
-  'cancelled',
-  'refunded',
-] as const;
-export type ShipmentStage = (typeof SHIPMENT_STAGES)[number];
+export { SHIPMENT_STAGES, type ShipmentStage };
 
 export const SHIPMENT_ROW_ACTIONS = ['view-order', 'copy-tracking-reference'] as const;
 export type ShipmentRowAction = (typeof SHIPMENT_ROW_ACTIONS)[number];
@@ -229,22 +212,17 @@ export interface ShipmentListPage {
   readonly carrierProgressAvailable: boolean;
 }
 
-/**
- * The stage of a row. A cancellation wins over everything still to ship (a cancelled pickup can
- * be ready, part B2), then a full refund; an unaccepted order waits for its seller.
- */
+/** The stage of a row: the shared rule of `fulfilmentStage`, the refund read from the amounts. */
 export function shipmentStage(
   record: Pick<
     ShipmentListRecord,
     'fulfilment' | 'acceptedAt' | 'readyAt' | 'cancelledAt' | 'total' | 'refunded'
   >,
 ): ShipmentStage {
-  if (record.fulfilment === 'delivered') return 'delivered';
-  if (record.fulfilment === 'shipped') return 'shipped';
-  if (record.cancelledAt !== null) return 'cancelled';
-  if (record.total.amount > 0n && record.refunded.amount === record.total.amount) return 'refunded';
-  if (record.readyAt !== null) return 'ready';
-  return record.acceptedAt === null ? 'awaiting-acceptance' : 'to-prepare';
+  return fulfilmentStage({
+    ...record,
+    refundedInFull: record.total.amount > 0n && record.refunded.amount === record.total.amount,
+  });
 }
 
 /** Every count at zero: an export's pages, which never show the tabs. */

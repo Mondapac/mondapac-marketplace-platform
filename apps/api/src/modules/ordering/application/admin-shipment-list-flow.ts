@@ -22,6 +22,7 @@ import { parseOrderReference, type ParsedOrderReference } from '../domain/order-
 import type { UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
 import { settled } from './order-labels';
 import type { AdminShipmentListReader } from './ports/admin-shipment-list.reader';
+import type { OrderFilter } from './ports/order.repository';
 import type { CarrierProgressAnswer, CarrierProgressReader } from './ports/carrier-progress.reader';
 import type { OrderLabels } from './ports/order-labels';
 import type { OrderingPolicy } from './ports/ordering-policy';
@@ -78,6 +79,11 @@ export interface ShipmentListInput {
   readonly paidTo?: unknown;
   readonly shippedFrom?: unknown;
   readonly shippedTo?: unknown;
+  /**
+   * Not an HTTP key: the parts export of the Orders list passes that list's own checked filter, and
+   * only the seller orders of the orders it keeps are listed (and counted, with no tab shortcut).
+   */
+  readonly orderFilter?: OrderFilter | null;
 }
 
 const ATTENTION: readonly (DeliveryAttention | 'any')[] = [
@@ -276,6 +282,7 @@ export async function listShipments(
   const parsed = parse(input ?? {});
   if (!parsed.ok) return parsed;
   const { sort, paging } = parsed.value;
+  const orders = input?.orderFilter ?? null;
   // An export's selected rows narrow the list's own filter (an AND).
   let filter = { ...parsed.value.filter, ids: scope.ids ?? null };
   let searchCapped = false;
@@ -316,7 +323,15 @@ export async function listShipments(
       if (paging.kind === 'prev-next') {
         // One row more than asked tells whether a next page exists.
         const [rows, counts] = await Promise.all([
-          deps.shipments.page(context.market, filter, sort, 0, paging.limit + 1, paging.after),
+          deps.shipments.page(
+            context.market,
+            filter,
+            sort,
+            0,
+            paging.limit + 1,
+            paging.after,
+            orders,
+          ),
           scope.skipCounts === true
             ? Promise.resolve(NO_SHIPMENT_COUNTS)
             : deps.shipments.countByStage(context.market),
@@ -331,12 +346,21 @@ export async function listShipments(
       }
       const { page, pageSize } = paging;
       const [records, counts] = await Promise.all([
-        deps.shipments.page(context.market, filter, sort, (page - 1) * pageSize, pageSize),
+        deps.shipments.page(
+          context.market,
+          filter,
+          sort,
+          (page - 1) * pageSize,
+          pageSize,
+          null,
+          orders,
+        ),
         deps.shipments.countByStage(context.market),
       ]);
       // A tab with no other filter has its count already; only a narrower filter counts again.
       const total =
-        tabTotal(filter, counts) ?? (await deps.shipments.count(context.market, filter));
+        (orders === null ? tabTotal(filter, counts) : null) ??
+        (await deps.shipments.count(context.market, filter, orders));
       return ok({ records, total, nextCursor: null, counts });
     },
     { readOnly: true },

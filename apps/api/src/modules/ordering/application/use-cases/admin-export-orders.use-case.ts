@@ -12,6 +12,14 @@ const FILTER_KEYS = new Set([
   'q',
   'paymentState',
   'fulfilment',
+  'stage',
+  'deliveryMethod',
+  'attention',
+  'cancelKind',
+  'paidFrom',
+  'paidTo',
+  'shippedFrom',
+  'shippedTo',
   'sellerId',
   'from',
   'to',
@@ -19,7 +27,7 @@ const FILTER_KEYS = new Set([
 
 /**
  * The Market's orders as a CSV file (admin Orders page, Export): the orders the list shows for the
- * same filter (`status`, `q`, `paymentState`, `fulfilment`, `sellerId`, `from`, `to`), newest
+ * same filter (`status`, `q`, `paymentState`, `fulfilment`, `stage`, the part filters, `sellerId`, `from`, `to`), newest
  * first, at most 10,000 (more is `batch.too-large`). One row per order with its totals, payment
  * state and stores; no customer name or email. Rule: `permissions [ordering.order.view]`, the
  * same as the list it reads through.

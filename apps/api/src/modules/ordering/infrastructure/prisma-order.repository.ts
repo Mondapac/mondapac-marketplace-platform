@@ -14,7 +14,13 @@ import type {
   SellerOrderRecord,
 } from '../application/ports/order.repository';
 import { buyerFirstOf } from '../domain/buyer-first';
-import type { DeliveryAttention, DeliveryMethod } from '../domain/delivery-method';
+import {
+  attentionWhere,
+  type DeliveryAttention,
+  type DeliveryMethod,
+} from '../domain/delivery-method';
+import { ORDER_STAGES, type OrderStageCounts } from '../domain/fulfilment-stage';
+import { orderStageWhere } from './fulfilment-stage-where';
 import { readyDeadlineOf } from '../domain/acceptance';
 import { isOrderReferenceCode } from '../domain/order-reference';
 import type {
@@ -247,8 +253,36 @@ function toOrder(row: OrderRow): OrderState {
 
 const INCLUDE = { sellerOrders: true, lines: true } as const;
 
+/**
+ * What the list asks of ONE part: seller, fulfilment, method, attention, who cancelled, paid and
+ * shipped times. All of it goes inside the stage's single `sellerOrders.some`; null when none of it
+ * was asked.
+ */
+function partFilterOf(market: MarketContext, filter: OrderFilter): object | null {
+  const range = (
+    from: Temporal.Instant | null | undefined,
+    to: Temporal.Instant | null | undefined,
+  ) => ({
+    ...(from == null ? {} : { gte: toDate(from) }),
+    ...(to == null ? {} : { lt: toDate(to) }),
+  });
+  const conditions: object[] = [];
+  if (filter.sellerId !== null) conditions.push({ sellerId: filter.sellerId });
+  if (filter.fulfilment !== null) conditions.push({ fulfilment: filter.fulfilment });
+  if (filter.deliveryMethod != null) conditions.push({ deliveryMethod: filter.deliveryMethod });
+  if (filter.attention != null) conditions.push(attentionWhere(filter.attention));
+  if (filter.cancelKind != null) conditions.push({ cancelKind: filter.cancelKind });
+  if (filter.paidFrom != null || filter.paidTo != null) {
+    conditions.push({ paidAt: { not: null, ...range(filter.paidFrom, filter.paidTo) } });
+  }
+  if (filter.shippedFrom != null || filter.shippedTo != null) {
+    conditions.push({ shippedAt: range(filter.shippedFrom, filter.shippedTo) });
+  }
+  return conditions.length === 0 ? null : { marketId: market.marketId, AND: conditions };
+}
+
 /** The admin list's filter as a Market-scoped `where`; every field is optional. */
-const filterWhere = (market: MarketContext, filter: OrderFilter) => ({
+export const filterWhere = (market: MarketContext, filter: OrderFilter) => ({
   marketId: market.marketId,
   ...(filter.status === null ? {} : { status: filter.status }),
   ...(filter.paymentState === null ? {} : { paymentState: filter.paymentState }),
@@ -270,20 +304,15 @@ const filterWhere = (market: MarketContext, filter: OrderFilter) => ({
             ? {}
             : { sellerOrders: { some: { position: filter.reference.position } } }),
         }),
-  ...(filter.sellerId === null && filter.fulfilment === null
-    ? {}
-    : {
-        sellerOrders: {
-          some: {
-            ...(filter.sellerId === null ? {} : { sellerId: filter.sellerId }),
-            ...(filter.fulfilment === null ? {} : { fulfilment: filter.fulfilment }),
-          },
-        },
-      }),
-  ...(filter.parties === null
-    ? {}
-    : {
-        AND: [
+  // The stage and the part filters share one `sellerOrders.some` (see `orderStageWhere`); it sits in
+  // an AND entry of its own, beside the reference's (which has its own `sellerOrders`/`OR`).
+  AND: [
+    ...(filter.stage == null && partFilterOf(market, filter) === null
+      ? []
+      : [orderStageWhere(filter.stage ?? null, partFilterOf(market, filter))]),
+    ...(filter.parties === null
+      ? []
+      : [
           {
             OR: [
               { accountId: { in: [...filter.parties.accountIds] } },
@@ -297,8 +326,8 @@ const filterWhere = (market: MarketContext, filter: OrderFilter) => ({
               },
             ],
           },
-        ],
-      }),
+        ]),
+  ],
   ...(filter.from === null && filter.to === null
     ? {}
     : {
@@ -309,7 +338,22 @@ const filterWhere = (market: MarketContext, filter: OrderFilter) => ({
       }),
 });
 
-/** Rows older than the cursor, newest first: `(created_at, id) < (cursor)`. */
+/** The order of an offset page; the queue keys read the derived columns, empty ones last. */
+function orderByOf(sort: OrderSort) {
+  const tie = { id: sort.direction };
+  switch (sort.key) {
+    case 'total':
+      return [{ totalAmount: sort.direction }, tie];
+    case 'accept-by':
+      return [{ nextAcceptBy: { sort: sort.direction, nulls: 'last' as const } }, tie];
+    case 'ready':
+      return [{ oldestPickupReadyAt: { sort: sort.direction, nulls: 'last' as const } }, tie];
+    default:
+      return [{ createdAt: sort.direction }, tie];
+  }
+}
+
+/** Rows older than the cursor: `(created_at, id) < (cursor)`. */
 const afterCursor = (page: OrderPage) =>
   page.after === null
     ? {}
@@ -702,10 +746,7 @@ export class PrismaOrderRepository implements OrderRepository {
     const rows = await this.prisma.tx(market).orderingOrder.findMany({
       where: filterWhere(market, filter),
       include: INCLUDE,
-      orderBy:
-        sort.key === 'total'
-          ? [{ totalAmount: sort.direction }, { id: sort.direction }]
-          : [{ createdAt: sort.direction }, { id: sort.direction }],
+      orderBy: orderByOf(sort),
       skip: offset,
       take: limit,
     });
@@ -729,6 +770,51 @@ export class PrismaOrderRepository implements OrderRepository {
       confirmed: count('confirmed'),
       cancelled: count('cancelled'),
     };
+  }
+
+  async countStages(market: MarketContext): Promise<OrderStageCounts> {
+    const tx = this.prisma.tx(market);
+    const count = (where: object) =>
+      tx.orderingOrder.count({ where: { marketId: market.marketId, ...where } });
+    const [all, ...stages] = await Promise.all([
+      count({}),
+      ...ORDER_STAGES.map((stage) => count(orderStageWhere(stage, null))),
+    ]);
+    return {
+      all,
+      ...Object.fromEntries(ORDER_STAGES.map((stage, i) => [stage, stages[i]!])),
+    } as OrderStageCounts;
+  }
+
+  async partFactsOf(market: MarketContext, orderIds: readonly Id<'Order'>[]) {
+    const rows =
+      orderIds.length === 0
+        ? []
+        : await this.prisma.tx(market).orderingSellerOrder.findMany({
+            where: { marketId: market.marketId, orderId: { in: [...orderIds] } },
+            select: {
+              id: true,
+              fulfilment: true,
+              cancelledAt: true,
+              refundedInFull: true,
+              autoCancelApplies: true,
+              fallbackOverCapAt: true,
+            },
+          });
+    return new Map(
+      rows.map((row) => [
+        row.id as Id<'SellerOrder'>,
+        {
+          refundedInFull: row.refundedInFull,
+          autoCancelApplies: row.autoCancelApplies,
+          costOverCap:
+            row.fallbackOverCapAt !== null &&
+            row.fulfilment !== 'delivered' &&
+            row.cancelledAt === null &&
+            !row.refundedInFull,
+        },
+      ]),
+    );
   }
 
   async save(market: MarketContext, order: OrderState): Promise<'saved' | 'stale'> {

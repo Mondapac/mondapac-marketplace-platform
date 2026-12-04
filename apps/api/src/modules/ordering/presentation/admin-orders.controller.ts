@@ -38,6 +38,10 @@ import {
   RoutePopulation,
 } from '../../../platform/call-context/route-population.decorator';
 import { AdminCancelOrder } from '../application/use-cases/admin-cancel-order.use-case';
+import { ORDER_STAGES } from '../domain/fulfilment-stage';
+import { DELIVERY_METHODS } from '../domain/delivery-method';
+import { CANCEL_KINDS } from '../domain/order';
+import { AdminExportOrderParts } from '../application/use-cases/admin-export-order-parts.use-case';
 import { AdminExportOrders } from '../application/use-cases/admin-export-orders.use-case';
 import { AdminListOrders } from '../application/use-cases/admin-list-orders.use-case';
 import { AdminAddOrderNote } from '../application/use-cases/admin-add-order-note.use-case';
@@ -99,6 +103,7 @@ export class AdminOrdersController {
   constructor(
     private readonly list: AdminListOrders,
     private readonly exportOrders: AdminExportOrders,
+    private readonly exportParts: AdminExportOrderParts,
     private readonly view: AdminViewOrder,
     private readonly refund: AdminRefundOrder,
     private readonly documentOf: AdminViewOrderDocument,
@@ -150,7 +155,15 @@ export class AdminOrdersController {
       'filter instead. `pageSize`, `sort` and `direction` need `page`.',
   })
   @ApiQuery({ name: 'pageSize', required: false, description: '1 to 100; default 25.' })
-  @ApiQuery({ name: 'sort', required: false, enum: ['created', 'total'] })
+  @ApiQuery({
+    name: 'sort',
+    required: false,
+    enum: ['created', 'total', 'accept-by', 'ready'],
+    description:
+      '`accept-by`: the soonest open acceptance deadline of the order’s parts (the Awaiting ' +
+      'acceptance queue, use with direction asc); `ready`: the oldest ready pickup part (the ' +
+      'Pickup waiting queue, direction asc). Orders without one come last either way.',
+  })
   @ApiQuery({ name: 'direction', required: false, enum: ['asc', 'desc'] })
   @ApiQuery({
     name: 'paging',
@@ -167,6 +180,54 @@ export class AdminOrdersController {
     enum: ['none', 'authorised', 'captured', 'voided'],
   })
   @ApiQuery({ name: 'fulfilment', required: false, enum: ['to-ship', 'shipped', 'delivered'] })
+  @ApiQuery({
+    name: 'stage',
+    required: false,
+    enum: [...ORDER_STAGES],
+    description:
+      'A group (needs-action, in-progress, closed) or a chip. An open one keeps the orders with at ' +
+      'least one part in the stage (an order can be in two chips); a closed one only the orders ' +
+      'whose parts are ALL closed that were paid or cancelled. awaiting-payment is a pending ' +
+      'order; cancelled is an order cancelled before payment or one with every part cancelled. ' +
+      'The answer’s `stages` has the count of each, whatever the filter.',
+  })
+  @ApiQuery({
+    name: 'deliveryMethod',
+    required: false,
+    enum: [...DELIVERY_METHODS],
+    description:
+      'Part filters: this, `attention`, `cancelKind`, `sellerId`, `fulfilment`, the paid and ' +
+      'shipped times and the `stage` are met by ONE part of the order, never by two different ones.',
+  })
+  @ApiQuery({
+    name: 'attention',
+    required: false,
+    enum: [
+      'any',
+      'no-carrier',
+      'carrier-unknown',
+      'cancel-unknown',
+      'carrier-exception',
+      'carrier-cancelled',
+    ],
+  })
+  @ApiQuery({ name: 'cancelKind', required: false, enum: [...CANCEL_KINDS] })
+  @ApiQuery({
+    name: 'paidFrom',
+    required: false,
+    description: 'ISO instant: a part paid at or after it.',
+  })
+  @ApiQuery({ name: 'paidTo', required: false, description: 'ISO instant: a part paid before it.' })
+  @ApiQuery({
+    name: 'shippedFrom',
+    required: false,
+    description: 'ISO instant: a part shipped at or after it.',
+  })
+  @ApiQuery({
+    name: 'shippedTo',
+    required: false,
+    description: 'ISO instant: a part shipped before it.',
+  })
   @ApiQuery({
     name: 'sellerId',
     required: false,
@@ -214,6 +275,14 @@ export class AdminOrdersController {
       paging: query['paging'],
       paymentState: query['paymentState'],
       fulfilment: query['fulfilment'],
+      stage: query['stage'],
+      deliveryMethod: query['deliveryMethod'],
+      attention: query['attention'],
+      cancelKind: query['cancelKind'],
+      paidFrom: query['paidFrom'],
+      paidTo: query['paidTo'],
+      shippedFrom: query['shippedFrom'],
+      shippedTo: query['shippedTo'],
       sellerId: query['sellerId'],
       accountId: query['accountId'],
       from: query['from'],
@@ -233,6 +302,16 @@ export class AdminOrdersController {
       'batch.too-large (details.max, details.matching) and the filter is narrowed. One row per ' +
       'order; no customer name or email. The file streams as an attachment. A text cell that ' +
       'starts with = + - @ is written with a leading quote.',
+  })
+  @ApiQuery({
+    name: 'mode',
+    required: false,
+    enum: ['orders', 'parts'],
+    description:
+      '`orders` (default): one row per order, as above. `parts`: one row per seller part of the ' +
+      'orders the list shows for the same filter, with the columns of the Shipments export ' +
+      '(`columns` then names those; `ids` are seller order ids; `fleet` is not a filter here); ' +
+      'order-parts-<day>.csv|xlsx.',
   })
   @ApiQuery({ name: 'format', required: false, enum: ['csv', 'xlsx'] })
   @ApiQuery({
@@ -277,7 +356,17 @@ export class AdminOrdersController {
     @Query() query: Record<string, unknown>,
     @Res() response: Response,
   ): Promise<void> {
-    const result = await this.exportOrders.execute(context, { ...query });
+    const { mode, ...filter } = query;
+    // `orders` (the default): one row per order. `parts`: one row per seller part of those orders.
+    const result =
+      mode === undefined || mode === 'orders'
+        ? await this.exportOrders.execute(context, filter)
+        : mode === 'parts'
+          ? await this.exportParts.execute(context, filter)
+          : ({
+              ok: false,
+              error: { code: 'validation.failed', fields: [{ path: 'mode', code: 'value' }] },
+            } as const);
     this.log(
       'ordering.admin-export-orders-route',
       context,
