@@ -321,7 +321,7 @@
     "sellerMemberLimit": 25,
     "socialSignIn": {
       "google": {
-        "redirectUri": "https://mondapac.com.au/api/identity/customer/social/google/callback"
+        "redirectUri": "https://www.mondapac.com.au/api/identity/customer/social/google/callback"
       }
     },
     "unverifiedAccountRetentionDays": 7,
