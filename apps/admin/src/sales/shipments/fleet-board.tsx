@@ -2,7 +2,7 @@
 
 import { Badge, Banner, Button } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { callApi } from '../../api/client.ts';
 import { formatInstantInZone } from '../../shared/format.ts';
 import {
@@ -24,9 +24,14 @@ export function FleetBoardView({ zone }: { readonly zone: string }) {
   const [board, setBoard] = useState<FleetBoard | null>(null);
   const [failed, setFailed] = useState(false);
 
+  // Only the answer of the latest request is shown: a slow answer of the earlier period must not
+  // replace the one of the period now chosen.
+  const latest = useRef(0);
   const load = useCallback(async (wanted: Range) => {
+    const mine = ++latest.current;
     setFailed(false);
     const result = await callApi<FleetBoard>('GET', `shipping/admin/fleet-board?range=${wanted}`);
+    if (mine !== latest.current) return;
     if (result.ok) setBoard(result.body);
     else setFailed(true);
   }, []);
@@ -163,11 +168,23 @@ export function FleetBoardView({ zone }: { readonly zone: string }) {
                       <dt className="text-fg-muted">{t(`${P}.col.active`)}</dt>
                       <dd className="text-end tabular-nums">{row.active}</dd>
                       <dt className="text-fg-muted">{t(`${P}.col.problems`)}</dt>
-                      <dd className="text-end tabular-nums">{row.problems}</dd>
+                      <dd className="text-end tabular-nums">
+                        {row.problems > 0 ? (
+                          <Badge tone="critical">{row.problems}</Badge>
+                        ) : (
+                          row.problems
+                        )}
+                      </dd>
                       <dt className="text-fg-muted">
                         {t(`${P}.col.no-update`, { minutes: board.noUpdateMinutes })}
                       </dt>
-                      <dd className="text-end tabular-nums">{row.noUpdate}</dd>
+                      <dd className="text-end tabular-nums">
+                        {row.noUpdate > 0 ? (
+                          <Badge tone="attention">{row.noUpdate}</Badge>
+                        ) : (
+                          row.noUpdate
+                        )}
+                      </dd>
                       <dt className="text-fg-muted">{t(`${P}.col.median`)}</dt>
                       <dd className="text-end">{duration(row.medianBookedToDeliveredMinutes)}</dd>
                       <dt className="text-fg-muted">{t(`${P}.col.feed`)}</dt>

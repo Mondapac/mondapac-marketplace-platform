@@ -90,6 +90,7 @@ export class MemoryBookings implements CarrierBookingRepository {
         progress: b.progress,
         createdAt: b.createdAt,
         updatedAt: b.updatedAt,
+        polledAt: b.polledAt,
         deliveredAt: b.deliveredAt,
       })),
       feed: {

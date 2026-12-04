@@ -13,6 +13,7 @@ const booking = (over: Partial<FleetBoardBooking>): FleetBoardBooking => ({
   progress: 'booked',
   createdAt: at(10),
   updatedAt: at(10),
+  polledAt: null,
   deliveredAt: null,
   ...over,
 });
@@ -60,6 +61,15 @@ describe('fleetBoardRows', () => {
       shipments: 0,
       enabled: false,
     });
+  });
+
+  it('counts a recent poll as news, and a stale change with no poll as no news', () => {
+    const [uber] = rows([
+      booking({ progress: 'picked-up', updatedAt: at(100), polledAt: at(590) }),
+      booking({ progress: 'picked-up', updatedAt: at(100), polledAt: at(200) }),
+      booking({ progress: 'picked-up', updatedAt: at(100) }),
+    ]);
+    expect(uber!.noUpdate).toBe(2);
   });
 
   it('takes the median from booking to delivery of what finished in the period', () => {

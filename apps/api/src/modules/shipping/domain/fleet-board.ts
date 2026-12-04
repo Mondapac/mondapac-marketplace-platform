@@ -16,6 +16,8 @@ export interface FleetBoardBooking {
   readonly createdAt: Temporal.Instant;
   /** The last change of the booking (the platform's clock, not the carrier's). */
   readonly updatedAt: Temporal.Instant;
+  /** The last time the platform polled the fleet for this booking; null for a push-only fleet. */
+  readonly polledAt: Temporal.Instant | null;
   readonly deliveredAt: Temporal.Instant | null;
 }
 
@@ -62,7 +64,7 @@ export function medianMinutes(values: readonly number[]): number | null {
 
 /**
  * One row per fleet of the Market, in the given order. `since` starts the period; a booking counts
- * as having no news when its last change is older than `staleBefore`.
+ * as having no news when its last change or poll is older than `staleBefore`.
  */
 export function fleetBoardRows(input: {
   readonly fleets: readonly { readonly fleet: FleetCode; readonly enabled: boolean }[];
@@ -99,8 +101,12 @@ export function fleetBoardRows(input: {
           (booking.progress === 'exception' || booking.progress === 'cancelled') &&
           within(booking.updatedAt),
       ).length,
+      // "No news": nothing changed and, for a polled fleet, nothing was asked since. A push-only
+      // fleet is judged by its last status change, so the board says "No status change".
       noUpdate: active.filter(
-        (booking) => booking.updatedAt.epochMilliseconds < staleBefore.epochMilliseconds,
+        (booking) =>
+          Math.max(booking.updatedAt.epochMilliseconds, booking.polledAt?.epochMilliseconds ?? 0) <
+          staleBefore.epochMilliseconds,
       ).length,
       medianBookedToDeliveredMinutes: medianMinutes(durations),
       feed,

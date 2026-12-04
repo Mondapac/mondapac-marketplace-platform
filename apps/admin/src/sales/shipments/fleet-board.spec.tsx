@@ -52,7 +52,9 @@ describe('Fleet board', () => {
     const uber = within(table).getByRole('row', { name: /Uber Direct/ });
     expect(uber.textContent).toContain('2 h 5 min');
     expect(uber.textContent).toContain('Sends updates');
-    expect(within(table).getByRole('columnheader', { name: 'No update > 30 min' })).toBeTruthy();
+    expect(
+      within(table).getByRole('columnheader', { name: 'No status change > 30 min' }),
+    ).toBeTruthy();
     expect(within(table).getByRole('row', { name: /Zoom2u/ }).textContent).toContain(
       'Not active in this Market',
     );

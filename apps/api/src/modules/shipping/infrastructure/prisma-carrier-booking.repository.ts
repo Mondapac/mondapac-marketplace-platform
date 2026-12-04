@@ -101,23 +101,29 @@ export class PrismaCarrierBookingRepository implements CarrierBookingRepository 
 
   async fleetBoardData(market: MarketContext, since: Temporal.Instant) {
     const tx = this.prisma.tx(market);
-    const [rows, webhooks, polls] = await Promise.all([
-      // Active whatever the period, or changed in it (a change is never before the creation).
+    const select = {
+      fleet: true,
+      progress: true,
+      createdAt: true,
+      updatedAt: true,
+      polledAt: true,
+      deliveredAt: true,
+    } as const;
+    const [open, recent, webhooks, polls] = await Promise.all([
+      // Every open booking, whatever its age: a cap must never drop the oldest of them.
+      tx.shippingCarrierBooking.findMany({
+        where: { marketId: market.marketId, progress: { in: ['booked', 'picked-up'] } },
+        select,
+        take: 20_000,
+      }),
+      // The others that changed in the period (a change is never before the creation).
       tx.shippingCarrierBooking.findMany({
         where: {
           marketId: market.marketId,
-          OR: [
-            { progress: { in: ['booked', 'picked-up'] } },
-            { updatedAt: { gte: toDate(since) } },
-          ],
+          progress: { notIn: ['booked', 'picked-up'] },
+          updatedAt: { gte: toDate(since) },
         },
-        select: {
-          fleet: true,
-          progress: true,
-          createdAt: true,
-          updatedAt: true,
-          deliveredAt: true,
-        },
+        select,
         orderBy: { updatedAt: 'desc' },
         take: 20_000,
       }),
@@ -133,12 +139,13 @@ export class PrismaCarrierBookingRepository implements CarrierBookingRepository 
       }),
     ]);
     return {
-      bookings: rows.map((row) => ({
+      bookings: [...open, ...recent].map((row) => ({
         // The CHECKs hold both to their closed lists.
         fleet: row.fleet as FleetCode,
         progress: row.progress as CarrierProgress,
         createdAt: toInstant(row.createdAt),
         updatedAt: toInstant(row.updatedAt),
+        polledAt: row.polledAt === null ? null : toInstant(row.polledAt),
         deliveredAt: row.deliveredAt === null ? null : toInstant(row.deliveredAt),
       })),
       feed: {
