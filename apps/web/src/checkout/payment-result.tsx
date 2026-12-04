@@ -3,7 +3,13 @@
 import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { readOrderOutcome, type ApiResult, type OrderOutcome } from '../account/customer-api.ts';
+import {
+  readOrderOutcome,
+  readOrderReferences,
+  type ApiResult,
+  type OrderOutcome,
+  type OrderReferences,
+} from '../account/customer-api.ts';
 import { SummaryTotals } from '../cart/cart-parts.tsx';
 import { formatMoney } from '../format/money.ts';
 import { Icon } from '../icons/icon.tsx';
@@ -124,6 +130,33 @@ export function useConfirmationState(
   return { state, checkAgain };
 }
 
+/**
+ * The order's references when the page did not get them at Pay (BUG-F13: the read right after Pay
+ * failed or came too early, so the page said "Your order" with no number). Read again each time
+ * the payment state changes, until one is read; null while unknown.
+ */
+export function useLateReferences(
+  known: string | null,
+  orderId: string | null,
+  state: ConfirmationState,
+  read: (orderId: string) => Promise<ApiResult<OrderReferences>> = readOrderReferences,
+): OrderReferences | null {
+  const [late, setLate] = useState<OrderReferences | null>(null);
+  useEffect(() => {
+    if (known !== null || orderId === null || late !== null || state === 'not-paid') return;
+    let stopped = false;
+    void read(orderId)
+      .then((answer) => {
+        if (!stopped && answer.kind === 'ok') setLate(answer.value);
+      })
+      .catch(() => undefined);
+    return () => {
+      stopped = true;
+    };
+  }, [known, orderId, state, late, read]);
+  return late;
+}
+
 export function Confirmation() {
   const { placedOrder: order, customer } = useStore();
   if (!order || !customer) return <NoOrder />;
@@ -168,13 +201,18 @@ function PlacedConfirmation({
   const t = useTranslations('checkout');
   const locale = useLocale();
   const { state, checkAgain } = useConfirmationState(order.orderId);
+  const late = useLateReferences(order.reference, order.orderId, state);
   // Cancelled before it was paid (declined after the hold, expired, stock gone): the hold was
   // released, and the cart is the API's again.
   if (state === 'not-paid') return <PaymentNotCompleted />;
   const total = formatMoney(order.view.total, locale);
   const confirmed = state === 'confirmed';
-  const reference = order.reference ?? '';
-  const has = order.reference === null ? 'no' : 'yes';
+  const reference = order.reference ?? late?.reference ?? '';
+  const has = reference === '' ? 'no' : 'yes';
+  // Parts: the API's, from Pay or from the late read; never made up from the order's reference
+  // unless the order's own was known at Pay (sample data).
+  const partRef = (sellerId: string, n: number): string =>
+    late?.parts[sellerId] ?? partReferenceOf(order, sellerId, n);
   return (
     <div className="cwrap">
       <CheckoutProgress current="done" signedIn />
@@ -232,8 +270,8 @@ function PlacedConfirmation({
             </header>
             <small className="legal">
               {t('part', {
-                has: partReferenceOf(order, g.seller.id, n) === '' ? 'no' : 'yes',
-                reference: partReferenceOf(order, g.seller.id, n),
+                has: partRef(g.seller.id, n) === '' ? 'no' : 'yes',
+                reference: partRef(g.seller.id, n),
                 method: g.delivery?.method ?? 'scheduled',
               })}
             </small>
