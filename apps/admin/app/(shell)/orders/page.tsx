@@ -33,6 +33,9 @@ export default async function OrdersPage({
       Object.entries(raw).map(([key, value]) => [key, Array.isArray(value) ? value[0] : value]),
     ),
   );
+  // A saved Shipments filter that was opened here names itself (`movedFrom`); shown as plain text.
+  const movedRaw = Array.isArray(raw['movedFrom']) ? raw['movedFrom'][0] : raw['movedFrom'];
+  const movedFrom = movedRaw?.trim() ? movedRaw.trim().slice(0, 80) : null;
   // List paging (settings): page numbers only when the Market says so. A value that cannot be
   // read means Previous and next, which works for any number of orders.
   const mode = await serverGet<{ readonly listPaging: string }>('settings/admin/list-paging');
@@ -46,6 +49,7 @@ export default async function OrdersPage({
           title={title}
           paging={paging}
           initialQuery={initialQuery}
+          movedFrom={movedFrom}
           opened={JSON.stringify(initialQuery) !== JSON.stringify(DEFAULT_QUERY)}
           accountId={gate.session.accountId}
           marketId={marketId}

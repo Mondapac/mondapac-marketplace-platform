@@ -14,6 +14,7 @@ import {
   inboxBadgesFromQueues,
   offerReviewsBadge,
   offerReviewsTotalBadge,
+  ordersNeedsActionBadge,
   withIssuerRequests,
 } from './inbox-badges.ts';
 import { InboxNavBadges } from './inbox-badges.tsx';
@@ -68,7 +69,7 @@ describe('Inbox menu items', () => {
       .filter((item) => item.group === 'inbox' && item.id !== 'system-requests')
       .map((item) => item.badgeSource);
     expect(sources.sort()).toEqual(
-      INBOX_BADGE_SOURCES.filter((source) => source !== 'shipments').sort(),
+      INBOX_BADGE_SOURCES.filter((source) => source !== 'shipments' && source !== 'orders').sort(),
     );
   });
 
@@ -135,6 +136,18 @@ describe('offerReviewsTotalBadge', () => {
   });
 });
 
+describe('ordersNeedsActionBadge', () => {
+  it('uses the Needs action count only when it is a positive whole number', () => {
+    expect(ordersNeedsActionBadge({ stages: { 'needs-action': 7 } })).toEqual({
+      count: 7,
+      overdue: 0,
+    });
+    expect(ordersNeedsActionBadge({ stages: { 'needs-action': 0 } })).toBeNull();
+    expect(ordersNeedsActionBadge({ stages: { 'needs-action': '7' } })).toBeNull();
+    expect(ordersNeedsActionBadge({})).toBeNull();
+  });
+});
+
 describe('withIssuerRequests', () => {
   it('adds the open issuer requests to the certificate queue and keeps its overdue', () => {
     expect(withIssuerRequests({ count: 2, overdue: 1 }, { total: 4 })).toEqual({
@@ -167,7 +180,7 @@ describe('InboxNavBadges', () => {
     mount(true, true, true);
     await waitFor(() =>
       expect(screen.getByRole('status').textContent).toBe(
-        'inbox-seller-requests=-/-;inbox-certificates=4/info;inbox-review-queue=-/-;inbox-price-holds=-/-;inbox-offer-reviews=26/info;shipments=-/-',
+        'inbox-seller-requests=-/-;inbox-certificates=4/info;inbox-review-queue=-/-;inbox-price-holds=-/-;inbox-offer-reviews=26/info;shipments=-/-;orders=-/-',
       ),
     );
   });
@@ -193,6 +206,22 @@ describe('InboxNavBadges', () => {
     );
   });
 
+  it('shows the Needs action orders on the Orders item', async () => {
+    call.mockImplementation((_m, path) =>
+      Promise.resolve(
+        ok(
+          path.startsWith('ordering/')
+            ? { stages: { 'needs-action': 7, all: 20 } }
+            : path.startsWith('dashboard/')
+              ? answer([])
+              : { totalOpen: 0 },
+        ),
+      ),
+    );
+    mount(true, false);
+    await waitFor(() => expect(screen.getByRole('status').textContent).toContain('orders=7/info'));
+  });
+
   it('never calls the API without a permission', () => {
     mount(false, false);
     expect(call).not.toHaveBeenCalled();
@@ -211,7 +240,7 @@ describe('InboxNavBadges', () => {
     mount(true, true);
     await waitFor(() =>
       expect(screen.getByRole('status').textContent).toBe(
-        'inbox-seller-requests=4/critical;inbox-certificates=-/-;inbox-review-queue=-/-;inbox-price-holds=2/info;inbox-offer-reviews=6/info;shipments=-/-',
+        'inbox-seller-requests=4/critical;inbox-certificates=-/-;inbox-review-queue=-/-;inbox-price-holds=2/info;inbox-offer-reviews=6/info;shipments=-/-;orders=-/-',
       ),
     );
   });
@@ -222,7 +251,7 @@ describe('InboxNavBadges', () => {
       failure: { status: 500, code: 'x' },
     });
     mount(true, true);
-    await waitFor(() => expect(call).toHaveBeenCalledTimes(4));
+    await waitFor(() => expect(call).toHaveBeenCalledTimes(5));
     expect(screen.getByRole('status').textContent).not.toMatch(/=\d/);
   });
 });

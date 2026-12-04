@@ -10,6 +10,9 @@ export const adminNav: NavConfig = {
     // Daily triage first: every queue that waits on an admin decision (john, 15 Nov 2026).
     { id: 'inbox', labelKey: 'nav.group.inbox', icon: 'inbox', compact: true },
     { id: 'sales', labelKey: 'nav.group.sales', icon: 'clipboard' },
+    // Delivery work under Sales' orders (john, 4 Dec 2026): Shipments now; Pickups and Delivery
+    // costs join in phase 5. Always a group, even while it holds one item.
+    { id: 'fulfilment', labelKey: 'nav.group.fulfilment', icon: 'map-pin', alwaysGroup: true },
     { id: 'catalogue', labelKey: 'nav.group.catalogue', icon: 'package' },
     { id: 'sellers', labelKey: 'nav.group.sellers', icon: 'store' },
     { id: 'customers', labelKey: 'nav.group.customers', icon: 'users' },
@@ -82,6 +85,8 @@ export const adminNav: NavConfig = {
       icon: 'receipt',
       labelKey: 'nav.orders',
       href: '/orders',
+      // Orders in the Needs action group (inbox-badges).
+      badgeSource: 'orders',
       group: 'sales',
       anyOf: ['ordering.order.view'],
     },
@@ -92,7 +97,7 @@ export const adminNav: NavConfig = {
       href: '/shipments',
       // Orders awaiting acceptance, delivery problems and uncollected pickups (work queue).
       badgeSource: 'shipments',
-      group: 'sales',
+      group: 'fulfilment',
       anyOf: ['ordering.order.view'],
     },
     // The Transactions item goes between Shipments and Refunds when its page ships.

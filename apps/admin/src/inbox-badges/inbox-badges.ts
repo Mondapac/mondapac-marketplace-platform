@@ -15,6 +15,12 @@ export const OFFER_REVIEWS_PATH = 'catalog/admin/offer-post-reviews?pageSize=1';
 export const OFFER_FIRST_PATH =
   'catalog/admin/review-queue?kind=offer-first-publication&pageSize=1';
 export const OFFER_EDITS_PATH = 'catalog/admin/offer-changes?paging=pages&pageSize=1';
+/**
+ * The Orders item's badge: the orders in the Needs action group (one row of the list is enough:
+ * the answer carries the per-stage counts, phase 2 of the Orders page).
+ */
+export const ORDERS_NEEDS_ACTION_PATH =
+  'ordering/admin/orders?stage=needs-action&page=1&pageSize=1';
 /** The open "my issuer is not listed" requests: the Certification page's second queue. */
 export const ISSUER_REQUESTS_PATH =
   'certification/admin/issuer-requests/list?paging=pages&pageSize=1';
@@ -40,6 +46,7 @@ export const INBOX_BADGE_SOURCES = [
   'inbox-price-holds',
   'inbox-offer-reviews',
   'shipments',
+  'orders',
 ] as const;
 
 /** The work-queue keys behind each badge; a badge adds up its keys. */
@@ -129,4 +136,12 @@ export function withIssuerRequests(
   const total = body?.total;
   const count = (badge?.count ?? 0) + (isCount(total) ? total : 0);
   return count > 0 ? { count, overdue: badge?.overdue ?? 0 } : null;
+}
+
+/** The Orders badge from the list's answer (`stages['needs-action']`); none for 0 or a bad body. */
+export function ordersNeedsActionBadge(body: {
+  readonly stages?: Record<string, unknown> | null;
+}): InboxBadge | null {
+  const count = body.stages?.['needs-action'];
+  return isCount(count) && count > 0 ? { count, overdue: 0 } : null;
 }

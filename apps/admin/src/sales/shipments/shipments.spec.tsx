@@ -1567,14 +1567,18 @@ describe('Shipments column choice', () => {
 });
 
 describe('Shipments nav', () => {
-  it('sits in Sales right after Orders, with the package icon, and needs the order view key', () => {
+  it('sits in the Fulfilment group under Sales, with the package icon, and needs the order view key', () => {
     const ids = (keys: string[]) => visibleNavItems(adminNav, new Set(keys)).map((item) => item.id);
     expect(ids([])).not.toContain('shipments');
     expect(ids(['ordering.order.view'])).toContain('shipments');
     const sales = adminNav.items.filter((item) => item.group === 'sales').map((item) => item.id);
     // Refunds follows; a Transactions item will go between the two later.
-    expect(sales.slice(0, 2)).toEqual(['orders', 'shipments']);
+    expect(sales.slice(0, 2)).toEqual(['orders', 'refunds']);
+    // Shipments leads the Fulfilment group, which sits right under Sales.
+    const groups = (adminNav.groups ?? []).map((group) => group.id);
+    expect(groups.indexOf('fulfilment')).toBe(groups.indexOf('sales') + 1);
     expect(adminNav.items.find((item) => item.id === 'shipments')).toMatchObject({
+      group: 'fulfilment',
       icon: 'package',
       href: '/shipments',
       labelKey: 'nav.shipments',
@@ -2222,7 +2226,7 @@ describe('Shipments groups', () => {
                       name: 'Brisbane pickups',
                       visibility: 'private',
                       ownedByMe: true,
-                      payload: { v: 1, tab: 'ready' },
+                      payload: { v: 1, tab: 'all', filters: { deliveryMethod: 'pickup' } },
                     },
                   ],
                   canShare: false,
@@ -2243,6 +2247,50 @@ describe('Shipments groups', () => {
     // A saved filter on show means no group is.
     for (const tab of screen.getAllByRole('tab')) {
       expect(tab.getAttribute('aria-selected')).toBe('false');
+    }
+  });
+
+  it('opens a saved filter on a stage tab in Orders, on the chip that replaces the tab', async () => {
+    const assign = vi.fn();
+    const real = window.location;
+    Object.defineProperty(window, 'location', {
+      configurable: true,
+      value: { ...real, assign },
+    });
+    try {
+      serve(
+        () => pageOf([row()]),
+        (method, path) =>
+          Promise.resolve(
+            path.startsWith('lists/admin/saved-filters') && method === 'GET'
+              ? ({
+                  ok: true,
+                  status: 200,
+                  body: {
+                    items: [
+                      {
+                        id: 'f2',
+                        name: 'Late couriers',
+                        visibility: 'private',
+                        ownedByMe: true,
+                        payload: { v: 1, tab: 'attention', filters: { deliveryMethod: 'pickup' } },
+                      },
+                    ],
+                    canShare: false,
+                  },
+                } as never)
+              : ({ ok: true, status: 200, body: {} } as never),
+          ),
+      );
+      mount({ tab: 'all' });
+      await screen.findByText('Cedar Lane Halal Meats');
+      fireEvent.click(await screen.findByRole('button', { name: 'Saved filters' }));
+      fireEvent.click(screen.getByRole('menuitemradio', { name: 'Late couriers' }));
+      expect(assign).toHaveBeenCalledWith(
+        '/orders?tab=courier-problems&deliveryMethod=pickup&movedFrom=Late+couriers',
+      );
+    } finally {
+      Object.defineProperty(window, 'location', { configurable: true, value: real });
     }
   });
 

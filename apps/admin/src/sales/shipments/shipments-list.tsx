@@ -42,6 +42,7 @@ import { ShipmentsFilterPanel } from './shipments-filter-panel.tsx';
 import { queryString } from './shipments-query.ts';
 import { ShipmentsSortPanel } from './shipments-sort-panel.tsx';
 import { useShipmentRowActions } from './shipments-row-actions.tsx';
+import { ordersHrefFromShipments } from '../../orders/from-shipments.ts';
 import { LIST_KEY, payloadOf, queryOf, type SavedPayload } from './shipments-saved.ts';
 import { SalesSavedViews } from '../sales-saved-views.tsx';
 import { useSavedFilters } from '../sales-saved.ts';
@@ -562,7 +563,17 @@ export function ShipmentsList({
         onSelect: (id) => {
           starting.current = false;
           const filter = saved?.items.find((item) => item.id === id);
-          if (filter === undefined) openView(id);
+          if (filter === undefined) {
+            openView(id);
+            return;
+          }
+          // A saved filter on a stage tab opens in Orders now, on the chip that replaces the tab.
+          const moved = ordersHrefFromShipments({
+            tab: filter.payload.tab,
+            filters: filter.payload.filters as Readonly<Record<string, string | undefined>>,
+            movedFrom: filter.name,
+          });
+          if (moved !== null) window.location.assign(moved);
           else openSavedTab(id, queryOf(filter.payload, paging));
         },
         items: [

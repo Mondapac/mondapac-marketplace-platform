@@ -125,6 +125,7 @@
     "group": {
       "inbox": "Inbox",
       "sales": "Sales",
+      "fulfilment": "Fulfilment",
       "catalogue": "Catalogue",
       "sellers": "Sellers",
       "customers": "Customers",
@@ -6617,6 +6618,11 @@
     }
   },
   "orders": {
+    "moved": {
+      "title": "\"{name}\" was a Shipments saved filter",
+      "body": "Its stage tab is now a chip on the Orders list, so it opens here with the same filters.",
+      "save": "Save as an Orders filter"
+    },
     "title": "Orders",
     "days": {
       "range": "{from} to {to}",
