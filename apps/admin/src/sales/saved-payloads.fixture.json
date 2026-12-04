@@ -258,6 +258,163 @@
       }
     ]
   },
+  "pickups": {
+    "listKey": "admin.ordering.pickups",
+    "payloads": [
+      {
+        "v": 1,
+        "tab": "pickup-waiting"
+      },
+      {
+        "v": 1,
+        "tab": "pickup-collected"
+      },
+      {
+        "v": 1,
+        "tab": "pickup-uncollected"
+      },
+      {
+        "v": 1,
+        "tab": "pickup-all"
+      },
+      {
+        "v": 1,
+        "tab": "pickup-waiting",
+        "filters": {
+          "cancelKind": "admin"
+        }
+      },
+      {
+        "v": 1,
+        "tab": "pickup-waiting",
+        "filters": {
+          "cancelKind": "seller-rejected"
+        }
+      },
+      {
+        "v": 1,
+        "tab": "pickup-waiting",
+        "filters": {
+          "cancelKind": "customer"
+        }
+      },
+      {
+        "v": 1,
+        "tab": "pickup-waiting",
+        "filters": {
+          "cancelKind": "expired"
+        }
+      },
+      {
+        "v": 1,
+        "tab": "pickup-waiting",
+        "filters": {
+          "cancelKind": "not-ready"
+        }
+      },
+      {
+        "v": 1,
+        "tab": "pickup-waiting",
+        "filters": {
+          "cancelKind": "uncollected"
+        }
+      },
+      {
+        "v": 1,
+        "tab": "pickup-waiting",
+        "filters": {
+          "paid": "today"
+        }
+      },
+      {
+        "v": 1,
+        "tab": "pickup-waiting",
+        "filters": {
+          "paid": "yesterday"
+        }
+      },
+      {
+        "v": 1,
+        "tab": "pickup-waiting",
+        "filters": {
+          "paid": "last-7-days"
+        }
+      },
+      {
+        "v": 1,
+        "tab": "pickup-waiting",
+        "filters": {
+          "paid": "last-30-days"
+        }
+      },
+      {
+        "v": 1,
+        "tab": "pickup-waiting",
+        "filters": {
+          "paid": "this-month"
+        }
+      },
+      {
+        "v": 1,
+        "tab": "pickup-waiting",
+        "filters": {
+          "paid": "last-month"
+        }
+      },
+      {
+        "v": 1,
+        "tab": "pickup-all",
+        "direction": "asc"
+      },
+      {
+        "v": 1,
+        "tab": "pickup-all"
+      },
+      {
+        "v": 1,
+        "tab": "pickup-all",
+        "sort": "ready",
+        "direction": "asc"
+      },
+      {
+        "v": 1,
+        "tab": "pickup-all",
+        "sort": "ready"
+      },
+      {
+        "v": 1,
+        "tab": "pickup-all",
+        "sort": "delivered",
+        "direction": "asc"
+      },
+      {
+        "v": 1,
+        "tab": "pickup-all",
+        "sort": "delivered"
+      },
+      {
+        "v": 1,
+        "tab": "pickup-all",
+        "sort": "total",
+        "direction": "asc"
+      },
+      {
+        "v": 1,
+        "tab": "pickup-all",
+        "sort": "total"
+      },
+      {
+        "v": 1,
+        "tab": "pickup-all",
+        "filters": {
+          "cancelKind": "uncollected",
+          "paid": "last-month"
+        },
+        "sort": "total",
+        "direction": "asc"
+      }
+    ]
+  },
   "refunds": {
     "listKey": "admin.ordering.refunds",
     "payloads": [

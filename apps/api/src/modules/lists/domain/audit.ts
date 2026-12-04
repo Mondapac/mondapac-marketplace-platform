@@ -17,6 +17,7 @@ export const LISTS_AUDIT_LIST_KEYS = [
   'admin.ordering.orders',
   'seller.ordering.orders',
   'admin.ordering.shipments',
+  'admin.ordering.pickups',
   'admin.ordering.refunds',
   'admin.ordering.documents',
   'admin.system-requests.requests',

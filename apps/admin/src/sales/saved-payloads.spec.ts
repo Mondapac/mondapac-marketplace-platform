@@ -48,6 +48,18 @@ const SPECS = {
     payloadOf: shipmentsPayload,
     queryOf: shipmentsQuery,
   },
+  pickups: {
+    key: 'admin.ordering.pickups',
+    base: { ...shipments.DEFAULT_QUERY, tab: 'pickup-all' as const },
+    tabs: shipments.PICKUP_TABS,
+    sorts: shipments.sortsOf('pickups'),
+    filters: {
+      cancelKind: shipments.CANCEL_KINDS,
+      paid: DATE_PRESETS,
+    },
+    payloadOf: shipmentsPayload,
+    queryOf: (payload: never, paging: 'pages') => shipmentsQuery(payload, paging, 'pickups'),
+  },
   refunds: {
     key: 'admin.ordering.refunds',
     base: refunds.DEFAULT_QUERY,

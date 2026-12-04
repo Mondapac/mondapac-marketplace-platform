@@ -389,6 +389,24 @@ const LISTS: readonly SavedFilterListDefinition[] = [
     }),
   },
   {
+    key: 'admin.ordering.pickups',
+    population: 'admin',
+    shareable: true,
+    // The Pickups list (Fulfilment phase 5): the pickup parts by where the handover stands.
+    parsePayload: salesListParser({
+      tabs: ['pickup-all', 'pickup-waiting', 'pickup-collected', 'pickup-uncollected'],
+      defaultTab: 'pickup-all',
+      filters: [
+        [
+          'cancelKind',
+          ['admin', 'seller-rejected', 'customer', 'expired', 'not-ready', 'uncollected'],
+        ],
+        ['paid', DATE_PRESETS],
+      ],
+      sorts: ['paid', 'ready', 'delivered', 'total'],
+    }),
+  },
+  {
     key: 'admin.ordering.refunds',
     population: 'admin',
     shareable: true,

@@ -3,13 +3,16 @@
 import { ListFilterPanel, type ListFilterField } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { DATE_PRESETS } from '../date-presets.ts';
+import { useListWords } from './shipments-t.ts';
 import {
   ATTENTIONS,
   CANCEL_KINDS,
   DELIVERY_METHODS,
-  FILTER_FIELDS,
+  filterFieldsOf,
   filtersOf,
+  type FilterField,
   type Filters,
+  type Scope,
   type Tab,
 } from './shipments-types.ts';
 
@@ -20,20 +23,22 @@ import {
  * waiting tab the method is the tab itself, so the method field is not offered.
  */
 export function ShipmentsFilterPanel({
+  scope = 'courier',
   filters,
   tab,
   onApply,
   close,
 }: {
+  readonly scope?: Scope;
   readonly filters: Filters;
   readonly tab: Tab;
   readonly onApply: (filters: Filters) => void;
   readonly close: () => void;
 }) {
-  const t = useTranslations('shipments');
+  const t = useListWords(scope);
   const ts = useTranslations('sales-lists');
   const to = useTranslations('orders');
-  const options = (field: (typeof FILTER_FIELDS)[number]): ListFilterField['options'] => {
+  const options = (field: FilterField): ListFilterField['options'] => {
     switch (field) {
       case 'deliveryMethod':
         // A pickup has no courier: the courier tabs never show one.
@@ -55,7 +60,7 @@ export function ShipmentsFilterPanel({
         return DATE_PRESETS.map((value) => ({ value, label: ts(`date-preset.${value}`) }));
     }
   };
-  const fields: ListFilterField[] = FILTER_FIELDS.map((field) => ({
+  const fields: ListFilterField[] = filterFieldsOf(scope).map((field) => ({
     id: field,
     label: t(`filter.name.${field}`),
     options: options(field),

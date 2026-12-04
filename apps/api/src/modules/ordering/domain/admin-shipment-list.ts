@@ -56,6 +56,15 @@ export const COURIER_TABS = [
 ] as const;
 export type CourierTab = (typeof COURIER_TABS)[number];
 
+/**
+ * The tabs of the admin Pickups list (Fulfilment phase 5): the pickup parts (delivery method
+ * `pickup`) by where the handover stands. `waiting`: ready, the buyer has not collected;
+ * `collected`: handed over; `uncollected`: cancelled by the platform because nobody collected in
+ * time; `all`: every pickup part, cancelled for another reason too.
+ */
+export const PICKUP_TABS = ['waiting', 'collected', 'uncollected', 'all'] as const;
+export type PickupTab = (typeof PICKUP_TABS)[number];
+
 /** Every field is an AND; null leaves it out. */
 export interface ShipmentListFilter {
   /** The selected rows of an export (seller order ids, at most 200); null on the list itself. */
@@ -78,6 +87,8 @@ export interface ShipmentListFilter {
   readonly costOverCap?: boolean;
   /** A courier tab: only parts that have or need a courier, in that fleet stage. Absent leaves it out. */
   readonly courier?: CourierTab | null;
+  /** A pickup tab: only pickup parts, by where the handover stands. Absent leaves it out. */
+  readonly pickup?: PickupTab | null;
   /** Who cancelled it (cancelled seller orders only). */
   readonly cancelKind: CancelKind | null;
   /** The fleet quoted at placement (shipping's fleet code). */
@@ -162,10 +173,15 @@ export interface ShipmentStageCounts {
   readonly costOverCap: number;
   /** The courier tabs (Fulfilment phase 5). */
   readonly courier: CourierTabCounts;
+  /** The pickup tabs (Fulfilment phase 5): pickup parts only. */
+  readonly pickup: PickupTabCounts;
 }
 
 /** The courier tabs' counts: courier parts only, each in one tab (`all` is every courier part). */
 export type CourierTabCounts = Readonly<Record<CourierTab, number>>;
+
+/** The pickup tabs' counts: pickup parts only, each in one tab (`all` is every pickup part). */
+export type PickupTabCounts = Readonly<Record<PickupTab, number>>;
 
 /** Where shipping's real-time carrier delivery stands (shipping's own five progress values). */
 export const SHIPMENT_CARRIER_PROGRESS = [
@@ -260,6 +276,7 @@ export const NO_SHIPMENT_COUNTS: ShipmentStageCounts = {
   attention: 0,
   costOverCap: 0,
   courier: { waiting: 0, problems: 0, booked: 0, 'on-the-way': 0, delivered: 0, all: 0 },
+  pickup: { waiting: 0, collected: 0, uncollected: 0, all: 0 },
 };
 
 /** The sum of the stage counts: every paid seller order once (the All tab). */

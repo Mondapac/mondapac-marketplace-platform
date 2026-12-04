@@ -80,6 +80,7 @@ const COUNTS = {
   attention: 7,
   costOverCap: 0,
   courier: { waiting: 4, problems: 3, booked: 5, 'on-the-way': 9, delivered: 31, all: 52 },
+  pickup: { waiting: 2, collected: 40, uncollected: 3, all: 48 },
 };
 const pageOf = (shipments: ShipmentRow[], over: Partial<ShipmentsPage> = {}): ShipmentsPage => ({
   shipments,

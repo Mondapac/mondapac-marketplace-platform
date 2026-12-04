@@ -14,6 +14,7 @@ import { savedFilterListOf } from './saved-view-lists';
 
 const SALES_LISTS = [
   'admin.ordering.shipments',
+  'admin.ordering.pickups',
   'admin.ordering.refunds',
   'admin.ordering.documents',
 ] as const;

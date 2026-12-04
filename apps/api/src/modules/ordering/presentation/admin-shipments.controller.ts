@@ -20,7 +20,12 @@ import {
 import { AdminListShipments } from '../application/use-cases/admin-list-shipments.use-case';
 import { AdminExportShipments } from '../application/use-cases/admin-export-shipments.use-case';
 import { sendOrdersExport } from './export-response';
-import { COURIER_TABS, SHIPMENT_SORT_KEYS, SHIPMENT_STAGES } from '../domain/admin-shipment-list';
+import {
+  COURIER_TABS,
+  PICKUP_TABS,
+  SHIPMENT_SORT_KEYS,
+  SHIPMENT_STAGES,
+} from '../domain/admin-shipment-list';
 import { DELIVERY_METHODS } from '../domain/delivery-method';
 import { CANCEL_KINDS } from '../domain/order';
 import { ShipmentListPageBody, shipmentListPageBody } from './admin-shipment-list.dto';
@@ -97,6 +102,14 @@ export class AdminShipmentsController {
       'A courier tab: only parts that have or need a courier (not pickups), by fleet stage. ' +
       'waiting: ready, no courier booked; problems; booked: not picked up; on-the-way; delivered; all.',
   })
+  @ApiQuery({
+    name: 'pickup',
+    required: false,
+    enum: PICKUP_TABS,
+    description:
+      'A pickup tab: only pickup parts, by where the handover stands. waiting: ready, not ' +
+      'collected; collected; uncollected: cancelled because nobody collected in time; all.',
+  })
   @ApiQuery({ name: 'deliveryMethod', required: false, enum: DELIVERY_METHODS })
   @ApiQuery({
     name: 'costOverCap',
@@ -160,6 +173,7 @@ export class AdminShipmentsController {
       attention: query['attention'],
       costOverCap: query['costOverCap'],
       courier: query['courier'],
+      pickup: query['pickup'],
       cancelKind: query['cancelKind'],
       fleet: query['fleet'],
       sellerId: query['sellerId'],

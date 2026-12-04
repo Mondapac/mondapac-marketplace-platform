@@ -127,7 +127,12 @@ describe.each(TEST_MARKETS)('lists saved-filter reorder in market %s (database)'
 
   it('keeps the filters of the admin Sales lists (no migration: the list_key CHECK is a pattern)', async () => {
     const mine = idOf<'Account'>();
-    const keys = ['admin.ordering.shipments', 'admin.ordering.refunds', 'admin.ordering.documents'];
+    const keys = [
+      'admin.ordering.shipments',
+      'admin.ordering.pickups',
+      'admin.ordering.refunds',
+      'admin.ordering.documents',
+    ];
     for (const listKey of keys) {
       const row = filter(listKey, mine, 1);
       const added = await within(market, () => store.add(market, row));

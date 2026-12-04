@@ -110,6 +110,7 @@
     "sellers": "Sellers",
     "orders": "Orders",
     "shipments": "Shipments",
+    "pickups": "Pickups",
     "refunds": "Refunds",
     "invoices": "Invoices",
     "price-holds": "Pricing",
@@ -17450,6 +17451,59 @@
       }
     }
   },
+  "pickups": {
+    "title": "Pickups",
+    "page-title": "Pickups",
+    "no-access": "You don't have access to pickups.",
+    "tabs": "Pickup views",
+    "tab": {
+      "pickup-waiting": "Waiting for collection",
+      "pickup-collected": "Collected",
+      "pickup-uncollected": "Not collected",
+      "pickup-all": "All"
+    },
+    "tab-title": {
+      "pickup-waiting": "Ready for pickup and not collected yet. The one waiting longest is first; Collect by is when the platform cancels and refunds it.",
+      "pickup-collected": "Handed over to the buyer with the pickup code.",
+      "pickup-uncollected": "Cancelled and refunded by the platform because nobody collected it in time.",
+      "pickup-all": "Every pickup, including ones cancelled for another reason."
+    },
+    "empty": {
+      "no-match": "No pickups match",
+      "no-match-help": "Try other filters or clear them.",
+      "pickup-all": {
+        "title": "No pickups yet",
+        "body": "Paid orders the buyer collects in person show here, one row for each seller."
+      },
+      "pickup-waiting": {
+        "title": "No pickup is waiting for collection",
+        "body": "Pickups the seller marked ready that the buyer hasn't collected yet show here, the longest waiting first."
+      },
+      "pickup-collected": {
+        "title": "Nothing collected yet"
+      },
+      "pickup-uncollected": {
+        "title": "No pickup went uncollected"
+      }
+    },
+    "filter": {
+      "title": "Filter pickups"
+    },
+    "match": "{count, plural, one {# pickup matches} other {# pickups match}}",
+    "selection": {
+      "selected": "{count, plural, one {# pickup selected} other {# pickups selected}}",
+      "all": "{count, plural, one {The # matching pickup is selected} other {All # matching pickups are selected}}",
+      "all-open": "All matching pickups are selected",
+      "select-all": "Select all {count, number} matching",
+      "select-all-open": "Select all matching",
+      "clear": "Clear selection"
+    },
+    "bulk": {
+      "button": "Bulk action",
+      "selected": "{count, plural, one {# pickup selected} other {# pickups selected}}",
+      "all-open": "All matching pickups selected"
+    }
+  },
   "shipments": {
     "title": "Shipments",
     "page-title": "Shipments",
@@ -18471,6 +18525,26 @@
           {
             "label": "Delivery fleets",
             "href": "/settings/fleets"
+          }
+        ]
+      },
+      "pickups": {
+        "title": "Pickups",
+        "about": "One row for each seller in each paid order that the buyer collects in person.",
+        "good": [
+          "Waiting for collection lists the pickups the seller marked ready, the oldest first. Collect by is when the platform cancels and refunds one that nobody collected.",
+          "Not collected lists the pickups the platform cancelled and refunded because nobody collected them in time.",
+          "To issue a new pickup code, open the order.",
+          "Dates and times are in your time zone ({zone}). Change it in My profile."
+        ],
+        "related": [
+          {
+            "label": "Orders",
+            "href": "/orders"
+          },
+          {
+            "label": "Shipments",
+            "href": "/shipments"
           }
         ]
       },

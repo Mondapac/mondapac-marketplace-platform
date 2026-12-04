@@ -2,30 +2,29 @@
 
 import { ListColumnsPanel } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
-import {
-  DEFAULT_COLUMNS,
-  OPTIONAL_COLUMNS,
-  cleanColumns,
-  type OptionalColumn,
-} from './shipments-columns.ts';
+import { cleanColumns, columnsOfScope, type OptionalColumn } from './shipments-columns.ts';
+import type { Scope } from './shipments-types.ts';
 
 /** The column picker: Order and Stage are always shown, the rest can be hidden, shown and moved. */
 export function ShipmentsColumnsPanel({
+  scope = 'courier',
   columns,
   onSave,
   close,
 }: {
+  readonly scope?: Scope;
   readonly columns: readonly OptionalColumn[];
   readonly onSave: (columns: readonly OptionalColumn[]) => void;
   readonly close: () => void;
 }) {
   const t = useTranslations('shipments');
   const ts = useTranslations('sales-lists.columns');
+  const { optional, defaults } = columnsOfScope(scope);
   return (
     <ListColumnsPanel
       columns={columns}
-      optional={OPTIONAL_COLUMNS}
-      defaults={DEFAULT_COLUMNS}
+      optional={optional}
+      defaults={defaults}
       fixed={(['order', 'stage'] as const).map((id) => ({ id, label: t(`col.${id}`) }))}
       optionalLabel={(column) => t(`col.${column as OptionalColumn}`)}
       labels={{
@@ -37,7 +36,7 @@ export function ShipmentsColumnsPanel({
         reset: ts('reset'),
         save: ts('save'),
       }}
-      onSave={(next) => onSave(cleanColumns(next))}
+      onSave={(next) => onSave(cleanColumns(next, scope))}
       close={close}
     />
   );

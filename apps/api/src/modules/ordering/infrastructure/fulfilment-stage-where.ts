@@ -1,5 +1,5 @@
 import { attentionWhere } from '../domain/delivery-method';
-import type { CourierTab } from '../domain/admin-shipment-list';
+import type { CourierTab, PickupTab } from '../domain/admin-shipment-list';
 import type { OrderStage, ShipmentStage } from '../domain/fulfilment-stage';
 
 // The Prisma `where` of a part's stage (`fulfilmentStage` in domain/fulfilment-stage.ts is the same
@@ -59,6 +59,25 @@ export function courierWhere(tab: CourierTab): object {
       return { AND: [courier, { fulfilment: 'delivered' }] };
     default:
       return courier;
+  }
+}
+
+/**
+ * The pickup tabs of the admin Pickups list (Fulfilment phase 5): only parts whose delivery method
+ * is `pickup`. `waiting` is a ready pickup nobody collected; `collected` is a handed-over one
+ * (`delivered`); `uncollected` is one the platform cancelled for want of collection.
+ */
+export function pickupWhere(tab: PickupTab): object {
+  const pickup = { deliveryMethod: 'pickup' };
+  switch (tab) {
+    case 'waiting':
+      return { AND: [pickup, stageWhere('ready')] };
+    case 'collected':
+      return { AND: [pickup, { fulfilment: 'delivered' }] };
+    case 'uncollected':
+      return { AND: [pickup, stageWhere('cancelled'), { cancelKind: 'uncollected' }] };
+    default:
+      return pickup;
   }
 }
 
