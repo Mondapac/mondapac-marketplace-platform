@@ -15,6 +15,10 @@ import { SELLERS_FACADE, type SellersFacade } from '../../sellers';
 import { SLIDE_TARGETS, type SlideTargets } from '../application/ports/slide-targets';
 import { FacadeLinkTargets } from './facade-link-targets';
 import { FacadeSlideTargets } from './facade-slide-targets';
+import { POPUP_OFFERS } from '../application/ports/popup-offers';
+import { POPUP_TERMS, type PopupTerms } from '../application/ports/popup-terms';
+import { IntlPopupTerms } from './intl-popup-terms';
+import { OffersRegistry } from './popup-offers-registry';
 import { APP_CONFIG } from '../../../platform/config/config.module';
 import type { AppConfig } from '../../../platform/config/app-config';
 import { SEO_ENVIRONMENT, type SeoEnvironment } from '../application/ports/seo-environment';
@@ -83,6 +87,14 @@ export const storefrontProviders: readonly FactoryProvider[] = [
       sellers: SellersFacade,
       markets: MarketRegistry,
     ): SlideTargets => new FacadeSlideTargets(catalog, categories, sellers, markets),
+  },
+  // Promotions owns offers and registers itself here (see the registry's note); until then a popup
+  // that advertises an offer is hidden.
+  { provide: POPUP_OFFERS, inject: [], useFactory: () => new OffersRegistry() },
+  {
+    provide: POPUP_TERMS,
+    inject: [MarketRegistry],
+    useFactory: (markets: MarketRegistry): PopupTerms => new IntlPopupTerms(markets),
   },
   {
     provide: LINK_TARGETS,

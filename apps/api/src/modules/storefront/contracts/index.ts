@@ -21,3 +21,13 @@ export {
   STOREFRONT_SLIDE_PUBLISH,
   STOREFRONT_SLIDE_READ,
 } from './permissions';
+// The offer a popup advertises: storefront asks for it through this port, and promotions (which
+// owns offers) registers itself as the source. Promotions cannot be imported by storefront (a module
+// cycle through engagement), so promotions imports storefront and registers.
+export {
+  POPUP_OFFERS,
+  type PopupOfferFacts,
+  type PopupOffers,
+  type PopupOffersRegistry,
+} from './popup-offers';
+export type { PopupOfferRef } from '../domain/popups';

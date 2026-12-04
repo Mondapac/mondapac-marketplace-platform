@@ -80,6 +80,7 @@ import { ViewStoreFollowGift } from './application/use-cases/view-store-follow-g
 import { GenerateBatchCodes } from './application/use-cases/generate-batch-codes.use-case';
 import { ViewBatchCodeSummary } from './application/use-cases/view-batch-code-summary.use-case';
 import { CheckWasPrice } from './application/use-cases/check-was-price.use-case';
+import { DescribeOffer } from './application/use-cases/describe-offer.use-case';
 import { CreateOwnPromotion } from './application/use-cases/create-own-promotion.use-case';
 import { CreatePromotion } from './application/use-cases/create-promotion.use-case';
 import { DecidePromotionReview } from './application/use-cases/decide-promotion-review.use-case';
@@ -120,6 +121,7 @@ import { ViewPromotionsSettings } from './application/use-cases/view-promotions-
 import {
   PROMOTIONS_AUDIT_ACTIONS,
   PROMOTIONS_FACADE,
+  type PromotionsFacade,
   PROMOTIONS_REPORTING_FACADE,
   PROMOTIONS_PERMISSIONS,
   PROMOTIONS_STEP_UP_ACTIONS,
@@ -132,6 +134,8 @@ import {
   StoreFollowGiftController,
   SellerPromotionsController,
 } from './presentation/promotions.controller';
+import { POPUP_OFFERS, StorefrontModule, type PopupOffersRegistry } from '../storefront';
+import { StorefrontPopupOffers } from './infrastructure/popup-offers';
 import { PromotionsFacadeImplementation } from './presentation/promotions.facade';
 import { PromotionsReportingFacadeImplementation } from './presentation/promotions-reporting.facade';
 
@@ -195,6 +199,9 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
  * was-price history are read through the sellers and pricing facades. Package T2: checkout
  * redeems an order's discounts through the facade; payment confirms and cancellation releases them.
  */
+/** Marks that promotions registered itself as the source of storefront's popup offers. */
+const POPUP_OFFERS_REGISTRATION = Symbol('PROMOTIONS_POPUP_OFFERS_REGISTRATION');
+
 @Module({
   imports: [
     CatalogModule,
@@ -204,6 +211,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     IdentityModule,
     PricingModule,
     SellersModule,
+    StorefrontModule,
     TaxModule,
     WalletModule,
   ],
@@ -266,6 +274,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       ConfirmRedemptions,
       ReleaseCancelledRedemptions,
       CheckWasPrice,
+      DescribeOffer,
       ListPromotionCredits,
       ListCustomerPromotionCredits,
       ListCustomerPromotionUsages,
@@ -294,6 +303,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         RedeemOwnDiscounts,
         ListStaleRedemptions,
         SettleRedemptions,
+        DescribeOffer,
       ],
       useFactory: (
         quote: QuoteDiscounts,
@@ -303,6 +313,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         redeemOwn: RedeemOwnDiscounts,
         listStale: ListStaleRedemptions,
         settle: SettleRedemptions,
+        describe: DescribeOffer,
       ) =>
         new PromotionsFacadeImplementation(
           quote,
@@ -312,7 +323,17 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
           redeemOwn,
           listStale,
           settle,
+          describe,
         ),
+    },
+    // What a storefront popup advertises: promotions answers storefront's offers port.
+    {
+      provide: POPUP_OFFERS_REGISTRATION,
+      inject: [POPUP_OFFERS, PROMOTIONS_FACADE],
+      useFactory: (registry: PopupOffersRegistry, facade: PromotionsFacade) => {
+        registry.register(new StorefrontPopupOffers(facade));
+        return true;
+      },
     },
     // Dashboards v2, phase 2: what reporting reads for the admin dashboard (the discount cost).
     {

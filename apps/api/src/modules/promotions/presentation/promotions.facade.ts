@@ -1,4 +1,5 @@
 import type { CallContext, Id, Money, Temporal } from '@mondapac/shared-kernel';
+import type { DescribeOffer } from '../application/use-cases/describe-offer.use-case';
 import type { CheckWasPrice } from '../application/use-cases/check-was-price.use-case';
 import type { QuoteDiscounts } from '../application/use-cases/quote-discounts.use-case';
 import type { QuoteOwnDiscounts } from '../application/use-cases/quote-own-discounts.use-case';
@@ -13,6 +14,7 @@ import type { Result } from '@mondapac/shared-kernel';
 import type { AccessDenied } from '../../../platform/authz';
 import type { PromotionsFailure } from '../application/use-cases/quote-discounts.use-case';
 import type {
+  OfferRef,
   PromotionsFacade,
   PromotionsFacadeFailure,
   QuoteRequest,
@@ -63,6 +65,7 @@ export class PromotionsFacadeImplementation implements PromotionsFacade {
     private readonly redeemOwnDiscounts: RedeemOwnDiscounts,
     private readonly listStale: ListStaleRedemptions,
     private readonly settle: SettleRedemptions,
+    private readonly offer: DescribeOffer,
   ) {}
 
   staleRedemptions(
@@ -109,5 +112,9 @@ export class PromotionsFacadeImplementation implements PromotionsFacade {
         price: { amountMinor: price.amount, currency: price.currency },
       })
       .then(outward);
+  }
+
+  describeOffer(context: CallContext, ref: OfferRef) {
+    return this.offer.execute(context, ref).then(outward);
   }
 }

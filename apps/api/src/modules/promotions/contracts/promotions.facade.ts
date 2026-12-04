@@ -5,6 +5,42 @@ import type { DiscountSummary } from '../domain/redemption';
 
 export type { DiscountSummary } from '../domain/redemption';
 
+/** What a public page may point at: the Market's first-order discount, or one promotion by id. */
+export type OfferRef =
+  { readonly kind: 'first-order' } | { readonly kind: 'promotion'; readonly id: Id<'Promotion'> };
+
+/** Who can use an offer: everyone, only a customer with no order yet, or one who has been away. */
+export type OfferAudience = 'everyone' | 'first-order' | 'returning';
+
+/**
+ * The public facts of one offer, for a page that advertises it (the storefront popup). Only what
+ * a buyer may be told: never a budget, a code, a funding split or a seller's identity.
+ */
+export interface PublicOffer {
+  readonly ref: OfferRef;
+  readonly reward:
+    | { readonly kind: 'percent'; readonly bps: number }
+    | { readonly kind: 'fixed'; readonly amount: Money };
+  /** The most one order can take off; null for none. */
+  readonly cap: Money | null;
+  readonly minSpend: Money | null;
+  /** Null for the first-order discount, which has no window of its own. */
+  readonly startsAt: Temporal.Instant | null;
+  readonly endsAt: Temporal.Instant | null;
+  readonly audience: OfferAudience;
+  /** Days without an order that make a customer `returning`; null otherwise. */
+  readonly returningMinDays: number | null;
+  readonly oncePerCustomer: boolean;
+  /** The offer applies to chosen delivery areas only. */
+  readonly limitedAreas: boolean;
+  /** The offer applies to chosen products or sellers only, not the whole store. */
+  readonly limitedItems: boolean;
+  /** The Market's IANA zone, for writing the end date. */
+  readonly timeZone: string;
+  /** A customer can use it right now (active, in its window, not used up, real money allowed). */
+  readonly live: boolean;
+}
+
 export interface QuoteLine {
   /** The caller's reference for the line; the allocation of every discount is keyed by it. */
   readonly id: string;
@@ -161,6 +197,17 @@ export interface PromotionsFacade {
     unit: { readonly offerId: Id<'Offer'>; readonly variantId: Id<'Variant'> },
     price: Money,
   ): Promise<Result<{ readonly eligible: boolean }, PromotionsFacadeFailure>>;
+
+  /**
+   * The public facts of one offer a page wants to advertise (rule `anonymous`). `null` when the
+   * reference names nothing that can be advertised: no such promotion, a seller's own, a type that
+   * is not a plain discount, or the first-order discount switched off. A caller hides its page
+   * whenever the answer is `null`, an error, or `live: false`. In-process.
+   */
+  describeOffer(
+    context: CallContext,
+    ref: OfferRef,
+  ): Promise<Result<PublicOffer | null, PromotionsFacadeFailure>>;
 }
 
 /** Nest token of the {@link PromotionsFacade}, provided and exported by `PromotionsModule`. */

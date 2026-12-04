@@ -15,6 +15,7 @@ import {
   type PopupTiming,
   type PopupTrigger,
 } from '../domain/popups';
+import type { PopupOfferFacts } from './ports/popup-offers';
 import { chainOf } from './public-slide-flow';
 import { libraryImageOf, slideImagePath } from './slide-images/slide-image';
 import type { PopupRecord } from './ports/popup.repository';
@@ -33,6 +34,10 @@ import type { Temporal } from '@mondapac/shared-kernel';
 export const MAX_PUBLIC_AGE_SECONDS = 60;
 /** Popups read for one Market; far above what an admin team keeps approved at once. */
 const MAX_POPUPS_READ = 200;
+/** Offers read for one answer: the popups of a page are few, and each read is a facade call. */
+const MAX_OFFER_LOOKUPS = 5;
+/** A popup with an offer is cached for less: the offer can be paused at any moment. */
+const OFFER_PUBLIC_AGE_SECONDS = 30;
 
 export interface PublishedPopup {
   readonly id: string;
@@ -58,6 +63,10 @@ export interface PublishedPopup {
   readonly delaySeconds: number;
   readonly restDays: number | null;
   readonly maxViews: number;
+  /** The big number of the offer ("$10 off"), written from the offer itself; null: no offer. */
+  readonly offerText: string | null;
+  /** The terms line, written from the offer itself and never editable; null: no offer. */
+  readonly terms: string | null;
 }
 
 export interface PublishedPopupAnswer {
@@ -167,8 +176,42 @@ async function readPublishedPopup(
   }
 
   const matching = candidates.filter((c) => targetingMatches(c.targeting, ask, chain));
-  const chosen = matching[0] ?? null;
-  const next = nextChange(all, now);
+  // A popup that advertises an offer is shown only while the offer is live; the first that is
+  // wins. An offer that cannot be read hides its popup and keeps the answer out of every cache.
+  let chosen: Candidate | null = null;
+  let offer: PopupOfferFacts | null = null;
+  let lookups = 0;
+  for (const candidate of matching) {
+    const ref = candidate.content.offer;
+    if (ref === null) {
+      chosen = candidate;
+      break;
+    }
+    if (lookups >= MAX_OFFER_LOOKUPS) break;
+    lookups += 1;
+    const found = await deps.offers.describe(context, ref);
+    if (found.status === 'unavailable') {
+      degraded = true;
+      continue;
+    }
+    if (found.status === 'missing' || !found.offer.live) continue;
+    if (
+      found.offer.endsAt !== null &&
+      now.epochMilliseconds >= found.offer.endsAt.epochMilliseconds
+    ) {
+      continue;
+    }
+    chosen = candidate;
+    offer = found.offer;
+    break;
+  }
+  const nextOwn = nextChange(all, now);
+  const offerEnd = offer?.endsAt ?? null;
+  const next =
+    offerEnd !== null &&
+    (nextOwn === null || offerEnd.epochMilliseconds < nextOwn.epochMilliseconds)
+      ? offerEnd
+      : nextOwn;
 
   // 3. The uploaded library image of the one popup that is shown, from our own table.
   let published: PublishedPopup | null = null;
@@ -185,6 +228,7 @@ async function readPublishedPopup(
             )
             .then((r) => (r.ok ? r.value : null));
     if (library === null) return ok(UNAVAILABLE);
+    const written = offer === null ? null : deps.terms.write(context, offer);
     published = {
       id: chosen.record.id,
       versionNo: chosen.versionNo,
@@ -203,6 +247,8 @@ async function readPublishedPopup(
       delaySeconds: chosen.timing.delaySeconds,
       restDays: chosen.timing.restDays,
       maxViews: chosen.timing.maxViews,
+      offerText: written === null ? null : written.offerText,
+      terms: written === null ? null : written.terms,
     };
   }
 
@@ -213,7 +259,9 @@ async function readPublishedPopup(
   return ok({
     popup: published,
     nextChangeAt: next,
-    maxAgeSeconds: degraded ? 0 : Math.min(MAX_PUBLIC_AGE_SECONDS, untilChange),
+    maxAgeSeconds: degraded
+      ? 0
+      : Math.min(offer === null ? MAX_PUBLIC_AGE_SECONDS : OFFER_PUBLIC_AGE_SECONDS, untilChange),
   });
 }
 

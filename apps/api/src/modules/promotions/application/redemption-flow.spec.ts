@@ -43,6 +43,7 @@ import { RedemptionFlashSales } from '../infrastructure/redemption-flash-sales';
 import { PromotionsFacadeImplementation } from '../presentation/promotions.facade';
 import type { PromotionsDependencies } from './promotions-dependencies';
 import { CheckWasPrice } from './use-cases/check-was-price.use-case';
+import { DescribeOffer } from './use-cases/describe-offer.use-case';
 import { ConfirmRedemptions } from './use-cases/confirm-redemptions.use-case';
 import { CreateOwnPromotion } from './use-cases/create-own-promotion.use-case';
 import { CreatePromotion } from './use-cases/create-promotion.use-case';
@@ -137,6 +138,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions redemption in market %s', (
       make(RedeemOwnDiscounts),
       make(ListStaleRedemptions),
       make(SettleRedemptions),
+      make(DescribeOffer),
     );
   const delivery = (): EventDelivery => ({
     eventId: id<'event'>(0xe000 + ++events),
