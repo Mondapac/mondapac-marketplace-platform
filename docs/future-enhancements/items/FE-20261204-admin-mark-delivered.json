@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261204-admin-mark-delivered",
+  "area": "admin",
+  "title": "Admin action: mark a delivery as delivered",
+  "desc": "Let an admin mark a courier delivery as delivered by hand. Last of the delivery actions: check the payout release effect first.",
+  "src": "Fulfilment phase 6 (4 Dec 2026)",
+  "date": "2026-12-04",
+  "trig": "after the payout release effect of a delivered part is reviewed with payments",
+  "prio": "پایین",
+  "status": "موکول"
+}

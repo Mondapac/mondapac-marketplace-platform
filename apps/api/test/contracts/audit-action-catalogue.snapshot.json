@@ -206,8 +206,8 @@
       "optionalCount": "integer",
       "recommendedCount": "integer",
       "requiredCount": "integer",
-      "revisionNo": "integer",
-      "requiredRelaxed": "integer"
+      "requiredRelaxed": "integer",
+      "revisionNo": "integer"
     }
   },
   {
@@ -344,8 +344,8 @@
     "actors": ["authenticated"],
     "before": null,
     "after": {
-      "parentId": "id",
-      "localeCount": "integer"
+      "localeCount": "integer",
+      "parentId": "id"
     }
   },
   {
@@ -355,8 +355,8 @@
     "actors": ["authenticated"],
     "before": null,
     "after": {
-      "sellerId": "id",
-      "sellerCategoryId": "id"
+      "sellerCategoryId": "id",
+      "sellerId": "id"
     }
   },
   {
@@ -366,8 +366,8 @@
     "actors": ["authenticated"],
     "before": null,
     "after": {
-      "sellerId": "id",
-      "reasonCode": "enumOf(already-exists|too-narrow|too-broad|misleading|not-sold-here|other)"
+      "reasonCode": "enumOf(already-exists|too-narrow|too-broad|misleading|not-sold-here|other)",
+      "sellerId": "id"
     }
   },
   {
@@ -377,8 +377,8 @@
     "actors": ["authenticated", "system"],
     "before": null,
     "after": {
-      "sellerId": "id",
-      "reasonCode": "enumOf(seller-cancelled|permission-revoked)"
+      "reasonCode": "enumOf(seller-cancelled|permission-revoked)",
+      "sellerId": "id"
     }
   },
   {
@@ -414,10 +414,10 @@
     "actors": ["authenticated"],
     "before": null,
     "after": {
-      "sellerId": "id",
-      "parentId": "id",
       "level": "integer",
-      "offersCleared": "integer"
+      "offersCleared": "integer",
+      "parentId": "id",
+      "sellerId": "id"
     }
   },
   {
@@ -427,9 +427,9 @@
     "actors": ["authenticated"],
     "before": null,
     "after": {
-      "sellerId": "id",
       "categoryId": "id",
-      "offersCleared": "integer"
+      "offersCleared": "integer",
+      "sellerId": "id"
     }
   },
   {
@@ -569,8 +569,8 @@
       "outcome": "enumOf(queued|published)",
       "policyVersion": "integer",
       "reasons": "listOf(enumOf(emergency-stop|probation|certificate-badge|handling|contact-text|full-review|sensitive-category|review-all), max 8)",
-      "trigger": "enumOf(first-publication|edit)",
-      "sampled": "optional(boolean)"
+      "sampled": "optional(boolean)",
+      "trigger": "enumOf(first-publication|edit)"
     }
   },
   {
@@ -1561,10 +1561,10 @@
     "before": null,
     "after": {
       "proposalId": "id",
-      "supersededProposalId": "id",
+      "reasonGiven": "boolean",
       "revisionId": "id",
       "revisionNo": "integer",
-      "reasonGiven": "boolean"
+      "supersededProposalId": "id"
     }
   },
   {
@@ -1575,9 +1575,9 @@
     "before": null,
     "after": {
       "proposalId": "id",
+      "reasonGiven": "boolean",
       "revisionId": "id",
-      "revisionNo": "integer",
-      "reasonGiven": "boolean"
+      "revisionNo": "integer"
     }
   },
   {
@@ -1987,9 +1987,9 @@
     "actors": ["authenticated"],
     "before": null,
     "after": {
-      "section": "enumOf(sign-ins|saved-items|cart-reminders|cart-additions|reviews|seller-ratings|helpful-votes|review-reports|consent-history|assistant-conversations)",
       "format": "enumOf(csv|xlsx)",
       "rowCount": "integer",
+      "section": "enumOf(sign-ins|saved-items|cart-reminders|cart-additions|reviews|seller-ratings|helpful-votes|review-reports|consent-history|assistant-conversations)",
       "stepUpSessionId": "id",
       "stepUpVerifiedAt": "instant"
     }
@@ -2780,6 +2780,19 @@
     }
   },
   {
+    "action": "ordering.delivery-flag.checked",
+    "targetType": "ordering.seller-order",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": {
+      "attention": "enumOf(carrier-unknown|cancel-unknown)"
+    },
+    "after": {
+      "orderId": "id",
+      "reason": "enumOf(delivered-confirmed|cancelled-confirmed|handled-outside|false-alarm)"
+    }
+  },
+  {
     "action": "ordering.refund-limit.removed",
     "targetType": "ordering.seller-refund-limit",
     "targetId": "id",
@@ -3470,11 +3483,11 @@
     "actors": ["authenticated"],
     "before": null,
     "after": {
-      "period": "enumOf(today|last-7-days|last-30-days|month-to-date|custom)",
-      "rangeStart": "instant",
-      "rangeEnd": "instant",
       "days": "integer",
       "format": "enumOf(csv|xlsx)",
+      "period": "enumOf(today|last-7-days|last-30-days|month-to-date|custom)",
+      "rangeEnd": "instant",
+      "rangeStart": "instant",
       "rowCount": "integer"
     }
   },
@@ -3485,11 +3498,11 @@
     "actors": ["authenticated"],
     "before": null,
     "after": {
-      "period": "enumOf(today|last-7-days|last-30-days|month-to-date|custom)",
-      "rangeStart": "instant",
-      "rangeEnd": "instant",
       "days": "integer",
       "format": "enumOf(csv|xlsx)",
+      "period": "enumOf(today|last-7-days|last-30-days|month-to-date|custom)",
+      "rangeEnd": "instant",
+      "rangeStart": "instant",
       "rowCount": "integer"
     }
   },
@@ -3502,8 +3515,8 @@
       "goal": "optional(money)"
     },
     "after": {
-      "monthStart": "instant",
       "goal": "money",
+      "monthStart": "instant",
       "version": "integer"
     }
   },
@@ -3889,12 +3902,12 @@
       "marginKind": "enumOf(none|percent|fixed)",
       "marginValue": "integer",
       "readyPrepMinutes": "integer",
+      "requestId": "id",
       "roundingStepMinor": "integer",
       "sameDayCutoffMinutes": "integer",
       "scheduledDaysAhead": "integer",
       "scheduledWindowMinutes": "integer",
-      "version": "integer",
-      "requestId": "id"
+      "version": "integer"
     }
   },
   {
@@ -3976,11 +3989,11 @@
     "after": {
       "kind": "enumOf(cheapest|weighted|fixed-priority)",
       "order": "listOf(enumOf(mondapac-drive|uber-direct|zoom2u|doordash-drive|auspost|fake-test), max 8)",
+      "requestId": "id",
       "version": "integer",
       "weightEta": "optional(integer)",
       "weightPrice": "optional(integer)",
-      "weightReliability": "optional(integer)",
-      "requestId": "id"
+      "weightReliability": "optional(integer)"
     }
   },
   {
@@ -3992,8 +4005,8 @@
       "score": "optional(integer)"
     },
     "after": {
-      "score": "integer",
-      "requestId": "id"
+      "requestId": "id",
+      "score": "integer"
     }
   },
   {
@@ -4017,8 +4030,8 @@
       "unsupported": "listOf(enumOf(pickup|instant|same-day|scheduled), max 4)"
     },
     "after": {
-      "unsupported": "listOf(enumOf(pickup|instant|same-day|scheduled), max 4)",
-      "requestId": "id"
+      "requestId": "id",
+      "unsupported": "listOf(enumOf(pickup|instant|same-day|scheduled), max 4)"
     }
   },
   {

@@ -444,6 +444,16 @@ export interface OrderRepository {
   saveAttention(market: MarketContext, sellerOrder: SellerOrder): Promise<'saved' | 'stale'>;
 
   /**
+   * Clears the attention of one seller order only if it is still `expected`; `stale` writes
+   * nothing. Holds the row lock until the unit ends.
+   */
+  clearAttention(
+    market: MarketContext,
+    sellerOrderId: Id<'SellerOrder'>,
+    expected: DeliveryAttention,
+  ): Promise<'saved' | 'stale'>;
+
+  /**
    * Writes a carrier problem (`carrier-exception` or `carrier-cancelled`) on one seller order
    * that is still `to-ship` or `shipped`, not cancelled, not refunded in full, with no attention
    * or only a carrier problem recorded; `stale` writes nothing. Holds the row lock until the unit ends.

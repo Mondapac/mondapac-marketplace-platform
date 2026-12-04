@@ -120,6 +120,7 @@ import {
   type PickupCodeRecord,
 } from '../../src/modules/ordering/domain/pickup-code';
 import type { DeliveryMethodPolicy } from '../../src/modules/ordering/application/ports/delivery-method-policy';
+import type { DeliveryAttention } from '../../src/modules/ordering/domain/delivery-method';
 import type { OrderTaxCategories } from '../../src/modules/ordering/application/ports/order-tax-categories';
 import type { RefundRepository } from '../../src/modules/ordering/application/ports/refund.repository';
 import type { TaxAnswer, TaxFacade, TaxFailure, TaxLineInput } from '../../src/modules/tax';
@@ -1006,6 +1007,13 @@ export class MemoryOrders implements OrderRepository {
       sellerOrder,
       (current) => current.fulfilment === 'to-ship' && current.deliveryAttention === null,
       (current) => ({ ...current, deliveryAttention: sellerOrder.deliveryAttention }),
+    );
+  }
+  clearAttention(_m: MarketContext, sellerOrderId: Id<'SellerOrder'>, expected: DeliveryAttention) {
+    return this.patchSeller(
+      { id: sellerOrderId } as SellerOrder,
+      (current) => current.deliveryAttention === expected,
+      (current) => ({ ...current, deliveryAttention: null }),
     );
   }
   readonly fallbackOverCap = new Map<string, Temporal.Instant>();

@@ -7413,6 +7413,34 @@
           "unknown": "The code could not be issued. Try again."
         }
       },
+      "check": {
+        "open": "Mark as checked…",
+        "title": "Mark this delivery as checked?",
+        "body": {
+          "carrier": "The system could not tell whether the courier took this delivery. Mark it as checked once you have looked into it. This clears the flag and books nothing.",
+          "cancel": "The system could not confirm that the courier booking was cancelled. Mark it as checked once you have looked into it. This clears the flag and cancels nothing."
+        },
+        "reason": "What did you find?",
+        "reason-placeholder": "Choose a reason",
+        "reason-option": {
+          "delivered-confirmed": "The parcel was delivered",
+          "cancelled-confirmed": "The courier booking is cancelled",
+          "handled-outside": "Handled outside the platform",
+          "false-alarm": "Nothing was wrong"
+        },
+        "confirm": "Mark as checked",
+        "keep": "Leave the flag",
+        "done": "The delivery was marked as checked.",
+        "problem": {
+          "ordering-fulfilment-conflict": "This part has no flag to check any more.",
+          "ordering-order-not-found": "This order was not found.",
+          "ordering-seller-order-not-found": "This seller's part of the order was not found.",
+          "access-denied": "You don't have access to mark deliveries as checked.",
+          "access-unavailable": "Access could not be checked. Try again in a moment.",
+          "network": "The request did not reach the server. Try again.",
+          "unknown": "The delivery could not be marked as checked. Try again."
+        }
+      },
       "cancel": {
         "open": "Cancel and refund",
         "title": "Cancel and refund this order?",

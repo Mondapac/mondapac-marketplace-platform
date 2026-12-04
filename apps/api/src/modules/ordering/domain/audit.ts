@@ -236,6 +236,30 @@ export const PickupCodeReissued = defineAuditAction({
   },
 });
 
+/** The reasons an admin gives when marking a delivery flag as checked. */
+export const DELIVERY_CHECK_REASONS = [
+  'delivered-confirmed',
+  'cancelled-confirmed',
+  'handled-outside',
+  'false-alarm',
+] as const;
+
+/**
+ * An admin checked a delivery flag the system could not settle (`carrier-unknown`,
+ * `cancel-unknown`) and cleared it, with a reason from a fixed list. Books and cancels nothing.
+ * The target is the seller order.
+ */
+export const DeliveryFlagChecked = defineAuditAction({
+  action: 'ordering.delivery-flag.checked',
+  targetType: SELLER_ORDER_TARGET,
+  actors: ['authenticated'],
+  before: { attention: auditField.enumOf(['carrier-unknown', 'cancel-unknown'] as const) },
+  after: {
+    orderId: auditField.id(),
+    reason: auditField.enumOf(DELIVERY_CHECK_REASONS),
+  },
+});
+
 /** The audit target type of a customer's data an admin exported; the target id is the account id. */
 export const CUSTOMER_ACCOUNT_TARGET = 'ordering.customer-account';
 
@@ -270,4 +294,5 @@ export const ORDERING_AUDIT_ACTIONS = [
   ShipToPurged,
   CustomerRefundsExported,
   PickupCodeReissued,
+  DeliveryFlagChecked,
 ] as const;

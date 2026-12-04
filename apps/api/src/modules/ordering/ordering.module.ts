@@ -135,6 +135,8 @@ import {
   ADMIN_ORDER_NOTE_REPOSITORY,
 } from './application/ports/admin-order-notes';
 import { AdminRemoveRefundLimit } from './application/use-cases/admin-remove-refund-limit.use-case';
+import { AdminMarkDeliveryChecked } from './application/use-cases/admin-mark-delivery-checked.use-case';
+import type { DeliveryCheckDependencies } from './application/delivery-check-flow';
 import { AdminReissuePickupCode } from './application/use-cases/admin-reissue-pickup-code.use-case';
 import type { PickupReissueDependencies } from './application/pickup-reissue-flow';
 import { AdminSetRefundLimit } from './application/use-cases/admin-set-refund-limit.use-case';
@@ -388,6 +390,20 @@ function refundLimitsProvider<U>(type: RefundLimitsUseCaseClass<U>): FactoryProv
   };
 }
 
+/** The admin's check of a delivery flag (Fulfilment phase 6): the ports it reads and writes. */
+function deliveryCheckProvider(): FactoryProvider<AdminMarkDeliveryChecked> {
+  return {
+    provide: AdminMarkDeliveryChecked,
+    inject: [USE_CASE_GATE, UNIT_OF_WORK, ORDER_REPOSITORY, AUDIT_WRITER],
+    useFactory: (
+      gate: UseCaseGate,
+      unitOfWork: DeliveryCheckDependencies['unitOfWork'],
+      orders: DeliveryCheckDependencies['orders'],
+      audit: DeliveryCheckDependencies['audit'],
+    ) => new AdminMarkDeliveryChecked(gate, { unitOfWork, orders, audit }),
+  };
+}
+
 /** The admin's reissue of a pickup code (BUG-016): the ports it reads and writes, and the step-up proof. */
 function pickupReissueProvider(): FactoryProvider<AdminReissuePickupCode> {
   return {
@@ -630,6 +646,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     refundLimitsProvider(AdminSetRefundLimit),
     refundLimitsProvider(AdminRemoveRefundLimit),
     pickupReissueProvider(),
+    deliveryCheckProvider(),
     {
       provide: AdminListShipments,
       inject: [
