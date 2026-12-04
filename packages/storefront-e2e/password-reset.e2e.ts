@@ -47,8 +47,13 @@ test('a buyer resets a forgotten password with the mailed link', async ({ page }
   await expect(
     page.getByRole('heading', { level: 1, name: 'Choose a new password' }),
   ).toBeVisible();
+  // The heading is already in the server-rendered page; the fragment is removed by an effect after
+  // the page hydrates, and the form (with this field) is drawn only once the token is read. Wait for
+  // the field before checking the address bar, or a slow runner checks before the effect has run.
+  const newPassword = page.getByRole('textbox', { name: 'New password' });
+  await expect(newPassword).toBeVisible();
   expect(new URL(page.url()).hash).toBe('');
-  await page.getByRole('textbox', { name: 'New password' }).fill(NEW_PASSWORD);
+  await newPassword.fill(NEW_PASSWORD);
   await page.getByRole('button', { name: 'Save new password' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Password changed' })).toBeVisible();
 
