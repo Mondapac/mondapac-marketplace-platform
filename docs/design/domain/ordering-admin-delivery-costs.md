@@ -22,7 +22,8 @@ filters (list key `admin.ordering.delivery-costs`, shareable, generic lists rout
   shipping field and the net null (`costsAvailable: false`); the list still answers. No filter or
   sort uses the shipping side.
 - **Net** = margin less absorbed less fleet fees, in the Market currency; negative means the
-  platform lost money on the delivery. Null while the shipping side is not available.
+  platform lost money on the delivery. Null while the shipping side is not available, and null when a fallback happened but what it
+  absorbed is unknown (a net there would look better than it may be).
 - **Export:** `delivery-costs-<day>.csv|xlsx`, at most 10,000 rows, the selected rows (`ids`, at most
   200) or the list's own filter; fixed columns Order and Stage. A negative net is a CSV text cell that
   starts with a minus, so the export's formula guard writes it with a leading quote.

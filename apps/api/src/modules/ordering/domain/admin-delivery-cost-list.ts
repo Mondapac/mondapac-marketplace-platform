@@ -178,10 +178,13 @@ export function deliveryCostStage(
 /**
  * The net of one delivery: margin - absorbed - fleet fees, in the Market currency. Null when any
  * amount is in another currency (it never happens inside one Market, so nothing is shown rather
- * than a wrong number).
+ * than a wrong number), and when a fallback happened but its absorbed cost is unknown.
  */
 export function deliveryNet(margin: Money, extra: DeliveryCostExtra | null): Money | null {
   if (extra === null) return null;
+  // A fallback whose price could not be read: what was absorbed is unknown, so a net would look
+  // better than it may be. Show nothing rather than an optimistic number.
+  if (extra.fallbackFleet !== null && extra.absorbed === null) return null;
   const parts = [extra.absorbed, extra.feesPaid];
   let amount = margin.amount;
   for (const part of parts) {
