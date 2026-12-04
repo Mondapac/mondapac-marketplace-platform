@@ -61,8 +61,11 @@ const UNAVAILABLE = Object.freeze({ code: 'access.unavailable' as const });
  * One serializable unit (HF8: it inserts into `accounts`) uses the request by its guarded
  * statement and checks the address again: if an account appeared meanwhile (a password sign-up
  * or a Google sign-up of the same person), the proven mailbox signs in to it instead, or answers
- * `account.disabled`. A concurrent "Create account" of the same request loses the guarded use
- * and answers `code.expired`.
+ * `account.disabled`. An unconfirmed password sign-up of the address (never verified) is claimed
+ * instead: its password is replaced by the random one, the step's name is set, the email is
+ * verified and a `password-reset` record is written, so whoever made that sign-up has no way in
+ * (Hassan, PR 1615). A concurrent "Create account" of the same request loses the guarded use and
+ * answers `code.expired`.
  */
 export class CompleteEmailSignUp extends UseCase<
   CompleteEmailSignUpInput,
@@ -178,6 +181,26 @@ export class CompleteEmailSignUp extends UseCase<
               );
               return ok({ kind: 'refused', code: 'account.disabled' });
             }
+            // An unconfirmed sign-up of this address: the proven mailbox claims it, and the
+            // password whoever made it chose stops working (Hassan, PR 1615).
+            const claimed = existing.claimWithEmailCode({
+              passwordHash: hashed.value,
+              displayName,
+              now,
+            });
+            if (claimed) {
+              await this.deps.accounts.save(market, existing);
+              await this.deps.outbox.append(context, [...existing.pendingEvents]);
+              await recordEmailCodeAttempt(
+                this.deps,
+                context,
+                input.client,
+                existing.state.id,
+                'password-reset',
+                null,
+                now,
+              );
+            }
             const token = await openEmailCodeSession(
               this.deps,
               context,
@@ -185,7 +208,7 @@ export class CompleteEmailSignUp extends UseCase<
               existing,
               now,
             );
-            return ok({ kind: 'signed-in', token, created: false });
+            return ok({ kind: 'signed-in', token, created: claimed });
           }
           const email = parseEmailAddress(request!.emailTyped);
           if (!email.ok) throw new Error('CompleteEmailSignUp: a stored address does not parse');

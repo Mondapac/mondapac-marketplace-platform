@@ -6,6 +6,6 @@
   "src": "PR 1 of buyer sign-in redesign phase 1 (email sign-in code)",
   "date": "2026-12-04",
   "trig": "Abuse of the code request seen in logs (hourly cap alert), or before a public marketing launch",
-  "prio": "متوسط",
+  "prio": "بالا",
   "status": "موکول"
 }

@@ -215,6 +215,41 @@ describe.each(['AU', 'ZZ'])('Account in market %s (identity design 2.1, 3.1, 3.2
     });
   });
 
+  describe('claimWithEmailCode (buyer sign-in phase 1; Hassan, PR 1615)', () => {
+    const LATER = NOW.add({ hours: 3 });
+
+    it('replaces the password and name of an unconfirmed sign-up, then verifies it', () => {
+      const account = Account.restore({ ...register().state, version: 2 });
+
+      expect(
+        account.claimWithEmailCode({ passwordHash: NEW_HASH, displayName: 'Sam', now: LATER }),
+      ).toBe(true);
+
+      expect(account.state).toMatchObject({
+        emailVerifiedAt: LATER,
+        signedUpAt: LATER,
+        displayName: 'Sam',
+        credential: { passwordHash: NEW_HASH, changedAt: LATER },
+        version: 4,
+      });
+      expect(account.credentialChanged).toBe(true);
+      expect(account.pendingEvents.map((e) => [e.type, e.aggregateVersion])).toEqual([
+        ['identity.sign-up-repeated.v1', 3],
+        ['identity.account-email-verified.v1', 4],
+      ]);
+    });
+
+    it('does not change an account already verified', () => {
+      const account = Account.restore({ ...register().state, emailVerifiedAt: NOW });
+
+      expect(
+        account.claimWithEmailCode({ passwordHash: NEW_HASH, displayName: null, now: LATER }),
+      ).toBe(false);
+      expect(account.state).toMatchObject({ credential: { passwordHash: HASH }, version: 1 });
+      expect(account.pendingEvents).toEqual([]);
+    });
+  });
+
   describe('restore', () => {
     it.each(['seller', 'admin'] as const)(
       'refuses a %s account without a display name',

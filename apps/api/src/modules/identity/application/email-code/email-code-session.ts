@@ -62,10 +62,11 @@ export async function recordEmailCodeAttempt(
 }
 
 /**
- * Inside the caller's unit, for an active customer account the correct code proved: the email is
- * verified if it was not (the code proved the mailbox, so an unconfirmed password sign-up needs
- * no link any more), a new customer session opens, and the success is recorded. The session is
- * the customer session of the password sign-in: the same lifetimes, cookie and CSRF token.
+ * Inside the caller's unit, for an active, verified customer account the correct code proved: a
+ * new customer session opens and the success is recorded. The session is the customer session of
+ * the password sign-in: the same lifetimes, cookie and CSRF token. An unverified account never
+ * gets here: the "Welcome" step claims it first (`Account.claimWithEmailCode`), so the password
+ * of an unconfirmed sign-up never becomes a way in (Hassan, PR 1615).
  */
 export async function openEmailCodeSession(
   deps: EmailCodeSessionDependencies,
@@ -77,10 +78,7 @@ export async function openEmailCodeSession(
   const { market } = context;
   const lifetime = deps.policy.sessionLifetime(market, 'customer');
   if (lifetime === null) throw new Error('email-code: no customer session lifetime');
-  if (account.verifyEmail(now)) {
-    await deps.accounts.save(market, account);
-    await deps.outbox.append(context, [...account.pendingEvents]);
-  }
+  if (!account.isEmailVerified) throw new Error('email-code: an unverified account has no session');
   const issued = deps.tokens.issue();
   const session = openSession({
     id: deps.ids.next<'Session'>(),

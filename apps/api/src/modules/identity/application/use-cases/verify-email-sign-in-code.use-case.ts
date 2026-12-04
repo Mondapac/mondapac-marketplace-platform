@@ -188,6 +188,8 @@ export class VerifyEmailSignInCode extends UseCase<
     if (request === null)
       return this.refuse(context, client, null, 'email-code.expired', EXPIRED, now);
     const state = emailCodeStateAt(request, policy, now);
+    // A verified request is not checked again: only this browser's cookie finds it, it opens no
+    // session, and it can only lead back to the "Welcome" step within its window (Sajad, PR 1615).
     if (state === 'verified') return this.welcomeAgain(request, policy, now);
     if (state === 'completed' || state === 'expired') {
       return this.refuse(context, client, null, 'email-code.expired', EXPIRED, now);
@@ -285,7 +287,9 @@ export class VerifyEmailSignInCode extends UseCase<
       'customer',
       request.emailNormalized,
     );
-    if (account === null) {
+    // No account, or an unconfirmed sign-up (active and never verified): the "Welcome" step
+    // creates or claims it, and a claim replaces the unconfirmed password (Hassan, PR 1615).
+    if (account === null || (account.state.status === 'active' && !account.isEmailVerified)) {
       return this.welcomeAgain({ ...request, verifiedAt: now }, policy, now);
     }
     await emailSignInCodes.markCompleted(market, request.id, now, null);

@@ -1,4 +1,4 @@
--- Reverses 20261204000000_identity_email_sign_in_codes: the new counters go first, so the
+-- Reverses 20261204020000_identity_email_sign_in_codes: the new counters go first, so the
 -- narrower CHECK can be added back; then the table.
 SET lock_timeout = '5s';
 

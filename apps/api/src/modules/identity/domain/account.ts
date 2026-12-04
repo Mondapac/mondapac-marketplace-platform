@@ -393,6 +393,39 @@ export class Account {
   }
 
   /**
+   * The mailbox owner proved the address with an emailed sign-in code on a customer account whose
+   * email was never verified (buyer sign-in phase 1, on the "Welcome" step; Hassan, PR 1615). The
+   * unconfirmed sign-up proved nothing, so whoever made it may not keep a way in: the password is
+   * replaced by `passwordHash`, the hash of a random secret nobody holds (made by the caller
+   * outside any unit, HF12), the name becomes the one given on the step, and only then is the
+   * email verified. Records `identity.sign-up-repeated.v1` (`unverified-replaced`, which mails
+   * nothing) and `identity.account-email-verified.v1`, one version step each. An account already
+   * verified does not change; the answer says whether this call claimed it.
+   */
+  claimWithEmailCode(input: {
+    readonly passwordHash: string;
+    readonly displayName: string | null;
+    readonly now: Temporal.Instant;
+  }): boolean {
+    const { passwordHash, displayName, now } = input;
+    if (this.#state.population !== 'customer') {
+      throw new Error('claimWithEmailCode: a customer account only');
+    }
+    if (this.#state.emailVerifiedAt !== null) return false;
+    this.change(
+      {
+        displayName,
+        signedUpAt: now,
+        credential: Object.freeze({ passwordHash, changedAt: now }),
+      },
+      now,
+      'unverified-replaced',
+    );
+    this.verifyEmail(now);
+    return true;
+  }
+
+  /**
    * The pending change of the sign-in email, or null when there is none or it has lapsed: a
    * pending address lives as long as its link may (`lifetimeMinutes` from the request, the link's
    * lifetime in this Market), and a lapsed one reads as none (Hassan: cleared lazily on read and

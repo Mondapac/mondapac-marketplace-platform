@@ -243,17 +243,58 @@ describe('customer sign-in with an emailed code over HTTP (integration)', () => 
       expect(again.body).toEqual({ statusCode: 400, code: 'code.expired' });
     });
 
-    it('verifies the email of an unconfirmed password sign-up', async () => {
+    it('finds the account whatever the case of the address, and mails the address as typed', async () => {
       await boot();
-      const accountId = seed(code, { emailVerifiedAt: null });
-      const { cookie } = await start(code, EXISTING);
+      const accountId = seed(code);
+      const shouted = EXISTING.toUpperCase();
+      const { response, cookie } = await start(code, shouted);
+      expect(response.status).toBe(202);
       const digits = await mailedCode(code);
+      expect(fakes.mails.at(-1)!.to).toBe(shouted);
 
       const signedIn = await verify(code, digits, cookie);
 
-      expect(signedIn.status).toBe(200);
-      expect(fakes.accounts.get(accountId)!.emailVerifiedAt).not.toBeNull();
-      expect(fakes.events.map((e) => e.type)).toContain('identity.account-email-verified.v1');
+      expect(signedIn.body).toMatchObject({ code: 'signed-in' });
+      expect(fakes.records.at(-1)).toMatchObject({ accountId, outcome: 'signed-in' });
+    });
+
+    it('claims an unconfirmed password sign-up on the Welcome step, so its password stops working', async () => {
+      // Pre-account hijacking (Hassan, PR 1615): someone signs up with the owner's address and a
+      // password of their own, and never confirms it. The owner then signs in with a code.
+      await boot();
+      const accountId = seed(code, { emailVerifiedAt: null, displayName: null });
+      const { cookie } = await start(code, EXISTING);
+      const digits = await mailedCode(code);
+
+      const welcome = await verify(code, digits, cookie);
+      expect(welcome.status).toBe(200);
+      expect(welcome.body).toMatchObject({ code: 'welcome-required', email: EXISTING });
+      expect(fakes.accounts.get(accountId)!.emailVerifiedAt).toBeNull();
+
+      const claimed = await signUp(code, { firstName: 'Sam' }, cookie);
+
+      expect(claimed.status).toBe(200);
+      expect(claimed.body).toMatchObject({ code: 'signed-in', created: true });
+      const account = fakes.accounts.get(accountId)!;
+      expect(account.emailVerifiedAt).not.toBeNull();
+      expect(account.displayName).toBe('Sam');
+      expect(account.credential.passwordHash).not.toBe(fakeHashOf(PASSWORD));
+      expect(fakes.events.map((e) => e.type)).toEqual(
+        expect.arrayContaining([
+          'identity.sign-up-repeated.v1',
+          'identity.account-email-verified.v1',
+        ]),
+      );
+      expect(fakes.records.map((r) => r.outcome)).toEqual(
+        expect.arrayContaining(['password-reset', 'signed-in']),
+      );
+      // The password chosen in the unconfirmed sign-up is no way in.
+      const byPassword = await http()
+        .post('/identity/customer/sign-in')
+        .set({ 'x-market-id': code })
+        .send({ email: EXISTING, password: PASSWORD });
+      expect(byPassword.status).not.toBe(200);
+      expect(byPassword.headers['set-cookie']).toBeUndefined();
     });
 
     it('creates the account only on the Welcome step, verified and with the first name', async () => {
