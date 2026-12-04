@@ -3,6 +3,7 @@ import type { AdminCarrierDetail } from '../application/use-cases/admin-carrier-
 import type { BookCarrierDelivery } from '../application/use-cases/book-carrier-delivery.use-case';
 import type { CancelCarrierDelivery } from '../application/use-cases/cancel-carrier-delivery.use-case';
 import type { CarrierProgressOf } from '../application/use-cases/carrier-progress-of.use-case';
+import type { DeliveryCostsOf } from '../application/use-cases/delivery-costs-of.use-case';
 import type { CarrierShipmentQuery } from '../application/use-cases/carrier-shipment.use-case';
 import type { CarrierTrackingLinks } from '../application/use-cases/carrier-tracking-links.use-case';
 import type { DeliveryAvailability } from '../application/use-cases/delivery-availability.use-case';
@@ -31,6 +32,7 @@ export interface ShippingFacadeUseCases {
   readonly trackingLinks: CarrierTrackingLinks;
   readonly progress: CarrierProgressOf;
   readonly detail: AdminCarrierDetail;
+  readonly costs: DeliveryCostsOf;
   readonly availability: DeliveryAvailability;
   readonly choice: DeliveryChoice;
   readonly price: PriceDelivery;
@@ -160,6 +162,10 @@ export class ShippingFacadeImplementation implements ShippingFacade {
 
   async carrierProgressOf(context: CallContext, sellerOrderIds: readonly Id<'SellerOrder'>[]) {
     return failuresOf(await this.useCases.progress.execute(context, { sellerOrderIds }));
+  }
+
+  async deliveryCostsOf(context: CallContext, sellerOrderIds: readonly Id<'SellerOrder'>[]) {
+    return failuresOf(await this.useCases.costs.execute(context, { sellerOrderIds }));
   }
 
   async adminCarrierDetail(context: CallContext, sellerOrderId: Id<'SellerOrder'>) {

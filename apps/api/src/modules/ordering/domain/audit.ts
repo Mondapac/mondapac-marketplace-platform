@@ -138,6 +138,7 @@ const savedFilterVisibility = auditField.enumOf(['me', 'everyone'] as const);
 export const SAVED_FILTER_AUDIT_LISTS = [
   'admin.ordering.orders',
   'admin.ordering.shipments',
+  'admin.ordering.delivery-costs',
   'admin.ordering.refunds',
   'admin.ordering.documents',
 ] as const;

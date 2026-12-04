@@ -143,6 +143,7 @@ import type {
   ShippingFailure,
   AdminCarrierDetailView,
   CarrierProgressView,
+  DeliveryCostView,
 } from '../../src/modules/shipping';
 import type {
   CarrierProgressAnswer,
@@ -1305,6 +1306,21 @@ export class FakeShipping implements ShippingFacade {
   /** What `adminCarrierDetail` answers, by seller order id (an id without one answers null). */
   carrierDetails = new Map<Id<'SellerOrder'>, AdminCarrierDetailView>();
   carrierDetailRefusal: ShippingFailure['code'] | null = null;
+  /** What `deliveryCostsOf` answers, by seller order id (an id not asked is answered too). */
+  deliveryCosts = new Map<Id<'SellerOrder'>, DeliveryCostView>();
+  deliveryCostsRefusal: ShippingFailure['code'] | null = null;
+  /** Every id list `deliveryCostsOf` was asked about. */
+  deliveryCostsAsked: (readonly Id<'SellerOrder'>[])[] = [];
+  deliveryCostsOf(
+    _c: CallContext,
+    sellerOrderIds: readonly Id<'SellerOrder'>[],
+  ): Promise<Result<ReadonlyMap<Id<'SellerOrder'>, DeliveryCostView>, ShippingFailure>> {
+    this.deliveryCostsAsked.push(sellerOrderIds);
+    if (this.deliveryCostsRefusal !== null) {
+      return Promise.resolve(err({ code: this.deliveryCostsRefusal } as ShippingFailure));
+    }
+    return Promise.resolve(ok(this.deliveryCosts));
+  }
   adminCarrierDetail(
     _c: CallContext,
     sellerOrderId: Id<'SellerOrder'>,

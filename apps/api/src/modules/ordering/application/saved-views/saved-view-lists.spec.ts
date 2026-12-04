@@ -18,6 +18,9 @@ const SALES_LISTS = [
   'admin.ordering.documents',
 ] as const;
 
+/** The Delivery costs list (Fulfilment phase 5): its panel fixture arrives with its page. */
+const DELIVERY_COSTS = 'admin.ordering.delivery-costs';
+
 const DATE_PRESETS = [
   'today',
   'yesterday',
@@ -40,7 +43,7 @@ const refused = (path: string, code: string) => ({
 
 describe('the admin Sales lists that keep saved filters', () => {
   it('are order lists, admin lists, shareable, and in every vocabulary that names a list', () => {
-    for (const key of SALES_LISTS) {
+    for (const key of [...SALES_LISTS, DELIVERY_COSTS]) {
       const list = savedFilterListOf(key);
       expect(list).not.toBeNull();
       expect(list!.population).toBe('admin');
@@ -52,7 +55,7 @@ describe('the admin Sales lists that keep saved filters', () => {
   });
 
   it('are registered with lists under the order view key and the saved-filter share key', () => {
-    for (const key of ['admin.ordering.orders', ...SALES_LISTS]) {
+    for (const key of ['admin.ordering.orders', ...SALES_LISTS, DELIVERY_COSTS]) {
       const definition = ORDERING_LISTS.find((list) => list.listKey === key);
       expect(definition).toBeDefined();
       expect(definition!.population).toBe('admin');
@@ -61,7 +64,10 @@ describe('the admin Sales lists that keep saved filters', () => {
     }
     expect(ORDERING_LISTS.map((list) => list.listKey)).toEqual([
       'admin.ordering.orders',
-      ...SALES_LISTS,
+      'admin.ordering.shipments',
+      DELIVERY_COSTS,
+      'admin.ordering.refunds',
+      'admin.ordering.documents',
       'seller.ordering.orders',
     ]);
   });
@@ -111,6 +117,51 @@ describe('the admin Sales lists that keep saved filters', () => {
       ]) {
         expect(parse(raw)).toEqual({ ok: true, value: { v: 1, tab } });
       }
+    });
+  });
+
+  describe('admin.ordering.delivery-costs', () => {
+    const parse = parserOf(DELIVERY_COSTS);
+
+    it('reads the canonical document and returns it unchanged', () => {
+      const full = {
+        v: 1,
+        tab: 'cost-over-cap',
+        filters: { deliveryMethod: 'instant', fleet: 'zoom2u', paid: 'last-30-days' },
+        sort: 'margin',
+        direction: 'asc',
+      };
+      expect(parse(full)).toEqual({ ok: true, value: full });
+    });
+
+    it('defaults the tab to all and accepts every tab, sort and fleet', () => {
+      expect(parse({ v: 1 })).toEqual({ ok: true, value: { v: 1, tab: 'all' } });
+      for (const tab of ['all', 'cost-over-cap', 'in-progress', 'delivered', 'cancelled']) {
+        expect(parse({ v: 1, tab })).toEqual({ ok: true, value: { v: 1, tab } });
+      }
+      for (const sort of ['paid', 'buyer-paid', 'fleet-price', 'margin']) {
+        expect(parse({ v: 1, sort }).ok).toBe(true);
+      }
+      for (const fleet of [
+        'mondapac_drive',
+        'uber_direct',
+        'zoom2u',
+        'doordash_drive',
+        'auspost',
+      ]) {
+        expect(parse({ v: 1, filters: { fleet } }).ok).toBe(true);
+      }
+    });
+
+    it('refuses a word that is not of its vocabulary, a pickup and the Shipments tabs', () => {
+      expect(parse({ v: 1, tab: 'courier-problems' })).toEqual(refused('payload.tab', 'value'));
+      expect(parse({ v: 1, filters: { deliveryMethod: 'pickup' } })).toEqual(
+        refused('payload.filters.deliveryMethod', 'value'),
+      );
+      expect(parse({ v: 1, filters: { fleet: 'bike' } })).toEqual(
+        refused('payload.filters.fleet', 'value'),
+      );
+      expect(parse({ v: 1, sort: 'total' })).toEqual(refused('payload.sort', 'value'));
     });
   });
 

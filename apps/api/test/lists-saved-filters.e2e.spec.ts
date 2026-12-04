@@ -576,6 +576,18 @@ describe('generic saved filters over HTTP (integration)', () => {
         'payload.filters.shipped',
       ],
       [
+        'admin.ordering.delivery-costs',
+        {
+          v: 1,
+          tab: 'cost-over-cap',
+          filters: { deliveryMethod: 'instant', fleet: 'zoom2u', paid: 'last-7-days' },
+          sort: 'margin',
+          direction: 'desc',
+        },
+        { v: 1, filters: { paid: '2026-11-01' } },
+        'payload.filters.paid',
+      ],
+      [
         'admin.ordering.refunds',
         {
           v: 1,
