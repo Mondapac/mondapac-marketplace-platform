@@ -11,6 +11,7 @@ import { useStore } from '../shell/store-context.tsx';
 import type { AccountSource, OrderPartStatus, OrderStatus } from '../storefront/types.ts';
 import { AccountProvider } from './account-state.tsx';
 import { AuthForms } from './auth-forms.tsx';
+import { SocialOutcomeNotice } from './social-outcome.tsx';
 
 /**
  * The signed-in account pages: signed out, the log-in page shows in their place (any account
@@ -37,6 +38,7 @@ export function AccountArea({
     return (
       <div className="ac">
         <section className="ac-card ac-auth">
+          {source.live ? <SocialOutcomeNotice signedIn={false} /> : null}
           <AuthForms
             heading={(title) => <h1 className="ac-ah">{title}</h1>}
             startMode={startMode}
@@ -48,7 +50,13 @@ export function AccountArea({
         </section>
       </div>
     );
-  return <AccountProvider source={effective}>{children}</AccountProvider>;
+  return (
+    <AccountProvider source={effective}>
+      {/* The way back from Google: what happened, or "Connect Google" after a link-required. */}
+      {source.live ? <SocialOutcomeNotice signedIn /> : null}
+      {children}
+    </AccountProvider>
+  );
 }
 
 /** Where the phone and tablet back link of an account page goes; the overview has none. */

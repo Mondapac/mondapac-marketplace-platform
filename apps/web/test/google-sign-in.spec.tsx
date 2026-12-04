@@ -1,0 +1,248 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { NextIntlClientProvider } from 'next-intl';
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
+import messages from '../messages/en.json';
+import { AccountArea } from '../src/account/account-area.tsx';
+import { forgetCsrfToken } from '../src/account/customer-api.ts';
+import { forgetPasswordRules } from '../src/account/password-rules.ts';
+import { browser, forgetSignInProviders } from '../src/account/social-sign-in.tsx';
+import { StoreProvider } from '../src/shell/store-context.tsx';
+import { loadAccount } from '../src/storefront/source.ts';
+
+const replace = vi.fn();
+vi.mock('next/navigation', () => ({
+  usePathname: () => '/account',
+  useSearchParams: () => new URLSearchParams(),
+  useRouter: () => ({ push: () => undefined, replace, refresh: () => undefined }),
+}));
+
+// Continue with Google (buyer sign-in phase 1, PR 3), as the browser sees it through the relay:
+// the button shows only when the Market names Google, it leaves for the API's start, and the way
+// back (/account?social=<outcome>) says what happened.
+type Answer = { status: number; body?: unknown };
+let answers: Record<string, Answer | (() => Answer)>;
+let signedIn: boolean;
+const fetchMock = vi.fn((url: string, init?: RequestInit) => {
+  const method = init?.method ?? 'GET';
+  const path = url.replace(/^\/api\//, '');
+  const answer = answers[`${method} ${path}`] ?? { status: 404, body: { code: 'not-found' } };
+  const { status, body } = typeof answer === 'function' ? answer() : answer;
+  return Promise.resolve(
+    new Response(JSON.stringify(body ?? {}), {
+      status,
+      headers: { 'content-type': 'application/json' },
+    }),
+  );
+});
+
+const SESSION = {
+  status: 200,
+  body: {
+    accountId: 'a1',
+    email: 'jo.citizen@example.com',
+    displayName: 'Jo',
+    appearance: null,
+    csrfToken: 'csrf-1',
+  },
+};
+const GOOGLE = { status: 200, body: { providers: ['google'] } };
+let assign: MockInstance<(url: string) => void>;
+
+beforeEach(() => {
+  signedIn = false;
+  answers = {
+    'GET identity/customer/session': () =>
+      signedIn ? SESSION : { status: 401, body: { code: 'session.invalid' } },
+    'GET customers/me/addresses': { status: 200, body: { addresses: [], limit: 10 } },
+    'GET identity/customer/password-rules': { status: 200, body: { minLength: 10, maxLength: 64 } },
+    'POST identity/customer/email-code': {
+      status: 202,
+      body: { code: 'email-code.sent', expiresInSeconds: 300, resendAfterSeconds: 45 },
+    },
+    'POST identity/customer/email-code/verify': () => {
+      signedIn = true;
+      return { status: 200, body: { code: 'signed-in', csrfToken: 'csrf-1' } };
+    },
+  };
+  forgetCsrfToken();
+  forgetPasswordRules();
+  forgetSignInProviders();
+  window.sessionStorage.clear();
+  window.history.replaceState(null, '', '/account');
+  replace.mockClear();
+  fetchMock.mockClear();
+  vi.stubGlobal('fetch', fetchMock);
+  assign = vi.spyOn(browser, 'assign').mockImplementation(() => undefined);
+  window.matchMedia = (() => ({
+    matches: false,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+  })) as unknown as typeof window.matchMedia;
+});
+afterEach(() => {
+  cleanup();
+  assign.mockRestore();
+  vi.unstubAllGlobals();
+});
+
+const sample = await loadAccount();
+
+function renderLive() {
+  return render(
+    <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
+      <StoreProvider live initialCustomer={null}>
+        <main>
+          <AccountArea source={{ ...sample, live: true }}>
+            <p>the account</p>
+          </AccountArea>
+        </main>
+      </StoreProvider>
+    </NextIntlClientProvider>,
+  );
+}
+
+const main = () => screen.getByRole('main');
+const logInPage = () =>
+  screen.findByRole('heading', { level: 1, name: 'Log in or create account' });
+/** Lets the providers read and the session read answer. */
+const settle = () => act(async () => await new Promise((resolve) => setTimeout(resolve, 0)));
+
+describe('Continue with Google', () => {
+  it('stays hidden while the Market names no provider (no Google Cloud client yet)', async () => {
+    answers['GET identity/customer/social/providers'] = { status: 200, body: { providers: [] } };
+    renderLive();
+    await logInPage();
+    await settle();
+    expect(screen.queryByRole('button', { name: /Google/ })).toBeNull();
+    // The password form has none either.
+    fireEvent.click(within(main()).getByRole('button', { name: 'Use password instead' }));
+    expect(screen.queryByRole('button', { name: /Google/ })).toBeNull();
+  });
+
+  it('stays hidden when the providers read fails', async () => {
+    answers['GET identity/customer/social/providers'] = { status: 503, body: {} };
+    renderLive();
+    await logInPage();
+    await settle();
+    expect(screen.queryByRole('button', { name: /Google/ })).toBeNull();
+  });
+
+  it('shows under the email form with "or" once the Market names Google, and leaves for the start', async () => {
+    answers['GET identity/customer/social/providers'] = GOOGLE;
+    renderLive();
+    await logInPage();
+    const button = await within(main()).findByRole('button', { name: 'Continue with Google' });
+    const or = within(main()).getAllByText('or');
+    expect(or.length).toBe(1);
+    expect(screen.queryByRole('button', { name: /Apple/ })).toBeNull();
+    fireEvent.click(button);
+    expect(assign).toHaveBeenCalledWith(
+      '/api/identity/customer/social/google/start?intent=sign-in',
+    );
+    expect(button.getAttribute('aria-busy')).toBe('true');
+    // Pressed on the account page: nothing to go back to.
+    expect(window.sessionStorage.getItem('mp.social-return')).toBeNull();
+  });
+
+  it('keeps the page it was pressed on and goes back there after the sign-in', async () => {
+    answers['GET identity/customer/social/providers'] = GOOGLE;
+    window.history.replaceState(null, '', '/products/dates?x=1');
+    renderLive();
+    await logInPage();
+    fireEvent.click(await within(main()).findByRole('button', { name: 'Continue with Google' }));
+    cleanup();
+    // Back from Google, signed in.
+    signedIn = true;
+    window.history.replaceState(null, '', '/account?social=signed-in');
+    renderLive();
+    await screen.findByText('the account');
+    await settle();
+    expect(replace).toHaveBeenCalledWith('/products/dates?x=1');
+    expect(window.location.search).toBe('');
+    expect(window.sessionStorage.getItem('mp.social-return')).toBeNull();
+  });
+
+  it('never goes back to a path that leaves the site', async () => {
+    window.sessionStorage.setItem(
+      'mp.social-return',
+      JSON.stringify({ path: '//evil.example/x', at: Date.now() }),
+    );
+    signedIn = true;
+    window.history.replaceState(null, '', '/account?social=signed-in');
+    renderLive();
+    await screen.findByText('the account');
+    await settle();
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it('welcomes a new account made with Google', async () => {
+    signedIn = true;
+    window.history.replaceState(null, '', '/account?social=signed-up');
+    renderLive();
+    await screen.findByText('the account');
+    expect((await screen.findByRole('status')).textContent).toContain('Your account is ready');
+  });
+
+  it.each([
+    ['cancelled', 'Google sign-in was cancelled'],
+    ['expired', 'That took too long'],
+    ['email-unverified', 'Google has not confirmed the email'],
+    ['account-disabled', 'This account is not available'],
+    ['not-configured', 'not available right now'],
+    ['failed', 'could not log you in with Google'],
+    ['nonsense', null],
+  ])('says %s above the log-in form', async (outcome, words) => {
+    window.history.replaceState(null, '', `/account?social=${outcome}`);
+    renderLive();
+    await logInPage();
+    await settle();
+    if (words === null) expect(screen.queryByRole('alert')).toBeNull();
+    else expect(screen.getByRole('alert').textContent).toContain(words);
+    // The outcome leaves the address: a reload does not repeat it.
+    expect(window.location.search).toBe('');
+  });
+
+  it('link-required: log in with a code first, then connect Google to the account', async () => {
+    window.history.replaceState(null, '', '/account?social=link-required');
+    renderLive();
+    await logInPage();
+    await settle();
+    expect(screen.getByRole('alert').textContent).toContain('You already have an account');
+    fireEvent.change(within(main()).getByLabelText('Email'), {
+      target: { value: 'jo.citizen@example.com' },
+    });
+    fireEvent.click(within(main()).getByRole('button', { name: 'Continue' }));
+    const code = await screen.findByLabelText('6-digit code');
+    fireEvent.change(code, { target: { value: '123456' } });
+    await screen.findByText('the account');
+    const connect = await screen.findByRole('button', { name: 'Connect Google' });
+    fireEvent.click(connect);
+    expect(assign).toHaveBeenCalledWith('/api/identity/customer/social/google/start?intent=link');
+    expect(window.sessionStorage.getItem('mp.social-link')).toBeNull();
+  });
+
+  it('"Not now" drops the waiting connect', async () => {
+    window.sessionStorage.setItem('mp.social-link', String(Date.now()));
+    signedIn = true;
+    renderLive();
+    await screen.findByText('the account');
+    fireEvent.click(await screen.findByRole('button', { name: 'Not now' }));
+    expect(screen.queryByRole('button', { name: 'Connect Google' })).toBeNull();
+    expect(window.sessionStorage.getItem('mp.social-link')).toBeNull();
+  });
+
+  it.each([
+    ['linked', 'Google is now connected'],
+    ['email-mismatch', 'uses a different email'],
+    ['already-linked', 'already connected'],
+  ])('signed in: says %s above the account page', async (outcome, words) => {
+    signedIn = true;
+    window.history.replaceState(null, '', `/account?social=${outcome}`);
+    renderLive();
+    await screen.findByText('the account');
+    await settle();
+    expect(main().textContent).toContain(words);
+    expect(screen.queryByRole('button', { name: 'Connect Google' })).toBeNull();
+  });
+});

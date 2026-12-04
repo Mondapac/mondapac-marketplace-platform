@@ -8295,10 +8295,30 @@ button.login {
 .ac-sbtn.google {
   border-color: var(--sf-slate);
 }
-.ac-sbtn.apple {
-  border-color: var(--sf-black);
-  background: var(--sf-black);
-  color: var(--sf-white);
+/* The outcome of a Google round trip, above the log-in form or the account page. */
+.ac-social-out {
+  display: grid;
+  gap: 10px;
+  margin: 0 0 16px;
+}
+.ac-social-out .ac-note {
+  margin: 0;
+}
+.ac-social-top .ac-social-out {
+  margin: 0;
+}
+/* "Connect Google" after a link-required: the words, then the two buttons, start-aligned. */
+.ac-connect {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+  text-align: start;
+}
+.ac-connect-acts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 10px;
 }
 .ac-sbtn[aria-disabled='true'] {
   cursor: progress;

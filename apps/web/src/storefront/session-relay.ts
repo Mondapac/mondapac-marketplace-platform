@@ -13,6 +13,7 @@ import {
   signForRequest,
 } from '@mondapac/panel-server/signer';
 import { storefrontHostFor, type StorefrontApiConfig, type StorefrontHost } from './config.ts';
+import { isSocialTarget, relaySocialSignIn } from './social-sign-in-relay.ts';
 
 /** The paths the buyer site may reach with cookies, by method: the cart and the customer's own
  * session and account. */
@@ -24,6 +25,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'identity/customer/session',
     // The Market's password length rule, for the Create account form (public).
     'identity/customer/password-rules',
+    // The sign-in providers configured for the Market (public; empty hides the Google button).
+    'identity/customer/social/providers',
     // The customer's own address book (customers package 1).
     'customers/me/addresses',
     // Whether the customer may delete the account, and their open deletion request, if any
@@ -297,7 +300,7 @@ const CORRELATION_HEADER = 'x-correlation-id';
 
 /** One structured line per failed relay: ids and codes only, never a body, cookie or token. */
 export type RelayLog = (line: Record<string, string | number>) => void;
-const stdoutLog: RelayLog = (line) => console.log(JSON.stringify(line));
+export const stdoutLog: RelayLog = (line) => console.log(JSON.stringify(line));
 
 /** The two cookies of a Market that the API reads for a buyer: the session and the guest cart. */
 export function sessionCookieNames(marketId: string): {
@@ -307,6 +310,8 @@ export function sessionCookieNames(marketId: string): {
   readonly assistantGuest: string;
   /** The emailed-code cookie; crosses on the three email-code routes only. */
   readonly code: string;
+  /** The social sign-in flow cookie; crosses on the provider start and callback only. */
+  readonly social: string;
 } {
   return {
     session: `__Host-session-customer-${marketId}`,
@@ -314,6 +319,8 @@ export function sessionCookieNames(marketId: string): {
     assistantGuest: `__Host-assistant-guest-${marketId}`,
     /** The emailed-code cookie of the browser that asked; crosses on the three code routes only. */
     code: `__Host-code-customer-${marketId}`,
+    /** The social sign-in flow cookie; crosses on the provider start and callback only. */
+    social: `__Host-social-customer-${marketId}`,
   };
 }
 
@@ -326,10 +333,12 @@ function allowedNames(marketId: string, scope: CookieScope): readonly string[] {
   const names = sessionCookieNames(marketId);
   if (scope === 'assistant') return [names.session, names.assistantGuest];
   if (scope === 'code') return [names.code];
+  // The callback reads the session (connecting Google to the signed-in account) and the flow.
+  if (scope === 'social') return [names.session, names.social];
   return [names.session, names.guestCart];
 }
 
-export type CookieScope = 'session' | 'assistant' | 'code';
+export type CookieScope = 'session' | 'assistant' | 'code' | 'social';
 
 /** The `name=value` pairs of a Cookie header. */
 function cookiePairs(header: string | null): { name: string; pair: string }[] {
@@ -382,7 +391,7 @@ export function passedSetCookies(
 }
 
 /** The value a Set-Cookie stores for `name`, or null when it sets none or clears it. */
-function setCookieValue(values: readonly string[], name: string): string | null {
+export function setCookieValue(values: readonly string[], name: string): string | null {
   for (const value of values) {
     if (setCookieName(value) !== name) continue;
     const stored =
@@ -395,7 +404,7 @@ function setCookieValue(values: readonly string[], name: string): string | null 
   return null;
 }
 
-const jsonError = (status: number, code: string): Response =>
+export const jsonError = (status: number, code: string): Response =>
   new Response(JSON.stringify({ statusCode: status, code }), {
     status,
     headers: { 'content-type': 'application/json', 'cache-control': 'no-store' },
@@ -468,7 +477,10 @@ const MAX_ASSISTANT_ANSWER_BYTES = 256 * 1024;
 const MAX_ANSWER_BYTES = 1024 * 1024;
 
 /** Reads an upstream body with a hard cap; `null` when it is over. Throws on abort or timeout. */
-async function readAnswerCapped(response: Response, limit: number): Promise<ArrayBuffer | null> {
+export async function readAnswerCapped(
+  response: Response,
+  limit: number,
+): Promise<ArrayBuffer | null> {
   if (response.body === null) return new ArrayBuffer(0);
   const reader = response.body.getReader();
   const chunks: Uint8Array[] = [];
@@ -493,7 +505,7 @@ async function readAnswerCapped(response: Response, limit: number): Promise<Arra
 }
 
 /** A path segment that could smuggle a separator, an encoding or a dot-segment past the allow-list. */
-const unsafeSegment = (segment: string): boolean =>
+export const unsafeSegment = (segment: string): boolean =>
   segment === '' || segment === '.' || segment === '..' || /[/\\%]/.test(segment);
 
 /**
@@ -501,7 +513,7 @@ const unsafeSegment = (segment: string): boolean =>
  * (`POST cart/merge`, the design's decision 3). Answers the Set-Cookie values to add (the cleared
  * guest cookie), or none. A failure is logged and never undoes the sign-in.
  */
-async function mergeGuestCart(
+export async function mergeGuestCart(
   config: StorefrontApiConfig,
   request: Request,
   host: StorefrontHost,
@@ -529,6 +541,10 @@ async function mergeGuestCart(
   headers.set('accept', 'application/json');
   headers.set('cookie', `${names.session}=${session}; ${names.guestCart}=${guest}`);
   headers.set('x-csrf-token', csrfToken);
+  // The relay's own request: from this site. The JSON sign-ins were checked same-origin already;
+  // a Google callback arrives as a navigation from Google's page (checked by its state instead).
+  headers.set('sec-fetch-site', 'same-origin');
+  headers.set('origin', host.origin);
   try {
     const merged = await fetchImpl(`${config.apiBaseUrl}/cart/merge`, {
       method: 'POST',
@@ -569,6 +585,9 @@ export async function relaySession(
   if (host === undefined) return notFound();
   if (path.some(unsafeSegment)) return notFound();
   const target = path.join('/');
+  // Google's start and callback are browser navigations with redirects: their own rules.
+  if (isSocialTarget(request.method, path))
+    return relaySocialSignIn(config, request, host, path, fetchImpl, log);
   const assistant = target === 'assistant' || target.startsWith('assistant/');
   const scope: CookieScope = assistant
     ? 'assistant'

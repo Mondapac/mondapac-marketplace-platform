@@ -403,6 +403,19 @@ export function readPasswordRules(): Promise<ApiResult<PasswordRules>> {
 }
 
 /**
+ * `GET identity/customer/social/providers`: the providers configured for the Market (Google, once
+ * john's Google Cloud client is set). Empty, or any failure, shows no provider button.
+ */
+export async function readSignInProviders(): Promise<readonly string[]> {
+  const result = await call('GET', 'identity/customer/social/providers', undefined, (json) =>
+    Array.isArray(json.providers)
+      ? json.providers.filter((value): value is string => typeof value === 'string')
+      : undefined,
+  );
+  return result.kind === 'ok' ? result.value : [];
+}
+
+/**
  * Creates a customer account (`POST identity/customer/sign-up`, email and password only, `ux.md`
  * A2). The answer is the same whether or not the address has an account: the mail differs.
  */
