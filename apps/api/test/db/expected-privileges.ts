@@ -1264,7 +1264,14 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     'shipping.fleet_fees': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'shipping.delivery_fallbacks': {
       table: ['INSERT', 'SELECT'],
-      columnUpdate: ['booked_fleet', 'booked_price', 'cap_minor', 'difference', 'over_cap', 'recorded_at'],
+      columnUpdate: [
+        'booked_fleet',
+        'booked_price',
+        'cap_minor',
+        'difference',
+        'over_cap',
+        'recorded_at',
+      ],
     },
     // Engagement (personalization 1d-3): a block count is inserted by its first event of the day,
     // then only its counters and time change (the upsert); the retention purge deletes it.
