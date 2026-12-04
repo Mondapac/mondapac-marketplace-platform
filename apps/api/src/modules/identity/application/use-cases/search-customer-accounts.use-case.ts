@@ -4,6 +4,7 @@ import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import { CUSTOMER_ACCOUNT_VIEW } from '../../contracts/permissions';
+import { parseEmailAddress } from '../../domain/email-address';
 import type { EffectiveKeyResolver } from '../access/effective-keys';
 import type { AccountRepository } from '../ports/account.repository';
 import type { RoleGrantReader } from '../ports/role-grant-reader';
@@ -44,8 +45,9 @@ export interface SearchCustomerAccountsDependencies {
 const USE_CASE = 'identity.search-customer-accounts';
 
 /**
- * `searchCustomerAccounts` (the admin order list's customer-name search): the customer accounts
- * whose display name contains the term. Same gate as `customerAccountSummaries`: rule
+ * `searchCustomerAccounts` (the admin order list's customer search): the customer accounts
+ * whose display name contains the term, and the one whose sign-in address is the term when it is
+ * a whole email address. Same gate as `customerAccountSummaries`: rule
  * `permissions [identity.customer-account.view]`, checked by the gate and again in the read,
  * before any customer row; refused with `access.denied` for the system actor, a seller or
  * customer actor, an acting-as session and an admin without the key. Only the Market's customer
@@ -123,10 +125,14 @@ export class SearchCustomerAccounts extends UseCase<
           [CUSTOMER_ACCOUNT_VIEW.key],
         );
         if (acting === null) return err({ code: 'access.denied' });
+        // A whole email address also finds its account (BUG-F03): the admin types the buyer's
+        // address into the Orders search. Only an exact address, never a part of one.
+        const email = parseEmailAddress(term);
         const ids = await this.deps.accounts.searchCustomerIdsByName(
           market,
           term,
           MAX_CUSTOMER_SEARCH_MATCHES + 1,
+          email.ok ? email.value.normalized : null,
         );
         return ok({
           accountIds: ids.slice(0, MAX_CUSTOMER_SEARCH_MATCHES),
