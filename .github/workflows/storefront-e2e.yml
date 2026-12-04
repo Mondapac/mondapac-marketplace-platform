@@ -141,8 +141,15 @@ jobs:
       - name: Build the API and the buyer site
         run: pnpm db:generate && pnpm --filter "@mondapac/api..." --filter "@mondapac/web..." build
 
+      # Only the browser, from Playwright's own CDN (a few seconds). No --with-deps: that runs apt-get
+      # against the runner's Ubuntu mirror, which was throttled to ~20 kB/s on 2026-12-04 (run 234 spent
+      # 26 minutes fetching 35 MB of fonts and Mesa, then hit the job timeout; run 231 spent 16).
+      # Every library Chromium links is already on the runner image (apt reported them as installed);
+      # the only new packages were fonts, which no assertion depends on. The timeout makes a stuck
+      # download fail fast instead of eating the job's 30 minutes.
       - name: Install the Playwright browser
-        run: pnpm --filter @mondapac/storefront-e2e exec playwright install --with-deps chromium
+        run: pnpm --filter @mondapac/storefront-e2e exec playwright install chromium
+        timeout-minutes: 5
 
       - name: Apply migrations
         run: pnpm db:migrate
