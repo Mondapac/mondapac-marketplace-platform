@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261204-popup-rate-limit-class",
+  "area": "storefront",
+  "title": "کلاس نرخ‌گذاری جدا برای خواندن popup",
+  "desc": "مسیر عمومی popup فعلاً در کلاس default است؛ کلاس جدا نیاز به migration پلتفرم و تنظیم Market دارد (پیشنهاد حسن در بازبینی 1614).",
+  "src": "docs/modules/storefront/storefront.md (Promotional popups)",
+  "date": "2026-12-04",
+  "trig": "بازبینی حسن روی PR 1614",
+  "prio": "متوسط",
+  "status": "موکول"
+}

@@ -42,7 +42,7 @@ export interface PopupVersionRecord {
 /** A version without its JSON columns: what a version list needs. */
 export type PopupVersionSummary = Pick<
   PopupVersionRecord,
-  'id' | 'popupId' | 'versionNo' | 'internalName' | 'createdAt' | 'approvedAt'
+  'id' | 'popupId' | 'versionNo' | 'internalName' | 'createdAt' | 'createdBy' | 'approvedAt'
 >;
 
 export interface PopupStamp {

@@ -188,7 +188,21 @@ export async function approvePopup(
     if (popup.submittedVersionId !== draft.id) {
       return err({ code: 'storefront.popup-not-submitted' } as const);
     }
-    if (draft.createdBy === admin.accountId || popup.submittedBy === admin.accountId) {
+    // Two people: the approver wrote none of the versions since the last approval, and did not
+    // send it for approval (an earlier edit by the approver is not hidden by a later one).
+    const liveNo =
+      popup.liveVersionId === null
+        ? 0
+        : ((await deps.popups.findVersion(context.market, popup.id, popup.liveVersionId))
+            ?.versionNo ?? 0);
+    const recent = (await deps.popups.versions(context.market, popup.id, 100)).filter(
+      (v) => v.versionNo > liveNo,
+    );
+    if (
+      draft.createdBy === admin.accountId ||
+      recent.some((v) => v.createdBy === admin.accountId) ||
+      popup.submittedBy === admin.accountId
+    ) {
       return err({ code: 'storefront.popup-own-draft' } as const);
     }
     const problems = windowProblems(draft);

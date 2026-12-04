@@ -222,6 +222,35 @@ describe.each([
       run(ViewPublishedStorefrontPopup, context, { page: 'home', device: 'desktop', ...query }),
     );
 
+  describe('the public read under failure and repetition', () => {
+    it('answers no popup, uncached, when the read fails', async () => {
+      await live();
+      jest.spyOn(popups, 'servedAfter').mockRejectedValueOnce(new Error('down'));
+      expect(await ask(buyer)).toMatchObject({
+        popup: null,
+        maxAgeSeconds: 0,
+      });
+    });
+
+    it('answers a repeated query from a short cache, and reads again after it', async () => {
+      await live();
+      const spy = jest.spyOn(popups, 'servedAfter');
+      const first = await ask(buyer);
+      await ask(buyer);
+      expect(spy).toHaveBeenCalledTimes(1);
+      expect(first.popup).not.toBeNull();
+      clock.set(T0.add({ seconds: 11 }));
+      await ask(buyer);
+      expect(spy).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  // The public read keeps an answer for a few seconds, so a read after a change waits it out.
+  const askLater = () => {
+    clock.set(clock.now().add({ seconds: 11 }));
+    return ask();
+  };
+
   describe('access', () => {
     it('lets a reader read and nothing more', async () => {
       const popup = await made();
@@ -357,6 +386,18 @@ describe.each([
       await value(run(ApproveStorefrontPopup, admin2, approval));
     });
 
+    it('refuses an admin who saved an earlier version since the last approval', async () => {
+      const popup = await live();
+      await value(run(UpdateStorefrontPopupDraft, admin, { popup: popup.id, body: body() }));
+      await value(run(UpdateStorefrontPopupDraft, admin2, { popup: popup.id, body: body() }));
+      await value(run(SubmitStorefrontPopup, admin2, { popup: popup.id }));
+      expect(
+        await errorOf(
+          run(ApproveStorefrontPopup, admin, { popup: popup.id, body: { versionNo: 3 } }),
+        ),
+      ).toEqual({ code: 'storefront.popup-own-draft' });
+    });
+
     it('needs a submitted draft the admin reviewed', async () => {
       const popup = await made();
       expect(
@@ -457,7 +498,7 @@ describe.each([
       expect((await ask()).popup?.headline).toBe('Now delivering to Logan');
       await value(run(SubmitStorefrontPopup, editor, { popup: edited.id }));
       await value(run(ApproveStorefrontPopup, admin, { popup: edited.id, body: { versionNo: 2 } }));
-      expect((await ask()).popup?.headline).toBe('Second headline');
+      expect((await askLater()).popup?.headline).toBe('Second headline');
     });
   });
 
@@ -468,7 +509,7 @@ describe.each([
         run(PauseStorefrontPopup, pauser, { popup: popup.id }),
       );
       expect(paused.status).toBe('paused');
-      expect((await ask()).popup).toBeNull();
+      expect((await askLater()).popup).toBeNull();
       expect(await errorOf(run(PauseStorefrontPopup, pauser, { popup: popup.id }))).toEqual({
         code: 'storefront.popup-not-live',
       });
@@ -476,7 +517,7 @@ describe.each([
         run(ResumeStorefrontPopup, admin, { popup: popup.id }),
       );
       expect(resumed.status).toBe('live');
-      expect((await ask()).popup?.id).toBe(popup.id);
+      expect((await askLater()).popup?.id).toBe(popup.id);
       expect(await errorOf(run(ResumeStorefrontPopup, admin, { popup: popup.id }))).toEqual({
         code: 'storefront.popup-not-paused',
       });
@@ -488,7 +529,7 @@ describe.each([
         run(ArchiveStorefrontPopup, editor, { popup: popup.id }),
       );
       expect(archived.status).toBe('archived');
-      expect((await ask()).popup).toBeNull();
+      expect((await askLater()).popup).toBeNull();
       expect(
         await errorOf(run(UpdateStorefrontPopupDraft, editor, { popup: popup.id, body: body() })),
       ).toEqual({

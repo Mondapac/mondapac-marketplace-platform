@@ -104,7 +104,7 @@ function publishedImage(
   };
 }
 
-export async function viewPublishedPopup(
+async function readPublishedPopup(
   deps: StorefrontDependencies,
   context: CallContext,
   input: unknown,
@@ -146,7 +146,7 @@ export async function viewPublishedPopup(
     },
     { readOnly: true },
   );
-  if (!read.ok) throw new Error('the read unit failed');
+  if (!read.ok) return ok(UNAVAILABLE);
   const { all, candidates } = read.value;
 
   // 2. The category tree decides which category scopes cover this page (a category with its
@@ -183,10 +183,8 @@ export async function viewPublishedPopup(
               async () => ok(await deps.slideImages.existing(context.market, [imageId])),
               { readOnly: true },
             )
-            .then((r) => {
-              if (!r.ok) throw new Error('the image read unit failed');
-              return r.value;
-            });
+            .then((r) => (r.ok ? r.value : null));
+    if (library === null) return ok(UNAVAILABLE);
     published = {
       id: chosen.record.id,
       versionNo: chosen.versionNo,
@@ -217,4 +215,45 @@ export async function viewPublishedPopup(
     nextChangeAt: next,
     maxAgeSeconds: degraded ? 0 : Math.min(MAX_PUBLIC_AGE_SECONDS, untilChange),
   });
+}
+
+/** What a buyer gets when a read fails: no popup, and nothing cached (never a 500 on a page view). */
+const UNAVAILABLE: PublishedPopupAnswer = { popup: null, nextChangeAt: null, maxAgeSeconds: 0 };
+
+/** A short in-process cache of whole answers: the query (id, area) is the buyer's, so it is bounded. */
+const CACHE_SECONDS = 10;
+const CACHE_ENTRIES = 500;
+type AnswerCache = Map<string, { until: number; answer: PublishedPopupAnswer }>;
+const caches = new WeakMap<object, AnswerCache>();
+
+function cacheKeyOf(context: CallContext, input: unknown): string | null {
+  const parsed = parsePopupAsk(input);
+  return parsed.ok ? `${context.market.marketId}|${JSON.stringify(parsed.value)}` : null;
+}
+
+export async function viewPublishedPopup(
+  deps: StorefrontDependencies,
+  context: CallContext,
+  input: unknown,
+): Promise<Result<PublishedPopupAnswer, PublicPopupFailure>> {
+  const key = cacheKeyOf(context, input);
+  const cache: AnswerCache =
+    caches.get(deps.popups) ?? new Map<string, { until: number; answer: PublishedPopupAnswer }>();
+  caches.set(deps.popups, cache);
+  const nowMs = deps.clock.now().epochMilliseconds;
+  const hit = key === null ? undefined : cache.get(key);
+  if (hit !== undefined && hit.until > nowMs) return ok(hit.answer);
+  let result: Result<PublishedPopupAnswer, PublicPopupFailure>;
+  try {
+    result = await readPublishedPopup(deps, context, input);
+  } catch {
+    // A failed read is an empty answer that is not cached, never an error page for a buyer.
+    return ok(UNAVAILABLE);
+  }
+  if (key !== null && result.ok && result.value.maxAgeSeconds > 0) {
+    if (cache.size >= CACHE_ENTRIES) cache.delete(cache.keys().next().value as string);
+    const seconds = Math.min(CACHE_SECONDS, result.value.maxAgeSeconds);
+    cache.set(key, { until: nowMs + seconds * 1000, answer: result.value });
+  }
+  return result;
 }

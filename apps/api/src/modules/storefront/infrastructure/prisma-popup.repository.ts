@@ -178,6 +178,7 @@ export class PrismaPopupRepository implements PopupRepository {
         versionNo: true,
         internalName: true,
         createdAt: true,
+        createdBy: true,
         approvedAt: true,
       },
     });
@@ -187,6 +188,7 @@ export class PrismaPopupRepository implements PopupRepository {
       versionNo: row.versionNo,
       internalName: row.internalName,
       createdAt: toInstant(row.createdAt),
+      createdBy: row.createdBy as Id<'Account'>,
       approvedAt: row.approvedAt === null ? null : toInstant(row.approvedAt),
     }));
   }

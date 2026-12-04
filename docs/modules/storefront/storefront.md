@@ -292,7 +292,7 @@ preview links, per-city layouts, scheduled publishing of a future draft.
 Design: `design/storefront/promo-popup/promo-popup-design-fa.html` (v2, all four decisions made).
 A popup copies the slide lifecycle: draft, submit, approve by a second person, pause at once;
 versions are insert-only and the live version is stamped once (database trigger). Tables
-`popups` and `popup_versions` (migration `20261203230000_storefront_popups`), grants are
+`popups` and `popup_versions` (migration `20261204010000_storefront_popups`), grants are
 column-level and nothing is deleted.
 
 - Admin routes under `storefront/admin/popups`: list, create, view, update draft, submit, approve,
@@ -307,3 +307,7 @@ column-level and nothing is deleted.
   returning customer), the generated terms line and auto-hide of an ended offer (PR 1b, needs a
   read facade on promotions and orders); the storefront render and frequency memory (PR 3);
   admin screens (PR 2); analytics (PR 4); e-mail capture form (phase 2).
+
+Review of PR 1614 (3 Dec 2026): the public read keeps a 10-second in-process cache per query and
+answers no popup, uncached, when a read fails. A dedicated rate-limit class for this route needs
+a platform migration and is registered as a future enhancement; the route uses the default class.
