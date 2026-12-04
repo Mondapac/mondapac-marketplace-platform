@@ -68,8 +68,7 @@ export const exportColumnIds = (columns: readonly OptionalColumn[]): readonly st
  * keep the admin's own choice.
  */
 const NEVER_FILLED: Readonly<Partial<Record<string, readonly OptionalColumn[]>>> = {
-  'awaiting-acceptance': ['carrier', 'carrier-progress'],
-  cancelled: ['carrier', 'carrier-progress'],
+  // The courier tabs list parts that have or need a courier: every column can be filled there.
 };
 
 export const columnsOnTab = (

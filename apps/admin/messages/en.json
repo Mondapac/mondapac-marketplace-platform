@@ -7264,8 +7264,7 @@
       },
       "line": {
         "booked": "{fleet} · updated {when}",
-        "no-booking": "No courier holds this part.",
-        "unavailable": "Courier details aren’t available: your role may not include them, or they could not load."
+        "no-booking": "No courier holds this part."
       },
       "body": {
         "no-booking": "No courier has been booked for this part yet. Once the seller marks it ready, the platform books one.",
@@ -17489,37 +17488,25 @@
     "no-access": "You don't have access to shipments.",
     "back-home": "Back to home",
     "tabs": "Shipment views",
-    "groups": "Shipment groups",
-    "group-views": "Shipment stages",
-    "group": {
-      "needs-action": "Needs action",
-      "in-progress": "In progress",
-      "closed": "Closed",
-      "all": "All"
-    },
     "cost-over-cap-title": "The platform paid a pricier courier than the buyer was charged for, over the Market's limit.",
     "announce": "{view}, {count, plural, one {# shipment} other {# shipments}}",
     "saved-filters": "Saved filters",
     "save-current": "Save current filter",
     "tab": {
-      "all": "All",
-      "attention": "Courier problems",
-      "cost-over-cap": "Cost over cap",
-      "awaiting-acceptance": "Awaiting acceptance",
-      "to-prepare": "To prepare",
-      "ready": "Ready",
-      "pickup-waiting": "Pickup waiting",
-      "shipped": "Shipped",
-      "delivered": "Delivered",
-      "cancelled": "Cancelled",
-      "refunded": "Refunded"
+      "courier-waiting": "Waiting for courier",
+      "courier-problems": "Problems",
+      "courier-booked": "Courier booked",
+      "courier-on-the-way": "On the way",
+      "courier-delivered": "Delivered",
+      "all": "All"
     },
     "tab-title": {
-      "cost-over-cap": "Deliveries the platform sent to a pricier courier than the buyer was charged for, with the extra cost over the Market's limit. Not a courier problem: nothing failed. Shown until the order is delivered, cancelled or refunded.",
-      "awaiting-acceptance": "Paid orders the seller hasn't accepted or rejected yet. Past the deadline, the platform cancels and refunds them.",
-      "pickup-waiting": "Pickups the seller marked ready that the buyer hasn't collected yet. If not collected in time, the platform cancels and refunds them.",
-      "cancelled": "Cancelled before shipping: by an admin, the seller, the buyer, or the platform at a deadline.",
-      "refunded": "Not cancelled, but refunded in full before shipping."
+      "courier-waiting": "Ready for a courier, but none is booked yet. The longest waiting is first.",
+      "courier-problems": "No courier found, a failed or returned delivery, a booking the courier cancelled, or a booking whose state is unclear.",
+      "courier-booked": "A courier is booked and has not picked the parcel up yet.",
+      "courier-on-the-way": "The courier has picked the parcel up.",
+      "courier-delivered": "Delivered by a courier.",
+      "all": "Every delivery that has or needs a courier. Pickups are on the Pickups page."
     },
     "stage": {
       "awaiting-acceptance": "Awaiting acceptance",
@@ -17712,44 +17699,25 @@
       "no-match": "No shipments match",
       "no-match-help": "Try other filters or clear them.",
       "all": {
-        "title": "No shipments yet",
-        "body": "Paid orders show here, one row for each seller."
+        "title": "No deliveries yet",
+        "body": "Paid orders that have or need a courier show here, one row for each seller."
       },
-      "cost-over-cap": {
-        "title": "No deliveries over the cost cap",
-        "body": "Deliveries the platform sent to a pricier courier than charged, past the Market's limit, show here until they are delivered, cancelled or refunded."
+      "courier-waiting": {
+        "title": "No parcel is waiting for a courier",
+        "body": "Parcels that are ready but have no courier booked show here, longest waiting first."
       },
-      "attention": {
+      "courier-problems": {
         "title": "No courier problems",
         "body": "Deliveries with a courier problem show here."
       },
-      "awaiting-acceptance": {
-        "title": "No orders awaiting acceptance",
-        "body": "Paid orders the seller hasn't answered yet show here, soonest deadline first."
+      "courier-booked": {
+        "title": "No courier booked and waiting"
       },
-      "to-prepare": {
-        "title": "Nothing to prepare"
-      },
-      "ready": {
-        "title": "Nothing waiting for pickup by a courier"
-      },
-      "pickup-waiting": {
-        "title": "No pickups waiting",
-        "body": "Ready pickups the buyer hasn't collected yet show here, oldest first."
-      },
-      "shipped": {
+      "courier-on-the-way": {
         "title": "Nothing on the way"
       },
-      "delivered": {
+      "courier-delivered": {
         "title": "Nothing delivered yet"
-      },
-      "cancelled": {
-        "title": "No cancelled shipments",
-        "body": "Seller orders cancelled before shipping show here, with who cancelled them."
-      },
-      "refunded": {
-        "title": "No refunded shipments",
-        "body": "Seller orders refunded in full before shipping, without a cancellation, show here."
       }
     }
   },

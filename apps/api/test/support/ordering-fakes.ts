@@ -1013,6 +1013,12 @@ export class MemoryOrders implements OrderRepository {
     this.fallbackOverCap.set(sellerOrderId, at);
     return Promise.resolve('saved' as const);
   }
+  readonly courierBooked = new Map<string, Temporal.Instant>();
+  saveCourierBooked(_m: MarketContext, sellerOrderId: Id<'SellerOrder'>, at: Temporal.Instant) {
+    if (this.courierBooked.has(sellerOrderId)) return Promise.resolve('stale' as const);
+    this.courierBooked.set(sellerOrderId, at);
+    return Promise.resolve('saved' as const);
+  }
   saveCarrierProblem(_m: MarketContext, sellerOrder: SellerOrder) {
     return this.patchSeller(
       sellerOrder,

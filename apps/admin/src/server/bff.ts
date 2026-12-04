@@ -1189,6 +1189,7 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
     'sort',
     'direction',
     'stage',
+    'courier',
     'q',
     'search',
     'deliveryMethod',
@@ -1208,6 +1209,7 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
     'ids',
     'zone',
     'stage',
+    'courier',
     'q',
     'search',
     'deliveryMethod',
@@ -2063,6 +2065,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     attention:
       /^(any|no-carrier|carrier-unknown|cancel-unknown|carrier-exception|carrier-cancelled)$/,
     costOverCap: /^true$/,
+    courier: /^(waiting|problems|booked|on-the-way|delivered|all)$/,
     cancelKind: /^(admin|seller-rejected|customer|expired|not-ready|uncollected)$/,
     sellerId: UUID,
     page: /^[0-9]{1,4}$/,
@@ -2102,6 +2105,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     ids: EXPORT_IDS,
     zone: EXPORT_ZONE,
     stage: /^(awaiting-acceptance|to-prepare|ready|shipped|delivered|cancelled|refunded)$/,
+    courier: /^(waiting|problems|booked|on-the-way|delivered|all)$/,
     deliveryMethod: /^(pickup|instant|same_day|scheduled)$/,
     attention:
       /^(any|no-carrier|carrier-unknown|cancel-unknown|carrier-exception|carrier-cancelled)$/,

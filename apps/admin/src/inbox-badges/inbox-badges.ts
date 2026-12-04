@@ -21,6 +21,11 @@ export const OFFER_EDITS_PATH = 'catalog/admin/offer-changes?paging=pages&pageSi
  */
 export const ORDERS_NEEDS_ACTION_PATH =
   'ordering/admin/orders?stage=needs-action&page=1&pageSize=1';
+/**
+ * The Shipments list asked for one row: its answer carries the courier tab counts, and the badge
+ * is Waiting for courier plus Problems (Fulfilment phase 5).
+ */
+export const SHIPMENTS_COURIER_PATH = 'ordering/admin/shipments?courier=all&page=1&pageSize=1';
 /** The open "my issuer is not listed" requests: the Certification page's second queue. */
 export const ISSUER_REQUESTS_PATH =
   'certification/admin/issuer-requests/list?paging=pages&pageSize=1';
@@ -55,12 +60,6 @@ const QUEUES: Readonly<Record<string, readonly string[]>> = {
   'inbox-certificates': ['certification.seller-certificates'],
   'inbox-review-queue': ['catalog.pending-revisions', 'catalog.pending-offers'],
   'inbox-price-holds': ['pricing.price-holds'],
-  // The admin queues of the seller accept flow (phase 5), each a tab of the Shipments list.
-  shipments: [
-    'ordering.awaiting-acceptance',
-    'ordering.delivery-problems',
-    'ordering.pickups-uncollected',
-  ],
 };
 
 export interface InboxBadge {
@@ -144,4 +143,17 @@ export function ordersNeedsActionBadge(body: {
 }): InboxBadge | null {
   const count = body.stages?.['needs-action'];
   return isCount(count) && count > 0 ? { count, overdue: 0 } : null;
+}
+
+/** The Shipments badge from the list's answer: Waiting for courier plus Problems; none for 0 or a bad body. */
+export function shipmentsBadge(body: {
+  readonly counts?: { readonly courier?: Record<string, unknown> | null } | null;
+}): InboxBadge | null {
+  const courier = body.counts?.courier;
+  const waiting = courier?.['waiting'];
+  const problems = courier?.['problems'];
+  if (!isCount(waiting) || !isCount(problems)) return null;
+  const count = waiting + problems;
+  // A part with no courier found or a failed delivery is an incident: every one is overdue.
+  return count > 0 ? { count, overdue: problems } : null;
 }

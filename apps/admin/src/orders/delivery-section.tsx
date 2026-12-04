@@ -1,6 +1,6 @@
 'use client';
 
-import { Badge, Card, DataList, type BadgeTone, type DataListRow } from '@mondapac/ui';
+import { Badge, DataList, type BadgeTone, type DataListRow } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
 import { formatMoney } from '../pricing/format.ts';
@@ -80,7 +80,7 @@ export function DeliverySection({
   const line =
     detail === null
       ? kind === 'unavailable'
-        ? t('line.unavailable')
+        ? null
         : t('line.no-booking')
       : t('line.booked', {
           fleet: fleetName(detail.fleet, t),
@@ -97,7 +97,9 @@ export function DeliverySection({
       <summary className="flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2">
         <span className="font-semibold">{t('title')}</span>
         <Badge tone={status.tone}>{status.text}</Badge>
-        <span className="min-w-0 text-sm text-fg-muted [overflow-wrap:anywhere]">{line}</span>
+        {line === null ? null : (
+          <span className="min-w-0 text-sm text-fg-muted [overflow-wrap:anywhere]">{line}</span>
+        )}
       </summary>
       <div className="flex flex-col gap-3 border-t border-line px-3 py-3">
         {detail === null ? (
@@ -201,9 +203,10 @@ function CourierCard({
     },
   ];
   return (
-    <Card title={t('courier.title')}>
+    <section className="flex flex-col gap-2 border-t border-line pt-3">
+      <h4 className="font-semibold">{t('courier.title')}</h4>
       <DataList rows={rows} missing={t('none')} />
-    </Card>
+    </section>
   );
 }
 
@@ -245,7 +248,8 @@ function FleetCostCard({
           },
         ];
   return (
-    <Card title={t('cost.title')}>
+    <section className="flex flex-col gap-2 border-t border-line pt-3">
+      <h4 className="font-semibold">{t('cost.title')}</h4>
       {cost?.overCap === true ? <Badge tone="attention">{t('cost.over-cap')}</Badge> : null}
       {cost === null ? null : <DataList rows={rows} missing={t('none')} />}
       {cost === null ? null : <p className="text-sm text-fg-muted">{t('cost.never-more')}</p>}
@@ -254,6 +258,6 @@ function FleetCostCard({
           {t('cost.fees', { amount: formatMoney(detail.feesPaid, locale) })}
         </p>
       )}
-    </Card>
+    </section>
   );
 }
