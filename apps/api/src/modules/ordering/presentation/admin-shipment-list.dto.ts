@@ -146,7 +146,13 @@ export class ShipmentListRowBody {
   @ApiProperty({
     type: String,
     nullable: true,
-    enum: ['no-carrier', 'carrier-unknown', 'cancel-unknown'],
+    enum: [
+      'no-carrier',
+      'carrier-unknown',
+      'cancel-unknown',
+      'carrier-exception',
+      'carrier-cancelled',
+    ],
     description: 'Set when the seller order needs an admin.',
   })
   deliveryAttention!: string | null;

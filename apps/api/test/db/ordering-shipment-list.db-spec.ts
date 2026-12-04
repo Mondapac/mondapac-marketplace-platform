@@ -96,7 +96,7 @@ describe.each(TEST_MARKETS)('admin shipment list in market %s (database)', (code
       fleet?: string;
       total?: bigint;
       tracking?: string;
-      attention?: 'no-carrier';
+      attention?: 'no-carrier' | 'carrier-exception' | 'carrier-cancelled';
       /**
        * A delivery fee and its tax; the tax is outside the fee unless `inclusive`. A null tax is a
        * fee placed before its tax was recorded.
@@ -461,6 +461,47 @@ describe.each(TEST_MARKETS)('admin shipment list in market %s (database)', (code
     expect(await idsOf({ sellerId, shippedFrom: middle })).toEqual([carried.sellerOrderId]);
     // The stage and the attention filters narrow each other.
     expect(await idsOf({ sellerId, attention: 'any', stage: 'shipped' })).toEqual([]);
+  });
+
+  it('lists carrier problems under any attention, also on a shipped seller order', async () => {
+    const sellerId = ids.next<'Seller'>();
+    const failed = await shipment(sellerId, 'shipped', { attention: 'carrier-exception' });
+    const cancelled = await shipment(sellerId, 'to-prepare', { attention: 'carrier-cancelled' });
+    await shipment(sellerId, 'shipped');
+
+    expect((await idsOf({ sellerId, attention: 'any' })).sort()).toEqual(
+      [failed.sellerOrderId, cancelled.sellerOrderId].sort(),
+    );
+    expect(await idsOf({ sellerId, attention: 'carrier-exception' })).toEqual([
+      failed.sellerOrderId,
+    ]);
+    expect(await idsOf({ sellerId, attention: 'carrier-cancelled' })).toEqual([
+      cancelled.sellerOrderId,
+    ]);
+
+    // The part is then cancelled (an admin cancelled and refunded it): the problem is over, so the
+    // filter and the Needs action count drop it, while the row keeps its stored reason.
+    const countBefore = await db.unitOfWork.run(
+      market,
+      async () => ok(await reader.countByStage(market)),
+      { readOnly: true },
+    );
+    await db.unitOfWork.run(market, async () => {
+      await db.service.tx(market).orderingSellerOrder.updateMany({
+        where: { marketId: market.marketId, id: cancelled.sellerOrderId },
+        data: { cancelledAt: new Date(clock.now().epochMilliseconds), cancelKind: 'admin' },
+      });
+      return ok(undefined);
+    });
+    expect(await idsOf({ sellerId, attention: 'any' })).toEqual([failed.sellerOrderId]);
+    expect(await idsOf({ sellerId, attention: 'carrier-cancelled' })).toEqual([]);
+    const countAfter = await db.unitOfWork.run(
+      market,
+      async () => ok(await reader.countByStage(market)),
+      { readOnly: true },
+    );
+    if (!countBefore.ok || !countAfter.ok) throw new Error('count failed');
+    expect(countAfter.value.attention).toBe(countBefore.value.attention - 1);
   });
 
   it('narrows to the selected seller orders of an export, beside the filter', async () => {

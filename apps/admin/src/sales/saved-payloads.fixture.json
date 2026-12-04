@@ -102,6 +102,20 @@
         "v": 1,
         "tab": "all",
         "filters": {
+          "attention": "carrier-exception"
+        }
+      },
+      {
+        "v": 1,
+        "tab": "all",
+        "filters": {
+          "attention": "carrier-cancelled"
+        }
+      },
+      {
+        "v": 1,
+        "tab": "all",
+        "filters": {
           "paid": "today"
         }
       },
@@ -251,7 +265,7 @@
         "tab": "refunded",
         "filters": {
           "deliveryMethod": "scheduled",
-          "attention": "cancel-unknown",
+          "attention": "carrier-cancelled",
           "paid": "last-month",
           "shipped": "last-month"
         },

@@ -7,6 +7,7 @@ import {
   FAILED_PAYMENT_WINDOW_HOURS,
   type WorkQueueCountReader,
 } from '../application/ports/work-queue-count.reader';
+import { attentionWhere } from '../domain/delivery-method';
 
 const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMilliseconds);
 const toInstant = (date: Date): Temporal.Instant =>
@@ -205,7 +206,7 @@ export class PrismaWorkQueueCountReader implements WorkQueueCountReader {
         marketId: market.marketId,
         tenantId: market.tenantId,
         paidAt: { not: null },
-        deliveryAttention: { not: null },
+        ...attentionWhere('any'),
       },
     });
     return { count, overdue: count, oldestAt: null };

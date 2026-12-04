@@ -51,6 +51,7 @@ function fixtures(currency: string, shippingAmount: string) {
     deliveryMethod: 'scheduled',
     deliveryWindowStart: null,
     deliveryWindowEnd: null,
+    acceptedAt: null,
     readyAt: null,
     cancelledAt: null,
     deliveryAttention: null,

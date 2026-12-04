@@ -402,8 +402,27 @@ describe.each(TEST_MARKETS)('ordering work-queue counts in market %s (database)'
       deliveryAttention: 'carrier-unknown',
     });
     await sellerOrder(paid, { readyPrepMinutes: 30 }); // no problem: not counted
+    await sellerOrder(paid, { readyPrepMinutes: 30, deliveryAttention: 'carrier-exception' });
+    // A carrier problem on a part refunded in full or cancelled is over: not counted. A refund
+    // is why a cancel can stay unconfirmed, so that reason still counts.
+    await sellerOrder(
+      paid,
+      { readyPrepMinutes: 30, refundedInFull: true, deliveryAttention: 'carrier-exception' },
+      { gross: 1000n, state: 'succeeded', requestedAt: paid.add({ minutes: 10 }) },
+    );
+    await sellerOrder(paid, {
+      readyPrepMinutes: 30,
+      cancelledAt: date(T0),
+      cancelKind: 'admin',
+      deliveryAttention: 'carrier-cancelled',
+    });
+    await sellerOrder(
+      paid,
+      { readyPrepMinutes: 30, refundedInFull: true, deliveryAttention: 'cancel-unknown' },
+      { gross: 1000n, state: 'succeeded', requestedAt: paid.add({ minutes: 10 }) },
+    );
     const after = await read(() => reader.deliveryProblems(market));
-    expect(delta(before, after)).toEqual({ count: 2, overdue: 2 });
+    expect(delta(before, after)).toEqual({ count: 4, overdue: 4 });
     expect(after.oldestAt).toBeNull();
   });
 

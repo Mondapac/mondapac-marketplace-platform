@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { visibleNavItems } from '@mondapac/ui';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { adminNav } from '../nav.ts';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
@@ -77,7 +77,8 @@ describe('order detail', () => {
     expect(screen.getByText(/Variant 000000D1/)).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Seller 000000A1' })).toBeTruthy();
     expect(screen.queryByText('Customer email')).toBeNull();
-    expect(screen.getByText(/2 x \$10\.00/)).toBeTruthy();
+    expect(screen.getByTestId('qty-badge').textContent).toContain('2');
+    expect(screen.getByText(/\$10\.00/)).toBeTruthy();
     expect(screen.getByText(/Tax included/)).toBeTruthy();
     expect(screen.getByText('To ship')).toBeTruthy();
     expect(screen.getByText('$5.00')).toBeTruthy();
@@ -218,9 +219,11 @@ describe('order detail layout', () => {
         />,
       ),
     );
-    const steps = screen.getByRole('list', { name: 'Progress' });
-    expect(within(steps).getByText('Waiting')).toBeTruthy();
-    expect(within(steps).getAllByText(/2026/)).toHaveLength(2);
+    const steps = screen.getByRole('list', { name: 'Order progress' });
+    expect(within(steps).getAllByRole('listitem')).toHaveLength(5);
+    // Paid, Ready and Shipped have a time; Shipped is the current step.
+    expect(within(steps).getAllByText(/Oct/)).toHaveLength(3);
+    expect(steps.querySelector('[aria-current="step"]')?.textContent).toContain('Shipped');
     expect(screen.getByText('Same-day delivery')).toBeTruthy();
     const activity = screen.getByRole('heading', { name: 'Activity' }).parentElement!;
     const items = within(activity).getAllByRole('listitem');
@@ -266,12 +269,12 @@ describe('order detail layout', () => {
         />,
       ),
     );
-    const steps = screen.getByRole('list', { name: 'Progress' });
+    const steps = screen.getByRole('list', { name: 'Order progress' });
     expect(
       within(steps)
         .getAllByRole('listitem')
-        .map((li) => li.firstElementChild?.textContent),
-    ).toEqual(['Ready for pickup', 'Collected']);
+        .map((li) => li.querySelector('p')?.firstChild?.textContent),
+    ).toEqual(['Paid', 'Accepted', 'Ready', 'Collected']);
     expect(within(steps).queryByText('Shipped')).toBeNull();
     expect(screen.getByText('Al Noor Butchery handed over for pickup')).toBeTruthy();
     expect(screen.getByText('Al Noor Butchery marked ready for pickup')).toBeTruthy();
@@ -299,7 +302,7 @@ describe('order detail layout', () => {
         'This order was cancelled: An admin cancelled it and refunded the customer.',
       ),
     ).toBeTruthy();
-    expect(screen.queryByRole('list', { name: 'Progress' })).toBeNull();
+    expect(screen.queryByRole('list', { name: 'Order progress' })).toBeNull();
   });
 
   it('shows no steps before payment or after a cancel', () => {
@@ -312,10 +315,10 @@ describe('order detail layout', () => {
         />,
       ),
     );
-    expect(screen.queryByRole('list', { name: 'Progress' })).toBeNull();
+    expect(screen.queryByRole('list', { name: 'Order progress' })).toBeNull();
   });
 
-  it('shows the customer window with an en dash, and Done for a step with no time', () => {
+  it('shows the customer window with an en dash, and a step reached without a time', () => {
     render(
       wrap(
         <OrderDetail
@@ -335,8 +338,10 @@ describe('order detail layout', () => {
     );
     expect(screen.getByText(/ \u2013 /)).toBeTruthy();
     expect(
-      within(screen.getByRole('list', { name: 'Progress' })).getAllByText('Done'),
-    ).toHaveLength(3);
+      within(screen.getByRole('list', { name: 'Order progress' }))
+        .getAllByRole('listitem')
+        .filter((li) => li.querySelector('.sr-only')?.textContent === ' (done)'),
+    ).toHaveLength(4);
   });
 
   it('shows Not recorded for an unknown delivery method', () => {
@@ -511,5 +516,94 @@ describe('order discounts (promotions T2)', () => {
     expect(
       screen.getByText(/This order was cancelled: A discount no longer applied\./),
     ).toBeTruthy();
+  });
+});
+
+describe('order detail photo zoom', () => {
+  beforeEach(() => {
+    // jsdom has no modal dialogs: open and close the element as the browser would.
+    HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) {
+      this.setAttribute('open', '');
+    };
+    HTMLDialogElement.prototype.close = function close(this: HTMLDialogElement) {
+      this.removeAttribute('open');
+    };
+  });
+
+  it('opens the large photo of a line in a modal that closes again', () => {
+    const ids = {
+      productId: '0190a000-0000-7000-8000-0000000000d1',
+      primaryImageId: '0190a000-0000-7000-8000-0000000000f1',
+    };
+    render(
+      wrap(
+        <OrderDetail
+          {...DETAIL_PROPS}
+          canViewCustomer={false}
+          order={order({
+            sellerOrders: [part({ lines: [{ ...part().lines[0]!, ...ids }] })],
+          })}
+        />,
+      ),
+    );
+    const open = screen.getByRole('button', { name: /View photo of/ });
+    fireEvent.click(open);
+    const big = screen
+      .getAllByRole('img')
+      .find((img) => img.getAttribute('src')?.endsWith('/large'));
+    expect(big?.getAttribute('src')).toBe(
+      `/api/catalog/admin/products/${ids.productId}/images/${ids.primaryImageId}/large`,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(
+      screen.queryAllByRole('img').some((img) => img.getAttribute('src')?.endsWith('/large')),
+    ).toBe(false);
+  });
+
+  it('leaves a line without a photo unclickable', () => {
+    render(wrap(<OrderDetail {...DETAIL_PROPS} canViewCustomer={false} order={order()} />));
+    expect(screen.queryByRole('button', { name: /View photo of/ })).toBeNull();
+  });
+});
+
+describe('order detail step times', () => {
+  it('lights a delivered part with no delivery time but shows no made-up time under it', () => {
+    render(
+      wrap(
+        <OrderDetail
+          {...DETAIL_PROPS}
+          canViewCustomer={false}
+          order={order({ sellerOrders: [part({ fulfilment: 'delivered' })] })}
+        />,
+      ),
+    );
+    const steps = screen.getByRole('list', { name: 'Order progress' });
+    const delivered = within(steps)
+      .getAllByRole('listitem')
+      .find((li) => li.textContent?.startsWith('Delivered'))!;
+    expect(delivered.querySelector('.sr-only')?.textContent).toBe(' (done)');
+    expect(delivered.textContent).not.toMatch(/Oct|UTC/);
+  });
+
+  it('labels a recorded time as UTC', () => {
+    render(
+      wrap(
+        <OrderDetail
+          {...DETAIL_PROPS}
+          canViewCustomer={false}
+          order={order({ sellerOrders: [part({ readyAt: '2026-10-13T02:00:00.000Z' })] })}
+        />,
+      ),
+    );
+    expect(
+      within(screen.getByRole('list', { name: 'Order progress' })).getAllByText(/UTC/).length,
+    ).toBeGreaterThan(0);
+  });
+
+  it('shows a quantity above one as one badge, not a badge plus "x"', () => {
+    render(wrap(<OrderDetail {...DETAIL_PROPS} canViewCustomer={false} order={order()} />));
+    const badge = screen.getByTestId('qty-badge');
+    expect(badge.parentElement?.textContent).toMatch(/×\u00a02 \$10\.00 each/);
+    expect(badge.parentElement?.textContent).not.toMatch(/ x /);
   });
 });

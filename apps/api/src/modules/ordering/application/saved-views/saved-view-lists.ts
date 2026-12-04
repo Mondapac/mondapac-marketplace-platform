@@ -274,7 +274,17 @@ const LISTS: readonly SavedFilterListDefinition[] = [
       defaultTab: 'all',
       filters: [
         ['deliveryMethod', ['pickup', 'instant', 'same_day', 'scheduled']],
-        ['attention', ['any', 'no-carrier', 'carrier-unknown', 'cancel-unknown']],
+        [
+          'attention',
+          [
+            'any',
+            'no-carrier',
+            'carrier-unknown',
+            'cancel-unknown',
+            'carrier-exception',
+            'carrier-cancelled',
+          ],
+        ],
         [
           'cancelKind',
           ['admin', 'seller-rejected', 'customer', 'expired', 'not-ready', 'uncollected'],

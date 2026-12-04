@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261203-carrier-problem-time-alert",
+  "area": "admin",
+  "title": "هشدار زمان‌محور برای تحویل‌های ناموفق یا متوقف",
+  "desc": "اعلان خودکار وقتی پرچم مشکل پیک مدتی بدون پیگیری می‌ماند یا تحویل بیش از حد معمول طول می‌کشد؛ اکنون فقط پرچم در صف Courier problems و نشان منو دیده می‌شود.",
+  "src": "docs/handoffs shipments-courier-problem-flags (فاز ۱ طرح Fulfilment)؛ design/admin/shipments-delivery/shipments-delivery-fa.html",
+  "date": "2026-12-03",
+  "trig": "اولویت اول هادی (محصول)؛ پس از فاز ۱ پرچم‌ها و پیش از اقدامات ادمین",
+  "prio": "بالا",
+  "status": "موکول"
+}
