@@ -314,9 +314,12 @@ export function AccountProvider({
             : o,
         ),
       );
+      // A read that began before the renewal (the page change's refresh) may still be in flight and
+      // would bring the old code back when it lands; a read asked after the renewal lands last.
+      if (live) router.refresh();
       return { ok: true, pickup };
     },
-    [live, setCustomer],
+    [live, setCustomer, router],
   );
   // Live: a 401 means the session ended, so the store signs the buyer out (the log-in page shows).
   const settle = useCallback(
