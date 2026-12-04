@@ -142,6 +142,8 @@ interface StoreState {
   readonly sessionReady: boolean;
   /** Live sign-in: signs in, reads the session and sets `customer`. */
   readonly signIn: (email: string, password: string) => Promise<SignInOutcome>;
+  /** After a sign-in by emailed code: reads the session the API just opened and sets `customer`. */
+  readonly finishCodeSignIn: () => Promise<'ok' | 'failed'>;
   /** Live email confirmation from the mailed link: confirms, signs in and sets `customer`. */
   readonly confirmEmail: (token: string, password: string) => Promise<ConfirmOutcome>;
   /** Ends the session (live) and clears `customer`. */
@@ -597,6 +599,7 @@ export function StoreProvider({
       sessionReady,
       signIn,
       confirmEmail,
+      finishCodeSignIn: startSession,
       signOut,
       checkSessionEnded,
       placedOrder,
@@ -650,6 +653,7 @@ export function StoreProvider({
       sessionReady,
       signIn,
       confirmEmail,
+      startSession,
       signOut,
       checkSessionEnded,
       placedOrder,

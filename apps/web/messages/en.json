@@ -300,6 +300,49 @@
         "contact": "Email {email}",
         "done-title": "Email changed",
         "done-body": "You now log in with your new email. For your safety you are logged out on every device."
+      },
+      "code": {
+        "start-title": "Log in or create account",
+        "title": "Enter your code",
+        "email": "Email",
+        "continue": "Continue",
+        "start-note": "We will email you a 6-digit code. No password needed. By continuing you agree to the <terms>Terms of use</terms> and <privacy>Privacy policy</privacy>.",
+        "sending": "Sending…",
+        "or": "or",
+        "use-password": "Use password instead",
+        "use-code": "Email me a code instead",
+        "sent": "We sent a 6-digit code to {email}. It works for a few minutes, and only in this browser.",
+        "code-label": "6-digit code",
+        "checking": "Checking…",
+        "change-email": "Change email",
+        "resend": "Send a new code",
+        "resend-in": "Send a new code in {seconds} s",
+        "resend-ready": "You can ask for a new code now.",
+        "resent": "A new code is on its way. The earlier code no longer works.",
+        "spam": "No email after a minute? Check your spam folder.",
+        "problem": {
+          "email-invalid": "Enter an email address like name@example.com.",
+          "throttled": "Too many requests. Wait a few minutes and try again.",
+          "failed": "Something went wrong on our side. Try again in a moment.",
+          "format": "Enter the 6 digits from the email.",
+          "invalid": "That code is not right. Check the email and try again.",
+          "invalid-left": "That code is not right. {count, plural, one {You have 1 try left.} other {You have # tries left.}}",
+          "exhausted": "Too many wrong tries for this code. Send a new code to continue.",
+          "expired": "This code has expired. Send a new code to continue.",
+          "locked": "Too many wrong codes today. For your safety, try again in about {hours, plural, one {1 hour} other {# hours}}, or use your password.",
+          "disabled": "This account is not available. Contact support if you think this is a mistake.",
+          "name-invalid": "Use up to 60 letters for your first name, or leave it empty."
+        },
+        "welcome": {
+          "title": "Welcome to Mondapac",
+          "body": "Your email {email} is confirmed. Add your first name if you like, then create your account.",
+          "first-name": "First name (optional)",
+          "first-name-hint": "We use it to greet you.",
+          "marketing": "Email me offers and news. You can stop at any time.",
+          "agree": "By creating an account you agree to the <terms>Terms of use</terms> and <privacy>Privacy policy</privacy>.",
+          "submit": "Create account",
+          "creating": "Creating your account…"
+        }
       }
     },
     "overview": {

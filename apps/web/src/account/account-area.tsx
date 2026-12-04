@@ -23,7 +23,7 @@ export function AccountArea({
   readonly source: AccountSource;
   readonly children: ReactNode;
 }) {
-  const { customer, setCustomer, sessionReady, signIn } = useStore();
+  const { customer, setCustomer, sessionReady, signIn, finishCodeSignIn } = useStore();
   // An invite link's Create account button opens the form on Create account.
   const startMode = useSearchParams().get('create') === '1' ? 'new' : 'login';
   // Live: the signed-in customer is the API's; the sample orders, lists and emails stay as they are.
@@ -40,7 +40,7 @@ export function AccountArea({
           <AuthForms
             heading={(title) => <h1 className="ac-ah">{title}</h1>}
             startMode={startMode}
-            {...(source.live ? { signIn } : {})}
+            {...(source.live ? { signIn, finishCodeSignIn } : {})}
             onSignedIn={() => {
               if (!source.live) setCustomer(source.customer);
             }}

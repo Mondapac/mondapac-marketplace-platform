@@ -6,8 +6,9 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Icon } from '../icons/icon.tsx';
 import { InviteSignUpLine } from '../invite/invite-ui.tsx';
 import type { SignInOutcome } from '../shell/store-context.tsx';
-import { SOCIAL_SIGN_IN_SHOWN } from '../storefront/features.ts';
+import { EMAIL_CODE_SIGN_IN_SHOWN, SOCIAL_SIGN_IN_SHOWN } from '../storefront/features.ts';
 import { requestPasswordReset, resendVerification, signUp } from './customer-api.ts';
+import { EmailCodeSignIn } from './email-code-sign-in.tsx';
 import { AcField, PasswordField } from './fields.tsx';
 import { usePasswordRules } from './password-rules.ts';
 import {
@@ -21,7 +22,7 @@ const typed = (value: FormDataEntryValue | null): string =>
   typeof value === 'string' ? value : '';
 
 /** `check`: "Check your email" after Create account, or after a log-in with an unconfirmed email. */
-type Mode = 'login' | 'new' | 'forgot' | 'sent' | 'check';
+type Mode = 'code' | 'login' | 'new' | 'forgot' | 'sent' | 'check';
 
 /** Why Create account was refused, as the form words it. */
 type SignUpProblem = 'throttled' | 'failed';
@@ -57,6 +58,8 @@ export function AuthForms({
   social = SOCIAL_SIGN_IN_SHOWN,
   startSocial = sampleSocialSignIn,
   signIn,
+  finishCodeSignIn,
+  emailCode = EMAIL_CODE_SIGN_IN_SHOWN,
   startMode = 'login',
 }: {
   /** `new` opens on Create account (an invite link's button does). */
@@ -67,9 +70,17 @@ export function AuthForms({
   readonly startSocial?: (provider: SocialProvider) => Promise<SocialResult>;
   /** Live sign-in; absent in sample mode. */
   readonly signIn?: (email: string, password: string) => Promise<SignInOutcome>;
+  /** Live: reads the session a code sign-in opened. With `signIn`, the code steps lead the log-in. */
+  readonly finishCodeSignIn?: () => Promise<'ok' | 'failed'>;
+  /** The emailed-code sign-in is the first way in (live only; the password form stays one link away). */
+  readonly emailCode?: boolean;
 }) {
   const t = useTranslations('account.auth');
-  const [mode, setMode] = useState<Mode>(startMode);
+  const codeFirst = emailCode && signIn !== undefined && finishCodeSignIn !== undefined;
+  // An invite link's Create account button keeps the password form until invites use the code.
+  const [mode, setMode] = useState<Mode>(startMode === 'new' || !codeFirst ? startMode : 'code');
+  // Where "Back to log in" leads: the code steps when they lead, else the password form.
+  const home: Mode = codeFirst ? 'code' : 'login';
   // Live: a refused sign-in or sign-up, and a call in flight.
   const [problem, setProblem] = useState<SignInOutcome | null>(null);
   const [signUpProblem, setSignUpProblem] = useState<SignUpProblem | null>(null);
@@ -214,6 +225,26 @@ export function AuthForms({
   }
 
   function body() {
+    if (mode === 'code' && finishCodeSignIn !== undefined)
+      return (
+        <EmailCodeSignIn
+          heading={heading}
+          onSignedIn={onSignedIn}
+          finishSignIn={finishCodeSignIn}
+          onUsePassword={() => {
+            clearProblems();
+            setMode('login');
+          }}
+          onUnavailable={() => setMode('login')}
+        >
+          {social ? (
+            <>
+              <p className="ac-or">{t('code.or')}</p>
+              <SocialSignIn start={startSocial} onSignedIn={onSignedIn} legal={false} />
+            </>
+          ) : null}
+        </EmailCodeSignIn>
+      );
     if (mode === 'check')
       return (
         <>
@@ -247,7 +278,7 @@ export function AuthForms({
               {t('check.send-again')}
             </button>
           </div>
-          <button className="lnk" type="button" onClick={() => setMode('login')}>
+          <button className="lnk" type="button" onClick={() => setMode(home)}>
             {t('back-to-log-in')}
           </button>
         </>
@@ -287,7 +318,7 @@ export function AuthForms({
                   {resend === 'pending' ? t('sending-link') : t('check.send-again')}
                 </button>
               </div>
-              <button className="lnk" type="button" onClick={() => setMode('login')}>
+              <button className="lnk" type="button" onClick={() => setMode(home)}>
                 {t('back-to-log-in')}
               </button>
             </>
@@ -329,7 +360,7 @@ export function AuthForms({
                 type="button"
                 onClick={() => {
                   clearProblems();
-                  setMode('login');
+                  setMode(home);
                 }}
               >
                 {t('back-to-log-in')}
@@ -413,16 +444,30 @@ export function AuthForms({
             required
           />
           {login ? (
-            <button
-              className="lnk"
-              type="button"
-              onClick={() => {
-                clearProblems();
-                setMode('forgot');
-              }}
-            >
-              {t('forgot')}
-            </button>
+            <>
+              <button
+                className="lnk"
+                type="button"
+                onClick={() => {
+                  clearProblems();
+                  setMode('forgot');
+                }}
+              >
+                {t('forgot')}
+              </button>
+              {codeFirst ? (
+                <button
+                  className="lnk"
+                  type="button"
+                  onClick={() => {
+                    clearProblems();
+                    setMode('code');
+                  }}
+                >
+                  {t('code.use-code')}
+                </button>
+              ) : null}
+            </>
           ) : (
             <p className="legal">{t.rich('agree', legalLinks)}</p>
           )}

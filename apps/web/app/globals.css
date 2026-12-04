@@ -8309,6 +8309,59 @@ button.login {
 .ac-social .legal {
   margin: 0;
 }
+.ac-fld.ac-code input {
+  /* One cell is one digit plus the letter-spacing; six cells make the input as wide as its boxes. */
+  --cell: calc(1ch + 0.6em);
+  box-sizing: border-box;
+  width: calc(6 * var(--cell) + 3px);
+  max-width: 100%;
+  height: 56px;
+  padding: 0 0 0 0.3em;
+  border: 1.5px solid var(--sf-line);
+  border-radius: 10px;
+  /* The six-box look is paint only: one input, so paste and autofill work. */
+  background: repeating-linear-gradient(
+    90deg,
+    transparent 0,
+    transparent calc(var(--cell) - 1px),
+    var(--sf-line) calc(var(--cell) - 1px),
+    var(--sf-line) var(--cell)
+  );
+  color: var(--sf-ink);
+  font: 700 calc(26px * var(--fs)) / 1 var(--sf-font-body);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.6em;
+}
+.ac-fld.ac-code input:focus-visible {
+  outline: 2px solid var(--sf-teal);
+  outline-offset: 1px;
+  border-color: var(--sf-teal);
+}
+.ac-fld.ac-code.bad input {
+  border-color: var(--sf-error);
+}
+.ac-resend {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+.ac-resend .ac-live p {
+  margin: 0;
+}
+.ac-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-height: 44px;
+  font-size: calc(14px * var(--fs));
+}
+.ac-check input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 2px 0 0;
+  accent-color: var(--sf-teal);
+}
 .ac-or {
   display: flex;
   align-items: center;

@@ -17,3 +17,10 @@ export const TAX_INVOICE_SHOWN = false;
  * (john 19 Oct asked for it; its own build thread). The buttons run on a sample until then.
  */
 export const SOCIAL_SIGN_IN_SHOWN = false;
+
+/**
+ * Log in with an emailed six-digit code first (buyer sign-in redesign, phase 2; john chose it on
+ * 3 Dec). The password form stays one link away. A Market without the server feature answers
+ * `email-code.unavailable` and the password form shows by itself.
+ */
+export const EMAIL_CODE_SIGN_IN_SHOWN = true;

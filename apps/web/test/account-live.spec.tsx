@@ -24,6 +24,13 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: () => undefined, replace: () => undefined, refresh: () => undefined }),
 }));
 
+// These tests cover the password log-in and Create account forms (the code sign-in, which leads
+// by default, has its own spec: email-code-sign-in.spec.tsx).
+vi.mock('../src/storefront/features.ts', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  EMAIL_CODE_SIGN_IN_SHOWN: false,
+}));
+
 interface Call {
   readonly method: string;
   readonly path: string;
