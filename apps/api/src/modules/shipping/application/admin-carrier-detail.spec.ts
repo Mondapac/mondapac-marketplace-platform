@@ -153,6 +153,8 @@ describe.each(['AU', 'ZZ'] as const)(
         podRecordedAt: null,
         polledAt: T0.add({ minutes: 45 }),
         createdAt: T0,
+        pickedUpAt: null,
+        deliveredAt: null,
         updatedAt: T0.add({ minutes: 10 }),
       };
       bookings.rows.set(`${m.marketId}|${sellerOrderId}`, booking);

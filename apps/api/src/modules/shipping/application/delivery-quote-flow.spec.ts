@@ -162,6 +162,7 @@ describe.each([
         currency: () => currency,
         timeZone: () => marketZone,
         deliversTo: () => true,
+        fleetNoUpdateMinutes: () => 30,
         fleetFallbackCapMinor: () => capMinor,
         quoteBounds: () => bounds,
         regionOfPostcode: () => null,

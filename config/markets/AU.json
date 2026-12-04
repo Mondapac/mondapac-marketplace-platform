@@ -319,6 +319,11 @@
     "sellerReapplyLimit": 3,
     "customRoleLimits": { "seller": 20, "platform": 50 },
     "sellerMemberLimit": 25,
+    "socialSignIn": {
+      "google": {
+        "redirectUri": "https://www.mondapac.com.au/api/identity/customer/social/google/callback"
+      }
+    },
     "unverifiedAccountRetentionDays": 7,
     "mail": {
       "fromAddress": "no-reply@au.mondapac.test",

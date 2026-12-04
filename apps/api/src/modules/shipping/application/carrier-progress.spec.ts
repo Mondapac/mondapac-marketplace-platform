@@ -181,6 +181,8 @@ describe.each(['AU', 'ZZ'] as const)('carrier progress of seller orders in marke
       podRecordedAt: fields.pod === true ? T0.add({ minutes: 30 }) : null,
       polledAt: T0.add({ minutes: 45 }),
       createdAt: T0,
+      pickedUpAt: null,
+      deliveredAt: null,
       updatedAt: fields.updatedAt ?? T0.add({ minutes: 10 }),
     };
     bookings.rows.set(`${m.marketId}|${sellerOrderId}`, booking);

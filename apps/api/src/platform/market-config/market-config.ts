@@ -1533,6 +1533,11 @@ const shippingSchema = z.strictObject({
    */
   fleetFallbackAbsorbCapMinor: z.number().int().min(0).max(1_000_000_000).optional(),
   /**
+   * Minutes without any news from a fleet about an active booking before the admin Fleet board
+   * counts it as "No update" (Fulfilment phase 5). Absent: 30.
+   */
+  fleetNoUpdateMinutes: z.number().int().min(5).max(1440).optional(),
+  /**
    * The fleets of the Market, by fleet code. When absent, the legacy `realTimeCarrier` below
    * declares Mondapac Drive alone (every method, its service areas, its parcel temperature).
    */
