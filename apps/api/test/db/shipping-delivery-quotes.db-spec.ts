@@ -328,9 +328,20 @@ describe.each(TEST_MARKETS)(
         expect(await insert({ price: null, difference: null, overCap: false })).toBe(CHECK);
         expect(await insert({ price: null, difference: 5, overCap: true })).toBe(CHECK);
         expect(await insert({})).toBe('allowed');
+        // A rebook rewrites what the booked fleet cost (Fulfilment phase 6); what the buyer was
+        // charged and the order it belongs to never change.
         expect(await attempt(`UPDATE shipping.delivery_fallbacks SET over_cap = true`, [])).toBe(
-          DENIED,
+          'allowed',
         );
+        expect(
+          await attempt(`UPDATE shipping.delivery_fallbacks SET charged_fleet = 'x'`, []),
+        ).toBe(DENIED);
+        expect(
+          await attempt(
+            `UPDATE shipping.delivery_fallbacks SET seller_order_id = seller_order_id`,
+            [],
+          ),
+        ).toBe(DENIED);
         expect(await attempt(`DELETE FROM shipping.delivery_fallbacks`, [])).toBe(DENIED);
       });
     });
