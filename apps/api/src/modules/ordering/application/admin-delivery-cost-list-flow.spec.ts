@@ -343,6 +343,11 @@ describe('deliveryNet', () => {
     expect(deliveryNet(m(300), none)).toEqual(m(300));
     expect(deliveryNet(m(300), { ...none, absorbed: m(100), feesPaid: m(50) })).toEqual(m(150));
   });
+  it('is unknown when a fallback happened but what it absorbed is unknown', () => {
+    const fallback = { ...none, fallbackFleet: 'uber_direct', feesPaid: m(50) };
+    expect(deliveryNet(m(300), fallback)).toBeNull();
+    expect(deliveryNet(m(300), { ...fallback, absorbed: m(0) })).toEqual(m(250));
+  });
   it('is unknown without shipping, and never mixes currencies', () => {
     expect(deliveryNet(m(300), null)).toBeNull();
     expect(deliveryNet(m(300), { ...none, absorbed: m(100, 'JPY') })).toBeNull();
