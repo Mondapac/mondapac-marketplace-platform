@@ -1537,6 +1537,32 @@ describe('relay of the customers list and customer page', () => {
     expect(upstream).toHaveBeenCalledOnce();
   });
 
+  it('forwards the stage chip and the part filters of the Orders list and its export', async () => {
+    // The Orders chips (Courier problems, Pickup waiting...) ask the API with `stage`; a relay that
+    // dropped it listed every order under a chip that said "(0)".
+    const query =
+      'stage=courier-problems&deliveryMethod=instant&attention=any&cancelKind=admin' +
+      '&paidFrom=2026-12-01T00%3A00%3A00.000Z&paidTo=2026-12-02T00%3A00%3A00.000Z' +
+      '&shippedFrom=2026-12-01T00%3A00%3A00.000Z&shippedTo=2026-12-02T00%3A00%3A00.000Z' +
+      '&paymentState=captured&fulfilment=to-ship&page=1&pageSize=25&paging=pages';
+    for (const route of ['ordering/admin/orders', 'ordering/admin/orders/export']) {
+      const upstream = upstreamOk();
+      const target = `${route}?${query}&mode=parts`;
+      await relay(config, get(target), pathOf(target), upstream);
+      const sent = new URL(upstream.mock.calls[0]?.[0] as string).searchParams;
+      for (const key of [
+        'stage',
+        'deliveryMethod',
+        'attention',
+        'cancelKind',
+        'paidFrom',
+        'shippedTo',
+      ]) {
+        expect(sent.get(key), `${route} keeps ${key}`).toBe(new URLSearchParams(query).get(key));
+      }
+    }
+  });
+
   it('relays the Money tab reads that the client builds from a variable path', async () => {
     for (const target of [
       `ordering/admin/customers/${ID}/refunds`,
