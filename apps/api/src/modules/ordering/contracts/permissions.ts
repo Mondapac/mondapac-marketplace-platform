@@ -146,7 +146,18 @@ export const ORDERING_ORDER_PICKUP_CODE_REISSUE = definePermission('ordering', {
   protected: true,
 });
 
+/**
+ * Mark a delivery flag as checked (Fulfilment phase 6): clears `carrier-unknown` or `cancel-unknown`
+ * on a seller order with a reason. Books and cancels nothing, so it is not protected.
+ */
+export const ORDERING_ORDER_DELIVERY_CHECK = definePermission('ordering', {
+  key: 'ordering.order.delivery-check',
+  scope: 'platform',
+  protected: false,
+});
+
 export const ORDERING_PERMISSIONS = declarePermissions('ordering', [
+  ORDERING_ORDER_DELIVERY_CHECK,
   ORDERING_ORDER_PICKUP_CODE_REISSUE,
   ORDERING_ORDER_NOTE,
   ORDERING_ORDER_REFUND,

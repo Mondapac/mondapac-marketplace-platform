@@ -741,6 +741,27 @@ export function markCarrierProblem(
   return { ...sellerOrder, deliveryAttention: reason };
 }
 
+/** The reasons an admin can clear by checking: the system cannot tell the carrier's state. */
+export const CHECKABLE_ATTENTIONS: readonly DeliveryAttention[] = [
+  'carrier-unknown',
+  'cancel-unknown',
+];
+
+/**
+ * An admin checked a part whose carrier state or cancel the system could not confirm
+ * (`carrier-unknown`, `cancel-unknown`): the flag is cleared. Null for any other state. Books and
+ * cancels nothing.
+ */
+export function markDeliveryChecked(sellerOrder: SellerOrder): SellerOrder | null {
+  if (
+    sellerOrder.deliveryAttention === null ||
+    !CHECKABLE_ATTENTIONS.includes(sellerOrder.deliveryAttention)
+  ) {
+    return null;
+  }
+  return { ...sellerOrder, deliveryAttention: null };
+}
+
 /** The attention a delivery or pickup leaves: a carrier problem is over, any other value stays. */
 function withoutCarrierProblem(sellerOrder: SellerOrder): DeliveryAttention | null {
   const { deliveryAttention } = sellerOrder;

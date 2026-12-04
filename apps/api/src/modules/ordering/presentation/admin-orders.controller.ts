@@ -46,6 +46,13 @@ import { AdminExportOrders } from '../application/use-cases/admin-export-orders.
 import { AdminListOrders } from '../application/use-cases/admin-list-orders.use-case';
 import { AdminAddOrderNote } from '../application/use-cases/admin-add-order-note.use-case';
 import { AdminListOrderNotes } from '../application/use-cases/admin-list-order-notes.use-case';
+import { AdminMarkDeliveryChecked } from '../application/use-cases/admin-mark-delivery-checked.use-case';
+import {
+  DELIVERY_CHECK_BODY_KEYS,
+  DeliveryCheckBody,
+  DeliveryCheckRequestBody,
+  deliveryCheckBody,
+} from './delivery-check.dto';
 import { AdminReissuePickupCode } from '../application/use-cases/admin-reissue-pickup-code.use-case';
 import { AdminRefundOrder } from '../application/use-cases/admin-refund-order.use-case';
 import { AdminViewOrderDocument } from '../application/use-cases/admin-view-order-document.use-case';
@@ -115,6 +122,7 @@ export class AdminOrdersController {
     private readonly activityOf: AdminViewOrderActivity,
     private readonly reissuePickup: AdminReissuePickupCode,
     private readonly deliveryOf: AdminViewOrderDelivery,
+    private readonly markChecked: AdminMarkDeliveryChecked,
   ) {}
 
   @Get()
@@ -622,6 +630,57 @@ export class AdminOrdersController {
     );
     if (!result.ok) throw refusal(result.error, context, this.#logger);
     return pickupReissueBody(result.value);
+  }
+
+  @Post(':orderId/seller-orders/:sellerOrderId/delivery-check')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Mark a delivery flag as checked (admin)',
+    description:
+      'Needs ordering.order.view and ordering.order.delivery-check. Clears `carrier-unknown` or ' +
+      '`cancel-unknown` on one seller order with a reason from a fixed list. Books and cancels ' +
+      'nothing. Refused in an acting-as session. Audited.',
+  })
+  @ApiHeader(CSRF)
+  @ApiParam({ name: 'orderId', format: 'uuid' })
+  @ApiParam({ name: 'sellerOrderId', format: 'uuid' })
+  @ApiBody({ type: DeliveryCheckRequestBody })
+  @ApiOkResponse({ type: DeliveryCheckBody })
+  @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })
+  @ApiForbiddenResponse({ ...ERROR, description: 'access.denied or request.csrf' })
+  @ApiNotFoundResponse({
+    ...ERROR,
+    description: 'ordering.order-not-found or ordering.seller-order-not-found',
+  })
+  @ApiConflictResponse({
+    ...ERROR,
+    description: 'ordering.fulfilment-conflict (no flag an admin can check on this part)',
+  })
+  @ApiServiceUnavailableResponse({ ...ERROR, description: 'access.unavailable' })
+  async markDeliveryChecked(
+    @Call() context: CallContext,
+    @Param('orderId') orderId: string,
+    @Param('sellerOrderId') sellerOrderId: string,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Body() body: unknown,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    const invalid = closedBody(request, body, DELIVERY_CHECK_BODY_KEYS);
+    if (invalid !== null) throw invalid;
+    const result = await this.markChecked.execute(context, {
+      orderId,
+      sellerOrderId,
+      reason: (body as Record<string, unknown>).reason,
+    });
+    this.log(
+      'ordering.admin-mark-delivery-checked-route',
+      context,
+      result.ok ? 'checked' : result.error.code,
+    );
+    if (!result.ok) throw refusal(result.error, context, this.#logger);
+    return deliveryCheckBody(result.value);
   }
 
   @Get(':orderId/delivery')
