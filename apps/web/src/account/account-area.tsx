@@ -122,14 +122,36 @@ const PART_TONE: Record<OrderPartStatus, string> = {
   expired: 'no',
 };
 
-export function OrderBadge({ status }: { readonly status: OrderStatus }) {
+/** `pickup`: every part is collected from the seller, so a finished order says Collected, not Delivered (BUG-F17). */
+export function OrderBadge({
+  status,
+  pickup = false,
+}: {
+  readonly status: OrderStatus;
+  readonly pickup?: boolean;
+}) {
   const t = useTranslations('account.status');
-  return <span className={`ac-badge ${ORDER_TONE[status]}`}>{t(status)}</span>;
+  return (
+    <span className={`ac-badge ${ORDER_TONE[status]}`}>
+      {t(pickup && status === 'delivered' ? 'collected' : status)}
+    </span>
+  );
 }
 
-export function PartBadge({ status }: { readonly status: OrderPartStatus }) {
+/** `pickup`: the part is collected from the seller, so its last state says Collected. */
+export function PartBadge({
+  status,
+  pickup = false,
+}: {
+  readonly status: OrderPartStatus;
+  readonly pickup?: boolean;
+}) {
   const t = useTranslations('account.part-status');
-  return <span className={`ac-badge ${PART_TONE[status]}`}>{t(status)}</span>;
+  return (
+    <span className={`ac-badge ${PART_TONE[status]}`}>
+      {t(pickup && status === 'delivered' ? 'collected' : status)}
+    </span>
+  );
 }
 
 /** A product picture of a list or order line, or its department's illustration. Decorative. */
