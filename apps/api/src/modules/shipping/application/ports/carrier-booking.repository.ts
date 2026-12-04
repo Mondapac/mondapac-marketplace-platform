@@ -1,6 +1,7 @@
 import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
 import type { CarrierBooking } from '../../domain/carrier-booking';
 import type { CarrierProgressRecord } from '../../domain/carrier-progress';
+import type { FleetBoardBooking, FleetBoardFeedTimes } from '../../domain/fleet-board';
 import type { FleetCode } from '../../domain/fleet';
 
 /**
@@ -24,6 +25,16 @@ export interface CarrierBookingRepository {
     market: MarketContext,
     sellerOrderIds: readonly Id<'SellerOrder'>[],
   ): Promise<CarrierProgressRecord[]>;
+
+  /**
+   * What the admin Fleet board reads: the bookings still active or changed since `since` (columns
+   * for the board only: never a reference, a link or a name), and the last webhook and poll time per
+   * fleet. At most 20,000 bookings, newest change first.
+   */
+  fleetBoardData(
+    market: MarketContext,
+    since: Temporal.Instant,
+  ): Promise<{ bookings: FleetBoardBooking[]; feed: FleetBoardFeedTimes }>;
 
   /** The booking a fleet holds under its own id of the delivery (a webhook names that id). */
   findByCarrierReference(

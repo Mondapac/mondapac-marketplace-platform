@@ -31,6 +31,10 @@ model ShippingCarrierBooking {
   podRecordedAt    DateTime? @map("pod_recorded_at") @db.Timestamptz(6)
   /// When the status poll last asked the fleet (null: never). Orders the poll fairly.
   polledAt         DateTime? @map("polled_at") @db.Timestamptz(6)
+  /// When the booking was first reported picked up / delivered (set once, by its progress; CHECK).
+  /// The Fleet board's median booked -> delivered reads them.
+  pickedUpAt       DateTime? @map("picked_up_at") @db.Timestamptz(6)
+  deliveredAt      DateTime? @map("delivered_at") @db.Timestamptz(6)
   createdAt        DateTime  @map("created_at") @db.Timestamptz(6)
   updatedAt        DateTime  @map("updated_at") @db.Timestamptz(6)
 

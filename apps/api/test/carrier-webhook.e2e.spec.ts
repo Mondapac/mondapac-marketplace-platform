@@ -48,6 +48,18 @@ class MemoryBookings implements CarrierBookingRepository {
       )?.[1] ?? null,
     );
   }
+  fleetBoardData() {
+    return Promise.resolve({
+      bookings: [...this.rows.values()].map((b) => ({
+        fleet: b.fleet,
+        progress: b.progress,
+        createdAt: b.createdAt,
+        updatedAt: b.updatedAt,
+        deliveredAt: b.deliveredAt,
+      })),
+      feed: { lastWebhookAt: new Map(), lastPollAt: new Map() },
+    });
+  }
   listOpen() {
     return Promise.resolve([]);
   }

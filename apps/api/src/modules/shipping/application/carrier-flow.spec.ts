@@ -165,6 +165,7 @@ describe.each([
         currency: () => markets.get(market.marketId).defaultCurrency,
         timeZone: () => markets.get(market.marketId).timezone,
         deliversTo: () => true,
+        fleetNoUpdateMinutes: () => 30,
         fleetFallbackCapMinor: () => 1000,
         quoteBounds: () => null,
         regionOfPostcode: () => null,

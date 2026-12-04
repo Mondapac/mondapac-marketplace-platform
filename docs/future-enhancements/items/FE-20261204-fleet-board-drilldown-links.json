@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261204-fleet-board-drilldown-links",
+  "area": "orders",
+  "title": "لینک از ردیف تابلوی ناوگان به فهرست Shipments",
+  "desc": "عددهای Active now، Problems و No update در تابلو فقط نمایش‌اند. باید روی هر عدد بزنیم و Shipments را با همان ناوگان و همان وضعیت ببینیم؛ فهرست Shipments هنوز فیلتر ناوگان ندارد.",
+  "src": "فاز ۵ Fulfilment، تابلوی ناوگان",
+  "date": "2026-12-04",
+  "trig": "بعد از افزودن فیلتر ناوگان به فهرست Shipments",
+  "prio": "متوسط",
+  "status": "موکول"
+}
