@@ -39,6 +39,8 @@ interface PartSpec {
   readonly state: PartState;
   readonly method?: 'pickup' | 'instant';
   readonly attention?: 'carrier-exception' | 'no-carrier';
+  /** Shipping answered `booked` for it (`courier_booked_at`). */
+  readonly booked?: boolean;
   /** Minutes after the clock: the accept deadline of an awaiting part, or the ready mark. */
   readonly minutes?: number;
 }
@@ -165,6 +167,7 @@ describe.each(TEST_MARKETS)('admin order stages in market %s (database)', (code)
       for (const { spec, id } of sellerOrders) {
         const data: Record<string, unknown> = {
           ...(spec.attention === undefined ? {} : { deliveryAttention: spec.attention }),
+          ...(spec.booked === true ? { courierBookedAt: at(1) } : {}),
         };
         switch (spec.state) {
           case 'awaiting':
@@ -584,5 +587,83 @@ describe.each(TEST_MARKETS)('admin order stages in market %s (database)', (code)
       false,
       true,
     ]);
+  });
+
+  it('splits the courier parts into the Shipments courier tabs, a pickup into none, and counts each once', async () => {
+    const account = ids.next<'Account'>();
+    // One part per seller: an order has one seller order for each seller.
+    const sellerOf = () => ({ seller: ids.next<'Seller'>() });
+    const mine = { accountIds: [account], sellerIds: [] };
+    await place(account, 'paid', [
+      // Waiting for courier: ready, none booked, no problem.
+      { ...sellerOf(), state: 'ready' },
+      // Courier booked: a booking, not picked up (ready or still being prepared).
+      { ...sellerOf(), state: 'ready', booked: true },
+      { ...sellerOf(), state: 'prepare', booked: true },
+      // Not ready, no booking: only in All.
+      { ...sellerOf(), state: 'prepare' },
+      // Problems win over every other tab: a failed delivery after the pickup, no courier found.
+      { ...sellerOf(), state: 'shipped', attention: 'carrier-exception', booked: true },
+      { ...sellerOf(), state: 'ready', attention: 'no-carrier' },
+      // On the way and Delivered.
+      { ...sellerOf(), state: 'shipped', booked: true },
+      { ...sellerOf(), state: 'delivered', booked: true },
+      // Pickups and cancelled parts never wait for or hold a courier.
+      { ...sellerOf(), state: 'ready', method: 'pickup' },
+      { ...sellerOf(), state: 'cancelled', booked: true },
+    ]);
+    const base = {
+      ids: null,
+      stage: null,
+      reference: null,
+      trackingRef: null,
+      deliveryMethod: null,
+      attention: null,
+      cancelKind: null,
+      fleet: null,
+      sellerId: null,
+      paidFrom: null,
+      paidTo: null,
+      shippedFrom: null,
+      shippedTo: null,
+      parties: mine,
+    } as const;
+    const tab = async (
+      courier: 'waiting' | 'problems' | 'booked' | 'on-the-way' | 'delivered' | 'all',
+    ) => {
+      const result = await db.unitOfWork.run(
+        market,
+        async () => ok(await parts.count(market, { ...base, courier })),
+        { readOnly: true },
+      );
+      if (!result.ok) throw new Error('read failed');
+      return result.value;
+    };
+    expect({
+      waiting: await tab('waiting'),
+      problems: await tab('problems'),
+      booked: await tab('booked'),
+      onTheWay: await tab('on-the-way'),
+      delivered: await tab('delivered'),
+      all: await tab('all'),
+    }).toEqual({ waiting: 1, problems: 2, booked: 2, onTheWay: 1, delivered: 1, all: 9 });
+    // The Market-wide counts hold at least this order's parts (other files write orders too).
+    const counts = await db.unitOfWork.run(
+      market,
+      async () => ok(await parts.countByStage(market)),
+      {
+        readOnly: true,
+      },
+    );
+    if (!counts.ok) throw new Error('read failed');
+    expect(counts.value.courier.waiting).toBeGreaterThanOrEqual(1);
+    expect(counts.value.courier.all).toBeGreaterThanOrEqual(9);
+    expect(counts.value.courier.all).toBeGreaterThanOrEqual(
+      counts.value.courier.waiting +
+        counts.value.courier.problems +
+        counts.value.courier.booked +
+        counts.value.courier['on-the-way'] +
+        counts.value.courier.delivered,
+    );
   });
 });

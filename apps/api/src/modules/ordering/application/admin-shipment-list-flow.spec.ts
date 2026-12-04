@@ -73,6 +73,7 @@ class RecordingReader implements AdminShipmentListReader {
       pickupWaiting: 0,
       attention: 5,
       costOverCap: 0,
+      courier: { waiting: 4, problems: 3, booked: 5, 'on-the-way': 9, delivered: 31, all: 52 },
     });
   }
 }
@@ -265,6 +266,30 @@ describe.each(['AU', 'ZZ'] as const)('admin shipment list in market %s', (code) 
       offset: 10,
       limit: 10,
     });
+  });
+
+  it('reads a courier tab, takes its total from the courier counts, and refuses an unknown one', async () => {
+    const { list, reader, context } = setup();
+    const total = async (input: Record<string, unknown>) => {
+      const result = await list.execute(context, input);
+      return result.ok ? result.value.total : null;
+    };
+    expect(await total({ courier: 'waiting' })).toBe(4);
+    expect(await total({ courier: 'problems' })).toBe(3);
+    expect(await total({ courier: 'on-the-way' })).toBe(9);
+    expect(await total({ courier: 'all' })).toBe(52);
+    expect(reader.asked.map((asked) => asked.filter.courier)).toEqual([
+      'waiting',
+      'problems',
+      'on-the-way',
+      'all',
+    ]);
+    // A narrower filter beside the tab is counted, not read from the tab counts.
+    reader.records = [record()];
+    expect(await total({ courier: 'booked', deliveryMethod: 'instant' })).toBe(1);
+    expect(reader.counted).toBe(1);
+    const refused = await list.execute(context, { courier: 'late' });
+    expect(refused.ok).toBe(false);
   });
 
   it('reads a text that is not an id as an exact tracking reference, spaces included', async () => {

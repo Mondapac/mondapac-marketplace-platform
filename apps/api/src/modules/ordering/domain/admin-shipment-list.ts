@@ -41,6 +41,21 @@ export interface ShipmentSort {
   readonly direction: 'asc' | 'desc';
 }
 
+/**
+ * The courier tabs of the Shipments list (Fulfilment phase 5), in the order the page shows them:
+ * the delivery by fleet stage of the parts that have or need a courier (never a pickup). `all` is
+ * every such part. A part is in one tab only, except `all`.
+ */
+export const COURIER_TABS = [
+  'waiting',
+  'problems',
+  'booked',
+  'on-the-way',
+  'delivered',
+  'all',
+] as const;
+export type CourierTab = (typeof COURIER_TABS)[number];
+
 /** Every field is an AND; null leaves it out. */
 export interface ShipmentListFilter {
   /** The selected rows of an export (seller order ids, at most 200); null on the list itself. */
@@ -61,6 +76,8 @@ export interface ShipmentListFilter {
    * problem; separate from `attention`. Absent or false leaves it out.
    */
   readonly costOverCap?: boolean;
+  /** A courier tab: only parts that have or need a courier, in that fleet stage. Absent leaves it out. */
+  readonly courier?: CourierTab | null;
   /** Who cancelled it (cancelled seller orders only). */
   readonly cancelKind: CancelKind | null;
   /** The fleet quoted at placement (shipping's fleet code). */
@@ -143,7 +160,12 @@ export interface ShipmentStageCounts {
   readonly attention: number;
   /** Open seller orders flagged "Cost over cap" (not a courier problem; not in `attention`). */
   readonly costOverCap: number;
+  /** The courier tabs (Fulfilment phase 5). */
+  readonly courier: CourierTabCounts;
 }
+
+/** The courier tabs' counts: courier parts only, each in one tab (`all` is every courier part). */
+export type CourierTabCounts = Readonly<Record<CourierTab, number>>;
 
 /** Where shipping's real-time carrier delivery stands (shipping's own five progress values). */
 export const SHIPMENT_CARRIER_PROGRESS = [
@@ -237,6 +259,7 @@ export const NO_SHIPMENT_COUNTS: ShipmentStageCounts = {
   pickupWaiting: 0,
   attention: 0,
   costOverCap: 0,
+  courier: { waiting: 0, problems: 0, booked: 0, 'on-the-way': 0, delivered: 0, all: 0 },
 };
 
 /** The sum of the stage counts: every paid seller order once (the All tab). */

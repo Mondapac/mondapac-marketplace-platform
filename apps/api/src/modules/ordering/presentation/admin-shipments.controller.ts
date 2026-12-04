@@ -20,7 +20,7 @@ import {
 import { AdminListShipments } from '../application/use-cases/admin-list-shipments.use-case';
 import { AdminExportShipments } from '../application/use-cases/admin-export-shipments.use-case';
 import { sendOrdersExport } from './export-response';
-import { SHIPMENT_SORT_KEYS, SHIPMENT_STAGES } from '../domain/admin-shipment-list';
+import { COURIER_TABS, SHIPMENT_SORT_KEYS, SHIPMENT_STAGES } from '../domain/admin-shipment-list';
 import { DELIVERY_METHODS } from '../domain/delivery-method';
 import { CANCEL_KINDS } from '../domain/order';
 import { ShipmentListPageBody, shipmentListPageBody } from './admin-shipment-list.dto';
@@ -89,6 +89,14 @@ export class AdminShipmentsController {
       'Customer name or store name, 2 to 80 characters. Customer names need ' +
       'identity.customer-account.view; without it only store names match.',
   })
+  @ApiQuery({
+    name: 'courier',
+    required: false,
+    enum: COURIER_TABS,
+    description:
+      'A courier tab: only parts that have or need a courier (not pickups), by fleet stage. ' +
+      'waiting: ready, no courier booked; problems; booked: not picked up; on-the-way; delivered; all.',
+  })
   @ApiQuery({ name: 'deliveryMethod', required: false, enum: DELIVERY_METHODS })
   @ApiQuery({
     name: 'costOverCap',
@@ -151,6 +159,7 @@ export class AdminShipmentsController {
       deliveryMethod: query['deliveryMethod'],
       attention: query['attention'],
       costOverCap: query['costOverCap'],
+      courier: query['courier'],
       cancelKind: query['cancelKind'],
       fleet: query['fleet'],
       sellerId: query['sellerId'],

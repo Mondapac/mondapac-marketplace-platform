@@ -36,12 +36,13 @@ export function ShipmentsFilterPanel({
   const options = (field: (typeof FILTER_FIELDS)[number]): ListFilterField['options'] => {
     switch (field) {
       case 'deliveryMethod':
-        return DELIVERY_METHODS.map((value) => ({
+        // A pickup has no courier: the courier tabs never show one.
+        return DELIVERY_METHODS.filter((value) => value !== 'pickup').map((value) => ({
           value,
           label: to(`delivery-method.${value}`),
         }));
       case 'attention':
-        return ATTENTIONS.filter((value) => tab !== 'attention' || value !== 'any').map(
+        return ATTENTIONS.filter((value) => tab !== 'courier-problems' || value !== 'any').map(
           (value) => ({
             value,
             label: t(`problem-filter.${value}`),
@@ -54,9 +55,7 @@ export function ShipmentsFilterPanel({
         return DATE_PRESETS.map((value) => ({ value, label: ts(`date-preset.${value}`) }));
     }
   };
-  const fields: ListFilterField[] = FILTER_FIELDS.filter(
-    (field) => tab !== 'pickup-waiting' || field !== 'deliveryMethod',
-  ).map((field) => ({
+  const fields: ListFilterField[] = FILTER_FIELDS.map((field) => ({
     id: field,
     label: t(`filter.name.${field}`),
     options: options(field),

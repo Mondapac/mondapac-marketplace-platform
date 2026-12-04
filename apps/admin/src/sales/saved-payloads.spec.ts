@@ -141,16 +141,16 @@ describe('the payloads the Sales lists save', () => {
     }
   });
 
-  it('leaves out a filter the Needs attention tab already implies', () => {
+  it('leaves out a filter the Problems tab already implies', () => {
     const query = {
       ...shipments.DEFAULT_QUERY,
-      tab: 'attention' as const,
+      tab: 'courier-problems' as const,
       filters: { attention: 'any' as const },
     };
-    expect(shipmentsPayload(query, 'pages')).toEqual({ v: 1, tab: 'attention' });
+    expect(shipmentsPayload(query, 'pages')).toEqual({ v: 1, tab: 'courier-problems' });
     expect(shipmentsPayload({ ...query, filters: { attention: 'no-carrier' } }, 'pages')).toEqual({
       v: 1,
-      tab: 'attention',
+      tab: 'courier-problems',
       filters: { attention: 'no-carrier' },
     });
   });

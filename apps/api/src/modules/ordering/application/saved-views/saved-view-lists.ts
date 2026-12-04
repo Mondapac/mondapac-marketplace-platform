@@ -344,8 +344,15 @@ const LISTS: readonly SavedFilterListDefinition[] = [
     population: 'admin',
     shareable: true,
     parsePayload: salesListParser({
+      // The courier tabs (Fulfilment phase 5), then the stage tabs of before, which stay valid so
+      // that saved filters keep opening (the panel sends them to the Orders list's chips).
       tabs: [
         'all',
+        'courier-waiting',
+        'courier-problems',
+        'courier-booked',
+        'courier-on-the-way',
+        'courier-delivered',
         'attention',
         'cost-over-cap',
         'awaiting-acceptance',

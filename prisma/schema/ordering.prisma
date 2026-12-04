@@ -186,6 +186,10 @@ model OrderingSellerOrder {
   /// problem and never in `delivery_attention`. Set once, from `shipping.delivery-fallback-over-cap.v1`;
   /// the list shows it only until the seller order is delivered, cancelled or refunded in full.
   fallbackOverCapAt      DateTime?                       @map("fallback_over_cap_at") @db.Timestamptz(6)
+  /// When shipping answered `booked` to ordering's booking command for this seller order (set once;
+  /// null: no booking made, or it was refused or its answer was lost). Shipments' "Waiting for
+  /// courier" and "Courier booked" tabs read it, so ordering never reads shipping's tables. Not a problem flag.
+  courierBookedAt        DateTime?                       @map("courier_booked_at") @db.Timestamptz(6)
   /// The delivery quote charged for this seller order (delivery models, package 5), frozen at
   /// placement: shipping's quote id (a plain id), the fleet quoted, the fleet's price, the
   /// platform's margin and when the quote stopped holding. `shipping_amount` is what the buyer paid

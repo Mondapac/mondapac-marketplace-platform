@@ -4,198 +4,178 @@
     "payloads": [
       {
         "v": 1,
+        "tab": "courier-waiting"
+      },
+      {
+        "v": 1,
+        "tab": "courier-problems"
+      },
+      {
+        "v": 1,
+        "tab": "courier-booked"
+      },
+      {
+        "v": 1,
+        "tab": "courier-on-the-way"
+      },
+      {
+        "v": 1,
+        "tab": "courier-delivered"
+      },
+      {
+        "v": 1,
         "tab": "all"
       },
       {
         "v": 1,
-        "tab": "attention"
-      },
-      {
-        "v": 1,
-        "tab": "cost-over-cap"
-      },
-      {
-        "v": 1,
-        "tab": "awaiting-acceptance"
-      },
-      {
-        "v": 1,
-        "tab": "to-prepare"
-      },
-      {
-        "v": 1,
-        "tab": "ready"
-      },
-      {
-        "v": 1,
-        "tab": "pickup-waiting"
-      },
-      {
-        "v": 1,
-        "tab": "shipped"
-      },
-      {
-        "v": 1,
-        "tab": "delivered"
-      },
-      {
-        "v": 1,
-        "tab": "cancelled"
-      },
-      {
-        "v": 1,
-        "tab": "refunded"
-      },
-      {
-        "v": 1,
-        "tab": "all",
+        "tab": "courier-waiting",
         "filters": {
           "deliveryMethod": "pickup"
         }
       },
       {
         "v": 1,
-        "tab": "all",
+        "tab": "courier-waiting",
         "filters": {
           "deliveryMethod": "instant"
         }
       },
       {
         "v": 1,
-        "tab": "all",
+        "tab": "courier-waiting",
         "filters": {
           "deliveryMethod": "same_day"
         }
       },
       {
         "v": 1,
-        "tab": "all",
+        "tab": "courier-waiting",
         "filters": {
           "deliveryMethod": "scheduled"
         }
       },
       {
         "v": 1,
-        "tab": "all",
+        "tab": "courier-waiting",
         "filters": {
           "attention": "any"
         }
       },
       {
         "v": 1,
-        "tab": "all",
+        "tab": "courier-waiting",
         "filters": {
           "attention": "no-carrier"
         }
       },
       {
         "v": 1,
-        "tab": "all",
+        "tab": "courier-waiting",
         "filters": {
           "attention": "carrier-unknown"
         }
       },
       {
         "v": 1,
-        "tab": "all",
+        "tab": "courier-waiting",
         "filters": {
           "attention": "cancel-unknown"
         }
       },
       {
         "v": 1,
-        "tab": "all",
+        "tab": "courier-waiting",
         "filters": {
           "attention": "carrier-exception"
         }
       },
       {
         "v": 1,
-        "tab": "all",
+        "tab": "courier-waiting",
         "filters": {
           "attention": "carrier-cancelled"
         }
       },
       {
         "v": 1,
-        "tab": "all",
+        "tab": "courier-waiting",
         "filters": {
           "paid": "today"
         }
       },
       {
         "v": 1,
-        "tab": "all",
+        "tab": "courier-waiting",
         "filters": {
           "paid": "yesterday"
         }
       },
       {
         "v": 1,
-        "tab": "all",
+        "tab": "courier-waiting",
         "filters": {
           "paid": "last-7-days"
         }
       },
       {
         "v": 1,
-        "tab": "all",
+        "tab": "courier-waiting",
         "filters": {
           "paid": "last-30-days"
         }
       },
       {
         "v": 1,
-        "tab": "all",
+        "tab": "courier-waiting",
         "filters": {
           "paid": "this-month"
         }
       },
       {
         "v": 1,
-        "tab": "all",
+        "tab": "courier-waiting",
         "filters": {
           "paid": "last-month"
         }
       },
       {
         "v": 1,
-        "tab": "all",
+        "tab": "courier-waiting",
         "filters": {
           "shipped": "today"
         }
       },
       {
         "v": 1,
-        "tab": "all",
+        "tab": "courier-waiting",
         "filters": {
           "shipped": "yesterday"
         }
       },
       {
         "v": 1,
-        "tab": "all",
+        "tab": "courier-waiting",
         "filters": {
           "shipped": "last-7-days"
         }
       },
       {
         "v": 1,
-        "tab": "all",
+        "tab": "courier-waiting",
         "filters": {
           "shipped": "last-30-days"
         }
       },
       {
         "v": 1,
-        "tab": "all",
+        "tab": "courier-waiting",
         "filters": {
           "shipped": "this-month"
         }
       },
       {
         "v": 1,
-        "tab": "all",
+        "tab": "courier-waiting",
         "filters": {
           "shipped": "last-month"
         }
@@ -266,7 +246,7 @@
       },
       {
         "v": 1,
-        "tab": "refunded",
+        "tab": "all",
         "filters": {
           "deliveryMethod": "scheduled",
           "attention": "carrier-cancelled",
