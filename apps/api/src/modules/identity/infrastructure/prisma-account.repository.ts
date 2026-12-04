@@ -243,12 +243,17 @@ export class PrismaAccountRepository implements AccountRepository {
     market: MarketContext,
     term: string,
     limit: number,
+    emailNormalized: string | null = null,
   ): Promise<readonly Id<'Account'>[]> {
+    const byName = {
+      displayName: { contains: escapeLikeTerm(term), mode: 'insensitive' as const },
+    };
     const rows = await this.prisma.tx(market).identityAccount.findMany({
       where: {
         marketId: market.marketId,
         population: 'customer',
-        displayName: { contains: escapeLikeTerm(term), mode: 'insensitive' },
+        // An address matches only whole (the unique market, population, address index).
+        ...(emailNormalized === null ? byName : { OR: [byName, { emailNormalized }] }),
       },
       select: { id: true },
       orderBy: { id: 'asc' },

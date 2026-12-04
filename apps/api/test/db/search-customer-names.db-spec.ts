@@ -32,9 +32,10 @@ describe.each(TEST_MARKETS)('customer-name search in market %s (database)', (cod
     population: 'admin' | 'customer',
     displayName: string,
     marketCode: string = code,
+    address?: string,
   ): Promise<Id<'Account'>> {
     const id = newId();
-    const email = `${id}@search.example`;
+    const email = address ?? `${id}@search.example`;
     await sql.query(
       `INSERT INTO identity.accounts (id, market_id, tenant_id, population, email,
        email_normalized, display_name, status, email_verified_at, signed_up_at, version, created_at)
@@ -55,10 +56,10 @@ describe.each(TEST_MARKETS)('customer-name search in market %s (database)', (cod
     await sql.end();
   });
 
-  const find = async (term: string, limit = 10) => {
+  const find = async (term: string, limit = 10, email: string | null = null) => {
     const result = await db.unitOfWork.run(
       market,
-      async () => ok(await accounts.searchCustomerIdsByName(market, term, limit)),
+      async () => ok(await accounts.searchCustomerIdsByName(market, term, limit, email)),
       { readOnly: true },
     );
     if (!result.ok) throw new Error('unreachable');
@@ -77,5 +78,19 @@ describe.each(TEST_MARKETS)('customer-name search in market %s (database)', (cod
     expect(await find('__')).toEqual([]);
     expect(await find(`${tag} 100% fan_`)).toEqual([pct]);
     expect(await find(tag, 1)).toHaveLength(1);
+  });
+
+  it('also finds the customer whose normalised address equals the given one, whole only', async () => {
+    const address = `buyer-${tag}@search.example`;
+    const buyer = await account('customer', `Buyer ${tag}`, code, address);
+    await account('admin', `Staff ${tag}`, code, `staff-${tag}@search.example`);
+    await account('customer', `Buyer ${tag}`, otherMarketOf(code), address);
+
+    expect(await find(address, 10, address)).toEqual([buyer]);
+    expect(await find(`staff-${tag}@search.example`, 10, `staff-${tag}@search.example`)).toEqual(
+      [],
+    );
+    // A part of the address is name text only, and no name holds it.
+    expect(await find(`buyer-${tag}@search`)).toEqual([]);
   });
 });
