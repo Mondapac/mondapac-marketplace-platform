@@ -12,6 +12,7 @@ import {
   FakePickups,
   ListRegistry,
   MemoryBookings,
+  MemoryFleetLedger,
   MemorySelection,
   ScriptedFleet,
 } from '../../../../test/support/shipping-fakes';
@@ -511,6 +512,95 @@ describe.each([
       expect(await cancel()).toEqual(err({ code: 'shipping.carrier-unavailable' }));
       drive.cancelAnswer = err({ code: 'carrier.not-sent' });
       expect(await cancel()).toEqual(err({ code: 'shipping.carrier-unavailable' }));
+    });
+  });
+
+  describe('rebook another fleet (Fulfilment phase 6)', () => {
+    const rebook = (overrides: Record<string, unknown> = {}) =>
+      book({ rebook: true, ...overrides });
+    const asLive = () => [...bookings.rows.values()][0];
+    const setProgress = (progress: 'cancelled' | 'exception' | 'picked-up') => {
+      const [key, row] = [...bookings.rows.entries()][0]!;
+      bookings.rows.set(key, { ...row, progress });
+    };
+    const charged = { fleet: 'mondapac_drive', quoteMinor: 800 };
+
+    it('books another fleet after a cancelled booking, closes the old one and keeps it as history', async () => {
+      expect(await book()).toEqual(ok('booked'));
+      expect(bookedBy()).toBe('mondapac_drive');
+      setProgress('cancelled');
+      written.length = 0;
+
+      expect(await rebook()).toEqual(ok('booked'));
+
+      // The charged fleet already held it: the router never offers it again.
+      expect(drive.booked).toHaveLength(1);
+      expect(asLive()?.fleet).not.toBe('mondapac_drive');
+      expect(asLive()?.progress).toBe('booked');
+      expect(bookings.history.map((b) => [b.fleet, b.progress])).toEqual([
+        ['mondapac_drive', 'cancelled'],
+      ]);
+      expect(written.map((e) => e.type)).toEqual(['shipping.carrier-delivery-progressed.v1']);
+      expect(drive.calls).not.toContain('cancel');
+    });
+
+    it('drops a failed delivery at its fleet first, then books another', async () => {
+      await book();
+      setProgress('exception');
+
+      expect(await rebook()).toEqual(ok('booked'));
+
+      expect(drive.calls).toContain('cancel');
+      expect(bookings.history).toHaveLength(1);
+      expect(asLive()?.fleet).not.toBe('mondapac_drive');
+    });
+
+    it('refuses to replace a delivery that is still moving, and changes nothing', async () => {
+      await book();
+      expect(await rebook()).toEqual(err({ code: 'shipping.rebook-not-allowed' }));
+      setProgress('picked-up');
+      expect(await rebook()).toEqual(err({ code: 'shipping.rebook-not-allowed' }));
+      expect(bookings.history).toEqual([]);
+      expect(asLive()?.fleet).toBe('mondapac_drive');
+      expect(uber.booked).toEqual([]);
+    });
+
+    it('leaves the old booking alone when no other fleet can take it', async () => {
+      await book();
+      setProgress('cancelled');
+      for (const other of [uber, zoom, post]) other.declared = null;
+
+      expect(await rebook()).toEqual(ok('no-carrier'));
+
+      expect(bookings.history).toEqual([]);
+      expect(asLive()).toMatchObject({ fleet: 'mondapac_drive', progress: 'cancelled' });
+    });
+
+    it('books a seller order no fleet took before, like a first booking', async () => {
+      expect(await rebook()).toEqual(ok('booked'));
+      expect(bookings.history).toEqual([]);
+      expect(bookedBy()).toBe('mondapac_drive');
+    });
+
+    it('rewrites the fallback: the platform absorbs the new fleet, the buyer is never charged more', async () => {
+      const ledger = new MemoryFleetLedger();
+      deps = { ...deps, ledger };
+      uber.price = money(1100);
+      await book({ charged });
+      setProgress('cancelled');
+
+      expect(await rebook({ charged })).toEqual(ok('booked'));
+
+      const row = ledger.fallbacks.get(`${code}|${SELLER_ORDER}`);
+      expect(row?.chargedFleet).toBe('mondapac_drive');
+      expect(row?.bookedFleet).toBe(asLive()?.fleet);
+      expect(row?.chargedQuote).toEqual(money(800));
+    });
+
+    it('ignores the rebook flag on a plain booking request', async () => {
+      await book();
+      setProgress('cancelled');
+      expect(await book({ rebook: undefined })).toEqual(ok('already-booked'));
     });
   });
 });

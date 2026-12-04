@@ -57,9 +57,9 @@ export class PrismaCarrierBookingRepository implements CarrierBookingRepository 
   constructor(private readonly prisma: PrismaService) {}
 
   async findBySellerOrder(market: MarketContext, sellerOrderId: Id<'SellerOrder'>) {
-    const row = await this.prisma
-      .tx(market)
-      .shippingCarrierBooking.findFirst({ where: { marketId: market.marketId, sellerOrderId } });
+    const row = await this.prisma.tx(market).shippingCarrierBooking.findFirst({
+      where: { marketId: market.marketId, sellerOrderId, supersededAt: null },
+    });
     return row === null ? null : toBooking(row);
   }
 
@@ -71,7 +71,11 @@ export class PrismaCarrierBookingRepository implements CarrierBookingRepository 
     // ONE read on the unique (market_id, seller_order_id) index; only these six columns (never
     // the carrier reference or the tracking link).
     const rows = await this.prisma.tx(market).shippingCarrierBooking.findMany({
-      where: { marketId: market.marketId, sellerOrderId: { in: [...sellerOrderIds] } },
+      where: {
+        marketId: market.marketId,
+        sellerOrderId: { in: [...sellerOrderIds] },
+        supersededAt: null,
+      },
       select: {
         sellerOrderId: true,
         fleet: true,
@@ -92,9 +96,25 @@ export class PrismaCarrierBookingRepository implements CarrierBookingRepository 
     }));
   }
 
+  async fleetsHeld(market: MarketContext, sellerOrderId: Id<'SellerOrder'>) {
+    const rows = await this.prisma.tx(market).shippingCarrierBooking.findMany({
+      where: { marketId: market.marketId, sellerOrderId },
+      select: { fleet: true },
+    });
+    return [...new Set(rows.map((row) => row.fleet as FleetCode))];
+  }
+
+  async supersede(market: MarketContext, bookingId: Id<'CarrierBooking'>, at: Temporal.Instant) {
+    const updated = await this.prisma.tx(market).shippingCarrierBooking.updateMany({
+      where: { marketId: market.marketId, id: bookingId, supersededAt: null },
+      data: { supersededAt: toDate(at) },
+    });
+    return updated.count === 1 ? ('superseded' as const) : ('stale' as const);
+  }
+
   async findByCarrierReference(market: MarketContext, fleet: FleetCode, carrierReference: string) {
     const row = await this.prisma.tx(market).shippingCarrierBooking.findFirst({
-      where: { marketId: market.marketId, fleet, carrierReference },
+      where: { marketId: market.marketId, fleet, carrierReference, supersededAt: null },
     });
     return row === null ? null : toBooking(row);
   }
@@ -112,7 +132,11 @@ export class PrismaCarrierBookingRepository implements CarrierBookingRepository 
     const [open, recent, webhooks, polls] = await Promise.all([
       // Every open booking, whatever its age: a cap must never drop the oldest of them.
       tx.shippingCarrierBooking.findMany({
-        where: { marketId: market.marketId, progress: { in: ['booked', 'picked-up'] } },
+        where: {
+          marketId: market.marketId,
+          supersededAt: null,
+          progress: { in: ['booked', 'picked-up'] },
+        },
         select,
         take: 20_000,
       }),
@@ -120,6 +144,7 @@ export class PrismaCarrierBookingRepository implements CarrierBookingRepository 
       tx.shippingCarrierBooking.findMany({
         where: {
           marketId: market.marketId,
+          supersededAt: null,
           progress: { notIn: ['booked', 'picked-up'] },
           updatedAt: { gte: toDate(since) },
         },
@@ -134,7 +159,7 @@ export class PrismaCarrierBookingRepository implements CarrierBookingRepository 
       }),
       tx.shippingCarrierBooking.groupBy({
         by: ['fleet'],
-        where: { marketId: market.marketId, polledAt: { not: null } },
+        where: { marketId: market.marketId, supersededAt: null, polledAt: { not: null } },
         _max: { polledAt: true },
       }),
     ]);
@@ -167,7 +192,12 @@ export class PrismaCarrierBookingRepository implements CarrierBookingRepository 
 
   async listOpen(market: MarketContext, fleet: FleetCode, limit: number) {
     const rows = await this.prisma.tx(market).shippingCarrierBooking.findMany({
-      where: { marketId: market.marketId, fleet, progress: { in: ['booked', 'picked-up'] } },
+      where: {
+        marketId: market.marketId,
+        fleet,
+        supersededAt: null,
+        progress: { in: ['booked', 'picked-up'] },
+      },
       orderBy: [{ polledAt: { sort: 'asc', nulls: 'first' } }, { createdAt: 'asc' }],
       take: limit,
     });
@@ -216,7 +246,12 @@ export class PrismaCarrierBookingRepository implements CarrierBookingRepository 
     expectedVersion: number,
   ): Promise<'saved' | 'conflict'> {
     const updated = await this.prisma.tx(market).shippingCarrierBooking.updateMany({
-      where: { marketId: market.marketId, id: booking.id, version: expectedVersion },
+      where: {
+        marketId: market.marketId,
+        id: booking.id,
+        version: expectedVersion,
+        supersededAt: null,
+      },
       data: {
         progress: booking.progress,
         carrierStatus: booking.carrierStatus,

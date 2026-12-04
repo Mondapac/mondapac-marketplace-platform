@@ -36,6 +36,23 @@ export interface CarrierBookingRepository {
     since: Temporal.Instant,
   ): Promise<{ bookings: FleetBoardBooking[]; feed: FleetBoardFeedTimes }>;
 
+  /**
+   * Every fleet that ever held a booking of the seller order, the live one and those an admin
+   * closed (rebook). A fleet that books once per external reference would hand the old delivery
+   * back, so a rebook never offers one of them.
+   */
+  fleetsHeld(market: MarketContext, sellerOrderId: Id<'SellerOrder'>): Promise<FleetCode[]>;
+
+  /**
+   * Closes a booking an admin replaced (`superseded_at`); `stale` when it was closed already. The
+   * booking stays as history and is no longer the seller order's live booking.
+   */
+  supersede(
+    market: MarketContext,
+    bookingId: Id<'CarrierBooking'>,
+    at: Temporal.Instant,
+  ): Promise<'superseded' | 'stale'>;
+
   /** The booking a fleet holds under its own id of the delivery (a webhook names that id). */
   findByCarrierReference(
     market: MarketContext,

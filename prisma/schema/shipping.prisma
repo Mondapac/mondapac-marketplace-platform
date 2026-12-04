@@ -9,7 +9,7 @@ model ShippingCarrierBooking {
   id               String    @id @db.Uuid
   marketId         String    @map("market_id") @db.VarChar(8)
   tenantId         String    @map("tenant_id")
-  /// One booking per seller order: also the carrier's `externalReference`.
+  /// One live booking per seller order: also the carrier's `externalReference`.
   sellerOrderId    String    @map("seller_order_id") @db.Uuid
   /// Plain ids of ordering and sellers (no foreign key across schemas).
   orderId          String    @map("order_id") @db.Uuid
@@ -35,10 +35,13 @@ model ShippingCarrierBooking {
   /// The Fleet board's median booked -> delivered reads them.
   pickedUpAt       DateTime? @map("picked_up_at") @db.Timestamptz(6)
   deliveredAt      DateTime? @map("delivered_at") @db.Timestamptz(6)
+  /// Set when an admin closed this booking and booked another fleet (Fulfilment phase 6). Only one
+  /// booking per seller order is live (partial unique index on `superseded_at IS NULL`, hand-written).
+  supersededAt     DateTime? @map("superseded_at") @db.Timestamptz(6)
   createdAt        DateTime  @map("created_at") @db.Timestamptz(6)
   updatedAt        DateTime  @map("updated_at") @db.Timestamptz(6)
 
-  @@unique([marketId, sellerOrderId])
+  @@index([marketId, sellerOrderId])
   @@unique([marketId, fleet, carrierReference])
   @@map("carrier_bookings")
   @@schema("shipping")

@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261204-rebook-fleet-history-view",
+  "area": "admin",
+  "title": "Show the closed bookings of a delivery",
+  "desc": "A rebooked seller order keeps its closed bookings in shipping.carrier_bookings (superseded_at). Show them as history on the admin order page's delivery section.",
+  "src": "Fulfilment phase 6 rebook (4 Dec 2026)",
+  "date": "2026-12-04",
+  "trig": "when support asks which couriers a delivery went through",
+  "prio": "پایین",
+  "status": "موکول"
+}

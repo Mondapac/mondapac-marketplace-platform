@@ -38,6 +38,13 @@ export interface FleetLedgerRepository {
   /** Records a fee once by the fleet's own id: `duplicate` when it was recorded before. */
   recordFee(market: MarketContext, fee: FleetFeeRecord): Promise<'recorded' | 'duplicate'>;
 
+  /**
+   * Rewrites the fallback of a seller order after a rebook: the booked fleet, its price and the
+   * difference the platform absorbs change; what the buyer was charged never does. Written as a
+   * new row when the seller order had none.
+   */
+  replaceFallback(market: MarketContext, fallback: DeliveryFallbackRecord): Promise<void>;
+
   /** Records the fallback of a seller order once: `exists` when it already has one. */
   recordFallback(
     market: MarketContext,
