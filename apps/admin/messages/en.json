@@ -7264,8 +7264,7 @@
       },
       "line": {
         "booked": "{fleet} · updated {when}",
-        "no-booking": "No courier holds this part.",
-        "unavailable": "Courier details aren’t available: your role may not include them, or they could not load."
+        "no-booking": "No courier holds this part."
       },
       "body": {
         "no-booking": "No courier has been booked for this part yet. Once the seller marks it ready, the platform books one.",

@@ -459,6 +459,8 @@ function SellerPartCard({
 }) {
   const t = useTranslations('orders');
   const locale = useLocale();
+  const hasCourier =
+    delivery?.parts.some((each) => each.sellerOrderId === part.sellerOrderId) === true;
   const rows: readonly DataListRow[] = [
     { label: t('field.seller-account'), value: <FullId id={part.sellerId} /> },
     {
@@ -477,15 +479,20 @@ function SellerPartCard({
             value: `${formatInstant(part.deliveryWindowStart, locale)} \u2013 ${formatInstant(part.deliveryWindowEnd, locale)}`,
           },
         ]),
-    { label: t('field.carrier'), value: part.carrier },
-    { label: t('field.tracking'), value: part.trackingRef },
+    // The delivery section below holds the carrier and its reference once a courier booking is known.
+    ...(hasCourier
+      ? []
+      : [
+          { label: t('field.carrier'), value: part.carrier },
+          { label: t('field.tracking'), value: part.trackingRef },
+        ]),
   ];
   return (
     <Card title={part.storeName?.trim() || t('detail.seller', { id: shortId(part.sellerId) })}>
       <p className="text-sm text-fg-muted">{t('detail.part-of', { index, count })}</p>
       {part.deliveryAttention === null ? null : (
         <Banner tone="attention">
-          {t('detail.attention.title')}{' '}
+          <strong>{t('detail.attention.title')}.</strong>{' '}
           {t(`detail.attention.${attentionKey(part.deliveryAttention)}`)}
         </Banner>
       )}
