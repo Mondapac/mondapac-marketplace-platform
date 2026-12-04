@@ -4,6 +4,7 @@ import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import {
   allShipments,
   COURIER_TABS,
+  PICKUP_TABS,
   NO_SHIPMENT_COUNTS,
   type ShipmentCursor,
   SHIPMENT_SORT_KEYS,
@@ -73,6 +74,8 @@ export interface ShipmentListInput {
   readonly costOverCap?: unknown;
   /** A courier tab (waiting, problems, booked, on-the-way, delivered, all): courier parts only. */
   readonly courier?: unknown;
+  /** A pickup tab (waiting, collected, uncollected, all): pickup parts only. */
+  readonly pickup?: unknown;
   /** Who cancelled it: one of the cancel kinds (admin, seller-rejected, customer, ...). */
   readonly cancelKind?: unknown;
   readonly fleet?: unknown;
@@ -175,6 +178,7 @@ function parse(input: ShipmentListInput): Result<Parsed, ReadFailure> {
   const cancelKind = oneOf('cancelKind', input.cancelKind, CANCEL_KINDS);
   const costOverCap = oneOf('costOverCap', input.costOverCap, ['true'] as const) !== null;
   const courier = oneOf('courier', input.courier, COURIER_TABS);
+  const pickup = oneOf('pickup', input.pickup, PICKUP_TABS);
 
   let reference: string | null = null;
   let orderReference: ParsedOrderReference | null = null;
@@ -256,6 +260,7 @@ function parse(input: ShipmentListInput): Result<Parsed, ReadFailure> {
       attention,
       ...(costOverCap ? { costOverCap: true } : {}),
       ...(courier === null ? {} : { courier }),
+      ...(pickup === null ? {} : { pickup }),
       cancelKind,
       fleet,
       sellerId,
@@ -436,8 +441,13 @@ export function tabTotal(
   filter: ShipmentListFilter,
   counts: ShipmentListPage['counts'],
 ): number | null {
-  const { stage, attention, costOverCap, courier, ...rest } = filter;
+  const { stage, attention, costOverCap, courier, pickup, ...rest } = filter;
   if (Object.values(rest).some((value) => value !== null)) return null;
+  if (pickup != null) {
+    return stage === null && attention === null && costOverCap !== true && courier == null
+      ? counts.pickup[pickup]
+      : null;
+  }
   if (courier != null) {
     return stage === null && attention === null && costOverCap !== true
       ? counts.courier[courier]

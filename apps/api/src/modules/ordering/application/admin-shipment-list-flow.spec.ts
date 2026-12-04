@@ -74,6 +74,7 @@ class RecordingReader implements AdminShipmentListReader {
       attention: 5,
       costOverCap: 0,
       courier: { waiting: 4, problems: 3, booked: 5, 'on-the-way': 9, delivered: 31, all: 52 },
+      pickup: { waiting: 2, collected: 40, uncollected: 3, all: 48 },
     });
   }
 }
@@ -289,6 +290,30 @@ describe.each(['AU', 'ZZ'] as const)('admin shipment list in market %s', (code) 
     expect(await total({ courier: 'booked', deliveryMethod: 'instant' })).toBe(1);
     expect(reader.counted).toBe(1);
     const refused = await list.execute(context, { courier: 'late' });
+    expect(refused.ok).toBe(false);
+  });
+
+  it('reads a pickup tab, takes its total from the pickup counts, and refuses an unknown one', async () => {
+    const { list, reader, context } = setup();
+    const total = async (input: Record<string, unknown>) => {
+      const result = await list.execute(context, input);
+      return result.ok ? result.value.total : null;
+    };
+    expect(await total({ pickup: 'waiting' })).toBe(2);
+    expect(await total({ pickup: 'collected' })).toBe(40);
+    expect(await total({ pickup: 'uncollected' })).toBe(3);
+    expect(await total({ pickup: 'all' })).toBe(48);
+    expect(reader.asked.map((asked) => asked.filter.pickup)).toEqual([
+      'waiting',
+      'collected',
+      'uncollected',
+      'all',
+    ]);
+    // A narrower filter beside the tab is counted, not read from the tab counts.
+    reader.records = [record({ deliveryMethod: 'pickup' })];
+    expect(await total({ pickup: 'waiting', cancelKind: 'customer' })).toBe(1);
+    expect(reader.counted).toBe(1);
+    const refused = await list.execute(context, { pickup: 'late' });
     expect(refused.ok).toBe(false);
   });
 

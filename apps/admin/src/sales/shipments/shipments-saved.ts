@@ -8,10 +8,13 @@ import {
   DEFAULT_QUERY,
   FILTER_FIELDS,
   SORTS,
-  TABS,
+  defaultTabOf,
   filtersOf,
   filtersOnTab,
+  scopeOfTab,
+  tabsOf,
   type Direction,
+  type Scope,
   type Filters,
   type Query,
   type Sort,
@@ -19,6 +22,11 @@ import {
 } from './shipments-types.ts';
 
 export const LIST_KEY = 'admin.ordering.shipments';
+export const PICKUPS_LIST_KEY = 'admin.ordering.pickups';
+
+/** The saved-filter list of each list (Shipments and Pickups keep their own). */
+export const listKeyOf = (scope: Scope): string =>
+  scope === 'pickups' ? PICKUPS_LIST_KEY : LIST_KEY;
 
 /** The document the API validates: keys the page did not change are left out. */
 export interface SavedPayload {
@@ -35,7 +43,7 @@ export type SavedShipments = SavedFiltersAnswer<SavedPayload>;
 /** Whether the page shows anything a saved filter could keep (a tab, a filter or a sort). */
 export function somethingToSave(query: Query, paging: 'pages' | 'prev-next'): boolean {
   return (
-    query.tab !== DEFAULT_QUERY.tab ||
+    query.tab !== defaultTabOf(scopeOfTab(query.tab)) ||
     Object.keys(filtersOnTab(query.filters, query.tab)).length > 0 ||
     (paging === 'pages' &&
       (query.sort !== DEFAULT_QUERY.sort || query.direction !== DEFAULT_QUERY.direction))
@@ -61,8 +69,12 @@ export function payloadOf(query: Query, paging: 'pages' | 'prev-next'): SavedPay
 }
 
 /** The page query a saved filter opens, on its first page; a value the page does not know is dropped. */
-export function queryOf(payload: SavedPayload, paging: 'pages' | 'prev-next'): Query {
-  const tab = TABS.find((value) => value === payload.tab) ?? DEFAULT_QUERY.tab;
+export function queryOf(
+  payload: SavedPayload,
+  paging: 'pages' | 'prev-next',
+  scope: Scope = 'courier',
+): Query {
+  const tab = tabsOf(scope).find((value) => value === payload.tab) ?? defaultTabOf(scope);
   // Previous and next keeps to the default sort: a saved sort needs page numbers.
   const sort = paging === 'pages' ? SORTS.find((value) => value === payload.sort) : undefined;
   return {

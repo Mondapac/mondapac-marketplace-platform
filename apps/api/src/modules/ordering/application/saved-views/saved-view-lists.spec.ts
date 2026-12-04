@@ -14,6 +14,7 @@ import { savedFilterListOf } from './saved-view-lists';
 
 const SALES_LISTS = [
   'admin.ordering.shipments',
+  'admin.ordering.pickups',
   'admin.ordering.refunds',
   'admin.ordering.documents',
 ] as const;
@@ -65,6 +66,7 @@ describe('the admin Sales lists that keep saved filters', () => {
     expect(ORDERING_LISTS.map((list) => list.listKey)).toEqual([
       'admin.ordering.orders',
       'admin.ordering.shipments',
+      'admin.ordering.pickups',
       DELIVERY_COSTS,
       'admin.ordering.refunds',
       'admin.ordering.documents',

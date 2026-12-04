@@ -53,12 +53,12 @@ export class OrderFilterConditionsDto {
 
 /**
  * The payload shown is the Orders document. The admin Sales lists (admin.ordering.shipments,
- * admin.ordering.refunds, admin.ordering.documents) keep another closed document through the
+ * admin.ordering.pickups, admin.ordering.refunds, admin.ordering.documents) keep another closed document through the
  * generic lists routes: { v: 1, tab, filters?: { <field>: <word> }, sort?, direction?: asc | desc }.
  */
 const PAYLOAD_NOTE =
   'The closed document of the list. Orders: as shown. The Sales lists (admin.ordering.shipments, ' +
-  'admin.ordering.refunds, admin.ordering.documents) use { v: 1, tab, filters?: { field: word }, ' +
+  'admin.ordering.pickups, admin.ordering.refunds, admin.ordering.documents) use { v: 1, tab, filters?: { field: word }, ' +
   'sort?, direction?: asc | desc } with the vocabulary of that list; see the lists saved-filter routes.';
 
 export class OrderFilterPayloadDto {

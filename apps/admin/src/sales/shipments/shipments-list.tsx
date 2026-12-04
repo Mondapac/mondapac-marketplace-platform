@@ -32,18 +32,19 @@ import {
 import { SelectionBar } from '../selection-bar.tsx';
 import { ShipmentsBulk } from './shipments-bulk.tsx';
 import {
-  DEFAULT_COLUMNS,
   cleanColumns,
+  columnsOfScope,
   columnsOnTab,
   type OptionalColumn,
 } from './shipments-columns.ts';
+import { useListWords } from './shipments-t.ts';
 import { ShipmentsColumnsPanel } from './shipments-columns-panel.tsx';
 import { ShipmentsFilterPanel } from './shipments-filter-panel.tsx';
 import { queryString } from './shipments-query.ts';
 import { ShipmentsSortPanel } from './shipments-sort-panel.tsx';
 import { useShipmentRowActions } from './shipments-row-actions.tsx';
 import { ordersHrefFromShipments } from '../../orders/from-shipments.ts';
-import { LIST_KEY, payloadOf, queryOf, type SavedPayload } from './shipments-saved.ts';
+import { listKeyOf, payloadOf, queryOf, type SavedPayload } from './shipments-saved.ts';
 import { SalesSavedViews } from '../sales-saved-views.tsx';
 import { useSavedFilters } from '../sales-saved.ts';
 import {
@@ -55,15 +56,18 @@ import {
 import { ShipmentsTable } from './shipments-table.tsx';
 import {
   DEFAULT_QUERY,
-  FILTER_FIELDS,
-  TABS,
+  defaultTabOf,
   filterCount,
+  filterFieldsOf,
   filtersOnTab,
   sortOnTab,
   startTab,
   tabCount,
+  tabsOf,
+  type FilterField,
   type Filters,
   type Query,
+  type Scope,
   type ShipmentCounts,
   type ShipmentsPage,
   type Tab,
@@ -133,6 +137,7 @@ function forgetSellerInUrl() {
  * the built-in ones, Save filter and Manage filters; when the route fails they are hidden.
  */
 export function ShipmentsList({
+  scope = 'courier',
   paging,
   accountId,
   marketId,
@@ -141,6 +146,8 @@ export function ShipmentsList({
   tab = null,
   csrfToken = '',
 }: {
+  /** Which list: Shipments (courier tabs) or Pickups (the pickup tabs). */
+  readonly scope?: Scope;
   /** The Market's "List paging" setting, Previous and next when it could not be read. */
   readonly paging: ListPagingMode;
   readonly accountId: string;
@@ -154,7 +161,7 @@ export function ShipmentsList({
   /** The CSRF token of the session, for saving, renaming, moving and deleting saved filters. */
   readonly csrfToken?: string;
 }) {
-  const t = useTranslations('shipments');
+  const t = useListWords(scope);
   const ts = useTranslations('sales-lists');
   const to = useTranslations('orders');
   const tl = useTranslations('load');
@@ -174,7 +181,7 @@ export function ShipmentsList({
   } = useSuperListQuery<Query>({
     defaultQuery:
       tab === null
-        ? { ...DEFAULT_QUERY, sellerId }
+        ? { ...DEFAULT_QUERY, tab: defaultTabOf(scope), sellerId }
         : { ...DEFAULT_QUERY, sellerId, tab, ...sortOnTab(DEFAULT_QUERY, tab) },
     forView,
     withView,
@@ -197,21 +204,26 @@ export function ShipmentsList({
   const [loading, setLoading] = useState(true);
   const [failure, setFailure] = useState<Failure | null>(null);
   const [hinted, setHinted] = useState(false);
-  const [columns, setColumns] = useState<readonly OptionalColumn[]>(DEFAULT_COLUMNS);
+  const [columns, setColumns] = useState<readonly OptionalColumn[]>(columnsOfScope(scope).defaults);
   const latest = useRef(0);
-  const storageKey = prefsKey('admin', marketId, accountId, 'shipments-columns');
+  const storageKey = prefsKey(
+    'admin',
+    marketId,
+    accountId,
+    scope === 'pickups' ? 'pickups-columns' : 'shipments-columns',
+  );
   // After a page change the focus moves to the top of the list, so a keyboard or screen reader
   // user starts on the new rows and not on the pager they used.
   const listTop = useRef<HTMLDivElement>(null);
   const focusList = useRef(false);
   // The saved filters: null until they load, and when the route cannot answer (the list then has
   // its built-in tabs only, no Save filter and no Manage filters).
-  const { saved, reload: loadSaved } = useSavedFilters<SavedPayload>(LIST_KEY);
+  const { saved, reload: loadSaved } = useSavedFilters<SavedPayload>(listKeyOf(scope));
   const [dialog, setDialog] = useState<'save' | 'manage' | null>(null);
 
   useEffect(() => {
-    setColumns(cleanColumns(readIds(browserStorage(), storageKey)));
-  }, [storageKey]);
+    setColumns(cleanColumns(readIds(browserStorage(), storageKey), scope));
+  }, [storageKey, scope]);
 
   // A saved tab that was deleted (here or by its owner) is no longer the one on show.
   useEffect(() => {
@@ -232,8 +244,8 @@ export function ShipmentsList({
       if (ticket !== latest.current) return;
       if (result.ok && starting.current) {
         starting.current = false;
-        const first = startTab(result.body.counts);
-        if (first !== 'all') {
+        const first = startTab(result.body.counts, scope);
+        if (first !== defaultTabOf(scope)) {
           // Another list is about to load: keep the skeleton, keep the counts.
           setCounts(result.body.counts);
           openViewNow.current(first);
@@ -257,7 +269,7 @@ export function ShipmentsList({
       setAnswer(result.body);
       setCounts(result.body.counts);
     },
-    [paging, zone],
+    [paging, zone, scope],
   );
 
   // A saved filter is a tab of its own: it does not narrow the counts of the built-in tabs.
@@ -265,7 +277,10 @@ export function ShipmentsList({
     savedId,
     live: liveCounts,
     load: async () => {
-      const request = queryString(DEFAULT_QUERY, { paging, zone, now: new Date() });
+      const request = queryString(
+        { ...DEFAULT_QUERY, tab: defaultTabOf(scope) },
+        { paging, zone, now: new Date() },
+      );
       const result = await callApi<ShipmentsPage>('GET', `ordering/admin/shipments?${request}`);
       return result.ok ? result.body.counts : null;
     },
@@ -341,10 +356,10 @@ export function ShipmentsList({
     reset({ q: '', filters: {}, sellerId: null, cursors: [] });
     forgetSellerInUrl();
   };
-  const withoutFilter = (field: (typeof FILTER_FIELDS)[number]): Filters =>
+  const withoutFilter = (field: FilterField): Filters =>
     Object.fromEntries(Object.entries(query.filters).filter(([name]) => name !== field));
 
-  const filterValue = (field: (typeof FILTER_FIELDS)[number]): string | null => {
+  const filterValue = (field: FilterField): string | null => {
     const value = query.filters[field];
     if (value === undefined) return null;
     switch (field) {
@@ -371,7 +386,7 @@ export function ShipmentsList({
           },
         ]
       : []),
-    ...FILTER_FIELDS.flatMap((field) => {
+    ...filterFieldsOf(scope).flatMap((field) => {
       const value = filterValue(field);
       return value === null
         ? []
@@ -406,7 +421,7 @@ export function ShipmentsList({
   const summary = [
     t(`tab.${query.tab}`),
     ...chips
-      .filter((chip) => (FILTER_FIELDS as readonly string[]).includes(chip.key))
+      .filter((chip) => (filterFieldsOf(scope) as readonly string[]).includes(chip.key))
       .map((chip) => chip.label),
     ...(paging === 'pages' &&
     (query.sort !== DEFAULT_QUERY.sort || query.direction !== DEFAULT_QUERY.direction)
@@ -533,6 +548,7 @@ export function ShipmentsList({
       heading={{
         actions: (
           <ShipmentsBulk
+            scope={scope}
             selection={{ ids: [...selection.selected], allMatching: selection.allMatching, total }}
             query={query}
             paging={paging}
@@ -552,16 +568,19 @@ export function ShipmentsList({
             return;
           }
           // A saved filter on a stage tab opens in Orders now, on the chip that replaces the tab.
-          const moved = ordersHrefFromShipments({
-            tab: filter.payload.tab,
-            filters: filter.payload.filters as Readonly<Record<string, string | undefined>>,
-            movedFrom: filter.name,
-          });
+          const moved =
+            scope === 'pickups'
+              ? null
+              : ordersHrefFromShipments({
+                  tab: filter.payload.tab,
+                  filters: filter.payload.filters as Readonly<Record<string, string | undefined>>,
+                  movedFrom: filter.name,
+                });
           if (moved !== null) window.location.assign(moved);
-          else openSavedTab(id, queryOf(filter.payload, paging));
+          else openSavedTab(id, queryOf(filter.payload, paging, scope));
         },
         items: [
-          ...TABS.map((tab) => ({
+          ...tabsOf(scope).map((tab) => ({
             id: tab,
             label: `${t(`tab.${tab}`)}${counts === null ? '' : ` (${number(tabCount(counts, tab))})`}`,
             ...(t.has(`tab-title.${tab}`) ? { title: t(`tab-title.${tab}`) } : {}),
@@ -624,6 +643,7 @@ export function ShipmentsList({
         count: filterCount(query.filters),
         panel: (close) => (
           <ShipmentsFilterPanel
+            scope={scope}
             filters={query.filters}
             tab={query.tab}
             onApply={(filters) => change({ filters })}
@@ -637,6 +657,7 @@ export function ShipmentsList({
               label: ts('sort.button'),
               panel: () => (
                 <ShipmentsSortPanel
+                  scope={scope}
                   sort={query.sort}
                   direction={query.direction}
                   onChange={(sort, direction) => change({ sort, direction })}
@@ -648,7 +669,12 @@ export function ShipmentsList({
       columns={{
         label: ts('columns.button'),
         panel: (close) => (
-          <ShipmentsColumnsPanel columns={columns} onSave={saveColumns} close={close} />
+          <ShipmentsColumnsPanel
+            scope={scope}
+            columns={columns}
+            onSave={saveColumns}
+            close={close}
+          />
         ),
       }}
       sortedLine={
@@ -690,17 +716,17 @@ export function ShipmentsList({
           <SalesSavedViews
             dialog={dialog}
             onClose={() => setDialog(null)}
-            listKey={LIST_KEY}
+            listKey={listKeyOf(scope)}
             payload={payloadOf(query, paging)}
             summary={summary}
             saved={saved}
             csrfToken={csrfToken}
-            idPrefix="shipments"
+            idPrefix={scope === 'pickups' ? 'pickups' : 'shipments'}
             onSaved={(filter) => {
               void loadSaved().then((items) => {
                 // Only a filter that is in the reloaded list can be the tab on show.
                 if (items?.some((item) => item.id === filter.id) === true)
-                  openSavedTab(filter.id, queryOf(filter.payload, paging));
+                  openSavedTab(filter.id, queryOf(filter.payload, paging, scope));
               });
             }}
             onChanged={() => void loadSaved()}
