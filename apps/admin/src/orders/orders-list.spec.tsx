@@ -1142,7 +1142,7 @@ describe('order list query and saved documents', () => {
       sort: 'total' as const,
       direction: 'asc' as const,
     };
-    const payload = payloadOf(query, 'UTC', NOW);
+    const payload = payloadOf(query);
     expect(payload).toEqual({
       v: 1,
       tab: 'confirmed',
@@ -1155,19 +1155,16 @@ describe('order list query and saved documents', () => {
       sort: 'total-low',
     });
     expect(queryOf(payload)).toEqual(query);
-    expect(payloadOf(DEFAULT_QUERY, 'UTC', NOW)).toEqual({ v: 1, tab: 'all' });
+    expect(payloadOf(DEFAULT_QUERY)).toEqual({ v: 1, tab: 'all' });
     expect(queryOf({ v: 1, tab: 'all' })).toEqual(DEFAULT_QUERY);
     expect(sortIdOf('created', 'asc')).toBe('oldest');
   });
 
-  it('saves a preset as the days it means today', () => {
-    expect(payloadOf({ ...DEFAULT_QUERY, filters: { placed: 'last-7-days' } }, 'UTC', NOW)).toEqual(
-      {
-        v: 1,
-        tab: 'all',
-        filters: { from: '2026-11-10', to: '2026-11-16' },
-      },
-    );
+  it('saves a preset by name, so it still means the last days when it opens later', () => {
+    const query = { ...DEFAULT_QUERY, filters: { placed: 'last-7-days' as const } };
+    const payload = payloadOf(query);
+    expect(payload).toEqual({ v: 1, tab: 'all', filters: { placed: 'last-7-days' } });
+    expect(queryOf(payload)).toEqual(query);
   });
 
   it('says what a refusal means', () => {

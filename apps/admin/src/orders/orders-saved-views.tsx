@@ -73,7 +73,6 @@ export function OrdersSavedViews({
   dialog,
   onClose,
   query,
-  zone,
   summary,
   saved,
   csrfToken,
@@ -83,8 +82,6 @@ export function OrdersSavedViews({
   readonly dialog: 'save' | 'manage' | null;
   readonly onClose: () => void;
   readonly query: Query;
-  /** The zone the saved days are read in. */
-  readonly zone: string;
   /** What the filter holds, in words. */
   readonly summary: string;
   readonly saved: SavedFiltersAnswer;
@@ -111,7 +108,7 @@ export function OrdersSavedViews({
           const result = await callApi<SavedFilter>(
             'POST',
             'ordering/admin/saved-filters',
-            { listKey: LIST_KEY, name, visibility, payload: payloadOf(query, zone, new Date()) },
+            { listKey: LIST_KEY, name, visibility, payload: payloadOf(query) },
             csrfToken,
           );
           if (!result.ok) return problemOf(result.failure);
