@@ -210,7 +210,9 @@ describe('payout list empty, error and loading states', () => {
     expect(screen.getByText('Your payout history could not be loaded.')).toBeTruthy();
     serve(() => pageOf([row(1)]));
     fireEvent.click(OPEN('Try again'));
-    expect(await screen.findByText('Paid')).toBeTruthy();
+    // Wait for the answer itself: before it, "Paid" is already on the page as a bare view tab
+    // (no count yet), so waiting for that text lets the next click run before the counts load.
+    expect(await screen.findByText('$1,204.10')).toBeTruthy();
     call.mockResolvedValue({ ok: false, failure: { status: 503, code: 'access.unavailable' } });
     fireEvent.click(OPEN('Failed (1)'));
     expect(await screen.findByText('Your payout history could not be loaded.')).toBeTruthy();
