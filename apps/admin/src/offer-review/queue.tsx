@@ -2,8 +2,13 @@
 
 import { Tabs, WIDE_QUERY, useMediaQuery } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
+import {
+  OFFER_EDITS_PATH,
+  OFFER_FIRST_PATH,
+  OFFER_REVIEWS_PATH,
+} from '../inbox-badges/inbox-badges.ts';
 import type { ListPagingMode } from '../shared/paged-list/types.ts';
 import { DecisionDrawer, drawerSubjectId, type DrawerSubject } from './drawer.tsx';
 import { EditsList, FirstPublicationsList } from './lists.tsx';
@@ -78,6 +83,33 @@ export function OfferReviewQueue({
     (count: number) => setCounts((c) => ({ ...c, after: count })),
     [],
   );
+  // Every tab shows its count at all times, the same three reads the sidebar badge adds up. The
+  // active list's own total replaces its entry once it loads; the other two come from here.
+  useEffect(() => {
+    let live = true;
+    const isCount = (v: unknown): v is number =>
+      typeof v === 'number' && Number.isInteger(v) && v >= 0;
+    void Promise.all([
+      callApi<{ totals?: Record<string, unknown> }>('GET', OFFER_FIRST_PATH),
+      callApi<{ totalPending?: unknown }>('GET', OFFER_EDITS_PATH),
+      callApi<{ totalOpen?: unknown }>('GET', OFFER_REVIEWS_PATH),
+    ]).then(([first, edits, after]) => {
+      if (!live) return;
+      const found: Partial<Record<QueueTab, number>> = {};
+      const f = first.ok ? first.body.totals?.['offer-first-publication'] : undefined;
+      if (isCount(f)) found.first = f;
+      const e = edits.ok ? edits.body.totalPending : undefined;
+      if (isCount(e)) found.edits = e;
+      const a = after.ok ? after.body.totalOpen : undefined;
+      if (isCount(a)) found.after = a;
+      // The active tab's list is the fresher source for itself.
+      delete found[tab];
+      setCounts((c) => ({ ...found, ...(c[tab] === undefined ? {} : { [tab]: c[tab] }) }));
+    });
+    return () => {
+      live = false;
+    };
+  }, [refresh, tab]);
   const openFirst = useCallback((row: FirstRow) => setOpen({ kind: 'first', row }), []);
   const openEdit = useCallback((row: ChangeRow) => setOpen({ kind: 'edit', row }), []);
   const openAfter = useCallback((row: PostReviewRow) => setOpen({ kind: 'after', row }), []);

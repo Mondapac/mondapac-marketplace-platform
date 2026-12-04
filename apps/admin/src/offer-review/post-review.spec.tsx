@@ -26,6 +26,7 @@ vi.mock('../api/client.ts', () => ({
   },
 }));
 
+import { OFFER_REVIEWS_PATH } from '../inbox-badges/inbox-badges.ts';
 import { OfferReviewQueue } from './queue.tsx';
 import { reasonChipKeys, type PostReviewRow } from './post-review-types.ts';
 
@@ -91,7 +92,11 @@ function mount(keys: readonly string[] = ALL_KEYS) {
 }
 const reads = () =>
   call.mock.calls.filter(
-    ([m, path]) => m === 'GET' && path.startsWith('catalog/admin/offer-post-reviews?'),
+    ([m, path]) =>
+      m === 'GET' &&
+      path.startsWith('catalog/admin/offer-post-reviews?') &&
+      // The tab strip's own one-row count read is not a list read.
+      path !== OFFER_REVIEWS_PATH,
   );
 const writes = () => call.mock.calls.filter(([m]) => m === 'POST');
 async function openDrawer(): Promise<HTMLElement> {
