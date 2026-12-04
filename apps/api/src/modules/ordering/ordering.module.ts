@@ -137,6 +137,8 @@ import {
 import { AdminRemoveRefundLimit } from './application/use-cases/admin-remove-refund-limit.use-case';
 import { AdminMarkDeliveryChecked } from './application/use-cases/admin-mark-delivery-checked.use-case';
 import type { DeliveryCheckDependencies } from './application/delivery-check-flow';
+import { AdminRebookDelivery } from './application/use-cases/admin-rebook-delivery.use-case';
+import type { DeliveryRebookDependencies } from './application/delivery-rebook-flow';
 import { AdminReissuePickupCode } from './application/use-cases/admin-reissue-pickup-code.use-case';
 import type { PickupReissueDependencies } from './application/pickup-reissue-flow';
 import { AdminSetRefundLimit } from './application/use-cases/admin-set-refund-limit.use-case';
@@ -387,6 +389,45 @@ function refundLimitsProvider<U>(type: RefundLimitsUseCaseClass<U>): FactoryProv
       clock: RefundLimitsDependencies['clock'],
       stepUp: RefundLimitsDependencies['stepUp'],
     ) => new type(gate, { unitOfWork, refunds, policy, audit, ids, clock, stepUp }),
+  };
+}
+
+/** The admin's rebook of a courier (Fulfilment phase 6): the ports it reads and writes, and the step-up proof. */
+function deliveryRebookProvider(): FactoryProvider<AdminRebookDelivery> {
+  return {
+    provide: AdminRebookDelivery,
+    inject: [
+      USE_CASE_GATE,
+      UNIT_OF_WORK,
+      ORDER_REPOSITORY,
+      REFUND_REPOSITORY,
+      SHIP_TO_CIPHER,
+      SHIPPING_FACADE,
+      AUDIT_WRITER,
+      CLOCK,
+      STEP_UP_CONSUMER,
+    ],
+    useFactory: (
+      gate: UseCaseGate,
+      unitOfWork: DeliveryRebookDependencies['unitOfWork'],
+      orders: DeliveryRebookDependencies['orders'],
+      refunds: DeliveryRebookDependencies['refunds'],
+      shipTo: DeliveryRebookDependencies['shipTo'],
+      shipping: DeliveryRebookDependencies['shipping'],
+      audit: DeliveryRebookDependencies['audit'],
+      clock: DeliveryRebookDependencies['clock'],
+      stepUp: DeliveryRebookDependencies['stepUp'],
+    ) =>
+      new AdminRebookDelivery(gate, {
+        unitOfWork,
+        orders,
+        refunds,
+        shipTo,
+        shipping,
+        audit,
+        clock,
+        stepUp,
+      }),
   };
 }
 
@@ -647,6 +688,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     refundLimitsProvider(AdminRemoveRefundLimit),
     pickupReissueProvider(),
     deliveryCheckProvider(),
+    deliveryRebookProvider(),
     {
       provide: AdminListShipments,
       inject: [

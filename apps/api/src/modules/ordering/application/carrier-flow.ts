@@ -14,6 +14,7 @@ import {
   type SellerOrder,
 } from '../domain/order';
 import { refundedInFull } from '../domain/refund';
+import type { CarrierDeliveryRequest } from '../../shipping';
 import type { OrderingDependencies } from './checkout-flow';
 import { deliveredEvent } from './delivery-event';
 import { openShipTo } from './read-flow';
@@ -55,6 +56,60 @@ const output = (handled: boolean, applied: boolean): CarrierStepOutput => ({
       ? 'ordering.carrier.handled'
       : 'ordering.carrier.not-applicable',
 });
+
+/**
+ * What shipping is asked to book for one seller order: the buyer's method and window, the drop-off
+ * from the sealed address (in process only, never stored or logged), the fleet and price the buyer
+ * was charged and the size of the parcel. Shared by the booking and the admin's rebook.
+ */
+export function carrierRequestOf(
+  order: OrderState,
+  sellerOrder: SellerOrder,
+  method: Exclude<SellerOrder['deliveryMethod'], 'pickup'>,
+  shipTo: NonNullable<Awaited<ReturnType<typeof openShipTo>>>,
+): CarrierDeliveryRequest {
+  return {
+    orderId: order.id,
+    sellerOrderId: sellerOrder.id,
+    sellerId: sellerOrder.sellerId,
+    service: {
+      method,
+      window:
+        sellerOrder.deliveryWindow === null
+          ? null
+          : {
+              start: sellerOrder.deliveryWindow.start.toString(),
+              end: sellerOrder.deliveryWindow.end.toString(),
+            },
+    },
+    dropoff: {
+      contactName: `${shipTo.recipientFirstName} ${shipTo.recipientLastName}`.trim(),
+      contactPhone: shipTo.phone,
+      addressLines: [shipTo.line1, shipTo.line2 ?? '', shipTo.suburb, shipTo.region ?? ''],
+      postcode: shipTo.postcode,
+      // From the saved address the buyer picked at checkout, never free text.
+      locality: shipTo.suburb,
+      region: shipTo.region,
+      notes: shipTo.deliveryNotes,
+    },
+    // The fleet and price the buyer was charged for: a booking with another fleet is absorbed
+    // by the platform up to the Market's cap (the buyer is never charged more).
+    ...(sellerOrder.deliveryQuote === null
+      ? {}
+      : {
+          charged: {
+            fleet: sellerOrder.deliveryQuote.fleet,
+            quoteMinor: Number(sellerOrder.deliveryQuote.quoteAmount),
+          },
+        }),
+    parcel: {
+      itemCount: order.lines
+        .filter((line) => line.sellerOrderId === sellerOrder.id)
+        .reduce((count, line) => count + line.quantity, 0),
+      declaredValueMinor: Number(sellerOrder.subtotal),
+    },
+  };
+}
 
 /**
  * Books each of the seller orders with shipping's `real_time_delivery` strategy, in order, while
@@ -112,47 +167,10 @@ async function bookSellerOrders(
     const method = sellerOrder.deliveryMethod;
     // A pickup is never carried; the callers filter, this keeps the type honest.
     if (method === 'pickup') continue;
-    const answer = await deps.shipping.bookCarrierDelivery(context, {
-      orderId: order.id,
-      sellerOrderId: sellerOrder.id,
-      sellerId: sellerOrder.sellerId,
-      service: {
-        method,
-        window:
-          sellerOrder.deliveryWindow === null
-            ? null
-            : {
-                start: sellerOrder.deliveryWindow.start.toString(),
-                end: sellerOrder.deliveryWindow.end.toString(),
-              },
-      },
-      dropoff: {
-        contactName: `${shipTo.recipientFirstName} ${shipTo.recipientLastName}`.trim(),
-        contactPhone: shipTo.phone,
-        addressLines: [shipTo.line1, shipTo.line2 ?? '', shipTo.suburb, shipTo.region ?? ''],
-        postcode: shipTo.postcode,
-        // From the saved address the buyer picked at checkout, never free text.
-        locality: shipTo.suburb,
-        region: shipTo.region,
-        notes: shipTo.deliveryNotes,
-      },
-      // The fleet and price the buyer was charged for: a booking with another fleet is absorbed
-      // by the platform up to the Market's cap (the buyer is never charged more).
-      ...(sellerOrder.deliveryQuote === null
-        ? {}
-        : {
-            charged: {
-              fleet: sellerOrder.deliveryQuote.fleet,
-              quoteMinor: Number(sellerOrder.deliveryQuote.quoteAmount),
-            },
-          }),
-      parcel: {
-        itemCount: order.lines
-          .filter((line) => line.sellerOrderId === sellerOrder.id)
-          .reduce((count, line) => count + line.quantity, 0),
-        declaredValueMinor: Number(sellerOrder.subtotal),
-      },
-    });
+    const answer = await deps.shipping.bookCarrierDelivery(
+      context,
+      carrierRequestOf(order, sellerOrder, method, shipTo),
+    );
     if (!answer.ok) {
       logger.warn({
         msg: 'ordering.carrier-booking-failed',

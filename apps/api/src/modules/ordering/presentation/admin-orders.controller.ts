@@ -53,6 +53,8 @@ import {
   DeliveryCheckRequestBody,
   deliveryCheckBody,
 } from './delivery-check.dto';
+import { AdminRebookDelivery } from '../application/use-cases/admin-rebook-delivery.use-case';
+import { DeliveryRebookBody, deliveryRebookBody } from './delivery-rebook.dto';
 import { AdminReissuePickupCode } from '../application/use-cases/admin-reissue-pickup-code.use-case';
 import { AdminRefundOrder } from '../application/use-cases/admin-refund-order.use-case';
 import { AdminViewOrderDocument } from '../application/use-cases/admin-view-order-document.use-case';
@@ -123,6 +125,7 @@ export class AdminOrdersController {
     private readonly reissuePickup: AdminReissuePickupCode,
     private readonly deliveryOf: AdminViewOrderDelivery,
     private readonly markChecked: AdminMarkDeliveryChecked,
+    private readonly rebook: AdminRebookDelivery,
   ) {}
 
   @Get()
@@ -681,6 +684,67 @@ export class AdminOrdersController {
     );
     if (!result.ok) throw refusal(result.error, context, this.#logger);
     return deliveryCheckBody(result.value);
+  }
+
+  @Post(':orderId/seller-orders/:sellerOrderId/delivery-rebook')
+  @HttpCode(200)
+  @RequiresStepUp('ordering.delivery.rebook')
+  @ApiOperation({
+    summary: 'Book another courier for a part (admin)',
+    description:
+      'Needs ordering.order.view and ordering.order.delivery-rebook (protected) and a fresh ' +
+      'two-step proof of this admin (`POST identity/admin/step-up/verify` for ' +
+      'ordering.delivery.rebook; without it 403 second-factor.required with details.actionKey). ' +
+      'Refused in an acting-as session. Only a part flagged no-carrier, carrier-exception or ' +
+      'carrier-cancelled, not cancelled and not refunded in full. Shipping closes the old booking ' +
+      'first and never offers a fleet that already held one; the platform absorbs what the new ' +
+      'fleet costs above what the buyer paid, up to the Market cap (above it the booking still ' +
+      'goes ahead and is flagged). Audited.',
+  })
+  @ApiHeader(CSRF)
+  @ApiParam({ name: 'orderId', format: 'uuid' })
+  @ApiParam({ name: 'sellerOrderId', format: 'uuid' })
+  @ApiOkResponse({ type: DeliveryRebookBody })
+  @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })
+  @ApiForbiddenResponse({
+    ...ERROR,
+    description:
+      'access.denied, request.csrf, second-factor.required (details.actionKey) or ' +
+      'second-factor.enrolment-required',
+  })
+  @ApiNotFoundResponse({
+    ...ERROR,
+    description: 'ordering.order-not-found or ordering.seller-order-not-found',
+  })
+  @ApiConflictResponse({
+    ...ERROR,
+    description:
+      'ordering.fulfilment-conflict (no flag an admin can rebook, or the part is closed)',
+  })
+  @ApiServiceUnavailableResponse({
+    ...ERROR,
+    description: 'access.unavailable or ordering.carrier-unavailable (nothing changed)',
+  })
+  async rebookDelivery(
+    @Call() context: CallContext,
+    @Param('orderId') orderId: string,
+    @Param('sellerOrderId') sellerOrderId: string,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Body() body: unknown,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    const invalid = closedBody(request, body, []);
+    if (invalid !== null) throw invalid;
+    const result = await this.rebook.execute(context, { orderId, sellerOrderId });
+    this.log(
+      'ordering.admin-rebook-delivery-route',
+      context,
+      result.ok ? result.value.outcome : result.error.code,
+    );
+    if (!result.ok) throw refusal(result.error, context, this.#logger);
+    return deliveryRebookBody(result.value);
   }
 
   @Get(':orderId/delivery')

@@ -28,6 +28,7 @@ import { backHrefOf, type CustomerOrigin } from './order-href.ts';
 import { OrderMoreMenu, RefundButton } from './order-actions.tsx';
 import { linePhotoSrc } from './line-photo.ts';
 import { DeliveryCheckButton } from './delivery-check-action.tsx';
+import { DeliveryRebookButton } from './delivery-rebook-action.tsx';
 import { PickupCodeButton } from './pickup-code-action.tsx';
 import { DeliverySection } from './delivery-section.tsx';
 import { FallbackId, FullId } from './fallback-id.tsx';
@@ -63,6 +64,7 @@ export function OrderDetail({
   canRefund,
   canReissuePickupCode = false,
   canCheckDelivery = false,
+  canRebookDelivery = false,
   canNote,
   notes,
   delivery = null,
@@ -79,6 +81,8 @@ export function OrderDetail({
   readonly canReissuePickupCode?: boolean;
   /** The admin holds ordering.order.delivery-check (Fulfilment phase 6). */
   readonly canCheckDelivery?: boolean;
+  /** The admin holds ordering.order.delivery-rebook (Fulfilment phase 6). */
+  readonly canRebookDelivery?: boolean;
   /** ordering.order.note: add an internal note. */
   readonly canNote: boolean;
   /** The internal notes; null when they did not load. */
@@ -156,6 +160,12 @@ export function OrderDetail({
                       order={order}
                       part={part}
                       canReissue={canReissuePickupCode}
+                      csrfToken={csrfToken}
+                    />
+                    <DeliveryRebookButton
+                      order={order}
+                      part={part}
+                      canRebook={canRebookDelivery}
                       csrfToken={csrfToken}
                     />
                     <DeliveryCheckButton

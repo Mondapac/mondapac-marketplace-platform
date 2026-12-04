@@ -7414,6 +7414,32 @@
           "unknown": "The code could not be issued. Try again."
         }
       },
+      "rebook": {
+        "open": "Book another courier…",
+        "title": "Book another courier?",
+        "body": {
+          "failed": "The courier's delivery failed or was cancelled. The platform closes that booking and books a different fleet, never one that already had this delivery.",
+          "no-carrier": "No fleet took this delivery. The platform tries the fleets that can carry it now."
+        },
+        "cost": "The buyer is never charged more. If the new courier costs more than the buyer paid, the platform pays the difference, up to the Market's cap. Above the cap the booking still goes ahead and is flagged for review.",
+        "confirm": "Book another courier",
+        "keep": "Keep as it is",
+        "outcome": {
+          "booked": "Another courier has the delivery now.",
+          "no-carrier": "No other fleet could take this delivery. The flag stays, so you can try again later.",
+          "unknown": "The fleet did not say whether it holds the delivery. The part is flagged for a manual check."
+        },
+        "problem": {
+          "ordering-fulfilment-conflict": "This part can no longer be rebooked. It may have a courier on the way, or it was refunded.",
+          "ordering-order-not-found": "This order was not found.",
+          "ordering-seller-order-not-found": "This seller's part of the order was not found.",
+          "ordering-carrier-unavailable": "The courier service could not be reached. Nothing changed. Try again in a moment.",
+          "access-denied": "You don't have access to book couriers.",
+          "access-unavailable": "Access could not be checked. Try again in a moment.",
+          "network": "The request did not reach the server. Try again.",
+          "unknown": "The courier could not be booked. Try again."
+        }
+      },
       "check": {
         "open": "Mark as checked…",
         "title": "Mark this delivery as checked?",
@@ -10448,6 +10474,9 @@
         },
         "pickup-code": {
           "reissue": "issue a new pickup code"
+        },
+        "delivery": {
+          "rebook": "book another courier"
         }
       },
       "customers": {

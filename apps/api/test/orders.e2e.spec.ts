@@ -153,6 +153,7 @@ it('maps every refusal code of the ordering use cases to its exact status', () =
     'ordering.price-changed': 409,
     'ordering.discount-code-not-applied': 422,
     'ordering.card-not-accepted': 422,
+    'ordering.carrier-unavailable': 503,
     'ordering.card-declined': 402,
     'ordering.payment-in-progress': 409,
     'ordering.already-ordered': 409,
