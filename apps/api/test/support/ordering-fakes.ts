@@ -93,6 +93,10 @@ import type {
   SellerOrder,
   ShipTo,
 } from '../../src/modules/ordering/domain/order';
+import {
+  ORDER_STAGES,
+  type OrderStageCounts,
+} from '../../src/modules/ordering/domain/fulfilment-stage';
 import type {
   ShipToCipher,
   ShipToKeyDestroyed,
@@ -599,7 +603,7 @@ export class MemoryOrders implements OrderRepository {
   pageAll(_m: MarketContext, filter: OrderFilter, sort: OrderSort, offset: number, limit: number) {
     const sign = sort.direction === 'asc' ? 1 : -1;
     const value = (o: OrderState) =>
-      sort.key === 'total' ? Number(o.total.amount) : o.createdAt.epochMilliseconds;
+      sort.key === 'total' ? Number(o.total.amount) : o.createdAt.epochMilliseconds; // queue keys: DB specs
     return Promise.resolve(
       this.matching(filter)
         .sort((a, b) => sign * (value(a) - value(b) || a.id.localeCompare(b.id)))
@@ -617,6 +621,24 @@ export class MemoryOrders implements OrderRepository {
       confirmed: count('confirmed'),
       cancelled: count('cancelled'),
     });
+  }
+  /** The stage rules are the database's (test/db specs); the fake counts nothing per stage. */
+  countStages() {
+    return Promise.resolve(
+      Object.fromEntries([...ORDER_STAGES, 'all'].map((stage) => [stage, 0])) as OrderStageCounts,
+    );
+  }
+  partFactsOf(_m: MarketContext, orderIds: readonly Id<'Order'>[]) {
+    const facts = new Map<
+      Id<'SellerOrder'>,
+      { refundedInFull: boolean; autoCancelApplies: boolean }
+    >();
+    for (const id of orderIds) {
+      for (const part of this.rows.get(id)?.sellerOrders ?? []) {
+        facts.set(part.id, { refundedInFull: false, autoCancelApplies: true });
+      }
+    }
+    return Promise.resolve(facts);
   }
   save(_m: MarketContext, order: OrderState) {
     const stored = this.rows.get(order.id);

@@ -23,6 +23,7 @@ import {
   type AdminShipmentListReader,
 } from '../src/modules/ordering/application/ports/admin-shipment-list.reader';
 import type { ShipmentListRecord } from '../src/modules/ordering/domain/admin-shipment-list';
+import { ORDER_STAGES } from '../src/modules/ordering/domain/fulfilment-stage';
 import {
   ADMIN_DOCUMENT_LIST_READER,
   type AdminDocumentListReader,
@@ -121,6 +122,7 @@ interface Body {
   code: string;
   orderId: string;
   orders: unknown[];
+  stages: Record<string, number>;
 }
 const body = (res: request.Response) => res.body as Body;
 
@@ -1318,6 +1320,69 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
       });
       expect(JSON.stringify(tooShort.body)).not.toContain('"a"');
       expect(noKey.status).toBe(403);
+    });
+
+    it("takes the stage chips and part filters on the admin list, with each order's parts and the stage counts", async () => {
+      await seedAdmins();
+      await checkout(customer());
+
+      const listed = await http()
+        .get(
+          '/ordering/admin/orders?stage=needs-action&attention=any&deliveryMethod=pickup&sort=accept-by&direction=asc&page=1',
+        )
+        .set(adminHeaders(VIEWER, 35));
+      const all = await http().get('/ordering/admin/orders').set(adminHeaders(VIEWER, 36));
+      const badStage = await http()
+        .get('/ordering/admin/orders?stage=everything')
+        .set(adminHeaders(VIEWER, 37));
+      const badRange = await http()
+        .get('/ordering/admin/orders?paidFrom=2026-12-02T00:00:00Z&paidTo=2026-12-01T00:00:00Z')
+        .set(adminHeaders(VIEWER, 38));
+      const noKey = await http()
+        .get('/ordering/admin/orders?stage=closed')
+        .set(adminHeaders(NO_KEY, 39));
+
+      expect(listed.status).toBe(200);
+      // Every stage and group is counted (orders, over the whole Market), `all` included.
+      expect(Object.keys(body(listed).stages).sort()).toEqual([...ORDER_STAGES, 'all'].sort());
+      // A row carries its parts (the Sellers column) and its nearest open deadline.
+      const row = (body(all).orders as Record<string, unknown>[])[0]!;
+      expect(row['parts']).toEqual([
+        expect.objectContaining({
+          reference: String(row['reference']) + '-1',
+          stage: null,
+          acceptBy: null,
+          collectBy: null,
+        }),
+      ]);
+      expect(row['nextDeadline']).toBeNull();
+      expect([badStage.status, badRange.status]).toEqual([400, 400]);
+      expect(body(badStage)).toMatchObject({
+        details: { fields: [{ path: 'stage', code: 'value' }] },
+      });
+      expect(body(badRange)).toMatchObject({
+        details: { fields: [{ path: 'paidTo', code: 'range' }] },
+      });
+      expect(noKey.status).toBe(403);
+
+      // The export has two modes: one row per order (default) or per seller part.
+      const badMode = await http()
+        .get('/ordering/admin/orders/export?mode=bogus')
+        .set(adminHeaders(VIEWER, 40));
+      const parts = await http()
+        .get('/ordering/admin/orders/export?mode=parts&stage=closed&format=csv')
+        .set(adminHeaders(VIEWER, 41));
+      const orders = await http()
+        .get('/ordering/admin/orders/export?mode=orders&stage=closed&format=csv')
+        .set(adminHeaders(VIEWER, 42));
+      expect(badMode.status).toBe(400);
+      expect(body(badMode)).toMatchObject({
+        details: { fields: [{ path: 'mode', code: 'value' }] },
+      });
+      expect(parts.status).toBe(200);
+      expect(String(parts.headers['content-disposition'])).toContain('order-parts-');
+      expect(orders.status).toBe(200);
+      expect(String(orders.headers['content-disposition'])).toContain('orders-');
     });
 
     it('lists shipments behind ordering.order.view, in pages or Previous/Next', async () => {

@@ -11,6 +11,7 @@ import {
   type RejectReason,
   type SellerOrderStage,
 } from './order';
+import type { ShipmentStage, OrderStageCounts } from './fulfilment-stage';
 import type { PickupStatus } from './pickup-code';
 import {
   formatOrderReference,
@@ -322,7 +323,7 @@ export interface SellerOrderListView extends Omit<LabelledSellerOrderPageView, '
 }
 
 /** An admin order row with the row actions the caller may run on it. */
-export interface AdminOrderListRow extends LabelledAdminOrderView {
+export interface AdminOrderListRow extends AdminOrderPageRow {
   readonly actions: readonly string[];
 }
 
@@ -331,9 +332,40 @@ export interface AdminOrderListView extends Omit<AdminOrderPageView, 'orders'> {
   readonly orders: readonly AdminOrderListRow[];
 }
 
+/**
+ * One seller part of an order as the admin Orders list shows it (the Sellers column, the stage
+ * highlight, Next deadline): where it stands and the deadlines the platform watches on it.
+ */
+export interface AdminOrderPartView {
+  readonly sellerOrderId: Id<'SellerOrder'>;
+  readonly reference: string;
+  readonly sellerId: Id<'Seller'>;
+  readonly storeName: string | null;
+  /** Null for a part of an order nobody paid: it has no stage yet. */
+  readonly stage: ShipmentStage | null;
+  readonly deliveryMethod: DeliveryMethod;
+  readonly deliveryAttention: DeliveryAttention | null;
+  /** The seller's deadline to answer, while the part awaits it; otherwise null. */
+  readonly acceptBy: Temporal.Instant | null;
+  /** When the platform cancels a ready pickup its buyer has not collected; otherwise null. */
+  readonly collectBy: Temporal.Instant | null;
+}
+
+/** A row of the admin Orders list: the order, its parts and its nearest open deadline. */
+export interface AdminOrderPageRow extends LabelledAdminOrderView {
+  readonly parts: readonly AdminOrderPartView[];
+  /** The soonest of the parts' `acceptBy` and `collectBy`; null when none is open. */
+  readonly nextDeadline: Temporal.Instant | null;
+}
+
 /** The admin list: a page of labelled orders and the Market's counts per status. */
-export interface AdminOrderPageView extends OrderPageView<LabelledAdminOrderView> {
+export interface AdminOrderPageView extends OrderPageView<AdminOrderPageRow> {
   readonly counts: OrderStatusCounts;
+  /**
+   * Orders per stage chip and group (and `all`): the tab counts, over the whole Market. The
+   * `needs-action` count is the menu badge. An order is counted in every stage it matches.
+   */
+  readonly stages: OrderStageCounts;
   /** True when a `search` matched more customers or stores than the list follows (200 each). */
   readonly searchCapped: boolean;
   /**

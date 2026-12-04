@@ -11,6 +11,9 @@ import type {
 import type { OrderStatusCounts, SellerOrderCounts } from '../../domain/order-views';
 import type { AcceptRecord, ReadyRecord } from '../../domain/seller-health-counts';
 import type { OrderReferenceCode, OrderReferenceMatch } from '../../domain/order-reference';
+import type { DeliveryAttention, DeliveryMethod } from '../../domain/delivery-method';
+import type { CancelKind } from '../../domain/order';
+import type { OrderStage, OrderStageCounts } from '../../domain/fulfilment-stage';
 
 /** Newest first; the cursor is the last row of the previous page. */
 export interface OrderPage {
@@ -27,9 +30,27 @@ export interface OrderFilter {
    */
   readonly reference: OrderReferenceMatch | null;
   readonly paymentState: PaymentState | null;
-  /** Keeps orders that have a seller order of this seller (and this fulfilment, when set). */
+  /**
+   * Keeps orders that have a seller order of this seller (and this fulfilment, when set). This,
+   * `fulfilment`, `deliveryMethod`, `attention`, `cancelKind` and the paid and shipped ranges are
+   * conditions on ONE part: an order matches only when a single seller order meets them all (and
+   * the stage's own part condition), never two different ones.
+   */
   readonly sellerId: Id<'Seller'> | null;
   readonly fulfilment: Fulfilment | null;
+  /** The Orders chip or group (see `ORDER_STAGES`); absent or null keeps every order. */
+  readonly stage?: OrderStage | null;
+  readonly deliveryMethod?: DeliveryMethod | null;
+  /** `any`: a part that needs an admin; or one attention code. */
+  readonly attention?: DeliveryAttention | 'any' | null;
+  /** Who cancelled the part (cancelled seller orders only). */
+  readonly cancelKind?: CancelKind | null;
+  /** The part was paid at or after `paidFrom`, before `paidTo`. */
+  readonly paidFrom?: Temporal.Instant | null;
+  readonly paidTo?: Temporal.Instant | null;
+  /** The part was shipped at or after `shippedFrom`, before `shippedTo`. */
+  readonly shippedFrom?: Temporal.Instant | null;
+  readonly shippedTo?: Temporal.Instant | null;
   /** Keeps the orders one customer placed (the customer page's Orders tab); absent keeps all. */
   readonly accountId?: Id<'Account'> | null;
   /** Placed at or after `from` and before `to`. */
@@ -48,7 +69,12 @@ export interface OrderFilter {
 
 /** The sort of an offset page; ties break on the order id in the same direction. */
 export interface OrderSort {
-  readonly key: 'created' | 'total';
+  /**
+   * `accept-by`: the soonest open acceptance deadline of the order's parts (the Awaiting acceptance
+   * queue); `ready`: the oldest ready pickup part (the Pickup waiting queue). Orders without one
+   * come last either way.
+   */
+  readonly key: 'created' | 'total' | 'accept-by' | 'ready';
   readonly direction: 'asc' | 'desc';
 }
 
@@ -272,6 +298,24 @@ export interface OrderRepository {
 
   /** The Market's orders per status (one grouped count). */
   countAll(market: MarketContext): Promise<OrderStatusCounts>;
+
+  /**
+   * The Market's orders per Orders stage (groups and chips; each count is ORDERS, and an order is
+   * counted in every stage it matches) and in all, over every order, paid or not. The stage rules
+   * are the same `where` the list filters with.
+   */
+  countStages(market: MarketContext): Promise<OrderStageCounts>;
+
+  /**
+   * What the Orders list shows of each part that the order does not carry: whether it was refunded
+   * in full and whether the platform's automatic cancels apply to it. Keyed by seller order id.
+   */
+  partFactsOf(
+    market: MarketContext,
+    orderIds: readonly Id<'Order'>[],
+  ): Promise<
+    ReadonlyMap<Id<'SellerOrder'>, { refundedInFull: boolean; autoCancelApplies: boolean }>
+  >;
 
   /**
    * Writes the mutable columns (status, reason, payment state, Stripe ids, times) under the

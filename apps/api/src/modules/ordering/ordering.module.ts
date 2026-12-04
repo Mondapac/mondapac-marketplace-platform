@@ -64,6 +64,7 @@ import type { OrderLabels } from './application/ports/order-labels';
 import type { MarketZones } from './application/ports/ship-to-retention.repository';
 import { AdminExportDocuments } from './application/use-cases/admin-export-documents.use-case';
 import { AdminExportRefunds } from './application/use-cases/admin-export-refunds.use-case';
+import { AdminExportOrderParts } from './application/use-cases/admin-export-order-parts.use-case';
 import { AdminExportShipments } from './application/use-cases/admin-export-shipments.use-case';
 import type { Clock } from '@mondapac/shared-kernel';
 import type { UnitOfWork } from '../../platform/unit-of-work/unit-of-work';
@@ -650,6 +651,32 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         refunds: AdminRefundListReader,
         labels: OrderLabels,
       ) => new AdminListRefunds(gate, { unitOfWork, refunds, labels }),
+    },
+    {
+      provide: AdminExportOrderParts,
+      inject: [
+        USE_CASE_GATE,
+        UNIT_OF_WORK,
+        ADMIN_SHIPMENT_LIST_READER,
+        CARRIER_PROGRESS_READER,
+        ORDERING_POLICY,
+        ...EXPORT_PORTS,
+      ],
+      useFactory: (
+        gate: UseCaseGate,
+        unitOfWork: UnitOfWork,
+        shipments: AdminShipmentListReader,
+        carrierProgress: CarrierProgressReader,
+        policy: OrderingPolicy,
+        ...ports: ExportPorts
+      ) =>
+        new AdminExportOrderParts(gate, {
+          unitOfWork,
+          shipments,
+          carrierProgress,
+          policy,
+          ...exportDeps(ports),
+        }),
     },
     {
       provide: AdminExportShipments,

@@ -14,6 +14,7 @@ import type {
   OwnPickupCodeView,
 } from '../domain/order-views';
 import { CANCEL_KINDS, REJECT_REASONS, type ShipTo } from '../domain/order';
+import { SHIPMENT_STAGES } from '../domain/fulfilment-stage';
 import { REFUND_REASONS } from '../domain/refund';
 import type {
   MethodPrice,
@@ -634,8 +635,50 @@ const ACTIONS_DESCRIPTION =
   'The row Actions menu: the ids of the actions the caller may run on this row, in menu order, ' +
   'from the caller’s permissions and the row’s state. The action checks its key again when it runs.';
 
+/** One seller part of an order, as the admin Orders list's Sellers column shows it. */
+export class AdminOrderPartBody {
+  @ApiProperty({ format: 'uuid' }) sellerOrderId!: string;
+  @ApiProperty({ description: 'The part’s reference as people see it (`MP-7K3D-9QXA-2`).' })
+  reference!: string;
+  @ApiProperty({ format: 'uuid' }) sellerId!: string;
+  @ApiProperty({ type: String, nullable: true }) storeName!: string | null;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    enum: [...SHIPMENT_STAGES],
+    description: 'Where the part stands; null for a part of an order nobody paid.',
+  })
+  stage!: string | null;
+  @ApiProperty({ type: String }) deliveryMethod!: string;
+  @ApiProperty({ type: String, nullable: true }) deliveryAttention!: string | null;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'ISO instant: the seller’s deadline to answer, while the part awaits it.',
+  })
+  acceptBy!: string | null;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'ISO instant: when the platform cancels a ready pickup nobody collected.',
+  })
+  collectBy!: string | null;
+}
+
 /** One row of the admin Orders list: the order with the actions the caller may run on it. */
 export class AdminOrderListItemBody extends AdminOrderBody {
+  @ApiProperty({
+    type: [AdminOrderPartBody],
+    description: 'Every seller part, in order position (the Sellers column and its stage badges).',
+  })
+  parts!: AdminOrderPartBody[];
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'ISO instant: the soonest of the parts’ acceptBy and collectBy; null when none is open.',
+  })
+  nextDeadline!: string | null;
   @ApiProperty({
     type: [String],
     enum: ['open', 'print-document', 'copy-number', 'add-note', 'refund', 'cancel'],
@@ -659,8 +702,33 @@ export class OrderStatusCountsBody {
   @ApiProperty() cancelled!: number;
 }
 
+export class OrderStageCountsBody {
+  @ApiProperty({ description: 'Every order of the Market, paid or not.' }) all!: number;
+  @ApiProperty({ description: 'Group: also the menu badge.', name: 'needs-action' })
+  'needs-action'!: number;
+  @ApiProperty({ name: 'in-progress' }) 'in-progress'!: number;
+  @ApiProperty() closed!: number;
+  @ApiProperty({ name: 'awaiting-acceptance' }) 'awaiting-acceptance'!: number;
+  @ApiProperty({ name: 'pickup-waiting' }) 'pickup-waiting'!: number;
+  @ApiProperty({ name: 'courier-problems' }) 'courier-problems'!: number;
+  @ApiProperty({ name: 'awaiting-payment' }) 'awaiting-payment'!: number;
+  @ApiProperty({ name: 'to-prepare' }) 'to-prepare'!: number;
+  @ApiProperty() ready!: number;
+  @ApiProperty() shipped!: number;
+  @ApiProperty() delivered!: number;
+  @ApiProperty() cancelled!: number;
+  @ApiProperty() refunded!: number;
+}
+
 export class AdminOrderPageBody {
   @ApiProperty({ type: [AdminOrderListItemBody] }) orders!: AdminOrderListItemBody[];
+  @ApiProperty({
+    type: OrderStageCountsBody,
+    description:
+      'Orders per stage chip and group, over the whole Market whatever the page or filter. An ' +
+      'order is counted in every stage it matches, so chips can add up to more than `all`.',
+  })
+  stages!: OrderStageCountsBody;
   @ApiProperty({ type: String, nullable: true }) nextCursor!: string | null;
   @ApiProperty({
     type: OrderStatusCountsBody,
@@ -1045,7 +1113,20 @@ export const adminOrderPageBody = (page: AdminOrderListView): AdminOrderPageBody
   ...pageBody(page, (order: AdminOrderListRow) => ({
     ...adminOrderBody(order),
     actions: [...order.actions],
+    parts: order.parts.map((part) => ({
+      sellerOrderId: part.sellerOrderId,
+      reference: part.reference,
+      sellerId: part.sellerId,
+      storeName: part.storeName,
+      stage: part.stage,
+      deliveryMethod: part.deliveryMethod,
+      deliveryAttention: part.deliveryAttention,
+      acceptBy: part.acceptBy?.toString() ?? null,
+      collectBy: part.collectBy?.toString() ?? null,
+    })),
+    nextDeadline: order.nextDeadline?.toString() ?? null,
   })),
+  stages: { ...page.stages },
   counts: { ...page.counts },
   total: page.paging?.total ?? null,
   paging: page.paging?.mode ?? null,

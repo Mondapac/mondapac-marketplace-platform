@@ -2,10 +2,16 @@ import { Logger } from '@nestjs/common';
 import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import type { Fulfilment, OrderStatus, OrderState, PaymentState, ShipTo } from '../domain/order';
+import { CANCEL_KINDS } from '../domain/order';
+import { DELIVERY_METHODS, type DeliveryAttention } from '../domain/delivery-method';
+import { collectDeadlineOf } from '../domain/acceptance';
+import { fulfilmentStage, ORDER_STAGES, type OrderStageCounts } from '../domain/fulfilment-stage';
 import {
   adminOrderView,
   orderView,
+  type AdminOrderPageRow,
   type AdminOrderPageView,
+  type AdminOrderPartView,
   type AdminOrderView,
   type LabelledAdminOrderView,
   type LabelledOrderView,
@@ -87,6 +93,25 @@ export interface ListInput {
   /** Admin only: the orders of one customer account (the customer page's Orders tab). */
   readonly accountId?: unknown;
   readonly fulfilment?: unknown;
+  /**
+   * Admin only: an Orders chip or group (`ORDER_STAGES`: needs-action, in-progress, closed,
+   * awaiting-acceptance, pickup-waiting, courier-problems, awaiting-payment, to-prepare, ready,
+   * shipped, delivered, cancelled, refunded). An open one keeps an order with at least one part in
+   * the stage; a closed one only an order whose parts are all closed.
+   */
+  readonly stage?: unknown;
+  /**
+   * Admin only, each a condition on ONE part (met together with `sellerId`, `fulfilment` and the
+   * stage by a single part): the part's delivery method; `any` or one attention code; who
+   * cancelled it; when it was paid and shipped (ISO instants, at or after `...From`, before `...To`).
+   */
+  readonly deliveryMethod?: unknown;
+  readonly attention?: unknown;
+  readonly cancelKind?: unknown;
+  readonly paidFrom?: unknown;
+  readonly paidTo?: unknown;
+  readonly shippedFrom?: unknown;
+  readonly shippedTo?: unknown;
   /** ISO instants: placed at or after `from`, before `to`. */
   readonly from?: unknown;
   readonly to?: unknown;
@@ -96,7 +121,15 @@ export interface ListInput {
 export const MAX_PAGED_ROWS = 10_000;
 const PAYMENT_STATES: readonly PaymentState[] = ['none', 'authorised', 'captured', 'voided'];
 const FULFILMENTS: readonly Fulfilment[] = ['to-ship', 'shipped', 'delivered'];
-const SORT_KEYS: readonly OrderSort['key'][] = ['created', 'total'];
+const SORT_KEYS: readonly OrderSort['key'][] = ['created', 'total', 'accept-by', 'ready'];
+const ATTENTIONS: readonly (DeliveryAttention | 'any')[] = [
+  'any',
+  'no-carrier',
+  'carrier-unknown',
+  'cancel-unknown',
+  'carrier-exception',
+  'carrier-cancelled',
+];
 
 /** The search text's length bounds, in characters after trimming. */
 export const MIN_SEARCH_LENGTH = 2;
@@ -162,6 +195,16 @@ function pageOf(
       fulfilment = input.fulfilment as Fulfilment;
     } else fields.push({ path: 'fulfilment', code: 'value' });
   }
+  const oneOf = <T extends string>(path: string, value: unknown, list: readonly T[]): T | null => {
+    if (value === undefined) return null;
+    if (allowFilters && list.includes(value as T)) return value as T;
+    fields.push({ path, code: 'value' });
+    return null;
+  };
+  const stage = oneOf('stage', input.stage, ORDER_STAGES);
+  const deliveryMethod = oneOf('deliveryMethod', input.deliveryMethod, DELIVERY_METHODS);
+  const attention = oneOf('attention', input.attention, ATTENTIONS);
+  const cancelKind = oneOf('cancelKind', input.cancelKind, CANCEL_KINDS);
   let sellerId: Id<'Seller'> | null = null;
   if (input.sellerId !== undefined) {
     const parsed = typeof input.sellerId === 'string' ? parseId<'Seller'>(input.sellerId) : null;
@@ -174,7 +217,7 @@ function pageOf(
     if (allowFilters && parsed !== null && parsed.ok) accountId = parsed.value;
     else fields.push({ path: 'accountId', code: 'format' });
   }
-  const instant = (path: 'from' | 'to', value: unknown): Temporal.Instant | null => {
+  const instant = (path: string, value: unknown): Temporal.Instant | null => {
     if (value === undefined) return null;
     try {
       if (allowFilters && typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(value)) {
@@ -191,6 +234,16 @@ function pageOf(
   if (from !== null && to !== null && Temporal.Instant.compare(from, to) >= 0) {
     fields.push({ path: 'to', code: 'range' });
   }
+  const span = (fromPath: string, toPath: string) => {
+    const start = instant(fromPath, input[fromPath as keyof ListInput]);
+    const end = instant(toPath, input[toPath as keyof ListInput]);
+    if (start !== null && end !== null && Temporal.Instant.compare(start, end) >= 0) {
+      fields.push({ path: toPath, code: 'range' });
+    }
+    return [start, end] as const;
+  };
+  const [paidFrom, paidTo] = span('paidFrom', 'paidTo');
+  const [shippedFrom, shippedTo] = span('shippedFrom', 'shippedTo');
   return fields.length > 0
     ? err({ code: 'validation.failed', fields })
     : ok({
@@ -201,6 +254,14 @@ function pageOf(
           paymentState,
           sellerId,
           fulfilment,
+          stage,
+          deliveryMethod,
+          attention,
+          cancelKind,
+          paidFrom,
+          paidTo,
+          shippedFrom,
+          shippedTo,
           accountId,
           from,
           to,
@@ -208,6 +269,15 @@ function pageOf(
         },
         search,
       });
+}
+
+/**
+ * The Orders list's own filter, checked, for a reader that narrows another list by it (the parts
+ * export of the Orders list). Free text (`q`, `search`) is left out: that list resolves its own.
+ */
+export function parseOrderListFilter(input: ListInput): Result<OrderFilter, ReadFailure> {
+  const parsed = pageOf({ ...input, q: undefined, search: undefined }, true);
+  return parsed.ok ? ok(parsed.value.filter) : parsed;
 }
 
 interface OffsetRequest {
@@ -439,6 +509,80 @@ export async function viewAnyOrder(
   return ok(labelled!);
 }
 
+type PartFacts = Awaited<ReturnType<OrderingDependencies['orders']['partFactsOf']>>;
+
+/**
+ * Each order's parts (Sellers column) and its nearest open deadline. The ready grace is read only
+ * when the page holds a ready pickup the automatic cancel applies to, and only while refunds are on
+ * (the deadline job does nothing otherwise); a refusal or failure leaves `collectBy` null and never
+ * fails the list (advisory, as the Shipments list).
+ */
+async function withParts(
+  deps: OrderingDependencies,
+  context: CallContext,
+  orders: readonly LabelledAdminOrderView[],
+  facts: PartFacts,
+): Promise<readonly AdminOrderPageRow[]> {
+  const stageOf = (part: LabelledAdminOrderView['sellerOrders'][number], paid: boolean) =>
+    paid
+      ? fulfilmentStage({
+          fulfilment: part.fulfilment,
+          acceptedAt: part.acceptedAt,
+          readyAt: part.readyAt,
+          cancelledAt: part.cancelledAt,
+          refundedInFull: facts.get(part.sellerOrderId)?.refundedInFull ?? false,
+        })
+      : null;
+  const waitingPickup = orders.some((order) =>
+    order.sellerOrders.some(
+      (part) =>
+        facts.get(part.sellerOrderId)?.autoCancelApplies === true &&
+        part.deliveryMethod === 'pickup' &&
+        stageOf(part, order.confirmedAt !== null) === 'ready',
+    ),
+  );
+  let graceHours: number | null = null;
+  if (waitingPickup && deps.policy.refundsEnabled(context.market)) {
+    try {
+      graceHours = (await deps.policy.acceptanceRules(context))?.readyGraceHours ?? null;
+    } catch {
+      logger.warn({
+        msg: 'ordering.admin-order-list.acceptance-rules-failed',
+        marketId: context.market.marketId,
+        correlationId: context.correlationId,
+      });
+    }
+  }
+  return orders.map((order) => {
+    const paid = order.confirmedAt !== null;
+    const parts: AdminOrderPartView[] = order.sellerOrders.map((part) => {
+      const stage = stageOf(part, paid);
+      return {
+        sellerOrderId: part.sellerOrderId,
+        reference: part.reference,
+        sellerId: part.sellerId,
+        storeName: part.storeName,
+        stage,
+        deliveryMethod: part.deliveryMethod,
+        deliveryAttention: part.deliveryAttention,
+        acceptBy: stage === 'awaiting-acceptance' ? part.acceptBy : null,
+        collectBy:
+          graceHours === null ||
+          stage !== 'ready' ||
+          facts.get(part.sellerOrderId)?.autoCancelApplies !== true
+            ? null
+            : collectDeadlineOf(part, graceHours),
+      };
+    });
+    const open = parts.flatMap((part) => [part.acceptBy, part.collectBy]).filter((t) => t !== null);
+    const nextDeadline =
+      open.length === 0
+        ? null
+        : open.reduce((a, b) => (Temporal.Instant.compare(a, b) <= 0 ? a : b));
+    return { ...order, parts, nextDeadline };
+  });
+}
+
 export async function listAllOrders(
   deps: OrderingDependencies,
   context: CallContext,
@@ -481,6 +625,8 @@ export async function listAllOrders(
     {
       readonly rows: OrderPageView<AdminOrderView>;
       readonly counts: OrderStatusCounts;
+      readonly stages: OrderStageCounts;
+      readonly facts: PartFacts;
       readonly total: number | null;
       readonly hasNext: boolean;
     },
@@ -488,7 +634,10 @@ export async function listAllOrders(
   >(
     context.market,
     async () => {
-      const counts = await deps.orders.countAll(context.market);
+      const [counts, stages] = await Promise.all([
+        deps.orders.countAll(context.market),
+        deps.orders.countStages(context.market),
+      ]);
       if (request !== null) {
         // Previous and Next reads one extra row and never counts (a count over a large list is what
         // that mode avoids).
@@ -507,6 +656,11 @@ export async function listAllOrders(
         return ok({
           rows: { orders: rows.map(adminOrderView), nextCursor: null },
           counts,
+          stages,
+          facts: await deps.orders.partFactsOf(
+            context.market,
+            rows.map((order) => order.id),
+          ),
           total,
           hasNext: prevNext
             ? read.length > request.pageSize && request.page * request.pageSize < MAX_PAGED_ROWS
@@ -518,15 +672,27 @@ export async function listAllOrders(
         limit: page.limit + 1,
       });
       const cutRows = cut(rows.map(adminOrderView), page.limit);
-      return ok({ rows: cutRows, counts, total: null, hasNext: cutRows.nextCursor !== null });
+      return ok({
+        rows: cutRows,
+        counts,
+        stages,
+        facts: await deps.orders.partFactsOf(
+          context.market,
+          cutRows.orders.map((order) => order.orderId),
+        ),
+        total: null,
+        hasNext: cutRows.nextCursor !== null,
+      });
     },
     { readOnly: true },
   );
   if (!read.ok) return read;
+  const labelled = await labelAdminOrders(deps.labels, context, read.value.rows.orders);
   return ok({
-    orders: await labelAdminOrders(deps.labels, context, read.value.rows.orders),
+    orders: await withParts(deps, context, labelled, read.value.facts),
     nextCursor: read.value.rows.nextCursor,
     counts: read.value.counts,
+    stages: read.value.stages,
     paging:
       request === null
         ? null

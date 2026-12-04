@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261204-orders-queue-keyset-paging",
+  "area": "orders",
+  "title": "صفحه‌بندی با کلید (keyset) برای صف‌های Orders",
+  "desc": "صف‌های Awaiting acceptance و Pickup waiting فقط با صفحه‌بندی شماره‌ای (offset) و مرتب‌سازی accept-by/ready کار می‌کنند؛ حالت cursor هنوز فقط (createdAt، شناسه) است. شاخص‌های جزئی روی orders.next_accept_by و oldest_pickup_ready_at آمادهٔ cursor روی (مهلت، شناسه) هستند.",
+  "src": "handoffs/orders-stage-tabs-pr2-api.md (مجتبی)",
+  "date": "2026-12-04",
+  "trig": "وقتی یک صف از ۱۰٬۰۰۰ سفارش بزرگ‌تر شود یا Previous/Next عمیق لازم شود",
+  "prio": "پایین",
+  "status": "موکول"
+}

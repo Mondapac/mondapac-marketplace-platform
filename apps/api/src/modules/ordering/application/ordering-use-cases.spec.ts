@@ -79,6 +79,7 @@ import { RecordLedger } from './use-cases/record-ledger.use-case';
 import { RecordShipments } from './use-cases/record-shipments.use-case';
 import { SellerDeliverOrder } from './use-cases/seller-deliver-order.use-case';
 import type { OrderState } from '../domain/order';
+import { NO_ORDER_STAGE_COUNTS } from '../domain/fulfilment-stage';
 import { SellerMarkOrderReady } from './use-cases/seller-mark-order-ready.use-case';
 import { SellerHealthCountsQuery } from './use-cases/seller-health-counts.use-case';
 import { BookReadyCarrierDelivery } from './use-cases/book-ready-carrier-delivery.use-case';
@@ -1286,9 +1287,15 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       });
       expect(refundsEnabled).toBe(code === 'AU');
       // The list row is the order plus the row actions the caller may run on it.
-      const { actions, ...row } = list.value.orders[0]!;
+      const { actions, parts, nextDeadline, ...row } = list.value.orders[0]!;
       expect(row).toEqual(listed);
       expect(actions).toEqual(['open', 'copy-number', 'add-note']);
+      // And its parts (Sellers column): an order nobody paid has no stage and no open deadline.
+      expect(parts.map((part) => [part.sellerId, part.storeName, part.stage])).toEqual([
+        [SELLER_A, 'Corner Butcher', null],
+        [SELLER_B, null, null],
+      ]);
+      expect(nextDeadline).toBeNull();
       expect(view.value.customer).toEqual({ displayName: null, email: 'jane@example.com' });
       const a = view.value.sellerOrders.find((s) => s.sellerId === SELLER_A)!;
       const b = view.value.sellerOrders.find((s) => s.sellerId === SELLER_B)!;
@@ -1424,6 +1431,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
           orders: [],
           nextCursor: null,
           counts: { pendingPayment: 0, confirmed: 0, cancelled: 0 },
+          stages: NO_ORDER_STAGE_COUNTS,
           searchCapped: false,
           searchScope: null,
           paging: null,

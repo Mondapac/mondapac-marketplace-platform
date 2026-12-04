@@ -394,6 +394,11 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
     "CREATE INDEX refunds_market_id_seller_id_requested_at_idx ON ordering.refunds USING btree (market_id, seller_id, requested_at) INCLUDE (gross_amount) WHERE ((actor_population = 'seller'::text) AND (reason = 'item-unavailable'::text) AND (state <> 'failed'::text))",
   'ordering.refunds_unrecorded_ledger_idx':
     "CREATE INDEX refunds_unrecorded_ledger_idx ON ordering.refunds USING btree (market_id, ledger_attempts, requested_at, id) WHERE ((state = 'succeeded'::text) AND (ledger_recorded_at IS NULL))",
+  // The admin Orders list queues (Fulfilment phase 2): orders by the derived deadline columns.
+  'ordering.orders_market_id_next_accept_by_id_idx':
+    'CREATE INDEX orders_market_id_next_accept_by_id_idx ON ordering.orders USING btree (market_id, next_accept_by, id) WHERE (next_accept_by IS NOT NULL)',
+  'ordering.orders_market_id_oldest_pickup_ready_at_id_idx':
+    'CREATE INDEX orders_market_id_oldest_pickup_ready_at_id_idx ON ordering.orders USING btree (market_id, oldest_pickup_ready_at, id) WHERE (oldest_pickup_ready_at IS NOT NULL)',
   // The acceptance deadline job (seller accept flow, phase 2): seller orders waiting for an answer.
   'ordering.seller_orders_market_id_accept_by_open_idx':
     'CREATE INDEX seller_orders_market_id_accept_by_open_idx ON ordering.seller_orders USING btree (market_id, accept_by) WHERE ((accept_by IS NOT NULL) AND (accepted_at IS NULL) AND (cancelled_at IS NULL))',

@@ -17,6 +17,9 @@ import {
 } from '../domain/delivery-method';
 import type { CancelKind, Fulfilment, RejectReason } from '../domain/order';
 import { formatSellerOrderReference, type OrderReferenceCode } from '../domain/order-reference';
+import type { OrderFilter } from '../application/ports/order.repository';
+import { costOverCapWhere, stageWhere } from './fulfilment-stage-where';
+import { filterWhere as orderWhere } from './prisma-order.repository';
 import { sellerOrderReferenceWhere } from './order-reference-where';
 
 const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMilliseconds);
@@ -57,43 +60,6 @@ const SELECT = {
   order: { select: { accountId: true, currency: true, reference: true } },
 } as const;
 
-/**
- * The WHERE of one stage, the same rule as `shipmentStage`: a cancellation wins over everything
- * still to ship, then a refund in full (kept beside the refunded gross, CHECK); an unaccepted
- * order waits for its seller. The to-ship stages carry `fulfilment = 'to-ship'` so that they read
- * the to-ship partial index (a CHECK keeps `cancelled_at` on to-ship seller orders only).
- */
-function stageWhere(stage: ShipmentStage): object {
-  const open = { fulfilment: 'to-ship', cancelledAt: null, refundedInFull: false };
-  switch (stage) {
-    case 'awaiting-acceptance':
-      return { ...open, acceptedAt: null, readyAt: null };
-    case 'to-prepare':
-      return { ...open, acceptedAt: { not: null }, readyAt: null };
-    case 'ready':
-      return { ...open, readyAt: { not: null } };
-    case 'cancelled':
-      return { fulfilment: 'to-ship', cancelledAt: { not: null } };
-    case 'refunded':
-      return { fulfilment: 'to-ship', cancelledAt: null, refundedInFull: true };
-    case 'shipped':
-      return { fulfilment: 'shipped' };
-    default:
-      return { fulfilment: 'delivered' };
-  }
-}
-
-/**
- * "Cost over cap": flagged by shipping's event and still open. A seller order that is delivered,
- * cancelled or refunded in full is done, so the flag no longer asks for a look.
- */
-const costOverCapWhere = {
-  fallbackOverCapAt: { not: null },
-  fulfilment: { not: 'delivered' },
-  cancelledAt: null,
-  refundedInFull: false,
-};
-
 const range = (from: Temporal.Instant | null, to: Temporal.Instant | null) => ({
   ...(from === null ? {} : { gte: toDate(from) }),
   ...(to === null ? {} : { lt: toDate(to) }),
@@ -106,8 +72,14 @@ const range = (from: Temporal.Instant | null, to: Temporal.Instant | null) => ({
 const paid = (market: MarketContext) => ({ marketId: market.marketId, paidAt: { not: null } });
 
 /** The WHERE of a filter. Only a customer search joins the order (for its account). */
-function where(market: MarketContext, filter: ShipmentListFilter) {
+function where(
+  market: MarketContext,
+  filter: ShipmentListFilter,
+  orders: OrderFilter | null = null,
+) {
   const and: object[] = [];
+  // The parts export of the Orders list: only the parts of the orders that list's filter keeps.
+  if (orders !== null) and.push({ order: orderWhere(market, orders) });
   if (filter.ids !== null) and.push({ id: { in: [...filter.ids] } });
   if (filter.stage !== null) and.push(stageWhere(filter.stage));
   if (filter.reference !== null) {
@@ -198,8 +170,9 @@ export class PrismaAdminShipmentListReader implements AdminShipmentListReader {
     offset: number,
     limit: number,
     after: ShipmentCursor | null = null,
+    orders: OrderFilter | null = null,
   ): Promise<readonly ShipmentListRecord[]> {
-    const base = where(market, filter);
+    const base = where(market, filter, orders);
     const rows = await this.prisma.tx(market).orderingSellerOrder.findMany({
       where:
         after === null
@@ -270,8 +243,14 @@ export class PrismaAdminShipmentListReader implements AdminShipmentListReader {
     });
   }
 
-  count(market: MarketContext, filter: ShipmentListFilter): Promise<number> {
-    return this.prisma.tx(market).orderingSellerOrder.count({ where: where(market, filter) });
+  count(
+    market: MarketContext,
+    filter: ShipmentListFilter,
+    orders: OrderFilter | null = null,
+  ): Promise<number> {
+    return this.prisma
+      .tx(market)
+      .orderingSellerOrder.count({ where: where(market, filter, orders) });
   }
 
   /**

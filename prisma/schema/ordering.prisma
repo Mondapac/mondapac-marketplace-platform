@@ -49,6 +49,13 @@ model OrderingOrder {
   /// Personal; the canonical JSON of the delivery address chosen at checkout, sealed under the
   /// customer account's subject key (customers package 2). Written once; null on older orders.
   shipToCiphertext      String?                   @map("ship_to_ciphertext")
+  /// Derived by a trigger on seller_orders (never written by the API): the soonest accept_by among
+  /// this order's paid seller orders still awaiting their seller's answer. The admin Orders list
+  /// sorts its Awaiting acceptance queue on it. Null when no part awaits an answer.
+  nextAcceptBy          DateTime?                 @map("next_accept_by") @db.Timestamptz(6)
+  /// Derived like `nextAcceptBy`: the oldest ready_at among this order's ready pickup seller orders
+  /// still waiting for their buyer. The Pickup waiting queue sorts on it.
+  oldestPickupReadyAt   DateTime?                 @map("oldest_pickup_ready_at") @db.Timestamptz(6)
   sellerOrders          OrderingSellerOrder[]
   lines                 OrderingOrderLine[]
   adminNotes            OrderingAdminOrderNote[]

@@ -549,6 +549,8 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
         'cancel_reason',
         'cancelled_at',
         'confirmed_at',
+        'next_accept_by',
+        'oldest_pickup_ready_at',
         'payment_state',
         'ship_to_ciphertext',
         'status',

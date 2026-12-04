@@ -1,4 +1,5 @@
 import type { MarketContext } from '@mondapac/shared-kernel';
+import type { OrderFilter } from './order.repository';
 import type {
   ShipmentCursor,
   ShipmentListFilter,
@@ -26,8 +27,17 @@ export interface AdminShipmentListReader {
     offset: number,
     limit: number,
     after?: ShipmentCursor | null,
+    orders?: OrderFilter | null,
   ): Promise<readonly ShipmentListRecord[]>;
-  count(market: MarketContext, filter: ShipmentListFilter): Promise<number>;
+  /**
+   * With `orders` only the seller orders of the orders that filter keeps (the Orders list's own
+   * filter: the parts export of that list); null or absent: every paid seller order.
+   */
+  count(
+    market: MarketContext,
+    filter: ShipmentListFilter,
+    orders?: OrderFilter | null,
+  ): Promise<number>;
   /** The Market's shipments per stage, and those that need an admin, whatever the filter. */
   countByStage(market: MarketContext): Promise<ShipmentStageCounts>;
 }
