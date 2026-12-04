@@ -111,12 +111,21 @@ afterEach(() => {
 
 const sample = await loadAccount();
 
-function renderLive(orders: readonly AccountOrder[], children: ReactNode) {
+function renderLive(orders: readonly AccountOrder[], children: ReactNode, marketTimezone?: string) {
   return render(
     <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
       <StoreProvider live initialLiveCart={null}>
         <main>
-          <AccountArea source={{ ...sample, live: true, orders }}>{children}</AccountArea>
+          <AccountArea
+            source={{
+              ...sample,
+              live: true,
+              orders,
+              ...(marketTimezone === undefined ? {} : { marketTimezone }),
+            }}
+          >
+            {children}
+          </AccountArea>
         </main>
       </StoreProvider>
     </NextIntlClientProvider>,
@@ -164,6 +173,18 @@ describe('orders list', () => {
     expect(await screen.findByText('No orders yet')).toBeTruthy();
     page.rerender(view([real()]));
     expect(await screen.findByRole('article', { name: 'MP-7K3D-9QXA' })).toBeTruthy();
+  });
+
+  it("counts the placed day in the Market's time zone, not UTC (BUG-F16)", async () => {
+    // Paid 20 Oct 23:30 UTC = 21 Oct in Brisbane.
+    const order = real({ confirmedAt: '2026-10-20T23:30:00.000Z' });
+    renderLive([order], <AccountOrders />, 'Australia/Brisbane');
+    const card = await screen.findByRole('article', { name: 'MP-7K3D-9QXA' });
+    expect(within(card).getByText('Oct 21, 2026')).toBeTruthy();
+    cleanup();
+    renderLive([order], <AccountOrders />);
+    const utc = await screen.findByRole('article', { name: 'MP-7K3D-9QXA' });
+    expect(within(utc).getByText('Oct 20, 2026')).toBeTruthy();
   });
 
   it('links a real order by its id and shows its short reference', async () => {
