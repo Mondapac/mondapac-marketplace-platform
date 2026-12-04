@@ -87,6 +87,7 @@ export function PromoPopup({ consentPending }: { readonly consentPending: boolea
   const [open, setOpen] = useState(false);
   const [pages, setPages] = useState(1);
   const panel = useRef<HTMLDivElement | null>(null);
+  const bar = useRef<HTMLElement | null>(null);
   const drag = useRef<number | null>(null);
   const [dragged, setDragged] = useState(0);
 
@@ -191,6 +192,25 @@ export function PromoPopup({ consentPending }: { readonly consentPending: boolea
     };
   }, [open, modal, setDialogOpen]);
 
+  // A top bar sits above the header and pushes the page down by its height (it scrolls away with
+  // the page); the height is measured, as its text may wrap to two lines on a phone.
+  const barShown = open && view?.format === 'top-bar';
+  useEffect(() => {
+    const element = bar.current;
+    if (!barShown || element === null) return;
+    const root = document.documentElement;
+    const measure = () => root.style.setProperty('--pu-bar-h', `${element.offsetHeight}px`);
+    measure();
+    root.dataset.popupBar = 'open';
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+    observer?.observe(element);
+    return () => {
+      observer?.disconnect();
+      delete root.dataset.popupBar;
+      root.style.removeProperty('--pu-bar-h');
+    };
+  }, [barShown]);
+
   const close = useCallback(() => {
     if (view !== null) recordClosed(local(), view.id, Date.now());
     setOpen(false);
@@ -238,7 +258,7 @@ export function PromoPopup({ consentPending }: { readonly consentPending: boolea
 
   if (!modal) {
     return (
-      <section className="pu-bar" aria-label={t('region')}>
+      <section className="pu-bar" aria-label={t('region')} ref={bar}>
         {content}
         <button className="iconbtn pu-x" type="button" aria-label={t('close')} onClick={close}>
           <Icon name="close" />
@@ -249,6 +269,9 @@ export function PromoPopup({ consentPending }: { readonly consentPending: boolea
 
   const onDown = (event: PointerEvent<HTMLElement>) => {
     if (event.pointerType === 'mouse') return;
+    // Capture keeps the gesture with the handle (the handle has `touch-action: none`, so the
+    // browser does not take the drag for a scroll and cancel it).
+    event.currentTarget.setPointerCapture(event.pointerId);
     drag.current = event.clientY;
   };
   const onMove = (event: PointerEvent<HTMLElement>) => {
@@ -271,13 +294,16 @@ export function PromoPopup({ consentPending }: { readonly consentPending: boolea
         aria-modal="true"
         aria-labelledby="pu-title"
         onClick={(event) => event.stopPropagation()}
-        onPointerDown={onDown}
-        onPointerMove={onMove}
-        onPointerUp={onUp}
-        onPointerCancel={onUp}
         style={dragged > 0 ? { transform: `translateY(${dragged}px)` } : undefined}
       >
-        <span className="pu-handle" aria-hidden="true" />
+        <span
+          className="pu-handle"
+          aria-hidden="true"
+          onPointerDown={onDown}
+          onPointerMove={onMove}
+          onPointerUp={onUp}
+          onPointerCancel={onUp}
+        />
         <button className="iconbtn pu-x" type="button" aria-label={t('close')} onClick={close}>
           <Icon name="close" />
         </button>

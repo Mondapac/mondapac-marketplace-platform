@@ -331,9 +331,9 @@ returns `{ popup }` (always 200, `no-store`; any failure is no popup).
   close (or never again), no return after the button, most views; keys past 120 days are pruned.
   No user id, nothing sent, not used by analytics; storage failures mean no memory.
 - Look: modal centred from 700 px and a bottom sheet (max 60 % height, drag down to close) on an
-  upright phone; a top bar is a region, one line. Real text only, 44 px close button named
+  upright phone (the drag works from the handle only: `touch-action: none` plus pointer capture); a top bar is a region, one line (two on a phone) that sits above the header, pushes the page down by its measured height and scrolls away with it. Real text only, 44 px close button named
   "Close offer", Esc, backdrop click and "No, thanks"; focus goes to the heading and stays inside;
   the page is inert while a modal is open; reduced motion removes the animation; the assistant
   bubble hides while a popup is open.
 - Not here (registered in `docs/future-enhancements`): popups on seller and CMS pages, delivery-area
-  targeting, top bar in page flow, mobile picture sizes, signed-in memory, analytics (PR 4).
+  targeting, top bar without the one-time page shift, mobile picture sizes, signed-in memory, analytics (PR 4).

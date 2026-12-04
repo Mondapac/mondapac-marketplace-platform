@@ -11704,6 +11704,10 @@ button.login {
 .pu-handle {
   display: none;
 }
+/* The top bar takes its own height at the top of the page, so the header is never covered. */
+:root[data-popup-bar='open'] .page {
+  padding-block-start: var(--pu-bar-h, 0px);
+}
 .pu-img {
   width: 100%;
   max-height: 180px;
@@ -11745,7 +11749,7 @@ button.login {
   cursor: pointer;
 }
 .pu-bar {
-  position: fixed;
+  position: absolute;
   inset-block-start: 0;
   inset-inline: 0;
   z-index: 40;
@@ -11809,12 +11813,20 @@ button.login {
     border-end-start-radius: 0;
     border-end-end-radius: 0;
   }
+  /* The drag zone: 44px tall, the only part that takes the vertical gesture. */
   .pu-handle {
     display: block;
-    justify-self: center;
+    justify-self: stretch;
+    height: 44px;
+    margin-block: -28px -16px;
+    touch-action: none;
+  }
+  .pu-handle::before {
+    content: '';
+    display: block;
     width: 40px;
     height: 4px;
-    margin-block: -14px 0;
+    margin: 18px auto 0;
     border-radius: var(--sf-radius-pill);
     background: var(--sf-line);
   }

@@ -169,12 +169,29 @@ describe('the promotion popup', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
+  it('a sheet dragged down by its handle closes, a short drag does not', async () => {
+    Element.prototype.setPointerCapture = vi.fn();
+    const { container } = await shown();
+    const handle = container.ownerDocument.querySelector('.pu-handle')!;
+    fireEvent.pointerDown(handle, { pointerId: 1, pointerType: 'touch', clientY: 100 });
+    fireEvent.pointerMove(handle, { pointerId: 1, pointerType: 'touch', clientY: 130 });
+    fireEvent.pointerUp(handle, { pointerId: 1, pointerType: 'touch', clientY: 130 });
+    expect(screen.queryByRole('dialog')).not.toBeNull();
+    fireEvent.pointerDown(handle, { pointerId: 1, pointerType: 'touch', clientY: 100 });
+    fireEvent.pointerMove(handle, { pointerId: 1, pointerType: 'touch', clientY: 200 });
+    fireEvent.pointerUp(handle, { pointerId: 1, pointerType: 'touch', clientY: 200 });
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
   it('a top bar is a region, not a dialog', async () => {
     vi.stubGlobal('fetch', answer({ popup: { ...popup, format: 'top-bar' } }));
     view();
     await settle();
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.getByRole('region', { name: 'Offer' })).toBeTruthy();
+    expect(document.documentElement.dataset.popupBar).toBe('open');
+    fireEvent.click(screen.getByRole('button', { name: 'Close offer' }));
+    expect(document.documentElement.dataset.popupBar).toBeUndefined();
     expect(store.state.setDialogOpen).not.toHaveBeenCalled();
   });
 });
