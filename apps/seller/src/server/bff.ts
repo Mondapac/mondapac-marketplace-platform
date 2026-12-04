@@ -260,13 +260,16 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'catalog/seller/imports/:id/resume',
     'catalog/seller/imports/:id/discard',
     'catalog/seller/imports/:id/photos',
-    // The seller's steps on an order: mark ready, hand over a pickup, mark delivered.
+    // The seller's steps on an order: accept it, mark ready, hand over a pickup, mark delivered.
+    'ordering/seller/orders/:id/accept',
     'ordering/seller/orders/:id/ship',
     'ordering/seller/orders/:id/ready',
     'ordering/seller/orders/:id/confirm-pickup',
     'ordering/seller/orders/:id/deliver',
     // Mark units unavailable and refund them (protected: step-up), and add a note to the order.
     'ordering/seller/orders/:id/unavailable',
+    // Reject a new order with a reason from the fixed list (protected: step-up; refunds in full).
+    'ordering/seller/orders/:id/reject',
     'ordering/seller/orders/:id/notes',
     'pricing/seller/offers/:id/variants/:id/special-price/withdraw',
     'notifications/seller/notices/:id/read',
