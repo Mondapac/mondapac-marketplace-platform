@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
+import { DEFAULT_QUERY, queryString as ordersQueryString } from '../orders/orders-query.ts';
 import { REVIEW_REASONS } from '../offer-review/types.ts';
 import { relay, upstreamHeaders } from './bff.ts';
 import type { PanelConfig } from './config.ts';
@@ -1560,6 +1561,35 @@ describe('relay of the customers list and customer page', () => {
       ]) {
         expect(sent.get(key), `${route} keeps ${key}`).toBe(new URLSearchParams(query).get(key));
       }
+    }
+  });
+
+  it('keeps every key the Orders list builds (a new filter must be allowlisted here)', async () => {
+    const built = ordersQueryString(
+      {
+        ...DEFAULT_QUERY,
+        tab: 'courier-problems',
+        q: 'Al Noor',
+        sellerId: ID,
+        filters: {
+          paymentState: 'captured',
+          fulfilment: 'to-ship',
+          placed: 'today',
+          deliveryMethod: 'instant',
+          attention: 'no-carrier',
+          cancelKind: 'admin',
+          paid: 'today',
+          shipped: 'today',
+        },
+      },
+      { paging: 'pages', zone: 'Australia/Brisbane', now: new Date('2026-12-04T05:00:00Z') },
+    );
+    const upstream = upstreamOk();
+    const target = `ordering/admin/orders?${built}`;
+    await relay(config, get(target), pathOf(target), upstream);
+    const sent = new URL(upstream.mock.calls[0]?.[0] as string).searchParams;
+    for (const key of new URLSearchParams(built).keys()) {
+      expect(sent.has(key), `the relay drops "${key}" of the Orders list`).toBe(true);
     }
   });
 
