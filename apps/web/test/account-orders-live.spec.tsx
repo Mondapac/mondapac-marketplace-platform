@@ -20,7 +20,7 @@ import type { AccountOrder } from '../src/storefront/types.ts';
 vi.mock('next/navigation', () => ({
   usePathname: () => '/account/orders',
   useSearchParams: () => new URLSearchParams(),
-  useRouter: () => ({ push: () => undefined, replace: () => undefined }),
+  useRouter: () => ({ push: () => undefined, replace: () => undefined, refresh: () => undefined }),
 }));
 
 const ORDER = '3f2504e0-4f89-41d3-9a0c-0305e82c3301';
@@ -145,6 +145,24 @@ describe('orders list', () => {
     expect(hrefs).toEqual([`/account/orders/${ORDER}`, `/account/orders/${twin}`]);
     expect(errors.mock.calls.flat().join(' ')).not.toMatch(/same key/u);
     errors.mockRestore();
+  });
+
+  it('shows an order a fresh read brings after the page opened with none (BUG-F15)', async () => {
+    const view = (orders: readonly AccountOrder[]) => (
+      <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
+        <StoreProvider live initialLiveCart={null}>
+          <main>
+            <AccountArea source={{ ...sample, live: true, orders }}>
+              <AccountOrders />
+            </AccountArea>
+          </main>
+        </StoreProvider>
+      </NextIntlClientProvider>
+    );
+    const page = render(view([]));
+    expect(await screen.findByText('No orders yet')).toBeTruthy();
+    page.rerender(view([real()]));
+    expect(await screen.findByRole('article', { name: 'MP-7K3D-9QXA' })).toBeTruthy();
   });
 
   it('links a real order by its id and shows its short reference', async () => {
