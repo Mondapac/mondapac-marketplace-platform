@@ -53,7 +53,9 @@ export function DeliveryCheckButton({
   const [pending, setPending] = useState(false);
   const [reason, setReason] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
-  if (!canCheck || !hasCheckableFlag(part)) return null;
+  const flagged = hasCheckableFlag(part);
+  // After a success the page refreshes and the flag is gone: the confirmation stays until then.
+  if (!canCheck || (!flagged && !done)) return null;
 
   async function confirm() {
     if (busy.current || reason === '') return;
@@ -85,18 +87,20 @@ export function DeliveryCheckButton({
   return (
     <div className="flex flex-col items-start gap-2">
       {done ? <Banner tone="success">{t('done')}</Banner> : null}
-      <Button
-        variant="secondary"
-        onClick={() => {
-          setDone(false);
-          setProblem(null);
-          setReason('');
-          setOpen(true);
-        }}
-      >
-        {t('open')}
-      </Button>
-      {open ? (
+      {flagged ? (
+        <Button
+          variant="secondary"
+          onClick={() => {
+            setDone(false);
+            setProblem(null);
+            setReason('');
+            setOpen(true);
+          }}
+        >
+          {t('open')}
+        </Button>
+      ) : null}
+      {open && flagged ? (
         <Dialog
           open
           size="form"

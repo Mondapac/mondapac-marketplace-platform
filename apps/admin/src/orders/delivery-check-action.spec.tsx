@@ -72,6 +72,21 @@ describe('DeliveryCheckButton', () => {
     expect(await screen.findByText(/marked as checked/i)).toBeTruthy();
   });
 
+  it('keeps the confirmation after the refresh took the flag away', async () => {
+    call.mockResolvedValue({ ok: true, status: 200, body: {} });
+    const view = (over: typeof flagged) => (
+      <DeliveryCheckButton order={base} part={over} canCheck csrfToken="csrf" />
+    );
+    const { rerender } = render(wrap(view(flagged)));
+    fireEvent.click(screen.getByRole('button', { name: /mark as checked/i }));
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'false-alarm' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Mark as checked' }));
+    await waitFor(() => expect(refresh).toHaveBeenCalled());
+    rerender(wrap(view({ ...flagged, deliveryAttention: null })));
+    expect(screen.getByText(/marked as checked/i)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /mark as checked/i })).toBeNull();
+  });
+
   it('explains a conflict and keeps the dialog open', async () => {
     call.mockResolvedValue({
       ok: false,
