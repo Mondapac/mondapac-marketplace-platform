@@ -74,14 +74,17 @@ export function AccountOrders() {
                   <small>{t('overview.total')}</small>
                   <b className="num">{formatMoney(orderTotals(order).total, locale)}</b>
                 </div>
-                <OrderBadge status={order.status} />
+                <OrderBadge
+                  status={order.status}
+                  pickup={order.parts.every((x) => x.deliveryMethod === 'pickup')}
+                />
               </div>
               <div className="ac-ob">
                 {order.parts.map((part) => (
                   <div className="ac-part" key={part.sellerId}>
                     <h3>
                       {part.sellerName}
-                      <PartBadge status={part.status} />
+                      <PartBadge status={part.status} pickup={part.deliveryMethod === 'pickup'} />
                     </h3>
                     <div className="ac-thumbs">
                       {part.lines.map((line) => (

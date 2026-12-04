@@ -214,21 +214,28 @@ describe('live checkout', () => {
     expect(posted('orders/delivery-quotes')[0]!.body).toEqual({ addressId: NEW_ADDRESS });
   });
 
+  /** The options each Payment Element was created with. */
+  const created: Record<string, unknown>[] = [];
+
   /** Stripe.js as the Card tile uses it; `next` is what the bank check answers. */
   function stubStripe(next: Record<string, unknown>) {
+    created.length = 0;
     const handled = vi.fn((options: { clientSecret: string }) =>
       Promise.resolve(options.clientSecret ? next : {}),
     );
     vi.stubGlobal('Stripe', () => ({
       elements: () => ({
-        create: () => ({
-          mount: vi.fn(),
-          destroy: vi.fn(),
-          focus: vi.fn(),
-          on: (event: string, handler: () => void) => {
-            if (event === 'ready') setTimeout(handler, 0);
-          },
-        }),
+        create: (_type: string, options: Record<string, unknown>) => {
+          created.push(options);
+          return {
+            mount: vi.fn(),
+            destroy: vi.fn(),
+            focus: vi.fn(),
+            on: (event: string, handler: () => void) => {
+              if (event === 'ready') setTimeout(handler, 0);
+            },
+          };
+        },
         update: vi.fn(),
         submit: () => Promise.resolve({}),
       }),
@@ -238,7 +245,7 @@ describe('live checkout', () => {
     return handled;
   }
 
-  function renderCard() {
+  function renderCard(country?: string) {
     return render(
       <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
         <StoreProvider live initialLiveCart={cart}>
@@ -250,6 +257,7 @@ describe('live checkout', () => {
                   kind: 'stripe',
                   publishableKey: 'pk_test_51Live',
                   paymentMethodConfiguration: 'pmc_1LiveCardsOnly1',
+                  ...(country === undefined ? {} : { country }),
                 },
               }}
             />
@@ -295,6 +303,22 @@ describe('live checkout', () => {
       expectedTotal: { amount: '3490', currency: 'AUD' },
     });
     expect(handled).toHaveBeenCalledWith({ clientSecret: 'pi_1_secret_2' });
+  });
+
+  it("starts the card fields on the Market's country, not where Stripe guesses (BUG-F11)", async () => {
+    stubStripe({});
+    renderCard('AU');
+    await waitFor(() => expect(created).toHaveLength(1));
+    expect(created[0]).toMatchObject({
+      defaultValues: { billingDetails: { address: { country: 'AU' } } },
+    });
+  });
+
+  it('leaves the country to Stripe when the Market gives none', async () => {
+    stubStripe({});
+    renderCard();
+    await waitFor(() => expect(created).toHaveLength(1));
+    expect(created[0]).not.toHaveProperty('defaultValues');
   });
 
   it('is not paid when the bank check fails', async () => {

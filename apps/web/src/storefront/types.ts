@@ -461,6 +461,11 @@ export type CardSetup =
       readonly kind: 'stripe';
       readonly publishableKey: string;
       readonly paymentMethodConfiguration: string;
+      /**
+       * The Market's country (ISO 3166-1 alpha-2), the country the Payment Element starts on.
+       * Without it Stripe guesses from the buyer's network address (BUG-F11: France in an AU Market).
+       */
+      readonly country?: string;
     }
   | { readonly kind: 'sample' };
 

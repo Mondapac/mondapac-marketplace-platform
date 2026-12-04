@@ -6,7 +6,6 @@ import type { ApiFailure } from '../api/client.ts';
 import {
   DEFAULT_QUERY,
   filtersOf,
-  presetDays,
   savedDays,
   sortIdOf,
   sortOf,
@@ -32,6 +31,7 @@ export interface SavedPayload {
     readonly deliveryMethod?: string;
     readonly attention?: string;
     readonly cancelKind?: string;
+    readonly placed?: string;
     readonly paid?: string;
     readonly shipped?: string;
   };
@@ -57,18 +57,19 @@ export interface SavedFiltersAnswer {
 }
 
 /**
- * The document that saves what the page shows now. A saved filter keeps calendar days, not the
- * name of a preset, so "Last 7 days" is saved as the days it means today.
+ * The document that saves what the page shows now. A preset such as "Last 7 days" is saved by its
+ * name and worked out again each time the filter opens; only a custom range keeps calendar days.
  */
-export function payloadOf(query: Query, zone: string, now: Date): SavedPayload {
+export function payloadOf(query: Query): SavedPayload {
   const { filters } = query;
-  const days = filters.placed === undefined ? query.days : presetDays(filters.placed, zone, now);
+  const days = filters.placed === undefined ? query.days : null;
   const conditions = {
     ...(filters.paymentState === undefined ? {} : { paymentState: filters.paymentState }),
     ...(filters.fulfilment === undefined ? {} : { fulfilment: filters.fulfilment }),
     ...(filters.deliveryMethod === undefined ? {} : { deliveryMethod: filters.deliveryMethod }),
     ...(filters.attention === undefined ? {} : { attention: filters.attention }),
     ...(filters.cancelKind === undefined ? {} : { cancelKind: filters.cancelKind }),
+    ...(filters.placed === undefined ? {} : { placed: filters.placed }),
     ...(filters.paid === undefined ? {} : { paid: filters.paid }),
     ...(filters.shipped === undefined ? {} : { shipped: filters.shipped }),
     ...(days === null

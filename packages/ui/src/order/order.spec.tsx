@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { buildOrderSteps, currentOrderStep, OrderStepBar } from './order-step-bar.tsx';
+import { OrderStepBar } from './order-step-bar.tsx';
+import { buildOrderSteps, currentOrderStep } from './order-steps.ts';
 import { PhotoZoom, QuantityBadge } from './photo-zoom.tsx';
 
 afterEach(cleanup);

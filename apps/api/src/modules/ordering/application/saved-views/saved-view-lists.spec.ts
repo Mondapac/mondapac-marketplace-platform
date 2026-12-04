@@ -492,3 +492,26 @@ describe('the documents the admin panel saves for the Sales lists', () => {
     }
   });
 });
+
+describe('the admin Orders list keeps a placed-day preset by name', () => {
+  const parse = parserOf('admin.ordering.orders');
+
+  it('takes each preset, and refuses a word that is not one', () => {
+    for (const placed of DATE_PRESETS) {
+      expect(parse({ v: 1, filters: { placed } })).toEqual({
+        ok: true,
+        value: { v: 1, tab: 'all', filters: { placed } },
+      });
+    }
+    expect(parse({ v: 1, filters: { placed: 'next-week' } })).toEqual(
+      refused('payload.filters.placed', 'value'),
+    );
+  });
+
+  it('still takes a saved day range, and the seller list has no preset', () => {
+    expect(parse({ v: 1, filters: { from: '2026-11-01', to: '2026-11-05' } }).ok).toBe(true);
+    expect(parserOf('seller.ordering.orders')({ v: 1, filters: { placed: 'today' } })).toEqual(
+      refused('payload.filters.placed', 'unknown'),
+    );
+  });
+});

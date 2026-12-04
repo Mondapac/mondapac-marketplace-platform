@@ -928,6 +928,15 @@ export class SellerOrderShipBody extends SellerOrderDetailBody {
       'Never the code. Null for every other order.',
   })
   pickup!: PickupStatusBody | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'ISO instant: when the platform cancels a ready pickup its buyer has not collected. Null for ' +
+      'every other order or when the automatic cancel is off.',
+  })
+  collectBy!: string | null;
 }
 
 export class SellerOrderCountsBody {
@@ -1032,6 +1041,7 @@ export const sellerOrderShipBody = (order: LabelledSellerOrderShipView): SellerO
     order.pickup === null
       ? null
       : { attemptsLeft: order.pickup.attemptsLeft, locked: order.pickup.locked },
+  collectBy: order.collectBy?.toString() ?? null,
 });
 
 export const sellerOrderPageBody = (page: SellerOrderListView): SellerOrderPageBody => ({

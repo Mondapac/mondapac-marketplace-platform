@@ -263,6 +263,12 @@ export interface LabelledSellerOrderShipView extends LabelledSellerOrderDetailVi
    * Null for every other order.
    */
   readonly pickup: PickupStatus | null;
+  /**
+   * For a ready pickup order not yet collected: when the platform cancels it if the buyer has not
+   * come (ready mark plus the Market's ready grace). Null for every other order, or when the
+   * automatic cancel is off.
+   */
+  readonly collectBy: Temporal.Instant | null;
 }
 
 /** The seller's paid seller orders per fulfilment step, whatever the page or filter. */

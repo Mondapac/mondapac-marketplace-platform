@@ -836,7 +836,6 @@ export function OrdersList({
             dialog={dialog}
             onClose={() => setDialog(null)}
             query={query}
-            zone={zone}
             summary={summary}
             saved={saved}
             csrfToken={csrfToken}

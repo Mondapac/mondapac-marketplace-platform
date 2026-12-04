@@ -20,7 +20,7 @@ import type { AccountOrder } from '../src/storefront/types.ts';
 vi.mock('next/navigation', () => ({
   usePathname: () => '/account/orders',
   useSearchParams: () => new URLSearchParams(),
-  useRouter: () => ({ push: () => undefined, replace: () => undefined }),
+  useRouter: () => ({ push: () => undefined, replace: () => undefined, refresh: () => undefined }),
 }));
 
 const ORDER = '3f2504e0-4f89-41d3-9a0c-0305e82c3301';
@@ -154,6 +154,24 @@ describe('orders list', () => {
     expect(hrefs).toEqual([`/account/orders/${ORDER}`, `/account/orders/${twin}`]);
     expect(errors.mock.calls.flat().join(' ')).not.toMatch(/same key/u);
     errors.mockRestore();
+  });
+
+  it('shows an order a fresh read brings after the page opened with none (BUG-F15)', async () => {
+    const view = (orders: readonly AccountOrder[]) => (
+      <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
+        <StoreProvider live initialLiveCart={null}>
+          <main>
+            <AccountArea source={{ ...sample, live: true, orders }}>
+              <AccountOrders />
+            </AccountArea>
+          </main>
+        </StoreProvider>
+      </NextIntlClientProvider>
+    );
+    const page = render(view([]));
+    expect(await screen.findByText('No orders yet')).toBeTruthy();
+    page.rerender(view([real()]));
+    expect(await screen.findByRole('article', { name: 'MP-7K3D-9QXA' })).toBeTruthy();
   });
 
   it("counts the placed day in the Market's time zone, not UTC (BUG-F16)", async () => {
@@ -432,6 +450,47 @@ describe('order page', () => {
         .map((li) => li.textContent);
       expect(steps).toEqual(['Placed', 'Accepted', 'Ready', 'Collected']);
       expect(within(page).queryByText('Out for delivery')).toBeNull();
+    });
+
+    describe('a collected pickup order (BUG-F17)', () => {
+      const collected = (method: string) =>
+        body({
+          sellerOrders: [
+            {
+              ...body().sellerOrders[0]!,
+              fulfilment: 'delivered',
+              deliveredAt: '2026-10-21T05:00:00.000Z',
+              deliveryMethod: method,
+            },
+          ],
+        });
+
+      it('says Collected, not Delivered, and shows no delivery address', async () => {
+        const order = accountOrderOf(
+          collected('pickup'),
+          LABELS,
+          'Jo Citizen: 1 Main St',
+        ) as AccountOrder;
+        renderLive([], <OrderDetails reference={ORDER} order={order} />);
+        const page = await mainWithContent();
+        expect(within(page).getAllByText('Collected').length).toBeGreaterThan(1);
+        expect(within(page).queryByText('Delivered')).toBeNull();
+        expect(within(page).queryByText('Delivered to')).toBeNull();
+        expect(within(page).queryByText(/Delivered Oct/u)).toBeNull();
+        expect(within(page).getByText(/Collected Oct/u)).toBeTruthy();
+      });
+
+      it('keeps Delivered and the address for a courier order', async () => {
+        const order = accountOrderOf(
+          collected('instant'),
+          LABELS,
+          'Jo Citizen: 1 Main St',
+        ) as AccountOrder;
+        renderLive([], <OrderDetails reference={ORDER} order={order} />);
+        const page = await mainWithContent();
+        expect(within(page).getAllByText('Delivered').length).toBeGreaterThan(0);
+        expect(within(page).getByText('Delivered to')).toBeTruthy();
+      });
     });
 
     it('shows the five delivery steps for a courier part', async () => {

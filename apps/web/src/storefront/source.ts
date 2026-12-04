@@ -204,11 +204,18 @@ export async function loadLiveCart(): Promise<LiveCart | null> {
  * reaches the API; with API_BASE_URL set, a new address's postcode is checked by the API.
  */
 export async function loadCheckout(): Promise<CheckoutSource> {
-  return Promise.resolve({
+  const config = storefrontApiConfig();
+  const card = cardSetup();
+  // The Market's country (its code, a two-letter ISO country code) is where the card fields start.
+  let country: string | undefined;
+  if (config !== null && card.kind === 'stripe') {
+    country = storefrontHostFor(config, (await headers()).get('host'))?.marketId;
+  }
+  return {
     ...SAMPLE_CHECKOUT,
-    areaCheck: storefrontApiConfig() === null ? 'sample' : 'api',
-    card: cardSetup(),
-  });
+    areaCheck: config === null ? 'sample' : 'api',
+    card: country === undefined || card.kind !== 'stripe' ? card : { ...card, country },
+  };
 }
 
 /** What the API's postcode rule accepts (shipping `delivery-area`): printable ASCII, 1 to 16. */

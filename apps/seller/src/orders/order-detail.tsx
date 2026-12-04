@@ -315,6 +315,11 @@ export function OrderDetail({
                       ? t('ready.pickup')
                       : t(order.deliveryAttention === null ? 'ready.arranged' : 'ready.attention')}
                   </p>
+                  {order.deliveryMethod === 'pickup' && order.collectBy != null ? (
+                    <p>
+                      {t('ready.collect-by', { when: shortInstant(order.collectBy, locale, zone) })}
+                    </p>
+                  ) : null}
                 </div>
               ) : null}
               {order.deliveryMethod === 'pickup' &&
@@ -534,7 +539,9 @@ export function OrderDetail({
                     ]}
                   />
                 )}
-                <p className="text-xs text-fg-muted">{t('customer.hint')}</p>
+                <p className="text-xs text-fg-muted">
+                  {t(order.deliveryMethod === 'pickup' ? 'customer.hint-pickup' : 'customer.hint')}
+                </p>
               </div>
             </Card>
           )}

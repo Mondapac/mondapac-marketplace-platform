@@ -35,7 +35,10 @@ export function AccountOverview() {
         <section className="ac-card" aria-labelledby="latest-order">
           <div className="ac-row">
             <h2 id="latest-order">{t('overview.latest')}</h2>
-            <OrderBadge status={latest.status} />
+            <OrderBadge
+              status={latest.status}
+              pickup={latest.parts.every((x) => x.deliveryMethod === 'pickup')}
+            />
           </div>
           <dl className="ac-dl">
             <div>
