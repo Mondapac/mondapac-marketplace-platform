@@ -566,6 +566,12 @@ export interface AcceptanceExpiry {
   readonly answered: number;
   /** Seller orders left for the next run, with why (a refund in progress, a conflict, ...). */
   readonly skipped: readonly { readonly sellerOrderId: string; readonly code: string }[];
+  /**
+   * Due seller orders the job left alone because the Market's refunds are switched off (up to
+   * one batch; the deadline job only, BUG-F02): the job's log warns, so a switch left off is not
+   * silent. Absent when the switch is on or none is due.
+   */
+  readonly heldRefundsOff?: number;
 }
 
 /**
@@ -573,14 +579,15 @@ export interface AcceptanceExpiry {
  * paid seller order whose seller did not accept or reject it by its deadline is cancelled and
  * refunded in full, one unit each (`expireUnansweredSellerOrder`). Runs whatever the acceptance
  * switch says now, so an order that got a deadline while the step was on still expires after it
- * is switched off. Off (`tax.refundCredit.enabled`): does nothing, and the orders wait.
+ * is switched off. Off (`tax.refundCredit.enabled`): cancels nothing, and the orders wait; how
+ * many are due is answered (`heldRefundsOff`) for the job's warning.
  */
 export async function expireUnansweredSellerOrders(
   deps: OrderingDependencies,
   context: CallContext,
 ): Promise<Result<AcceptanceExpiry, never>> {
   const none: AcceptanceExpiry = { expired: 0, answered: 0, skipped: [] };
-  if (!deps.policy.refundsEnabled(context.market)) return ok(none);
+  const refundsOn = deps.policy.refundsEnabled(context.market);
   const due = await deps.unitOfWork.run<
     Awaited<ReturnType<typeof deps.orders.findAcceptanceExpired>>,
     never
@@ -591,6 +598,9 @@ export async function expireUnansweredSellerOrders(
     { readOnly: true },
   );
   if (!due.ok) return ok(none);
+  // Off: nothing is cancelled, but the due orders are counted, for the job's warning (BUG-F02).
+  if (!refundsOn)
+    return ok(due.value.length === 0 ? none : { ...none, heldRefundsOff: due.value.length });
   let expired = 0;
   let answered = 0;
   const skipped: { sellerOrderId: string; code: string }[] = [];
