@@ -121,9 +121,9 @@ describe('customer sessions over HTTP (integration)', () => {
         .get('/identity/customer/session')
         .set({ 'x-market-id': code, cookie });
       expect(summary.status).toBe(200);
-      // The Market zone is for the admin panel only (ADR-0005).
-      expect(summary.body).not.toHaveProperty('marketTimezone');
       expect(summary.body).toMatchObject({
+        // The Market's zone: the buyer site shows order times in it (BUG-F16).
+        marketTimezone: expect.any(String) as unknown,
         population: 'customer',
         sellerId: null,
         email: EMAIL,

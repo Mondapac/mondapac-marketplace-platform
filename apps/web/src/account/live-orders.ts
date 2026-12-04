@@ -94,6 +94,10 @@ function trackingUrlOf(value: unknown): string | null {
 const dayOf = (value: unknown): string | null =>
   typeof value === 'string' && INSTANT.test(value) ? value.slice(0, 10) : null;
 
+/** The instant itself (UTC), or undefined: the page shows its day in the Market's zone. */
+const instantOf = (value: unknown): string | undefined =>
+  typeof value === 'string' && INSTANT.test(value) ? value : undefined;
+
 const CANCEL_KINDS: ReadonlySet<unknown> = new Set<PartCancelKind>([
   'admin',
   'customer',
@@ -235,6 +239,7 @@ export function accountOrderOf(
     );
     if (discount !== undefined && discount.amount > items) return null;
     const deliveredOn = status === 'delivered' ? dayOf(seller.deliveredAt) : null;
+    const deliveredAt = status === 'delivered' ? instantOf(seller.deliveredAt) : undefined;
     const note = text(notes[sellerId], 200);
     // A code opens only a ready pickup part that is not collected or cancelled.
     const pickup =
@@ -251,6 +256,7 @@ export function accountOrderOf(
       status,
       deliveryMethod,
       ...(deliveredOn === null ? {} : { deliveredOn }),
+      ...(deliveredOn === null || deliveredAt === undefined ? {} : { deliveredAt }),
       deliveryFee,
       ...(discount === undefined ? {} : { discount }),
       ...(deliveryDiscount === undefined ? {} : { deliveryDiscount }),
@@ -268,6 +274,7 @@ export function accountOrderOf(
     id: orderId.toLowerCase(),
     reference,
     placedOn,
+    placedAt: instantOf(body.confirmedAt) as string,
     status: cancelled ? 'cancelled' : allDelivered ? 'delivered' : 'in-progress',
     deliveredTo,
     parts: [first, ...rest],

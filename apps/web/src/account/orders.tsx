@@ -14,7 +14,7 @@ import {
   LineThumb,
   OrderBadge,
   PartBadge,
-  useDay,
+  useInstantDay,
 } from './account-area.tsx';
 import { orderTotals, useAccount } from './account-state.tsx';
 import { ReviewsPrompt } from './reviews.tsx';
@@ -26,7 +26,7 @@ const FILTERS: readonly Filter[] = ['all', 'in-progress', 'delivered', 'cancelle
 export function AccountOrders() {
   const t = useTranslations('account');
   const locale = useLocale();
-  const day = useDay();
+  const placedDay = useInstantDay();
   const { orders } = useAccount();
   const [filter, setFilter] = useState<Filter>('all');
   const shown = orders.filter((o) => filter === 'all' || o.status === filter);
@@ -68,7 +68,7 @@ export function AccountOrders() {
                 </div>
                 <div>
                   <small>{t('overview.placed')}</small>
-                  <b>{day(order.placedOn)}</b>
+                  <b>{placedDay(order.placedAt, order.placedOn)}</b>
                 </div>
                 <div>
                   <small>{t('overview.total')}</small>

@@ -110,6 +110,8 @@ interface AccountState {
   /** Changes the password. Sample: always done. */
   readonly changePassword: (current: string, next: string) => Promise<PasswordOutcome>;
   readonly orders: readonly AccountOrder[];
+  /** The Market's IANA time zone (live only), in which order days are counted; null: the sample's own dates. */
+  readonly marketTimezone: string | null;
   /**
    * Cancels an order no seller has confirmed yet; others are left as they are. Takes the order
    * (its id), never the short reference: the reference is only the first characters of a
@@ -448,6 +450,7 @@ export function AccountProvider({
       saveProfile,
       changePassword,
       orders,
+      marketTimezone: source.marketTimezone ?? null,
       cancelOrder,
       cancelPart,
       renewPickupCode,
@@ -468,6 +471,7 @@ export function AccountProvider({
       saveProfile,
       changePassword,
       orders,
+      source.marketTimezone,
       cancelOrder,
       cancelPart,
       renewPickupCode,
