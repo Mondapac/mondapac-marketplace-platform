@@ -219,6 +219,13 @@ export class ShipmentStageCountsBody {
     description: 'Open seller orders flagged Cost over cap (not a courier problem).',
   })
   costOverCap!: number;
+  @ApiProperty({
+    description:
+      'The courier tabs: parts that have or need a courier (never a pickup), by fleet stage. ' +
+      'Each part is in one tab; `all` is every courier part.',
+    example: { waiting: 4, problems: 3, booked: 5, 'on-the-way': 9, delivered: 31, all: 52 },
+  })
+  courier!: Record<'waiting' | 'problems' | 'booked' | 'on-the-way' | 'delivered' | 'all', number>;
 }
 
 export class ShipmentListPageBody {

@@ -461,6 +461,16 @@ export interface OrderRepository {
     at: Temporal.Instant,
   ): Promise<'saved' | 'stale'>;
 
+  /**
+   * Records, once, that shipping booked a courier for this seller order (`courier_booked_at`).
+   * `stale` when it is already recorded or the seller order does not exist.
+   */
+  saveCourierBooked(
+    market: MarketContext,
+    sellerOrderId: Id<'SellerOrder'>,
+    at: Temporal.Instant,
+  ): Promise<'saved' | 'stale'>;
+
   /** Shipped or delivered seller orders whose lines inventory has not recorded yet. */
   findUnrecordedShipments(
     market: MarketContext,

@@ -19,25 +19,25 @@ export const STAGES = [
 export type Stage = (typeof STAGES)[number];
 
 /**
- * The tabs: every shipment, those that need an admin, then one tab per stage, with Pickup waiting
- * (the ready pickups, `stage=ready&deliveryMethod=pickup`) after Ready. Needs attention (no
- * courier found), Awaiting acceptance, Pickup waiting and Cancelled are the admin queues of the
- * seller accept flow (phase 5).
+ * The tabs (Fulfilment phase 5): the delivery of the parts that have or need a courier, by fleet
+ * stage, in the order of the work: Waiting for courier (ready, none booked), Problems, Courier
+ * booked (not picked up), On the way, Delivered, then All. A pickup is not here (the Pickups page).
+ * The ids carry the `courier-` prefix so that a saved filter of the old stage tabs (which moved to
+ * the Orders list: `delivered`, `ready`, ...) is never mistaken for one of these.
  */
 export const TABS = [
+  'courier-waiting',
+  'courier-problems',
+  'courier-booked',
+  'courier-on-the-way',
+  'courier-delivered',
   'all',
-  'attention',
-  'cost-over-cap',
-  'awaiting-acceptance',
-  'to-prepare',
-  'ready',
-  'pickup-waiting',
-  'shipped',
-  'delivered',
-  'cancelled',
-  'refunded',
 ] as const;
 export type Tab = (typeof TABS)[number];
+
+/** The API's `courier` value of a tab. */
+export const courierOfTab = (tab: Tab): string =>
+  tab === 'all' ? 'all' : tab.slice('courier-'.length);
 
 export const ATTENTIONS = [
   'any',
@@ -164,6 +164,10 @@ export interface ShipmentCounts {
   readonly attention: number;
   /** Open seller orders flagged Cost over cap (not a courier problem). */
   readonly costOverCap: number;
+  /** The courier tabs: parts that have or need a courier, each in one tab (`all` is all of them). */
+  readonly courier: Readonly<
+    Record<'waiting' | 'problems' | 'booked' | 'on-the-way' | 'delivered' | 'all', number>
+  >;
 }
 
 export interface ShipmentsPage {
@@ -180,40 +184,13 @@ export interface ShipmentsPage {
   readonly searchScope: 'customers-and-stores' | 'stores' | null;
 }
 
-/** The count a tab shows; All is the sum of the stages, which split the rows. */
-export function tabCount(counts: ShipmentCounts, tab: Tab): number {
-  switch (tab) {
-    case 'all':
-      return (
-        counts.awaitingAcceptance +
-        counts.toPrepare +
-        counts.ready +
-        counts.shipped +
-        counts.delivered +
-        counts.cancelled +
-        counts.refunded
-      );
-    case 'attention':
-      return counts.attention;
-    case 'cost-over-cap':
-      return counts.costOverCap;
-    case 'awaiting-acceptance':
-      return counts.awaitingAcceptance;
-    case 'to-prepare':
-      return counts.toPrepare;
-    case 'ready':
-      return counts.ready;
-    case 'pickup-waiting':
-      return counts.pickupWaiting;
-    case 'shipped':
-      return counts.shipped;
-    case 'delivered':
-      return counts.delivered;
-    case 'cancelled':
-      return counts.cancelled;
-    case 'refunded':
-      return counts.refunded;
-  }
+/** The count a tab shows: courier parts only, each in one tab; All is every courier part. */
+export const tabCount = (counts: ShipmentCounts, tab: Tab): number =>
+  counts.courier[courierOfTab(tab) as keyof ShipmentCounts['courier']];
+
+/** The tab the page opens on: the first of them with something to do, in order; All when none. */
+export function startTab(counts: ShipmentCounts): Tab {
+  return TABS.slice(0, -1).find((tab) => tabCount(counts, tab) > 0) ?? 'all';
 }
 
 export const FILTER_FIELDS = [
@@ -259,30 +236,24 @@ export function filtersOf(values: Readonly<Record<string, string>>): Filters {
 }
 
 /**
- * "Any problem" is the Needs attention tab itself, and Pickup is the Pickup waiting tab itself, so
- * a filter of either there says nothing.
+ * "Any problem" is the Problems tab itself, so a filter of it there says nothing; the Problems tab
+ * and the pickup method (no pickup here) never combine either.
  */
 export function filtersOnTab(filters: Filters, tab: Tab): Filters {
-  const drop =
-    tab === 'attention' && filters.attention === 'any'
-      ? 'attention'
-      : tab === 'pickup-waiting' && filters.deliveryMethod !== undefined
-        ? 'deliveryMethod'
-        : null;
+  const drop = tab === 'courier-problems' && filters.attention === 'any' ? 'attention' : null;
   if (drop === null) return filters;
   return Object.fromEntries(Object.entries(filters).filter(([field]) => field !== drop));
 }
 
-/** The sort a queue tab opens with (page numbers only), oldest deadline first. */
+/** The sort a queue tab opens with (page numbers only): Waiting for courier, longest waiting first. */
 const QUEUE_SORTS: Partial<Record<Tab, Sort>> = {
-  'awaiting-acceptance': 'accept-by',
-  'pickup-waiting': 'ready',
+  'courier-waiting': 'ready',
 };
 
 /**
- * The queues open soonest deadline first: Awaiting acceptance by its accept-by time, Pickup waiting
- * by the oldest ready mark (page numbers only; Previous and next walks newest payment first).
- * Leaving a queue goes back to the default when the sort on show was a queue's own.
+ * Waiting for courier opens longest waiting first (the oldest ready mark; page numbers only;
+ * Previous and next walks newest payment first). Leaving it goes back to the default when the sort
+ * on show was the queue's own.
  */
 export function sortOnTab(
   query: Pick<Query, 'sort' | 'direction'>,

@@ -3278,6 +3278,9 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
             notes: 'Leave at the door',
           },
         });
+        // The booking is noted on the seller order once (Shipments: Courier booked), for the part
+        // shipping answered `booked` for.
+        expect([...orders.courierBooked.keys()]).toEqual([a]);
         // The same delivery again changes nothing.
         expect(await book(order.id)).toEqual(ok({ code: 'ordering.carrier.already-handled' }));
       });

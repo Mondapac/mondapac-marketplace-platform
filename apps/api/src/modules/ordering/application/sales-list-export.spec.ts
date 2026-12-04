@@ -111,6 +111,7 @@ class ShipmentReader
       pickupWaiting: 0,
       attention: 0,
       costOverCap: 0,
+      courier: { waiting: 0, problems: 0, booked: 0, 'on-the-way': 0, delivered: 0, all: 0 },
     });
   }
 }

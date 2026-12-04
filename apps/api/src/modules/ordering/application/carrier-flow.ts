@@ -169,7 +169,10 @@ async function bookSellerOrders(
       await recordAttention(deps, context, order.id, sellerOrder.id, 'no-carrier');
       continue;
     }
-    if (answer.value === 'booked') booked += 1;
+    if (answer.value === 'booked') {
+      booked += 1;
+      await recordCourierBooked(deps, context, sellerOrder.id);
+    }
     if (answer.value === 'no-carrier' || answer.value === 'refused') {
       await recordAttention(deps, context, order.id, sellerOrder.id, 'no-carrier');
     }
@@ -188,6 +191,29 @@ async function bookSellerOrders(
  * (a repeat finds it recorded); a failed write is logged and the delivery moves on, because a
  * retry would only ask the carrier the same question.
  */
+/** Notes, once, that shipping booked a courier (Shipments: Courier booked). A write that fails is only logged: the booking exists either way. */
+async function recordCourierBooked(
+  deps: OrderingDependencies,
+  context: CallContext,
+  sellerOrderId: Id<'SellerOrder'>,
+): Promise<void> {
+  const { market } = context;
+  const now = deps.clock.now();
+  try {
+    await deps.unitOfWork.run<true, never>(market, async () => {
+      await deps.orders.saveCourierBooked(market, sellerOrderId, now);
+      return ok(true as const);
+    });
+  } catch {
+    logger.warn({
+      msg: 'ordering.courier-booked-not-recorded',
+      sellerOrderId,
+      marketId: market.marketId,
+      correlationId: context.correlationId,
+    });
+  }
+}
+
 async function recordAttention(
   deps: OrderingDependencies,
   context: CallContext,

@@ -2,13 +2,14 @@ import { Temporal } from '@mondapac/shared-kernel';
 import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
 import type { AdminShipmentListReader } from '../application/ports/admin-shipment-list.reader';
-import type {
-  ShipmentCursor,
-  ShipmentListFilter,
-  ShipmentListRecord,
-  ShipmentSort,
-  ShipmentStage,
-  ShipmentStageCounts,
+import {
+  COURIER_TABS,
+  type ShipmentCursor,
+  type ShipmentListFilter,
+  type ShipmentListRecord,
+  type ShipmentSort,
+  type ShipmentStage,
+  type ShipmentStageCounts,
 } from '../domain/admin-shipment-list';
 import {
   attentionWhere,
@@ -18,7 +19,7 @@ import {
 import type { CancelKind, Fulfilment, RejectReason } from '../domain/order';
 import { formatSellerOrderReference, type OrderReferenceCode } from '../domain/order-reference';
 import type { OrderFilter } from '../application/ports/order.repository';
-import { costOverCapWhere, stageWhere } from './fulfilment-stage-where';
+import { costOverCapWhere, courierWhere, stageWhere } from './fulfilment-stage-where';
 import { filterWhere as orderWhere } from './prisma-order.repository';
 import { sellerOrderReferenceWhere } from './order-reference-where';
 
@@ -88,6 +89,7 @@ function where(
   if (filter.orderReference != null) and.push(sellerOrderReferenceWhere(filter.orderReference));
   if (filter.cancelKind !== null) and.push({ cancelKind: filter.cancelKind });
   if (filter.costOverCap === true) and.push(costOverCapWhere);
+  if (filter.courier != null) and.push(courierWhere(filter.courier));
   if (filter.attention !== null) {
     and.push(attentionWhere(filter.attention));
   }
@@ -272,6 +274,7 @@ export class PrismaAdminShipmentListReader implements AdminShipmentListReader {
       cancelled,
       refunded,
       pickupWaiting,
+      courier,
     ] = await Promise.all([
       tx.orderingSellerOrder.groupBy({
         by: ['fulfilment'],
@@ -289,6 +292,11 @@ export class PrismaAdminShipmentListReader implements AdminShipmentListReader {
       tx.orderingSellerOrder.count({
         where: { ...base, ...stageWhere('ready'), deliveryMethod: 'pickup' },
       }),
+      Promise.all(
+        COURIER_TABS.map((tab) =>
+          tx.orderingSellerOrder.count({ where: { ...base, ...courierWhere(tab) } }),
+        ),
+      ),
     ]);
     const sum = (keep: (group: (typeof groups)[number]) => boolean) =>
       groups.filter(keep).reduce((n, group) => n + group._count._all, 0);
@@ -303,6 +311,9 @@ export class PrismaAdminShipmentListReader implements AdminShipmentListReader {
       pickupWaiting,
       attention,
       costOverCap,
+      courier: Object.fromEntries(
+        COURIER_TABS.map((tab, index) => [tab, courier[index] ?? 0]),
+      ) as ShipmentStageCounts['courier'],
     };
   }
 }

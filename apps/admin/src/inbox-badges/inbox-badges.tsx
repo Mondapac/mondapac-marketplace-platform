@@ -8,6 +8,7 @@ import {
   INBOX_BADGE_SOURCES,
   ISSUER_REQUESTS_PATH,
   ORDERS_NEEDS_ACTION_PATH,
+  SHIPMENTS_COURIER_PATH,
   OFFER_EDITS_PATH,
   OFFER_FIRST_PATH,
   OFFER_REVIEWS_PATH,
@@ -15,6 +16,7 @@ import {
   inboxBadgesFromQueues,
   offerReviewsTotalBadge,
   ordersNeedsActionBadge,
+  shipmentsBadge,
   withIssuerRequests,
   type InboxBadge,
 } from './inbox-badges.ts';
@@ -70,7 +72,7 @@ export function InboxNavBadges({
     const refresh = async () => {
       last = Date.now();
       const none = Promise.resolve(null);
-      const [queues, first, edits, after, issuers, orders] = await Promise.all([
+      const [queues, first, edits, after, issuers, orders, shipments] = await Promise.all([
         workQueue ? callApi<WorkQueueAnswer>('GET', WORK_QUEUE_BADGE_PATH) : none,
         offerReviews
           ? callApi<{ totals?: Record<string, unknown> }>('GET', OFFER_FIRST_PATH)
@@ -81,6 +83,12 @@ export function InboxNavBadges({
         workQueue
           ? callApi<{ stages?: Record<string, unknown> | null }>('GET', ORDERS_NEEDS_ACTION_PATH)
           : none,
+        workQueue
+          ? callApi<{ counts?: { courier?: Record<string, unknown> | null } | null }>(
+              'GET',
+              SHIPMENTS_COURIER_PATH,
+            )
+          : none,
       ]);
       if (!live) return;
       const found = workQueue && queues?.ok === true ? inboxBadgesFromQueues(queues.body) : {};
@@ -89,7 +97,8 @@ export function InboxNavBadges({
           if (
             source === 'inbox-offer-reviews' ||
             source === 'inbox-certificates' ||
-            source === 'orders'
+            source === 'orders' ||
+            source === 'shipments'
           ) {
             continue;
           }
@@ -98,6 +107,7 @@ export function InboxNavBadges({
       }
       if (workQueue) {
         show('orders', orders?.ok === true ? ordersNeedsActionBadge(orders.body) : null);
+        show('shipments', shipments?.ok === true ? shipmentsBadge(shipments.body) : null);
       }
       if (workQueue || issuerRequests) {
         // Certification: the seller certificates to review plus the open issuer requests.

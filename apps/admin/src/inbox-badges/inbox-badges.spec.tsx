@@ -15,6 +15,8 @@ import {
   offerReviewsBadge,
   offerReviewsTotalBadge,
   ordersNeedsActionBadge,
+  SHIPMENTS_COURIER_PATH,
+  shipmentsBadge,
   withIssuerRequests,
 } from './inbox-badges.ts';
 import { InboxNavBadges } from './inbox-badges.tsx';
@@ -185,25 +187,33 @@ describe('InboxNavBadges', () => {
     );
   });
 
-  it('adds the seller accept flow queues on Shipments, critical when one is overdue', async () => {
+  it('shows Waiting for courier plus Problems on Shipments, critical when a delivery has a problem', async () => {
     call.mockImplementation((_m, path) =>
       Promise.resolve(
         ok(
-          path.startsWith('dashboard/')
-            ? answer([
-                queue('ordering.awaiting-acceptance', 3, 1),
-                queue('ordering.delivery-problems', 2, 2),
-                queue('ordering.pickups-uncollected', 4),
-                queue('ordering.late-deliveries', 9, 9),
-              ])
-            : { totalOpen: 0 },
+          path.startsWith('ordering/admin/shipments')
+            ? { counts: { courier: { waiting: 4, problems: 3, booked: 5, all: 52 } } }
+            : path.startsWith('dashboard/')
+              ? answer([queue('ordering.late-deliveries', 9, 9)])
+              : { totalOpen: 0 },
         ),
       ),
     );
     mount(true, false);
     await waitFor(() =>
-      expect(screen.getByRole('status').textContent).toContain('shipments=9/critical'),
+      expect(screen.getByRole('status').textContent).toContain('shipments=7/critical'),
     );
+    expect(call).toHaveBeenCalledWith('GET', SHIPMENTS_COURIER_PATH);
+  });
+
+  it('shows Shipments as info when only parcels are waiting, and none when nothing is', () => {
+    expect(shipmentsBadge({ counts: { courier: { waiting: 2, problems: 0 } } })).toEqual({
+      count: 2,
+      overdue: 0,
+    });
+    expect(shipmentsBadge({ counts: { courier: { waiting: 0, problems: 0 } } })).toBeNull();
+    expect(shipmentsBadge({ counts: { courier: { waiting: 'x', problems: 1 } } })).toBeNull();
+    expect(shipmentsBadge({})).toBeNull();
   });
 
   it('shows the Needs action orders on the Orders item', async () => {
@@ -251,7 +261,7 @@ describe('InboxNavBadges', () => {
       failure: { status: 500, code: 'x' },
     });
     mount(true, true);
-    await waitFor(() => expect(call).toHaveBeenCalledTimes(5));
+    await waitFor(() => expect(call).toHaveBeenCalledTimes(6));
     expect(screen.getByRole('status').textContent).not.toMatch(/=\d/);
   });
 });

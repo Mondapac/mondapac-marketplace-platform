@@ -1325,6 +1325,18 @@ export class PrismaOrderRepository implements OrderRepository {
     return updated.count === 0 ? 'stale' : 'saved';
   }
 
+  async saveCourierBooked(
+    market: MarketContext,
+    sellerOrderId: Id<'SellerOrder'>,
+    at: Temporal.Instant,
+  ) {
+    const updated = await this.prisma.tx(market).orderingSellerOrder.updateMany({
+      where: { marketId: market.marketId, id: sellerOrderId, courierBookedAt: null },
+      data: { courierBookedAt: toDate(at) },
+    });
+    return updated.count === 0 ? 'stale' : 'saved';
+  }
+
   async findUnrecordedShipments(market: MarketContext, limit: number) {
     const rows = await this.prisma.tx(market).orderingSellerOrder.findMany({
       where: {

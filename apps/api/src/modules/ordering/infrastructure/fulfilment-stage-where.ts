@@ -1,4 +1,5 @@
 import { attentionWhere } from '../domain/delivery-method';
+import type { CourierTab } from '../domain/admin-shipment-list';
 import type { OrderStage, ShipmentStage } from '../domain/fulfilment-stage';
 
 // The Prisma `where` of a part's stage (`fulfilmentStage` in domain/fulfilment-stage.ts is the same
@@ -31,6 +32,37 @@ export function stageWhere(stage: ShipmentStage): object {
       return { fulfilment: 'delivered' };
   }
 }
+
+/**
+ * The courier tabs of the admin Shipments list (Fulfilment phase 5): the part's delivery by fleet
+ * stage. Only parts that have or need a courier (not a pickup). The tabs split the courier parts: a
+ * part with a delivery problem is in `problems` whatever its stage, then `waiting` (ready, no
+ * courier booked), `booked` (a booking exists, not picked up) and `on-the-way` (picked up) have no
+ * problem, and `delivered`. A part not yet ready that nobody booked is only in `all`.
+ * `courier_booked_at` is ordering's own record of shipping's `booked` answer (never a join).
+ */
+export function courierWhere(tab: CourierTab): object {
+  const courier = { deliveryMethod: { not: 'pickup' } };
+  const calm = { deliveryAttention: null };
+  switch (tab) {
+    case 'problems':
+      return { AND: [courier, attentionWhere('any')] };
+    case 'waiting':
+      return { AND: [courier, stageWhere('ready'), calm, { courierBookedAt: null }] };
+    case 'booked':
+      return {
+        AND: [courier, stageOpenToShip, calm, { courierBookedAt: { not: null } }],
+      };
+    case 'on-the-way':
+      return { AND: [courier, { fulfilment: 'shipped' }, calm] };
+    case 'delivered':
+      return { AND: [courier, { fulfilment: 'delivered' }] };
+    default:
+      return courier;
+  }
+}
+
+const stageOpenToShip = { fulfilment: 'to-ship', cancelledAt: null, refundedInFull: false };
 
 /**
  * "Cost over cap": flagged by shipping's event and still open. A part that is delivered, cancelled
