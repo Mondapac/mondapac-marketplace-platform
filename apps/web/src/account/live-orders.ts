@@ -274,7 +274,7 @@ export function accountOrderOf(
     id: orderId.toLowerCase(),
     reference,
     placedOn,
-    placedAt: instantOf(body.confirmedAt) as string,
+    placedAt: placedOn === null ? undefined : instantOf(body.confirmedAt),
     status: cancelled ? 'cancelled' : allDelivered ? 'delivered' : 'in-progress',
     deliveredTo,
     parts: [first, ...rest],
