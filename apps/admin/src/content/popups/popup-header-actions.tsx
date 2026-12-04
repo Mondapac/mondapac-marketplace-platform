@@ -1,0 +1,139 @@
+'use client';
+
+import { Button, Menu, type MenuItem } from '@mondapac/ui';
+import { useTranslations } from 'next-intl';
+import { useRouter } from 'next/navigation';
+import { useState } from 'react';
+import { usePopupCommand } from './popup-commands.ts';
+import { CommandProblemView, PopupApproveDialog, PopupConfirmDialog } from './popup-dialogs.tsx';
+import { isServed, type PopupDetail, type PopupGates } from './popup-types.ts';
+
+/** Which dialog the editor header has open, if any. */
+type ConfirmAsk = 'pause' | 'resume' | 'archive' | 'approve' | null;
+
+/** Which commands the header offers for a popup in this state, for a holder of these keys. */
+export function actionsFor(popup: PopupDetail, gates: PopupGates) {
+  const archived = popup.status === 'archived';
+  return {
+    submit: gates.edit && !archived && popup.draft !== null && !popup.pending,
+    review: gates.approve && !archived && popup.pending && popup.draft !== null,
+    pause: gates.pause && isServed(popup.status),
+    resume: gates.approve && popup.status === 'paused',
+    archive: gates.edit && !archived,
+  };
+}
+
+/**
+ * The buttons at the top of a popup's editor: Send for approval, Review (a platform admin, for a
+ * popup that is waiting) and the More menu with Pause, Resume… and Archive. A control is absent
+ * without its key; the API checks every command again.
+ */
+export function PopupHeaderActions({
+  popup,
+  gates,
+  csrfToken,
+  zone,
+  unsaved,
+  startReview,
+  onChange,
+  onDone,
+}: {
+  readonly popup: PopupDetail;
+  readonly gates: PopupGates;
+  readonly csrfToken: string;
+  readonly zone: string;
+  /** The form has changes that are not saved to the draft yet. */
+  readonly unsaved: boolean;
+  /** Open the approval dialog at once (the list's Review link). */
+  readonly startReview: boolean;
+  readonly onChange: (detail: PopupDetail) => void;
+  /** Said once a command has worked. */
+  readonly onDone: (message: string) => void;
+}) {
+  const t = useTranslations('content.popups.actions');
+  const router = useRouter();
+  const can = actionsFor(popup, gates);
+  const [asking, setAsking] = useState<ConfirmAsk>(startReview && can.review ? 'approve' : null);
+  const submit = usePopupCommand(csrfToken);
+  const name = popup.internalName;
+
+  async function send() {
+    const detail = await submit.run(popup.id, 'submit');
+    if (detail === null) return;
+    onChange(detail);
+    onDone(t('done.submit', { name }));
+  }
+
+  const finished = (kind: 'pause' | 'resume' | 'archive' | 'approve') => (detail: PopupDetail) => {
+    setAsking(null);
+    onChange(detail);
+    onDone(t(`done.${kind}`, { name }));
+  };
+  const stale = () => router.refresh();
+
+  const items: MenuItem[] = [];
+  if (can.pause) items.push({ id: 'pause', label: t('pause'), onSelect: () => setAsking('pause') });
+  if (can.resume) {
+    items.push({ id: 'resume', label: t('resume'), onSelect: () => setAsking('resume') });
+  }
+  if (can.archive) {
+    items.push({
+      id: 'archive',
+      label: t('archive'),
+      tone: 'critical',
+      onSelect: () => setAsking('archive'),
+    });
+  }
+
+  const confirm = (kind: 'pause' | 'resume' | 'archive', allowed: boolean) =>
+    allowed ? (
+      <PopupConfirmDialog
+        kind={kind}
+        open={asking === kind}
+        popup={{ id: popup.id, name }}
+        csrfToken={csrfToken}
+        onClose={() => setAsking(null)}
+        onDone={finished(kind)}
+        onStale={stale}
+      />
+    ) : null;
+
+  return (
+    <>
+      <div className="flex flex-wrap items-center gap-2">
+        {can.review ? <Button onClick={() => setAsking('approve')}>{t('review')}</Button> : null}
+        {can.submit ? (
+          <Button
+            variant={can.review ? 'secondary' : 'primary'}
+            loading={submit.pending}
+            disabled={unsaved}
+            title={unsaved ? t('submit-unsaved') : undefined}
+            onClick={() => void send()}
+          >
+            {t('submit')}
+          </Button>
+        ) : null}
+        {items.length === 0 ? null : <Menu label={t('more')} items={items} />}
+      </div>
+      {submit.problem === null ? null : (
+        <div className="basis-full">
+          <CommandProblemView problem={submit.problem} />
+        </div>
+      )}
+      {confirm('pause', can.pause)}
+      {confirm('resume', can.resume)}
+      {confirm('archive', can.archive)}
+      {can.review ? (
+        <PopupApproveDialog
+          open={asking === 'approve'}
+          popup={popup}
+          zone={zone}
+          csrfToken={csrfToken}
+          onClose={() => setAsking(null)}
+          onDone={finished('approve')}
+          onStale={stale}
+        />
+      ) : null}
+    </>
+  );
+}

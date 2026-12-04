@@ -1,17 +1,21 @@
 import type { CallContext } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import { STOREFRONT_POPUP_READ } from '../../contracts/permissions';
-import { listPopups } from '../popup-flow';
-import type { PopupFailure, PopupSummaryView } from '../popup-flow';
+import type { PopupSummaryView } from '../popup-flow';
+import { listPopups } from '../popup-list-flow';
+import type { PopupListFailure, PopupListPage } from '../popup-list-flow';
 import type { StorefrontDependencies } from '../storefront-dependencies';
 
-export type { PopupSummaryView };
+export type { PopupSummaryView, PopupListPage };
 
-/** `storefront.list-popups`: An admin lists the popups of the Market. */
+/**
+ * `storefront.list-popups`: An admin lists the popups of the Market as a super list: one view,
+ * search, filters, sort and page of them (the list query contract).
+ */
 export class ListStorefrontPopups extends UseCase<
-  { readonly state?: unknown },
-  readonly PopupSummaryView[],
-  PopupFailure
+  { readonly query?: unknown },
+  PopupListPage,
+  PopupListFailure
 > {
   static override readonly access: AccessDeclaration = {
     name: 'storefront.list-popups',
@@ -25,7 +29,7 @@ export class ListStorefrontPopups extends UseCase<
     super(gate);
   }
 
-  protected handle(context: CallContext, input: { readonly state?: unknown }) {
+  protected handle(context: CallContext, input: { readonly query?: unknown }) {
     return listPopups(this.deps, context, input);
   }
 }

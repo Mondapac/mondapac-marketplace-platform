@@ -9,8 +9,8 @@ export async function ContentNoAccess({
   activeId = 'content',
 }: {
   readonly session: AdminSession;
-  /** The CMS menu item to mark: Pages unless the page belongs to Blog, Slides or Menus. */
-  readonly activeId?: 'content' | 'blog' | 'slides' | 'menus';
+  /** The CMS menu item to mark: Pages unless the page belongs to Blog, Slides, Popups or Menus. */
+  readonly activeId?: 'content' | 'blog' | 'slides' | 'popups' | 'menus';
 }) {
   const t = await getTranslations('content');
   return (

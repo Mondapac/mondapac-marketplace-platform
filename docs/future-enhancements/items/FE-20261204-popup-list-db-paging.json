@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261204-popup-list-db-paging",
+  "area": "admin",
+  "title": "Database paging for the popups list",
+  "desc": "The popups list filters, sorts and pages in memory; move it to the database if a Market holds thousands of popups.",
+  "src": "docs/modules/storefront/storefront.md (Popups admin)",
+  "date": "2026-12-04",
+  "trig": "When a Market passes about 500 popups",
+  "prio": "پایین",
+  "status": "موکول"
+}
