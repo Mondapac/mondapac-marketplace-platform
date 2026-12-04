@@ -59,7 +59,12 @@ export function OrdersTable({
       case 'payment':
         return t(`payment.${known(order.paymentState, PAYMENT_STATES)}`);
       case 'customer':
-        return <CustomerCell customer={order.customer} accountId={order.accountId} />;
+        return (
+          // A floor under the column, so an address is not broken in the middle of a word.
+          <div className="min-w-44">
+            <CustomerCell customer={order.customer} accountId={order.accountId} />
+          </div>
+        );
       case 'sellers':
         return <SellersCell order={order} tab={tab} />;
       case 'items':

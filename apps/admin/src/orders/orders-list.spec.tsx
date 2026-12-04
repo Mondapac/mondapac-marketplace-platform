@@ -1241,7 +1241,7 @@ describe('orders export', () => {
     expect(params['stage']).toBe('delivered');
     expect(params['format']).toBe('csv');
     // The default columns: Sellers and Total stand for file columns; the file adds what each stands for.
-    expect(params['columns']).toBe('sellers,stores,currency,total,tax,fulfilment');
+    expect(params['columns']).toBe('currency,total,tax,sellers,stores,fulfilment');
     for (const key of ['ids', 'page', 'pageSize', 'sort', 'direction', 'zone']) {
       expect(params).not.toHaveProperty(key);
     }

@@ -84,7 +84,7 @@ export function SellersCell({ order, tab }: { readonly order: AdminOrderRow; rea
   if (order.parts.length === 0) {
     // An answer without the parts (an older API): the store names alone.
     return (
-      <ul className="flex min-w-0 flex-col gap-1 break-words">
+      <ul className="flex min-w-44 flex-col gap-1 break-words">
         {order.sellerOrders.map((part) => (
           <li key={part.sellerId} title={part.sellerId}>
             {part.storeName?.trim() || <FallbackId id={part.sellerId} />}
@@ -96,7 +96,7 @@ export function SellersCell({ order, tab }: { readonly order: AdminOrderRow; rea
   const { shown, hidden } = visibleParts(order.parts, tab);
   const list = all ? order.parts : shown;
   return (
-    <ul className="flex min-w-0 flex-col gap-1">
+    <ul className="flex min-w-44 flex-col gap-1">
       {list.map((part) => {
         const problem = part.deliveryAttention !== null;
         const lit = inChip(part, tab);
