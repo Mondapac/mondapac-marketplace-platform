@@ -634,12 +634,15 @@ export { SelectionBar, type SelectionBarLabels } from './paged-list/selection-ba
 export { cleanColumnIds } from './paged-list/columns.ts';
 export {
   OrderStepBar,
-  buildOrderSteps,
-  currentOrderStep,
   type OrderStepBarProps,
   type OrderStepBarStep,
+} from './order/order-step-bar.tsx';
+// Plain functions, so a server component can call them (see order-steps.ts).
+export {
+  buildOrderSteps,
+  currentOrderStep,
   type OrderStepKey,
   type OrderStepTimes,
-} from './order/order-step-bar.tsx';
+} from './order/order-steps.ts';
 export { OrderStepDots, type OrderStepDotsProps } from './order/order-step-dots.tsx';
 export { PhotoZoom, QuantityBadge, type PhotoZoomProps } from './order/photo-zoom.tsx';
