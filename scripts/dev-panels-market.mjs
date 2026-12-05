@@ -159,6 +159,17 @@ config.allowedOrigins = {
         : [],
 };
 
+// Mail (email standard v1.0): the local panels and site are the Market's own origins, so the
+// buttons of the HTML part link there; the local storefront serves the logos.
+if (config.mailLayout !== undefined) {
+  const local = [sellerOrigin, adminOrigin];
+  if (storefrontOrigin !== undefined && storefrontOrigin !== '') {
+    local.push(storefrontOrigin);
+    config.mailLayout.assetBaseUrl = `${storefrontOrigin}/email`;
+  }
+  config.mailLayout.linkOrigins = [...new Set([...config.mailLayout.linkOrigins, ...local])];
+}
+
 if (given(mailOriginLimit)) {
   config.identity.mailThrottles.origin.limit = Number(mailOriginLimit);
 }

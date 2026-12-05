@@ -416,7 +416,7 @@ describe.each(TEST_MARKETS)(
         expect(notice.text).not.toContain('ml1_');
         if (code === 'AU') {
           expect(notice.subject).toBe(
-            `The password for your MondaPac ${population} account was changed`,
+            `The password for your Mondapac ${population} account was changed`,
           );
         }
       });
@@ -520,7 +520,7 @@ describe.each(TEST_MARKETS)(
         expect(notice.text).not.toContain('ml1_');
         if (code === 'AU') {
           expect(notice.subject).toBe(
-            `The password for your MondaPac ${population} account was changed`,
+            `The password for your Mondapac ${population} account was changed`,
           );
         }
       });
