@@ -130,30 +130,51 @@ export function useConfirmationState(
   return { state, checkAgain };
 }
 
+/** How long the page waits before each further read of the references (BUG-F13), in all about a minute. */
+export const REFERENCE_READ_DELAYS_MS: readonly number[] = [
+  1000, 2000, 3000, 5000, 5000, 10_000, 10_000, 15_000,
+];
+
 /**
  * The order's references when the page did not get them at Pay (BUG-F13: the read right after Pay
- * failed or came too early, so the page said "Your order" with no number). Read again each time
- * the payment state changes, until one is read; null while unknown.
+ * failed or came too early, so the page said "Your order" with no number). Read at once, again
+ * each time the payment state changes, and, while none was read, after each of `delays`: a read
+ * that failed or was throttled while the payment event was late is never the last word. Null
+ * while unknown.
  */
 export function useLateReferences(
   known: string | null,
   orderId: string | null,
   state: ConfirmationState,
   read: (orderId: string) => Promise<ApiResult<OrderReferences>> = readOrderReferences,
+  delays: readonly number[] = REFERENCE_READ_DELAYS_MS,
 ): OrderReferences | null {
   const [late, setLate] = useState<OrderReferences | null>(null);
+  const has = late !== null;
   useEffect(() => {
-    if (known !== null || orderId === null || late !== null || state === 'not-paid') return;
+    if (known !== null || orderId === null || has || state === 'not-paid') return;
     let stopped = false;
-    void read(orderId)
-      .then((answer) => {
-        if (!stopped && answer.kind === 'ok') setLate(answer.value);
-      })
-      .catch(() => undefined);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const attempt = (n: number) => {
+      void read(orderId)
+        .then((answer) => (answer.kind === 'ok' ? answer.value : null))
+        .catch((): null => null)
+        .then((value) => {
+          if (stopped) return;
+          if (value !== null) {
+            setLate(value);
+            return;
+          }
+          const delay = delays[n];
+          if (delay !== undefined) timer = setTimeout(() => attempt(n + 1), delay);
+        });
+    };
+    attempt(0);
     return () => {
       stopped = true;
+      if (timer !== undefined) clearTimeout(timer);
     };
-  }, [known, orderId, state, late, read]);
+  }, [known, orderId, state, has, read, delays]);
   return late;
 }
 
