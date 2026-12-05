@@ -34,7 +34,9 @@ export interface TopbarIconButtonProps extends Omit<
 
 /**
  * A round, icon-only button with a tooltip. The tooltip shows on hover and keyboard focus, is
- * linked with `aria-describedby`, and Escape hides it without moving focus.
+ * linked with `aria-describedby`, and Escape hides it without moving focus. Keyboard focus only
+ * (`:focus-visible`): a mouse click leaves focus on the button, and focus handed back after a
+ * drawer closes must not keep the tooltip on screen beside the next hovered icon's tooltip.
  */
 export const TopbarIconButton = forwardRef<HTMLButtonElement, TopbarIconButtonProps>(
   function TopbarIconButton(
@@ -83,7 +85,7 @@ export const TopbarIconButton = forwardRef<HTMLButtonElement, TopbarIconButtonPr
           id={tipId}
           role="tooltip"
           data-dismissed={dismissed}
-          className="pointer-events-none absolute end-0 top-full z-50 mt-2 hidden items-center gap-2 whitespace-nowrap rounded-md bg-fg px-2.5 py-1.5 text-xs font-medium text-surface shadow-lg group-hover/tip:data-[dismissed=false]:flex group-focus-within/tip:data-[dismissed=false]:flex max-md:!hidden"
+          className="pointer-events-none absolute end-0 top-full z-50 mt-2 hidden items-center gap-2 whitespace-nowrap rounded-md bg-fg px-2.5 py-1.5 text-xs font-medium text-surface shadow-lg group-hover/tip:data-[dismissed=false]:flex group-has-[:focus-visible]/tip:data-[dismissed=false]:flex max-md:!hidden"
         >
           {label}
           {hint}
