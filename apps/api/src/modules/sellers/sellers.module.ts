@@ -122,6 +122,7 @@ import { PickupPostcodesSystem } from './application/use-cases/pickup-postcodes-
 import { OperatingZonesSystem } from './application/use-cases/operating-zones-system.use-case';
 import { ReviewerBusinessDetailsRead } from './application/use-cases/reviewer-business-details.use-case';
 import { ReviewRead } from './application/use-cases/review-read.use-case';
+import { DraftProgressRead } from './application/use-cases/draft-progress-read.use-case';
 import { ReviewRegisterCheckRead } from './application/use-cases/review-register-check-read.use-case';
 import { PurgeExpired } from './application/use-cases/purge-expired.use-case';
 import { SweepOrphanStoreImageFiles } from './application/use-cases/sweep-orphan-store-image-files.use-case';
@@ -770,6 +771,16 @@ const REVIEW_DECISION_PORTS = {
       areaNames: true,
       audit: true,
       clock: true,
+    }),
+    // The admin seller page of a seller with no submission yet: no business detail opened.
+    useCaseProvider(DraftProgressRead, {
+      unitOfWork: true,
+      files: true,
+      revisions: true,
+      directory: true,
+      policy: true,
+      onboardingAreas: true,
+      areaNames: true,
     }),
     useCaseProvider(ReviewRegisterCheckRead, {
       unitOfWork: true,

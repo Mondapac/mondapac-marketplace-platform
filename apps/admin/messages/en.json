@@ -1359,6 +1359,48 @@
         "refused": "This search can't be run. Change the text or the filters, or clear them."
       }
     },
+    "progress": {
+      "banner": {
+        "title": "Nothing submitted yet",
+        "details-incomplete": "This seller is still filling in their details. Their application opens for review once they submit it.",
+        "ready-to-submit": "Every detail is filled in. The seller only needs to press Submit for review.",
+        "outside-service-area": "The seller's address is outside the areas that take new sellers, so they can't submit yet.",
+        "general": "This seller hasn't submitted details for review yet."
+      },
+      "steps": {
+        "title": "Application progress",
+        "count": "{done} of {total} parts done",
+        "left": "{count, plural, one {# field left} other {# fields left}}",
+        "step": {
+          "business": "Business details",
+          "address": "Address and time zone",
+          "number": "Business number",
+          "slug": "Shop address",
+          "submit": "Submit for review",
+          "unknown": "Other step"
+        },
+        "state": {
+          "done": "Done",
+          "to-do": "To do",
+          "waiting": "Waiting",
+          "needs-attention": "Needs attention",
+          "unknown": "Unknown"
+        }
+      },
+      "seller": {
+        "title": "Seller",
+        "owner": "Owner",
+        "no-owner": "No owner yet",
+        "origin": "Joined",
+        "origin-value": {
+          "self": "Signed up",
+          "invitation": "Invited by MondaPac"
+        },
+        "slug": "Shop address",
+        "started": "Started",
+        "last-change": "Last change"
+      }
+    },
     "review": {
       "title": "Seller application",
       "back": "Back to sellers",

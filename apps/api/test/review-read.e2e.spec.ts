@@ -11,6 +11,7 @@ import { BUSINESS_FILE_REVISION_REPOSITORY } from '../src/modules/sellers/applic
 import { REGISTER_CHECK_REPOSITORY } from '../src/modules/sellers/application/ports/register-check.repository';
 import { REVISION_CONTENT_SEALER } from '../src/modules/sellers/application/ports/revision-content-sealer';
 import { SELLER_ACCESS_READER } from '../src/modules/sellers/application/ports/seller-access-reader';
+import { SELLER_ACCOUNT_DIRECTORY } from '../src/modules/sellers/application/ports/seller-account-directory';
 import { SELLER_FILE_REPOSITORY } from '../src/modules/sellers/application/ports/seller-file.repository';
 import { REVIEW_CHECK_REPOSITORY } from '../src/modules/sellers/application/ports/review-check.repository';
 import {
@@ -25,6 +26,7 @@ import { fakeHashOf, IdentityFakes } from './support/identity-fakes';
 import { InMemoryRegisterChecks } from './support/sellers-register-fakes';
 import {
   FakeAccess,
+  FakeDirectory,
   FakeSealer,
   InMemoryFiles,
   InMemoryReviewChecks,
@@ -101,6 +103,8 @@ describe('the review page over HTTP (integration, slice 7a-read)', () => {
           .useValue(checks)
           .overrideProvider(SELLER_ACCESS_READER)
           .useValue(access)
+          .overrideProvider(SELLER_ACCOUNT_DIRECTORY)
+          .useValue(new FakeDirectory(access))
           .overrideProvider(REVIEW_CHECK_REPOSITORY)
           .useValue(new InMemoryReviewChecks()),
     }));
@@ -242,6 +246,8 @@ describe('the review page over HTTP (integration, slice 7a-read)', () => {
     };
 
     expect(document.paths['/sellers/admin/{sellerId}/review']).toBeDefined();
+    expect(document.paths['/sellers/admin/{sellerId}/progress']).toBeDefined();
+    expect(document.components.schemas).toHaveProperty(['DraftProgressBody']);
     for (const schema of ['ReviewReadBody', 'ReviewRevisionBody', 'ReviewContentBody']) {
       expect(document.components.schemas).toHaveProperty([schema]);
     }
@@ -334,6 +340,48 @@ describe('the review page over HTTP (integration, slice 7a-read)', () => {
 
       expect(foreign.status).toBe(404);
       expect(foreign.body).toEqual({ statusCode: 404, code: 'file.not-found' });
+    });
+
+    it('shows a seller that has submitted nothing on the progress route, unaudited, while the review answers 409', async () => {
+      await boot();
+      await seeded(code);
+      const draftOnly = id<'Seller'>(`01990000-0000-7000-8000-${n12(0xc777)}`);
+      files.add(
+        SellerFile.create({
+          sellerId: draftOnly,
+          marketId: code as AccountState['marketId'],
+          origin: 'invitation',
+          approvalRequiredAtRegistration: true,
+          now: START,
+        }),
+      );
+      access.set(draftOnly, 'pending');
+      const headers = sessionHeaders(code, ROOT, 9);
+
+      const review = await get(code, headers, draftOnly);
+      const progress = await http()
+        .get(`/sellers/admin/${draftOnly}/progress`)
+        .set({ 'x-market-id': code, ...panelHeaders(code, 'admin') })
+        .set('cookie', headers.cookie);
+
+      expect(review.status).toBe(409);
+      expect(review.body).toEqual({ statusCode: 409, code: 'review.no-revision' });
+      expect(progress.status).toBe(200);
+      expect(progress.headers['cache-control']).toBe('no-store');
+      expect(progress.body).toMatchObject({
+        sellerId: draftOnly,
+        status: 'details-incomplete',
+        origin: 'invitation',
+        owner: null,
+        submitted: false,
+        createdAt: START.toString(),
+      });
+      const body = progress.body as { missing: string[]; steps: unknown[] };
+      expect(body.missing).toContain('storeName');
+      expect(body.steps).toHaveLength(5);
+      expect(fakes.audits.filter((a) => a.action === 'sellers.business-details.viewed')).toEqual(
+        [],
+      );
     });
 
     it('logs the outcome only, never a business value', async () => {

@@ -24,7 +24,15 @@ vi.mock('next/navigation', () => ({
 }));
 vi.mock('../../../../src/server/server-fetch.ts', () => ({ serverGet: mocks.get }));
 vi.mock('../../../../src/server/session.ts', () => ({ requireSession: mocks.session }));
-vi.mock('../../../../src/sellers/review-view.tsx', () => ({ ReviewView: () => <div /> }));
+vi.mock('../../../../src/sellers/review-view.tsx', () => ({
+  ReviewView: () => <div />,
+  BackToSellers: ({ label }: { label: string }) => <a href="/sellers">{label}</a>,
+}));
+vi.mock('../../../../src/sellers/progress-view.tsx', () => ({
+  ProgressView: ({ progress }: { progress: { status: string } }) => (
+    <section data-status={progress.status}>progress view</section>
+  ),
+}));
 vi.mock('../../../../src/sellers/owner-second-factor-card.tsx', () => ({
   OwnerSecondFactorCard: () => <section>owner reset card</section>,
 }));
@@ -394,5 +402,50 @@ describe('admin seller page: payout terms and holds', () => {
     await show();
     const paths = mocks.get.mock.calls.map((call) => String(call[0]));
     expect(paths.some((path) => path.includes('list-paging'))).toBe(false);
+  });
+});
+
+describe('admin seller page: a seller that has submitted nothing', () => {
+  const REVIEW = 'sellers.business-details.view';
+  const LIST = 'sellers.seller.view';
+  beforeEach(() => {
+    mocks.get.mockReset();
+    mocks.get.mockImplementation((path: string) =>
+      Promise.resolve(
+        path.endsWith('/review')
+          ? { kind: 'conflict', code: 'review.no-revision' }
+          : { kind: 'ok', body: { status: 'ready-to-submit' } },
+      ),
+    );
+  });
+  afterEach(cleanup);
+
+  it('shows where the seller stands instead of a dead end', async () => {
+    mocks.session.mockResolvedValue({ kind: 'ok', session: session([REVIEW, LIST]) });
+    await show();
+    expect(screen.getByText('progress view').getAttribute('data-status')).toBe('ready-to-submit');
+    expect(mocks.get).toHaveBeenCalledWith(`sellers/admin/${SELLER}/progress`);
+    expect(screen.queryByText('Nothing submitted yet')).toBeNull();
+  });
+
+  it('keeps the empty state without the list key, and reads nothing more', async () => {
+    mocks.session.mockResolvedValue({ kind: 'ok', session: session([REVIEW]) });
+    await show();
+    expect(screen.getByText('Nothing submitted yet')).toBeTruthy();
+    expect(mocks.get).not.toHaveBeenCalledWith(`sellers/admin/${SELLER}/progress`);
+  });
+
+  it('keeps the empty state when the progress cannot be read', async () => {
+    mocks.get.mockImplementation((path: string) =>
+      Promise.resolve(
+        path.endsWith('/review')
+          ? { kind: 'conflict', code: 'review.no-revision' }
+          : { kind: 'unavailable' },
+      ),
+    );
+    mocks.session.mockResolvedValue({ kind: 'ok', session: session([REVIEW, LIST]) });
+    await show();
+    expect(screen.getByText('Nothing submitted yet')).toBeTruthy();
+    expect(screen.queryByText('progress view')).toBeNull();
   });
 });
