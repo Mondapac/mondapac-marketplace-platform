@@ -4822,7 +4822,8 @@
         "review-policy": "Approval rules",
         "offer-review": "Offer review",
         "order-acceptance": "Order acceptance",
-        "emergency-stop": "Emergency stop"
+        "emergency-stop": "Emergency stop",
+        "reviews": "Buyer reviews"
       },
       "words": {
         "assistant": "Smart assistant,chat,buyer assistant",
@@ -4836,7 +4837,8 @@
         "review-policy": "Review policy,System requests,second admin,review",
         "offer-review": "Offers,approval,probation,new sellers,price check,sampling,Approval required,queue alert,backlog",
         "order-acceptance": "accept orders,automatic acceptance,manual acceptance,business hours,acceptance time,not ready",
-        "emergency-stop": "Emergency,stop,freeze,incident,fraud,offers,review,R0"
+        "emergency-stop": "Emergency,stop,freeze,incident,fraud,offers,review,R0",
+        "reviews": "Reviews,ratings,stars,buyer reviews,moderation,publish,seller reply,emergency stop"
       },
       "about": {
         "support": "The help address customers and sellers see",
@@ -4859,7 +4861,8 @@
         "review-policy": "Which changes a second admin must review",
         "offer-review": "Which new offers wait for an admin, and the numbers the checks use",
         "order-acceptance": "Whether sellers accept each order by hand, and how long they have",
-        "emergency-stop": "Send every new offer to review at once, for a fraud wave or an incident"
+        "emergency-stop": "Send every new offer to review at once, for a fraud wave or an incident",
+        "reviews": "Whether buyers review products and rate sellers, how reviews are checked, and what sellers may do"
       }
     },
     "sub": {
@@ -19933,6 +19936,22 @@
             "href": "/settings/offer-review"
           }
         ]
+      },
+      "settings-reviews": {
+        "title": "Buyer reviews",
+        "about": "Whether buyers review products and rate sellers in this Market, until when, how a review is published and checked, and what sellers may do with reviews of their store.",
+        "good": [
+          "Every save asks for a fresh two-step code, goes live at once and is kept in the History tab and the audit log.",
+          "Internal only lets the team try reviews before buyers see them. Read only keeps published reviews on the site but takes no new ones.",
+          "The emergency stop hides every review and rating at once and stops new ones. Nothing is deleted, and moderation goes on.",
+          "The publish mode is the same for every star rating: a low rating is never held for being low."
+        ],
+        "related": [
+          {
+            "label": "Review moderation",
+            "href": "/reviews"
+          }
+        ]
       }
     },
     "tabbed": {
@@ -21409,6 +21428,205 @@
         "unknown": "Something went wrong. Try again.",
         "reload": "Reload"
       }
+    }
+  },
+  "reviews-settings": {
+    "title": "Buyer reviews",
+    "permission-view": "Buyer reviews settings: view",
+    "load-failed": "Couldn't load the buyer reviews settings.",
+    "read-only": "You can view these settings but not change them.",
+    "version-defaults": "Not changed yet. The Market's initial values are in force.",
+    "changed-before": "Changed by an admin. Each change is in the History tab and the audit log.",
+    "saved": "Saved.",
+    "review-section": "Review",
+    "invalid-number": "Enter a whole number from {min} to {max}.",
+    "checks-intro": "A review that a check flags waits for a moderator. A check that is off flags nothing.",
+    "tabs": {
+      "label": "Buyer reviews settings",
+      "general": "General",
+      "moderation": "Moderation",
+      "sellers": "Sellers",
+      "history": "History"
+    },
+    "section": {
+      "status": "Availability",
+      "rate": "What buyers rate",
+      "windows": "Time limits",
+      "content": "Review content",
+      "publish": "Publishing",
+      "checks": "Automatic checks",
+      "repeated": "Repeated text",
+      "abuse": "Limits",
+      "replies": "Seller replies",
+      "reports": "Seller reports"
+    },
+    "state": {
+      "on": "On",
+      "off": "Off"
+    },
+    "reviews-status": {
+      "label": "Status",
+      "option": {
+        "off": "Off",
+        "internal": "Internal only",
+        "read-only": "Read only",
+        "on": "On"
+      },
+      "about": {
+        "off": "No one writes or sees reviews. Reviews already written are kept.",
+        "internal": "Only team accounts write and see reviews. Buyers see nothing.",
+        "read-only": "Published reviews stay on the site. No new review, rating, reply or vote.",
+        "on": "Buyers with a delivered order review products and rate sellers."
+      }
+    },
+    "reviews-emergency-stop": {
+      "label": "Emergency stop"
+    },
+    "reviews-product-reviews": {
+      "label": "Product reviews",
+      "help": "Buyers review the products of a delivered order."
+    },
+    "reviews-seller-ratings": {
+      "label": "Seller ratings",
+      "help": "Buyers rate the store that delivered the order."
+    },
+    "reviews-review-window-days": {
+      "label": "Time to review (days)",
+      "help": "Days after delivery a buyer can review or rate. {min} to {max}."
+    },
+    "reviews-edit-window-days": {
+      "label": "Time to edit (days)",
+      "help": "Days after writing a buyer can edit a review. 0 turns editing off. {min} to {max}."
+    },
+    "reviews-title-max-length": {
+      "label": "Title, longest (characters)",
+      "help": "{min} to {max} characters."
+    },
+    "reviews-body-max-length": {
+      "label": "Text, longest (characters)",
+      "help": "{min} to {max} characters."
+    },
+    "reviews-publish-mode": {
+      "label": "Publish mode",
+      "option": {
+        "publish-clean": "Publish clean reviews at once",
+        "hold-text": "Hold every review with text",
+        "hold-all": "Hold every review"
+      },
+      "about": {
+        "publish-clean": "A review the automatic checks pass goes live at once. A flagged one waits for a moderator.",
+        "hold-text": "Every review with a title or text waits for a moderator. Star-only reviews go live at once.",
+        "hold-all": "Every review waits for a moderator."
+      }
+    },
+    "reviews-check-profanity": {
+      "label": "Bad language",
+      "help": "Flags words on the blocked list."
+    },
+    "reviews-check-phone-number": {
+      "label": "Phone numbers",
+      "help": "Flags a phone number in the text."
+    },
+    "reviews-check-email-address": {
+      "label": "Email addresses",
+      "help": "Flags an email address in the text."
+    },
+    "reviews-check-web-address": {
+      "label": "Web addresses",
+      "help": "Flags a link or web address in the text."
+    },
+    "reviews-check-street-address": {
+      "label": "Street addresses",
+      "help": "Flags a street address in the text."
+    },
+    "reviews-check-markup": {
+      "label": "HTML and code",
+      "help": "Flags HTML tags or code in the text."
+    },
+    "reviews-check-repeated-text": {
+      "label": "Repeated text",
+      "help": "Flags text that repeats one character or one word, by the numbers below."
+    },
+    "reviews-repeated-char-run": {
+      "label": "One character in a row",
+      "help": "Flags a run of the same character this long or longer. {min} to {max}."
+    },
+    "reviews-repeated-word-share": {
+      "label": "Share of one word (percent)",
+      "help": "Flags text where one word is this share of all words or more. {min} to {max}."
+    },
+    "reviews-daily-cap": {
+      "label": "Reviews and ratings per buyer a day",
+      "help": "Product reviews and seller ratings together, in 24 hours. {min} to {max}."
+    },
+    "reviews-seller-reply": {
+      "label": "Sellers can reply",
+      "help": "A store replies once, in public, under a review of its products."
+    },
+    "reviews-reply-edit-window-days": {
+      "label": "Time to edit a reply (days)",
+      "help": "0 turns editing off. {min} to {max}."
+    },
+    "reviews-reply-max-length": {
+      "label": "Reply, longest (characters)",
+      "help": "{min} to {max} characters."
+    },
+    "reviews-seller-report": {
+      "label": "Sellers can report a review",
+      "help": "A report sends the review to the moderators. A seller never hides or deletes a review."
+    },
+    "stop": {
+      "turn-on": "Emergency stop",
+      "turn-off": "Turn off emergency stop",
+      "on-title": "Emergency stop is on",
+      "on-banner": "No review or rating shows on the site or in the seller panel, and nothing new is written. Nothing is deleted, and moderation goes on.",
+      "off-title": "Turn off the emergency stop?",
+      "on-body": "Every review and rating disappears from the site and the seller panel at once, and no one can write new ones until you turn it off. Nothing is deleted. Next you enter a fresh two-step code.",
+      "off-body": "Reviews show again as the Status says. Next you enter a fresh two-step code.",
+      "reason-label": "Reason",
+      "reason-help": "Kept in the History tab and the audit log. Up to 500 characters.",
+      "reason-required": "Enter a reason of up to 500 characters.",
+      "cancel": "Cancel",
+      "saved-on": "Emergency stop is on.",
+      "saved-off": "Emergency stop is off.",
+      "problem": {
+        "denied": "You don't have permission to switch the emergency stop.",
+        "acting-as": "You can't change settings while acting as someone else.",
+        "csrf": "Your session expired. Reload the page.",
+        "throttled": "Too many attempts. Wait a moment and try again.",
+        "unavailable": "The service isn't available right now. Try again.",
+        "conflict": "Someone switched it meanwhile. The page shows what is in force now.",
+        "unknown": "Something went wrong. Try again."
+      },
+      "confirm-on-title": "Turn on the emergency stop?",
+      "confirm-on": "Turn on",
+      "confirm-off": "Turn off"
+    },
+    "history": {
+      "section": "History",
+      "intro": "The latest changes of one setting, newest first. Older changes stay in the audit log.",
+      "setting": "Setting",
+      "loading": "Loading…",
+      "failed": "Couldn't load the history. Try again.",
+      "empty": "Not changed yet.",
+      "list": "Changes",
+      "change": "Version {version}: {before} → {after}",
+      "current": "In force",
+      "by-at": "{name}, {when}",
+      "unknown": "An admin",
+      "initial": "Initial value",
+      "capped": "Showing the latest 50 changes."
+    },
+    "error": {
+      "invalid": "One of these values isn't allowed.",
+      "conflict": "Someone changed these settings. Reload the page and try again.",
+      "denied": "You don't have permission to change these settings.",
+      "acting-as": "You can't change settings while acting as someone else.",
+      "csrf": "Your session expired. Reload the page.",
+      "throttled": "Too many attempts. Wait a moment and try again.",
+      "unavailable": "The service isn't available right now. Try again.",
+      "unknown": "Something went wrong. Try again.",
+      "stop-refreshed": "The emergency stop changed meanwhile. The page shows what is in force now."
     }
   }
 }

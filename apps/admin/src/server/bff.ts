@@ -311,6 +311,10 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'settings/admin/order-acceptance',
     // Whether the Offer review emergency stop is on (settings; any admin, the banner).
     'settings/admin/offer-review/emergency-stop',
+    // The buyer reviews settings page (settings; key settings.reviews.view, protected): every
+    // setting with its version, and the history of one of them (query: `code`, `limit`).
+    'settings/admin/reviews',
+    'settings/admin/reviews/history',
   ]),
   // The Market's support email (notifications): a body of one field, set by an admin.
   PUT: new Set([
@@ -344,6 +348,10 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'storefront/admin/slides/order',
     // The Market's wallet switch (wallet), behind a fresh two-step code.
     'wallet/admin/settings',
+    // The buyer reviews settings and their emergency stop (settings; protected key
+    // settings.reviews.manage): closed bodies, each change asks a fresh two-step code.
+    'settings/admin/reviews',
+    'settings/admin/reviews/emergency-stop',
     // The delivery settings of the Market (shipping): the whole set, with `expectedVersion`.
     'shipping/admin/delivery-settings',
     // The buyer account deletion setting (customers), behind a fresh two-step code.
@@ -1048,6 +1056,8 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
   // The history of one AI Gateway setting: its code and how many versions (the API validates both).
   'settings/admin/ai-gateway/history': ['code', 'limit'],
   'settings/admin/ai-models/history': ['code', 'limit'],
+  // The history of one buyer reviews setting (the API validates both again).
+  'settings/admin/reviews/history': ['code', 'limit'],
   'settings/admin/ai-models/evaluations': ['family', 'cursor'],
   'settings/admin/ai-models/evaluations/estimate': ['provider', 'family'],
   // The assistant insights: the day range and the page of the unanswered questions.
@@ -2053,6 +2063,10 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
   },
   'settings/admin/ai-models/history': {
     code: /^ai-[a-z0-9-]{1,80}$/,
+    limit: /^[0-9]{1,2}$/,
+  },
+  'settings/admin/reviews/history': {
+    code: /^reviews-[a-z0-9-]{1,80}$/,
     limit: /^[0-9]{1,2}$/,
   },
   'settings/admin/ai-models/evaluations': {

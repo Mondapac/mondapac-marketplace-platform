@@ -245,3 +245,9 @@ note: docs/design/domain/platform-ai.md (Built in G4d3).
   than the 64-character value), title and text modes and minimum lengths, refunded and pickup
   orders, the anonymous option, seller-rating questions and reasons, and the "Team" customer group
   for `internal` (until then `internal` is closed to every buyer, like `off`).
+- Admin page (PR 2): Settings › Catalogue › Buyer reviews (`apps/admin/src/reviews-settings`),
+  tabs General (status, what buyers rate, time limits, lengths), Moderation (publish mode, the
+  seven checks, repeated-text numbers, daily cap), Sellers (reply and report) and History (the
+  latest 50 changes of one setting, read-only). One save writes every changed setting of every
+  tab; a Display tab comes with the first display setting (phase 1). The Emergency stop button in
+  the header switches the stop on its own, with a reason, never with Save.

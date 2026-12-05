@@ -44,6 +44,11 @@ import {
   ORDER_ACCEPTANCE_MANAGE_PERMISSION,
   ORDER_ACCEPTANCE_VIEW_PERMISSION,
 } from '../order-acceptance/types.ts';
+import {
+  REVIEWS_SETTINGS_HREF,
+  REVIEWS_SETTINGS_MANAGE_PERMISSION,
+  REVIEWS_SETTINGS_VIEW_PERMISSION,
+} from '../reviews-settings/types.ts';
 import { SUPPORT_MANAGE_PERMISSION, SUPPORT_VIEW_PERMISSION } from './types.ts';
 
 // The one map of the admin Settings pages (settings UX design, hub and roles sections). The hub,
@@ -172,6 +177,15 @@ export const settingsGroups: readonly SettingsGroup[] = [
         href: EMERGENCY_STOP_HREF,
         view: [OFFER_REVIEW_VIEW_PERMISSION, EMERGENCY_STOP_PERMISSION],
         manage: [EMERGENCY_STOP_PERMISSION],
+      },
+      {
+        id: 'reviews',
+        labelKey: 'settings.hub.link.reviews',
+        descriptionKey: 'settings.hub.about.reviews',
+        keywordsKey: 'settings.hub.words.reviews',
+        href: REVIEWS_SETTINGS_HREF,
+        view: [REVIEWS_SETTINGS_VIEW_PERMISSION],
+        manage: [REVIEWS_SETTINGS_MANAGE_PERMISSION],
       },
     ],
   },

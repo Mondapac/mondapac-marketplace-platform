@@ -83,6 +83,7 @@ export const HELP_REGISTRY: HelpRegistry = {
     { route: '/settings/order-acceptance', slug: 'settings-order-acceptance' },
     { route: '/settings/offer-review', slug: 'settings-offer-review' },
     { route: '/settings/emergency-stop', slug: 'settings-emergency-stop' },
+    { route: '/settings/reviews', slug: 'settings-reviews' },
     { route: '/settings/offer-review/categories', slug: 'settings-offer-review-categories' },
     { route: '/offer-reviews/[changeId]', slug: 'offer-reviews-changeId' },
     { route: '/settings/delivery', slug: 'settings-delivery' },
