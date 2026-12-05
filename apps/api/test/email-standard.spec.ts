@@ -219,7 +219,7 @@ function sellerNoticeSamples(): Sample[] {
         products: [
           { productName: 'Loose black tea, 500 g', missingLabels: ['Origin', 'Caffeine'] },
         ],
-        productsPage: 'https://seller.mondapac.com.au/products',
+        productsPage: 'https://seller.au.mondapac.test/products',
       }),
     ),
     account('certification-approved', approvedMail({ typeCode: 'halal' })),
@@ -340,6 +340,8 @@ describe('Mondapac email standard v1.0 over every platform mail', () => {
       expect(Buffer.byteLength(html)).toBeLessThan(100 * 1024);
       // Section 5 rule 7: a raw URL is never shown in the HTML, only as a link target.
       expect(visibleText(html)).not.toMatch(/https?:\/\//u);
+      // Every link of the text is a working button: its page is on the Market's own origins.
+      expect(/https?:\/\//u.test(sample.text)).toBe(/<a href="https?:/u.test(html));
       // Section 8: the brand is "Mondapac"; no slot is left unfilled.
       expect(`${mail.subject}\n${mail.text}\n${html}`).not.toContain('MondaPac');
       expect(visibleText(html)).not.toMatch(/\{[a-zA-Z]+\}/u);
