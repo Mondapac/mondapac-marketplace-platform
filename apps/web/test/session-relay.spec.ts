@@ -133,7 +133,7 @@ describe('storefront session relay: what may cross', () => {
   });
 
   it.each(MARKETS)(
-    "passes only the status of the buyer's own order to the browser, and logs no order id ($marketId)",
+    "passes only the status and references of the buyer's own order to the browser, and logs no order id ($marketId)",
     async (market) => {
       const full = {
         orderId: LINE,
@@ -159,6 +159,59 @@ describe('storefront session relay: what may cross', () => {
       expect(calls).toHaveLength(1);
       expect(response.status).toBe(200);
       expect(await response.text()).toBe('{"status":"pending-payment"}');
+
+      // BUG-059: the order's references cross too (the confirmation page reads them late), and
+      // only they: each part keeps its seller id and reference, nothing else of it.
+      const SELLER = '3a1c2b4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d';
+      const referenced = api({
+        [`GET orders/${LINE}`]: () =>
+          Response.json({
+            ...full,
+            status: 'confirmed',
+            reference: 'MP-4MJB-AYT7',
+            sellerOrders: [
+              {
+                sellerOrderId: LINE,
+                sellerId: SELLER,
+                reference: 'MP-4MJB-AYT7-1',
+                lines: [{ productName: 'Brisket' }],
+                pickupCode: '123456',
+              },
+              // Parts not in the API's shape are dropped, never passed on as they came.
+              { sellerId: 'not-a-uuid', reference: 'MP-4MJB-AYT7-2' },
+              { sellerId: SELLER, reference: '<b>x</b>' },
+              'odd',
+            ],
+          }),
+      });
+      const withRefs = await relaySession(
+        CONFIG,
+        browser(market, 'GET', `orders/${LINE}`, { headers: { 'sec-fetch-site': 'same-origin' } }),
+        ['orders', LINE],
+        referenced.fetchImpl,
+        silent,
+      );
+      expect(await withRefs.json()).toEqual({
+        status: 'confirmed',
+        reference: 'MP-4MJB-AYT7',
+        sellerOrders: [{ sellerId: SELLER, reference: 'MP-4MJB-AYT7-1' }],
+      });
+      // A reference not in the API's shape is not passed on, nor are its parts.
+      const badRef = await relaySession(
+        CONFIG,
+        browser(market, 'GET', `orders/${LINE}`, { headers: { 'sec-fetch-site': 'same-origin' } }),
+        ['orders', LINE],
+        api({
+          [`GET orders/${LINE}`]: () =>
+            Response.json({
+              status: 'confirmed',
+              reference: 'MP-<x>',
+              sellerOrders: [{ sellerId: SELLER, reference: 'MP-4MJB-AYT7-1' }],
+            }),
+        }).fetchImpl,
+        silent,
+      );
+      expect(await badRef.text()).toBe('{"status":"confirmed"}');
 
       // A status it does not know is not passed on either; an error answer stays as it was.
       const odd = api({
