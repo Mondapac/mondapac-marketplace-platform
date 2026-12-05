@@ -59,7 +59,7 @@ export const SELLER_REVIEW_ROW_KEYS = [
 
 export interface SellerReviewListDependencies extends Pick<
   ReviewsDependencies,
-  'unitOfWork' | 'reviews' | 'settings' | 'policy'
+  'unitOfWork' | 'reviews' | 'settings' | 'team' | 'policy'
 > {
   /** One probe per key of {@link SELLER_REVIEW_ROW_KEYS}. */
   readonly probes: Readonly<Record<(typeof SELLER_REVIEW_ROW_KEYS)[number], PermissionProbe>>;

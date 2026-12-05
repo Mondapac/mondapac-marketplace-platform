@@ -781,10 +781,6 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     'settings.market_setting_history': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // AI Gateway G6e2: settings' outbox (the in-house auto-rollback event), as every module's.
     'settings.outbox': { table: ['INSERT', 'SELECT'], columnUpdate: ['published_at'] },
-    'reviews.market_settings': {
-      table: ['INSERT', 'SELECT'],
-      columnUpdate: ['status', 'updated_at', 'updated_by_account_id'],
-    },
     // Package 5: a helpful vote is inserted and deleted by its voter (a trigger refuses UPDATE and
     // keeps `product_reviews.helpful_count` exact).
     'reviews.helpful_votes': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },

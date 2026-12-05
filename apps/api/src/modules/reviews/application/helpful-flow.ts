@@ -2,7 +2,7 @@ import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Result } from '@mondapac/shared-kernel';
 import { buyerAccountId } from './caller';
 import type { ReviewsFailure } from './failures';
-import { activeSettings, isStillActive } from './market-switch';
+import { activeSettings } from './market-switch';
 import { PUBLIC_ID } from './read-flow';
 import type { ReviewsDependencies } from './reviews-dependencies';
 
@@ -42,7 +42,7 @@ export async function castHelpfulVote(
 ): Promise<Result<HelpfulVoteView, ReviewsFailure>> {
   const accountId = buyerAccountId(context);
   if (accountId === null) return denied;
-  const switched = await activeSettings(deps, context);
+  const switched = await activeSettings(deps, context, 'write');
   if (!switched.ok) return switched;
   const settings = switched.value;
   const publicId = reviewIdOf(input);
@@ -64,7 +64,6 @@ export async function castHelpfulVote(
 
   const now = deps.clock.now();
   return deps.unitOfWork.run<HelpfulVoteView, ReviewsFailure>(context.market, async () => {
-    if (!(await isStillActive(deps, context))) return err({ code: 'reviews.disabled' } as const);
     const current = await deps.reviews.findPublishedByPublicId(context.market, publicId);
     if (current === null) return err({ code: 'reviews.not-found' } as const);
     const inserted = await deps.reviews.insertHelpfulVote(
@@ -101,13 +100,12 @@ export async function removeHelpfulVote(
 ): Promise<Result<HelpfulVoteView, ReviewsFailure>> {
   const accountId = buyerAccountId(context);
   if (accountId === null) return denied;
-  const switched = await activeSettings(deps, context);
+  const switched = await activeSettings(deps, context, 'write');
   if (!switched.ok) return switched;
   const publicId = reviewIdOf(input);
   if (publicId === null) return err({ code: 'reviews.not-found' });
 
   return deps.unitOfWork.run<HelpfulVoteView, ReviewsFailure>(context.market, async () => {
-    if (!(await isStillActive(deps, context))) return err({ code: 'reviews.disabled' } as const);
     // A vote can be taken back from a review that is no longer public, but only a published
     // review is looked up by its public id; for any other the vote simply stays (count unseen).
     const review = await deps.reviews.findPublishedByPublicId(context.market, publicId);

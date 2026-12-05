@@ -186,6 +186,111 @@ export const ORDER_ACCEPTANCE_CODES: readonly string[] = Object.freeze([
 ]);
 
 /**
+ * Buyer reviews and ratings (reviews v2 phase 0, settings proposal of 5 Dec 2026): the Market's
+ * review settings move from Market config and the old runtime switch (`reviews.market_settings`)
+ * to these live settings, read by `reviews` through the settings facade. Market config keeps the
+ * initial value of each number (a Market without a row uses its own config value); the bounds
+ * here are the panel's limits. Every change asks the admin's fresh two-step code.
+ *
+ * `reviews-status`: `off` nothing is written or shown; `internal` only team accounts write and see
+ * reviews; `read-only` reviews already published are shown, no new review, rating, reply or vote;
+ * `on` everyone. Replaces the old off/active switch (its `active` row migrates to `on`).
+ */
+export const REVIEWS_STATUS_CODE = 'reviews-status';
+export const REVIEWS_STATUS_VALUES = ['off', 'internal', 'read-only', 'on'] as const;
+export type ReviewsLiveStatus = (typeof REVIEWS_STATUS_VALUES)[number];
+/**
+ * The reviews emergency stop: while `on`, every review and rating is hidden from the buyer site
+ * and the seller panel and nothing new is written; nothing is deleted and moderation goes on.
+ * Changed only on its own, with a reason, like the Offer review emergency stop.
+ */
+export const REVIEWS_EMERGENCY_STOP_CODE = 'reviews-emergency-stop';
+export const REVIEWS_EMERGENCY_STOP_VALUES = ['off', 'on'] as const;
+/** Whether buyers review products, and whether they rate sellers (each on its own). */
+export const REVIEWS_PRODUCT_REVIEWS_CODE = 'reviews-product-reviews';
+export const REVIEWS_SELLER_RATINGS_CODE = 'reviews-seller-ratings';
+/** Days after delivery a buyer may review or rate (Market config `reviewWindowDays`). */
+export const REVIEWS_REVIEW_WINDOW_CODE = 'reviews-review-window-days';
+/** Days after submitting a buyer may edit a review (Market config `editWindowDays`). */
+export const REVIEWS_EDIT_WINDOW_CODE = 'reviews-edit-window-days';
+/** The longest title and text (Market config `titleMaxLength`, `bodyMaxLength`). */
+export const REVIEWS_TITLE_MAX_CODE = 'reviews-title-max-length';
+export const REVIEWS_BODY_MAX_CODE = 'reviews-body-max-length';
+/**
+ * When a review goes live. `publish-clean`: a review the automatic checks pass publishes at once,
+ * a flagged one waits (today's behaviour). `hold-text`: every review with a title or text waits for
+ * a moderator, star-only ones publish. `hold-all`: every review waits. Never by star rating: the
+ * same rule for every star (ACCC; proposal section 4).
+ */
+export const REVIEWS_PUBLISH_MODE_CODE = 'reviews-publish-mode';
+export const REVIEWS_PUBLISH_MODE_VALUES = ['publish-clean', 'hold-text', 'hold-all'] as const;
+export type ReviewsPublishMode = (typeof REVIEWS_PUBLISH_MODE_VALUES)[number];
+/** The automatic text checks, each on or off; their codes are reviews' text signals. */
+export const REVIEWS_CHECKS = [
+  'profanity',
+  'phone-number',
+  'email-address',
+  'web-address',
+  'street-address',
+  'markup',
+  'repeated-text',
+] as const;
+export type ReviewsCheck = (typeof REVIEWS_CHECKS)[number];
+export const reviewsCheckCode = (check: ReviewsCheck): string => `reviews-check-${check}`;
+/** The repeated-text thresholds (Market config `autoChecks`): a run of one character, a word share. */
+export const REVIEWS_REPEATED_CHAR_RUN_CODE = 'reviews-repeated-char-run';
+/** Percent (Market config `repeatedWordShareBps` / 100). */
+export const REVIEWS_REPEATED_WORD_SHARE_CODE = 'reviews-repeated-word-share';
+/** Product reviews plus seller ratings one account may write in 24 hours (config). */
+export const REVIEWS_DAILY_CAP_CODE = 'reviews-daily-cap';
+/** Whether a store may reply, how long it may edit the reply, and its longest reply (config). */
+export const REVIEWS_SELLER_REPLY_CODE = 'reviews-seller-reply';
+export const REVIEWS_REPLY_EDIT_WINDOW_CODE = 'reviews-reply-edit-window-days';
+export const REVIEWS_REPLY_MAX_CODE = 'reviews-reply-max-length';
+/** Whether a store may report a review to the moderators. */
+export const REVIEWS_SELLER_REPORT_CODE = 'reviews-seller-report';
+export const REVIEWS_ON_OFF_VALUES = ['on', 'off'] as const;
+
+/** The bounds of the number settings (proposal section 2; Market config is checked within them). */
+export const REVIEWS_BOUNDS = {
+  [REVIEWS_REVIEW_WINDOW_CODE]: { min: 7, max: 180 },
+  [REVIEWS_EDIT_WINDOW_CODE]: { min: 0, max: 90 },
+  [REVIEWS_TITLE_MAX_CODE]: { min: 20, max: 200 },
+  [REVIEWS_BODY_MAX_CODE]: { min: 100, max: 5000 },
+  [REVIEWS_REPEATED_CHAR_RUN_CODE]: { min: 4, max: 100 },
+  [REVIEWS_REPEATED_WORD_SHARE_CODE]: { min: 50, max: 100 },
+  [REVIEWS_DAILY_CAP_CODE]: { min: 1, max: 200 },
+  [REVIEWS_REPLY_EDIT_WINDOW_CODE]: { min: 0, max: 90 },
+  [REVIEWS_REPLY_MAX_CODE]: { min: 100, max: 2000 },
+} as const satisfies Readonly<Record<string, IntegerBounds>>;
+
+/** Every code of the Reviews page's tabs, as the page shows and saves them (not the stop). */
+export const REVIEWS_CODES: readonly string[] = Object.freeze([
+  REVIEWS_STATUS_CODE,
+  REVIEWS_PRODUCT_REVIEWS_CODE,
+  REVIEWS_SELLER_RATINGS_CODE,
+  REVIEWS_REVIEW_WINDOW_CODE,
+  REVIEWS_EDIT_WINDOW_CODE,
+  REVIEWS_TITLE_MAX_CODE,
+  REVIEWS_BODY_MAX_CODE,
+  REVIEWS_PUBLISH_MODE_CODE,
+  ...REVIEWS_CHECKS.map(reviewsCheckCode),
+  REVIEWS_REPEATED_CHAR_RUN_CODE,
+  REVIEWS_REPEATED_WORD_SHARE_CODE,
+  REVIEWS_DAILY_CAP_CODE,
+  REVIEWS_SELLER_REPLY_CODE,
+  REVIEWS_REPLY_EDIT_WINDOW_CODE,
+  REVIEWS_REPLY_MAX_CODE,
+  REVIEWS_SELLER_REPORT_CODE,
+]);
+
+/** Every reviews code the facade answers, the emergency stop included. */
+export const REVIEWS_ALL_CODES: readonly string[] = Object.freeze([
+  ...REVIEWS_CODES,
+  REVIEWS_EMERGENCY_STOP_CODE,
+]);
+
+/**
  * The Market's AI emergency stop (AI Gateway page, docs/design/domain/platform-ai.md section 8):
  * while `on`, every AI capability of the Market is off. Switching it on never needs the admin's
  * two-step code; switching it off (AI on again) does. A store that cannot be read is AI off.
@@ -870,6 +975,69 @@ export const SETTING_DEFINITIONS: readonly SettingDefinition[] = Object.freeze([
     // The smallest sample: the rates are judged soonest.
     safeValue: '100',
   },
+  // Buyer reviews (reviews v2 phase 0). The number defaults are AU's Market config values; a
+  // Market without a row uses its own config value (reviews and the page read it from there).
+  {
+    code: REVIEWS_STATUS_CODE,
+    label: 'Reviews status',
+    values: REVIEWS_STATUS_VALUES,
+    defaultValue: 'off',
+    // An unreadable store is never read as on: reviews answer unavailable (fail closed).
+    safeValue: 'off',
+  },
+  {
+    code: REVIEWS_EMERGENCY_STOP_CODE,
+    label: 'Reviews emergency stop',
+    values: REVIEWS_EMERGENCY_STOP_VALUES,
+    defaultValue: 'off',
+    safeValue: 'on',
+  },
+  ...[
+    [REVIEWS_PRODUCT_REVIEWS_CODE, 'Product reviews'],
+    [REVIEWS_SELLER_RATINGS_CODE, 'Seller ratings'],
+    [REVIEWS_SELLER_REPLY_CODE, 'Seller replies'],
+    [REVIEWS_SELLER_REPORT_CODE, 'Seller reports'],
+  ].map(([code, label]) => ({
+    code: code!,
+    label: label!,
+    values: REVIEWS_ON_OFF_VALUES,
+    defaultValue: 'on',
+    safeValue: 'off',
+  })),
+  ...(
+    [
+      [REVIEWS_REVIEW_WINDOW_CODE, 'Review window (days after delivery)', '60', '7'],
+      [REVIEWS_EDIT_WINDOW_CODE, 'Review edit window (days)', '30', '0'],
+      [REVIEWS_TITLE_MAX_CODE, 'Review title, longest (characters)', '120', '20'],
+      [REVIEWS_BODY_MAX_CODE, 'Review text, longest (characters)', '2000', '100'],
+      [REVIEWS_REPEATED_CHAR_RUN_CODE, 'Repeated text: one character in a row', '8', '4'],
+      [REVIEWS_REPEATED_WORD_SHARE_CODE, 'Repeated text: share of one word (percent)', '60', '50'],
+      [REVIEWS_DAILY_CAP_CODE, 'Reviews and ratings per buyer a day', '20', '1'],
+      [REVIEWS_REPLY_EDIT_WINDOW_CODE, 'Seller reply edit window (days)', '7', '0'],
+      [REVIEWS_REPLY_MAX_CODE, 'Seller reply, longest (characters)', '2000', '100'],
+    ] as const
+  ).map(([code, label, defaultValue, safeValue]) => ({
+    code,
+    label,
+    values: [] as readonly string[],
+    integer: REVIEWS_BOUNDS[code],
+    defaultValue,
+    safeValue,
+  })),
+  {
+    code: REVIEWS_PUBLISH_MODE_CODE,
+    label: 'Reviews publish mode',
+    values: REVIEWS_PUBLISH_MODE_VALUES,
+    defaultValue: 'publish-clean',
+    safeValue: 'hold-all',
+  },
+  ...REVIEWS_CHECKS.map((check) => ({
+    code: reviewsCheckCode(check),
+    label: `Review check: ${check.replace('-', ' ')}`,
+    values: REVIEWS_ON_OFF_VALUES,
+    defaultValue: 'on',
+    safeValue: 'on',
+  })),
   {
     code: ORDER_ACCEPTANCE_MODE_CODE,
     label: 'Order acceptance',

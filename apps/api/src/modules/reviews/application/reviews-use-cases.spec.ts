@@ -46,12 +46,9 @@ import { ListToReview } from './use-cases/list-to-review.use-case';
 import { RateSellerOrder } from './use-cases/rate-seller-order.use-case';
 import { RebuildRatingSummaries } from './use-cases/rebuild-rating-summaries.use-case';
 import { RemoveHelpfulVote } from './use-cases/remove-helpful-vote.use-case';
-import { SetReviewsStatus } from './use-cases/set-reviews-status.use-case';
 import { SubmitProductReview } from './use-cases/submit-product-review.use-case';
 import { ViewProductSummary } from './use-cases/view-product-summary.use-case';
-import { ViewReviewsSettings } from './use-cases/view-reviews-settings.use-case';
 import { ViewSellerSummary } from './use-cases/view-seller-summary.use-case';
-import { setStatus } from './settings-flow';
 import { submitProductReview } from './write-flow';
 
 // The reviews core in memory on both Market fixtures (AU: 60-day review window, 30-day edit
@@ -98,6 +95,10 @@ describe.each([['AU'], ['ZZ']] as const)('reviews core in market %s', (code) => 
   let gate: ReturnType<typeof createUseCaseGate>;
   let reviews: MemoryReviews;
   let setting: MemoryReviewsSetting;
+  let team: {
+    members: Set<string>;
+    isTeam: (c: CallContext, a: Id<'Account'>) => Promise<boolean>;
+  };
   let deliveries: FakeDeliveries;
   let offers: FakeOffers;
   let names: FakeNames;
@@ -145,6 +146,12 @@ describe.each([['AU'], ['ZZ']] as const)('reviews core in market %s', (code) => 
     });
     reviews = new MemoryReviews();
     setting = new MemoryReviewsSetting();
+    team = {
+      members: new Set<string>(),
+      isTeam(_c, accountId) {
+        return Promise.resolve(this.members.has(accountId));
+      },
+    };
     deliveries = new FakeDeliveries();
     offers = new FakeOffers();
     names = new FakeNames();
@@ -157,6 +164,7 @@ describe.each([['AU'], ['ZZ']] as const)('reviews core in market %s', (code) => 
       unitOfWork: new FakeUnitOfWork(),
       reviews,
       settings: setting,
+      team,
       policy: new ConfigReviewsPolicy(markets),
       ordering: deliveries.facade(),
       catalog: offers.facade(),
@@ -181,11 +189,8 @@ describe.each([['AU'], ['ZZ']] as const)('reviews core in market %s', (code) => 
       offerIds: [offer(n)],
     });
   };
-  const switchOn = async () => {
-    expect(
-      (await new SetReviewsStatus(gate, deps).execute(adminCtx(), { status: 'active' })).ok,
-    ).toBe(true);
-    audit.entries.length = 0;
+  const switchOn = () => {
+    setting.status('on');
   };
   const submit = (n: number, extra: object = {}, context = customerCtx()) =>
     new SubmitProductReview(gate, deps).execute(context, {
@@ -245,70 +250,147 @@ describe.each([['AU'], ['ZZ']] as const)('reviews core in market %s', (code) => 
       expect(reviews.productReviews.size).toBe(0);
     });
 
-    it('shows an admin the state, switches it with one audit row and ignores a repeat', async () => {
-      expect(await new ViewReviewsSettings(gate, deps).execute(adminCtx(), {})).toEqual(
-        ok({ status: 'off', updatedAt: null }),
-      );
-      const on = await new SetReviewsStatus(gate, deps).execute(adminCtx(), { status: 'active' });
-      expect(on).toEqual(ok({ status: 'active', updatedAt: T0 }));
-      expect(audit.entries).toHaveLength(1);
-      expect(audit.entries[0]).toMatchObject({
-        action: 'reviews.market-status.changed',
-        before: { status: 'off' },
-        after: { status: 'active' },
-      });
-      await new SetReviewsStatus(gate, deps).execute(adminCtx(), { status: 'active' });
-      expect(audit.entries).toHaveLength(1);
-      expect(setting.saves).toBe(1);
-    });
-
-    it('needs the admin two-step proof to change the switch, and spends it once', async () => {
-      stepUp.proofs = 0;
-      expect(
-        await new SetReviewsStatus(gate, deps).execute(adminCtx(), { status: 'active' }),
-      ).toEqual(err({ code: 'second-factor.required', actionKey: 'reviews.settings.change' }));
-      expect(setting.record).toBeNull();
-      expect(audit.entries).toHaveLength(0);
-      stepUp.proofs = 1;
-      expect(
-        (await new SetReviewsStatus(gate, deps).execute(adminCtx(), { status: 'active' })).ok,
-      ).toBe(true);
-      expect(stepUp.spent).toEqual(['reviews.settings.change']);
-      // The audit row names the proof it spent; a repeat of the same state spends none.
-      expect(audit.entries[0]).toMatchObject({
-        after: { status: 'active', stepUpSessionId: expect.any(String) as string },
-      });
-      await new SetReviewsStatus(gate, deps).execute(adminCtx(), { status: 'active' });
-      expect(stepUp.spent).toHaveLength(1);
-    });
-
-    it('fails closed when the switch cannot be read: an error, never a silent "off"', async () => {
+    it('fails closed when the live settings cannot be read: unavailable, never a silent "off"', async () => {
+      switchOn();
       bought(1);
-      deps.settings.find = () => Promise.reject(new Error('database down'));
-      await expect(submit(1)).rejects.toThrow('database down');
+      setting.failing = true;
+      expect(await submit(1)).toEqual(err({ code: 'reviews.unavailable' }));
+      expect(await list(1)).toEqual(err({ code: 'reviews.unavailable' }));
+      expect(deliveries.calls).toBe(0);
     });
 
     it('turning it off keeps every row and answers disabled again', async () => {
-      await switchOn();
+      switchOn();
       bought(1);
       await submitted(1);
-      await new SetReviewsStatus(gate, deps).execute(adminCtx(), { status: 'off' });
+      setting.status('off');
       expect(reviews.productReviews.size).toBe(1);
       expect(await list(1)).toEqual(err({ code: 'reviews.disabled' }));
     });
 
-    it('refuses a bad status, a customer and an acting-as session', async () => {
-      expect(
-        await new SetReviewsStatus(gate, deps).execute(adminCtx(), { status: 'paused' }),
-      ).toEqual(err({ code: 'validation.failed', fields: [{ path: 'status', code: 'value' }] }));
-      expect(
-        await new SetReviewsStatus(gate, deps).execute(customerCtx(), { status: 'active' }),
-      ).toEqual(err({ code: 'access.denied' }));
-      expect(await setStatus(deps, actingAs(adminCtx()), { status: 'active' })).toEqual(
-        err({ code: 'access.denied' }),
+    it('the emergency stop answers disabled to every read and write, and deletes nothing', async () => {
+      switchOn();
+      bought(1);
+      const review = await submitted(1);
+      setting.set('reviews-emergency-stop', 'on');
+      expect(await list(1)).toEqual(err({ code: 'reviews.disabled' }));
+      expect(await edit(review.review.id, { rating: 3 })).toEqual(
+        err({ code: 'reviews.disabled' }),
       );
-      expect(setting.record).toBeNull();
-      expect(audit.entries).toHaveLength(0);
+      expect(await remove(review.review.id)).toEqual(err({ code: 'reviews.disabled' }));
+      expect(reviews.productReviews.size).toBe(1);
+      setting.set('reviews-emergency-stop', 'off');
+      expect((await list(1)).ok).toBe(true);
+    });
+
+    it('read-only shows what is published and refuses every write, but a buyer may still delete', async () => {
+      switchOn();
+      bought(1);
+      bought(2);
+      const review = await submitted(1);
+      setting.status('read-only');
+      const disabled = err({ code: 'reviews.disabled' });
+      expect((await list(1)).ok).toBe(true);
+      expect((await new ListMyReviews(gate, deps).execute(customerCtx(), {})).ok).toBe(true);
+      expect(await submit(2)).toEqual(disabled);
+      expect(await edit(review.review.id, { rating: 3 })).toEqual(disabled);
+      expect(await rate(2)).toEqual(disabled);
+      expect(await new ListToReview(gate, deps).execute(customerCtx(), {})).toEqual(disabled);
+      expect((await remove(review.review.id)).ok).toBe(true);
+    });
+
+    it('internal is closed to buyers outside the team, to guests and stores, open to a team buyer and an admin', async () => {
+      switchOn();
+      bought(1);
+      await submitted(1);
+      setting.status('internal');
+      const disabled = err({ code: 'reviews.disabled' });
+      expect(await list(1)).toEqual(disabled);
+      expect(await new ListMyReviews(gate, deps).execute(customerCtx(), {})).toEqual(disabled);
+      team.members.add(BUYER);
+      expect(await new ListMyReviews(gate, deps).execute(customerCtx(), {})).toMatchObject({
+        ok: true,
+      });
+      // A guest is never a team account.
+      expect(await list(1)).toEqual(disabled);
+    });
+
+    it('an unknown stored status is closed, like off', async () => {
+      bought(1);
+      setting.status('paused' as never);
+      expect(await list(1)).toEqual(err({ code: 'reviews.disabled' }));
+    });
+
+    it('switching product reviews or seller ratings off refuses only that write', async () => {
+      switchOn();
+      bought(1);
+      bought(2);
+      setting.set('reviews-product-reviews', 'off');
+      expect(await submit(1)).toEqual(err({ code: 'reviews.disabled' }));
+      expect((await rate(1)).ok).toBe(true);
+      setting.set('reviews-product-reviews', 'on').set('reviews-seller-ratings', 'off');
+      expect(await rate(2)).toEqual(err({ code: 'reviews.disabled' }));
+      expect((await submit(2)).ok).toBe(true);
+    });
+  });
+
+  describe('the live publish mode, checks and numbers', () => {
+    beforeEach(() => {
+      switchOn();
+      // ZZ allows two a day; these tests write three.
+      setting.set('reviews-daily-cap', '20');
+    });
+
+    it('hold-text holds a review with words and publishes a star-only one, whatever its stars', async () => {
+      setting.set('reviews-publish-mode', 'hold-text');
+      bought(1);
+      bought(2);
+      bought(3);
+      expect((await submitted(1, { rating: 5, body: 'Lovely and fresh.' })).review.status).toBe(
+        'held',
+      );
+      expect((await submitted(2, { rating: 1, title: null, body: null })).review.status).toBe(
+        'published',
+      );
+      expect((await submitted(3, { rating: 1, body: 'Arrived late.' })).review.status).toBe('held');
+    });
+
+    it('hold-all holds every review, and an edit of a published one is held too', async () => {
+      bought(1);
+      const first = await submitted(1, { rating: 4, title: null, body: null });
+      expect(first.review.status).toBe('published');
+      setting.set('reviews-publish-mode', 'hold-all');
+      const edited = await edit(first.review.id, { rating: 5 });
+      expect(edited.ok && edited.value.status).toBe('held');
+      bought(2);
+      expect((await submitted(2, { rating: 5, title: null, body: null })).review.status).toBe(
+        'held',
+      );
+    });
+
+    it('a check switched off no longer holds its text; the others still do', async () => {
+      setting.set('reviews-check-phone-number', 'off');
+      bought(1);
+      bought(2);
+      expect((await submitted(1, { body: 'Call me on 0412 345 678 anytime.' })).review.status).toBe(
+        'published',
+      );
+      expect((await submitted(2, { body: 'mail me at ali.k@example.com' })).review.status).toBe(
+        'held',
+      );
+    });
+
+    it('a stored window or length replaces the Market config value', async () => {
+      setting.set('reviews-title-max-length', '20');
+      bought(1, 10);
+      expect(await submit(1, { title: 'A title that is far too long' })).toMatchObject({
+        ok: false,
+        error: { code: 'validation.failed' },
+      });
+      setting.set('reviews-review-window-days', '7');
+      expect(await submit(1, { title: 'Short title' })).toEqual(
+        err({ code: 'reviews.window-closed' }),
+      );
     });
   });
 
@@ -408,7 +490,7 @@ describe.each([['AU'], ['ZZ']] as const)('reviews core in market %s', (code) => 
     });
 
     it('takes the account lock before it counts, in submit, edit and rate', async () => {
-      await switchOn();
+      switchOn();
       bought(1);
       bought(2);
       const first = await submitted(1);
@@ -942,8 +1024,8 @@ describe.each([['AU'], ['ZZ']] as const)('reviews core in market %s', (code) => 
       return result.value.review.id;
     };
 
-    beforeEach(async () => {
-      await switchOn();
+    beforeEach(() => {
+      switchOn();
     });
 
     describe('events for the notices (package 4b)', () => {
@@ -1074,7 +1156,7 @@ describe.each([['AU'], ['ZZ']] as const)('reviews core in market %s', (code) => 
 
     it('works while the Market switch is off', async () => {
       const a = await held(1);
-      await new SetReviewsStatus(gate, deps).execute(adminCtx(), { status: 'off' });
+      setting.status('off');
       expect((await queue()).ok).toBe(true);
       expect((await view(a)).ok).toBe(true);
       expect((await moderate(a, 'hide', 'spam')).ok).toBe(true);
@@ -1248,7 +1330,7 @@ describe.each([['AU'], ['ZZ']] as const)('reviews core in market %s', (code) => 
       expect(await new RebuildRatingSummaries(gate, deps).execute(system, {})).toEqual(
         ok({ rebuilt: 0 }),
       );
-      await switchOn();
+      switchOn();
       await submitted(1);
       reviews.productSummaries.set(product(1), {
         count: 40,
@@ -1271,12 +1353,12 @@ describe.each([['AU'], ['ZZ']] as const)('reviews core in market %s', (code) => 
     });
 
     it('detaches a deleted account: reviews stay as Former customer, on or off, twice safely', async () => {
-      await switchOn();
+      switchOn();
       bought(1);
       await submitted(1);
       bought(2);
       await rate(2);
-      await new SetReviewsStatus(gate, deps).execute(adminCtx(), { status: 'off' });
+      setting.status('off');
       const first = await new DetachAuthor(gate, deps).execute(system, { accountId: BUYER });
       expect(first).toEqual(ok({ reviews: 1, ratings: 1 }));
       // N11: the order ids are dropped too, ordering still ties them to the person.
@@ -1285,7 +1367,7 @@ describe.each([['AU'], ['ZZ']] as const)('reviews core in market %s', (code) => 
       expect(await new DetachAuthor(gate, deps).execute(system, { accountId: BUYER })).toEqual(
         ok({ reviews: 0, ratings: 0 }),
       );
-      await new SetReviewsStatus(gate, deps).execute(adminCtx(), { status: 'active' });
+      setting.status('on');
       const page = await list(1);
       if (!page.ok) throw new Error();
       expect(page.value.reviews[0]!.author).toEqual({ kind: 'former-customer' });
@@ -1296,7 +1378,7 @@ describe.each([['AU'], ['ZZ']] as const)('reviews core in market %s', (code) => 
     });
 
     it('is reachable for other modules through the facade, with the caller context unchanged', async () => {
-      await switchOn();
+      switchOn();
       bought(1);
       await submitted(1);
       const facade = new ReviewsFacadeImplementation(
@@ -1329,7 +1411,7 @@ describe.each([['AU'], ['ZZ']] as const)('reviews core in market %s', (code) => 
     const around = win(T0.subtract({ hours: 1 }), T0.add({ hours: 1 }));
 
     it('counts the seller reviews published in each window and their stars, in order', async () => {
-      await switchOn();
+      switchOn();
       bought(1);
       bought(2);
       await submitted(1, { rating: 5 });
@@ -1354,7 +1436,7 @@ describe.each([['AU'], ['ZZ']] as const)('reviews core in market %s', (code) => 
     });
 
     it('counts only the asked seller', async () => {
-      await switchOn();
+      switchOn();
       bought(1);
       await submitted(1, { rating: 4 });
 
@@ -1369,7 +1451,7 @@ describe.each([['AU'], ['ZZ']] as const)('reviews core in market %s', (code) => 
     it('answers only the system, refuses bad windows and is off while reviews are off', async () => {
       const input = { sellerId: SELLER, windows: [around] };
       expect(await count(input)).toEqual(err({ code: 'reviews.disabled' }));
-      await switchOn();
+      switchOn();
       expect(await count(input, customerCtx())).toEqual(err({ code: 'access.denied' }));
       expect(await count(input, anonymous)).toEqual(err({ code: 'access.denied' }));
       expect(await count({ sellerId: SELLER, windows: [win(T0, T0)] })).toMatchObject({
@@ -1399,7 +1481,7 @@ describe.each([['AU'], ['ZZ']] as const)('reviews core in market %s', (code) => 
     const around = win(T0.subtract({ hours: 1 }), T0.add({ hours: 1 }));
 
     it("counts every seller's reviews published in each window, by rating, in order", async () => {
-      await switchOn();
+      switchOn();
       bought(1);
       bought(2, 1, BUYER, SELLER_2);
       await submitted(1, { rating: 5 });
@@ -1425,7 +1507,7 @@ describe.each([['AU'], ['ZZ']] as const)('reviews core in market %s', (code) => 
     it('answers a platform admin only, refuses bad windows and is off while reviews are off', async () => {
       const input = { windows: [around] };
       expect(await countMarket(input)).toEqual(err({ code: 'reviews.disabled' }));
-      await switchOn();
+      switchOn();
       expect(await countMarket(input, customerCtx())).toEqual(err({ code: 'access.denied' }));
       expect(await countMarket(input, anonymous)).toEqual(err({ code: 'access.unauthenticated' }));
       expect(await countMarket(input, system)).toEqual(err({ code: 'access.denied' }));
@@ -1442,7 +1524,7 @@ describe.each([['AU'], ['ZZ']] as const)('reviews core in market %s', (code) => 
     });
 
     it('does not count a review that was hidden after it was published', async () => {
-      await switchOn();
+      switchOn();
       bought(1);
       const review = await submitted(1, { rating: 4 });
       expect(await countMarket({ windows: [around] })).toEqual(
@@ -1616,7 +1698,7 @@ describe.each([['AU'], ['ZZ']] as const)('reviews core in market %s', (code) => 
 
       it('answers reviews.disabled while off and when the switch goes off between calls', async () => {
         const review = await reviewBy(BUYER, 1);
-        await new SetReviewsStatus(gate, deps).execute(adminCtx(), { status: 'off' });
+        setting.status('off');
         expect(await vote(review)).toEqual(err({ code: 'reviews.disabled' }));
         expect(await unvote(review)).toEqual(err({ code: 'reviews.disabled' }));
       });
@@ -1714,7 +1796,7 @@ describe.each([['AU'], ['ZZ']] as const)('reviews core in market %s', (code) => 
           error: { fields: [{ path: 'after', code: 'format' }] },
         });
         expect(await totals({}, customerCtx())).toEqual(err({ code: 'access.denied' }));
-        await new SetReviewsStatus(gate, deps).execute(adminCtx(), { status: 'off' });
+        setting.status('off');
         expect(await totals()).toEqual(err({ code: 'reviews.disabled' }));
       });
     });

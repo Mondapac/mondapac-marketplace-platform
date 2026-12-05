@@ -216,3 +216,32 @@ limit)` and `historyVersion(market, code, version)`, both on the history table's
 (`application/ai-settings-history.ts`): a revert is a forward change through `changeSettings` and
 always spends `settings.ai-settings.revert`. The review reverter still never allows more AI. Full
 note: docs/design/domain/platform-ai.md (Built in G4d3).
+
+## Buyer reviews (reviews v2 phase 0, PR 1a)
+
+- 23 settings for `reviews` (settings proposal of 5 Dec 2026, owner approved; Settings › Reviews,
+  page in PR 2): `reviews-status` (`off|internal|read-only|on`, default and safe `off`; replaces the
+  old `reviews.market_settings` switch, whose `active` row the migration
+  `20261205200000_reviews_live_settings` moved to `on` with a history row), `reviews-emergency-stop`
+  (own use case and route, reason always required, safe `on`), `reviews-product-reviews` and
+  `reviews-seller-ratings`, the review and edit windows, title and text maximum lengths,
+  `reviews-publish-mode` (`publish-clean|hold-text|hold-all`; never by stars), seven
+  `reviews-check-*` switches (the text signals), the repeated-text thresholds (character run, word
+  share in whole percent), `reviews-daily-cap`, and the seller reply switch, reply edit window and
+  maximum length, and the seller report switch. Bounds are in `REVIEWS_BOUNDS`.
+- Market config `reviews` keeps the initial values: a number with no row is the Market's config
+  value, in the admin view and in a change's `before` (`application/reviews-defaults.ts`, the
+  optional `defaultOf` of `viewSettings` and `changeSettings`), and in reviews, which lays the
+  stored rows over its config.
+- Keys `settings.reviews.view` and `settings.reviews.manage`, both protected (as the old switch's keys); every change and the
+  stop spend `settings.reviews.change`. `reviews-status`, `reviews-emergency-stop` and
+  `reviews-publish-mode` are reviewed at high risk where area `marketplace` is reviewed.
+- Routes: `GET`/`PUT settings/admin/reviews`, `PUT settings/admin/reviews/emergency-stop`,
+  `GET settings/admin/reviews/history?code=`.
+- Facade `reviewsSettings(context)`: the stored rows of the 23 codes (`code -> value`; a bad row is
+  its safe value), through `settings.read-reviews-settings` (anonymous) or its system twin; null
+  when the store cannot be read, and reviews then fails closed as unavailable.
+- Deferred to PR 1b (owner decision of 5 Dec 2026, two PRs): blocked words per language (longer
+  than the 64-character value), title and text modes and minimum lengths, refunded and pickup
+  orders, the anonymous option, seller-rating questions and reasons, and the "Team" customer group
+  for `internal` (until then `internal` is closed to every buyer, like `off`).

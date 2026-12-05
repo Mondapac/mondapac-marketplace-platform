@@ -40,6 +40,9 @@ import {
   AI_DESCRIPTION_WRITER_CODE,
   OFFER_REVIEW_CODES,
   OFFER_REVIEW_EMERGENCY_STOP_CODE,
+  REVIEWS_EMERGENCY_STOP_CODE,
+  REVIEWS_PUBLISH_MODE_CODE,
+  REVIEWS_STATUS_CODE,
   type SettingDefinition,
 } from '../domain/definitions';
 import type { StepUpRefusal } from '../../../platform/authz';
@@ -68,7 +71,21 @@ const HIGH_RISK_CODES: ReadonlySet<string> = new Set([
   ...AI_IN_HOUSE_CODES,
   ...OFFER_REVIEW_CODES,
   OFFER_REVIEW_EMERGENCY_STOP_CODE,
+  // Buyer reviews (proposal section 2, risk high): who sees reviews, the stop, the publish mode.
+  REVIEWS_STATUS_CODE,
+  REVIEWS_EMERGENCY_STOP_CODE,
+  REVIEWS_PUBLISH_MODE_CODE,
 ]);
+
+/**
+ * The value in force while a Market has no row of a setting, when it is the Market's own (Market
+ * config's initial value, the reviews numbers) rather than the definition's; undefined: the
+ * definition's default.
+ */
+export type DefaultOf = (code: string) => string | undefined;
+
+const defaultValueOf = (definition: SettingDefinition, defaultOf?: DefaultOf): string =>
+  defaultOf?.(definition.code) ?? definition.defaultValue;
 
 // Admin-editable Market settings (ADR-0026). A change is refused in an acting-as session, checks
 // the version the admin saw (a stale edit is refused), writes the value and a history row in one
@@ -228,6 +245,7 @@ export async function viewSettings(
   deps: SettingsDependencies,
   context: CallContext,
   codes: readonly string[],
+  defaultOf?: DefaultOf,
 ): Promise<Result<readonly SettingView[], SettingsFailure>> {
   // Its own read-only unit, before this one (units do not nest).
   const review = await settingsReview(deps, context);
@@ -241,7 +259,7 @@ export async function viewSettings(
             const row = rows.find((candidate) => candidate.code === definition.code);
             return {
               code: definition.code,
-              value: row?.value ?? definition.defaultValue,
+              value: row?.value ?? defaultValueOf(definition, defaultOf),
               version: row?.version ?? 0,
               updatedAt: row?.updatedAt ?? null,
               review,
@@ -309,6 +327,46 @@ export async function readSettingValue(
   }
 }
 
+/**
+ * The stored rows of `codes` in one read-only unit, as `code -> value`: a code with no row is left
+ * out (the caller uses its own initial value), and a stored value the definition no longer allows
+ * is the safe value. Null when the store cannot be read: the caller then acts on no guess.
+ */
+export async function readStoredSettings(
+  deps: SettingsDependencies,
+  context: CallContext,
+  codes: readonly string[],
+): Promise<Readonly<Record<string, string>> | null> {
+  try {
+    const read = await deps.unitOfWork.run(
+      context.market,
+      async () => ok(await deps.settings.list(context.market)),
+      { readOnly: true },
+    );
+    if (!read.ok) {
+      logReadFailure(context, codes[0] ?? '', 'unit-failed');
+      return null;
+    }
+    const wanted = new Set(codes);
+    const values: Record<string, string> = {};
+    for (const row of read.value) {
+      if (!wanted.has(row.code)) continue;
+      const definition = findDefinition(row.code);
+      if (definition === null) continue;
+      if (acceptedValue(definition, row.value) === null) {
+        logReadFailure(context, definition.code, 'stored-value-invalid');
+        values[row.code] = definition.safeValue;
+      } else {
+        values[row.code] = row.value;
+      }
+    }
+    return Object.freeze(values);
+  } catch {
+    logReadFailure(context, codes[0] ?? '', 'store-unreadable');
+    return null;
+  }
+}
+
 /** One requested change, before it is checked against its definition. */
 export interface SettingChangeInput {
   readonly code?: unknown;
@@ -357,11 +415,12 @@ async function applyChecked(
   now: Temporal.Instant,
   reviewPolicy: SettingsReview,
   note: unknown,
+  defaultOf?: DefaultOf,
 ): Promise<Result<SettingChangeView, SettingsFailure>> {
   const before = await deps.settings.find(context.market, definition.code);
   const currentVersion = before?.version ?? 0;
   if (currentVersion !== seen) return err({ code: 'settings.conflict' });
-  const was = before?.value ?? definition.defaultValue;
+  const was = before?.value ?? defaultValueOf(definition, defaultOf);
   if (was === next) {
     return ok({
       code: definition.code,
@@ -472,6 +531,8 @@ export async function changeSettings(
    * `checkResult` reads what it committed (settings checked together, such as opening hours).
    */
   lockPage?: SettingsLockedPage,
+  /** The Market's own values in force while it has no row (the reviews numbers). */
+  defaultOf?: DefaultOf,
 ): Promise<Result<readonly SettingChangeView[], SettingsFailure>> {
   const adminId = adminAccountId(context);
   if (adminId === null) return err({ code: 'access.denied' });
@@ -511,7 +572,7 @@ export async function changeSettings(
       for (const { definition, seen, next } of checkedChanges) {
         const row = await deps.settings.find(context.market, definition.code);
         if ((row?.version ?? 0) !== seen) return err({ code: 'settings.conflict' as const });
-        const was = row?.value ?? definition.defaultValue;
+        const was = row?.value ?? defaultValueOf(definition, defaultOf);
         if (stepUp?.when?.(definition.code, was, next) === true) {
           stepUpNeeded = true;
         }
@@ -525,7 +586,7 @@ export async function changeSettings(
           values.set(
             code,
             stored === undefined
-              ? definition.defaultValue
+              ? defaultValueOf(definition, defaultOf)
               : (acceptedValue(definition, stored) ?? definition.safeValue),
           );
         }
@@ -550,6 +611,7 @@ export async function changeSettings(
           now,
           reviewPolicy,
           input.note,
+          defaultOf,
         );
         if (!result.ok) return result;
         views.push(result.value);

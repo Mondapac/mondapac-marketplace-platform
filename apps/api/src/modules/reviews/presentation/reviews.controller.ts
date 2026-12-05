@@ -51,10 +51,8 @@ import { ListMyReviews } from '../application/use-cases/list-my-reviews.use-case
 import { ListProductReviews } from '../application/use-cases/list-product-reviews.use-case';
 import { ListToReview } from '../application/use-cases/list-to-review.use-case';
 import { RateSellerOrder } from '../application/use-cases/rate-seller-order.use-case';
-import { SetReviewsStatus } from '../application/use-cases/set-reviews-status.use-case';
 import { SubmitProductReview } from '../application/use-cases/submit-product-review.use-case';
 import { ViewProductSummary } from '../application/use-cases/view-product-summary.use-case';
-import { ViewReviewsSettings } from '../application/use-cases/view-reviews-settings.use-case';
 import { ViewSellerSummary } from '../application/use-cases/view-seller-summary.use-case';
 import { EXPORT_FORMATS, writeChunks } from '../../../platform/list-export';
 import { ExportModerationReviews } from '../application/use-cases/export-moderation-reviews.use-case';
@@ -88,9 +86,6 @@ import {
   RateSellerOrderRequest,
   SellerSummaryBody,
   sellerSummaryBody,
-  SetSettingsRequest,
-  SettingsBody,
-  settingsBody,
   SubmitReviewRequest,
   SubmittedReviewBody,
   submittedReviewBody,
@@ -546,84 +541,6 @@ export class PublicReviewsController {
     const result = await this.sellerSummary.execute(context, { sellerId });
     if (!result.ok) throw refusal(result.error, context, this.#logger);
     return sellerSummaryBody(result.value);
-  }
-}
-
-/** The reviews switch of the Market, for admins. */
-@ApiTags('reviews')
-@RoutePopulation('admin')
-@ReadsSession()
-@Controller('reviews/admin/settings')
-export class AdminReviewsController {
-  readonly #logger = new Logger('AdminReviewsController');
-
-  constructor(
-    private readonly view: ViewReviewsSettings,
-    private readonly set: SetReviewsStatus,
-  ) {}
-
-  @Get()
-  @ApiOperation({
-    summary: 'The reviews state of the Market (admin)',
-    description: 'Needs reviews.settings.view. No row means off.',
-  })
-  @ApiOkResponse({ type: SettingsBody })
-  @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })
-  @ApiForbiddenResponse({ ...ERROR, description: 'access.denied' })
-  async get(@Call() context: CallContext, @Res({ passthrough: true }) response: Response) {
-    response.setHeader('Cache-Control', 'no-store');
-    const result = await this.view.execute(context, {});
-    logRoute(
-      this.#logger,
-      'reviews.view-reviews-settings-route',
-      context,
-      result.ok ? 'read' : result.error.code,
-    );
-    if (!result.ok) throw refusal(result.error, context, this.#logger);
-    return settingsBody(result.value);
-  }
-
-  @Put()
-  @HttpCode(200)
-  @RequiresStepUp('reviews.settings.change')
-  @ApiOperation({
-    summary: 'Move the reviews of the Market to off or active (admin)',
-    description:
-      'Needs reviews.settings.manage (protected) and a fresh two-step proof of this admin ' +
-      '(`POST identity/admin/step-up/verify` for reviews.settings.change; without it 403 ' +
-      'second-factor.required with details.actionKey). Refused in an acting-as session. Audited with ' +
-      'before and after. Asking for the state the Market is in changes nothing. Turning off ' +
-      'deletes nothing.',
-  })
-  @ApiHeader(CSRF)
-  @ApiBody({ type: SetSettingsRequest })
-  @ApiOkResponse({ type: SettingsBody })
-  @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (details.fields)' })
-  @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })
-  @ApiForbiddenResponse({
-    ...ERROR,
-    description:
-      'access.denied, request.csrf, second-factor.required (details.actionKey) or second-factor.enrolment-required',
-  })
-  async put(
-    @Call() context: CallContext,
-    @Req() request: Request,
-    @Res({ passthrough: true }) response: Response,
-    @Body() requestBody: unknown,
-  ) {
-    response.setHeader('Cache-Control', 'no-store');
-    const invalid = closedBody(request, requestBody, ['status']);
-    if (invalid !== null) throw invalid;
-    const { status } = requestBody as { status?: unknown };
-    const result = await this.set.execute(context, { status });
-    logRoute(
-      this.#logger,
-      'reviews.set-reviews-status-route',
-      context,
-      result.ok ? 'set' : result.error.code,
-    );
-    if (!result.ok) throw refusal(result.error, context, this.#logger);
-    return settingsBody(result.value);
   }
 }
 

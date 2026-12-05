@@ -170,16 +170,20 @@ export async function writeReply(
 ): Promise<Result<SellerReviewView, ReviewsFailure>> {
   const seller = writingSeller(context);
   if (seller === null) return denied;
-  const switched = await activeSettings(deps, context);
+  const switched = await activeSettings(deps, context, 'write');
   if (!switched.ok) return switched;
   const settings = switched.value;
+  if (!settings.sellerReply) return err({ code: 'reviews.disabled' } as const);
   const reviewId = parseReviewId(input?.reviewId);
   if (reviewId === null) {
     return err({ code: 'validation.failed', fields: [{ path: 'reviewId', code: 'format' }] });
   }
   const content = validateReplyInput(input, { bodyMaxLength: settings.replyMaxLength });
   if (!content.ok) return err({ code: 'validation.failed', fields: content.error });
-  if (checkText({ title: null, body: content.value }, settings.textRules).length > 0) {
+  // A store's reply is refused, not held, so every check runs on it whatever the Market switched
+  // off for buyers' reviews (reviews v2 phase 0: the switches are the review moderation's).
+  const replyRules = { ...settings.textRules, checks: undefined };
+  if (checkText({ title: null, body: content.value }, replyRules).length > 0) {
     return err({ code: 'validation.failed', fields: [{ path: 'body', code: 'not-allowed' }] });
   }
   const now = deps.clock.now();
@@ -235,8 +239,9 @@ export async function reportReview(
 ): Promise<Result<{ readonly reported: true }, ReviewsFailure>> {
   const seller = writingSeller(context);
   if (seller === null) return denied;
-  const switched = await activeSettings(deps, context);
+  const switched = await activeSettings(deps, context, 'write');
   if (!switched.ok) return switched;
+  if (!switched.value.sellerReport) return err({ code: 'reviews.disabled' } as const);
   const reviewId = parseReviewId(input?.reviewId);
   const reason = validateReportReason(input);
   if (reviewId === null || !reason.ok) {

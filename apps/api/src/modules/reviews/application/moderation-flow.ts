@@ -23,7 +23,7 @@ import type {
 } from './ports/review.repository';
 import type { ReviewsDependencies } from './reviews-dependencies';
 import { recordModerated, recordPublished } from './review-events';
-import { stepUpFailure } from './settings-flow';
+import { stepUpFailure } from './step-up-failure';
 
 // The admin moderation queue (buyer reviews and ratings package 2; design section 5). A moderator
 // reads the held, reported and actioned reviews, and publishes, hides, restores or removes a whole

@@ -24,6 +24,12 @@ const VALUES = [
   'shadow',
   'percent',
   'default',
+  // Buyer reviews (reviews v2 phase 0): the status and the publish mode.
+  'internal',
+  'read-only',
+  'publish-clean',
+  'hold-text',
+  'hold-all',
 ] as const;
 
 /** Every setting code, the audit row's target id. */
@@ -47,6 +53,21 @@ export const SETTING_TARGET_IDS = [
   'ai-in-house-stage-extract',
   'ai-in-house-stage-write',
   'ai-in-house-stage-vision',
+  // Buyer reviews (reviews v2 phase 0).
+  'reviews-status',
+  'reviews-emergency-stop',
+  'reviews-product-reviews',
+  'reviews-seller-ratings',
+  'reviews-seller-reply',
+  'reviews-seller-report',
+  'reviews-publish-mode',
+  'reviews-check-profanity',
+  'reviews-check-phone-number',
+  'reviews-check-email-address',
+  'reviews-check-web-address',
+  'reviews-check-street-address',
+  'reviews-check-markup',
+  'reviews-check-repeated-text',
 ] as const;
 
 /** Every AI cap code (AI Gateway, G4), the target id of its audit row. */
@@ -102,6 +123,16 @@ export const NUMBER_SETTING_TARGET_IDS = [
   'ai-in-house-rollback-errors',
   'ai-in-house-rollback-guard',
   'ai-in-house-rollback-sample',
+  // Buyer reviews (reviews v2 phase 0).
+  'reviews-review-window-days',
+  'reviews-edit-window-days',
+  'reviews-title-max-length',
+  'reviews-body-max-length',
+  'reviews-repeated-char-run',
+  'reviews-repeated-word-share',
+  'reviews-daily-cap',
+  'reviews-reply-edit-window-days',
+  'reviews-reply-max-length',
 ] as const;
 
 /** An admin changed a Market setting. */

@@ -30,15 +30,35 @@ the code does.
 - N11 `ReviewsFacade.detachAuthor(accountId)` drops the author link and keeps the rating and text
   as "Former customer". Identity has no account-deletion event today, so nothing calls it yet.
 
-## The switch is runtime
+## The switch is runtime (live settings since reviews v2 phase 0)
 
-There is no `reviews.enabled` in Market config. The state is the row of
-`reviews.market_settings` (no row = `off`), moved by an admin (`GET`/`PUT /reviews/admin/settings`,
-`reviews.settings.view` / `reviews.settings.manage`, protected platform key, audited as
-`reviews.market-status.changed`, refused in acting-as, idempotent). While `off` every buyer and
-public read and write, and every facade read, answers `reviews.disabled` (404 over HTTP). Turning
-it off deletes nothing. `detachAuthor` and the summary-rebuild job do not wait for the switch
-(the job does nothing while off).
+There is no `reviews.enabled` in Market config. Since reviews v2 phase 0 the state and the
+review rules an admin may change are live Market settings of the settings module
+(docs/modules/settings/notes.md, "Buyer reviews"), read through its facade by
+`application/market-switch.ts` (`activeSettings`), which lays them over Market config:
+
+- `reviews-status`: `off` (default, no row) and an unknown value answer `reviews.disabled` (404)
+  to every read and write; `read-only` shows what is published and refuses every write (a buyer
+  may still delete their own review); `internal` is open to platform admins, the system actor and
+  team buyers only (the "Team" customer group, wired in PR 1b; until then no buyer); `on` is open.
+- `reviews-emergency-stop` on: `reviews.disabled` to every read and write; nothing is deleted and
+  moderation goes on.
+- `reviews-product-reviews` / `reviews-seller-ratings` off refuse that write only;
+  `reviews-seller-reply` / `reviews-seller-report` off refuse the store's reply or report.
+- `reviews-publish-mode`: `publish-clean` (today's rule), `hold-text` (every review with a title or
+  text is held), `hold-all`; an edit is held the same way. Never by stars.
+- `reviews-check-*` off: that text signal is not raised on a buyer's review; a store's reply still
+  runs every check (it is refused, not held).
+- Windows, lengths, thresholds and the daily cap: the stored value, else Market config.
+
+Live settings that cannot be read are `reviews.unavailable` (fail closed). The read opens its own
+unit, so the in-unit re-check of the old switch is gone: a change, the emergency stop included,
+takes effect from the next request (a write already past its check completes). The summary-rebuild job does nothing while the status is `off`. The old routes
+`GET`/`PUT /reviews/admin/settings`, the step-up action `reviews.settings.change` and the table
+`reviews.market_settings` are removed (migration `20261205200000_reviews_live_settings`); the old
+audit action `reviews.market-status.changed` stays registered for its rows.
+`reviews.settings.view` still guards the dashboard counts; `reviews.settings.manage` has no route
+left.
 
 ## Automatic checks (pure domain, `domain/text-checks.ts`)
 
@@ -60,8 +80,8 @@ the words). The text is never logged, audited, evented, put in a signal row or i
 
 `product_reviews`, `seller_ratings`, `review_replies`, `review_reports`, `moderation_actions`
 (insert-only: update, delete and truncate are refused by trigger for every role),
-`review_signals` (insert-only), `rating_summaries` (rebuilt, never the source of truth),
-`market_settings`. Every row has `market_id` and `tenant_id`; ids of other modules are plain
+`review_signals` (insert-only), `rating_summaries` (rebuilt, never the source of truth).
+(`market_settings`, the old switch, was dropped in reviews v2 phase 0.) Every row has `market_id` and `tenant_id`; ids of other modules are plain
 UUIDs with no key to another schema. Composite market-scoped keys tie replies, reports and the
 log to their review inside the schema. Reviews and ratings are never deleted (trigger); the
 application role may change only the columns granted. The migration and `down.sql` are in
@@ -80,8 +100,8 @@ Public (anonymous, reasons in `http-reachable-anonymous-system.json`):
 `GET /reviews/products/:productId` (published only, newest first, `stars` filter, keyset cursor,
 page size from Market config; `sort=helpful` is refused until helpful votes exist),
 `GET /reviews/products/:productId/summary`, `GET /reviews/sellers/:sellerId/summary`.
-Admin: settings, above (the switch change needs a fresh step-up proof, action
-`reviews.settings.change`). Bodies and queries are closed (an unknown field is a 400).
+Admin: the settings are the settings module's routes (`settings/admin/reviews`, step-up
+`settings.reviews.change`). Bodies and queries are closed (an unknown field is a 400).
 
 ## Package 2: admin moderation queue
 

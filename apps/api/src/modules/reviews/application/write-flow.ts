@@ -15,14 +15,14 @@ import { overlapSignals } from '../domain/seller-overlap';
 import { checkText } from '../domain/text-checks';
 import { buyerAccountId } from './caller';
 import { recordDeliveryProblem, recordHeld, recordPublished } from './review-events';
-import { activeSettings, isStillActive } from './market-switch';
+import { activeSettings } from './market-switch';
 import type {
   NewModerationAction,
   NewSignal,
   ProductReviewRecord,
   SellerRatingRecord,
 } from './ports/review.repository';
-import type { ReviewsSettings } from './ports/reviews-policy';
+import type { PublishMode, ReviewsSettings } from './ports/reviews-policy';
 import { deliveredPurchases, lookbackSince } from './purchases';
 import type { ReviewsFailure } from './failures';
 import type { ReviewsDependencies } from './reviews-dependencies';
@@ -49,6 +49,17 @@ const invalid = (fields: readonly FieldProblem[]) =>
 /** The status a text earns: a clean text publishes at once, any signal holds it for a human. */
 export const statusForSignals = (signals: readonly string[]): ReviewStatus =>
   signals.length === 0 ? 'published' : 'held';
+
+/**
+ * Whether the Market's publish mode holds this review whatever the checks say (reviews v2 phase
+ * 0): `hold-all` holds every review, `hold-text` every review with a title or a text. Never by its
+ * stars: the same rule for every rating.
+ */
+export const heldByPublishMode = (
+  mode: PublishMode,
+  content: { readonly title: string | null; readonly body: string | null },
+): boolean =>
+  mode === 'hold-all' || (mode === 'hold-text' && (content.title ?? content.body) !== null);
 
 function signalsOf(
   deps: ReviewsDependencies,
@@ -175,9 +186,10 @@ export async function submitProductReview(
 ): Promise<Result<SubmittedReview, ReviewsFailure>> {
   const accountId = buyerAccountId(context);
   if (accountId === null) return denied;
-  const switched = await activeSettings(deps, context);
+  const switched = await activeSettings(deps, context, 'write');
   if (!switched.ok) return switched;
   const settings = switched.value;
+  if (!settings.productReviews) return err({ code: 'reviews.disabled' } as const);
 
   const problems: FieldProblem[] = [];
   const productId =
@@ -220,10 +232,11 @@ export async function submitProductReview(
     ...checkText(content.value, settings.textRules),
     ...(await overlapCodes(deps, context, accountId, purchase)),
   ];
-  const status = statusForSignals(signals);
+  const status: ReviewStatus = heldByPublishMode(settings.publishMode, content.value)
+    ? 'held'
+    : statusForSignals(signals);
 
   return deps.unitOfWork.run<SubmittedReview, ReviewsFailure>(context.market, async () => {
-    if (!(await isStillActive(deps, context))) return err({ code: 'reviews.disabled' } as const);
     // A buyer at the limit still gets the real answer for a review that exists (N3): the limit
     // applies only when this call would write a new review or restart a deleted one.
     const existing0 = await deps.reviews.findOwnProductReview(
@@ -388,9 +401,10 @@ export async function editProductReview(
 ): Promise<Result<OwnReviewView, ReviewsFailure>> {
   const accountId = buyerAccountId(context);
   if (accountId === null) return denied;
-  const switched = await activeSettings(deps, context);
+  const switched = await activeSettings(deps, context, 'write');
   if (!switched.ok) return switched;
   const settings = switched.value;
+  if (!settings.productReviews) return err({ code: 'reviews.disabled' } as const);
 
   const reviewId =
     typeof input?.reviewId === 'string' ? parseId<'ProductReview'>(input.reviewId) : null;
@@ -402,7 +416,6 @@ export async function editProductReview(
 
   const now = deps.clock.now();
   return deps.unitOfWork.run<OwnReviewView, ReviewsFailure>(context.market, async () => {
-    if (!(await isStillActive(deps, context))) return err({ code: 'reviews.disabled' } as const);
     const existing = await deps.reviews.findOwnProductReviewById(
       context.market,
       accountId,
@@ -433,7 +446,11 @@ export async function editProductReview(
     const signals = checkText(content.value, settings.textRules);
     // A clean edit leaves a held review held (a human releases it); a flagged edit holds it.
     const status: ReviewStatus =
-      signals.length > 0 ? 'held' : existing.status === 'held' ? 'held' : 'published';
+      signals.length > 0 ||
+      existing.status === 'held' ||
+      heldByPublishMode(settings.publishMode, content.value)
+        ? 'held'
+        : 'published';
     const edited: ProductReviewRecord = {
       ...existing,
       ...contentColumns(content.value),
@@ -487,6 +504,7 @@ export async function deleteProductReview(
 > {
   const accountId = buyerAccountId(context);
   if (accountId === null) return denied;
+  // A buyer may take their own review down while the Market is read-only: a read, not a write.
   const switched = await activeSettings(deps, context);
   if (!switched.ok) return switched;
 
@@ -499,7 +517,6 @@ export async function deleteProductReview(
     { readonly id: Id<'ProductReview'>; readonly status: 'deleted-by-author' },
     ReviewsFailure
   >(context.market, async () => {
-    if (!(await isStillActive(deps, context))) return err({ code: 'reviews.disabled' } as const);
     const existing = await deps.reviews.findOwnProductReviewById(
       context.market,
       accountId,
@@ -562,9 +579,10 @@ export async function rateSellerOrder(
 ): Promise<Result<OwnSellerRatingView, ReviewsFailure>> {
   const accountId = buyerAccountId(context);
   if (accountId === null) return denied;
-  const switched = await activeSettings(deps, context);
+  const switched = await activeSettings(deps, context, 'write');
   if (!switched.ok) return switched;
   const settings = switched.value;
+  if (!settings.sellerRatings) return err({ code: 'reviews.disabled' } as const);
 
   const sellerOrderId =
     typeof input?.sellerOrderId === 'string' ? parseId<'SellerOrder'>(input.sellerOrderId) : null;
@@ -595,7 +613,6 @@ export async function rateSellerOrder(
   const overlap = await overlapCodes(deps, context, accountId, order);
 
   return deps.unitOfWork.run<OwnSellerRatingView, ReviewsFailure>(context.market, async () => {
-    if (!(await isStillActive(deps, context))) return err({ code: 'reviews.disabled' } as const);
     if (await overDailyLimit(deps, context, accountId, now, settings)) {
       return err({ code: 'reviews.rate-limited' } as const);
     }

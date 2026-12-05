@@ -65,6 +65,13 @@ import { ChangeOrderAcceptanceSettings } from './use-cases/change-order-acceptan
 import { ReadOrderAcceptance } from './use-cases/read-order-acceptance.use-case';
 import { ReadPublicOrderAcceptance } from './use-cases/read-public-order-acceptance.use-case';
 import { ViewOrderAcceptanceSettings } from './use-cases/view-order-acceptance-settings.use-case';
+import { ViewReviewsSettings } from './use-cases/view-reviews-settings.use-case';
+import { ChangeReviewsSettings } from './use-cases/change-reviews-settings.use-case';
+import { ChangeReviewsEmergencyStop } from './use-cases/change-reviews-emergency-stop.use-case';
+import { ReadReviewsSettings } from './use-cases/read-reviews-settings.use-case';
+import { ReadReviewsSettingsSystem } from './use-cases/read-reviews-settings-system.use-case';
+import { ViewReviewsHistory } from './use-cases/view-reviews-history.use-case';
+import { reviewsDefaultOf } from './reviews-defaults';
 
 // The settings store in memory on both Market fixtures: the default in force before any change,
 // a change with its version, history and one audit row, a stale version, a repeat that changes
@@ -3054,6 +3061,184 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
       } finally {
         warn.mockRestore();
       }
+    });
+  });
+
+  describe('buyer reviews (reviews v2 phase 0)', () => {
+    const config = markets.get(market.marketId).reviews;
+    const defaultOf = () => reviewsDefaultOf(config);
+    const view = (context = adminCtx()) =>
+      new ViewReviewsSettings(gate, deps, defaultOf).execute(context, {});
+    const save = (input: Record<string, unknown>, context = adminCtx()) =>
+      new ChangeReviewsSettings(gate, deps, defaultOf).execute(context, input);
+    const stop = (input: Record<string, unknown>, context = adminCtx()) =>
+      new ChangeReviewsEmergencyStop(gate, deps).execute(context, input);
+    const system = () => testCallContext(market, 'system', 'settings-sys-revw');
+    const facade = () =>
+      new SettingsFacadeImplementation(
+        new ReadAiDescriptionWriter(gate, deps),
+        new ReadCartMode(gate, deps),
+        new ReadMonthlyRevenueTarget(gate, deps),
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        new ReadReviewsSettings(gate, deps),
+        new ReadReviewsSettingsSystem(gate, deps),
+      );
+    const valueOf = (rows: readonly { code: string; value: string }[], code: string) =>
+      rows.find((row) => row.code === code)?.value;
+
+    it('shows off, every switch on and the Market config numbers, version 0, before any change', async () => {
+      const shown = await view();
+      if (!shown.ok) throw new Error(shown.error.code);
+      expect(shown.value.every((row) => row.version === 0)).toBe(true);
+      expect(valueOf(shown.value, 'reviews-status')).toBe('off');
+      expect(valueOf(shown.value, 'reviews-emergency-stop')).toBe('off');
+      expect(valueOf(shown.value, 'reviews-publish-mode')).toBe('publish-clean');
+      expect(valueOf(shown.value, 'reviews-check-phone-number')).toBe('on');
+      expect(valueOf(shown.value, 'reviews-review-window-days')).toBe(
+        String(config!.reviewWindowDays),
+      );
+      expect(valueOf(shown.value, 'reviews-daily-cap')).toBe(
+        String(config!.maxSubmissionsPerAccountPerDay),
+      );
+      expect(valueOf(shown.value, 'reviews-repeated-word-share')).toBe(
+        String(Math.round(config!.autoChecks.repeatedWordShareBps / 100)),
+      );
+      expect(shown.value).toHaveLength(23);
+    });
+
+    it('saves the page all or nothing, audited per setting, and the facade hands the stored rows to reviews', async () => {
+      const saved = await save({
+        changes: [
+          { code: 'reviews-status', value: 'on', expectedVersion: 0 },
+          { code: 'reviews-review-window-days', value: '45', expectedVersion: 0 },
+        ],
+      });
+      expect(saved.ok).toBe(true);
+      expect(audit.entries.map((entry) => entry.targetId)).toEqual([
+        'reviews-status',
+        'reviews-review-window-days',
+      ]);
+      expect(audit.entries[1]).toMatchObject({
+        before: { value: config!.reviewWindowDays },
+        after: { value: 45 },
+      });
+      const stale = await save({
+        changes: [
+          { code: 'reviews-daily-cap', value: '5', expectedVersion: 0 },
+          { code: 'reviews-status', value: 'off', expectedVersion: 0 },
+        ],
+      });
+      expect(!stale.ok && stale.error.code).toBe('settings.conflict');
+      for (const context of [anonymous, sellerCtx(), adminCtx(), system()]) {
+        expect(await facade().reviewsSettings(context)).toEqual({
+          'reviews-status': 'on',
+          'reviews-review-window-days': '45',
+        });
+      }
+    });
+
+    it('refuses a value outside the bounds or the list, the emergency stop on the page, and negatives-only', async () => {
+      for (const [code, value] of [
+        ['reviews-review-window-days', '6'],
+        ['reviews-body-max-length', '5001'],
+        ['reviews-status', 'active'],
+        ['reviews-publish-mode', 'hold-negative'],
+        ['reviews-emergency-stop', 'on'],
+      ]) {
+        expect((await save({ changes: [{ code, value, expectedVersion: 0 }] })).ok).toBe(false);
+      }
+      expect(store.written).toHaveLength(0);
+    });
+
+    it('spends a fresh two-step proof for the page and the stop, and saves nothing without one', async () => {
+      proofLeft = false;
+      expect(
+        await save({ changes: [{ code: 'reviews-status', value: 'on', expectedVersion: 0 }] }),
+      ).toEqual({
+        ok: false,
+        error: { code: 'second-factor.required', actionKey: 'settings.reviews.change' },
+      });
+      expect(await stop({ value: 'on', expectedVersion: 0, note: 'Abuse wave' })).toEqual({
+        ok: false,
+        error: { code: 'second-factor.required', actionKey: 'settings.reviews.change' },
+      });
+      expect(store.written).toHaveLength(0);
+      proofLeft = true;
+      expect((await stop({ value: 'on', expectedVersion: 0, note: 'Abuse wave' })).ok).toBe(true);
+      expect(spentProofs).toEqual(['settings.reviews.change']);
+    });
+
+    it('always needs a reason for the stop', async () => {
+      expect(await stop({ value: 'on', expectedVersion: 0, note: ' ' })).toEqual({
+        ok: false,
+        error: { code: 'validation.failed', fields: [{ path: 'note', code: 'required' }] },
+      });
+    });
+
+    it('reviews the status, the stop and the publish mode at high risk, the rest at the area risk', async () => {
+      review.review('marketplace');
+      await save({
+        changes: [
+          { code: 'reviews-status', value: 'internal', expectedVersion: 0 },
+          { code: 'reviews-publish-mode', value: 'hold-all', expectedVersion: 0 },
+          { code: 'reviews-daily-cap', value: '5', expectedVersion: 0 },
+        ],
+        note: 'Team trial first',
+      });
+      await stop({ value: 'on', expectedVersion: 0, note: 'Abuse wave' });
+      expect(review.opened.map((opened) => [opened.subjectRef, opened.risk])).toEqual([
+        ['reviews-status', 'high'],
+        ['reviews-publish-mode', 'high'],
+        ['reviews-daily-cap', undefined],
+        ['reviews-emergency-stop', 'high'],
+      ]);
+    });
+
+    it('lists the history of one reviews setting, and no other setting', async () => {
+      await save({ changes: [{ code: 'reviews-status', value: 'on', expectedVersion: 0 }] });
+      const names = {
+        namesOf: (_c: CallContext, ids: readonly string[]) =>
+          Promise.resolve(new Map(ids.map((accountId) => [accountId, 'Leila Admin']))),
+      };
+      const history = await new ViewReviewsHistory(gate, { settings: deps, names }).execute(
+        adminCtx(),
+        { code: 'reviews-status' },
+      );
+      expect(history.ok && history.value.map((row) => [row.version, row.value])).toEqual([
+        [1, 'on'],
+      ]);
+      const other = await new ViewReviewsHistory(gate, { settings: deps, names }).execute(
+        adminCtx(),
+        { code: 'offer-review-mode' },
+      );
+      expect(other.ok).toBe(false);
+    });
+
+    it('answers null to reviews when the store cannot be read, and the safe value for a bad row', async () => {
+      store.rows.set(`${market.marketId}/reviews-status`, {
+        code: 'reviews-status',
+        value: 'active',
+        version: 1,
+        updatedAt: T0,
+        updatedBy: ADMIN,
+      });
+      const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+      try {
+        expect(await facade().reviewsSettings(anonymous)).toEqual({ 'reviews-status': 'off' });
+        store.failReads = true;
+        expect(await facade().reviewsSettings(anonymous)).toBeNull();
+        expect(await facade().reviewsSettings(system())).toBeNull();
+      } finally {
+        warn.mockRestore();
+      }
+    });
+
+    it('is read by the anonymous twin and the system twin only', () => {
+      expect(ReadReviewsSettings.access.rule).toEqual({ kind: 'anonymous' });
+      expect(ReadReviewsSettingsSystem.access.rule).toEqual({ kind: 'system' });
     });
   });
 });

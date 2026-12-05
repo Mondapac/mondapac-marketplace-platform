@@ -3,8 +3,9 @@ import type { AccessDenied } from '../../../platform/authz';
 import type { CartMode } from '../domain/definitions';
 import type { OfferReviewPolicySettings } from '../application/use-cases/read-offer-review-policy.use-case';
 import type { OrderAcceptanceSettings } from '../application/use-cases/read-order-acceptance.use-case';
+import type { ReviewsStoredSettings } from '../application/use-cases/read-reviews-settings.use-case';
 
-export type { OfferReviewPolicySettings, OrderAcceptanceSettings };
+export type { OfferReviewPolicySettings, OrderAcceptanceSettings, ReviewsStoredSettings };
 
 /** The two limits of the Offer review queue backlog alert (whole numbers, both at least 1). */
 export interface OfferQueueBacklogLimits {
@@ -58,6 +59,14 @@ export interface SettingsFacade {
    * value is invalid, or a refusal or throw happens: ordering then acts on no guess.
    */
   orderAcceptance(context: CallContext): Promise<OrderAcceptanceSettings | null>;
+
+  /**
+   * The Market's stored buyer reviews settings (reviews v2 phase 0), `code -> value`, for any
+   * caller including the system actor. A code with no row is absent (reviews uses its Market
+   * config value). Null when the store cannot be read, or on a refusal or throw: reviews then
+   * fails closed as unavailable.
+   */
+  reviewsSettings(context: CallContext): Promise<ReviewsStoredSettings | null>;
 }
 
 export const SETTINGS_FACADE = Symbol('SETTINGS_FACADE');

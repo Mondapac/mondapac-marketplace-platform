@@ -2,7 +2,10 @@ import type { MarketContext } from '@mondapac/shared-kernel';
 import type { MarketRegistry } from '../../../platform/market-config/market-registry';
 import type { ReviewsPolicy, ReviewsSettings } from '../application/ports/reviews-policy';
 
-/** The Market's review settings from Market config; none configured means unavailable. */
+/**
+ * The Market's review settings from Market config (the initial values of the live settings); none
+ * configured means unavailable.
+ */
 export class ConfigReviewsPolicy implements ReviewsPolicy {
   constructor(private readonly markets: MarketRegistry) {}
 
@@ -11,6 +14,13 @@ export class ConfigReviewsPolicy implements ReviewsPolicy {
     const reviews = config.reviews;
     if (reviews === undefined) return null;
     return {
+      // The live settings' defaults; activeSettings lays the stored ones over them.
+      status: 'on',
+      productReviews: true,
+      sellerRatings: true,
+      publishMode: 'publish-clean',
+      sellerReply: true,
+      sellerReport: true,
       reviewWindowDays: reviews.reviewWindowDays,
       editWindowDays: reviews.editWindowDays,
       sellerRatingMinCount: reviews.sellerRatingMinCount,

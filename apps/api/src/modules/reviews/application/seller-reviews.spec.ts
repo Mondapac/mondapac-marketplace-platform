@@ -1,3 +1,4 @@
+import { NO_TEAM_ACCOUNTS } from './ports/reviews-settings-source';
 import { parseId, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id } from '@mondapac/shared-kernel';
 import {
@@ -126,7 +127,7 @@ describe.each([['AU'], ['ZZ']] as const)('seller reviews in market %s', (code) =
   const list = (cursor?: string, ctx = sellerCtx()) =>
     new ListSellerReviews(gate, deps).execute(ctx, cursor === undefined ? {} : { cursor });
 
-  beforeEach(async () => {
+  beforeEach(() => {
     n = 0;
     clock = new FixedClock(T0);
     gate = createUseCaseGate(markets, {
@@ -141,6 +142,7 @@ describe.each([['AU'], ['ZZ']] as const)('seller reviews in market %s', (code) =
       unitOfWork: new FakeUnitOfWork(),
       reviews,
       settings: setting,
+      team: NO_TEAM_ACCOUNTS,
       policy: new ConfigReviewsPolicy(markets),
       ordering: deliveries.facade(),
       catalog: offers.facade(),
@@ -153,7 +155,7 @@ describe.each([['AU'], ['ZZ']] as const)('seller reviews in market %s', (code) =
       ids: new SequenceIdGenerator(clock),
       clock,
     };
-    await setting.save(market, { status: 'active', updatedAt: T0, updatedBy: id<'Account'>(0xad) });
+    setting.status('on');
   });
 
   it('is disabled while the Market switch is off', async () => {

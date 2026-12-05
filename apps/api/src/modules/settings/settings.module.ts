@@ -78,6 +78,13 @@ import { ViewOrderAcceptanceSettings } from './application/use-cases/view-order-
 import { ChangeOrderAcceptanceSettings } from './application/use-cases/change-order-acceptance-settings.use-case';
 import { ReadOrderAcceptance } from './application/use-cases/read-order-acceptance.use-case';
 import { ReadPublicOrderAcceptance } from './application/use-cases/read-public-order-acceptance.use-case';
+import { ViewReviewsSettings } from './application/use-cases/view-reviews-settings.use-case';
+import { ChangeReviewsSettings } from './application/use-cases/change-reviews-settings.use-case';
+import { ChangeReviewsEmergencyStop } from './application/use-cases/change-reviews-emergency-stop.use-case';
+import { ReadReviewsSettings } from './application/use-cases/read-reviews-settings.use-case';
+import { ReadReviewsSettingsSystem } from './application/use-cases/read-reviews-settings-system.use-case';
+import { reviewsDefaultOf } from './application/reviews-defaults';
+import { ViewReviewsHistory } from './application/use-cases/view-reviews-history.use-case';
 import { settingsProviders } from './infrastructure/settings-providers';
 import {
   AdminSettingsController,
@@ -157,6 +164,9 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       ReadPublicOrderAcceptance,
       ViewMonthlyRevenueTargetSetting,
       ReadMonthlyRevenueTarget,
+      ChangeReviewsEmergencyStop,
+      ReadReviewsSettings,
+      ReadReviewsSettingsSystem,
     ].map((type) => useCaseProvider(type as UseCaseClass<unknown>)),
     {
       provide: ChangeMonthlyRevenueTargetSetting,
@@ -166,6 +176,15 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
           currencyOf: (market) => markets.get(market.marketId).defaultCurrency,
         }),
     },
+    // The Reviews page (reviews v2 phase 0): a setting with no row is the Market's config value.
+    ...[ViewReviewsSettings, ChangeReviewsSettings].map((type): FactoryProvider => ({
+      provide: type,
+      inject: [USE_CASE_GATE, MarketRegistry, ...PORTS.map(([, token]) => token)],
+      useFactory: (gate: UseCaseGate, markets: MarketRegistry, ...values: unknown[]) =>
+        new type(gate, dependenciesOf(values), (context) =>
+          reviewsDefaultOf(markets.get(context.market.marketId).reviews),
+        ),
+    })),
     // The External models tab (G4b) checks lists against platform/ai's catalogue; AiModule is
     // global, so its AiModelChoices reaches this module without an import (and without a cycle).
     {
@@ -210,12 +229,14 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         new RevertAiModelsSetting(gate, dependenciesOf(values), choices),
     },
     // The panel's history of an AI setting (G4d3) names the admin of each change.
-    ...[ViewAiGatewayHistory, ViewAiModelsHistory].map((type): FactoryProvider => ({
-      provide: type,
-      inject: [USE_CASE_GATE, SETTINGS_ADMIN_NAMES, ...PORTS.map(([, token]) => token)],
-      useFactory: (gate: UseCaseGate, names: AdminNames, ...values: unknown[]) =>
-        new type(gate, { settings: dependenciesOf(values), names }),
-    })),
+    ...[ViewAiGatewayHistory, ViewAiModelsHistory, ViewReviewsHistory].map(
+      (type): FactoryProvider => ({
+        provide: type,
+        inject: [USE_CASE_GATE, SETTINGS_ADMIN_NAMES, ...PORTS.map(([, token]) => token)],
+        useFactory: (gate: UseCaseGate, names: AdminNames, ...values: unknown[]) =>
+          new type(gate, { settings: dependenciesOf(values), names }),
+      }),
+    ),
     // Evaluation runs and the playground (G4c) reach platform/ai through AiEvaluationControl;
     // AiModule is global, so it reaches this module without an import.
     ...[ViewAiEvaluations, ViewAiEvaluation, EstimateAiEvaluation, ViewAiPlaygroundSamples].map(
@@ -288,6 +309,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         ReadOfferQueueBacklogLimits,
         ReadOrderAcceptance,
         ReadPublicOrderAcceptance,
+        ReadReviewsSettings,
+        ReadReviewsSettingsSystem,
       ],
       useFactory: (
         read: ReadAiDescriptionWriter,
@@ -297,6 +320,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         backlogLimits: ReadOfferQueueBacklogLimits,
         orderAcceptance: ReadOrderAcceptance,
         publicOrderAcceptance: ReadPublicOrderAcceptance,
+        reviews: ReadReviewsSettings,
+        reviewsSystem: ReadReviewsSettingsSystem,
       ) =>
         new SettingsFacadeImplementation(
           read,
@@ -306,6 +331,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
           backlogLimits,
           orderAcceptance,
           publicOrderAcceptance,
+          reviews,
+          reviewsSystem,
         ),
     },
   ],
