@@ -15,6 +15,7 @@ import { CategoryRates } from './application/use-cases/category-rates.use-case';
 import { CreateTaxStrategy } from './application/use-cases/create-tax-strategy.use-case';
 import { DeleteTaxStrategy } from './application/use-cases/delete-tax-strategy.use-case';
 import { ReverseRefundTax } from './application/use-cases/reverse-refund-tax.use-case';
+import { ReverseRefundTaxForSystem } from './application/use-cases/reverse-refund-tax-for-system.use-case';
 import { ListTaxStrategies } from './application/use-cases/list-tax-strategies.use-case';
 import { UpdateTaxStrategy } from './application/use-cases/update-tax-strategy.use-case';
 import { TAX_FACADE, TAX_PERMISSIONS } from './contracts';
@@ -79,10 +80,19 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       useFactory: (gate: UseCaseGate) => new ReverseRefundTax(gate),
     },
     {
+      provide: ReverseRefundTaxForSystem,
+      inject: [USE_CASE_GATE],
+      useFactory: (gate: UseCaseGate) => new ReverseRefundTaxForSystem(gate),
+    },
+    {
       provide: TAX_FACADE,
-      inject: [CalculateTax, ReverseRefundTax, CategoryRates],
-      useFactory: (calculate: CalculateTax, reverse: ReverseRefundTax, rates: CategoryRates) =>
-        new TaxFacadeImplementation(calculate, reverse, rates),
+      inject: [CalculateTax, ReverseRefundTax, CategoryRates, ReverseRefundTaxForSystem],
+      useFactory: (
+        calculate: CalculateTax,
+        reverse: ReverseRefundTax,
+        rates: CategoryRates,
+        reverseForSystem: ReverseRefundTaxForSystem,
+      ) => new TaxFacadeImplementation(calculate, reverse, rates, reverseForSystem),
     },
   ],
   exports: [TAX_FACADE],

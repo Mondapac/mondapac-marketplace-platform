@@ -36,6 +36,11 @@ import {
 import { CancelUncollectedPickups } from '../../src/modules/ordering/application/use-cases/cancel-uncollected-pickups.use-case';
 import { SellerConfirmPickup } from '../../src/modules/ordering/application/use-cases/seller-confirm-pickup.use-case';
 import { CancelUnreadyOrders } from '../../src/modules/ordering/application/use-cases/cancel-unready-orders.use-case';
+import type { CalculateTax } from '../../src/modules/tax/application/use-cases/calculate-tax.use-case';
+import type { CategoryRates } from '../../src/modules/tax/application/use-cases/category-rates.use-case';
+import { ReverseRefundTax } from '../../src/modules/tax/application/use-cases/reverse-refund-tax.use-case';
+import { ReverseRefundTaxForSystem } from '../../src/modules/tax/application/use-cases/reverse-refund-tax-for-system.use-case';
+import { TaxFacadeImplementation } from '../../src/modules/tax/presentation/tax.facade';
 import type { AcceptanceRules } from '../../src/modules/ordering/domain/acceptance';
 import type { AdminNoteDependencies } from '../../src/modules/ordering/application/admin-note-flow';
 import { AdminAddOrderNote } from '../../src/modules/ordering/application/use-cases/admin-add-order-note.use-case';
@@ -175,6 +180,18 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
   let deps: OrderingDependencies;
   /** The refund-limit changes spend an admin two-step code (BUG-006): always fresh here. */
   const limitDeps = () => ({ ...deps, stepUp: new FakeStepUp() });
+  /**
+   * The real tax facade over this file's real gate, as the worker wires it: the automatic cancels
+   * (expired, not ready, not collected) call it as the system actor (ops batch 2 found every one
+   * refused, `ordering.refund-tax-unavailable`, while the fake let them through).
+   */
+  const realTax = () =>
+    new TaxFacadeImplementation(
+      {} as CalculateTax,
+      new ReverseRefundTax(gate),
+      {} as CategoryRates,
+      new ReverseRefundTaxForSystem(gate),
+    );
   let commission: FakeCommission;
   let admin: CallContext;
   let system: CallContext;
@@ -1834,9 +1851,12 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
             sellerOrderId: o.sellerOrderId,
           });
         /** Runs the job's use case until the order is no longer waiting (other tests' rows too). */
-        const sweepUntilAnswered = async (sellerOrderId: string) => {
+        const sweepUntilAnswered = async (
+          sellerOrderId: string,
+          use: OrderingDependencies = after(),
+        ) => {
           for (let run = 0; run < 40; run += 1) {
-            const result = await new ExpireUnansweredOrders(gate, after()).execute(system, {});
+            const result = await new ExpireUnansweredOrders(gate, use).execute(system, {});
             expect(result.ok).toBe(true);
             if ((await partOf(sellerOrderId)).cancelled_at !== null) return result;
             if (result.ok && result.value.expired === 0 && result.value.answered === 0) {
@@ -1985,7 +2005,7 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
           const answered = await waiting();
           expect((await accept(answered)).ok).toBe(true);
 
-          const result = await sweepUntilAnswered(o.sellerOrderId);
+          const result = await sweepUntilAnswered(o.sellerOrderId, { ...after(), tax: realTax() });
 
           expect(result?.ok).toBe(true);
           expect(await partOf(o.sellerOrderId)).toMatchObject({ cancel_kind: 'expired' });
@@ -2284,7 +2304,10 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
         it('is the job: cancels every overdue order once, and leaves the ones still in time', async () => {
           const o = await accepted();
           for (let run = 0; run < 40; run += 1) {
-            const result = await new CancelUnreadyOrders(gate, late()).execute(system, {});
+            const result = await new CancelUnreadyOrders(gate, {
+              ...late(),
+              tax: realTax(),
+            }).execute(system, {});
             expect(result.ok).toBe(true);
             if ((await partOf(o.sellerOrderId)).cancelled_at !== null) break;
             if (result.ok && result.value.expired === 0 && result.value.answered === 0) break;
@@ -2630,7 +2653,10 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
         it('is the job: cancels every uncollected pickup once, and leaves the ones still in time', async () => {
           const o = await waitingPickup();
           for (let run = 0; run < 40; run += 1) {
-            const result = await new CancelUncollectedPickups(gate, late()).execute(system, {});
+            const result = await new CancelUncollectedPickups(gate, {
+              ...late(),
+              tax: realTax(),
+            }).execute(system, {});
             expect(result.ok).toBe(true);
             if ((await readyRow(o.sellerOrderId)).cancelled_at !== null) break;
             if (result.ok && result.value.expired === 0 && result.value.answered === 0) break;
