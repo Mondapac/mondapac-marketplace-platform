@@ -18,6 +18,15 @@ const dist = join(here, 'dist');
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
 const server = createServer((req, res) => {
   const p = new URL(req.url, 'http://x').pathname;
+  if (/^\/api\/catalog\/admin\/products\/.+\/(thumb|large)$/.test(p)) {
+    // A round-cropped product photo on a transparent ground, as a real catalogue photo can be.
+    res
+      .writeHead(200, { 'content-type': 'image/svg+xml' })
+      .end(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80"><circle cx="40" cy="40" r="30" fill="#e8c9a0"/></svg>',
+      );
+    return;
+  }
   const f = join(dist, p === '/' || !extname(p) ? 'index.html' : p);
   if (!existsSync(f)) {
     res.writeHead(404).end();
