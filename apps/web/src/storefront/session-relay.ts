@@ -13,6 +13,7 @@ import {
   signForRequest,
 } from '@mondapac/panel-server/signer';
 import { storefrontHostFor, type StorefrontApiConfig, type StorefrontHost } from './config.ts';
+import { isOrderReference, isPartReference } from '../account/order-reference.ts';
 import { isSocialTarget, relaySocialSignIn } from './social-sign-in-relay.ts';
 
 /** The paths the buyer site may reach with cookies, by method: the cart and the customer's own
@@ -739,10 +740,10 @@ export async function relaySession(
   }
   for (const cookie of setCookies) headers.append('set-cookie', cookie);
   if (orderRead && upstream.status === 200 && answer !== null) {
-    // Only the order's status crosses to the browser (Hassan, PR #1487): never the address,
-    // the lines or the payment details of the full order.
+    // Only the order's status and references cross to the browser (Hassan, PR #1487; BUG-059):
+    // never the address, the lines or the payment details of the full order.
     headers.set('content-type', 'application/json');
-    return new Response(orderStatusOnly(answer), { status: 200, headers });
+    return new Response(orderStatusAndReferences(answer), { status: 200, headers });
   }
   return new Response(answer, { status: upstream.status, headers });
 }
@@ -767,15 +768,30 @@ function isOrderStatusRead(method: string, path: readonly string[]): boolean {
 
 const ORDER_STATUSES: ReadonlySet<unknown> = new Set(['pending-payment', 'confirmed', 'cancelled']);
 
-/** The order's answer cut down to `{ status }`; an answer it cannot read keeps no field. */
-function orderStatusOnly(answer: ArrayBuffer): string {
+/**
+ * The order's answer cut down to `{ status, reference, sellerOrders: [{ sellerId, reference }] }`
+ * (BUG-059: the confirmation page reads the order's number late, BUG-F13). Each field crosses only
+ * when it has the shape the API writes (a known status, `MP-XXXX-XXXX`, a seller UUID with
+ * `MP-XXXX-XXXX-N`); anything else is dropped, and an answer it cannot read keeps no field.
+ */
+function orderStatusAndReferences(answer: ArrayBuffer): string {
   try {
     const json: unknown = JSON.parse(new TextDecoder().decode(answer));
-    const status =
-      typeof json === 'object' && json !== null && !Array.isArray(json)
-        ? (json as Record<string, unknown>).status
-        : undefined;
-    return JSON.stringify(ORDER_STATUSES.has(status) ? { status } : {});
+    if (!isPlainRecord(json)) return '{}';
+    const out: Record<string, unknown> = {};
+    if (ORDER_STATUSES.has(json.status)) out.status = json.status;
+    if (isOrderReference(json.reference)) {
+      out.reference = json.reference;
+      const parts: { sellerId: string; reference: string }[] = [];
+      for (const part of Array.isArray(json.sellerOrders) ? json.sellerOrders : []) {
+        if (!isPlainRecord(part)) continue;
+        const { sellerId, reference } = part;
+        if (typeof sellerId === 'string' && UUID.test(sellerId) && isPartReference(reference))
+          parts.push({ sellerId, reference });
+      }
+      out.sellerOrders = parts;
+    }
+    return JSON.stringify(out);
   } catch {
     return '{}';
   }
