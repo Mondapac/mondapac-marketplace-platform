@@ -159,6 +159,15 @@ export function readMailText(text: string, family: MailFamily, subject = ''): Ma
     }
   };
 
+  const pushPlain = (rest: string): void => {
+    if (INFO_START.test(rest)) {
+      blocks.push({ kind: 'notice', tone: 'info', text: rest });
+    } else {
+      lead ??= rest;
+      blocks.push({ kind: 'paragraph', text: rest });
+    }
+  };
+
   const pushProse = (line: string): void => {
     if (SMALL_PRINT_START.test(line)) {
       smallPrint.push(line);
@@ -179,15 +188,12 @@ export function readMailText(text: string, family: MailFamily, subject = ''): Ma
       parts = parts.slice(lastDetail + 1);
     }
     if (parts.length === 0) return;
-    const rest = parts.join(' ');
-    if (parts.some((part) => SECURITY.test(part))) {
-      blocks.push({ kind: 'notice', tone: 'security', text: rest });
-    } else if (INFO_START.test(rest)) {
-      blocks.push({ kind: 'notice', tone: 'info', text: rest });
-    } else {
-      lead ??= rest;
-      blocks.push({ kind: 'paragraph', text: rest });
-    }
+    // Only the security sentences are the C7 notice; the facts before them stay prose.
+    const firstSecurity = parts.findIndex((part) => SECURITY.test(part));
+    const security = firstSecurity >= 0 ? parts.slice(firstSecurity).join(' ') : null;
+    if (firstSecurity >= 0) parts = parts.slice(0, firstSecurity);
+    if (parts.length > 0) pushPlain(parts.join(' '));
+    if (security !== null) blocks.push({ kind: 'notice', tone: 'security', text: security });
   };
 
   for (const paragraph of paragraphs) {

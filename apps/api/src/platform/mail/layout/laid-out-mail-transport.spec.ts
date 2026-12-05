@@ -204,6 +204,20 @@ describe('readMailText (email standard section 5)', () => {
     expect(doc.blocks[0]).toEqual({ kind: 'paragraph', text: 'You asked for the tag "Ramadan".' });
   });
 
+  it('keeps the facts as prose and puts only the security sentences in the notice', () => {
+    const doc = readMailText(
+      'Your two-step sign-in changed\n\nToo many wrong codes were entered for your seller account. On 5 Dec 2026, 9:00 am two-step sign-in was locked for a while; it unlocks by itself. If this was not you, change your password.',
+      'security',
+    );
+    expect(doc.blocks).toEqual([
+      {
+        kind: 'paragraph',
+        text: 'Too many wrong codes were entered for your seller account. On 5 Dec 2026, 9:00 am two-step sign-in was locked for a while; it unlocks by itself.',
+      },
+      { kind: 'notice', tone: 'security', text: 'If this was not you, change your password.' },
+    ]);
+  });
+
   it('never drops a word: every text line reaches a part of the mail', () => {
     const doc = readMailText(PART_REJECTED, 'refund');
     const html = renderHtml(doc, 'subject', SETTINGS)!;
