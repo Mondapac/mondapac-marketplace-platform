@@ -122,7 +122,7 @@ describe('MarketConfigIdentityPolicy (identity design 8.5)', () => {
     expect(policy.unverifiedAccountRetentionDays(zz)).toBe(5);
     expect(policy.mailSender(au)).toEqual({
       address: 'no-reply@au.mondapac.test',
-      name: 'MondaPac',
+      name: 'Mondapac',
     });
     expect(policy.mailSender(zz)).toEqual({ address: 'noreply@zz.test', name: 'ZZ Shop' });
     expect(policy.target(au, 'customer', 'verify-email')).toBe(

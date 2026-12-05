@@ -398,7 +398,7 @@ describe.each(TEST_MARKETS)('password reset and change in market %s (identity sl
           `${policy.target(market, population, 'reset-password')}#${token}`,
         );
         if (code === 'AU') {
-          expect(mail.subject).toBe(`Reset the password for your MondaPac ${population} account`);
+          expect(mail.subject).toBe(`Reset the password for your Mondapac ${population} account`);
           expect(mail.text).toContain('The link works for 1 hour and only once.');
         }
         // Only the hash is stored (6.6).
@@ -1304,7 +1304,7 @@ describe.each(TEST_MARKETS)('password reset and change in market %s (identity sl
         expect(mail.text).not.toMatch(/https?:|ml1_|\{[a-z]+\}/);
         if (code === 'AU') {
           expect(mail.subject).toBe(
-            `The password for your MondaPac ${population} account was changed`,
+            `The password for your Mondapac ${population} account was changed`,
           );
           expect(mail.text).toContain(
             "If this wasn't you, reset your password from the sign-in page straight away.",

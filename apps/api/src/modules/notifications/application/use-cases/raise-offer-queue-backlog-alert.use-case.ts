@@ -237,7 +237,14 @@ export class RaiseOfferQueueBacklogAlert extends UseCase<
     }
     const counts = await fanOut(
       deps.transport,
-      recipients.map((to) => ({ to, from, subject: composed.subject, text: composed.text })),
+      recipients.map((to) => ({
+        to,
+        from,
+        subject: composed.subject,
+        text: composed.text,
+        family: composed.family,
+        marketId: market.marketId,
+      })),
     );
     const outcome = { recipients: recipients.length, ...counts, unavailable: false };
     const log = { msg: 'notifications.backlog-mail.sent', ...outcome, ...fields };

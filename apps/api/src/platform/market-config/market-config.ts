@@ -1196,6 +1196,23 @@ const inventorySchema = z
  * 2026-10-17 on ADR-0003 decision 5): the expiry warning thresholds and the renewal submit-by
  * days. Owned and checked at start-up by `certification`. No value has a default.
  */
+/** The frame of a Market's mail (`platform/mail`, email standard v1.0 sections 7 and 9). */
+const mailLayoutSchema = z.strictObject({
+  /** Send the HTML part (multipart/alternative) beside the plain text. */
+  html: z.boolean(),
+  /** Where the logo PNGs are served (`<base>/logo-horizontal-fullcolour@2x.png`). */
+  assetBaseUrl: pageUrl,
+  /** The footer's "Need help?" address. Absent: the line is left out. */
+  supportEmail: z.email().max(254).optional(),
+  /** The footer's company line: business name, ABN, postal address. Absent: left out. */
+  companyLine: z
+    .string()
+    .min(1)
+    .max(200)
+    .regex(/^[^\p{Cc}\p{Cf}<>]+$/u, 'must be plain text without control or format characters')
+    .optional(),
+});
+
 const certificationSchema = z.strictObject({
   /** CERT-14 (AU [30, 14, 1]): distinct whole days, each 1 to 366, at least one. */
   expiryWarningThresholdsDays: z
@@ -2268,6 +2285,12 @@ const marketSchema = z
     shipping: shippingSchema.optional(),
     /** Read by `platform/ai`: residency. Absent: no route is usable (AI off). */
     aiRouting: aiRoutingSchema.optional(),
+    /**
+     * Read by `platform/mail`: the frame of the Market's mail (Mondapac email standard v1.0,
+     * docs/design/email-standard.md). Absent: plain text in the standard's frame, no HTML part,
+     * no support or company line.
+     */
+    mailLayout: mailLayoutSchema.optional(),
   })
   .refine((market) => market.supportedLocales.includes(market.defaultLocale), {
     message: 'supportedLocales must include defaultLocale',

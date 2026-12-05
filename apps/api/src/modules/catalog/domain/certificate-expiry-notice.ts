@@ -2,7 +2,7 @@ import { Temporal } from '@mondapac/shared-kernel';
 
 // The warning catalog sends to the owner of each Offer whose badge rests on a manufacturer
 // certificate that is about to expire (certification design 8.3, 18 request C-6; CERT-45;
-// certification slice 15). Plain text only: the mail transport sends no HTML. The type code is
+// certification slice 15). Plain text: the mail transport lays it out and escapes it in HTML. The type code is
 // data and is made one line; no certificate number, issuer, document or id goes into the mail.
 // The final words are Reza's with ux-copy; these are working texts, like certification's mails.
 

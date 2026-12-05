@@ -325,8 +325,18 @@ describe.each(TEST_MARKETS)('the reviewer notice in market %s (identity design 8
     const transport = s.transport as ScriptedTransport;
     const expected = expectedMail();
     expect(transport.attempts).toEqual([
-      { to: reviewer(1).email, from: policy.mailSender(market), ...expected },
-      { to: reviewer(2).email, from: policy.mailSender(market), ...expected },
+      {
+        to: reviewer(1).email,
+        from: policy.mailSender(market),
+        ...expected,
+        marketId: market.marketId,
+      },
+      {
+        to: reviewer(2).email,
+        from: policy.mailSender(market),
+        ...expected,
+        marketId: market.marketId,
+      },
     ]);
     // The Market's default locale, and the queue page only: no seller id, no query from data.
     expect(expected.subject).toBe(

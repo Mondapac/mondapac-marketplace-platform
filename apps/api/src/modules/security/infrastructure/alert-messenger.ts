@@ -35,6 +35,8 @@ export class MailAlertMessenger implements AlertMessenger {
         from: { address: fromAddress, name: fromName },
         subject: message.subject,
         text: message.text,
+        family: 'account',
+        marketId: market.marketId,
       });
       return 'sent';
     } catch (error) {

@@ -1,6 +1,6 @@
 import { testAppConfig } from '../../../test/support/test-config';
 import { loadAppConfig } from '../config/app-config';
-import { MailSendError, type MailMessage } from './mail-transport';
+import { MailSendError, type OutgoingMail } from './mail-transport';
 import { MailCatcherNotAllowedError, mailTransportFor } from './mail.module';
 import {
   MailpitHttpTransport,
@@ -8,7 +8,7 @@ import {
   type Fetch,
 } from './mailpit-http-transport';
 
-const message: MailMessage = {
+const message: OutgoingMail = {
   to: 'someone@example.test',
   from: { address: 'no-reply@au.mondapac.test', name: 'MondaPac' },
   subject: 'Confirm your email',
@@ -37,6 +37,24 @@ describe('MailpitHttpTransport (identity design 9; spike 4)', () => {
         },
       },
     ]);
+  });
+
+  it('sends the HTML part of a laid-out mail beside the plain text (email standard 9)', async () => {
+    const bodies: unknown[] = [];
+    const fetchFn: Fetch = (_url, init) => {
+      bodies.push(JSON.parse(init.body));
+      return Promise.resolve({ ok: true, status: 200 });
+    };
+
+    await new MailpitHttpTransport('http://localhost:8025', fetchFn).send({
+      ...message,
+      html: '<!DOCTYPE html><html lang="en-AU"></html>',
+    });
+
+    expect(bodies[0]).toMatchObject({
+      Text: message.text,
+      HTML: '<!DOCTYPE html><html lang="en-AU"></html>',
+    });
   });
 
   it('sends the one-click unsubscribe headers of a marketing mail (RFC 8058)', async () => {

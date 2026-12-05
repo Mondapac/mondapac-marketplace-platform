@@ -169,6 +169,8 @@ export class SendMissingDetailsEmails extends UseCase<
         from: deps.missingDetailsMailSettings.sender(market),
         subject: mail.subject,
         text: mail.text,
+        family: 'account',
+        marketId: market.marketId,
       });
     } catch {
       sendFailed = true;

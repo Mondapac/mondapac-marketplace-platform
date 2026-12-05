@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261205-email-provider-multipart-client-tests",
+  "area": "content",
+  "title": "ارسال چندبخشی ایمیل با سرویس‌دهندهٔ واقعی و آزمون در Gmail و Outlook",
+  "desc": "آداپتور سرویس‌دهندهٔ ایمیل محیط واقعی باید بخش HTML را multipart/alternative بفرستد؛ پیش از راه‌اندازی هر خانوادهٔ ایمیل در Gmail (وب، iOS، Android)، Apple Mail و Outlook (ویندوز، وب) آزموده شود (استاندارد ایمیل بخش ۹).",
+  "src": "docs/design/email-standard.md (بخش ۹)؛ apps/api/src/platform/mail/",
+  "date": "2026-12-05",
+  "trig": "ساخت آداپتور سرویس‌دهندهٔ ایمیل برای اولین محیط واقعی",
+  "prio": "بالا",
+  "status": "موکول"
+}

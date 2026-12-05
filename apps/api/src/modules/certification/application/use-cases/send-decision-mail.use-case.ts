@@ -144,6 +144,8 @@ export class SendDecisionMail extends UseCase<
           from: deps.mailPolicy.mailSender(market),
           subject: composed.subject,
           text: composed.text,
+          family: 'account',
+          marketId: market.marketId,
         });
       }
     }

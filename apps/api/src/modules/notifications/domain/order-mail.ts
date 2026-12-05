@@ -1,12 +1,12 @@
-// The texts of the order emails (Phase 6 package 1, owner decision Q10). Plain text only: the
-// mail transport sends no HTML, so user-entered text (product names) cannot become markup. A
-// name is still flattened to one line without control or format characters, so it cannot break
+// The texts of the order emails (Phase 6 package 1, owner decision Q10). The texts are plain; the
+// mail transport lays them out by the email standard and HTML-escapes every value it puts in the
+// HTML part, so user-entered text (product names) cannot become markup. A name is still flattened to one line without control or format characters, so it cannot break
 // the layout of the message. The texts live in `message-templates.ts`. The label of the customer
 // mail is "Order confirmation", never "Tax invoice" (the tax adviser has not confirmed the wording).
 
 import { minorUnitExponent } from '@mondapac/shared-kernel';
 import type { Money } from '@mondapac/shared-kernel';
-import { renderTemplate, type TemplateId } from './message-templates';
+import { renderTemplate, type MessageFamily, type TemplateId } from './message-templates';
 
 export interface MailLine {
   /** The product name as the seller entered it, or null when catalog has none. */
@@ -17,6 +17,8 @@ export interface MailLine {
 export interface ComposedMail {
   readonly subject: string;
   readonly text: string;
+  /** The email standard's family of the mail (section 3). */
+  readonly family: MessageFamily;
 }
 
 const FALLBACK_NAME = 'Item';
@@ -53,12 +55,12 @@ export function orderConfirmationMail(input: {
       : input.acceptance === 'awaiting'
         ? 'order-confirmation-awaiting'
         : 'order-confirmation';
-  const { subject, text } = renderTemplate(template, input.locale ?? 'en', {
+  const { subject, text, family } = renderTemplate(template, input.locale ?? 'en', {
     reference: input.reference,
     items: input.lines.map(lineText).join('\n'),
     orderUrl: input.orderUrl,
   });
-  return { subject, text };
+  return { subject, text, family };
 }
 
 /** The seller's "New order": the reference and the seller's own lines. No customer data. */
@@ -68,11 +70,11 @@ export function sellerNewOrderMail(input: {
   readonly lines: readonly MailLine[];
   readonly locale?: string;
 }): ComposedMail {
-  const { subject, text } = renderTemplate('seller-new-order', input.locale ?? 'en', {
+  const { subject, text, family } = renderTemplate('seller-new-order', input.locale ?? 'en', {
     reference: input.reference,
     items: input.lines.map(lineText).join('\n'),
   });
-  return { subject, text };
+  return { subject, text, family };
 }
 
 /**
@@ -98,10 +100,10 @@ export function sellerOrderDisputedMail(input: {
   readonly reference: string;
   readonly locale?: string;
 }): ComposedMail {
-  const { subject, text } = renderTemplate('seller-order-disputed', input.locale ?? 'en', {
+  const { subject, text, family } = renderTemplate('seller-order-disputed', input.locale ?? 'en', {
     reference: input.reference,
   });
-  return { subject, text };
+  return { subject, text, family };
 }
 
 /** The customer's "Shipped": the carrier, the tracking number when there is one, and the order link. */
@@ -116,7 +118,7 @@ export function orderShippedMail(input: {
   readonly locale?: string;
 }): ComposedMail {
   const link = httpsLink(input.trackingUrl);
-  const { subject, text } = renderTemplate('order-shipped', input.locale ?? 'en', {
+  const { subject, text, family } = renderTemplate('order-shipped', input.locale ?? 'en', {
     reference: input.reference,
     carrier: plainLine(input.carrier),
     tracking:
@@ -124,7 +126,7 @@ export function orderShippedMail(input: {
       (link === null ? '' : `\nTrack your delivery: ${link}`),
     orderUrl: input.orderUrl,
   });
-  return { subject, text };
+  return { subject, text, family };
 }
 
 /**
@@ -164,13 +166,13 @@ export function itemUnavailableRefundMail(input: {
   readonly locale?: string;
 }): ComposedMail {
   const locale = input.locale ?? 'en';
-  const { subject, text } = renderTemplate('item-unavailable-refund', locale, {
+  const { subject, text, family } = renderTemplate('item-unavailable-refund', locale, {
     reference: input.reference,
     units: String(input.units),
     amount: mailAmount(input.amount, locale),
     orderUrl: input.orderUrl,
   });
-  return { subject, text };
+  return { subject, text, family };
 }
 
 /** The customer's "Ready for pickup": the reference and the order link; never the pickup code. */
@@ -180,11 +182,11 @@ export function orderReadyPickupMail(input: {
   readonly orderUrl: string;
   readonly locale?: string;
 }): ComposedMail {
-  const { subject, text } = renderTemplate('order-ready-pickup', input.locale ?? 'en', {
+  const { subject, text, family } = renderTemplate('order-ready-pickup', input.locale ?? 'en', {
     reference: input.reference,
     orderUrl: input.orderUrl,
   });
-  return { subject, text };
+  return { subject, text, family };
 }
 
 /** The customer's "A seller accepted your order": the reference and the order link. */
@@ -193,11 +195,11 @@ export function orderAcceptedMail(input: {
   readonly orderUrl: string;
   readonly locale?: string;
 }): ComposedMail {
-  const { subject, text } = renderTemplate('order-accepted', input.locale ?? 'en', {
+  const { subject, text, family } = renderTemplate('order-accepted', input.locale ?? 'en', {
     reference: input.reference,
     orderUrl: input.orderUrl,
   });
-  return { subject, text };
+  return { subject, text, family };
 }
 
 /** The customer's "Your order is ready" for an order that is delivered (not collected). */
@@ -206,11 +208,11 @@ export function orderReadyMail(input: {
   readonly orderUrl: string;
   readonly locale?: string;
 }): ComposedMail {
-  const { subject, text } = renderTemplate('order-ready', input.locale ?? 'en', {
+  const { subject, text, family } = renderTemplate('order-ready', input.locale ?? 'en', {
     reference: input.reference,
     orderUrl: input.orderUrl,
   });
-  return { subject, text };
+  return { subject, text, family };
 }
 
 const REASON_WORDS: Readonly<Record<string, string>> = {
@@ -245,20 +247,20 @@ export function orderRefundedMail(input: {
   // A part cancelled in the seller accept flow has a mail of its own: who ended it, in full.
   const partTemplate = PART_CANCEL_TEMPLATES[input.reason];
   if (partTemplate !== undefined) {
-    const { subject, text } = renderTemplate(partTemplate, locale, {
+    const { subject, text, family } = renderTemplate(partTemplate, locale, {
       reference: input.reference,
       amount: mailAmount(input.amount, locale),
       orderUrl: input.orderUrl,
     });
-    return { subject, text };
+    return { subject, text, family };
   }
-  const { subject, text } = renderTemplate('order-refunded', locale, {
+  const { subject, text, family } = renderTemplate('order-refunded', locale, {
     reference: input.reference,
     reason: REASON_WORDS[input.reason] ?? REASON_WORDS['other']!,
     amount: mailAmount(input.amount, locale),
     orderUrl: input.orderUrl,
   });
-  return { subject, text };
+  return { subject, text, family };
 }
 
 /** The customer's "Your order was cancelled": an admin cancelled and refunded it in full. */
@@ -270,10 +272,10 @@ export function orderCancelledMail(input: {
   readonly locale?: string;
 }): ComposedMail {
   const locale = input.locale ?? 'en';
-  const { subject, text } = renderTemplate('order-cancelled', locale, {
+  const { subject, text, family } = renderTemplate('order-cancelled', locale, {
     reference: input.reference,
     amount: mailAmount(input.amount, locale),
     orderUrl: input.orderUrl,
   });
-  return { subject, text };
+  return { subject, text, family };
 }

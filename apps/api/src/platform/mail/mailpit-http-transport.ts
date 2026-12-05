@@ -1,4 +1,4 @@
-import { MailSendError, type MailMessage, type MailTransport } from './mail-transport';
+import { MailSendError, type MailAdapter, type OutgoingMail } from './mail-transport';
 
 /** How long one send may take before it counts as failed. */
 export const MAIL_SEND_TIMEOUT_MS = 5000;
@@ -19,7 +19,7 @@ export type Fetch = (
  *
  * Errors carry a code only: never the address, the body (a link token) or Mailpit's answer.
  */
-export class MailpitHttpTransport implements MailTransport {
+export class MailpitHttpTransport implements MailAdapter {
   readonly #endpoint: string;
 
   constructor(
@@ -30,12 +30,13 @@ export class MailpitHttpTransport implements MailTransport {
     this.#endpoint = new URL('/api/v1/send', baseUrl).toString();
   }
 
-  async send(message: MailMessage): Promise<void> {
+  async send(message: OutgoingMail): Promise<void> {
     const body = JSON.stringify({
       From: { Email: message.from.address, Name: message.from.name },
       To: [{ Email: message.to }],
       Subject: message.subject,
       Text: message.text,
+      ...(message.html === undefined ? {} : { HTML: message.html }),
       ...(message.listUnsubscribe === undefined
         ? {}
         : {
@@ -67,7 +68,7 @@ export class MailpitHttpTransport implements MailTransport {
  * delivery is retried and, after its last attempt, dead-lettered with an alert (P 6.4). Nothing
  * is lost silently and the API still starts, for the HTTP suites and a stack without mail.
  */
-export class UnconfiguredMailTransport implements MailTransport {
+export class UnconfiguredMailTransport implements MailAdapter {
   send(): Promise<void> {
     return Promise.reject(new MailSendError('mail.transport-unconfigured'));
   }

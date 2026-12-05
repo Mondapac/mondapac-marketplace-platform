@@ -1,0 +1,415 @@
+// The Mondapac email standard v1.0 (docs/design/email-standard.md) over EVERY mail the platform
+// sends: each text of notifications, identity, catalog and certification is laid out through the
+// one transport every module gets, and the result is checked against the standard's skeleton
+// (S1 to S9), its copy rules and its technical rules. A new mail template belongs in the list
+// below; the definition of done of a new mail (standard section 11) names this spec.
+//
+// EMAIL_PREVIEW_DIR=<dir> writes each laid-out mail (.html and .txt) there, for review in a
+// browser or a mail client.
+import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { join, relative } from 'node:path';
+import { Temporal } from '@mondapac/shared-kernel';
+import { testMarketContext } from '@mondapac/shared-kernel/testing';
+import {
+  approvedMail,
+  changesRequestedMail,
+  declinedMail,
+  expiredMail,
+  expiryWarningMail,
+  issuerAddedMail,
+  issuerDerecognisedMail,
+  issuerNotAcceptedMail,
+  revokedMail,
+} from '../src/modules/certification/domain/decision-mail';
+import { suggestionNoticeMail } from '../src/modules/catalog/domain/attribute-suggestion-notice';
+import { categoryMoveNoticeMail } from '../src/modules/catalog/domain/category-move-notice';
+import { certificateExpiryNoticeMail } from '../src/modules/catalog/domain/certificate-expiry-notice';
+import { missingDetailsEmail } from '../src/modules/catalog/domain/missing-details-email';
+import { topicSuggestionNoticeMail } from '../src/modules/catalog/domain/topic-suggestion-notice';
+import { variantRequestNoticeMail } from '../src/modules/catalog/domain/variant-request-notice';
+import type { IdentityMail } from '../src/modules/identity/application/ports/identity-mails';
+import {
+  CatalogueMailComposer,
+  MAIL_KEYS,
+} from '../src/modules/identity/infrastructure/mail/mail-catalogue';
+import {
+  renderTemplate,
+  TEMPLATE_FAMILY,
+  type TemplateId,
+} from '../src/modules/notifications/domain/message-templates';
+import { loadLocaleCatalogues } from '../src/platform/i18n/locale-catalogues';
+import {
+  LaidOutMailTransport,
+  mailLayoutSettings,
+} from '../src/platform/mail/layout/laid-out-mail-transport';
+import {
+  EMAIL_COLOR,
+  EMAIL_FAMILY,
+  EMAIL_NOTICE,
+  MAIL_FAMILIES,
+  type MailFamily,
+} from '../src/platform/mail/layout/email-tokens';
+import type { OutgoingMail } from '../src/platform/mail/mail-transport';
+import { loadMarketConfigs } from '../src/platform/market-config/market-config';
+import { MarketRegistry } from '../src/platform/market-config/market-registry';
+import {
+  TEST_LOCALE_CONFIG_DIRS,
+  TEST_MARKET_CONFIG_DIRS,
+  TEST_MARKET_IDS,
+} from './support/test-config';
+
+const REPO = join(__dirname, '..', '..', '..');
+const AU = testMarketContext('AU', 'default');
+const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
+const composer = new CatalogueMailComposer(markets, loadLocaleCatalogues(TEST_LOCALE_CONFIG_DIRS));
+const ORDER_URL = 'https://www.mondapac.com.au/account/orders/0193a1b2-c3d4';
+const LINK_URL = 'https://www.mondapac.com.au/account/confirm-email#ml1_TOKEN';
+const AT = Temporal.Instant.from('2026-12-05T10:45:00Z');
+
+interface Sample {
+  readonly name: string;
+  readonly family: MailFamily;
+  readonly subject: string;
+  readonly text: string;
+  readonly listUnsubscribe?: string;
+}
+
+const NOTIFICATION_VALUES: Readonly<Record<string, string>> = {
+  reference: 'MP-24F7-K9Q2',
+  items: '- Saffron threads, 4 g x 1\n- Loose black tea, 500 g x 2',
+  orderUrl: ORDER_URL,
+  carrier: 'Australia Post',
+  tracking: '\nTracking number: AP1234567890',
+  units: '2',
+  amount: 'A$24.00',
+  reason: 'item damaged in transit',
+  lineCount: '3',
+  cartUrl: 'https://www.mondapac.com.au/cart',
+  senderName: 'Mondapac',
+  unsubscribeUrl: 'https://www.mondapac.com.au/email/unsubscribe?token=u1.abc',
+  contactEmail: 'support@mondapac.com.au',
+  marketId: 'AU',
+  headline: '12 Offers waiting',
+  summary: 'More Offers are waiting than the limit you set.',
+  count: '12',
+  hours: '30 hours',
+};
+
+function notificationSamples(): Sample[] {
+  const footer = renderTemplate('marketing-footer', 'en-AU', NOTIFICATION_VALUES).text;
+  return (Object.keys(TEMPLATE_FAMILY) as TemplateId[])
+    .filter((id) => id !== 'marketing-footer')
+    .map((id) => {
+      const mail = renderTemplate(id, 'en-AU', NOTIFICATION_VALUES);
+      const marketing = mail.family === 'marketing';
+      return {
+        name: `notifications-${id}`,
+        family: mail.family,
+        subject: mail.subject,
+        // As marketing-mail-flow appends the footer.
+        text: marketing ? `${mail.text.replace(/\s+$/u, '')}\n${footer}\n` : mail.text,
+        ...(marketing ? { listUnsubscribe: 'https://api.mondapac.com.au/u?token=u1.abc' } : {}),
+      };
+    });
+}
+
+function identitySamples(): Sample[] {
+  const pairs = new Set(
+    MAIL_KEYS.filter((key) => key.endsWith('.subject')).map((key) =>
+      key.replace(/^identity\.mail\./u, '').replace(/\.subject$/u, ''),
+    ),
+  );
+  const samples: Sample[] = [];
+  for (const pair of pairs) {
+    const [template, population] = pair.split('.') as [string, string];
+    const variants: Record<string, unknown>[] =
+      template === 'second-factor-changed'
+        ? [{ change: 'replaced' }, { change: 'reset' }, { change: 'locked' }]
+        : template === 'welcome'
+          ? [{ approvalRequired: true }, { approvalRequired: false }]
+          : [{}];
+    for (const variant of variants) {
+      const mail = {
+        template,
+        population,
+        url: LINK_URL,
+        lifetimeMinutes: 1440,
+        changedAt: AT,
+        requestedAt: AT,
+        code: '482913',
+        maskedEmail: 's***@example.com',
+        reason: 'The ABN does not match the business name.',
+        ...variant,
+      } as unknown as IdentityMail;
+      const composed = composer.compose(AU, mail);
+      const suffix = Object.values(variant).map(String).join('-');
+      samples.push({
+        name: `identity-${template}-${population}${suffix === '' ? '' : `-${suffix}`}`,
+        family: composed.family,
+        subject: composed.subject,
+        text: composed.text,
+      });
+    }
+  }
+  return samples;
+}
+
+function sellerNoticeSamples(): Sample[] {
+  const account = (name: string, mail: { subject: string; text: string }): Sample => ({
+    name,
+    family: 'account',
+    subject: mail.subject,
+    text: mail.text,
+  });
+  const samples: Sample[] = [];
+  for (const status of ['approved', 'mapped', 'rejected'] as const) {
+    samples.push(
+      account(
+        `catalog-attribute-suggestion-${status}`,
+        suggestionNoticeMail({
+          status,
+          attributeName: 'Origin',
+          label: 'Kashmir',
+          optionLabel: 'Kashmir (India)',
+          reason: 'Already covered by another value.',
+        }),
+      ),
+      account(
+        `catalog-topic-suggestion-${status}`,
+        topicSuggestionNoticeMail({
+          status,
+          label: 'Ramadan',
+          topicName: 'Ramadan specials',
+          reason: 'Too close to another tag.',
+        }),
+      ),
+    );
+  }
+  for (const status of ['approved', 'mapped', 'declined'] as const) {
+    samples.push(
+      account(
+        `catalog-variant-request-${status}`,
+        variantRequestNoticeMail({
+          status,
+          productCode: 'P-7K3D9Q',
+          described: 'Size: 1 kg',
+          reason: 'The product is sold by weight only.',
+        }),
+      ),
+    );
+  }
+  samples.push(
+    account(
+      'catalog-category-move',
+      categoryMoveNoticeMail({ productCode: 'P-7K3D9Q', fromName: 'Tea', toName: 'Black tea' }),
+    ),
+    account(
+      'catalog-certificate-expiry',
+      certificateExpiryNoticeMail({
+        typeCode: 'halal',
+        offers: 3,
+        lastDay: Temporal.PlainDate.from('2026-12-31'),
+        zone: 'Australia/Brisbane',
+      }),
+    ),
+    account(
+      'catalog-missing-details',
+      missingDetailsEmail({
+        sellerName: 'Sam',
+        products: [
+          { productName: 'Loose black tea, 500 g', missingLabels: ['Origin', 'Caffeine'] },
+        ],
+        productsPage: 'https://seller.mondapac.com.au/products',
+      }),
+    ),
+    account('certification-approved', approvedMail({ typeCode: 'halal' })),
+    account(
+      'certification-changes-requested',
+      changesRequestedMail({ typeCode: 'halal', reasonLabel: 'The scan is not readable' }),
+    ),
+    account('certification-declined', declinedMail({ typeCode: 'halal', reasonLabel: null })),
+    account(
+      'certification-revoked',
+      revokedMail({ typeCode: 'halal', reasonLabel: 'The issuer withdrew it' }),
+    ),
+    account('certification-issuer-added', issuerAddedMail({ typeCode: 'halal' })),
+    account(
+      'certification-issuer-not-accepted',
+      issuerNotAcceptedMail({ typeCode: 'halal', reasonLabel: null }),
+    ),
+    account(
+      'certification-expiry-warning',
+      expiryWarningMail({
+        typeCode: 'halal',
+        expiryDate: '31 December 2026',
+        submitBy: '17 December 2026',
+      }),
+    ),
+    account(
+      'certification-expired',
+      expiredMail({ typeCode: 'halal', expiryDate: '31 December 2026' }),
+    ),
+    account(
+      'certification-issuer-derecognised',
+      issuerDerecognisedMail({ typeCode: 'halal', issuerName: 'Example Halal Council' }),
+    ),
+  );
+  return samples;
+}
+
+const SAMPLES: readonly Sample[] = [
+  ...notificationSamples(),
+  ...identitySamples(),
+  ...sellerNoticeSamples(),
+];
+
+async function layOut(sample: Sample): Promise<OutgoingMail> {
+  const sent: OutgoingMail[] = [];
+  const transport = new LaidOutMailTransport(
+    {
+      send: (mail) => {
+        sent.push(mail);
+        return Promise.resolve();
+      },
+    },
+    (message) => ({
+      ...mailLayoutSettings(markets, message),
+      // The footer as it will read once john gives the company details (standard section 7).
+      supportEmail: 'support@mondapac.com.au',
+      companyLine: '[Business name] · ABN [00 000 000 000] · [Postal address]',
+    }),
+  );
+  await transport.send({
+    to: 'someone@example.test',
+    from: { address: 'no-reply@mondapac.com.au', name: 'Mondapac' },
+    subject: sample.subject,
+    text: sample.text,
+    family: sample.family,
+    marketId: AU.marketId,
+    ...(sample.listUnsubscribe === undefined ? {} : { listUnsubscribe: sample.listUnsubscribe }),
+  });
+  return sent[0]!;
+}
+
+const visibleText = (html: string): string =>
+  html
+    .replace(/<head>[\s\S]*<\/head>/u, '')
+    .replace(/<[^>]+>/gu, ' ')
+    .replace(/\s+/gu, ' ');
+
+describe('Mondapac email standard v1.0 over every platform mail', () => {
+  it('covers every family and the platform mails (about 75)', () => {
+    expect(SAMPLES.length).toBeGreaterThanOrEqual(70);
+    expect(new Set(SAMPLES.map((sample) => sample.family))).toEqual(new Set(MAIL_FAMILIES));
+  });
+
+  it.each(SAMPLES.map((sample) => [sample.name, sample] as const))(
+    '%s follows the skeleton, copy and technical rules',
+    async (_name, sample) => {
+      const mail = await layOut(sample);
+      const html = mail.html!;
+      const preview = process.env['EMAIL_PREVIEW_DIR'];
+      if (preview !== undefined) {
+        mkdirSync(preview, { recursive: true });
+        writeFileSync(join(preview, `${sample.name}.html`), html);
+        writeFileSync(join(preview, `${sample.name}.txt`), mail.text);
+      }
+
+      // Section 7: the plain text is the platform text inside the MONDAPAC frame.
+      expect(mail.text.startsWith(`MONDAPAC\n${'-'.repeat(44)}\n\n`)).toBe(true);
+      expect(mail.text).toContain(sample.text.split('\n')[0]!);
+      expect(mail.text).toContain('support@mondapac.com.au');
+
+      // S1 to S4: top bar, header logo, the family's pill, the heading.
+      expect(html).toContain('height:6px;background:#FE7002');
+      expect(html).toContain(
+        'logo-horizontal-fullcolour@2x.png" width="160" height="28" alt="Mondapac"',
+      );
+      expect(html).toContain(`>${EMAIL_FAMILY[sample.family].label}</span>`);
+      expect((html.match(/<h1 /gu) ?? []).length).toBe(1);
+      // S7: at most one primary button (orange fill, navy label, never white on orange).
+      expect((html.match(/bgcolor="#FE7002"/gu) ?? []).length).toBeLessThanOrEqual(1);
+      expect(html).not.toMatch(/background:#FE7002[^"]*color:#FFFFFF/u);
+      // S9: the navy footer with the reverse logo.
+      expect(html).toContain('logo-horizontal-reverse@2x.png" width="120" height="21"');
+      // No hero banner, no illustration, no background image, no SVG, no data URI.
+      expect(html).not.toMatch(/background-image|<svg|data:image|hero/iu);
+      // Section 9: light scheme only, lang and dir, under 100 KB (Gmail clips larger).
+      expect(html).toContain('<meta name="color-scheme" content="light">');
+      expect(html).toMatch(/<html lang="en-AU" dir="ltr">/u);
+      expect(Buffer.byteLength(html)).toBeLessThan(100 * 1024);
+      // Section 5 rule 7: a raw URL is never shown in the HTML, only as a link target.
+      expect(visibleText(html)).not.toMatch(/https?:\/\//u);
+      // Section 8: the brand is "Mondapac"; no slot is left unfilled.
+      expect(`${mail.subject}\n${mail.text}\n${html}`).not.toContain('MondaPac');
+      expect(visibleText(html)).not.toMatch(/\{[a-zA-Z]+\}/u);
+      // Section 10: a marketing mail carries its one-click unsubscribe; no other mail does.
+      expect(mail.listUnsubscribe !== undefined).toBe(sample.family === 'marketing');
+    },
+  );
+});
+
+describe('the email standard stays the only way a mail is built', () => {
+  const SRC = join(REPO, 'apps', 'api', 'src');
+  const files = (dir: string): string[] =>
+    readdirSync(dir).flatMap((name) => {
+      const path = join(dir, name);
+      if (statSync(path).isDirectory()) return files(path);
+      return path.endsWith('.ts') && !path.endsWith('.spec.ts') ? [path] : [];
+    });
+  const source = files(SRC).map((path) => ({
+    path: relative(REPO, path),
+    text: readFileSync(path, 'utf8'),
+  }));
+
+  it('lets only platform/mail use a provider adapter or build the HTML part', () => {
+    const outside = source.filter(
+      ({ path, text }) =>
+        !path.startsWith('apps/api/src/platform/mail/') &&
+        /\b(MailAdapter|OutgoingMail|MailpitHttpTransport|UnconfiguredMailTransport|renderHtml|renderPlainText)\b/u.test(
+          text,
+        ),
+    );
+    expect(outside.map(({ path }) => path)).toEqual([]);
+  });
+
+  it('keeps markup out of every mail text: the layout builds the HTML', () => {
+    const mailTexts = source.filter(
+      ({ path }) =>
+        /(mail|notice|email)[^/]*\.ts$/u.test(path) &&
+        /\/(domain|infrastructure\/mail)\//u.test(path),
+    );
+    expect(mailTexts.length).toBeGreaterThan(5);
+    const withMarkup = mailTexts.filter(({ text }) =>
+      /['`"]\s*<(html|table|p|a|div|br|span|h1)\b/iu.test(text),
+    );
+    expect(withMarkup.map(({ path }) => path)).toEqual([]);
+  });
+
+  it('spells the brand "Mondapac" in every mail text and locale file', () => {
+    const locales = TEST_LOCALE_CONFIG_DIRS.flatMap((dir) =>
+      readdirSync(dir, { recursive: true })
+        .map(String)
+        .filter((name) => name.endsWith('.json'))
+        .map((name) => join(dir, name)),
+    );
+    const offending = locales.filter((path) => readFileSync(path, 'utf8').includes('MondaPac'));
+    expect(offending.map((path) => relative(REPO, path))).toEqual([]);
+    for (const sample of SAMPLES) {
+      expect([sample.name, sample.subject, sample.text].join('\n')).not.toContain('MondaPac');
+    }
+  });
+
+  it('keeps the layout tokens equal to docs/design/tokens/email/email-tokens.json', () => {
+    const json = JSON.parse(
+      readFileSync(join(REPO, 'docs', 'design', 'tokens', 'email', 'email-tokens.json'), 'utf8'),
+    ) as {
+      color: Record<string, string>;
+      family: Record<string, { label: string; pillBg: string; pillText: string }>;
+      notice: Record<string, { bg: string; bar: string }>;
+    };
+    expect(EMAIL_COLOR).toEqual(json.color);
+    expect(EMAIL_FAMILY).toEqual(json.family);
+    expect(EMAIL_NOTICE).toEqual(json.notice);
+  });
+});

@@ -327,7 +327,7 @@
     "unverifiedAccountRetentionDays": 7,
     "mail": {
       "fromAddress": "no-reply@au.mondapac.test",
-      "fromName": "MondaPac"
+      "fromName": "Mondapac"
     }
   },
   "sellers": {
@@ -675,5 +675,9 @@
   "aiRouting": {
     "dataResidency": "in-market-region",
     "regions": ["ap-southeast-2", "ap-southeast-4"]
+  },
+  "mailLayout": {
+    "html": true,
+    "assetBaseUrl": "https://www.mondapac.com.au/email"
   }
 }

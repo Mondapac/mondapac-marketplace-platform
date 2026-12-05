@@ -1,5 +1,5 @@
 // The texts of the three mails to a seller's Owner after a review decision (certification design
-// 12). Plain text only: the mail transport sends no HTML, so nothing can become markup. The
+// 12). Plain text: the mail transport lays it out and escapes every value in HTML. The
 // reason is the Market's own plain label of the reason code; the reviewer's free text and the
 // certificate number never go into a mail. The final words are Reza's with ux-copy; these are the
 // working texts, like the order mails.
