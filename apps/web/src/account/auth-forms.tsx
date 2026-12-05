@@ -94,6 +94,9 @@ export function AuthForms({
   // The address Forgot password was asked for: "Send it again" on the sent step uses it.
   const [resetEmail, setResetEmail] = useState('');
   const [forgotEmail, setForgotEmail] = useState('');
+  // The address typed on the code step when the Market has no code sign-in: the password form
+  // opens with it filled in.
+  const [typedEmail, setTypedEmail] = useState('');
   const live = signIn !== undefined;
   const rules = usePasswordRules(live);
   const providers = useSignInProviders(live && social);
@@ -238,7 +241,10 @@ export function AuthForms({
             clearProblems();
             setMode('login');
           }}
-          onUnavailable={() => setMode('login')}
+          onUnavailable={(email) => {
+            setTypedEmail(email);
+            setMode('login');
+          }}
         >
           {social && providers.length > 0 ? (
             <>
@@ -439,6 +445,7 @@ export function AuthForms({
             type="email"
             autoComplete="email"
             required
+            defaultValue={typedEmail}
             error={login ? undefined : fieldErrors.email}
           />
           <PasswordField

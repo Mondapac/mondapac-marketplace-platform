@@ -7,6 +7,12 @@ import { spawn, spawnSync } from 'node:child_process';
 const pnpm = process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm';
 const options = { stdio: 'inherit', shell: process.platform === 'win32' };
 
+// The local Market copy follows the committed file (scripts/refresh-local-market.mjs).
+const refresh = spawnSync(process.execPath, ['scripts/refresh-local-market.mjs'], {
+  stdio: 'inherit',
+});
+if (refresh.error) console.warn(`!! Local Market files not checked: ${refresh.error.message}`);
+
 for (const filter of ['@mondapac/shared-kernel', '@mondapac/platform-import', '@mondapac/api']) {
   const build = spawnSync(pnpm, ['--filter', filter, 'build'], options);
   if (build.status !== 0) process.exit(build.status ?? 1);
