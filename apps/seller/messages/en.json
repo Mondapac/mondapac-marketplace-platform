@@ -4217,15 +4217,19 @@
     },
     "remove": {
       "title": "Turn off two-step verification",
-      "body": "Enter a code from your app or a backup code. Your other devices will be signed out.",
-      "label": "Code",
+      "body": "Enter the 6-digit code from your authenticator app, or use a backup code. Your other devices will be signed out.",
+      "label": "6-digit code",
       "done": "Two-step verification is off. Your other devices were signed out."
     },
     "regenerate": {
       "title": "Get new backup codes",
-      "body": "Enter a code from your app or a backup code. Your old backup codes stop working.",
-      "label": "Code"
-    }
+      "body": "Enter the 6-digit code from your authenticator app, or use a backup code. Your old backup codes stop working.",
+      "label": "6-digit code"
+    },
+    "backup-label": "Backup code",
+    "code-digit": "Digit {position} of {total}",
+    "use-backup": "Use a backup code instead",
+    "use-app": "Use the app code instead"
   },
   "payout": {
     "title": "Payout account",
@@ -4307,18 +4311,12 @@
       }
     },
     "dialog": {
-      "title": "Enter your verification code",
-      "body": "We ask for a code before opening Stripe, to keep your payouts safe.",
-      "label": "Code",
-      "help": "The 6-digit code from your authenticator app, or a recovery code.",
-      "cancel": "Cancel",
-      "continue": "Continue"
+      "action": "open Stripe and manage your payout account"
     },
     "error": {
       "load": "We couldn't load your payout account. Try again.",
       "check": "We couldn't check your status. Try again.",
-      "code-required": "Enter your 6-digit code or a recovery code.",
-      "invalid": "That code didn't work. Enter the newest code from your app or a recovery code.",
+      "invalid": "That code is not right. Wait for the next code in your app and try again.",
       "locked": "Too many wrong codes. Try again in {minutes, plural, one {# minute} other {# minutes}}.",
       "throttled": "Too many attempts. Try again in {minutes, plural, one {# minute} other {# minutes}}.",
       "second-factor-required": "Turn on two-step sign-in on the Security page first.",
@@ -4767,41 +4765,42 @@
     "loading": "Loading notifications"
   },
   "step-up": {
-    "title": "Enter your 6-digit code",
-    "title-backup": "Enter a backup code",
-    "body": "{action} needs a fresh code. Open your authenticator app and enter the code for MondaPac.",
-    "body-backup": "{action} needs a fresh code. Each backup code works once.",
+    "title": "Confirm it is you",
+    "title-backup": "Use a backup code",
+    "body": "Enter the 6-digit code from your authenticator app to {action}.",
+    "body-backup": "Enter one of your backup codes to {action}. Each backup code works once.",
+    "wait-note": "Just signed in? Wait for your authenticator app to show a new code before you enter it. The code you used to sign in cannot be used again.",
     "action": {
       "identity": {
         "team": {
-          "invite-remove": "Inviting or removing a team member",
-          "change-role": "Changing a team member's role"
+          "invite-remove": "invite or remove a team member",
+          "change-role": "change a team member's role"
         },
         "second-factor": {
-          "manage": "Changing two-step verification"
+          "manage": "change two-step verification"
         }
       },
       "catalog": {
         "offer": {
-          "delete": "Deleting an offer"
+          "delete": "delete an offer"
         }
       },
       "pricing": {
         "price": {
-          "change": "Changing a price"
+          "change": "change a price"
         }
       },
       "sellers": {
         "store-terms": {
-          "change": "Changing your store details"
+          "change": "change your store details"
         }
       },
       "payments": {
         "payout-account": {
-          "change": "Changing your payout account"
+          "change": "change your payout account"
         }
       },
-      "fallback": "This action"
+      "fallback": "continue"
     },
     "label": {
       "code": "6-digit code",
@@ -4812,19 +4811,19 @@
     "checking": "Checking…",
     "cancel": "Cancel",
     "use-backup": "Use a backup code instead",
-    "use-app": "Use your authenticator app instead",
+    "use-app": "Use the app code instead",
     "error": {
-      "required": "Enter the code.",
+      "required": "Enter your code.",
       "incomplete": "Enter all {length} digits.",
-      "invalid": "That code didn't work. Enter the newest code from your app.",
-      "throttled": "Too many tries. You can try again in about {minutes, plural, one {# minute} other {# minutes}}.",
+      "invalid": "That code is not right. Wait for the next code in your app and try again.",
+      "throttled": "Too many wrong codes. Try again in {minutes, plural, one {# minute} other {# minutes}}.",
       "throttled-clock": "({clock} left)",
       "network": "You're offline or the connection dropped. Check it and try again.",
       "unknown": "Something went wrong on our side. Try again."
     },
     "enrol": {
-      "title": "Set up two-step first",
-      "body": "{action} needs a code from an authenticator app, and two-step verification isn't set up on your account yet. Set it up in Security, then try again.",
+      "title": "Set up two-step verification first",
+      "body": "To {action} you need two-step verification on your account. Set it up in Security, then try again.",
       "action": "Go to Security"
     }
   },

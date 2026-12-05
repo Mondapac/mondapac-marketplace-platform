@@ -7,6 +7,7 @@ import {
   Button,
   Card,
   CheckboxRow,
+  OtpField,
   TextField,
   toast,
 } from '@mondapac/ui';
@@ -58,6 +59,10 @@ export function TwoStepPanel({
   const router = useRouter();
   const [view, setView] = useState<View>({ kind: 'idle' });
   const [value, setValue] = useState('');
+  // A backup code instead of the app code (turn off, new backup codes).
+  const [backup, setBackup] = useState(false);
+  // A new key remounts the code boxes: they clear and the first one takes focus again.
+  const [boxes, setBoxes] = useState(0);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<ErrorKey>(null);
   const [saved, setSaved] = useState(false);
@@ -67,6 +72,8 @@ export function TwoStepPanel({
   function go(next: View) {
     setView(next);
     setValue('');
+    setBackup(false);
+    setBoxes((key) => key + 1);
     setError(null);
     setSaved(false);
     setCopied(null);
@@ -91,7 +98,10 @@ export function TwoStepPanel({
       return null;
     }
     // Keep what was typed when the call did not reach a verdict.
-    if (code !== 'network' && code !== 'request.throttled') setValue('');
+    if (code !== 'network' && code !== 'request.throttled') {
+      setValue('');
+      setBoxes((key) => key + 1);
+    }
     setError(
       code === 'validation.failed'
         ? { key: 'validation.code.required' }
@@ -108,19 +118,20 @@ export function TwoStepPanel({
     if (body) go({ kind: 'secret', ...body });
   }
 
-  async function confirm(event: FormEvent) {
-    event.preventDefault();
-    if (view.kind !== 'secret') return;
+  async function confirm(event?: FormEvent, typed = value) {
+    event?.preventDefault();
+    if (view.kind !== 'secret' || pending) return;
     const body = await call<{ recoveryCodes: string[] }>('second-factor/enrolment/confirm', {
       challengeToken: view.challengeToken,
-      code: clean(value),
+      code: clean(typed),
     });
     if (body) go({ kind: 'codes', codes: body.recoveryCodes, enrolled: true });
   }
 
-  async function remove(event: FormEvent) {
-    event.preventDefault();
-    const body = await call<unknown>('second-factor/remove', { code: clean(value) });
+  async function remove(event?: FormEvent, typed = value) {
+    event?.preventDefault();
+    if (pending) return;
+    const body = await call<unknown>('second-factor/remove', { code: clean(typed) });
     if (body) {
       go({ kind: 'idle' });
       toast.warning(t('remove.done'));
@@ -128,10 +139,11 @@ export function TwoStepPanel({
     }
   }
 
-  async function regenerate(event: FormEvent) {
-    event.preventDefault();
+  async function regenerate(event?: FormEvent, typed = value) {
+    event?.preventDefault();
+    if (pending) return;
     const body = await call<{ recoveryCodes: string[] }>('second-factor/recovery-codes', {
-      code: clean(value),
+      code: clean(typed),
     });
     if (body) go({ kind: 'codes', codes: body.recoveryCodes, enrolled: false });
   }
@@ -166,6 +178,54 @@ export function TwoStepPanel({
       {problem}
       {children}
     </form>
+  );
+  /** The app code as one box per digit (sent when the last one is typed), or a backup code. */
+  const codeField = (
+    label: string,
+    submit: (event?: FormEvent, typed?: string) => Promise<void>,
+    allowBackup: boolean,
+  ) => (
+    <>
+      {allowBackup && backup ? (
+        <TextField
+          key={`backup-${boxes}`}
+          label={t('backup-label')}
+          name="code"
+          autoComplete="one-time-code"
+          autoFocus
+          dir="ltr"
+          value={value}
+          readOnly={pending}
+          onChange={(event) => setValue(event.target.value)}
+        />
+      ) : (
+        <OtpField
+          key={`app-${boxes}`}
+          label={label}
+          digitLabel={(position, total) => t('code-digit', { position, total })}
+          name="code"
+          autoFocus
+          readOnly={pending}
+          onChange={setValue}
+          onComplete={(full) => void submit(undefined, full)}
+        />
+      )}
+      {allowBackup ? (
+        <button
+          type="button"
+          disabled={pending}
+          className="inline-flex min-h-12 items-center self-start text-sm text-link hover:underline"
+          onClick={() => {
+            setBackup(!backup);
+            setValue('');
+            setError(null);
+            setBoxes((key) => key + 1);
+          }}
+        >
+          {t(backup ? 'use-app' : 'use-backup')}
+        </button>
+      ) : null}
+    </>
   );
   const cancel = (
     <Button type="button" variant="secondary" block onClick={() => go({ kind: 'idle' })}>
@@ -224,15 +284,7 @@ export function TwoStepPanel({
             </a>
           ) : null}
         </div>
-        <TextField
-          label={t('secret.code-label')}
-          name="code"
-          autoComplete="one-time-code"
-          inputMode="numeric"
-          dir="ltr"
-          value={value}
-          onChange={(event) => setValue(event.target.value)}
-        />
+        {codeField(t('secret.code-label'), confirm, false)}
         <Button type="submit" block loading={pending}>
           {t('action.confirm')}
         </Button>
@@ -299,14 +351,7 @@ export function TwoStepPanel({
       <>
         <FocusHeading key={view.kind}>{t(`${which}.title`)}</FocusHeading>
         <p className="text-fg-secondary">{t(`${which}.body`)}</p>
-        <TextField
-          label={t(`${which}.label`)}
-          name="code"
-          autoComplete="one-time-code"
-          dir="ltr"
-          value={value}
-          onChange={(event) => setValue(event.target.value)}
-        />
+        {codeField(t(`${which}.label`), which === 'remove' ? remove : regenerate, true)}
         <Button type="submit" block loading={pending}>
           {t('action.confirm')}
         </Button>

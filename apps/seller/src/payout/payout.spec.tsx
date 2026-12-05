@@ -54,12 +54,20 @@ function mount(initial: PayoutAccount, back: StripeReturn = null, canManage = tr
 
 const open = (name: string) => {
   fireEvent.click(screen.getByRole('button', { name }));
-  // The page also holds the closed "Leave without saving?" dialog, so name the one asked for.
-  return screen.getByRole('dialog', { name: 'Enter your verification code', hidden: true });
+  // The shared code dialog of the panel, the same one every guarded action opens.
+  return screen.getByRole('dialog', { name: 'Confirm it is you' });
 };
+const boxes = (dialog: HTMLElement) =>
+  within(dialog).getAllByRole('textbox', { name: /Digit \d of 6/ });
+/** Pastes an app code into the boxes: the last digit sends it, as in the admin panel. */
 const enter = (dialog: HTMLElement, code: string) => {
-  fireEvent.change(within(dialog).getByLabelText('Code'), { target: { value: code } });
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Continue' }));
+  fireEvent.paste(boxes(dialog)[0] as HTMLElement, { clipboardData: { getData: () => code } });
+};
+/** Switches to a backup code and sends it with Verify. */
+const enterBackup = (dialog: HTMLElement, code: string) => {
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Use a backup code instead' }));
+  fireEvent.change(within(dialog).getByLabelText('Backup code'), { target: { value: code } });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Verify' }));
 };
 
 describe('payout account page frame', () => {
@@ -185,7 +193,18 @@ describe('two-step sign-in off', () => {
 });
 
 describe('code dialog', () => {
-  it('connects with the typed code and goes to Stripe without keeping the address', async () => {
+  it('is the shared code dialog: boxes, the wait note and a backup code link', () => {
+    mount(account());
+    const dialog = open('Connect payout account');
+    expect(dialog.textContent).toContain(
+      'Enter the 6-digit code from your authenticator app to open Stripe and manage your payout account.',
+    );
+    expect(dialog.textContent).toContain('Just signed in?');
+    expect(boxes(dialog)).toHaveLength(6);
+    expect(within(dialog).getByRole('button', { name: 'Use a backup code instead' })).toBeTruthy();
+  });
+
+  it('connects as soon as the sixth digit is in, and goes to Stripe without keeping the address', async () => {
     mount(account());
     const dialog = open('Connect payout account');
     call.mockResolvedValueOnce({
@@ -208,7 +227,7 @@ describe('code dialog', () => {
     );
   });
 
-  it('uses the link route once the account exists', async () => {
+  it('uses the link route once the account exists, with a backup code', async () => {
     mount(account({ status: 'pending' }));
     const dialog = open('Continue on Stripe');
     call.mockResolvedValueOnce({
@@ -216,7 +235,7 @@ describe('code dialog', () => {
       status: 200,
       body: { ...account({ status: 'pending' }), url: 'https://connect.stripe.com/x' },
     });
-    enter(dialog, 'ABCD-EFGH');
+    enterBackup(dialog, 'ABCD-EFGH');
     await waitFor(() => expect(assign).toHaveBeenCalled());
     expect(call).toHaveBeenCalledWith(
       'POST',
@@ -226,20 +245,31 @@ describe('code dialog', () => {
     );
   });
 
-  it('asks for a code before calling', () => {
+  it('asks for the whole code before calling', () => {
     mount(account());
     const dialog = open('Connect payout account');
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Continue' }));
-    expect(within(dialog).getByText(/Enter your 6-digit code/)).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Verify' }));
+    expect(within(dialog).getByText('Enter your code.')).toBeTruthy();
+    fireEvent.change(boxes(dialog)[0] as HTMLElement, { target: { value: '1' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Verify' }));
+    expect(within(dialog).getByText('Enter all 6 digits.')).toBeTruthy();
     expect(call).not.toHaveBeenCalled();
   });
 
+  it('clears the boxes on a wrong code', async () => {
+    mount(account());
+    const dialog = open('Connect payout account');
+    call.mockResolvedValueOnce({
+      ok: false,
+      failure: { status: 400, code: 'second-factor.invalid' },
+    });
+    enter(dialog, '000000');
+    expect(await within(dialog).findByText(/That code is not right/)).toBeTruthy();
+    expect(boxes(dialog).every((box) => (box as HTMLInputElement).value === '')).toBe(true);
+    expect(assign).not.toHaveBeenCalled();
+  });
+
   it.each([
-    [{ status: 400, code: 'second-factor.invalid' }, /That code didn't work/],
-    [
-      { status: 429, code: 'second-factor.locked', details: { retryAfterSeconds: 600 } },
-      /Try again in 10 minutes/,
-    ],
     [
       { status: 403, code: 'payments.payout-account.second-factor-required' },
       /Turn on two-step sign-in/,
@@ -254,7 +284,7 @@ describe('code dialog', () => {
     expect(assign).not.toHaveBeenCalled();
   });
 
-  it('pauses the button while the code is locked', async () => {
+  it('counts down a lock-out with Verify off', async () => {
     mount(account());
     const dialog = open('Connect payout account');
     call.mockResolvedValueOnce({
@@ -263,17 +293,20 @@ describe('code dialog', () => {
     });
     enter(dialog, '000000');
     await within(dialog).findByText(/Try again in 2 minutes/);
-    expect(
-      within(dialog).getByRole<HTMLButtonElement>('button', { name: 'Continue' }).disabled,
-    ).toBe(true);
+    expect(within(dialog).getByText(/\(2:00 left\)|\(1:5\d left\)/)).toBeTruthy();
+    expect(within(dialog).getByRole<HTMLButtonElement>('button', { name: 'Verify' }).disabled).toBe(
+      true,
+    );
   });
 
   it('closes with Cancel and forgets the code', () => {
     mount(account());
     const dialog = open('Connect payout account');
-    fireEvent.change(within(dialog).getByLabelText('Code'), { target: { value: '12' } });
+    fireEvent.change(boxes(dialog)[0] as HTMLElement, { target: { value: '1' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
-    expect(dialog.hasAttribute('open')).toBe(false);
+    expect(screen.queryByRole('dialog', { name: 'Confirm it is you' })).toBeNull();
+    const again = open('Connect payout account');
+    expect(boxes(again).every((box) => (box as HTMLInputElement).value === '')).toBe(true);
   });
 });
 
