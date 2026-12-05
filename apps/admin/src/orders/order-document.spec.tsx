@@ -4,9 +4,12 @@ import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, describe, expect, it } from 'vitest';
 import messages from '../../messages/en.json';
 import { OrderDocumentView, type OrderDocument } from './order-document.tsx';
+import { part } from './orders-test-kit.tsx';
+import type { OrderCustomer, SellerPart } from './types.ts';
 
 // The printable order confirmation shows the discounts frozen at placement, in two Markets, and
-// no discount row on an order without any.
+// no discount row on an order without any; the buyer, the delivery and the paid time on the
+// Market's clock; tax once; and never the order's GUID.
 
 afterEach(cleanup);
 
@@ -48,12 +51,42 @@ function documentOf(currency: string, off: { line: string; goods: string; delive
   } satisfies OrderDocument;
 }
 
-const show = (document: OrderDocument) =>
+const show = (
+  document: OrderDocument,
+  more: {
+    parts?: readonly SellerPart[];
+    customer?: OrderCustomer | null;
+    zone?: string;
+    collectBy?: Record<string, string | null>;
+  } = {},
+) =>
   render(
     <NextIntlClientProvider locale="en-AU" messages={messages} timeZone="UTC">
-      <OrderDocumentView document={document} parts={[]} />
+      <OrderDocumentView
+        document={document}
+        parts={more.parts ?? []}
+        customer={more.customer}
+        zone={more.zone ?? 'Australia/Brisbane'}
+        collectBy={more.collectBy}
+      />
     </NextIntlClientProvider>,
   );
+
+const BUYER = { displayName: 'Amina Rahman', email: 'amina@example.test' };
+const pickup = (currency: string) =>
+  part({
+    sellerId: SELLER,
+    storeName: 'Halal Pantry',
+    deliveryMethod: 'pickup',
+    shipping: { amount: '0', currency },
+  });
+const free = (currency: string): OrderDocument => {
+  const base = documentOf(currency, { line: '0', goods: '0', delivery: '0' });
+  return {
+    ...base,
+    parts: base.parts.map((each) => ({ ...each, shipping: { amount: '0', currency } })),
+  };
+};
 
 describe('order document', () => {
   it.each([
@@ -71,5 +104,49 @@ describe('order document', () => {
     show(documentOf('AUD', { line: '0', goods: '0', delivery: '0' }));
     expect(screen.queryByText(/Discount/)).toBeNull();
     expect(screen.queryByText(/−/)).toBeNull();
+  });
+
+  it.each([
+    ['AUD', 'Australia/Brisbane', '13 Oct 2026, 11:05 am AEST', '5 Dec 2026, 5:00 pm AEST'],
+    ['NZD', 'Pacific/Auckland', '13 Oct 2026, 2:05 pm NZDT', '5 Dec 2026, 8:00 pm NZDT'],
+  ])('names the buyer and a pickup on the Market clock (%s)', (currency, zone, paid, collect) => {
+    show(free(currency), {
+      parts: [pickup(currency)],
+      customer: BUYER,
+      zone,
+      collectBy: { [pickup(currency).sellerOrderId]: '2026-12-05T07:00:00.000Z' },
+    });
+    expect(screen.getByRole('heading', { name: 'Buyer' })).toBeTruthy();
+    expect(screen.getByText('Amina Rahman')).toBeTruthy();
+    expect(screen.getByText('amina@example.test')).toBeTruthy();
+    expect(screen.getByText(`Pickup · collect by ${collect}`)).toBeTruthy();
+    expect(screen.getByText(`Paid ${paid}`)).toBeTruthy();
+    expect(screen.getByText('Pickup – free')).toBeTruthy();
+  });
+
+  it('shows the tax once, in the grand total, and never the order GUID', () => {
+    const document = documentOf('AUD', { line: '0', goods: '0', delivery: '0' });
+    const { container } = show(document, { customer: BUYER });
+    expect(screen.getAllByText(/^GST/)).toHaveLength(1);
+    expect(screen.getByText('GST included')).toBeTruthy();
+    expect(screen.queryByText('Tax')).toBeNull();
+    expect(container.textContent).not.toContain(document.orderId);
+  });
+
+  it('puts Back to order, Print and Download PDF in one row', () => {
+    show(documentOf('AUD', { line: '0', goods: '0', delivery: '0' }));
+    const back = screen.getByRole('link', { name: 'Back to order' });
+    expect(back.getAttribute('href')).toBe('/orders/0190a000-0000-7000-8000-000000000001');
+    const row = back.parentElement!;
+    expect(row.textContent).toContain('Print');
+    expect(row.textContent).toContain('Download PDF');
+  });
+
+  it('says the buyer is hidden without the customer key, and leaves the block out unloaded', () => {
+    show(documentOf('AUD', { line: '0', goods: '0', delivery: '0' }), { customer: null });
+    expect(screen.getByText('Buyer details are hidden for your role.')).toBeTruthy();
+    cleanup();
+    show(documentOf('AUD', { line: '0', goods: '0', delivery: '0' }));
+    expect(screen.queryByRole('heading', { name: 'Buyer' })).toBeNull();
   });
 });

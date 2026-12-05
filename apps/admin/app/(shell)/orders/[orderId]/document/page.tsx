@@ -5,7 +5,11 @@ import {
   OrderDocumentView,
   type OrderDocument,
 } from '../../../../../src/orders/order-document.tsx';
-import { VIEW_PERMISSION, type AdminOrder } from '../../../../../src/orders/types.ts';
+import {
+  VIEW_PERMISSION,
+  type AdminOrderDetail,
+  type AdminOrderPage,
+} from '../../../../../src/orders/types.ts';
 import { AdminShell } from '../../../../../src/server/admin-shell.tsx';
 import { serverGet } from '../../../../../src/server/server-fetch.ts';
 import { requireSession } from '../../../../../src/server/session.ts';
@@ -43,16 +47,26 @@ export default async function OrderDocumentPage({
       </div>,
     );
   if (!gate.session.permissionKeys.includes(VIEW_PERMISSION)) return message(t('orders.no-access'));
-  const [document, order] = await Promise.all([
+  // The list row of the order carries a ready pickup's collect-by time, which the order page
+  // itself does not; without it the buyer block names the method only.
+  const [document, order, row] = await Promise.all([
     serverGet<OrderDocument>(`ordering/admin/orders/${orderId}/document`),
-    serverGet<AdminOrder>(`ordering/admin/orders/${orderId}`),
+    serverGet<AdminOrderDetail>(`ordering/admin/orders/${orderId}`),
+    serverGet<AdminOrderPage>(`ordering/admin/orders?q=${orderId}&limit=1`),
   ]);
   if (document.kind === 'signed-out' || order.kind === 'signed-out') redirect('/session-ended');
   if (document.kind === 'ok') {
+    const found =
+      row.kind === 'ok' ? row.body.orders.find((each) => each.orderId === orderId) : undefined;
     return shell(
       <OrderDocumentView
         document={document.body}
         parts={order.kind === 'ok' ? order.body.sellerOrders : []}
+        customer={order.kind === 'ok' ? order.body.customer : undefined}
+        zone={gate.session.marketTimezone}
+        collectBy={Object.fromEntries(
+          (found?.parts ?? []).map((part) => [part.sellerOrderId, part.collectBy]),
+        )}
       />,
     );
   }

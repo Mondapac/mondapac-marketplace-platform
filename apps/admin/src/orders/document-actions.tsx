@@ -1,0 +1,66 @@
+'use client';
+
+import { BackLink, Button } from '@mondapac/ui';
+import { useEffect } from 'react';
+
+/**
+ * Opens the browser's print dialog. With a file name, the page title is that name while the dialog
+ * is open, so "Save as PDF" offers it (browsers name the PDF after the title); the title comes back
+ * when the dialog closes.
+ */
+function printAs(fileName: string | null): void {
+  const title = window.document.title;
+  if (fileName !== null) {
+    window.document.title = fileName;
+    window.addEventListener(
+      'afterprint',
+      () => {
+        window.document.title = title;
+      },
+      { once: true },
+    );
+  }
+  window.print();
+}
+
+/**
+ * The one top row of a printable document: back to the order, Print, and Download PDF (the
+ * browser's own print to PDF, nothing is made on the server). Opened with `?print=1` (the order
+ * page's Download PDF), the print dialog opens once the page is shown.
+ */
+export function DocumentActions({
+  backHref,
+  backLabel,
+  printLabel,
+  pdfLabel,
+  fileName,
+}: {
+  readonly backHref: string;
+  readonly backLabel: string;
+  readonly printLabel: string;
+  readonly pdfLabel: string;
+  /** The PDF's file name without the extension (`order-confirmation-MP-7K3D-9QXA`). */
+  readonly fileName: string;
+}) {
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (url.searchParams.get('print') !== '1') return;
+    // Once only: a reload or Back does not open the dialog again.
+    url.searchParams.delete('print');
+    window.history.replaceState(window.history.state, '', url);
+    printAs(fileName);
+  }, [fileName]);
+  return (
+    <div className="flex flex-wrap items-center gap-3 print:hidden">
+      <BackLink href={backHref} label={backLabel} />
+      <div className="ms-auto flex flex-wrap gap-2">
+        <Button variant="secondary" onClick={() => printAs(null)}>
+          {printLabel}
+        </Button>
+        <Button variant="secondary" onClick={() => printAs(fileName)}>
+          {pdfLabel}
+        </Button>
+      </div>
+    </div>
+  );
+}
