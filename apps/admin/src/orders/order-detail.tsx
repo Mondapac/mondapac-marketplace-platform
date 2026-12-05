@@ -32,7 +32,7 @@ import { DeliveryCheckButton } from './delivery-check-action.tsx';
 import { DeliveryRebookButton } from './delivery-rebook-action.tsx';
 import { PickupCodeButton } from './pickup-code-action.tsx';
 import { DeliverySection } from './delivery-section.tsx';
-import { FallbackId, FullId } from './fallback-id.tsx';
+import { FallbackId } from './fallback-id.tsx';
 import { orderEvents, type OrderEvent } from './order-activity.ts';
 import { displayStatusOf, FulfilmentBadge, OrderStatusBadge } from './status-badge.tsx';
 import {
@@ -231,7 +231,10 @@ function PaymentCard({ order }: { readonly order: AdminOrderDetail }) {
         order.tax === null ? null : order.taxStrategyId === null ? (
           t('tax.built-in')
         ) : (
-          <FullId id={order.taxStrategyId} />
+          <span className="inline-flex flex-wrap items-center gap-1">
+            {t('tax.custom')}
+            <CopyIdButton id={order.taxStrategyId} label={t('detail.copy-tax-strategy-id')} />
+          </span>
         ),
     },
     { label: t('field.total'), value: formatMoney(order.total, locale) },

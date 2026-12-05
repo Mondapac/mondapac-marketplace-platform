@@ -1,6 +1,5 @@
 import { Badge, Banner, type BadgeTone } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
-import { shortId } from '../../shared/short-id.ts';
 import { When } from '../../shared/when.tsx';
 import { FileDownload } from '../file-download.tsx';
 import { wordsFor } from './label.ts';
@@ -102,9 +101,12 @@ export function ReviewView({
       <header className="flex flex-col gap-2">
         <h2 className="text-xl font-semibold wrap-anywhere">
           {page.business.storeName ?? t('seller-fallback')}{' '}
-          <span className="text-base font-normal text-fg-muted">
-            {t('seller-id', { id: shortId(certificate.sellerId) })}
-          </span>
+          <a
+            className="text-base font-normal text-link underline"
+            href={`/sellers/${encodeURIComponent(certificate.sellerId)}`}
+          >
+            {t('open-seller')}
+          </a>
         </h2>
         <p className="flex flex-wrap items-center gap-2 text-sm">
           <span>{typeName}</span>

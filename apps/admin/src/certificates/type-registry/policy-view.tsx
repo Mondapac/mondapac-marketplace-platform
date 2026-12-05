@@ -1,5 +1,6 @@
 import { Badge, Banner } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
+import { shortId } from '../../shared/short-id.ts';
 import { When } from '../../shared/when.tsx';
 import { PolicyForm, type CategoryChoice } from './policy-form.tsx';
 import { TypeProposalCard } from './type-actions.tsx';
@@ -43,7 +44,10 @@ export function PolicyView({
       ? (POLICY_HANDLINGS as readonly string[]).includes(row.handling ?? '')
         ? t(`handling.${row.handling}` as never)
         : (row.handling ?? '-')
-      : (names.get(row.categoryId ?? '') ?? row.categoryId ?? '-');
+      : (names.get(row.categoryId ?? '') ??
+        (row.categoryId === undefined || row.categoryId === null
+          ? '-'
+          : t('category-gone', { id: shortId(row.categoryId) })));
   const rowNames: Record<string, string> = {};
   for (const category of categories) rowNames[`row:${category.id}`] = category.name;
   for (const value of POLICY_HANDLINGS) rowNames[`row:${value}`] = t(`handling.${value}`);

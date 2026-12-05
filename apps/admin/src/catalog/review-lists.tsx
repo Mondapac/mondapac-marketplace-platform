@@ -12,6 +12,7 @@ import type {
   PagedListConfig,
 } from '../shared/paged-list/types.ts';
 import { shortInstantInZone } from '../shared/format.ts';
+import { shortId } from '../shared/short-id.ts';
 import { ReviewBulkDialog, type ReviewBulk } from './review-bulk.tsx';
 import { OfferDecisionDialog, type OfferDecision } from './offer-decision-dialog.tsx';
 import { revisionHref } from './review-queue-params.ts';
@@ -310,7 +311,15 @@ export function OffersList({
           return {
             id,
             header,
-            cell: (row) => <span className="font-mono text-xs break-all">{row.sellerId}</span>,
+            cell: (row) => (
+              <a
+                className="font-mono text-xs text-link underline"
+                href={`/sellers/${encodeURIComponent(row.sellerId)}`}
+                title={tl('open-seller')}
+              >
+                {shortId(row.sellerId)}
+              </a>
+            ),
           };
         default:
           return {

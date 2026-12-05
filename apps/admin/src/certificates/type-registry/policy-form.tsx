@@ -10,6 +10,7 @@ import {
   useUnsavedChangesGuard,
 } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
+import { shortId } from '../../shared/short-id.ts';
 import { useRef, useState, type FormEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { REVIEW_NOTE_MAX, ReviewNoteField, trimmedNote } from '../../shared/review-note.tsx';
@@ -148,7 +149,7 @@ export function PolicyForm({
   const nameOf = (path: string) =>
     path.startsWith('row:') && (POLICY_HANDLINGS as readonly string[]).includes(path.slice(4))
       ? t(`handling.${path.slice(4)}` as never)
-      : (names.get(path) ?? path.slice(4));
+      : (names.get(path) ?? t('category-gone', { id: shortId(path.slice(4)) }));
   const basis = (value: string | null) =>
     value === null ? t('no-row') : tb.has(value as never) ? tb(value as never) : value;
   const known = new Set(categories.map((category) => category.id));
@@ -161,7 +162,10 @@ export function PolicyForm({
     ...rows
       .filter((row) => row.selector === 'platform-category' && row.categoryId !== '')
       .filter((row) => !known.has(row.categoryId))
-      .map((row) => ({ value: row.categoryId, label: row.categoryId })),
+      .map((row) => ({
+        value: row.categoryId,
+        label: t('category-gone', { id: shortId(row.categoryId) }),
+      })),
   ];
 
   const problems = problemsOf(rows);
