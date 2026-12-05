@@ -219,7 +219,7 @@ class GeneralView {
   contactEmail!: string | null;
 }
 
-class OnboardingStepBody {
+export class OnboardingStepBody {
   @ApiProperty({ enum: ['sellers'] })
   owningModule!: string;
 

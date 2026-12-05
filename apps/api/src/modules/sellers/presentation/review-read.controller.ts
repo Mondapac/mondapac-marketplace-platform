@@ -17,7 +17,9 @@ import {
   ReadsSession,
   RoutePopulation,
 } from '../../../platform/call-context/route-population.decorator';
+import { DraftProgressRead } from '../application/use-cases/draft-progress-read.use-case';
 import { ReviewRead, type ReviewRevisionView } from '../application/use-cases/review-read.use-case';
+import { DraftProgressBody } from './draft-progress.dto';
 import { errorOf } from './my-file.answer';
 import { SellersErrorBody } from './my-file.dto';
 import { ReviewReadBody, ReviewRevisionBody } from './review-read.dto';
@@ -47,7 +49,58 @@ const revisionBody = (view: ReviewRevisionView): ReviewRevisionBody => ({
 export class ReviewReadController {
   readonly #logger = new Logger('ReviewReadController');
 
-  constructor(private readonly review: ReviewRead) {}
+  constructor(
+    private readonly review: ReviewRead,
+    private readonly progress: DraftProgressRead,
+  ) {}
+
+  @Get(':sellerId/progress')
+  @ApiOperation({
+    summary: 'Where a seller with no submission stands (admin seller page)',
+    description:
+      'Status, store name, owner, area, the draft parts still missing and the steps card, for a ' +
+      'seller the review page cannot show yet (review.no-revision). No business detail is ' +
+      'opened, so the read is not audited. Needs sellers.seller.view and, for the state and the ' +
+      'owner, identity.seller-access.view.',
+  })
+  @ApiParam({ name: 'sellerId', description: 'The seller id (UUID).' })
+  @ApiOkResponse({ type: DraftProgressBody })
+  @ApiUnauthorizedResponse({
+    type: SellersErrorBody,
+    description: 'session.invalid or access.unauthenticated',
+  })
+  @ApiForbiddenResponse({ type: SellersErrorBody, description: 'access.denied' })
+  @ApiNotFoundResponse({
+    type: SellersErrorBody,
+    description: 'file.not-found (also for an id of another Market or a malformed id)',
+  })
+  @ApiServiceUnavailableResponse({
+    type: SellersErrorBody,
+    description: 'access.unavailable or sellers.unavailable',
+  })
+  async readProgress(
+    @Call() context: CallContext,
+    @Param('sellerId') sellerId: string,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<DraftProgressBody> {
+    // The owner's name and address are personal data for the admin who asked.
+    response.setHeader('Cache-Control', 'no-store');
+    const result = await this.progress.execute(context, { sellerId });
+    this.#logger.log({
+      msg: 'sellers.draft-progress-route',
+      outcome: result.ok ? 'read' : result.error.code,
+      marketId: context.market.marketId,
+      correlationId: context.correlationId,
+    });
+    if (!result.ok) throw errorOf(result.error, response);
+    const view = result.value;
+    return {
+      ...view,
+      steps: view.steps.map((step) => ({ ...step })),
+      createdAt: view.createdAt.toString(),
+      lastChangedAt: view.lastChangedAt.toString(),
+    };
+  }
 
   @Get(':sellerId/review')
   @ApiOperation({

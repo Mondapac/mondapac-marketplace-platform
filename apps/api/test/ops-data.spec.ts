@@ -217,6 +217,55 @@ describe('the ops-data AU scenario', () => {
     expect(answer.out.trim()).toBe('ok');
   });
 
+  it('reviews only collected orders, with the order own products, and keeps the held one held', () => {
+    // The reviews pack writes through the buyer API, which takes a review only for a product of a
+    // delivered (collected) seller order of that buyer; a slip here stops the loader halfway.
+    const answer = run(`
+      import { SCENARIO } from './scripts/ops-data/scenarios/AU/index.mjs';
+      import { readFileSync } from 'node:fs';
+      const rules = JSON.parse(readFileSync('config/markets/AU.json', 'utf8')).reviews;
+      const { products, sellerRatings, replies, reports, votes } = SCENARIO.reviews;
+      const problems = [];
+      const orders = new Map(SCENARIO.orders.map((o) => [o.key, o]));
+      const reviewable = (o) => o && (o.outcome === 'collected' || o.outcome === 'refunded');
+      const keys = new Map();
+      const run = (text) => new RegExp('(.)\\\\1{' + (rules.autoChecks.repeatedCharRun - 1) + ',}').test(text);
+      const blocked = (text) => rules.autoChecks.blockedTerms.some((w) => new RegExp('\\\\b' + w + '\\\\b', 'i').test(text));
+      for (const r of products) {
+        const o = orders.get(r.order);
+        if (!reviewable(o)) problems.push('not collected ' + r.key);
+        else if (!o.lines.some(([store, product]) => store === r.store && product === r.product)) problems.push('not in the order ' + r.key);
+        if (keys.has(r.key)) problems.push('key repeated ' + r.key);
+        keys.set(r.key, o?.buyer);
+        if (!Number.isInteger(r.rating) || r.rating < 1 || r.rating > 5) problems.push('rating ' + r.key);
+        if ((r.title ?? '').length > rules.titleMaxLength || (r.body ?? '').length > rules.bodyMaxLength) problems.push('too long ' + r.key);
+        const flagged = run((r.title ?? '') + ' ' + (r.body ?? '')) || blocked((r.title ?? '') + ' ' + (r.body ?? ''));
+        if (flagged !== (r.expect === 'held')) problems.push('held mismatch ' + r.key);
+      }
+      if (!products.some((r) => r.expect === 'held')) problems.push('no held review');
+      if (!products.some((r) => r.body === undefined)) problems.push('no review without text');
+      for (const g of sellerRatings) {
+        const o = orders.get(g.order);
+        if (!reviewable(o) || !o.lines.some(([store]) => store === g.store)) problems.push('rating not collected ' + g.order);
+        if (g.arrivedOk === false && !['damaged', 'missing-items', 'temperature', 'other'].includes(g.reasonCode)) problems.push('reason ' + g.order);
+      }
+      if (!sellerRatings.some((g) => g.arrivedOk === false)) problems.push('no rating that did not arrive OK');
+      const published = (key) => keys.has(key) && products.find((r) => r.key === key).expect !== 'held';
+      for (const x of [...replies, ...reports]) {
+        if (!published(x.review)) problems.push('reply or report on an unknown or held review ' + x.review);
+        else if (products.find((r) => r.key === x.review).store !== x.store) problems.push('another store ' + x.review);
+      }
+      if (replies.length === 0 || reports.length === 0 || votes.length === 0) problems.push('missing replies, reports or votes');
+      const buyers = new Set(SCENARIO.buyers.map((b) => b.key));
+      for (const v of votes) {
+        if (!published(v.review)) problems.push('vote on an unknown or held review ' + v.review);
+        if (!buyers.has(v.buyer) || keys.get(v.review) === v.buyer) problems.push('voter ' + v.buyer);
+      }
+      console.log(problems.length === 0 ? 'ok' : problems.join('; '));
+    `);
+    expect(answer.out.trim()).toBe('ok');
+  });
+
   it('carries no claim term of the seeded vocabulary in any text, as the claim matcher reads it', () => {
     // Catalog and sellers run every text through the claim matcher with the Market's whole
     // vocabulary, inactive types included, and its compact pass finds a term across word breaks

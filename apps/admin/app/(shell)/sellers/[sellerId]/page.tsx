@@ -52,6 +52,9 @@ import { DECIDE_PERMISSION as PROPOSAL_DECIDE_PERMISSION } from '../../../../src
 import { OwnerSecondFactorCard } from '../../../../src/sellers/owner-second-factor-card.tsx';
 import { SellerAccessCard } from '../../../../src/sellers/seller-access-card.tsx';
 import { BackToSellers, ReviewView } from '../../../../src/sellers/review-view.tsx';
+import { ProgressView } from '../../../../src/sellers/progress-view.tsx';
+import { progressPath, type SellerProgress } from '../../../../src/sellers/progress-types.ts';
+import { LIST_PERMISSION } from '../../../../src/sellers/types.ts';
 import { CommissionRateCard } from '../../../../src/commission/rate-card.tsx';
 import { LedgerCard } from '../../../../src/commission/ledger-card.tsx';
 import {
@@ -477,6 +480,21 @@ export default async function SellerReviewPage({
   }
   if (result.kind === 'forbidden') return message('no-access');
   if (result.kind === 'not-found') return message('not-found');
-  if (result.kind === 'conflict') return message('no-revision');
+  if (result.kind === 'conflict') {
+    // Nothing submitted yet: the page shows where the seller stands instead of a dead end.
+    const progress = await loadProgress(sellerId, gate.session.permissionKeys);
+    return progress === null ? message('no-revision') : shell(<ProgressView progress={progress} />);
+  }
   return message('unavailable');
+}
+
+/** Where a seller with no submission stands, or null when the role cannot see it or it fails. */
+async function loadProgress(
+  sellerId: string,
+  permissionKeys: readonly string[],
+): Promise<SellerProgress | null> {
+  if (!permissionKeys.includes(LIST_PERMISSION)) return null;
+  const read = await serverGet<SellerProgress>(progressPath(sellerId));
+  if (read.kind === 'signed-out') redirect('/session-ended');
+  return read.kind === 'ok' ? read.body : null;
 }
