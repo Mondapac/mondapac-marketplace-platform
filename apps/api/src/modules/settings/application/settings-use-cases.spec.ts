@@ -3396,7 +3396,10 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
         );
 
       it('adds folded words once per language, audited by row id, under the page lock', async () => {
-        const added = await add({ language: 'en', words: ['  Bad   WORD ', 'bad word', 'ｃｒａｐ'] });
+        const added = await add({
+          language: 'en',
+          words: ['  Bad   WORD ', 'bad word', 'ｃｒａｐ'],
+        });
         if (!added.ok) throw new Error(added.error.code);
         expect(added.value.added.map((row) => row.word)).toEqual(['bad word', 'crap']);
         expect(added.value.alreadyListed).toBe(0);

@@ -108,7 +108,8 @@ beforeEach(() => {
           : queue.length > 0
             ? queue.shift()
             : always) as Answer,
-    ));
+    ),
+  );
   // jsdom has no modal <dialog>.
   HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) {
     this.setAttribute('open', '');
