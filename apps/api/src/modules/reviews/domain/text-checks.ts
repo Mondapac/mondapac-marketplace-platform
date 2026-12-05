@@ -82,7 +82,7 @@ const MAX_LISTS_BY_WORDS = 16;
 
 function blockedPattern(terms: readonly string[]): RegExp | null {
   if (BLOCKED_PATTERNS.has(terms)) return BLOCKED_PATTERNS.get(terms)!;
-  const key = terms.join('\u0000');
+  const key = JSON.stringify(terms);
   if (BLOCKED_PATTERNS_BY_WORDS.has(key)) {
     const known = BLOCKED_PATTERNS_BY_WORDS.get(key)!;
     BLOCKED_PATTERNS.set(terms, known);

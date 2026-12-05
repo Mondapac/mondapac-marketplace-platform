@@ -21435,8 +21435,6 @@
     "permission-view": "Buyer reviews settings: view",
     "load-failed": "Couldn't load the buyer reviews settings.",
     "read-only": "You can view these settings but not change them.",
-    "version-defaults": "Not changed yet. The Market's initial values are in force.",
-    "changed-before": "Changed by an admin. Each change is in the History tab and the audit log.",
     "saved": "Saved.",
     "review-section": "Review",
     "invalid-number": "Enter a whole number from {min} to {max}.",

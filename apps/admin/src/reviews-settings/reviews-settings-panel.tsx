@@ -527,18 +527,11 @@ export function ReviewsSettingsPanel({
     ),
   };
 
-  const lastVersion = Math.max(
-    ...[...FORM_CODES, STOP_CODE].map((code) =>
-      code === STOP_CODE ? stop.version : settingOf(form.saved, code).version,
-    ),
-  );
-
+  // Title and buttons on one row, no line under the title (owner rule of 23 Nov): the History tab
+  // says what changed and when.
   return (
     <SettingsPage
       title={t(`${P}.title`)}
-      lastChanged={{
-        text: lastVersion === 0 ? t(`${P}.version-defaults`) : t(`${P}.changed-before`),
-      }}
       actions={
         canManage ? (
           <Button
