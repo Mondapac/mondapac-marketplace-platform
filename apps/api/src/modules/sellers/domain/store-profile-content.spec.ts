@@ -15,10 +15,20 @@ describe('store profile content', () => {
   });
 
   it('reads back what it wrote', () => {
-    const content = contentOf({ 'en-AU': 'Fresh bread' });
+    const content = contentOf({ en: 'Fresh bread' });
     const json = canonicalStoreContent(content);
 
     expect(json.ok && parseStoreContent(json.value)).toEqual({ ok: true, value: content });
+  });
+
+  it('reads a region tag sealed before ADR-0057 as its language; a bare key wins', () => {
+    expect(parseStoreContent('{"about":{"en-AU":"Old bread"},"schemaVersion":1}')).toEqual({
+      ok: true,
+      value: contentOf({ en: 'Old bread' }),
+    });
+    expect(
+      parseStoreContent('{"about":{"en":"New bread","en-AU":"Old bread"},"schemaVersion":1}'),
+    ).toEqual({ ok: true, value: contentOf({ en: 'New bread' }) });
   });
 
   it.each([
@@ -27,8 +37,8 @@ describe('store profile content', () => {
     ['another schema version', '{"about":{},"schemaVersion":2}'],
     ['an extra key', '{"about":{},"schemaVersion":1,"meta":{}}'],
     ['a bad locale key', '{"about":{"english":"x"},"schemaVersion":1}'],
-    ['an empty text', '{"about":{"en-AU":""},"schemaVersion":1}'],
-    ['a text that is not a string', '{"about":{"en-AU":4},"schemaVersion":1}'],
+    ['an empty text', '{"about":{"en":""},"schemaVersion":1}'],
+    ['a text that is not a string', '{"about":{"en":4},"schemaVersion":1}'],
   ])('refuses %s', (_, json) => {
     expect(parseStoreContent(json)).toEqual({
       ok: false,

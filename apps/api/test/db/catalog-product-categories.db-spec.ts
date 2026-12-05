@@ -126,19 +126,19 @@ describe.each(TEST_MARKETS)('catalog product categories read in market %s (datab
   it('returns only the active, published categories of the asked Market, ordered by slug', async () => {
     const tag = uuid7().slice(-10);
     // Created out of slug order, so the order seen comes from the query and not from insertion.
-    const second = await category(market, `b-${tag}`, { 'en-US': 'Second', 'fr-FR': 'Deuxieme' });
-    const root = await category(market, `a-${tag}`, { 'en-US': 'First' });
-    const child = await category(market, `c-${tag}`, { 'en-US': 'Third' }, { parentId: root });
-    const archived = await category(market, `d-${tag}`, { 'en-US': 'Old' }, { status: 'archived' });
-    const draft = await category(market, `e-${tag}`, { 'en-US': 'Draft' }, { published: false });
-    const foreign = await category(otherMarket, `f-${tag}`, { 'en-US': 'Elsewhere' });
+    const second = await category(market, `b-${tag}`, { en: 'Second', 'fr-FR': 'Deuxieme' });
+    const root = await category(market, `a-${tag}`, { en: 'First' });
+    const child = await category(market, `c-${tag}`, { en: 'Third' }, { parentId: root });
+    const archived = await category(market, `d-${tag}`, { en: 'Old' }, { status: 'archived' });
+    const draft = await category(market, `e-${tag}`, { en: 'Draft' }, { published: false });
+    const foreign = await category(otherMarket, `f-${tag}`, { en: 'Elsewhere' });
     const created = [second, root, child, archived, draft, foreign];
 
     const rows = await read(market);
     expect(rows.filter((row) => created.includes(row.categoryId))).toEqual([
-      { categoryId: root, parentId: null, names: { 'en-US': 'First' } },
-      { categoryId: second, parentId: null, names: { 'en-US': 'Second', 'fr-FR': 'Deuxieme' } },
-      { categoryId: child, parentId: root, names: { 'en-US': 'Third' } },
+      { categoryId: root, parentId: null, names: { en: 'First' } },
+      { categoryId: second, parentId: null, names: { en: 'Second', 'fr-FR': 'Deuxieme' } },
+      { categoryId: child, parentId: root, names: { en: 'Third' } },
     ]);
 
     const theirs = (await read(otherMarket)).map((row) => row.categoryId);

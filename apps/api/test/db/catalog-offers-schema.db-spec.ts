@@ -84,7 +84,7 @@ describe.each(TEST_MARKETS)('catalog offers schema in market %s (database integr
       product_id: productId,
       seller_sku: sku(),
       condition_code: 'new',
-      description: '{"en-AU":"A description"}',
+      description: '{"en":"A description"}',
       handling: null,
       attestation_recorded_at: null,
       attestation_account_id: null,
@@ -131,7 +131,7 @@ describe.each(TEST_MARKETS)('catalog offers schema in market %s (database integr
       status: 'draft',
       seller_sku: 'SKU-1',
       condition_code: 'new',
-      description: '{"en-AU":"A description"}',
+      description: '{"en":"A description"}',
       handling: null,
       attestation_recorded: false,
       shelf_category_id: null,
@@ -306,7 +306,7 @@ describe.each(TEST_MARKETS)('catalog offers schema in market %s (database integr
     // Every granted column can be written (the column list of section 7).
     expect(
       await update(
-        `product_id = $2, seller_sku = $3, condition_code = 'used', description = '{"en-AU":"B"}',
+        `product_id = $2, seller_sku = $3, condition_code = 'used', description = '{"en":"B"}',
          handling = 'REPACKED', attestation_recorded_at = $4, attestation_account_id = $5,
          status = 'pending-first-publish', submitted_at = $4, version = 2`,
         [q, sku(), T1, uuid7()],

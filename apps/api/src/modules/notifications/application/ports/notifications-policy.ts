@@ -17,8 +17,15 @@ export interface NotificationsPolicy {
   /** The Market's time zone (an IANA id): what "business hours" of its admins' queues mean. */
   marketTimezone(market: MarketContext): string;
 
-  /** The Market's default locale: the language of product names asked for in an order mail. */
+  /** The Market's default language (`en`): the language of product names asked for in a mail. */
   defaultLocale(market: MarketContext): string;
+
+  /**
+   * The tag an order mail is written and formatted with: the default language with the Market's
+   * region (`en-AU`, ADR-0057 decision 3), so amounts read as the Market expects ("$15.00", not
+   * "A$15.00"). A template is found by the tag's language part.
+   */
+  formatLocale(market: MarketContext): string;
 
   /**
    * The storefront URL of one order for the customer's confirmation mail: the configured page

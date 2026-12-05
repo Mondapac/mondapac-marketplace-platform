@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261206-language-pick-text-staff-and-index",
+  "area": "content",
+  "title": "pickText for the remaining staff-panel and search-index text picks",
+  "desc": "Phase 1 moved every buyer-facing catalogue pick to the shared pickText (ADR-0057 decision 4). Still on their own rule: the admin and seller panels' name lookups that fall back to the first value of a map (staff-only, English today), own-topic-list's sorted-first name, and the search index's 'any English label' fallback (search-attributes labelOf). Move them to pickText with the Market default when a second language is published.",
+  "src": "Language module phase 1 build (PR, 6 Dec 2026)",
+  "date": "2026-12-06",
+  "trig": "before the first non-English language is published (phase 10 gate)",
+  "prio": "متوسط",
+  "status": "موکول"
+}

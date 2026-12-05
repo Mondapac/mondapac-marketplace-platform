@@ -73,7 +73,7 @@ describe.each(TEST_MARKETS)(
         productId: product.value.state.id,
         sellerSku: sku,
         conditionCode: 'new',
-        description: { 'en-AU': 'Fresh dates' },
+        description: { en: 'Fresh dates' },
         now: T0,
       });
       if (!created.ok) throw new Error(created.error.code);
@@ -199,7 +199,7 @@ describe.each(TEST_MARKETS)(
       again.edit({
         sellerSku: again.state.sellerSku,
         conditionCode: 'new',
-        description: { 'en-AU': 'Better text' },
+        description: { en: 'Better text' },
         now: T1,
       });
       await save(again);

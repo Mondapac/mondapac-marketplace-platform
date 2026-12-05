@@ -11,7 +11,8 @@ import { REVIEWS } from './reviews.mjs';
 
 export const SCENARIO = {
   market: 'AU',
-  locale: 'en-AU',
+  // The Market's default language, the key of every text (ADR-0057: bare codes).
+  locale: 'en',
   currency: 'AUD',
   timeZone: 'Australia/Brisbane',
   admin: { email: 'admin@ops.example', displayName: 'Ops Admin' },

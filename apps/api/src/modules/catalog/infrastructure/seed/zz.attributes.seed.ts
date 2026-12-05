@@ -12,7 +12,7 @@ export const ZZ_ATTRIBUTE_DEFINITIONS: readonly SeededDefinition[] = [
     material: false,
     isVariantOption: false,
     bounds: { maxLength: 80 },
-    names: { 'ja-JP': 'Brand', 'en-US': 'Marque' },
+    names: { ja: 'Brand', en: 'Marque' },
     options: [],
   },
   {
@@ -22,10 +22,10 @@ export const ZZ_ATTRIBUTE_DEFINITIONS: readonly SeededDefinition[] = [
     material: false,
     isVariantOption: true,
     bounds: {},
-    names: { 'ja-JP': 'Colour', 'en-US': 'Couleur' },
+    names: { ja: 'Colour', en: 'Couleur' },
     options: [
-      { code: 'red', labels: { 'ja-JP': 'Red', 'en-US': 'Rouge' }, active: true, position: 0 },
-      { code: 'green', labels: { 'ja-JP': 'Green', 'en-US': 'Vert' }, active: true, position: 1 },
+      { code: 'red', labels: { ja: 'Red', en: 'Rouge' }, active: true, position: 0 },
+      { code: 'green', labels: { ja: 'Green', en: 'Vert' }, active: true, position: 1 },
     ],
   },
   {
@@ -35,17 +35,17 @@ export const ZZ_ATTRIBUTE_DEFINITIONS: readonly SeededDefinition[] = [
     material: true,
     isVariantOption: false,
     bounds: {},
-    names: { 'ja-JP': 'Grade', 'en-US': 'Qualité' },
+    names: { ja: 'Grade', en: 'Qualité' },
     options: [
       {
         code: 'standard',
-        labels: { 'ja-JP': 'Standard', 'en-US': 'Standard' },
+        labels: { ja: 'Standard', en: 'Standard' },
         active: true,
         position: 0,
       },
       {
         code: 'premium',
-        labels: { 'ja-JP': 'Premium', 'en-US': 'Premium' },
+        labels: { ja: 'Premium', en: 'Premium' },
         active: true,
         position: 1,
       },
@@ -58,7 +58,7 @@ export const ZZ_ATTRIBUTE_DEFINITIONS: readonly SeededDefinition[] = [
     material: false,
     isVariantOption: false,
     bounds: { min: 1, max: 100000 },
-    names: { 'ja-JP': 'Weight in grams', 'en-US': 'Poids en grammes' },
+    names: { ja: 'Weight in grams', en: 'Poids en grammes' },
     options: [],
   },
   {
@@ -68,7 +68,7 @@ export const ZZ_ATTRIBUTE_DEFINITIONS: readonly SeededDefinition[] = [
     material: false,
     isVariantOption: false,
     bounds: { maxLength: 2000 },
-    names: { 'ja-JP': 'Description', 'en-US': 'Description' },
+    names: { ja: 'Description', en: 'Description' },
     options: [],
   },
 ];

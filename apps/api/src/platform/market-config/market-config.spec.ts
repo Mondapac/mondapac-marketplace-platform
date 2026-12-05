@@ -14,6 +14,7 @@ import {
   InvalidMarketConfigError,
   loadMarketConfigs,
   MAX_CARRIER_CALL_MS,
+  marketIntlLocale,
 } from './market-config';
 import { MarketNotHostedError, MarketRegistry } from './market-registry';
 
@@ -31,8 +32,8 @@ const TRANSFER_PAYMENTS = {
 const VALID = {
   code: 'QQ',
   status: 'active',
-  defaultLocale: 'en-NZ',
-  supportedLocales: ['en-NZ'],
+  defaultLocale: 'en',
+  supportedLocales: ['en'],
   defaultCurrency: 'NZD',
   settlementCurrency: 'NZD',
   pricesIncludeTax: true,
@@ -153,7 +154,12 @@ describe('loadMarketConfigs', () => {
       { defaultLocale: 'english', supportedLocales: ['english'] },
       /defaultLocale/,
     ],
-    ['a default locale that is not supported', { supportedLocales: ['mi-NZ'] }, /supportedLocales/],
+    ['a default locale that is not supported', { supportedLocales: ['mi'] }, /supportedLocales/],
+    [
+      'a region tag where a bare language code belongs (ADR-0057)',
+      { defaultLocale: 'en-NZ', supportedLocales: ['en-NZ'] },
+      /defaultLocale/,
+    ],
     ['an unknown status', { status: 'live' }, /status/],
     ['an unknown field', { vatRate: 0.15 }, /vatRate|Unrecognized/],
     [
@@ -2139,10 +2145,10 @@ describe('loadMarketConfigs', () => {
       maxCategoryImportBytes: 5 * 1024 * 1024,
       maxVariantAttributes: 2,
       units: [
-        { code: 'g', labels: { 'en-NZ': 'g' } },
-        { code: 'ml', labels: { 'en-NZ': 'ml' } },
-        { code: 'mm', labels: { 'en-NZ': 'mm' } },
-        { code: 'count', labels: { 'en-NZ': 'each' } },
+        { code: 'g', labels: { en: 'g' } },
+        { code: 'ml', labels: { en: 'ml' } },
+        { code: 'mm', labels: { en: 'mm' } },
+        { code: 'count', labels: { en: 'each' } },
       ],
       approvalRequired: true,
       productTypes: ['simple', 'configurable'],
@@ -2266,7 +2272,7 @@ describe('loadMarketConfigs', () => {
         'a unit the platform does not know',
         {
           ...VALID_CATALOG,
-          units: [...VALID_CATALOG.units, { code: 'oz', labels: { 'en-NZ': 'oz' } }],
+          units: [...VALID_CATALOG.units, { code: 'oz', labels: { en: 'oz' } }],
         },
       ],
       [
@@ -2541,5 +2547,12 @@ describe('promotions phase 3 limits (customer group, referral, cashback)', () =>
     ['a seller minimum above the maximum', { cashback: { ...CASHBACK, sellerMinBps: 1001 } }],
   ])('rejects %s', (_label, extra) => {
     expect(() => load(extra)).toThrow(InvalidMarketConfigError);
+  });
+});
+
+describe('marketIntlLocale (ADR-0057 decision 3)', () => {
+  it("formats with the default language and the Market's code as region", () => {
+    expect(marketIntlLocale({ code: testMarketId('AU'), defaultLocale: 'en' })).toBe('en-AU');
+    expect(marketIntlLocale({ code: testMarketId('ZZ'), defaultLocale: 'ja' })).toBe('ja-ZZ');
   });
 });

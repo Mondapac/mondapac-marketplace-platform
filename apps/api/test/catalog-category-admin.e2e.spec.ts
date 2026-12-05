@@ -263,8 +263,7 @@ describe.each(TEST_MARKETS)(
             .useValue(halalOnlyMatcher)
             .overrideProvider(CLAIM_TERM_LOCALES)
             .useValue({
-              covered: () =>
-                Promise.resolve({ ok: true, value: ['en-AU', 'en-US', 'ja-JP', 'fa', 'ar'] }),
+              covered: () => Promise.resolve({ ok: true, value: ['en', 'ja', 'fa', 'ar'] }),
             }),
       }));
       await app.get(SeedRoles).execute(testCallContext(market, 'system', 'category-0001'), {});
@@ -540,7 +539,7 @@ describe.each(TEST_MARKETS)(
     });
 
     describe('the editor routes (C3a)', () => {
-      const english = code === 'AU' ? 'en-AU' : 'ja-JP';
+      const english = code === 'AU' ? 'en' : 'ja';
       const body = (over: Record<string, unknown> = {}) => ({
         slug: 'rice',
         texts: { [english]: { name: 'Rice' } },

@@ -63,7 +63,7 @@ describe.each(TEST_MARKETS)('catalog seller category store in market %s (databas
       parentId: null,
       verticalRootCode: null,
       slug: `sc-${uuid7().slice(-10)}`,
-      names: [{ locale: 'en-AU', name: 'Pantry' }],
+      names: [{ locale: 'en', name: 'Pantry' }],
       createdByKind: 'seed',
       now: T0,
     });
@@ -125,7 +125,7 @@ describe.each(TEST_MARKETS)('catalog seller category store in market %s (databas
         id,
         sellerId: sellerId as Id<'Seller'>,
         platformParentId: parentId,
-        texts: [{ locale: 'en-AU', name, description: 'About it' }],
+        texts: [{ locale: 'en', name, description: 'About it' }],
         normalisedName: name.toLowerCase(),
         now: at,
       }),
@@ -144,7 +144,7 @@ describe.each(TEST_MARKETS)('catalog seller category store in market %s (databas
         sellerId: sellerId as Id<'Seller'>,
         platformParentId: parentId,
         slug,
-        texts: [{ locale: 'en-AU', name: 'Spices', description: null }],
+        texts: [{ locale: 'en', name: 'Spices', description: null }],
         now: T0,
       }),
     );
@@ -177,7 +177,7 @@ describe.each(TEST_MARKETS)('catalog seller category store in market %s (databas
       status: 'cancelled',
       reasonCode: 'seller-cancelled',
       version: 2,
-      texts: [{ locale: 'en-AU', name: 'Dried Fruit', description: 'About it' }],
+      texts: [{ locale: 'en', name: 'Dried Fruit', description: 'About it' }],
     });
   });
 

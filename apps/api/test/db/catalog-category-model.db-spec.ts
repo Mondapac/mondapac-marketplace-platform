@@ -185,17 +185,17 @@ describe('catalog category management model, migration C2 (database integration)
     for (const marketId of TEST_MARKETS) {
       // Inserted out of name order on purpose; the name of the first locale decides.
       const ids: Record<string, string> = {};
-      ids.zeta = await category(marketId, slugOf('zeta'), null, { 'en-AU': 'Zeta' });
+      ids.zeta = await category(marketId, slugOf('zeta'), null, { en: 'Zeta' });
       ids.pantry = await category(marketId, slugOf('pantry'), null, {
         fa: 'خواربار',
-        'en-AU': 'Pantry',
+        en: 'Pantry',
       });
-      ids.alpha = await category(marketId, slugOf('alpha'), null, { 'en-AU': 'alpha' });
+      ids.alpha = await category(marketId, slugOf('alpha'), null, { en: 'alpha' });
       ids.nameless = await category(marketId, slugOf('nameless'), null, {});
-      ids.bakery = await category(marketId, slugOf('bakery'), null, { 'en-AU': 'Bakery' });
-      ids.rice = await category(marketId, slugOf('rice'), ids.pantry, { 'en-AU': 'Rice' });
-      ids.beans = await category(marketId, slugOf('beans'), ids.pantry, { 'en-AU': 'Beans' });
-      ids.flour = await category(marketId, slugOf('flour'), ids.pantry, { 'en-AU': 'Flour' });
+      ids.bakery = await category(marketId, slugOf('bakery'), null, { en: 'Bakery' });
+      ids.rice = await category(marketId, slugOf('rice'), ids.pantry, { en: 'Rice' });
+      ids.beans = await category(marketId, slugOf('beans'), ids.pantry, { en: 'Beans' });
+      ids.flour = await category(marketId, slugOf('flour'), ids.pantry, { en: 'Flour' });
 
       const many = await productRevision(marketId);
       const single = await productRevision(marketId);
@@ -444,7 +444,7 @@ describe('catalog category management model, migration C2 (database integration)
     it('checks the per-locale texts: name, description, keywords', async () => {
       const revision = await revisionOf(await freshCategory());
       expect(
-        await insertText(revision, 'en-AU', {
+        await insertText(revision, 'en', {
           name: 'Rice',
           short: 'Long grain',
           keywords: ['rice', 'basmati'],
@@ -475,12 +475,12 @@ describe('catalog category management model, migration C2 (database integration)
       expect(await insertText(revision, 'fi', { keywords: ['x'.repeat(40)] })).toBeNull();
       expect(await insertText(revision, 'XX', {})).toBe('23514');
       // Same key twice.
-      expect(await insertText(revision, 'en-AU', { name: 'Again' })).toBe('23505');
+      expect(await insertText(revision, 'en', { name: 'Again' })).toBe('23505');
     });
 
     it('keeps the texts insert-only for the application role and the owner alike', async () => {
       const revision = await revisionOf(await freshCategory());
-      expect(await insertText(revision, 'en-AU', { name: 'Fixed' })).toBeNull();
+      expect(await insertText(revision, 'en', { name: 'Fixed' })).toBeNull();
       for (const client of [app, owner]) {
         expect(
           await sqlState(
@@ -525,7 +525,7 @@ describe('catalog category management model, migration C2 (database integration)
       const revision = await revisionOf(await freshCategory());
       await app.query(
         `INSERT INTO catalog.platform_category_revision_names (market_id, tenant_id, revision_id, locale, name)
-         VALUES ($1, $2, $3, 'en-AU', 'Copied')`,
+         VALUES ($1, $2, $3, 'en', 'Copied')`,
         [marketId, tenant, revision],
       );
       expect(await insertText(revision, 'fa', { name: 'نخست', keywords: ['a'] })).toBeNull();
@@ -542,7 +542,7 @@ describe('catalog category management model, migration C2 (database integration)
         [revision],
       );
       expect(rows).toEqual([
-        { locale: 'en-AU', name: 'Copied', keywords: [] },
+        { locale: 'en', name: 'Copied', keywords: [] },
         { locale: 'fa', name: 'نخست', keywords: ['a'] },
       ]);
     });

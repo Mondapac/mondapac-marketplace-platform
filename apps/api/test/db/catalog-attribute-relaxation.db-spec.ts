@@ -38,7 +38,7 @@ const now = () => Temporal.Now.instant().round({ smallestUnit: 'millisecond' });
 describe.each(TEST_MARKETS)('catalog attribute relaxation in market %s (database)', (code) => {
   const market = marketOf(code);
   const other = marketOf(otherMarketOf(code));
-  const locale = code === 'AU' ? 'en-AU' : 'ja-JP';
+  const locale = code === 'AU' ? 'en' : 'ja';
   const first = uuid7() as Id<'Account'>;
   const second = uuid7() as Id<'Account'>;
   let db: Persistence;

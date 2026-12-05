@@ -8,7 +8,7 @@
       "verticalRootCode": null,
       "names": [
         {
-          "locale": "en-AU",
+          "locale": "en",
           "name": "Pantry"
         }
       ]
@@ -19,7 +19,7 @@
       "verticalRootCode": null,
       "names": [
         {
-          "locale": "en-AU",
+          "locale": "en",
           "name": "Rice and grains"
         }
       ]
@@ -30,7 +30,7 @@
       "verticalRootCode": null,
       "names": [
         {
-          "locale": "en-AU",
+          "locale": "en",
           "name": "Spices and seasonings"
         }
       ]
@@ -41,7 +41,7 @@
       "verticalRootCode": null,
       "names": [
         {
-          "locale": "en-AU",
+          "locale": "en",
           "name": "Oils and sauces"
         }
       ]
@@ -52,7 +52,7 @@
       "verticalRootCode": null,
       "names": [
         {
-          "locale": "en-AU",
+          "locale": "en",
           "name": "Meat and poultry"
         }
       ]
@@ -63,7 +63,7 @@
       "verticalRootCode": null,
       "names": [
         {
-          "locale": "en-AU",
+          "locale": "en",
           "name": "Dairy and eggs"
         }
       ]
@@ -74,7 +74,7 @@
       "verticalRootCode": null,
       "names": [
         {
-          "locale": "en-AU",
+          "locale": "en",
           "name": "Bakery"
         }
       ]
@@ -85,7 +85,7 @@
       "verticalRootCode": null,
       "names": [
         {
-          "locale": "en-AU",
+          "locale": "en",
           "name": "Sweets and snacks"
         }
       ]
@@ -96,7 +96,7 @@
       "verticalRootCode": null,
       "names": [
         {
-          "locale": "en-AU",
+          "locale": "en",
           "name": "Drinks"
         }
       ]
@@ -111,7 +111,7 @@
       "isDefault": true,
       "names": [
         {
-          "locale": "en-AU",
+          "locale": "en",
           "name": "Muslim community",
           "description": "Products and sellers for the Muslim community."
         }
@@ -130,7 +130,7 @@
           "maxLength": 80
         },
         "names": {
-          "en-AU": "Brand"
+          "en": "Brand"
         },
         "options": []
       },
@@ -144,7 +144,7 @@
           "maxLength": 2000
         },
         "names": {
-          "en-AU": "Description"
+          "en": "Description"
         },
         "options": []
       },
@@ -158,7 +158,7 @@
           "maxLength": 80
         },
         "names": {
-          "en-AU": "Country of origin"
+          "en": "Country of origin"
         },
         "options": []
       },
@@ -170,13 +170,13 @@
         "isVariantOption": true,
         "bounds": {},
         "names": {
-          "en-AU": "Pack size"
+          "en": "Pack size"
         },
         "options": [
           {
             "code": "g250",
             "labels": {
-              "en-AU": "250 g"
+              "en": "250 g"
             },
             "active": true,
             "position": 0
@@ -184,7 +184,7 @@
           {
             "code": "g500",
             "labels": {
-              "en-AU": "500 g"
+              "en": "500 g"
             },
             "active": true,
             "position": 1
@@ -192,7 +192,7 @@
           {
             "code": "kg1",
             "labels": {
-              "en-AU": "1 kg"
+              "en": "1 kg"
             },
             "active": true,
             "position": 2
@@ -200,7 +200,7 @@
           {
             "code": "kg5",
             "labels": {
-              "en-AU": "5 kg"
+              "en": "5 kg"
             },
             "active": true,
             "position": 3

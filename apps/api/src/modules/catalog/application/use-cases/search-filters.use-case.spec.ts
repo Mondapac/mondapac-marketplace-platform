@@ -23,6 +23,8 @@ import { SearchFiltersQuery } from './search-filters.use-case';
 const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
 const cat = (n: number): Id<'Category'> =>
   `01990000-0000-7000-8000-${n.toString(16).padStart(12, '0')}` as Id<'Category'>;
+/** The language the fixtures are written in: the default language of the Market under test. */
+let language = 'en';
 const node = (id: Id<'Category'>, parentId: Id<'Category'> | null): StoredCategoryNode => ({
   id,
   parentId,
@@ -39,7 +41,7 @@ const options = (
     entries.map(([code, label, extra]) => [
       code,
       {
-        labels: { 'en-AU': label },
+        labels: { [language]: label },
         mergedInto: extra?.mergedInto ?? null,
         active: extra?.active ?? true,
       },
@@ -57,7 +59,7 @@ const definition = (
   status: 'active',
   searchable: false,
   canBeFilter: true,
-  names: { 'en-AU': code.toUpperCase() },
+  names: { [language]: code.toUpperCase() },
   ...options([]),
   ...overrides,
 });
@@ -65,6 +67,9 @@ const definition = (
 describe.each(TEST_MARKETS)('search filters in market %s', (code) => {
   const market: MarketContext = testMarketContext(code, 'default');
   const gate = createUseCaseGate(markets, null);
+  beforeEach(() => {
+    language = markets.get(market.marketId).defaultLocale;
+  });
   const ROOT = cat(1);
   const CHILD = cat(2);
   const units: UnitOfWorkOptions[] = [];
@@ -101,7 +106,19 @@ describe.each(TEST_MARKETS)('search filters in market %s', (code) => {
           .map((slug) => ({ slug, name: `Brand ${slug}` })),
       ),
   };
-  const query = new SearchFiltersQuery(gate, { unitOfWork, treeReader, linkStore, filterReader });
+  const policy = {
+    locales: (asked: MarketContext) => {
+      const config = markets.get(asked.marketId);
+      return { default: config.defaultLocale, supported: config.supportedLocales };
+    },
+  };
+  const query = new SearchFiltersQuery(gate, {
+    unitOfWork,
+    treeReader,
+    linkStore,
+    filterReader,
+    policy,
+  });
   const anonymous = testCallContext(market, 'anonymous');
   const ask = (overrides: Partial<Parameters<typeof query.execute>[1]> = {}) =>
     query.execute(anonymous, {
@@ -199,7 +216,7 @@ describe.each(TEST_MARKETS)('search filters in market %s', (code) => {
     expect(Object.keys(diet?.redirects ?? {})).toContain('loop-a');
   });
 
-  it('names a filter in English when the asked locale has no name', async () => {
+  it("names a filter in the Market's default language when the asked one has no name", async () => {
     const answer = await ask({ locale: 'fa-IR' });
 
     expect(answer.ok && answer.value[0]?.name).toBe('DIET');

@@ -144,7 +144,7 @@ export function registerTypesRegistrySuite(): void {
     const text = (revisionId: string, overrides: Record<string, unknown> = {}) => ({
       ...base(),
       type_revision_id: revisionId,
-      locale: 'en-AU',
+      locale: 'en',
       name: 'Halal',
       customer_description: 'Certified halal by an accredited body.',
       ...overrides,
@@ -346,7 +346,7 @@ export function registerTypesRegistrySuite(): void {
       const term = (revisionId: string, overrides: Record<string, unknown> = {}) => ({
         ...base(),
         type_revision_id: revisionId,
-        locale: 'en-AU',
+        locale: 'en',
         phrase: 'halal',
         ...overrides,
       });

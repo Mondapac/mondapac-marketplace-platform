@@ -121,8 +121,8 @@ export async function refuseTopicClaimWords(
   if (covered === null || !covered.ok) {
     return { code: 'access.unavailable' };
   }
-  // The slug is ASCII words: it is checked with the Market's English vocabulary (a vocabulary is
-  // kept per full locale, such as en-AU), or with the default locale's when there is none.
+  // The slug is ASCII words: it is checked with the Market's English vocabulary (`en`, or a region
+  // tag of English), or with the default locale's when there is none.
   const english =
     covered.value.find((locale) => locale === SLUG_LOCALE) ??
     covered.value.find((locale) => locale.split('-')[0] === SLUG_LOCALE) ??

@@ -34,7 +34,7 @@ const now = () => Temporal.Now.instant().round({ smallestUnit: 'millisecond' });
 describe.each(TEST_MARKETS)('catalog topic suggestions in market %s (database)', (code) => {
   const market = marketOf(code);
   const other = marketOf(otherMarketOf(code));
-  const locale = code === 'AU' ? 'en-AU' : 'ja-JP';
+  const locale = code === 'AU' ? 'en' : 'ja';
   const admin = uuid7() as Id<'Account'>;
   const seller = uuid7() as Id<'Seller'>;
   let db: Persistence;

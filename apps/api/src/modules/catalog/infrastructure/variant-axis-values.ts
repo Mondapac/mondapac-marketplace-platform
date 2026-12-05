@@ -1,6 +1,7 @@
+import { pickText } from '@mondapac/shared-kernel';
 import type { MarketTransaction } from '../../../platform/persistence/prisma.service';
 import type { VariantAxisValue } from '../contracts/catalog.facade';
-import { asTexts, pick } from './locale-pick';
+import { asTexts } from './locale-pick';
 
 const isStringMap = (value: unknown): value is Record<string, string> =>
   value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -52,7 +53,9 @@ export async function readAxisValues(
         return {
           attributeCode,
           optionCode,
-          label: (labels === undefined ? null : pick(labels, locales)) ?? optionCode,
+          label:
+            (labels === undefined ? null : pickText(labels, locales.requested, locales.fallback)) ??
+            optionCode,
         };
       }),
   );

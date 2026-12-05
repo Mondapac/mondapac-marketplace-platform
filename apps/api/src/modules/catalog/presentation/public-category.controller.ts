@@ -19,7 +19,10 @@ import { CategorySlugResolveQuery } from '../application/use-cases/category-slug
 import { PublicCategoryTreeQuery } from '../application/use-cases/public-category-tree.use-case';
 import { fail } from './http-answers';
 
-/** A locale tag as the buyer site sends it (`en-AU`, `fa-IR`); anything else is refused. */
+/**
+ * A locale tag as the buyer site sends it (`en`, `fa`; a region tag such as `en-AU` is accepted);
+ * anything else is refused.
+ */
 const LOCALE = /^[a-z]{2,3}(-[A-Z][a-z]{3})?(-[A-Z]{2}|-[0-9]{3})?$/u;
 /** Longer than any slug the editor accepts (80); a longer one is not found without a read. */
 const SLUG_MAX = 120;

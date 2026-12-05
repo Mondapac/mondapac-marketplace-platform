@@ -107,7 +107,7 @@ describe.each(TEST_MARKETS)('Offer review probation in market %s (database)', (c
       productId: product.value.state.id,
       sellerSku: `S-${uuid7().slice(-12)}`,
       conditionCode: 'new',
-      description: { 'en-AU': 'Fresh dates' },
+      description: { en: 'Fresh dates' },
       now,
     });
     if (!offer.ok) throw new Error(offer.error.code);

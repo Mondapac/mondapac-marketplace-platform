@@ -29,8 +29,8 @@ const unique = () => uuid7().replaceAll('-', '').slice(-10);
 
 describe.each(TEST_MARKETS)('product details gap reader in market %s (database)', (code) => {
   const market = marketOf(code);
-  // The name is read in the Market's own default locale (AU: en-AU, ZZ: ja-JP).
-  const locale = code === 'AU' ? 'en-AU' : 'ja-JP';
+  // The name is read in the Market's own default locale (AU: en, ZZ: ja).
+  const locale = code === 'AU' ? 'en' : 'ja';
   const other = marketOf(otherMarketOf(code));
   let db: Persistence;
   let owner: Client;

@@ -316,7 +316,7 @@ describe('admin product revision review over HTTP (integration)', () => {
     const productId = n === 1 ? PRODUCT : id<'Product'>(0xc100 + n);
     const revisionId = n === 1 ? REVISION : id<'ProductRevision'>(0xd100 + n);
     const variantId = n === 1 ? VARIANT : id<'Variant'>(0xe100 + n);
-    const defaultLocale = code === 'AU' ? 'en-AU' : 'ja-JP';
+    const defaultLocale = code === 'AU' ? 'en' : 'ja';
     const state: ProductState = {
       id: productId,
       marketId: code as AccountState['marketId'],
@@ -862,7 +862,7 @@ describe('admin product revision review over HTTP (integration)', () => {
 
       expect(response.status).toBe(200);
       expect(response.headers['cache-control']).toBe('no-store');
-      const defaultLocale = code === 'AU' ? 'en-AU' : 'ja-JP';
+      const defaultLocale = code === 'AU' ? 'en' : 'ja';
       expect(response.body).toEqual({
         productId: PRODUCT,
         productCode: 'P00000101',
@@ -927,7 +927,7 @@ describe('admin product revision review over HTTP (integration)', () => {
       const PUBLISHED = id<'ProductRevision'>(0xd1f1);
       pendingProduct(code, 1, { status: 'published', publishedRevisionId: PUBLISHED });
       const pending = revisions.get(REVISION)!;
-      const defaultLocale = code === 'AU' ? 'en-AU' : 'ja-JP';
+      const defaultLocale = code === 'AU' ? 'en' : 'ja';
       revisions.set(PUBLISHED, {
         ...pending,
         id: PUBLISHED,

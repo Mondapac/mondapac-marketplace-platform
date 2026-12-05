@@ -11,8 +11,8 @@ export const ZZ_CATEGORY_TREE: readonly SeededCategory[] = [
     parentSlug: null,
     verticalRootCode: 'outdoor',
     names: [
-      { locale: 'ja-JP', name: 'Garden' },
-      { locale: 'en-US', name: 'Jardin' },
+      { locale: 'ja', name: 'Garden' },
+      { locale: 'en', name: 'Jardin' },
     ],
   },
   {
@@ -20,8 +20,8 @@ export const ZZ_CATEGORY_TREE: readonly SeededCategory[] = [
     parentSlug: 'garden',
     verticalRootCode: null,
     names: [
-      { locale: 'ja-JP', name: 'Garden tools' },
-      { locale: 'en-US', name: 'Outils de jardin' },
+      { locale: 'ja', name: 'Garden tools' },
+      { locale: 'en', name: 'Outils de jardin' },
     ],
   },
   {
@@ -29,8 +29,8 @@ export const ZZ_CATEGORY_TREE: readonly SeededCategory[] = [
     parentSlug: 'garden',
     verticalRootCode: null,
     names: [
-      { locale: 'ja-JP', name: 'Garden furniture' },
-      { locale: 'en-US', name: 'Mobilier de jardin' },
+      { locale: 'ja', name: 'Garden furniture' },
+      { locale: 'en', name: 'Mobilier de jardin' },
     ],
   },
   {
@@ -38,8 +38,8 @@ export const ZZ_CATEGORY_TREE: readonly SeededCategory[] = [
     parentSlug: null,
     verticalRootCode: null,
     names: [
-      { locale: 'ja-JP', name: 'Kitchen' },
-      { locale: 'en-US', name: 'Cuisine' },
+      { locale: 'ja', name: 'Kitchen' },
+      { locale: 'en', name: 'Cuisine' },
     ],
   },
 ];

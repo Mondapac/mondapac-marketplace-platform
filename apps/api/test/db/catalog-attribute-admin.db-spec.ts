@@ -100,7 +100,7 @@ describe.each(TEST_MARKETS)('catalog attribute admin reader in market %s (databa
       version: 1,
       created_at: T0.toString(),
     });
-    const revisions = options.revisions ?? [{ names: { 'en-AU': 'Name' } }];
+    const revisions = options.revisions ?? [{ names: { en: 'Name' } }];
     let last = '';
     for (const [index, revision] of revisions.entries()) {
       last = uuid7();
@@ -230,7 +230,7 @@ describe.each(TEST_MARKETS)('catalog attribute admin reader in market %s (databa
           .map(([k, v]) => `${k}=${v}`)
           .join(';'),
         option_values: JSON.stringify(options.variantValues),
-        labels: JSON.stringify({ 'en-AU': 'One' }),
+        labels: JSON.stringify({ en: 'One' }),
       });
     }
     // A product only pending review was never published: `unpublished` with a pending revision.
@@ -270,13 +270,13 @@ describe.each(TEST_MARKETS)('catalog attribute admin reader in market %s (databa
     const made = await definition(market, {
       dataType: 'select',
       revisions: [
-        { names: { 'en-AU': 'Pack' }, options: [{ code: 'g250', labels: { 'en-AU': '250 g' } }] },
+        { names: { en: 'Pack' }, options: [{ code: 'g250', labels: { en: '250 g' } }] },
         {
-          names: { 'en-AU': 'Pack size' },
+          names: { en: 'Pack size' },
           material: true,
           options: [
-            { code: 'g250', labels: { 'en-AU': '250 g' } },
-            { code: 'g500', labels: { 'en-AU': '500 g' }, active: false },
+            { code: 'g250', labels: { en: '250 g' } },
+            { code: 'g500', labels: { en: '500 g' }, active: false },
           ],
         },
       ],
@@ -290,11 +290,11 @@ describe.each(TEST_MARKETS)('catalog attribute admin reader in market %s (databa
       revision: {
         revisionNo: 2,
         material: true,
-        names: { 'en-AU': 'Pack size' },
+        names: { en: 'Pack size' },
         authorKind: 'admin',
         options: [
-          { code: 'g250', labels: { 'en-AU': '250 g' }, active: true, position: 0 },
-          { code: 'g500', labels: { 'en-AU': '500 g' }, active: false, position: 1 },
+          { code: 'g250', labels: { en: '250 g' }, active: true, position: 0 },
+          { code: 'g500', labels: { en: '500 g' }, active: false, position: 1 },
         ],
       },
     });
@@ -342,10 +342,10 @@ describe.each(TEST_MARKETS)('catalog attribute admin reader in market %s (databa
       variant: true,
       revisions: [
         {
-          names: { 'en-AU': 'Size' },
+          names: { en: 'Size' },
           options: [
-            { code: 'small', labels: { 'en-AU': 'Small' } },
-            { code: 'large', labels: { 'en-AU': 'Large' } },
+            { code: 'small', labels: { en: 'Small' } },
+            { code: 'large', labels: { en: 'Large' } },
           ],
         },
       ],
@@ -354,10 +354,10 @@ describe.each(TEST_MARKETS)('catalog attribute admin reader in market %s (databa
       dataType: 'multi-select',
       revisions: [
         {
-          names: { 'en-AU': 'Diet' },
+          names: { en: 'Diet' },
           options: [
-            { code: 'veg', labels: { 'en-AU': 'Vegetarian' } },
-            { code: 'nuts', labels: { 'en-AU': 'Nut free' } },
+            { code: 'veg', labels: { en: 'Vegetarian' } },
+            { code: 'nuts', labels: { en: 'Nut free' } },
           ],
         },
       ],

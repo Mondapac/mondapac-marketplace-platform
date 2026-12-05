@@ -1,6 +1,7 @@
 import { minorUnitExponent } from '@mondapac/shared-kernel';
 import type { CallContext, Money, Temporal } from '@mondapac/shared-kernel';
 import type { MarketRegistry } from '../../../platform/market-config/market-registry';
+import { marketIntlLocale } from '../../../platform/market-config/market-config';
 import type { PopupOfferFacts } from '../application/ports/popup-offers';
 import type { PopupTerms } from '../application/ports/popup-terms';
 
@@ -61,7 +62,7 @@ export class IntlPopupTerms implements PopupTerms {
   constructor(private readonly markets: MarketRegistry) {}
 
   write(context: CallContext, offer: PopupOfferFacts) {
-    const locale = this.markets.get(context.market.marketId).defaultLocale;
+    const locale = marketIntlLocale(this.markets.get(context.market.marketId));
     return { offerText: rewardText(locale, offer), terms: termsLine(locale, offer) };
   }
 }

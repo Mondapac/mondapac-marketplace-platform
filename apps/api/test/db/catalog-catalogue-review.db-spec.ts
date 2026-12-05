@@ -120,7 +120,7 @@ describe.each(TEST_MARKETS)('catalogue reviews in market %s (database)', (code) 
   };
   const claimLocales: ClaimTermLocales = {
     // Every locale of both fixtures, so a record of the other Market can be made too.
-    covered: () => Promise.resolve(ok(['en-AU', 'en-US', 'ja-JP', ...locales.supported])),
+    covered: () => Promise.resolve(ok(['en', 'ja', ...locales.supported])),
   };
 
   afterEach(() => {

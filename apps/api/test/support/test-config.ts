@@ -24,7 +24,7 @@ export const TEST_SERVICE_AREA_BOUNDARY_DIRS = [
   path.join(REPO_ROOT, 'test/fixtures/service-area-boundaries'),
 ] as const;
 
-/** The real translation catalogues plus the synthetic market's locale (ZZ: ja-JP). */
+/** The real translation catalogues plus the synthetic market's locale (ZZ: ja). */
 export const TEST_LOCALE_CONFIG_DIRS = [
   path.join(REPO_ROOT, 'config/locales'),
   path.join(REPO_ROOT, 'test/fixtures/locales'),

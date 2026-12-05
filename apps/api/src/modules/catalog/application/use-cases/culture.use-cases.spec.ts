@@ -1139,7 +1139,7 @@ describe('the checked-in culture seed', () => {
       requiredCertificationType: 'halal',
       isDefault: true,
     });
-    expect(au[0]!.names[0]).toMatchObject({ locale: 'en-AU', name: 'Muslim community' });
+    expect(au[0]!.names[0]).toMatchObject({ locale: 'en', name: 'Muslim community' });
     expect(zz).toHaveLength(1);
     expect(zz[0]).toMatchObject({ requiredCertificationType: null, isDefault: true });
   });

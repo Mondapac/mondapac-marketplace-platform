@@ -12,7 +12,7 @@ export const ZZ_CULTURES: readonly SeededCulture[] = [
     badgeColour: null,
     isDefault: true,
     names: [
-      { locale: 'ja-JP', name: 'Everyday community', description: 'The default community of ZZ' },
+      { locale: 'ja', name: 'Everyday community', description: 'The default community of ZZ' },
     ],
   },
 ];

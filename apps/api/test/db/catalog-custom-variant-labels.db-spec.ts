@@ -28,7 +28,7 @@ let variantNoSeq = 0;
 describe.each(TEST_MARKETS)('catalog custom variant labels in market %s (database)', (code) => {
   const market = marketOf(code);
   const other = marketOf(otherMarketOf(code));
-  const LOCALES = ['en-AU', 'ar-AU'];
+  const LOCALES = ['en', 'ar-AU'];
   let db: Persistence;
   let owner: Client;
   let products: PrismaProductRepository;
@@ -61,7 +61,7 @@ describe.each(TEST_MARKETS)('catalog custom variant labels in market %s (databas
 
   /**
    * A product with one published revision whose family has one variant axis `size` (options `l`
-   * "Large" in en-AU and ar-AU, `m` "Medium" in en-AU only) and one variant per stored label set.
+   * "Large" in en and ar-AU, `m` "Medium" in en only) and one variant per stored label set.
    */
   async function seed(target: typeof market, stored: Record<string, string>[]) {
     const created = Product.create({
@@ -127,13 +127,13 @@ describe.each(TEST_MARKETS)('catalog custom variant labels in market %s (databas
       material: false,
       is_variant_option: true,
       bounds: '{}',
-      names: JSON.stringify({ 'en-AU': 'Size' }),
+      names: JSON.stringify({ en: 'Size' }),
       author_kind: 'seed',
       created_at: T0.toString(),
     });
     const optionLabels: Record<string, Record<string, string>> = {
-      l: { 'en-AU': 'Large', 'ar-AU': 'كبير' },
-      m: { 'en-AU': 'Medium' },
+      l: { en: 'Large', 'ar-AU': 'كبير' },
+      m: { en: 'Medium' },
     };
     for (const [index, [optionCode, labels]] of Object.entries(optionLabels).entries()) {
       await insert('attribute_definition_revision_options', {
@@ -179,7 +179,7 @@ describe.each(TEST_MARKETS)('catalog custom variant labels in market %s (databas
     await insert('product_revision_texts', {
       ...base,
       revision_id: revisionId,
-      locale: 'en-AU',
+      locale: 'en',
       name: 'Shirt',
       short_description: null,
       description: null,
@@ -235,9 +235,9 @@ describe.each(TEST_MARKETS)('catalog custom variant labels in market %s (databas
 
   it('reports free and missing labels per locale and leaves out the automatic ones', async () => {
     const a = await seed(market, [
-      { 'en-AU': 'Large', 'ar-AU': 'كبير' }, // automatic
-      { 'en-AU': 'Big one' }, // free label; built gives Medium in en-AU only
-      {}, // no stored label; built gives Medium in en-AU
+      { en: 'Large', 'ar-AU': 'كبير' }, // automatic
+      { en: 'Big one' }, // free label; built gives Medium in en only
+      {}, // no stored label; built gives Medium in en
     ]);
 
     const mine = (await page(market)).rows.filter((row) => row.productId === a.productId);
@@ -250,16 +250,16 @@ describe.each(TEST_MARKETS)('catalog custom variant labels in market %s (databas
       variantId: a.variantIds[1],
       variantNo: a.numbers[1],
       variantCode: `${a.productCode}-${String(a.numbers[1]).padStart(2, '0')}`,
-      differences: [{ locale: 'en-AU', stored: 'Big one', built: 'Medium' }],
+      differences: [{ locale: 'en', stored: 'Big one', built: 'Medium' }],
     });
     expect(byId.get(a.variantIds[2]!)?.differences).toEqual([
-      { locale: 'en-AU', stored: null, built: 'Medium' },
+      { locale: 'en', stored: null, built: 'Medium' },
     ]);
     expect(byId.has(a.variantIds[0]!)).toBe(false);
   });
 
   it('pages by variant id with a cursor', async () => {
-    const a = await seed(market, [{ 'en-AU': 'x1' }, { 'en-AU': 'x2' }, { 'en-AU': 'x3' }]);
+    const a = await seed(market, [{ en: 'x1' }, { en: 'x2' }, { en: 'x3' }]);
     const mine = new Set(a.variantIds);
 
     const first = await page(market, { limit: 1 });
@@ -278,7 +278,7 @@ describe.each(TEST_MARKETS)('catalog custom variant labels in market %s (databas
   });
 
   it('never reads a product of another Market', async () => {
-    const foreign = await seed(other, [{ 'en-AU': 'canary' }]);
+    const foreign = await seed(other, [{ en: 'canary' }]);
 
     const answer = await page(market);
 

@@ -133,8 +133,8 @@ describe('admin Variants routes over HTTP (integration, V6)', () => {
   let app: NestExpressApplication;
   const memory = new MemoryVariantAdmin();
   const http = () => request(app.getHttpServer());
-  const localeOf = (code: string) => (code === 'AU' ? 'en-AU' : 'ja-JP');
-  const localesOf = (code: string) => (code === 'AU' ? ['en-AU'] : ['ja-JP', 'en-US']);
+  const localeOf = (code: string) => (code === 'AU' ? 'en' : 'ja');
+  const localesOf = (code: string) => (code === 'AU' ? ['en'] : ['ja', 'en']);
 
   async function boot(env: Record<string, string> = {}) {
     ({ app } = await createTestApp({

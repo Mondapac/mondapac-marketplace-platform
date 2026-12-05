@@ -1,3 +1,4 @@
+import { pickText } from '@mondapac/shared-kernel';
 import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import type {
   MarketTransaction,
@@ -13,7 +14,7 @@ import {
   type SpecificationOption,
 } from '../domain/published-specifications';
 import { variantCodeOf } from '../domain/product';
-import { asTexts, pick } from './prisma-offer-listings.reader';
+import { asTexts } from './prisma-offer-listings.reader';
 import { readAxisValues } from './variant-axis-values';
 
 /**
@@ -54,9 +55,10 @@ export class PrismaPublishedProductReader implements PublishedProductReader {
       select: { locale: true, name: true, shortDescription: true, description: true },
     });
     // The locale is picked once, by the name, so the texts of one product never mix locales.
-    const picked = pick(
+    const picked = pickText(
       Object.fromEntries(texts.map((text) => [text.locale, text.locale])),
-      locales,
+      locales.requested,
+      locales.fallback,
     );
     const text = texts.find((row) => row.locale === picked);
     if (text === undefined) return null;
@@ -129,7 +131,7 @@ export class PrismaPublishedProductReader implements PublishedProductReader {
         return {
           variantId: row.variantId as Id<'Variant'>,
           position: row.position,
-          label: labels === null ? null : pick(labels, locales),
+          label: labels === null ? null : pickText(labels, locales.requested, locales.fallback),
           variantNo,
           variantCode: variantCodeOf(product.productCode, variantNo),
           axes,

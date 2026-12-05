@@ -43,7 +43,7 @@ export const LANGUAGE_PREFIXES = {
   values: ['label'],
 } as const satisfies Record<AttributeFileKind, readonly string[]>;
 
-/** `name[en-AU]`. */
+/** `name[en]`. */
 export const languageHeader = (prefix: string, locale: string): string => `${prefix}[${locale}]`;
 
 /** The header row of a file, for the Market's locales (the default first). */

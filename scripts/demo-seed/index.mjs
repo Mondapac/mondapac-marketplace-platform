@@ -41,7 +41,7 @@ if (!DB_URL) throw new Error('MIGRATION_DATABASE_URL is not set (copy .env.examp
 const LOCAL = resolve(ROOT, '.local');
 const STATE_FILE = resolve(LOCAL, 'demo-state.json');
 const CREDENTIALS_FILE = resolve(LOCAL, 'demo-credentials.txt');
-const LOCALE = 'en-AU';
+const LOCALE = 'en';
 const log = (message) => console.log(message);
 const readState = () =>
   existsSync(STATE_FILE) ? JSON.parse(readFileSync(STATE_FILE, 'utf8')) : {};

@@ -1,3 +1,4 @@
+import { pickText } from '@mondapac/shared-kernel';
 import { BRAND_FACET, ORIGIN_ATTRIBUTE, type LoadedSearchDefinition } from './search-attributes';
 import { countryName } from './iso-countries';
 
@@ -7,7 +8,7 @@ export type SearchFilterKind = 'choice' | 'range' | 'toggle';
 export interface SearchFilterOption {
   /** The option code (lower case); the URL and the index use it, never the label. */
   readonly code: string;
-  /** The label in the asked locale, English fallback. */
+  /** The label in the asked locale, the Market's default language as fallback. */
   readonly label: string;
 }
 
@@ -41,24 +42,27 @@ const KIND_OF: Readonly<Record<string, SearchFilterDefinition['kind']>> = {
   decimal: 'range',
 };
 
-function pick(texts: Readonly<Record<string, string>>, locale: string): string | null {
-  for (const key of [locale, ...Object.keys(texts).filter((k) => k.startsWith('en'))]) {
-    const text = texts[key];
-    if (typeof text === 'string' && text.trim() !== '') return text.trim();
-  }
-  return null;
+/** The text in the locale, else the Market's default language (ADR-0057 decision 4), trimmed. */
+function pick(
+  texts: Readonly<Record<string, string>>,
+  locale: string,
+  defaultLocale: string,
+): string | null {
+  return pickText(texts, locale, defaultLocale)?.trim() ?? null;
 }
 
 /**
  * The filters of a category (pure): the codes in the order a buyer sees them, each kept only
  * while its definition is active, allowed as a filter and of a filterable type, with a name in
- * the locale (English fallback). A merged option is not offered; it is listed in `redirects`.
+ * the locale (the Market's default language as fallback). A merged option is not offered; it is
+ * listed in `redirects`.
  * An inactive option is not offered either.
  */
 export function buildCategoryFilters(input: {
   readonly codes: readonly string[];
   readonly definitions: ReadonlyMap<string, LoadedSearchDefinition>;
   readonly locale: string;
+  readonly defaultLocale: string;
 }): SearchFilterDefinition[] {
   const out: SearchFilterDefinition[] = [];
   for (const code of input.codes) {
@@ -67,7 +71,7 @@ export function buildCategoryFilters(input: {
       continue;
     }
     const kind = KIND_OF[definition.dataType];
-    const name = pick(definition.names, input.locale);
+    const name = pick(definition.names, input.locale, input.defaultLocale);
     if (kind === undefined || name === null) continue;
     const options: SearchFilterOption[] = [];
     const redirects: Record<string, string> = {};
@@ -79,7 +83,7 @@ export function buildCategoryFilters(input: {
           redirects[optionCode] = option.mergedInto;
           continue;
         }
-        const label = pick(option.labels, input.locale);
+        const label = pick(option.labels, input.locale, input.defaultLocale);
         if (label === null || !option.active) continue;
         options.push({ code: optionCode, label });
       }

@@ -201,7 +201,7 @@ describe('admin topic routes over HTTP (integration)', () => {
           .overrideProvider(CLAIM_TEXT_MATCHER)
           .useValue(halalMatcher)
           .overrideProvider(CLAIM_TERM_LOCALES)
-          .useValue({ covered: () => Promise.resolve(ok(['en-AU', 'ja-JP', 'en-US'])) }),
+          .useValue({ covered: () => Promise.resolve(ok(['en', 'ja'])) }),
     }));
   }
 
@@ -326,7 +326,7 @@ describe('admin topic routes over HTTP (integration)', () => {
   });
 
   describe.each(TEST_MARKETS)('in market %s', (code) => {
-    const main = code === 'AU' ? 'en-AU' : 'ja-JP';
+    const main = code === 'AU' ? 'en' : 'ja';
 
     it('answers 401 without a session and 403 to an admin without the key', async () => {
       await boot();

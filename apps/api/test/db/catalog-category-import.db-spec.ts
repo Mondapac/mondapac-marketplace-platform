@@ -89,7 +89,7 @@ describe.each(TEST_MARKETS)('catalog category import in market %s (database)', (
       policy,
       matcher: { match: (_c, texts) => Promise.resolve(ok(texts.map(() => []))) },
       claimLocales: {
-        covered: () => Promise.resolve(ok([...locales.supported, 'en-AU', 'en-US'])),
+        covered: () => Promise.resolve(ok([...locales.supported, 'en'])),
       },
       audit: {
         record: (_c, entry) => {
