@@ -3,7 +3,8 @@ import { useTranslations } from 'next-intl';
 import { KINDS, STATUSES, type HEALTH_BANDS, type SellerRowHealth } from './types.ts';
 import { known } from './format.ts';
 
-const TONE: Record<string, BadgeTone> = {
+/** The badge tone of a seller status; a status not listed is neutral. */
+export const STATUS_TONE: Record<string, BadgeTone> = {
   approved: 'success',
   'awaiting-review': 'attention',
   'changes-needed': 'attention',
@@ -57,7 +58,7 @@ export function StatusCell({
       {key === 'hidden' ? (
         <span className="text-fg-muted">-</span>
       ) : (
-        <Badge tone={TONE[key] ?? 'neutral'}>{t(`status.${key}`)}</Badge>
+        <Badge tone={STATUS_TONE[key] ?? 'neutral'}>{t(`status.${key}`)}</Badge>
       )}
       {kind === null ? null : (
         <span className="mt-1 text-xs text-fg-muted">{t(`kind.${known(kind, KINDS)}`)}</span>
