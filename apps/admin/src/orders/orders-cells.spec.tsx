@@ -99,6 +99,9 @@ describe('the Items column', () => {
     expect(screen.getByRole('button', { name: 'View photo of Two' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'View photo of Three' })).toBeNull();
     expect(screen.getByText('+1 more')).toBeTruthy();
+    // The column is as wide as its photos and the count (never drawn over the Customer column).
+    expect(screen.getByText('+1 more').className).toContain('whitespace-nowrap');
+    expect(screen.getByText('+1 more').parentElement?.className).toContain('w-max');
     const img = document.querySelector('img');
     expect(img?.getAttribute('src')).toBe(
       '/api/catalog/admin/products/0190a000-0000-7000-8000-0000000000e1/images/0190a000-0000-7000-8000-0000000000e2/thumb',

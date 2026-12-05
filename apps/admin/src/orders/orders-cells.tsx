@@ -29,7 +29,9 @@ export function ItemsCell({ order }: { readonly order: AdminOrderRow }) {
   if (lines.length === 0) return <span className="text-fg-muted">{t('none')}</span>;
   const shown = lines.slice(0, THUMBS);
   return (
-    <div className="flex items-center gap-2">
+    // `w-max` and a "+N more" that never wraps: the column is as wide as its photos and the count,
+    // so the photos never draw over the Customer column beside it (the table scrolls instead).
+    <div className="flex w-max items-center gap-2">
       {shown.map((line) => {
         const name = line.productName?.trim() || t('line.fallback', { id: shortId(line.offerId) });
         return (
@@ -45,7 +47,7 @@ export function ItemsCell({ order }: { readonly order: AdminOrderRow }) {
         );
       })}
       {lines.length > THUMBS ? (
-        <span className="text-sm text-fg-muted">
+        <span className="whitespace-nowrap text-sm text-fg-muted">
           {t('items-more', { count: lines.length - THUMBS })}
         </span>
       ) : null}

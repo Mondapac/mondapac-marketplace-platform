@@ -146,6 +146,8 @@ const row = (order: (typeof ORDERS)[number]) => ({
       tax: money('91'),
       productName: ['Zam Zam dates', 'Halal beef mince', 'Saffron 1 g'][k] ?? 'Item',
       variantLabel: null,
+      // Odd lines carry a photo (the run script serves one), even ones the package tile.
+      ...(k % 2 === 0 ? { productId: id(600 + k), primaryImageId: id(650 + k) } : {}),
     })),
   })),
   parts: order.parts.map((part, index) => ({
