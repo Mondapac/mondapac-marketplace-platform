@@ -26,6 +26,7 @@ import {
 } from '../../domain/business-file-revision';
 import { identifierIndexKeyOf } from '../../domain/business-identifier';
 import { CarrierPickupRead } from './carrier-pickup.use-case';
+import { RebookCarrierPickupRead } from './rebook-carrier-pickup.use-case';
 
 // `carrierPickup` (SHP-02/03) on both Market fixtures, in memory: the store name, phone and
 // operating address of the approved revision for the real-time carrier, the audit row with the
@@ -190,6 +191,59 @@ describe.each(['AU', 'ZZ'] as const)('carrierPickup in Market %s', (code) => {
 
     expect(!result.ok && result.error.code).toBe('access.denied');
     expect(audit.rows).toHaveLength(0);
+  });
+
+  // "Book another courier" books under the admin who asked: the same audited read, gated by
+  // ordering's protected rebook key instead of the system rule.
+  it('serves the rebook read to an admin the rebook key admits, and audits it the same way', async () => {
+    const approved = await addRevision(1, 'approved');
+    const admin = testCallContext(
+      market,
+      testAuthenticatedActor(market, {
+        population: 'admin',
+        accountId: ids.next<'Account'>(),
+        sessionId: ids.next<'Session'>(),
+        sellerId: null,
+      }),
+    );
+    const asked: string[][] = [];
+    const rebookKeyOnly: AuthorisationCheck = {
+      check: (_context, declaration) => {
+        const rule = declaration.rule;
+        asked.push(rule.kind === 'permissions' ? [...rule.allOf] : [rule.kind]);
+        return Promise.resolve({ allowed: true });
+      },
+    };
+    const rebook = (authorisation: AuthorisationCheck) =>
+      new RebookCarrierPickupRead(createUseCaseGate(markets, authorisation), {
+        unitOfWork: new TransactionalUnitOfWork([revisions]),
+        revisions,
+        sealer,
+        audit,
+      });
+
+    const read = await rebook(rebookKeyOnly).execute(admin, { sellerId, sellerOrderId });
+
+    expect(read.ok && read.value.storeName).toBe('Al Noor Grocer');
+    expect(asked).toEqual([['ordering.order.delivery-rebook']]);
+    expect(audit.rows).toEqual([
+      expect.objectContaining({
+        action: 'sellers.pickup-details.read-for-carrier',
+        after: { revisionId: approved.id, sellerOrderId },
+      }),
+    ]);
+
+    const refused: AuthorisationCheck = {
+      check: () => Promise.resolve({ allowed: false, denial: { code: 'access.denied' } }),
+    };
+    const denied = await rebook(refused).execute(admin, { sellerId, sellerOrderId });
+    expect(!denied.ok && denied.error.code).toBe('access.denied');
+    const system = await rebook(admitAll).execute(testCallContext(market, 'system'), {
+      sellerId,
+      sellerOrderId,
+    });
+    expect(!system.ok && system.error.code).toBe('access.denied');
+    expect(audit.rows).toHaveLength(1);
   });
 
   it('returns nothing when the audit row is refused or the content hash does not match', async () => {

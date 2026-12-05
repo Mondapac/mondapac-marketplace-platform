@@ -46,7 +46,10 @@ import { CARRIER_POLICY } from './application/ports/carrier-policy';
 import { CARRIER_WEBHOOK_SIGNATURE } from './application/ports/carrier-webhook-signature';
 import { DELIVERY_QUOTE_REPOSITORY } from './application/ports/delivery-quote.repository';
 import { FLEET_LEDGER_REPOSITORY } from './application/ports/fleet-ledger.repository';
-import { UBER_WEBHOOK_SIGNATURE } from './application/ports/fleet-webhook-signature';
+import {
+  FAKE_TEST_WEBHOOK_SIGNATURE,
+  UBER_WEBHOOK_SIGNATURE,
+} from './application/ports/fleet-webhook-signature';
 import { PICKUP_DIRECTORY } from './application/ports/pickup-directory';
 import { SELLER_DIRECTORY } from './application/ports/seller-directory';
 import { SHIPPING_POLICY } from './application/ports/shipping-policy';
@@ -74,6 +77,7 @@ import { UpdateFleetSelectionModel } from './application/use-cases/update-fleet-
 import { ViewFleetBoard } from './application/use-cases/view-fleet-board.use-case';
 import { ViewFleetSelection } from './application/use-cases/view-fleet-selection.use-case';
 import { BookCarrierDelivery } from './application/use-cases/book-carrier-delivery.use-case';
+import { RebookCarrierDelivery } from './application/use-cases/rebook-carrier-delivery.use-case';
 import { CancelCarrierDelivery } from './application/use-cases/cancel-carrier-delivery.use-case';
 import { CarrierTrackingLinks } from './application/use-cases/carrier-tracking-links.use-case';
 import { AdminCarrierDetail } from './application/use-cases/admin-carrier-detail.use-case';
@@ -85,6 +89,7 @@ import { DeliveryArea } from './application/use-cases/delivery-area.use-case';
 import { DeliveryAreaMap } from './application/use-cases/delivery-area-map.use-case';
 import { PickupAvailability } from './application/use-cases/pickup-availability.use-case';
 import { PollFleetStatus } from './application/use-cases/poll-fleet-status.use-case';
+import { ReceiveFakeTestWebhook } from './application/use-cases/receive-fake-test-webhook.use-case';
 import { ReceiveUberWebhook } from './application/use-cases/receive-uber-webhook.use-case';
 import { ReceiveCarrierWebhook } from './application/use-cases/receive-carrier-webhook.use-case';
 import { SHIPPING_FACADE, SHIPPING_PERMISSIONS, SHIPPING_REPORTING_FACADE } from './contracts';
@@ -93,6 +98,7 @@ import { SHIPPING_AUDIT_ACTIONS } from './domain/audit';
 import { SHIPPING_EVENTS } from './domain/events';
 import { shippingProviders } from './infrastructure/shipping-providers';
 import { pollFleetStatusJob } from './presentation/jobs/poll-fleet-status.job';
+import { FakeTestWebhookController } from './presentation/fake-test-webhook.controller';
 import { UberWebhookController } from './presentation/uber-webhook.controller';
 import { CarrierWebhookController } from './presentation/carrier-webhook.controller';
 import { DeliverySettingsController } from './presentation/delivery-settings.controller';
@@ -127,6 +133,7 @@ const PORTS: readonly [keyof ShippingDependencies, InjectionToken][] = [
   ['pickups', PICKUP_DIRECTORY],
   ['webhookSignature', CARRIER_WEBHOOK_SIGNATURE],
   ['uberWebhookSignature', UBER_WEBHOOK_SIGNATURE],
+  ['fakeTestWebhookSignature', FAKE_TEST_WEBHOOK_SIGNATURE],
   ['securityEvents', SECURITY_EVENTS],
 ];
 
@@ -199,6 +206,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     DeliveryAreaMapController,
     CarrierWebhookController,
     UberWebhookController,
+    FakeTestWebhookController,
     FleetSelectionController,
     FleetBoardController,
     DeliverySettingsController,
@@ -257,6 +265,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       DeliveryAreaMap,
       PickupAvailability,
       BookCarrierDelivery,
+      RebookCarrierDelivery,
       CarrierShipmentQuery,
       CarrierTrackingLinks,
       CarrierProgressOf,
@@ -265,6 +274,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       CancelCarrierDelivery,
       ReceiveCarrierWebhook,
       ReceiveUberWebhook,
+      ReceiveFakeTestWebhook,
       PollFleetStatus,
       ViewFleetSelection,
       ViewFleetBoard,
@@ -290,12 +300,14 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         DeliveryArea,
         PickupAvailability,
         BookCarrierDelivery,
+        RebookCarrierDelivery,
         CarrierShipmentQuery,
         CancelCarrierDelivery,
         CarrierTrackingLinks,
         CarrierProgressOf,
-        DeliveryCostsOf,
+        // The same order as the factory's parameters: Nest injects by position.
         AdminCarrierDetail,
+        DeliveryCostsOf,
         DeliveryAvailability,
         DeliveryChoice,
         PriceDelivery,
@@ -307,6 +319,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         area: DeliveryArea,
         pickup: PickupAvailability,
         book: BookCarrierDelivery,
+        rebook: RebookCarrierDelivery,
         shipment: CarrierShipmentQuery,
         cancel: CancelCarrierDelivery,
         trackingLinks: CarrierTrackingLinks,
@@ -324,6 +337,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
           area,
           pickup,
           book,
+          rebook,
           shipment,
           cancel,
           trackingLinks,

@@ -21,6 +21,7 @@ import type { CarrierFailure, CarrierGateway } from './ports/carrier-gateway';
 import { POLL_BATCH, uberEventKey } from './fleet-webhook-flow';
 import type { ShippingDependencies } from './shipping-dependencies';
 import { PollFleetStatus } from './use-cases/poll-fleet-status.use-case';
+import { ReceiveFakeTestWebhook } from './use-cases/receive-fake-test-webhook.use-case';
 import { ReceiveUberWebhook } from './use-cases/receive-uber-webhook.use-case';
 
 // Uber Direct's signed status webhook and the status poll of Zoom2u and Australia Post, in memory
@@ -36,6 +37,8 @@ const id = <T extends string>(n: number): Id<T> => {
   return parsed.value as Id<T>;
 };
 const UBER_ID = 'del_abcdefgh1234';
+const FAKE_SECRET = 'fake-test-webhook-secret-0123456789abc';
+const FAKE_REF = 'fake-01990000-0000-7000-8000-000000000501';
 
 class ScriptedFleet implements CarrierGateway {
   on = true;
@@ -85,6 +88,7 @@ describe.each(TEST_MARKETS)('fleet status flows in market %s', (code) => {
   let uber: ScriptedFleet;
   let zoom: ScriptedFleet;
   let auspost: ScriptedFleet;
+  let fake: ScriptedFleet;
   let written: PendingEvent[];
   let deps: ShippingDependencies;
   let n: number;
@@ -139,6 +143,7 @@ describe.each(TEST_MARKETS)('fleet status flows in market %s', (code) => {
     uber = new ScriptedFleet('uber_direct');
     zoom = new ScriptedFleet('zoom2u');
     auspost = new ScriptedFleet('auspost');
+    fake = new ScriptedFleet('fake_test');
     written = [];
     deps = {
       unitOfWork: new FakeUnitOfWork(),
@@ -152,8 +157,9 @@ describe.each(TEST_MARKETS)('fleet status flows in market %s', (code) => {
         },
       },
       bookings,
-      fleets: new ListRegistry([uber, zoom, auspost]),
+      fleets: new ListRegistry([uber, zoom, auspost, fake]),
       uberWebhookSignature: new UberWebhookSignature({ [code]: SECRET }),
+      fakeTestWebhookSignature: new UberWebhookSignature({ [code]: FAKE_SECRET }),
     } as unknown as ShippingDependencies;
   });
 
@@ -282,6 +288,83 @@ describe.each(TEST_MARKETS)('fleet status flows in market %s', (code) => {
       bookings.save = () => Promise.resolve('conflict' as const);
       await expect(receive(bodyOf('delivered'))).rejects.toThrow('changed meanwhile');
       bookings.save = original;
+    });
+  });
+
+  describe('receive-fake-test-webhook', () => {
+    const eventId = (k: number) => `01990000-0000-7000-8000-${k.toString(16).padStart(12, '0')}`;
+    const fakeBody = (status: string, event = eventId(1), reference = FAKE_REF) =>
+      JSON.stringify({ eventId: event, carrierReference: reference, status });
+    const fakeSign = (body: string, secret = FAKE_SECRET) =>
+      createHmac('sha256', secret).update(body).digest('hex');
+    const receiveFake = (body: string, signature: unknown = fakeSign(body)) =>
+      new ReceiveFakeTestWebhook(gate, deps).execute(anonymous, {
+        payload: new TextEncoder().encode(body),
+        signature,
+      });
+
+    it('moves a test booking through pickup and delivery, each event once', async () => {
+      const booking = seed('fake_test', FAKE_REF);
+      expect(await receiveFake(fakeBody('ON_ROUTE', eventId(1)))).toEqual(ok('applied'));
+      expect(stored(booking).progress).toBe('picked-up');
+      expect(await receiveFake(fakeBody('ON_ROUTE', eventId(1)))).toEqual(ok('duplicate'));
+      expect(await receiveFake(fakeBody('DONE', eventId(2)))).toEqual(ok('applied'));
+      expect(stored(booking).progress).toBe('delivered');
+      expect(stored(booking).carrierStatus).toBe('DONE');
+      expect(written).toHaveLength(2);
+    });
+
+    it('turns LOST into an exception and CANCELLED into a cancelled booking', async () => {
+      const lost = seed('fake_test', FAKE_REF);
+      expect(await receiveFake(fakeBody('LOST', eventId(1)))).toEqual(ok('applied'));
+      expect(stored(lost).progress).toBe('exception');
+      const reference = 'fake-01990000-0000-7000-8000-000000000502';
+      const cancelled = seed('fake_test', reference);
+      expect(await receiveFake(fakeBody('CANCELLED', eventId(2), reference))).toEqual(
+        ok('applied'),
+      );
+      expect(stored(cancelled).progress).toBe('cancelled');
+    });
+
+    it('is not found while the test fleet is absent or off, or without a secret', async () => {
+      seed('fake_test', FAKE_REF);
+      const body = fakeBody('DONE');
+      deps = { ...deps, fleets: new ListRegistry([uber, zoom, auspost]) };
+      expect(await receiveFake(body)).toEqual(err({ code: 'shipping.fleet-off' }));
+      deps = { ...deps, fleets: new ListRegistry([uber, zoom, auspost, fake]) };
+      fake.on = false;
+      expect(await receiveFake(body, 'garbage')).toEqual(err({ code: 'shipping.fleet-off' }));
+      fake.on = true;
+      deps = { ...deps, fakeTestWebhookSignature: new UberWebhookSignature({}) };
+      expect(await receiveFake(body)).toEqual(err({ code: 'shipping.fleet-off' }));
+      expect(written).toHaveLength(0);
+    });
+
+    it("refuses a bad signature, Uber's secret, a malformed body and another fleet's booking", async () => {
+      const booking = seed('fake_test', FAKE_REF);
+      const body = fakeBody('DONE');
+      expect(await receiveFake(body, fakeSign(body, SECRET))).toEqual(
+        err({ code: 'shipping.signature-invalid' }),
+      );
+      expect(await receiveFake(body, null)).toEqual(err({ code: 'shipping.signature-invalid' }));
+      for (const bad of [
+        fakeBody('DELIVERED'),
+        fakeBody('DONE', 'evt_1'),
+        fakeBody('DONE', eventId(3), 'del_abcdefgh1234'),
+        JSON.stringify({ ...JSON.parse(body), extra: 1 }),
+        '[]',
+      ]) {
+        expect(await receiveFake(bad)).toEqual(err({ code: 'validation.failed' }));
+      }
+      // The reference of a booking another fleet holds is not the test fleet's to move.
+      const other = 'fake-01990000-0000-7000-8000-000000000777';
+      const uberHeld = seed('uber_direct', other);
+      expect(await receiveFake(fakeBody('DONE', eventId(4), other))).toEqual(
+        err({ code: 'shipping.carrier-delivery-not-found' }),
+      );
+      expect(stored(uberHeld).progress).toBe('booked');
+      expect(stored(booking).progress).toBe('booked');
+      expect(bookings.events.size).toBe(0);
     });
   });
 

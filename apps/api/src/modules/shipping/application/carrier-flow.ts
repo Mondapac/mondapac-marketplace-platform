@@ -252,7 +252,7 @@ export async function bookCarrierDelivery(
     return err({ code: 'shipping.rebook-not-allowed' });
   }
 
-  const pickup = await deps.pickups.pickupOf(context, { sellerId, sellerOrderId });
+  const pickup = await deps.pickups.pickupOf(context, { sellerId, sellerOrderId, rebook });
   if (!pickup.ok) {
     if (pickup.error.code === 'pickup.unavailable') return err(UNAVAILABLE);
     log(context, 'shipping.carrier-booking', { outcome: 'no-carrier', reason: 'no-pickup' });

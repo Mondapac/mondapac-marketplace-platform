@@ -350,6 +350,11 @@
     "reason": "Mondapac Drive's status webhook: the caller is the carrier, which holds no session. The use case refuses anything without a valid HMAC-SHA256 signature of the timestamp and the raw body under the Market's webhook secret, within a 300-second replay window; each event is taken once by its id, and it only moves a seller order's carrier delivery forward."
   },
   {
+    "name": "shipping.receive-fake-test-webhook",
+    "rule": "anonymous",
+    "reason": "The test fleet's status webhook, for end-to-end tests: the caller is a test, which holds no session. The use case answers not-found in production (the test fleet is not registered there and FAKE_TEST_FLEET_WEBHOOK_SECRET is refused at boot), while the test fleet is off for the Market, or without the secret, and refuses anything without a valid hex HMAC-SHA256 of the raw body (x-fake-test-signature) under that secret; each event is taken once by its id, the booking is found by the test fleet's reference within the Market and fleet, and it only moves a seller order's carrier delivery forward."
+  },
+  {
     "name": "shipping.receive-uber-webhook",
     "rule": "anonymous",
     "reason": "Uber Direct's status webhook: the caller is Uber, which holds no session. The use case answers not-found while the fleet is off for the Market or has no webhook secret there (the same answer, so an unsigned caller cannot tell the configuration apart) and refuses anything without a valid hex HMAC-SHA256 of the raw body (x-uber-signature) under the Market's webhook secret; each event is taken once by its id, the booking is found by Uber's delivery id within the Market and fleet, and it only moves a seller order's carrier delivery forward."

@@ -94,12 +94,13 @@ export const StoreImageChanged = defineAuditAction({
  * The system read a seller's store name, phone and operating address in clear to hand them to the
  * real-time carrier as the pickup of a paid seller order (SHP-02/03). One row per read, in a unit
  * of the read; a refused row means nothing is returned. `revisionId` names the approved revision
- * read; `sellerOrderId` the seller order the pickup is for.
+ * read; `sellerOrderId` the seller order the pickup is for. The actor is `system` for the first
+ * booking, or the admin who asked "Book another courier" (`sellers.rebook-carrier-pickup`).
  */
 export const PickupDetailsReadForCarrier = defineAuditAction({
   action: 'sellers.pickup-details.read-for-carrier',
   targetType: SELLER_TARGET,
-  actors: ['system'],
+  actors: ['authenticated', 'system'],
   after: {
     revisionId: auditField.id(),
     sellerOrderId: auditField.id(),

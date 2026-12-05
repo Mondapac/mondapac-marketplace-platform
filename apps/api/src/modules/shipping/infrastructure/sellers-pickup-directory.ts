@@ -17,11 +17,19 @@ export class SellersPickupDirectory implements PickupDirectory {
 
   async pickupOf(
     context: CallContext,
-    request: { readonly sellerId: Id<'Seller'>; readonly sellerOrderId: Id<'SellerOrder'> },
+    request: {
+      readonly sellerId: Id<'Seller'>;
+      readonly sellerOrderId: Id<'SellerOrder'>;
+      readonly rebook?: boolean;
+    },
   ) {
     const format = this.markets.get(context.market.marketId).sellers?.address;
     if (format === undefined) return err({ code: 'pickup.not-found' } as const);
-    const read = await this.sellers.carrierPickup(context, request);
+    const { sellerId, sellerOrderId } = request;
+    const read =
+      request.rebook === true
+        ? await this.sellers.rebookCarrierPickup(context, { sellerId, sellerOrderId })
+        : await this.sellers.carrierPickup(context, { sellerId, sellerOrderId });
     if (!read.ok) {
       return err({
         code:

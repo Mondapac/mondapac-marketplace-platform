@@ -9,36 +9,49 @@ import type {
   CarrierQuoteRequest,
 } from '../application/ports/carrier-gateway';
 import type { FleetCapabilities, FleetDeliveryStatus } from '../domain/fleet';
+import {
+  FAKE_TEST_STATUSES,
+  fakeTestFleetStatus,
+  type FakeTestStatus,
+} from '../domain/fake-test-webhook-event';
 
 /** The words the fake reports, mapped by {@link toFleetStatus}. */
-export const FAKE_STATUSES = [
-  'QUEUED',
-  'ASSIGNED',
-  'ON_ROUTE',
-  'DONE',
-  'CANCELLED',
-  'LOST',
-] as const;
-type FakeStatus = (typeof FAKE_STATUSES)[number];
+export const FAKE_STATUSES = FAKE_TEST_STATUSES;
+type FakeStatus = FakeTestStatus;
 
 /** The fake fleet's pure mapping of its own status words to the common fleet status. */
-export function toFleetStatus(raw: string): FleetDeliveryStatus | null {
-  switch (raw) {
-    case 'QUEUED':
-      return 'pending';
-    case 'ASSIGNED':
-      return 'assigned';
-    case 'ON_ROUTE':
-      return 'picked_up';
-    case 'DONE':
-      return 'delivered';
-    case 'CANCELLED':
-      return 'cancelled';
-    case 'LOST':
-      return 'failed';
-    default:
-      return null;
-  }
+export const toFleetStatus = fakeTestFleetStatus;
+
+/**
+ * What a Market's `shipping.fleets.fake_test.settings` asks of the fake (the adapter's own
+ * non-secret values): `idempotentBooking: false` makes it a fleet that cannot dedupe a repeated
+ * booking, and `unavailablePostcodes` (comma-separated) makes every booking to one of those
+ * drop-off postcodes fail as a fleet that went quiet (`carrier.unavailable`). So a test Market
+ * file can script a booking whose outcome is unknown, in every process that holds the fake.
+ */
+export interface FakeTestSettings {
+  readonly idempotentBooking: boolean | null;
+  readonly unavailablePostcodes: readonly string[];
+}
+
+const POSTCODE = /^[A-Za-z0-9 -]{3,10}$/;
+
+/** Reads the fake's settings; a value of the wrong shape is ignored (the default holds). */
+export function fakeTestSettingsOf(
+  settings: Readonly<Record<string, string | number | boolean>> | undefined,
+): FakeTestSettings {
+  const idempotent = settings?.idempotentBooking;
+  const postcodes = settings?.unavailablePostcodes;
+  return {
+    idempotentBooking: typeof idempotent === 'boolean' ? idempotent : null,
+    unavailablePostcodes:
+      typeof postcodes === 'string'
+        ? postcodes
+            .split(',')
+            .map((code) => code.trim())
+            .filter((code) => POSTCODE.test(code))
+        : [],
+  };
 }
 
 type Call = 'book' | 'quote' | 'cancel' | 'status';
@@ -64,8 +77,19 @@ export class FakeTestCarrier implements CarrierGateway {
    */
   constructor(
     private readonly capabilitiesOf: (market: MarketContext) => FleetCapabilities | null,
-    private readonly options: { readonly idempotentBooking?: boolean } = {},
+    private readonly options: {
+      readonly idempotentBooking?: boolean;
+      /** Per Market: the settings of its `fake_test` entry (absent: the defaults). */
+      readonly settingsOf?: (market: MarketContext) => FakeTestSettings;
+    } = {},
   ) {}
+
+  /** Whether the fake dedupes a repeated booking in this Market. */
+  private idempotent(market: MarketContext): boolean {
+    return (
+      this.options.settingsOf?.(market).idempotentBooking ?? this.options.idempotentBooking ?? true
+    );
+  }
 
   /** The next call of that kind fails with `failure` (once each, in order). */
   failNext(call: Call, ...failures: CarrierFailure[]): void {
@@ -82,7 +106,7 @@ export class FakeTestCarrier implements CarrierGateway {
   capabilities(market: MarketContext): FleetCapabilities | null {
     const declared = this.capabilitiesOf(market);
     if (declared === null) return null;
-    return { ...declared, idempotentBooking: this.options.idempotentBooking ?? true };
+    return { ...declared, idempotentBooking: this.idempotent(market) };
   }
 
   private scripted(call: Call): CarrierFailure | null {
@@ -98,11 +122,16 @@ export class FakeTestCarrier implements CarrierGateway {
     this.booked.push(request);
     const failure = this.scripted('book');
     if (failure !== null) return Promise.resolve(err(failure));
+    const quiet = this.options.settingsOf?.(market).unavailablePostcodes ?? [];
+    if (quiet.includes(request.dropoff.postcode)) {
+      return Promise.resolve(err({ code: 'carrier.unavailable' }));
+    }
+    const idempotent = this.idempotent(market);
     const key = `${market.marketId}|${request.externalReference}`;
     let entry = this.#byReference.get(key);
-    if (entry === undefined || this.options.idempotentBooking === false) {
+    if (entry === undefined || !idempotent) {
       entry = {
-        reference: `fake-${request.externalReference}${this.options.idempotentBooking === false ? `-${this.#byReference.size}` : ''}`,
+        reference: `fake-${request.externalReference}${idempotent ? '' : `-${this.#byReference.size}`}`,
         status: 'QUEUED',
       };
       this.#byReference.set(key, entry);

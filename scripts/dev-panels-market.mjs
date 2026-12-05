@@ -35,6 +35,14 @@
 // (owner decision, Stripe test mode only), so there it changes nothing; it still serves a Market
 // whose committed file is off. Only 1 is accepted; unset, nothing changes.
 //
+// LOCAL_FAKE_TEST_FLEET=1 (opt-in) lists the test fleet (`fake_test`, shipping) as the Market's only
+// courier fleet, in Greater Brisbane, for every method and temperature, so courier orders book, fail
+// and deliver without a real fleet: the storefront end-to-end tests (scripts/e2e/start-stack.sh) move
+// its bookings through the test fleet's signed webhook. The API registers the test fleet only when
+// NODE_ENV is not production. Its settings make it a fleet that cannot dedupe a booking, and make a
+// booking to postcode 4006 (Fortitude Valley) fail as a fleet that went quiet, so a test can reach
+// the "check with the fleet" flag. Only 1 is accepted; unset, nothing changes.
+//
 // The Market code is required: there is no default Market (ADR-0020 decision 3).
 // DEV_MARKETS_OUT_DIR changes the output folder (a test writes to a temporary one).
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -56,7 +64,12 @@ const mailOriginLimit = process.env.LOCAL_MAIL_ORIGIN_LIMIT;
 const signInOriginLimit = process.env.LOCAL_SIGN_IN_ORIGIN_LIMIT;
 const refundCredit = process.env.LOCAL_REFUND_CREDIT;
 const requestOriginLimit = process.env.LOCAL_REQUEST_ORIGIN_LIMIT;
+const fakeTestFleet = process.env.LOCAL_FAKE_TEST_FLEET;
 const given = (value) => value !== undefined && value !== '';
+if (given(fakeTestFleet) && fakeTestFleet !== '1') {
+  console.error('LOCAL_FAKE_TEST_FLEET must be 1 (or unset)');
+  process.exit(1);
+}
 if (given(refundCredit) && refundCredit !== '1') {
   console.error('LOCAL_REFUND_CREDIT must be 1 (or unset)');
   process.exit(1);
@@ -106,11 +119,12 @@ if (
   (given(mailOriginLimit) ||
     given(signInOriginLimit) ||
     given(requestOriginLimit) ||
-    given(refundCredit)) &&
+    given(refundCredit) ||
+    given(fakeTestFleet)) &&
   ![sellerOrigin, adminOrigin, ...(storefrontOrigin ? [storefrontOrigin] : [])].every(onThisMachine)
 ) {
   console.error(
-    'LOCAL_MAIL_ORIGIN_LIMIT, LOCAL_SIGN_IN_ORIGIN_LIMIT, LOCAL_REQUEST_ORIGIN_LIMIT and LOCAL_REFUND_CREDIT are refused: a panel or site origin is not on this machine',
+    'LOCAL_MAIL_ORIGIN_LIMIT, LOCAL_SIGN_IN_ORIGIN_LIMIT, LOCAL_REQUEST_ORIGIN_LIMIT, LOCAL_REFUND_CREDIT and LOCAL_FAKE_TEST_FLEET are refused: a panel or site origin is not on this machine',
   );
   process.exit(1);
 }
@@ -161,6 +175,22 @@ if (given(requestOriginLimit)) {
 }
 if (given(refundCredit)) {
   config.tax = { ...config.tax, refundCredit: { ...config.tax?.refundCredit, enabled: true } };
+}
+
+if (given(fakeTestFleet)) {
+  config.shipping = {
+    ...config.shipping,
+    fleets: {
+      fake_test: {
+        enabled: true,
+        displayName: 'Test Fleet',
+        serviceAreas: ['greater-brisbane'],
+        methods: ['instant', 'same_day', 'scheduled'],
+        temperatures: ['ambient', 'chilled', 'frozen'],
+        settings: { idempotentBooking: false, unavailablePostcodes: '4006' },
+      },
+    },
+  };
 }
 
 const directory = resolve(process.env.DEV_MARKETS_OUT_DIR ?? '.local/markets');

@@ -179,6 +179,29 @@ describe('scripts/dev-panels-market.mjs', () => {
     }
   });
 
+  it('lists the test fleet alone with LOCAL_FAKE_TEST_FLEET=1, never for a shared origin', () => {
+    expect(loadMarketConfigs([generate()], [AU]).get(AU)!.shipping?.fleets).toBeUndefined();
+    const shipping = loadMarketConfigs([generate({ LOCAL_FAKE_TEST_FLEET: '1' })], [AU]).get(
+      AU,
+    )!.shipping;
+    expect(Object.keys(shipping?.fleets ?? {})).toEqual(['fake_test']);
+    expect(shipping?.fleets?.fake_test).toMatchObject({
+      enabled: true,
+      serviceAreas: ['greater-brisbane'],
+      settings: { idempotentBooking: false, unavailablePostcodes: '4006' },
+    });
+    // The rest of the shipping section stays as committed.
+    expect(shipping?.fleetFallbackAbsorbCapMinor).toBe(
+      loadMarketConfigs([generate()], [AU]).get(AU)!.shipping?.fleetFallbackAbsorbCapMinor,
+    );
+    for (const value of ['0', 'true']) {
+      expect(() => generate({ LOCAL_FAKE_TEST_FLEET: value })).toThrow();
+    }
+    expect(() =>
+      generate({ LOCAL_FAKE_TEST_FLEET: '1', ADMIN_PANEL_ORIGIN: 'https://admin.example.com' }),
+    ).toThrow();
+  });
+
   it('refuses LOCAL_MAIL_ORIGIN_LIMIT when an origin is not on this machine (a shared tunnel)', () => {
     expect(() =>
       generate({

@@ -16,6 +16,7 @@ import type { MayProposeCategories } from '../application/use-cases/may-propose-
 import type { AllowedProductTypesSystem } from '../application/use-cases/allowed-product-types-system.use-case';
 import type { AllowedProductTypes } from '../application/use-cases/allowed-product-types.use-case';
 import type { CarrierPickupRead } from '../application/use-cases/carrier-pickup.use-case';
+import type { RebookCarrierPickupRead } from '../application/use-cases/rebook-carrier-pickup.use-case';
 import type { OperatingZones } from '../application/use-cases/operating-zones.use-case';
 import type { PickupPostcodes } from '../application/use-cases/pickup-postcodes.use-case';
 import type { PickupPostcodesSystem } from '../application/use-cases/pickup-postcodes-system.use-case';
@@ -83,6 +84,7 @@ export interface SellersFacadeUseCases {
   readonly publishedStoreCards: PublishedStoreCards;
   readonly publishedStoreRead: PublishedStoreRead;
   readonly carrierPickup: CarrierPickupRead;
+  readonly rebookCarrierPickup: RebookCarrierPickupRead;
   readonly pickupPostcodes: PickupPostcodes;
   readonly pickupPostcodesSystem: PickupPostcodesSystem;
   readonly operatingZones: OperatingZones;
@@ -295,6 +297,21 @@ export class SellersFacadeImplementation implements SellersFacade {
     >
   > {
     return this.useCases.carrierPickup.execute(context, {
+      sellerId: request?.sellerId,
+      sellerOrderId: request?.sellerOrderId,
+    });
+  }
+
+  rebookCarrierPickup(
+    context: CallContext,
+    request: { readonly sellerId: Id<'Seller'>; readonly sellerOrderId: string },
+  ): Promise<
+    Result<
+      CarrierPickup,
+      AccessDenied | SellersValidationFailed | SellerDetailsNotFound | SellersUnavailable
+    >
+  > {
+    return this.useCases.rebookCarrierPickup.execute(context, {
       sellerId: request?.sellerId,
       sellerOrderId: request?.sellerOrderId,
     });

@@ -12,3 +12,6 @@ export interface FleetWebhookSignature {
 }
 
 export const UBER_WEBHOOK_SIGNATURE = Symbol('UBER_WEBHOOK_SIGNATURE');
+
+/** The test fleet's webhook signature: the same check, outside production only. */
+export const FAKE_TEST_WEBHOOK_SIGNATURE = Symbol('FAKE_TEST_WEBHOOK_SIGNATURE');

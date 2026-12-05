@@ -115,6 +115,7 @@ import { MyFileActivitiesRead } from './application/use-cases/my-file-activities
 import { MyFileActivitiesSave } from './application/use-cases/my-file-activities-save.use-case';
 import { MyFileSaveGeneral } from './application/use-cases/my-file-save-general.use-case';
 import { CarrierPickupRead } from './application/use-cases/carrier-pickup.use-case';
+import { RebookCarrierPickupRead } from './application/use-cases/rebook-carrier-pickup.use-case';
 import { OperatingZones } from './application/use-cases/operating-zones.use-case';
 import { PickupPostcodes } from './application/use-cases/pickup-postcodes.use-case';
 import { PickupPostcodesSystem } from './application/use-cases/pickup-postcodes-system.use-case';
@@ -1063,6 +1064,13 @@ const REVIEW_DECISION_PORTS = {
       sealer: true,
       audit: true,
     }),
+    // The same read under the admin who asked "Book another courier" (Fulfilment phase 6).
+    useCaseProvider(RebookCarrierPickupRead, {
+      unitOfWork: true,
+      revisions: true,
+      sealer: true,
+      audit: true,
+    }),
     // The pickup postcode the real-time carrier quotes from at checkout: a clear column, no audit.
     useCaseProvider(PickupPostcodes, { unitOfWork: true, revisions: true }),
     // The same read under the system actor (reporting's pickup region, through shipping).
@@ -1107,6 +1115,7 @@ const REVIEW_DECISION_PORTS = {
         PublishedStoreCards,
         PublishedStoreRead,
         CarrierPickupRead,
+        RebookCarrierPickupRead,
         PickupPostcodes,
         PickupPostcodesSystem,
         OperatingZones,
@@ -1145,6 +1154,7 @@ const REVIEW_DECISION_PORTS = {
         publishedStoreCards: PublishedStoreCards,
         publishedStoreRead: PublishedStoreRead,
         carrierPickup: CarrierPickupRead,
+        rebookCarrierPickup: RebookCarrierPickupRead,
         pickupPostcodes: PickupPostcodes,
         pickupPostcodesSystem: PickupPostcodesSystem,
         operatingZones: OperatingZones,
@@ -1183,6 +1193,7 @@ const REVIEW_DECISION_PORTS = {
           publishedStoreCards,
           publishedStoreRead,
           carrierPickup,
+          rebookCarrierPickup,
           pickupPostcodes,
           pickupPostcodesSystem,
           operatingZones,

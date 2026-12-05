@@ -173,6 +173,7 @@ export async function startHarness(
     pickups: undefined as never,
     webhookSignature: undefined as never,
     uberWebhookSignature: undefined as never,
+    fakeTestWebhookSignature: undefined as never,
     securityEvents: undefined as never,
     trail: undefined as never,
   };

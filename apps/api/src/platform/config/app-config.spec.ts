@@ -50,6 +50,7 @@ describe('loadAppConfig', () => {
       aiKillSwitch: false,
       storefrontIndexing: { ceiling: 'off', sampleData: true },
       seedJobsOff: [],
+      fakeTestFleetWebhookSecret: null,
       assistantModels: {
         apiKeys: {},
         bedrockApiKeys: {},
@@ -183,6 +184,46 @@ describe('loadAppConfig', () => {
       );
       expect(() => loadAppConfig({ HOSTED_MARKETS: 'AU', AI_KILL_SWITCH: 'yes' })).toThrow();
       expect(() => loadAppConfig({ HOSTED_MARKETS: 'AU', AI_KILL_SWITCH: 'TRUE' })).toThrow();
+    });
+  });
+
+  describe('the test fleet webhook secret of the end-to-end tests (FAKE_TEST_FLEET_WEBHOOK_SECRET)', () => {
+    const SECRET = 'e2e-fake-fleet-secret-0123456789abcdef';
+
+    it('is null when unset and kept in development and test', () => {
+      expect(loadAppConfig({ HOSTED_MARKETS: 'AU' }).fakeTestFleetWebhookSecret).toBeNull();
+      for (const NODE_ENV of ['development', 'test']) {
+        expect(
+          loadAppConfig({ HOSTED_MARKETS: 'AU', NODE_ENV, FAKE_TEST_FLEET_WEBHOOK_SECRET: SECRET })
+            .fakeTestFleetWebhookSecret,
+        ).toBe(SECRET);
+      }
+    });
+
+    it('fails boot in production and when NODE_ENV is not set explicitly', () => {
+      expect(() =>
+        loadAppConfig({
+          HOSTED_MARKETS: 'AU',
+          NODE_ENV: 'production',
+          CLAMD_HOST: 'clamav',
+          FAKE_TEST_FLEET_WEBHOOK_SECRET: SECRET,
+        }),
+      ).toThrow(/FAKE_TEST_FLEET_WEBHOOK_SECRET: refused unless NODE_ENV/);
+      expect(() =>
+        loadAppConfig({ HOSTED_MARKETS: 'AU', FAKE_TEST_FLEET_WEBHOOK_SECRET: SECRET }),
+      ).toThrow(/FAKE_TEST_FLEET_WEBHOOK_SECRET: refused unless NODE_ENV/);
+    });
+
+    it('fails boot on a secret that is too short or has other characters', () => {
+      for (const value of ['short', 'with space 0123456789abcdefghij', `${'a'.repeat(201)}`]) {
+        expect(() =>
+          loadAppConfig({
+            HOSTED_MARKETS: 'AU',
+            NODE_ENV: 'test',
+            FAKE_TEST_FLEET_WEBHOOK_SECRET: value,
+          }),
+        ).toThrow(/FAKE_TEST_FLEET_WEBHOOK_SECRET/);
+      }
     });
   });
 

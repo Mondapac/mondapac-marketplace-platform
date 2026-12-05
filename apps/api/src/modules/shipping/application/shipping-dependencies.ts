@@ -43,6 +43,8 @@ export interface ShippingDependencies {
   readonly webhookSignature: CarrierWebhookSignature;
   /** Uber Direct's status webhook signature (one header, no timestamp). */
   readonly uberWebhookSignature: FleetWebhookSignature;
+  /** The test fleet's status webhook signature (outside production only; see fleet-webhook-flow). */
+  readonly fakeTestWebhookSignature: FleetWebhookSignature;
   readonly securityEvents: SecurityEvents;
   /** "Last changed by" and the history of the admin settings pages, from this module's audit rows. */
   readonly trail: ChangeTrail;

@@ -9,6 +9,10 @@ import { SumDiscountCost } from '../../src/modules/promotions/application/use-ca
 import { ViewMarketplaceDiscountCost } from '../../src/modules/reporting/application/use-cases/view-marketplace-discount-cost.use-case';
 import { AdminEndCustomerSessions } from '../../src/modules/identity/application/use-cases/admin-end-customer-sessions.use-case';
 import { AdminOpenObligationsOfQuery } from '../../src/modules/ordering/application/use-cases/admin-open-obligations-of.use-case';
+import { ORDERING_ORDER_DELIVERY_REBOOK } from '../../src/modules/ordering/contracts/permissions';
+import { RebookCarrierDelivery } from '../../src/modules/shipping/application/use-cases/rebook-carrier-delivery.use-case';
+import { RebookCarrierPickupRead } from '../../src/modules/sellers/application/use-cases/rebook-carrier-pickup.use-case';
+import { CarrierPickupRead } from '../../src/modules/sellers/application/use-cases/carrier-pickup.use-case';
 import { AdminBalanceOf } from '../../src/modules/wallet/application/use-cases/admin-balance-of.use-case';
 import { AdminRenameCustomer } from '../../src/modules/identity/application/use-cases/admin-rename-customer.use-case';
 import {
@@ -128,6 +132,31 @@ describe('the admin deletion facade use cases of identity, ordering and wallet',
   ] as const)('%s requires exactly customers.buyer-account.delete', (name, useCase) => {
     expect(useCase.access.name).toBe(name);
     expect(useCase.access.rule).toEqual({ kind: 'permissions', allOf: [BUYER_ACCOUNT_DELETE.key] });
+  });
+});
+
+// Fulfilment phase 6 (found by the courier end-to-end test, 5 Dec 2026): "Book another courier"
+// reaches shipping under the admin's own context, so shipping's rebook declares ordering's protected
+// rebook key (the `system` booking use case refused every admin). Pins the literal.
+describe('the admin rebook facade use case of shipping', () => {
+  it('shipping.rebook-carrier-delivery requires exactly ordering.order.delivery-rebook', () => {
+    expect(RebookCarrierDelivery.access.name).toBe('shipping.rebook-carrier-delivery');
+    expect(RebookCarrierDelivery.access.rule).toEqual({
+      kind: 'permissions',
+      allOf: [ORDERING_ORDER_DELIVERY_REBOOK.key],
+    });
+    expect(ORDERING_ORDER_DELIVERY_REBOOK.protected).toBe(true);
+  });
+
+  // The rebook's booking reads the seller's pickup under the same admin context.
+  it('sellers.rebook-carrier-pickup requires exactly ordering.order.delivery-rebook', () => {
+    expect(RebookCarrierPickupRead.access.name).toBe('sellers.rebook-carrier-pickup');
+    expect(RebookCarrierPickupRead.access.rule).toEqual({
+      kind: 'permissions',
+      allOf: [ORDERING_ORDER_DELIVERY_REBOOK.key],
+    });
+    // The first booking's read stays system-only.
+    expect(CarrierPickupRead.access.rule).toEqual({ kind: 'system' });
   });
 });
 

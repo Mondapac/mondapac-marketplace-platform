@@ -83,6 +83,13 @@ const envSchema = z.object({
   // the admin API instead. Only the names in SWITCHABLE_SEED_JOBS; refused unless NODE_ENV is
   // explicitly development or test, so a production worker always runs every seed.
   CATALOG_SEED_JOBS_OFF: z.string().max(500).optional(),
+  // The storefront end-to-end tests (scripts/e2e/start-stack.sh): the signing secret of the test
+  // fleet's status webhook (`fake_test`, shipping), one for every hosted Market and made per run.
+  // Refused unless NODE_ENV is explicitly development or test: production has no test fleet.
+  FAKE_TEST_FLEET_WEBHOOK_SECRET: z
+    .string()
+    .regex(new RegExp(`^${CARRIER_SECRET}$`), 'must be 24 to 200 of A-Z a-z 0-9 _ -')
+    .optional(),
   // ADR-0026 decision 8: the AI break-glass of this Region Stack. `true` forces every AI capability
   // off, never on; unset is `false`; any other value fails boot, so a typo never leaves AI running.
   AI_KILL_SWITCH: z.enum(['true', 'false']).default('false'),
@@ -471,6 +478,12 @@ export interface AppConfig {
    * test only; empty in production). Names from {@link SWITCHABLE_SEED_JOBS}.
    */
   readonly seedJobsOff: readonly string[];
+  /**
+   * `FAKE_TEST_FLEET_WEBHOOK_SECRET`: the signing secret of the test fleet's status webhook, for
+   * end-to-end tests (development and test only; null in production and when unset). A secret:
+   * read by shipping's webhook signature alone.
+   */
+  readonly fakeTestFleetWebhookSecret: string | null;
   /** Directories holding `<CODE>.json` Market configuration (ADR-0003 decision 5). */
   readonly marketConfigDirs: readonly string[];
   /** Directories holding `<MARKET>.json` ServiceArea postcode sets (ADR-0005 decision 7). */
@@ -1103,6 +1116,16 @@ export function loadAppConfig(env: Record<string, string | undefined>): AppConfi
     ? parseSeedJobsOff(parsed.data.CATALOG_SEED_JOBS_OFF, env.NODE_ENV)
     : { names: [], issues: [] };
   issues.push(...seedJobsOff.issues);
+  if (
+    parsed.success &&
+    parsed.data.FAKE_TEST_FLEET_WEBHOOK_SECRET !== undefined &&
+    env.NODE_ENV !== 'development' &&
+    env.NODE_ENV !== 'test'
+  ) {
+    issues.push(
+      'FAKE_TEST_FLEET_WEBHOOK_SECRET: refused unless NODE_ENV is explicitly development or test (production has no test fleet)',
+    );
+  }
   if (!parsed.success || issues.length > 0 || assistant.config === null) {
     throw new InvalidConfigError(issues);
   }
@@ -1122,6 +1145,7 @@ export function loadAppConfig(env: Record<string, string | undefined>): AppConfi
       sampleData: parsed.data.STOREFRONT_SAMPLE_DATA === 'on',
     }),
     seedJobsOff: Object.freeze([...seedJobsOff.names]),
+    fakeTestFleetWebhookSecret: parsed.data.FAKE_TEST_FLEET_WEBHOOK_SECRET ?? null,
     marketConfigDirs: Object.freeze([path.resolve(parsed.data.MARKET_CONFIG_DIR)]),
     serviceAreaConfigDirs: Object.freeze([path.resolve(parsed.data.SERVICE_AREA_CONFIG_DIR)]),
     serviceAreaBoundaryDirs: Object.freeze([path.resolve(parsed.data.SERVICE_AREA_BOUNDARY_DIR)]),

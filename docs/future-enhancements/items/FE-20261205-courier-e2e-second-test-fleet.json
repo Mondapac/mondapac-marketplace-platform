@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261205-courier-e2e-second-test-fleet",
+  "area": "infra",
+  "title": "آزمون E2E رزرو موفق «Book another courier» با ناوگان آزمایشی دوم",
+  "desc": "آزمون courier.e2e.ts فقط یک ناوگان آزمایشی (fake_test) دارد، پس «Book another courier» همیشه پاسخ no-carrier می‌دهد و مسیر booked (رزرو با ناوگان دیگر و جذب اختلاف هزینه) در مرورگر آزموده نمی‌شود. نیاز به کد ناوگان آزمایشی دوم دارد که شش قید CHECK پایگاه داده را تغییر می‌دهد.",
+  "src": "packages/storefront-e2e/courier.e2e.ts؛ رشته «زیرساخت - ساخت آزمون E2E پیک و ناوگان در CI»",
+  "date": "2026-12-05",
+  "trig": "وقتی ناوگان واقعی دوم در Market روشن شود یا مسیر رزرو دوباره تغییر کند",
+  "prio": "پایین",
+  "status": "موکول"
+}
