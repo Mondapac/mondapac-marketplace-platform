@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261205-language-report-bad-translation",
+  "area": "content",
+  "title": "Buyer button: report a wrong translation",
+  "desc": "Storefront link under translated text that sends a report to an admin review queue.",
+  "src": "Language module design 5 Dec 2026 (design/content/language-module)",
+  "date": "2026-12-05",
+  "trig": "after the first language other than English is published",
+  "prio": "پایین",
+  "status": "موکول"
+}

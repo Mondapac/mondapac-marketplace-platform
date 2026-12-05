@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261205-language-seller-auto-translation",
+  "area": "content",
+  "title": "Auto-translation of seller free text (layer 2)",
+  "desc": "Product name and descriptions, store about: platform AI translation after the English is published, claim check, auto translation label, show English link, admin correction.",
+  "src": "Language module design 5 Dec 2026 (design/content/language-module)",
+  "date": "2026-12-05",
+  "trig": "when AI is switched on and a language other than English is published",
+  "prio": "پایین",
+  "status": "موکول"
+}
