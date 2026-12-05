@@ -749,6 +749,32 @@ describe('relay allowlist for seller decisions', () => {
     expect(upstream()).not.toContain('secret');
   });
 
+  it('relays the buyer reviews history with its code and limit, and drops anything else', async () => {
+    const path = 'settings/admin/reviews/history';
+    const fetchImpl = vi.fn<typeof fetch>(() => Promise.resolve(new Response('{}')));
+    const upstream = () => {
+      const target = fetchImpl.mock.calls.at(-1)?.[0];
+      return target instanceof Request ? target.url : String(target);
+    };
+    const ask = (query: string) =>
+      relay(
+        config,
+        new Request(`http://admin.localhost:3002/api/${path}${query}`, { headers: sameOrigin }),
+        path.split('/'),
+        fetchImpl,
+      );
+    expect((await ask('?code=reviews-status&limit=50')).status).toBe(200);
+    expect(upstream()).toContain('code=reviews-status&limit=50');
+    expect((await ask('?code=reviews-status&secret=1')).status).toBe(200);
+    expect(upstream()).not.toContain('secret');
+    // Only a reviews code passes; another area's code never reaches the API through this route.
+    expect((await ask('?code=ai-cap-market-day')).status).toBe(200);
+    expect(upstream()).not.toContain('code=');
+    expect((await call('PUT', path)).status).toBe(404);
+    expect((await call('PUT', 'settings/admin/reviews')).status).toBe(200);
+    expect((await call('PUT', 'settings/admin/reviews/emergency-stop')).status).toBe(200);
+  });
+
   it('relays the evaluation queries with their own keys only, and drops anything else', async () => {
     const fetchImpl = vi.fn<typeof fetch>(() => Promise.resolve(new Response('{}')));
     const upstream = () => {
