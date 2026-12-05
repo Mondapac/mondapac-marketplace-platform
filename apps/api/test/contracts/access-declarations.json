@@ -1127,6 +1127,8 @@
   { "name": "settings.read-offer-review-policy", "rule": "anonymous" },
   { "name": "settings.read-order-acceptance", "rule": "system" },
   { "name": "settings.read-public-order-acceptance", "rule": "anonymous" },
+  { "name": "settings.read-reviews-settings", "rule": "anonymous" },
+  { "name": "settings.read-reviews-settings-system", "rule": "system" },
   {
     "name": "settings.view-offer-review-emergency-stop",
     "rule": "own-resources",

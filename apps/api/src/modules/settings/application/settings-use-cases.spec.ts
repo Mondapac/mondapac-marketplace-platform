@@ -68,10 +68,8 @@ import { ViewOrderAcceptanceSettings } from './use-cases/view-order-acceptance-s
 import { ViewReviewsSettings } from './use-cases/view-reviews-settings.use-case';
 import { ChangeReviewsSettings } from './use-cases/change-reviews-settings.use-case';
 import { ChangeReviewsEmergencyStop } from './use-cases/change-reviews-emergency-stop.use-case';
-import {
-  ReadReviewsSettings,
-  ReadReviewsSettingsSystem,
-} from './use-cases/read-reviews-settings.use-case';
+import { ReadReviewsSettings } from './use-cases/read-reviews-settings.use-case';
+import { ReadReviewsSettingsSystem } from './use-cases/read-reviews-settings-system.use-case';
 import { ViewReviewsHistory } from './use-cases/view-reviews-history.use-case';
 import { reviewsDefaultOf } from './reviews-defaults';
 

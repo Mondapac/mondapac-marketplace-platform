@@ -52,8 +52,8 @@ review rules an admin may change are live Market settings of the settings module
 - Windows, lengths, thresholds and the daily cap: the stored value, else Market config.
 
 Live settings that cannot be read are `reviews.unavailable` (fail closed). The read opens its own
-unit, so the in-unit re-check of the old switch is gone: a change takes effect from the next
-request. The summary-rebuild job does nothing while the status is `off`. The old routes
+unit, so the in-unit re-check of the old switch is gone: a change, the emergency stop included,
+takes effect from the next request (a write already past its check completes). The summary-rebuild job does nothing while the status is `off`. The old routes
 `GET`/`PUT /reviews/admin/settings`, the step-up action `reviews.settings.change` and the table
 `reviews.market_settings` are removed (migration `20261205200000_reviews_live_settings`); the old
 audit action `reviews.market-status.changed` stays registered for its rows.

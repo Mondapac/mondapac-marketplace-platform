@@ -12,9 +12,10 @@ import { readStoredSettings } from '../settings-flow';
  */
 export type ReviewsStoredSettings = Readonly<Record<string, string>>;
 
-type Unavailable = { readonly code: 'settings.unavailable' };
+export type Unavailable = { readonly code: 'settings.unavailable' };
 
-async function read(
+/** The stored rows in one go, for both twins. */
+export async function readReviewsStoredSettings(
   deps: SettingsDependencies,
   context: CallContext,
 ): Promise<Result<ReviewsStoredSettings, Unavailable>> {
@@ -45,29 +46,6 @@ export class ReadReviewsSettings extends UseCase<
   }
 
   protected handle(context: CallContext) {
-    return read(this.deps, context);
-  }
-}
-
-/** `settings.read-reviews-settings-system`: the twin for the Market's system actor (jobs, events). */
-export class ReadReviewsSettingsSystem extends UseCase<
-  Record<string, never>,
-  ReviewsStoredSettings,
-  Unavailable
-> {
-  static override readonly access: AccessDeclaration = {
-    name: 'settings.read-reviews-settings-system',
-    rule: { kind: 'system' },
-  };
-
-  constructor(
-    gate: UseCaseGate,
-    private readonly deps: SettingsDependencies,
-  ) {
-    super(gate);
-  }
-
-  protected handle(context: CallContext) {
-    return read(this.deps, context);
+    return readReviewsStoredSettings(this.deps, context);
   }
 }

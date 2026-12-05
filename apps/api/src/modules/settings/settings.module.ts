@@ -81,10 +81,8 @@ import { ReadPublicOrderAcceptance } from './application/use-cases/read-public-o
 import { ViewReviewsSettings } from './application/use-cases/view-reviews-settings.use-case';
 import { ChangeReviewsSettings } from './application/use-cases/change-reviews-settings.use-case';
 import { ChangeReviewsEmergencyStop } from './application/use-cases/change-reviews-emergency-stop.use-case';
-import {
-  ReadReviewsSettings,
-  ReadReviewsSettingsSystem,
-} from './application/use-cases/read-reviews-settings.use-case';
+import { ReadReviewsSettings } from './application/use-cases/read-reviews-settings.use-case';
+import { ReadReviewsSettingsSystem } from './application/use-cases/read-reviews-settings-system.use-case';
 import { reviewsDefaultOf } from './application/reviews-defaults';
 import { ViewReviewsHistory } from './application/use-cases/view-reviews-history.use-case';
 import { settingsProviders } from './infrastructure/settings-providers';
