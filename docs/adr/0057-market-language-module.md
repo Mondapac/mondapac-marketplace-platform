@@ -114,7 +114,8 @@ versioned catalogue that the site and the mail flow read. None of that belongs t
     used only if published and the rows are reviewed, else English.
 11. **Who sees which language.** Guests and Google always see English and URLs carry no language
     (N1, re-confirmed 5 Dec 2026); a buyer picks a language only in the profile (N2), and the API
-    refuses a language that is not published. Seller and admin panels and their mail stay English.
+    refuses on the server a language that is not published (mail checks it again at send time,
+    decision 10). Seller and admin panels and their mail stay English.
     Stripe receipts, invoices and tax documents stay English.
 12. **AI is not on this path.** Translation starts with a translator XLSX export and import; an AI
     draft is a future item (`FE-20261205-language-ai-draft-translation`) that follows ADR-0019 when
