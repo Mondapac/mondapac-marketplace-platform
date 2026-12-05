@@ -311,6 +311,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'settings/admin/order-acceptance',
     // Whether the Offer review emergency stop is on (settings; any admin, the banner).
     'settings/admin/offer-review/emergency-stop',
+    // The Market's buyer reviews switch and its read-only rules (reviews; key
+    // reviews.settings.view, protected; no query).
+    'reviews/admin/settings',
   ]),
   // The Market's support email (notifications): a body of one field, set by an admin.
   PUT: new Set([
@@ -344,6 +347,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'storefront/admin/slides/order',
     // The Market's wallet switch (wallet), behind a fresh two-step code.
     'wallet/admin/settings',
+    // The Market's buyer reviews switch (reviews): a closed body `{status}`; protected key
+    // reviews.settings.manage, so a change asks a fresh two-step code.
+    'reviews/admin/settings',
     // The delivery settings of the Market (shipping): the whole set, with `expectedVersion`.
     'shipping/admin/delivery-settings',
     // The buyer account deletion setting (customers), behind a fresh two-step code.

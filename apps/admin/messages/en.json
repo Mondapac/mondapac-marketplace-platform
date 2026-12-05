@@ -4780,7 +4780,8 @@
         "review-policy": "Approval rules",
         "offer-review": "Offer review",
         "order-acceptance": "Order acceptance",
-        "emergency-stop": "Emergency stop"
+        "emergency-stop": "Emergency stop",
+        "reviews": "Buyer reviews"
       },
       "words": {
         "assistant": "Smart assistant,chat,buyer assistant",
@@ -4794,7 +4795,8 @@
         "review-policy": "Review policy,System requests,second admin,review",
         "offer-review": "Offers,approval,probation,new sellers,price check,sampling,Approval required,queue alert,backlog",
         "order-acceptance": "accept orders,automatic acceptance,manual acceptance,business hours,acceptance time,not ready",
-        "emergency-stop": "Emergency,stop,freeze,incident,fraud,offers,review,R0"
+        "emergency-stop": "Emergency,stop,freeze,incident,fraud,offers,review,R0",
+        "reviews": "Reviews,ratings,stars,buyer reviews,switch,moderation"
       },
       "about": {
         "support": "The help address customers and sellers see",
@@ -4817,7 +4819,8 @@
         "review-policy": "Which changes a second admin must review",
         "offer-review": "Which new offers wait for an admin, and the numbers the checks use",
         "order-acceptance": "Whether sellers accept each order by hand, and how long they have",
-        "emergency-stop": "Send every new offer to review at once, for a fraud wave or an incident"
+        "emergency-stop": "Send every new offer to review at once, for a fraud wave or an incident",
+        "reviews": "Turn buyer reviews and ratings on or off for the Market"
       }
     },
     "sub": {
@@ -19891,6 +19894,21 @@
             "href": "/settings/offer-review"
           }
         ]
+      },
+      "settings-reviews": {
+        "title": "Buyer reviews",
+        "about": "Turns buyer reviews and seller ratings on or off for the Market. Off hides every review; nothing is deleted.",
+        "good": [
+          "Switching it either way asks for a fresh two-step code and is kept in the audit log.",
+          "The review rules come from the Market configuration and change with a release.",
+          "Reviews that need a look wait in the moderation queue."
+        ],
+        "related": [
+          {
+            "label": "Review moderation",
+            "href": "/reviews"
+          }
+        ]
       }
     },
     "tabbed": {
@@ -21367,6 +21385,56 @@
         "unknown": "Something went wrong. Try again.",
         "reload": "Reload"
       }
+    }
+  },
+  "reviews-settings": {
+    "title": "Buyer reviews",
+    "permission-view": "View buyer reviews settings",
+    "load-failed": "The buyer reviews settings could not be loaded.",
+    "switch": {
+      "section": "Reviews switch",
+      "intro": "Buyers rate and review products and sellers from delivered orders. Turning it off deletes nothing.",
+      "state-on": "On: buyers can write and read reviews",
+      "state-off": "Off",
+      "on-body": "Buyers can review products and rate sellers. Published reviews show on the site and in the seller panel.",
+      "off-body": "No one can write or read reviews. Reviews already written are kept and come back when you turn it on.",
+      "last-at": "Last switched {when}.",
+      "turn-on": "Turn on reviews",
+      "turn-off": "Turn off reviews"
+    },
+    "rules": {
+      "section": "Review rules",
+      "intro": "Set in the Market configuration. They change with a release, not here.",
+      "review-window": "Time to review after delivery",
+      "edit-window": "Time to edit a review",
+      "daily-cap": "Reviews and ratings per buyer",
+      "helpful-cap": "Helpful votes per buyer",
+      "title-length": "Review title",
+      "body-length": "Review text",
+      "reply-length": "Seller reply",
+      "reply-edit-window": "Time to edit a seller reply",
+      "seller-rating-min": "Seller rating shows after",
+      "blocked-words": "Blocked words",
+      "none": "None",
+      "days": "{n, plural, one {# day} other {# days}}",
+      "characters": "Up to {n} characters",
+      "per-day": "Up to {n} a day",
+      "orders": "{n, plural, one {# rated order} other {# rated orders}}",
+      "missing-title": "This Market has no review rules",
+      "missing-body": "Reviews stay unavailable even when the switch is on, until the Market configuration has review rules."
+    },
+    "problem": {
+      "denied": "You do not have permission to switch buyer reviews.",
+      "unknown": "It could not be switched. The page shows the latest state; try again."
+    },
+    "confirm": {
+      "on-title": "Turn on buyer reviews?",
+      "on-body": "Buyers with a delivered order can review products and rate sellers, and published reviews show on the site. Next you enter a fresh two-step code.",
+      "off-title": "Turn off buyer reviews?",
+      "off-body": "Reviews disappear from the site and no one can write new ones. Nothing is deleted. Next you enter a fresh two-step code.",
+      "cancel": "Cancel",
+      "turn-on": "Turn on",
+      "turn-off": "Turn off"
     }
   }
 }

@@ -219,9 +219,33 @@ export class RateSellerOrderRequest {
   reasonCode?: string;
 }
 
+export class ReviewRulesBody {
+  @ApiProperty({ description: 'Days after delivery a buyer may review or rate.' })
+  reviewWindowDays!: number;
+  @ApiProperty({ description: 'Days after submitting a buyer may edit a review.' })
+  editWindowDays!: number;
+  @ApiProperty() maxSubmissionsPerAccountPerDay!: number;
+  @ApiProperty() maxHelpfulVotesPerAccountPerDay!: number;
+  @ApiProperty() titleMaxLength!: number;
+  @ApiProperty() bodyMaxLength!: number;
+  @ApiProperty() replyMaxLength!: number;
+  @ApiProperty() replyEditWindowDays!: number;
+  @ApiProperty() sellerRatingMinCount!: number;
+  @ApiProperty({ type: [String], description: 'Words that hold a review for a moderator.' })
+  blockedTerms!: string[];
+}
+
 export class SettingsBody {
   @ApiProperty({ enum: [...REVIEWS_STATUSES] }) status!: string;
   @ApiProperty({ format: 'date-time', nullable: true, type: String }) updatedAt!: string | null;
+  @ApiProperty({
+    type: ReviewRulesBody,
+    nullable: true,
+    description:
+      'The review rules of the Market config, read-only (they change with a release). Null when ' +
+      'the Market has none: reviews stay unavailable.',
+  })
+  rules!: ReviewRulesBody | null;
 }
 
 export class SetSettingsRequest {
@@ -332,6 +356,7 @@ export const sellerSummaryBody = (summary: SellerRatingSummary): SellerSummaryBo
 export const settingsBody = (view: SettingsView): SettingsBody => ({
   status: view.status,
   updatedAt: isoOrNull(view.updatedAt),
+  rules: view.rules === null ? null : { ...view.rules, blockedTerms: [...view.rules.blockedTerms] },
 });
 
 // ---- the moderator queue (package 2) ----------------------------------------------------------

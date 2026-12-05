@@ -248,6 +248,19 @@ describe.each(TEST_MARKETS)('reviews over HTTP in market %s', (code) => {
     return payload === undefined ? req : req.send(payload as object);
   };
 
+  const RULES = {
+    reviewWindowDays: 60,
+    editWindowDays: 30,
+    maxSubmissionsPerAccountPerDay: 20,
+    maxHelpfulVotesPerAccountPerDay: 50,
+    titleMaxLength: 120,
+    bodyMaxLength: 2000,
+    replyMaxLength: 1000,
+    replyEditWindowDays: 7,
+    sellerRatingMinCount: 10,
+    blockedTerms: ['spamword'],
+  };
+
   const ownReview = {
     id: REVIEW,
     productId: PRODUCT,
@@ -270,7 +283,7 @@ describe.each(TEST_MARKETS)('reviews over HTTP in market %s', (code) => {
     fakes.reset();
     clock = new FixedClock(START);
     calls = [];
-    next = ok({ status: 'active', updatedAt: START });
+    next = ok({ status: 'active', updatedAt: START, rules: RULES });
   });
   afterEach(async () => {
     await app?.close();
@@ -282,7 +295,7 @@ describe.each(TEST_MARKETS)('reviews over HTTP in market %s', (code) => {
     const read = await asAdmin('get', session);
     expect(read.status).toBe(200);
     expect(read.headers['cache-control']).toBe('no-store');
-    expect(read.body).toEqual({ status: 'active', updatedAt: START.toString() });
+    expect(read.body).toEqual({ status: 'active', updatedAt: START.toString(), rules: RULES });
     prove('reviews.settings.change');
     expect((await asAdmin('put', session, { status: 'active' })).status).toBe(200);
     expect(calls).toEqual([

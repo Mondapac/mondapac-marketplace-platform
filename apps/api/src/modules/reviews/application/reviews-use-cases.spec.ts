@@ -246,11 +246,23 @@ describe.each([['AU'], ['ZZ']] as const)('reviews core in market %s', (code) => 
     });
 
     it('shows an admin the state, switches it with one audit row and ignores a repeat', async () => {
+      const shown = {
+        reviewWindowDays: rules.reviewWindowDays,
+        editWindowDays: rules.editWindowDays,
+        maxSubmissionsPerAccountPerDay: rules.maxSubmissionsPerAccountPerDay,
+        maxHelpfulVotesPerAccountPerDay: rules.maxHelpfulVotesPerAccountPerDay,
+        titleMaxLength: rules.titleMaxLength,
+        bodyMaxLength: rules.bodyMaxLength,
+        replyMaxLength: rules.replyMaxLength,
+        replyEditWindowDays: rules.replyEditWindowDays,
+        sellerRatingMinCount: rules.sellerRatingMinCount,
+        blockedTerms: rules.autoChecks.blockedTerms,
+      };
       expect(await new ViewReviewsSettings(gate, deps).execute(adminCtx(), {})).toEqual(
-        ok({ status: 'off', updatedAt: null }),
+        ok({ status: 'off', updatedAt: null, rules: shown }),
       );
       const on = await new SetReviewsStatus(gate, deps).execute(adminCtx(), { status: 'active' });
-      expect(on).toEqual(ok({ status: 'active', updatedAt: T0 }));
+      expect(on).toEqual(ok({ status: 'active', updatedAt: T0, rules: shown }));
       expect(audit.entries).toHaveLength(1);
       expect(audit.entries[0]).toMatchObject({
         action: 'reviews.market-status.changed',
@@ -260,6 +272,13 @@ describe.each([['AU'], ['ZZ']] as const)('reviews core in market %s', (code) => 
       await new SetReviewsStatus(gate, deps).execute(adminCtx(), { status: 'active' });
       expect(audit.entries).toHaveLength(1);
       expect(setting.saves).toBe(1);
+    });
+
+    it('shows no rules when the Market config has none, and still answers the switch', async () => {
+      deps = { ...deps, policy: { settings: () => null } };
+      expect(await new ViewReviewsSettings(gate, deps).execute(adminCtx(), {})).toEqual(
+        ok({ status: 'off', updatedAt: null, rules: null }),
+      );
     });
 
     it('needs the admin two-step proof to change the switch, and spends it once', async () => {

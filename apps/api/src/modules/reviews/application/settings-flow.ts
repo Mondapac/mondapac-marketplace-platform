@@ -35,10 +35,46 @@ export function stepUpFailure(refusal: StepUpRefusal) {
   } as const;
 }
 
+/**
+ * The Market's review rules from Market config, shown read-only to the admin beside the switch.
+ * They change only with a release (Market config), never from the panel.
+ */
+export interface ReviewRulesView {
+  readonly reviewWindowDays: number;
+  readonly editWindowDays: number;
+  readonly maxSubmissionsPerAccountPerDay: number;
+  readonly maxHelpfulVotesPerAccountPerDay: number;
+  readonly titleMaxLength: number;
+  readonly bodyMaxLength: number;
+  readonly replyMaxLength: number;
+  readonly replyEditWindowDays: number;
+  readonly sellerRatingMinCount: number;
+  readonly blockedTerms: readonly string[];
+}
+
 export interface SettingsView {
   readonly status: ReviewsStatus;
   /** Null while the Market has never been switched. */
   readonly updatedAt: Temporal.Instant | null;
+  /** Null when the Market has no review rules: reviews stay unavailable even when active. */
+  readonly rules: ReviewRulesView | null;
+}
+
+function rulesOf(deps: ReviewsDependencies, context: CallContext): ReviewRulesView | null {
+  const settings = deps.policy.settings(context.market);
+  if (settings === null) return null;
+  return {
+    reviewWindowDays: settings.reviewWindowDays,
+    editWindowDays: settings.editWindowDays,
+    maxSubmissionsPerAccountPerDay: settings.maxSubmissionsPerAccountPerDay,
+    maxHelpfulVotesPerAccountPerDay: settings.maxHelpfulVotesPerAccountPerDay,
+    titleMaxLength: settings.titleMaxLength,
+    bodyMaxLength: settings.bodyMaxLength,
+    replyMaxLength: settings.replyMaxLength,
+    replyEditWindowDays: settings.replyEditWindowDays,
+    sellerRatingMinCount: settings.sellerRatingMinCount,
+    blockedTerms: [...settings.textRules.blockedTerms],
+  };
 }
 
 export async function viewSettings(
@@ -46,11 +82,12 @@ export async function viewSettings(
   context: CallContext,
 ): Promise<Result<SettingsView, SettingsFailure>> {
   if (adminAccountId(context) === null) return err({ code: 'access.denied' });
+  const rules = rulesOf(deps, context);
   return deps.unitOfWork.run<SettingsView, SettingsFailure>(
     context.market,
     async () => {
       const row = await deps.settings.find(context.market);
-      return ok({ status: row?.status ?? 'off', updatedAt: row?.updatedAt ?? null });
+      return ok({ status: row?.status ?? 'off', updatedAt: row?.updatedAt ?? null, rules });
     },
     { readOnly: true },
   );
@@ -68,11 +105,12 @@ export async function setStatus(
     return err({ code: 'validation.failed', fields: [{ path: 'status', code: 'value' }] });
   }
   const now = deps.clock.now();
+  const rules = rulesOf(deps, context);
   return deps.unitOfWork.run<SettingsView, SettingsFailure>(context.market, async () => {
     const before = await deps.settings.find(context.market);
     const was = before?.status ?? 'off';
     if (was === status) {
-      return ok({ status: was, updatedAt: before?.updatedAt ?? null });
+      return ok({ status: was, updatedAt: before?.updatedAt ?? null, rules });
     }
     const spent = await deps.stepUp.consume(context, REVIEWS_SETTINGS_CHANGE_STEP_UP);
     if (!spent.ok) return err(stepUpFailure(spent.error));
@@ -88,6 +126,6 @@ export async function setStatus(
         },
       }),
     );
-    return ok({ status, updatedAt: now });
+    return ok({ status, updatedAt: now, rules });
   });
 }
