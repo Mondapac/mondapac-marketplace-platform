@@ -2,6 +2,8 @@ import { BackLink, LoadError, PageHeader } from '@mondapac/ui';
 import { notFound, redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { OrderDetail } from '../../../../src/orders/order-detail.tsx';
+import type { OrderDocuments } from '../../../../src/orders/documents-card.tsx';
+import type { DocumentsPage } from '../../../../src/sales/invoices/invoices-types.ts';
 import { backHrefOf, customerOriginOf } from '../../../../src/orders/order-href.ts';
 import {
   NOTE_PERMISSION,
@@ -63,11 +65,24 @@ export default async function OrderPage({
       </div>,
     );
   if (!gate.session.permissionKeys.includes(VIEW_PERMISSION)) return message('no-access');
-  const [result, notes, delivery] = await Promise.all([
+  // The Documents card: the Invoices route filtered to this order, one kind per call (q is the
+  // order id, exact). Previous/Next paging: 100 rows hold every document of one order.
+  const documentsOf = (kind: 'order-confirmation' | 'credit-note') =>
+    serverGet<DocumentsPage>(`ordering/admin/documents?kind=${kind}&q=${orderId}&limit=100`);
+  const [result, notes, delivery, confirmations, creditNotes] = await Promise.all([
     serverGet<AdminOrderDetail>(`ordering/admin/orders/${orderId}`),
     serverGet<{ readonly notes: readonly AdminNote[] }>(`ordering/admin/orders/${orderId}/notes`),
     serverGet<OrderDelivery>(`ordering/admin/orders/${orderId}/delivery`),
+    documentsOf('order-confirmation'),
+    documentsOf('credit-note'),
   ]);
+  const documents: OrderDocuments | null =
+    confirmations.kind === 'ok' && creditNotes.kind === 'ok'
+      ? {
+          confirmations: confirmations.body.documents.filter((row) => row.orderId === orderId),
+          creditNotes: creditNotes.body.documents.filter((row) => row.orderId === orderId),
+        }
+      : null;
   if (result.kind === 'signed-out') redirect('/session-ended');
   const keys = gate.session.permissionKeys;
   if (result.kind === 'ok')
@@ -82,6 +97,8 @@ export default async function OrderPage({
         canNote={keys.includes(NOTE_PERMISSION)}
         notes={notes.kind === 'ok' ? notes.body.notes : null}
         delivery={delivery.kind === 'ok' ? delivery.body : null}
+        documents={documents}
+        zone={gate.session.marketTimezone}
         csrfToken={gate.session.csrfToken}
         {...(from === undefined ? {} : { from })}
         startCancel={startCancel}
