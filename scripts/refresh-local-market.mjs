@@ -92,7 +92,15 @@ export function refreshLocalMarkets({
       continue;
     }
 
-    const options = readJson(optionsFile).options ?? {};
+    // Only the generator's own options pass from the record into its environment: anything else
+    // in the file (NODE_OPTIONS, say) is dropped (Hassan, PR 1686).
+    const recorded = readJson(optionsFile).options ?? {};
+    const options = Object.fromEntries(
+      OPTION_NAMES.filter((option) => typeof recorded[option] === 'string').map((option) => [
+        option,
+        recorded[option],
+      ]),
+    );
     const out = mkdtempSync(join(tmpdir(), 'local-market-'));
     try {
       const childEnv = { ...env };

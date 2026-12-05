@@ -3,14 +3,19 @@
 // build, so a second watcher beside `pnpm dev` would race it. Restart this after a code change.
 // Plain Node, so the environment variable works the same in pnpm on Windows, macOS and Linux.
 import { spawn, spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 
 const pnpm = process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm';
 const options = { stdio: 'inherit', shell: process.platform === 'win32' };
 
 // The local Market copy follows the committed file (scripts/refresh-local-market.mjs).
-const refresh = spawnSync(process.execPath, ['scripts/refresh-local-market.mjs'], {
-  stdio: 'inherit',
-});
+const refresh = spawnSync(
+  process.execPath,
+  [fileURLToPath(new URL('./refresh-local-market.mjs', import.meta.url))],
+  {
+    stdio: 'inherit',
+  },
+);
 if (refresh.error) console.warn(`!! Local Market files not checked: ${refresh.error.message}`);
 
 for (const filter of ['@mondapac/shared-kernel', '@mondapac/platform-import', '@mondapac/api']) {

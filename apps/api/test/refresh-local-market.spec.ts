@@ -80,6 +80,24 @@ describe('scripts/refresh-local-market.mjs', () => {
     ).toBe(true);
   });
 
+  it('passes only the generator options from the record to the generator', () => {
+    const root = localCopy({ LOCAL_MAIL_ORIGIN_LIMIT: '200' });
+    dropEmailCode(root);
+    writeFileSync(
+      path.join(root, 'market-options/AU.json'),
+      JSON.stringify({
+        options: { LOCAL_MAIL_ORIGIN_LIMIT: '200', NODE_OPTIONS: '--require /nonexistent.js' },
+      }),
+    );
+
+    // NODE_OPTIONS from the record would stop the generator; dropped, the copy is written.
+    refresh(root);
+
+    const market = readJson(path.join(root, 'markets/AU.json'));
+    expect(market.identity.emailCode).toBeDefined();
+    expect(market.identity.mailThrottles.origin.limit).toBe(200);
+  });
+
   it('leaves a current copy untouched', () => {
     const root = localCopy({});
     const before = readFileSync(path.join(root, 'markets/AU.json'), 'utf8');
