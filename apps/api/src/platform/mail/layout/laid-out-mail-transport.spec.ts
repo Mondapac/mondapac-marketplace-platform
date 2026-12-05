@@ -18,6 +18,7 @@ const SETTINGS: MailLayoutSettings = {
   assetBaseUrl: 'https://www.mondapac.com.au/email/',
   supportEmail: 'support@mondapac.com.au',
   companyLine: 'Mondapac Pty Ltd · ABN 00 000 000 000 · Brisbane QLD',
+  linkOrigins: ['https://www.mondapac.com.au', 'https://x.test'],
 };
 
 const PART_REJECTED = [
@@ -299,6 +300,25 @@ describe('LaidOutMailTransport (email standard sections 2, 4, 9)', () => {
       }),
     );
     expect(ok.html).toContain('href="https://x.test/c?a=1&amp;b=&quot;2&quot;"');
+  });
+
+  it("makes a button only of a URL on the Market's own origins (Hassan, PR 1685)", async () => {
+    const mail = await layOut(
+      message('Confirm your email\n\nOpen it.\n\nConfirm email: https://evil.example/login', {
+        family: 'account',
+      }),
+    );
+    expect(mail.html).not.toContain('href="https://evil.example');
+    expect(mail.html).toContain('>Confirm email</span>');
+    // The plain text still carries the platform's words.
+    expect(mail.text).toContain('https://evil.example/login');
+    // A look-alike host is not the Market's origin either.
+    const lookAlike = await layOut(
+      message('Hi\n\nOpen.\n\nOpen: https://www.mondapac.com.au.evil.example/x', {
+        family: 'account',
+      }),
+    );
+    expect(lookAlike.html).not.toMatch(/<a href="https?:/u);
   });
 
   it('mirrors the layout for a right-to-left Market language', async () => {

@@ -20,6 +20,11 @@ export interface MailLayoutSettings {
   readonly supportEmail: string | null;
   /** The footer's company line (business name, ABN, postal address); left out when absent. */
   readonly companyLine: string | null;
+  /**
+   * The Market's own origins: only a URL on one of them becomes a button or a link (Hassan, PR
+   * 1685); any other URL is shown as plain text, so text in a mail cannot become a phishing button.
+   */
+  readonly linkOrigins: readonly string[];
 }
 
 /** The plain-text frame's rule (standard section 7). */
@@ -60,11 +65,15 @@ export function escapeHtml(value: string): string {
     .replace(/'/gu, '&#39;');
 }
 
-/** A link target only when it is an http(s) URL; otherwise null (rendered as text). */
-function safeHref(url: string): string | null {
+/**
+ * A link target only when it is an http(s) URL on one of the Market's own origins; otherwise null
+ * (the label is rendered as text).
+ */
+function safeHref(url: string, origins: readonly string[]): string | null {
   try {
     const parsed = new URL(url);
-    return parsed.protocol === 'https:' || parsed.protocol === 'http:' ? escapeHtml(url) : null;
+    const web = parsed.protocol === 'https:' || parsed.protocol === 'http:';
+    return web && origins.includes(parsed.origin) ? escapeHtml(url) : null;
   } catch {
     return null;
   }
@@ -164,8 +173,8 @@ function blockHtml(block: MailBlock): string {
   }
 }
 
-function actionHtml(action: MailAction, primary: boolean): string {
-  const href = safeHref(action.url);
+function actionHtml(action: MailAction, primary: boolean, origins: readonly string[]): string {
+  const href = safeHref(action.url, origins);
   const [bg, fg, border] = primary ? [C.orange, C.navy, C.orange] : [C.surface, C.navy, C.navy];
   const note =
     action.note === undefined
@@ -183,12 +192,12 @@ function actionHtml(action: MailAction, primary: boolean): string {
 }
 
 /** A footer line with "Label: URL" or "Label: address" turned into a link (marketing footer). */
-function footerLineHtml(line: string): string {
+function footerLineHtml(line: string, origins: readonly string[]): string {
   const match = /^(.*?):\s+(\S+)$/u.exec(line);
   if (match !== null) {
     const [, label, target] = match as unknown as [string, string, string];
     // The raw URL is never shown in HTML (section 5, rule 7): the label is the link.
-    const url = safeHref(target);
+    const url = safeHref(target, origins);
     if (url !== null)
       return `<a href="${url}" style="color:#FFFFFF;font-weight:700;">${e(label)}</a>`;
     const mail = mailtoHref(target);
@@ -201,7 +210,7 @@ function footerLineHtml(line: string): string {
 function footerHtml(doc: MailDocument, settings: MailLayoutSettings, base: string): string {
   const lines: string[] = [];
   if (doc.marketingFooter !== null) {
-    lines.push(...doc.marketingFooter.map(footerLineHtml));
+    lines.push(...doc.marketingFooter.map((line) => footerLineHtml(line, settings.linkOrigins)));
   } else {
     lines.push(e(footerLineOf(doc)));
     if (settings.supportEmail !== null) {
@@ -282,7 +291,9 @@ export function renderHtml(
         `<h1 class="h1" style="margin:12px 0 12px;font-size:28px;line-height:36px;font-weight:800;color:${C.navy};">${e(doc.heading)}</h1>`,
     ) +
     doc.blocks.map(blockHtml).join('') +
-    doc.actions.map((action, index) => actionHtml(action, index === 0)).join('') +
+    doc.actions
+      .map((action, index) => actionHtml(action, index === 0, settings.linkOrigins))
+      .join('') +
     (smallPrint === '' ? '' : `<tr><td style="padding:10px 0 0;"></td></tr>\n${smallPrint}`) +
     footerHtml(doc, settings, base) +
     `</table></td></tr></table>\n</body></html>\n`

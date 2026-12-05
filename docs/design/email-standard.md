@@ -17,13 +17,14 @@ later, follows this standard**: customer, seller and admin, transactional and ma
 - A mail text stays plain: heading line, paragraphs, "Label: value" lines, "Items:" list, the
   action as "View your … (you will be asked to sign in):" + URL or "Label: URL", the small print.
   A text that opens with a sentence gets its subject as the heading.
-- Every value is HTML-escaped in the HTML part; only http(s) URLs become links and a raw URL is
-  never shown there. The plain text keeps the platform's words unchanged.
+- Every value is HTML-escaped in the HTML part; only http(s) URLs on the Market's own origins
+  (`mailLayout.linkOrigins`) become buttons or links, any other URL stays plain text, and a raw URL
+  is never shown there. The plain text keeps the platform's words unchanged.
 - Tokens: `docs/design/tokens/email/email-tokens.json` (equal to
   `apps/api/src/platform/mail/layout/email-tokens.ts`, kept so by a spec). Logos:
   `apps/web/public/email/` (served by the storefront at `<mailLayout.assetBaseUrl>/…`).
 - Market settings: `mailLayout` in `config/markets/<MARKET>.json` (`config/markets/README.md`):
-  `html`, `assetBaseUrl`, and the footer's `supportEmail` and `companyLine`, each left out while
+  `html`, `assetBaseUrl`, `linkOrigins`, and the footer's `supportEmail` and `companyLine`, each left out while
   absent.
 - Checks: `apps/api/test/email-standard.spec.ts` lays out every platform mail and checks the
   skeleton, the copy rules (brand "Mondapac", no unfilled slot) and the technical rules (escaping,
@@ -46,8 +47,8 @@ later, follows this standard**: customer, seller and admin, transactional and ma
 
 ## Platform decisions on the standard's open points
 
-- HTML part (section 9, HF13): sent where the Market's `mailLayout.html` is on (AU: on, pending
-  john's answer of 5 Dec 2026; one config value turns it off).
+- HTML part (section 9, HF13): sent where the Market's `mailLayout.html` is on (AU: on; john
+  chose "HTML and plain text" on 5 Dec 2026; one config value turns it off).
 - Footer company line and support address: Market configuration; AU leaves both out until john
   gives them.
 - A mail without its own footer line gets "This is an automatic message from Mondapac. Replies are

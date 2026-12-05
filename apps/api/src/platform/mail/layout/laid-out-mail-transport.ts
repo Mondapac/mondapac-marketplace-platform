@@ -16,6 +16,7 @@ export function mailLayoutSettings(
     assetBaseUrl: layout?.assetBaseUrl ?? null,
     supportEmail: layout?.supportEmail ?? null,
     companyLine: layout?.companyLine ?? null,
+    linkOrigins: layout?.linkOrigins ?? [],
   };
 }
 

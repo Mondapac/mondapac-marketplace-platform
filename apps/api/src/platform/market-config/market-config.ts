@@ -741,6 +741,49 @@ function linkPagesOf(targets: object | undefined): string[] {
  * a non-empty list holds the origin of every page its own population's mails link to, so a
  * linked page can post back; and no list shares a host name with another population's pages.
  */
+/**
+ * `mailLayout.linkOrigins` holds the origin of every page the Market's mails link to (the
+ * identity link pages and the notifications pages), so no real mail loses its button.
+ */
+function checkMailLinkOrigins(
+  market: {
+    readonly mailLayout?: { readonly linkOrigins: readonly string[] } | undefined;
+    readonly identity: {
+      readonly links: { readonly targets: Partial<Record<Population, object>> };
+    };
+    readonly notifications?: Readonly<Record<string, unknown>> | undefined;
+  },
+  context: z.RefinementCtx,
+): void {
+  const origins = market.mailLayout?.linkOrigins;
+  if (origins === undefined) return;
+  for (const origin of origins) {
+    if (hostOf(origin)?.origin !== origin) {
+      context.addIssue({
+        code: 'custom',
+        message: `must be an origin (scheme://host[:port]) without a path: ${origin}`,
+        path: ['mailLayout', 'linkOrigins'],
+      });
+    }
+  }
+  const pages = [
+    ...POPULATIONS.flatMap((population) => linkPagesOf(market.identity.links.targets[population])),
+    ...Object.values(market.notifications ?? {}).filter(
+      (value): value is string => typeof value === 'string' && /^https?:\/\//u.test(value),
+    ),
+  ];
+  for (const page of pages) {
+    const origin = hostOf(page)?.origin;
+    if (origin !== undefined && !origins.includes(origin)) {
+      context.addIssue({
+        code: 'custom',
+        message: `must hold the origin of every page the Market's mails link to (${origin})`,
+        path: ['mailLayout', 'linkOrigins'],
+      });
+    }
+  }
+}
+
 function checkOriginsAgainstLinkTargets(
   market: {
     readonly allowedOrigins: Readonly<Record<Population, readonly string[]>>;
@@ -1202,6 +1245,13 @@ const mailLayoutSchema = z.strictObject({
   html: z.boolean(),
   /** Where the logo PNGs are served (`<base>/logo-horizontal-fullcolour@2x.png`). */
   assetBaseUrl: pageUrl,
+  /**
+   * The Market's own origins (`scheme://host[:port]`) a button or footer link of the HTML part may
+   * point to (Hassan, PR 1685): any other URL in a mail text is shown as plain text, never as a
+   * link, so text that reaches a mail cannot become a phishing button. Must hold the origin of
+   * every page the Market's mails link to (checked at start-up).
+   */
+  linkOrigins: z.array(z.url().max(200)).min(1).max(20),
   /** The footer's "Need help?" address. Absent: the line is left out. */
   supportEmail: z.email().max(254).optional(),
   /** The footer's company line: business name, ABN, postal address. Absent: left out. */
@@ -2297,6 +2347,7 @@ const marketSchema = z
     path: ['supportedLocales'],
   })
   .superRefine(checkOriginsAgainstLinkTargets)
+  .superRefine(checkMailLinkOrigins)
   .superRefine((market, context) => {
     // A postcode's region must be one the Market's customer addresses know.
     const table = market.shipping?.postcodeRegions;

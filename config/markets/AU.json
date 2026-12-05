@@ -678,6 +678,13 @@
   },
   "mailLayout": {
     "html": true,
-    "assetBaseUrl": "https://www.mondapac.com.au/email"
+    "assetBaseUrl": "https://www.mondapac.com.au/email",
+    "linkOrigins": [
+      "https://storefront.au.mondapac.test",
+      "https://seller.au.mondapac.test",
+      "https://admin.au.mondapac.test",
+      "https://api.au.mondapac.test",
+      "https://www.mondapac.com.au"
+    ]
   }
 }
