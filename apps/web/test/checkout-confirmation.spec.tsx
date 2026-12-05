@@ -231,6 +231,37 @@ describe('useLateReferences (BUG-F13)', () => {
     expect(read).toHaveBeenCalledTimes(2);
   });
 
+  it('keeps reading while the payment event is late, without a state change', async () => {
+    // The laptop case: the webhook comes ~15 s after Pay, reads fail or are throttled meanwhile.
+    const read = vi
+      .fn<(id: string) => Promise<ApiResult<OrderReferences>>>()
+      .mockResolvedValueOnce({ kind: 'failed' })
+      .mockResolvedValueOnce({ kind: 'throttled', retryAfterSeconds: 2 })
+      .mockResolvedValueOnce({ kind: 'failed' })
+      .mockResolvedValue({ kind: 'ok', value: refs });
+    const { result } = renderHook(() =>
+      useLateReferences(null, ORDER, 'confirming', read, [10, 10, 10, 10]),
+    );
+    await act(() => wait(100));
+    expect(read).toHaveBeenCalledTimes(4);
+    expect(result.current).toEqual(refs);
+    await act(() => wait(50));
+    expect(read).toHaveBeenCalledTimes(4);
+  });
+
+  it('stops reading after its last delay and when the payment failed', async () => {
+    const read = vi
+      .fn<(id: string) => Promise<ApiResult<OrderReferences>>>()
+      .mockResolvedValue({ kind: 'failed' });
+    renderHook(() => useLateReferences(null, ORDER, 'slow', read, [5, 5]));
+    await act(() => wait(100));
+    expect(read).toHaveBeenCalledTimes(3);
+    const notPaid = vi.fn<(id: string) => Promise<ApiResult<OrderReferences>>>();
+    renderHook(() => useLateReferences(null, ORDER, 'not-paid', notPaid, [5]));
+    await act(() => wait(30));
+    expect(notPaid).not.toHaveBeenCalled();
+  });
+
   it('reads nothing when Pay already gave the reference', async () => {
     const read = vi.fn<(id: string) => Promise<ApiResult<OrderReferences>>>();
     renderHook(() => useLateReferences('MP-7K3D-9QXA', ORDER, 'confirmed', read));
