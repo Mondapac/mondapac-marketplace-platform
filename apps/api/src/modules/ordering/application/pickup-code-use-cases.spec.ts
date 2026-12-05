@@ -321,6 +321,56 @@ describe.each([['AU'], ['ZZ']] as const)('pickup code in market %s', (code) => {
       expect(JSON.stringify(written, bigint)).not.toContain('0427');
     });
 
+    it('tells the shop when the buyer must collect by, ready mark plus the Market grace', async () => {
+      // The Market's refunds are on, so the automatic cancel runs.
+      deps = {
+        ...deps,
+        policy: Object.assign(Object.create(deps.policy) as typeof deps.policy, {
+          refundsEnabled: () => true,
+        }),
+      };
+      const { order, pickup } = await readyOrder();
+      const seen = await new SellerViewOrder(gate, deps).execute(sellerA, {
+        sellerOrderId: pickup.id,
+      });
+      const readyAt = orders.rows
+        .get(order.id)!
+        .sellerOrders.find((s) => s.id === pickup.id)!.readyAt!;
+      expect(seen.ok && seen.value.collectBy?.toString()).toBe(
+        readyAt.add({ hours: 24 }).toString(),
+      );
+    });
+
+    it('shows no collect-by when the automatic cancel does not apply to the order', async () => {
+      // The Market's refunds are on, so the automatic cancel runs.
+      deps = {
+        ...deps,
+        policy: Object.assign(Object.create(deps.policy) as typeof deps.policy, {
+          refundsEnabled: () => true,
+        }),
+      };
+      const { pickup } = await readyOrder();
+      // Paid before the automatic cancel was switched on: the deadline job never touches it.
+      orders.partFactsOf = (_m, orderIds) =>
+        Promise.resolve(
+          new Map(
+            orderIds.flatMap((orderId) =>
+              (orders.rows.get(orderId)?.sellerOrders ?? []).map(
+                (part) =>
+                  [
+                    part.id,
+                    { refundedInFull: false, autoCancelApplies: false, costOverCap: false },
+                  ] as const,
+              ),
+            ),
+          ),
+        );
+      const seen = await new SellerViewOrder(gate, deps).execute(sellerA, {
+        sellerOrderId: pickup.id,
+      });
+      expect(seen.ok && seen.value.collectBy).toBeNull();
+    });
+
     it('makes a code once: a repeat of ready changes nothing', async () => {
       const { pickup } = await readyOrder();
       const before = codes.rows.get(pickup.id);

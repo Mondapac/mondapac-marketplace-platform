@@ -61,7 +61,10 @@ const logger = new Logger('OrderingFulfilmentFlow');
 /** A seller order's detail and the sealed address it is shipped to, read in one unit. */
 interface Detailed {
   readonly view: SellerOrderDetailView;
-  readonly record: Pick<SellerOrderRecord, 'accountId' | 'shipToSealed' | 'sellerOrder'>;
+  readonly record: Pick<
+    SellerOrderRecord,
+    'accountId' | 'shipToSealed' | 'sellerOrder' | 'orderId'
+  >;
   /** For a ready pickup order not collected yet: the tries left and the lock, never the code. */
   readonly pickup?: PickupStatus | null;
 }
@@ -374,17 +377,30 @@ export async function viewSellerOrder(
 
 /**
  * When the platform cancels a ready pickup its buyer has not collected (the Market's ready grace
- * after the ready mark), for the shop to see. Null for any other order, while refunds are off (the
- * deadline job does nothing then) and when the rules cannot be read: advisory, it never fails the
+ * after the ready mark), for the shop to see. Null for any other order, an order the automatic
+ * cancel does not apply to (paid before it was switched on), while refunds are off (the deadline
+ * job does nothing then) and when the rules or the flag cannot be read: advisory, it never fails the
  * order page (as the admin lists).
  */
 async function collectByFor(
   deps: OrderingDependencies,
   context: CallContext,
-  sellerOrder: SellerOrderRecord['sellerOrder'],
+  record: Pick<SellerOrderRecord, 'orderId' | 'sellerOrder'>,
 ): Promise<Temporal.Instant | null> {
+  const sellerOrder = record.sellerOrder;
   if (!awaitsHandover(sellerOrder) || !deps.policy.refundsEnabled(context.market)) return null;
   try {
+    // An order paid before the automatic cancel was switched on is never cancelled by it: it has
+    // no deadline to show (the admin lists read the same flag).
+    const facts = await deps.unitOfWork.run<
+      Awaited<ReturnType<OrderingDependencies['orders']['partFactsOf']>>,
+      never
+    >(
+      context.market,
+      async () => ok(await deps.orders.partFactsOf(context.market, [record.orderId])),
+      { readOnly: true },
+    );
+    if (!facts.ok || facts.value.get(sellerOrder.id)?.autoCancelApplies !== true) return null;
     const rules = await deps.policy.acceptanceRules(context);
     return rules === null ? null : collectDeadlineOf(sellerOrder, rules.readyGraceHours);
   } catch {
@@ -859,7 +875,7 @@ export async function labelled(
     ? await openShipTo(deps, context, record.accountId, record.shipToSealed)
     : null;
   const customer = customers?.get(record.accountId) ?? null;
-  const collectBy = await collectByFor(deps, context, record.sellerOrder);
+  const collectBy = await collectByFor(deps, context, record);
   return ok({
     ...one!,
     // Built field by field, so nothing else of the sealed details reaches the seller.
