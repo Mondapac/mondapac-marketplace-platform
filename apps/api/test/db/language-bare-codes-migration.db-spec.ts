@@ -5,14 +5,14 @@ import { uuidV7 } from '@mondapac/shared-kernel';
 import { Client } from 'pg';
 import { migrationDatabaseUrl, REPO_ROOT } from './test-database';
 
-// Migration 20261206000000_language_bare_codes (language module phase 1, ADR-0057 decisions 3
+// Migration 20261206001000_language_bare_codes (language module phase 1, ADR-0057 decisions 3
 // and 4), run against fixtures. The spec builds a database of its own, applies every migration
 // before this one, inserts texts keyed "en-AU" in one table of each kind the migration handles
 // (a locale column, a locale column with a child foreign key, JSON maps at any depth), then
 // applies the migration, its down and the migration again.
 
 const MIGRATIONS = join(REPO_ROOT, 'prisma', 'migrations');
-const MIGRATION = '20261206000000_language_bare_codes';
+const MIGRATION = '20261206001000_language_bare_codes';
 let sequence = 0;
 const uuid7 = (): string =>
   uuidV7(Date.now() + sequence++, crypto.getRandomValues(new Uint8Array(10)));

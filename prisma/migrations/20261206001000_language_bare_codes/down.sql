@@ -1,4 +1,4 @@
--- Reverses 20261206000000_language_bare_codes: texts keyed "en" go back to "en-AU", the value
+-- Reverses 20261206001000_language_bare_codes: texts keyed "en" go back to "en-AU", the value
 -- the previous config/markets/AU.json names. If a table or document holds both keys, the rollback
 -- stops before it changes anything.
 SET lock_timeout = '5s';
