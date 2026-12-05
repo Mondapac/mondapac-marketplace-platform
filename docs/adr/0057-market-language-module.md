@@ -1,9 +1,10 @@
 # ADR-0057: Market Language Module
 
-**Status:** Proposed — 2026-12-05, on the project owner's decisions of 5 Dec 2026 (design thread
-of the admin language module, W3; design v7 approved and "build" given at 22:13Z). Drafted for
-phase 0 of the build. Mohammad (software-architect), Ali (cto) and Hassan (security-tester) review
-this ADR; their verdicts are recorded here before it becomes Accepted.
+**Status:** Accepted — 2026-12-05, on the project owner's decisions of 5 Dec 2026 (design thread
+of the admin language module, W3; design v7 approved and "build" given at 22:13Z). Reviewed on
+2026-12-05 by Mohammad (software-architect), Ali (cto) and Hassan (security-tester): approved with
+no blocking finding; their suggestions are applied in decisions 4, 8, 10 and 13 and in the
+Consequences.
 **Amends:** ADR-0042 decision 4 (for the state of a buyer language only); ADR-0002 (where a
 Market's supported languages are held and how a language is tagged)
 **Relates to:** ADR-0026 (versioned settings rules: version, insert-only history, audit, safe
@@ -59,7 +60,10 @@ versioned catalogue that the site and the mail flow read. None of that belongs t
    requested language, else the Market's default language, else nothing; never "the first key in
    sorted order" and never an empty string to a buyer. It replaces both catalogue pick functions.
    Catalogue texts stored under `en-AU` are moved to `en` by a reversible data migration, and
-   `config/markets/AU.json` moves to `defaultLocale: "en"` (build phase 1).
+   `config/markets/AU.json` moves to `defaultLocale: "en"` (build phase 1). The Market's default
+   language stays in `config/markets/` as `defaultLocale`, because it is part of the Market's
+   identity and is never turned off; only `supportedLocales` is removed there (build phase 3),
+   since the other languages and their state live in `languages` (decision 5).
 5. **Per-Market state in the database.** Each Market's languages, with their state, live in the
    database, not in `config/markets/`. States are `Draft`, `Published` and `Turned off`; there is no
    `Archived`, and a Draft that was never published can be removed (its translations stay in
@@ -85,7 +89,9 @@ versioned catalogue that the site and the mail flow read. None of that belongs t
    author: rows that contain a word from the language's claim-word list (halal, allergens, gluten
    free, organic and the like) and legal-page text. Until approved, a sensitive row is shown in
    English. A native reviewer signs off once before a language's first publish (owner decision,
-   5 Dec 2026).
+   5 Dec 2026). Each translated legal page also needs a lawyer sign-off recorded with the lawyer's
+   name, the date and the approval file; the sign-off is void when the English text of that page
+   changes, and the gate is red again until it is signed anew.
 9. **Translations are data, per Market.** English source text stays with the code; a build-time
    manifest in a shared package lists every key with a fingerprint of its English. Key sync is a
    release step (database advisory lock, only a newer release, removed keys become `Obsolete`, no
@@ -99,7 +105,12 @@ versioned catalogue that the site and the mail flow read. None of that belongs t
     version with a time to live of at most 5 seconds, and caches catalogue bodies by (language,
     version), so turning a language off reaches every instance within seconds. Once a second
     language is published, every response that carries a buyer session cookie is
-    `Cache-Control: private, no-store`. Mail reads the buyer's profile language at send time; it is
+    `Cache-Control: private, no-store`, and a test proves a signed-in buyer's translated page never
+    reaches a shared cache or a guest. A staff preview of a Draft language uses a token minted by
+    the API, bound to the admin, Market and language, valid one hour and single use; the site
+    swaps it for an HttpOnly, Secure, SameSite=Lax cookie, drops it from the URL, and sends
+    `Referrer-Policy: no-referrer`. The preview changes the language only and grants nothing else;
+    ending the admin's session or removing the permission voids it. Mail reads the buyer's profile language at send time; it is
     used only if published and the rows are reviewed, else English.
 11. **Who sees which language.** Guests and Google always see English and URLs carry no language
     (N1, re-confirmed 5 Dec 2026); a buyer picks a language only in the profile (N2), and the API
@@ -108,6 +119,12 @@ versioned catalogue that the site and the mail flow read. None of that belongs t
 12. **AI is not on this path.** Translation starts with a translator XLSX export and import; an AI
     draft is a future item (`FE-20261205-language-ai-draft-translation`) that follows ADR-0019 when
     AI is switched on.
+13. **XLSX import and export are untrusted files.** Import caps the compressed and expanded size
+    and their ratio, the number of parts, rows and cell length; it parses as a stream with no
+    entity expansion or external references, refuses files with macros, and refuses a row whose
+    English fingerprint changed since export. Export neutralises formulas (a cell that starts with
+    `=`, `+`, `-`, `@`, a tab or a carriage return gets a prefix). The turn-off alert to senior
+    admins is rate-limited per Market so repeated turn-offs cannot flood their mail.
 
 ## Consequences
 - One place answers "which languages does this Market offer", and adding a language needs no
@@ -121,6 +138,12 @@ versioned catalogue that the site and the mail flow read. None of that belongs t
 - The build is ten small PRs after this one (phases 1 to 10 of the design); each phase records its
   own deferred items in `docs/future-enhancements/` and the area docs.
 - INTL-14 (language in the URL) is not built while N1 holds; see `FE-20261205-language-guest-choice`.
+- Once a second language is published, pages for signed-in buyers are no longer served from a
+  shared cache (`private, no-store`), so those pages cost more server time; guest pages are not
+  affected because guests always see English.
+- Open before the first Arabic publish (not before the build): the name of the Arabic native
+  reviewer, and the English text of the legal pages (terms, privacy, cookies are still "coming
+  soon"), written with the lawyer.
 
 ## Alternatives considered
 - **Language state as a row in the `settings` store (ADR-0042 decision 4 as written):** fits the
