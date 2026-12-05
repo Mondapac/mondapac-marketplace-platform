@@ -45,6 +45,11 @@
 //
 // The Market code is required: there is no default Market (ADR-0020 decision 3).
 // DEV_MARKETS_OUT_DIR changes the output folder (a test writes to a temporary one).
+//
+// It also records the options it was run with in market-options/<CODE>.json beside the Market
+// folder (.local/market-options by default), so scripts/refresh-local-market.mjs can write
+// the same copy again when the committed file changes (a pulled config change, such as the buyer
+// sign-in code, is otherwise missing locally until someone runs this script again).
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { assertStripeTestKey, loadDotEnv } from './ops-data/guard.mjs';
@@ -204,6 +209,21 @@ if (given(fakeTestFleet)) {
   };
 }
 
+// The options of this run, for scripts/refresh-local-market.mjs (only those given).
+const RECORDED = [
+  'SELLER_PANEL_ORIGIN',
+  'ADMIN_PANEL_ORIGIN',
+  'STOREFRONT_ORIGIN',
+  'LOCAL_MAIL_ORIGIN_LIMIT',
+  'LOCAL_SIGN_IN_ORIGIN_LIMIT',
+  'LOCAL_REQUEST_ORIGIN_LIMIT',
+  'LOCAL_REFUND_CREDIT',
+  'LOCAL_FAKE_TEST_FLEET',
+];
+const recorded = Object.fromEntries(
+  RECORDED.filter((name) => given(process.env[name])).map((name) => [name, process.env[name]]),
+);
+
 const directory = resolve(process.env.DEV_MARKETS_OUT_DIR ?? '.local/markets');
 await mkdir(directory, { recursive: true });
 await writeFile(resolve(directory, `${code}.json`), `${JSON.stringify(config, null, 2)}\n`);
@@ -220,4 +240,11 @@ await mkdir(areasDirectory, { recursive: true });
 await writeFile(resolve(areasDirectory, `${code}.json`), `${JSON.stringify(areas, null, 2)}\n`);
 console.log(
   `wrote ${areasDirectory}/${code}.json; start the API with SERVICE_AREA_CONFIG_DIR=${areasDirectory}`,
+);
+
+const optionsDirectory = resolve(directory, '..', 'market-options');
+await mkdir(optionsDirectory, { recursive: true });
+await writeFile(
+  resolve(optionsDirectory, `${code}.json`),
+  `${JSON.stringify({ options: recorded }, null, 2)}\n`,
 );

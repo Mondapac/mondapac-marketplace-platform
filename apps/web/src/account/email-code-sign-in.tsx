@@ -45,7 +45,8 @@ const hoursOf = (seconds: number | undefined): number =>
  * the six digits, and the Welcome step for an address without an account. The answer is the same
  * for every address, so nothing here tells whether an account exists until the code is right.
  * `children` is what sits under the email form (the "or" line and Google, once it is on).
- * `onUnavailable`: the Market has no code sign-in; the parent shows the password form.
+ * `onUnavailable`: the Market has no code sign-in; the parent shows the password form with the
+ * address the buyer typed, so the switch does not read as the same page asking again.
  */
 export function EmailCodeSignIn({
   heading,
@@ -60,7 +61,7 @@ export function EmailCodeSignIn({
   /** Reads the session the API just opened and sets the signed-in customer. */
   readonly finishSignIn: () => Promise<'ok' | 'failed'>;
   readonly onUsePassword: () => void;
-  readonly onUnavailable: () => void;
+  readonly onUnavailable: (email: string) => void;
   readonly children?: ReactNode;
 }) {
   const t = useTranslations('account.auth.code');
@@ -145,7 +146,7 @@ export function EmailCodeSignIn({
       }
       setResent('idle');
       if (result.kind === 'invalid' && result.code === 'email-code.unavailable')
-        return onUnavailable();
+        return onUnavailable(to);
       // A refused "again" keeps the buyer on the code step with the message.
       setProblem(refuse(result));
     });

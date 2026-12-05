@@ -240,7 +240,7 @@ describe('email code sign-in', () => {
     expect(screen.queryByLabelText('6-digit code')).toBeNull();
   });
 
-  it('a Market without the feature (404 email-code.unavailable) shows the password form', async () => {
+  it('a Market without the feature (404 email-code.unavailable) shows the password form with the typed address', async () => {
     answers['POST identity/customer/email-code'] = refused(404, 'email-code.unavailable');
     renderLive();
     await screen.findByRole('heading', { level: 1, name: 'Log in or create account' });
@@ -249,6 +249,7 @@ describe('email code sign-in', () => {
     });
     fireEvent.click(within(main()).getByRole('button', { name: 'Continue' }));
     expect(await within(main()).findByLabelText('Password')).toBeTruthy();
+    expect(within(main()).getByLabelText<HTMLInputElement>('Email').value).toBe('jo@example.com');
   });
 });
 
