@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261205-credit-notes-order-id-index",
+  "area": "admin",
+  "title": "Index on credit_notes.order_id for the Invoices by-order read",
+  "desc": "The Invoices list reads credit notes of up to 100 orders with orderId in (...). ordering.credit_notes has no index on order_id (Mojtaba, review of the by-order PR). Take an EXPLAIN on realistic data and add the index if the read is slow.",
+  "src": "Mojtaba (DB), review of Invoices by order (5 Dec 2026)",
+  "date": "2026-12-05",
+  "trig": "Credit notes grow past a few thousand rows or the by-order read is slow",
+  "prio": "پایین",
+  "status": "موکول"
+}
