@@ -325,7 +325,9 @@ describe.each([['AU'], ['ZZ']] as const)('pickup code in market %s', (code) => {
       // The Market's refunds are on, so the automatic cancel runs.
       deps = {
         ...deps,
-        policy: Object.assign(Object.create(deps.policy), { refundsEnabled: () => true }),
+        policy: Object.assign(Object.create(deps.policy) as typeof deps.policy, {
+          refundsEnabled: () => true,
+        }),
       };
       const { order, pickup } = await readyOrder();
       const seen = await new SellerViewOrder(gate, deps).execute(sellerA, {
@@ -343,7 +345,9 @@ describe.each([['AU'], ['ZZ']] as const)('pickup code in market %s', (code) => {
       // The Market's refunds are on, so the automatic cancel runs.
       deps = {
         ...deps,
-        policy: Object.assign(Object.create(deps.policy), { refundsEnabled: () => true }),
+        policy: Object.assign(Object.create(deps.policy) as typeof deps.policy, {
+          refundsEnabled: () => true,
+        }),
       };
       const { pickup } = await readyOrder();
       // Paid before the automatic cancel was switched on: the deadline job never touches it.
