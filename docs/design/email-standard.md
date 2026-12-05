@@ -62,6 +62,10 @@ later, follows this standard**: customer, seller and admin, transactional and ma
   before launch (today only the local Mailpit adapter exists).
 - FE-20261205-email-plain-text-78-columns: wrap the plain text at 78 characters (section 7);
   today the platform's lines are sent as written.
+- FE-20261205-email-seller-panel-button: about 22 seller mails say "Open your seller panel"
+  without a link; give each a primary button to its panel page from the Market configuration.
+- FE-20261205-email-self-hosted-font: the HTML part loads Manrope from Google Fonts, which tells
+  Google when a mail is opened; serve the font from Mondapac's own domain or use system fonts.
 
 ---
 

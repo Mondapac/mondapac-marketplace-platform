@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261205-email-seller-panel-button",
+  "area": "content",
+  "title": "دکمهٔ «باز کردن پنل فروشنده» در ایمیلهای فروشنده",
+  "desc": "حدود ۲۲ ایمیل فروشنده میگویند «Open your seller panel» ولی پیوند و دکمه ندارند؛ با یک نشانی صفحهٔ پنل در پیکربندی Market هر کدام دکمهٔ اصلی بگیرد (بازبینی رضا روی PR 1685).",
+  "src": "docs/design/email-standard.md؛ notifications/domain/message-templates.ts",
+  "date": "2026-12-05",
+  "trig": "بازنویسی متن ایمیلهای فروشنده یا درخواست صاحب پروژه",
+  "prio": "متوسط",
+  "status": "موکول"
+}
