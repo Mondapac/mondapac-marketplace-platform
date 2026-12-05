@@ -32,13 +32,14 @@ import { contentPack } from './packs/content.mjs';
 import { ordersPack } from './packs/orders.mjs';
 import { backdateFirstRegularPrices } from './packs/price-history.mjs';
 import { productsPack } from './packs/products.mjs';
+import { reviewsPack } from './packs/reviews.mjs';
 import { promotionsPack } from './packs/promotions.mjs';
 import { sellersPack } from './packs/sellers.mjs';
 import { approveOpen } from './packs/requests.mjs';
 import { DATA_VERSION, STATE_DIR, readState, writeState } from './state.mjs';
 
 /** The packs in the order they run. */
-const PACKS = ['admin', 'catalog', 'sellers', 'products', 'content', 'orders'];
+const PACKS = ['admin', 'catalog', 'sellers', 'products', 'content', 'orders', 'reviews'];
 /** The packs of the ci profile (kept in step with scenarios/<MARKET>/ci.mjs, checked at start). */
 const CI_DEFAULT = ['admin', 'catalog', 'sellers', 'products'];
 
@@ -271,6 +272,23 @@ try {
       log,
     });
     state.packs = { ...state.packs, orders: 'done' };
+    save();
+  }
+  if (only.includes('reviews')) {
+    log(
+      '[reviews] Reviews switch on, buyer reviews, seller ratings, replies, a report, helpful votes',
+    );
+    await reviewsPack({
+      admin,
+      reviewer,
+      scenario: SCENARIO,
+      sessions,
+      state,
+      save,
+      password: PASSWORD,
+      log,
+    });
+    state.packs = { ...state.packs, reviews: 'done' };
     save();
   }
   if (values.backup) {

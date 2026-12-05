@@ -7,6 +7,7 @@ import { HELD, OFFERS, PRODUCTS, TAGGED_DEPARTMENTS } from './products.mjs';
 import { SELLERS } from './sellers.mjs';
 import { CONTENT } from './content.mjs';
 import { BUYERS, CARDS, OPEN_CARTS, ORDERS } from './buyers.mjs';
+import { REVIEWS } from './reviews.mjs';
 
 export const SCENARIO = {
   market: 'AU',
@@ -29,4 +30,5 @@ export const SCENARIO = {
   orders: ORDERS,
   openCarts: OPEN_CARTS,
   cards: CARDS,
+  reviews: REVIEWS,
 };
