@@ -1647,7 +1647,8 @@ describe('Invoices by order', () => {
     mount({ byOrder: true });
     expect(await screen.findAllByRole('link', { name: 'Order MP-7K3D-9QXA' })).toHaveLength(1);
     expect(screen.getByRole('link', { name: 'Order MP-AAAA-BBBB' })).toBeTruthy();
-    expect(screen.getByText('3 items')).toBeTruthy();
+    // The credit note of the first order arrives with the second read: the count follows it.
+    expect(await screen.findByText('3 items')).toBeTruthy();
     expect(screen.getByText('Greenfield Grocer')).toBeTruthy();
     expect(await screen.findByText('Credit note')).toBeTruthy();
     const other = urls().find((url) => paramsOf(url)['orderIds'] !== undefined)!;
