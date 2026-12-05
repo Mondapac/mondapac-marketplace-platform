@@ -73,6 +73,7 @@ const SELLER_2 = id<'Seller'>(0x5e2);
 const product = (n: number) => id<'Product'>(0x1000 + n);
 const offer = (n: number) => id<'Offer'>(0x2000 + n);
 const sellerOrder = (n: number) => id<'SellerOrder'>(0x3000 + n);
+const TEAM_GROUP = id<'CustomerGroup'>(0x7ea);
 
 const ACTIONS = new Set<string>(REVIEWS_AUDIT_ACTIONS.map((a) => a.action));
 
@@ -97,7 +98,8 @@ describe.each([['AU'], ['ZZ']] as const)('reviews core in market %s', (code) => 
   let setting: MemoryReviewsSetting;
   let team: {
     members: Set<string>;
-    isTeam: (c: CallContext, a: Id<'Account'>) => Promise<boolean>;
+    asked: string[];
+    isTeam: (c: CallContext, groupId: string) => Promise<boolean>;
   };
   let deliveries: FakeDeliveries;
   let offers: FakeOffers;
@@ -148,8 +150,16 @@ describe.each([['AU'], ['ZZ']] as const)('reviews core in market %s', (code) => 
     setting = new MemoryReviewsSetting();
     team = {
       members: new Set<string>(),
-      isTeam(_c, accountId) {
-        return Promise.resolve(this.members.has(accountId));
+      asked: [],
+      // The buyer asks about themselves (rule own-resources): the account is the context's.
+      isTeam(c, groupId) {
+        this.asked.push(groupId);
+        const actor = c.actor;
+        return Promise.resolve(
+          groupId === TEAM_GROUP &&
+            actor.kind === 'authenticated' &&
+            this.members.has(actor.accountId),
+        );
       },
     };
     deliveries = new FakeDeliveries();
@@ -308,9 +318,16 @@ describe.each([['AU'], ['ZZ']] as const)('reviews core in market %s', (code) => 
       expect(await list(1)).toEqual(disabled);
       expect(await new ListMyReviews(gate, deps).execute(customerCtx(), {})).toEqual(disabled);
       team.members.add(BUYER);
+      // No team group chosen: no buyer is a team account, and nobody is asked.
+      expect(await new ListMyReviews(gate, deps).execute(customerCtx(), {})).toEqual(disabled);
+      expect(team.asked).toEqual([]);
+      setting.set('reviews-team-group', TEAM_GROUP);
       expect(await new ListMyReviews(gate, deps).execute(customerCtx(), {})).toMatchObject({
         ok: true,
       });
+      expect(team.asked).toEqual([TEAM_GROUP]);
+      // Another buyer outside the group still meets off.
+      expect(await new ListMyReviews(gate, deps).execute(customerCtx(OTHER), {})).toEqual(disabled);
       // A guest is never a team account.
       expect(await list(1)).toEqual(disabled);
     });
@@ -331,6 +348,249 @@ describe.each([['AU'], ['ZZ']] as const)('reviews core in market %s', (code) => 
       setting.set('reviews-product-reviews', 'on').set('reviews-seller-ratings', 'off');
       expect(await rate(2)).toEqual(err({ code: 'reviews.disabled' }));
       expect((await submit(2)).ok).toBe(true);
+    });
+  });
+
+  // ---- PR 1b: content rules, who may review, blocked words, seller rating questions ---------
+
+  describe('the content rules (reviews v2 phase 0, PR 1b)', () => {
+    beforeEach(() => {
+      switchOn();
+      // ZZ allows two a day; some of these tests write more.
+      setting.set('reviews-daily-cap', '20');
+    });
+
+    it('title mode none refuses a title sent; required asks for one', async () => {
+      bought(1);
+      bought(2);
+      setting.set('reviews-title-mode', 'none');
+      expect(await submit(1)).toEqual(
+        err({ code: 'validation.failed', fields: [{ path: 'title', code: 'not-allowed' }] }),
+      );
+      expect((await submit(1, { title: null })).ok).toBe(true);
+      setting.set('reviews-title-mode', 'required');
+      expect(await submit(2, { title: '  ' })).toEqual(
+        err({ code: 'validation.failed', fields: [{ path: 'title', code: 'required' }] }),
+      );
+    });
+
+    it('text mode required-low-stars asks a 1 or 2 star review for a text, not a 3 star one', async () => {
+      bought(1);
+      bought(2);
+      setting.set('reviews-text-mode', 'required-low-stars');
+      expect(await submit(1, { rating: 2, body: null })).toEqual(
+        err({ code: 'validation.failed', fields: [{ path: 'body', code: 'required' }] }),
+      );
+      expect((await submit(1, { rating: 3, body: null })).ok).toBe(true);
+      setting.set('reviews-text-mode', 'required');
+      expect(await submit(2, { rating: 5, body: null })).toEqual(
+        err({ code: 'validation.failed', fields: [{ path: 'body', code: 'required' }] }),
+      );
+    });
+
+    it('the shortest title and text refuse a shorter one, counted in characters', async () => {
+      bought(1);
+      setting.set('reviews-title-min-length', '10').set('reviews-body-min-length', '40');
+      expect(await submit(1, { title: 'Lovely', body: 'Fine' })).toEqual(
+        err({
+          code: 'validation.failed',
+          fields: [
+            { path: 'title', code: 'length' },
+            { path: 'body', code: 'length' },
+          ],
+        }),
+      );
+      expect(
+        (
+          await submit(1, {
+            title: 'Lovely dates',
+            body: 'خرمای تازه و خوشمزه، بسته‌بندی سالم و تمیز بود',
+          })
+        ).ok,
+      ).toBe(true);
+    });
+
+    it('an edit keeps a title written before titles were switched off, and still asks for a required text', async () => {
+      bought(1);
+      const review = await submitted(1);
+      setting.set('reviews-title-mode', 'none').set('reviews-text-mode', 'required');
+      expect((await edit(review.review.id, { rating: 4 })).ok).toBe(true);
+      expect(await edit(review.review.id, { title: 'New title' })).toEqual(
+        err({ code: 'validation.failed', fields: [{ path: 'title', code: 'not-allowed' }] }),
+      );
+      expect(await edit(review.review.id, { body: null })).toEqual(
+        err({ code: 'validation.failed', fields: [{ path: 'body', code: 'required' }] }),
+      );
+    });
+
+    it('anonymous off refuses anonymous: true and never posts it under a name', async () => {
+      bought(1);
+      setting.set('reviews-anonymous', 'off');
+      expect(await submit(1, { anonymous: true })).toEqual(
+        err({ code: 'validation.failed', fields: [{ path: 'anonymous', code: 'not-allowed' }] }),
+      );
+      expect(reviews.productReviews.size).toBe(0);
+      expect((await submit(1, { anonymous: false })).ok).toBe(true);
+    });
+  });
+
+  describe('which purchases count (reviews v2 phase 0, PR 1b)', () => {
+    beforeEach(() => {
+      switchOn();
+      // ZZ allows two a day; some of these tests write more.
+      setting.set('reviews-daily-cap', '20');
+    });
+
+    const pickedUp = (n: number) => {
+      offers.offers.set(offer(n), { productId: product(n), sellerId: SELLER });
+      deliveries.add(BUYER, {
+        sellerOrderId: sellerOrder(n),
+        sellerId: SELLER,
+        deliveredAt: T0.subtract(DAY),
+        offerIds: [offer(n)],
+        pickup: true,
+      });
+    };
+    const refunded = (n: number, refundedOfferIds = [offer(n)]) => {
+      offers.offers.set(offer(n), { productId: product(n), sellerId: SELLER });
+      offers.offers.set(offer(n + 50), { productId: product(n + 50), sellerId: SELLER });
+      deliveries.add(BUYER, {
+        sellerOrderId: sellerOrder(n),
+        sellerId: SELLER,
+        deliveredAt: T0.subtract(DAY),
+        offerIds: [offer(n), offer(n + 50)],
+        refundedOfferIds,
+      });
+    };
+
+    it('a Pickup purchase is reviewed and rated by default, and is never bought while Pickup orders are off', async () => {
+      pickedUp(1);
+      pickedUp(2);
+      expect((await submit(1)).ok).toBe(true);
+      expect((await rate(1)).ok).toBe(true);
+      setting.set('reviews-pickup-orders', 'off');
+      expect(await submit(2)).toEqual(err({ code: 'reviews.not-eligible' }));
+      expect(await rate(2)).toEqual(err({ code: 'reviews.not-eligible' }));
+      const toReview = await new ListToReview(gate, deps).execute(customerCtx(), {});
+      expect(toReview.ok && toReview.value.products.length).toBe(0);
+    });
+
+    it('a refunded line is reviewed by default; while refunded orders are off only the lines kept count', async () => {
+      refunded(1);
+      expect((await submit(1)).ok).toBe(true);
+      refunded(2);
+      setting.set('reviews-refunded-orders', 'off');
+      expect(await submit(2)).toEqual(err({ code: 'reviews.not-eligible' }));
+      // The other line of the same seller order was kept: it may be reviewed.
+      expect((await submit(52)).ok).toBe(true);
+      // A seller order with a refunded line is not rated.
+      expect(await rate(2)).toEqual(err({ code: 'reviews.not-eligible' }));
+    });
+
+    it('a seller order whose shipping alone was refunded still counts', async () => {
+      refunded(3, []);
+      setting.set('reviews-refunded-orders', 'off');
+      expect((await submit(3)).ok).toBe(true);
+      expect((await rate(3)).ok).toBe(true);
+    });
+  });
+
+  describe('the live blocked words (reviews v2 phase 0, PR 1b)', () => {
+    beforeEach(() => {
+      switchOn();
+      // ZZ allows two a day; some of these tests write more.
+      setting.set('reviews-daily-cap', '20');
+    });
+
+    it('a live word of any language holds the review, with the profanity signal only', async () => {
+      bought(1);
+      bought(2);
+      setting.words = ['کلمه بد', 'zzbadword'];
+      const held = await submitted(1, { body: 'It was ZZBADWORD honestly' });
+      expect(held.review.status).toBe('held');
+      const persian = await submitted(2, { title: 'Ok', body: 'این کلمه بد است' });
+      expect(persian.review.status).toBe('held');
+    });
+
+    it("Market config's own list still counts beside the live words", async () => {
+      bought(1);
+      setting.words = ['zzbadword'];
+      const held = await submitted(1, { body: `so ${blocked} really` });
+      expect(held.review.status).toBe('held');
+    });
+
+    it('an edit is checked against the live words too', async () => {
+      bought(1);
+      const review = await submitted(1);
+      setting.words = ['zzbadword'];
+      const edited = await edit(review.review.id, { body: 'now zzbadword' });
+      expect(edited.ok && edited.value.status).toBe('held');
+    });
+
+    it('unreadable words fail closed: unavailable, nothing written', async () => {
+      bought(1);
+      setting.wordsFailing = true;
+      expect(await submit(1)).toEqual(err({ code: 'reviews.unavailable' }));
+      expect(reviews.productReviews.size).toBe(0);
+    });
+  });
+
+  describe('the seller rating questions (reviews v2 phase 0, PR 1b)', () => {
+    beforeEach(() => {
+      switchOn();
+      // ZZ allows two a day; some of these tests write more.
+      setting.set('reviews-daily-cap', '20');
+    });
+
+    it('a question the Market does not ask is not answered: an answer sent is ignored', async () => {
+      bought(1);
+      setting.set('reviews-question-as-described', 'off');
+      const rated = await rate(1, { asDescribed: false });
+      expect(rated.ok && rated.value.asDescribed).toBeNull();
+      expect(rated.ok && rated.value.arrivedOk).toBe(true);
+    });
+
+    it('arrived OK off: no answer, no reason, no delivery problem event', async () => {
+      bought(1);
+      setting.set('reviews-question-arrived-ok', 'off');
+      const before = outbox.appended.length;
+      const rated = await rate(1, { arrivedOk: false, reasonCode: 'damaged' });
+      expect(rated.ok && rated.value.arrivedOk).toBeNull();
+      expect(rated.ok && rated.value.reasonCode).toBeNull();
+      expect(outbox.appended.length).toBe(before);
+    });
+
+    it('a question asked must be answered', async () => {
+      bought(1);
+      expect(await rate(1, { asDescribed: undefined })).toEqual(
+        err({ code: 'validation.failed', fields: [{ path: 'asDescribed', code: 'type' }] }),
+      );
+    });
+
+    it('a reason the Market no longer offers is refused', async () => {
+      bought(1);
+      setting.set('reviews-arrived-reason-temperature', 'off');
+      expect(await rate(1, { arrivedOk: false, reasonCode: 'temperature' })).toEqual(
+        err({ code: 'validation.failed', fields: [{ path: 'reasonCode', code: 'value' }] }),
+      );
+      expect((await rate(1, { arrivedOk: false, reasonCode: 'damaged' })).ok).toBe(true);
+    });
+
+    it('the seller summary shares are of the answers given', async () => {
+      bought(1, 1, BUYER);
+      bought(2, 1, OTHER);
+      await rate(1, { asDescribed: false });
+      setting.set('reviews-question-as-described', 'off');
+      await rate(2, {}, customerCtx(OTHER));
+      await reviews.rebuildSummaries(market, { products: [], sellers: [SELLER] }, T0);
+      const summary = await reviews.readSellerSummary(market, SELLER);
+      expect(summary).toMatchObject({
+        ratedSellerOrders: 2,
+        asDescribedAnswered: 1,
+        asDescribedYes: 0,
+        arrivedOkAnswered: 2,
+        arrivedOkYes: 2,
+      });
     });
   });
 
@@ -894,6 +1154,8 @@ describe.each([['AU'], ['ZZ']] as const)('reviews core in market %s', (code) => 
             sellerId: SELLER,
             deliveredAt: T0.subtract({ hours: 24 }),
             offerIds: [offer(1)],
+            pickup: false,
+            refundedOfferIds: [],
           },
         ]);
       }

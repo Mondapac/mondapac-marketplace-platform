@@ -12,6 +12,7 @@ import {
   MarketNumberSettingChanged,
   MarketSettingChanged,
   MonthlyRevenueTargetChanged,
+  ReviewsTeamGroupChanged,
   type NUMBER_SETTING_TARGET_IDS,
   type SETTING_TARGET_IDS,
 } from '../domain/audit';
@@ -43,6 +44,8 @@ import {
   REVIEWS_EMERGENCY_STOP_CODE,
   REVIEWS_PUBLISH_MODE_CODE,
   REVIEWS_STATUS_CODE,
+  REVIEWS_TEAM_GROUP_CODE,
+  REVIEWS_TEAM_GROUP_NONE,
   type SettingDefinition,
 } from '../domain/definitions';
 import type { StepUpRefusal } from '../../../platform/authz';
@@ -75,6 +78,8 @@ const HIGH_RISK_CODES: ReadonlySet<string> = new Set([
   REVIEWS_STATUS_CODE,
   REVIEWS_EMERGENCY_STOP_CODE,
   REVIEWS_PUBLISH_MODE_CODE,
+  // Who meets reviews while the status is internal.
+  REVIEWS_TEAM_GROUP_CODE,
 ]);
 
 /**
@@ -109,6 +114,16 @@ function changeEntry(
     return MonthlyRevenueTargetChanged.entry('monthly-revenue-target', {
       before: { target: targetOf(was) },
       after: { target: targetOf(next), version },
+    });
+  }
+  if (definition.code === REVIEWS_TEAM_GROUP_CODE) {
+    // A group id, not a choice: the ids before and after (null: none). A stored value the
+    // definition does not allow is enforced as none.
+    const groupOf = (value: string | null): Id<'CustomerGroup'> | null =>
+      value === null || value === REVIEWS_TEAM_GROUP_NONE ? null : (value as Id<'CustomerGroup'>);
+    return ReviewsTeamGroupChanged.entry('reviews-team-group', {
+      before: { groupId: groupOf(acceptedValue(definition, was)) },
+      after: { groupId: groupOf(next), version },
     });
   }
   if (AI_CAP_CODES.includes(definition.code)) {
@@ -632,7 +647,7 @@ export interface StepUpRule {
 }
 
 /** identity's refusal of the step-up, as a settings change answers it; anything else stays closed. */
-function stepUpFailure(refusal: StepUpRefusal): SettingsFailure {
+export function stepUpFailure(refusal: StepUpRefusal): SettingsFailure {
   if (
     refusal.code === 'second-factor.required' ||
     refusal.code === 'second-factor.enrolment-required'

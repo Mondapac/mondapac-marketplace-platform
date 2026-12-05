@@ -33,7 +33,7 @@ export interface MarketSettingHistoryRecord {
 }
 
 /** A settings page whose saves run one after the other (`settings.lock-page`). */
-export type SettingsLockedPage = 'order-acceptance';
+export type SettingsLockedPage = 'order-acceptance' | 'reviews';
 
 /** `settings.market_settings` and its insert-only history, scoped by the Market. */
 export interface MarketSettingRepository {

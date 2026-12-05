@@ -758,7 +758,9 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     'reviews.rating_summaries': {
       table: ['INSERT', 'SELECT'],
       columnUpdate: [
+        'arrived_ok_answered',
         'arrived_ok_yes',
+        'as_described_answered',
         'as_described_yes',
         'count',
         'histogram_1',
@@ -779,6 +781,12 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       columnUpdate: ['updated_at', 'updated_by_account_id', 'value', 'version'],
     },
     'settings.market_setting_history': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // Reviews v2 phase 0 PR 1b: a blocked word is added and later removed (stamped), never deleted
+    // or changed otherwise (triggers refuse the rest).
+    'settings.reviews_blocked_words': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['removed_at', 'removed_by_account_id'],
+    },
     // AI Gateway G6e2: settings' outbox (the in-house auto-rollback event), as every module's.
     'settings.outbox': { table: ['INSERT', 'SELECT'], columnUpdate: ['published_at'] },
     // Package 5: a helpful vote is inserted and deleted by its voter (a trigger refuses UPDATE and

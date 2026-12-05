@@ -30,6 +30,11 @@ const VALUES = [
   'publish-clean',
   'hold-text',
   'hold-all',
+  // PR 1b: the title and text modes.
+  'optional',
+  'required',
+  'none',
+  'required-low-stars',
 ] as const;
 
 /** Every setting code, the audit row's target id. */
@@ -68,6 +73,18 @@ export const SETTING_TARGET_IDS = [
   'reviews-check-street-address',
   'reviews-check-markup',
   'reviews-check-repeated-text',
+  // PR 1b.
+  'reviews-title-mode',
+  'reviews-text-mode',
+  'reviews-refunded-orders',
+  'reviews-pickup-orders',
+  'reviews-anonymous',
+  'reviews-question-as-described',
+  'reviews-question-arrived-ok',
+  'reviews-arrived-reason-damaged',
+  'reviews-arrived-reason-missing-items',
+  'reviews-arrived-reason-temperature',
+  'reviews-arrived-reason-other',
 ] as const;
 
 /** Every AI cap code (AI Gateway, G4), the target id of its audit row. */
@@ -133,6 +150,9 @@ export const NUMBER_SETTING_TARGET_IDS = [
   'reviews-daily-cap',
   'reviews-reply-edit-window-days',
   'reviews-reply-max-length',
+  // PR 1b.
+  'reviews-title-min-length',
+  'reviews-body-min-length',
 ] as const;
 
 /** An admin changed a Market setting. */
@@ -266,6 +286,41 @@ export const AiPlaygroundRun = defineAuditAction({
   },
 });
 
+/**
+ * An admin chose the customer group of the reviews team accounts (reviews v2 phase 0, PR 1b): the
+ * group before and after (absent: none) and the new version. Ids only.
+ */
+export const ReviewsTeamGroupChanged = defineAuditAction({
+  action: 'settings.reviews-team-group.changed',
+  targetType: SETTINGS_TARGET,
+  targetId: auditField.enumOf(['reviews-team-group'] as const),
+  actors: ['authenticated'],
+  before: { groupId: auditField.optional(auditField.id()) },
+  after: { groupId: auditField.optional(auditField.id()), version: auditField.integer() },
+});
+
+/** The audit target type of a reviews blocked word (PR 1b); the target id is the word's row. */
+export const REVIEWS_BLOCKED_WORD_TARGET = 'settings.reviews-blocked-word';
+
+/**
+ * An admin added a word to, or removed one from, the Market's reviews blocked words (PR 1b). The
+ * word's row id only: the word and its language are on that row (who added it, who removed it,
+ * when), never in the audit row (no free text, ADR-0009).
+ */
+export const ReviewsBlockedWordAdded = defineAuditAction({
+  action: 'settings.reviews-blocked-word.added',
+  targetType: REVIEWS_BLOCKED_WORD_TARGET,
+  targetId: auditField.id(),
+  actors: ['authenticated'],
+});
+
+export const ReviewsBlockedWordRemoved = defineAuditAction({
+  action: 'settings.reviews-blocked-word.removed',
+  targetType: REVIEWS_BLOCKED_WORD_TARGET,
+  targetId: auditField.id(),
+  actors: ['authenticated'],
+});
+
 export const SETTINGS_AUDIT_ACTIONS = [
   AiCapChanged,
   AiEvaluationCancelled,
@@ -276,4 +331,7 @@ export const SETTINGS_AUDIT_ACTIONS = [
   MarketSettingChanged,
   MarketNumberSettingChanged,
   MonthlyRevenueTargetChanged,
+  ReviewsBlockedWordAdded,
+  ReviewsBlockedWordRemoved,
+  ReviewsTeamGroupChanged,
 ] as const;

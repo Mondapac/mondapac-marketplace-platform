@@ -78,6 +78,7 @@ export async function listToReview(
     context,
     { since: lookbackSince(now, settings) },
     true,
+    settings,
   );
   if (!purchases.ok) return purchases;
   const open = (deliveredAt: Temporal.Instant) => {
@@ -348,6 +349,8 @@ export async function viewSellerSummary(
     satisfiedCount: 0,
     asDescribedYes: 0,
     arrivedOkYes: 0,
+    asDescribedAnswered: 0,
+    arrivedOkAnswered: 0,
   };
   const meetsMinimum = summaryShownFrom(summary.ratedSellerOrders, settings.sellerRatingMinCount);
   // Below the Market minimum only the count is given: the endpoint is public, and a summary of a
@@ -360,11 +363,31 @@ export async function viewSellerSummary(
     averageTimes100: meetsMinimum ? averageTimes100(summary) : null,
     histogram: meetsMinimum ? summary.histogram : null,
     satisfiedBps: meetsMinimum ? shareBps(summary.satisfiedCount, summary.ratedSellerOrders) : null,
-    asDescribedBps: meetsMinimum
-      ? shareBps(summary.asDescribedYes, summary.ratedSellerOrders)
-      : null,
-    arrivedOkBps: meetsMinimum ? shareBps(summary.arrivedOkYes, summary.ratedSellerOrders) : null,
+    // A share is of the ratings that answered the question (an admin can switch one off), and it
+    // too waits for the Market minimum of answers, so a question switched on again does not show
+    // what the first few buyers answered.
+    asDescribedBps: answeredShare(
+      meetsMinimum,
+      summary.asDescribedYes,
+      summary.asDescribedAnswered,
+      settings.sellerRatingMinCount,
+    ),
+    arrivedOkBps: answeredShare(
+      meetsMinimum,
+      summary.arrivedOkYes,
+      summary.arrivedOkAnswered,
+      settings.sellerRatingMinCount,
+    ),
   });
+}
+
+function answeredShare(
+  meetsMinimum: boolean,
+  yes: number,
+  answered: number,
+  minimum: number,
+): number | null {
+  return meetsMinimum && summaryShownFrom(answered, minimum) ? shareBps(yes, answered) : null;
 }
 
 /** What the seller health feed counts for one window: published reviews and their stars. */

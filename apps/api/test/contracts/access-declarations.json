@@ -383,6 +383,11 @@
   },
   { "name": "customers.read-exclusive-seller", "rule": "system" },
   {
+    "name": "customers.read-own-customer-group-membership",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
+  {
     "name": "customers.read-own-exclusive-seller",
     "rule": "own-resources",
     "whenSellerNotApproved": "deny"
@@ -1127,6 +1132,7 @@
   { "name": "settings.read-offer-review-policy", "rule": "anonymous" },
   { "name": "settings.read-order-acceptance", "rule": "system" },
   { "name": "settings.read-public-order-acceptance", "rule": "anonymous" },
+  { "name": "settings.read-reviews-blocked-words", "rule": "anonymous" },
   { "name": "settings.read-reviews-settings", "rule": "anonymous" },
   { "name": "settings.read-reviews-settings-system", "rule": "system" },
   {

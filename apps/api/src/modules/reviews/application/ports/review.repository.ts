@@ -71,8 +71,9 @@ export interface SellerRatingRecord {
   readonly sellerOrderId: Id<'SellerOrder'> | null;
   readonly sellerId: Id<'Seller'>;
   readonly satisfaction: number;
-  readonly asDescribed: boolean;
-  readonly arrivedOk: boolean;
+  /** Null when the Market did not ask the question (reviews v2 phase 0, PR 1b). */
+  readonly asDescribed: boolean | null;
+  readonly arrivedOk: boolean | null;
   readonly reasonCode: SellerRatingReason | null;
   readonly status: SellerRatingStatus;
   readonly createdAt: Temporal.Instant;

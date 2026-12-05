@@ -5591,6 +5591,8 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
             sellerId: SELLER_A,
             deliveredAt: T0.add({ hours: 5 }),
             offerIds: [OFFER_1, OFFER_3],
+            pickup: false,
+            refundedOfferIds: [],
           },
         ]),
       );

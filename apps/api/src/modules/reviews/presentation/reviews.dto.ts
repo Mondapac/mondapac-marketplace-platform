@@ -60,8 +60,10 @@ export class OwnSellerRatingBody {
   @ApiProperty({ format: 'uuid' }) sellerOrderId!: string;
   @ApiProperty({ format: 'uuid' }) sellerId!: string;
   @ApiProperty({ minimum: 1, maximum: 5 }) satisfaction!: number;
-  @ApiProperty() asDescribed!: boolean;
-  @ApiProperty() arrivedOk!: boolean;
+  @ApiProperty({ nullable: true, type: Boolean, description: 'Null: the question was not asked.' })
+  asDescribed!: boolean | null;
+  @ApiProperty({ nullable: true, type: Boolean, description: 'Null: the question was not asked.' })
+  arrivedOk!: boolean | null;
   @ApiProperty({ enum: [...SELLER_RATING_REASONS], nullable: true, type: String })
   reasonCode!: string | null;
   @ApiProperty({ enum: ['published', 'hidden', 'removed'] }) status!: string;
@@ -207,12 +209,21 @@ export class DeletedReviewBody {
 
 export class RateSellerOrderRequest {
   @ApiProperty({ minimum: 1, maximum: 5 }) satisfaction!: number;
-  @ApiProperty() asDescribed!: boolean;
-  @ApiProperty() arrivedOk!: boolean;
+  @ApiProperty({
+    required: false,
+    description: 'Required while the Market asks "Matched description"; ignored when it does not.',
+  })
+  asDescribed?: boolean;
+  @ApiProperty({
+    required: false,
+    description: 'Required while the Market asks "Arrived OK"; ignored when it does not.',
+  })
+  arrivedOk?: boolean;
   @ApiProperty({
     required: false,
     enum: [...SELLER_RATING_REASONS],
-    description: 'Only when arrivedOk is false.',
+    description:
+      'Only when arrivedOk is false, and one of the reasons the Market offers (else 400 value).',
   })
   reasonCode?: string;
 }

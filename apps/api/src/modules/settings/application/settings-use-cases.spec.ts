@@ -3,6 +3,7 @@ import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { AuditEntry, CallContext, Id, MarketContext } from '@mondapac/shared-kernel';
 import {
   FixedClock,
+  SequenceIdGenerator,
   testAuthenticatedActor,
   testCallContext,
   testMarketContext,
@@ -72,6 +73,15 @@ import { ReadReviewsSettings } from './use-cases/read-reviews-settings.use-case'
 import { ReadReviewsSettingsSystem } from './use-cases/read-reviews-settings-system.use-case';
 import { ViewReviewsHistory } from './use-cases/view-reviews-history.use-case';
 import { reviewsDefaultOf } from './reviews-defaults';
+import { AddReviewsBlockedWords } from './use-cases/add-reviews-blocked-words.use-case';
+import { RemoveReviewsBlockedWord } from './use-cases/remove-reviews-blocked-word.use-case';
+import { ViewReviewsBlockedWords } from './use-cases/view-reviews-blocked-words.use-case';
+import { ReadReviewsBlockedWords } from './use-cases/read-reviews-blocked-words.use-case';
+import type { BlockedWordsDependencies } from './reviews-blocked-words';
+import type {
+  ReviewsBlockedWordRecord,
+  ReviewsBlockedWordRepository,
+} from './ports/reviews-blocked-word.repository';
 
 // The settings store in memory on both Market fixtures: the default in force before any change,
 // a change with its version, history and one audit row, a stale version, a repeat that changes
@@ -169,6 +179,42 @@ class MemorySettings implements MarketSettingRepository {
     return Promise.resolve(
       this.historyRows(market, code).find((row) => row.version === version) ?? null,
     );
+  }
+}
+
+/** The blocked words table in memory: live rows per Market, a removed row leaves the list. */
+class MemoryBlockedWords implements ReviewsBlockedWordRepository {
+  readonly rows: { market: string; record: ReviewsBlockedWordRecord; removed: boolean }[] = [];
+  failReads = false;
+  listLive(market: MarketContext): Promise<readonly ReviewsBlockedWordRecord[]> {
+    if (this.failReads) return Promise.reject(new Error('store down'));
+    return Promise.resolve(
+      this.rows
+        .filter((row) => row.market === market.marketId && !row.removed)
+        .map((row) => row.record)
+        .sort((a, b) => a.language.localeCompare(b.language) || a.word.localeCompare(b.word)),
+    );
+  }
+  countLive(market: MarketContext, language: string): Promise<number> {
+    return this.listLive(market).then((rows) => rows.filter((r) => r.language === language).length);
+  }
+  addIfAbsent(market: MarketContext, record: ReviewsBlockedWordRecord): Promise<boolean> {
+    const live = this.rows.some(
+      (row) =>
+        row.market === market.marketId &&
+        !row.removed &&
+        row.record.language === record.language &&
+        row.record.word === record.word,
+    );
+    if (!live) this.rows.push({ market: market.marketId, record, removed: false });
+    return Promise.resolve(!live);
+  }
+  remove(market: MarketContext, wordId: Id<'ReviewsBlockedWord'>): Promise<boolean> {
+    const row = this.rows.find(
+      (r) => r.market === market.marketId && r.record.id === wordId && !r.removed,
+    );
+    if (row) row.removed = true;
+    return Promise.resolve(row !== undefined);
   }
 }
 
@@ -3106,7 +3152,17 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
       expect(valueOf(shown.value, 'reviews-repeated-word-share')).toBe(
         String(Math.round(config!.autoChecks.repeatedWordShareBps / 100)),
       );
-      expect(shown.value).toHaveLength(23);
+      expect(valueOf(shown.value, 'reviews-title-mode')).toBe('optional');
+      expect(valueOf(shown.value, 'reviews-text-mode')).toBe('optional');
+      expect(valueOf(shown.value, 'reviews-title-min-length')).toBe('0');
+      // Today's rule (every delivered purchase counts) until an admin narrows it.
+      expect(valueOf(shown.value, 'reviews-refunded-orders')).toBe('on');
+      expect(valueOf(shown.value, 'reviews-pickup-orders')).toBe('on');
+      expect(valueOf(shown.value, 'reviews-anonymous')).toBe('on');
+      expect(valueOf(shown.value, 'reviews-question-as-described')).toBe('on');
+      expect(valueOf(shown.value, 'reviews-arrived-reason-damaged')).toBe('on');
+      expect(valueOf(shown.value, 'reviews-team-group')).toBe('none');
+      expect(shown.value).toHaveLength(37);
     });
 
     it('saves the page all or nothing, audited per setting, and the facade hands the stored rows to reviews', async () => {
@@ -3239,6 +3295,206 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
     it('is read by the anonymous twin and the system twin only', () => {
       expect(ReadReviewsSettings.access.rule).toEqual({ kind: 'anonymous' });
       expect(ReadReviewsSettingsSystem.access.rule).toEqual({ kind: 'system' });
+    });
+
+    it('refuses a minimum length above the maximum, named on the setting changed', async () => {
+      const max = config!.titleMaxLength;
+      const saved = await save({
+        changes: [{ code: 'reviews-title-max-length', value: '20', expectedVersion: 0 }],
+      });
+      expect(saved.ok).toBe(true);
+      expect(
+        await save({
+          changes: [{ code: 'reviews-title-min-length', value: '21', expectedVersion: 0 }],
+        }),
+      ).toEqual({
+        ok: false,
+        error: {
+          code: 'validation.failed',
+          fields: [{ path: 'reviews-title-min-length', code: 'range' }],
+        },
+      });
+      expect(
+        (
+          await save({
+            changes: [
+              { code: 'reviews-title-min-length', value: '21', expectedVersion: 0 },
+              { code: 'reviews-title-max-length', value: String(max), expectedVersion: 1 },
+            ],
+          })
+        ).ok,
+      ).toBe(true);
+    });
+
+    it('saves the Team group by its id at high risk, audits it by id, and refuses a non-id', async () => {
+      review.review('marketplace');
+      const group = id<'CustomerGroup'>(0x7ea);
+      expect(
+        (
+          await save({
+            changes: [{ code: 'reviews-team-group', value: 'Team', expectedVersion: 0 }],
+          })
+        ).ok,
+      ).toBe(false);
+      const saved = await save({
+        changes: [{ code: 'reviews-team-group', value: group, expectedVersion: 0 }],
+        note: 'Team trial group',
+      });
+      expect(saved.ok).toBe(true);
+      expect(audit.entries.at(-1)).toMatchObject({
+        action: 'settings.reviews-team-group.changed',
+        after: { groupId: group, version: 1 },
+      });
+      expect(review.opened.map((opened) => [opened.subjectRef, opened.risk])).toEqual([
+        ['reviews-team-group', 'high'],
+      ]);
+      expect(
+        (
+          await save({
+            changes: [{ code: 'reviews-team-group', value: 'none', expectedVersion: 1 }],
+            note: 'Trial over',
+          })
+        ).ok,
+      ).toBe(true);
+      expect(audit.entries.at(-1)).toMatchObject({ after: { version: 2 } });
+    });
+
+    describe('blocked words', () => {
+      let words: MemoryBlockedWords;
+      let wordDeps: BlockedWordsDependencies;
+      beforeEach(() => {
+        words = new MemoryBlockedWords();
+        const clock = new FixedClock(T0);
+        wordDeps = {
+          unitOfWork: deps.unitOfWork,
+          words,
+          settings: store,
+          audit,
+          stepUp,
+          ids: new SequenceIdGenerator(clock),
+          clock,
+        };
+      });
+      const add = (input: Record<string, unknown>, context = adminCtx()) =>
+        new AddReviewsBlockedWords(gate, wordDeps).execute(context, input);
+      const remove = (input: Record<string, unknown>, context = adminCtx()) =>
+        new RemoveReviewsBlockedWord(gate, wordDeps).execute(context, input);
+      const list = (context = adminCtx()) =>
+        new ViewReviewsBlockedWords(gate, wordDeps).execute(context, {});
+      const wordsFacade = () =>
+        new SettingsFacadeImplementation(
+          new ReadAiDescriptionWriter(gate, deps),
+          new ReadCartMode(gate, deps),
+          new ReadMonthlyRevenueTarget(gate, deps),
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          new ReadReviewsBlockedWords(gate, wordDeps),
+        );
+
+      it('adds folded words once per language, audited by row id, under the page lock', async () => {
+        const added = await add({ language: 'en', words: ['  Bad   WORD ', 'bad word', 'ｃｒａｐ'] });
+        if (!added.ok) throw new Error(added.error.code);
+        expect(added.value.added.map((row) => row.word)).toEqual(['bad word', 'crap']);
+        expect(added.value.alreadyListed).toBe(0);
+        expect(store.locked).toEqual([`${market.marketId}/reviews`]);
+        expect(spentProofs).toEqual(['settings.reviews.change']);
+        expect(audit.entries.map((entry) => [entry.action, entry.targetId])).toEqual(
+          added.value.added.map((row) => ['settings.reviews-blocked-word.added', row.id]),
+        );
+        const again = await add({ language: 'en', words: ['crap'] });
+        expect(again.ok && again.value).toEqual({ added: [], alreadyListed: 1 });
+        // Nothing new: no second proof spent.
+        expect(spentProofs).toHaveLength(1);
+        expect((await add({ language: 'fa', words: ['crap'] })).ok).toBe(true);
+        const shown = await list();
+        expect(shown.ok && shown.value.map((row) => [row.language, row.word])).toEqual([
+          ['en', 'bad word'],
+          ['en', 'crap'],
+          ['fa', 'crap'],
+        ]);
+        expect(await wordsFacade().reviewsBlockedWords(anonymous)).toEqual(['bad word', 'crap']);
+      });
+
+      it('refuses a bad language, a bad word, an empty or long list and too many words', async () => {
+        for (const input of [
+          { language: 'EN', words: ['bad'] },
+          { language: 'english', words: ['bad'] },
+          { language: 'en', words: [] },
+          { language: 'en', words: ['x'] },
+          { language: 'en', words: ['a'.repeat(65)] },
+          { language: 'en', words: Array.from({ length: 51 }, (_, i) => `word${i}`) },
+        ]) {
+          const added = await add(input);
+          expect(!added.ok && added.error.code).toBe('validation.failed');
+        }
+        for (let batch = 0; batch < 10; batch += 1) {
+          const added = await add({
+            language: 'en',
+            words: Array.from({ length: 50 }, (_, i) => `w${batch}x${i}`),
+          });
+          expect(added.ok).toBe(true);
+        }
+        expect(await add({ language: 'en', words: ['one more'] })).toEqual({
+          ok: false,
+          error: { code: 'validation.failed', fields: [{ path: 'words', code: 'too-many' }] },
+        });
+        expect((await add({ language: 'ar', words: ['one more'] })).ok).toBe(true);
+      });
+
+      it('saves nothing without a fresh two-step proof, and refuses acting-as', async () => {
+        proofLeft = false;
+        expect(await add({ language: 'en', words: ['bad'] })).toEqual({
+          ok: false,
+          error: { code: 'second-factor.required', actionKey: 'settings.reviews.change' },
+        });
+        expect(words.rows).toHaveLength(0);
+        proofLeft = true;
+        const added = await add({ language: 'en', words: ['bad'] }, actingAs(adminCtx()));
+        expect(added.ok).toBe(false);
+        expect(words.rows).toHaveLength(0);
+      });
+
+      it('removes a live word once, audited, and answers the same for a word gone already', async () => {
+        const added = await add({ language: 'en', words: ['bad'] });
+        if (!added.ok) throw new Error(added.error.code);
+        const wordId = added.value.added[0]!.id;
+        expect(await remove({ id: wordId })).toEqual({ ok: true, value: { id: wordId } });
+        expect(await remove({ id: wordId })).toEqual({ ok: true, value: { id: wordId } });
+        expect(spentProofs).toHaveLength(2);
+        expect(audit.entries.map((entry) => entry.action)).toEqual([
+          'settings.reviews-blocked-word.added',
+          'settings.reviews-blocked-word.removed',
+        ]);
+        expect(await wordsFacade().reviewsBlockedWords(anonymous)).toEqual([]);
+        expect((await remove({ id: 'not-an-id' })).ok).toBe(false);
+      });
+
+      it('answers null to reviews when the words cannot be read, and is reached by the right keys', async () => {
+        words.failReads = true;
+        const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+        try {
+          expect(await wordsFacade().reviewsBlockedWords(anonymous)).toBeNull();
+        } finally {
+          warn.mockRestore();
+        }
+        expect(ViewReviewsBlockedWords.access.rule).toEqual({
+          kind: 'permissions',
+          allOf: ['settings.reviews.view'],
+        });
+        expect(AddReviewsBlockedWords.access.rule).toEqual({
+          kind: 'permissions',
+          allOf: ['settings.reviews.manage'],
+        });
+        expect(RemoveReviewsBlockedWord.access.rule).toEqual({
+          kind: 'permissions',
+          allOf: ['settings.reviews.manage'],
+        });
+        expect(ReadReviewsBlockedWords.access.rule).toEqual({ kind: 'anonymous' });
+      });
     });
   });
 });

@@ -1,6 +1,7 @@
 import type { MarketContext } from '@mondapac/shared-kernel';
 import type { MarketRegistry } from '../../../platform/market-config/market-registry';
 import type { ReviewsPolicy, ReviewsSettings } from '../application/ports/reviews-policy';
+import { SELLER_RATING_REASONS } from '../domain/rules';
 
 /**
  * The Market's review settings from Market config (the initial values of the live settings); none
@@ -28,6 +29,16 @@ export class ConfigReviewsPolicy implements ReviewsPolicy {
       maxHelpfulVotesPerAccountPerDay: reviews.maxHelpfulVotesPerAccountPerDay,
       titleMaxLength: reviews.titleMaxLength,
       bodyMaxLength: reviews.bodyMaxLength,
+      titleMode: 'optional',
+      textMode: 'optional',
+      titleMinLength: 0,
+      bodyMinLength: 0,
+      refundedOrders: true,
+      pickupOrders: true,
+      anonymous: true,
+      askAsDescribed: true,
+      askArrivedOk: true,
+      arrivedReasons: SELLER_RATING_REASONS,
       replyEditWindowDays: reviews.replyEditWindowDays,
       replyMaxLength: reviews.replyMaxLength,
       pageSize: reviews.pageSize,
