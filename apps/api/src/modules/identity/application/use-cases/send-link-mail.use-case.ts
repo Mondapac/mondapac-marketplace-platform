@@ -206,6 +206,8 @@ export class SendLinkMail extends UseCase<
       from: sender,
       subject: composed.subject,
       text: composed.text,
+      family: composed.family,
+      marketId: market.marketId,
     });
 
     // 3. Store the hash with the inbox row and the delivery mark (runOnce).

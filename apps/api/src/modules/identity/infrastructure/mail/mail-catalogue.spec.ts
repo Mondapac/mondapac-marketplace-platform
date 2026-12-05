@@ -42,7 +42,7 @@ describe('CatalogueMailComposer (identity design 9; ux.md E1, E12)', () => {
       lifetimeMinutes: 1440,
     });
 
-    expect(mail.subject).toBe('Confirm your email for your MondaPac customer account');
+    expect(mail.subject).toBe('Confirm your email for your Mondapac customer account');
     expect(mail.text).toContain('The link works for 24 hours and only once.');
     expect(mail.text).toContain(`Confirm email: ${URL_AU}`);
     expect(mail.text).toContain('This email is about your customer account.');
@@ -62,7 +62,7 @@ describe('CatalogueMailComposer (identity design 9; ux.md E1, E12)', () => {
     expect(mail.subject).toBe('お客様アカウントのメールアドレスを確認してください');
     expect(mail.text).toContain(formatDuration('ja-JP', 720));
     expect(mail.text).toContain('12');
-    expect(mail.text).not.toContain('MondaPac customer');
+    expect(mail.text).not.toContain('Mondapac customer');
   });
 
   it('writes the existing-account notice with the sign-in page and no token', () => {
@@ -72,7 +72,7 @@ describe('CatalogueMailComposer (identity design 9; ux.md E1, E12)', () => {
       url: 'https://storefront.au.mondapac.test/account/sign-in',
     });
 
-    expect(mail.subject).toBe('You already have a MondaPac customer account');
+    expect(mail.subject).toBe('You already have a Mondapac customer account');
     expect(mail.text).toContain('Sign in: https://storefront.au.mondapac.test/account/sign-in');
     expect(mail.text).not.toContain('ml1_');
   });
@@ -90,7 +90,7 @@ describe('CatalogueMailComposer (identity design 9; ux.md E1, E12)', () => {
       url: 'https://seller.zz.test/konto/anmelden',
     });
 
-    expect(confirm.subject).toBe('Confirm your email for your MondaPac seller account');
+    expect(confirm.subject).toBe('Confirm your email for your Mondapac seller account');
     expect(confirm.text).toContain('This email is about your seller account.');
     expect(notice.subject).toBe('出品者アカウントはすでにあります');
     expect(notice.text).toContain('このメールは出品者アカウントについてです。');
@@ -107,7 +107,7 @@ describe('CatalogueMailComposer (identity design 9; ux.md E1, E12)', () => {
       approvalRequired: required,
     });
 
-    expect(mail.subject).toBe('Welcome to MondaPac: your seller account');
+    expect(mail.subject).toBe('Welcome to Mondapac: your seller account');
     expect(mail.text).toContain(body);
     expect(mail.text).toContain('View your account: https://seller.au.mondapac.test/sign-in');
     expect(mail.text).not.toMatch(/\{[a-z]+\}/);
@@ -131,7 +131,7 @@ describe('CatalogueMailComposer (identity design 9; ux.md E1, E12)', () => {
       'https://admin.au.mondapac.test/sellers/awaiting-review',
       'A seller application is waiting for review',
       'Open the review queue: https://admin.au.mondapac.test/sellers/awaiting-review',
-      'This email is about your MondaPac admin account.',
+      'This email is about your Mondapac admin account.',
     ],
     [
       'ZZ',

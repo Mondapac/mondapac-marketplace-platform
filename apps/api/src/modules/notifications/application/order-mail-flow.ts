@@ -197,6 +197,8 @@ export async function sendOrderConfirmation(
     from: deps.policy.mailSender(context.market),
     subject: composed.subject,
     text: composed.text,
+    family: composed.family,
+    marketId: context.market.marketId,
   });
   return finish(deps, context, input, name, { sent: 1 });
 }
@@ -242,6 +244,8 @@ export async function sendSellerNewOrders(
         from: deps.policy.mailSender(context.market),
         subject: composed.subject,
         text: composed.text,
+        family: composed.family,
+        marketId: context.market.marketId,
       });
       sent += 1;
     } catch {
@@ -290,6 +294,8 @@ export async function sendSellerOrderDisputed(
     from: deps.policy.mailSender(context.market),
     subject: composed.subject,
     text: composed.text,
+    family: composed.family,
+    marketId: context.market.marketId,
   });
   return finish(deps, context, input, name, { sent: 1 });
 }
@@ -333,6 +339,8 @@ export async function sendOrderShipped(
     from: deps.policy.mailSender(context.market),
     subject: composed.subject,
     text: composed.text,
+    family: composed.family,
+    marketId: context.market.marketId,
   });
   return finish(deps, context, input, name, { sent: 1 });
 }
@@ -402,6 +410,8 @@ export async function sendItemUnavailableRefund(
     from: deps.policy.mailSender(context.market),
     subject: composed.subject,
     text: composed.text,
+    family: composed.family,
+    marketId: context.market.marketId,
   });
   return finish(deps, context, input, name, { sent: 1 });
 }
@@ -443,6 +453,8 @@ export async function sendOrderAccepted(
     from: deps.policy.mailSender(context.market),
     subject: composed.subject,
     text: composed.text,
+    family: composed.family,
+    marketId: context.market.marketId,
   });
   return finish(deps, context, input, name, { sent: 1 });
 }
@@ -483,6 +495,8 @@ export async function sendOrderReadyForPickup(
     from: deps.policy.mailSender(context.market),
     subject: composed.subject,
     text: composed.text,
+    family: composed.family,
+    marketId: context.market.marketId,
   });
   return finish(deps, context, input, name, { sent: 1 });
 }

@@ -183,10 +183,35 @@ export type IdentityMail =
       readonly reason: string;
     };
 
-/** A rendered mail: plain text only (identity design 9; HF13). */
+/**
+ * The family of the Mondapac email standard v1.0 (section 3) a mail of `identity` belongs to.
+ * Customer mails that sign in, change credentials or contact are `security`; the other customer
+ * mails, and every seller and admin mail (the standard: one pill for them), are `account`.
+ */
+export type IdentityMailFamily = 'account' | 'security';
+
+const CUSTOMER_SECURITY_MAILS: ReadonlySet<IdentityMail['template']> = new Set([
+  'sign-in-code',
+  'reset-password',
+  'password-changed',
+  'email-change-requested',
+  'email-changed',
+] as IdentityMail['template'][]);
+
+export function identityMailFamily(mail: IdentityMail): IdentityMailFamily {
+  return mail.population === 'customer' && CUSTOMER_SECURITY_MAILS.has(mail.template)
+    ? 'security'
+    : 'account';
+}
+
+/**
+ * A rendered mail: the composed plain text (identity design 9; HF13). The mail transport lays it
+ * out by the email standard and escapes every value it puts in the HTML part.
+ */
 export interface ComposedMail {
   readonly subject: string;
   readonly text: string;
+  readonly family: IdentityMailFamily;
 }
 
 /**

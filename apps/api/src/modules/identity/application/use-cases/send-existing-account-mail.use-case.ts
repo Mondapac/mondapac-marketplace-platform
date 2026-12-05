@@ -124,6 +124,8 @@ export class SendExistingAccountMail extends UseCase<
         from: this.deps.policy.mailSender(market),
         subject: composed.subject,
         text: composed.text,
+        family: composed.family,
+        marketId: market.marketId,
       });
     }
 

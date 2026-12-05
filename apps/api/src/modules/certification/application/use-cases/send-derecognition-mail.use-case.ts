@@ -118,7 +118,14 @@ export class SendDerecognitionMail extends UseCase<
             skipped += 1;
             continue;
           }
-          await deps.transport.send({ to, from, subject: composed.subject, text: composed.text });
+          await deps.transport.send({
+            to,
+            from,
+            subject: composed.subject,
+            text: composed.text,
+            family: 'account',
+            marketId: market.marketId,
+          });
           sent += 1;
         }
         if (page.value.length < DERECOGNITION_MAIL_PAGE) break;

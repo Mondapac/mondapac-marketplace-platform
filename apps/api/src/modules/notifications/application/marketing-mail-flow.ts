@@ -86,6 +86,8 @@ export async function sendMarketingMail(
     from: sender,
     subject: input.subject,
     text: `${input.text.replace(/\s+$/, '')}\n${footer.text}\n`,
+    family: 'marketing',
+    marketId: context.market.marketId,
     listUnsubscribe: urls.oneClick,
   });
   return 'sent';

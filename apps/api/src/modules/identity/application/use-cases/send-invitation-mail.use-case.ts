@@ -139,6 +139,8 @@ export class SendInvitationMail extends UseCase<
       from: policy.mailSender(market),
       subject: composed.subject,
       text: composed.text,
+      family: composed.family,
+      marketId: market.marketId,
     });
 
     const stored = await unitOfWork.runOnce(market, input.delivery, async () => {

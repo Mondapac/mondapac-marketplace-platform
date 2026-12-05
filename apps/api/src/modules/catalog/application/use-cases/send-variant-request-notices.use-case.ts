@@ -181,6 +181,8 @@ export class SendVariantRequestNotices extends UseCase<
         from: deps.mailSettings.sender(market),
         subject: mail.subject,
         text: mail.text,
+        family: 'account',
+        marketId: market.marketId,
       });
     } catch {
       sendFailed = true;

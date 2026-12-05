@@ -2,7 +2,9 @@
 // is a plain string with `{name}` slots; a value is filled in one pass, so a value that itself
 // holds `{name}` is never expanded again. Texts are written per language; a Market's locale
 // picks the language (exact locale, then its language part, then English), so a new language is
-// a new entry here and no change to the flows. Plain text only: no template carries markup.
+// a new entry here and no change to the flows. Plain text: no template carries markup; the mail
+// transport lays every text out by the email standard (docs/design/email-standard.md). Each
+// template names its family (TEMPLATE_FAMILY).
 
 export type TemplateId =
   | 'order-confirmation'
@@ -26,6 +28,36 @@ export type TemplateId =
   | 'cart-reminder-first'
   | 'cart-reminder-second'
   | 'offer-queue-backlog-alert';
+
+/**
+ * The family of the Mondapac email standard v1.0 (section 3) each mail belongs to: the pill of its
+ * HTML part. Seller and admin mails are `account` (the standard: no Marketing for them).
+ */
+export type MessageFamily = 'account' | 'security' | 'order' | 'refund' | 'cancelled' | 'marketing';
+
+export const TEMPLATE_FAMILY: Readonly<Record<TemplateId, MessageFamily>> = {
+  'order-confirmation': 'order',
+  'order-confirmation-accepted': 'order',
+  'order-confirmation-awaiting': 'order',
+  'order-accepted': 'order',
+  'order-ready': 'order',
+  'order-ready-pickup': 'order',
+  'order-shipped': 'order',
+  'seller-new-order': 'account',
+  'seller-order-disputed': 'account',
+  'item-unavailable-refund': 'refund',
+  'order-refunded': 'refund',
+  'part-rejected': 'refund',
+  'part-expired': 'refund',
+  'part-not-ready': 'refund',
+  'part-not-collected': 'refund',
+  'part-cancelled-by-customer': 'refund',
+  'order-cancelled': 'cancelled',
+  'marketing-footer': 'marketing',
+  'cart-reminder-first': 'marketing',
+  'cart-reminder-second': 'marketing',
+  'offer-queue-backlog-alert': 'account',
+};
 
 export interface TemplateText {
   /** Absent for a channel without a subject. */
@@ -444,6 +476,7 @@ const TEMPLATES: Readonly<Record<TemplateId, TemplateSet>> = {
 export interface RenderedMessage {
   readonly subject: string;
   readonly text: string;
+  readonly family: MessageFamily;
 }
 
 /** The text for a locale: exact tag, then its language part (`en-AU` -> `en`), then English. */
@@ -465,5 +498,9 @@ export function renderTemplate(
   values: Readonly<Record<string, string>>,
 ): RenderedMessage {
   const found = templateFor(id, locale);
-  return { subject: fill(found.subject ?? '', values), text: fill(found.body, values) };
+  return {
+    subject: fill(found.subject ?? '', values),
+    text: fill(found.body, values),
+    family: TEMPLATE_FAMILY[id],
+  };
 }

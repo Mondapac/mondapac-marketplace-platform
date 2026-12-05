@@ -187,6 +187,8 @@ export class NotifyAccessReviewers extends UseCase<
         from,
         subject: composed.subject,
         text: composed.text,
+        family: composed.family,
+        marketId: market.marketId,
       })),
     );
     const fields = {

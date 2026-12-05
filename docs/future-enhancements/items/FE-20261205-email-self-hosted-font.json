@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261205-email-self-hosted-font",
+  "area": "content",
+  "title": "میزبانی فونت Manrope ایمیل روی دامنهٔ Mondapac",
+  "desc": "بخش HTML ایمیل فونت را از Google Fonts بار میکند؛ باز شدن ایمیل به Google اطلاع میدهد. فونت از دامنهٔ خود Mondapac یا فقط فونت سیستمی (پیشنهاد حسن روی PR 1685).",
+  "src": "apps/api/src/platform/mail/layout/render-mail.ts",
+  "date": "2026-12-05",
+  "trig": "بررسی حریم خصوصی پیش از راهاندازی یا آمادهشدن میزبانی داراییهای ایمیل",
+  "prio": "متوسط",
+  "status": "موکول"
+}

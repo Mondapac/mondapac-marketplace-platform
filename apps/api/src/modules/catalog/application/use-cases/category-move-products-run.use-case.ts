@@ -485,6 +485,8 @@ export class CategoryMoveProductsRun extends UseCase<
                 from: deps.mailSettings.sender(market),
                 subject: mail.subject,
                 text: mail.text,
+                family: 'account',
+                marketId: market.marketId,
               });
             }
           }

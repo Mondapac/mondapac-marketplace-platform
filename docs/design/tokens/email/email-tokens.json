@@ -1,0 +1,122 @@
+{
+  "$description": "Mondapac customer email tokens v1.0 (2026-12-05). Palette B Bazaar Warm (approved 2026-11-01), logo v1.1. No hero banner.",
+  "color": {
+    "navy": "#00255C",
+    "orange": "#FE7002",
+    "orangeText": "#B04A00",
+    "page": "#FBF7F2",
+    "surface": "#FFFFFF",
+    "subtle": "#FBF7F2",
+    "border": "#ECE4DA",
+    "borderStrong": "#D9CFC5",
+    "text": "#2A2420",
+    "text2": "#4A403A",
+    "muted": "#6B5F57",
+    "navyTint": "#E9EDF4",
+    "orangeTint": "#FFEFE2",
+    "success": "#226030",
+    "successTint": "#E8F4EA",
+    "warning": "#6E5300",
+    "warningTint": "#FFF7D6",
+    "error": "#9E2B20",
+    "errorTint": "#FCEBE9"
+  },
+  "family": {
+    "account": {
+      "label": "Your account",
+      "pillBg": "#E9EDF4",
+      "pillText": "#00255C"
+    },
+    "security": {
+      "label": "Security",
+      "pillBg": "#FFF7D6",
+      "pillText": "#6E5300"
+    },
+    "order": {
+      "label": "Your order",
+      "pillBg": "#FFEFE2",
+      "pillText": "#B04A00"
+    },
+    "refund": {
+      "label": "Refund",
+      "pillBg": "#E8F4EA",
+      "pillText": "#226030"
+    },
+    "cancelled": {
+      "label": "Cancelled",
+      "pillBg": "#FCEBE9",
+      "pillText": "#9E2B20"
+    },
+    "marketing": {
+      "label": "Your cart",
+      "pillBg": "#FFEFE2",
+      "pillText": "#B04A00"
+    }
+  },
+  "notice": {
+    "info": {
+      "bg": "#E9EDF4",
+      "bar": "#00255C"
+    },
+    "security": {
+      "bg": "#FFF7D6",
+      "bar": "#6E5300"
+    },
+    "success": {
+      "bg": "#E8F4EA",
+      "bar": "#226030"
+    },
+    "error": {
+      "bg": "#FCEBE9",
+      "bar": "#9E2B20"
+    }
+  },
+  "font": {
+    "family": "Manrope, 'Segoe UI', Helvetica, Arial, sans-serif",
+    "code": "700 36/44 letter-spacing 10px (phone 30, 6px)",
+    "pill": "700 12/18 uppercase +0.6px",
+    "h1": "800 28/36 (phone 24/32)",
+    "body": "400 16/26",
+    "fact": "400/700 14/22",
+    "amount": "800 30/38",
+    "small": "400 13/20",
+    "footer": "400 12/19",
+    "button": "800 16/22"
+  },
+  "layout": {
+    "containerWidth": 600,
+    "containerBorder": "#ECE4DA",
+    "radius": {
+      "container": 16,
+      "card": 12,
+      "button": 10,
+      "pill": 999
+    },
+    "paddingX": {
+      "desktop": 32,
+      "mobile": 20
+    },
+    "grid": 8,
+    "topBar": {
+      "height": 6,
+      "color": "#FE7002"
+    },
+    "logoHeader": "logo-horizontal-fullcolour@2x.png at 160px",
+    "logoFooter": "logo-horizontal-reverse@2x.png at 120px on navy",
+    "heroBanner": "none"
+  },
+  "button": {
+    "height": 48,
+    "padding": "13px 28px",
+    "border": 2,
+    "primary": {
+      "bg": "#FE7002",
+      "text": "#00255C"
+    },
+    "secondary": {
+      "bg": "#FFFFFF",
+      "text": "#00255C",
+      "border": "#00255C"
+    }
+  }
+}

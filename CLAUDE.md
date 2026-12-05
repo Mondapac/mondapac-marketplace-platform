@@ -306,6 +306,10 @@ See TEAM-PLAYBOOK-fa.md for the standard flow and example prompts. Rules:
 - Short note added to docs/ if behavior or architecture changed
 - UI slices: built only from library components and exported tokens; any new UI was added
   to the Figma design system first, tokens exported, plugin Audit file clean (ADR-0017)
+- Mail slices (owner decision 2026-12-05): every mail follows the Mondapac email standard v1.0,
+  docs/design/email-standard.md: sent only through `MAIL_TRANSPORT` with its family, plain text
+  written to the standard's mapping rules (no markup, brand "Mondapac"), added to
+  apps/api/test/email-standard.spec.ts; customer-facing text approved by the owner
 - AI slices (ADR-0019 decision 9): evaluation set versioned, synthetic, green against a
   fake provider with certification-claim leakage = 0; the recorded request respects the
   field allow-list and holds no canary data; cross-seller, cross-customer and

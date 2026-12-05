@@ -512,3 +512,18 @@ are fixed in the adapter; `environment` picks one. Prices come in the Market's d
   (`ai-saver-<task>`, `ai-saver-percent`); a Market file that still has `saverModel` or
   `saverAtPercent` fails validation. Absent section: no route is usable and every AI capability is
   off. Read by `platform/ai` until INTL-53.
+- `mailLayout` (optional section; Mondapac email standard v1.0, docs/design/email-standard.md):
+  the frame every mail of the Market gets from `platform/mail`. `html` (required boolean) sends
+  the HTML part (multipart/alternative) beside the plain text; `assetBaseUrl` (required, an https
+  page URL, http only for loopback) is where the logo PNGs are served
+  (`<base>/logo-horizontal-fullcolour@2x.png`, `<base>/logo-horizontal-reverse@2x.png`; the
+  storefront serves them from `apps/web/public/email/`); `supportEmail` (optional) is the footer's
+  "Need help?" address and `companyLine` (optional, plain text up to 200 characters) the footer's
+  business name, ABN and postal address, each left out of the footer while absent.
+  `linkOrigins` (required, 1 to 20 origins without a path) lists the Market's own origins: only a
+  URL on one of them becomes a button or a link in the HTML part, any other URL is shown as plain
+  text (Hassan, PR 1685: text that reaches a mail cannot become a phishing button). It must hold
+  the origin of every identity link page and every `notifications` page, or the Market fails
+  validation. AU sends the
+  HTML part with logos from `https://www.mondapac.com.au/email`; its support address and company
+  line wait for john. Absent section (ZZ): plain text in the standard's frame, no HTML part.

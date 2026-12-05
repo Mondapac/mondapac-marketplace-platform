@@ -1,7 +1,8 @@
 // The mail a seller gets when "Move products" changed the category of one of their products (C5a,
-// decision 8). Plain text only; the mail transport sends no HTML. Only the product code and the
-// category names go in: no reason note, no admin, no id. The final words are Reza's with ux-copy;
-// these are working texts, like the certificate expiry notice. The seller panel is English.
+// decision 8). Plain text; the mail transport lays it out by the email standard and escapes it in
+// HTML. Only the product code and the category names go in: no reason note, no admin, no id. The
+// final words are Reza's with ux-copy; these are working texts, like the certificate expiry
+// notice. The seller panel is English.
 
 import type { Temporal } from '@mondapac/shared-kernel';
 

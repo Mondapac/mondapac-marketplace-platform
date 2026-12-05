@@ -26,3 +26,6 @@ apps/api/src/generated/
 # Generated views of the future-enhancements register (docs/future-enhancements/README.md)
 docs/future-enhancements/_generated/
 __pycache__/
+
+# Redis snapshot written by a local redis-server
+dump.rdb

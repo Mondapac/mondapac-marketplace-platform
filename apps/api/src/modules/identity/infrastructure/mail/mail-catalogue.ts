@@ -1,10 +1,11 @@
 import type { MarketContext, Temporal } from '@mondapac/shared-kernel';
 import type { LocaleCatalogues } from '../../../../platform/i18n/locale-catalogues';
 import type { MarketRegistry } from '../../../../platform/market-config/market-registry';
-import type {
-  ComposedMail,
-  IdentityMail,
-  IdentityMailComposer,
+import {
+  identityMailFamily,
+  type ComposedMail,
+  type IdentityMail,
+  type IdentityMailComposer,
 } from '../../application/ports/identity-mails';
 
 /** Every key the `identity` catalogue of a Market's default locale must hold. */
@@ -169,7 +170,7 @@ const DECISION_MAILS: ReadonlySet<string> = new Set([
 
 /**
  * {@link IdentityMailComposer} from `identity`'s translation catalogues (identity design 9,
- * INTL-11; `config/locales/<locale>/identity.json`): the Market's default locale, named placeholders and no ICU. Plain text only: no markup can be produced, and
+ * INTL-11; `config/locales/<locale>/identity.json`): the Market's default locale, named placeholders and no ICU. Plain text: no markup is produced here (the mail transport lays the text out and escapes it in HTML), and
  * the only values filled in are the URL, which code built, the duration and the time, which
  * `Intl` formats, and (slice 9) the reason of a rejection or a suspension, which the domain
  * checked and which is never put in a subject (HF13). A placeholder without a value throws, so a broken locale file
@@ -296,7 +297,7 @@ export class CatalogueMailComposer implements IdentityMailComposer {
     ].join('\n\n');
     // Subjects carry no personal data and no reason text (`ux.md` 3.4): the constructor refused
     // a catalogue that puts the reason in a subject (ReasonInSubjectError).
-    return { subject: line(key('subject')), text: `${text}\n` };
+    return { subject: line(key('subject')), text: `${text}\n`, family: identityMailFamily(mail) };
   }
 
   /**
@@ -334,7 +335,7 @@ export class CatalogueMailComposer implements IdentityMailComposer {
       line('identity.mail.common.ignore'),
       line('identity.mail.common.footer'),
     ].join('\n\n');
-    return { subject, text: `${text}\n` };
+    return { subject, text: `${text}\n`, family: identityMailFamily(mail) };
   }
 
   private catalogueOf(marketId: MarketContext['marketId']): MailCatalogue {

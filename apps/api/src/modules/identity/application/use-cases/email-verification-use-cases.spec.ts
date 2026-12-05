@@ -199,7 +199,7 @@ describe.each(TEST_MARKETS)('email verification in market %s (identity slice 3)'
       expect(mail).toMatchObject({ to: EMAIL, from: sender });
       expect(mail!.subject).toBe(
         code === 'AU'
-          ? 'Confirm your email for your MondaPac customer account'
+          ? 'Confirm your email for your Mondapac customer account'
           : 'お客様アカウントのメールアドレスを確認してください',
       );
       const token = tokenOf(mail!.text);

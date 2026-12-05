@@ -1,8 +1,18 @@
+import type { MarketId } from '@mondapac/shared-kernel';
+import type { MailFamily } from './layout/email-tokens';
+
+export type { MailFamily } from './layout/email-tokens';
+
 /**
  * The mail transport of identity design 9 (decided by Ali, 14.1-5): a port and its adapters
  * only, in `platform/mail/`. A message arrives fully rendered; the transport knows no template,
  * no locale and no business rule. `sellers` will use the same port before `notifications`
  * exists (Phase 6).
+ *
+ * Every message is laid out by the Mondapac email standard v1.0 (docs/design/email-standard.md)
+ * before an adapter sends it: the transport behind {@link MAIL_TRANSPORT} wraps the text in the
+ * standard's plain-text frame and, where the Market sends one, adds the HTML part. A sender
+ * therefore names the mail's family and Market and never builds a frame or markup itself.
  *
  * A message holds personal data (the address) and, for a link mail, a one-time token in its
  * body. Neither is ever logged, put in an error or an event: an adapter's error carries a
@@ -14,8 +24,15 @@ export interface MailMessage {
   /** The sender, from the Market's configuration. */
   readonly from: { readonly address: string; readonly name: string };
   readonly subject: string;
-  /** Plain text only: no HTML is ever sent, so nothing user-supplied can become markup (HF13). */
+  /**
+   * The composed plain text: heading, paragraphs, "Label: value" lines, the action line and the
+   * small print (standard section 5). No markup: the layout escapes every value it puts in HTML.
+   */
   readonly text: string;
+  /** The standard's family (section 3): the pill of the HTML part. Seller and admin: `account`. */
+  readonly family: MailFamily;
+  /** The Market whose frame (footer, logo host, HTML switch) the mail gets. */
+  readonly marketId: MarketId;
   /**
    * The one-click unsubscribe URL of a marketing mail (https, RFC 8058): sent as the
    * `List-Unsubscribe` header with `List-Unsubscribe-Post: List-Unsubscribe=One-Click`. Absent on
@@ -37,6 +54,24 @@ export class MailSendError extends Error {
   constructor(readonly code: MailSendFailure) {
     super(`The mail was not sent: ${code}`);
   }
+}
+
+/** What an adapter sends: the laid-out mail. */
+export interface OutgoingMail {
+  readonly to: string;
+  readonly from: { readonly address: string; readonly name: string };
+  readonly subject: string;
+  /** The plain-text part, in the standard's frame (section 7). Always sent. */
+  readonly text: string;
+  /** The HTML part (multipart/alternative), every slot escaped; absent when the Market sends none. */
+  readonly html?: string;
+  readonly listUnsubscribe?: string;
+}
+
+/** A provider adapter: sends a laid-out mail. Only `platform/mail` uses adapters. */
+export interface MailAdapter {
+  /** As {@link MailTransport.send}: resolves when accepted, throws {@link MailSendError}. */
+  send(mail: OutgoingMail): Promise<void>;
 }
 
 export interface MailTransport {
