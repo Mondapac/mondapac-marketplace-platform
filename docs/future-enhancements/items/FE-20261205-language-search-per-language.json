@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261205-language-search-per-language",
+  "area": "content",
+  "title": "Search in the buyer language",
+  "desc": "One search document per language with text (fa simple config with ye/kaf folding, ar config), English always searched too.",
+  "src": "Language module design 5 Dec 2026 (design/content/language-module)",
+  "date": "2026-12-05",
+  "trig": "after seller content auto-translation exists",
+  "prio": "پایین",
+  "status": "موکول"
+}

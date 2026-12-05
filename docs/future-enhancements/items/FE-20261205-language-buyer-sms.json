@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261205-language-buyer-sms",
+  "area": "content",
+  "title": "Buyer SMS in the profile language",
+  "desc": "Buyer SMS does not exist yet; when built, send in the profile language (Unicode, 70 chars a part) and add it to the language publish gate (owner decision D1).",
+  "src": "Language module design 5 Dec 2026 (design/content/language-module)",
+  "date": "2026-12-05",
+  "trig": "when buyer SMS is built",
+  "prio": "پایین",
+  "status": "موکول"
+}

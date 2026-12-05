@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261205-language-guest-choice",
+  "area": "content",
+  "title": "Language choice for guests (footer switcher or /fa /ar URLs)",
+  "desc": "Guests and Google stay English (owner decision N1, confirmed 5 Dec Q1). Options were a cookie footer switcher or URL prefixes with hreflang.",
+  "src": "Language module design 5 Dec 2026 (design/content/language-module)",
+  "date": "2026-12-05",
+  "trig": "if the owner asks for guest language choice or Persian/Arabic SEO",
+  "prio": "پایین",
+  "status": "موکول"
+}
