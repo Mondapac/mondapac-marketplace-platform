@@ -1,5 +1,6 @@
 import { err, ok, parseId } from '@mondapac/shared-kernel';
 import type { CallContext, Result } from '@mondapac/shared-kernel';
+import { REVIEWS_STATUS_CODE } from '../../settings';
 import type { FieldIssue } from './failures';
 import type { ReviewsDependencies } from './reviews-dependencies';
 
@@ -26,17 +27,17 @@ export async function rebuildSummaries(
   const now = deps.clock.now();
   const settings = deps.policy.settings(context.market);
   if (settings === null) return err({ code: 'reviews.unavailable' });
+  // The live settings in their own unit first (units do not nest). Summaries are rebuilt in
+  // every status but off; the emergency stop hides them, it does not stop their repair.
+  const live = await deps.settings.read(context);
+  if (live === null) return err({ code: 'reviews.unavailable' });
+  if ((live[REVIEWS_STATUS_CODE] ?? 'off') === 'off') return ok({ rebuilt: 0 });
   const listed = await deps.unitOfWork.run(
     context.market,
-    async () => {
-      const row = await deps.settings.find(context.market);
-      if (row === null || row.status !== 'active') return ok(null);
-      return ok(await deps.reviews.summarySubjects(context.market));
-    },
+    async () => ok(await deps.reviews.summarySubjects(context.market)),
     { readOnly: true },
   );
   if (!listed.ok) return err({ code: 'reviews.unavailable' });
-  if (listed.value === null) return ok({ rebuilt: 0 });
 
   const subjects = [
     ...listed.value.products.map((id) => ({ kind: 'product' as const, id })),

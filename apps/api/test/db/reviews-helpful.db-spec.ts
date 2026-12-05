@@ -12,10 +12,9 @@ import { ListProductRatingTotals } from '../../src/modules/reviews/application/u
 import { ListProductReviews } from '../../src/modules/reviews/application/use-cases/list-product-reviews.use-case';
 import { RebuildRatingSummaries } from '../../src/modules/reviews/application/use-cases/rebuild-rating-summaries.use-case';
 import { RemoveHelpfulVote } from '../../src/modules/reviews/application/use-cases/remove-helpful-vote.use-case';
-import { SetReviewsStatus } from '../../src/modules/reviews/application/use-cases/set-reviews-status.use-case';
 import type { ReviewsDependencies } from '../../src/modules/reviews/application/reviews-dependencies';
 import { ConfigReviewsPolicy } from '../../src/modules/reviews/infrastructure/config-reviews-policy';
-import { PrismaMarketSettingRepository } from '../../src/modules/reviews/infrastructure/prisma-market-setting.repository';
+import { NO_TEAM_ACCOUNTS } from '../../src/modules/reviews/application/ports/reviews-settings-source';
 import { PrismaReviewRepository } from '../../src/modules/reviews/infrastructure/prisma-review.repository';
 import { UuidV7IdGenerator } from '../../src/platform/ids/uuid-v7-id-generator';
 import { createUseCaseGate } from '../../src/platform/authz/use-case-gate';
@@ -28,6 +27,7 @@ import {
   FakeOffers,
   FakeOverlap,
   FakeStepUp,
+  MemoryReviewsSetting,
 } from '../support/reviews-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS, TEST_MARKETS } from '../support/test-config';
 import { createPersistence, marketOf, type Persistence } from './persistence-support';
@@ -50,16 +50,6 @@ describe.each(TEST_MARKETS)('reviews package 5 in market %s (database)', (code) 
   const gate = createUseCaseGate(markets, { check: () => Promise.resolve({ allowed: true }) });
   const system = testCallContext(market, 'system', 'reviews-p5-system-1');
   const anonymous = testCallContext(market, 'anonymous', 'reviews-p5-anon-1');
-  const admin = testCallContext(
-    market,
-    testAuthenticatedActor(market, {
-      population: 'admin',
-      accountId: ids.next<'Account'>(),
-      sessionId: ids.next<'Session'>(),
-      sellerId: null,
-    }),
-    'reviews-p5-admin-1',
-  );
   const customer = (accountId: Id<'Account'>) =>
     testCallContext(
       market,
@@ -89,7 +79,9 @@ describe.each(TEST_MARKETS)('reviews package 5 in market %s (database)', (code) 
     deps = {
       unitOfWork: db.unitOfWork,
       reviews: new PrismaReviewRepository(db.service),
-      settings: new PrismaMarketSettingRepository(db.service),
+      // The live settings are the settings module's (reviews v2 phase 0): reviews is on.
+      settings: new MemoryReviewsSetting().status('on'),
+      team: NO_TEAM_ACCOUNTS,
       outbox: reviewsOutbox(db, ids),
       policy: new ConfigReviewsPolicy(markets),
       ordering: new FakeDeliveries().facade(),
@@ -102,8 +94,6 @@ describe.each(TEST_MARKETS)('reviews package 5 in market %s (database)', (code) 
       ids,
       clock,
     };
-    const on = await new SetReviewsStatus(gate, deps).execute(admin, { status: 'active' });
-    expect(on.ok).toBe(true);
   });
   afterAll(async () => {
     await db.close();

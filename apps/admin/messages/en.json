@@ -10466,6 +10466,9 @@
         },
         "order-acceptance": {
           "change": "change the Order acceptance settings"
+        },
+        "reviews": {
+          "change": "change the buyer reviews settings"
         }
       },
       "assistant": {
@@ -10530,9 +10533,6 @@
       },
       "fallback": "do this",
       "reviews": {
-        "settings": {
-          "change": "change the buyer reviews switch"
-        },
         "review": {
           "moderate": "moderate a buyer review"
         }

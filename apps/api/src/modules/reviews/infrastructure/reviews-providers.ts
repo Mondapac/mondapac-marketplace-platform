@@ -2,9 +2,14 @@ import type { FactoryProvider } from '@nestjs/common';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import { PrismaService } from '../../../platform/persistence/prisma.service';
 import {
-  MARKET_SETTING_REPOSITORY,
-  type MarketSettingRepository,
-} from '../application/ports/market-setting.repository';
+  NO_TEAM_ACCOUNTS,
+  REVIEWS_SETTINGS_SOURCE,
+  TEAM_ACCOUNTS,
+  type ReviewsSettingsSource,
+  type TeamAccounts,
+} from '../application/ports/reviews-settings-source';
+import { SETTINGS_FACADE, type SettingsFacade } from '../../settings';
+import { FacadeReviewsSettingsSource } from './facade-reviews-settings-source';
 import {
   CUSTOMER_REVIEWS_READER,
   type CustomerReviewsReader,
@@ -19,7 +24,6 @@ import {
 } from '../application/ports/seller-overlap';
 import { ConfigReviewsPolicy } from './config-reviews-policy';
 import { PrismaCustomerReviewsReader } from './prisma-customer-reviews.reader';
-import { PrismaMarketSettingRepository } from './prisma-market-setting.repository';
 import { PrismaReviewRepository } from './prisma-review.repository';
 import { UnavailableSellerOverlap } from './unavailable-seller-overlap';
 import { IDENTITY_FACADE, type IdentityFacade } from '../../identity';
@@ -50,12 +54,15 @@ export const reviewsProviders: readonly FactoryProvider[] = [
     useFactory: (prisma: PrismaService): CustomerReviewsReader =>
       new PrismaCustomerReviewsReader(prisma),
   },
+  // The live settings (reviews v2 phase 0) are the settings module's; read through its facade.
   {
-    provide: MARKET_SETTING_REPOSITORY,
-    inject: [PrismaService],
-    useFactory: (prisma: PrismaService): MarketSettingRepository =>
-      new PrismaMarketSettingRepository(prisma),
+    provide: REVIEWS_SETTINGS_SOURCE,
+    inject: [SETTINGS_FACADE],
+    useFactory: (settings: SettingsFacade): ReviewsSettingsSource =>
+      new FacadeReviewsSettingsSource(settings),
   },
+  // The "Team" customer group is wired in PR 1b; until then `internal` is closed to everyone.
+  { provide: TEAM_ACCOUNTS, useFactory: (): TeamAccounts => NO_TEAM_ACCOUNTS },
   {
     provide: REVIEWS_POLICY,
     inject: [MarketRegistry],

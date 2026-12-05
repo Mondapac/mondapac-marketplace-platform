@@ -1,3 +1,4 @@
+import { NO_TEAM_ACCOUNTS } from './ports/reviews-settings-source';
 import { parseId, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id } from '@mondapac/shared-kernel';
 import {
@@ -135,7 +136,7 @@ describe.each([['AU'], ['ZZ']] as const)('seller review list in market %s', (cod
     return result.value;
   };
 
-  beforeEach(async () => {
+  beforeEach(() => {
     n = 0;
     clock = new FixedClock(T0.add({ hours: 1 }));
     reviews = new MemoryReviews();
@@ -144,12 +145,13 @@ describe.each([['AU'], ['ZZ']] as const)('seller review list in market %s', (cod
       unitOfWork: new FakeUnitOfWork(),
       reviews,
       settings: setting,
+      team: NO_TEAM_ACCOUNTS,
       policy: new ConfigReviewsPolicy(markets),
       probes: { [REVIEWS_SELLER_REPLY.key]: held, [REVIEWS_SELLER_REPORT.key]: held },
       sheetWriter: new ExceljsSheetWriter(),
       clock,
     };
-    await setting.save(market, { status: 'active', updatedAt: T0, updatedBy: id<'Account'>(0xad) });
+    setting.status('on');
   });
 
   it('is disabled while the Market switch is off', async () => {

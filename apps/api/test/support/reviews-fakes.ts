@@ -4,10 +4,7 @@ import type { CallContext, Id, MarketContext } from '@mondapac/shared-kernel';
 import type { StepUpProofConsumer } from '../../src/platform/authz';
 import type { CatalogFacade } from '../../src/modules/catalog';
 import type { DeliveredSellerOrder, OrderingFacade } from '../../src/modules/ordering';
-import type {
-  MarketSettingRecord,
-  MarketSettingRepository,
-} from '../../src/modules/reviews/application/ports/market-setting.repository';
+import type { ReviewsSettingsSource } from '../../src/modules/reviews/application/ports/reviews-settings-source';
 import type {
   ModerationDetailRecord,
   NewModerationAction,
@@ -780,16 +777,27 @@ export class MemoryReviews implements ReviewRepository {
   }
 }
 
-export class MemoryReviewsSetting implements MarketSettingRepository {
-  record: MarketSettingRecord | null = null;
-  saves = 0;
-  find() {
-    return Promise.resolve(this.record);
+/**
+ * The Market's live review settings as the settings facade answers them (`code -> value` of the
+ * rows an admin changed); none means every setting is at its initial value, so reviews are off.
+ * `failing` answers null, as the facade does when the store cannot be read.
+ */
+export class MemoryReviewsSetting implements ReviewsSettingsSource {
+  values: Record<string, string> = {};
+  failing = false;
+  reads = 0;
+  read() {
+    this.reads += 1;
+    return Promise.resolve(this.failing ? null : { ...this.values });
   }
-  save(_m: MarketContext, record: MarketSettingRecord) {
-    this.saves += 1;
-    this.record = record;
-    return Promise.resolve();
+  /** Sets the Market's status (`reviews-status`). */
+  status(status: 'off' | 'internal' | 'read-only' | 'on'): this {
+    this.values['reviews-status'] = status;
+    return this;
+  }
+  set(code: string, value: string): this {
+    this.values[code] = value;
+    return this;
   }
 }
 

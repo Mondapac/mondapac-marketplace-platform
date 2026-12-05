@@ -14,13 +14,12 @@ import { DetachAuthor } from '../../src/modules/reviews/application/use-cases/de
 import { ListProductReviews } from '../../src/modules/reviews/application/use-cases/list-product-reviews.use-case';
 import { RateSellerOrder } from '../../src/modules/reviews/application/use-cases/rate-seller-order.use-case';
 import { RebuildRatingSummaries } from '../../src/modules/reviews/application/use-cases/rebuild-rating-summaries.use-case';
-import { SetReviewsStatus } from '../../src/modules/reviews/application/use-cases/set-reviews-status.use-case';
 import { SubmitProductReview } from '../../src/modules/reviews/application/use-cases/submit-product-review.use-case';
 import { ViewProductSummary } from '../../src/modules/reviews/application/use-cases/view-product-summary.use-case';
 import { ViewSellerSummary } from '../../src/modules/reviews/application/use-cases/view-seller-summary.use-case';
 import type { ReviewsDependencies } from '../../src/modules/reviews/application/reviews-dependencies';
 import { ConfigReviewsPolicy } from '../../src/modules/reviews/infrastructure/config-reviews-policy';
-import { PrismaMarketSettingRepository } from '../../src/modules/reviews/infrastructure/prisma-market-setting.repository';
+import { NO_TEAM_ACCOUNTS } from '../../src/modules/reviews/application/ports/reviews-settings-source';
 import { PrismaReviewRepository } from '../../src/modules/reviews/infrastructure/prisma-review.repository';
 import { UuidV7IdGenerator } from '../../src/platform/ids/uuid-v7-id-generator';
 import { createUseCaseGate } from '../../src/platform/authz/use-case-gate';
@@ -33,6 +32,7 @@ import {
   FakeOffers,
   FakeOverlap,
   FakeStepUp,
+  MemoryReviewsSetting,
 } from '../support/reviews-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS, TEST_MARKETS } from '../support/test-config';
 import { reviewsOutbox } from './reviews-outbox-support';
@@ -57,7 +57,6 @@ const TABLES = [
   'moderation_actions',
   'review_signals',
   'rating_summaries',
-  'market_settings',
 ] as const;
 
 describe.each(TEST_MARKETS)('reviews in market %s (database)', (code) => {
@@ -110,7 +109,9 @@ describe.each(TEST_MARKETS)('reviews in market %s (database)', (code) => {
     deps = {
       unitOfWork: db.unitOfWork,
       reviews: new PrismaReviewRepository(db.service),
-      settings: new PrismaMarketSettingRepository(db.service),
+      // The live settings are the settings module's (reviews v2 phase 0): reviews is on.
+      settings: new MemoryReviewsSetting().status('on'),
+      team: NO_TEAM_ACCOUNTS,
       policy: new ConfigReviewsPolicy(markets),
       ordering: deliveries.facade(),
       catalog: offers.facade(),
@@ -465,10 +466,8 @@ describe.each(TEST_MARKETS)('reviews in market %s (database)', (code) => {
         ...extra,
       });
 
-    beforeAll(async () => {
+    beforeAll(() => {
       clock.set(Temporal.Instant.from(new Date().toISOString()));
-      const on = await new SetReviewsStatus(gate, deps).execute(admin, { status: 'active' });
-      expect(on.ok).toBe(true);
     });
 
     it('writes, lists, edits, deletes and counts a review on the real tables', async () => {

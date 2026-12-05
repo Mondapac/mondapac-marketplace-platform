@@ -9,6 +9,10 @@ import {
 } from '../application/use-cases/read-offer-review-policy.use-case';
 import type { ReadOrderAcceptance } from '../application/use-cases/read-order-acceptance.use-case';
 import type { ReadPublicOrderAcceptance } from '../application/use-cases/read-public-order-acceptance.use-case';
+import type {
+  ReadReviewsSettings,
+  ReadReviewsSettingsSystem,
+} from '../application/use-cases/read-reviews-settings.use-case';
 import type { SettingsFacade } from '../contracts/settings.facade';
 
 /** {@link SettingsFacade} on the settings use cases; a refusal or a throw is off (or
@@ -22,7 +26,23 @@ export class SettingsFacadeImplementation implements SettingsFacade {
     private readonly readBacklogLimits?: ReadOfferQueueBacklogLimits,
     private readonly readOrderAcceptance?: ReadOrderAcceptance,
     private readonly readPublicOrderAcceptance?: ReadPublicOrderAcceptance,
+    private readonly readReviewsSettings?: ReadReviewsSettings,
+    private readonly readReviewsSettingsSystem?: ReadReviewsSettingsSystem,
   ) {}
+
+  async reviewsSettings(context: CallContext) {
+    try {
+      // The gate admits the system actor under `system` rules only: a job reads its own twin.
+      const answer =
+        context.actor.kind === 'system'
+          ? await this.readReviewsSettingsSystem?.execute(context, {})
+          : await this.readReviewsSettings?.execute(context, {});
+      if (answer?.ok) return answer.value;
+    } catch {
+      // Null below.
+    }
+    return null;
+  }
 
   async orderAcceptance(context: CallContext) {
     try {

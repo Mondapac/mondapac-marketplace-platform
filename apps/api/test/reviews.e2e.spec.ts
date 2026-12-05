@@ -18,10 +18,8 @@ import { ModerateReview } from '../src/modules/reviews/application/use-cases/mod
 import { RemoveReview } from '../src/modules/reviews/application/use-cases/remove-review.use-case';
 import { ViewModerationReview } from '../src/modules/reviews/application/use-cases/view-moderation-review.use-case';
 import { RateSellerOrder } from '../src/modules/reviews/application/use-cases/rate-seller-order.use-case';
-import { SetReviewsStatus } from '../src/modules/reviews/application/use-cases/set-reviews-status.use-case';
 import { SubmitProductReview } from '../src/modules/reviews/application/use-cases/submit-product-review.use-case';
 import { ViewProductSummary } from '../src/modules/reviews/application/use-cases/view-product-summary.use-case';
-import { ViewReviewsSettings } from '../src/modules/reviews/application/use-cases/view-reviews-settings.use-case';
 import { ViewSellerSummary } from '../src/modules/reviews/application/use-cases/view-seller-summary.use-case';
 import { REVIEWS_STATUS } from '../src/modules/reviews/presentation/http-answers';
 import type { AccountState } from '../src/modules/identity/domain/account';
@@ -105,8 +103,6 @@ describe.each(TEST_MARKETS)('reviews over HTTP in market %s', (code) => {
           ['list-product-reviews', ListProductReviews],
           ['product-summary', ViewProductSummary],
           ['seller-summary', ViewSellerSummary],
-          ['view-settings', ViewReviewsSettings],
-          ['set-status', SetReviewsStatus],
           ['queue', ListModerationQueue],
           ['view-review', ViewModerationReview],
           ['moderate', ModerateReview],
@@ -230,12 +226,6 @@ describe.each(TEST_MARKETS)('reviews over HTTP in market %s', (code) => {
   const admin = () => sessionOf('admin', 2);
   const seller = () => sessionOf('seller', 3);
 
-  const asAdmin = (method: 'get' | 'put', headers: Record<string, string>, payload?: unknown) => {
-    const req = http()
-      [method]('/reviews/admin/settings')
-      .set({ 'x-market-id': code, ...panelHeaders(code, 'admin'), ...headers });
-    return payload === undefined ? req : req.send(payload as object);
-  };
   const asCustomer = (
     method: 'get' | 'post' | 'patch' | 'delete',
     path: string,
@@ -270,61 +260,10 @@ describe.each(TEST_MARKETS)('reviews over HTTP in market %s', (code) => {
     fakes.reset();
     clock = new FixedClock(START);
     calls = [];
-    next = ok({ status: 'active', updatedAt: START });
+    next = ok({});
   });
   afterEach(async () => {
     await app?.close();
-  });
-
-  it('lets an admin read and set the switch, and refuses a stray field, no CSRF and a non-JSON body', async () => {
-    await boot();
-    const session = admin();
-    const read = await asAdmin('get', session);
-    expect(read.status).toBe(200);
-    expect(read.headers['cache-control']).toBe('no-store');
-    expect(read.body).toEqual({ status: 'active', updatedAt: START.toString() });
-    prove('reviews.settings.change');
-    expect((await asAdmin('put', session, { status: 'active' })).status).toBe(200);
-    expect(calls).toEqual([
-      { name: 'view-settings', input: {} },
-      { name: 'set-status', input: { status: 'active' } },
-    ]);
-    expect((await asAdmin('put', { cookie: session.cookie }, { status: 'active' })).status).toBe(
-      403,
-    );
-    prove('reviews.settings.change');
-    const extra = await asAdmin('put', session, { status: 'active', enabled: true });
-    expect(extra.status).toBe(400);
-    expect(extra.body).toMatchObject({
-      details: { fields: [{ path: 'enabled', code: 'unknown-field' }] },
-    });
-    const text = await http()
-      .put('/reviews/admin/settings')
-      .set({ 'x-market-id': code, ...panelHeaders(code, 'admin'), ...session })
-      .set('content-type', 'text/plain')
-      .send('x');
-    expect(text.status).toBe(415);
-    next = err({ code: 'access.denied' });
-    prove('reviews.settings.change');
-    expect((await asAdmin('put', session, { status: 'off' })).status).toBe(403);
-  });
-
-  it('refuses the switch without a fresh step-up proof of the session', async () => {
-    await boot();
-    const session = admin();
-    const refused = await asAdmin('put', session, { status: 'active' });
-    expect(refused.status).toBe(403);
-    expect(refused.body).toEqual({
-      statusCode: 403,
-      code: 'second-factor.required',
-      details: { actionKey: 'reviews.settings.change' },
-    });
-    // A proof for another action does not cover this one.
-    prove('reviews.review.moderate');
-    expect((await asAdmin('put', session, { status: 'active' })).status).toBe(403);
-    expect(calls).toEqual([]);
-    // The read needs no proof.
-    expect((await asAdmin('get', session)).status).toBe(200);
   });
 
   describe('the moderator queue', () => {

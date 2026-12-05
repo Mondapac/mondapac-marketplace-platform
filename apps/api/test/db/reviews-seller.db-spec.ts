@@ -12,7 +12,7 @@ import { ListSellerReviews } from '../../src/modules/reviews/application/use-cas
 import { ReplyToReview } from '../../src/modules/reviews/application/use-cases/reply-to-review.use-case';
 import { ReportReview } from '../../src/modules/reviews/application/use-cases/report-review.use-case';
 import { ConfigReviewsPolicy } from '../../src/modules/reviews/infrastructure/config-reviews-policy';
-import { PrismaMarketSettingRepository } from '../../src/modules/reviews/infrastructure/prisma-market-setting.repository';
+import { NO_TEAM_ACCOUNTS } from '../../src/modules/reviews/application/ports/reviews-settings-source';
 import { PrismaReviewRepository } from '../../src/modules/reviews/infrastructure/prisma-review.repository';
 import { createUseCaseGate } from '../../src/platform/authz/use-case-gate';
 import { UuidV7IdGenerator } from '../../src/platform/ids/uuid-v7-id-generator';
@@ -25,6 +25,7 @@ import {
   FakeOverlap,
   FakeOffers,
   FakeStepUp,
+  MemoryReviewsSetting,
 } from '../support/reviews-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS, TEST_MARKETS } from '../support/test-config';
 import { reviewsOutbox } from './reviews-outbox-support';
@@ -93,7 +94,9 @@ describe.each(TEST_MARKETS)('seller reviews in market %s (database)', (code) => 
     deps = {
       unitOfWork: db.unitOfWork,
       reviews: new PrismaReviewRepository(db.service),
-      settings: new PrismaMarketSettingRepository(db.service),
+      // The live settings are the settings module's (reviews v2 phase 0): reviews is on.
+      settings: new MemoryReviewsSetting().status('on'),
+      team: NO_TEAM_ACCOUNTS,
       policy: new ConfigReviewsPolicy(markets),
       ordering: new FakeDeliveries().facade(),
       catalog: new FakeOffers().facade(),
@@ -106,11 +109,6 @@ describe.each(TEST_MARKETS)('seller reviews in market %s (database)', (code) => 
       ids,
       clock,
     };
-    await owner.query(
-      `INSERT INTO reviews.market_settings (market_id, tenant_id, status, updated_at, updated_by_account_id)
-       VALUES ($1, $2, 'active', now(), $3) ON CONFLICT (market_id) DO UPDATE SET status = 'active'`,
-      [market.marketId, market.tenantId, ids.next<'Account'>()],
-    );
   });
   afterAll(async () => {
     await db.close();

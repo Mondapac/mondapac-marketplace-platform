@@ -1912,9 +1912,11 @@ const marketSchema = z
      * of one character repeated that counts as spam; `repeatedWordMinTokens` and
      * `repeatedWordShareBps` flag a text of at least that many words of which one word makes up
      * at least that share (basis points). A hit never refuses the review: it is held for a
-     * human. Whether reviews are on is not config: an admin sets it at runtime
-     * (`reviews.market_settings`), off by default. Without this section reviews are unavailable
-     * (fail closed).
+     * human. These are the initial values: since reviews v2 phase 0 an admin changes the windows,
+     * lengths, daily limit, repeated-text thresholds and reply limits as live Market settings
+     * (settings module, `reviews-*` codes), within the bounds of their definitions. Whether reviews
+     * are on is not config either: the live setting `reviews-status`, off by default. Without this
+     * section reviews are unavailable (fail closed).
      */
     reviews: z
       .strictObject({

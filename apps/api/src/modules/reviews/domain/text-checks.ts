@@ -16,6 +16,11 @@ export type TextSignal = (typeof TEXT_SIGNALS)[number];
 
 /** The Market's side of the checks (Market config `reviews.autoChecks`). */
 export interface TextRules {
+  /**
+   * The checks that run (reviews v2 phase 0: each can be switched off per Market); a check not
+   * listed never raises its signal. Absent: every check runs.
+   */
+  readonly checks?: readonly TextSignal[];
   /** The Market's profanity list; matched as whole words, case-insensitive. */
   readonly blockedTerms: readonly string[];
   /** This many of one character in a row is spam. */
@@ -124,5 +129,6 @@ export function checkText(text: ReviewText, rules: TextRules): readonly TextSign
   if (STREET_ADDRESS.test(subject)) found.add('street-address');
   if (hasBlockedTerm(subject, rules.blockedTerms)) found.add('profanity');
   if (isRepeated(subject, rules)) found.add('repeated-text');
-  return [...found].sort();
+  const runs = rules.checks;
+  return [...found].filter((signal) => runs === undefined || runs.includes(signal)).sort();
 }

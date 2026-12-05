@@ -20,11 +20,15 @@ import { MarketRegistry } from '../../platform/market-config/market-registry';
 import { UNIT_OF_WORK, type UnitOfWork } from '../../platform/unit-of-work/unit-of-work';
 import { CATALOG_FACADE, CatalogModule } from '../catalog';
 import { IdentityModule } from '../identity';
+import { SettingsModule } from '../settings';
 import { ListsModule, registerLists } from '../lists';
 import { REVIEWS_MODERATION_LISTS } from './application/moderation-saved-filter-list';
 import { REVIEWS_LISTS } from './application/saved-filter-list';
 import { ORDERING_FACADE, OrderingModule } from '../ordering';
-import { MARKET_SETTING_REPOSITORY } from './application/ports/market-setting.repository';
+import {
+  REVIEWS_SETTINGS_SOURCE,
+  TEAM_ACCOUNTS,
+} from './application/ports/reviews-settings-source';
 import { REVIEW_REPOSITORY } from './application/ports/review.repository';
 import { CUSTOMER_REVIEWS_READER } from './application/ports/customer-reviews.reader';
 import type { AdminCustomerReviewsDependencies } from './application/admin-customer-reviews';
@@ -75,10 +79,8 @@ import { ListToReview } from './application/use-cases/list-to-review.use-case';
 import { RateSellerOrder } from './application/use-cases/rate-seller-order.use-case';
 import { RebuildRatingSummaries } from './application/use-cases/rebuild-rating-summaries.use-case';
 import { RemoveHelpfulVote } from './application/use-cases/remove-helpful-vote.use-case';
-import { SetReviewsStatus } from './application/use-cases/set-reviews-status.use-case';
 import { SubmitProductReview } from './application/use-cases/submit-product-review.use-case';
 import { ViewProductSummary } from './application/use-cases/view-product-summary.use-case';
-import { ViewReviewsSettings } from './application/use-cases/view-reviews-settings.use-case';
 import { ViewSellerSummary } from './application/use-cases/view-seller-summary.use-case';
 import {
   CUSTOMER_REVIEWS_FACADE,
@@ -99,7 +101,6 @@ import { ReviewsWorkQueueFacadeImplementation } from './presentation/reviews-wor
 import { rebuildRatingSummariesJob } from './presentation/jobs/rebuild-rating-summaries.job';
 import {
   AdminModerationController,
-  AdminReviewsController,
   BuyerReviewsController,
   PublicReviewsController,
 } from './presentation/reviews.controller';
@@ -112,7 +113,8 @@ type UseCaseClass<U> = new (gate: UseCaseGate, deps: ReviewsDependencies) => U;
 const PORTS: readonly [keyof ReviewsDependencies, InjectionToken][] = [
   ['unitOfWork', UNIT_OF_WORK],
   ['reviews', REVIEW_REPOSITORY],
-  ['settings', MARKET_SETTING_REPOSITORY],
+  ['settings', REVIEWS_SETTINGS_SOURCE],
+  ['team', TEAM_ACCOUNTS],
   ['policy', REVIEWS_POLICY],
   ['ordering', ORDERING_FACADE],
   ['catalog', CATALOG_FACADE],
@@ -174,7 +176,8 @@ function sellerListUseCaseProvider<U>(type: SellerListUseCaseClass<U>): FactoryP
       USE_CASE_GATE,
       UNIT_OF_WORK,
       REVIEW_REPOSITORY,
-      MARKET_SETTING_REPOSITORY,
+      REVIEWS_SETTINGS_SOURCE,
+      TEAM_ACCOUNTS,
       REVIEWS_POLICY,
       SellerReviewReplyProbe,
       SellerReviewReportProbe,
@@ -186,6 +189,7 @@ function sellerListUseCaseProvider<U>(type: SellerListUseCaseClass<U>): FactoryP
       unitOfWork: SellerReviewListDependencies['unitOfWork'],
       reviews: SellerReviewListDependencies['reviews'],
       settings: SellerReviewListDependencies['settings'],
+      team: SellerReviewListDependencies['team'],
       policy: SellerReviewListDependencies['policy'],
       reply: SellerReviewReplyProbe,
       report: SellerReviewReportProbe,
@@ -197,6 +201,7 @@ function sellerListUseCaseProvider<U>(type: SellerListUseCaseClass<U>): FactoryP
         unitOfWork,
         reviews,
         settings,
+        team,
         policy,
         probes: { [replyKey]: reply, [reportKey]: report },
         sheetWriter,
@@ -245,16 +250,16 @@ function moderationListUseCaseProvider<U>(type: ModerationListUseCaseClass<U>): 
 /**
  * Reviews (buyer reviews and ratings, package 1): product reviews, seller ratings, the automatic
  * checks, the insert-only moderation log and rebuilt rating summaries, in the `reviews` schema.
- * Eligibility is asked of ordering through its facade at write time. The Market switch (off by
- * default) is moved at runtime by an admin. The admin moderation queue (package 2) publishes, hides, restores or removes a review with a reason
+ * Eligibility is asked of ordering through its facade at write time. The Market's live review
+ * settings (status, emergency stop, windows, publish mode, checks; off by default) are the settings
+ * module's, read through its facade (reviews v2 phase 0). The admin moderation queue (package 2) publishes, hides, restores or removes a review with a reason
  * code, behind the admin's two-step proof. The seller's side (package 4) lists the shop's reviews, writes and edits one public reply and reports a review.
  */
 @Module({
-  imports: [OrderingModule, CatalogModule, IdentityModule, ListsModule],
+  imports: [OrderingModule, CatalogModule, IdentityModule, ListsModule, SettingsModule],
   controllers: [
     BuyerReviewsController,
     PublicReviewsController,
-    AdminReviewsController,
     AdminModerationController,
     SellerReviewsController,
   ],
@@ -293,8 +298,6 @@ function moderationListUseCaseProvider<U>(type: ModerationListUseCaseClass<U>): 
       ListProductReviews,
       ViewProductSummary,
       ViewSellerSummary,
-      ViewReviewsSettings,
-      SetReviewsStatus,
       ListModerationQueue,
       ViewModerationReview,
       ModerateReview,

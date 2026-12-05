@@ -1,6 +1,5 @@
 import type { ModerationListPage } from '../application/use-cases/query-moderation-reviews.use-case';
 import { ApiProperty } from '@nestjs/swagger';
-import { REVIEWS_STATUSES } from '../domain/market-status';
 import { REVIEW_STATUSES, SELLER_RATING_REASONS } from '../domain/rules';
 import type { HelpfulVoteView } from '../application/use-cases/cast-helpful-vote.use-case';
 import { MODERATOR_ACTIONS, QUEUE_TABS } from '../domain/moderation';
@@ -14,7 +13,6 @@ import type { MyReviewsView } from '../application/use-cases/list-my-reviews.use
 import type { ProductReviewsPage } from '../application/use-cases/list-product-reviews.use-case';
 import type { ToReviewView } from '../application/use-cases/list-to-review.use-case';
 import type { SubmittedReview } from '../application/use-cases/submit-product-review.use-case';
-import type { SettingsView } from '../application/use-cases/view-reviews-settings.use-case';
 import type {
   OwnReviewView,
   PublicReviewView,
@@ -219,15 +217,6 @@ export class RateSellerOrderRequest {
   reasonCode?: string;
 }
 
-export class SettingsBody {
-  @ApiProperty({ enum: [...REVIEWS_STATUSES] }) status!: string;
-  @ApiProperty({ format: 'date-time', nullable: true, type: String }) updatedAt!: string | null;
-}
-
-export class SetSettingsRequest {
-  @ApiProperty({ enum: [...REVIEWS_STATUSES] }) status!: string;
-}
-
 const iso = (instant: { toString(): string }): string => instant.toString();
 const isoOrNull = (instant: { toString(): string } | null): string | null =>
   instant === null ? null : instant.toString();
@@ -327,11 +316,6 @@ export const productSummaryBody = (summary: ProductRatingSummary): ProductSummar
 export const sellerSummaryBody = (summary: SellerRatingSummary): SellerSummaryBody => ({
   ...summary,
   histogram: summary.histogram === null ? null : [...summary.histogram],
-});
-
-export const settingsBody = (view: SettingsView): SettingsBody => ({
-  status: view.status,
-  updatedAt: isoOrNull(view.updatedAt),
 });
 
 // ---- the moderator queue (package 2) ----------------------------------------------------------

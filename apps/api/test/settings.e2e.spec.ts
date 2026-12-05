@@ -31,6 +31,10 @@ import { ChangeAiCapabilities } from '../src/modules/settings/application/use-ca
 import { RevertAiGatewaySetting } from '../src/modules/settings/application/use-cases/revert-ai-gateway-setting.use-case';
 import { RevertAiModelsSetting } from '../src/modules/settings/application/use-cases/revert-ai-models-setting.use-case';
 import { ViewAiGatewayHistory } from '../src/modules/settings/application/use-cases/view-ai-gateway-history.use-case';
+import { ViewReviewsSettings } from '../src/modules/settings/application/use-cases/view-reviews-settings.use-case';
+import { ChangeReviewsSettings } from '../src/modules/settings/application/use-cases/change-reviews-settings.use-case';
+import { ChangeReviewsEmergencyStop } from '../src/modules/settings/application/use-cases/change-reviews-emergency-stop.use-case';
+import { ViewReviewsHistory } from '../src/modules/settings/application/use-cases/view-reviews-history.use-case';
 import { ViewAiModelsHistory } from '../src/modules/settings/application/use-cases/view-ai-models-history.use-case';
 import { panelHeaders, TEST_MARKETS } from './support/test-config';
 import { ViewAiEvaluations } from '../src/modules/settings/application/use-cases/view-ai-evaluations.use-case';
@@ -133,6 +137,14 @@ describe.each(TEST_MARKETS)('settings over HTTP in market %s', (code) => {
           .useValue(stub('view-stop'))
           .overrideProvider(ChangeOfferReviewEmergencyStop)
           .useValue(stub('change-stop'))
+          .overrideProvider(ViewReviewsSettings)
+          .useValue(stub('view-reviews'))
+          .overrideProvider(ChangeReviewsSettings)
+          .useValue(stub('change-reviews'))
+          .overrideProvider(ChangeReviewsEmergencyStop)
+          .useValue(stub('change-reviews-stop'))
+          .overrideProvider(ViewReviewsHistory)
+          .useValue(stub('reviews-history'))
           .overrideProvider(ViewAiGatewaySettings)
           .useValue(stub('view-ai-gateway'))
           .overrideProvider(ChangeAiGatewayLimits)
@@ -623,6 +635,60 @@ describe.each(TEST_MARKETS)('settings over HTTP in market %s', (code) => {
     expect((await call('put', path, 'admin', session, { ...body, note: '' })).status).toBe(400);
     expect(calls.map((c) => c.name)).toEqual(['view-stop', 'change-stop', 'change-stop']);
     expect(calls[1]?.input).toEqual(body);
+  });
+
+  it('reads and saves the buyer reviews settings, switches their stop and reads a history (reviews v2 phase 0)', async () => {
+    await boot();
+    const session = sessionOf('admin', 9);
+    const path = '/settings/admin/reviews';
+    const row = { code: 'reviews-status', value: 'off', version: 0, updatedAt: null };
+    next = ok([{ ...row, review: NOT_REVIEWED }]);
+    const read = await call('get', path, 'admin', session);
+    expect(read.status).toBe(200);
+    expect(read.headers['cache-control']).toBe('no-store');
+    expect(read.body).toEqual({ settings: [{ ...row, review: NOT_REVIEWED }] });
+
+    const changes = [{ code: 'reviews-status', value: 'on', expectedVersion: 0 }];
+    next = ok([]);
+    const noCode = await call('put', path, 'admin', session, { changes, note: 'Launch' });
+    expect(noCode.status).toBe(403);
+    expect(noCode.body).toEqual({
+      statusCode: 403,
+      code: 'second-factor.required',
+      details: { actionKey: 'settings.reviews.change' },
+    });
+    prove(9, 'settings.reviews.change');
+    expect((await call('put', path, 'admin', session, { changes, note: 'Launch' })).status).toBe(
+      200,
+    );
+    prove(9, 'settings.reviews.change');
+    expect((await call('put', path, 'admin', session, { changes, status: 'on' })).status).toBe(400);
+
+    // The stop asks the same step-up (the stubbed use case spends no proof here).
+    const stop = { value: 'on', expectedVersion: 0, note: 'Abuse wave' };
+    expect((await call('put', `${path}/emergency-stop`, 'admin', session, stop)).status).toBe(200);
+    expect(
+      (await call('put', `${path}/emergency-stop`, 'admin', session, { ...stop, code: 'x' }))
+        .status,
+    ).toBe(400);
+
+    next = ok([]);
+    const history = await call(
+      'get',
+      `${path}/history?code=reviews-status&limit=5`,
+      'admin',
+      session,
+    );
+    expect(history.status).toBe(200);
+    expect(calls.map((c) => c.name)).toEqual([
+      'view-reviews',
+      'change-reviews',
+      'change-reviews-stop',
+      'reviews-history',
+    ]);
+    expect(calls[1]?.input).toEqual({ changes, note: 'Launch' });
+    expect(calls[2]?.input).toEqual(stop);
+    expect(calls[3]?.input).toEqual({ code: 'reviews-status', limit: 5 });
   });
 
   it('reads the AI Gateway settings and saves the caps and the AI stop with closed bodies (G4a)', async () => {

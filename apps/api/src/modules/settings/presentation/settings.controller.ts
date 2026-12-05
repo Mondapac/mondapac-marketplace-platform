@@ -63,6 +63,10 @@ import { ChangeOfferReviewSettings } from '../application/use-cases/change-offer
 import { ViewOfferReviewSettings } from '../application/use-cases/view-offer-review-settings.use-case';
 import { ChangeOfferReviewEmergencyStop } from '../application/use-cases/change-offer-review-emergency-stop.use-case';
 import { ViewOfferReviewEmergencyStop } from '../application/use-cases/view-offer-review-emergency-stop.use-case';
+import { ViewReviewsSettings } from '../application/use-cases/view-reviews-settings.use-case';
+import { ChangeReviewsSettings } from '../application/use-cases/change-reviews-settings.use-case';
+import { ChangeReviewsEmergencyStop } from '../application/use-cases/change-reviews-emergency-stop.use-case';
+import { ViewReviewsHistory } from '../application/use-cases/view-reviews-history.use-case';
 import { ChangeCartModeSetting } from '../application/use-cases/change-cart-mode-setting.use-case';
 import { ChangeListPagingSetting } from '../application/use-cases/change-list-paging-setting.use-case';
 import { ReadListPaging } from '../application/use-cases/read-list-paging.use-case';
@@ -77,6 +81,7 @@ import {
   SETTINGS_EMERGENCY_STOP_STEP_UP,
   SETTINGS_OFFER_REVIEW_STEP_UP,
   SETTINGS_ORDER_ACCEPTANCE_STEP_UP,
+  SETTINGS_REVIEWS_STEP_UP,
 } from '../contracts/step-up';
 import { closedBody, refusal } from './http-answers';
 import { CART_MODE_CODE } from '../domain/definitions';
@@ -200,7 +205,159 @@ export class AdminSettingsController {
     private readonly changeAiInHouse: ChangeAiInHouse,
     private readonly viewOrderAcceptance: ViewOrderAcceptanceSettings,
     private readonly changeOrderAcceptance: ChangeOrderAcceptanceSettings,
+    private readonly viewReviews: ViewReviewsSettings,
+    private readonly changeReviews: ChangeReviewsSettings,
+    private readonly changeReviewsStop: ChangeReviewsEmergencyStop,
+    private readonly viewReviewsHistory: ViewReviewsHistory,
   ) {}
+
+  // Buyer reviews (reviews v2 phase 0): the Reviews page, its emergency stop and its history.
+  @Get('reviews')
+  @ApiOperation({
+    summary: 'The buyer reviews settings of the Market (admin)',
+    description:
+      'Needs settings.reviews.view. reviews-status (off by default; internal, read-only, on), ' +
+      'reviews-emergency-stop (off), reviews-product-reviews and reviews-seller-ratings (on), the ' +
+      'review and edit windows, title and text lengths (the Market config value while no admin ' +
+      'changed them), reviews-publish-mode (publish-clean, hold-text, hold-all), the seven ' +
+      'reviews-check-* switches (on), the repeated-text thresholds, reviews-daily-cap, and the ' +
+      'seller reply and report settings, each with its version (0 while the initial value is in ' +
+      'force). Numbers are decimal text.',
+  })
+  @ApiOkResponse({ type: SettingsListBody })
+  @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })
+  @ApiForbiddenResponse({ ...ERROR, description: 'access.denied' })
+  async reviewsSettings(
+    @Call() context: CallContext,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    const result = await this.viewReviews.execute(context, {});
+    logRoute(
+      this.#logger,
+      'settings.view-reviews-settings-route',
+      context,
+      result.ok ? 'read' : result.error.code,
+    );
+    if (!result.ok) throw refusal(result.error, context, this.#logger);
+    return settingsListBody(result.value);
+  }
+
+  @Put('reviews')
+  @HttpCode(200)
+  @RequiresStepUp(SETTINGS_REVIEWS_STEP_UP)
+  @ApiOperation({
+    summary: 'Change the buyer reviews settings of the Market (admin)',
+    description:
+      'Needs the protected settings.reviews.manage and a fresh two-step proof of this admin ' +
+      '(`POST identity/admin/step-up/verify` for settings.reviews.change; without it 403 ' +
+      'second-factor.required with details.actionKey); refused in an acting-as session. `changes` ' +
+      'lists each changed setting once with the version the admin saw (not the emergency stop). ' +
+      'All or nothing: a stale version of any of them is 409 settings.conflict and nothing is ' +
+      'saved. Live at once; each change is audited and, where reviewed, opens its own review ' +
+      'request (the status and the publish mode at high risk). ' +
+      REVIEWED,
+  })
+  @ApiHeader(CSRF)
+  @ApiBody({ type: ChangeOfferReviewRequest })
+  @ApiOkResponse({ type: SettingsChangeListBody })
+  @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })
+  @ApiForbiddenResponse({ ...ERROR, description: STEP_UP_FORBIDDEN })
+  @ApiConflictResponse({ ...ERROR, description: 'settings.conflict' })
+  async putReviews(
+    @Call() context: CallContext,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Body() requestBody: unknown,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    const invalid = closedBody(request, requestBody, ['changes', 'note']);
+    if (invalid !== null) throw invalid;
+    const { changes, note } = requestBody as { changes?: unknown; note?: unknown };
+    const result = await this.changeReviews.execute(context, { changes, note });
+    logRoute(
+      this.#logger,
+      'settings.change-reviews-settings-route',
+      context,
+      result.ok ? 'set' : result.error.code,
+    );
+    if (!result.ok) throw refusal(result.error, context, this.#logger);
+    return settingsChangeListBody(result.value);
+  }
+
+  @Put('reviews/emergency-stop')
+  @HttpCode(200)
+  @RequiresStepUp(SETTINGS_REVIEWS_STEP_UP)
+  @ApiOperation({
+    summary: 'Switch the buyer reviews emergency stop on or off (admin)',
+    description:
+      'Needs the protected settings.reviews.manage and a fresh two-step proof of this admin ' +
+      '(`POST identity/admin/step-up/verify` for settings.reviews.change); refused in an ' +
+      'acting-as session. A note is always required. Live at once: while on, no review or rating ' +
+      'is shown or written in the Market; nothing is deleted and moderation goes on. Audited, and ' +
+      'reviewed at high risk where the area is reviewed. A stale version is 409 settings.conflict.',
+  })
+  @ApiHeader(CSRF)
+  @ApiBody({ type: ChangeEmergencyStopRequest })
+  @ApiOkResponse({ type: SettingsChangeListBody })
+  @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })
+  @ApiForbiddenResponse({ ...ERROR, description: STEP_UP_FORBIDDEN })
+  @ApiConflictResponse({ ...ERROR, description: 'settings.conflict' })
+  async putReviewsEmergencyStop(
+    @Call() context: CallContext,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Body() requestBody: unknown,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    const invalid = closedBody(request, requestBody, ['value', 'expectedVersion', 'note']);
+    if (invalid !== null) throw invalid;
+    const { value, expectedVersion, note } = requestBody as Record<string, unknown>;
+    const result = await this.changeReviewsStop.execute(context, { value, expectedVersion, note });
+    logRoute(
+      this.#logger,
+      'settings.change-reviews-emergency-stop-route',
+      context,
+      result.ok ? 'set' : result.error.code,
+    );
+    if (!result.ok) throw refusal(result.error, context, this.#logger);
+    return settingsChangeListBody(result.value);
+  }
+
+  @Get('reviews/history')
+  @ApiOperation({
+    summary: 'The history of one buyer reviews setting of the Market (admin)',
+    description:
+      'Needs settings.reviews.view. The latest changes of one reviews setting (`code`, the ' +
+      'emergency stop included), newest first, at most `limit` (1 to 50, default 50): each ' +
+      'version with the value before and after, when, the admin (display name, or null) and the ' +
+      'note, and which one is in force. Older changes stay in the audit log.',
+  })
+  @ApiQuery({ name: 'code', required: true })
+  @ApiQuery({ name: 'limit', required: false })
+  @ApiOkResponse({ type: SettingHistoryBody })
+  @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })
+  @ApiForbiddenResponse({ ...ERROR, description: 'access.denied' })
+  async reviewsHistory(
+    @Call() context: CallContext,
+    @Res({ passthrough: true }) response: Response,
+    @Query('code') code?: unknown,
+    @Query('limit') limit?: unknown,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    const result = await this.viewReviewsHistory.execute(context, { code, limit: limitOf(limit) });
+    logRoute(
+      this.#logger,
+      'settings.view-reviews-history-route',
+      context,
+      result.ok ? 'read' : result.error.code,
+    );
+    if (!result.ok) throw refusal(result.error, context, this.#logger);
+    return settingHistoryBody(result.value);
+  }
 
   // AI Gateway G4c: evaluation runs and the playground (design section 8, Tab 1). The fixed paths
   // (estimate) come before `:runId`, so Nest never reads them as a run id.

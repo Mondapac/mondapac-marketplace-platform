@@ -65,7 +65,8 @@ export async function listToReview(
 ): Promise<Result<ToReviewView, ReviewsFailure>> {
   const accountId = buyerAccountId(context);
   if (accountId === null) return denied;
-  const switched = await activeSettings(deps, context);
+  // What the buyer may still review: nothing while nothing new may be written.
+  const switched = await activeSettings(deps, context, 'write');
   if (!switched.ok) return switched;
   const settings = switched.value;
   const now = deps.clock.now();

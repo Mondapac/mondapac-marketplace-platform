@@ -5,7 +5,7 @@ import type { OutboxWriter } from '../../../platform/events/outbox-writer';
 import type { UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
 import type { CatalogFacade } from '../../catalog';
 import type { OrderingFacade } from '../../ordering';
-import type { MarketSettingRepository } from './ports/market-setting.repository';
+import type { ReviewsSettingsSource, TeamAccounts } from './ports/reviews-settings-source';
 import type { ReviewRepository } from './ports/review.repository';
 import type { ReviewerNames } from './ports/reviewer-names';
 import type { ReviewsPolicy } from './ports/reviews-policy';
@@ -16,7 +16,10 @@ import type { SellerOverlapSource } from './ports/seller-overlap';
 export interface ReviewsDependencies {
   readonly unitOfWork: UnitOfWork;
   readonly reviews: ReviewRepository;
-  readonly settings: MarketSettingRepository;
+  /** The Market's live review settings (the settings module's, through its facade). */
+  readonly settings: ReviewsSettingsSource;
+  /** Team accounts, for the `internal` status. */
+  readonly team: TeamAccounts;
   readonly policy: ReviewsPolicy;
   /** Eligibility is asked of ordering at write time; nothing of it is copied here. */
   readonly ordering: OrderingFacade;

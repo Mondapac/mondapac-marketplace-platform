@@ -151,6 +151,29 @@ export const SETTINGS_ORDER_ACCEPTANCE_MANAGE = definePermission('settings', {
   protected: true,
 });
 
+/**
+ * See the Market's buyer reviews settings (reviews v2 phase 0): the status, the emergency stop,
+ * the windows, the publish mode, the automatic checks and the seller tools, with their history.
+ * Protected, like the old reviews switch's `reviews.settings.view`: only the Platform
+ * Administrator holds it unless a senior custom role is given it (the Viewer role is not).
+ */
+export const SETTINGS_REVIEWS_VIEW = definePermission('settings', {
+  key: 'settings.reviews.view',
+  scope: 'platform',
+  protected: true,
+});
+
+/**
+ * Change the Market's buyer reviews settings and switch their emergency stop. Protected: the status
+ * and the publish mode decide whether buyers' words are shown at all and whether a moderator sees
+ * them first; every change also spends a fresh two-step code (`settings.reviews.change`).
+ */
+export const SETTINGS_REVIEWS_MANAGE = definePermission('settings', {
+  key: 'settings.reviews.manage',
+  scope: 'platform',
+  protected: true,
+});
+
 export const SETTINGS_PERMISSIONS = declarePermissions('settings', [
   SETTINGS_AI_GATEWAY_MANAGE,
   SETTINGS_AI_GATEWAY_VIEW,
@@ -168,4 +191,6 @@ export const SETTINGS_PERMISSIONS = declarePermissions('settings', [
   SETTINGS_OFFER_REVIEW_VIEW,
   SETTINGS_ORDER_ACCEPTANCE_MANAGE,
   SETTINGS_ORDER_ACCEPTANCE_VIEW,
+  SETTINGS_REVIEWS_MANAGE,
+  SETTINGS_REVIEWS_VIEW,
 ]);
