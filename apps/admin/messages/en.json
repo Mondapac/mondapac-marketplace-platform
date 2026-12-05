@@ -18216,6 +18216,19 @@
     "sorted": "Sorted by {field}: {order}",
     "sorted-newest": "Newest first",
     "match": "{kind, select, credit {{count, plural, one {# credit note matches} other {# credit notes match}}} other {{count, plural, one {# order confirmation matches} other {# order confirmations match}}}}",
+    "by-order": {
+      "label": "Invoices by order",
+      "view-label": "Invoice list view",
+      "group": "By order",
+      "flat": "Table",
+      "documents": "{count, plural, one {# item} other {# items}}",
+      "confirmation": "Order confirmation",
+      "credit-note": "Credit note",
+      "issued": "Issued",
+      "view": "View",
+      "download": "Download PDF",
+      "view-order": "View order"
+    },
     "col": {
       "order": "Order",
       "issued": "Issued",

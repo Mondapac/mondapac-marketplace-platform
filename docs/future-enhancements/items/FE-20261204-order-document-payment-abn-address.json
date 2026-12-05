@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261204-order-document-payment-abn-address",
+  "area": "admin",
+  "title": "Order confirmation: payment method, ABN, ship-to and pickup location, Mondapac address",
+  "desc": "The printable order confirmation (admin) omits the payment method, the platform's ABN and address, the shipping address and the pickup location because the order API does not carry them. Add them to the API and the page; the numbered tax invoice stays a separate item.",
+  "src": "john, admin order Documents and Order confirmation proposal (4 Dec 2026)",
+  "date": "2026-12-04",
+  "trig": "Backend exposes these fields, or the tax invoice is built",
+  "prio": "پایین",
+  "status": "موکول"
+}

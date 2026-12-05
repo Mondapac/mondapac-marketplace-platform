@@ -131,8 +131,18 @@ function mount(
     marketId?: string;
     sellerId?: string | null;
     locale?: string;
+    /** The list by order (the default of the page); the older tests read the table. */
+    byOrder?: boolean;
   } = {},
 ) {
+  const viewKey = `mp:admin:${options.marketId ?? 'AU'}:acc-1:invoices-view`;
+  try {
+    if (options.byOrder !== true && window.localStorage.getItem(viewKey) === null) {
+      window.localStorage.setItem(viewKey, 'documents');
+    }
+  } catch {
+    // A test that makes the storage refuse.
+  }
   return render(
     <NextIntlClientProvider locale={options.locale ?? 'en-AU'} messages={messages}>
       <InvoicesList
@@ -1217,6 +1227,8 @@ describe('Invoices column choice', () => {
       serve(() => pageOf([confirmation()]));
       mount();
       await screen.findByText('Cedar Lane Halal Meats');
+      // The page opens by order; the choice of the table lasts without storage.
+      fireEvent.click(screen.getByRole('radio', { name: 'Table' }));
       fireEvent.click(screen.getByRole('button', { name: 'Columns' }));
       const panel = await screen.findByRole('dialog', { name: 'Columns' });
       fireEvent.click(within(panel).getByRole('checkbox', { name: 'Delivery (incl. tax)' }));
@@ -1606,5 +1618,75 @@ describe('Invoices Export', () => {
     await waitFor(() => expect(fetched).toHaveLength(2));
     expect(sent().params['ids']).toBe(CREDIT_ID);
     expect(sent().params['ids']).not.toContain(OTHER_ORDER);
+  });
+});
+
+describe('Invoices by order', () => {
+  const SECOND_ORDER = '0190a000-0000-7000-8000-000000000002';
+  const NOTE = creditNote({ documentId: CREDIT_ID });
+  const SECOND = confirmation({
+    documentId: '0190a000-0000-7000-8000-0000000000d2',
+    sellerOrderId: '0190a000-0000-7000-8000-0000000000d2',
+    orderId: SECOND_ORDER,
+    reference: 'MP-AAAA-BBBB-1',
+    storeName: 'Second Store',
+  });
+  const THIRD = confirmation({
+    documentId: '0190a000-0000-7000-8000-0000000000d3',
+    sellerOrderId: '0190a000-0000-7000-8000-0000000000d3',
+    reference: 'MP-7K3D-9QXA-2',
+    storeName: 'Greenfield Grocer',
+  });
+
+  it('shows one block per order with a line per seller and credit note, and reads the other kind for the orders on the page', async () => {
+    serve((url) =>
+      paramsOf(url)['kind'] === 'credit-note'
+        ? pageOf([NOTE], { total: null, page: null })
+        : pageOf([confirmation(), THIRD, SECOND]),
+    );
+    mount({ byOrder: true });
+    expect(await screen.findAllByRole('link', { name: 'Order MP-7K3D-9QXA' })).toHaveLength(1);
+    expect(screen.getByRole('link', { name: 'Order MP-AAAA-BBBB' })).toBeTruthy();
+    expect(screen.getByText('3 items')).toBeTruthy();
+    expect(screen.getByText('Greenfield Grocer')).toBeTruthy();
+    expect(await screen.findByText('Credit note')).toBeTruthy();
+    const other = urls().find((url) => paramsOf(url)['orderIds'] !== undefined)!;
+    expect(paramsOf(other)).toMatchObject({
+      kind: 'credit-note',
+      orderIds: `${ORDER},${SECOND_ORDER}`,
+      limit: '100',
+    });
+  });
+
+  it('puts View and Download PDF on each order confirmation and View order on a credit note', async () => {
+    serve((url) =>
+      paramsOf(url)['kind'] === 'credit-note' ? pageOf([NOTE]) : pageOf([confirmation()]),
+    );
+    mount({ byOrder: true });
+    const view = await screen.findByRole('link', { name: 'View' });
+    expect(view.getAttribute('href')).toBe(`/orders/${ORDER}/document`);
+    expect(screen.getByRole('link', { name: 'Download PDF' }).getAttribute('href')).toBe(
+      `/orders/${ORDER}/document?print=1`,
+    );
+    expect((await screen.findByRole('link', { name: 'View order' })).getAttribute('href')).toBe(
+      `/orders/${ORDER}`,
+    );
+  });
+
+  it('switches to the table and remembers the choice', async () => {
+    serve(() => pageOf([confirmation()]));
+    mount({ byOrder: true });
+    await screen.findByRole('link', { name: 'Download PDF' });
+    fireEvent.click(screen.getByRole('radio', { name: 'Table' }));
+    expect(await screen.findAllByRole('columnheader')).not.toHaveLength(0);
+    expect(window.localStorage.getItem('mp:admin:AU:acc-1:invoices-view')).toBe('documents');
+  });
+
+  it('ticks a document row into the same selection as the table', async () => {
+    serve(() => pageOf([confirmation()]));
+    mount({ byOrder: true });
+    const box = await screen.findByRole('checkbox', { name: /select/i });
+    fireEvent.click(box);
+    expect((box as HTMLInputElement).checked).toBe(true);
   });
 });

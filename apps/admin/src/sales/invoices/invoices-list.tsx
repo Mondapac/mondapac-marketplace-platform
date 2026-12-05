@@ -32,6 +32,7 @@ import { SEARCH_MAX } from '../search-route.ts';
 import { SelectionBar } from '../selection-bar.tsx';
 import { InvoicesBulk } from './invoices-bulk.tsx';
 import { DEFAULT_COLUMNS, cleanColumns, type OptionalColumn } from './invoices-columns.ts';
+import { InvoicesByOrder, groupByOrder } from './invoices-by-order.tsx';
 import { InvoicesColumnsPanel } from './invoices-columns-panel.tsx';
 import { InvoicesFilterPanel } from './invoices-filter-panel.tsx';
 import { invoiceSearchRoute, queryString } from './invoices-query.ts';
@@ -49,6 +50,7 @@ import {
   tabCount,
   type DocumentCounts,
   type DocumentsPage,
+  type DocumentRow,
   type Filters,
   type Query,
   type Tab,
@@ -210,6 +212,43 @@ export function InvoicesList({
     },
     [paging, zone],
   );
+
+  // By order (default) or one line per document (the table): the admin's own choice, kept in this
+  // browser's storage. By order also reads the other kind of document of the orders on the page.
+  const viewKey = prefsKey('admin', marketId, accountId, 'invoices-view');
+  const [byOrder, setByOrder] = useState(true);
+  useEffect(() => {
+    try {
+      setByOrder(browserStorage()?.getItem(viewKey) !== 'documents');
+    } catch {
+      // Storage refused: the page's default stays.
+    }
+  }, [viewKey]);
+  const chooseView = (next: boolean) => {
+    setByOrder(next);
+    try {
+      browserStorage()?.setItem(viewKey, next ? 'orders' : 'documents');
+    } catch {
+      // Storage refused: the choice lasts until the page is left.
+    }
+  };
+  const [also, setAlso] = useState<readonly DocumentRow[]>([]);
+  const alsoTicket = useRef(0);
+  useEffect(() => {
+    const ticket = ++alsoTicket.current;
+    const orderIds = [...new Set(answer?.documents.map((row) => row.orderId) ?? [])].slice(0, 100);
+    if (!byOrder || orderIds.length === 0) {
+      setAlso([]);
+      return;
+    }
+    const other = query.tab === 'credit-note' ? 'order-confirmation' : 'credit-note';
+    void callApi<DocumentsPage>(
+      'GET',
+      `ordering/admin/documents?${new URLSearchParams({ kind: other, orderIds: orderIds.join(','), limit: '100' })}`,
+    ).then((result) => {
+      if (ticket === alsoTicket.current) setAlso(result.ok ? result.body.documents : []);
+    });
+  }, [answer, byOrder, query.tab]);
 
   // A saved filter is a tab of its own: it does not narrow the counts of the built-in tabs.
   const counts = useBaseTabCounts<DocumentCounts>({
@@ -448,17 +487,46 @@ export function InvoicesList({
         onClear={selection.clear}
       />
       <div ref={listTop} tabIndex={-1} className="outline-none">
-        <InvoicesTable
-          rows={shown}
-          tab={query.tab}
-          columns={columns}
-          zone={zone}
-          empty={empty}
-          skeletonRows={skeleton ? listSkeletonRowCount(PAGE_SIZE) : undefined}
-          // Rows kept after a failed refresh belong to another list than the query: no actions.
-          actions={failure === null ? rowActions : noActions}
-          selection={selection}
-        />
+        <div
+          className="mb-3 flex items-center gap-2"
+          role="radiogroup"
+          aria-label={t('by-order.view-label')}
+        >
+          {([true, false] as const).map((value) => (
+            <Button
+              key={String(value)}
+              variant={byOrder === value ? 'primary' : 'secondary'}
+              role="radio"
+              aria-checked={byOrder === value}
+              onClick={() => chooseView(value)}
+            >
+              {t(value ? 'by-order.group' : 'by-order.flat')}
+            </Button>
+          ))}
+        </div>
+        {byOrder && answer !== null && !skeleton ? (
+          <InvoicesByOrder
+            groups={groupByOrder(shown, also)}
+            tab={query.tab}
+            zone={zone}
+            empty={empty}
+            selection={selection}
+            actionsOn={failure === null}
+            dimmed={status.refreshing}
+          />
+        ) : (
+          <InvoicesTable
+            rows={shown}
+            tab={query.tab}
+            columns={columns}
+            zone={zone}
+            empty={empty}
+            skeletonRows={skeleton ? listSkeletonRowCount(PAGE_SIZE) : undefined}
+            // Rows kept after a failed refresh belong to another list than the query: no actions.
+            actions={failure === null ? rowActions : noActions}
+            selection={selection}
+          />
+        )}
       </div>
     </div>
   );

@@ -198,6 +198,7 @@ describe.each(['AU', 'ZZ'] as const)('admin document list in market %s', (code) 
         reference,
         orderReference: null,
         sellerId,
+        orderIds: null,
         from: Temporal.Instant.from('2026-11-01T00:00:00Z'),
         to: Temporal.Instant.from('2026-11-02T00:00:00Z'),
         minAmount: 1n,
@@ -208,6 +209,18 @@ describe.each(['AU', 'ZZ'] as const)('admin document list in market %s', (code) 
       offset: 50,
       limit: 50,
     });
+  });
+
+  it('passes the orders of orderIds to the reader and refuses a bad or long list', async () => {
+    const { list, reader, context } = setup();
+    const a = ids.next<'Order'>();
+    const b = ids.next<'Order'>();
+    await list.execute(context, { orderIds: `${a},${b}` });
+    expect(reader.asked[0]?.filter.orderIds).toEqual([a, b]);
+    const bad = await list.execute(context, { orderIds: `${a},nope` });
+    expect(fieldsOf(bad)).toEqual([{ path: 'orderIds', code: 'format' }]);
+    const long = await list.execute(context, { orderIds: Array(101).fill(a).join(',') });
+    expect(fieldsOf(long)).toEqual([{ path: 'orderIds', code: 'format' }]);
   });
 
   it('refuses every malformed field at once, before reading', async () => {
