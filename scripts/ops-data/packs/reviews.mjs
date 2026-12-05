@@ -4,36 +4,40 @@
 // ratings (one "did not arrive OK"), store replies, a store's report and other buyers' helpful
 // votes. Only collected orders are reviewed: a buyer may review only what they received.
 //
-// The switch is a runtime row (no row means off): the platform admin moves it to `active` with a
-// fresh two-step code (`reviews.settings.change`), as the panel does. Idempotent: what the buyer's
+// The switch is the live Market setting `reviews-status` (no row means off): the platform admin
+// moves it to `on` on Settings › Reviews with a fresh two-step code (`settings.reviews.change`), as
+// the panel does. Idempotent: what the buyer's
 // own lists already show is not written again, and the loader's state remembers the replies,
 // reports and votes. State: state.reviews = { ids: { <review key>: reviewId }, replies, reports,
 // votes } (each a map of done keys).
 import { freshCode } from '../lib.mjs';
 import { signedInBuyer } from './orders.mjs';
-import { settle, write } from './requests.mjs';
+import { NOTE, settle, write } from './requests.mjs';
 
-const SETTINGS = '/reviews/admin/settings';
+const SETTINGS = '/settings/admin/reviews';
+const STATUS = 'reviews-status';
+
+const statusOf = (page) => page.settings.find((row) => row.code === STATUS);
 
 /** Switches reviews on for the Market (a real change asks a fresh two-step code). */
 export async function switchReviewsOn({ admin, reviewer, secret, log }) {
-  const current = await admin.ok('GET', SETTINGS);
-  if (current.status === 'active') {
+  const current = statusOf(await admin.ok('GET', SETTINGS));
+  if (current?.value === 'on') {
     log('  reviews already on');
     return;
   }
   const verified = await admin.request('POST', '/identity/admin/step-up/verify', {
-    actionKey: 'reviews.settings.change',
+    actionKey: 'settings.reviews.change',
     code: await freshCode(secret),
   });
   if (verified.status >= 300)
     throw new Error(`step-up: ${verified.status} ${JSON.stringify(verified.body)}`);
   const pending = [];
-  await write(admin, 'PUT', SETTINGS, { status: 'active' }, pending, 'reviews on');
+  const changes = [{ code: STATUS, value: 'on', expectedVersion: current?.version ?? 0 }];
+  await write(admin, 'PUT', SETTINGS, { changes, note: NOTE }, pending, 'reviews on');
   await settle(reviewer, pending, log);
-  const after = await admin.ok('GET', SETTINGS);
-  if (after.status !== 'active')
-    throw new Error(`reviews did not turn on (status ${after.status})`);
+  const after = statusOf(await admin.ok('GET', SETTINGS));
+  if (after?.value !== 'on') throw new Error(`reviews did not turn on (status ${after?.value})`);
   log('  reviews switched on for the Market');
 }
 
