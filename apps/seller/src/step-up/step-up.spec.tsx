@@ -82,8 +82,9 @@ describe('step-up code dialog', () => {
     call.mockResolvedValueOnce(required()).mockResolvedValueOnce(verified);
     call.mockResolvedValueOnce(done);
     show();
-    const dialog = await screen.findByRole('dialog', { name: 'Enter your 6-digit code' });
-    expect(dialog.textContent).toContain('Inviting or removing a team member needs a fresh code');
+    const dialog = await screen.findByRole('dialog', { name: 'Confirm it is you' });
+    expect(dialog.textContent).toContain('to invite or remove a team member.');
+    expect(dialog.textContent).toContain('Just signed in?');
     typeCode('123 456');
     await waitFor(() => expect(answer().textContent).toBe('ok'));
     expect(call.mock.calls).toEqual([
@@ -111,7 +112,7 @@ describe('step-up code dialog', () => {
     show();
     await screen.findByRole('dialog');
     typeCode('111111');
-    expect(await screen.findByText(/That code didn't work/)).toBeTruthy();
+    expect(await screen.findByText(/That code is not right/)).toBeTruthy();
     expect(boxes().every((box) => (box as HTMLInputElement).value === '')).toBe(true);
     expect(document.activeElement).toBe(boxes()[0]);
     expect(call).toHaveBeenCalledTimes(2);
@@ -125,9 +126,7 @@ describe('step-up code dialog', () => {
     await screen.findByRole('dialog');
     vi.useFakeTimers({ shouldAdvanceTime: true });
     typeCode('111111');
-    const banner = await screen.findByText(
-      /Too many tries\. You can try again in about 2 minutes\./,
-    );
+    const banner = await screen.findByText(/Too many wrong codes\. Try again in 2 minutes\./);
     expect(banner.textContent).toContain('(1:30 left)');
     await waitFor(() =>
       expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Cancel' })),
@@ -137,7 +136,7 @@ describe('step-up code dialog', () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(91_000);
     });
-    expect(screen.queryByText(/Too many tries/)).toBeNull();
+    expect(screen.queryByText(/Too many wrong codes/)).toBeNull();
     expect(boxes().every((box) => !(box as HTMLInputElement).readOnly)).toBe(true);
   });
 
@@ -155,7 +154,7 @@ describe('step-up code dialog', () => {
     call.mockResolvedValueOnce(required('identity'));
     show();
     const dialog = await screen.findByRole('dialog');
-    expect(dialog.textContent).toContain('This action needs a fresh code');
+    expect(dialog.textContent).toContain('authenticator app to continue.');
   });
 
   it('takes a backup code, with spaces and hyphens removed', async () => {
@@ -164,7 +163,7 @@ describe('step-up code dialog', () => {
     show();
     await screen.findByRole('dialog');
     fireEvent.click(screen.getByRole('button', { name: 'Use a backup code instead' }));
-    expect(screen.getByRole('dialog', { name: 'Enter a backup code' })).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: 'Use a backup code' })).toBeTruthy();
     fireEvent.change(screen.getByLabelText('Backup code'), { target: { value: 'AAAAA-BBBBB' } });
     fireEvent.click(screen.getByRole('button', { name: 'Verify' }));
     await waitFor(() => expect(answer().textContent).toBe('ok'));
@@ -180,7 +179,7 @@ describe('step-up code dialog', () => {
     call.mockResolvedValueOnce(required('identity.team.change-role'));
     show();
     const dialog = await screen.findByRole('dialog');
-    expect(dialog.textContent).toContain("Changing a team member's role");
+    expect(dialog.textContent).toContain("change a team member's role");
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(answer().textContent).toBe(STEP_UP_CANCELLED));
     expect(call).toHaveBeenCalledTimes(1);
@@ -191,8 +190,10 @@ describe('step-up code dialog', () => {
       refused(403, 'second-factor.enrolment-required', { actionKey: 'catalog.offer.delete' }),
     );
     show();
-    const dialog = await screen.findByRole('dialog', { name: 'Set up two-step first' });
-    expect(dialog.textContent).toContain('Deleting an offer needs a code');
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Set up two-step verification first',
+    });
+    expect(dialog.textContent).toContain('To delete an offer you need two-step verification');
     expect(screen.getByRole('link', { name: 'Go to Security' }).getAttribute('href')).toBe(
       '/account/security',
     );

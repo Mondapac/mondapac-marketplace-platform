@@ -267,10 +267,10 @@ describe('payout account pages', () => {
       expect(text, file).not.toMatch(/\bw-\[\d+px\]|\bmin-w-\[\d+px\]|width:\s*\d+px/);
     }
     const seller = readFileSync(join(__dirname, files[0] as string), 'utf8');
-    // The actions stack on phones; the dialog is the shared one (fits 375px by its own width rule).
+    // The actions stack on phones; the code dialog is the panels' shared one (fits 375px by its own
+    // width rule; its boxes shrink on phones).
     expect(seller).toContain('<ActionRow>');
-    expect(seller).toContain('<Dialog');
-    expect(seller).toContain('max-w-(--mp-size-form-max)');
+    expect(seller).toContain('<StepUpCodeDialog');
   });
 
   it('keep the admin table in its own scroll box, with the tabs in one scrolling row', () => {

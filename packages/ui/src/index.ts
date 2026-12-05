@@ -84,6 +84,13 @@ export {
   type NavBadgeValue,
 } from './shell/nav-badges.tsx';
 export { AuthLayout, type AuthLayoutProps, type AuthShowcaseCard } from './auth/auth-layout.tsx';
+export {
+  StepUpCodeDialog,
+  stepUpClockOf,
+  type StepUpCodeDialogLabels,
+  type StepUpCodeDialogProps,
+  type StepUpCodeOutcome,
+} from './auth/step-up-code-dialog.tsx';
 export { Banner, type BannerProps, type BannerTone } from './form/banner.tsx';
 export {
   Button,

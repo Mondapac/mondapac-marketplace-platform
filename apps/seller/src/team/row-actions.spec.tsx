@@ -176,8 +176,8 @@ describe('change role', () => {
     choose();
     fireEvent.change(screen.getByLabelText('Role'), { target: { value: 'r-stock' } });
     fireEvent.click(screen.getByRole('button', { name: 'Change role' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Enter your 6-digit code' });
-    expect(dialog.textContent).toContain("Changing a team member's role");
+    const dialog = await screen.findByRole('dialog', { name: 'Confirm it is you' });
+    expect(dialog.textContent).toContain("to change a team member's role");
     fireEvent.paste(screen.getAllByRole('textbox', { name: /Digit \d of 6/ })[0] as HTMLElement, {
       clipboardData: { getData: () => '654321' },
     });
@@ -257,7 +257,7 @@ describe('remove a member', () => {
       .mockResolvedValueOnce({ ok: true, status: 200, body: {} });
     confirm();
     fireEvent.click(screen.getByRole('button', { name: 'Remove from team' }));
-    await screen.findByRole('dialog', { name: 'Enter your 6-digit code' });
+    await screen.findByRole('dialog', { name: 'Confirm it is you' });
     fireEvent.paste(screen.getAllByRole('textbox', { name: /Digit \d of 6/ })[0] as HTMLElement, {
       clipboardData: { getData: () => '123456' },
     });
@@ -284,10 +284,10 @@ describe('remove a member', () => {
     );
     confirm();
     fireEvent.click(screen.getByRole('button', { name: 'Remove from team' }));
-    await screen.findByRole('dialog', { name: 'Enter your 6-digit code' });
+    await screen.findByRole('dialog', { name: 'Confirm it is you' });
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     await waitFor(() =>
-      expect(screen.queryByRole('dialog', { name: 'Enter your 6-digit code' })).toBeNull(),
+      expect(screen.queryByRole('dialog', { name: 'Confirm it is you' })).toBeNull(),
     );
     expect(screen.getByRole('dialog', { name: 'Remove Sam Seller from the team?' })).toBeTruthy();
     expect(screen.queryByRole('alert')).toBeNull();

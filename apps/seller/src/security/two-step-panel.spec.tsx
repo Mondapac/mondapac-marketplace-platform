@@ -20,6 +20,11 @@ const panel = (active: boolean) => (
 );
 const type = (label: string, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
+/** Pastes an app code into the boxes; the last digit sends it, as in the admin panel. */
+const paste = (code: string) =>
+  fireEvent.paste(screen.getAllByRole('textbox', { name: /Digit \d of 6/ })[0] as HTMLElement, {
+    clipboardData: { getData: () => code },
+  });
 
 beforeEach(() => vi.clearAllMocks());
 afterEach(cleanup);
@@ -56,8 +61,7 @@ describe('TwoStepPanel', () => {
       'csrf-1',
     );
     expect(screen.getByText('ABCD EFGH IJKL MNOP')).toBeTruthy();
-    type('6-digit code', '123 456');
-    fireEvent.click(screen.getByRole('button', { name: 'Verify' }));
+    paste('123 456');
     expect(await screen.findByText('AAAAA-BBBBB')).toBeTruthy();
     expect(call).toHaveBeenNthCalledWith(
       2,
@@ -99,8 +103,7 @@ describe('TwoStepPanel', () => {
     type('Password', 'a long enough password');
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
     await screen.findByTestId('setup-qr');
-    type('6-digit code', '123456');
-    fireEvent.click(screen.getByRole('button', { name: 'Verify' }));
+    paste('123456');
     expect((await screen.findByRole('alert')).textContent).toBe(
       'Setup timed out. Enter your password to start again.',
     );
@@ -112,8 +115,7 @@ describe('TwoStepPanel', () => {
     render(panel(true));
     expect(screen.getByRole('status').textContent).toBe('Two-step verification is on.');
     fireEvent.click(screen.getByRole('button', { name: 'Turn off' }));
-    type('Code', '654321');
-    fireEvent.click(screen.getByRole('button', { name: 'Verify' }));
+    paste('654321');
     await waitFor(() => expect(router.refresh).toHaveBeenCalled());
     expect(call).toHaveBeenCalledWith(
       'POST',
@@ -132,9 +134,16 @@ describe('TwoStepPanel', () => {
     });
     render(panel(true));
     fireEvent.click(screen.getByRole('button', { name: 'Get new backup codes' }));
-    type('Code', '654321');
+    fireEvent.click(screen.getByRole('button', { name: 'Use a backup code instead' }));
+    type('Backup code', 'GGGGG-HHHHH');
     fireEvent.click(screen.getByRole('button', { name: 'Verify' }));
     expect(await screen.findByText('EEEEE-FFFFF')).toBeTruthy();
+    expect(call).toHaveBeenCalledWith(
+      'POST',
+      'identity/seller/second-factor/recovery-codes',
+      { code: 'GGGGGHHHHH' },
+      'csrf-1',
+    );
     fireEvent.click(screen.getByLabelText("I've saved these codes"));
     fireEvent.click(screen.getByRole('button', { name: 'Done' }));
     expect(screen.getByRole('status').textContent).toBe('Two-step verification is on.');
