@@ -315,6 +315,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // setting with its version, and the history of one of them (query: `code`, `limit`).
     'settings/admin/reviews',
     'settings/admin/reviews/history',
+    // The Market's reviews blocked words (settings; key settings.reviews.view; no query).
+    'settings/admin/reviews/blocked-words',
   ]),
   // The Market's support email (notifications): a body of one field, set by an admin.
   PUT: new Set([
@@ -398,6 +400,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
   ]),
   DELETE: new Set([]),
   POST: new Set([
+    // Words added to the reviews blocked words (settings; protected key settings.reviews.manage):
+    // a closed body, language and words; each add asks a fresh two-step code.
+    'settings/admin/reviews/blocked-words',
     // A restore of an earlier AI Gateway setting (settings; protected key
     // settings.ai-gateway.manage; every restore asks a fresh two-step code).
     'settings/admin/ai-gateway/revert',
@@ -574,6 +579,9 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     // Customers phase 2a: a group's members (one or in bulk, by ids or the list's selector), a
     // customer's internal notes, and the activity timeline (a super list read in the body, and its
     // export behind a fresh two-step code).
+    // One reviews blocked word removed (settings; protected key settings.reviews.manage; asks a
+    // fresh two-step code).
+    'settings/admin/reviews/blocked-words/:id/remove',
     'customers/admin/groups/:id/members/add',
     'customers/admin/groups/:id/members/remove',
     'customers/admin/customers/:id/notes',

@@ -27,6 +27,24 @@ import {
 } from './types.ts';
 
 const call = vi.mocked(callApi);
+type Answer = Awaited<ReturnType<typeof callApi>>;
+const GROUPS = 'customers/admin/groups';
+const TEAM = '0190a000-0000-7000-8000-0000000000b1';
+let queue: unknown[] = [];
+let always: unknown = undefined;
+let groupsAnswer: unknown;
+const WORDS = 'settings/admin/reviews/blocked-words';
+let wordsAnswer: unknown;
+/** The next answer of a call other than the customer groups read (the page reads those itself). */
+const reply = (answer: unknown) => queue.push(answer);
+const replyAlways = (answer: unknown) => {
+  always = answer;
+};
+/** The calls the page made, the reads of the customer groups and the blocked words left out. */
+const sent = () =>
+  call.mock.calls.filter(
+    ([method, path]) => path !== GROUPS && !(method === 'GET' && path === WORDS),
+  );
 const wrap = (node: ReactNode) => (
   <NextIntlClientProvider locale="en-AU" messages={messages}>
     {node}
@@ -52,6 +70,11 @@ const VALUES: Readonly<Record<string, string>> = {
   'reviews-daily-cap': '20',
   'reviews-reply-edit-window-days': '7',
   'reviews-reply-max-length': '2000',
+  'reviews-title-mode': 'optional',
+  'reviews-text-mode': 'optional',
+  'reviews-title-min-length': '0',
+  'reviews-body-min-length': '0',
+  'reviews-team-group': 'none',
 };
 const defaults = (overrides: Readonly<Record<string, string>> = {}, reviewed = false) => ({
   settings: HISTORY_CODES.map((code) =>
@@ -68,6 +91,24 @@ const openTab = (name: string) => fireEvent.click(screen.getByRole('tab', { name
 
 beforeEach(() => {
   vi.clearAllMocks();
+  queue = [];
+  always = undefined;
+  groupsAnswer = {
+    ok: true,
+    status: 200,
+    body: { items: [{ groupId: TEAM, name: 'Team', archived: false }] },
+  };
+  wordsAnswer = { ok: true, status: 200, body: { words: [] } };
+  call.mockImplementation((method: string, path: string) =>
+    Promise.resolve(
+      (path === GROUPS
+        ? groupsAnswer
+        : method === 'GET' && path === WORDS
+          ? wordsAnswer
+          : queue.length > 0
+            ? queue.shift()
+            : always) as Answer,
+    ));
   // jsdom has no modal <dialog>.
   HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) {
     this.setAttribute('open', '');
@@ -128,7 +169,7 @@ describe('ReviewsSettingsPanel', () => {
   });
 
   it('saves changes from two tabs in one save, each with its version', async () => {
-    call.mockResolvedValueOnce({
+    reply({
       ok: true,
       status: 200,
       body: {
@@ -147,9 +188,9 @@ describe('ReviewsSettingsPanel', () => {
     fireEvent.change(field('Publish mode'), { target: { value: 'hold-text' } });
     save();
     await expectToast('Saved.', 'success');
-    expect(call.mock.calls[0]?.[0]).toBe('PUT');
-    expect(call.mock.calls[0]?.[1]).toBe('settings/admin/reviews');
-    expect(call.mock.calls[0]?.[2]).toEqual({
+    expect(sent()[0]?.[0]).toBe('PUT');
+    expect(sent()[0]?.[1]).toBe('settings/admin/reviews');
+    expect(sent()[0]?.[2]).toEqual({
       changes: [
         { code: 'reviews-status', value: 'internal', expectedVersion: 0 },
         { code: 'reviews-publish-mode', value: 'hold-text', expectedVersion: 0 },
@@ -158,7 +199,7 @@ describe('ReviewsSettingsPanel', () => {
   });
 
   it('turns a check off on the Moderation tab', async () => {
-    call.mockResolvedValueOnce({
+    reply({
       ok: true,
       status: 200,
       body: { settings: [{ ...row('reviews-check-phone-number', 'off', 1), request: null }] },
@@ -168,7 +209,7 @@ describe('ReviewsSettingsPanel', () => {
     fireEvent.click(field('Phone numbers'));
     save();
     await expectToast('Saved.', 'success');
-    expect(call.mock.calls[0]?.[2]).toEqual({
+    expect(sent()[0]?.[2]).toEqual({
       changes: [{ code: 'reviews-check-phone-number', value: 'off', expectedVersion: 0 }],
     });
   });
@@ -177,14 +218,14 @@ describe('ReviewsSettingsPanel', () => {
     mount();
     openTab('Sellers');
     type('Reply, longest (characters)', '50');
-    call.mockResolvedValue({ ok: true, status: 200, body: { history: [] } });
+    replyAlways({ ok: true, status: 200, body: { history: [] } });
     openTab('History');
     save();
     expect(await screen.findAllByText('Enter a whole number from 100 to 2000.')).not.toHaveLength(
       0,
     );
     expect(screen.getByRole('tab', { name: 'Sellers' }).getAttribute('aria-selected')).toBe('true');
-    expect(call.mock.calls.every(([method]) => method === 'GET')).toBe(true);
+    expect(sent().every(([method]) => method === 'GET')).toBe(true);
   });
 
   it('asks for a note where the Market reviews these changes', async () => {
@@ -194,8 +235,8 @@ describe('ReviewsSettingsPanel', () => {
     expect(
       await screen.findByText('Write a note for the reviewers (1 to 500 characters).'),
     ).toBeTruthy();
-    expect(call).not.toHaveBeenCalled();
-    call.mockResolvedValueOnce({
+    expect(sent()).toHaveLength(0);
+    reply({
       ok: true,
       status: 200,
       body: { settings: [{ ...row('reviews-review-window-days', '90', 1, true), request: null }] },
@@ -203,7 +244,7 @@ describe('ReviewsSettingsPanel', () => {
     type('Note for reviewers', 'Longer for slow deliveries');
     save();
     await expectToast('Saved.', 'success');
-    expect(call.mock.calls[0]?.[2]).toEqual({
+    expect(sent()[0]?.[2]).toEqual({
       changes: [{ code: 'reviews-review-window-days', value: '90', expectedVersion: 0 }],
       note: 'Longer for slow deliveries',
     });
@@ -216,8 +257,8 @@ describe('ReviewsSettingsPanel', () => {
     expect(dialog).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Turn on' }));
     expect(await screen.findByText('Enter a reason of up to 500 characters.')).toBeTruthy();
-    expect(call).not.toHaveBeenCalled();
-    call.mockResolvedValueOnce({
+    expect(sent()).toHaveLength(0);
+    reply({
       ok: true,
       status: 200,
       body: { settings: [{ ...row('reviews-emergency-stop', 'on', 1), request: null }] },
@@ -225,7 +266,7 @@ describe('ReviewsSettingsPanel', () => {
     type('Reason', 'Fake review wave');
     fireEvent.click(screen.getByRole('button', { name: 'Turn on' }));
     await expectToast('Emergency stop is on.', 'success');
-    expect(call.mock.calls[0]).toEqual([
+    expect(sent()[0]).toEqual([
       'PUT',
       'settings/admin/reviews/emergency-stop',
       { value: 'on', expectedVersion: 0, note: 'Fake review wave' },
@@ -236,7 +277,7 @@ describe('ReviewsSettingsPanel', () => {
   });
 
   it('shows the history of the chosen setting on the History tab', async () => {
-    call.mockResolvedValue({
+    replyAlways({
       ok: true,
       status: 200,
       body: {
@@ -258,15 +299,137 @@ describe('ReviewsSettingsPanel', () => {
     openTab('History');
     expect(await screen.findByText('Version 1: Initial value → On')).toBeTruthy();
     expect(screen.getByText(/Fake review wave/)).toBeTruthy();
-    expect(call.mock.calls[0]?.[1]).toBe(
-      'settings/admin/reviews/history?code=reviews-emergency-stop',
-    );
+    expect(sent()[0]?.[1]).toBe('settings/admin/reviews/history?code=reviews-emergency-stop');
     fireEvent.change(field('Setting'), { target: { value: 'reviews-status' } });
     await vi.waitFor(() =>
-      expect(call.mock.calls.at(-1)?.[1]).toBe(
-        'settings/admin/reviews/history?code=reviews-status',
-      ),
+      expect(sent().at(-1)?.[1]).toBe('settings/admin/reviews/history?code=reviews-status'),
     );
+  });
+
+  it('picks the Team group by name and saves its id with the content and who-can-review rows', async () => {
+    reply({
+      ok: true,
+      status: 200,
+      body: {
+        settings: [
+          { ...row('reviews-team-group', TEAM, 1), request: null },
+          { ...row('reviews-refunded-orders', 'off', 1), request: null },
+          { ...row('reviews-text-mode', 'required-low-stars', 1), request: null },
+        ],
+      },
+    });
+    mount();
+    await screen.findByRole('option', { name: 'Team' });
+    fireEvent.change(field('Team group'), { target: { value: TEAM } });
+    fireEvent.click(field('Refunded orders can review'));
+    fireEvent.change(field('Text'), { target: { value: 'required-low-stars' } });
+    expect(
+      screen.getByText('A review of 1 or 2 stars needs text, so the seller knows what went wrong.'),
+    ).toBeTruthy();
+    save();
+    await expectToast('Saved.', 'success');
+    expect(sent()[0]?.[2]).toEqual({
+      changes: [
+        { code: 'reviews-team-group', value: TEAM, expectedVersion: 0 },
+        { code: 'reviews-refunded-orders', value: 'off', expectedVersion: 0 },
+        { code: 'reviews-text-mode', value: 'required-low-stars', expectedVersion: 0 },
+      ],
+    });
+  });
+
+  it('shows the group in force by its words when the customer groups cannot be read', async () => {
+    groupsAnswer = { ok: false, failure: { status: 403, code: 'access.denied' } };
+    mount(defaults({ 'reviews-team-group': TEAM }));
+    expect(
+      await screen.findByText(/You can't read customer groups, so the group in force shows/),
+    ).toBeTruthy();
+    expect(screen.getByRole('option', { name: "A group you can't see" })).toBeTruthy();
+  });
+
+  it('keeps a shortest length above the longest on the page', async () => {
+    mount();
+    type('Title, shortest (characters)', '50');
+    type('Title, longest (characters)', '40');
+    save();
+    expect(
+      await screen.findAllByText("The shortest can't be more than the longest."),
+    ).not.toHaveLength(0);
+    expect(sent().every(([method]) => method === 'GET')).toBe(true);
+  });
+
+  it('switches the seller rating questions and reasons on the Sellers tab', async () => {
+    reply({
+      ok: true,
+      status: 200,
+      body: {
+        settings: [
+          { ...row('reviews-question-as-described', 'off', 1), request: null },
+          { ...row('reviews-arrived-reason-temperature', 'off', 1), request: null },
+        ],
+      },
+    });
+    mount();
+    openTab('Sellers');
+    fireEvent.click(field('Ask "Matched description"'));
+    fireEvent.click(field('Reason: Wrong temperature'));
+    save();
+    await expectToast('Saved.', 'success');
+    expect(sent()[0]?.[2]).toEqual({
+      changes: [
+        { code: 'reviews-question-as-described', value: 'off', expectedVersion: 0 },
+        { code: 'reviews-arrived-reason-temperature', value: 'off', expectedVersion: 0 },
+      ],
+    });
+  });
+
+  it('lists, adds and removes blocked words on the Moderation tab, each on its own', async () => {
+    const word = { id: '0190a000-0000-7000-8000-0000000000c1', addedAt: '2026-12-05T20:00:00Z' };
+    wordsAnswer = {
+      ok: true,
+      status: 200,
+      body: { words: [{ ...word, language: 'en', word: 'crap' }] },
+    };
+    mount();
+    openTab('Moderation');
+    expect(await screen.findByText('crap')).toBeTruthy();
+    expect(screen.getByText('Language: en')).toBeTruthy();
+
+    type('Words to add', 'x');
+    fireEvent.click(screen.getByRole('button', { name: 'Add words' }));
+    expect(await screen.findByText('Enter 1 to 50 words of 2 to 64 characters each.')).toBeTruthy();
+    expect(sent()).toHaveLength(0);
+
+    reply({ ok: true, status: 200, body: { added: [{}, {}], alreadyListed: 1 } });
+    type('Words to add', 'bad word, rubbish\ncrap');
+    fireEvent.click(screen.getByRole('button', { name: 'Add words' }));
+    await expectToast('2 words added, 1 already listed.', 'success');
+    expect(sent()[0]).toEqual([
+      'POST',
+      'settings/admin/reviews/blocked-words',
+      { language: 'en', words: ['bad word', 'rubbish', 'crap'] },
+      'csrf',
+    ]);
+  });
+
+  it('removes a blocked word by its id after a fresh two-step code', async () => {
+    const word = { id: '0190a000-0000-7000-8000-0000000000c1', addedAt: '2026-12-05T20:00:00Z' };
+    wordsAnswer = {
+      ok: true,
+      status: 200,
+      body: { words: [{ ...word, language: 'fa', word: 'بد' }] },
+    };
+    mount();
+    openTab('Moderation');
+    const remove = await screen.findByRole('button', { name: 'Remove بد' });
+    reply({ ok: true, status: 200, body: { id: word.id } });
+    fireEvent.click(remove);
+    await expectToast('"بد" removed.', 'success');
+    expect(sent()[0]).toEqual([
+      'POST',
+      `settings/admin/reviews/blocked-words/${word.id}/remove`,
+      {},
+      'csrf',
+    ]);
   });
 
   it('is read-only without the manage key, with no emergency stop button', () => {
@@ -275,5 +438,8 @@ describe('ReviewsSettingsPanel', () => {
     expect(field('Product reviews').disabled).toBe(true);
     expect(screen.queryByRole('button', { name: 'Emergency stop' })).toBeNull();
     expect(screen.getByText('You can view these settings but not change them.')).toBeTruthy();
+    expect(field('Team group').disabled).toBe(true);
+    openTab('Moderation');
+    expect(screen.queryByRole('button', { name: 'Add words' })).toBeNull();
   });
 });

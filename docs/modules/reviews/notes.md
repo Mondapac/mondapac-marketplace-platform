@@ -335,3 +335,32 @@ rating, counted by status now (like the seller health feed). One grouped read pe
 5 s lock and 60 s statement timeouts of the other reviews indexes). Counts only: no text, author,
 product or seller leaves the module. The reporting module asks for the last 30 Market days and
 the 30 before.
+
+## Reviews v2 phase 0, PR 1b: the rest of the live settings
+
+Owner decisions of 5 Dec 2026 (settings proposal section 2; PR 1a had the first 23 settings). The
+settings module stores them (`docs/modules/settings/notes.md`); reviews reads them through
+`SETTINGS_FACADE.reviewsSettings` and `reviewsBlockedWords`, and fails closed when either is
+unreadable.
+
+- Content: `reviews-title-mode` (`optional|required|none`), `reviews-text-mode`
+  (`optional|required-low-stars|required`), `reviews-title-min-length` and `reviews-body-min-length`
+  (0 = none). Title `none` refuses a title sent; `required` asks a title of every review.
+  On edit a refusal applies to the fields sent, a "required" rule to the merged review.
+- Who may review: `reviews-refunded-orders` and `reviews-pickup-orders` (default on: the rule of N1).
+  Ordering's `myDeliveredSellerOrders` now gives `pickup` and `refundedOfferIds` (an offer with a
+  line in a refund that has not failed; a shipping-only refund gives back no offer). Off, a refunded
+  offer is not reviewable, a seller order with any refunded offer cannot be rated, and a Pickup order
+  neither.
+- `reviews-anonymous` off refuses `anonymous: true` (validation code `not-allowed`).
+- Seller rating questions `reviews-question-as-described`, `reviews-question-arrived-ok` and one
+  switch per reason. A question that is off is not asked: an answer sent to it is ignored and stored
+  as NULL (`seller_ratings.as_described`/`arrived_ok` nullable; migration
+  `20261206000000_reviews_settings_more`); a reason must be one that is offered. The seller summary
+  counts the answers per question (`as_described_answered`, `arrived_ok_answered`), so each share is
+  of the answers given. The delivery-problem event is raised only on an explicit "no".
+- Blocked words: the profanity check uses Market config's list plus every live admin word, of any
+  language (a review may mix languages).
+- Internal only: `TEAM_ACCOUNTS` asks the customers facade `isOwnGroupMember` (rule own-resources:
+  the buyer asks about themselves) for the group in `reviews-team-group`; `none` means no team
+  account, so `internal` is closed like `off`.

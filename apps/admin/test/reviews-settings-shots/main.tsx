@@ -22,6 +22,33 @@ const VALUES: Readonly<Record<string, string>> = {
   'reviews-reply-edit-window-days': '7',
   'reviews-reply-max-length': '2000',
   'reviews-check-markup': 'off',
+  'reviews-title-mode': 'optional',
+  'reviews-text-mode': 'required-low-stars',
+  'reviews-title-min-length': '0',
+  'reviews-body-min-length': '20',
+  'reviews-team-group': '0190a000-0000-7000-8000-0000000000b1',
+  'reviews-pickup-orders': 'off',
+  'reviews-arrived-reason-temperature': 'off',
+};
+const GROUPS = {
+  items: [
+    { groupId: '0190a000-0000-7000-8000-0000000000b1', name: 'Team', archived: false },
+    { groupId: '0190a000-0000-7000-8000-0000000000b2', name: 'Wholesale buyers', archived: false },
+  ],
+};
+const WORDS = {
+  words: [
+    ['en', 'rubbish'],
+    ['en', 'scam'],
+    ['en', 'total junk'],
+    ['ar', 'كذاب'],
+    ['fa', 'کلاهبردار'],
+  ].map(([language, word], index) => ({
+    id: `0190a000-0000-7000-8000-0000000000c${index}`,
+    language,
+    word,
+    addedAt: '2026-12-05T21:00:00.000Z',
+  })),
 };
 const ANSWER = {
   settings: HISTORY_CODES.map((code) => ({
@@ -59,9 +86,20 @@ const HISTORY = {
 globalThis.fetch = (input: RequestInfo | URL) => {
   const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
   return Promise.resolve(
-    new Response(JSON.stringify(url.includes('history') ? HISTORY : ANSWER), {
-      headers: { 'content-type': 'application/json' },
-    }),
+    new Response(
+      JSON.stringify(
+        url.includes('history')
+          ? HISTORY
+          : url.includes('customers/admin/groups')
+            ? GROUPS
+            : url.includes('blocked-words')
+              ? WORDS
+              : ANSWER,
+      ),
+      {
+        headers: { 'content-type': 'application/json' },
+      },
+    ),
   );
 };
 

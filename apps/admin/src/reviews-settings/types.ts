@@ -8,6 +8,8 @@ export const REVIEWS_SETTINGS_HREF = '/settings/reviews';
 export const REVIEWS_SETTINGS_PATH = 'settings/admin/reviews';
 export const REVIEWS_STOP_PATH = 'settings/admin/reviews/emergency-stop';
 export const REVIEWS_HISTORY_PATH = 'settings/admin/reviews/history';
+export const BLOCKED_WORDS_PATH = 'settings/admin/reviews/blocked-words';
+export const CUSTOMER_GROUPS_PATH = 'customers/admin/groups';
 
 export const STATUS_CODE = 'reviews-status';
 export const STOP_CODE = 'reviews-emergency-stop';
@@ -25,9 +27,37 @@ export const SELLER_REPLY_CODE = 'reviews-seller-reply';
 export const REPLY_EDIT_WINDOW_CODE = 'reviews-reply-edit-window-days';
 export const REPLY_MAX_CODE = 'reviews-reply-max-length';
 export const SELLER_REPORT_CODE = 'reviews-seller-report';
+// PR 1b: review content, who may review, the seller rating questions and the Team group.
+export const TITLE_MODE_CODE = 'reviews-title-mode';
+export const TEXT_MODE_CODE = 'reviews-text-mode';
+export const TITLE_MIN_CODE = 'reviews-title-min-length';
+export const BODY_MIN_CODE = 'reviews-body-min-length';
+export const REFUNDED_ORDERS_CODE = 'reviews-refunded-orders';
+export const PICKUP_ORDERS_CODE = 'reviews-pickup-orders';
+export const ANONYMOUS_CODE = 'reviews-anonymous';
+export const AS_DESCRIBED_CODE = 'reviews-question-as-described';
+export const ARRIVED_OK_CODE = 'reviews-question-arrived-ok';
+export const TEAM_GROUP_CODE = 'reviews-team-group';
+export const TEAM_GROUP_NONE = 'none';
+/** The reasons a buyer may pick when an order did not arrive OK, each offered or not. */
+export const ARRIVED_REASONS = ['damaged', 'missing-items', 'temperature', 'other'] as const;
+export const arrivedReasonCode = (reason: (typeof ARRIVED_REASONS)[number]) =>
+  `reviews-arrived-reason-${reason}` as const;
+export const ARRIVED_REASON_CODES = ARRIVED_REASONS.map(arrivedReasonCode);
 
 export const STATUS_VALUES = ['off', 'internal', 'read-only', 'on'] as const;
 export const PUBLISH_MODE_VALUES = ['publish-clean', 'hold-text', 'hold-all'] as const;
+export const TITLE_MODE_VALUES = ['optional', 'required', 'none'] as const;
+export const TEXT_MODE_VALUES = ['optional', 'required-low-stars', 'required'] as const;
+/** The settings picked from a list of words (a select each). */
+export const CHOICE_VALUES = {
+  [STATUS_CODE]: STATUS_VALUES,
+  [PUBLISH_MODE_CODE]: PUBLISH_MODE_VALUES,
+  [TITLE_MODE_CODE]: TITLE_MODE_VALUES,
+  [TEXT_MODE_CODE]: TEXT_MODE_VALUES,
+} as const;
+export type ChoiceCode = keyof typeof CHOICE_VALUES;
+export const isChoiceCode = (code: string): code is ChoiceCode => code in CHOICE_VALUES;
 /** The automatic text checks, in the order the page lists them. */
 export const CHECKS = [
   'profanity',
@@ -48,6 +78,12 @@ export const SWITCH_CODES = [
   ...CHECK_CODES,
   SELLER_REPLY_CODE,
   SELLER_REPORT_CODE,
+  REFUNDED_ORDERS_CODE,
+  PICKUP_ORDERS_CODE,
+  ANONYMOUS_CODE,
+  AS_DESCRIBED_CODE,
+  ARRIVED_OK_CODE,
+  ...ARRIVED_REASON_CODES,
 ] as const;
 
 /** The bounds the API checks; the page checks them first so a typo never leaves the page. */
@@ -61,9 +97,16 @@ export const NUMBER_BOUNDS = {
   [DAILY_CAP_CODE]: { min: 1, max: 200 },
   [REPLY_EDIT_WINDOW_CODE]: { min: 0, max: 90 },
   [REPLY_MAX_CODE]: { min: 100, max: 2000 },
+  [TITLE_MIN_CODE]: { min: 0, max: 50 },
+  [BODY_MIN_CODE]: { min: 0, max: 500 },
 } as const satisfies Readonly<Record<string, { min: number; max: number }>>;
 export type NumberCode = keyof typeof NUMBER_BOUNDS;
 export const NUMBER_CODES = Object.keys(NUMBER_BOUNDS) as readonly NumberCode[];
+/** Each shortest length with its longest: the API refuses a shortest above the longest. */
+export const LENGTH_PAIRS = [
+  [TITLE_MIN_CODE, TITLE_MAX_CODE],
+  [BODY_MIN_CODE, BODY_MAX_CODE],
+] as const;
 
 /** Every code the page saves in one form (the emergency stop is switched on its own). */
 export const FORM_CODES = [
@@ -72,7 +115,15 @@ export const FORM_CODES = [
   SELLER_RATINGS_CODE,
   REVIEW_WINDOW_CODE,
   EDIT_WINDOW_CODE,
+  TEAM_GROUP_CODE,
+  REFUNDED_ORDERS_CODE,
+  PICKUP_ORDERS_CODE,
+  ANONYMOUS_CODE,
+  TITLE_MODE_CODE,
+  TITLE_MIN_CODE,
   TITLE_MAX_CODE,
+  TEXT_MODE_CODE,
+  BODY_MIN_CODE,
   BODY_MAX_CODE,
   PUBLISH_MODE_CODE,
   ...CHECK_CODES,
@@ -83,6 +134,9 @@ export const FORM_CODES = [
   REPLY_EDIT_WINDOW_CODE,
   REPLY_MAX_CODE,
   SELLER_REPORT_CODE,
+  AS_DESCRIBED_CODE,
+  ARRIVED_OK_CODE,
+  ...ARRIVED_REASON_CODES,
 ] as const;
 export type FormCode = (typeof FORM_CODES)[number];
 /** The History tab's list: every setting of the page, the emergency stop first. */
@@ -97,7 +151,15 @@ export const TAB_OF: Readonly<Record<FormCode, Exclude<Tab, 'history'>>> = {
   [SELLER_RATINGS_CODE]: 'general',
   [REVIEW_WINDOW_CODE]: 'general',
   [EDIT_WINDOW_CODE]: 'general',
+  [TEAM_GROUP_CODE]: 'general',
+  [REFUNDED_ORDERS_CODE]: 'general',
+  [PICKUP_ORDERS_CODE]: 'general',
+  [ANONYMOUS_CODE]: 'general',
+  [TITLE_MODE_CODE]: 'general',
+  [TITLE_MIN_CODE]: 'general',
   [TITLE_MAX_CODE]: 'general',
+  [TEXT_MODE_CODE]: 'general',
+  [BODY_MIN_CODE]: 'general',
   [BODY_MAX_CODE]: 'general',
   [PUBLISH_MODE_CODE]: 'moderation',
   ...(Object.fromEntries(CHECK_CODES.map((code) => [code, 'moderation'])) as Record<
@@ -111,6 +173,12 @@ export const TAB_OF: Readonly<Record<FormCode, Exclude<Tab, 'history'>>> = {
   [REPLY_EDIT_WINDOW_CODE]: 'sellers',
   [REPLY_MAX_CODE]: 'sellers',
   [SELLER_REPORT_CODE]: 'sellers',
+  [AS_DESCRIBED_CODE]: 'sellers',
+  [ARRIVED_OK_CODE]: 'sellers',
+  ...(Object.fromEntries(ARRIVED_REASON_CODES.map((code) => [code, 'sellers'])) as Record<
+    (typeof ARRIVED_REASON_CODES)[number],
+    'sellers'
+  >),
 };
 
 export interface ReviewsSetting {
@@ -229,3 +297,50 @@ export function historyOf(value: unknown): readonly HistoryEntry[] | null {
   }
   return rows;
 }
+
+/** One live blocked word (GET settings/admin/reviews/blocked-words). */
+export interface BlockedWord {
+  readonly id: string;
+  readonly language: string;
+  readonly word: string;
+  readonly addedAt: string;
+}
+
+/** The blocked words answer checked; null when malformed. */
+export function blockedWordsOf(value: unknown): readonly BlockedWord[] | null {
+  if (!isRecord(value) || !Array.isArray(value['words'])) return null;
+  const rows: BlockedWord[] = [];
+  for (const row of value['words'] as unknown[]) {
+    if (
+      !isRecord(row) ||
+      typeof row['id'] !== 'string' ||
+      typeof row['language'] !== 'string' ||
+      typeof row['word'] !== 'string' ||
+      typeof row['addedAt'] !== 'string'
+    ) {
+      return null;
+    }
+    rows.push({
+      id: row['id'],
+      language: row['language'],
+      word: row['word'],
+      addedAt: row['addedAt'],
+    });
+  }
+  return rows;
+}
+
+/** Words typed one per line or separated by commas: trimmed, empty ones dropped. */
+export function typedWords(text: string): readonly string[] {
+  return text
+    .split(/[\n,،]/)
+    .map((word) => word.trim())
+    .filter((word) => word.length > 0);
+}
+
+/** A language code as the API takes it: 2 or 3 lower-case letters. */
+export const LANGUAGE_CODE = /^[a-z]{2,3}$/;
+/** Words one add may send, and the shortest and longest word (the API checks them again). */
+export const WORDS_PER_ADD = 50;
+export const WORD_MIN = 2;
+export const WORD_MAX = 64;
