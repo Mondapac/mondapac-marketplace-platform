@@ -50,8 +50,6 @@ export class CarrierPickupRead extends UseCase<
     rule: { kind: 'system' },
   };
 
-  readonly #logger = new Logger('CarrierPickup');
-
   constructor(
     gate: UseCaseGate,
     private readonly deps: CarrierPickupDependencies,
@@ -59,98 +57,113 @@ export class CarrierPickupRead extends UseCase<
     super(gate);
   }
 
-  protected async handle(
+  protected handle(
     context: CallContext,
     input: CarrierPickupInput,
   ): Promise<Result<CarrierPickup, CarrierPickupFailure>> {
-    const result = await this.read(context, input ?? {});
-    this.#logger.log({
-      msg: 'sellers.carrier-pickup',
-      code: result.ok ? 'read' : result.error.code,
-      marketId: context.market.marketId,
-      correlationId: context.correlationId,
-    });
-    return result;
+    return readCarrierPickup(this.deps, context, input);
   }
+}
 
-  private async read(
-    context: CallContext,
-    input: CarrierPickupInput,
-  ): Promise<Result<CarrierPickup, CarrierPickupFailure>> {
-    const parsed = typeof input.sellerId === 'string' ? parseId<'Seller'>(input.sellerId) : null;
-    const order =
-      typeof input.sellerOrderId === 'string' ? parseId<'SellerOrder'>(input.sellerOrderId) : null;
-    if (parsed === null || !parsed.ok || order === null || !order.ok) {
-      return err({
-        code: 'validation.failed',
-        fields: [
-          ...(parsed === null || !parsed.ok ? [{ path: 'sellerId', code: 'format' }] : []),
-          ...(order === null || !order.ok ? [{ path: 'sellerOrderId', code: 'format' }] : []),
-        ],
-      });
+const logger = new Logger('CarrierPickup');
+
+/**
+ * The audited pickup read behind `sellers.carrier-pickup` (system) and
+ * `sellers.rebook-carrier-pickup` (the admin of "Book another courier"): one body, two gates.
+ */
+export async function readCarrierPickup(
+  deps: CarrierPickupDependencies,
+  context: CallContext,
+  input: CarrierPickupInput,
+): Promise<Result<CarrierPickup, CarrierPickupFailure>> {
+  const result = await read(deps, context, input ?? {});
+  logger.log({
+    msg: 'sellers.carrier-pickup',
+    code: result.ok ? 'read' : result.error.code,
+    marketId: context.market.marketId,
+    correlationId: context.correlationId,
+  });
+  return result;
+}
+
+async function read(
+  deps: CarrierPickupDependencies,
+  context: CallContext,
+  input: CarrierPickupInput,
+): Promise<Result<CarrierPickup, CarrierPickupFailure>> {
+  const parsed = typeof input.sellerId === 'string' ? parseId<'Seller'>(input.sellerId) : null;
+  const order =
+    typeof input.sellerOrderId === 'string' ? parseId<'SellerOrder'>(input.sellerOrderId) : null;
+  if (parsed === null || !parsed.ok || order === null || !order.ok) {
+    return err({
+      code: 'validation.failed',
+      fields: [
+        ...(parsed === null || !parsed.ok ? [{ path: 'sellerId', code: 'format' }] : []),
+        ...(order === null || !order.ok ? [{ path: 'sellerOrderId', code: 'format' }] : []),
+      ],
+    });
+  }
+  const sellerId = parsed.value;
+  const { market } = context;
+  const { unitOfWork, revisions, sealer, audit } = deps;
+  try {
+    const loaded = await unitOfWork.run(
+      market,
+      async () => {
+        const revision = await revisions.findApproved(market, sellerId);
+        if (revision === null) return ok(null);
+        const sealed = await revisions.readSealedContent(market, sellerId, revision.id);
+        if (sealed === null) throw new Error('carrier-pickup: no sealed content');
+        return ok({ revision, sealed });
+      },
+      { readOnly: true },
+    );
+    if (!loaded.ok) return err({ code: 'sellers.unavailable' });
+    if (loaded.value === null) return err({ code: 'seller.details-not-found' });
+    const { revision, sealed } = loaded.value;
+
+    const opened = await sealer.open(market, sellerId, sealed);
+    if (!opened.ok) return refuse(market.marketId, revision.id, 'open-failed');
+    const hashed = await sealer.hash(market, sellerId, opened.value);
+    if (!hashed.ok || hashed.value !== revision.contentHash) {
+      return refuse(market.marketId, revision.id, 'content-hash-mismatch');
     }
-    const sellerId = parsed.value;
-    const { market } = context;
-    const { unitOfWork, revisions, sealer, audit } = this.deps;
-    try {
-      const loaded = await unitOfWork.run(
-        market,
-        async () => {
-          const revision = await revisions.findApproved(market, sellerId);
-          if (revision === null) return ok(null);
-          const sealed = await revisions.readSealedContent(market, sellerId, revision.id);
-          if (sealed === null) throw new Error('carrier-pickup: no sealed content');
-          return ok({ revision, sealed });
-        },
-        { readOnly: true },
+
+    // The audit row, in a unit of the read: refused, nothing is returned (design 9).
+    const written = await unitOfWork.run(market, async () => {
+      await audit.record(
+        context,
+        PickupDetailsReadForCarrier.entry(sellerId, {
+          after: { revisionId: revision.id, sellerOrderId: order.value },
+        }),
       );
-      if (!loaded.ok) return err({ code: 'sellers.unavailable' });
-      if (loaded.value === null) return err({ code: 'seller.details-not-found' });
-      const { revision, sealed } = loaded.value;
-
-      const opened = await sealer.open(market, sellerId, sealed);
-      if (!opened.ok) return this.refuse(market.marketId, revision.id, 'open-failed');
-      const hashed = await sealer.hash(market, sellerId, opened.value);
-      if (!hashed.ok || hashed.value !== revision.contentHash) {
-        return this.refuse(market.marketId, revision.id, 'content-hash-mismatch');
-      }
-
-      // The audit row, in a unit of the read: refused, nothing is returned (design 9).
-      const written = await unitOfWork.run(market, async () => {
-        await audit.record(
-          context,
-          PickupDetailsReadForCarrier.entry(sellerId, {
-            after: { revisionId: revision.id, sellerOrderId: order.value },
-          }),
-        );
-        return ok(undefined);
-      });
-      if (!written.ok) return err({ code: 'sellers.unavailable' });
-
-      const content = opened.value;
-      return ok({
-        sellerId,
-        storeName: content.storeName,
-        phone: content.phone,
-        operatingAddress: content.address,
-      });
-    } catch {
-      return err({ code: 'sellers.unavailable' });
-    }
-  }
-
-  /** A fixed, personal-data-free reason: a hash mismatch may mean tampering. */
-  private refuse(
-    marketId: string,
-    revisionId: string,
-    reason: 'open-failed' | 'content-hash-mismatch',
-  ): Result<never, SellersUnavailable> {
-    this.#logger.warn({
-      msg: 'sellers.carrier-pickup-refused',
-      reason,
-      revisionId,
-      marketId,
+      return ok(undefined);
     });
+    if (!written.ok) return err({ code: 'sellers.unavailable' });
+
+    const content = opened.value;
+    return ok({
+      sellerId,
+      storeName: content.storeName,
+      phone: content.phone,
+      operatingAddress: content.address,
+    });
+  } catch {
     return err({ code: 'sellers.unavailable' });
   }
+}
+
+/** A fixed, personal-data-free reason: a hash mismatch may mean tampering. */
+function refuse(
+  marketId: string,
+  revisionId: string,
+  reason: 'open-failed' | 'content-hash-mismatch',
+): Result<never, SellersUnavailable> {
+  logger.warn({
+    msg: 'sellers.carrier-pickup-refused',
+    reason,
+    revisionId,
+    marketId,
+  });
+  return err({ code: 'sellers.unavailable' });
 }

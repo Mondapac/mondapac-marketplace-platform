@@ -28,7 +28,12 @@ export interface BuyerOrder {
 }
 export const MARKET: string;
 export const BUYER_PASSWORD: string;
-export function newBuyer(tag: string): Promise<Buyer>;
+export interface BuyerAddress {
+  readonly line1: string;
+  readonly suburb: string;
+  readonly postcode: string;
+}
+export function newBuyer(tag: string, address?: BuyerAddress): Promise<Buyer>;
 export function admin(): Promise<ApiSession>;
 export interface CartLine {
   readonly lineId: string;
@@ -70,6 +75,11 @@ export function sellerSale(
   productName: string,
   bps: number,
 ): Promise<() => Promise<void>>;
+export function courierOrderByApi(
+  buyer: Buyer,
+  lines: readonly OrderLine[],
+  paymentMethod?: string,
+): Promise<BuyerOrder>;
 export function paidOrderByApi(
   buyer: Buyer,
   lines: readonly OrderLine[],
@@ -89,3 +99,29 @@ export interface PickupCode {
 export function pickupCodeOf(session: ApiSession, orderId: string): Promise<PickupCode>;
 export function resetLinkToken(email: string, since: number): Promise<string>;
 export function signInStatus(email: string, password: string): Promise<number>;
+export function adminAccount(): { readonly email: string; readonly password: string };
+export function adminCode(): Promise<string>;
+export function acceptPart(sellerKey: string, orderId: string): Promise<string>;
+export interface CourierPart {
+  readonly sellerOrderId: string;
+  readonly fleet: string;
+  readonly progress: string;
+  readonly carrierStatus: string | null;
+  readonly carrierReference: string;
+}
+export function courierOf(orderId: string): Promise<CourierPart[]>;
+export function bookedCourier(orderId: string, sellerOrderId: string): Promise<CourierPart>;
+export interface AdminOrderPart {
+  readonly sellerOrderId: string;
+  readonly reference: string;
+  readonly fulfilment: string;
+  readonly deliveryAttention: string | null;
+  readonly deliveredAt: string | null;
+}
+export function adminOrderWhen(
+  orderId: string,
+  check: (view: AdminOrder & { readonly sellerOrders: readonly AdminOrderPart[] }) => boolean,
+  what: string,
+): Promise<AdminOrder & { readonly sellerOrders: readonly AdminOrderPart[] }>;
+export type FleetStatus = 'QUEUED' | 'ASSIGNED' | 'ON_ROUTE' | 'DONE' | 'CANCELLED' | 'LOST';
+export function fleetReports(carrierReference: string, status: FleetStatus): Promise<number>;

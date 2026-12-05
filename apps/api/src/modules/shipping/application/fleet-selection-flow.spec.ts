@@ -152,6 +152,7 @@ describe.each([['AU'], ['ZZ']] as const)('fleet selection in market %s', (code) 
       pickups: undefined as never,
       webhookSignature: undefined as never,
       uberWebhookSignature: undefined as never,
+      fakeTestWebhookSignature: undefined as never,
       securityEvents: undefined as never,
       trail: changeTrailOf(unitOfWork, audit, actors),
       proposer: new RecordingProposer(review),

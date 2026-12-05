@@ -8,6 +8,7 @@ import {
   type CarrierBooking,
   type CarrierProgress,
 } from '../domain/carrier-booking';
+import { fakeTestFleetStatus, parseFakeTestWebhook } from '../domain/fake-test-webhook-event';
 import { POLLED_FLEETS } from '../domain/fleet';
 import { parseUberWebhook, toFleetStatus } from '../domain/uber-webhook-event';
 import { progressed } from './carrier-flow';
@@ -141,6 +142,75 @@ export async function receiveUberWebhook(
       throw new Error('receive-uber-webhook: the booking changed meanwhile');
     return ok(applied);
   });
+}
+
+export interface ReceiveFakeTestWebhookInput {
+  /** The exact bytes of the request body. */
+  readonly payload: Uint8Array;
+  /** The `x-fake-test-signature` header, unread. */
+  readonly signature: unknown;
+}
+
+export type ReceiveFakeTestWebhookFailure = ReceiveUberWebhookFailure;
+
+/**
+ * `receive-fake-test-webhook`: the test fleet's status event, for end-to-end tests outside
+ * production. The same model as Uber's: 404 first while the test fleet is not registered (always,
+ * in production), off for the Market, or without a signing secret
+ * (`FAKE_TEST_FLEET_WEBHOOK_SECRET`, refused in production); then the signature over the raw bytes,
+ * the body, the booking of the test fleet in that Market by its reference, the event once by its
+ * id, and the same step forward as every fleet's report.
+ */
+export async function receiveFakeTestWebhook(
+  deps: ShippingDependencies,
+  context: CallContext,
+  input: ReceiveFakeTestWebhookInput,
+): Promise<Result<FleetWebhookOutcome, ReceiveFakeTestWebhookFailure>> {
+  const { market } = context;
+  if (
+    deps.fleets.get('fake_test')?.capabilities(market) == null ||
+    !deps.fakeTestWebhookSignature.configuredFor(market.marketId)
+  ) {
+    return err({ code: 'shipping.fleet-off' });
+  }
+  if (!(input?.payload instanceof Uint8Array)) return err({ code: 'validation.failed' });
+  if (!deps.fakeTestWebhookSignature.verify(market.marketId, input.payload, input.signature)) {
+    return err({ code: 'shipping.signature-invalid' });
+  }
+  const event = parseFakeTestWebhook(input.payload);
+  if (event === null) return err({ code: 'validation.failed' });
+  const fleetStatus = fakeTestFleetStatus(event.status);
+  const progress = fleetStatus === null ? null : progressOfFleetStatus(fleetStatus);
+  const now = deps.clock.now();
+
+  return deps.unitOfWork.run<FleetWebhookOutcome, ReceiveFakeTestWebhookFailure>(
+    market,
+    async () => {
+      const booking = await deps.bookings.findByCarrierReference(
+        market,
+        'fake_test',
+        event.carrierReference,
+      );
+      if (booking === null) return err({ code: 'shipping.carrier-delivery-not-found' });
+      const taken = await deps.bookings.recordEvent(market, {
+        eventId: event.eventId,
+        carrier: 'fake_test',
+        receivedAt: now,
+      });
+      if (taken === 'duplicate') return ok('duplicate');
+      if (progress === null) return ok('ignored');
+      const applied = await applyReport(
+        deps,
+        context,
+        booking,
+        { progress, carrierStatus: event.status },
+        now,
+      );
+      if (applied === 'conflict')
+        throw new Error('receive-fake-test-webhook: the booking changed meanwhile');
+      return ok(applied);
+    },
+  );
 }
 
 /** How many open bookings of one fleet one poll asks about. */

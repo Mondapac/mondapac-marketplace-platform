@@ -374,6 +374,21 @@ export interface SellersFacade {
   >;
 
   /**
+   * `rebookCarrierPickup`: the same audited read as `carrierPickup`, for shipping's
+   * `rebookCarrierDelivery` under the admin who asked "Book another courier". Rule `permissions
+   * [ordering.order.delivery-rebook]`; the audit row names that admin. Not exposed over HTTP.
+   */
+  rebookCarrierPickup(
+    context: CallContext,
+    request: { readonly sellerId: Id<'Seller'>; readonly sellerOrderId: string },
+  ): Promise<
+    Result<
+      CarrierPickup,
+      AccessDenied | SellersValidationFailed | SellerDetailsNotFound | SellersUnavailable
+    >
+  >;
+
+  /**
    * `pickupPostcodes` (SHP-02/03): the postcode of each seller's **approved** operating address,
    * for shipping to quote the real-time carrier at checkout. A clear column copied at submission
    * (like the ServiceArea code): no decryption and no audit row. Rule `anonymous`, or `system`

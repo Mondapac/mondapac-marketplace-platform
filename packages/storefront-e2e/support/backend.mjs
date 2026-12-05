@@ -8,9 +8,16 @@
 // posts each one, unchanged, to the local webhook route, signed with this run's signing secret as
 // Stripe signs (scripts/ops-data/stripe.mjs). The API reads the PaymentIntent again from Stripe
 // before it confirms anything, so a replayed event is only a nudge. Never prints a key or secret.
-import { readFileSync } from 'node:fs';
+import { createHmac, randomUUID } from 'node:crypto';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { adminSignIn, mailLink, Session, sleep } from '../../../scripts/ops-data/lib.mjs';
+import {
+  adminSignIn,
+  freshCode,
+  mailLink,
+  Session,
+  sleep,
+} from '../../../scripts/ops-data/lib.mjs';
 import { ensureAddresses, signedInBuyer } from '../../../scripts/ops-data/packs/orders.mjs';
 import { ROOT } from '../../../scripts/ops-data/guard.mjs';
 import { readState } from '../../../scripts/ops-data/state.mjs';
@@ -48,10 +55,14 @@ function runValue(name) {
 let buyerCount = 0;
 
 /**
- * A new buyer: signed up, address confirmed from Mailpit, one Brisbane address in the book. Each
- * test gets its own, so no test sees another's cart or orders.
+ * A new buyer: signed up, address confirmed from Mailpit, one Brisbane address in the book (12
+ * Queen Street, 4000, unless `address` says another). Each test gets its own, so no test sees
+ * another's cart or orders.
  */
-export async function newBuyer(tag) {
+export async function newBuyer(
+  tag,
+  address = { line1: '12 Queen Street', suburb: 'Brisbane City', postcode: '4000' },
+) {
   buyerCount += 1;
   const stamp = `${Date.now().toString(36)}${buyerCount}`;
   const buyer = {
@@ -60,7 +71,7 @@ export async function newBuyer(tag) {
     firstName: 'Eve',
     lastName: 'Tester',
     phone: '+61400000001',
-    addresses: [{ line1: '12 Queen Street', suburb: 'Brisbane City', postcode: '4000' }],
+    addresses: [address],
   };
   const { session } = await signedInBuyer(buyer, BUYER_PASSWORD, MARKET, false);
   const [addressId] = await ensureAddresses(session, buyer, { buyerRegion: 'QLD' });
@@ -69,11 +80,32 @@ export async function newBuyer(tag) {
 
 let adminSession = null;
 
+/**
+ * The two-step code steps this run already sent, kept in a file: Playwright starts a new process
+ * after a failed test, and the API accepts a code once and counts a replay as a failure, so a new
+ * process must not send the code of a step an earlier one used. Waits for the next 30 s step
+ * when this one was used, then records it.
+ */
+async function unusedStep() {
+  const file = resolve(ROOT, '.local/e2e/totp-step');
+  const step = () => Math.floor(Date.now() / 30000);
+  let used = -1;
+  try {
+    used = Number(readFileSync(file, 'utf8'));
+  } catch {
+    // No code sent yet in this run.
+  }
+  while (step() <= used) await sleep(30000 - (Date.now() % 30000) + 1500);
+  mkdirSync(resolve(ROOT, '.local/e2e'), { recursive: true });
+  writeFileSync(file, String(step()));
+}
+
 /** The loader's platform admin, signed in once per test process (TOTP from the loader's state). */
 export async function admin() {
   if (adminSession === null) {
     const state = readState(MARKET);
     if (!state?.admin?.secret) throw new Error('No loader state: run the ci profile loader first');
+    await unusedStep();
     adminSession = await adminSignIn(state.admin.email, OPS_PASSWORD, state.admin.secret, MARKET);
   }
   return adminSession;
@@ -279,6 +311,37 @@ export async function sellerSale(sellerKey, productName, bps) {
  * Stripe's events replayed. For tests whose subject is what comes after the payment.
  */
 export async function paidOrderByApi(buyer, lines, paymentMethod = 'pm_card_visa') {
+  return paidOrder(buyer, lines, paymentMethod, () => ({ method: 'pickup' }));
+}
+
+/**
+ * The same with a courier for every store: a Scheduled delivery in the first whole hour the
+ * checkout offers (its window as long as the store's), at the price quoted for it. Scheduled, so
+ * the test does not depend on the time of day (Instant and Same day follow the store's hours and
+ * cut-off), and booked when the seller accepts. The Market's only fleet is the test fleet
+ * (scripts/e2e/start-stack.sh), so the test fleet carries it.
+ */
+export async function courierOrderByApi(buyer, lines, paymentMethod = 'pm_card_visa') {
+  return paidOrder(buyer, lines, paymentMethod, (seller) => {
+    const scheduled = (seller.methods ?? []).find((entry) => entry.method === 'scheduled');
+    if (scheduled?.available !== true || scheduled.price?.state !== 'quoted') {
+      throw new Error(
+        `No quoted Scheduled delivery for ${seller.sellerId}: ${JSON.stringify(scheduled)}`,
+      );
+    }
+    const hour = 3_600_000;
+    const earliest = Date.parse(seller.earliestWindowStart ?? new Date().toISOString());
+    const start = Math.ceil(earliest / hour) * hour;
+    return {
+      method: 'scheduled',
+      windowStart: new Date(start).toISOString(),
+      windowEnd: new Date(start + seller.scheduledWindowMinutes * 60_000).toISOString(),
+      quoteId: scheduled.price.quoteId,
+    };
+  });
+}
+
+async function paidOrder(buyer, lines, paymentMethod, choose) {
   for (const line of await cartLines(buyer.session)) {
     await buyer.session.ok('DELETE', `/cart/items/${line.lineId}`);
   }
@@ -287,7 +350,7 @@ export async function paidOrderByApi(buyer, lines, paymentMethod = 'pm_card_visa
     addressId: buyer.addressId,
   });
   const deliveryMethods = Object.fromEntries(
-    (quotes.sellers ?? []).map((seller) => [seller.sellerId, { method: 'pickup' }]),
+    (quotes.sellers ?? []).map((seller) => [seller.sellerId, choose(seller)]),
   );
   const confirmationToken = await stripe().confirmationToken(paymentMethod);
   const paid = await buyer.session.request('POST', '/orders/pay', {
@@ -368,4 +431,86 @@ export async function signInStatus(email, password) {
     { email, password },
   );
   return answer.status;
+}
+
+/**
+ * The loader's admin as the browser signs in (email, password) and a two-step code it has not
+ * sent yet: a code is accepted once, so this waits for the next 30 s step when this process
+ * already sent the current one (the API session of `admin()` included).
+ */
+export function adminAccount() {
+  const state = readState(MARKET);
+  if (!state?.admin?.secret) throw new Error('No loader state: run the ci profile loader first');
+  return { email: state.admin.email, password: OPS_PASSWORD };
+}
+
+export async function adminCode() {
+  const state = readState(MARKET);
+  if (!state?.admin?.secret) throw new Error('No loader state: run the ci profile loader first');
+  await unusedStep();
+  return freshCode(state.admin.secret);
+}
+
+/** A store accepts its part of an order, as in the panel; answers the part's id. */
+export async function acceptPart(sellerKey, orderId) {
+  const seller = await sellerSession(sellerKey);
+  const page = await seller.ok('GET', `/ordering/seller/orders?q=${orderId}`);
+  const part = (page.sellerOrders ?? []).find((entry) => entry.orderId === orderId);
+  if (!part) throw new Error(`${sellerKey} does not see order ${orderId}`);
+  await seller.ok('POST', `/ordering/seller/orders/${part.sellerOrderId}/accept`, {});
+  return part.sellerOrderId;
+}
+
+/** The admin's view of the courier of each part of an order (`GET .../delivery`). */
+export async function courierOf(orderId) {
+  const answer = await (await admin()).ok('GET', `/ordering/admin/orders/${orderId}/delivery`);
+  if (answer.available !== true) throw new Error(`The courier of ${orderId} is not available`);
+  return answer.parts;
+}
+
+/**
+ * Waits until the worker has given the part to a fleet (the booking follows the seller's accept
+ * through the outbox), and answers that booking: fleet, carrier reference, progress.
+ */
+export async function bookedCourier(orderId, sellerOrderId) {
+  for (let waited = 0; waited <= 60; waited += 1) {
+    const part = (await courierOf(orderId)).find((entry) => entry.sellerOrderId === sellerOrderId);
+    if (part !== undefined) return part;
+    await sleep(1000);
+  }
+  throw new Error(`No courier booked for ${sellerOrderId} (is the worker running?)`);
+}
+
+/** The admin order view, polled until `check` holds for it (the worker applies events). */
+export async function adminOrderWhen(orderId, check, what) {
+  for (let waited = 0; waited <= 60; waited += 1) {
+    const view = await adminOrder(orderId);
+    if (check(view)) return view;
+    await sleep(1000);
+  }
+  throw new Error(`Order ${orderId} never reached: ${what}`);
+}
+
+/**
+ * The test fleet reports a status of one of its deliveries through its signed webhook, as a real
+ * fleet would (QUEUED, ASSIGNED, ON_ROUTE, DONE, CANCELLED, LOST). The body is signed with the
+ * run's FAKE_TEST_FLEET_WEBHOOK_SECRET (scripts/e2e/start-stack.sh). Answers the HTTP status.
+ */
+export async function fleetReports(carrierReference, status) {
+  const body = JSON.stringify({ eventId: randomUUID(), carrierReference, status });
+  const signature = createHmac('sha256', runValue('FAKE_TEST_FLEET_WEBHOOK_SECRET'))
+    .update(body)
+    .digest('hex');
+  const response = await fetch(
+    `${process.env.API_BASE_URL ?? 'http://localhost:3000'}/shipping/carriers/fake-test/webhook/${MARKET}`,
+    {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-fake-test-signature': signature },
+      body,
+    },
+  );
+  if (response.status !== 200) {
+    throw new Error(`The test fleet webhook answered ${response.status} to ${status}`);
+  }
+  return response.status;
 }

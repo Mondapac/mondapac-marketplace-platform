@@ -1159,6 +1159,7 @@
   },
   { "name": "shipping.quote-deliveries", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   { "name": "shipping.receive-carrier-webhook", "rule": "anonymous" },
+  { "name": "shipping.receive-fake-test-webhook", "rule": "anonymous" },
   { "name": "shipping.receive-uber-webhook", "rule": "anonymous" },
   { "name": "shipping.record-fleet-fee", "rule": "system" },
   { "name": "storefront.view-public-seo", "rule": "anonymous" },

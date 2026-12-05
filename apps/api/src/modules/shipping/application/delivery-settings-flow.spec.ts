@@ -168,6 +168,7 @@ describe.each([['AU'], ['ZZ']] as const)('delivery settings in market %s', (code
       pickups,
       webhookSignature: undefined as never,
       uberWebhookSignature: undefined as never,
+      fakeTestWebhookSignature: undefined as never,
       securityEvents: undefined as never,
       trail: changeTrailOf(unitOfWork, audit, actors),
     };

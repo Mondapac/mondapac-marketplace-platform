@@ -9,7 +9,12 @@ import type { CarrierStop } from './carrier-gateway';
 export interface PickupDirectory {
   pickupOf(
     context: CallContext,
-    request: { readonly sellerId: Id<'Seller'>; readonly sellerOrderId: Id<'SellerOrder'> },
+    request: {
+      readonly sellerId: Id<'Seller'>;
+      readonly sellerOrderId: Id<'SellerOrder'>;
+      /** A rebook runs under the admin who asked: sellers' `rebookCarrierPickup`, not `carrierPickup`. */
+      readonly rebook?: boolean;
+    },
   ): Promise<Result<CarrierStop, { readonly code: 'pickup.not-found' | 'pickup.unavailable' }>>;
 
   /**

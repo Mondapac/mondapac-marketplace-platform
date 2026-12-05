@@ -18,6 +18,7 @@ import {
   type CarrierWebhookSignature,
 } from '../application/ports/carrier-webhook-signature';
 import {
+  FAKE_TEST_WEBHOOK_SIGNATURE,
   UBER_WEBHOOK_SIGNATURE,
   type FleetWebhookSignature,
 } from '../application/ports/fleet-webhook-signature';
@@ -51,7 +52,7 @@ import { ConfigAusPostPolicy } from './config-auspost-policy';
 import { AusPostCarrier } from './auspost-carrier';
 import { AusPostHttpClient } from './auspost-http-client';
 import { DriveHttpClient } from './drive-http-client';
-import { FakeTestCarrier } from './fake-test-carrier';
+import { FakeTestCarrier, fakeTestSettingsOf } from './fake-test-carrier';
 import { capabilitiesOf } from './fleet-config';
 import { StaticFleetRegistry } from './fleet-registry';
 import { UberWebhookSignature } from './uber-webhook-signature';
@@ -173,15 +174,21 @@ export const shippingProviders: readonly FactoryProvider[] = [
       ];
       if (config.nodeEnv !== 'production') {
         gateways.push(
-          new FakeTestCarrier((market) => {
-            const entry = policy.fleetEntry(market.marketId, 'fake_test');
-            return entry === undefined
-              ? null
-              : capabilitiesOf('fake_test', entry, markets.get(market.marketId).defaultCurrency, {
-                  idempotentBooking: true,
-                  supportsWindow: true,
-                });
-          }),
+          new FakeTestCarrier(
+            (market) => {
+              const entry = policy.fleetEntry(market.marketId, 'fake_test');
+              return entry === undefined
+                ? null
+                : capabilitiesOf('fake_test', entry, markets.get(market.marketId).defaultCurrency, {
+                    idempotentBooking: true,
+                    supportsWindow: true,
+                  });
+            },
+            {
+              settingsOf: (market) =>
+                fakeTestSettingsOf(policy.fleetEntry(market.marketId, 'fake_test')?.settings),
+            },
+          ),
         );
       }
       return new StaticFleetRegistry(gateways);
@@ -198,6 +205,21 @@ export const shippingProviders: readonly FactoryProvider[] = [
     inject: [APP_CONFIG],
     useFactory: (config: AppConfig): FleetWebhookSignature =>
       new UberWebhookSignature(config.uberDirect.webhookSecrets),
+  },
+  {
+    // The test fleet's webhook (end-to-end tests): one secret for every hosted Market, and none
+    // in production, where the config refuses FAKE_TEST_FLEET_WEBHOOK_SECRET and the test fleet
+    // is not registered, so the route answers 404 there whatever it is sent.
+    provide: FAKE_TEST_WEBHOOK_SIGNATURE,
+    inject: [APP_CONFIG],
+    useFactory: (config: AppConfig): FleetWebhookSignature => {
+      const secret = config.nodeEnv === 'production' ? null : config.fakeTestFleetWebhookSecret;
+      return new UberWebhookSignature(
+        secret === null
+          ? {}
+          : Object.fromEntries(config.hostedMarkets.map((market) => [market, secret])),
+      );
+    },
   },
   {
     provide: PICKUP_DIRECTORY,

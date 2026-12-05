@@ -13,6 +13,7 @@ decision of 30 Nov 2026. CI runs them in `.github/workflows/storefront-e2e.yml`.
 | `checkout-total.e2e.ts` | A seller's 10% sale shows as Discounts in the checkout summary and Pay charges that total; a price the seller raises while checkout is open is refused once ("Your total changed.", 409 `ordering.price-changed`), then Pay works at the new total. Each test puts its product back | BUG-054 |
 | `password-reset.e2e.ts` | Forgot password: the form asks the API for a link and answers the same for an address with no account; the mailed link opens /account/reset-password (fragment removed), the new password is saved, every session ends, the old password is refused, the new one logs in, and the link works once | Buyer sign-in redesign, phase 0 |
 | `pickup-code.e2e.ts` | Two Pickup orders of one buyer within a minute: the orders list shows each under its own reference; five wrong codes lock the first (423), "Get a new code" on its order page shows the new code and leaves the second order's code and tries as they were; the seller hands both over | R44, CI candidate 4 |
+| `courier.e2e.ts` | Scheduled courier orders with the test fleet (`fake_test`): booked when the store accepts, then ASSIGNED, ON_ROUTE (shipped) and DONE (delivered) with the courier on the admin order page and under Shipments > Delivered; LOST reaches Problems and the menu badge, and "Book another courier" asks the two-step code and answers that no other fleet could take it; CANCELLED reaches Problems; a booking the fleet did not answer is flagged and "Mark as checked" (two-step code) clears it; Fleet board and Delivery costs show the deliveries; courier and pickup order pages open without errors | E2E-4, BUG-F fulfilment test 4 Dec 2026 |
 
 ## How it works
 
@@ -28,6 +29,17 @@ decision of 30 Nov 2026. CI runs them in `.github/workflows/storefront-e2e.yml`.
   before it confirms anything.
 - **Guards**: test-mode keys only (`sk_test_`/`rk_test_`, `pk_test_`), checked by the script, the
   loader and the API; every URL is local; keys and the signing secret are never printed.
+- **Admin panel**: the stack also serves the admin panel on `admin.localhost:3002`; courier tests
+  sign the loader's admin in with password and a two-step code (`support/admin.ts`). A code is
+  accepted once, so the helpers wait for an unused 30-second step (`.local/e2e/totp-step`).
+- **Test fleet**: `LOCAL_FAKE_TEST_FLEET=1` gives the local Market file the in-memory fleet
+  `fake_test` (Greater Brisbane, every method; never registered when `NODE_ENV` is production).
+  Its Market `settings` make the worker's booking non-idempotent and answer "unavailable" for
+  postcode 4006, so a booking with an unknown outcome can be made on purpose. The fleet's status
+  reports reach the API through its own signed webhook,
+  `POST /shipping/carriers/fake-test/webhook/AU` (header `x-fake-test-signature`, HMAC-SHA256 of
+  the body with `FAKE_TEST_FLEET_WEBHOOK_SECRET`, made for each run and masked; the route answers
+  as if the fleet were off without it).
 - **No retries, one worker**: a test that fails now and then is fixed at its cause.
 
 ## Run it on Linux or WSL

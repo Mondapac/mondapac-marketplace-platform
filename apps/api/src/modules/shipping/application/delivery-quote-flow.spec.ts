@@ -195,6 +195,7 @@ describe.each([
       pickups,
       webhookSignature: undefined as never,
       uberWebhookSignature: undefined as never,
+      fakeTestWebhookSignature: undefined as never,
       securityEvents: undefined as never,
       trail: unusedChangeTrail,
     };

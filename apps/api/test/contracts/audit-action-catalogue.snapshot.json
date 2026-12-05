@@ -3716,7 +3716,7 @@
     "action": "sellers.pickup-details.read-for-carrier",
     "targetType": "sellers.seller",
     "targetId": "id",
-    "actors": ["system"],
+    "actors": ["authenticated", "system"],
     "before": null,
     "after": {
       "revisionId": "id",
