@@ -80,7 +80,7 @@ echo [1/5] Checking packages
 rem pnpm install runs only when pnpm-lock.yaml changed since the last good install (saves the download on a plain
 rem git pull). The Prisma client is regenerated every time: it is local and quick, and a schema change needs it.
 set "LOCKHASH="
-for /f "tokens=* delims=" %%H in ('certutil -hashfile pnpm-lock.yaml SHA256 ^| findstr /v /c:"hash" /c:"CertUtil"') do if not defined LOCKHASH set "LOCKHASH=%%H"
+for /f "tokens=* delims=" %%H in ('certutil -hashfile pnpm-lock.yaml SHA256 ^| findstr /r /x "[0-9a-fA-F ][0-9a-fA-F ]*"') do if not defined LOCKHASH set "LOCKHASH=%%H"
 set "SAVEDHASH="
 if exist ".local\pnpm-lock.hash" set /p SAVEDHASH=<".local\pnpm-lock.hash"
 set "NEEDINSTALL=1"
