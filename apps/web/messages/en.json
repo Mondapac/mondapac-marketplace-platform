@@ -314,6 +314,7 @@
         "use-code": "Email me a code instead",
         "sent": "We sent a 6-digit code to {email}. It works for a few minutes, and only in this browser.",
         "code-label": "6-digit code",
+        "code-digit": "Digit {position} of {total}",
         "checking": "Checking…",
         "change-email": "Change email",
         "resend": "Send a new code",

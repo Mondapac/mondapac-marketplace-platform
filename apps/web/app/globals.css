@@ -8345,35 +8345,40 @@ button.login {
 .ac-social .legal {
   margin: 0;
 }
-.ac-fld.ac-code input {
-  /* One cell is one digit plus the letter-spacing; six cells make the input as wide as its boxes. */
-  --cell: calc(1ch + 0.6em);
+.ac-code-label {
+  display: block;
+  margin: 0 0 8px;
+  text-align: start;
+  font-weight: 600;
+}
+/* Six separate boxes, left to right and centred in the dialog, also in right-to-left pages. */
+.ac-code-row {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+}
+.ac-fld.ac-code .ac-code-row input {
   box-sizing: border-box;
-  width: calc(6 * var(--cell) + 3px);
-  max-width: 100%;
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 48px;
   height: 56px;
-  padding: 0 0 0 0.3em;
+  padding: 0;
   border: 1.5px solid var(--sf-line);
   border-radius: 10px;
-  /* The six-box look is paint only: one input, so paste and autofill work. */
-  background: repeating-linear-gradient(
-    90deg,
-    transparent 0,
-    transparent calc(var(--cell) - 1px),
-    var(--sf-line) calc(var(--cell) - 1px),
-    var(--sf-line) var(--cell)
-  );
+  background: var(--sf-white);
   color: var(--sf-ink);
+  text-align: center;
   font: 700 calc(26px * var(--fs)) / 1 var(--sf-font-body);
   font-variant-numeric: tabular-nums;
-  letter-spacing: 0.6em;
 }
-.ac-fld.ac-code input:focus-visible {
+.ac-fld.ac-code .ac-code-row input:focus-visible {
   outline: 2px solid var(--sf-teal);
   outline-offset: 1px;
   border-color: var(--sf-teal);
 }
-.ac-fld.ac-code.bad input {
+.ac-fld.ac-code.bad .ac-code-row input {
   border-color: var(--sf-error);
 }
 .ac-resend {
