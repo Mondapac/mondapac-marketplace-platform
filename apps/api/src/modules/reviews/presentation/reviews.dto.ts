@@ -1,7 +1,7 @@
 import type { ModerationListPage } from '../application/use-cases/query-moderation-reviews.use-case';
 import { ApiProperty } from '@nestjs/swagger';
 import { REVIEW_STATUSES, SELLER_RATING_REASONS } from '../domain/rules';
-import type { CardRating } from '../application/read-flow';
+import type { CardRating } from '../application/use-cases/view-card-ratings.use-case';
 import type { HelpfulVoteView } from '../application/use-cases/cast-helpful-vote.use-case';
 import { MODERATOR_ACTIONS, QUEUE_TABS } from '../domain/moderation';
 import type {

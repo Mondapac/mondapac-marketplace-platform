@@ -1,7 +1,9 @@
 import type { CallContext } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import type { SummaryFailure } from '../failures';
-import { viewCardRatings, type CardRating } from '../read-flow';
+import { viewCardRatings } from '../read-flow';
+import type { CardRating } from '../views';
+export type { CardRating };
 import type { ReviewsDependencies } from '../reviews-dependencies';
 
 /** `reviews.view-card-ratings`: the stars of the products on one page of cards (anonymous). */

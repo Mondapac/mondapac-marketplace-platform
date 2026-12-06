@@ -113,3 +113,10 @@ export interface PublicReplyView {
   readonly repliedOn: string;
   readonly editedOn: string | null;
 }
+
+export interface CardRating {
+  readonly productId: Id<'Product'>;
+  readonly count: number;
+  /** Hundredths of a star (433 is 4.33). */
+  readonly averageTimes100: number;
+}

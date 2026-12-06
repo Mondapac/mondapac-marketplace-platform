@@ -20,6 +20,7 @@ import type { ReviewsDependencies } from './reviews-dependencies';
 import {
   ownReviewView,
   ownSellerRatingView,
+  type CardRating,
   type OwnReviewView,
   type OwnSellerRatingView,
   type PublicReviewView,
@@ -362,13 +363,6 @@ export async function viewProductSummary(
 
 /** The most products one cards read may ask for (a page of cards). */
 export const MAX_CARD_RATINGS = 48;
-
-export interface CardRating {
-  readonly productId: Id<'Product'>;
-  readonly count: number;
-  /** Hundredths of a star (433 is 4.33). */
-  readonly averageTimes100: number;
-}
 
 /**
  * The star average and count of the products on a page of cards (public). A product without a
