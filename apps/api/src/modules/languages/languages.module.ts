@@ -27,7 +27,17 @@ import {
   type MarketDefaultLanguage,
 } from './application/ports/market-default-language';
 import { MARKET_LANGUAGE_REPOSITORY } from './application/ports/market-language.repository';
-import { PUBLISH_GATE } from './application/ports/publish-gate';
+import { PUBLISH_GATE, type PublishGate } from './application/ports/publish-gate';
+import { StorePublishGate, type GateDependencies } from './application/gate-flow';
+import { FIXED_LISTS_READER } from './application/ports/fixed-lists';
+import { SIGN_OFF_FILES } from './application/ports/sign-off-files';
+import { SIGN_OFF_REPOSITORY } from './application/ports/sign-off.repository';
+import { AddLegalSignOff } from './application/use-cases/add-legal-sign-off.use-case';
+import { ReadLegalSignOffFile } from './application/use-cases/read-legal-sign-off-file.use-case';
+import { SignNativeReview } from './application/use-cases/sign-native-review.use-case';
+import { ViewLanguageGate } from './application/use-cases/view-language-gate.use-case';
+import { FIXED_LIST_COVERAGE } from '../../platform/languages/fixed-list-coverage';
+import { AdminLanguageGateController } from './presentation/gate.controller';
 import type { TranslationListDependencies } from './application/translation-list-flow';
 import type { TranslationsDependencies } from './application/translations-dependencies';
 import {
@@ -128,6 +138,32 @@ const PREVIEW_PORTS: readonly [keyof PreviewDependencies, InjectionToken][] = [
   ['clock', CLOCK],
 ];
 
+const GATE_PORTS: readonly [keyof GateDependencies, InjectionToken][] = [
+  ['unitOfWork', UNIT_OF_WORK],
+  ['languages', MARKET_LANGUAGE_REPOSITORY],
+  ['translations', TRANSLATION_REPOSITORY],
+  ['signOffs', SIGN_OFF_REPOSITORY],
+  ['files', SIGN_OFF_FILES],
+  ['fixedLists', FIXED_LISTS_READER],
+  ['defaults', MARKET_DEFAULT_LANGUAGE],
+  ['audit', AUDIT_WRITER],
+  ['ids', ID_GENERATOR],
+  ['clock', CLOCK],
+];
+
+/** The gate's dependency object (build phase 10), shared by the gate and its use cases. */
+const GATE_DEPENDENCIES = Symbol('GATE_DEPENDENCIES');
+
+type GateUseCaseClass<U> = new (gate: UseCaseGate, deps: GateDependencies) => U;
+
+function gateUseCaseProvider<U>(type: GateUseCaseClass<U>): FactoryProvider<U> {
+  return {
+    provide: type,
+    inject: [USE_CASE_GATE, GATE_DEPENDENCIES],
+    useFactory: (gate: UseCaseGate, deps: GateDependencies) => new type(gate, deps),
+  };
+}
+
 type PreviewUseCaseClass<U> = new (gate: UseCaseGate, deps: PreviewDependencies) => U;
 
 /** The staff-preview use cases (build phase 8) share one dependency object. */
@@ -181,7 +217,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
  * Languages (ADR-0057): the Market's buyer languages. The supported-language registry is code; each
  * Market's added languages and their state (Draft, Published, Turned off) are rows in the
  * `languages` schema, with a version, an insert-only history, an audit row and an event per change.
- * Publishing needs a green gate (fail closed until build phase 10) and a fresh two-step code;
+ * Publishing needs a green gate and a fresh two-step code;
  * turning off needs a reason and no code. Other modules read the Market's languages through
  * {@link LANGUAGES_FACADE}; identity, which may import no module, reads the same answers through
  * the platform token {@link MARKET_LANGUAGES}, which is why this module is global (like
@@ -189,7 +225,10 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
  * catalogue synced from the build-time manifest as a release step, translations per Market and
  * language with the ICU and claim checks, the second approval of sensitive texts, and the versioned
  * catalogue of Published languages) lives in the same module, and so does the staff preview of a
- * Draft language on the buyer site (build phase 8). The gate's checks follow in a later phase.
+ * Draft language on the buyer site (build phase 8). The full publish gate (build phase 10): six
+ * checks, the lawyer's sign-off of each legal page and the native reviewer's sign-off; the owners of
+ * fixed lists (catalog, certification) are bound to {@link FIXED_LIST_COVERAGE} by
+ * `LanguagesGateBindingModule`, which keeps languages importing no module of theirs.
  */
 @Global()
 @Module({
@@ -201,6 +240,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     PublicCatalogueController,
     AdminLanguagePreviewController,
     PublicLanguagePreviewController,
+    AdminLanguageGateController,
   ],
   providers: [
     PersistenceModule.auditWriterFor('languages'),
@@ -212,6 +252,23 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     registerPermissions('languages', LANGUAGES_PERMISSIONS),
     registerStepUpActions('languages', LANGUAGES_STEP_UP_ACTIONS),
     ...languagesProviders,
+    {
+      provide: GATE_DEPENDENCIES,
+      inject: GATE_PORTS.map(([, token]) => token),
+      useFactory: (...values: unknown[]): GateDependencies =>
+        Object.fromEntries(
+          GATE_PORTS.map(([name], index) => [name, values[index]]),
+        ) as unknown as GateDependencies,
+    },
+    {
+      // The full gate (build phase 10), asked again on the server at publish time.
+      provide: PUBLISH_GATE,
+      inject: [GATE_DEPENDENCIES],
+      useFactory: (deps: GateDependencies): PublishGate => new StorePublishGate(deps),
+    },
+    ...[ViewLanguageGate, AddLegalSignOff, ReadLegalSignOffFile, SignNativeReview].map((type) =>
+      gateUseCaseProvider(type as GateUseCaseClass<unknown>),
+    ),
     HostedMarketContexts,
     ...[
       ViewMarketLanguages,
@@ -285,6 +342,6 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         ),
     },
   ],
-  exports: [LANGUAGES_FACADE, MARKET_LANGUAGES, MARKET_LOCALES],
+  exports: [LANGUAGES_FACADE, MARKET_LANGUAGES, MARKET_LOCALES, FIXED_LIST_COVERAGE],
 })
 export class LanguagesModule {}

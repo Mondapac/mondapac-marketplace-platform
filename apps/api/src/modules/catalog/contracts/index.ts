@@ -6,6 +6,7 @@ export * from './catalog-assistant.facade';
 export * from './catalog-activities.facade';
 export * from './catalog-cultures.facade';
 export * from './catalog-filters.facade';
+export * from './catalog-fixed-lists';
 export {
   OfferCreated,
   OfferChangesRequested,
