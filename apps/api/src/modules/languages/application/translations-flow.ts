@@ -369,7 +369,7 @@ const emptyCounts = (): Record<TranslationListStatus, number> => ({
 });
 
 /** Active keys joined with the language's translations; an obsolete key appears only with its row. */
-async function joinedRows(
+export async function joinedRows(
   deps: TranslationsDependencies,
   context: CallContext,
   language: string,

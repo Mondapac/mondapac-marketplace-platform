@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261206-language-translations-more-filters",
+  "area": "content",
+  "title": "More filters and columns for the Translations list",
+  "desc": "Filters Longer than space, Edited by and Edited date; columns Length and Edited by; the length-fits and placeholders-ok marks under the cell. Phase 7 has the area, status, claim-word and placeholder filters; the API already answers the checks on save.",
+  "src": "language module phase 7",
+  "date": "2026-12-06",
+  "trig": "A translator asks for them, or the Arabic review finds layout overflow.",
+  "prio": "پایین",
+  "status": "موکول"
+}

@@ -84,3 +84,33 @@ Speed mode (CLAUDE.md): no G1/G2 or design document. The owner approved the lang
 - Admin routes: `GET languages/admin/translations` (status, area, search, mine, sort, page, pageSize ≤ 200,
   with counts), `.../coverage`, `.../to-approve`, `POST .../save`, `POST .../approve`. Settings › Languages
   shows one Coverage column from `.../coverage` (relayed read-only).
+
+## Translations super list (language module build phase 7)
+
+- Admin page: CMS › Translations (`/content/translations`, menu entry for `languages.translation.edit`; an
+  outside translator holds only the two translation keys, so the page reads its languages from
+  `GET languages/admin/translation-list/languages`, not from the language keys' route). The chosen language
+  is in the address (`?language=`) and in the `translations-language` cookie.
+- API (`AdminTranslationListController`, path `languages/admin/translation-list`, `language` is a query
+  key): the list on the platform list contract (`view`, `q`, `area`, `status`, `claim=yes`,
+  `placeholders=yes`, `sort` area|uses|updated|english, `direction`, `paging`, `page`, `pageSize` ≤ 100),
+  `/counts` (views for the filters on show), `/languages` and `/export` (CSV or XLSX; the chosen row ids
+  or the list's query; at most 10,000 rows).
+- A row is a group of keys that share an English text AND a translation (same kind, status, author flags).
+  `uses` counts its keys; the row id is its first key; saving or approving a row writes every key in
+  turn with the version each key had. A key translated differently leaves the group by itself ("Translate
+  separately" needs no stored flag; its menu item is deferred, see the register).
+- Views: To translate (missing and draft, the default), Needs second approval (approvers only), English
+  changed, All, My edits. Counts follow the other filters, not the page.
+- Saved personal and shared filters: list key `admin.languages.translations` (in the lists audit vocabulary),
+  view key `languages.translation.edit`, share key `languages.language.manage`; the payload never holds the
+  language or the page, so a filter works on whichever language is open.
+- In-cell editing: Enter saves and moves down, Tab saves and moves to the next empty text, Esc cancels,
+  Shift+Enter is a new line, blur saves; the field takes the language's direction; the API's checks
+  (placeholders, plural forms, tags, claim words) answer under the field. Bulk action: Approve (a second
+  person, one confirmation), Export.
+- Grouping and paging run in memory per request (about 1,800 keys per language);
+  FE-20261206-language-list-sql-pagination keeps the SQL move.
+- Not in phase 7 (registered in docs/future-enhancements): Glossary, Translate separately, Show on site,
+  History, Edit in drawer, Clear translation, filters Longer than space / Edited by / date. The header ⋯
+  menu (Export XLSX translator file, Import) comes with phase 6.

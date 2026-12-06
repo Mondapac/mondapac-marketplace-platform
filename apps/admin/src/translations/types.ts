@@ -1,0 +1,92 @@
+// The Translations super list of the admin panel (CMS › Translations; language module build phase
+// 7). The routes are the API's `languages` module (ADR-0057): the list, its counts and export, and
+// the save and approve writes of the translation store.
+
+export const TRANSLATIONS_PATH = 'languages/admin/translation-list';
+export const TRANSLATION_LANGUAGES_PATH = `${TRANSLATIONS_PATH}/languages`;
+export const TRANSLATIONS_SAVE_PATH = 'languages/admin/translations/save';
+export const TRANSLATIONS_APPROVE_PATH = 'languages/admin/translations/approve';
+export const TRANSLATIONS_SAVED_KEY = 'admin.languages.translations';
+export const TRANSLATIONS_HREF = '/content/translations';
+export const LANGUAGE_COOKIE = 'translations-language';
+
+export const TRANSLATION_EDIT_PERMISSION = 'languages.translation.edit';
+export const TRANSLATION_APPROVE_PERMISSION = 'languages.translation.approve';
+
+/** The built-in views; the first is the API's default. */
+export const TRANSLATION_VIEWS = [
+  'to-translate',
+  'needs-approval',
+  'english-changed',
+  'all',
+  'my-edits',
+] as const;
+export type TranslationView = (typeof TRANSLATION_VIEWS)[number];
+
+export const TRANSLATION_STATUSES = [
+  'missing',
+  'draft',
+  'reviewed',
+  'needs-approval',
+  'changed',
+  'obsolete',
+] as const;
+export type TranslationStatus = (typeof TRANSLATION_STATUSES)[number];
+
+export interface TranslationKey {
+  readonly key: string;
+  /** 0 when nothing is saved yet; sent back as `expectedVersion`. */
+  readonly version: number;
+}
+
+/** One row of the list: the keys that share an English text and a translation. */
+export interface TranslationRow {
+  readonly id: string;
+  readonly keys: readonly TranslationKey[];
+  readonly kind: 'site' | 'email';
+  readonly areas: readonly string[];
+  readonly english: string;
+  readonly status: TranslationStatus;
+  readonly text: string | null;
+  readonly sensitive: boolean;
+  readonly uses: number;
+  readonly updatedAt: string | null;
+  readonly mine: boolean;
+  readonly approvableByYou: boolean;
+}
+
+/** A language the page can work on: added to the Market and not its default language. */
+export interface TranslationLanguage {
+  readonly code: string;
+  readonly englishName: string;
+  readonly nativeName: string;
+  readonly direction: 'ltr' | 'rtl';
+  readonly state: 'draft' | 'published' | 'turned-off';
+  /** Whole percent of the active keys that are Reviewed, when the page was read. */
+  readonly percent: number;
+}
+
+/** What a save or an approve answers for one key. */
+export interface TranslationKeyAnswer {
+  readonly row: {
+    readonly key: string;
+    readonly status: TranslationStatus;
+    readonly text: string | null;
+    readonly version: number;
+    readonly mine: boolean;
+    readonly approvableByYou: boolean;
+    readonly sensitive: boolean;
+  };
+}
+
+/** "payment-button" becomes "Payment button". */
+export function humanize(segment: string): string {
+  const spaced = segment.replace(/[-_]+/g, ' ').trim();
+  return spaced === '' ? segment : spaced.charAt(0).toUpperCase() + spaced.slice(1);
+}
+
+/** The area of a key and where it sits: `checkout.payment.button` is "Checkout", "Payment button". */
+export function placeOf(key: string): { readonly area: string; readonly where: string } {
+  const [area = key, ...rest] = key.split('.');
+  return { area: humanize(area), where: humanize(rest.join(' ')) };
+}

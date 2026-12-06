@@ -1,0 +1,370 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { NextIntlClientProvider } from 'next-intl';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import messages from '../../messages/en.json';
+
+const router = { replace: vi.fn(), push: vi.fn(), refresh: vi.fn() };
+vi.mock('next/navigation', () => ({
+  useRouter: () => router,
+  usePathname: () => '/content/translations',
+  useSearchParams: () => new URLSearchParams(),
+}));
+vi.mock('../api/client.ts', () => ({ callApi: vi.fn() }));
+
+import { callApi } from '../api/client.ts';
+import { ApproveDialog } from './approve-dialog.tsx';
+import { createRowStore } from './row-store.ts';
+import { TranslationsView } from './translations-view.tsx';
+import {
+  placeOf,
+  TRANSLATION_APPROVE_PERMISSION,
+  TRANSLATION_EDIT_PERMISSION,
+  type TranslationLanguage,
+  type TranslationRow,
+} from './types.ts';
+
+const call = vi.mocked(callApi);
+
+const FA: TranslationLanguage = {
+  code: 'fa',
+  englishName: 'Persian',
+  nativeName: 'فارسی',
+  direction: 'rtl',
+  state: 'draft',
+  percent: 87,
+};
+const AR: TranslationLanguage = {
+  code: 'ar',
+  englishName: 'Arabic',
+  nativeName: 'العربية',
+  direction: 'rtl',
+  state: 'published',
+  percent: 10,
+};
+
+const row = (id: string, over: Partial<TranslationRow> = {}): TranslationRow => ({
+  id,
+  keys: [{ key: id, version: 0 }],
+  kind: 'site',
+  areas: [id.split('.')[0] ?? id],
+  english: 'Pay {amount}',
+  status: 'missing',
+  text: null,
+  sensitive: false,
+  uses: 1,
+  updatedAt: null,
+  mine: false,
+  approvableByYou: false,
+  ...over,
+});
+
+const ROWS: readonly TranslationRow[] = [
+  row('checkout.payment.button', { english: 'Pay {amount}' }),
+  row('home.browse', {
+    english: 'Browse products',
+    areas: ['checkout', 'home'],
+    keys: [
+      { key: 'checkout.browse', version: 0 },
+      { key: 'home.browse', version: 0 },
+    ],
+    uses: 2,
+  }),
+  row('product.badge', {
+    english: 'Certified halal',
+    status: 'needs-approval',
+    text: 'حلال تأییدشده',
+    sensitive: true,
+    approvableByYou: true,
+    keys: [{ key: 'product.badge', version: 3 }],
+  }),
+];
+
+function mount(
+  keys: string[],
+  languages: readonly [TranslationLanguage, ...TranslationLanguage[]] = [FA],
+) {
+  return render(
+    <NextIntlClientProvider locale="en-AU" messages={messages}>
+      <TranslationsView
+        languages={languages}
+        initialLanguage="fa"
+        permissionKeys={keys}
+        csrfToken="csrf-1"
+        paging="pages"
+        accountId="acc-1"
+        marketId="AU"
+        zone="Australia/Brisbane"
+      />
+    </NextIntlClientProvider>,
+  );
+}
+
+const saved = (key: string, version: number, text: string) => ({
+  ok: true as const,
+  status: 200,
+  body: {
+    row: {
+      key,
+      status: 'reviewed',
+      text,
+      version,
+      mine: true,
+      approvableByYou: false,
+      sensitive: false,
+    },
+  },
+});
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) {
+    this.setAttribute('open', '');
+  };
+  HTMLDialogElement.prototype.close = function close(this: HTMLDialogElement) {
+    this.removeAttribute('open');
+  };
+  call.mockImplementation((method, path) => {
+    const p = String(path);
+    if (method === 'POST') return Promise.resolve(saved('x', 1, 'y'));
+    if (p.includes('/counts')) {
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        body: { counts: { 'to-translate': 171, 'needs-approval': 9, all: 300 } },
+      } as never);
+    }
+    if (p.includes('/languages')) {
+      return Promise.resolve({ ok: true, status: 200, body: { languages: [FA] } } as never);
+    }
+    return Promise.resolve({
+      ok: true,
+      status: 200,
+      body: {
+        language: 'fa',
+        items: ROWS,
+        total: 3,
+        page: 1,
+        pageSize: 25,
+        paging: 'pages',
+        hasNext: false,
+        counts: {},
+        areas: ['checkout', 'home', 'product'],
+      },
+    } as never);
+  });
+});
+afterEach(cleanup);
+
+const click = (element: HTMLElement) => fireEvent.click(element);
+const type = (element: HTMLElement, value: string) =>
+  fireEvent.change(element, { target: { value } });
+const press = (key: string, element = document.activeElement as HTMLElement) =>
+  fireEvent.keyDown(element, { key });
+
+describe('placeOf', () => {
+  it('names the area and where the text sits', () => {
+    expect(placeOf('checkout.payment-button.label')).toEqual({
+      area: 'Checkout',
+      where: 'Payment button label',
+    });
+    expect(placeOf('header')).toEqual({ area: 'Header', where: '' });
+  });
+});
+
+describe('Translations list', () => {
+  it('shows the rows of the language with uses and the status line', async () => {
+    mount([TRANSLATION_EDIT_PERMISSION]);
+    expect((await screen.findAllByText('Pay {amount}')).length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Many areas').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('To translate').length).toBeGreaterThan(0);
+    await waitFor(() =>
+      expect(screen.getByText(/Draft · 87% done · 171 unique texts left/)).toBeTruthy(),
+    );
+    const paths = call.mock.calls.map((args) => String(args[1]));
+    expect(
+      paths.some(
+        (p) => p.startsWith('languages/admin/translation-list?') && p.includes('language=fa'),
+      ),
+    ).toBe(true);
+  });
+
+  it('keeps the translation field in the language direction', async () => {
+    mount([TRANSLATION_EDIT_PERMISSION]);
+    const cells = await screen.findAllByRole('button', { name: /Edit translation of “Pay/ });
+    click(cells[0] as HTMLElement);
+    const field = await screen.findByRole('textbox', { name: /Translation of “Pay/ });
+    expect(field.getAttribute('dir')).toBe('rtl');
+    expect(field.getAttribute('lang')).toBe('fa');
+  });
+
+  it('saves with Enter, once for every key of the row, and moves to the next text', async () => {
+    mount([TRANSLATION_EDIT_PERMISSION]);
+    const first = (await screen.findAllByRole('button', { name: /Edit translation of “Pay/ }))[0];
+    click(first as HTMLElement);
+    const field = await screen.findByRole('textbox', { name: /Translation of “Pay/ });
+    type(field, 'پرداخت {amount}');
+    press('Enter');
+    await waitFor(() =>
+      expect(
+        call.mock.calls.filter((args) => args[0] === 'POST' && String(args[1]).endsWith('/save')),
+      ).toHaveLength(1),
+    );
+    expect(call).toHaveBeenCalledWith(
+      'POST',
+      'languages/admin/translations/save',
+      {
+        language: 'fa',
+        key: 'checkout.payment.button',
+        text: 'پرداخت {amount}',
+        expectedVersion: 0,
+      },
+      'csrf-1',
+    );
+    // The next text opens for editing.
+    expect(await screen.findByRole('textbox', { name: /Translation of “Browse/ })).toBeTruthy();
+    type(screen.getByRole('textbox', { name: /Translation of “Browse/ }), 'مرور');
+    press('Enter');
+    await waitFor(() =>
+      expect(
+        call.mock.calls.filter((args) => args[0] === 'POST' && String(args[1]).endsWith('/save')),
+      ).toHaveLength(3),
+    );
+    const keys = call.mock.calls
+      .filter((args) => args[0] === 'POST')
+      .map((args) => (args[2] as { key: string }).key);
+    expect(keys).toEqual(['checkout.payment.button', 'checkout.browse', 'home.browse']);
+  });
+
+  it('cancels with Escape and writes nothing', async () => {
+    mount([TRANSLATION_EDIT_PERMISSION]);
+    const first = (await screen.findAllByRole('button', { name: /Edit translation of “Pay/ }))[0];
+    click(first as HTMLElement);
+    const field = await screen.findByRole('textbox', { name: /Translation of “Pay/ });
+    type(field, 'x');
+    press('Escape');
+    expect(screen.queryByRole('textbox', { name: /Translation of “Pay/ })).toBeNull();
+    expect(call.mock.calls.some((args) => args[0] === 'POST')).toBe(false);
+  });
+
+  it('says what the checks found and keeps the field open', async () => {
+    call.mockImplementation((method, path) => {
+      if (method === 'POST') {
+        return Promise.resolve({
+          ok: false,
+          failure: {
+            status: 422,
+            code: 'translations.rejected',
+            details: { problems: [{ code: 'icu.placeholder-missing', detail: 'amount' }] },
+          },
+        });
+      }
+      const p = String(path);
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        body: p.includes('/counts')
+          ? { counts: {} }
+          : p.includes('/languages')
+            ? { languages: [FA] }
+            : {
+                items: ROWS,
+                total: 3,
+                page: 1,
+                pageSize: 25,
+                paging: 'pages',
+                hasNext: false,
+                areas: [],
+              },
+      } as never);
+    });
+    mount([TRANSLATION_EDIT_PERMISSION]);
+    const first = (await screen.findAllByRole('button', { name: /Edit translation of “Pay/ }))[0];
+    click(first as HTMLElement);
+    type(await screen.findByRole('textbox', { name: /Translation of “Pay/ }), 'پرداخت');
+    press('Enter');
+    expect(await screen.findByText(/Missing placeholder amount\./)).toBeTruthy();
+    expect(screen.getByRole('textbox', { name: /Translation of “Pay/ })).toBeTruthy();
+  });
+
+  it('does not offer editing without the edit key', async () => {
+    mount([]);
+    await screen.findAllByText('Pay {amount}');
+    expect(screen.queryByRole('button', { name: /Edit translation of/ })).toBeNull();
+    expect(screen.getAllByText('Not translated').length).toBeGreaterThan(0);
+  });
+
+  it('offers the Needs second approval view only to an approver', async () => {
+    const { unmount } = mount([TRANSLATION_EDIT_PERMISSION]);
+    await screen.findAllByText('Pay {amount}');
+    expect(screen.queryByRole('button', { name: /Needs second approval/ })).toBeNull();
+    unmount();
+    mount([TRANSLATION_EDIT_PERMISSION, TRANSLATION_APPROVE_PERMISSION]);
+    expect((await screen.findAllByText(/Needs second approval/)).length).toBeGreaterThan(0);
+  });
+
+  it('opens the language menu with the languages own names', async () => {
+    mount([TRANSLATION_EDIT_PERMISSION], [FA, AR]);
+    await screen.findAllByText('Pay {amount}');
+    const trigger = screen.getByRole('button', { name: /Language/ });
+    expect(within(trigger).getByText('فارسی')).toBeTruthy();
+    fireEvent.click(trigger);
+    expect(await screen.findByText('العربية (Arabic)')).toBeTruthy();
+  });
+});
+
+describe('Approve dialog', () => {
+  it('approves each chosen row and counts the ones the API refuses', async () => {
+    call.mockReset();
+    call
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        body: {
+          row: {
+            key: 'product.badge',
+            status: 'reviewed',
+            text: 'حلال',
+            version: 4,
+            mine: false,
+            approvableByYou: false,
+            sensitive: true,
+          },
+        },
+      })
+      .mockResolvedValueOnce({
+        ok: false,
+        failure: { status: 409, code: 'translations.own-text' },
+      });
+    const store = createRowStore();
+    const finished = vi.fn();
+    const rows = [
+      ROWS[2] as TranslationRow,
+      row('product.other', { english: 'Halal', status: 'needs-approval', text: 'حلال' }),
+    ];
+    render(
+      <NextIntlClientProvider locale="en-AU" messages={messages}>
+        <ApproveDialog
+          rows={rows}
+          language="fa"
+          languageName="Persian"
+          store={store}
+          csrfToken="csrf-1"
+          onClose={vi.fn()}
+          onFinished={finished}
+        />
+      </NextIntlClientProvider>,
+    );
+    click(screen.getByRole('button', { name: 'Approve 2 texts' }));
+    await waitFor(() => expect(finished).toHaveBeenCalledWith({ approved: 1, refused: 1 }));
+    expect(call).toHaveBeenNthCalledWith(
+      1,
+      'POST',
+      'languages/admin/translations/approve',
+      { language: 'fa', key: 'product.badge', expectedVersion: 3 },
+      'csrf-1',
+    );
+    expect(store.get('product.badge')?.status).toBe('reviewed');
+    expect(await screen.findByText(/1 text could not be approved/)).toBeTruthy();
+  });
+});

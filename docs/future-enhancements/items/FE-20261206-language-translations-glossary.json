@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261206-language-translations-glossary",
+  "area": "content",
+  "title": "Glossary of fixed terms for translators",
+  "desc": "A short list of fixed words per language (Cart, Pickup) that warns, as the translator types, when a translation ignores a word, and suggests the earlier translation of similar texts (no AI). Design 6.3 (Glossary), in the header menu of Translations.",
+  "src": "language module phase 7",
+  "date": "2026-12-06",
+  "trig": "After phase 7 (Translations list) is live and a translator starts the first language.",
+  "prio": "متوسط",
+  "status": "موکول"
+}

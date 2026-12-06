@@ -27,6 +27,8 @@ export interface ApiFailure {
     readonly newerRequestId?: string | null;
     /** `category.referenced-by-policy`: the certificate types whose rules use the category. */
     readonly typeCodes?: readonly string[];
+    /** `translations.rejected`: what the automatic checks found (codes and names, never the text). */
+    readonly problems?: readonly { readonly code: string; readonly detail?: string }[];
   };
 }
 
