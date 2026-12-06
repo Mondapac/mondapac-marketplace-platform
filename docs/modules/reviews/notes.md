@@ -513,7 +513,7 @@ Design section 4.1 (owner decision 5 Dec 2026: tags are public) and settings pro
 - Storage: `product_reviews.tags TEXT[]` (CHECK: at most 8, no null, code pattern; the app role may
   update it) and `reviews.tag_counts` (market, product, tag, count), rebuilt with the product's
   rating summary (the same unit as each write and the nightly rebuild); a product's rows are deleted
-  and written again only when they changed. Migration `20261206170000_reviews_quick_tags`.
+  and written again only when they changed. Migration `20261206220000_reviews_quick_tags`.
 - Read: reviews show only tags the Market still offers (a tag switched off disappears everywhere and
   comes back when switched on). The product summary carries `tagCounts` (offered order, counts above
   zero) and `quickTags`; both are empty while quick tags are off. The public list takes `tag` (an

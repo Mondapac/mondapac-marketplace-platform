@@ -1,4 +1,4 @@
--- Reverses 20261206170000_reviews_quick_tags. The tags buyers chose are dropped with the column;
+-- Reverses 20261206220000_reviews_quick_tags. The tags buyers chose are dropped with the column;
 -- the counts are rebuilt data.
 SET lock_timeout = '5s';
 
