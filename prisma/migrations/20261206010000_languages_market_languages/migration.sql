@@ -106,8 +106,9 @@ ALTER TABLE "languages"."outbox"
 CREATE INDEX "outbox_market_id_event_id_unpublished_idx"
   ON "languages"."outbox" ("market_id", "event_id") WHERE "published_at" IS NULL;
 
--- A first publish is kept for good, and only a Draft never published may be deleted: a language a
--- buyer may have chosen is turned off, never removed (ADR-0057 decision 5).
+-- A first publish is kept for good, a Published or Turned off language never goes back to Draft,
+-- and only a Draft never published may be deleted: a language a buyer may have chosen is turned
+-- off, never removed (ADR-0057 decision 5).
 CREATE FUNCTION "languages"."market_languages_guard"() RETURNS trigger LANGUAGE plpgsql
   SECURITY INVOKER SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
@@ -117,6 +118,10 @@ BEGIN
         USING ERRCODE = 'restrict_violation';
     END IF;
     RETURN OLD;
+  END IF;
+  IF OLD."state" <> 'draft' AND NEW."state" = 'draft' THEN
+    RAISE EXCEPTION 'languages.market_languages: a published language never returns to Draft'
+      USING ERRCODE = 'restrict_violation';
   END IF;
   IF OLD."first_published_at" IS NOT NULL
      AND NEW."first_published_at" IS DISTINCT FROM OLD."first_published_at" THEN
@@ -128,6 +133,21 @@ END; $$;
 
 CREATE TRIGGER "market_languages_guard" BEFORE UPDATE OR DELETE ON "languages"."market_languages"
   FOR EACH ROW EXECUTE FUNCTION "languages"."market_languages_guard"();
+
+-- The history is insert-only, also for the owner (like settings.market_setting_history).
+CREATE FUNCTION "languages"."reject_mutation"() RETURNS trigger LANGUAGE plpgsql
+  SECURITY INVOKER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+  RAISE EXCEPTION 'languages.%: % is not allowed', TG_TABLE_NAME, TG_OP
+    USING ERRCODE = 'restrict_violation';
+END; $$;
+
+CREATE TRIGGER "market_language_history_no_update" BEFORE UPDATE ON "languages"."market_language_history"
+  FOR EACH ROW EXECUTE FUNCTION "languages"."reject_mutation"();
+CREATE TRIGGER "market_language_history_no_delete" BEFORE DELETE ON "languages"."market_language_history"
+  FOR EACH ROW EXECUTE FUNCTION "languages"."reject_mutation"();
+CREATE TRIGGER "market_language_history_no_truncate" BEFORE TRUNCATE ON "languages"."market_language_history"
+  FOR EACH STATEMENT EXECUTE FUNCTION "languages"."reject_mutation"();
 
 -- Grants. A language row is added, changed (state, version, first publish, who and when) and, for a
 -- Draft never published, deleted; its history and the outbox are insert-only (the relay marks

@@ -360,6 +360,10 @@ describe('a turn-off reason', () => {
     expect(parseReason('x'.repeat(500))).toHaveLength(500);
     expect(parseReason('bad ‮ text')).toBeNull();
     expect(parseReason('bad \u0007 text')).toBeNull();
+    expect(parseReason('bad \u200F text')).toBeNull();
+    expect(parseReason('bad \u061C text')).toBeNull();
+    // ZWNJ is part of Persian spelling.
+    expect(parseReason('می\u200Cخواهم')).toBe('می\u200Cخواهم');
     expect(parseReason(42)).toBeNull();
   });
 });

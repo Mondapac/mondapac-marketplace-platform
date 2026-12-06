@@ -31,7 +31,7 @@ import {
   otherMarketOf,
   type Persistence,
 } from './persistence-support';
-import { testDatabaseUrl } from './test-database';
+import { ownerTestDatabaseUrl, testDatabaseUrl } from './test-database';
 
 // The Market languages store as the application role, in both Market fixtures (ADR-0057, build
 // phase 3): the real use cases on the real unit of work write the row, its insert-only history and
@@ -212,5 +212,46 @@ describe.each(TEST_MARKETS)('Market languages store in market %s (database)', (c
         [ids.next(), market.marketId, ids.next(), ids.next()],
       ),
     ).rejects.toMatchObject({ code: CHECK });
+  });
+  it('never takes a published language back to Draft, and keeps the history insert-only', async () => {
+    const id = ids.next();
+    const by = ids.next();
+    await sql.query(
+      `INSERT INTO languages.market_languages (id, market_id, tenant_id, language, state, version,
+         first_published_at, added_at, added_by_account_id, updated_at, updated_by_account_id)
+       VALUES ($1, $2, 'default', 'de', 'turned-off', 3, now(), now(), $3, now(), $3)`,
+      [id, market.marketId, by],
+    );
+    await expect(
+      sql.query(`UPDATE languages.market_languages SET state = 'draft' WHERE id = $1`, [id]),
+    ).rejects.toMatchObject({ code: RESTRICT });
+    await sql.query(
+      `INSERT INTO languages.market_language_history (id, market_id, tenant_id, language_id,
+         language, version, from_state, to_state, reason, changed_at, changed_by_account_id)
+       VALUES ($1, $2, 'default', $3, 'de', 3, 'published', 'turned-off', 'Wrong text', now(), $4)`,
+      [ids.next(), market.marketId, id, by],
+    );
+    // The login may not change it (no grant); the owner is stopped by the trigger.
+    await expect(
+      sql.query(`DELETE FROM languages.market_language_history WHERE language_id = $1`, [id]),
+    ).rejects.toMatchObject({ code: '42501' });
+    const owner = new Client({ connectionString: ownerTestDatabaseUrl() });
+    await owner.connect();
+    try {
+      await expect(
+        owner.query(
+          `UPDATE languages.market_language_history SET reason = 'Other' WHERE language_id = $1`,
+          [id],
+        ),
+      ).rejects.toMatchObject({ code: RESTRICT });
+      await expect(
+        owner.query(`DELETE FROM languages.market_language_history WHERE language_id = $1`, [id]),
+      ).rejects.toMatchObject({ code: RESTRICT });
+      await expect(
+        owner.query(`UPDATE languages.market_languages SET state = 'draft' WHERE id = $1`, [id]),
+      ).rejects.toMatchObject({ code: RESTRICT });
+    } finally {
+      await owner.end();
+    }
   });
 });

@@ -50,7 +50,8 @@ export function parseReason(raw: unknown): string | null {
   if (typeof raw !== 'string') return null;
   const text = raw.trim();
   if (text.length === 0 || [...text].length > REASON_MAX_LENGTH) return null;
-  // Control characters other than tab and line feed, and the bidi embedding and isolate marks.
-  if (/[^\P{Cc}\t\n]|[\u202A-\u202E\u2066-\u2069]/u.test(text)) return null;
+  // Control characters other than tab and line feed, and every bidi mark (LRM, RLM, ALM, the
+  // embeddings and the isolates). ZWNJ and ZWJ stay: Persian words need them.
+  if (/[^\P{Cc}\t\n]|[\u200E\u200F\u061C\u202A-\u202E\u2066-\u2069]/u.test(text)) return null;
   return text;
 }
