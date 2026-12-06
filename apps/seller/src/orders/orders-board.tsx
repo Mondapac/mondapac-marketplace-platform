@@ -196,9 +196,6 @@ export function OrdersBoard({
                   <span className="tabular-nums">{countLabel(id)}</span>
                 </Badge>
               </h2>
-              {id === 'delivered' ? (
-                <p className="px-1 text-xs text-fg-muted">{t('board.last-30-days')}</p>
-              ) : null}
               {source.failed ? <Banner tone="critical">{t('error.unavailable')}</Banner> : null}
               {orders.length === 0 && !source.loading && !source.failed && source.next === null ? (
                 <p className="px-1 py-4 text-sm text-fg-muted">{t('board.empty')}</p>
@@ -241,6 +238,8 @@ export function OrdersBoard({
                     >
                       {source.failed ? t('board.retry') : t('board.more')}
                     </Button>
+                  ) : id === 'delivered' ? (
+                    <span className="text-xs text-fg-muted">{t('board.last-30-days')}</span>
                   ) : (
                     <span />
                   )}
