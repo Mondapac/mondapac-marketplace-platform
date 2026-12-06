@@ -108,6 +108,7 @@ test('a buyer of an English-only Market sees no Language card and no notice', as
   await logIn(page, buyer);
   await page.goto('/account/settings');
   await expect(page.getByLabel('Full name')).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Language' })).toHaveCount(0);
+  // Exact: the side rail's heading is the buyer's name, which holds the tag ("e2e-language-…").
+  await expect(page.getByRole('heading', { name: 'Language', exact: true })).toHaveCount(0);
   await expect(page.getByText(/no longer available/)).toHaveCount(0);
 });
