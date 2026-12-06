@@ -76,8 +76,23 @@ findstr /b /c:"PANEL_LOCALE=" "apps\admin\.env.local" >nul 2>nul || (
   echo PANEL_LOCALE=en-AU>>"apps\admin\.env.local"
 )
 
-echo [1/5] Installing packages
-call pnpm install || goto :fail
+echo [1/5] Checking packages
+rem pnpm install runs only when pnpm-lock.yaml changed since the last good install (saves the download on a plain
+rem git pull). The Prisma client is regenerated every time: it is local and quick, and a schema change needs it.
+set "LOCKHASH="
+for /f "tokens=* delims=" %%H in ('certutil -hashfile pnpm-lock.yaml SHA256 ^| findstr /r /x "[0-9a-fA-F ][0-9a-fA-F ]*"') do if not defined LOCKHASH set "LOCKHASH=%%H"
+set "SAVEDHASH="
+if exist ".local\pnpm-lock.hash" set /p SAVEDHASH=<".local\pnpm-lock.hash"
+set "NEEDINSTALL=1"
+if defined LOCKHASH if exist "node_modules\.modules.yaml" if "%SAVEDHASH%"=="%LOCKHASH%" set "NEEDINSTALL=0"
+if "%NEEDINSTALL%"=="1" (
+  call pnpm install || goto :fail
+  if defined LOCKHASH if not exist ".local" mkdir ".local"
+  if defined LOCKHASH >".local\pnpm-lock.hash" echo %LOCKHASH%
+) else (
+  echo pnpm-lock.yaml is unchanged since the last install: skipping pnpm install
+  call pnpm db:generate || goto :fail
+)
 
 echo [2/5] Starting PostgreSQL, Redis and Mailpit
 docker compose up -d --wait || goto :fail
