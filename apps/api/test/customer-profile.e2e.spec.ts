@@ -2,6 +2,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Temporal } from '@mondapac/shared-kernel';
 import type { Id } from '@mondapac/shared-kernel';
 import request from 'supertest';
+import { BUYER_LANGUAGES } from '../src/modules/identity/application/ports/buyer-languages';
 import type { AccountState } from '../src/modules/identity/domain/account';
 import { fakeHashOf, IdentityFakes } from './support/identity-fakes';
 import { createTestApp, type LogLine } from './support/test-app';
@@ -52,7 +53,12 @@ describe('customer profile over HTTP (integration)', () => {
   async function boot() {
     ({ app, logLines } = await createTestApp({
       env: { LOG_LEVEL: 'info' },
-      override: (builder) => fakes.override(builder),
+      // The languages store is not under test here: Persian and Arabic count as published.
+      override: (builder) =>
+        fakes
+          .override(builder)
+          .overrideProvider(BUYER_LANGUAGES)
+          .useValue({ published: () => Promise.resolve(['en', 'ja', 'fa', 'ar']) }),
     }));
   }
 
@@ -317,7 +323,8 @@ describe('customer profile over HTTP (integration)', () => {
     });
 
     it.each([
-      [{ locale: 'de' }, [{ path: 'locale', code: 'invalid' }]],
+      [{ locale: 'de' }, [{ path: 'locale', code: 'not-published' }]],
+      [{ locale: 'fa-IR' }, [{ path: 'locale', code: 'invalid' }]],
       [{ locale: 'FA' }, [{ path: 'locale', code: 'invalid' }]],
       [{ locale: 1 }, [{ path: 'locale', code: 'type' }]],
       [{}, [{ path: 'locale', code: 'required' }]],

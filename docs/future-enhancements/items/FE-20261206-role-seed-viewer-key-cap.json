@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261206-role-seed-viewer-key-cap",
+  "area": "users",
+  "title": "Raise the 40-key cap of a seeded role (Viewer is full)",
+  "desc": "MAX_SEED_KEYS_PER_ROW is 40 and the Viewer role holds 40 keys at seed version 41 (languages.language.view). The next unprotected view key cannot join Viewer until the cap and the seed-applied audit list bounds are raised (identity audit shape, role-seed contract).",
+  "src": "Language module build phase 3 (ADR-0057)",
+  "date": "2026-12-06",
+  "trig": "the next module that adds an unprotected view key for Viewer",
+  "prio": "متوسط",
+  "status": "موکول"
+}

@@ -972,6 +972,34 @@
     }
   },
   {
+    "type": "languages.language-added.v1",
+    "aggregateType": "market-language",
+    "fields": {
+      "language": "enumOf(en|fa|ar)"
+    }
+  },
+  {
+    "type": "languages.language-published.v1",
+    "aggregateType": "market-language",
+    "fields": {
+      "language": "enumOf(en|fa|ar)"
+    }
+  },
+  {
+    "type": "languages.language-removed.v1",
+    "aggregateType": "market-language",
+    "fields": {
+      "language": "enumOf(en|fa|ar)"
+    }
+  },
+  {
+    "type": "languages.language-turned-off.v1",
+    "aggregateType": "market-language",
+    "fields": {
+      "language": "enumOf(en|fa|ar)"
+    }
+  },
+  {
     "type": "legal.marketing-consent-changed.v1",
     "aggregateType": "marketing-consent-change",
     "fields": {

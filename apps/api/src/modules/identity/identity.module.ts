@@ -271,6 +271,8 @@ import { ChangeActorLabels } from './application/use-cases/change-actor-labels.u
 import { TeamMemberLabels } from './application/use-cases/team-member-labels.use-case';
 import { TeamMembershipOf } from './application/use-cases/team-membership-of.use-case';
 import { IDENTITY_FACADE } from './contracts/identity.facade';
+import { BUYER_LANGUAGES, type BuyerLanguages } from './application/ports/buyer-languages';
+import { MARKET_LANGUAGES, type MarketLanguages } from '../../platform/languages/market-languages';
 import { IDENTITY_PERMISSIONS, PLATFORM_ROLE_DELETE } from './contracts/permissions';
 import { SELLER_ACCESS_CONTRACT } from './contracts/seller-access.contract';
 import { IDENTITY_AUDIT_ACTIONS } from './domain/audit';
@@ -385,6 +387,7 @@ const PORT = {
   proposer: SYSTEM_ACTION_PROPOSER,
   emailSignInCodes: EMAIL_SIGN_IN_CODE_REPOSITORY,
   emailCodes: EMAIL_CODES,
+  languages: BUYER_LANGUAGES,
 } as const satisfies Record<string, InjectionToken>;
 
 type PortName = keyof typeof PORT;
@@ -1355,7 +1358,15 @@ function useCaseProvider<D, U>(
     useCaseProvider(ChangeCustomerLanguage, {
       unitOfWork: true,
       accounts: true,
+      languages: true,
     }),
+    {
+      provide: BUYER_LANGUAGES,
+      inject: [MARKET_LANGUAGES],
+      useFactory: (facade: MarketLanguages): BuyerLanguages => ({
+        published: (context) => facade.publishedLanguages(context),
+      }),
+    },
     // Profile package 4: the holder's own signed-in devices, and signing out the others.
     useCaseProvider(ListOwnSessions, { unitOfWork: true, sessions: true, clock: true }),
     useCaseProvider(SignOutOtherSessions, {

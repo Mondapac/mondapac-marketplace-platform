@@ -1,0 +1,449 @@
+import { Logger } from '@nestjs/common';
+import { err, ok } from '@mondapac/shared-kernel';
+import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel';
+import type { StepUpRefusal } from '../../../platform/authz';
+import { MarketLanguageAdded, MarketLanguageStateChanged } from '../domain/audit';
+import {
+  LanguageAdded,
+  LanguagePublished,
+  LanguageRemoved,
+  LanguageTurnedOff,
+} from '../domain/events';
+import {
+  nextState,
+  parseReason,
+  type LanguageHistoryState,
+  type LanguageState,
+  type LanguageTransition,
+} from '../domain/market-language';
+import {
+  SUPPORTED_LANGUAGES,
+  supportedLanguage,
+  type SupportedLanguage,
+  type SupportedLanguageCode,
+} from '../domain/supported-languages';
+import { LANGUAGES_PUBLISH_STEP_UP } from '../contracts/step-up';
+import type { LanguagesDependencies } from './languages-dependencies';
+import type {
+  MarketLanguageHistoryEntry,
+  MarketLanguageRecord,
+} from './ports/market-language.repository';
+
+// The Market's buyer languages (ADR-0057 decisions 5 to 7). Every change is refused in an acting-as
+// session, checks the version the admin saw (a stale change is refused and spends nothing), writes
+// the row and an insert-only history row, an audit row and one event, all in one unit.
+
+const logger = new Logger('LanguagesFlow');
+
+export interface FieldIssue {
+  readonly path: string;
+  readonly code: string;
+}
+
+export type LanguagesFailure =
+  | { readonly code: 'access.denied' }
+  | { readonly code: 'validation.failed'; readonly fields: readonly FieldIssue[] }
+  /** The Market has no such added language (the default language is never a row). */
+  | { readonly code: 'languages.not-found' }
+  /** Another admin changed the language first, or added it first; the page reloads. */
+  | { readonly code: 'languages.conflict' }
+  /** The transition is not allowed from the language's state. */
+  | { readonly code: 'languages.state-invalid' }
+  /** The publish gate is not green; checked again on the server before any code is spent. */
+  | { readonly code: 'languages.gate-not-ready'; readonly checksLeft: number }
+  | {
+      readonly code: 'second-factor.required' | 'second-factor.enrolment-required';
+      readonly actionKey: string;
+    }
+  | { readonly code: 'access.unavailable' };
+
+/** One language as Settings › Languages shows it. */
+export interface MarketLanguageView {
+  readonly code: string;
+  /** Null for a default language the registry does not list (a test Market's). */
+  readonly nativeName: string | null;
+  readonly englishName: string | null;
+  readonly direction: 'ltr' | 'rtl' | null;
+  readonly state: LanguageState;
+  /** True for the Market's default language: always Published, never changed. */
+  readonly isDefault: boolean;
+  /** 0 for the default language. */
+  readonly version: number;
+  readonly everPublished: boolean;
+  readonly addedAt: Temporal.Instant | null;
+  readonly updatedAt: Temporal.Instant | null;
+}
+
+/** A registry language the Market may still add. */
+export interface AddableLanguageView {
+  readonly code: string;
+  readonly nativeName: string;
+  readonly englishName: string;
+  readonly direction: 'ltr' | 'rtl';
+}
+
+export interface MarketLanguagesView {
+  readonly defaultLanguage: string;
+  /** The default language first, then the added ones in registry order. */
+  readonly languages: readonly MarketLanguageView[];
+  readonly addable: readonly AddableLanguageView[];
+}
+
+export interface LanguageChangeView {
+  readonly language: MarketLanguageView | null;
+}
+
+const isActingAs = (context: CallContext): boolean => {
+  const actor = context.actor;
+  if (!Object.hasOwn(actor, 'actingAs')) return false;
+  const marker = (actor as { readonly actingAs?: unknown }).actingAs;
+  return marker !== null && marker !== undefined;
+};
+
+/** An admin session that is not acting as someone else. */
+export function adminAccountId(context: CallContext): Id<'Account'> | null {
+  const actor = context.actor;
+  if (actor.kind !== 'authenticated' || actor.population !== 'admin') return null;
+  return isActingAs(context) ? null : actor.accountId;
+}
+
+const registryOrder = (code: string): number => {
+  const index = SUPPORTED_LANGUAGES.findIndex((entry) => entry.code === code);
+  return index === -1 ? SUPPORTED_LANGUAGES.length : index;
+};
+
+function viewOf(record: MarketLanguageRecord): MarketLanguageView {
+  const entry = supportedLanguage(record.language);
+  return {
+    code: record.language,
+    nativeName: entry?.nativeName ?? null,
+    englishName: entry?.englishName ?? null,
+    direction: entry?.direction ?? null,
+    state: record.state,
+    isDefault: false,
+    version: record.version,
+    everPublished: record.firstPublishedAt !== null,
+    addedAt: record.addedAt,
+    updatedAt: record.updatedAt,
+  };
+}
+
+function defaultView(code: string): MarketLanguageView {
+  const entry = supportedLanguage(code);
+  return {
+    code,
+    nativeName: entry?.nativeName ?? null,
+    englishName: entry?.englishName ?? null,
+    direction: entry?.direction ?? null,
+    state: 'published',
+    isDefault: true,
+    version: 0,
+    everPublished: true,
+    addedAt: null,
+    updatedAt: null,
+  };
+}
+
+const addableOf = (entry: SupportedLanguage): AddableLanguageView => ({
+  code: entry.code,
+  nativeName: entry.nativeName,
+  englishName: entry.englishName,
+  direction: entry.direction,
+});
+
+/** The Market's languages for Settings › Languages (the caller holds the view key). */
+export async function viewMarketLanguages(
+  deps: LanguagesDependencies,
+  context: CallContext,
+): Promise<Result<MarketLanguagesView, LanguagesFailure>> {
+  const defaultLanguage = deps.defaults.defaultLanguage(context.market);
+  const read = await deps.unitOfWork.run<readonly MarketLanguageRecord[], LanguagesFailure>(
+    context.market,
+    async () => ok(await deps.languages.list(context.market)),
+    { readOnly: true },
+  );
+  if (!read.ok) return read;
+  const rows = read.value
+    .filter((row) => row.language !== defaultLanguage)
+    .slice()
+    .sort((a, b) => registryOrder(a.language) - registryOrder(b.language));
+  const present = new Set([defaultLanguage, ...rows.map((row) => row.language)]);
+  return ok({
+    defaultLanguage,
+    languages: [defaultView(defaultLanguage), ...rows.map(viewOf)],
+    addable: SUPPORTED_LANGUAGES.filter((entry) => !present.has(entry.code)).map(addableOf),
+  });
+}
+
+/** The newest changes of one language of the Market (at most 100). */
+export const HISTORY_LIMIT = 100;
+
+export async function viewLanguageHistory(
+  deps: LanguagesDependencies,
+  context: CallContext,
+  input: { readonly language?: unknown },
+): Promise<Result<readonly MarketLanguageHistoryEntry[], LanguagesFailure>> {
+  const entry = supportedLanguage(input?.language);
+  if (entry === null) {
+    return err({ code: 'validation.failed', fields: [{ path: 'language', code: 'value' }] });
+  }
+  return deps.unitOfWork.run<readonly MarketLanguageHistoryEntry[], LanguagesFailure>(
+    context.market,
+    async () => ok(await deps.languages.history(context.market, entry.code, HISTORY_LIMIT)),
+    { readOnly: true },
+  );
+}
+
+/**
+ * The languages of the Market for another module's port: the default first, then those whose
+ * state is in `states`, in registry order. A store that cannot be read answers the default alone
+ * (the safe value, ADR-0057 decision 6), logged with a code only.
+ */
+export async function readMarketLanguages(
+  deps: LanguagesDependencies,
+  context: CallContext,
+  states: readonly LanguageState[],
+): Promise<readonly string[]> {
+  const defaultLanguage = deps.defaults.defaultLanguage(context.market);
+  try {
+    const read = await deps.unitOfWork.run(
+      context.market,
+      async () => ok(await deps.languages.list(context.market)),
+      { readOnly: true },
+    );
+    if (!read.ok) throw new Error('unit-failed');
+    const chosen = read.value
+      .filter((row) => row.language !== defaultLanguage && states.includes(row.state))
+      .map((row) => row.language)
+      .sort((a, b) => registryOrder(a) - registryOrder(b));
+    return [defaultLanguage, ...chosen];
+  } catch {
+    logger.warn({
+      msg: 'languages.read-fell-back-to-default',
+      marketId: context.market.marketId,
+      correlationId: context.correlationId,
+    });
+    return [defaultLanguage];
+  }
+}
+
+const languageIssue = (code: string): LanguagesFailure => ({
+  code: 'validation.failed',
+  fields: [{ path: 'language', code }],
+});
+
+/** An admin adds a registry language to the Market as a Draft (version 1). */
+export async function addLanguage(
+  deps: LanguagesDependencies,
+  context: CallContext,
+  input: { readonly language?: unknown },
+): Promise<Result<LanguageChangeView, LanguagesFailure>> {
+  const adminId = adminAccountId(context);
+  if (adminId === null) return err({ code: 'access.denied' });
+  if (input?.language === deps.defaults.defaultLanguage(context.market)) {
+    return err(languageIssue('default-language'));
+  }
+  const entry = supportedLanguage(input?.language);
+  if (entry === null) return err(languageIssue('value'));
+  const now = deps.clock.now();
+  const record: MarketLanguageRecord = {
+    id: deps.ids.next<'MarketLanguage'>(),
+    language: entry.code,
+    state: 'draft',
+    version: 1,
+    firstPublishedAt: null,
+    addedAt: now,
+    updatedAt: now,
+  };
+  const result = await deps.unitOfWork.run<LanguageChangeView, LanguagesFailure>(
+    context.market,
+    async () => {
+      const added = await deps.languages.add(context.market, record, adminId, {
+        id: deps.ids.next<'MarketLanguageChange'>(),
+        languageId: record.id,
+        language: record.language,
+        version: 1,
+        fromState: null,
+        toState: 'draft',
+        reason: null,
+        changedAt: now,
+        changedBy: adminId,
+      });
+      if (!added) return err({ code: 'languages.conflict' });
+      await deps.audit.record(
+        context,
+        MarketLanguageAdded.entry(record.id, {
+          after: { language: entry.code as SupportedLanguageCode, version: 1 },
+        }),
+      );
+      await deps.outbox.append(context, [
+        LanguageAdded.record({
+          aggregateId: record.id,
+          aggregateVersion: 1,
+          occurredAt: now,
+          payload: { language: entry.code as SupportedLanguageCode },
+        }),
+      ]);
+      return ok({ language: viewOf(record) });
+    },
+  );
+  logOutcome(context, 'add', entry.code, result);
+  return result;
+}
+
+interface TransitionInput {
+  readonly language?: unknown;
+  readonly expectedVersion?: unknown;
+  readonly reason?: unknown;
+}
+
+const EVENT_OF: Readonly<
+  Record<
+    LanguageTransition,
+    typeof LanguagePublished | typeof LanguageTurnedOff | typeof LanguageRemoved
+  >
+> = {
+  publish: LanguagePublished,
+  'turn-off': LanguageTurnedOff,
+  remove: LanguageRemoved,
+};
+
+function stepUpFailure(refusal: StepUpRefusal): LanguagesFailure {
+  if (
+    refusal.code === 'second-factor.required' ||
+    refusal.code === 'second-factor.enrolment-required'
+  ) {
+    return { code: refusal.code, actionKey: refusal.actionKey };
+  }
+  return { code: refusal.code === 'access.unavailable' ? 'access.unavailable' : 'access.denied' };
+}
+
+/**
+ * Publish, turn off or remove one added language (ADR-0057 decision 7). Publish asks the gate
+ * before the unit and spends the admin's fresh two-step code inside it, after the version check;
+ * turn-off takes a mandatory reason and no code; remove takes a Draft never published.
+ */
+export async function changeLanguageState(
+  deps: LanguagesDependencies,
+  context: CallContext,
+  transition: LanguageTransition,
+  input: TransitionInput,
+): Promise<Result<LanguageChangeView, LanguagesFailure>> {
+  const adminId = adminAccountId(context);
+  if (adminId === null) return err({ code: 'access.denied' });
+  const fields: FieldIssue[] = [];
+  const entry = supportedLanguage(input?.language);
+  if (entry === null) fields.push({ path: 'language', code: 'value' });
+  const { expectedVersion } = input ?? {};
+  if (!Number.isSafeInteger(expectedVersion) || (expectedVersion as number) < 1) {
+    fields.push({ path: 'expectedVersion', code: 'type' });
+  }
+  const reason = transition === 'turn-off' ? parseReason(input?.reason) : null;
+  if (transition === 'turn-off' && reason === null) fields.push({ path: 'reason', code: 'value' });
+  if (fields.length > 0 || entry === null) return err({ code: 'validation.failed', fields });
+  const language = entry.code;
+  const seen = expectedVersion as number;
+
+  if (transition === 'publish') {
+    // Before the unit (a facade or gate call never runs inside one); an error is not ready.
+    let answer;
+    try {
+      answer = await deps.gate.check(context, language);
+    } catch {
+      answer = { ready: false, checksLeft: 1 };
+    }
+    if (!answer.ready) {
+      const result = err({
+        code: 'languages.gate-not-ready' as const,
+        checksLeft: Math.max(1, answer.checksLeft),
+      });
+      logOutcome(context, transition, language, result);
+      return result;
+    }
+  }
+
+  const now = deps.clock.now();
+  const result = await deps.unitOfWork.run<LanguageChangeView, LanguagesFailure>(
+    context.market,
+    async () => {
+      const row = await deps.languages.find(context.market, language);
+      if (row === null) return err({ code: 'languages.not-found' });
+      if (row.version !== seen) return err({ code: 'languages.conflict' });
+      const next = nextState(row.state, transition, row.firstPublishedAt !== null);
+      if (!next.ok) return err(next.error);
+      if (transition === 'publish') {
+        const spent = await deps.stepUp.consume(context, LANGUAGES_PUBLISH_STEP_UP);
+        if (!spent.ok) return err(stepUpFailure(spent.error));
+      }
+      const version = row.version + 1;
+      const toState: LanguageHistoryState = next.value;
+      const history: MarketLanguageHistoryEntry = {
+        id: deps.ids.next<'MarketLanguageChange'>(),
+        languageId: row.id,
+        language,
+        version,
+        fromState: row.state,
+        toState,
+        reason,
+        changedAt: now,
+        changedBy: adminId,
+      };
+      let after: MarketLanguageRecord | null;
+      if (toState === 'removed') {
+        const removed = await deps.languages.remove(context.market, row.id, seen, history);
+        if (!removed) return err({ code: 'languages.conflict' });
+        after = null;
+      } else {
+        const firstPublishedAt = row.firstPublishedAt ?? (toState === 'published' ? now : null);
+        const changed = await deps.languages.change(
+          context.market,
+          {
+            id: row.id,
+            expectedVersion: seen,
+            state: toState,
+            firstPublishedAt,
+            at: now,
+            by: adminId,
+          },
+          history,
+        );
+        if (!changed) return err({ code: 'languages.conflict' });
+        after = { ...row, state: toState, version, firstPublishedAt, updatedAt: now };
+      }
+      await deps.audit.record(
+        context,
+        MarketLanguageStateChanged.entry(row.id, {
+          before: { state: row.state },
+          after: { language: language as SupportedLanguageCode, state: toState, version },
+        }),
+      );
+      await deps.outbox.append(context, [
+        EVENT_OF[transition].record({
+          aggregateId: row.id,
+          aggregateVersion: version,
+          occurredAt: now,
+          payload: { language: language as SupportedLanguageCode },
+        }),
+      ]);
+      return ok({ language: after === null ? null : viewOf(after) });
+    },
+  );
+  logOutcome(context, transition, language, result);
+  return result;
+}
+
+/** Ids and codes only: never a reason. */
+function logOutcome(
+  context: CallContext,
+  action: string,
+  language: string,
+  result: Result<unknown, LanguagesFailure>,
+): void {
+  logger.log({
+    msg: `languages.${action}`,
+    outcome: result.ok ? 'done' : result.error.code,
+    language,
+    marketId: context.market.marketId,
+    correlationId: context.correlationId,
+  });
+}

@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261206-language-turn-off-alert-mail",
+  "area": "content",
+  "title": "Mail alert to senior admins when a buyer language is turned off",
+  "desc": "Phase 3 raises only the admin bell notice (admin.language-turned-off). The owner's Q3 answer asks for an immediate alert to senior admins: add a rate-limited mail (email standard v1.0) to every holder of languages.language.manage, with the language, who and the reason.",
+  "src": "Language module build phase 3 (ADR-0057; design v7, Q3 of 5 Dec 2026)",
+  "date": "2026-12-06",
+  "trig": "language module build phase 10 (Release and alerts), before any language is published",
+  "prio": "متوسط",
+  "status": "موکول"
+}

@@ -215,7 +215,7 @@ export class CustomerProfileController {
   @ApiOkResponse({ type: LanguageChanged })
   @ApiBadRequestResponse({
     type: ApiErrorBody,
-    description: 'validation.failed (details.fields: locale not supported)',
+    description: 'validation.failed (details.fields: locale invalid or not-published)',
   })
   @ApiUnauthorizedResponse({
     type: ApiErrorBody,

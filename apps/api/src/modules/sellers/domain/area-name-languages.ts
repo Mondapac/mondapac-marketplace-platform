@@ -1,19 +1,15 @@
 /**
- * The languages a service area name may be written in: English (required, the fallback) and the
- * two the buyer site is built for (Persian, Modern Standard Arabic). Writing a name does not
- * publish a language: the storefront serves one only once the Market has published it (the
- * pre-publish gate).
+ * The languages of a Market's area names: the languages the Market lets texts be written in (its
+ * default first, then every Draft and Published language; the languages module answers them),
+ * plus any language its configuration already uses, so a configured name is never hidden.
+ * Writing a name does not publish a language: the storefront serves one only once the Market has
+ * published it.
  */
-// Temporary: replaced by the Market's language registry when the admin language module (W3) exists.
-export const AREA_NAME_LANGUAGES = ['en', 'fa', 'ar'] as const;
-
-export const AREA_NAME_DEFAULT_LANGUAGE = 'en';
-
-/** The languages of a Market's names: the built-in list plus any language its configuration already uses. */
 export function languagesOf(
+  writable: readonly string[],
   configuredNames: readonly Readonly<Record<string, string>>[],
 ): string[] {
-  const all = new Set<string>(AREA_NAME_LANGUAGES);
+  const all = new Set<string>(writable);
   for (const names of configuredNames) for (const language of Object.keys(names)) all.add(language);
   return [...all];
 }

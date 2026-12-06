@@ -236,6 +236,15 @@ export const AI_IN_HOUSE_ROLLBACK_TASK_CODES = ['chat', 'extract', 'write', 'vis
 export const AI_IN_HOUSE_ROLLBACK_STAGE_CODES = ['percent', 'default'] as const;
 export const AI_IN_HOUSE_ROLLBACK_REASON_CODES = ['errors', 'guard'] as const;
 
+/**
+ * An admin turned a published buyer language of the Market off (ADR-0057 decision 7; owner
+ * decision Q3, 5 Dec 2026): the immediate alert to the admins who manage languages. The language
+ * code only; the reason and the admin are on the language's history.
+ */
+export const ADMIN_LANGUAGE_TURNED_OFF = 'admin.language-turned-off';
+/** languages' registry codes; in-app-notice-use-cases.spec checks they match languages' event. */
+export const LANGUAGE_CODES = ['en', 'fa', 'ar'] as const;
+
 /** A review waits in the held tab of the moderation queue (buyer reviews, package 4b). */
 export const ADMIN_REVIEW_HELD = 'admin.review-held';
 /** A seller reported a review; it waits in the reported tab. */
@@ -334,6 +343,7 @@ export type AdminNoticeKind =
   | typeof ADMIN_REVIEW_REPORTED
   | typeof ADMIN_ASSISTANT_SPEND_CAP_REACHED
   | typeof ADMIN_AI_IN_HOUSE_ROLLED_BACK
+  | typeof ADMIN_LANGUAGE_TURNED_OFF
   | typeof ADMIN_OFFER_QUEUE_BACKLOG
   | AdminSystemRequestOverdueKind;
 export const ADMIN_NOTICE_KINDS: readonly AdminNoticeKind[] = [
@@ -349,6 +359,7 @@ export const ADMIN_NOTICE_KINDS: readonly AdminNoticeKind[] = [
   ADMIN_REVIEW_REPORTED,
   ADMIN_ASSISTANT_SPEND_CAP_REACHED,
   ADMIN_AI_IN_HOUSE_ROLLED_BACK,
+  ADMIN_LANGUAGE_TURNED_OFF,
   ADMIN_OFFER_QUEUE_BACKLOG,
   ...SYSTEM_REQUEST_AREAS.map((area) => ADMIN_SYSTEM_REQUEST_OVERDUE_KINDS[area]),
 ];
@@ -467,6 +478,7 @@ const PARAM_SHAPES: Readonly<
       reason: AI_IN_HOUSE_ROLLBACK_REASON_CODES,
     },
   },
+  [ADMIN_LANGUAGE_TURNED_OFF]: { ids: [], enums: { language: LANGUAGE_CODES } },
   [ADMIN_OFFER_QUEUE_BACKLOG]: {
     ids: [],
     enums: { reason: OFFER_QUEUE_BACKLOG_REASONS },

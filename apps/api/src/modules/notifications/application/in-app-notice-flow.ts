@@ -38,6 +38,7 @@ import {
 import { SHIPPING_DELIVERY_SETTINGS_VIEW } from '../../shipping';
 import { SELLERS_SELLER_FILE_REVIEW } from '../../sellers';
 import { ASSISTANT_SETTINGS_VIEW } from '../../assistant/contracts/admin-notice.contract';
+import { LANGUAGES_LANGUAGE_MANAGE } from '../../languages';
 import { SETTINGS_AI_MODELS_MANAGE } from '../../settings';
 import {
   ADMIN_NOTICE_KINDS,
@@ -49,6 +50,7 @@ import {
   ADMIN_SELLER_REFUND_LIMIT_REACHED,
   ADMIN_ASSISTANT_SPEND_CAP_REACHED,
   ADMIN_AI_IN_HOUSE_ROLLED_BACK,
+  ADMIN_LANGUAGE_TURNED_OFF,
   ADMIN_OFFER_QUEUE_BACKLOG,
   ADMIN_PRICE_HOLD_OPENED,
   ADMIN_SELLER_REINSTATED_HOLD_REMAINS,
@@ -267,6 +269,12 @@ const ADMIN_KIND_ACCESS: Readonly<Record<AdminNoticeKind, AccessDeclaration>> = 
   [ADMIN_AI_IN_HOUSE_ROLLED_BACK]: {
     name: 'notifications.see-admin-ai-in-house-rollback-notices',
     rule: { kind: 'permissions', allOf: [SETTINGS_AI_MODELS_MANAGE.key] },
+  },
+  // The admins who manage the Market's buyer languages see at once that one was turned off
+  // (ADR-0057 decision 7: the alert to senior admins; the key is protected).
+  [ADMIN_LANGUAGE_TURNED_OFF]: {
+    name: 'notifications.see-admin-language-turned-off-notices',
+    rule: { kind: 'permissions', allOf: [LANGUAGES_LANGUAGE_MANAGE.key] },
   },
   // The admins who work the Offer review queue see that it is past a limit (the same key as the
   // product and Offer approval: the queue admin and the manager hold it).

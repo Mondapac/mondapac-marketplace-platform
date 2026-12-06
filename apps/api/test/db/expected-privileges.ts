@@ -48,6 +48,7 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     customers: ['USAGE'],
     engagement: ['USAGE'],
     assistant: ['USAGE'],
+    languages: ['USAGE'],
     legal: ['USAGE'],
     tax: ['USAGE'],
     storefront: ['USAGE'],
@@ -1242,6 +1243,20 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['decided_at', 'decided_by_account_id', 'reject_reason', 'status', 'version'],
     },
+    // Languages (ADR-0057, build phase 3): a Market language changes state and version, and only a
+    // Draft never published is deleted (trigger); its history and the outbox are insert-only.
+    'languages.market_languages': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: [
+        'first_published_at',
+        'state',
+        'updated_at',
+        'updated_by_account_id',
+        'version',
+      ],
+    },
+    'languages.market_language_history': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'languages.outbox': { table: ['INSERT', 'SELECT'], columnUpdate: ['published_at'] },
     // Legal (personalization 1b): the current marketing consent changes (granted, source, time)
     // and is never removed by the API; its history is append-only.
     'legal.marketing_consents': {

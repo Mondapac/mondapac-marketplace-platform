@@ -1,0 +1,365 @@
+import { encodeAuditFields, err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
+import type { AuditEntry, CallContext, Id } from '@mondapac/shared-kernel';
+import {
+  FixedClock,
+  SequenceIdGenerator,
+  testAuthenticatedActor,
+  testCallContext,
+  testMarketContext,
+} from '@mondapac/shared-kernel/testing';
+import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
+import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
+import type { AuditWriter } from '../../../platform/audit/audit-writer';
+import type { StepUpProofConsumer } from '../../../platform/authz';
+import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
+import { loadMarketConfigs } from '../../../platform/market-config/market-config';
+import { MarketRegistry } from '../../../platform/market-config/market-registry';
+import { LANGUAGES_AUDIT_ACTIONS } from '../domain/audit';
+import { parseReason } from '../domain/market-language';
+import { ConfigMarketDefaultLanguage } from '../infrastructure/config-market-default-language';
+import { LanguagesFacadeImplementation } from '../presentation/languages.facade';
+import type { LanguagesDependencies } from './languages-dependencies';
+import { PENDING_PUBLISH_GATE, type PublishGateAnswer } from './ports/publish-gate';
+import { InMemoryMarketLanguages } from './testing/in-memory-market-languages';
+import { RecordingLanguagesOutbox } from './testing/recording-languages-outbox';
+import { AddLanguage } from './use-cases/add-language.use-case';
+import { PublishLanguage } from './use-cases/publish-language.use-case';
+import { ReadMarketLanguages } from './use-cases/read-market-languages.use-case';
+import { RemoveLanguage } from './use-cases/remove-language.use-case';
+import { TurnOffLanguage } from './use-cases/turn-off-language.use-case';
+import { ViewLanguageHistory } from './use-cases/view-language-history.use-case';
+import { ViewMarketLanguages } from './use-cases/view-market-languages.use-case';
+
+// The Market's buyer languages in memory on both Market fixtures (ADR-0057 decisions 5 to 7): add
+// a Draft, publish only with a green gate and a fresh two-step code, turn off with a reason and no
+// code, remove a Draft never published; a stale version, an acting-as session and a non-admin are
+// refused; the facade answers the default language when the store cannot be read.
+
+const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
+const T0 = Temporal.Instant.from('2026-12-06T02:00:00Z');
+const id = <T extends string>(n: number): Id<T> => {
+  const parsed = parseId(`01990000-0000-7000-8000-${n.toString(16).padStart(12, '0')}`);
+  if (!parsed.ok) throw new Error('bad id');
+  return parsed.value as Id<T>;
+};
+const ADMIN = id<'Account'>(0xad);
+
+class RecordingAudit implements AuditWriter {
+  readonly rows: AuditEntry[] = [];
+  record(context: CallContext, entry: AuditEntry): Promise<void> {
+    const definition = LANGUAGES_AUDIT_ACTIONS.find((d) => d.action === entry.action);
+    if (definition === undefined) throw new Error(`audit: unknown action ${entry.action}`);
+    if (!definition.actors.includes(context.actor.kind)) throw new Error('audit: actor');
+    if (definition.after !== null) {
+      const checked = encodeAuditFields(definition.after, entry.after, {
+        isKnownPermissionKey: () => false,
+      });
+      if (!checked.ok) throw new Error(`audit: ${JSON.stringify(checked.error)}`);
+    }
+    this.rows.push(entry);
+    return Promise.resolve();
+  }
+}
+
+describe.each([['AU'], ['ZZ']] as const)('buyer languages of market %s', (code) => {
+  const market = testMarketContext(code, 'default');
+  const defaultLanguage = markets.get(market.marketId).defaultLocale;
+  const admin = (population: 'admin' | 'seller' | 'customer' = 'admin') =>
+    testCallContext(
+      market,
+      testAuthenticatedActor(market, {
+        population,
+        accountId: ADMIN,
+        sessionId: id<'Session'>(0x61),
+        sellerId: population === 'seller' ? id<'Seller'>(0x51) : null,
+      }),
+      `lang-${population}-abcd`,
+    );
+  const actingAs = (context: CallContext) =>
+    ({
+      ...context,
+      actor: { ...context.actor, actingAs: { adminAccountId: ADMIN } },
+    }) as unknown as CallContext;
+  const gate = createUseCaseGate(markets, { check: () => Promise.resolve({ allowed: true }) });
+
+  let store: InMemoryMarketLanguages;
+  let audit: RecordingAudit;
+  let outbox: RecordingLanguagesOutbox;
+  let gateAnswer: PublishGateAnswer;
+  let proofLeft: boolean;
+  let spent: string[];
+  let deps: LanguagesDependencies;
+
+  const stepUp: StepUpProofConsumer = {
+    consume: (_context, actionKey) => {
+      if (!proofLeft) return Promise.resolve(err({ code: 'second-factor.required', actionKey }));
+      spent.push(actionKey);
+      return Promise.resolve(ok({ sessionId: id<'Session'>(0x61), verifiedAt: T0 }));
+    },
+  };
+
+  beforeEach(() => {
+    const clock = new FixedClock(T0);
+    store = new InMemoryMarketLanguages();
+    audit = new RecordingAudit();
+    outbox = new RecordingLanguagesOutbox();
+    gateAnswer = { ready: true, checksLeft: 0 };
+    proofLeft = true;
+    spent = [];
+    deps = {
+      unitOfWork: new FakeUnitOfWork(),
+      languages: store,
+      defaults: new ConfigMarketDefaultLanguage(markets),
+      gate: { check: () => Promise.resolve(gateAnswer) },
+      audit,
+      outbox,
+      stepUp,
+      ids: new SequenceIdGenerator(clock),
+      clock,
+    };
+  });
+
+  const add = (language: unknown, context = admin()) =>
+    new AddLanguage(gate, deps).execute(context, { language });
+  const publish = (language: string, expectedVersion: unknown, context = admin()) =>
+    new PublishLanguage(gate, deps).execute(context, { language, expectedVersion });
+  const turnOff = (
+    language: string,
+    expectedVersion: unknown,
+    reason: unknown,
+    context = admin(),
+  ) => new TurnOffLanguage(gate, deps).execute(context, { language, expectedVersion, reason });
+  const remove = (language: string, expectedVersion: unknown, context = admin()) =>
+    new RemoveLanguage(gate, deps).execute(context, { language, expectedVersion });
+  const view = () => new ViewMarketLanguages(gate, deps).execute(admin(), {});
+  const facade = () =>
+    new LanguagesFacadeImplementation(
+      new ReadMarketLanguages(gate, deps),
+      new ConfigMarketDefaultLanguage(markets),
+    );
+
+  it('starts with the default language alone, always Published, and the registry to add', async () => {
+    const result = await view();
+    if (!result.ok) throw new Error(result.error.code);
+    expect(result.value.defaultLanguage).toBe(defaultLanguage);
+    expect(result.value.languages).toEqual([
+      expect.objectContaining<Record<string, unknown>>({
+        code: defaultLanguage,
+        state: 'published',
+        isDefault: true,
+      }),
+    ]);
+    expect(result.value.addable.map((entry) => entry.code)).toEqual(
+      ['en', 'fa', 'ar'].filter((language) => language !== defaultLanguage),
+    );
+  });
+
+  it('adds a Draft with history, audit and event, and refuses it twice or the default', async () => {
+    const added = await add('fa');
+    expect(added).toMatchObject({
+      ok: true,
+      value: {
+        language: {
+          code: 'fa',
+          state: 'draft',
+          version: 1,
+        },
+      },
+    });
+    expect(await add('fa')).toEqual({ ok: false, error: { code: 'languages.conflict' } });
+    expect(await add(defaultLanguage)).toEqual({
+      ok: false,
+      error: {
+        code: 'validation.failed',
+        fields: [{ path: 'language', code: 'default-language' }],
+      },
+    });
+    expect(await add('xx')).toEqual({
+      ok: false,
+      error: { code: 'validation.failed', fields: [{ path: 'language', code: 'value' }] },
+    });
+    expect(outbox.events.map((event) => [event.type, event.payload, event.marketId])).toEqual([
+      ['languages.language-added.v1', { language: 'fa' }, code],
+    ]);
+    expect(audit.rows.map((row) => row.action)).toEqual(['languages.market-language.added']);
+    expect(store.historyRows.get(code)).toEqual([
+      expect.objectContaining<Record<string, unknown>>({
+        fromState: null,
+        toState: 'draft',
+        version: 1,
+        changedBy: ADMIN,
+      }),
+    ]);
+  });
+
+  it('publishes only with a green gate, spending the code after the version check', async () => {
+    await add('ar');
+    gateAnswer = { ready: false, checksLeft: 4 };
+    expect(await publish('ar', 1)).toEqual({
+      ok: false,
+      error: { code: 'languages.gate-not-ready', checksLeft: 4 },
+    });
+    gateAnswer = { ready: true, checksLeft: 0 };
+    expect(await publish('ar', 7)).toEqual({ ok: false, error: { code: 'languages.conflict' } });
+    proofLeft = false;
+    expect(await publish('ar', 1)).toEqual({
+      ok: false,
+      error: { code: 'second-factor.required', actionKey: 'languages.language.publish' },
+    });
+    expect(spent).toEqual([]);
+    proofLeft = true;
+    const published = await publish('ar', 1);
+    expect(published).toMatchObject({
+      ok: true,
+      value: {
+        language: {
+          state: 'published',
+          version: 2,
+          everPublished: true,
+        },
+      },
+    });
+    expect(spent).toEqual(['languages.language.publish']);
+    expect(await publish('ar', 2)).toEqual({
+      ok: false,
+      error: { code: 'languages.state-invalid' },
+    });
+    expect(outbox.events.map((event) => event.type)).toEqual([
+      'languages.language-added.v1',
+      'languages.language-published.v1',
+    ]);
+  });
+
+  it('fails closed with the pending gate until the full gate is built', async () => {
+    deps = { ...deps, gate: PENDING_PUBLISH_GATE };
+    await add('fa');
+    expect(await publish('fa', 1)).toEqual({
+      ok: false,
+      error: { code: 'languages.gate-not-ready', checksLeft: 1 },
+    });
+    deps = { ...deps, gate: { check: () => Promise.reject(new Error('down')) } };
+    expect(await publish('fa', 1)).toEqual({
+      ok: false,
+      error: { code: 'languages.gate-not-ready', checksLeft: 1 },
+    });
+    expect(spent).toEqual([]);
+  });
+
+  it('turns a published language off with a reason and no code, and publishes it again', async () => {
+    await add('fa');
+    await publish('fa', 1);
+    spent = [];
+    expect(await turnOff('fa', 2, '  ')).toEqual({
+      ok: false,
+      error: { code: 'validation.failed', fields: [{ path: 'reason', code: 'value' }] },
+    });
+    const off = await turnOff('fa', 2, ' Wrong halal wording on the cart page ');
+    expect(off).toMatchObject({
+      ok: true,
+      value: {
+        language: {
+          state: 'turned-off',
+          version: 3,
+        },
+      },
+    });
+    expect(spent).toEqual([]);
+    const history = await new ViewLanguageHistory(gate, deps).execute(admin(), { language: 'fa' });
+    if (!history.ok) throw new Error(history.error.code);
+    expect(history.value[0]).toEqual(
+      expect.objectContaining<Record<string, unknown>>({
+        fromState: 'published',
+        toState: 'turned-off',
+        reason: 'Wrong halal wording on the cart page',
+      }),
+    );
+    expect(await turnOff('fa', 3, 'again')).toEqual({
+      ok: false,
+      error: { code: 'languages.state-invalid' },
+    });
+    expect(await publish('fa', 3)).toMatchObject({
+      ok: true,
+      value: {
+        language: {
+          state: 'published',
+          version: 4,
+        },
+      },
+    });
+    expect(outbox.events.map((event) => event.type)).toEqual([
+      'languages.language-added.v1',
+      'languages.language-published.v1',
+      'languages.language-turned-off.v1',
+      'languages.language-published.v1',
+    ]);
+  });
+
+  it('removes only a Draft never published, keeping its history; it can be added again', async () => {
+    await add('fa');
+    expect(await remove('fa', 1)).toEqual({ ok: true, value: { language: null } });
+    expect(await remove('fa', 1)).toEqual({ ok: false, error: { code: 'languages.not-found' } });
+    await add('fa');
+    await publish('fa', 1);
+    await turnOff('fa', 2, 'Translation not ready');
+    expect(await remove('fa', 3)).toEqual({
+      ok: false,
+      error: { code: 'languages.state-invalid' },
+    });
+    const history = await new ViewLanguageHistory(gate, deps).execute(admin(), { language: 'fa' });
+    if (!history.ok) throw new Error(history.error.code);
+    expect(history.value.map((row) => row.toState)).toEqual([
+      'turned-off',
+      'published',
+      'draft',
+      'removed',
+      'draft',
+    ]);
+  });
+
+  it('refuses every change in acting-as, from a seller or a customer, and never the default', async () => {
+    for (const context of [actingAs(admin()), admin('seller'), admin('customer')]) {
+      expect(await add('fa', context)).toEqual({ ok: false, error: { code: 'access.denied' } });
+    }
+    await add('fa');
+    await publish('fa', 1);
+    expect(await turnOff('fa', 2, 'reason', actingAs(admin()))).toEqual({
+      ok: false,
+      error: { code: 'access.denied' },
+    });
+    // English is the AU default (never a row) and a language ZZ never added.
+    expect(await turnOff('en', 1, 'reason')).toEqual({
+      ok: false,
+      error: { code: 'languages.not-found' },
+    });
+  });
+
+  it('answers the facade: default first, Published to choose, Draft and Published to write', async () => {
+    const languages = facade();
+    const anonymous = testCallContext(market, 'anonymous');
+    expect(await languages.publishedLanguages(anonymous)).toEqual([defaultLanguage]);
+    await add('ar');
+    await add('fa');
+    await publish('fa', 1);
+    expect(await languages.publishedLanguages(admin('customer'))).toEqual([defaultLanguage, 'fa']);
+    expect(await languages.writableLanguages(admin())).toEqual([defaultLanguage, 'fa', 'ar']);
+    store.failing = true;
+    expect(await languages.publishedLanguages(anonymous)).toEqual([defaultLanguage]);
+    // The system actor is not admitted by the rule: the safe value too.
+    store.failing = false;
+    expect(await languages.writableLanguages(testCallContext(market, 'system'))).toEqual([
+      defaultLanguage,
+    ]);
+  });
+});
+
+describe('a turn-off reason', () => {
+  it('is trimmed, 1 to 500 characters, with no control or bidi-control characters', () => {
+    expect(parseReason('  ok  ')).toBe('ok');
+    expect(parseReason('')).toBeNull();
+    expect(parseReason('x'.repeat(501))).toBeNull();
+    expect(parseReason('x'.repeat(500))).toHaveLength(500);
+    expect(parseReason('bad ‮ text')).toBeNull();
+    expect(parseReason('bad \u0007 text')).toBeNull();
+    expect(parseReason(42)).toBeNull();
+  });
+});

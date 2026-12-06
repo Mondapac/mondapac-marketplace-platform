@@ -1,25 +1,20 @@
-import { err, ok, type Result } from '@mondapac/shared-kernel';
+import { err, isLanguageCode, ok, type Result } from '@mondapac/shared-kernel';
 
 /**
- * The languages a buyer can keep on the profile: English, the default, and the two the buyer
- * site is built for (Persian, Modern Standard Arabic; both read right to left). Keeping one is not
- * publishing it: the storefront serves a language only once the Market has published it (the
- * pre-publish gate), and until then every request reads in English.
+ * The shape of a language a buyer can keep on the profile: a bare language code (`fa`), never a
+ * region tag (ADR-0057 decision 3). Which codes are allowed is the Market's choice: the use case
+ * asks the languages module for the published ones (phase 3 of the language module replaced the
+ * hard-coded list that stood here).
  */
-// Temporary: replaced by the Market's language registry when the admin language module (W3) exists.
-export const CUSTOMER_LANGUAGES = ['en', 'fa', 'ar'] as const;
-
-export type CustomerLanguage = (typeof CUSTOMER_LANGUAGES)[number];
-
 export type CustomerLanguageInvalid = { readonly code: 'customer-language.invalid' };
 
-/** A language from {@link CUSTOMER_LANGUAGES}, or null for "no choice" (English). */
+/** A bare language code, or null for "no choice" (the Market's default language). */
 export function parseCustomerLanguage(
   raw: unknown,
-): Result<CustomerLanguage | null, CustomerLanguageInvalid> {
+): Result<string | null, CustomerLanguageInvalid> {
   if (raw === null) return ok(null);
-  if (typeof raw !== 'string' || !(CUSTOMER_LANGUAGES as readonly string[]).includes(raw)) {
+  if (typeof raw !== 'string' || !isLanguageCode(raw)) {
     return err({ code: 'customer-language.invalid' });
   }
-  return ok(raw as CustomerLanguage);
+  return ok(raw);
 }

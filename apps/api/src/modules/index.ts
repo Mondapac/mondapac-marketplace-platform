@@ -1,6 +1,7 @@
 // Bounded-context modules of the core (ADR-0008 decision 3), each imported through its
 // public entry point only.
 import { IdentityModule } from './identity';
+import { LanguagesModule } from './languages';
 import { LegalModule } from './legal';
 import { CustomersModule } from './customers';
 import { CustomersAccountDeletionModule } from './customers/account-deletion.module';
@@ -41,6 +42,7 @@ import { DashboardModule } from './dashboard';
 export const CORE_MODULES = [
   IdentityModule,
   CustomersModule,
+  LanguagesModule,
   LegalModule,
   SellersModule,
   CertificationModule,

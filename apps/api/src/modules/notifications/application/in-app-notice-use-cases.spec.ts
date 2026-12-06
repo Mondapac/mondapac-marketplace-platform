@@ -16,6 +16,7 @@ import type { EventDelivery } from '../../../platform/events/event-delivery';
 import { loadMarketConfigs } from '../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import { SPEND_CAPS } from '../../assistant/contracts/admin-notice.contract';
+import { SUPPORTED_LANGUAGE_CODES } from '../../languages';
 import {
   AI_IN_HOUSE_ROLLBACK_REASONS,
   AI_IN_HOUSE_ROLLBACK_STAGES,
@@ -33,6 +34,7 @@ import {
   AI_IN_HOUSE_ROLLBACK_STAGE_CODES,
   AI_IN_HOUSE_ROLLBACK_TASK_CODES,
   ASSISTANT_SPEND_CAPS,
+  LANGUAGE_CODES,
   ADMIN_PRICE_HOLD_OPENED,
   ADMIN_SELLER_REINSTATED_HOLD_REMAINS,
   ADMIN_PRODUCT_REVISION_SUBMITTED,
@@ -308,6 +310,12 @@ describe('the in-house rollback codes', () => {
     expect([...AI_IN_HOUSE_ROLLBACK_REASON_CODES].sort()).toEqual(
       [...AI_IN_HOUSE_ROLLBACK_REASONS].sort(),
     );
+  });
+});
+
+describe('the language codes of the turn-off notice', () => {
+  it("match languages' registry, both ways (ADR-0057)", () => {
+    expect([...LANGUAGE_CODES].sort()).toEqual([...SUPPORTED_LANGUAGE_CODES].sort());
   });
 });
 

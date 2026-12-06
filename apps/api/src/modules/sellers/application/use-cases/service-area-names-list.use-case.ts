@@ -8,7 +8,8 @@ import {
 } from '../service-areas/area-name-views';
 import type { OnboardingAreas } from '../ports/seller-market-formats';
 import type { AreaNameSource } from '../ports/service-area-names.repository';
-import { AREA_NAME_DEFAULT_LANGUAGE, languagesOf } from '../../domain/area-name-languages';
+import { languagesOf } from '../../domain/area-name-languages';
+import type { AreaNameLanguages } from '../ports/area-name-languages';
 import { heldKeys, type PermissionProbe } from '../../../../platform/list-query';
 import { SELLERS_SELLER_VIEW, SELLERS_SERVICE_AREA_EDIT } from '../../contracts/permissions';
 
@@ -21,6 +22,8 @@ export interface ServiceAreaNamesPage {
 export interface ServiceAreaNamesListDependencies {
   readonly onboardingAreas: OnboardingAreas;
   readonly areaNames: AreaNameSource;
+  /** The Market's languages to write in, its default first. */
+  readonly languages: AreaNameLanguages;
   /** Says whether the caller may edit names; a list under 50 rows still names its row actions. */
   readonly editProbe: PermissionProbe;
 }
@@ -53,7 +56,11 @@ export class ServiceAreaNamesList extends UseCase<
   ): Promise<Result<ServiceAreaNamesPage, { readonly code: 'access.denied' }>> {
     const { market } = context;
     const configured = this.deps.onboardingAreas.configured(market);
-    const languages = languagesOf(configured.map((area) => area.names));
+    const writable = await this.deps.languages.writable(context);
+    const languages = languagesOf(
+      writable,
+      configured.map((area) => area.names),
+    );
     const edited = await this.deps.areaNames.edited(market);
     const held =
       configured.length === 0
@@ -63,7 +70,8 @@ export class ServiceAreaNamesList extends UseCase<
       ? ['edit-names']
       : [];
     return ok({
-      defaultLanguage: AREA_NAME_DEFAULT_LANGUAGE,
+      // The facade answers the default first; languagesOf keeps that order.
+      defaultLanguage: languages[0]!,
       languages,
       areas: configured.map((area) => ({ ...rowOfArea(area, edited, languages), actions })),
     });

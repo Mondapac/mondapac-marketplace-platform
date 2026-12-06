@@ -485,3 +485,31 @@ describe('AdminNotifications Offer queue backlog notice', () => {
     expect(showsNoticeBell(['catalog.product.approve'])).toBe(true);
   });
 });
+
+describe('AdminNotifications language turned off notice', () => {
+  it('names the language and, until the Languages page exists, only marks the row read', async () => {
+    const items = [
+      notice(NEW, { kind: 'admin.language-turned-off', params: { language: 'fa' } }),
+      notice(OLD, { kind: 'admin.language-turned-off', params: { language: 'ar' } }),
+    ];
+    counts = [{ unread: 2, newest: items[0]! }];
+    call.mockImplementation((method, path) =>
+      Promise.resolve(
+        path.endsWith('/unread-count') || method === 'POST'
+          ? answer(path, method)
+          : { ok: true as const, status: 200, body: { items, next: null } },
+      ),
+    );
+    mount();
+    fireEvent.click(await screen.findByRole('button', { name: 'Notifications, 2 unread' }));
+    const persian = await screen.findByRole('button', {
+      name: /Persian was turned off for buyers/,
+    });
+    expect(persian.closest('a')).toBeNull();
+    expect(screen.getByRole('button', { name: /Arabic was turned off for buyers/ })).toBeTruthy();
+  });
+
+  it('shows the bell to an admin who manages languages', () => {
+    expect(showsNoticeBell(['languages.language.manage'])).toBe(true);
+  });
+});

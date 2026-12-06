@@ -1,5 +1,4 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { CUSTOMER_LANGUAGES } from '../domain/customer-language';
 import {
   STOREFRONT_PALETTES,
   STOREFRONT_TEXT_SIZES,
@@ -75,9 +74,15 @@ export class AppearanceChanged {
   changed!: boolean;
 }
 
-/** The language to keep on the profile; null clears the choice (English). */
+/** The language to keep on the profile; null clears the choice (the Market's default). */
 export class ChangeLanguageRequest {
-  @ApiProperty({ type: String, nullable: true, enum: CUSTOMER_LANGUAGES })
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    pattern: '^[a-z]{2,3}$',
+    description:
+      'Only a language the Market has published is kept (else `locale` `not-published`).',
+  })
   locale!: string | null;
 }
 
@@ -149,7 +154,7 @@ export class CustomerSessionSummary {
   @ApiProperty({
     type: String,
     nullable: true,
-    enum: CUSTOMER_LANGUAGES,
+    pattern: '^[a-z]{2,3}$',
     description:
       'The language kept on the profile; null when none was chosen. `en` and null both mean ' +
       'English. The storefront serves another language only when the Market has published it.',

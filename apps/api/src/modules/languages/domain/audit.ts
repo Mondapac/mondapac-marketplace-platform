@@ -1,0 +1,38 @@
+import { auditField, defineAuditAction } from '@mondapac/shared-kernel';
+import { LANGUAGE_HISTORY_STATES, LANGUAGE_STATES } from './market-language';
+import { SUPPORTED_LANGUAGE_CODES } from './supported-languages';
+
+// The audited actions of the languages module, registered at boot with
+// `registerAuditActions('languages', LANGUAGES_AUDIT_ACTIONS)`. Values are allow-listed enums: no
+// free text (ADR-0009); a turn-off reason is on the language's history row.
+
+/** The audit target type of a Market language; the target id is the row's id. */
+export const MARKET_LANGUAGE_TARGET = 'languages.market-language';
+
+/** An admin added a language to the Market (a Draft, version 1). */
+export const MarketLanguageAdded = defineAuditAction({
+  action: 'languages.market-language.added',
+  targetType: MARKET_LANGUAGE_TARGET,
+  targetId: auditField.id(),
+  actors: ['authenticated'],
+  after: { language: auditField.enumOf(SUPPORTED_LANGUAGE_CODES), version: auditField.integer() },
+});
+
+/**
+ * An admin changed the state of a Market language: published it (with a fresh two-step code),
+ * turned it off (with a reason) or removed a Draft never published (`removed`).
+ */
+export const MarketLanguageStateChanged = defineAuditAction({
+  action: 'languages.market-language.state-changed',
+  targetType: MARKET_LANGUAGE_TARGET,
+  targetId: auditField.id(),
+  actors: ['authenticated'],
+  before: { state: auditField.enumOf(LANGUAGE_STATES) },
+  after: {
+    language: auditField.enumOf(SUPPORTED_LANGUAGE_CODES),
+    state: auditField.enumOf(LANGUAGE_HISTORY_STATES),
+    version: auditField.integer(),
+  },
+});
+
+export const LANGUAGES_AUDIT_ACTIONS = [MarketLanguageAdded, MarketLanguageStateChanged] as const;

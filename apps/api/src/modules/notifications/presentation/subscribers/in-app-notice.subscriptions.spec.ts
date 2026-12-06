@@ -10,6 +10,7 @@ import type { RecordSellerOrderNotices } from '../../application/use-cases/recor
 import {
   ADMIN_ASSISTANT_SPEND_CAP_NOTICE_SUBSCRIBER,
   ADMIN_AI_IN_HOUSE_ROLLBACK_NOTICE_SUBSCRIBER,
+  ADMIN_LANGUAGE_TURNED_OFF_NOTICE_SUBSCRIBER,
   inAppNoticeSubscriptions,
   SELLER_NOTICE_SUBSCRIBERS,
 } from './in-app-notice.subscriptions';
@@ -219,5 +220,23 @@ describe('the in-house rollback notice subscription (G6e2)', () => {
     expect(items).toEqual([
       { kind: 'admin.ai-in-house-rolled-back', task: 'chat', stage: 'default', reason: 'errors' },
     ]);
+  });
+
+  it('turns a language turned off into one admin notice carrying the language code only', async () => {
+    const items: unknown[] = [];
+    const all = inAppNoticeSubscriptions(
+      {} as RecordSellerOrderNotices,
+      {
+        execute: (_context: unknown, input: { item: unknown }) => {
+          items.push(input.item);
+          return Promise.resolve(ok({ code: 'notices.recorded', notices: 1 }));
+        },
+      } as unknown as RecordAdminReviewNotice,
+      {} as RecordSellerNotice,
+    );
+    const found = all.filter((item) => item.name === ADMIN_LANGUAGE_TURNED_OFF_NOTICE_SUBSCRIBER);
+    expect(found).toHaveLength(1);
+    await found[0]!.handle({ payload: { language: 'fa' } } as never, delivery, context);
+    expect(items).toEqual([{ kind: 'admin.language-turned-off', language: 'fa' }]);
   });
 });

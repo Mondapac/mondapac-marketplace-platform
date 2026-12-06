@@ -6,6 +6,7 @@ import {
 import { ASSISTANT_PERMISSIONS } from '../../src/modules/assistant/contracts/permissions';
 import { CART_PERMISSIONS } from '../../src/modules/cart/contracts/permissions';
 import { ENGAGEMENT_PERMISSIONS } from '../../src/modules/engagement/contracts/permissions';
+import { LANGUAGES_PERMISSIONS } from '../../src/modules/languages/contracts/permissions';
 import { LEGAL_PERMISSIONS } from '../../src/modules/legal/contracts/permissions';
 import { BLOG_PERMISSIONS } from '../../src/modules/blog/contracts/permissions';
 import { CUSTOMERS_PERMISSIONS } from '../../src/modules/customers/contracts/permissions';
@@ -63,6 +64,7 @@ export function realPermissionRegistry(): PermissionRegistry {
   registry.register('system-requests', SYSTEM_REQUESTS_PERMISSIONS);
   registry.register('cart', CART_PERMISSIONS);
   registry.register('engagement', ENGAGEMENT_PERMISSIONS);
+  registry.register('languages', LANGUAGES_PERMISSIONS);
   registry.register('legal', LEGAL_PERMISSIONS);
   registry.register('reporting', REPORTING_PERMISSIONS);
   registry.seal();
