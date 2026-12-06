@@ -3193,7 +3193,7 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
       expect(valueOf(shown.value, 'reviews-buyer-report')).toBe('on');
       expect(valueOf(shown.value, 'reviews-buyer-report-threshold')).toBe('2');
       expect(valueOf(shown.value, 'reviews-buyer-report-reason-fake')).toBe('on');
-      expect(shown.value).toHaveLength(53);
+      expect(shown.value).toHaveLength(55);
     });
 
     it('saves the page all or nothing, audited per setting, and the facade hands the stored rows to reviews', async () => {

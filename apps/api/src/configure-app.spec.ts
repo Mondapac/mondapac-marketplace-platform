@@ -6,6 +6,7 @@ import {
   isTranslationImportUploadRequest,
   isSlideImageUploadRequest,
   isPlatformProductImageUploadRequest,
+  isReviewPhotoUploadRequest,
   isStoreImageUploadRequest,
   isStoreProfileSaveRequest,
 } from './configure-app';
@@ -345,5 +346,49 @@ describe('isLegalSignOffUploadRequest', () => {
     ['POST', undefined],
   ])('keeps the 64 KiB parser for %s %s', (method, url) => {
     expect(isLegalSignOffUploadRequest(method, url, ADMIN_OK)).toBe(false);
+  });
+});
+
+describe('isReviewPhotoUploadRequest', () => {
+  const REVIEW = '0193f1c2-0000-7000-8000-000000000001';
+  const BUYER = { cookie: '__Host-session-customer-AU=abc123', 'x-csrf-token': 'token' };
+
+  it('takes the large body of a buyer photo upload with a customer session and CSRF header', () => {
+    expect(isReviewPhotoUploadRequest('POST', `/reviews/products/${REVIEW}/photos`, BUYER)).toBe(
+      true,
+    );
+    expect(
+      isReviewPhotoUploadRequest('POST', `/reviews/products/${REVIEW}/photos/?x=1`, {
+        cookie: `theme=dark; __Host-session-customer-ZZ=x`,
+        'x-csrf-token': 't',
+      }),
+    ).toBe(true);
+  });
+
+  it.each([
+    ['no headers at all', undefined],
+    ['no cookie', { 'x-csrf-token': 'token' }],
+    ['no CSRF header', { cookie: BUYER.cookie }],
+    ['an empty CSRF header', { cookie: BUYER.cookie, 'x-csrf-token': '' }],
+    ['a seller cookie', { cookie: '__Host-session-seller-AU=abc', 'x-csrf-token': 't' }],
+    ['an admin cookie', { cookie: '__Host-session-admin-AU=abc', 'x-csrf-token': 't' }],
+    ['an empty customer cookie', { cookie: '__Host-session-customer-AU=', 'x-csrf-token': 't' }],
+  ])('keeps the small parser for %s', (_, headers) => {
+    expect(isReviewPhotoUploadRequest('POST', `/reviews/products/${REVIEW}/photos`, headers)).toBe(
+      false,
+    );
+  });
+
+  it.each([
+    ['GET', `/reviews/products/${REVIEW}/photos`],
+    ['PUT', `/reviews/products/${REVIEW}/photos`],
+    ['POST', `/reviews/products/${REVIEW}`],
+    ['POST', `/reviews/products/${REVIEW}/photos/extra`],
+    ['POST', '/reviews/products/not-a-review-id-at-all-but-36-chars!/photos'],
+    ['POST', `/reviews/products/${REVIEW}/report`],
+    [undefined, `/reviews/products/${REVIEW}/photos`],
+    ['POST', undefined],
+  ])('is false for %s %s even with a session', (method, url) => {
+    expect(isReviewPhotoUploadRequest(method, url, BUYER)).toBe(false);
   });
 });

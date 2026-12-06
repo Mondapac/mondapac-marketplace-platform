@@ -796,6 +796,12 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     // Package 5: a helpful vote is inserted and deleted by its voter (a trigger refuses UPDATE and
     // keeps `product_reviews.helpful_count` exact).
     'reviews.helpful_votes': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
+    // Review photos (phase 6): a removal only marks the row `deleting`; the sweep job deletes the
+    // row once both files are gone from the object store.
+    'reviews.review_photos': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: ['deleting_at', 'status'],
+    },
     // Blog (blog package 1): a post changes its slug, status, pointers, schedule and stamps (never
     // its kind, owner or seller); a version's content and review stamps change while it is a draft
     // or is decided (a trigger refuses the rest); links and tags are rewritten with the draft; an

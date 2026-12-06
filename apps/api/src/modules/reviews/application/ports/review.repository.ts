@@ -305,6 +305,8 @@ export interface ReviewRepository {
       readonly stars: number | null;
       /** Only reviews carrying this quick tag (reviews v2 phase 3); null: all. */
       readonly tag?: string | null;
+      /** Only reviews with an active photo (reviews v2 phase 6). */
+      readonly withPhotos?: boolean;
       readonly after: ReviewCursor | null;
       readonly limit: number;
     },

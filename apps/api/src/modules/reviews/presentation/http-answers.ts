@@ -23,6 +23,16 @@ export const REVIEWS_STATUS: Readonly<Record<string, number>> = Object.freeze({
   'reviews.not-moderatable': 409,
   'reviews.rate-limited': 429,
   'reviews.unavailable': 503,
+  // Reviews v2 phase 6: photos.
+  'reviews.photos-disabled': 404,
+  'reviews.photo-limit': 409,
+  'file.too-large': 413,
+  'file.unsupported-type': 415,
+  'file.too-small': 422,
+  'file.too-many-pixels': 422,
+  'file.unreadable': 422,
+  'file.infected': 422,
+  'file.scan-unavailable': 503,
   'second-factor.required': 403,
   'second-factor.enrolment-required': 403,
 });

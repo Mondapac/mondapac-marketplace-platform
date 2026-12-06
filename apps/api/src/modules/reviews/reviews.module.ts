@@ -31,6 +31,17 @@ import {
   TEAM_ACCOUNTS,
 } from './application/ports/reviews-settings-source';
 import { REVIEW_REPOSITORY } from './application/ports/review.repository';
+import { REVIEW_PHOTO_REPOSITORY } from './application/ports/review-photo.repository';
+import { REVIEW_PHOTO_FILES } from './application/ports/review-photo-files';
+import type { ReviewPhotoDependencies } from './application/photo-flow';
+import { AddReviewPhoto } from './application/use-cases/add-review-photo.use-case';
+import { RemoveOwnReviewPhoto } from './application/use-cases/remove-own-review-photo.use-case';
+import { ReadPublicReviewPhoto } from './application/use-cases/read-public-review-photo.use-case';
+import { ReadOwnReviewPhoto } from './application/use-cases/read-own-review-photo.use-case';
+import { ReadModerationReviewPhoto } from './application/use-cases/read-moderation-review-photo.use-case';
+import { RemoveReviewPhotoAsModerator } from './application/use-cases/remove-review-photo-as-moderator.use-case';
+import { SweepReviewPhotoFiles } from './application/use-cases/sweep-review-photo-files.use-case';
+import { sweepReviewPhotoFilesJob } from './presentation/jobs/sweep-review-photo-files.job';
 import { CUSTOMER_REVIEWS_READER } from './application/ports/customer-reviews.reader';
 import type { AdminCustomerReviewsDependencies } from './application/admin-customer-reviews';
 import { AdminCustomerHelpfulVotes } from './application/use-cases/admin-customer-helpful-votes.use-case';
@@ -109,6 +120,11 @@ import {
   PublicReviewsController,
 } from './presentation/reviews.controller';
 import { SellerReviewsController } from './presentation/seller-reviews.controller';
+import {
+  AdminReviewPhotosController,
+  BuyerReviewPhotosController,
+  PublicReviewPhotosController,
+} from './presentation/review-photos.controller';
 import { ReviewsFacadeImplementation } from './presentation/reviews.facade';
 import { CustomerReviewsFacadeImplementation } from './presentation/customer-reviews.facade';
 
@@ -117,6 +133,7 @@ type UseCaseClass<U> = new (gate: UseCaseGate, deps: ReviewsDependencies) => U;
 const PORTS: readonly [keyof ReviewsDependencies, InjectionToken][] = [
   ['unitOfWork', UNIT_OF_WORK],
   ['reviews', REVIEW_REPOSITORY],
+  ['photos', REVIEW_PHOTO_REPOSITORY],
   ['settings', REVIEWS_SETTINGS_SOURCE],
   ['team', TEAM_ACCOUNTS],
   ['policy', REVIEWS_POLICY],
@@ -167,6 +184,23 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
           PORTS.map(([name], index) => [name, values[index]]),
         ) as unknown as ReviewsDependencies,
       ),
+  };
+}
+
+type PhotoUseCaseClass<U> = new (gate: UseCaseGate, deps: ReviewPhotoDependencies) => U;
+
+/** The photo use cases (reviews v2 phase 6): the reviews ports plus the photos' files. */
+function photoUseCaseProvider<U>(type: PhotoUseCaseClass<U>): FactoryProvider<U> {
+  return {
+    provide: type,
+    inject: [USE_CASE_GATE, REVIEW_PHOTO_FILES, ...PORTS.map(([, token]) => token)],
+    useFactory: (gate: UseCaseGate, photoFiles: unknown, ...values: unknown[]) =>
+      new type(gate, {
+        ...(Object.fromEntries(
+          PORTS.map(([name], index) => [name, values[index]]),
+        ) as unknown as ReviewsDependencies),
+        photoFiles: photoFiles as ReviewPhotoDependencies['photoFiles'],
+      }),
   };
 }
 
@@ -274,6 +308,9 @@ function moderationListUseCaseProvider<U>(type: ModerationListUseCaseClass<U>): 
     PublicReviewsController,
     AdminModerationController,
     SellerReviewsController,
+    BuyerReviewPhotosController,
+    PublicReviewPhotosController,
+    AdminReviewPhotosController,
   ],
   providers: [
     PersistenceModule.outboxWriterFor('reviews'),
@@ -329,6 +366,15 @@ function moderationListUseCaseProvider<U>(type: ModerationListUseCaseClass<U>): 
       EditReviewReply,
       ReportReview,
     ].map((type) => useCaseProvider(type as UseCaseClass<unknown>)),
+    ...[
+      AddReviewPhoto,
+      RemoveOwnReviewPhoto,
+      ReadPublicReviewPhoto,
+      ReadOwnReviewPhoto,
+      ReadModerationReviewPhoto,
+      RemoveReviewPhotoAsModerator,
+      SweepReviewPhotoFiles,
+    ].map((type) => photoUseCaseProvider(type as PhotoUseCaseClass<unknown>)),
     { provide: SHEET_WRITER, useFactory: (): SheetWriter => new ExceljsSheetWriter() },
     {
       provide: SellerReviewReplyProbe,
@@ -411,9 +457,10 @@ function moderationListUseCaseProvider<U>(type: ModerationListUseCaseClass<U>): 
     },
     registerJobsFrom(
       'reviews',
-      [RebuildRatingSummaries, MarketRegistry],
-      (rebuild: RebuildRatingSummaries, markets: MarketRegistry) => [
+      [RebuildRatingSummaries, MarketRegistry, SweepReviewPhotoFiles],
+      (rebuild: RebuildRatingSummaries, markets: MarketRegistry, sweep: SweepReviewPhotoFiles) => [
         rebuildRatingSummariesJob(rebuild, summaryRebuildEvery(markets)),
+        sweepReviewPhotoFilesJob(sweep),
       ],
     ),
   ],

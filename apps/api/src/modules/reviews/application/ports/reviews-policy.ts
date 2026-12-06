@@ -41,6 +41,9 @@ export interface ReviewsSettings {
   /** Phase 3: the quick tags offered (empty while quick tags are off) and the most per review. */
   readonly quickTags: readonly QuickTag[];
   readonly quickTagsMax: number;
+  /** Phase 6: whether buyers may add photos to a review, and how many one review may carry. */
+  readonly photos: boolean;
+  readonly photosMax: number;
   /** A buyer may review or rate this many days after the seller order's delivery. */
   readonly reviewWindowDays: number;
   /** A review may be edited this many days after it was first submitted. */

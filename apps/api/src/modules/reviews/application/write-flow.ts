@@ -75,7 +75,7 @@ export const heldByPublishMode = (
 ): boolean =>
   mode === 'hold-all' || (mode === 'hold-text' && (content.title ?? content.body) !== null);
 
-function signalsOf(
+export function signalsOf(
   deps: ReviewsDependencies,
   subject: NewSignal['subject'],
   subjectId: NewSignal['subjectId'],
@@ -91,7 +91,7 @@ function signalsOf(
   }));
 }
 
-function logStatus(
+export function logStatus(
   deps: ReviewsDependencies,
   review: Pick<ProductReviewRecord, 'id'>,
   action: NewModerationAction['action'],
@@ -144,7 +144,7 @@ async function overlapCodes(
  * lock (`reviews.lock-account`) is taken before the count and held to the end of the unit, so
  * parallel requests of one account cannot overshoot the limit.
  */
-async function overDailyLimit(
+export async function overDailyLimit(
   deps: ReviewsDependencies,
   context: CallContext,
   accountId: Id<'Account'>,
@@ -401,9 +401,10 @@ export async function submitProductReview(
         if (purchase.sellerId !== existing.sellerId) {
           await deps.reviews.supersedeReplies(context.market, existing.id, purchase.sellerId);
         }
+        const photos = await deps.photos.listActiveForReviews(context.market, [moved.id]);
         return ok({
           outcome: 'purchase-recorded',
-          review: ownReviewView(moved, settings.editWindowDays),
+          review: ownReviewView(moved, settings.editWindowDays, null, photos.get(moved.id)),
         });
       }
     }
@@ -564,7 +565,8 @@ export async function editProductReview(
       { products: [edited.productId], sellers: [] },
       now,
     );
-    return ok(ownReviewView(edited, settings.editWindowDays));
+    const photos = await deps.photos.listActiveForReviews(context.market, [edited.id]);
+    return ok(ownReviewView(edited, settings.editWindowDays, null, photos.get(edited.id)));
   });
 }
 
@@ -630,6 +632,8 @@ export async function deleteProductReview(
     ) {
       return err({ code: 'reviews.not-editable' } as const);
     }
+    // Reviews v2 phase 6: the photos go with the text (never served again; the sweep deletes them).
+    await deps.photos.markDeleting(context.market, { reviewId: deleted.id }, now);
     await deps.reviews.appendModerationAction(
       context.market,
       logStatus(

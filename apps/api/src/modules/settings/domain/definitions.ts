@@ -326,6 +326,13 @@ export const REVIEWS_QUICK_TAGS = [
 export type ReviewsQuickTag = (typeof REVIEWS_QUICK_TAGS)[number];
 export const reviewsQuickTagCode = (tag: ReviewsQuickTag): string => `reviews-quick-tag-${tag}`;
 /**
+ * Photos on reviews (reviews v2 phase 6, design section 4.2): whether buyers may add photos to
+ * their review (off by default: every photo is checked by a human before it shows), and how many
+ * one review may carry (1 to 3).
+ */
+export const REVIEWS_PHOTOS_CODE = 'reviews-photos';
+export const REVIEWS_PHOTOS_MAX_CODE = 'reviews-photos-max';
+/**
  * The customer group whose members are the team accounts of the `internal` status (owner decision
  * of 5 Dec 2026: a manual customer group, by default named "Team"). `none`: no group, so
  * `internal` is open to platform admins only. A group that no longer exists, or is archived, has
@@ -350,6 +357,7 @@ export const REVIEWS_BOUNDS = {
   [REVIEWS_BODY_MIN_CODE]: { min: 0, max: 500 },
   [REVIEWS_BUYER_REPORT_THRESHOLD_CODE]: { min: 1, max: 10 },
   [REVIEWS_QUICK_TAGS_MAX_CODE]: { min: 1, max: 8 },
+  [REVIEWS_PHOTOS_MAX_CODE]: { min: 1, max: 3 },
 } as const satisfies Readonly<Record<string, IntegerBounds>>;
 
 /** Every code of the Reviews page's tabs, as the page shows and saves them (not the stop). */
@@ -389,6 +397,8 @@ export const REVIEWS_CODES: readonly string[] = Object.freeze([
   REVIEWS_QUICK_TAGS_CODE,
   REVIEWS_QUICK_TAGS_MAX_CODE,
   ...REVIEWS_QUICK_TAGS.map(reviewsQuickTagCode),
+  REVIEWS_PHOTOS_CODE,
+  REVIEWS_PHOTOS_MAX_CODE,
 ]);
 
 /** Every reviews code the facade answers, the emergency stop included. */
@@ -1226,6 +1236,22 @@ export const SETTING_DEFINITIONS: readonly SettingDefinition[] = Object.freeze([
     defaultValue: 'on',
     safeValue: 'on',
   })),
+  // Phase 6: photos. Off by default and when the store is unreadable (a photo is user content).
+  {
+    code: REVIEWS_PHOTOS_CODE,
+    label: 'Review photos',
+    values: REVIEWS_ON_OFF_VALUES,
+    defaultValue: 'off',
+    safeValue: 'off',
+  },
+  {
+    code: REVIEWS_PHOTOS_MAX_CODE,
+    label: 'Photos per review, most',
+    values: [] as readonly string[],
+    integer: REVIEWS_BOUNDS[REVIEWS_PHOTOS_MAX_CODE],
+    defaultValue: '3',
+    safeValue: '3',
+  },
   {
     code: REVIEWS_TEAM_GROUP_CODE,
     label: 'Reviews team group',

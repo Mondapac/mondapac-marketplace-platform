@@ -7,6 +7,7 @@ import type { CatalogFacade } from '../../catalog';
 import type { OrderingFacade } from '../../ordering';
 import type { ReviewsSettingsSource, TeamAccounts } from './ports/reviews-settings-source';
 import type { ReviewRepository } from './ports/review.repository';
+import type { ReviewPhotoRepository } from './ports/review-photo.repository';
 import type { ReviewerNames } from './ports/reviewer-names';
 import type { ReviewsPolicy } from './ports/reviews-policy';
 import type { SellerAffinity } from './ports/seller-affinity';
@@ -16,6 +17,8 @@ import type { SellerOverlapSource } from './ports/seller-overlap';
 export interface ReviewsDependencies {
   readonly unitOfWork: UnitOfWork;
   readonly reviews: ReviewRepository;
+  /** The photos of reviews (reviews v2 phase 6): rows only; the files are the photo flow's. */
+  readonly photos: ReviewPhotoRepository;
   /** The Market's live review settings (the settings module's, through its facade). */
   readonly settings: ReviewsSettingsSource;
   /** Team accounts, for the `internal` status. */

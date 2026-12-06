@@ -52,6 +52,7 @@ model ReviewsProductReview {
   helpfulVotes      ReviewsHelpfulVote[]
   reports           ReviewsReport[]
   moderationActions ReviewsModerationAction[]
+  photos            ReviewsReviewPhoto[]
 
   /// The foreign-key target of the children.
   @@unique([marketId, id])
@@ -286,5 +287,36 @@ model ReviewsOutbox {
   /// No two events of one aggregate share a version (I7); led by market_id (data design C7).
   @@unique([marketId, aggregateId, aggregateVersion])
   @@map("outbox")
+  @@schema("reviews")
+}
+
+/// A photo a buyer added to their own review (reviews v2 phase 6): JPEG renditions the server
+/// wrote (the upload is never kept), at most three per review (the use case counts them under the
+/// account lock). Shown only while the review is published; `deleting` is never served and the
+/// file sweep deletes its files, then the row. The keys are built by code (CHECK); the public sees
+/// the random `publicId` only.
+model ReviewsReviewPhoto {
+  id         String               @id @db.Uuid
+  publicId   String               @default(dbgenerated("gen_random_uuid()")) @map("public_id") @db.Uuid
+  marketId   String               @map("market_id") @db.VarChar(8)
+  tenantId   String               @map("tenant_id")
+  reviewId   String               @map("review_id") @db.Uuid
+  /// active or deleting (CHECK, with `deletingAt`).
+  status     String
+  /// Of the large rendition, in pixels.
+  width      Int
+  height     Int
+  largeKey   String               @map("large_key")
+  thumbKey   String               @map("thumb_key")
+  largeBytes Int                  @map("large_bytes")
+  createdAt  DateTime             @map("created_at") @db.Timestamptz(6)
+  /// When the photo started to leave; null while active.
+  deletingAt DateTime?            @map("deleting_at") @db.Timestamptz(6)
+  review     ReviewsProductReview @relation(fields: [marketId, reviewId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([marketId, publicId])
+  @@index([marketId, reviewId, createdAt])
+  /// The file sweep's partial index (WHERE status = 'deleting') is hand-written in the migration.
+  @@map("review_photos")
   @@schema("reviews")
 }

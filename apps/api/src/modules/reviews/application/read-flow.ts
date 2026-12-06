@@ -1,6 +1,7 @@
 import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import { shownTags } from '../domain/quick-tags';
+import { PHOTO_STRIP_LIMIT } from '../domain/review-photos';
 import { authorLabel } from '../domain/author';
 import { windowEndsAt } from '../domain/rules';
 import {
@@ -16,11 +17,13 @@ import { activeSettings } from './market-switch';
 import type { FieldIssue, ReviewsFailure, SummaryFailure } from './failures';
 import { HIDE_REASON_CODES, REMOVE_REASON_CODES } from '../domain/moderation';
 import type { PublishedReviewRecord, ReviewCursor, ReviewSort } from './ports/review.repository';
+import type { ReviewPhotoRecord } from './ports/review-photo.repository';
 import { deliveredPurchases, lookbackSince } from './purchases';
 import type { ReviewsDependencies } from './reviews-dependencies';
 import {
   ownReviewView,
   ownSellerRatingView,
+  reviewPhotoView,
   type CardRating,
   type OwnReviewView,
   type OwnSellerRatingView,
@@ -65,6 +68,8 @@ export interface ToReviewView {
    * one review may carry; `offered` is empty while quick tags are off.
    */
   readonly quickTags: { readonly offered: readonly string[]; readonly max: number };
+  /** Phase 6: the most photos the form takes per review; 0 while photos are off. */
+  readonly photos: { readonly max: number };
 }
 
 export async function listToReview(
@@ -147,6 +152,7 @@ export async function listToReview(
         windowEndsAt: windowEndsAt(order.deliveredAt, settings.reviewWindowDays),
       })),
     quickTags: { offered: settings.quickTags, max: settings.quickTagsMax },
+    photos: { max: settings.photos ? settings.photosMax : 0 },
   });
 }
 
@@ -190,6 +196,11 @@ export async function listMyReviews(
             .map((r) => r.id),
         ),
         ratings: await deps.reviews.listOwnSellerRatings(context.market, accountId, MY_LIST_LIMIT),
+        // The author sees their own photos in every status (a held review's too).
+        photos: await deps.photos.listActiveForReviews(
+          context.market,
+          reviewsRead.filter((r) => r.status !== 'deleted-by-author').map((r) => r.id),
+        ),
       });
     },
     { readOnly: true },
@@ -201,6 +212,7 @@ export async function listMyReviews(
         record,
         settings.editWindowDays,
         shownHideReason(read.value.hideReasons.get(record.id)),
+        read.value.photos.get(record.id),
       ),
     ),
     sellerRatings: read.value.ratings.map(ownSellerRatingView),
@@ -216,6 +228,8 @@ export interface ListProductReviewsInput {
   readonly cursor?: unknown;
   /** One quick tag the Market offers (reviews v2 phase 3). */
   readonly tag?: unknown;
+  /** `with`: only reviews that show a photo (reviews v2 phase 6). */
+  readonly photos?: unknown;
 }
 
 export interface ProductReviewsPage {
@@ -263,6 +277,13 @@ export async function listProductReviews(
       tag = input.tag;
     } else fields.push({ path: 'tag', code: 'value' });
   }
+  let withPhotos = false;
+  if (input?.photos !== undefined) {
+    // While photos are off nothing is shown with a photo, so the filter is refused like a tag
+    // the Market does not offer.
+    if (input.photos === 'with' && settings.photos) withPhotos = true;
+    else fields.push({ path: 'photos', code: 'value' });
+  }
   let cursorId: string | null = null;
   if (input?.cursor !== undefined) {
     if (typeof input.cursor === 'string' && PUBLIC_ID.test(input.cursor)) cursorId = input.cursor;
@@ -272,7 +293,13 @@ export async function listProductReviews(
     return err({ code: 'validation.failed', fields });
   }
 
-  const read = await deps.unitOfWork.run<readonly PublishedReviewRecord[], ReviewsFailure>(
+  const read = await deps.unitOfWork.run<
+    {
+      readonly rows: readonly PublishedReviewRecord[];
+      readonly photos: ReadonlyMap<Id<'ProductReview'>, readonly ReviewPhotoRecord[]>;
+    },
+    ReviewsFailure
+  >(
     context.market,
     async () => {
       let after: ReviewCursor | null = null;
@@ -286,20 +313,27 @@ export async function listProductReviews(
           } as const);
         }
       }
-      return ok(
-        await deps.reviews.listPublishedProductReviews(context.market, productId.value, {
-          sort,
-          stars,
-          tag,
-          after,
-          limit: settings.pageSize + 1,
-        }),
-      );
+      const rows = await deps.reviews.listPublishedProductReviews(context.market, productId.value, {
+        sort,
+        stars,
+        tag,
+        withPhotos,
+        after,
+        limit: settings.pageSize + 1,
+      });
+      // Photos are shown only while the Market has them on (an admin's switch hides them all).
+      const photos = settings.photos
+        ? await deps.photos.listActiveForReviews(
+            context.market,
+            rows.slice(0, settings.pageSize).map((row) => row.id),
+          )
+        : new Map<Id<'ProductReview'>, readonly ReviewPhotoRecord[]>();
+      return ok({ rows, photos });
     },
     { readOnly: true },
   );
   if (!read.ok) return read;
-  const page = read.value.slice(0, settings.pageSize);
+  const page = read.value.rows.slice(0, settings.pageSize);
 
   // Names are read now and never stored; an author who chose to be anonymous is not even asked.
   const named = [
@@ -344,8 +378,10 @@ export async function listProductReviews(
               editedOn: record.reply.editedAt === null ? null : dayOf(record.reply.editedAt),
             },
       tags: shownTags(record.tags, settings.quickTags),
+      photos: (read.value.photos.get(record.id) ?? []).map(reviewPhotoView),
     })),
-    nextCursor: read.value.length > settings.pageSize && last !== undefined ? last.publicId : null,
+    nextCursor:
+      read.value.rows.length > settings.pageSize && last !== undefined ? last.publicId : null,
   });
 }
 
@@ -366,6 +402,7 @@ export async function viewProductSummary(
     return err({ code: 'validation.failed', fields: [{ path: 'productId', code: 'format' }] });
   }
   const offeredTags = switched.value.quickTags;
+  const photosOn = switched.value.photos;
   const read = await deps.unitOfWork.run(
     context.market,
     async () =>
@@ -376,6 +413,13 @@ export async function viewProductSummary(
           offeredTags.length === 0
             ? []
             : await deps.reviews.readTagCounts(context.market, productId.value),
+        // Photos off: none is counted or shown.
+        withPhotos: photosOn
+          ? await deps.photos.countPublishedReviewsWithPhotos(context.market, productId.value)
+          : 0,
+        strip: photosOn
+          ? await deps.photos.listStrip(context.market, productId.value, PHOTO_STRIP_LIMIT)
+          : [],
       }),
     { readOnly: true },
   );
@@ -399,6 +443,20 @@ export async function viewProductSummary(
       return count > 0 ? [{ tag, count }] : [];
     }),
     quickTags: offeredTags,
+    photos: {
+      // A read-only Market takes no new photo.
+      uploads:
+        photosOn && switched.value.status !== 'read-only' && switched.value.productReviews
+          ? switched.value.photosMax
+          : 0,
+      reviewsWithPhotos: read.value.withPhotos,
+      strip: read.value.strip.map((photo) => ({
+        id: photo.publicId,
+        reviewId: photo.reviewPublicId,
+        width: photo.width,
+        height: photo.height,
+      })),
+    },
   });
 }
 

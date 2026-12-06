@@ -25,4 +25,4 @@ export class EditProductReview extends UseCase<EditReviewInput, OwnReviewView, R
   }
 }
 
-export type { OwnReviewView, PublicReviewView } from '../views';
+export type { OwnReviewView, PublicReviewView, ReviewPhotoView } from '../views';
