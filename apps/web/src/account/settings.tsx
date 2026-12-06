@@ -16,6 +16,7 @@ import { saveLanguage } from './customer-api.ts';
 import { AcField, PasswordField } from './fields.tsx';
 import { usePasswordRules } from './password-rules.ts';
 import { readOwnInvitation, readStoreName } from './follow-api.ts';
+import { languageLabel } from '../i18n/supported-languages.ts';
 
 /**
  * Settings: Profile, Password (always open), Appearance (saved to the account, john 19 Oct; the
@@ -97,13 +98,6 @@ function AppearanceCard({
   );
 }
 
-/** Each language in its own script with its English name, so a reader finds theirs and the way back. */
-const LANGUAGE_NAMES: Readonly<Record<string, string>> = {
-  en: 'English',
-  fa: 'فارسی (Persian)',
-  ar: 'العربية (Arabic)',
-};
-
 /**
  * Language: the only place a buyer chooses one (no switcher in the header; guests and Google
  * sign-in read English). Shown only when the Market has published another language. The choice is
@@ -163,7 +157,7 @@ function LanguageCard({
           >
             {languages.map((code) => (
               <option key={code} value={code} lang={code}>
-                {LANGUAGE_NAMES[code] ?? code}
+                {languageLabel(code)}
               </option>
             ))}
           </select>

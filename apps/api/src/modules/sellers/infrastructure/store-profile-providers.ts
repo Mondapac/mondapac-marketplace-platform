@@ -35,6 +35,7 @@ import {
   PublishedStoreContentReader,
 } from '../application/store-profile/published-store-content';
 import { LateBoundStoreTextClaimCheck } from './late-bound-store-text-claim-check';
+import { MARKET_LOCALES, type MarketLocales } from '../../../platform/languages/market-locales';
 import { MarketConfigStoreProfileLocales } from './market-config-store-profile-locales';
 import { PrismaStoreImageRepository } from './prisma-store-image.repository';
 import { PrismaStoreProfileContentRepository } from './prisma-store-profile-content.repository';
@@ -71,9 +72,9 @@ export const storeProfileProviders: readonly FactoryProvider[] = [
   },
   {
     provide: STORE_PROFILE_LOCALES_POLICY,
-    inject: [MarketRegistry],
-    useFactory: (markets: MarketRegistry): StoreProfileLocalesPolicy =>
-      new MarketConfigStoreProfileLocales(markets),
+    inject: [MarketRegistry, MARKET_LOCALES],
+    useFactory: (markets: MarketRegistry, locales: MarketLocales): StoreProfileLocalesPolicy =>
+      new MarketConfigStoreProfileLocales(markets, locales),
   },
   {
     provide: STORE_IMAGE_PROCESSOR,

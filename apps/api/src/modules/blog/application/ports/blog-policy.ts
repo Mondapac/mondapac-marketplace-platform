@@ -5,7 +5,10 @@ export interface BlogMarketPolicy {
   readonly timeZone: string;
   readonly currencyCode: string;
   readonly defaultLocale: string;
+  /** The languages texts may be written in: Draft and Published (ADR-0057), default first. */
   readonly supportedLocales: readonly string[];
+  /** The languages readers may ask for: Published ones (default `supportedLocales`). */
+  readonly publishedLocales?: readonly string[];
   readonly sellerPostsPerMonth: number;
   readonly pageSize: number;
   readonly defaultAuthorDisplay: string;

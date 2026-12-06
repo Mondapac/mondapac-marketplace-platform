@@ -37,8 +37,10 @@ export interface SeedCertificationTypesDependencies {
   readonly unitOfWork: UnitOfWork;
   readonly types: CertificationTypeRepository;
   readonly seed: CertificationTypeSeed;
-  /** The Market's `supportedLocales`. */
+  /** The Market's Published languages, default first (a seeded type is written in the default). */
   readonly supportedLocales: (market: CallContext['market']) => readonly string[];
+  /** The languages a seeded revision may also carry (default `supportedLocales`). */
+  readonly writableLocales?: (market: CallContext['market']) => readonly string[];
   /** The badge artwork keys a revision may name (configuration, FE-091). */
   readonly badgeArtworkKeys: readonly string[];
   readonly clock: Clock;
@@ -91,13 +93,18 @@ export class SeedCertificationTypes extends UseCase<
         correlationId: context.correlationId,
       });
     }
+    // The checked-in seed holds the Market's default language only: a later Published language
+    // gets its texts by an admin revision, never by the seed.
     const locales = this.deps.supportedLocales(market);
+    const required = locales.slice(0, 1);
+    const allowed = (this.deps.writableLocales ?? this.deps.supportedLocales)(market);
     for (const entry of seeded) {
       const checked = validateTypeRevision(
         entry.content,
-        locales,
+        required,
         null,
         this.deps.badgeArtworkKeys,
+        allowed,
       );
       if (!checked.ok) {
         this.#logger.error({

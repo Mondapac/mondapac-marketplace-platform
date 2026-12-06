@@ -272,7 +272,8 @@ export async function viewPublicTaxonomy(
   const policy = policyOf(deps, market);
   if (policy === null) return err({ code: 'blog.unavailable' });
   const asked =
-    typeof input?.locale === 'string' && policy.supportedLocales.includes(input.locale)
+    typeof input?.locale === 'string' &&
+    (policy.publishedLocales ?? policy.supportedLocales).includes(input.locale)
       ? input.locale
       : policy.defaultLocale;
   return deps.unitOfWork.run<PublicTaxonomy, BlogFailure>(

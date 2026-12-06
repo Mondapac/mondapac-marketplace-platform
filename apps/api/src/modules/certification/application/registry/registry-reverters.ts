@@ -249,6 +249,7 @@ export async function revertTypeRevision(
     deps.supportedLocales(market),
     current.content,
     deps.badgeArtworkKeys,
+    (deps.writableLocales ?? deps.supportedLocales)(market),
   );
   if (!checked.ok) {
     logRefused(context, kind, 'gone', 'content-invalid');

@@ -11,7 +11,7 @@ import { CLOCK } from '../../../platform/clock/clock.module';
 import { OUTBOX_WRITER, type OutboxWriter } from '../../../platform/events/outbox-writer';
 import { ID_GENERATOR } from '../../../platform/ids/ids.module';
 import { MAIL_TRANSPORT, type MailTransport } from '../../../platform/mail/mail-transport';
-import { MarketRegistry } from '../../../platform/market-config/market-registry';
+import { MARKET_LOCALES, type MarketLocales } from '../../../platform/languages/market-locales';
 import { PrismaService } from '../../../platform/persistence/prisma.service';
 import {
   SUBJECT_KEY_SERVICE,
@@ -150,7 +150,7 @@ export const registryProviders: readonly Provider[] = [
       OUTBOX_WRITER,
       CLOCK,
       ID_GENERATOR,
-      MarketRegistry,
+      MARKET_LOCALES,
       SYSTEM_REQUEST_RECORDER,
     ],
     useFactory: (
@@ -161,7 +161,7 @@ export const registryProviders: readonly Provider[] = [
       outbox: OutboxWriter,
       clock: Clock,
       ids: IdGenerator,
-      markets: MarketRegistry,
+      locales: MarketLocales,
       review: SystemRequestRecorder,
     ): RegistryDependencies => ({
       unitOfWork,
@@ -172,7 +172,8 @@ export const registryProviders: readonly Provider[] = [
       clock,
       ids,
       review,
-      supportedLocales: (market: MarketContext) => markets.get(market.marketId).supportedLocales,
+      supportedLocales: (market: MarketContext) => locales.published(market),
+      writableLocales: (market: MarketContext) => locales.writable(market),
       badgeArtworkKeys: loadBadgeArtworkKeys(),
     }),
   },

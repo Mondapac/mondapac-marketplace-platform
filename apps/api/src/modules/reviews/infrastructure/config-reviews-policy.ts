@@ -1,4 +1,5 @@
 import type { MarketContext } from '@mondapac/shared-kernel';
+import type { MarketLocales } from '../../../platform/languages/market-locales';
 import type { MarketRegistry } from '../../../platform/market-config/market-registry';
 import type { ReviewsPolicy, ReviewsSettings } from '../application/ports/reviews-policy';
 import { SELLER_RATING_REASONS } from '../domain/rules';
@@ -8,7 +9,10 @@ import { SELLER_RATING_REASONS } from '../domain/rules';
  * configured means unavailable.
  */
 export class ConfigReviewsPolicy implements ReviewsPolicy {
-  constructor(private readonly markets: MarketRegistry) {}
+  constructor(
+    private readonly markets: MarketRegistry,
+    private readonly locales?: MarketLocales,
+  ) {}
 
   settings(market: MarketContext): ReviewsSettings | null {
     const config = this.markets.get(market.marketId);
@@ -43,7 +47,8 @@ export class ConfigReviewsPolicy implements ReviewsPolicy {
       replyMaxLength: reviews.replyMaxLength,
       pageSize: reviews.pageSize,
       defaultLocale: config.defaultLocale,
-      supportedLocales: config.supportedLocales,
+      // A review is written in a language the buyer may choose: the Published ones (ADR-0057).
+      supportedLocales: this.locales?.published(market) ?? config.supportedLocales,
       textRules: {
         blockedTerms: reviews.autoChecks.blockedTerms,
         repeatedCharRun: reviews.autoChecks.repeatedCharRun,

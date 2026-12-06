@@ -13,6 +13,19 @@ const policy = new ConfigCatalogMarketPolicy(new MarketRegistry(configs));
 const au = testMarketContext('AU', 'default');
 const zz = testMarketContext('ZZ', 'default');
 
+describe('ConfigCatalogMarketPolicy languages', () => {
+  const snapshot = {
+    writable: () => ['en', 'fa'],
+    published: () => ['en'],
+  };
+  const live = new ConfigCatalogMarketPolicy(new MarketRegistry(configs), snapshot);
+
+  it('takes the languages texts may be written in from the languages snapshot', () => {
+    expect(live.locales(au).supported).toEqual(['en', 'fa']);
+    expect(live.locales(au).default).toBe(policy.locales(au).default);
+  });
+});
+
 describe('ConfigCatalogMarketPolicy', () => {
   it('answers each Market from its own file', async () => {
     expect(policy.maxVariantsPerProduct(au)).toBe(100);

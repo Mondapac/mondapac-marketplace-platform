@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261206-language-mail-quick-prompts-config",
+  "area": "content",
+  "title": "Mail layout direction and assistant quick prompts still read config languages",
+  "desc": "platform/mail/layout/render-mail.ts keeps its own RTL language set and the assistant CatalogueQuickPrompts checks catalogues against Market config supportedLocales at boot; both should follow the languages module (registry direction, Market writable languages).",
+  "src": "Language module build phase 3b (ADR-0057)",
+  "date": "2026-12-06",
+  "trig": "language module phase 9 (buyer emails in profile language) and the assistant translation work",
+  "prio": "متوسط",
+  "status": "موکول"
+}

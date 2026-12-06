@@ -2,6 +2,8 @@
 // everyone until a Market publishes another language; a language is chosen only in the signed-in
 // buyer's profile. No URL prefix, no switcher, no Accept-Language: guests and crawlers get English.
 
+import { registryDirection } from './supported-languages.ts';
+
 export const DEFAULT_LOCALE = 'en';
 
 /**
@@ -27,10 +29,11 @@ export function resolveLocale(
   return published.includes(canonical) ? canonical : DEFAULT_LOCALE;
 }
 
-/** Scripts that read right to left, for runtimes without `Intl.Locale.getTextInfo`. */
-const RTL_LANGUAGES: ReadonlySet<string> = new Set([
-  'ar',
-  'fa',
+/**
+ * Scripts that read right to left, for runtimes without `Intl.Locale.getTextInfo`: the languages
+ * the site lists (supported-languages.ts) plus the other right-to-left scripts a Market may add.
+ */
+const OTHER_RTL_LANGUAGES: ReadonlySet<string> = new Set([
   'he',
   'ur',
   'ps',
@@ -52,7 +55,9 @@ export function directionOf(locale: string): 'ltr' | 'rtl' {
     const tag = new Intl.Locale(locale) as WithTextInfo;
     const info = tag.getTextInfo?.() ?? tag.textInfo;
     if (info) return info.direction;
-    return RTL_LANGUAGES.has(tag.language) ? 'rtl' : 'ltr';
+    const listed = registryDirection(tag.language);
+    if (listed !== null) return listed;
+    return OTHER_RTL_LANGUAGES.has(tag.language) ? 'rtl' : 'ltr';
   } catch {
     return 'ltr';
   }

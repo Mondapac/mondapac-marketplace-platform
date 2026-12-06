@@ -62,7 +62,7 @@ export class TypeNewOptions extends UseCase<
     }
     return Promise.resolve(
       ok({
-        locales: [...this.deps.supportedLocales(context.market)],
+        locales: [...(this.deps.writableLocales ?? this.deps.supportedLocales)(context.market)],
         verificationModes: [...VERIFICATION_MODES],
         defaultBases: ['SELLER_REQUIRED', 'NOT_APPLICABLE'],
         badgeArtworkKeys: [...this.deps.badgeArtworkKeys],

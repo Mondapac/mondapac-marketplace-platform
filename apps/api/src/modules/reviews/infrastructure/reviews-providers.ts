@@ -23,6 +23,7 @@ import {
   SELLER_OVERLAP_SOURCE,
   type SellerOverlapSource,
 } from '../application/ports/seller-overlap';
+import { MARKET_LOCALES, type MarketLocales } from '../../../platform/languages/market-locales';
 import { ConfigReviewsPolicy } from './config-reviews-policy';
 import { PrismaCustomerReviewsReader } from './prisma-customer-reviews.reader';
 import { PrismaReviewRepository } from './prisma-review.repository';
@@ -70,8 +71,9 @@ export const reviewsProviders: readonly FactoryProvider[] = [
   },
   {
     provide: REVIEWS_POLICY,
-    inject: [MarketRegistry],
-    useFactory: (markets: MarketRegistry): ReviewsPolicy => new ConfigReviewsPolicy(markets),
+    inject: [MarketRegistry, MARKET_LOCALES],
+    useFactory: (markets: MarketRegistry, locales: MarketLocales): ReviewsPolicy =>
+      new ConfigReviewsPolicy(markets, locales),
   },
   {
     provide: REVIEWER_NAMES,
