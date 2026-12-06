@@ -217,8 +217,10 @@ number so the partner team can work in parallel (G6).
 `AI_TEST_ROUTES=anthropic-api` (development and test stacks only; refused at boot otherwise) makes
 the `anthropic-api` rows skip the recorded data-terms check and the Market's residency region. The
 key, the retirement day and the evaluation gate still apply. Synthetic or operational-test data
-only. The evaluation workflow sets it when it runs on Anthropic's own key; a pass recorded that way
-is run again on the Bedrock route before the Market goes live.
+only. The evaluation workflow takes a required `route` input and sets it only for `anthropic-api`.
+Each recorded pass names the route it was measured on (`measuredOn`); a pass measured on a route
+without a recorded check counts only on a stack where that route is test-only, so production needs
+the run again on the Bedrock route before the Market goes live.
 
 ## 7. Cost and limits
 

@@ -83,6 +83,7 @@ export function passesFor(
       provider: 'anthropic',
       family,
       promptVersion: spec.promptVersion,
+      measuredOn: 'anthropic-api' as const,
       passedOn: '2026-11-25',
       reference: 'test fixture',
     })),

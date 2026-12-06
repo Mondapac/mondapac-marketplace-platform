@@ -11,6 +11,8 @@ section 5 and `docs/features/00-INDEX.md` sections 3 to 5 (codes and priority of
 applied by a follow-up PR)
 **Amended by:** ADR-0052 (2026-11-25: "ADR 3", providers, routes and regions) and ADR-0053
 (2026-11-25: model choice in the admin panel, R7; a chat window in the seller panel, decision 2)
+and ADR-0058 (2026-12-06: a test-only exception to decision 3 and R7 on development and test
+stacks, synthetic and operational-test data only, owner decision)
 **Relates to:** ADR-0001 decision 5, ADR-0002 decision 1, ADR-0003 decision 5, ADR-0004
 decision 1, ADR-0006 decisions 1 and 4, ADR-0009 decisions 1 and 6, ADR-0010 decision 3,
 ADR-0012 decision 5, ADR-0015 decisions 1, 2 and 4, ADR-0016 decision 3, ADR-0017,

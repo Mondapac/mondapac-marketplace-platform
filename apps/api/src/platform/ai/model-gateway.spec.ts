@@ -170,6 +170,30 @@ describe('ModelGateway (ADR-0019 R7, R8; ADR-0052)', () => {
     expect(JSON.stringify(warnings)).not.toContain(KEY);
     expect(JSON.stringify(warnings)).not.toContain('hi');
   });
+
+  describe('test-only routes (AI_TEST_ROUTES, ADR-0058)', () => {
+    it('has none by default', () => {
+      const gateway = gatewayOf(new ScriptedProvider(() => Promise.resolve(TURN)));
+      expect(gateway.testRoute('anthropic-api')).toBe(false);
+      expect(gateway.testRoute('bedrock-mantle')).toBe(false);
+    });
+
+    it('names only the configured routes and warns at boot', () => {
+      const gateway = gatewayOf(
+        new ScriptedProvider(() => Promise.resolve(TURN)),
+        configOf({
+          apiKeys: { AU: KEY },
+          bedrockApiKeys: {},
+          inHouseApiKeys: {},
+          removedVariables: [],
+          testRoutes: ['anthropic-api'],
+        }),
+      );
+      expect(gateway.testRoute('anthropic-api')).toBe(true);
+      expect(gateway.testRoute('bedrock-mantle')).toBe(false);
+      expect(warnings).toContainEqual(expect.objectContaining({ msg: 'ai.config.test-routes' }));
+    });
+  });
 });
 
 describe('AnthropicMessagesProvider', () => {

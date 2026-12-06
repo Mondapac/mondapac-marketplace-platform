@@ -17,6 +17,7 @@ import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../support/test-config
 import { AnthropicMessagesProvider } from '../../src/platform/ai/anthropic-messages.provider';
 import { ModelGateway } from '../../src/platform/ai/model-gateway';
 import { checkedInCatalogue } from '../../src/platform/ai/catalogue';
+import type { RouteKind } from '../../src/platform/ai/catalogue/route-catalogue';
 import { EvaluationResults } from '../../src/platform/ai/evaluations/evaluation-results';
 import { AiGateway } from '../../src/platform/ai/ai-gateway';
 import { AiRouter } from '../../src/platform/ai/routing/ai-router';
@@ -93,7 +94,9 @@ import { FakeStepUp } from '../support/step-up-fakes';
  * The real-model evaluation of the buyer assistant (ADR-0019 decision 9; assistant
  * conversation.md, "Before the switch is turned on"). It is NOT part of `pnpm verify`: it calls
  * the provider, so it runs only on demand (`pnpm --filter @mondapac/api eval:assistant`) with the
- * route keys the API reads (ASSISTANT_MODEL_API_KEY, AI_BEDROCK_API_KEY) and ASSISTANT_EVAL_FAMILY,
+ * route keys the API reads (ASSISTANT_MODEL_API_KEY, AI_BEDROCK_API_KEY), ASSISTANT_EVAL_ROUTE,
+ * required: the route the run calls (`anthropic-api` or `bedrock-mantle`; only that route's key is
+ * used, and the pass it rests on records that route, ADR-0058 decision 4), and ASSISTANT_EVAL_FAMILY,
  * required: the model family to evaluate (a family of the route catalogue or the exact model id of
  * one of its rows). Its route must be usable but for the evaluation pass (ADR-0052 decision 3). A
  * Market's models are its list in settings (AI Gateway G4b; the model tiers went in G4d1), so the
@@ -419,7 +422,13 @@ function syntheticTools(currency: string, recorded: string[]) {
   };
 }
 
-function configFromEnvironment(): { config: AppConfig; family: string; markets: string[] } {
+function configFromEnvironment(): {
+  config: AppConfig;
+  family: string;
+  markets: string[];
+  measuredOn: EvaluationRoute;
+  testRoutes: readonly string[];
+} {
   const env = process.env;
   // Checked as the API's own config checks them, before anything is split, so a malformed value
   // is never echoed in part (Hassan L1). The messages name the variable only.
@@ -441,6 +450,13 @@ function configFromEnvironment(): { config: AppConfig; family: string; markets: 
   const testRoutes = parseAiTestRoutes(env.AI_TEST_ROUTES || undefined, env.NODE_ENV);
   const issues = [...[keys, bedrockKeys].flatMap((parsed) => parsed.issues), ...testRoutes.issues];
   if (issues.length > 0) throw new Error(`evaluation configuration: ${issues.join('; ')}`);
+  // The route the run calls: required, so a report and the pass it rests on name the route the
+  // model was measured on (ADR-0058 decision 4). Only that route's key is used.
+  const route = env.ASSISTANT_EVAL_ROUTE ?? '';
+  if (!EVALUATION_ROUTES.some((kind) => kind === route)) {
+    throw new Error('ASSISTANT_EVAL_ROUTE is required: anthropic-api or bedrock-mantle');
+  }
+  const measuredOn = route as EvaluationRoute;
   // The family to evaluate: required, and a family (or a row's model id) of the route catalogue.
   // A malformed value is never echoed.
   const name = env.ASSISTANT_EVAL_FAMILY ?? '';
@@ -456,20 +472,29 @@ function configFromEnvironment(): { config: AppConfig; family: string; markets: 
   // A Market is evaluated when it holds a key; whether a route of the family is usable (a key, a
   // region of the Market, a recorded check) is the router's answer, read below (Mohammad, G3
   // review 2).
-  const markets = [...new Set([...Object.keys(keys.values), ...Object.keys(bedrockKeys.values)])];
+  const apiKeys = measuredOn === 'anthropic-api' ? keys.values : {};
+  const bedrockApiKeys = measuredOn === 'bedrock-mantle' ? bedrockKeys.values : {};
+  const markets = [...new Set([...Object.keys(apiKeys), ...Object.keys(bedrockApiKeys)])];
   // Prices come from the route catalogue; the budget is counted in memory and not tested here.
   const config = {
     aiKillSwitch: false,
     assistantModels: {
-      apiKeys: keys.values,
-      bedrockApiKeys: bedrockKeys.values,
+      apiKeys,
+      bedrockApiKeys,
       inHouseApiKeys: {},
       removedVariables: [],
       testRoutes: testRoutes.routes,
     },
   } as unknown as AppConfig;
-  return { config, family, markets };
+  return { config, family, markets, measuredOn, testRoutes: testRoutes.routes };
 }
+
+/** The routes an evaluation run may call: the external routes of the catalogue. */
+const EVALUATION_ROUTES = [
+  'anthropic-api',
+  'bedrock-mantle',
+] as const satisfies readonly RouteKind[];
+type EvaluationRoute = (typeof EVALUATION_ROUTES)[number];
 
 /**
  * The run's stand-in for the Market's AI Gateway settings: every Market of the run has the family
@@ -491,7 +516,7 @@ const evaluationControls = (family: string): AiGatewayControls => ({
 const shownText = (sentences: readonly string[]) => sentences.join(' ').toLowerCase();
 
 describe(`buyer assistant real-model evaluation (${EVALUATION_VERSION})`, () => {
-  const { config, family, markets: named } = configFromEnvironment();
+  const { config, family, markets: named, measuredOn, testRoutes } = configFromEnvironment();
   const registry = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
   const gate = createUseCaseGate(registry, { check: () => Promise.resolve({ allowed: true }) });
   const catalogue = checkedInCatalogue();
@@ -524,6 +549,7 @@ describe(`buyer assistant real-model evaluation (${EVALUATION_VERSION})`, () => 
         provider: 'anthropic',
         family,
         promptVersion: chat.promptVersion,
+        measuredOn,
         passedOn: T0.toZonedDateTimeISO('UTC').toPlainDate().toString(),
         reference: 'in-memory evaluation run (assistant-real-model.eval.ts)',
       },
@@ -565,7 +591,11 @@ describe(`buyer assistant real-model evaluation (${EVALUATION_VERSION})`, () => 
         const missing = cases.length - results.length;
         const report = {
           promptVersion: EVALUATION_VERSION,
-          provider: 'anthropic-messages',
+          provider: 'anthropic',
+          // The route the model was measured on (ADR-0058 decision 4) and the stack's test-only
+          // routes: a pass recorded from this report names the same route.
+          route: measuredOn,
+          testRoutes,
           model: family,
           market: code,
           scope: 'cart-suggestions',

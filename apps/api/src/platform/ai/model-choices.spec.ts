@@ -214,6 +214,7 @@ describe.each(['AU', 'ZZ'] as const)(
           provider: family === 'model-house' ? 'mondapac' : 'anthropic',
           family,
           promptVersion: spec.promptVersion,
+          measuredOn: family === 'model-house' ? 'in-house-http' : 'anthropic-api',
           passedOn: '2026-11-25',
           reference: 'test fixture',
         })),

@@ -1,6 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { MarketId } from '@mondapac/shared-kernel';
-import type { AppConfig } from '../config/app-config';
+import type { AiTestRouteKind, AppConfig } from '../config/app-config';
 import { APP_CONFIG } from '../config/config.module';
 import type { ModelTokenPrice, RouteKind, RouteRow } from './catalogue/route-catalogue';
 import {
@@ -12,6 +12,13 @@ import {
 } from './model-provider';
 
 export type { ModelTokenPrice };
+
+/**
+ * Compile-time check: every test-only route name the config accepts (`AI_TEST_ROUTE_KINDS`,
+ * ADR-0058) is a route of the catalogue. A name outside `RouteKind` fails the typecheck here.
+ */
+export type TestRoutesAreRoutes = AiTestRouteKind extends RouteKind ? true : never;
+export const TEST_ROUTES_ARE_ROUTES: TestRoutesAreRoutes = true;
 
 /**
  * How one call on one route ended. `rate-limited`, `unavailable` (a server error or no answer)

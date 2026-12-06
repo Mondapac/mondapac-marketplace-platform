@@ -49,6 +49,11 @@ export interface PlannedRoute {
  * retirement day, and (evaluation gate) the capability has a recorded pass for that provider,
  * family and the capability's current prompt version. No row left: the capability is off (R8).
  *
+ * A test-only route of the stack (ADR-0058; `AI_TEST_ROUTES`, refused unless NODE_ENV is
+ * development or test) skips the contract check and the residency condition only; the key, the
+ * retirement day and the evaluation gate stay. A pass measured on a route without a recorded
+ * contract check counts only while that route is test-only on the stack (ADR-0058 decision 4).
+ *
  * The circuit breaker sets a failing route aside per Market; the gateway asks it before each
  * attempt, so a plan is computed once per call and the breaker is read as the attempts go.
  */
@@ -299,7 +304,10 @@ export class AiRouter {
     return this.routeProblem(marketId, spec, row) === null;
   }
 
-  /** Why a route row is not usable for the capability in the Market now, or null (ADR-0052 d3). */
+  /**
+   * Why a route row is not usable for the capability in the Market now, or null (ADR-0052 d3; a
+   * test-only route of the stack skips the contract and residency conditions, ADR-0058).
+   */
   routeProblem(marketId: MarketId, spec: CapabilitySpec, row: RouteRow): RouteProblem | null {
     const problem = this.#rowProblem(marketId, spec.task, row);
     if (problem !== null) return problem;
@@ -334,7 +342,22 @@ export class AiRouter {
    * evaluation gateway calls, never an option `plan` could take (Hassan, G3 review 3; G4c).
    */
   #evaluationPassed(spec: CapabilitySpec, row: RouteRow): boolean {
-    return this.evaluations.passed(spec.id, row.provider, row.family, spec.promptVersion);
+    const measured = this.evaluations.measuredOn(
+      spec.id,
+      row.provider,
+      row.family,
+      spec.promptVersion,
+    );
+    // A pass holds on each route of its family (owner decision Q1), but only when it was measured
+    // on a route whose contract check is recorded, or on a route that is test-only on this stack
+    // (ADR-0058 decision 4): a pass measured on an unchecked route never opens a route in production.
+    return measured.some(
+      (route) =>
+        this.models.testRoute(route) ||
+        this.catalogue
+          .routesOf(row.family)
+          .some((other) => other.route === route && other.dataTerms !== null),
+    );
   }
 }
 
