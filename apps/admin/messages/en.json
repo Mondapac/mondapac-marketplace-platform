@@ -21678,6 +21678,7 @@
       "replies": "Seller replies",
       "reports": "Seller reports",
       "buyer-reports": "Buyer reports",
+      "quick-tags": "Quick tags",
       "who": "Who can review",
       "questions": "Seller rating questions",
       "blocked-words": "Blocked words"
@@ -21874,6 +21875,46 @@
       "label": "Reason: Other",
       "help": "Offered when a buyer says the order didn't arrive OK."
     },
+    "reviews-quick-tags": {
+      "label": "Quick tags",
+      "help": "Buyers can tap a few ready-made tags when they write a review. Tags show on the review and as counts on the product page."
+    },
+    "reviews-quick-tags-max": {
+      "label": "Most tags per review",
+      "help": "How many tags one review can carry. {min} to {max}."
+    },
+    "reviews-quick-tag-fresh": {
+      "label": "Tag: Fresh",
+      "help": "Offered when a buyer writes a review."
+    },
+    "reviews-quick-tag-well-packed": {
+      "label": "Tag: Well packed",
+      "help": "Offered when a buyer writes a review."
+    },
+    "reviews-quick-tag-arrived-cold": {
+      "label": "Tag: Arrived cold",
+      "help": "Offered when a buyer writes a review."
+    },
+    "reviews-quick-tag-good-value": {
+      "label": "Tag: Good value",
+      "help": "Offered when a buyer writes a review."
+    },
+    "reviews-quick-tag-would-buy-again": {
+      "label": "Tag: Would buy again",
+      "help": "Offered when a buyer writes a review."
+    },
+    "reviews-quick-tag-short-dated": {
+      "label": "Tag: Short use-by date",
+      "help": "Offered when a buyer writes a review."
+    },
+    "reviews-quick-tag-damaged": {
+      "label": "Tag: Damaged",
+      "help": "Offered when a buyer writes a review."
+    },
+    "reviews-quick-tag-not-fresh": {
+      "label": "Tag: Not fresh",
+      "help": "Offered when a buyer writes a review."
+    },
     "reviews-buyer-report": {
       "label": "Buyers can report a review",
       "help": "Shows a Report button under each review for signed-in buyers. A report never hides a review."
@@ -21980,6 +22021,7 @@
     },
     "min-above-max": "The shortest can't be more than the longest.",
     "questions-intro": "A question that is off isn't asked. Ratings without an answer don't count toward its share.",
+    "quick-tags-intro": "Switching a tag off hides it everywhere at once; reviews keep it and show it again if it's switched back on.",
     "buyer-reports-intro": "A buyer's report waits until enough buyers report the same review. Seller reports go to the queue at once."
   },
   "translations": {
