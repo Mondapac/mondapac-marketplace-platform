@@ -471,6 +471,7 @@ export interface ToReviewProduct {
   readonly offerId: string;
   readonly sellerId: string;
   readonly sellerOrderId: string;
+  readonly deliveredAt: string;
   readonly windowEndsAt: string;
 }
 export interface ToReviewSellerOrder {
@@ -515,10 +516,11 @@ export function toReviewOf(body: unknown): ToReview | null {
     const offerId = uuid(item.offerId);
     const sellerId = uuid(item.sellerId);
     const sellerOrderId = uuid(item.sellerOrderId);
+    const deliveredAt = instant(item.deliveredAt);
     const windowEndsAt = instant(item.windowEndsAt);
     if (productId === null || offerId === null || sellerId === null) return null;
-    if (sellerOrderId === null || windowEndsAt === null) return null;
-    products.push({ productId, offerId, sellerId, sellerOrderId, windowEndsAt });
+    if (sellerOrderId === null || deliveredAt === null || windowEndsAt === null) return null;
+    products.push({ productId, offerId, sellerId, sellerOrderId, deliveredAt, windowEndsAt });
   }
   const sellerOrders: ToReviewSellerOrder[] = [];
   for (const item of body.sellerOrders) {
@@ -538,6 +540,78 @@ export function toReviewOf(body: unknown): ToReview | null {
     quickTags: quickTagChoiceOf(body.quickTags),
     photosMax: Math.min(photosMax ?? 0, MAX_REVIEW_PHOTOS),
   };
+}
+
+/**
+ * One delivered seller order that still waits for the buyer (reviews v2 phase 5b): the products
+ * of it that can still be reviewed (each product is listed under its latest delivered purchase)
+ * and whether the seller can still be rated. The review form is one per such order.
+ */
+export interface PendingOrder {
+  readonly sellerOrderId: string;
+  readonly sellerId: string;
+  readonly deliveredAt: string;
+  readonly windowEndsAt: string;
+  readonly products: readonly ToReviewProduct[];
+  readonly rateSeller: boolean;
+}
+
+/** What waits for a review, by seller order, newest delivery first. */
+export function pendingOrdersOf(toReview: ToReview): PendingOrder[] {
+  interface Building {
+    readonly head: ToReviewSellerOrder;
+    readonly products: ToReviewProduct[];
+    rateSeller: boolean;
+  }
+  const byOrder = new Map<string, Building>();
+  const entry = (head: ToReviewSellerOrder): Building => {
+    const known = byOrder.get(head.sellerOrderId);
+    if (known !== undefined) return known;
+    const made: Building = { head, products: [], rateSeller: false };
+    byOrder.set(head.sellerOrderId, made);
+    return made;
+  };
+  for (const order of toReview.sellerOrders) entry(order).rateSeller = true;
+  for (const product of toReview.products) entry(product).products.push(product);
+  return [...byOrder.values()]
+    .map(({ head, products, rateSeller }) => ({
+      sellerOrderId: head.sellerOrderId,
+      sellerId: head.sellerId,
+      deliveredAt: head.deliveredAt,
+      windowEndsAt: head.windowEndsAt,
+      products,
+      rateSeller,
+    }))
+    .sort((a, b) => Date.parse(b.deliveredAt) - Date.parse(a.deliveredAt));
+}
+
+/**
+ * Where a review link points (the order page's one-tap stars, the "How was your order?" mail):
+ * the account's reviews page, opened on one seller order's form, with one product's stars filled
+ * in. The link is only a pointer: the page asks for the buyer's own sign-in, and nothing is sent
+ * until the buyer presses Submit.
+ */
+export interface ReviewTarget {
+  readonly sellerOrderId: string;
+  readonly productId: string | null;
+  readonly stars: number | null;
+}
+
+export function reviewLinkOf(target: ReviewTarget): string {
+  const query = new URLSearchParams({ order: target.sellerOrderId });
+  if (target.productId !== null) query.set('product', target.productId);
+  if (target.stars !== null) query.set('stars', String(target.stars));
+  return `/account/reviews?${query.toString()}`;
+}
+
+/** The target in the page's query; null when it names no seller order. Bad parts are dropped. */
+export function reviewTargetOf(query: { get(name: string): string | null }): ReviewTarget | null {
+  const sellerOrderId = uuid(query.get('order'));
+  if (sellerOrderId === null) return null;
+  const productId = uuid(query.get('product'));
+  const raw = query.get('stars');
+  const stars = raw !== null && /^[1-5]$/u.test(raw) ? Number(raw) : null;
+  return { sellerOrderId, productId, stars: productId === null ? null : stars };
 }
 
 /** The average as the page writes it: one decimal, "4.6", in the language's own separator. */

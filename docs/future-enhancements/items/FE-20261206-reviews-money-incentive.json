@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261206-reviews-money-incentive",
+  "area": "storefront",
+  "title": "Money or points incentive for writing a review",
+  "desc": "Owner chose not now (6 Dec 2026). If ever built: the same reward for any honest review whatever its stars, disclosed on the review, no review gating (ACCC). Recheck 8 weeks after real launch if the review rate is under 5%.",
+  "src": "Reviews v2 phase 5b (review encouragement build, 6 Dec 2026)",
+  "date": "2026-12-06",
+  "trig": "8 weeks after launch, review rate under 5%, and the owner's decision",
+  "prio": "پایین",
+  "status": "موکول"
+}

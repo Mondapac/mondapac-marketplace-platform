@@ -365,7 +365,7 @@ export function DeleteReview({
  * reader treat them as a group of choices; once the Market's number is reached the others are
  * disabled until one is taken off.
  */
-function QuickTagPicker({
+export function QuickTagPicker({
   choice,
   value,
   onChange,

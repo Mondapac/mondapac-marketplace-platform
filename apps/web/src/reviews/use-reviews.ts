@@ -2,7 +2,12 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { readMyReviews, readToReview } from './reviews-api.ts';
-import type { MyReviews, ToReview } from './reviews-model.ts';
+import {
+  pendingOrdersOf,
+  type MyReviews,
+  type PendingOrder,
+  type ToReview,
+} from './reviews-model.ts';
 
 /**
  * The buyer's reviews state on the account pages. `off`: the Market's reviews switch is off (or
@@ -43,10 +48,22 @@ export function useReviews(live: boolean): {
   return { state, reload };
 }
 
-/** How many things wait for the buyer's review; null while unknown or when reviews are off. */
-export function useWaitingCount(live: boolean): number | null {
-  const { state } = useReviews(live);
-  return state.kind === 'ready'
-    ? state.toReview.products.length + state.toReview.sellerOrders.length
-    : null;
+/**
+ * The seller orders that wait for the buyer's review (reviews v2 phase 5b), newest delivery
+ * first; null while unknown, when reviews are off or the read failed. One read of the buyer's own
+ * to-review list; the orders pages and the reminder banner use it.
+ */
+export function usePendingOrders(live: boolean): readonly PendingOrder[] | null {
+  const [pending, setPending] = useState<readonly PendingOrder[] | null>(null);
+  useEffect(() => {
+    if (!live) return;
+    let current = true;
+    void readToReview().then((result) => {
+      if (current && result.kind === 'ok') setPending(pendingOrdersOf(result.value));
+    });
+    return () => {
+      current = false;
+    };
+  }, [live]);
+  return live ? pending : null;
 }

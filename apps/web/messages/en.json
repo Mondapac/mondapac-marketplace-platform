@@ -900,7 +900,7 @@
       "deleted-by-author": "Deleted"
     },
     "prompt": {
-      "waiting": "{count, plural, one {# item is} other {# items are}} waiting for your review.",
+      "waiting": "{count, plural, one {# order is} other {# orders are}} waiting for your review.",
       "open": "Review now"
     },
     "account": {
@@ -923,7 +923,15 @@
       "write": "Write a review",
       "rate": "Rate seller",
       "edit": "Edit",
-      "edit-closed": "Editing closed {date}"
+      "edit-closed": "Editing closed {date}",
+      "tabs": "Reviews",
+      "to-review-tab": "To review",
+      "mine-tab": "Your reviews",
+      "order-from": "Your order from {seller}",
+      "only-seller": "Rate the seller",
+      "review-order": "Review this order",
+      "target-gone": "That order has nothing left to review. It may be reviewed already, or its review time has ended.",
+      "none-written": "You have not written a review yet"
     },
     "form": {
       "write-title": "Review {name}",
@@ -1001,7 +1009,35 @@
       "recorded": "You have already reviewed this product, so your review stays as it is. We noted your latest purchase.",
       "saved": "Your changes were saved.",
       "deleted": "Your review was deleted.",
-      "rating": "Thank you. Your rating was saved."
+      "rating": "Thank you. Your rating was saved.",
+      "order": "Thank you. Your reviews were saved and are now on the product pages.",
+      "order-held": "Thank you. Your reviews were saved. Some are being checked and will show once they pass."
+    },
+    "order-form": {
+      "title": "Review your order from {seller}",
+      "hint": "Tap the stars for each item you want to review. Items without stars stay here for later.",
+      "stars-option": "{stars, plural, one {# star} other {# stars}} for {name}",
+      "words": "A few words about {name} (optional)",
+      "add-words": "Add a few words (optional)",
+      "item-saved": "Saved",
+      "seller-title": "Rate {seller} (optional)",
+      "seller-hint": "How was the order as a whole?",
+      "nothing-starred": "Tap the stars for at least one item, or rate the seller.",
+      "submit": "Submit",
+      "title-for": "A title for your review of {name}"
+    },
+    "pending": {
+      "waiting": "Waiting for your review",
+      "review": "Review this order",
+      "title": "How was it?",
+      "tap": "Rate {name}",
+      "tap-stars": "{stars, plural, one {# star} other {# stars}} for {name}",
+      "rate-seller": "Rate the seller"
+    },
+    "reminder": {
+      "text": "{count, plural, one {# order is} other {# orders are}} waiting for your review.",
+      "open": "Review now",
+      "close": "Close"
     },
     "first-invite": {
       "title": "You bought this",

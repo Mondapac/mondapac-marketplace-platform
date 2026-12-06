@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261206-reviews-funnel-metrics",
+  "area": "admin",
+  "title": "Review funnel numbers per channel (asked, opened, started, submitted)",
+  "desc": "Count how buyers reach a review (mail, order page stars, reminder banner, To review tab) and how many finish it. Planned for reviews v2 phase 7 stats.",
+  "src": "Reviews v2 phase 5b (review encouragement build, 6 Dec 2026)",
+  "date": "2026-12-06",
+  "trig": "reviews v2 phase 7",
+  "prio": "متوسط",
+  "status": "موکول"
+}

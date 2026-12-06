@@ -2,65 +2,16 @@
 // such as descriptions and the alt text of an image (screen readers read it aloud), is refused
 // when it holds a term from the Market's list. Pure functions of the text and the list; the text
 // itself is never logged, audited or put in an error: only the field path leaves this file.
-// Reviews keep their own check (a hit holds the review for a human); this one refuses.
+// Reviews use the same matcher but hold a review for a human on a hit; this filter refuses.
 
+import { holdsBlockedTerm } from '@mondapac/shared-kernel';
 import type { MarketContext } from '@mondapac/shared-kernel';
 import type { MarketRegistry } from '../market-config/market-registry';
 
-// Arabic-Indic (U+0660-0669) and Extended Arabic-Indic (U+06F0-06F9) digits are not changed by NFKC.
-const toAsciiDigits = (text: string): string =>
-  text.replace(/[\u0660-\u0669\u06f0-\u06f9]/g, (digit) => {
-    const code = digit.codePointAt(0)!;
-    return String(code >= 0x06f0 ? code - 0x06f0 : code - 0x0660);
-  });
-
-// Arabic letter forms written for Persian ones, and marks that change no letter.
-const ARABIC_YEH = /[\u064a\u0649]/g; // ي and ى become ی
-const ARABIC_KAF = /\u0643/g; // ك becomes ک
-const ARABIC_TEH_MARBUTA = /\u0629/g; // ة becomes ه
-// Tatweel, Arabic diacritics (harakat), dagger alif, zero-width (non-)joiners, soft hyphen.
-const IGNORABLE = /\u0640|[\u064b-\u065f\u0670]|\u200c|\u200d|\u00ad/g;
-
-/**
- * One canonical form to match on: compatibility forms folded, Persian and Arabic letter variants
- * unified, marks and joiners removed, digits ASCII, lower case.
- */
-export function canonicalText(text: string): string {
-  return toAsciiDigits(text.normalize('NFKC'))
-    .replace(IGNORABLE, '')
-    .replace(ARABIC_YEH, '\u06cc')
-    .replace(ARABIC_KAF, '\u06a9')
-    .replace(ARABIC_TEH_MARBUTA, '\u0647')
-    .toLowerCase();
-}
-
-const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
-// One alternation per Market list, compiled once (the list is the same array on every call).
-const PATTERNS = new WeakMap<readonly string[], RegExp | null>();
-
-function patternOf(terms: readonly string[]): RegExp | null {
-  if (PATTERNS.has(terms)) return PATTERNS.get(terms)!;
-  const needles = terms
-    .map((term) => canonicalText(term).trim().replace(/\s+/g, ' '))
-    .filter((needle) => needle !== '');
-  const pattern =
-    needles.length === 0
-      ? null
-      : new RegExp(
-          `(?<![\\p{L}\\p{N}])(?:${needles.map(escapeRegExp).join('|')})(?![\\p{L}\\p{N}])`,
-          'u',
-        );
-  PATTERNS.set(terms, pattern);
-  return pattern;
-}
-
-/** True when the text holds a term of the list as a whole word (or whole phrase). */
-export function holdsBlockedTerm(text: string, terms: readonly string[]): boolean {
-  const pattern = patternOf(terms);
-  if (pattern === null || text === '') return false;
-  return pattern.test(canonicalText(text).replace(/\s+/g, ' '));
-}
+// The matching itself is the shared kernel's (one matcher for every blocked-words list, unified
+// blocked words phase 1): whole words or phrases, Persian and Arabic letter forms, marks and
+// joiners unified, look-alike letters and simple disguises such as f*ck caught.
+export { holdsBlockedTerm };
 
 /** The paths of the fields whose text holds a term, in the order given. */
 export function blockedFields(
