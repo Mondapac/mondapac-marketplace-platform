@@ -1,6 +1,6 @@
 'use client';
 
-import { Badge, Banner, Button, EmptyState, type MenuItem } from '@mondapac/ui';
+import { Badge, Banner, Button, EmptyState, Icon, type MenuItem } from '@mondapac/ui';
 import { useLocale, useTimeZone, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { callApi } from '../api/client.ts';
@@ -68,7 +68,7 @@ const FRESH: Sources = {
  * ready (each only when the server lists it for the caller, and each asks first, as in the
  * table). After a step every stage is read again, so the order moves to its new column. From
  * 768 px the columns sit side by side (two across on a tablet, three from 1024 px, five from
- * 1280 px); on a phone one stage shows at a time, picked from the stage buttons.
+ * 1280 px); on a phone the stages are an accordion: one row each (name, count, arrow), New orders open, and opening one closes the other.
  */
 export function OrdersBoard({
   csrfToken = '',
@@ -82,7 +82,8 @@ export function OrdersBoard({
   const locale = useLocale();
   const zone = useTimeZone();
   const [sources, setSources] = useState<Sources>(FRESH);
-  const [stage, setStage] = useState<BoardStage>('awaiting-acceptance');
+  // Phone accordion: the one open stage (New orders at first); opening another closes it.
+  const [open, setOpen] = useState<BoardStage | null>('awaiting-acceptance');
   // A stage answers only the request it asked last; an older answer is dropped.
   const tickets = useRef<Record<BoardStage, number>>({
     'awaiting-acceptance': 0,
@@ -162,20 +163,6 @@ export function OrdersBoard({
 
   return (
     <div className="flex flex-col gap-4">
-      <div role="group" aria-label={t('board.stages')} className="grid grid-cols-3 gap-2 md:hidden">
-        {BOARD_STAGES.map((id) => (
-          <Button
-            key={id}
-            variant={stage === id ? 'primary' : 'secondary'}
-            aria-pressed={stage === id}
-            className="h-auto min-h-11 flex-col gap-0 py-1 leading-tight"
-            onClick={() => setStage(id)}
-          >
-            <span>{stageLabel(id)}</span>
-            <span className="text-xs font-normal tabular-nums">{countLabel(id)}</span>
-          </Button>
-        ))}
-      </div>
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
         {BOARD_STAGES.map((id) => {
           const source = sources[id];
@@ -185,71 +172,99 @@ export function OrdersBoard({
               key={id}
               aria-labelledby={`board-${id}`}
               data-stage={id}
-              className={`${stage === id ? 'flex' : 'max-md:hidden md:flex'} min-w-0 flex-col gap-3 rounded-lg border border-line bg-muted p-3`}
+              className="flex min-w-0 flex-col gap-3 rounded-lg border border-line bg-muted p-3 max-md:py-1 max-md:data-[open=true]:py-3"
+              data-open={open === id}
             >
               <h2
                 id={`board-${id}`}
-                className="flex items-center justify-between gap-2 px-1 text-sm font-semibold max-md:sr-only"
+                className="flex items-center justify-between gap-2 px-1 text-sm font-semibold max-md:hidden"
               >
                 <span>{stageLabel(id)}</span>
                 <Badge tone={source.orders.length === 0 ? 'neutral' : TONE[id]}>
                   <span className="tabular-nums">{countLabel(id)}</span>
                 </Badge>
               </h2>
-              {source.failed ? <Banner tone="critical">{t('error.unavailable')}</Banner> : null}
-              {orders.length === 0 && !source.loading && !source.failed && source.next === null ? (
-                <p className="px-1 py-4 text-sm text-fg-muted">{t('board.empty')}</p>
-              ) : (
-                <ScrollList>
-                  {orders.map((order) => (
-                    <li key={order.sellerOrderId}>
-                      <OrderCard
-                        order={order}
-                        locale={locale}
-                        zone={zone}
-                        actions={rowActions
-                          .items(order)
-                          .filter((item) => (CARD_ACTIONS as readonly string[]).includes(item.id))}
-                      />
-                    </li>
-                  ))}
-                  {source.next !== null && !source.failed ? (
-                    <li aria-hidden="true">
-                      <LoadMoreSentinel
+              <h3 className="text-sm font-semibold md:hidden">
+                <button
+                  type="button"
+                  aria-expanded={open === id}
+                  aria-controls={`board-body-${id}`}
+                  onClick={() => setOpen(open === id ? null : id)}
+                  className="flex min-h-11 w-full items-center justify-between gap-2 rounded-md px-1 text-start focus-visible:outline-2 focus-visible:outline-focus"
+                >
+                  <span>{stageLabel(id)}</span>
+                  <span className="flex items-center gap-2">
+                    <Badge tone={source.orders.length === 0 ? 'neutral' : TONE[id]}>
+                      <span className="tabular-nums">{countLabel(id)}</span>
+                    </Badge>
+                    <Icon name={open === id ? 'chevron-up' : 'chevron-down'} />
+                  </span>
+                </button>
+              </h3>
+              <div
+                id={`board-body-${id}`}
+                className={`${open === id ? 'flex' : 'max-md:hidden md:flex'} min-w-0 flex-col gap-3`}
+              >
+                {source.failed ? <Banner tone="critical">{t('error.unavailable')}</Banner> : null}
+                {orders.length === 0 &&
+                !source.loading &&
+                !source.failed &&
+                source.next === null ? (
+                  <p className="px-1 py-4 text-sm text-fg-muted">{t('board.empty')}</p>
+                ) : (
+                  <ScrollList>
+                    {orders.map((order) => (
+                      <li key={order.sellerOrderId}>
+                        <OrderCard
+                          order={order}
+                          locale={locale}
+                          zone={zone}
+                          actions={rowActions
+                            .items(order)
+                            .filter((item) =>
+                              (CARD_ACTIONS as readonly string[]).includes(item.id),
+                            )}
+                        />
+                      </li>
+                    ))}
+                    {source.next !== null && !source.failed ? (
+                      <li aria-hidden="true">
+                        <LoadMoreSentinel
+                          disabled={source.loading}
+                          onVisible={() => void load(id, source.next)}
+                        />
+                      </li>
+                    ) : null}
+                  </ScrollList>
+                )}
+                <p className="px-1 text-sm text-fg-muted empty:hidden" aria-live="polite">
+                  {source.loading && !source.loaded ? t('board.loading') : ''}
+                </p>
+                {(!lazy && source.next !== null) ||
+                source.failed ||
+                (id === 'delivered' && onShowAllDelivered) ? (
+                  <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-1 text-sm">
+                    {(!lazy && source.next !== null) || source.failed ? (
+                      <Button
+                        variant="link"
                         disabled={source.loading}
-                        onVisible={() => void load(id, source.next)}
-                      />
-                    </li>
-                  ) : null}
-                </ScrollList>
-              )}
-              <p className="px-1 text-sm text-fg-muted empty:hidden" aria-live="polite">
-                {source.loading && !source.loaded ? t('board.loading') : ''}
-              </p>
-              {(!lazy && source.next !== null) ||
-              source.failed ||
-              (id === 'delivered' && onShowAllDelivered) ? (
-                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-1 text-sm">
-                  {(!lazy && source.next !== null) || source.failed ? (
-                    <Button
-                      variant="link"
-                      disabled={source.loading}
-                      onClick={() => void load(id, source.failed ? source.retry : source.next)}
-                    >
-                      {source.failed ? t('board.retry') : t('board.more')}
-                    </Button>
-                  ) : id === 'delivered' ? (
-                    <span className="text-xs text-fg-muted">{t('board.last-30-days')}</span>
-                  ) : (
-                    <span />
-                  )}
-                  {id === 'delivered' && onShowAllDelivered ? (
-                    <Button variant="link" onClick={onShowAllDelivered}>
-                      {t('board.all-delivered')}
-                    </Button>
-                  ) : null}
-                </div>
-              ) : null}
+                        onClick={() => void load(id, source.failed ? source.retry : source.next)}
+                      >
+                        {source.failed ? t('board.retry') : t('board.more')}
+                      </Button>
+                    ) : id === 'delivered' ? (
+                      <span className="text-xs text-fg-muted">{t('board.last-30-days')}</span>
+                    ) : (
+                      <span />
+                    )}
+                    {id === 'delivered' && onShowAllDelivered ? (
+                      <Button variant="link" onClick={onShowAllDelivered}>
+                        {t('board.all-delivered')}
+                      </Button>
+                    ) : null}
+                  </div>
+                ) : null}
+              </div>
             </section>
           );
         })}
