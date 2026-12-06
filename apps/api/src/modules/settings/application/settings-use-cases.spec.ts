@@ -16,7 +16,11 @@ import type { AccessDecision, StepUpProofConsumer } from '../../../platform/auth
 import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
 import { loadMarketConfigs } from '../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
-import { SETTINGS_AUDIT_ACTIONS } from '../domain/audit';
+import {
+  NUMBER_SETTING_TARGET_IDS,
+  SETTING_TARGET_IDS,
+  SETTINGS_AUDIT_ACTIONS,
+} from '../domain/audit';
 import type {
   MarketSettingChange,
   MarketSettingHistoryRecord,
@@ -24,6 +28,7 @@ import type {
   MarketSettingRepository,
 } from './ports/market-setting.repository';
 import type { SettingsDependencies } from './settings-dependencies';
+import { REVIEWS_CODES, SETTING_DEFINITIONS } from '../domain/definitions';
 import { readSettingValue, SETTING_SUBJECT_KIND } from './settings-flow';
 import { SettingsReverter } from './settings-reverter';
 import { SettingsFacadeImplementation } from '../presentation/settings.facade';
@@ -3200,6 +3205,24 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
       }
     });
 
+    it('saves and audits the buyer report number and reasons (reviews v2 phase 3)', async () => {
+      const saved = await save({
+        changes: [
+          { code: 'reviews-buyer-report-threshold', value: '3', expectedVersion: 0 },
+          { code: 'reviews-buyer-report-reason-fake', value: 'off', expectedVersion: 0 },
+        ],
+      });
+      expect(saved.ok).toBe(true);
+      expect(audit.entries).toEqual([
+        expect.objectContaining({
+          targetId: 'reviews-buyer-report-threshold',
+          before: { value: 2 },
+          after: { value: 3, version: 1 },
+        }),
+        expect.objectContaining({ targetId: 'reviews-buyer-report-reason-fake' }),
+      ]);
+    });
+
     it('refuses a value outside the bounds or the list, the emergency stop on the page, and negatives-only', async () => {
       for (const [code, value] of [
         ['reviews-review-window-days', '6'],
@@ -3503,5 +3526,25 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
         expect(ReadReviewsBlockedWords.access.rule).toEqual({ kind: 'anonymous' });
       });
     });
+  });
+});
+
+describe('reviews settings audit targets', () => {
+  // The audit writer checks each entry's target against its action's enum, which the unit fakes do
+  // not: a whole-number setting missing from the number list would fail to save for real.
+  it('lists every whole-number reviews setting among the number targets, every other among the rest', () => {
+    const reviews = SETTING_DEFINITIONS.filter((d) => REVIEWS_CODES.includes(d.code));
+    const numbers = reviews.filter((d) => d.integer !== undefined).map((d) => d.code);
+    const choices = reviews.filter((d) => d.integer === undefined).map((d) => d.code);
+    expect(
+      numbers.filter((code) => !(NUMBER_SETTING_TARGET_IDS as readonly string[]).includes(code)),
+    ).toEqual([]);
+    expect(
+      choices.filter(
+        (code) =>
+          code !== 'reviews-team-group' &&
+          !(SETTING_TARGET_IDS as readonly string[]).includes(code),
+      ),
+    ).toEqual([]);
   });
 });

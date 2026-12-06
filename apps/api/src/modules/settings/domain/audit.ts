@@ -159,6 +159,8 @@ export const NUMBER_SETTING_TARGET_IDS = [
   // PR 1b.
   'reviews-title-min-length',
   'reviews-body-min-length',
+  // Reviews v2 phase 3.
+  'reviews-buyer-report-threshold',
 ] as const;
 
 /** An admin changed a Market setting. */
