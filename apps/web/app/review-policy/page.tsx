@@ -21,11 +21,13 @@ export default async function ReviewPolicyPage() {
   return (
     <div className="state policy">
       <h1>{t('title')}</h1>
-      <p>{t('intro')}</p>
+      <p dir="auto">{t('intro')}</p>
       {SECTIONS.map((key) => (
         <section key={key} aria-labelledby={`policy-${key}`}>
-          <h2 id={`policy-${key}`}>{t(`${key}.title`)}</h2>
-          <p>{t(`${key}.body`)}</p>
+          <h2 id={`policy-${key}`} dir="auto">
+            {t(`${key}.title`)}
+          </h2>
+          <p dir="auto">{t(`${key}.body`)}</p>
         </section>
       ))}
       <div className="actions">
