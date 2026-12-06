@@ -14,6 +14,7 @@ import {
   SETTINGS_MANAGE_PERMISSION as LISTS_MANAGE_PERMISSION,
   SETTINGS_VIEW_PERMISSION as LISTS_VIEW_PERMISSION,
 } from '../lists-settings/types.ts';
+import { LANGUAGES_MANAGE_PERMISSION, LANGUAGES_VIEW_PERMISSION } from '../languages/types.ts';
 import { AREAS_EDIT_PERMISSION, AREAS_VIEW_PERMISSION } from '../service-area-names/types.ts';
 import {
   PROMOTIONS_SETTINGS_MANAGE,
@@ -104,6 +105,15 @@ export const settingsGroups: readonly SettingsGroup[] = [
         href: '/settings/service-areas',
         view: [AREAS_VIEW_PERMISSION],
         manage: [AREAS_EDIT_PERMISSION],
+      },
+      {
+        id: 'languages',
+        labelKey: 'settings.hub.link.languages',
+        descriptionKey: 'settings.hub.about.languages',
+        keywordsKey: 'settings.hub.words.languages',
+        href: '/settings/languages',
+        view: [LANGUAGES_VIEW_PERMISSION],
+        manage: [LANGUAGES_MANAGE_PERMISSION],
       },
       {
         id: 'lists',

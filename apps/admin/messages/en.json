@@ -4823,7 +4823,8 @@
         "offer-review": "Offer review",
         "order-acceptance": "Order acceptance",
         "emergency-stop": "Emergency stop",
-        "reviews": "Buyer reviews"
+        "reviews": "Buyer reviews",
+        "languages": "Languages"
       },
       "words": {
         "assistant": "Smart assistant,chat,buyer assistant",
@@ -4838,7 +4839,8 @@
         "offer-review": "Offers,approval,probation,new sellers,price check,sampling,Approval required,queue alert,backlog",
         "order-acceptance": "accept orders,automatic acceptance,manual acceptance,business hours,acceptance time,not ready",
         "emergency-stop": "Emergency,stop,freeze,incident,fraud,offers,review,R0",
-        "reviews": "Reviews,ratings,stars,buyer reviews,moderation,publish,seller reply,emergency stop"
+        "reviews": "Reviews,ratings,stars,buyer reviews,moderation,publish,seller reply,emergency stop",
+        "languages": "Languages,translation,Persian,Arabic,fa,ar,right-to-left,RTL,locale,buyer language"
       },
       "about": {
         "support": "The help address customers and sellers see",
@@ -4862,7 +4864,8 @@
         "offer-review": "Which new offers wait for an admin, and the numbers the checks use",
         "order-acceptance": "Whether sellers accept each order by hand, and how long they have",
         "emergency-stop": "Send every new offer to review at once, for a fraud wave or an incident",
-        "reviews": "Whether buyers review products and rate sellers, how reviews are checked, and what sellers may do"
+        "reviews": "Whether buyers review products and rate sellers, how reviews are checked, and what sellers may do",
+        "languages": "The languages buyers can choose, and their state"
       }
     },
     "sub": {
@@ -15547,6 +15550,94 @@
       "unknown": "Something went wrong. Try again."
     }
   },
+  "languages": {
+    "title": "Languages",
+    "section": "Buyer languages",
+    "permission-view": "Languages: view",
+    "unavailable": "The languages could not be loaded. Try again later.",
+    "only-default": "Only English is published. Add a language to start translating.",
+    "default": "Default",
+    "coverage-later": "Not available yet",
+    "col": {
+      "language": "Language",
+      "direction": "Direction",
+      "status": "Status",
+      "site-text": "Site text",
+      "emails": "Emails",
+      "fixed-lists": "Fixed lists",
+      "legal-pages": "Legal pages",
+      "changed": "Changed English"
+    },
+    "state": {
+      "draft": "Draft",
+      "published": "Published",
+      "turned-off": "Turned off"
+    },
+    "add": {
+      "button": "Add language",
+      "title": "Add a language",
+      "body": "The language is added as a Draft. Buyers cannot see it until it is published.",
+      "language": "Language",
+      "search": "Search languages",
+      "no-results": "No language matches.",
+      "cancel": "Cancel",
+      "confirm": "Add language",
+      "adding": "Adding…",
+      "added": "Language added.",
+      "none-left": "Every supported language is already added."
+    },
+    "history": {
+      "button": "History",
+      "title": "History",
+      "close": "Close",
+      "loading": "Loading…",
+      "failed": "The history could not be loaded.",
+      "empty": "No changes yet.",
+      "added": "Added as Draft",
+      "moved": "{from} to {to}",
+      "removed": "Removed",
+      "reason": "Reason: {reason}"
+    },
+    "page": {
+      "publish": "Publish",
+      "more": "More actions",
+      "ready": "Ready to publish?",
+      "checks-left": "{count, plural, =0 {Every check is done.} one {# check left.} other {# checks left.}}",
+      "check": "Check",
+      "progress": "Progress",
+      "status": "Status",
+      "not-done": "Not done",
+      "default-title": "Default language",
+      "default-body": "English is the default language of this Market. It is always published and cannot be changed or removed.",
+      "checks": {
+        "site-text": "Site text reviewed",
+        "emails": "Buyer emails reviewed",
+        "fixed-lists": "Fixed lists (categories, attributes, allergens, certificates, tags)",
+        "claim-words": "Claim words for this language (halal, gluten free…)",
+        "legal-pages": "Legal pages: lawyer sign-off",
+        "native-reviewer": "Native reviewer sign-off"
+      }
+    },
+    "remove": {
+      "item": "Remove draft",
+      "title": "Remove {name}?",
+      "body": "The Draft is removed from this Market. Its history stays. You can add the language again later.",
+      "confirm": "Remove draft",
+      "cancel": "Cancel",
+      "done": "Draft removed."
+    },
+    "error": {
+      "invalid": "The request was refused. Reload the page and try again.",
+      "conflict": "Someone changed this language. Reload to see the latest.",
+      "state": "This is not possible in the language's current state. Reload the page.",
+      "not-found": "This language is no longer in the Market. Reload the page.",
+      "throttled": "Too many attempts. Wait a moment and try again.",
+      "csrf": "Your session needs a refresh. Reload the page and try again.",
+      "denied": "Your role cannot change languages.",
+      "unavailable": "Languages are not available right now. Try again shortly.",
+      "unknown": "Something went wrong. Try again."
+    }
+  },
   "ai-gateway": {
     "title": "AI Gateway",
     "permission-view": "AI Gateway: view",
@@ -19959,6 +20050,24 @@
             "href": "/reviews"
           }
         ]
+      },
+      "settings-languages": {
+        "title": "Languages",
+        "about": "The languages buyers can choose for this Market. Only English is published until a language passes its checks.",
+        "good": [
+          "Adding a language creates a Draft that buyers cannot see.",
+          "Each change is kept in the history and the audit log."
+        ],
+        "related": []
+      },
+      "settings-languages-language": {
+        "title": "Language",
+        "about": "The state of one buyer language, what is left before it can be published, and its history.",
+        "good": [
+          "Publishing needs every check done and a fresh two-step code.",
+          "A Draft that was never published can be removed."
+        ],
+        "related": []
       }
     },
     "tabbed": {

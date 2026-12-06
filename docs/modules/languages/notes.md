@@ -36,3 +36,16 @@ Speed mode (CLAUDE.md): no G1/G2 or design document. The owner approved the lang
   profile read `supportedLocales` from Market config; the storefront keeps its `LANGUAGE_NAMES` and
   `RTL_LANGUAGES` until phase 2 (RTL storefront) is merged (FE-20261206-language-supported-locales-phase-3b).
 - The Viewer role now holds 40 keys, the cap of a seeded role (FE-20261206-role-seed-viewer-key-cap).
+
+## Admin pages (language module build phase 4)
+
+- Settings › Languages (`/settings/languages`, General group): the Market's languages in a plain table
+  (name, direction, state, coverage columns), History (merged per-language history) and Add language
+  (searchable list of the registry languages not yet added). Needs `languages.language.view`; Add and
+  Remove need `languages.language.manage`.
+- `/settings/languages/[language]`: state, the six-check publish checklist, history, and Remove draft
+  (only a Draft never published). The coverage columns and every check read "—" / "Not done" until the
+  translation store (phase 5) and the full gate (phase 10); Publish stays unavailable (aria-disabled,
+  with "N checks left"). Publish, Turn off, Preview on site, Export and Import arrive with phases 10, 8, 6.
+- The panel relay allows `GET/POST languages/admin/languages`, `GET .../:language/history` and
+  `POST .../:language/remove` (language code segment `^[a-z]{2,3}$`); publish and turn-off are not relayed yet.

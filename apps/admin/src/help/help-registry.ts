@@ -79,6 +79,8 @@ export const HELP_REGISTRY: HelpRegistry = {
     { route: '/settings', slug: 'settings' },
     { route: '/settings/support', slug: 'settings-support' },
     { route: '/settings/service-areas', slug: 'settings-service-areas' },
+    { route: '/settings/languages', slug: 'settings-languages' },
+    { route: '/settings/languages/[language]', slug: 'settings-languages-language' },
     { route: '/settings/lists', slug: 'settings-lists' },
     { route: '/settings/order-acceptance', slug: 'settings-order-acceptance' },
     { route: '/settings/offer-review', slug: 'settings-offer-review' },
