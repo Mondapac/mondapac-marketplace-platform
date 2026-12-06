@@ -38,12 +38,15 @@ export class LegalSignOffBody {
 
 export class LegalPageBody {
   @ApiProperty({ enum: LEGAL_PAGES }) page!: string;
-  @ApiProperty({ enum: ['signed', 'english-missing', 'not-signed', 'english-changed'] })
+  @ApiProperty({
+    enum: ['signed', 'english-missing', 'not-signed', 'english-changed', 'translation-changed'],
+  })
   status!: string;
   @ApiProperty({
     type: LegalSignOffBody,
     nullable: true,
-    description: 'The newest sign-off, even one the English has since voided',
+    description:
+      'The newest sign-off, even one a later change of the English or the translation voided',
   })
   signOff!: LegalSignOffBody | null;
 }

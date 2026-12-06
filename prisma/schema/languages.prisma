@@ -249,29 +249,31 @@ model LanguagesPreviewSession {
 /// new one). The signed approval file is kept in object storage under `file_key`.
 model LanguagesLegalSignOff {
   /// UUIDv7.
-  id                 String   @id @db.Uuid
-  marketId           String   @map("market_id") @db.VarChar(8)
-  tenantId           String   @map("tenant_id")
+  id                     String   @id @db.Uuid
+  marketId               String   @map("market_id") @db.VarChar(8)
+  tenantId               String   @map("tenant_id")
   /// The `market_languages` row it belongs to (no foreign key: a removed Draft's row is gone).
-  languageId         String   @map("language_id") @db.Uuid
+  languageId             String   @map("language_id") @db.Uuid
   /// Bare language code (CHECK).
-  language           String   @db.VarChar(3)
+  language               String   @db.VarChar(3)
   /// `terms`, `privacy` or `cookies` (CHECK).
-  page               String   @db.VarChar(16)
+  page                   String   @db.VarChar(16)
   /// The lawyer's name as the admin typed it, 1 to 120 trimmed characters (CHECK).
-  lawyerName         String   @map("lawyer_name")
+  lawyerName             String   @map("lawyer_name")
   /// The date on the lawyer's approval.
-  signedOn           DateTime @map("signed_on") @db.Date
+  signedOn               DateTime @map("signed_on") @db.Date
   /// Fingerprint of the page's English (all its `legal.<page>.*` keys) when it was signed.
-  englishFingerprint String   @map("english_fingerprint") @db.VarChar(12)
+  englishFingerprint     String   @map("english_fingerprint") @db.VarChar(12)
+  /// Fingerprint of the language's Reviewed texts of the page when it was signed; an edit voids it.
+  translationFingerprint String   @map("translation_fingerprint") @db.VarChar(12)
   /// Object key of the approval file (a PDF), built by code.
-  fileKey            String   @map("file_key")
+  fileKey                String   @map("file_key")
   /// SHA-256 of the file (32 bytes, CHECK).
-  fileSha256         Bytes    @map("file_sha256") @db.ByteA
+  fileSha256             Bytes    @map("file_sha256") @db.ByteA
   /// Bytes, 1 to 5 MiB (CHECK).
-  fileSize           Int      @map("file_size")
-  createdAt          DateTime @map("created_at") @db.Timestamptz(6)
-  createdByAccountId String   @map("created_by_account_id") @db.Uuid
+  fileSize               Int      @map("file_size")
+  createdAt              DateTime @map("created_at") @db.Timestamptz(6)
+  createdByAccountId     String   @map("created_by_account_id") @db.Uuid
 
   @@index([marketId, languageId, page, createdAt(sort: Desc)])
   @@map("legal_sign_offs")
@@ -283,14 +285,14 @@ model LanguagesLegalSignOff {
 /// reviewer may not publish that language.
 model LanguagesNativeReview {
   /// UUIDv7.
-  id                 String   @id @db.Uuid
-  marketId           String   @map("market_id") @db.VarChar(8)
-  tenantId           String   @map("tenant_id")
+  id                String   @id @db.Uuid
+  marketId          String   @map("market_id") @db.VarChar(8)
+  tenantId          String   @map("tenant_id")
   /// The `market_languages` row it belongs to (no foreign key: a removed Draft's row is gone).
-  languageId         String   @map("language_id") @db.Uuid
-  language           String   @db.VarChar(3)
-  reviewerAccountId  String   @map("reviewer_account_id") @db.Uuid
-  signedAt           DateTime @map("signed_at") @db.Timestamptz(6)
+  languageId        String   @map("language_id") @db.Uuid
+  language          String   @db.VarChar(3)
+  reviewerAccountId String   @map("reviewer_account_id") @db.Uuid
+  signedAt          DateTime @map("signed_at") @db.Timestamptz(6)
 
   @@unique([marketId, languageId])
   @@map("native_reviews")

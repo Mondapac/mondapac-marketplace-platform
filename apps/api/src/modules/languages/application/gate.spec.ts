@@ -296,6 +296,26 @@ describe.each([['AU'], ['ZZ']] as const)('publish gate of market %s', (code) => 
     expect(gateView.legalPages[0]?.signOff).not.toBeNull();
   });
 
+  it('voids a legal sign-off when a text of its page is edited after it', async () => {
+    await translateAll();
+    await reviewLegal();
+    ok(await signOff({ page: 'privacy' }));
+    expect(ok(await view()).legalPages[1]).toMatchObject({ page: 'privacy', status: 'signed' });
+    const row = (await translations.ofLanguage(market, 'fa')).find(
+      (r) => r.key === 'legal.privacy.body',
+    );
+    ok(await save('legal.privacy.body', 'حریم خصوصی شما', row?.version));
+    // Waiting for approval: not signed.
+    expect(ok(await view()).legalPages[1]).toMatchObject({ status: 'translation-changed' });
+    await reviewLegal();
+    // Reviewed again, but not the text the lawyer read.
+    const gateView = ok(await view());
+    expect(gateView.legalPages[1]).toMatchObject({ status: 'translation-changed' });
+    expect(gateView.legalPages[1]?.signOff).not.toBeNull();
+    ok(await signOff({ page: 'privacy' }));
+    expect(ok(await view()).legalPages[1]).toMatchObject({ status: 'signed' });
+  });
+
   it('refuses a sign-off of a page with no English, and checks every field', async () => {
     manifest = manifestOf(200, { header: SITE.header });
     ok(await sync());

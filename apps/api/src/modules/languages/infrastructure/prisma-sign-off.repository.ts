@@ -23,6 +23,7 @@ interface LegalRow {
   readonly lawyerName: string;
   readonly signedOn: Date;
   readonly englishFingerprint: string;
+  readonly translationFingerprint: string;
   readonly fileKey: string;
   readonly fileSha256: Uint8Array;
   readonly fileSize: number;
@@ -38,6 +39,7 @@ const legalOf = (row: LegalRow): LegalSignOffRecord => ({
   lawyerName: row.lawyerName,
   signedOn: dateToDay(row.signedOn),
   englishFingerprint: row.englishFingerprint,
+  translationFingerprint: row.translationFingerprint,
   fileKey: row.fileKey,
   fileSha256: Buffer.from(row.fileSha256),
   fileSize: row.fileSize,
@@ -87,6 +89,7 @@ export class PrismaSignOffRepository implements SignOffRepository {
         lawyerName: record.lawyerName,
         signedOn: dayToDate(record.signedOn),
         englishFingerprint: record.englishFingerprint,
+        translationFingerprint: record.translationFingerprint,
         fileKey: record.fileKey,
         fileSha256: new Uint8Array(record.fileSha256),
         fileSize: record.fileSize,

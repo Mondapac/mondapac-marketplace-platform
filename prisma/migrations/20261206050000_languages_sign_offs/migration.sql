@@ -1,6 +1,7 @@
 -- Language module build phase 10 (ADR-0057 decision 7): the publish gate's sign-offs. A lawyer's
--- sign-off of each legal page's translation (with the English it was signed against and the
--- approval file), and the native reviewer's one-time sign-off of a language. Both insert-only.
+-- sign-off of each legal page's translation (with the English and the Reviewed translation it
+-- was signed against, and the approval file), and the native reviewer's one-time sign-off of a
+-- language. Both insert-only.
 SET lock_timeout = '5s';
 SET statement_timeout = '60s';
 
@@ -14,6 +15,7 @@ CREATE TABLE "languages"."legal_sign_offs" (
     "lawyer_name" TEXT NOT NULL,
     "signed_on" DATE NOT NULL,
     "english_fingerprint" VARCHAR(12) NOT NULL,
+    "translation_fingerprint" VARCHAR(12) NOT NULL,
     "file_key" TEXT NOT NULL,
     "file_sha256" BYTEA NOT NULL,
     "file_size" INTEGER NOT NULL,
@@ -46,6 +48,7 @@ ALTER TABLE "languages"."legal_sign_offs"
   ADD CONSTRAINT "legal_sign_offs_page_check" CHECK ("page" IN ('terms', 'privacy', 'cookies')),
   ADD CONSTRAINT "legal_sign_offs_lawyer_name_check" CHECK (char_length("lawyer_name") BETWEEN 1 AND 120 AND "lawyer_name" = btrim("lawyer_name")),
   ADD CONSTRAINT "legal_sign_offs_english_fingerprint_check" CHECK ("english_fingerprint" ~ '^[0-9a-f]{12}$'),
+  ADD CONSTRAINT "legal_sign_offs_translation_fingerprint_check" CHECK ("translation_fingerprint" ~ '^[0-9a-f]{12}$'),
   ADD CONSTRAINT "legal_sign_offs_file_key_check" CHECK ("file_key" ~ '^languages/legal-sign-offs/[A-Z][A-Z0-9_]{1,7}/[0-9a-f-]{36}$'),
   ADD CONSTRAINT "legal_sign_offs_file_sha256_check" CHECK (octet_length("file_sha256") = 32),
   ADD CONSTRAINT "legal_sign_offs_file_size_check" CHECK ("file_size" BETWEEN 1 AND 5242880);

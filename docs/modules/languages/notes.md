@@ -219,8 +219,10 @@ Speed mode (CLAUDE.md): no G1/G2 or design document. The owner approved the lang
   English fingerprint is the fingerprint of all its active keys. A lawyer sign-off
   (`languages.legal_sign_offs`, insert-only; newest per page counts) holds the lawyer's name, the
   date, the PDF approval file (object storage `languages/legal-sign-offs/<Market>/<id>`, at most
-  5 MiB, malware-scanned when a scanner is configured) and the English fingerprint it was signed
-  against: when the English changes the page reads `english-changed` and needs a new sign-off. A
+  5 MiB, malware-scanned when a scanner is configured), the English fingerprint and the
+  translation fingerprint (the language's Reviewed texts of the page) it was signed against: when
+  the English changes the page reads `english-changed`, and when a text of the page is edited
+  (even approved again) it reads `translation-changed`; either needs a new sign-off. A
   sign-off is refused while the page has no English (`languages.legal-english-missing`) or a text
   of it is not Reviewed (`languages.legal-translation-incomplete`). The English legal pages do not
   exist yet, so no language can pass the gate until they are written (design D4).

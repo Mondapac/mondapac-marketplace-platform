@@ -11,6 +11,8 @@ export interface LegalSignOffRecord {
   /** The date on the lawyer's approval. */
   readonly signedOn: Temporal.PlainDate;
   readonly englishFingerprint: string;
+  /** The page's Reviewed translation in the language it was signed against. */
+  readonly translationFingerprint: string;
   readonly fileKey: string;
   readonly fileSha256: Buffer;
   readonly fileSize: number;

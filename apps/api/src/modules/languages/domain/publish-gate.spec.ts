@@ -21,10 +21,11 @@ const base = (over: Partial<GateInput> = {}): GateInput => ({
   ],
   claimWordsCovered: true,
   legalEnglish: { terms: 'e1', privacy: 'e2', cookies: 'e3' },
+  legalTranslation: { terms: 't1', privacy: 't2', cookies: 't3' },
   legalSignOffs: [
-    { page: 'terms', englishFingerprint: 'e1' },
-    { page: 'privacy', englishFingerprint: 'e2' },
-    { page: 'cookies', englishFingerprint: 'e3' },
+    { page: 'terms', englishFingerprint: 'e1', translationFingerprint: 't1' },
+    { page: 'privacy', englishFingerprint: 'e2', translationFingerprint: 't2' },
+    { page: 'cookies', englishFingerprint: 'e3', translationFingerprint: 't3' },
   ],
   nativeReviewSigned: true,
   everPublished: false,
@@ -88,7 +89,16 @@ describe('evaluateGate', () => {
       done: false,
       progress: { done: 1, total: 3 },
     });
-    expect(legalPageStatus('e', undefined)).toBe('not-signed');
+    expect(legalPageStatus('e', 't', undefined)).toBe('not-signed');
+  });
+
+  it('voids a legal sign-off when the page translation was edited after it', () => {
+    const answer = evaluateGate(
+      base({ legalTranslation: { terms: 't1', privacy: 't2-edited', cookies: 't3' } }),
+    );
+    expect(answer.legalPages[1]).toEqual({ page: 'privacy', status: 'translation-changed' });
+    expect(answer.checks[4]).toMatchObject({ done: false, progress: { done: 2, total: 3 } });
+    expect(answer.ready).toBe(false);
   });
 
   it('asks the native reviewer once: a language published before needs no new sign-off', () => {

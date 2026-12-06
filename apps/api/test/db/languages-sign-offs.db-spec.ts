@@ -68,6 +68,7 @@ describe.each(TEST_MARKETS)('publish gate sign-offs in market %s (database)', (c
       lawyerName: 'Sara Ahmadi',
       signedOn: Temporal.PlainDate.from('2026-12-01'),
       englishFingerprint: fingerprint,
+      translationFingerprint: '0123456789ab',
       fileKey: `languages/legal-sign-offs/${market.marketId}/${id}`,
       fileSha256: Buffer.alloc(32, 7),
       fileSize: 1024,

@@ -50,6 +50,8 @@ export interface GateLegalSignOff {
   readonly page: LegalPage;
   /** The English of the page it was signed against. */
   readonly englishFingerprint: string;
+  /** The page's Reviewed translation it was signed against. */
+  readonly translationFingerprint: string;
 }
 
 export interface GateInput {
@@ -65,6 +67,8 @@ export interface GateInput {
   readonly claimWordsCovered: boolean;
   /** The fingerprint of the current English of each legal page; null when it has no text yet. */
   readonly legalEnglish: Readonly<Record<LegalPage, string | null>>;
+  /** The fingerprint of the language's current Reviewed texts of each legal page. */
+  readonly legalTranslation: Readonly<Record<LegalPage, string>>;
   readonly legalSignOffs: readonly GateLegalSignOff[];
   /** A native reviewer signed the language off (once, before its first publish). */
   readonly nativeReviewSigned: boolean;
@@ -78,7 +82,8 @@ export interface GateProgress {
 }
 
 /** Why a legal page is not done. */
-export type LegalPageStatus = 'signed' | 'english-missing' | 'not-signed' | 'english-changed';
+export type LegalPageStatus =
+  'signed' | 'english-missing' | 'not-signed' | 'english-changed' | 'translation-changed';
 
 export interface GateCheck {
   readonly id: GateCheckId;
@@ -112,11 +117,13 @@ const complete = (progress: GateProgress): boolean =>
 /** The status of one legal page against its newest sign-off. */
 export function legalPageStatus(
   english: string | null,
+  translation: string,
   signOff: GateLegalSignOff | undefined,
 ): LegalPageStatus {
   if (english === null) return 'english-missing';
   if (signOff === undefined) return 'not-signed';
-  return signOff.englishFingerprint === english ? 'signed' : 'english-changed';
+  if (signOff.englishFingerprint !== english) return 'english-changed';
+  return signOff.translationFingerprint === translation ? 'signed' : 'translation-changed';
 }
 
 /**
@@ -124,7 +131,8 @@ export function legalPageStatus(
  * kind Reviewed (a Needs-approval, Draft or Changed text is not). Fixed lists: every list counted
  * and every entry named in the language; a list with no source fails closed. Claim words: the
  * shared claim check covers the language. Legal pages: each page has English and a sign-off of that
- * same English. Native review: signed once, or the language was published before.
+ * same English and of the same Reviewed translation (a later edit of the page's text voids it).
+ * Native review: signed once, or the language was published before.
  */
 export function evaluateGate(input: GateInput): GateAnswer {
   const reviewed = new Set(
@@ -151,7 +159,11 @@ export function evaluateGate(input: GateInput): GateAnswer {
   const newest = new Map(input.legalSignOffs.map((signOff) => [signOff.page, signOff]));
   const legalPages = LEGAL_PAGES.map((page) => ({
     page,
-    status: legalPageStatus(input.legalEnglish[page], newest.get(page)),
+    status: legalPageStatus(
+      input.legalEnglish[page],
+      input.legalTranslation[page],
+      newest.get(page),
+    ),
   }));
   const legal: GateProgress = {
     done: legalPages.filter((entry) => entry.status === 'signed').length,

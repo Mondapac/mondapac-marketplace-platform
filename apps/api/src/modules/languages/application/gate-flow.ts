@@ -42,7 +42,11 @@ import type {
   NativeReviewRecord,
   SignOffRepository,
 } from './ports/sign-off.repository';
-import type { TranslationKeyRecord, TranslationRepository } from './ports/translation.repository';
+import type {
+  TranslationKeyRecord,
+  TranslationRecord,
+  TranslationRepository,
+} from './ports/translation.repository';
 
 // The full publish gate of a buyer language (ADR-0057 decision 7; language module design 5.2,
 // build phase 10): the six checks, the lawyer's sign-off of each legal page (name, date, approval
@@ -97,6 +101,33 @@ export function legalEnglishOf(
   return out;
 }
 
+/**
+ * The fingerprint of a language's current Reviewed text of each legal page: every active key of the
+ * page with the fingerprint of its Reviewed text (a key with no Reviewed text counts as empty). A
+ * later edit of any text of the page changes it, so the sign-off made against it no longer counts.
+ */
+export function legalTranslationOf(
+  keys: readonly TranslationKeyRecord[],
+  translations: readonly TranslationRecord[],
+): Readonly<Record<LegalPage, string>> {
+  const reviewed = new Map(
+    translations.filter((t) => t.status === 'reviewed').map((t) => [t.key, t.text]),
+  );
+  const out = {} as Record<LegalPage, string>;
+  for (const page of LEGAL_PAGES) {
+    const prefix = legalPagePrefix(page);
+    const ofPage = keys
+      .filter((k) => k.state === 'active' && k.key.startsWith(prefix))
+      .map((k) => {
+        const text = reviewed.get(k.key);
+        return `${k.key}=${text === undefined ? '-' : fingerprintOf(text)}`;
+      })
+      .sort();
+    out[page] = fingerprintOf(ofPage.join('\n'));
+  }
+  return out;
+}
+
 interface GateRead {
   readonly row: MarketLanguageRecord;
   readonly answer: GateAnswer;
@@ -134,6 +165,7 @@ async function readGate(
       const legal = await deps.signOffs.newestLegal(market, row.id);
       const native = await deps.signOffs.nativeReview(market, row.id);
       const legalEnglish = legalEnglishOf(keys);
+      const legalTranslation = legalTranslationOf(keys, translations);
       const answer = evaluateGate({
         keys,
         translations,
@@ -141,6 +173,7 @@ async function readGate(
         fixedLists,
         claimWordsCovered: entry?.claimWordsCovered ?? false,
         legalEnglish,
+        legalTranslation,
         legalSignOffs: legal,
         nativeReviewSigned: native !== null,
         everPublished: row.firstPublishedAt !== null,
@@ -345,7 +378,11 @@ export async function addLegalSignOff(
 
   // The page must be ready for a lawyer before any file is stored.
   const ready = await deps.unitOfWork.run<
-    { readonly row: MarketLanguageRecord; readonly english: string },
+    {
+      readonly row: MarketLanguageRecord;
+      readonly english: string;
+      readonly translation: string;
+    },
     GateFailure
   >(
     context.market,
@@ -357,15 +394,12 @@ export async function addLegalSignOff(
       );
       const english = legalEnglishOf(keys)[page];
       if (english === null) return err({ code: 'languages.legal-english-missing' });
-      const reviewed = new Set(
-        (await deps.translations.ofLanguage(context.market, language.value))
-          .filter((t) => t.status === 'reviewed')
-          .map((t) => t.key),
-      );
+      const texts = await deps.translations.ofLanguage(context.market, language.value);
+      const reviewed = new Set(texts.filter((t) => t.status === 'reviewed').map((t) => t.key));
       if (!keys.every((k) => reviewed.has(k.key))) {
         return err({ code: 'languages.legal-translation-incomplete' });
       }
-      return ok({ row, english });
+      return ok({ row, english, translation: legalTranslationOf(keys, texts)[page] });
     },
     { readOnly: true },
   );
@@ -392,6 +426,7 @@ export async function addLegalSignOff(
     lawyerName,
     signedOn,
     englishFingerprint: ready.value.english,
+    translationFingerprint: ready.value.translation,
     fileKey: stored.value.key,
     fileSha256: stored.value.sha256,
     fileSize: stored.value.size,
