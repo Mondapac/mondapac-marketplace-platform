@@ -7,7 +7,7 @@ import messages from '../messages/en.json';
 import { AccountDrawer } from '../src/account/account-drawer.tsx';
 import { AccountArea, backTarget } from '../src/account/account-area.tsx';
 import { AuthForms } from '../src/account/auth-forms.tsx';
-import { AccountAddresses } from '../src/account/addresses.tsx';
+import { AccountAddresses, type AddressFinder } from '../src/account/addresses.tsx';
 import { writeAddressPrefill } from '../src/delivery/address-prefill.ts';
 import { AccountLists } from '../src/account/lists.tsx';
 import { LoginModal } from '../src/account/login-modal.tsx';
@@ -21,6 +21,7 @@ import { Rail } from '../src/shell/rail.tsx';
 import { StoreProvider, useStore } from '../src/shell/store-context.tsx';
 import { TabBar } from '../src/shell/tab-bar.tsx';
 import { SAMPLE_CART_SOURCE } from '../src/storefront/sample-cart.ts';
+import { SAMPLE_DELIVERY_LOCATOR } from '../src/storefront/sample-delivery.ts';
 import { SOCIAL_SIGN_IN_SHOWN, TAX_INVOICE_SHOWN } from '../src/storefront/features.ts';
 import { loadAccount } from '../src/storefront/source.ts';
 import type { OrderPart } from '../src/storefront/types.ts';
@@ -524,6 +525,136 @@ describe('addresses', () => {
     sessionStorage.setItem('sf-address-prefill', '{"street":1}');
     renderStore(<AccountAddresses />);
     expect(within(main()).queryByLabelText('Street address and unit')).toBeNull();
+  });
+
+  describe('address search', () => {
+    const finder = {
+      live: false,
+      addresses: SAMPLE_DELIVERY_LOCATOR.addresses,
+      suburbs: SAMPLE_DELIVERY_LOCATOR.suburbs,
+    };
+    const openAdd = (f: AddressFinder = finder) => {
+      renderStore(<AccountAddresses finder={f} />);
+      const page = main();
+      fireEvent.click(within(page).getByRole('button', { name: 'Add an address' }));
+      return page;
+    };
+    const value = (page: HTMLElement, label: string) =>
+      within(page).getByLabelText<HTMLInputElement>(label).value;
+    const option = (page: HTMLElement, text: string) => {
+      const found = within(page)
+        .getAllByRole('option')
+        .find((o) => o.textContent?.startsWith(text));
+      if (!found) throw new Error(`no option ${text}`);
+      return found;
+    };
+
+    it('shows the search above the street and fills street, suburb and postcode', async () => {
+      const page = openAdd();
+      const box = within(page).getByRole('combobox', { name: 'Search your address' });
+      const fields = [...page.querySelectorAll('input')];
+      expect(fields.indexOf(box as HTMLInputElement)).toBe(
+        fields.indexOf(within(page).getByLabelText('Street address and unit')) - 1,
+      );
+      fireEvent.change(box, { target: { value: 'example' } });
+      fireEvent.click(await waitFor(() => option(page, '12 Example Street')));
+      await waitFor(() => expect(value(page, 'Street address and unit')).toBe('12 Example Street'));
+      expect(value(page, 'Suburb')).toBe('Kedron');
+      expect(value(page, 'Postcode')).toBe('4031');
+      expect(value(page, 'State')).toBe('Queensland');
+      expect(within(page).getByText('Address filled in. Check the fields below.')).toBeTruthy();
+      expect((box as HTMLInputElement).value).toBe('12 Example Street, Kedron QLD 4031');
+      // Every field stays editable after the fill.
+      fireEvent.change(within(page).getByLabelText('Street address and unit'), {
+        target: { value: 'Unit 2, 12 Example Street' },
+      });
+      expect(value(page, 'Street address and unit')).toBe('Unit 2, 12 Example Street');
+    });
+
+    it('picks with the keyboard', async () => {
+      const page = openAdd();
+      const box = within(page).getByRole('combobox', { name: 'Search your address' });
+      fireEvent.change(box, { target: { value: 'test street' } });
+      await waitFor(() => expect(box.getAttribute('aria-expanded')).toBe('true'));
+      fireEvent.keyDown(box, { key: 'ArrowDown' });
+      fireEvent.keyDown(box, { key: 'Enter' });
+      await waitFor(() => expect(value(page, 'Street address and unit')).toBe('22 Test Street'));
+      expect(value(page, 'Postcode')).toBe('4064');
+    });
+
+    it('fills only suburb and postcode for a result without a street', async () => {
+      // A suburb answer (Mapbox locality): no street part.
+      const page = openAdd({ ...finder, addresses: SAMPLE_DELIVERY_LOCATOR.suburbs });
+      fireEvent.change(within(page).getByRole('combobox', { name: 'Search your address' }), {
+        target: { value: 'kedron' },
+      });
+      fireEvent.click(await waitFor(() => option(page, 'Kedron')));
+      expect(value(page, 'Suburb')).toBe('Kedron');
+      expect(value(page, 'Postcode')).toBe('4031');
+      expect(value(page, 'Street address and unit')).toBe('');
+      expect(
+        within(page).getByText('Suburb and postcode filled in. Add the street address and unit.'),
+      ).toBeTruthy();
+      expect(document.activeElement).toBe(within(page).getByLabelText('Street address and unit'));
+    });
+
+    it('does not fill an address in another state', async () => {
+      const page = openAdd({
+        ...finder,
+        addresses: [{ ...SAMPLE_DELIVERY_LOCATOR.addresses[0]!, region: 'NSW', postcode: '2000' }],
+      });
+      fireEvent.change(within(page).getByRole('combobox', { name: 'Search your address' }), {
+        target: { value: 'example' },
+      });
+      fireEvent.click(await waitFor(() => option(page, '12 Example Street')));
+      expect(
+        within(page).getByText('This address is in NSW. Addresses here must be in Queensland.'),
+      ).toBeTruthy();
+      expect(value(page, 'Street address and unit')).toBe('');
+      expect(value(page, 'Postcode')).toBe('');
+    });
+
+    it('asks for the storable answer when live, and says so when it fails', async () => {
+      const found = { ...SAMPLE_DELIVERY_LOCATOR.addresses[0]!, id: 'mb.1' };
+      const fetchMock = vi.fn((url: string) =>
+        Promise.resolve(
+          url.startsWith('/api/deliver-to/search')
+            ? new Response(JSON.stringify({ places: [found] }), { status: 200 })
+            : new Response('{}', { status: 503 }),
+        ),
+      );
+      vi.stubGlobal('fetch', fetchMock);
+      try {
+        const page = openAdd({ ...finder, live: true, addresses: [], suburbs: [] });
+        fireEvent.change(within(page).getByRole('combobox', { name: 'Search your address' }), {
+          target: { value: '12 example' },
+        });
+        fireEvent.click(await waitFor(() => option(page, '12 Example Street')));
+        expect(await within(page).findByText(/We could not fill in this address/)).toBeTruthy();
+        expect(value(page, 'Street address and unit')).toBe('');
+        expect(fetchMock.mock.calls.map(([url]) => url.split('?')[0])).toEqual([
+          '/api/deliver-to/search',
+          '/api/deliver-to/keep',
+        ]);
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+
+    it('does not submit the form on Enter in the search', () => {
+      const page = openAdd();
+      const box = within(page).getByRole('combobox', { name: 'Search your address' });
+      fireEvent.change(box, { target: { value: 'zz' } });
+      const enter = fireEvent.keyDown(box, { key: 'Enter' });
+      expect(enter).toBe(false);
+      expect(within(page).queryByText('Enter the first name.')).toBeNull();
+    });
+
+    it('has no search without a lookup', () => {
+      renderStore(<AccountAddresses />);
+      fireEvent.click(within(main()).getByRole('button', { name: 'Add an address' }));
+      expect(within(main()).queryByRole('combobox')).toBeNull();
+    });
   });
 
   it('makes another address the default and deletes after asking', async () => {

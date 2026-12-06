@@ -34,7 +34,9 @@ export interface AddressLookup {
 const MAX_RESULTS = 6;
 
 /** The stubbed lookup: every word typed must appear in the address. */
-export function sampleLookup(source: DeliveryLocatorSource): AddressLookup {
+export function sampleLookup(
+  source: Pick<DeliveryLocatorSource, 'addresses' | 'suburbs'>,
+): AddressLookup {
   return {
     search(query) {
       const words = query
