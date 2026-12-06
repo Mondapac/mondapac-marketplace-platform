@@ -13,6 +13,8 @@ export const SCENARIO = {
   market: 'AU',
   // The Market's default language, the key of every text (ADR-0057: bare codes).
   locale: 'en',
+  // Buyer languages added as Drafts, with the draft translations (pack languages); never published.
+  languages: ['fa', 'ar'],
   currency: 'AUD',
   timeZone: 'Australia/Brisbane',
   admin: { email: 'admin@ops.example', displayName: 'Ops Admin' },

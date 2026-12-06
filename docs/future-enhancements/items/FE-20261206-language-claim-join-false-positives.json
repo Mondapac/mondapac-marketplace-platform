@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261206-language-claim-join-false-positives",
+  "area": "catalog",
+  "title": "Claim check: false claim words where joined words meet (Persian, Arabic)",
+  "desc": "hasClaimWord joins words split by spaces, so ordinary Persian and Arabic phrases read as claim words: یا سلامت (اسلام), آن با (نباتی), and any Arabic word ending in حل before the article ال (يحل الرمز, مراحل الدفع read as حلال). Translations and seller text with these phrases are refused with claim.new-claim. Needs a word-boundary rule for scripts without the leetspeak risk, reviewed by security.",
+  "src": "draft translations import (after language phase 10)",
+  "date": "2026-12-06",
+  "trig": "When translators or Arabic and Persian sellers report refused ordinary text, or before Arabic is published.",
+  "prio": "متوسط",
+  "status": "موکول"
+}

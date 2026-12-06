@@ -279,3 +279,28 @@ Speed mode (CLAUDE.md): no G1/G2 or design document. The owner approved the lang
 - End-to-end: `packages/storefront-e2e/language-gate.e2e.ts` (Draft checks, server refusal after the
   code, impact count, buyer Settings). Deferred: FE-20261206-language-publish-e2e (the publish,
   turn-off and notice path, once the English legal pages exist), FE-20261206-language-buyer-count-index.
+
+## Draft translations imported (after phase 10, john 5 Dec 2026)
+
+- Fix: the import read the translation keys outside a unit of work, so every real import answered 500
+  (`NoUnitOfWorkError`; the in-memory spec did not see it). The keys are now read in the first read-only
+  unit; `test/db/languages-translations.db-spec.ts` imports a file through the Prisma store (dry run, then
+  real).
+- How the draft texts get in: ops-data pack `languages` (`scripts/ops-data/packs/languages.mjs`), not a
+  seed and not a migration. It adds each language of the scenario (AU: `fa`, `ar`) as a Draft and calls
+  the same `POST languages/admin/translations/import` as a translator file, so every row passes the
+  fingerprint, ICU and claim checks and gets the module's review state. A language that already has texts,
+  or is not a Draft, is left alone. Nothing publishes a language: buyers see no change.
+- Texts: `scripts/ops-data/translations/draft-fa-ar.json` (the 5 Dec workbook, rows `[key, fingerprint,
+  text, draft?]`). A fourth cell imports the row as a Draft: `native-review` (26 per language),
+  `second-approval` (the translator marked a claim the claim check does not find: 1 Arabic row) and
+  `reworded` (2 per language, see below). The 14 identity-mail rows whose English changed only from
+  "MondaPac" to "Mondapac" carry the new fingerprint (their text already said Mondapac).
+- Result on main b023f8b (manifest 1,851 keys): fa 1,731 Reviewed, 38 Needs approval, 28 Draft; ar 1,730
+  Reviewed, 38 Needs approval, 29 Draft; 0 refused. 54 newer keys (reviews, review policy and a few
+  others) have no draft text yet and show English.
+- Reworded: the claim check joins words split by spaces, so `یا سلامت` reads as "اسلام", `آن، با تیم` as
+  "نباتی", and Arabic `…حل ال…` (`يحل الرمز`, `مراحل الدفع`) as "حلال"; those four draft texts were
+  reworded. The false positives stay (FE-20261206-language-claim-join-false-positives).
+- Deferred: the Import and Export items of the Translations header menu in the admin (the API exists, the
+  panel has no button and the BFF does not relay the routes yet): FE-20261206-language-translations-file-menu.

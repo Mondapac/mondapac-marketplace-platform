@@ -33,6 +33,7 @@ export function ciProfile(scenario) {
     held: { seller: 'kedron', product: first.product, amount: 9990 },
     // Nothing for the packs the profile does not run.
     content: null,
+    languages: [],
     buyers: [],
     orders: [],
     openCarts: [],

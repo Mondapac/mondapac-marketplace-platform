@@ -350,12 +350,17 @@ async function run(
   options: { readonly asDraft: boolean; readonly dryRun: boolean },
 ): Promise<Result<TranslationImportReport, TranslationFileFailure>> {
   const { market } = context;
-  // The language must be added to the Market, whatever the file holds.
-  const added = await deps.unitOfWork.run<Id<'MarketLanguage'>, TranslationsFailure>(
+  // The language must be added to the Market, whatever the file holds. The keys are read in the
+  // same read-only unit: a repository is reached only inside a unit of work.
+  const added = await deps.unitOfWork.run<
+    { readonly id: Id<'MarketLanguage'>; readonly keys: readonly TranslationKeyRecord[] },
+    TranslationsFailure
+  >(
     market,
     async () => {
       const row = await deps.languages.find(market, language.code);
-      return row === null ? err({ code: 'languages.not-found' }) : ok(row.id);
+      if (row === null) return err({ code: 'languages.not-found' });
+      return ok({ id: row.id, keys: await deps.translations.keys(market) });
     },
     { readOnly: true },
   );
@@ -368,7 +373,7 @@ async function run(
   const columns = columnsOf(table.value.header, language);
   if (!columns.ok) return columns;
 
-  const keys = new Map((await deps.translations.keys(market)).map((key) => [key.key, key]));
+  const keys = new Map(added.value.keys.map((key) => [key.key, key]));
   const seen = new Set<string>();
   const refusedRows: ImportRefusedRow[] = [];
   const counts = {
@@ -492,7 +497,7 @@ async function run(
     await deps.unitOfWork.run<null, TranslationsFailure>(market, async () => {
       await deps.audit.record(
         context,
-        TranslationsImported.entry(added.value, {
+        TranslationsImported.entry(added.value.id, {
           after: {
             language: language.code as never,
             saved,

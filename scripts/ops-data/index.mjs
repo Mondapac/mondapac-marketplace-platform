@@ -29,6 +29,7 @@ import { adminPack } from './packs/admin.mjs';
 import { catalogPack } from './packs/catalog.mjs';
 import { certificatesPack } from './packs/certificates.mjs';
 import { contentPack } from './packs/content.mjs';
+import { languagesPack } from './packs/languages.mjs';
 import { ordersPack } from './packs/orders.mjs';
 import { backdateFirstRegularPrices } from './packs/price-history.mjs';
 import { productsPack } from './packs/products.mjs';
@@ -39,7 +40,16 @@ import { approveOpen } from './packs/requests.mjs';
 import { DATA_VERSION, STATE_DIR, readState, writeState } from './state.mjs';
 
 /** The packs in the order they run. */
-const PACKS = ['admin', 'catalog', 'sellers', 'products', 'content', 'orders', 'reviews'];
+const PACKS = [
+  'admin',
+  'catalog',
+  'languages',
+  'sellers',
+  'products',
+  'content',
+  'orders',
+  'reviews',
+];
 /** The packs of the ci profile (kept in step with scenarios/<MARKET>/ci.mjs, checked at start). */
 const CI_DEFAULT = ['admin', 'catalog', 'sellers', 'products'];
 
@@ -215,6 +225,13 @@ try {
   await promotionsPack({ admin, reviewer, log });
   state.packs = { ...state.packs, promotions: 'done' };
   save();
+
+  if (only.includes('languages')) {
+    log('[languages] Buyer languages as Drafts, with their draft translations');
+    await languagesPack({ admin, scenario: SCENARIO, log });
+    state.packs = { ...state.packs, languages: 'done' };
+    save();
+  }
 
   const wants = (name) =>
     only.includes(name) || only.some((pack) => PACKS.indexOf(pack) > PACKS.indexOf(name));
