@@ -3680,7 +3680,8 @@
       "empty": "No orders at this stage.",
       "loading": "Loading orders",
       "retry": "Try again",
-      "more": "Show more"
+      "more": "Show more",
+      "all-delivered": "All delivered orders"
     },
     "range": "{from} to {to} of {total}",
     "export": {

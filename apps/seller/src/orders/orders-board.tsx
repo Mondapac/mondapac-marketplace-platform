@@ -2,7 +2,7 @@
 
 import { Badge, Banner, Button, EmptyState, type MenuItem } from '@mondapac/ui';
 import { useLocale, useTimeZone, useTranslations } from 'next-intl';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { callApi } from '../api/client.ts';
 import { shortInstant } from '../catalog/format.ts';
 import { formatMinor } from '../price/money.ts';
@@ -25,6 +25,9 @@ export const BOARD_STAGES = [
   'delivered',
 ] as const;
 export type BoardStage = (typeof BOARD_STAGES)[number];
+
+/** The stages a card's step can change: an order leaves one for the next (or for Closed). */
+const WORKING_STAGES: readonly BoardStage[] = ['awaiting-acceptance', 'preparing', 'ready'];
 
 /** The row actions a card offers as buttons: the next step of its stage. The rest stay on the order page. */
 const CARD_ACTIONS = ['accept', 'reject', 'ready'] as const;
@@ -66,7 +69,14 @@ const FRESH: Sources = {
  * 768 px the columns sit side by side (two across on a tablet, three from 1024 px, five from
  * 1280 px); on a phone one stage shows at a time, picked from the stage buttons.
  */
-export function OrdersBoard({ csrfToken = '' }: { readonly csrfToken?: string }) {
+export function OrdersBoard({
+  csrfToken = '',
+  onShowAllDelivered,
+}: {
+  readonly csrfToken?: string;
+  /** Opens the table on its Delivered tab (the board shows only the last 30 days). */
+  readonly onShowAllDelivered?: () => void;
+}) {
   const t = useTranslations('orders');
   const locale = useLocale();
   const zone = useTimeZone();
@@ -121,7 +131,12 @@ export function OrdersBoard({ csrfToken = '' }: { readonly csrfToken?: string })
     for (const source of BOARD_STAGES) void load(source, null);
   }, [load]);
   useEffect(reloadAll, [reloadAll]);
-  const rowActions = useOrderRowActions(csrfToken, reloadAll);
+  // A card's step (Accept, Reject, Mark ready) moves an order only among these stages, so
+  // Shipped and Delivered keep the pages already loaded.
+  const reloadWorking = useCallback(() => {
+    for (const source of WORKING_STAGES) void load(source, null);
+  }, [load]);
+  const rowActions = useOrderRowActions(csrfToken, reloadWorking);
 
   const everyLoaded = BOARD_STAGES.every((s) => sources[s].loaded && !sources[s].loading);
   const nothing =
@@ -173,13 +188,15 @@ export function OrdersBoard({ csrfToken = '' }: { readonly csrfToken?: string })
                 className="flex items-center justify-between gap-2 px-1 text-sm font-semibold max-md:sr-only"
               >
                 <span>{stageLabel(id)}</span>
-                <span className="font-normal tabular-nums text-fg-muted">{countLabel(id)}</span>
+                <Badge tone={source.orders.length === 0 ? 'neutral' : TONE[id]}>
+                  <span className="tabular-nums">{countLabel(id)}</span>
+                </Badge>
               </h2>
               {source.failed ? <Banner tone="critical">{t('error.unavailable')}</Banner> : null}
               {orders.length === 0 && !source.loading && !source.failed && source.next === null ? (
                 <p className="px-1 py-4 text-sm text-fg-muted">{t('board.empty')}</p>
               ) : (
-                <ul className="flex flex-col gap-3">
+                <ul className="flex max-h-[70vh] flex-col gap-3 overflow-y-auto overscroll-contain pe-1">
                   {orders.map((order) => (
                     <li key={order.sellerOrderId}>
                       <OrderCard
@@ -197,6 +214,12 @@ export function OrdersBoard({ csrfToken = '' }: { readonly csrfToken?: string })
               <p className="px-1 text-sm text-fg-muted empty:hidden" aria-live="polite">
                 {source.loading && !source.loaded ? t('board.loading') : ''}
               </p>
+              {source.next !== null && !source.failed ? (
+                <LoadMoreSentinel
+                  disabled={source.loading}
+                  onVisible={() => void load(id, source.next)}
+                />
+              ) : null}
               {source.next !== null || source.failed ? (
                 <Button
                   variant="secondary"
@@ -204,6 +227,11 @@ export function OrdersBoard({ csrfToken = '' }: { readonly csrfToken?: string })
                   onClick={() => void load(id, source.failed ? source.retry : source.next)}
                 >
                   {source.failed ? t('board.retry') : t('board.more')}
+                </Button>
+              ) : null}
+              {id === 'delivered' && onShowAllDelivered ? (
+                <Button variant="secondary" onClick={onShowAllDelivered}>
+                  {t('board.all-delivered')}
                 </Button>
               ) : null}
             </section>
@@ -277,4 +305,30 @@ function OrderCard({
       )}
     </article>
   );
+}
+
+/**
+ * An empty line at the end of a column's list: when it scrolls into view the next page loads.
+ * The "Show more" button stays as the fallback for a browser without IntersectionObserver.
+ */
+function LoadMoreSentinel({
+  disabled,
+  onVisible,
+}: {
+  readonly disabled: boolean;
+  readonly onVisible: () => void;
+}): ReactNode {
+  const ref = useRef<HTMLDivElement>(null);
+  const latest = useRef(onVisible);
+  latest.current = onVisible;
+  useEffect(() => {
+    const node = ref.current;
+    if (disabled || node === null || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) latest.current();
+    });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [disabled]);
+  return <div ref={ref} aria-hidden="true" className="h-px" />;
 }
