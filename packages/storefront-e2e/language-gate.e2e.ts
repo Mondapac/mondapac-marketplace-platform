@@ -43,6 +43,19 @@ test('a Draft language lists its publish checks, and the server refuses to publi
     const added = await api.request('POST', '/languages/admin/languages', { language: LANGUAGE });
     expect(added.status).toBeLessThan(300);
   }
+  try {
+    await checkDraft(api);
+  } finally {
+    // Leave the Market as it was, also when a check above failed: the never-published Draft goes.
+    const row = await rowOf(api);
+    if (row?.state === 'draft') {
+      await api.request('POST', `${PATH}/remove`, { expectedVersion: row.version });
+    }
+  }
+  expect(await rowOf(api)).toBeUndefined();
+});
+
+async function checkDraft(api: ApiSession) {
   const before = await rowOf(api);
   expect(before?.state).toBe('draft');
 
@@ -70,6 +83,7 @@ test('a Draft language lists its publish checks, and the server refuses to publi
   ]);
   const impact = (await api.ok('GET', `${PATH}/turn-off-impact`)) as { buyers: number | null };
   expect(typeof impact.buyers).toBe('number');
+  expect(impact.buyers).toBeGreaterThanOrEqual(0);
 
   // A direct call: the two-step code first, then the gate asked again on the server.
   const first = await api.request('POST', `${PATH}/publish`, { expectedVersion: before!.version });
@@ -87,14 +101,7 @@ test('a Draft language lists its publish checks, and the server refuses to publi
   expect(refused.status).toBe(409);
   expect((refused.body as { code: string }).code).toBe('languages.gate-not-ready');
   expect((await rowOf(api))?.state).toBe('draft');
-
-  // Leave the Market as it was: the never-published Draft is removed.
-  const removed = await api.request('POST', `${PATH}/remove`, {
-    expectedVersion: (await rowOf(api))!.version,
-  });
-  expect(removed.status).toBe(200);
-  expect(await rowOf(api)).toBeUndefined();
-});
+}
 
 test('a buyer of an English-only Market sees no Language card and no notice', async ({ page }) => {
   const buyer = await newBuyer('language');

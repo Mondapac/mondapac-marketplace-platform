@@ -83,7 +83,14 @@ const readyGate: LanguageGate = {
 };
 const q = new URLSearchParams(location.search);
 const state = q.get('state') ?? 'list';
-window.fetch = () => Promise.resolve(new Response('{}', { status: 200 }));
+const buyers = q.get('buyers');
+window.fetch = (input) =>
+  (input instanceof Request ? input.url : input.toString()).includes('turn-off-impact')
+    ? buyers === 'fail'
+      ? Promise.resolve(new Response('{}', { status: 503 }))
+      : Promise.resolve(new Response(JSON.stringify({ buyers: Number(buyers) }), { status: 200 }))
+    : Promise.resolve(new Response('{}', { status: 200 }));
+const published: MarketLanguage = { ...persian, state: 'published', everPublished: true };
 
 const entries = [
   {
@@ -116,6 +123,14 @@ createRoot(document.getElementById('root')!).render(
           csrfToken="tok"
           canManage
           canSignNative
+        />
+      ) : state === 'published' ? (
+        <LanguagePanel
+          initial={published}
+          initialGate={{ ...readyGate, state: 'published' }}
+          history={entries}
+          csrfToken="tok"
+          canManage
         />
       ) : state === 'ready' ? (
         <LanguagePanel
