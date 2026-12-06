@@ -72,7 +72,7 @@ describe.each(TEST_MARKETS)('ReviewerShortNames in market %s', (code) => {
 
   it('leaves out nameless, other-Market, other-population and malformed ids', async () => {
     const result = await read.execute(anonymous, {
-      accountIds: [NAMELESS, ABROAD, SELLER_PERSON, 'not-an-id' as never],
+      accountIds: [NAMELESS, ABROAD, SELLER_PERSON, 'not-an-id'],
     });
     expect(result).toEqual({ ok: true, value: [] });
   });
