@@ -33,9 +33,7 @@ const { chromium } = process.env.PLAYWRIGHT_PATH
   ? requireFrom(process.env.PLAYWRIGHT_PATH)
   : requireFrom('playwright');
 const browser = await chromium.launch();
-const views = [
-  ['review-alerts', 'x', [1280, 375]],
-];
+const views = [['review-alerts', 'x', [1280, 375]]];
 for (const scheme of ['light', 'dark']) {
   for (const [name, scenario, widths] of views) {
     for (const width of widths) {
@@ -51,7 +49,10 @@ for (const scheme of ['light', 'dark']) {
         scheme,
       );
       await page.getByRole('button', { name: /Notifications, 2 unread/ }).click();
-      await page.getByText(/wave of reviews/).first().waitFor();
+      await page
+        .getByText(/wave of reviews/)
+        .first()
+        .waitFor();
       await page.waitForTimeout(400);
       await page.screenshot({ path: join(out, `${name}-${width}-${scheme}.png`), fullPage: false });
       await ctx.close();

@@ -1,6 +1,5 @@
 import type { CallContext, Id, Temporal } from '@mondapac/shared-kernel';
-import type {
-  SELLER_REVIEW_ALERTS} from '../domain/events';
+import type { SELLER_REVIEW_ALERTS } from '../domain/events';
 import {
   DeliveryProblemFlagged,
   ReviewHeld,
