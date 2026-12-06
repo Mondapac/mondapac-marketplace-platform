@@ -444,3 +444,114 @@
 .state.policy p {
   margin: 0;
 }
+
+/* Reviews v2 phase 3: quick tags on the product page (counts that filter), on each review and on
+   the review form. */
+.rv-tagbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-block: 0 16px;
+}
+.rv-tagbar-title {
+  color: var(--sf-slate);
+  font-size: calc(14px * var(--fs));
+  font-weight: 700;
+}
+.rv-tagbtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-block-size: 44px;
+  padding: 0 14px;
+  border: 1.5px solid var(--sf-line);
+  border-radius: var(--sf-radius-pill);
+  background: var(--sf-white);
+  color: var(--sf-ink);
+  font: inherit;
+  font-size: calc(14px * var(--fs));
+  cursor: pointer;
+}
+.rv-tagbtn .num {
+  color: var(--sf-slate);
+  font-weight: 700;
+}
+.rv-tagbtn[aria-pressed='true'] {
+  border-color: var(--sf-teal);
+  background: var(--sf-teal);
+  color: var(--sf-white);
+}
+.rv-tagbtn[aria-pressed='true'] .num {
+  color: inherit;
+}
+.rv-tagbtn:focus-visible,
+.rv-pick-tag:focus-within {
+  outline: 2px solid var(--sf-teal);
+  outline-offset: 2px;
+}
+.rv-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rv-tags li {
+  padding: 2px 10px;
+  border: 1px solid var(--sf-line);
+  border-radius: var(--sf-radius-pill);
+  color: var(--sf-ink);
+  font-size: calc(13px * var(--fs));
+}
+.rv-tags-pick {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.rv-tags-pick legend {
+  padding: 0;
+  font-weight: 700;
+}
+.rv-tags-pick small {
+  color: var(--sf-slate);
+}
+.rv-tags-pick .err {
+  color: var(--sf-error-ink);
+}
+.rv-pick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.rv-pick-tag {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 44px;
+  padding: 0 14px;
+  border: 1.5px solid var(--sf-line);
+  border-radius: var(--sf-radius-pill);
+  background: var(--sf-white);
+  cursor: pointer;
+}
+.rv-pick-tag input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+.rv-pick-tag.on {
+  border-color: var(--sf-teal);
+  background: var(--sf-teal);
+  color: var(--sf-white);
+  font-weight: 700;
+}
+.rv-pick-tag:has(input:disabled) {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

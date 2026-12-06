@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261206-reviews-quick-tags-admin-defined",
+  "area": "admin",
+  "title": "Let admins add their own review quick tags",
+  "desc": "Phase 3 quick tags are a closed, code-owned list of eight grocery tags; an admin switches each on or off and their words come from the storefront message catalogues (translated through the language module). The settings proposal also allowed admin-written tags with text per language; that needs a tags table, per-language text editing and moderation of tag wording.",
+  "src": "Reviews v2 phase 3 (settings proposal 5 Dec 2026, Quick tags)",
+  "date": "2026-12-06",
+  "trig": "when a new business line (not grocery) needs tags of its own",
+  "prio": "پایین",
+  "status": "موکول"
+}

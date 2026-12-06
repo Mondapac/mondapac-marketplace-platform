@@ -6,6 +6,7 @@ import {
   toReviewOf,
   type MyReviews,
   type OwnReview,
+  type QuickTag,
   type ReviewsPage,
   type ToReview,
 } from './reviews-model.ts';
@@ -19,6 +20,11 @@ export interface ReviewInput {
   readonly title: string;
   readonly body: string;
   readonly anonymous: boolean;
+  /**
+   * The quick tags the buyer tapped (reviews v2 phase 3); left out when the form offered none, so
+   * an edit never clears tags the Market has switched off for now.
+   */
+  readonly tags?: readonly QuickTag[];
 }
 
 /** An empty field is left out of a new review and cleared on an edit. */
@@ -56,6 +62,7 @@ export function submitReview(
       ...(title === '' ? {} : { title }),
       ...(body === '' ? {} : { body }),
       anonymous: input.anonymous,
+      ...(input.tags === undefined || input.tags.length === 0 ? {} : { tags: [...input.tags] }),
     },
     (json) => {
       const review = ownReviewOf(json.review);
@@ -81,6 +88,7 @@ export function editReview(id: string, input: ReviewInput): Promise<ApiResult<Ow
       title: title === '' ? null : title,
       body: body === '' ? null : body,
       anonymous: input.anonymous,
+      ...(input.tags === undefined ? {} : { tags: [...input.tags] }),
     },
     (json) => ownReviewOf(json) ?? undefined,
   );
@@ -176,12 +184,14 @@ export async function readReviewsPage(
     readonly stars?: number;
     readonly cursor?: string;
     readonly sort?: ReviewSort;
+    readonly tag?: QuickTag;
   },
 ): Promise<ReviewsPage | null> {
   const query = new URLSearchParams();
   if (options.stars !== undefined) query.set('stars', String(options.stars));
   if (options.cursor !== undefined) query.set('cursor', options.cursor);
   if (options.sort === 'helpful') query.set('sort', 'helpful');
+  if (options.tag !== undefined) query.set('tag', options.tag);
   const suffix = query.size === 0 ? '' : `?${query.toString()}`;
   try {
     const response = await fetch(`/api/product-reviews/${encodeURIComponent(productId)}${suffix}`, {

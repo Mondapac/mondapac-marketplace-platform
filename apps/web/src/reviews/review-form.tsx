@@ -4,7 +4,12 @@ import { useTranslations } from 'next-intl';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import type { ApiResult, FieldProblem } from '../account/customer-api.ts';
 import { deleteReview, editReview, submitReview, type SubmittedReview } from './reviews-api.ts';
-import type { OwnReview } from './reviews-model.ts';
+import {
+  NO_QUICK_TAGS,
+  type OwnReview,
+  type QuickTag,
+  type QuickTagChoice,
+} from './reviews-model.ts';
 import { StarInput } from './stars.tsx';
 
 /** The message key (under `reviews.errors`) for a refusal of a review or rating call. */
@@ -47,19 +52,23 @@ type Phase =
   | { readonly kind: 'done'; readonly review: SubmittedReview['review']; readonly outcome: string };
 
 /**
- * The review form of one product: stars (required), a title and text (optional) and "show me as
- * Verified buyer". New or an edit of the buyer's own review. The text goes only to the API.
+ * The review form of one product: stars (required), quick tags (optional, when the Market offers
+ * them), a title and text (optional) and "show me as Verified buyer". New or an edit of the
+ * buyer's own review. The text goes only to the API.
  */
 export function ReviewForm({
   productId,
   productName,
   existing,
+  quickTags = NO_QUICK_TAGS,
   onSaved,
   onCancel,
 }: {
   readonly productId: string;
   readonly productName: string;
   readonly existing?: OwnReview | undefined;
+  /** The tags the Market offers today and how many one review may carry. */
+  readonly quickTags?: QuickTagChoice;
   readonly onSaved: (review: OwnReview, outcome: string) => void;
   readonly onCancel: () => void;
 }) {
@@ -70,6 +79,10 @@ export function ReviewForm({
   const [title, setTitle] = useState(existing?.title ?? '');
   const [body, setBody] = useState(existing?.body ?? '');
   const [anonymous, setAnonymous] = useState(existing?.anonymous ?? false);
+  // Only the offered tags of an existing review start ticked; one switched off stays stored.
+  const [tags, setTags] = useState<readonly QuickTag[]>(
+    (existing?.tags ?? []).filter((tag) => quickTags.offered.includes(tag)),
+  );
   const [phase, setPhase] = useState<Phase>({ kind: 'editing' });
   const [problem, setProblem] = useState<string | null>(null);
   const [fields, setFields] = useState<readonly FieldProblem[]>([]);
@@ -85,7 +98,14 @@ export function ReviewForm({
     setPhase({ kind: 'saving' });
     setProblem(null);
     setFields([]);
-    const input = { rating, title, body, anonymous };
+    // No tags offered: none sent, so an edit keeps the stored ones.
+    const input = {
+      rating,
+      title,
+      body,
+      anonymous,
+      ...(quickTags.offered.length === 0 ? {} : { tags }),
+    };
     const result =
       existing === undefined
         ? await submitReview(productId, input)
@@ -135,6 +155,14 @@ export function ReviewForm({
         optionLabel={(stars) => t('stars-option', { stars })}
         error={missingStars ? t('stars-required') : undefined}
       />
+      {quickTags.offered.length === 0 ? null : (
+        <QuickTagPicker
+          choice={quickTags}
+          value={tags}
+          onChange={setTags}
+          invalid={fieldError(fields, 'tags')}
+        />
+      )}
       <div className={fieldError(fields, 'title') ? 'ac-fld bad' : 'ac-fld'}>
         <label htmlFor={`${id}-title`}>{t('title')}</label>
         <input
@@ -257,5 +285,60 @@ export function DeleteReview({
         </button>
       </div>
     </div>
+  );
+}
+
+/**
+ * The quick tags as toggle chips (reviews v2 phase 3): each a checkbox, so a keyboard and a screen
+ * reader treat them as a group of choices; once the Market's number is reached the others are
+ * disabled until one is taken off.
+ */
+function QuickTagPicker({
+  choice,
+  value,
+  onChange,
+  invalid,
+}: {
+  readonly choice: QuickTagChoice;
+  readonly value: readonly QuickTag[];
+  readonly onChange: (tags: readonly QuickTag[]) => void;
+  readonly invalid: boolean;
+}) {
+  const t = useTranslations('reviews.form');
+  const tt = useTranslations('reviews.tag');
+  const id = useId();
+  const full = value.length >= choice.max;
+  return (
+    <fieldset className="rv-tags-pick" aria-describedby={`${id}-hint`}>
+      <legend>{t('tags')}</legend>
+      <small id={`${id}-hint`}>{t('tags-hint', { max: choice.max })}</small>
+      <div className="rv-pick">
+        {choice.offered.map((tag) => {
+          const on = value.includes(tag);
+          return (
+            <label key={tag} className={on ? 'rv-pick-tag on' : 'rv-pick-tag'}>
+              <input
+                type="checkbox"
+                checked={on}
+                disabled={!on && full}
+                onChange={() =>
+                  onChange(
+                    on
+                      ? value.filter((item) => item !== tag)
+                      : choice.offered.filter((item) => item === tag || value.includes(item)),
+                  )
+                }
+              />
+              <span>{tt(tag)}</span>
+            </label>
+          );
+        })}
+      </div>
+      {invalid ? (
+        <small className="err" role="alert">
+          {t('tags-bad', { max: choice.max })}
+        </small>
+      ) : null}
+    </fieldset>
   );
 }
