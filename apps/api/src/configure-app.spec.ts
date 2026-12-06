@@ -2,6 +2,7 @@ import {
   isBlogMediaUploadRequest,
   isCategoryImageUploadRequest,
   isCategoryImportUploadRequest,
+  isLegalSignOffUploadRequest,
   isTranslationImportUploadRequest,
   isSlideImageUploadRequest,
   isPlatformProductImageUploadRequest,
@@ -313,5 +314,36 @@ describe('isTranslationImportUploadRequest', () => {
     ['POST', undefined],
   ])('keeps the 64 KiB parser for %s %s', (method, url) => {
     expect(isTranslationImportUploadRequest(method, url, ADMIN_OK)).toBe(false);
+  });
+});
+
+describe('isLegalSignOffUploadRequest', () => {
+  const ADMIN = '__Host-session-admin-AU=abc123_-XYZ';
+  const ADMIN_OK = { cookie: ADMIN, 'x-csrf-token': 'token' };
+  const PATH = '/languages/admin/languages/fa/legal-sign-offs';
+
+  it('takes the large body of a POST of a sign-off with an admin session and CSRF header', () => {
+    expect(isLegalSignOffUploadRequest('POST', PATH, ADMIN_OK)).toBe(true);
+    expect(isLegalSignOffUploadRequest('POST', `${PATH}/?x=1`, ADMIN_OK)).toBe(true);
+  });
+
+  it.each([
+    ['no headers at all', undefined],
+    ['no CSRF header', { cookie: ADMIN }],
+    ['a seller cookie', { cookie: COOKIE, 'x-csrf-token': 't' }],
+  ])('keeps the 64 KiB parser for %s', (_, headers) => {
+    expect(isLegalSignOffUploadRequest('POST', PATH, headers)).toBe(false);
+  });
+
+  it.each([
+    ['GET', PATH],
+    ['POST', '/languages/admin/languages/fa/native-review'],
+    ['POST', '/languages/admin/languages/FA/legal-sign-offs'],
+    ['POST', '/languages/admin/languages/fa/legal-sign-offs/x'],
+    ['POST', '/languages/admin/languages/../legal-sign-offs'],
+    [undefined, PATH],
+    ['POST', undefined],
+  ])('keeps the 64 KiB parser for %s %s', (method, url) => {
+    expect(isLegalSignOffUploadRequest(method, url, ADMIN_OK)).toBe(false);
   });
 });

@@ -101,6 +101,8 @@ import { SendDerecognitionMail } from './application/use-cases/send-derecognitio
 import { registryProviders } from './infrastructure/registry-providers';
 import { claimPolicyProviders } from './infrastructure/claim-policy-providers';
 import { categoryRetirementProviders } from './infrastructure/category-retirement-providers';
+import { fixedListProviders } from './infrastructure/fixed-list-providers';
+import { CERTIFICATION_FIXED_LISTS } from './contracts/certification-fixed-lists';
 import { AssertCategoriesRetirable } from './application/use-cases/assert-categories-retirable.use-case';
 import { AssertCategoriesRetirableSystem } from './application/use-cases/assert-categories-retirable-system.use-case';
 import { PlatformCategoriesRetired } from './application/use-cases/platform-categories-retired.use-case';
@@ -270,6 +272,7 @@ const validTypesUseCases = [SellerValidCertificateTypes, SellerValidCertificateT
     ...registryProviders,
     ...claimPolicyProviders,
     ...categoryRetirementProviders,
+    ...fixedListProviders,
     ...productCertificationProviders,
     PersistenceModule.rawReadFor('certification'),
     publishedTypesReaderProvider,
@@ -418,6 +421,6 @@ const validTypesUseCases = [SellerValidCertificateTypes, SellerValidCertificateT
         }),
     },
   ],
-  exports: [CERTIFICATION_WORK_QUEUE_FACADE, CERTIFICATION_FACADE],
+  exports: [CERTIFICATION_WORK_QUEUE_FACADE, CERTIFICATION_FACADE, CERTIFICATION_FIXED_LISTS],
 })
 export class CertificationModule {}

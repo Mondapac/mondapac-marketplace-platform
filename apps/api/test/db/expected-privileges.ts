@@ -1292,6 +1292,10 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['cookie_hash', 'ended_at', 'redeemed_at'],
     },
+    // Languages publish gate (build phase 10): lawyer sign-offs of legal pages and the native
+    // reviewer's sign-off are insert-only.
+    'languages.legal_sign_offs': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'languages.native_reviews': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // Legal (personalization 1b): the current marketing consent changes (granted, source, time)
     // and is never removed by the API; its history is append-only.
     'legal.marketing_consents': {

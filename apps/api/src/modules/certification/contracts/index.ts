@@ -72,3 +72,5 @@ export {
   type ExpiringCertificates,
   type ExpiringCertificatesQuery,
 } from './certification-work-queue.facade';
+
+export * from './certification-fixed-lists';

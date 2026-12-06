@@ -9,6 +9,7 @@ import { CustomersReadModelsModule } from './customers/customers-read-models.mod
 import { CustomersSectionsModule } from './customers/customers-sections.module';
 import { SellersModule } from './sellers';
 import { SellerHealthModule } from './sellers/seller-health.module';
+import { LanguagesGateBindingModule } from './languages/languages-gate-binding.module';
 import { SellerStoreProfileModule } from './sellers/store-profile.module';
 import { CertificationModule } from './certification';
 import { CatalogModule } from './catalog';
@@ -84,7 +85,8 @@ export const CORE_MODULES = [
  * `SellerHealthModule` binds the three health feeds (ordering, reviews, commission-payouts) to the
  * sellers nightly run. `CommissionPayoutsDisputesModule` binds the dispute consumer of commission-payouts to payments
  * and ordering, which reach commission-payouts. `PromotionsOrderEventsModule` subscribes promotions
- * to ordering's events (ordering imports promotions).
+ * to ordering's events (ordering imports promotions). `LanguagesGateBindingModule` binds catalog's and
+ * certification's fixed-list counts to the languages publish gate (catalog reaches languages).
  */
 export const BINDING_MODULES = [
   SellerStoreProfileModule,
@@ -94,4 +96,5 @@ export const BINDING_MODULES = [
   CustomersSectionsModule,
   CommissionPayoutsDisputesModule,
   PromotionsOrderEventsModule,
+  LanguagesGateBindingModule,
 ];

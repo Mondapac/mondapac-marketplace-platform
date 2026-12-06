@@ -273,6 +273,35 @@ export function isTranslationImportUploadRequest(
   );
 }
 
+/**
+ * An admin's lawyer sign-off of a legal page (language module phase 10):
+ * `POST /languages/admin/languages/<language>/legal-sign-offs`, a base64 PDF of at most 5 MiB.
+ */
+const LEGAL_SIGN_OFF_PATH =
+  /^\/languages\/admin\/languages\/[a-z]{2,3}\/legal-sign-offs\/?(?:\?.*)?$/;
+/** A 5 MiB file in base64 (6.7 MiB) plus the other fields. */
+const LEGAL_SIGN_OFF_BODY_LIMIT = '7200kb';
+
+/**
+ * True for a lawyer sign-off that may carry the file body: a POST to the route that holds an admin
+ * session cookie and the CSRF header (the translation import's pre-filter). A cheap pre-filter only:
+ * the actor guard still checks the session and token.
+ */
+export function isLegalSignOffUploadRequest(
+  method: string | undefined,
+  url: string | undefined,
+  headers: IncomingHttpHeaders = {},
+): boolean {
+  if (method !== 'POST' || url === undefined || !LEGAL_SIGN_OFF_PATH.test(url)) return false;
+  const csrf = headers[CSRF_HEADER];
+  return (
+    typeof headers.cookie === 'string' &&
+    ADMIN_SESSION_COOKIE.test(headers.cookie) &&
+    typeof csrf === 'string' &&
+    csrf.length > 0
+  );
+}
+
 // The attribute import's check and run (attributes package A9) take the same body: a base64 file of
 // at most 10 MiB, read as bytes; their controller parses the JSON itself. Only these two routes.
 const ATTRIBUTE_IMPORT_UPLOAD_PATH =
@@ -429,6 +458,13 @@ export function configureApp(app: NestExpressApplication): void {
     type: (request) =>
       isTranslationImportUploadRequest(request.method, request.url, request.headers),
     limit: CERTIFICATE_DOCUMENT_BODY_LIMIT,
+    inflate: false,
+  });
+  // An admin's lawyer sign-off takes a base64 PDF of at most 5 MiB (language module phase 10), only
+  // for a request that carries an admin session cookie and the CSRF header.
+  app.useBodyParser('raw', {
+    type: (request) => isLegalSignOffUploadRequest(request.method, request.url, request.headers),
+    limit: LEGAL_SIGN_OFF_BODY_LIMIT,
     inflate: false,
   });
   // An admin's slide image takes up to two such pictures in one body (file storage pilot F9), only

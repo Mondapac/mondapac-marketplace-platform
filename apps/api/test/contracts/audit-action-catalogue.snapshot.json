@@ -2717,6 +2717,27 @@
     }
   },
   {
+    "action": "languages.legal-sign-off.added",
+    "targetType": "languages.market-language",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "language": "enumOf(en|fa|ar)",
+      "page": "enumOf(terms|privacy|cookies)"
+    }
+  },
+  {
+    "action": "languages.native-review.signed",
+    "targetType": "languages.market-language",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "language": "enumOf(en|fa|ar)"
+    }
+  },
+  {
     "action": "languages.preview.started",
     "targetType": "languages.preview",
     "targetId": "id",
