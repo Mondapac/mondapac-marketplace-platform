@@ -349,7 +349,10 @@ export async function courierOrderByApi(buyer, lines, paymentMethod = 'pm_card_v
 async function cartIsEmptyOfPaidLines(session) {
   let previous = null;
   for (let waited = 0; waited < 30; waited += 1) {
-    const ids = (await cartLines(session)).map((line) => line.lineId).sort().join(',');
+    const ids = (await cartLines(session))
+      .map((line) => line.lineId)
+      .sort()
+      .join(',');
     if (ids === '' || ids === previous) return;
     previous = ids;
     await sleep(500);
