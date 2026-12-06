@@ -3,8 +3,9 @@
 import { useTranslations } from 'next-intl';
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { Icon } from '../icons/icon.tsx';
+import { qrPng, ShareQr } from './share-qr.tsx';
 
-// The Share button in the seller header's actions and its menu: Copy link, WhatsApp, Email and, where the
+// The Share button in the seller header's actions and its menu: a QR code of the shop address with Download QR code, Copy link, WhatsApp, Email and, where the
 // browser has a share sheet, More options. Esc and an outside click close it; focus returns to the
 // pill on Esc and after a channel is chosen. Arrow keys, Home and End move between the items.
 
@@ -60,6 +61,17 @@ export function ShareMenu({ name, path }: { readonly name: string; readonly path
       () => undefined,
     );
   };
+  const download = () => {
+    void qrPng(url).then((blob) => {
+      if (blob === null) return;
+      const href = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = href;
+      link.download = `${path.replace(/^\/s\//, '') || 'shop'}-qr.png`;
+      link.click();
+      URL.revokeObjectURL(href);
+    });
+  };
   const more = () => {
     close();
     navigator.share({ title: name, text: t('share-text', { name }), url }).catch(() => undefined);
@@ -110,10 +122,16 @@ export function ShareMenu({ name, path }: { readonly name: string; readonly path
         hidden={!open}
         onKeyDown={move}
       >
-        <div className="shop-share-url" role="none">
-          <Icon name="pin" />
-          <span>{url.replace(/^https?:\/\//, '')}</span>
-        </div>
+        {origin === '' ? null : (
+          <div className="shop-share-qr" role="none">
+            <ShareQr text={url} label={t('qr-label', { name })} />
+            <span>{t('qr-caption')}</span>
+          </div>
+        )}
+        <button type="button" role="menuitem" onClick={download}>
+          <Icon name="download" />
+          {t('download-qr')}
+        </button>
         <button type="button" role="menuitem" onClick={copy}>
           <Icon name={copied ? 'check' : 'copy'} />
           {copied ? t('link-copied') : t('copy-link')}

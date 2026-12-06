@@ -131,17 +131,34 @@ describe('share menu', () => {
     fireEvent.click(pill);
     const menu = screen.getByRole('menu', { name: 'Share this shop' });
     const items = within(menu).getAllByRole('menuitem');
-    expect(items.map((i) => i.textContent)).toEqual(['Copy link', 'WhatsApp', 'Email']);
+    expect(items.map((i) => i.textContent)).toEqual([
+      'Download QR code',
+      'Copy link',
+      'WhatsApp',
+      'Email',
+    ]);
     expect(document.activeElement).toBe(items[0]);
-    expect(items[1]!.getAttribute('href')).toContain(
+    expect(items[2]!.getAttribute('href')).toContain(
       encodeURIComponent('http://localhost:3000/s/kedron'),
     );
-    expect(items[2]!.getAttribute('href')).toMatch(/^mailto:\?subject=Kedron/);
+    expect(items[3]!.getAttribute('href')).toMatch(/^mailto:\?subject=Kedron/);
     fireEvent.keyDown(items[0]!, { key: 'ArrowUp' });
-    expect(document.activeElement).toBe(items[2]);
+    expect(document.activeElement).toBe(items[3]);
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.queryByRole('menu')).toBeNull();
     expect(document.activeElement).toBe(pill);
+  });
+
+  it('shows a QR code of the shop address with a caption and no address text', async () => {
+    await renderPage();
+    fireEvent.click(screen.getByRole('button', { name: 'Share' }));
+    const menu = screen.getByRole('menu', { name: 'Share this shop' });
+    const qr = within(menu).getByRole('img', {
+      name: 'QR code of the Kedron Halal Butchers shop page',
+    });
+    expect(qr.querySelector('path')!.getAttribute('d')!.length).toBeGreaterThan(100);
+    expect(within(menu).getByText('Scan to open this shop')).toBeTruthy();
+    expect(within(menu).queryByText(/localhost:3000/)).toBeNull();
   });
 
   it('copies the link and says so', async () => {
