@@ -167,6 +167,7 @@ describe.each(TEST_MARKETS)('session use cases in market %s', (code) => {
         customerAccountSummaries: undefined as never,
         searchCustomerAccounts: undefined as never,
         customerShortNames: undefined as never,
+        reviewerShortNames: undefined as never,
         teamMemberLabels: undefined as never,
         changeActorLabels: undefined as never,
         endOtherCustomerSessions: undefined as never,

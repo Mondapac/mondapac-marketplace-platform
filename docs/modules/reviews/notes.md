@@ -123,10 +123,11 @@ the review switch is on or off.
 
 ## Open questions for the owner
 
-1. Where does the public short name come from? `identity.customerShortNames` serves a seller's
-   own orders and refuses other callers, so the public list cannot use it. Until a public-safe
-   source exists `UnavailableReviewerNames` is bound and every non-anonymous review shows as
-   "Verified buyer" (safe, never a wrong name). Swap `REVIEWER_NAMES` when decided.
+1. (Answered, reviews v2 phase 2) The public short name comes from `identity.reviewerShortNames`
+   (rule `anonymous`, in-process only): "Maryam R." (first word cut at a few characters plus the
+   last word's initial), never the full name, address or status. `IdentityReviewerNames` is bound
+   to `REVIEWER_NAMES`; reviews asks only for authors of published, non-anonymous reviews. A
+   failure or a nameless account shows "Verified buyer".
 2. Seller team membership: identity keeps one population per account, so a customer session is
    never a team member and `StructuralSellerAffinity` answers "not tied". A person with a
    customer account and a seller account on the same email is not caught; that needs an identity
@@ -243,8 +244,8 @@ Owner approved the build 2026-11-01. Everything is behind the runtime switch abo
   session relay drops query strings, and these reads are anonymous). Text is shown as plain text.
 - "Bought from" is resolved from the product's own offers (seller id to store name); a seller who
   no longer offers the product leaves the label out. The public body has no seller name.
-- Reviewer names: the page shows what the API sends. Until open question 1 is decided every
-  non-anonymous review reads "Verified buyer"; a "named" author without a usable name does too.
+- Reviewer names: the page shows what the API sends: the short name ("Maryam R."), or "Verified
+  buyer" for an anonymous author, a nameless account or a failed name read.
 - Account: `/account/reviews` (not in the account menu yet: the switch is runtime and the menu is
   static; Orders shows a "N waiting for your review" link when the switch is on). Lists what waits
   for a review, the review form (stars, title, text, "show me as Verified buyer"), edit and delete

@@ -213,6 +213,7 @@ import { SendEmailChangedMail } from './application/use-cases/send-email-changed
 import { SearchCustomerAccounts } from './application/use-cases/search-customer-accounts.use-case';
 import { CustomerAccountSummaries } from './application/use-cases/customer-account-summaries.use-case';
 import { CustomerShortNames } from './application/use-cases/customer-short-names.use-case';
+import { ReviewerShortNames } from './application/use-cases/reviewer-short-names.use-case';
 import { MembershipOf } from './application/use-cases/membership-of.use-case';
 import { NotifyAccessReviewers } from './application/use-cases/notify-access-reviewers.use-case';
 import { PurgeExpired } from './application/use-cases/purge-expired.use-case';
@@ -1252,6 +1253,7 @@ function useCaseProvider<D, U>(
       grants: true,
       effectiveKeys: true,
     }),
+    useCaseProvider(ReviewerShortNames, { unitOfWork: true, accounts: true }),
     useCaseProvider(MembershipOf, { unitOfWork: true, memberships: true, assignments: true }),
     useCaseProvider(TeamMembershipOf, { unitOfWork: true, memberships: true, assignments: true }),
     useCaseProvider(TeamMemberLabels, {
@@ -2258,6 +2260,7 @@ function useCaseProvider<D, U>(
         CustomerAccountSummaries,
         SearchCustomerAccounts,
         CustomerShortNames,
+        ReviewerShortNames,
         TeamMemberLabels,
         ChangeActorLabels,
         EndOtherCustomerSessions,
@@ -2293,6 +2296,7 @@ function useCaseProvider<D, U>(
         customerAccountSummaries: CustomerAccountSummaries,
         searchCustomerAccounts: SearchCustomerAccounts,
         customerShortNames: CustomerShortNames,
+        reviewerShortNames: ReviewerShortNames,
         teamMemberLabels: TeamMemberLabels,
         changeActorLabels: ChangeActorLabels,
         endOtherCustomerSessions: EndOtherCustomerSessions,
@@ -2328,6 +2332,7 @@ function useCaseProvider<D, U>(
           customerAccountSummaries,
           searchCustomerAccounts,
           customerShortNames,
+          reviewerShortNames,
           teamMemberLabels,
           changeActorLabels,
           endOtherCustomerSessions,

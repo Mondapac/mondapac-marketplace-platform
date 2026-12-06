@@ -347,6 +347,18 @@ export interface IdentityFacade {
   ): Promise<Result<readonly CustomerShortName[], AccessDenied | IdentityValidationFailed>>;
 
   /**
+   * The short name ("Maryam R.") of each requested customer account, for the PUBLIC review list
+   * (buyer reviews v2 phase 2). Rule `anonymous`, in-process only. The caller (`reviews`) asks only
+   * for authors of published reviews who did not choose to be anonymous. Only the short form leaves
+   * identity. At most 100 ids; an unknown id, another Market's, a non-customer and a nameless
+   * account are absent. The same PERSONAL DATA rules as {@link CustomerShortName}.
+   */
+  reviewerShortNames(
+    context: CallContext,
+    accountIds: readonly Id<'Account'>[],
+  ): Promise<Result<readonly CustomerShortName[], AccessDenied | IdentityValidationFailed>>;
+
+  /**
    * The name and role of each requested account that is a current member of the actor's own
    * team, for a seller page that shows who changed something (sellers' minimum-order history).
    * Rule `own-resources`, seller scope, denied while the seller is not approved; the actor is read
