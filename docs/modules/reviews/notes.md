@@ -441,7 +441,7 @@ unreadable.
   sees that on the form) nor for a detached author ("Former customer"). It names no seller, so the
   buyer's event cannot tie a buyer to a shop's answer.
 - Notifications turns it into a notice with a new audience, `customer` (column `account_id`,
-  migration `20261206170000_notifications_customer_notices`): kinds `customer.review-published`,
+  migration `20261206190000_notifications_customer_notices`): kinds `customer.review-published`,
   `-held`, `-hidden`, `-removed` (both with `reason`), `-restored`, `-replied`; ids and codes only;
   kept 90 days, at most 50 per buyer and kind. The buyer reads them on
   `GET /notifications/me/notices` (`?before=&show=`), `GET .../unread-count`, `POST .../read-all`
