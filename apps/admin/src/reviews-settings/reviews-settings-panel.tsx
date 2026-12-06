@@ -46,6 +46,8 @@ import {
   QUICK_TAGS,
   QUICK_TAGS_CODE,
   QUICK_TAGS_MAX_CODE,
+  PHOTOS_CODE,
+  PHOTOS_MAX_CODE,
   quickTagCode,
   buyerReportReasonCode,
   AS_DESCRIBED_CODE,
@@ -486,6 +488,10 @@ export function ReviewsSettingsPanel({
           {switchRow(QUICK_TAGS_CODE)}
           {numberRow(QUICK_TAGS_MAX_CODE)}
           {QUICK_TAGS.map((tag) => switchRow(quickTagCode(tag)))}
+        </SettingsSection>
+        <SettingsSection title={t(`${P}.section.photos`)} description={t(`${P}.photos-intro`)}>
+          {switchRow(PHOTOS_CODE)}
+          {numberRow(PHOTOS_MAX_CODE)}
         </SettingsSection>
       </>
     ),

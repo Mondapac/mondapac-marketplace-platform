@@ -1,7 +1,7 @@
 'use client';
 
 import { useLocale, useTranslations } from 'next-intl';
-import { useId, useRef, useState } from 'react';
+import { useId, useMemo, useRef, useState } from 'react';
 import { formatDate } from '../format/date.ts';
 import { intlLocale } from '../i18n/locale.ts';
 import Link from 'next/link';
@@ -23,13 +23,16 @@ import {
   type ReportReason,
   type ReviewsPage,
 } from './reviews-model.ts';
+import { PhotoThumbs, PhotoViewer } from './review-photo-ui.tsx';
+import { publicReviewPhotoUrl, type PhotoBase, type ReviewPhotoUrl } from './review-photos.ts';
 import { Stars } from './stars.tsx';
 import { TagList } from './tag-list.tsx';
 
-/** What the list shows: a star row, a quick tag (both may be set) and the order. */
+/** What the list shows: a star row, a quick tag, only reviews with photos, and the order. */
 interface View {
   readonly stars: number | null;
   readonly tag: QuickTag | null;
+  readonly photos: boolean;
   readonly sort: ReviewSort;
 }
 
@@ -44,16 +47,22 @@ export function ProductReviews({
   summary,
   initial,
   sellers,
+  photoBase = null,
 }: {
   readonly productId: string;
   readonly summary: ProductSummary;
   readonly initial: ReviewsPage;
   /** Seller names of the product's offers, by seller id, for the "Bought from" label. */
   readonly sellers: Readonly<Record<string, string>>;
+  /** Where review photos load from (reviews v2 phase 6); null: no photo is shown. */
+  readonly photoBase?: PhotoBase | null;
 }) {
   const t = useTranslations('reviews');
   const locale = useLocale();
-  const [view, setView] = useState<View>({ stars: null, tag: null, sort: 'recent' });
+  const [view, setView] = useState<View>({ stars: null, tag: null, photos: false, sort: 'recent' });
+  const photoUrl = useMemo(() => publicReviewPhotoUrl(photoBase), [photoBase]);
+  const [stripAt, setStripAt] = useState<number | null>(null);
+  const strip = photoUrl === null ? [] : summary.photos.strip;
   const [page, setPage] = useState<ReviewsPage>(initial);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -72,6 +81,7 @@ export function ProductReviews({
     const next = await readReviewsPage(productId, {
       ...(target.stars === null ? {} : { stars: target.stars }),
       ...(target.tag === null ? {} : { tag: target.tag }),
+      ...(target.photos ? { withPhotos: true } : {}),
       ...(cursor === undefined ? {} : { cursor }),
       sort: target.sort,
     });
@@ -93,7 +103,12 @@ export function ProductReviews({
   function show(target: View): void {
     const back = view;
     setView(target);
-    if (target.stars === null && target.tag === null && target.sort === 'recent') {
+    if (
+      target.stars === null &&
+      target.tag === null &&
+      !target.photos &&
+      target.sort === 'recent'
+    ) {
       // "All, newest first" is the page the server drew, no request.
       latest.current++;
       setBusy(false);
@@ -173,7 +188,36 @@ export function ProductReviews({
           ))}
         </div>
       )}
+      {strip.length === 0 || photoUrl === null ? null : (
+        <div className="rv-strip">
+          <h3 className="rv-strip-title">{t('photos.strip-title')}</h3>
+          <PhotoThumbs
+            photos={strip}
+            url={photoUrl}
+            onOpen={setStripAt}
+            className="rv-photos rv-strip-list"
+          />
+          <PhotoViewer
+            photos={strip}
+            url={photoUrl}
+            start={stripAt}
+            onClose={() => setStripAt(null)}
+          />
+        </div>
+      )}
       <div className="rv-tools">
+        {photoUrl === null || summary.photos.reviewsWithPhotos === 0 ? null : (
+          <button
+            type="button"
+            className="rv-tagbtn"
+            aria-pressed={view.photos}
+            aria-label={t('photos.filter-label', { count: summary.photos.reviewsWithPhotos })}
+            onClick={() => show({ ...view, photos: !view.photos })}
+          >
+            <span>{t('photos.filter')}</span>
+            <span className="num">{summary.photos.reviewsWithPhotos}</span>
+          </button>
+        )}
         <label className="rv-sort">
           <span>{t('sort')}</span>
           <select
@@ -201,6 +245,7 @@ export function ProductReviews({
                 sellers={sellers}
                 locale={locale}
                 reportReasons={summary.reportReasons}
+                photoUrl={photoUrl}
               />
             </li>
           ))}
@@ -230,13 +275,16 @@ function ReviewCard({
   sellers,
   locale,
   reportReasons,
+  photoUrl,
 }: {
   readonly review: PublicReview;
   readonly sellers: Readonly<Record<string, string>>;
   readonly locale: string;
   readonly reportReasons: readonly ReportReason[];
+  readonly photoUrl: ReviewPhotoUrl | null;
 }) {
   const t = useTranslations('reviews');
+  const [viewing, setViewing] = useState<number | null>(null);
   const day = (iso: string) =>
     formatDate(iso, locale, { day: 'numeric', month: 'short', year: 'numeric' });
   const seller = sellers[review.sellerId];
@@ -258,6 +306,17 @@ function ReviewCard({
         </p>
       ) : null}
       {review.tags.length === 0 ? null : <TagList tags={review.tags} />}
+      {photoUrl === null || review.photos.length === 0 ? null : (
+        <>
+          <PhotoThumbs photos={review.photos} url={photoUrl} onOpen={setViewing} />
+          <PhotoViewer
+            photos={review.photos}
+            url={photoUrl}
+            start={viewing}
+            onClose={() => setViewing(null)}
+          />
+        </>
+      )}
       <p className="rv-by">
         <bdi>{who}</bdi>
         <span className="rv-chip">{t('verified-purchase')}</span>

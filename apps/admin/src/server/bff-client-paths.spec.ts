@@ -153,6 +153,7 @@ describe('every path the wallet, dispute, review moderation, account deletion, s
         'POST reviews/admin/moderation/:id/restore',
         'POST reviews/admin/moderation/:id/remove',
         'POST reviews/admin/moderation/:id/dismiss-reports',
+        'POST reviews/admin/moderation/:id/photos/:id/remove',
         'GET commission-payouts/admin/disputes/:id',
         'POST commission-payouts/admin/disputes/:id/seller-orders/:id/decision',
         'GET commission-payouts/admin/payouts',

@@ -77,6 +77,11 @@ export const detail = {
     },
   ],
   allowedActions: ['publish', 'hide', 'remove'],
+  // Reviews v2 phase 6: the buyer's photos (the harness serves a made-up JPEG for each).
+  photos: [
+    { id: '0190a000-0000-7000-8000-0000000002e1', width: 1280, height: 960 },
+    { id: '0190a000-0000-7000-8000-0000000002e2', width: 960, height: 1280 },
+  ],
 };
 export const saved = {
   items: [

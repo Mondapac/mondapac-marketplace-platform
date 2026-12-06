@@ -32,6 +32,22 @@ export const REASONS: Readonly<Record<Action, readonly string[]>> = {
   'dismiss-reports': ['not-against-policy', 'duplicate'],
 };
 
+/** Why a moderator takes one photo off a review (the API's closed list, reviews v2 phase 6). */
+export const PHOTO_REMOVE_REASONS = [
+  'personal-information',
+  'offensive',
+  'not-the-product',
+  'low-quality',
+  'other',
+] as const;
+
+/** One photo of a review: its public id and the size of its large rendition. */
+export interface ReviewPhoto {
+  readonly id: string;
+  readonly width: number;
+  readonly height: number;
+}
+
 export interface ReviewRow {
   readonly id: string;
   readonly productId: string;
@@ -61,6 +77,8 @@ export interface ReviewDetail extends ReviewRow {
   readonly reportReasons: readonly { readonly reasonCode: string; readonly count: number }[];
   readonly history: readonly HistoryRow[];
   readonly allowedActions: readonly string[];
+  /** The review's photos (reviews v2 phase 6); absent from an older API. */
+  readonly photos?: readonly ReviewPhoto[];
 }
 
 export interface QueuePage {

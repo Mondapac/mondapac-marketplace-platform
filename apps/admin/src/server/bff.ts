@@ -828,6 +828,9 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'reviews/admin/moderation/:id/restore',
     'reviews/admin/moderation/:id/remove',
     'reviews/admin/moderation/:id/dismiss-reports',
+    // Take one photo off a buyer review (reviews v2 phase 6; review id, photo id), with a reason,
+    // behind a two-step code.
+    'reviews/admin/moderation/:id/photos/:id/remove',
   ],
   PUT: [
     // A seller's Offer review flags (sellers, SEL-25): `{on, reason, expectedVersion}`; Trusted
@@ -999,6 +1002,9 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'catalog/admin/products/:id/images/:id/large',
     // The current image of a category, medium size only (catalog, categories C3c).
     'catalog/admin/categories/:id/images/:id/medium',
+    // A photo of a buyer review, for its moderation (reviews v2 phase 6): a JPEG the API wrote.
+    'reviews/admin/moderation/photos/:id/thumb',
+    'reviews/admin/moderation/photos/:id/large',
     // One import and its report CSV (catalog): the report takes the query `kind`.
     'catalog/admin/platform-imports/:id',
     'catalog/admin/platform-imports/:id/report',

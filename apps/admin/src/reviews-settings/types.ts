@@ -74,6 +74,9 @@ export const QUICK_TAGS = [
 export const quickTagCode = (tag: (typeof QUICK_TAGS)[number]) =>
   `reviews-quick-tag-${tag}` as const;
 export const QUICK_TAG_CODES = QUICK_TAGS.map(quickTagCode);
+// Reviews v2 phase 6: photos on reviews (off by default; a photo always holds its review).
+export const PHOTOS_CODE = 'reviews-photos';
+export const PHOTOS_MAX_CODE = 'reviews-photos-max';
 
 export const STATUS_VALUES = ['off', 'internal', 'read-only', 'on'] as const;
 export const PUBLISH_MODE_VALUES = ['publish-clean', 'hold-text', 'hold-all'] as const;
@@ -118,6 +121,7 @@ export const SWITCH_CODES = [
   ...BUYER_REPORT_REASON_CODES,
   QUICK_TAGS_CODE,
   ...QUICK_TAG_CODES,
+  PHOTOS_CODE,
 ] as const;
 
 /** The bounds the API checks; the page checks them first so a typo never leaves the page. */
@@ -135,6 +139,7 @@ export const NUMBER_BOUNDS = {
   [BODY_MIN_CODE]: { min: 0, max: 500 },
   [BUYER_REPORT_THRESHOLD_CODE]: { min: 1, max: 10 },
   [QUICK_TAGS_MAX_CODE]: { min: 1, max: 8 },
+  [PHOTOS_MAX_CODE]: { min: 1, max: 3 },
 } as const satisfies Readonly<Record<string, { min: number; max: number }>>;
 export type NumberCode = keyof typeof NUMBER_BOUNDS;
 export const NUMBER_CODES = Object.keys(NUMBER_BOUNDS) as readonly NumberCode[];
@@ -179,6 +184,8 @@ export const FORM_CODES = [
   QUICK_TAGS_CODE,
   QUICK_TAGS_MAX_CODE,
   ...QUICK_TAG_CODES,
+  PHOTOS_CODE,
+  PHOTOS_MAX_CODE,
 ] as const;
 export type FormCode = (typeof FORM_CODES)[number];
 /** The History tab's list: every setting of the page, the emergency stop first. */
@@ -209,6 +216,8 @@ export const TAB_OF: Readonly<Record<FormCode, Exclude<Tab, 'history'>>> = {
     (typeof QUICK_TAG_CODES)[number],
     'general'
   >),
+  [PHOTOS_CODE]: 'general',
+  [PHOTOS_MAX_CODE]: 'general',
   [PUBLISH_MODE_CODE]: 'moderation',
   ...(Object.fromEntries(CHECK_CODES.map((code) => [code, 'moderation'])) as Record<
     (typeof CHECK_CODES)[number],

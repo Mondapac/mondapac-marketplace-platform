@@ -13004,7 +13004,8 @@
       "web-address": "Web address",
       "street-address": "Street address",
       "markup": "HTML or script",
-      "repeated-text": "Repeated text"
+      "repeated-text": "Repeated text",
+      "has-photo": "Has a photo"
     },
     "report-reason": {
       "personal-information": "Personal information",
@@ -13050,6 +13051,28 @@
     "seller": "Seller",
     "signals": "Automatic checks",
     "reports": "Open reports",
+    "photos": {
+      "title": "Photos",
+      "intro": "Check every photo before publishing: no faces of other people, no addresses or documents, and it shows the product.",
+      "open": "Open photo {n} full size",
+      "alt": "Photo {n} the buyer added",
+      "remove": "Take off",
+      "remove-label": "Take photo {n} off this review",
+      "reason": "Why",
+      "reason-placeholder": "Choose a reason",
+      "confirm": "Take photo off",
+      "cancel": "Cancel",
+      "note": "The photo is deleted for good. The review keeps its status and other photos.",
+      "removed": "Photo taken off.",
+      "error": "The photo couldn't be taken off. Try again.",
+      "reason-code": {
+        "personal-information": "Personal information",
+        "offensive": "Offensive",
+        "not-the-product": "Not the product",
+        "low-quality": "Unclear or low quality",
+        "other": "Other"
+      }
+    },
     "none": "None",
     "history": "History",
     "history-line": "{date}: {action} by {who} ({reason})",
@@ -13092,7 +13115,9 @@
       "duplicate": "Duplicate report",
       "auto-check": "automatic check",
       "submitted": "submitted",
-      "author": "the buyer"
+      "author": "the buyer",
+      "photo-added": "Photo added",
+      "photo-removed": "Photo taken off"
     },
     "no-actions": "No action applies to this review now.",
     "policy-note": "Choose a reason from the list. There is no reason for a negative review: a true negative review is never hidden.",
@@ -21679,6 +21704,7 @@
       "reports": "Seller reports",
       "buyer-reports": "Buyer reports",
       "quick-tags": "Quick tags",
+      "photos": "Photos",
       "who": "Who can review",
       "questions": "Seller rating questions",
       "blocked-words": "Blocked words"
@@ -21915,6 +21941,14 @@
       "label": "Tag: Not fresh",
       "help": "Offered when a buyer writes a review."
     },
+    "reviews-photos": {
+      "label": "Photos on reviews",
+      "help": "Buyers can add photos to their own review. A review with a photo always waits for a moderator before it shows. Off: no photo is taken or shown anywhere."
+    },
+    "reviews-photos-max": {
+      "label": "Most photos per review",
+      "help": "How many photos one review can carry. {min} to {max}."
+    },
     "reviews-buyer-report": {
       "label": "Buyers can report a review",
       "help": "Shows a Report button under each review for signed-in buyers. A report never hides a review."
@@ -22022,6 +22056,7 @@
     "min-above-max": "The shortest can't be more than the longest.",
     "questions-intro": "A question that is off isn't asked. Ratings without an answer don't count toward its share.",
     "quick-tags-intro": "Switching a tag off hides it everywhere at once; reviews keep it and show it again if it's switched back on.",
+    "photos-intro": "Photos are scanned for viruses and saved again without location or camera details. Switching photos off hides every photo at once; they show again if switched back on.",
     "buyer-reports-intro": "A buyer's report waits until enough buyers report the same review. Seller reports go to the queue at once."
   },
   "translations": {

@@ -40,6 +40,79 @@ export interface ProductSummary {
    * empty while quick tags are off. Only tags this site has words for are kept.
    */
   readonly tagCounts: readonly { readonly tag: QuickTag; readonly count: number }[];
+  /**
+   * Photos (reviews v2 phase 6): how many the review form takes per review (0: none), how many
+   * published reviews carry one (the "With photos" filter) and the newest photos for the strip.
+   * All empty while the Market has photos off, or from an older API.
+   */
+  readonly photos: ProductPhotos;
+}
+
+/** One photo of a review: its public id and the pixel size of its large rendition. */
+export interface ReviewPhoto {
+  readonly id: string;
+  readonly width: number;
+  readonly height: number;
+}
+
+/** A photo of the product page's strip, with the review it belongs to. */
+export interface StripPhoto extends ReviewPhoto {
+  readonly reviewId: string;
+}
+
+export interface ProductPhotos {
+  readonly uploads: number;
+  readonly reviewsWithPhotos: number;
+  readonly strip: readonly StripPhoto[];
+}
+
+export const NO_PHOTOS: ProductPhotos = { uploads: 0, reviewsWithPhotos: 0, strip: [] };
+
+/** The most photos one review carries, and the most the strip shows (the API's limits). */
+export const MAX_REVIEW_PHOTOS = 3;
+export const MAX_STRIP_PHOTOS = 12;
+const MAX_SIDE = 12_000;
+
+const wholeOf = (value: unknown): number | null =>
+  typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : null;
+const side = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= MAX_SIDE;
+
+function photoOf(value: unknown): ReviewPhoto | null {
+  if (!isRecord(value)) return null;
+  const id = uuid(value.id);
+  if (id === null || !side(value.width) || !side(value.height)) return null;
+  return { id, width: value.width, height: value.height };
+}
+
+/** The photos of a review: valid ones only, no repeats, at most three; absent is none. */
+export function photosOf(value: unknown): ReviewPhoto[] {
+  if (!Array.isArray(value)) return [];
+  const photos: ReviewPhoto[] = [];
+  for (const item of value) {
+    const photo = photoOf(item);
+    if (photo !== null && !photos.some((p) => p.id === photo.id)) photos.push(photo);
+    if (photos.length === MAX_REVIEW_PHOTOS) break;
+  }
+  return photos;
+}
+
+function productPhotosOf(value: unknown): ProductPhotos {
+  if (!isRecord(value)) return NO_PHOTOS;
+  const uploads = wholeOf(value.uploads);
+  const reviewsWithPhotos = wholeOf(value.reviewsWithPhotos);
+  if (uploads === null || reviewsWithPhotos === null) return NO_PHOTOS;
+  const strip: StripPhoto[] = [];
+  if (Array.isArray(value.strip)) {
+    for (const item of value.strip) {
+      const photo = photoOf(item);
+      const reviewId = isRecord(item) ? uuid(item.reviewId) : null;
+      if (photo === null || reviewId === null || strip.some((p) => p.id === photo.id)) continue;
+      strip.push({ ...photo, reviewId });
+      if (strip.length === MAX_STRIP_PHOTOS) break;
+    }
+  }
+  return { uploads: Math.min(uploads, MAX_REVIEW_PHOTOS), reviewsWithPhotos, strip };
 }
 
 /** The grocery quick tags this site has words for (the API's closed list, in its order). */
@@ -66,7 +139,7 @@ export type ReportReason = (typeof REPORT_REASONS)[number];
 
 export function productSummaryOf(body: unknown): ProductSummary | null {
   if (!isRecord(body)) return null;
-  const { count, averageTimes100, histogram, shown, reportReasons, tagCounts } = body;
+  const { count, averageTimes100, histogram, shown, reportReasons, tagCounts, photos } = body;
   if (typeof count !== 'number' || !Number.isSafeInteger(count) || count < 0) return null;
   if (typeof shown !== 'boolean') return null;
   if (!Array.isArray(histogram) || histogram.length !== 5) return null;
@@ -87,6 +160,7 @@ export function productSummaryOf(body: unknown): ProductSummary | null {
       ? REPORT_REASONS.filter((reason) => reportReasons.includes(reason))
       : [],
     tagCounts: tagCountsOf(tagCounts),
+    photos: productPhotosOf(photos),
   };
 }
 
@@ -129,6 +203,8 @@ export interface PublicReview {
   readonly reply: PublicReply | null;
   /** The quick tags the buyer tapped (reviews v2 phase 3). */
   readonly tags: readonly QuickTag[];
+  /** The buyer's photos (reviews v2 phase 6); empty while the Market has photos off. */
+  readonly photos: readonly ReviewPhoto[];
 }
 
 /** The shop's reply under a review: the day only, like the review. */
@@ -199,11 +275,36 @@ export function reviewsPageOf(body: unknown): ReviewsPage | null {
       helpfulCount,
       reply,
       tags: quickTagsOf(item.tags),
+      photos: photosOf(item.photos),
     });
   }
   const next = body.nextCursor;
   if (next !== null && uuid(next) === null) return null;
   return { reviews, nextCursor: next === null ? null : (next as string) };
+}
+
+/**
+ * A page in the API's own shape again, for the site's `/api/product-reviews` route: the browser
+ * reads it with {@link reviewsPageOf}, so what the server checked crosses unchanged.
+ */
+export function reviewsPageBody(page: ReviewsPage): Record<string, unknown> {
+  return {
+    reviews: page.reviews.map((review) => ({
+      id: review.id,
+      rating: review.rating,
+      title: review.title,
+      body: review.body,
+      author: review.author,
+      boughtFrom: { offerId: review.offerId, sellerId: review.sellerId },
+      publishedOn: review.publishedOn,
+      editedOn: review.editedOn,
+      helpfulCount: review.helpfulCount,
+      reply: review.reply,
+      tags: review.tags,
+      photos: review.photos,
+    })),
+    nextCursor: page.nextCursor,
+  };
 }
 
 /** The reason codes a moderator can give for hiding or removing a review (the API's closed lists). */
@@ -299,6 +400,8 @@ export interface OwnReview {
   readonly hiddenReason: string | null;
   /** The quick tags the buyer tapped (reviews v2 phase 3). */
   readonly tags: readonly QuickTag[];
+  /** The buyer's photos, in every status of the review (reviews v2 phase 6). */
+  readonly photos: readonly ReviewPhoto[];
 }
 
 export function ownReviewOf(value: unknown): OwnReview | null {
@@ -329,6 +432,7 @@ export function ownReviewOf(value: unknown): OwnReview | null {
         ? value.hiddenReason
         : null,
     tags: quickTagsOf(value.tags),
+    photos: photosOf(value.photos),
   };
 }
 
@@ -383,6 +487,8 @@ export interface ToReview {
    * `offered` empty: no tags on the form.
    */
   readonly quickTags: QuickTagChoice;
+  /** How many photos one review may carry (reviews v2 phase 6); 0: the form offers none. */
+  readonly photosMax: number;
 }
 export interface QuickTagChoice {
   readonly offered: readonly QuickTag[];
@@ -425,7 +531,13 @@ export function toReviewOf(body: unknown): ToReview | null {
     if (deliveredAt === null || windowEndsAt === null) return null;
     sellerOrders.push({ sellerOrderId, sellerId, deliveredAt, windowEndsAt });
   }
-  return { products, sellerOrders, quickTags: quickTagChoiceOf(body.quickTags) };
+  const photosMax = isRecord(body.photos) ? wholeOf(body.photos.max) : null;
+  return {
+    products,
+    sellerOrders,
+    quickTags: quickTagChoiceOf(body.quickTags),
+    photosMax: Math.min(photosMax ?? 0, MAX_REVIEW_PHOTOS),
+  };
 }
 
 /** The average as the page writes it: one decimal, "4.6", in the language's own separator. */

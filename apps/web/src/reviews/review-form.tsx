@@ -3,13 +3,22 @@
 import { useTranslations } from 'next-intl';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import type { ApiResult, FieldProblem } from '../account/customer-api.ts';
-import { deleteReview, editReview, submitReview, type SubmittedReview } from './reviews-api.ts';
+import {
+  addReviewPhoto,
+  deleteReview,
+  editReview,
+  removeReviewPhoto,
+  submitReview,
+  type SubmittedReview,
+} from './reviews-api.ts';
 import {
   NO_QUICK_TAGS,
   type OwnReview,
   type QuickTag,
   type QuickTagChoice,
 } from './reviews-model.ts';
+import { PhotoPicker, type PickedPhoto } from './review-photo-ui.tsx';
+import { ownReviewPhotoUrl } from './review-photos.ts';
 import { StarInput } from './stars.tsx';
 
 /** The message key (under `reviews.errors`) for a refusal of a review or rating call. */
@@ -49,7 +58,37 @@ const fieldError = (fields: readonly FieldProblem[], path: string): boolean =>
 type Phase =
   | { readonly kind: 'editing' }
   | { readonly kind: 'saving' }
-  | { readonly kind: 'done'; readonly review: SubmittedReview['review']; readonly outcome: string };
+  | {
+      readonly kind: 'done';
+      readonly review: SubmittedReview['review'];
+      readonly outcome: string;
+      /** Photos that could not be added or taken off (the review itself was saved). */
+      readonly photoProblems: number;
+    };
+
+/**
+ * Sends the form's photo changes after the review itself was saved: the marked ones taken off,
+ * then the new ones added one by one. Answers the review as it is now and how many failed.
+ */
+async function sendPhotos(
+  review: OwnReview,
+  removed: readonly string[],
+  picked: readonly PickedPhoto[],
+): Promise<{ review: OwnReview; problems: number }> {
+  let current = review;
+  let problems = 0;
+  for (const photoId of removed) {
+    const result = await removeReviewPhoto(current.id, photoId);
+    if (result.kind === 'ok') current = result.value;
+    else problems += 1;
+  }
+  for (const photo of picked) {
+    const result = await addReviewPhoto(current.id, photo.data);
+    if (result.kind === 'ok') current = result.value;
+    else problems += 1;
+  }
+  return { review: current, problems };
+}
 
 /**
  * The review form of one product: stars (required), quick tags (optional, when the Market offers
@@ -61,6 +100,7 @@ export function ReviewForm({
   productName,
   existing,
   quickTags = NO_QUICK_TAGS,
+  photosMax = 0,
   onSaved,
   onCancel,
 }: {
@@ -69,6 +109,8 @@ export function ReviewForm({
   readonly existing?: OwnReview | undefined;
   /** The tags the Market offers today and how many one review may carry. */
   readonly quickTags?: QuickTagChoice;
+  /** How many photos one review may carry (reviews v2 phase 6); 0: no photo part. */
+  readonly photosMax?: number;
   readonly onSaved: (review: OwnReview, outcome: string) => void;
   readonly onCancel: () => void;
 }) {
@@ -87,6 +129,11 @@ export function ReviewForm({
   const [problem, setProblem] = useState<string | null>(null);
   const [fields, setFields] = useState<readonly FieldProblem[]>([]);
   const [missingStars, setMissingStars] = useState(false);
+  const [removedPhotos, setRemovedPhotos] = useState<readonly string[]>([]);
+  const [pickedPhotos, setPickedPhotos] = useState<readonly PickedPhoto[]>([]);
+  // The photo part shows while the Market takes photos, or to take off photos a review has.
+  const ownPhotos = existing?.photos ?? [];
+  const showPhotos = photosMax > 0 || ownPhotos.length > 0;
 
   async function save(event: FormEvent): Promise<void> {
     event.preventDefault();
@@ -121,8 +168,15 @@ export function ReviewForm({
       existing === undefined
         ? (result.value as SubmittedReview)
         : { outcome: 'edited', review: result.value as OwnReview };
-    setPhase({ kind: 'done', review: saved.review, outcome: saved.outcome });
-    onSaved(saved.review, saved.outcome);
+    const photos = await sendPhotos(saved.review, removedPhotos, pickedPhotos);
+    for (const photo of pickedPhotos) URL.revokeObjectURL(photo.preview);
+    setPhase({
+      kind: 'done',
+      review: photos.review,
+      outcome: saved.outcome,
+      photoProblems: photos.problems,
+    });
+    onSaved(photos.review, saved.outcome);
   }
 
   if (phase.kind === 'done') {
@@ -133,9 +187,16 @@ export function ReviewForm({
           ? 'held'
           : 'published';
     return (
-      <p className="ac-note" role="status">
-        {t(`done-${note}`)}
-      </p>
+      <>
+        <p className="ac-note" role="status">
+          {t(`done-${note}`)}
+        </p>
+        {phase.photoProblems === 0 ? null : (
+          <p className="rv-err" role="alert">
+            {t('photos-failed', { count: phase.photoProblems })}
+          </p>
+        )}
+      </>
     );
   }
   return (
@@ -199,6 +260,17 @@ export function ReviewForm({
           </small>
         ) : null}
       </div>
+      {showPhotos ? (
+        <PhotoPicker
+          max={Math.max(photosMax, ownPhotos.length - removedPhotos.length)}
+          existing={ownPhotos}
+          url={ownReviewPhotoUrl}
+          removed={removedPhotos}
+          picked={pickedPhotos}
+          onRemoved={setRemovedPhotos}
+          onPicked={setPickedPhotos}
+        />
+      ) : null}
       <label className="rv-check">
         <input
           type="checkbox"

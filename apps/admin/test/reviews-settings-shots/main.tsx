@@ -32,6 +32,8 @@ const VALUES: Readonly<Record<string, string>> = {
   'reviews-buyer-report-threshold': '2',
   'reviews-quick-tags-max': '3',
   'reviews-quick-tag-short-dated': 'off',
+  'reviews-photos': 'on',
+  'reviews-photos-max': '3',
 };
 const GROUPS = {
   items: [
