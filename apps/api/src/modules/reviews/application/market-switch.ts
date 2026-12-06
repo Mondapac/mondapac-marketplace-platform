@@ -35,6 +35,10 @@ import {
   REVIEWS_TITLE_MODE_VALUES,
   reviewsArrivedReasonCode,
   reviewsCheckCode,
+  REVIEWS_BUYER_REPORT_CODE,
+  REVIEWS_BUYER_REPORT_REASONS,
+  REVIEWS_BUYER_REPORT_THRESHOLD_CODE,
+  reviewsBuyerReportReasonCode,
 } from '../../settings';
 import { adminAccountId, buyerAccountId } from './caller';
 import type { PublishMode, ReviewsSettings } from './ports/reviews-policy';
@@ -86,6 +90,14 @@ export function liveSettings(
         : base.publishMode,
     sellerReply: on(REVIEWS_SELLER_REPLY_CODE, base.sellerReply),
     sellerReport: on(REVIEWS_SELLER_REPORT_CODE, base.sellerReport),
+    buyerReport: on(REVIEWS_BUYER_REPORT_CODE, base.buyerReport),
+    buyerReportThreshold: whole(
+      stored[REVIEWS_BUYER_REPORT_THRESHOLD_CODE],
+      base.buyerReportThreshold,
+    ),
+    buyerReportReasons: REVIEWS_BUYER_REPORT_REASONS.filter((reason) =>
+      on(reviewsBuyerReportReasonCode(reason), base.buyerReportReasons.includes(reason)),
+    ),
     reviewWindowDays: whole(stored[REVIEWS_REVIEW_WINDOW_CODE], base.reviewWindowDays),
     editWindowDays: whole(stored[REVIEWS_EDIT_WINDOW_CODE], base.editWindowDays),
     maxSubmissionsPerAccountPerDay: whole(

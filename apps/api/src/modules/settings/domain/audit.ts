@@ -85,6 +85,12 @@ export const SETTING_TARGET_IDS = [
   'reviews-arrived-reason-missing-items',
   'reviews-arrived-reason-temperature',
   'reviews-arrived-reason-other',
+  // Phase 3.
+  'reviews-buyer-report',
+  'reviews-buyer-report-reason-personal-information',
+  'reviews-buyer-report-reason-abusive',
+  'reviews-buyer-report-reason-irrelevant',
+  'reviews-buyer-report-reason-fake',
 ] as const;
 
 /** Every AI cap code (AI Gateway, G4), the target id of its audit row. */

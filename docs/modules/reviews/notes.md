@@ -453,3 +453,34 @@ unreadable.
 - Erasure: a deleted account's notices are not removed at once; nobody can read them and they leave
   with the 90-day retention (FE-20261206-notifications-customer-notices-forget-on-erasure).
 - Phase 5 PR 2 adds the day-2 and day-7 review-request email with unsubscribe.
+
+## Reviews v2 phase 3, PR 1 (6 Dec 2026): a buyer reports a review
+
+Design section 4.4 and settings proposal section 2.4 ("Buyer report").
+
+- Route `POST reviews/products/:publicId/report` (use case `reviews.report-review-as-buyer`, rule
+  own-resources, refused in acting-as), body `{ reasonCode }`, answer `{ reported: true }`, 200.
+  Any signed-in buyer, once per review (the unique key (market, review, reporter) makes a repeat the
+  same answer), on a PUBLISHED review only. Never on their own review (`reviews.own-review`) or by a
+  member of the review's seller (`reviews.own-store`): a store reports in its panel. At most 20
+  reports an account in 24 hours (`BUYER_REPORTS_PER_DAY`; over it the report rolls back,
+  `reviews.rate-limited`; FE-20261206-reviews-buyer-report-daily-cap-setting).
+- Reasons (`domain/buyer-report.ts`): `personal-information`, `abusive`, `irrelevant`, `fake`. The
+  admin queue's reason filter takes the store's and the buyer's lists together (`REPORT_REASONS`).
+- Live settings: `reviews-buyer-report` (on), `reviews-buyer-report-threshold` (1 to 10, default 2)
+  and one switch per reason. Off answers `reviews.disabled`; a reason that is off is
+  `validation.failed` on `reasonCode`. The product summary carries `reportReasons` (empty while off or
+  read-only), so the page draws the Report button only when a report can be made.
+- Waiting reports: a buyer's report is stored `waiting` (new status, migration
+  `20261206160000_reviews_buyer_reports`) until the Market's number of buyers has reported the
+  review; the report that reaches it opens every waiting report together and writes one
+  `review-reported` event (the existing admin notice). A review already in the Reported tab takes a
+  new report as `open` with no second notice. The write locks the review row first, so racing
+  reports cross the number once. A store's report opens at once, as before. The review is never
+  hidden by reports. Dismissing or acting on reports closes the waiting ones too.
+- Web: a "Report" text button after Helpful, for a signed-in buyer only; it opens a small form with
+  the offered reasons and a note that the review stays up while the team looks. The answer is the
+  same whether or not the review reached the queue. The list does not know the caller's own reports,
+  so the button comes back after a reload (FE-20261206-reviews-buyer-report-own-state).
+- Admin: Settings › Buyer reviews › Moderation tab gets a "Buyer reports" section; the queue and the
+  customer page label the new reason "Fake review" and show a waiting report's status as is.

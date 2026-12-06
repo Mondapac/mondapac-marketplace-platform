@@ -40,6 +40,10 @@ import {
   ARRIVED_OK_CODE,
   ARRIVED_REASONS,
   arrivedReasonCode,
+  BUYER_REPORT_CODE,
+  BUYER_REPORT_REASONS,
+  BUYER_REPORT_THRESHOLD_CODE,
+  buyerReportReasonCode,
   AS_DESCRIBED_CODE,
   BODY_MIN_CODE,
   CHOICE_VALUES,
@@ -494,6 +498,14 @@ export function ReviewsSettingsPanel({
         <SettingsSection title={t(`${P}.section.repeated`)}>
           {numberRow(CHAR_RUN_CODE)}
           {numberRow(WORD_SHARE_CODE)}
+        </SettingsSection>
+        <SettingsSection
+          title={t(`${P}.section.buyer-reports`)}
+          description={t(`${P}.buyer-reports-intro`)}
+        >
+          {switchRow(BUYER_REPORT_CODE)}
+          {numberRow(BUYER_REPORT_THRESHOLD_CODE)}
+          {BUYER_REPORT_REASONS.map((reason) => switchRow(buyerReportReasonCode(reason)))}
         </SettingsSection>
         <SettingsSection title={t(`${P}.section.abuse`)}>
           {numberRow(DAILY_CAP_CODE)}

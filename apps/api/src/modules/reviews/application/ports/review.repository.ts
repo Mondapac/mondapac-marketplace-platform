@@ -179,6 +179,8 @@ export interface NewReportRecord {
   readonly reporterAccountId: Id<'Account'>;
   readonly reasonCode: string;
   readonly createdAt: Temporal.Instant;
+  /** `open` (the default: in the Reported tab) or `waiting` (a buyer's, below the Market's number). */
+  readonly status?: 'open' | 'waiting';
 }
 
 /** One line of the seller's review list: the review and the shop's reply, if any. */
@@ -401,8 +403,8 @@ export interface ReviewRepository {
   ): Promise<ModerationDetailRecord | null>;
 
   /**
-   * Marks the open reports of a review `actioned` or `dismissed` (the reports table keeps no
-   * text). Returns how many changed.
+   * Marks the open and waiting reports of a review `actioned` or `dismissed` (the reports table
+   * keeps no text). Returns how many changed.
    */
   closeOpenReports(
     market: MarketContext,
@@ -487,6 +489,30 @@ export interface ReviewRepository {
 
   /** False when this account already reported the review (the unique key). */
   insertReportIfAbsent(market: MarketContext, report: NewReportRecord): Promise<boolean>;
+
+  // ---- buyer reports (reviews v2 phase 3) ----------------------------------------------------
+
+  /**
+   * Locks the row of a published review until the unit ends (a no-op write), so two buyers'
+   * reports of one review are counted one after the other. False when it is no longer published.
+   */
+  lockPublishedReview(market: MarketContext, reviewId: Id<'ProductReview'>): Promise<boolean>;
+
+  /** How many reports of the review are open (in the queue) and waiting (below the number). */
+  reportStateOf(
+    market: MarketContext,
+    reviewId: Id<'ProductReview'>,
+  ): Promise<{ readonly open: number; readonly waiting: number }>;
+
+  /** Opens every waiting report of the review (it reached the Market's number). Returns how many. */
+  openWaitingReports(market: MarketContext, reviewId: Id<'ProductReview'>): Promise<number>;
+
+  /** Reports the account made since the instant (its daily limit). */
+  countReportsSince(
+    market: MarketContext,
+    accountId: Id<'Account'>,
+    since: Temporal.Instant,
+  ): Promise<number>;
 
   // ---- seller ratings -----------------------------------------------------------------------
 

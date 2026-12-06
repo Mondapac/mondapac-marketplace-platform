@@ -156,6 +156,19 @@ export function unmarkHelpful(publicId: string): Promise<ApiResult<HelpfulAnswer
   );
 }
 
+/**
+ * `POST reviews/products/:id/report`: the signed-in buyer reports a published review with a reason.
+ * A repeat is the same answer; the answer never says whether the review reached the moderators.
+ */
+export function reportReview(publicId: string, reasonCode: string): Promise<ApiResult<true>> {
+  return call(
+    'POST',
+    `reviews/products/${encodeURIComponent(publicId)}/report`,
+    { reasonCode },
+    (json) => (isRecord(json) && json.reported === true ? true : undefined),
+  );
+}
+
 /** One page of a product's published reviews through the site's own route (anonymous). */
 export async function readReviewsPage(
   productId: string,
