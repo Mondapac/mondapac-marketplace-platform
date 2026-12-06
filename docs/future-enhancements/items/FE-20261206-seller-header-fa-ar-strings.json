@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261206-seller-header-fa-ar-strings",
+  "area": "storefront",
+  "title": "Persian and Arabic strings for the seller header and QR",
+  "desc": "New seller header and Share menu strings (privacy-label, qr-label, qr-caption, download-qr) exist in en.json only.",
+  "src": "PR 1711 and 1712",
+  "date": "2026-12-06",
+  "trig": "When the language module imports the fa and ar translations",
+  "prio": "پایین",
+  "status": "موکول"
+}
