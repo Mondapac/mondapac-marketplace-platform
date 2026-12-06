@@ -9,7 +9,7 @@ import { forgetCsrfToken } from '../src/account/customer-api.ts';
 import { accountOrderOf } from '../src/account/live-orders.ts';
 import { AccountReviews } from '../src/account/reviews.tsx';
 import { ProductReviews } from '../src/reviews/product-reviews.tsx';
-import { reviewsPageOf } from '../src/reviews/reviews-model.ts';
+import { ownReviewOf, reviewsPageOf } from '../src/reviews/reviews-model.ts';
 import { ReviewForm } from '../src/reviews/review-form.tsx';
 import { SellerRatingForm } from '../src/reviews/seller-rating-form.tsx';
 import { StoreProvider } from '../src/shell/store-context.tsx';
@@ -91,6 +91,7 @@ const SUMMARY = {
   histogram: [0, 1, 0, 1, 1],
   shown: true,
   reportReasons: ['personal-information', 'abusive', 'irrelevant', 'fake'],
+  tagCounts: [],
 };
 
 function intl(children: ReactNode) {
@@ -334,6 +335,58 @@ describe('product page reviews', () => {
     expect(screen.queryByRole('button', { name: 'Report' })).toBeNull();
   });
 
+  it('shows the quick tag counts, filters the list by a tag, and shows tags on each review', async () => {
+    answers[`GET product-reviews/${PRODUCT}?tag=damaged`] = {
+      status: 200,
+      body: {
+        reviews: [publicReview(REVIEW_B, { title: 'Torn bag', tags: ['damaged'] })],
+        nextCursor: null,
+      },
+    };
+    render(
+      intl(
+        <StoreProvider>
+          <ProductReviews
+            productId={PRODUCT}
+            summary={
+              {
+                ...SUMMARY,
+                tagCounts: [
+                  { tag: 'fresh', count: 2 },
+                  { tag: 'damaged', count: 1 },
+                ],
+              } as never
+            }
+            initial={reviewsPageOf({
+              reviews: [publicReview(REVIEW_A, { tags: ['fresh', 'would-buy-again', 'unknown'] })],
+              nextCursor: null,
+            })!}
+            sellers={{}}
+          />
+        </StoreProvider>,
+      ),
+    );
+    expect(screen.getByText('What buyers say')).toBeTruthy();
+    const tags = screen.getByRole('list', { name: 'Tags from this buyer' });
+    expect([...tags.querySelectorAll('li')].map((li) => li.textContent)).toEqual([
+      'Fresh',
+      'Would buy again',
+    ]);
+    const damaged = screen.getByRole('button', { name: 'Damaged: 1 review' });
+    fireEvent.click(damaged);
+    expect(await screen.findByText('Torn bag')).toBeTruthy();
+    expect(damaged.getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(damaged);
+    await waitFor(() => expect(screen.queryByText('Torn bag')).toBeNull());
+    expect(damaged.getAttribute('aria-pressed')).toBe('false');
+    expect(calls.filter((c) => c.path.startsWith('product-reviews'))).toHaveLength(1);
+  });
+
+  it('shows no tag row while the Market counts no tags', () => {
+    draw();
+    expect(screen.queryByText('What buyers say')).toBeNull();
+  });
+
   it('says so when a page cannot be loaded and keeps what is shown', async () => {
     draw();
     fireEvent.click(screen.getByRole('button', { name: 'Show more reviews' }));
@@ -396,6 +449,69 @@ describe('review form', () => {
       anonymous: true,
     });
     expect((await screen.findByRole('status')).textContent).toMatch(/being checked/);
+  });
+
+  it('offers the quick tags, stops at the Market number and sends them in the list order', async () => {
+    answers['GET identity/customer/session'] = {
+      status: 200,
+      body: { accountId: 'a1', email: 'jo@example.com', displayName: 'Jo', csrfToken: 'csrf-1' },
+    };
+    answers['POST reviews/products'] = {
+      status: 201,
+      body: { outcome: 'created', review: own({ tags: ['fresh', 'damaged'] }) },
+    };
+    const saved = vi.fn();
+    render(
+      intl(
+        <ReviewForm
+          productId={PRODUCT}
+          productName="Lamb mince"
+          quickTags={{ offered: ['fresh', 'good-value', 'damaged'], max: 2 }}
+          onSaved={saved}
+          onCancel={() => undefined}
+        />,
+      ),
+    );
+    expect(screen.getByText('Pick up to 2 that fit.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('radio', { name: '4 stars' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Damaged' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Fresh' }));
+    expect(
+      (screen.getByRole('checkbox', { name: 'Good value' }) as HTMLInputElement).disabled,
+    ).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Submit review' }));
+    await waitFor(() => expect(saved).toHaveBeenCalled());
+    expect(calls.find((c) => c.path === 'reviews/products')?.body).toEqual({
+      productId: PRODUCT,
+      rating: 4,
+      anonymous: false,
+      tags: ['fresh', 'damaged'],
+    });
+  });
+
+  it('keeps stored tags on an edit when the Market offers none', async () => {
+    answers['GET identity/customer/session'] = {
+      status: 200,
+      body: { accountId: 'a1', email: 'jo@example.com', displayName: 'Jo', csrfToken: 'csrf-1' },
+    };
+    answers[`PATCH reviews/products/${REVIEW_A}`] = { status: 200, body: own({ rating: 3 }) };
+    const saved = vi.fn();
+    render(
+      intl(
+        <ReviewForm
+          productId={PRODUCT}
+          productName="Lamb mince"
+          existing={ownReviewOf(own({ tags: ['fresh'] }))!}
+          onSaved={saved}
+          onCancel={() => undefined}
+        />,
+      ),
+    );
+    expect(screen.queryByText('Quick tags (optional)')).toBeNull();
+    fireEvent.click(screen.getByRole('radio', { name: '3 stars' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(saved).toHaveBeenCalled());
+    expect(calls.find((c) => c.method === 'PATCH')?.body).not.toHaveProperty('tags');
   });
 
   it('leaves empty text out of a new review and explains a closed window', async () => {

@@ -278,3 +278,6 @@ note: docs/design/domain/platform-ai.md (Built in G4d3).
   `reviews-buyer-report-threshold` (1 to 10, default 2) and `reviews-buyer-report-reason-<code>` for
   `personal-information`, `abusive`, `irrelevant`, `fake` (default and safe on). On the Moderation
   tab, section "Buyer reports". Read by reviews through `reviewsSettings`.
+- Reviews v2 phase 3 (quick tags): `reviews-quick-tags` (on/off, safe off), the number
+  `reviews-quick-tags-max` (1 to 8, default 3) and `reviews-quick-tag-<tag>` for the eight grocery
+  tags (default and safe on). On the General tab, section "Quick tags".

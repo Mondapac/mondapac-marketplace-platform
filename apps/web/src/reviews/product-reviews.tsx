@@ -18,15 +18,25 @@ import {
   shareOf,
   type ProductSummary,
   type PublicReview,
+  type QuickTag,
   REPORT_REASONS,
   type ReportReason,
   type ReviewsPage,
 } from './reviews-model.ts';
 import { Stars } from './stars.tsx';
+import { TagList } from './tag-list.tsx';
+
+/** What the list shows: a star row, a quick tag (both may be set) and the order. */
+interface View {
+  readonly stars: number | null;
+  readonly tag: QuickTag | null;
+  readonly sort: ReviewSort;
+}
 
 /**
  * The product page's reviews: the stars summary with the five-row chart (each row filters the
- * list), the published reviews newest first, and "Show more". Only published reviews reach
+ * list), the quick tag counts (each filters the list too, reviews v2 phase 3), the published
+ * reviews newest first, and "Show more". Only published reviews reach
  * this component; the page draws it only while the Market's reviews switch is on.
  */
 export function ProductReviews({
@@ -43,8 +53,7 @@ export function ProductReviews({
 }) {
   const t = useTranslations('reviews');
   const locale = useLocale();
-  const [filter, setFilter] = useState<number | null>(null);
-  const [sort, setSort] = useState<ReviewSort>('recent');
+  const [view, setView] = useState<View>({ stars: null, tag: null, sort: 'recent' });
   const [page, setPage] = useState<ReviewsPage>(initial);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -53,29 +62,24 @@ export function ProductReviews({
   const percentText = new Intl.NumberFormat(intlLocale(locale), { style: 'percent' });
   const average =
     summary.averageTimes100 === null ? null : averageOf(summary.averageTimes100, locale);
+  const filter = view.stars;
+  const sort = view.sort;
 
-  async function load(
-    stars: number | null,
-    order: ReviewSort,
-    cursor?: string,
-    back?: { readonly stars: number | null; readonly sort: ReviewSort },
-  ): Promise<void> {
+  async function load(target: View, cursor?: string, back?: View): Promise<void> {
     const ticket = ++latest.current;
     setBusy(true);
     setFailed(false);
     const next = await readReviewsPage(productId, {
-      ...(stars === null ? {} : { stars }),
+      ...(target.stars === null ? {} : { stars: target.stars }),
+      ...(target.tag === null ? {} : { tag: target.tag }),
       ...(cursor === undefined ? {} : { cursor }),
-      sort: order,
+      sort: target.sort,
     });
     if (ticket !== latest.current) return;
     setBusy(false);
     if (next === null) {
       // The list still shows the earlier filter and order, so the controls go back to them.
-      if (back !== undefined) {
-        setFilter(back.stars);
-        setSort(back.sort);
-      }
+      if (back !== undefined) setView(back);
       setFailed(true);
       return;
     }
@@ -86,11 +90,10 @@ export function ProductReviews({
     );
   }
 
-  function show(stars: number | null, order: ReviewSort): void {
-    const back = { stars: filter, sort };
-    setFilter(stars);
-    setSort(order);
-    if (stars === null && order === 'recent') {
+  function show(target: View): void {
+    const back = view;
+    setView(target);
+    if (target.stars === null && target.tag === null && target.sort === 'recent') {
       // "All, newest first" is the page the server drew, no request.
       latest.current++;
       setBusy(false);
@@ -98,12 +101,17 @@ export function ProductReviews({
       setPage(initial);
       return;
     }
-    void load(stars, order, undefined, back);
+    void load(target, undefined, back);
   }
 
   function choose(stars: number | null): void {
-    if (stars === filter) return;
-    show(stars, sort);
+    if (stars === view.stars) return;
+    show({ ...view, stars });
+  }
+
+  function chooseTag(tag: QuickTag | null): void {
+    if (tag === view.tag) return;
+    show({ ...view, tag });
   }
 
   return (
@@ -147,13 +155,31 @@ export function ProductReviews({
           )}
         </div>
       </div>
+      {summary.tagCounts.length === 0 ? null : (
+        <div className="rv-tagbar" role="group" aria-label={t('tags-filter')}>
+          <span className="rv-tagbar-title">{t('tags-title')}</span>
+          {summary.tagCounts.map(({ tag, count }) => (
+            <button
+              key={tag}
+              type="button"
+              className="rv-tagbtn"
+              aria-pressed={view.tag === tag}
+              aria-label={t('tag-filter-label', { tag: t(`tag.${tag}`), count })}
+              onClick={() => chooseTag(view.tag === tag ? null : tag)}
+            >
+              <span>{t(`tag.${tag}`)}</span>
+              <span className="num">{count}</span>
+            </button>
+          ))}
+        </div>
+      )}
       <div className="rv-tools">
         <label className="rv-sort">
           <span>{t('sort')}</span>
           <select
             value={sort}
             onChange={(event) =>
-              show(filter, event.target.value === 'helpful' ? 'helpful' : 'recent')
+              show({ ...view, sort: event.target.value === 'helpful' ? 'helpful' : 'recent' })
             }
           >
             <option value="recent">{t('sort-recent')}</option>
@@ -190,7 +216,7 @@ export function ProductReviews({
           type="button"
           className="btn ghost"
           disabled={busy}
-          onClick={() => void load(filter, sort, page.nextCursor ?? undefined)}
+          onClick={() => void load(view, page.nextCursor ?? undefined)}
         >
           {t('more')}
         </button>
@@ -231,6 +257,7 @@ function ReviewCard({
           {review.body}
         </p>
       ) : null}
+      {review.tags.length === 0 ? null : <TagList tags={review.tags} />}
       <p className="rv-by">
         <bdi>{who}</bdi>
         <span className="rv-chip">{t('verified-purchase')}</span>

@@ -2245,7 +2245,10 @@ describe.each([['AU'], ['ZZ']] as const)('reviews core in market %s', (code) => 
         );
         const hidden = await list(1);
         expect(hidden.ok && hidden.value.reviews[0]!.tags).toEqual([]);
-        expect(reviews.productReviews.get(created.review.id)!.tags).toEqual(['fresh', 'short-dated']);
+        expect(reviews.productReviews.get(created.review.id)!.tags).toEqual([
+          'fresh',
+          'short-dated',
+        ]);
       });
 
       it('counts tags on the summary, filters the list by a tag and offers tags to the writer', async () => {

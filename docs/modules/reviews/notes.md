@@ -495,3 +495,34 @@ Design section 4.4 and settings proposal section 2.4 ("Buyer report").
   so the button comes back after a reload (FE-20261206-reviews-buyer-report-own-state).
 - Admin: Settings › Buyer reviews › Moderation tab gets a "Buyer reports" section; the queue and the
   customer page label the new reason "Fake review" and show a waiting report's status as is.
+
+## Reviews v2 phase 3, PR 2 (6 Dec 2026): grocery quick tags
+
+Design section 4.1 (owner decision 5 Dec 2026: tags are public) and settings proposal ("Quick tags").
+
+- Tags (`domain/quick-tags.ts`): `fresh`, `well-packed`, `arrived-cold`, `good-value`,
+  `would-buy-again`, `short-dated`, `damaged`, `not-fresh`. A closed, code-owned list: never free
+  text, so tags need no moderation and never hold a review. Their words come from the storefront
+  message catalogues (`reviews.tag.*`), so the language module translates them.
+- Live settings: `reviews-quick-tags` (on), `reviews-quick-tags-max` (1 to 8, default 3) and
+  `reviews-quick-tag-<tag>` per tag (on). Admin: General tab, section "Quick tags".
+- Write: submit and edit take `tags` (offered codes, each once, at most the Market's number; kept in
+  the list's order). Problems are `validation.failed` on `tags`: `type`, `not-allowed` (switched off),
+  `unknown`, `duplicate`, `too-many`. An edit without `tags` keeps them; a tags-only edit is allowed.
+  Deleting a review clears its tags.
+- Storage: `product_reviews.tags TEXT[]` (CHECK: at most 8, no null, code pattern; the app role may
+  update it) and `reviews.tag_counts` (market, product, tag, count), rebuilt with the product's
+  rating summary (the same unit as each write and the nightly rebuild); a product's rows are deleted
+  and written again only when they changed. Migration `20261206170000_reviews_quick_tags`.
+- Read: reviews show only tags the Market still offers (a tag switched off disappears everywhere and
+  comes back when switched on). The product summary carries `tagCounts` (offered order, counts above
+  zero) and `quickTags`; both are empty while quick tags are off. The public list takes `tag` (an
+  offered tag, else `validation.failed`) and combines with `stars`. `to-review` carries
+  `quickTags: { offered, max }` for the form.
+- Web: the review form shows the tags as toggle chips (checkboxes) and disables the rest at the
+  Market's number; it sends `tags` only when tags are offered, so an edit never clears stored tags.
+  The product page shows a "What buyers say" row of tag buttons with counts that filter the list
+  (through `/api/product-reviews/:id?tag=`, checked against the site's list), and each review and
+  the buyer's own review list their tags.
+- Later: FE-20261206-reviews-quick-tags-admin-defined, FE-20261206-reviews-quick-tags-on-cards.
+
