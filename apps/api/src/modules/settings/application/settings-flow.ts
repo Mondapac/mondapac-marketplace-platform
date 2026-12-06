@@ -12,6 +12,8 @@ import {
   MarketNumberSettingChanged,
   MarketSettingChanged,
   MonthlyRevenueTargetChanged,
+  OrderAcceptanceBusinessDaysChanged,
+  OrderAcceptanceHoursChanged,
   ReviewsTeamGroupChanged,
   type NUMBER_SETTING_TARGET_IDS,
   type SETTING_TARGET_IDS,
@@ -36,6 +38,9 @@ import {
   findDefinition,
   loosensAi,
   MONTHLY_REVENUE_TARGET_CODE,
+  ORDER_ACCEPTANCE_BUSINESS_DAYS_CODE,
+  ORDER_ACCEPTANCE_CLOSES_CODE,
+  ORDER_ACCEPTANCE_OPENS_CODE,
   SETTING_DEFINITIONS,
   targetOf,
   AI_DESCRIPTION_WRITER_CODE,
@@ -102,9 +107,10 @@ type ChoiceValue = Parameters<typeof MarketSettingChanged.entry>[1]['before']['v
 
 /**
  * The audit row of one change: a choice's values, a whole number setting's numbers, or the
- * monthly revenue target's amounts.
+ * monthly revenue target's amounts. Exported for the guard test that builds it for every
+ * definition against the audit catalogue.
  */
-function changeEntry(
+export function changeEntry(
   definition: SettingDefinition,
   was: string,
   next: string,
@@ -124,6 +130,31 @@ function changeEntry(
     return ReviewsTeamGroupChanged.entry('reviews-team-group', {
       before: { groupId: groupOf(acceptedValue(definition, was)) },
       after: { groupId: groupOf(next), version },
+    });
+  }
+  if (definition.code === ORDER_ACCEPTANCE_BUSINESS_DAYS_CODE) {
+    // The weekdays as numbers, not the stored text (no free text in an audit row). A stored value
+    // the definition does not allow is audited as the default it stands for.
+    const daysOf = (value: string): number[] => value.split(',').map(Number);
+    const before = acceptedValue(definition, was) ?? definition.defaultValue;
+    return OrderAcceptanceBusinessDaysChanged.entry(ORDER_ACCEPTANCE_BUSINESS_DAYS_CODE, {
+      before: { days: daysOf(before) },
+      after: { days: daysOf(next), version },
+    });
+  }
+  if (
+    definition.code === ORDER_ACCEPTANCE_OPENS_CODE ||
+    definition.code === ORDER_ACCEPTANCE_CLOSES_CODE
+  ) {
+    // A local time as minutes after midnight (09:00 is 540).
+    const minuteOf = (value: string): number => {
+      const [hours, minutes] = value.split(':').map(Number);
+      return hours! * 60 + minutes!;
+    };
+    const before = acceptedValue(definition, was) ?? definition.defaultValue;
+    return OrderAcceptanceHoursChanged.entry(definition.code, {
+      before: { minuteOfDay: minuteOf(before) },
+      after: { minuteOfDay: minuteOf(next), version },
     });
   }
   if (AI_CAP_CODES.includes(definition.code)) {
