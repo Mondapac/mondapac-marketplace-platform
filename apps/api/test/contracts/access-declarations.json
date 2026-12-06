@@ -680,6 +680,7 @@
   { "name": "inventory.release-reservation", "rule": "system" },
   { "name": "inventory.reserve", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   { "name": "inventory.retire-sell-units", "rule": "system" },
+  { "name": "languages.read-market-languages", "rule": "anonymous" },
   { "name": "legal.marketing-email-consent-of", "rule": "system" },
   {
     "name": "legal.set-email-preferences",

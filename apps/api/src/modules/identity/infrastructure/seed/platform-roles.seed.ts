@@ -241,7 +241,10 @@ export const PLATFORM_ROLES_SEED: readonly SeededRole[] = [
     // Version 40 adds `settings.order-acceptance.view`, likewise unprotected (seller accept flow
     // phase 2: manual or automatic acceptance, its times and hours); the protected
     // `settings.order-acceptance.manage` is not a viewer key.
-    seedVersion: 40,
+    // Version 41 adds `languages.language.view`, likewise unprotected (language module phase 3,
+    // ADR-0057: the Market's buyer languages and their history); the protected
+    // `languages.language.manage` and the translation keys are not viewer keys.
+    seedVersion: 41,
     nameKey: 'identity.role.viewer',
     permissionKeys: [
       'identity.seller-access.view',
@@ -283,6 +286,7 @@ export const PLATFORM_ROLES_SEED: readonly SeededRole[] = [
       'settings.monthly-revenue-target.view',
       'settings.ai-gateway.view',
       'settings.order-acceptance.view',
+      'languages.language.view',
     ],
   },
   {

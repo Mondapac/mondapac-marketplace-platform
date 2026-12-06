@@ -41,6 +41,8 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
   'assistant.outbox_market_id_event_id_unpublished_idx':
     'CREATE INDEX outbox_market_id_event_id_unpublished_idx ON assistant.outbox USING btree (market_id, event_id) WHERE (published_at IS NULL)',
   // Customers phase 2b, part 4: legal's outbox (consent changed).
+  'languages.outbox_market_id_event_id_unpublished_idx':
+    'CREATE INDEX outbox_market_id_event_id_unpublished_idx ON languages.outbox USING btree (market_id, event_id) WHERE (published_at IS NULL)',
   'legal.outbox_market_id_event_id_unpublished_idx':
     'CREATE INDEX outbox_market_id_event_id_unpublished_idx ON legal.outbox USING btree (market_id, event_id) WHERE (published_at IS NULL)',
   'reviews.outbox_market_id_event_id_unpublished_idx':

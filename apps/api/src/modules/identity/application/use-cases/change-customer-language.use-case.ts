@@ -5,10 +5,11 @@ import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work'
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import { parseCustomerLanguage } from '../../domain/customer-language';
 import type { AccountRepository } from '../ports/account.repository';
+import type { BuyerLanguages } from '../ports/buyer-languages';
 import type { FieldProblem } from './register-customer.use-case';
 
 export interface ChangeCustomerLanguageInput {
-  /** A language from `CUSTOMER_LANGUAGES`, or null for no choice (English). */
+  /** A language the Market has published, or null for no choice (the Market's default). */
   readonly locale: string | null;
 }
 
@@ -26,6 +27,7 @@ export type ChangeCustomerLanguageFailure =
 export interface ChangeCustomerLanguageDependencies {
   readonly unitOfWork: UnitOfWork;
   readonly accounts: AccountRepository;
+  readonly languages: BuyerLanguages;
 }
 
 const UNAVAILABLE = Object.freeze({ code: 'access.unavailable' as const });
@@ -33,7 +35,9 @@ const UNAVAILABLE = Object.freeze({ code: 'access.unavailable' as const });
 /**
  * A signed-in customer keeps the own language on the account (buyer profile; the language is
  * chosen only there, no switcher, john 25 Oct). Keeping one does not publish it: the storefront
- * serves only the languages the Market has published. Rule
+ * serves only the languages the Market has published, and only those (with the default) may be
+ * kept: any other bare code answers `locale` `not-published` (ADR-0057; a language turned off later
+ * stays on the account and the storefront reads in the default meanwhile). Rule
  * `own-resources`; the account is the actor's: the input names none. Admin and seller-side
  * accounts are refused (they have panel preferences). No code is asked for: a language gives access
  * to nothing. A concurrent change of the same account answers `access.unavailable` and the
@@ -68,6 +72,15 @@ export class ChangeCustomerLanguage extends UseCase<
     const locale = parseCustomerLanguage(input.locale);
     if (!locale.ok) {
       return err({ code: 'validation.failed', fields: [{ path: 'locale', code: 'invalid' }] });
+    }
+    if (locale.value !== null) {
+      const published = await this.deps.languages.published(context);
+      if (!published.includes(locale.value)) {
+        return err({
+          code: 'validation.failed',
+          fields: [{ path: 'locale', code: 'not-published' }],
+        });
+      }
     }
     try {
       return await this.deps.unitOfWork.run(

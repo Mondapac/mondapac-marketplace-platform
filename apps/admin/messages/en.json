@@ -10287,6 +10287,7 @@
       "system-request-overdue": "<strong>SR-{number}</strong> has waited {ageDays, plural, one {# day} other {# days}} for review",
       "assistant-spend-cap-reached": "{cap, select, daily {The shopping assistant reached its <strong>daily spend cap</strong> and is switched off until tomorrow} monthly {The shopping assistant reached its <strong>monthly spend cap</strong> and is switched off until next month} other {The shopping assistant reached a <strong>spend cap</strong> and is switched off}}",
       "ai-in-house-rolled-back": "{task, select, chat {Chat} extract {Extract} write {Write} vision {Vision} other {An AI task}}: the in-house model was <strong>rolled back</strong> from {stage, select, percent {Percent} default {Default} other {a live stage}} because {reason, select, errors {its error rate passed the limit} guard {too many of its answers were rejected} other {a limit was passed}}. Calls go to the external models until you change its settings",
+      "language-turned-off": "{language, select, fa {<strong>Persian</strong>} ar {<strong>Arabic</strong>} en {<strong>English</strong>} other {A <strong>buyer language</strong>}} was turned off for buyers. They now see the Market's default language",
       "offer-queue-backlog": "{reason, select, age {The <strong>Offer review queue</strong> is behind: the oldest Offer has waited {hours, plural, one {# business hour} other {# business hours}}} size {The <strong>Offer review queue</strong> is behind: {count, plural, one {# Offer is} other {# Offers are}} waiting} both {The <strong>Offer review queue</strong> is behind: {count, plural, one {# Offer is} other {# Offers are}} waiting, the oldest for {hours, plural, one {# business hour} other {# business hours}}} other {The <strong>Offer review queue</strong> is behind. Open the queue to check}}"
     },
     "category": {
@@ -10301,7 +10302,8 @@
       "system-requests": "System requests",
       "assistant": "Shopping assistant",
       "offer-queue": "Offer review queue",
-      "ai-models": "AI models"
+      "ai-models": "AI models",
+      "languages": "Languages"
     },
     "empty": {
       "unread": {
@@ -10481,6 +10483,11 @@
     "body-backup": "Enter one of your recovery codes to {action}. Each recovery code works once.",
     "wait-note": "Just signed in? Wait for your authenticator app to show a new code before you enter it. The code you used to sign in cannot be used again.",
     "action": {
+      "languages": {
+        "language": {
+          "publish": "publish a buyer language"
+        }
+      },
       "settings": {
         "ai-capability": {
           "resume": "switch AI on"

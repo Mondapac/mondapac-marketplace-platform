@@ -42,9 +42,12 @@ describe.each(TEST_MARKETS)('ChangeCustomerLanguage in market %s', (code) => {
   const market = testMarketContext(code, PLATFORM_TENANT_ID);
   const gate = createUseCaseGate(markets, allow);
   let fakes: IdentityFakes;
+  // The languages the Market has published: its default, then Persian and Arabic.
+  let published: readonly string[];
 
   beforeEach(() => {
     fakes = new IdentityFakes();
+    published = [markets.get(market.marketId).defaultLocale, 'fa', 'ar'];
   });
 
   function seed(
@@ -72,6 +75,7 @@ describe.each(TEST_MARKETS)('ChangeCustomerLanguage in market %s', (code) => {
     new ChangeCustomerLanguage(gate, {
       unitOfWork: fakes.unitOfWork,
       accounts: fakes.accountRepository,
+      languages: { published: () => Promise.resolve(published) },
     });
   const contextOf = (population: 'admin' | 'seller' | 'customer', accountId: Id<'Account'>) =>
     testCallContext(
@@ -116,7 +120,7 @@ describe.each(TEST_MARKETS)('ChangeCustomerLanguage in market %s', (code) => {
     expect(fakes.accounts.get(CUSTOMER_ID)!.locale ?? null).toBeNull();
   });
 
-  it.each(['de', 'FA', 'fa-IR', '', 'en '])('refuses %j', async (locale) => {
+  it.each(['FA', 'fa-IR', '', 'en '])('refuses %j', async (locale) => {
     seed(CUSTOMER_ID, 'customer');
 
     await expect(
@@ -126,6 +130,26 @@ describe.each(TEST_MARKETS)('ChangeCustomerLanguage in market %s', (code) => {
       error: { code: 'validation.failed', fields: [{ path: 'locale', code: 'invalid' }] },
     });
     expect(fakes.accounts.get(CUSTOMER_ID)!.locale ?? null).toBeNull();
+  });
+
+  it('refuses a language the Market has not published, and still clears the choice', async () => {
+    seed(CUSTOMER_ID, 'customer', { locale: 'fa' });
+    published = [markets.get(market.marketId).defaultLocale];
+    const notPublished = {
+      ok: false,
+      error: { code: 'validation.failed', fields: [{ path: 'locale', code: 'not-published' }] },
+    };
+
+    for (const locale of ['ar', 'fa', 'de']) {
+      await expect(
+        useCase().execute(contextOf('customer', CUSTOMER_ID), { locale }),
+      ).resolves.toEqual(notPublished);
+    }
+    expect(fakes.accounts.get(CUSTOMER_ID)).toMatchObject({ locale: 'fa', version: 3 });
+
+    await expect(
+      useCase().execute(contextOf('customer', CUSTOMER_ID), { locale: null }),
+    ).resolves.toMatchObject({ ok: true, value: { changed: true } });
   });
 
   it('refuses an admin, a seller, an anonymous caller, an unverified or disabled customer', async () => {

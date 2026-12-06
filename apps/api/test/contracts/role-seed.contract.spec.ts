@@ -263,6 +263,8 @@ const PINNED: readonly (readonly [string, string])[] = [
   ['seller:bookkeeper@2', 'd3bd2d01274f4d84c954a351679ca9f9827c23831d02feefbc9e9433be4f2911'],
   // Seller accept flow phase 2: the Order acceptance settings, `settings.order-acceptance.view`.
   ['platform:viewer@40', 'cb1557f06c429c2c6b9695297e11debdc891181400339dc2581c413dae276046'],
+  // Language module phase 3 (ADR-0057): the Market's buyer languages, `languages.language.view`.
+  ['platform:viewer@41', '61aca5e023d3b385dfa8a6d3f90ba2beeacf157259bb71b333f1e3e06e19dd61'],
 ];
 
 const ENTRY = /^(platform|seller):([a-z][a-z0-9-]*)@([1-9][0-9]*)$/;

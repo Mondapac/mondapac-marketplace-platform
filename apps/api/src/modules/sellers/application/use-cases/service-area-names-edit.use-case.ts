@@ -15,6 +15,7 @@ import type {
   ServiceAreaNamesRepository,
 } from '../ports/service-area-names.repository';
 import { languagesOf } from '../../domain/area-name-languages';
+import type { AreaNameLanguages } from '../ports/area-name-languages';
 
 export type ServiceAreaNamesEditFailure =
   | { readonly code: 'access.denied' }
@@ -26,6 +27,8 @@ export interface ServiceAreaNamesEditDependencies {
   readonly areaNameStore: ServiceAreaNamesRepository;
   readonly onboardingAreas: OnboardingAreas;
   readonly areaNames: AreaNameSource;
+  /** The Market's languages to write in, its default first. */
+  readonly languages: AreaNameLanguages;
   readonly audit: AuditWriter;
   readonly clock: Clock;
 }
@@ -92,7 +95,10 @@ export class ServiceAreaNamesEdit extends UseCase<
     }
     const { unitOfWork, areaNameStore, onboardingAreas, areaNames, audit, clock } = this.deps;
     const configured = onboardingAreas.configured(market);
-    const languages = languagesOf(configured.map((entry) => entry.names));
+    const languages = languagesOf(
+      await this.deps.languages.writable(context),
+      configured.map((entry) => entry.names),
+    );
     const parsed = parseAreaNamesEdit(input, languages);
     if (!parsed.ok) return err(parsed.error);
     const edit = parsed.value;

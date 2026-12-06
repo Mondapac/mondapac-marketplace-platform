@@ -71,7 +71,12 @@ class Store implements ServiceAreaNamesRepository {
   }
 }
 
-function setUp(configured: readonly ConfiguredArea[] = [AREA]) {
+function setUp(
+  configured: readonly ConfiguredArea[] = [AREA],
+  writable: readonly string[] = ['en', 'fa', 'ar'],
+) {
+  // The languages module's answer: the default first, then the Draft and Published languages.
+  const languages = { writable: () => Promise.resolve(writable) };
   const clock = new FixedClock(Temporal.Instant.from('2026-11-04T10:00:00Z'));
   const ids = new SequenceIdGenerator(clock);
   const store = new Store();
@@ -126,6 +131,7 @@ function setUp(configured: readonly ConfiguredArea[] = [AREA]) {
     list: new ServiceAreaNamesList(gate, {
       onboardingAreas: areas,
       areaNames,
+      languages,
       editProbe: new ServiceAreaEditProbe(gate),
     }),
     edit: new ServiceAreaNamesEdit(gate, {
@@ -133,6 +139,7 @@ function setUp(configured: readonly ConfiguredArea[] = [AREA]) {
       areaNameStore: store,
       onboardingAreas: areas,
       areaNames,
+      languages,
       audit,
       clock,
     }),
@@ -240,6 +247,22 @@ describe.each([['AU'], ['ZZ']])('service area names in %s', (code) => {
     t.withhold();
     const denied = await t.edit.execute(context, { areaCode: AREA.code, names: { en: 'X' } });
     expect(!denied.ok && denied.error.code).toBe('access.denied');
+    expect(t.store.rows.size).toBe(0);
+  });
+
+  it('writes only in the languages the Market lets texts be written in, default first', async () => {
+    const t = setUp([AREA], ['ja', 'fa']);
+    const context = adminOf(t, code);
+    const page = await t.list.execute(context, undefined);
+    // The configured English name stays visible even though English is not writable here.
+    expect(page.ok && page.value).toMatchObject({
+      defaultLanguage: 'ja',
+      languages: ['ja', 'fa', 'en'],
+    });
+    expect(await t.edit.execute(context, { areaCode: AREA.code, names: { ar: 'مدينة' } })).toEqual({
+      ok: false,
+      error: { code: 'validation.failed', fields: [{ path: 'names.ar', code: 'locale' }] },
+    });
     expect(t.store.rows.size).toBe(0);
   });
 

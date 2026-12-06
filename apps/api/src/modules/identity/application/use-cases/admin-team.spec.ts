@@ -129,6 +129,7 @@ const LEAD_KEYS = [
   'settings.monthly-revenue-target.view',
   'settings.ai-gateway.view',
   'settings.order-acceptance.view',
+  'languages.language.view',
   'settings.offer-review.view',
   'storefront.seo.view',
 ];

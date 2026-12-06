@@ -13,6 +13,7 @@ export const SELLER_REFUND_LIMIT_REACHED = 'admin.seller-refund-limit-reached';
 export const ASSISTANT_SPEND_CAP_REACHED = 'admin.assistant-spend-cap-reached';
 export const OFFER_QUEUE_BACKLOG = 'admin.offer-queue-backlog';
 export const AI_IN_HOUSE_ROLLED_BACK = 'admin.ai-in-house-rolled-back';
+export const LANGUAGE_TURNED_OFF = 'admin.language-turned-off';
 
 /** The areas of a system request; one overdue-reminder kind per area. */
 export const SYSTEM_REQUEST_AREAS = [
@@ -43,6 +44,7 @@ export const RINGING_KINDS: ReadonlySet<string> = new Set([
   ASSISTANT_SPEND_CAP_REACHED,
   OFFER_QUEUE_BACKLOG,
   AI_IN_HOUSE_ROLLED_BACK,
+  LANGUAGE_TURNED_OFF,
   ...SYSTEM_REQUEST_OVERDUE_KINDS,
 ]);
 
@@ -61,6 +63,7 @@ export const NOTICES_PERMISSIONS: readonly string[] = [
   'ordering.refund-limits.view',
   'assistant.settings.view',
   'settings.ai-models.manage',
+  'languages.language.manage',
   'system-requests.people.review',
   'system-requests.money.review',
   'system-requests.delivery.review',
@@ -111,6 +114,8 @@ export interface AdminNoticeParams {
   readonly requestId?: string;
   readonly number?: number;
   readonly ageDays?: number;
+  /** admin.language-turned-off: the buyer language a senior admin turned off. */
+  readonly language?: 'en' | 'fa' | 'ar';
 }
 
 export interface AdminNotice {

@@ -192,7 +192,7 @@ describe('role catalogue over HTTP (integration, slice 10a)', () => {
         kind: 'default',
         seedCode: 'viewer',
         name: null,
-        permissionCount: 39,
+        permissionCount: 40,
         grantable: true,
         // A viewer holds no editor key: every action is access.denied.
         actions: {

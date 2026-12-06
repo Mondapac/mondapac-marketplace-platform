@@ -18,6 +18,7 @@ import {
   ASSISTANT_SPEND_CAP_REACHED,
   CERTIFICATE_SUBMITTED,
   DELIVERY_FALLBACK_OVER_CAP,
+  LANGUAGE_TURNED_OFF,
   OFFER_QUEUE_BACKLOG,
   PLATFORM_IMPORT_FINISHED,
   PRICE_HOLD_OPENED,
@@ -51,6 +52,7 @@ const LOOK: Readonly<
   [ASSISTANT_SPEND_CAP_REACHED]: { icon: 'wallet', tone: 'attention', category: 'assistant' },
   [OFFER_QUEUE_BACKLOG]: { icon: 'alert-circle', tone: 'attention', category: 'offer-queue' },
   [AI_IN_HOUSE_ROLLED_BACK]: { icon: 'alert-circle', tone: 'attention', category: 'ai-models' },
+  [LANGUAGE_TURNED_OFF]: { icon: 'alert-circle', tone: 'attention', category: 'languages' },
 };
 const OVERDUE_LOOK = {
   icon: 'alert-circle',
@@ -176,6 +178,11 @@ export function AdminNotifications({ csrfToken }: { readonly csrfToken: string }
           task: notice.params.task ?? 'other',
           stage: notice.params.stage ?? 'other',
           reason: notice.params.reason ?? 'other',
+        });
+      case LANGUAGE_TURNED_OFF:
+        return t.rich('kind.language-turned-off', {
+          strong,
+          language: notice.params.language ?? 'other',
         });
       case OFFER_QUEUE_BACKLOG:
         return t.rich('kind.offer-queue-backlog', {

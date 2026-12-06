@@ -1,0 +1,87 @@
+// The languages module's tables (ADR-0057, language module build phase 3): the state of each buyer
+// language per Market, its insert-only history and the module's outbox. Every model is named
+// Languages<Name> and mapped to its table with @@map. The CHECKs, the trigger and the grants are
+// hand-written in the migration. The Market's default language (`defaultLocale` in its config) has
+// no row: it is always Published and never turned off.
+
+/// One buyer language a Market has added, with its state. A Draft never published can be removed
+/// (the row is deleted; its history stays); re-adding it starts a new row with a new id.
+model LanguagesMarketLanguage {
+  /// UUIDv7; the aggregate id of the language's events.
+  id                 String    @id @db.Uuid
+  marketId           String    @map("market_id") @db.VarChar(8)
+  tenantId           String    @map("tenant_id")
+  /// Bare language code of the supported-language registry (`fa`, `ar`); CHECK in the migration.
+  language           String    @db.VarChar(3)
+  /// `draft`, `published` or `turned-off` (CHECK).
+  state              String    @db.VarChar(16)
+  /// 1 when added, +1 for each later change. A stale change is refused.
+  version            Int
+  /// Set on the first publish and never cleared (trigger): a language once published is never
+  /// removed, only turned off.
+  firstPublishedAt   DateTime? @map("first_published_at") @db.Timestamptz(6)
+  addedAt            DateTime  @map("added_at") @db.Timestamptz(6)
+  addedByAccountId   String    @map("added_by_account_id") @db.Uuid
+  updatedAt          DateTime  @map("updated_at") @db.Timestamptz(6)
+  updatedByAccountId String    @map("updated_by_account_id") @db.Uuid
+
+  @@unique([marketId, language])
+  @@map("market_languages")
+  @@schema("languages")
+}
+
+/// One row per change of a Market language, insert-only (who, when, from which state to which, and
+/// the reason of a turn-off). Kept when a Draft is removed.
+model LanguagesMarketLanguageHistory {
+  id                 String   @id @db.Uuid
+  marketId           String   @map("market_id") @db.VarChar(8)
+  tenantId           String   @map("tenant_id")
+  /// The row's id (`market_languages.id`); no foreign key, since a removed Draft's row is gone.
+  languageId         String   @map("language_id") @db.Uuid
+  language           String   @db.VarChar(3)
+  /// The row's version after this change.
+  version            Int
+  /// Null when the language was added.
+  fromState          String?  @map("from_state") @db.VarChar(16)
+  /// `draft`, `published`, `turned-off` or `removed` (CHECK).
+  toState            String   @map("to_state") @db.VarChar(16)
+  /// The admin's reason, 1 to 500 trimmed characters; required for a turn-off (CHECK).
+  reason             String?
+  changedAt          DateTime @map("changed_at") @db.Timestamptz(6)
+  changedByAccountId String   @map("changed_by_account_id") @db.Uuid
+
+  @@unique([marketId, languageId, version])
+  @@index([marketId, language, changedAt(sort: Desc)])
+  @@map("market_language_history")
+  @@schema("languages")
+}
+
+/// The languages outbox: `languages.language-added.v1`, `-published.v1`, `-turned-off.v1` and
+/// `-removed.v1`, the language code only. Every outbox of every module has exactly these fields.
+model LanguagesOutbox {
+  /// UUIDv7 stamped by the outbox writer.
+  eventId          String    @id @map("event_id") @db.Uuid
+  /// "languages.<subject>-<verb>.v<N>"; the CHECK refuses another module's type.
+  type             String
+  /// The instant the use case took from Clock (UTC).
+  occurredAt       DateTime  @map("occurred_at") @db.Timestamptz(6)
+  /// Market of the unit that wrote the event (ADR-0003); stamped by the writer.
+  marketId         String    @map("market_id") @db.VarChar(8)
+  /// Tenant seam (ADR-0001); stamped by the writer, no database default.
+  tenantId         String    @map("tenant_id")
+  aggregateType    String    @map("aggregate_type")
+  aggregateId      String    @map("aggregate_id") @db.Uuid
+  /// The aggregate's version after the change; unique per aggregate (P 10).
+  aggregateVersion Int       @map("aggregate_version")
+  correlationId    String    @map("correlation_id")
+  /// The consumed event that caused this one, or null.
+  causationId      String?   @map("causation_id") @db.Uuid
+  payload          Json      @db.JsonB
+  /// Set by the relay when the event was handed to the bus; the only column that changes.
+  publishedAt      DateTime? @map("published_at") @db.Timestamptz(6)
+
+  /// No two events of one aggregate share a version (I7); led by market_id (data design C7).
+  @@unique([marketId, aggregateId, aggregateVersion])
+  @@map("outbox")
+  @@schema("languages")
+}

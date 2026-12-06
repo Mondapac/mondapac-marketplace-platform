@@ -32,6 +32,7 @@ export const STEP_UP_ACTION_KEYS = [
   'identity.second-factor.manage',
   'identity.team.change-role',
   'identity.team.invite-remove',
+  'languages.language.publish',
   'ordering.delivery.rebook',
   'ordering.pickup-code.reissue',
   'ordering.refund-limits.change',

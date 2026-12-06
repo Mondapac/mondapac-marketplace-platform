@@ -133,6 +133,11 @@ import { SellerListQuery } from './application/use-cases/seller-list-query.use-c
 import { SellerStatusViewProbe } from './application/use-cases/seller-status-view-probe.use-case';
 import { ServiceAreaNamesEdit } from './application/use-cases/service-area-names-edit.use-case';
 import {
+  AREA_NAME_LANGUAGES,
+  type AreaNameLanguages,
+} from './application/ports/area-name-languages';
+import { LANGUAGES_FACADE, LanguagesModule, type LanguagesFacade } from '../languages';
+import {
   ServiceAreaNamesList,
   type ServiceAreaNamesListDependencies,
 } from './application/use-cases/service-area-names-list.use-case';
@@ -342,6 +347,7 @@ const PORT = {
   healthSignals: SELLER_HEALTH_SIGNALS,
   ids: ID_GENERATOR,
   clock: CLOCK,
+  languages: AREA_NAME_LANGUAGES,
 } as const satisfies Record<string, InjectionToken>;
 
 type PortName = keyof typeof PORT;
@@ -437,7 +443,7 @@ const REVIEW_DECISION_PORTS = {
  * case waits for the audit writer and the acting-as flag, see the slice 3 note in the data design).
  */
 @Module({
-  imports: [IdentityModule, ListsModule],
+  imports: [IdentityModule, ListsModule, LanguagesModule],
   controllers: [
     MyFileController,
     ReviewReadController,
@@ -891,19 +897,34 @@ const REVIEW_DECISION_PORTS = {
     },
     {
       provide: ServiceAreaNamesList,
-      inject: [USE_CASE_GATE, PORT.onboardingAreas, PORT.areaNames, ServiceAreaEditProbe],
+      inject: [
+        USE_CASE_GATE,
+        PORT.onboardingAreas,
+        PORT.areaNames,
+        PORT.languages,
+        ServiceAreaEditProbe,
+      ],
       useFactory: (
         gate: UseCaseGate,
         onboardingAreas: ServiceAreaNamesListDependencies['onboardingAreas'],
         areaNames: ServiceAreaNamesListDependencies['areaNames'],
+        languages: ServiceAreaNamesListDependencies['languages'],
         editProbe: ServiceAreaEditProbe,
-      ) => new ServiceAreaNamesList(gate, { onboardingAreas, areaNames, editProbe }),
+      ) => new ServiceAreaNamesList(gate, { onboardingAreas, areaNames, languages, editProbe }),
+    },
+    {
+      provide: AREA_NAME_LANGUAGES,
+      inject: [LANGUAGES_FACADE],
+      useFactory: (facade: LanguagesFacade): AreaNameLanguages => ({
+        writable: (context) => facade.writableLanguages(context),
+      }),
     },
     useCaseProvider(ServiceAreaNamesEdit, {
       unitOfWork: true,
       areaNameStore: true,
       onboardingAreas: true,
       areaNames: true,
+      languages: true,
       audit: true,
       clock: true,
     }),

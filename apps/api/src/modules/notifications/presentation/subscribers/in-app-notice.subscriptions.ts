@@ -30,6 +30,7 @@ import { SellerAccessApproved, SellerAccessReinstated } from '../../../identity'
 import { LowStockReached } from '../../../inventory';
 import { OrderPaid, SellerRefundLimitReached } from '../../../ordering';
 import { AssistantSpendCapReached } from '../../../assistant/contracts/admin-notice.contract';
+import { LanguageTurnedOff } from '../../../languages';
 import { AiInHouseRolledBack } from '../../../settings';
 import { PriceHoldDecided, PriceHoldOpened } from '../../../pricing';
 import { DeliveryFallbackOverCap } from '../../../shipping';
@@ -39,6 +40,7 @@ import {
   ADMIN_SELLER_REFUND_LIMIT_REACHED,
   ADMIN_ASSISTANT_SPEND_CAP_REACHED,
   ADMIN_AI_IN_HOUSE_ROLLED_BACK,
+  ADMIN_LANGUAGE_TURNED_OFF,
   ADMIN_PLATFORM_IMPORT_FINISHED,
   ADMIN_PRICE_HOLD_OPENED,
   ADMIN_PRODUCT_REVISION_SUBMITTED,
@@ -92,6 +94,8 @@ export const ADMIN_ASSISTANT_SPEND_CAP_NOTICE_SUBSCRIBER =
   'notifications.admin-assistant-spend-cap-notice';
 export const ADMIN_AI_IN_HOUSE_ROLLBACK_NOTICE_SUBSCRIBER =
   'notifications.admin-ai-in-house-rollback-notice';
+export const ADMIN_LANGUAGE_TURNED_OFF_NOTICE_SUBSCRIBER =
+  'notifications.admin-language-turned-off-notice';
 
 /** The seller notice subscribers (package 4), one per event; each is an inbox handler. */
 export const SELLER_NOTICE_SUBSCRIBERS = {
@@ -145,6 +149,7 @@ export function inAppNoticeSubscriptions(
   const refundLimit = review(ADMIN_SELLER_REFUND_LIMIT_NOTICE_SUBSCRIBER);
   const spendCap = review(ADMIN_ASSISTANT_SPEND_CAP_NOTICE_SUBSCRIBER);
   const inHouseRollback = review(ADMIN_AI_IN_HOUSE_ROLLBACK_NOTICE_SUBSCRIBER);
+  const languageTurnedOff = review(ADMIN_LANGUAGE_TURNED_OFF_NOTICE_SUBSCRIBER);
   const seller =
     (name: string) =>
     async (item: SellerNoticeItem, delivery: EventDelivery, context: CallContext) => {
@@ -565,6 +570,16 @@ export function inAppNoticeSubscriptions(
             stage: event.payload.stage,
             reason: event.payload.reason,
           },
+          delivery,
+          context,
+        ),
+    }),
+    subscription({
+      name: ADMIN_LANGUAGE_TURNED_OFF_NOTICE_SUBSCRIBER,
+      event: LanguageTurnedOff,
+      handle: (event, delivery, context) =>
+        languageTurnedOff(
+          { kind: ADMIN_LANGUAGE_TURNED_OFF, language: event.payload.language },
           delivery,
           context,
         ),
