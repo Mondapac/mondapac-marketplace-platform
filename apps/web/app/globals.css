@@ -8207,6 +8207,15 @@ button.login {
   display: grid;
   gap: 12px;
 }
+/* The address book's address search: the Deliver to modal's box, its list over the fields below. */
+.ac-find {
+  display: grid;
+  gap: 8px;
+}
+.ac-card .ac-find .lmnone {
+  text-align: start;
+  hyphens: manual;
+}
 .ac-f2 {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));

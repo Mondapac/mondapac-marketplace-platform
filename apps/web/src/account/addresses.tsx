@@ -1,16 +1,44 @@
 'use client';
 
 import { useLocale, useTranslations } from 'next-intl';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { inServiceArea } from '../checkout/checkout-page.tsx';
 import { Icon } from '../icons/icon.tsx';
-import type { SavedAddress, ServiceArea } from '../storefront/types.ts';
+import type {
+  DeliveryLocatorSource,
+  Place,
+  SavedAddress,
+  ServiceArea,
+} from '../storefront/types.ts';
 import { AccountEmpty, AccountFrame } from './account-area.tsx';
 import { addressLine, recipientName } from './address-line.ts';
 import { useAccount, type SaveOutcome } from './account-state.tsx';
 import { AcField } from './fields.tsx';
 import { takeAddressPrefill, type AddressPrefill } from '../delivery/address-prefill.ts';
 import { ltr } from '../i18n/bidi.ts';
+import { deliveryAreaFor } from '../checkout/actions.ts';
+import { AddressSearchField, useAddressSearch } from '../delivery/address-search.tsx';
+import { liveLookup, sampleLookup } from '../delivery/lookup.ts';
+
+/** What the Add form's address search needs of the Deliver to modal's lookup. */
+export type AddressFinder = Pick<DeliveryLocatorSource, 'addresses' | 'suburbs'> & {
+  readonly live: boolean;
+};
+
+/** The address search's last outcome, shown under the box. */
+type Fill =
+  | { readonly kind: 'idle' | 'busy' | 'filled' | 'no-street' | 'failed' }
+  | { readonly kind: 'other-state'; readonly region: string };
+
+/** Whether a found place is in the area's state ("QLD" or "Queensland"); unknown counts as in. */
+function sameRegion(area: ServiceArea, place: Place): boolean {
+  const region = place.region.trim().toLowerCase();
+  return (
+    region === '' ||
+    region === area.regionCode.toLowerCase() ||
+    region === area.region.toLowerCase()
+  );
+}
 
 interface Draft {
   readonly firstName: string;
@@ -46,7 +74,7 @@ const DRAFT_OF_PATH: Readonly<Record<string, keyof Draft>> = {
  * Addresses: the address book with Add, Edit, Make default and Delete (asked first). An address
  * outside the delivery area can be saved; it is marked and a notice says so (handoffs/account.md).
  */
-export function AccountAddresses() {
+export function AccountAddresses({ finder }: { readonly finder?: AddressFinder } = {}) {
   const t = useTranslations('account');
   const locale = useLocale();
   const { addresses, source, makeDefault, deleteAddress } = useAccount();
@@ -90,6 +118,7 @@ export function AccountAddresses() {
       <AccountFrame title={t('titles.addresses')}>
         <AddressForm
           area={area}
+          finder={finder}
           address={addresses.find((a) => a.id === editing) ?? null}
           prefill={editing === 'new' ? prefill : null}
           onDone={() => {
@@ -219,11 +248,14 @@ export function AccountAddresses() {
 
 function AddressForm({
   area,
+  finder,
   address,
   prefill = null,
   onDone,
 }: {
   readonly area: ServiceArea;
+  /** The address search above the street; none without it. */
+  readonly finder?: AddressFinder | undefined;
   readonly address: SavedAddress | null;
   /** Street, suburb and postcode chosen in the Deliver to modal, for a new address. */
   readonly prefill?: AddressPrefill | null;
@@ -263,6 +295,59 @@ function AddressForm({
   const postcodeError =
     tried && !/^\d{4}$/.test(postcode) ? t('postcode-bad') : refused('postcode');
   const outside = /^\d{4}$/.test(postcode) && !inServiceArea(area, postcode);
+
+  const lookup = useMemo(
+    () =>
+      finder?.live
+        ? liveLookup({ fetch: (input, init) => fetch(input, init), area: deliveryAreaFor })
+        : sampleLookup({ addresses: finder?.addresses ?? [], suburbs: finder?.suburbs ?? [] }),
+    [finder],
+  );
+  const [fill, setFill] = useState<Fill>({ kind: 'idle' });
+  const fillTicket = useRef(0);
+  const fillFrom = (place: Place) =>
+    setDraft((before) => ({
+      ...before,
+      ...(place.street ? { street: place.street } : {}),
+      suburb: place.suburb,
+      postcode: place.postcode,
+    }));
+  // A picked address fills street, suburb and postcode; every field stays editable. A street
+  // address is asked again as Mapbox's storable answer first (the search itself is temporary);
+  // a suburb or postcode fills only those two and sends the buyer to the street field.
+  const found = useAddressSearch({
+    lookup,
+    live: finder?.live === true,
+    onPick: (place) => {
+      const ticket = ++fillTicket.current;
+      if (!sameRegion(area, place)) {
+        setFill({ kind: 'other-state', region: place.region });
+        return;
+      }
+      if (!place.street) {
+        fillFrom(place);
+        setFill({ kind: 'no-street' });
+        form.current?.querySelector<HTMLElement>('input[autocomplete="address-line1"]')?.focus();
+        return;
+      }
+      setFill({ kind: 'busy' });
+      void lookup.keep(place).then((kept) => {
+        if (ticket !== fillTicket.current) return;
+        if (!kept) setFill({ kind: 'failed' });
+        else if (!sameRegion(area, kept)) setFill({ kind: 'other-state', region: kept.region });
+        else {
+          fillFrom(kept);
+          setFill({ kind: 'filled' });
+        }
+      });
+    },
+  });
+  const fillNote =
+    fill.kind === 'idle'
+      ? null
+      : fill.kind === 'other-state'
+        ? t('search-other-state', { region: fill.region, state: area.region })
+        : t(`search-${fill.kind === 'busy' ? 'filling' : fill.kind}`);
 
   return (
     <section className="ac-card" aria-labelledby="address-form">
@@ -319,6 +404,22 @@ function AddressForm({
             error={missing('lastName') ?? refused('lastName')}
           />
         </div>
+        {finder ? (
+          <div className="ac-find">
+            <AddressSearchField search={found} label={t('search')} />
+            {fillNote ? (
+              <p
+                className={
+                  fill.kind === 'filled' || fill.kind === 'busy' ? 'ac-note' : 'ac-note ac-warn'
+                }
+                role="status"
+              >
+                <Icon name="info" />
+                <span>{fillNote}</span>
+              </p>
+            ) : null}
+          </div>
+        ) : null}
         <AcField
           label={t('street')}
           autoComplete="address-line1"
