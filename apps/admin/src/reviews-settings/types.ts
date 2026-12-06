@@ -57,6 +57,23 @@ export const BUYER_REPORT_REASONS = [
 export const buyerReportReasonCode = (reason: (typeof BUYER_REPORT_REASONS)[number]) =>
   `reviews-buyer-report-reason-${reason}` as const;
 export const BUYER_REPORT_REASON_CODES = BUYER_REPORT_REASONS.map(buyerReportReasonCode);
+// Reviews v2 phase 3: grocery quick tags (public; the words come from the storefront's messages).
+export const QUICK_TAGS_CODE = 'reviews-quick-tags';
+export const QUICK_TAGS_MAX_CODE = 'reviews-quick-tags-max';
+/** The tags a buyer may tap when writing a review, each offered or not. */
+export const QUICK_TAGS = [
+  'fresh',
+  'well-packed',
+  'arrived-cold',
+  'good-value',
+  'would-buy-again',
+  'short-dated',
+  'damaged',
+  'not-fresh',
+] as const;
+export const quickTagCode = (tag: (typeof QUICK_TAGS)[number]) =>
+  `reviews-quick-tag-${tag}` as const;
+export const QUICK_TAG_CODES = QUICK_TAGS.map(quickTagCode);
 
 export const STATUS_VALUES = ['off', 'internal', 'read-only', 'on'] as const;
 export const PUBLISH_MODE_VALUES = ['publish-clean', 'hold-text', 'hold-all'] as const;
@@ -99,6 +116,8 @@ export const SWITCH_CODES = [
   ...ARRIVED_REASON_CODES,
   BUYER_REPORT_CODE,
   ...BUYER_REPORT_REASON_CODES,
+  QUICK_TAGS_CODE,
+  ...QUICK_TAG_CODES,
 ] as const;
 
 /** The bounds the API checks; the page checks them first so a typo never leaves the page. */
@@ -115,6 +134,7 @@ export const NUMBER_BOUNDS = {
   [TITLE_MIN_CODE]: { min: 0, max: 50 },
   [BODY_MIN_CODE]: { min: 0, max: 500 },
   [BUYER_REPORT_THRESHOLD_CODE]: { min: 1, max: 10 },
+  [QUICK_TAGS_MAX_CODE]: { min: 1, max: 8 },
 } as const satisfies Readonly<Record<string, { min: number; max: number }>>;
 export type NumberCode = keyof typeof NUMBER_BOUNDS;
 export const NUMBER_CODES = Object.keys(NUMBER_BOUNDS) as readonly NumberCode[];
@@ -156,6 +176,9 @@ export const FORM_CODES = [
   BUYER_REPORT_CODE,
   BUYER_REPORT_THRESHOLD_CODE,
   ...BUYER_REPORT_REASON_CODES,
+  QUICK_TAGS_CODE,
+  QUICK_TAGS_MAX_CODE,
+  ...QUICK_TAG_CODES,
 ] as const;
 export type FormCode = (typeof FORM_CODES)[number];
 /** The History tab's list: every setting of the page, the emergency stop first. */
@@ -180,6 +203,12 @@ export const TAB_OF: Readonly<Record<FormCode, Exclude<Tab, 'history'>>> = {
   [TEXT_MODE_CODE]: 'general',
   [BODY_MIN_CODE]: 'general',
   [BODY_MAX_CODE]: 'general',
+  [QUICK_TAGS_CODE]: 'general',
+  [QUICK_TAGS_MAX_CODE]: 'general',
+  ...(Object.fromEntries(QUICK_TAG_CODES.map((code) => [code, 'general'])) as Record<
+    (typeof QUICK_TAG_CODES)[number],
+    'general'
+  >),
   [PUBLISH_MODE_CODE]: 'moderation',
   ...(Object.fromEntries(CHECK_CODES.map((code) => [code, 'moderation'])) as Record<
     (typeof CHECK_CODES)[number],
