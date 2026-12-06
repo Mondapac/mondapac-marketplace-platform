@@ -209,17 +209,19 @@ export function OrdersBoard({
                       />
                     </li>
                   ))}
+                  {source.next !== null && !source.failed ? (
+                    <li aria-hidden="true">
+                      <LoadMoreSentinel
+                        disabled={source.loading}
+                        onVisible={() => void load(id, source.next)}
+                      />
+                    </li>
+                  ) : null}
                 </ul>
               )}
               <p className="px-1 text-sm text-fg-muted empty:hidden" aria-live="polite">
                 {source.loading && !source.loaded ? t('board.loading') : ''}
               </p>
-              {source.next !== null && !source.failed ? (
-                <LoadMoreSentinel
-                  disabled={source.loading}
-                  onVisible={() => void load(id, source.next)}
-                />
-              ) : null}
               {source.next !== null || source.failed ? (
                 <Button
                   variant="secondary"
