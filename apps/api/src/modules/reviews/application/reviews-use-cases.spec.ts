@@ -31,7 +31,6 @@ import { ReviewsFacadeImplementation } from '../presentation/reviews.facade';
 import type { ReviewsDependencies } from './reviews-dependencies';
 import { CastHelpfulVote } from './use-cases/cast-helpful-vote.use-case';
 import { ReportReviewAsBuyer } from './use-cases/report-review-as-buyer.use-case';
-import { ViewProductSummary } from './use-cases/view-product-summary.use-case';
 import { ListModerationQueue } from './use-cases/list-moderation-queue.use-case';
 import { ModerateReview } from './use-cases/moderate-review.use-case';
 import { RemoveReview } from './use-cases/remove-review.use-case';
