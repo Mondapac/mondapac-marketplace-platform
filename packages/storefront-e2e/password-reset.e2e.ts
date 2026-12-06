@@ -72,7 +72,8 @@ test('a buyer resets a forgotten password with the mailed link', async ({ page }
   );
   await page.locator('main form button[type=submit]').click();
   await signedIn;
-  await expect(page.getByText('Hello,')).toBeVisible();
+  // The account home ("You" hub): its profile block with Edit profile.
+  await expect(page.getByRole('link', { name: 'Edit profile' })).toBeVisible();
 
   // The link works once.
   await page.goto(`/account/reset-password#${token}`);
