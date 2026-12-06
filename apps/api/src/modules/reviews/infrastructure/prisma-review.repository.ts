@@ -636,22 +636,30 @@ export class PrismaReviewRepository implements ReviewRepository {
         [...reviews, ...ratings].flatMap((row) => (row.accountId === null ? [] : [row.accountId])),
       ),
     ];
-    let fresh = 0;
-    for (const accountId of accounts) {
-      const [earlierReview, earlierRating] = await Promise.all([
-        tx.reviewsProductReview.findFirst({
-          where: { marketId: market.marketId, accountId, createdAt: { lt: sinceDate } },
-          select: { id: true },
-        }),
-        tx.reviewsSellerRating.findFirst({
-          where: { marketId: market.marketId, accountId, createdAt: { lt: sinceDate } },
-          select: { id: true },
-        }),
-      ]);
-      if (earlierReview === null && earlierRating === null) fresh += 1;
-      if (fresh >= cap) break;
-    }
-    return fresh;
+    if (accounts.length === 0) return 0;
+    // Two queries for all candidates together (never one per account).
+    const [earlierReviews, earlierRatings] = await Promise.all([
+      tx.reviewsProductReview.findMany({
+        where: {
+          marketId: market.marketId,
+          accountId: { in: accounts },
+          createdAt: { lt: sinceDate },
+        },
+        select: { accountId: true },
+        distinct: ['accountId'],
+      }),
+      tx.reviewsSellerRating.findMany({
+        where: {
+          marketId: market.marketId,
+          accountId: { in: accounts },
+          createdAt: { lt: sinceDate },
+        },
+        select: { accountId: true },
+        distinct: ['accountId'],
+      }),
+    ]);
+    const known = new Set([...earlierReviews, ...earlierRatings].map((row) => row.accountId));
+    return Math.min(accounts.filter((accountId) => !known.has(accountId)).length, cap);
   }
 
   async listOwnProductReviews(market: MarketContext, accountId: Id<'Account'>, limit: number) {
