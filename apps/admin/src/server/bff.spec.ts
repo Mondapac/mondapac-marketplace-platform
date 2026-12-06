@@ -6234,6 +6234,7 @@ describe('relay of the language publish gate (languages, phase 10)', () => {
     const upstream = upstreamOk();
     for (const target of [
       'languages/admin/languages/fa/gate',
+      'languages/admin/languages/fa/turn-off-impact',
       `languages/admin/languages/fa/legal-sign-offs/${signOff}/file`,
     ]) {
       expect((await relay(config, get(target), path(target), upstream)).status).toBe(200);
@@ -6242,7 +6243,7 @@ describe('relay of the language publish gate (languages, phase 10)', () => {
       const target = `languages/admin/languages/fa/${action}`;
       expect((await relay(config, send(target), path(target), upstream)).status).toBe(200);
     }
-    expect(upstream).toHaveBeenCalledTimes(6);
+    expect(upstream).toHaveBeenCalledTimes(7);
   });
 
   it('refuses a malformed language or sign-off id, and a write without the same origin', async () => {

@@ -23,6 +23,7 @@ import {
 import { AddLegalSignOff } from '../application/use-cases/add-legal-sign-off.use-case';
 import { ReadLegalSignOffFile } from '../application/use-cases/read-legal-sign-off-file.use-case';
 import { SignNativeReview } from '../application/use-cases/sign-native-review.use-case';
+import { ViewTurnOffImpact } from '../application/use-cases/view-turn-off-impact.use-case';
 import { ViewLanguageGate } from '../application/use-cases/view-language-gate.use-case';
 import { closedBody, refusal } from './http-answers';
 import {
@@ -32,6 +33,7 @@ import {
   LegalSignOffBody,
   legalSignOffBody,
   NativeReviewSignedBody,
+  TurnOffImpactBody,
 } from './gate.dto';
 
 const CSRF = { name: CSRF_HEADER, required: true, description: 'The CSRF token of the session' };
@@ -76,7 +78,39 @@ export class AdminLanguageGateController {
     private readonly addSignOff: AddLegalSignOff,
     private readonly readFile: ReadLegalSignOffFile,
     private readonly signNative: SignNativeReview,
+    private readonly turnOffImpact: ViewTurnOffImpact,
   ) {}
+
+  @Get('turn-off-impact')
+  @ApiOperation({
+    summary: 'How many buyers a Turn off of the language affects (admin)',
+    description:
+      'Needs the protected languages.language.manage. The number of active buyer accounts that ' +
+      'keep the language on their profile and will see the default language; null when it could ' +
+      'not be counted. A count only.',
+  })
+  @ApiParam(LANGUAGE)
+  @ApiOkResponse({ type: TurnOffImpactBody })
+  @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse(UNAUTHENTICATED)
+  @ApiForbiddenResponse({ ...ERROR, description: 'access.denied' })
+  @ApiNotFoundResponse({ ...ERROR, description: 'languages.not-found' })
+  async impact(
+    @Call() context: CallContext,
+    @Param('language') language: string,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    const result = await this.turnOffImpact.execute(context, { language });
+    logRoute(
+      this.#logger,
+      'languages.view-turn-off-impact-route',
+      context,
+      result.ok ? 'read' : result.error.code,
+    );
+    if (!result.ok) throw refusal(result.error, context, this.#logger);
+    return { language: result.value.language, buyers: result.value.buyers };
+  }
 
   @Get('gate')
   @ApiOperation({

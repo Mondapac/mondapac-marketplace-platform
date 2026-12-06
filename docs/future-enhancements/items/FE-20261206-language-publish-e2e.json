@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261206-language-publish-e2e",
+  "area": "content",
+  "title": "End-to-end test of publishing and turning off a buyer language",
+  "desc": "The phase 10 end-to-end test covers a Draft language's checks and the server's refusal. Publishing a language, turning it off and the buyer's one-time notice need a language that passes the gate, which needs the English legal pages (design D4). Once they exist, extend packages/storefront-e2e/language-gate.e2e.ts: sign the legal pages and native review, publish with the code, a buyer chooses it, Turn off with the impact count, the buyer sees the notice once.",
+  "src": "Language module build phase 10, part 3",
+  "date": "2026-12-06",
+  "trig": "when the English legal pages (terms, privacy, cookies) are written",
+  "prio": "متوسط",
+  "status": "موکول"
+}

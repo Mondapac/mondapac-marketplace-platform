@@ -3489,6 +3489,8 @@ const PAGE_ROUTES: Readonly<Record<string, readonly string[]>> = {
     // The publish gate of one language, and the approval file (a PDF attachment) of one lawyer
     // sign-off, an audited read (languages, phase 10).
     'languages/admin/languages/:language/gate',
+    // How many buyers keep the language: the Turn off impact line (manage key; a count only).
+    'languages/admin/languages/:language/turn-off-impact',
     'languages/admin/languages/:language/legal-sign-offs/:signOff/file',
   ],
   // The page's settings, replaced as a whole (a draft change; publishing is another route).

@@ -260,3 +260,22 @@ Speed mode (CLAUDE.md): no G1/G2 or design document. The owner approved the lang
   buyer's one-time notice.
 - Relay: the gate, the sign-off file (`:signOff` UUID), publish, turn-off, legal-sign-offs (its own
   7200 kB body cap, like the API) and native-review, all with the `:language` segment check.
+
+## Phase 10: buyers after a Turn off (part 3)
+
+- Turn off impact: `GET languages/admin/languages/:language/turn-off-impact` (manage key) answers
+  `{ language, buyers }`, the active customer accounts that keep the language on their profile;
+  `buyers` is null when it could not be counted. Identity answers the count through the platform
+  port `BUYER_LANGUAGE_COUNT` (`platform/languages/buyer-language-count.ts`), bound at start by
+  `LanguagesGateBindingModule` (it now imports `IdentityModule`). The admin Turn off dialog reads it
+  when it opens ("N buyers will see English") and never waits for it.
+- One-time notice (design 7, N4): the buyer's Settings page reads the kept profile language even
+  when only English is published (`readKeptLocale`). A kept language that is not published shows a
+  notice in the Language card, in English with one line in the former language (`lang`, `dir`),
+  `role="status"`; closing it saves English to the account, so it is not shown again (a buyer who
+  wants the language back after a new publish chooses it again). The card shows its select only
+  when the Market publishes more than one language. The notice's two non-English lines
+  (`supported-languages.ts`) are customer-facing text for the owner's approval.
+- End-to-end: `packages/storefront-e2e/language-gate.e2e.ts` (Draft checks, server refusal after the
+  code, impact count, buyer Settings). Deferred: FE-20261206-language-publish-e2e (the publish,
+  turn-off and notice path, once the English legal pages exist), FE-20261206-language-buyer-count-index.

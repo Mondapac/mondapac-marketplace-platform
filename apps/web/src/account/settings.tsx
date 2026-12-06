@@ -16,7 +16,7 @@ import { saveLanguage } from './customer-api.ts';
 import { AcField, PasswordField } from './fields.tsx';
 import { usePasswordRules } from './password-rules.ts';
 import { readOwnInvitation, readStoreName } from './follow-api.ts';
-import { languageLabel } from '../i18n/supported-languages.ts';
+import { languageLabel, siteLanguage } from '../i18n/supported-languages.ts';
 
 /**
  * Settings: Profile, Password (always open), Appearance (saved to the account, john 19 Oct; the
@@ -35,14 +35,16 @@ export function AccountSettings({
   readonly textSize: TextSize;
   /** The languages the Market has published, the default first; the Language card shows when there is more than one. */
   readonly languages?: readonly string[];
-  /** The language kept on the account, or null. */
+  /** The language kept on the account, or null; one no longer published shows a one-time notice. */
   readonly language?: string | null;
 }) {
   const title = useTranslations('account.titles')('settings');
   return (
     <AccountFrame title={title}>
       <ProfileCard />
-      {languages.length > 1 ? <LanguageCard languages={languages} current={language} /> : null}
+      {languages.length > 1 || (language !== null && !languages.includes(language)) ? (
+        <LanguageCard languages={languages} current={language} />
+      ) : null}
       <PasswordCard />
       <AppearanceCard palette={palette} textSize={textSize} />
       <EmailsCard />
@@ -103,7 +105,9 @@ function AppearanceCard({
  * sign-in read English). Shown only when the Market has published another language. The choice is
  * saved with a button, never on change (changing a select is not a request to change context);
  * the page reloads in the language only after the save worked, and a refused save leaves the
- * saved language in the select.
+ * saved language in the select. A kept language the Market turned off shows a one-time notice
+ * (design 7: in English, with one line in the former language, role="status"); closing it saves
+ * English to the account, so it is not shown again. The select then offers what is published.
  */
 function LanguageCard({
   languages,
@@ -116,6 +120,10 @@ function LanguageCard({
   const router = useRouter();
   const { source } = useAccount();
   const kept = current !== null && languages.includes(current) ? current : 'en';
+  const withdrawn = current !== null && !languages.includes(current) ? current : null;
+  const [notice, setNotice] = useState<'shown' | 'closing' | 'failed' | 'closed'>(
+    withdrawn === null ? 'closed' : 'shown',
+  );
   const [saved, setSaved] = useState(kept);
   const [value, setValue] = useState(kept);
   const [state, setState] = useState<'idle' | 'saving' | 'saved' | 'failed'>('idle');
@@ -123,67 +131,122 @@ function LanguageCard({
   return (
     <section className="ac-card" aria-labelledby="settings-language">
       <h2 id="settings-language">{t('language')}</h2>
-      <form
-        className="ac-f"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (value === saved || state === 'saving') return;
-          if (!source.live) {
-            setSaved(value);
-            return setState('saved');
-          }
-          setState('saving');
-          void saveLanguage(value === 'en' ? null : value).then((result) => {
-            if (result.kind !== 'ok') {
-              setValue(saved);
-              return setState('failed');
+      {withdrawn !== null && notice !== 'closed' ? (
+        <WithdrawnNotice
+          code={withdrawn}
+          failed={notice === 'failed'}
+          closing={notice === 'closing'}
+          onClose={() => {
+            if (!source.live) return setNotice('closed');
+            setNotice('closing');
+            void saveLanguage(null).then((result) =>
+              setNotice(result.kind === 'ok' ? 'closed' : 'failed'),
+            );
+          }}
+        />
+      ) : null}
+      {languages.length > 1 ? (
+        <form
+          className="ac-f"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (value === saved || state === 'saving') return;
+            if (!source.live) {
+              setSaved(value);
+              return setState('saved');
             }
-            setSaved(value);
-            setState('saved');
-            router.refresh();
-          });
-        }}
-      >
-        <div className="ac-fld">
-          <label htmlFor={id}>{t('language-label')}</label>
-          <select
-            id={id}
-            value={value}
-            aria-describedby={`${id}-hint`}
-            onChange={(event) => {
-              setValue(event.target.value);
-              setState('idle');
-            }}
-          >
-            {languages.map((code) => (
-              <option key={code} value={code} lang={code}>
-                {languageLabel(code)}
-              </option>
-            ))}
-          </select>
-          <small id={`${id}-hint`}>{t('language-hint')}</small>
-        </div>
-        {state === 'failed' ? (
-          <p className="ac-note ac-warn" role="alert">
-            <Icon name="info" />
-            <span>{t('language-failed')}</span>
-          </p>
-        ) : null}
-        <div className="ac-acts ac-mid">
-          <button className="btn" type="submit" disabled={state === 'saving' || value === saved}>
-            {t('language-save')}
-          </button>
-          <span className="ac-live" role="status">
-            {state === 'saved' ? (
-              <span className="ac-badge ok">
-                <Icon name="check" />
-                {t('language-saved')}
-              </span>
-            ) : null}
-          </span>
-        </div>
-      </form>
+            setState('saving');
+            void saveLanguage(value === 'en' ? null : value).then((result) => {
+              if (result.kind !== 'ok') {
+                setValue(saved);
+                return setState('failed');
+              }
+              setSaved(value);
+              setState('saved');
+              router.refresh();
+            });
+          }}
+        >
+          <div className="ac-fld">
+            <label htmlFor={id}>{t('language-label')}</label>
+            <select
+              id={id}
+              value={value}
+              aria-describedby={`${id}-hint`}
+              onChange={(event) => {
+                setValue(event.target.value);
+                setState('idle');
+              }}
+            >
+              {languages.map((code) => (
+                <option key={code} value={code} lang={code}>
+                  {languageLabel(code)}
+                </option>
+              ))}
+            </select>
+            <small id={`${id}-hint`}>{t('language-hint')}</small>
+          </div>
+          {state === 'failed' ? (
+            <p className="ac-note ac-warn" role="alert">
+              <Icon name="info" />
+              <span>{t('language-failed')}</span>
+            </p>
+          ) : null}
+          <div className="ac-acts ac-mid">
+            <button className="btn" type="submit" disabled={state === 'saving' || value === saved}>
+              {t('language-save')}
+            </button>
+            <span className="ac-live" role="status">
+              {state === 'saved' ? (
+                <span className="ac-badge ok">
+                  <Icon name="check" />
+                  {t('language-saved')}
+                </span>
+              ) : null}
+            </span>
+          </div>
+        </form>
+      ) : null}
     </section>
+  );
+}
+
+/** The one-time notice of a turned-off language: English, then one line in the former language. */
+function WithdrawnNotice({
+  code,
+  failed,
+  closing,
+  onClose,
+}: {
+  readonly code: string;
+  readonly failed: boolean;
+  readonly closing: boolean;
+  readonly onClose: () => void;
+}) {
+  const t = useTranslations('account.settings');
+  const entry = siteLanguage(code);
+  return (
+    <div className="ac-note ac-warn ac-dismiss" role="status">
+      <Icon name="info" />
+      <span>
+        {t('language-withdrawn', { language: entry?.englishName ?? code })}
+        {entry?.withdrawn ? (
+          <span className="ac-block" lang={code} dir={entry.direction}>
+            {entry.withdrawn}
+          </span>
+        ) : null}
+        {failed ? <span className="ac-block">{t('language-withdrawn-failed')}</span> : null}
+      </span>
+      <button
+        className="iconbtn"
+        type="button"
+        aria-label={t('language-withdrawn-close')}
+        disabled={closing}
+        onClick={onClose}
+      >
+        <Icon name="close" />
+      </button>
+    </div>
   );
 }
 
