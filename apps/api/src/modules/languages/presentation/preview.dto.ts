@@ -1,9 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
-import type {
-  PreviewCatalogue,
-  RedeemedPreview,
-  StartedPreview,
-} from '../application/preview-flow';
+import type { PreviewCatalogue } from '../application/use-cases/read-language-preview.use-case';
+import type { RedeemedPreview } from '../application/use-cases/redeem-language-preview.use-case';
+import type { StartedPreview } from '../application/use-cases/start-language-preview.use-case';
 
 export class StartPreviewRequest {
   @ApiProperty({ example: 'fa', description: 'An added Draft or Published language of the Market' })

@@ -106,7 +106,8 @@ describe.each([['AU'], ['ZZ']] as const)('staff language preview in market %s', 
     new RedeemLanguagePreview(gate, deps).execute(anonymous(on), { token });
   const read = (cookie: unknown, on = market) =>
     new ReadLanguagePreview(gate, deps).execute(anonymous(on), { cookie });
-  const end = (cookie: unknown) => new EndLanguagePreview(gate, deps).execute(anonymous(), { cookie });
+  const end = (cookie: unknown) =>
+    new EndLanguagePreview(gate, deps).execute(anonymous(), { cookie });
   const ok = <T, E>(result: { ok: true; value: T } | { ok: false; error: E }): T => {
     if (!result.ok) throw new Error(JSON.stringify(result.error));
     return result.value;
@@ -185,7 +186,7 @@ describe.each([['AU'], ['ZZ']] as const)('staff language preview in market %s', 
   it('starts a preview of a Published language, never of the default, a turned-off or unknown one', async () => {
     expect(ok(await start('ar')).url).toContain('token=');
     expect(failure(await start(markets.get(market.marketId).defaultLocale))).toMatchObject({
-      code: expect.stringMatching(/^(languages\.not-found|validation\.failed)$/u),
+      code: expect.stringMatching(/^(languages\.not-found|validation\.failed)$/u) as unknown,
     });
     addLanguage('fa', 'turned-off');
     expect(failure(await start('fa'))).toEqual({ code: 'languages.not-found' });
@@ -241,10 +242,34 @@ describe.each([['AU'], ['ZZ']] as const)('staff language preview in market %s', 
       rowsOf: (m: typeof market) => Map<string, Record<string, unknown>>;
     };
     const kept = rows.rowsOf(market);
-    kept.set('fa\u0000header.search', { ...base, id: id(1), key: 'header.search', text: 'جستجو', status: 'draft' });
-    kept.set('fa\u0000header.cart', { ...base, id: id(2), key: 'header.cart', text: 'سبد', status: 'reviewed' });
-    kept.set('fa\u0000footer.old', { ...base, id: id(3), key: 'footer.old', text: 'کهنه', status: 'obsolete' });
-    kept.set('fa\u0000legal.terms', { ...base, id: id(4), key: 'legal.terms', text: 'شرایط', status: 'needs-approval' });
+    kept.set('fa\u0000header.search', {
+      ...base,
+      id: id(1),
+      key: 'header.search',
+      text: 'جستجو',
+      status: 'draft',
+    });
+    kept.set('fa\u0000header.cart', {
+      ...base,
+      id: id(2),
+      key: 'header.cart',
+      text: 'سبد',
+      status: 'reviewed',
+    });
+    kept.set('fa\u0000footer.old', {
+      ...base,
+      id: id(3),
+      key: 'footer.old',
+      text: 'کهنه',
+      status: 'obsolete',
+    });
+    kept.set('fa\u0000legal.terms', {
+      ...base,
+      id: id(4),
+      key: 'legal.terms',
+      text: 'شرایط',
+      status: 'needs-approval',
+    });
     const value = ok(await read(await cookie()));
     expect(value.language).toBe('fa');
     expect(value.messages).toEqual({

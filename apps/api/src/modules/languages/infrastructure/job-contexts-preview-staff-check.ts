@@ -1,5 +1,9 @@
 import type { CallContext } from '@mondapac/shared-kernel';
-import type { AccessDeclaration, AuthorisationCheck, JobCallContexts } from '../../../platform/authz';
+import type {
+  AccessDeclaration,
+  AuthorisationCheck,
+  JobCallContexts,
+} from '../../../platform/authz';
 import type { PreviewHolder, PreviewStaffCheck } from '../application/ports/preview-staff-check';
 
 /**

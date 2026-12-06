@@ -144,9 +144,10 @@ export const SESSION_REASONS_THAT_LEAVE_JOBS: ReadonlySet<string> = new Set<Sess
  * the bulk update skipped it (`sessionsInvalidatedAt`; Hassan M-585-1). Nothing is cached, and the
  * actor holds no permission: the gate asks `identity` again for every use case the job calls.
  */
-export class AdminJobIdentityResolver
-  implements Pick<JobIdentityResolver, 'resumeAdmin' | 'resumeLiveAdmin'>
-{
+export class AdminJobIdentityResolver implements Pick<
+  JobIdentityResolver,
+  'resumeAdmin' | 'resumeLiveAdmin'
+> {
   constructor(private readonly deps: AdminJobIdentityDependencies) {}
 
   /**

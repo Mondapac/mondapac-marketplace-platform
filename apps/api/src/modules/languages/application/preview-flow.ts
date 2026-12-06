@@ -11,7 +11,10 @@ import { adminAccountId } from './languages-flow';
 import type { MarketDefaultLanguage } from './ports/market-default-language';
 import type { MarketLanguageRepository } from './ports/market-language.repository';
 import type { PreviewSecrets } from './ports/preview-secrets';
-import type { PreviewSessionRecord, PreviewSessionRepository } from './ports/preview-session.repository';
+import type {
+  PreviewSessionRecord,
+  PreviewSessionRepository,
+} from './ports/preview-session.repository';
 import type { PreviewSite } from './ports/preview-site';
 import type { PreviewStaffCheck } from './ports/preview-staff-check';
 import type { TranslationRepository } from './ports/translation.repository';
@@ -45,7 +48,10 @@ export interface PreviewDependencies {
 
 export type PreviewFailure =
   | { readonly code: 'access.denied' }
-  | { readonly code: 'validation.failed'; readonly fields: readonly { path: string; code: string }[] }
+  | {
+      readonly code: 'validation.failed';
+      readonly fields: readonly { path: string; code: string }[];
+    }
   /** Not an added Draft or Published language of the Market (the default language included). */
   | { readonly code: 'languages.not-found' }
   /** The Market lists no buyer-site origin to open. */
@@ -168,7 +174,11 @@ export async function redeemPreview(
     async () => {
       const redeemed = await deps.previews.redeem(context.market, tokenHash, cookie.hash, now);
       if (redeemed === null) return err(INVALID);
-      return ok({ cookie: cookie.secret, language: redeemed.language, expiresAt: redeemed.expiresAt });
+      return ok({
+        cookie: cookie.secret,
+        language: redeemed.language,
+        expiresAt: redeemed.expiresAt,
+      });
     },
   );
   log(context, 'redeem', result.ok ? 'redeemed' : result.error.code);
@@ -194,15 +204,9 @@ export async function readPreview(
     return err(INVALID);
   }
   // Outside any unit of ours: identity reads in a read-only unit of its own.
-  let holds = false;
-  try {
-    holds = await deps.staff.stillHolds(context, {
-      accountId: preview.adminAccountId,
-      sessionId: preview.adminSessionId,
-    });
-  } catch {
-    holds = false;
-  }
+  const holds = await deps.staff
+    .stillHolds(context, { accountId: preview.adminAccountId, sessionId: preview.adminSessionId })
+    .catch(() => false);
   if (!holds) {
     log(context, 'read', 'holder-lost', preview.language);
     return err(INVALID);

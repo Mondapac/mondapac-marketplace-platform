@@ -237,12 +237,9 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       ReadTranslationCatalogue,
       ReadCatalogueVersion,
     ].map((type) => translationUseCaseProvider(type as TranslationUseCaseClass<unknown>)),
-    ...[
-      StartLanguagePreview,
-      RedeemLanguagePreview,
-      ReadLanguagePreview,
-      EndLanguagePreview,
-    ].map((type) => previewUseCaseProvider(type as PreviewUseCaseClass<unknown>)),
+    ...[StartLanguagePreview, RedeemLanguagePreview, ReadLanguagePreview, EndLanguagePreview].map(
+      (type) => previewUseCaseProvider(type as PreviewUseCaseClass<unknown>),
+    ),
     registerJobsFrom('languages', [SyncTranslationKeys], (sync: SyncTranslationKeys) => [
       syncTranslationKeysJob(sync),
     ]),

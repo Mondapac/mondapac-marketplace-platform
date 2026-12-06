@@ -234,8 +234,8 @@ model LanguagesPreviewSession {
   /// Set when the admin leaves the preview with Exit.
   endedAt        DateTime? @map("ended_at") @db.Timestamptz(6)
 
-  @@unique([tokenHash])
-  @@unique([cookieHash])
+  @@unique([marketId, tokenHash])
+  @@unique([marketId, cookieHash])
   @@index([marketId, adminAccountId, createdAt(sort: Desc)])
   @@map("preview_sessions")
   @@schema("languages")

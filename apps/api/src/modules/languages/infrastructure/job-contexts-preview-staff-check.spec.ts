@@ -47,7 +47,11 @@ describe.each(TEST_MARKETS)('JobContextsPreviewStaffCheck in market %s', (code) 
       },
     };
     return {
-      subject: new JobContextsPreviewStaffCheck(contexts, authorisation, StartLanguagePreview.access),
+      subject: new JobContextsPreviewStaffCheck(
+        contexts,
+        authorisation,
+        StartLanguagePreview.access,
+      ),
       asked,
     };
   }

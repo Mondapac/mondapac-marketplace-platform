@@ -474,6 +474,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // One translation saved, and a sensitive one approved by a second person (languages, phase 5).
     'languages/admin/translations/save',
     'languages/admin/translations/approve',
+    // Start a staff preview of a language on the buyer site (languages, phase 8): the answer holds
+    // a one-time address, so it is never cached.
+    'languages/admin/preview',
     'notifications/admin/notices/read-all',
     // A new blog category or tag (blog).
     'blog/admin/taxonomy/categories',

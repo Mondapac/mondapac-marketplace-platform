@@ -55,6 +55,11 @@ const fromApi = async (locale: string): Promise<Messages> => {
   return nestMessages(flat);
 };
 
+/** A staff preview's saved texts over the English catalogue (ADR-0057 decision 10). */
+export function previewMessages(flat: Readonly<Record<string, string>>): Messages {
+  return overlay(en, nestMessages(flat));
+}
+
 /** The language's catalogue over the English one; English when it has none. */
 export async function loadMessages(
   locale: string,

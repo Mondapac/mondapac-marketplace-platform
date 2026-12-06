@@ -24,10 +24,10 @@ CREATE TABLE "languages"."preview_sessions" (
 );
 
 -- CreateIndex
-CREATE UNIQUE INDEX "preview_sessions_token_hash_key" ON "languages"."preview_sessions"("token_hash");
+CREATE UNIQUE INDEX "preview_sessions_market_id_token_hash_key" ON "languages"."preview_sessions"("market_id", "token_hash");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "preview_sessions_cookie_hash_key" ON "languages"."preview_sessions"("cookie_hash");
+CREATE UNIQUE INDEX "preview_sessions_market_id_cookie_hash_key" ON "languages"."preview_sessions"("market_id", "cookie_hash");
 
 -- CreateIndex
 CREATE INDEX "preview_sessions_market_id_admin_account_id_created_at_idx" ON "languages"."preview_sessions"("market_id", "admin_account_id", "created_at" DESC);

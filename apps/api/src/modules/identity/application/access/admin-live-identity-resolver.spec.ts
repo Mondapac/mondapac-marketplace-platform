@@ -38,7 +38,7 @@ interface Shape {
 
 describe.each(TEST_MARKETS)('AdminJobIdentityResolver.resumeLiveAdmin in market %s', (code) => {
   const market: MarketContext = testMarketContext(code, 'default');
-  const clock: Clock = { now: () => NOW } as Clock;
+  const clock: Clock = { now: () => NOW };
 
   function resolver(shape: Shape, withClock = true) {
     const unitOfWork = {
@@ -92,7 +92,11 @@ describe.each(TEST_MARKETS)('AdminJobIdentityResolver.resumeLiveAdmin in market 
 
   it('answers the admin actor while the session is live', async () => {
     const actor = await resume({});
-    expect(actor).toMatchObject({ population: 'admin', accountId: ACCOUNT_ID, sessionId: SESSION_ID });
+    expect(actor).toMatchObject({
+      population: 'admin',
+      accountId: ACCOUNT_ID,
+      sessionId: SESSION_ID,
+    });
   });
 
   it('refuses every revocation, a sign-out included', async () => {

@@ -50,7 +50,12 @@ const INVALID = {
 
 /** Codes only: never a token, a cookie or a text. */
 function logRoute(logger: Logger, msg: string, context: CallContext, outcome: string): void {
-  logger.log({ msg, outcome, marketId: context.market.marketId, correlationId: context.correlationId });
+  logger.log({
+    msg,
+    outcome,
+    marketId: context.market.marketId,
+    correlationId: context.correlationId,
+  });
 }
 
 /** Every preview answer: never cached, and no referrer leaves with it. */

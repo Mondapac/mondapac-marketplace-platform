@@ -166,3 +166,31 @@ Speed mode (CLAUDE.md): no G1/G2 or design document. The owner approved the lang
 - Deferred: hourly cap per admin (FE-20261206-language-translation-import-rate-limit), CSV export of the list
   (FE-20261206-language-translation-export-csv).
 
+
+## Staff preview of a language (build phase 8, part 2)
+- Permission: `languages.language.view` (design 6.5: "preview" is in the view key), checked when the preview
+  starts and again on every read of it. Refused in an acting-as session.
+- `POST languages/admin/preview {language}` (admin, CSRF): an added Draft or Published language, never the
+  default. Mints a 32-byte link token (`mlp1_…`), stores only its SHA-256 in `languages.preview_sessions` with
+  the admin's account and session ids, the Market and the language, valid one hour; audit
+  `languages.preview.started` (language and lifetime only). Answers the buyer-site address
+  `<first allowedOrigins.customer>/language-preview?token=…`, `no-store`, `Referrer-Policy: no-referrer`.
+- The site's `GET /language-preview` route calls `POST languages/preview/redeem {token}` (anonymous,
+  `public-catalogue` rate-limit class): one conditional UPDATE spends the link once and stores the SHA-256 of a
+  new cookie secret (`mlc1_…`). The route sets `__Host-language-preview-<Market>` (HttpOnly, Secure,
+  SameSite=Lax, path /, max-age to the end of the hour) and answers 303 to `/` with `no-referrer`, `no-store`.
+- Every page with the cookie: `GET languages/preview` with the value in the `x-language-preview` header (never
+  the address), reused at most 5 s per cookie. The API answers only while the row is redeemed, not ended and not
+  expired, the admin session is live (`JobCallContexts.asLiveAdmin`, identity's `resumeLiveAdmin`: not revoked
+  for any reason, sign-out included, inside both lifetimes and the idle timeout, no bulk end), the admin still
+  holds the permission (`AuthorisationCheck`), and the language is still Draft or Published. It answers the
+  saved texts of every status but Obsolete. Otherwise 404 `languages.preview-invalid` and the proxy drops the
+  cookie.
+- A previewed page: locale and messages of the preview (request.ts), the bar "Preview — buyers can't see this"
+  with Exit (a plain form post to `/language-preview/exit`, refused from another site, ends the row on the API
+  and drops the cookie), `Cache-Control: private, no-store`, `Referrer-Policy: no-referrer`. It changes the
+  language only. Without the cookie nothing changes.
+- Admin: "Preview on site" on Settings › Languages › a language (Draft or Published); the tab opens inside the
+  click, gets no opener and is closed again on a refusal.
+- Later (docs/future-enhancements): FE-20261206-language-preview-row-purge, -outage-keeps-cookie,
+  -invalid-notice, -idle-session; "Show on site" stays in FE-20261206-language-translations-row-tools.

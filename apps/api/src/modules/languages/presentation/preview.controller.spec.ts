@@ -29,7 +29,8 @@ function fakeResponse() {
   return { response, headers };
 }
 
-const fake = <T>(answer: unknown): T => ({ execute: () => Promise.resolve(answer) }) as unknown as T;
+const fake = <T>(answer: unknown): T =>
+  ({ execute: () => Promise.resolve(answer) }) as unknown as T;
 
 describe('language preview routes', () => {
   it('puts the public routes in the public-catalogue rate-limit class', () => {
@@ -41,7 +42,9 @@ describe('language preview routes', () => {
 
   it('answers the started link with no-store and no-referrer', async () => {
     const controller = new AdminLanguagePreviewController(
-      fake<StartLanguagePreview>(ok({ url: 'https://s.test/language-preview?token=x', expiresAt: EXPIRES })),
+      fake<StartLanguagePreview>(
+        ok({ url: 'https://s.test/language-preview?token=x', expiresAt: EXPIRES }),
+      ),
     );
     const { response, headers } = fakeResponse();
     const answer = await controller.startPreview(context, json, response, { language: 'fa' });

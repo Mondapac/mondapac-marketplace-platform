@@ -20,7 +20,12 @@ export class InMemoryPreviewSessions implements PreviewSessionRepository {
 
   add(market: MarketContext, record: PreviewSessionRecord, tokenHash: Uint8Array): Promise<void> {
     if (tokenHash.length !== 32) throw new RangeError('a 32-byte hash');
-    this.rows.push({ marketId: market.marketId, record, tokenHash: hex(tokenHash), cookieHash: null });
+    this.rows.push({
+      marketId: market.marketId,
+      record,
+      tokenHash: hex(tokenHash),
+      cookieHash: null,
+    });
     return Promise.resolve();
   }
 

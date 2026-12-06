@@ -1,5 +1,5 @@
 import { ok, Temporal } from '@mondapac/shared-kernel';
-import type { Id, MarketContext } from '@mondapac/shared-kernel';
+import type { MarketContext } from '@mondapac/shared-kernel';
 import { FixedClock } from '@mondapac/shared-kernel/testing';
 import { Client } from 'pg';
 import type { PreviewSessionRecord } from '../../src/modules/languages/application/ports/preview-session.repository';
@@ -7,7 +7,12 @@ import { PrismaPreviewSessionRepository } from '../../src/modules/languages/infr
 import { RandomPreviewSecrets } from '../../src/modules/languages/infrastructure/random-preview-secrets';
 import { UuidV7IdGenerator } from '../../src/platform/ids/uuid-v7-id-generator';
 import { TEST_MARKETS } from '../support/test-config';
-import { createPersistence, marketOf, otherMarketOf, type Persistence } from './persistence-support';
+import {
+  createPersistence,
+  marketOf,
+  otherMarketOf,
+  type Persistence,
+} from './persistence-support';
 import { testDatabaseUrl } from './test-database';
 
 // The staff preview store as the application role, in both Market fixtures (ADR-0057 decision 10,
@@ -52,8 +57,8 @@ describe.each(TEST_MARKETS)('staff preview store in market %s (database)', (code
     const record: PreviewSessionRecord = {
       id: ids.next<'LanguagePreview'>(),
       language: 'fa',
-      adminAccountId: ids.next<'Account'>() as Id<'Account'>,
-      adminSessionId: ids.next<'Session'>() as Id<'Session'>,
+      adminAccountId: ids.next<'Account'>(),
+      adminSessionId: ids.next<'Session'>(),
       createdAt: at,
       expiresAt: at.add({ hours: 1 }),
       redeemedAt: null,
@@ -81,7 +86,9 @@ describe.each(TEST_MARKETS)('staff preview store in market %s (database)', (code
     ]);
     const won = answers.map(value).filter((answer) => answer !== null);
     expect(won).toHaveLength(1);
-    expect(value(await inUnit(market, () => repo.redeem(market, link.hash, first.hash, at)))).toBeNull();
+    expect(
+      value(await inUnit(market, () => repo.redeem(market, link.hash, first.hash, at))),
+    ).toBeNull();
   });
 
   it('finds a live preview by its cookie in its own Market only, and not after Exit', async () => {
@@ -89,9 +96,11 @@ describe.each(TEST_MARKETS)('staff preview store in market %s (database)', (code
     const cookie = secrets.mint('cookie');
     const at = T0.add({ minutes: 2 });
     value(await inUnit(market, () => repo.redeem(market, link.hash, cookie.hash, at)));
-    expect(value(await inUnit(market, () => repo.findLive(market, cookie.hash, at)))).toMatchObject({
-      language: 'fa',
-    });
+    expect(value(await inUnit(market, () => repo.findLive(market, cookie.hash, at)))).toMatchObject(
+      {
+        language: 'fa',
+      },
+    );
     expect(value(await inUnit(other, () => repo.findLive(other, cookie.hash, at)))).toBeNull();
     expect(value(await inUnit(other, () => repo.end(other, cookie.hash, at)))).toBe(false);
     expect(value(await inUnit(market, () => repo.end(market, cookie.hash, at)))).toBe(true);
@@ -103,7 +112,9 @@ describe.each(TEST_MARKETS)('staff preview store in market %s (database)', (code
     const { link } = await started();
     const cookie = secrets.mint('cookie');
     const late = T0.add({ hours: 1 });
-    expect(value(await inUnit(market, () => repo.redeem(market, link.hash, cookie.hash, late)))).toBeNull();
+    expect(
+      value(await inUnit(market, () => repo.redeem(market, link.hash, cookie.hash, late))),
+    ).toBeNull();
     const fresh = await started();
     value(await inUnit(market, () => repo.redeem(market, fresh.link.hash, cookie.hash, T0)));
     expect(value(await inUnit(market, () => repo.findLive(market, cookie.hash, late)))).toBeNull();
