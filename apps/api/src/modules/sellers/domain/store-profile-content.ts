@@ -1,4 +1,4 @@
-import { canonicalJson, err, ok } from '@mondapac/shared-kernel';
+import { canonicalJson, err, languageOf, ok } from '@mondapac/shared-kernel';
 import type { Result } from '@mondapac/shared-kernel';
 
 // The content of one store profile revision (data design 3.8): one JSON object, keyed by Market
@@ -16,7 +16,13 @@ export interface StoreProfileContent {
 
 export type StoreProfileContentInvalid = { readonly code: 'store-profile-content.invalid' };
 
-const LOCALE_KEY = /^[a-z]{2,3}(-[A-Z][a-z]{3})?-[A-Z]{2}$/u;
+/**
+ * A key of `about`: a bare language code (`en`, ADR-0057 decision 3), or a region tag (`en-AU`)
+ * that a revision sealed before the move to bare codes still holds. The content is sealed, so
+ * the data migration cannot rename its keys; `parseStoreContent` reads a region tag as its
+ * language instead, and the next save seals it under the bare code.
+ */
+const LOCALE_KEY = /^[a-z]{2,3}((-[A-Z][a-z]{3})?-[A-Z]{2})?$/u;
 
 /** The content of the given About texts: blank locales are left out, so equal content is equal bytes. */
 export function contentOf(about: Readonly<Record<string, string>>): StoreProfileContent {
@@ -69,8 +75,17 @@ export function parseStoreContent(
   if (raw.schemaVersion !== STORE_PROFILE_CONTENT_SCHEMA_VERSION || !isRecord(raw.about)) {
     return invalid;
   }
+  const about: Record<string, string> = {};
   for (const [locale, text] of Object.entries(raw.about)) {
     if (!LOCALE_KEY.test(locale) || typeof text !== 'string' || text === '') return invalid;
   }
-  return ok(contentOf(raw.about as Record<string, string>));
+  // A bare key wins over a region tag of the same language; region tags are read in sorted order.
+  for (const locale of Object.keys(raw.about).sort()) {
+    const language = languageOf(locale);
+    const bare = locale === language;
+    if (bare || !(Object.hasOwn(raw.about, language) || Object.hasOwn(about, language))) {
+      about[language] = raw.about[locale] as string;
+    }
+  }
+  return ok(contentOf(about));
 }

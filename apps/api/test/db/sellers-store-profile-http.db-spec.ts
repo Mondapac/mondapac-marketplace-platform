@@ -146,7 +146,7 @@ describe.each(TEST_MARKETS)('store profile over HTTP on PostgreSQL in market %s'
     const typeId = randomUUID();
     const revisionId = randomUUID();
     const scope = [code, 'default'];
-    const locale = code === 'AU' ? 'en-AU' : 'ja-JP';
+    const locale = code === 'AU' ? 'en' : 'ja';
     await owner.query('BEGIN');
     try {
       await owner.query(

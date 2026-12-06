@@ -227,7 +227,7 @@ describe.each(TEST_MARKETS)('catalog search facts in market %s (database)', (cod
         ...base,
         revision_id: revisionId,
         option_code: optionCode,
-        labels: JSON.stringify({ 'en-AU': option.label, 'ja-JP': option.label }),
+        labels: JSON.stringify({ en: option.label, ja: option.label }),
         active: option.active ?? true,
         position: index,
         merged_into: option.mergedInto ?? null,
@@ -320,23 +320,23 @@ describe.each(TEST_MARKETS)('catalog search facts in market %s (database)', (cod
     const first = await category(market);
     const second = await category(market);
     const productId = await product(market, {
-      texts: { 'en-AU': ['Halal sausages', 'Twelve pack'], 'ja-JP': ['Sosēji', null] },
+      texts: { en: ['Halal sausages', 'Twelve pack'], ja: ['Sosēji', null] },
       categories: [second, first],
     });
     const published = await offer(market, productId, 'published');
 
-    const map = await run(market, () => reader.read(market, [published], 'en-AU'), true);
-    const japanese = await run(market, () => reader.read(market, [published], 'ja-JP'), true);
+    const map = await run(market, () => reader.read(market, [published], 'en'), true);
+    const japanese = await run(market, () => reader.read(market, [published], 'ja'), true);
     const missing = await run(market, () => reader.read(market, [published], 'fr-FR'), true);
 
     expect(map.get(published)).toMatchObject({
       productId,
       sellable: true,
-      text: { locale: 'en-AU', name: 'Halal sausages', shortDescription: 'Twelve pack' },
+      text: { locale: 'en', name: 'Halal sausages', shortDescription: 'Twelve pack' },
       categoryIds: [second, first],
     });
     expect(japanese.get(published)?.text).toEqual({
-      locale: 'ja-JP',
+      locale: 'ja',
       name: 'Sosēji',
       shortDescription: null,
     });
@@ -358,7 +358,7 @@ describe.each(TEST_MARKETS)('catalog search facts in market %s (database)', (cod
       dataType: 'multi-select',
       searchable: true,
       canBeFilter: true,
-      names: { 'en-AU': 'Diet' },
+      names: { en: 'Diet' },
       options: {
         halal: { label: 'Halal certified' },
         vegan: { label: 'Vegan' },
@@ -368,38 +368,38 @@ describe.each(TEST_MARKETS)('catalog search facts in market %s (database)', (cod
     await definition(market, size, {
       dataType: 'select',
       canBeFilter: true,
-      names: { 'en-AU': 'Size' },
+      names: { en: 'Size' },
       options: { s: { label: 'Small' } },
     });
     await definition(market, organic, {
       dataType: 'boolean',
       canBeFilter: true,
-      names: { 'en-AU': 'Organic' },
+      names: { en: 'Organic' },
     });
     await definition(market, weight, {
       dataType: 'decimal',
       canBeFilter: true,
-      names: { 'en-AU': 'Weight' },
+      names: { en: 'Weight' },
     });
     await definition(market, note, {
       dataType: 'text',
       searchable: true,
-      names: { 'en-AU': 'Note' },
+      names: { en: 'Note' },
     });
-    await definition(market, hidden, { dataType: 'text', names: { 'en-AU': 'Hidden' } });
+    await definition(market, hidden, { dataType: 'text', names: { en: 'Hidden' } });
     await definition(market, draft, {
       dataType: 'text',
       status: 'draft',
       searchable: true,
-      names: { 'en-AU': 'Draft' },
+      names: { en: 'Draft' },
     });
     await definition(market, 'country-of-origin', {
       dataType: 'text',
-      names: { 'en-AU': 'Country of origin' },
+      names: { en: 'Country of origin' },
     }).catch(() => undefined); // another test of the Market may have made it
     const slug = await brand(`Al Safa ${tag}`, [`Alsafa${tag}`, `Al-Safa Foods ${tag}`]);
     const productId = await product(market, {
-      texts: { 'en-AU': ['Dates', null] },
+      texts: { en: ['Dates', null] },
       categories: [],
       brandSlug: slug,
       values: {
@@ -415,7 +415,7 @@ describe.each(TEST_MARKETS)('catalog search facts in market %s (database)', (cod
     });
     const published = await offer(market, productId, 'published');
 
-    const map = await run(market, () => reader.read(market, [published], 'en-AU'), true);
+    const map = await run(market, () => reader.read(market, [published], 'en'), true);
     const attributes = map.get(published)?.attributes;
 
     expect(attributes?.facets).toEqual(
@@ -447,10 +447,10 @@ describe.each(TEST_MARKETS)('catalog search facts in market %s (database)', (cod
     await definition(market, size, {
       dataType: 'select',
       canBeFilter: true,
-      names: { 'en-AU': 'Size' },
+      names: { en: 'Size' },
       options: { s: { label: 'Small' }, 'old-s': { label: 'Old small', mergedInto: 's' } },
     });
-    const productId = await product(market, { texts: { 'en-AU': ['Rice', null] }, categories: [] });
+    const productId = await product(market, { texts: { en: ['Rice', null] }, categories: [] });
     const { rows } = await owner.query<{ id: string; revision: string }>(
       `SELECT v.id, p.published_revision_id AS revision
          FROM catalog.product_variants v JOIN catalog.products p
@@ -473,7 +473,7 @@ describe.each(TEST_MARKETS)('catalog search facts in market %s (database)', (cod
       position: 0,
       option_key: `${size}=old-s`,
       option_values: JSON.stringify({ [size]: 'old-s' }),
-      labels: JSON.stringify({ 'en-AU': `Small ${tag}` }),
+      labels: JSON.stringify({ en: `Small ${tag}` }),
       gtin: '09300633603366',
     });
     const sellable = await offer(market, productId, 'published');
@@ -507,7 +507,7 @@ describe.each(TEST_MARKETS)('catalog search facts in market %s (database)', (cod
 
     const map = await run(
       market,
-      () => reader.read(market, [sellable, draft, switchedOff, switchedOn], 'en-AU'),
+      () => reader.read(market, [sellable, draft, switchedOff, switchedOn], 'en'),
       true,
     );
 
@@ -536,13 +536,13 @@ describe.each(TEST_MARKETS)('catalog search facts in market %s (database)', (cod
     await definition(market, container, {
       dataType: 'select',
       canBeFilter: true,
-      names: { 'en-AU': 'Container' },
+      names: { en: 'Container' },
       options: { tin: { label: 'Tin' }, jar: { label: 'Jar' } },
     });
     await definition(market, pack, {
       dataType: 'select',
       canBeFilter: true,
-      names: { 'en-AU': 'Pack type' },
+      names: { en: 'Pack type' },
       options: { can: { label: 'Can' } },
     });
     const idOf = async (attribute: string) =>
@@ -564,18 +564,18 @@ describe.each(TEST_MARKETS)('catalog search facts in market %s (database)', (cod
       [market.marketId, sourceId, targetId],
     );
     const onlySource = await product(market, {
-      texts: { 'en-AU': ['Beans', null] },
+      texts: { en: ['Beans', null] },
       categories: [],
       values: { [pack]: 'can' },
     });
     const both = await product(market, {
-      texts: { 'en-AU': ['Peas', null] },
+      texts: { en: ['Peas', null] },
       categories: [],
       values: { [pack]: 'can', [container]: 'jar' },
     });
     const first = await offer(market, onlySource, 'published');
     const second = await offer(market, both, 'published');
-    const map = await run(market, () => reader.read(market, [first, second], 'en-AU'), true);
+    const map = await run(market, () => reader.read(market, [first, second], 'en'), true);
     expect(map.get(first)?.attributes.facets).toEqual([`${container}=tin`]);
     // The target's own value wins when a product carries both.
     expect(map.get(second)?.attributes.facets).toEqual([`${container}=jar`]);
@@ -597,7 +597,7 @@ describe.each(TEST_MARKETS)('catalog search facts in market %s (database)', (cod
     await definition(market, `stamp-${uuid7().slice(-8)}`, {
       dataType: 'select',
       canBeFilter: true,
-      names: { 'en-AU': 'Stamp' },
+      names: { en: 'Stamp' },
     });
     const afterDefinition = await stampOf(market);
     expect(afterDefinition).not.toBe(before);
@@ -666,25 +666,25 @@ describe.each(TEST_MARKETS)('catalog search facts in market %s (database)', (cod
   it('indexes no brand for a draft or archived brand, and nothing for a product with no revision', async () => {
     const draftBrand = await brand('Draft Brand', [`Dbrand${uuid7().slice(-8)}`], 'draft');
     const productId = await product(market, {
-      texts: { 'en-AU': ['Unbranded now', null] },
+      texts: { en: ['Unbranded now', null] },
       categories: [],
       brandSlug: draftBrand,
     });
     const published = await offer(market, productId, 'published');
     const bare = await offer(market, await product(market), 'published');
 
-    const map = await run(market, () => reader.read(market, [published, bare], 'en-AU'), true);
+    const map = await run(market, () => reader.read(market, [published, bare], 'en'), true);
 
     expect(map.get(published)?.attributes).toEqual({ searchText: '', facets: [], numbers: {} });
     expect(map.get(bare)?.attributes).toEqual({ searchText: '', facets: [], numbers: {} });
   });
 
   it('marks an Offer that is not published as not sellable, and a product without a revision as text-less', async () => {
-    const withText = await product(market, { texts: { 'en-AU': ['Named', null] }, categories: [] });
+    const withText = await product(market, { texts: { en: ['Named', null] }, categories: [] });
     const draft = await offer(market, withText, 'draft');
     const bare = await offer(market, await product(market), 'published');
 
-    const map = await run(market, () => reader.read(market, [draft, bare], 'en-AU'), true);
+    const map = await run(market, () => reader.read(market, [draft, bare], 'en'), true);
 
     expect(map.get(draft)).toMatchObject({ sellable: false, text: { name: 'Named' } });
     expect(map.get(bare)).toMatchObject({ sellable: true, text: null, categoryIds: [] });
@@ -692,14 +692,14 @@ describe.each(TEST_MARKETS)('catalog search facts in market %s (database)', (cod
 
   it('omits unknown ids and the other Market, byte-identically', async () => {
     const foreignProduct = await product(other, {
-      texts: { 'en-AU': ['Foreign', null] },
+      texts: { en: ['Foreign', null] },
       categories: [],
     });
     const foreign = await offer(other, foreignProduct, 'published');
 
     const map = await run(
       market,
-      () => reader.read(market, [foreign, uuid7() as Id<'Offer'>], 'en-AU'),
+      () => reader.read(market, [foreign, uuid7() as Id<'Offer'>], 'en'),
       true,
     );
 
@@ -707,7 +707,7 @@ describe.each(TEST_MARKETS)('catalog search facts in market %s (database)', (cod
   });
 
   it('lists published Offers in id order with keyset pages, optionally of one product', async () => {
-    const productId = await product(market, { texts: { 'en-AU': ['P', null] }, categories: [] });
+    const productId = await product(market, { texts: { en: ['P', null] }, categories: [] });
     const a = await offer(market, productId, 'published');
     const b = await offer(market, productId, 'published');
     const c = await offer(market, await product(market), 'published');

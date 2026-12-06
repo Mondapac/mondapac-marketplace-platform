@@ -145,6 +145,14 @@ export type {
   MeasureValue,
 } from './measure';
 
+export {
+  LANGUAGE_CODE_PATTERN,
+  intlLocale,
+  isLanguageCode,
+  languageOf,
+  pickText,
+} from './language';
+
 export { parsePlainText } from './plain-text';
 export type { InvisibleCharacterKind, PlainText, PlainTextError } from './plain-text';
 

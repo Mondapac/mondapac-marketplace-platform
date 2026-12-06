@@ -99,8 +99,8 @@ describe('feature-set editor over HTTP (integration)', () => {
   }
 
   const marketOf = (code: string) => testMarketContext(code, PLATFORM_TENANT_ID);
-  const localeOf = (code: string) => (code === 'AU' ? 'en-AU' : 'ja-JP');
-  const localesOf = (code: string) => (code === 'AU' ? ['en-AU'] : ['ja-JP', 'en-US']);
+  const localeOf = (code: string) => (code === 'AU' ? 'en' : 'ja');
+  const localesOf = (code: string) => (code === 'AU' ? ['en'] : ['ja', 'en']);
 
   function seedDefinitions(code: string) {
     const locale = localeOf(code);

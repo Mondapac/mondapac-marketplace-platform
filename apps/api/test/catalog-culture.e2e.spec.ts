@@ -101,7 +101,7 @@ describe('culture routes over HTTP (integration)', () => {
   const cultures = new MemoryCultures();
   const http = () => request(app.getHttpServer());
   const ADMIN = '/catalog/admin/cultures';
-  const nameOf = (code: string) => (code === 'AU' ? 'en-AU' : 'ja-JP');
+  const nameOf = (code: string) => (code === 'AU' ? 'en' : 'ja');
   const names = (code: string, name: string) => ({
     [nameOf(code)]: { name, description: `About ${name}` },
   });
@@ -122,7 +122,7 @@ describe('culture routes over HTTP (integration)', () => {
           .overrideProvider(CULTURE_READER)
           .useValue(cultures)
           .overrideProvider(CLAIM_TERM_LOCALES)
-          .useValue({ covered: () => Promise.resolve(ok(['en-AU', 'ja-JP'])) })
+          .useValue({ covered: () => Promise.resolve(ok(['en', 'ja'])) })
           .overrideProvider(CLAIM_TEXT_MATCHER)
           .useValue({
             match: (_c: unknown, texts: readonly { text: string }[]) =>

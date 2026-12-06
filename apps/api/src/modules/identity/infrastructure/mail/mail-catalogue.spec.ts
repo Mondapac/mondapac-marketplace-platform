@@ -27,14 +27,14 @@ const URL_AU = 'https://storefront.au.mondapac.test/account/confirm-email#ml1_TO
 
 describe('CatalogueMailComposer (identity design 9; ux.md E1, E12)', () => {
   it('finds exactly the mail keys in every identity catalogue, real and synthetic', () => {
-    expect(catalogues.locales()).toEqual(['en-AU', 'ja-JP']);
+    expect(catalogues.locales()).toEqual(['en', 'ja']);
     for (const locale of catalogues.locales()) {
       const messages = catalogues.messages('identity', locale)!;
       expect([locale, Object.keys(messages).sort()]).toEqual([locale, [...MAIL_KEYS].sort()]);
     }
   });
 
-  it('writes the confirmation mail in the Market locale: AU en-AU, 24 hours', () => {
+  it('writes the confirmation mail in the Market locale: AU en (formatted en-AU), 24 hours', () => {
     const mail = composer.compose(testMarketContext('AU', 'default'), {
       template: 'confirm-email',
       population: 'customer',
@@ -51,7 +51,7 @@ describe('CatalogueMailComposer (identity design 9; ux.md E1, E12)', () => {
     expect(mail.text).not.toMatch(/<[a-z]/i);
   });
 
-  it('writes the confirmation mail in the Market locale: ZZ ja-JP, 12 hours', () => {
+  it('writes the confirmation mail in the Market locale: ZZ ja (formatted ja-ZZ), 12 hours', () => {
     const mail = composer.compose(testMarketContext('ZZ', 'default'), {
       template: 'confirm-email',
       population: 'customer',
@@ -60,7 +60,7 @@ describe('CatalogueMailComposer (identity design 9; ux.md E1, E12)', () => {
     });
 
     expect(mail.subject).toBe('お客様アカウントのメールアドレスを確認してください');
-    expect(mail.text).toContain(formatDuration('ja-JP', 720));
+    expect(mail.text).toContain(formatDuration('ja-ZZ', 720));
     expect(mail.text).toContain('12');
     expect(mail.text).not.toContain('Mondapac customer');
   });
@@ -207,13 +207,13 @@ describe('CatalogueMailComposer (identity design 9; ux.md E1, E12)', () => {
 
   it('refuses at construction a catalogue that puts the reason in a subject (Hassan L2)', () => {
     const withReason = {
-      ...catalogues.messages('identity', 'ja-JP')!,
+      ...catalogues.messages('identity', 'ja')!,
       'identity.mail.seller-suspended.seller.subject': '停止: {reason}',
     };
     const bad = new LocaleCatalogues(
       new Map([
-        ['en-AU', new Map([['identity', catalogues.messages('identity', 'en-AU')!]])],
-        ['ja-JP', new Map([['identity', withReason]])],
+        ['en', new Map([['identity', catalogues.messages('identity', 'en')!]])],
+        ['ja', new Map([['identity', withReason]])],
       ]),
     );
 
@@ -225,17 +225,17 @@ describe('CatalogueMailComposer (identity design 9; ux.md E1, E12)', () => {
 
   it('refuses at construction a hosted Market whose locale has no catalogue', () => {
     const auOnly = new LocaleCatalogues(
-      new Map([['en-AU', new Map([['identity', catalogues.messages('identity', 'en-AU')!]])]]),
+      new Map([['en', new Map([['identity', catalogues.messages('identity', 'en')!]])]]),
     );
     const withoutFooter = Object.fromEntries(
-      Object.entries(catalogues.messages('identity', 'en-AU')!).filter(
+      Object.entries(catalogues.messages('identity', 'en')!).filter(
         ([key]) => key !== 'identity.mail.common.footer',
       ),
     );
     const lacking = new LocaleCatalogues(
       new Map([
-        ['en-AU', new Map([['identity', withoutFooter]])],
-        ['ja-JP', new Map([['identity', catalogues.messages('identity', 'ja-JP')!]])],
+        ['en', new Map([['identity', withoutFooter]])],
+        ['ja', new Map([['identity', catalogues.messages('identity', 'ja')!]])],
       ]),
     );
 

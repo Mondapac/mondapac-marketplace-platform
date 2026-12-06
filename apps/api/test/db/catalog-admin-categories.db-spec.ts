@@ -85,7 +85,7 @@ describe.each(TEST_MARKETS)('catalog admin categories in market %s (database)', 
       parentId: parentId as Id<'Category'> | null,
       verticalRootCode: null,
       slug: `ac-${uuid7().slice(-12)}`,
-      names: [{ locale: 'en-AU', name }],
+      names: [{ locale: 'en', name }],
       createdByKind: 'seed',
       now: T0,
     });
@@ -305,8 +305,8 @@ describe.each(TEST_MARKETS)('catalog admin categories in market %s (database)', 
     const mine = nodes.filter((n) => [t.a, t.b, t.c, t.d, t.e].includes(n.id));
     expect(mine.map((n) => [n.parentId, n.status, n.revisionNo, n.names])).toEqual(
       expect.arrayContaining([
-        [null, 'active', 1, [{ locale: 'en-AU', name: 'Alpha' }]],
-        [t.a, 'active', 1, [{ locale: 'en-AU', name: 'Beta' }]],
+        [null, 'active', 1, [{ locale: 'en', name: 'Alpha' }]],
+        [t.a, 'active', 1, [{ locale: 'en', name: 'Beta' }]],
       ]),
     );
     expect(mine).toHaveLength(5);
@@ -329,7 +329,7 @@ describe.each(TEST_MARKETS)('catalog admin categories in market %s (database)', 
         authorKind: 'seed',
         authorAccountId: null,
         parentId: t.a,
-        names: [{ locale: 'en-AU', name: 'Beta' }],
+        names: [{ locale: 'en', name: 'Beta' }],
         createdAt: T0,
       },
     ]);
@@ -352,7 +352,7 @@ describe.each(TEST_MARKETS)('catalog admin categories in market %s (database)', 
     const nodes = await run(market, () => reader.categories(market, 5001));
     const counted = await run(market, () => reader.productFacts(market, 10_000));
     expect(counted.complete).toBe(true);
-    const rows = adminCategoryTree(nodes, 'en-AU', counted.facts);
+    const rows = adminCategoryTree(nodes, 'en', counted.facts);
     const by = (id: string) => rows.find((r) => r.id === id)!.counts;
     expect(by(t.c)).toEqual({ liveProducts: 1, liveProductsDirect: 1, offers: 2 });
     expect(by(t.b)).toEqual({ liveProducts: 1, liveProductsDirect: 1, offers: 2 });

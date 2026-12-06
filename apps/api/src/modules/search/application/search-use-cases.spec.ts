@@ -46,8 +46,8 @@ import {
 } from './use-cases/sync-offer-documents.use-case';
 import { StubCardFacts } from './testing/stub-card-facts';
 
-// The three search use cases in memory on both Market fixtures (AU: english, en-AU; ZZ: simple,
-// ja-JP): the index follows catalog, a rebuild repairs it, a query is checked against catalog and
+// The three search use cases in memory on both Market fixtures (AU: english, en; ZZ: simple,
+// ja): the index follows catalog, a rebuild repairs it, a query is checked against catalog and
 // sellers before it is shown, and only the right caller may run each.
 
 const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
@@ -471,8 +471,8 @@ const hit = (n: number): OfferHit => ({
 });
 
 describe.each([
-  ['AU', 'en-AU', 'english', 'AUD'],
-  ['ZZ', 'ja-JP', 'simple', 'JPY'],
+  ['AU', 'en', 'english', 'AUD'],
+  ['ZZ', 'ja', 'simple', 'JPY'],
 ] as const)('product search in market %s', (code, locale, config, currency) => {
   const market = testMarketContext(code, 'default');
   // The rating boost is off in AU (the default) and on in the synthetic Market.

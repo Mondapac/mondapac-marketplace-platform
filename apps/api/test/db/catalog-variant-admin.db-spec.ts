@@ -38,9 +38,9 @@ const freshGtin = (): string =>
 describe.each(TEST_MARKETS)('catalog variant admin in market %s (database)', (code) => {
   const market = marketOf(code);
   const other = marketOf(otherMarketOf(code));
-  // The Market's own locales (ZZ: ja-JP and en-US); AU supports one, so a second is passed as the
+  // The Market's own locales (ZZ: ja and en); AU supports one, so a second is passed as the
   // reader takes the locale list from its caller.
-  const LOCALES = code === 'ZZ' ? ['ja-JP', 'en-US'] : ['en-AU', 'ar-AU'];
+  const LOCALES = code === 'ZZ' ? ['ja', 'en'] : ['en', 'ar-AU'];
   const [L0, L1] = LOCALES as [string, string];
   let db: Persistence;
   let owner: Client;

@@ -67,7 +67,7 @@ describe.each(TEST_MARKETS)(
         productId: product.value.state.id,
         sellerSku: `S-${uuid7().slice(-12)}`,
         conditionCode: 'new',
-        description: { 'en-AU': 'Fresh dates' },
+        description: { en: 'Fresh dates' },
         now: T0,
       });
       if (!created.ok) throw new Error(created.error.code);

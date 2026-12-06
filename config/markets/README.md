@@ -6,6 +6,8 @@ validated when the API starts. A Region Stack serves only the Markets listed in 
 
 Fields today: `code`, `status` (`planned` | `soft_launch` | `active` | `suspended`),
 `defaultLocale`, `supportedLocales`, `defaultCurrency`, `settlementCurrency` and `timezone`.
+`defaultLocale` and `supportedLocales` are bare language codes (`en`, `fa`, `ar`; ADR-0057): the
+key of every text. The tag `Intl` formats with is built from the language and `code` (`en-AU`).
 `timezone` is only a fallback (ADR-0005): sellers, locations and addresses carry their own zone.
 
 Adding a Market also needs its text in `config/locales/` (see that folder's README). In

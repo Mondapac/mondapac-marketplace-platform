@@ -181,8 +181,7 @@ describe.each(TEST_MARKETS)(
             })
             .overrideProvider(CLAIM_TERM_LOCALES)
             .useValue({
-              covered: () =>
-                Promise.resolve({ ok: true, value: ['en-AU', 'en-US', 'ja-JP', 'fa', 'ar'] }),
+              covered: () => Promise.resolve({ ok: true, value: ['en', 'ja', 'fa', 'ar'] }),
             })
             .overrideProvider(CATEGORY_EDIT_STORE)
             .useValue(tree)

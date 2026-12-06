@@ -1,6 +1,6 @@
 {
   "market": "AU",
-  "note": "Certification types of the launch Market (design 5.2). Terms are written by people (R10); the owner approved this list on 2026-10-14. The Arabic term sits under en-AU on purpose (design 4.6, script of terms). Kosher and vegan are defined and inactive (Q1); vegan is self-declared. No issuer is seeded: none is known.",
+  "note": "Certification types of the launch Market (design 5.2). Terms are written by people (R10); the owner approved this list on 2026-10-14. The Arabic term sits under en on purpose (design 4.6, script of terms). Kosher and vegan are defined and inactive (Q1); vegan is self-declared. No issuer is seeded: none is known.",
   "types": [
     {
       "code": "halal",
@@ -13,7 +13,7 @@
       "autoApproveSelfDeclaration": false,
       "badgeIconKey": "halal",
       "locales": {
-        "en-AU": {
+        "en": {
           "name": "Halal",
           "customerDescription": "The seller holds a halal certificate from a certifier that the platform has reviewed.",
           "claimTerms": ["halal", "halaal", "hallal", "zabiha", "zabihah", "dhabiha", "حلال"]
@@ -31,7 +31,7 @@
       "autoApproveSelfDeclaration": false,
       "badgeIconKey": "kosher",
       "locales": {
-        "en-AU": {
+        "en": {
           "name": "Kosher",
           "customerDescription": "The seller holds a kosher certificate from a certifier that the platform has reviewed.",
           "claimTerms": ["kosher", "kashrut", "pareve", "parve"]
@@ -49,7 +49,7 @@
       "autoApproveSelfDeclaration": false,
       "badgeIconKey": "vegan",
       "locales": {
-        "en-AU": {
+        "en": {
           "name": "Vegan",
           "customerDescription": "The seller declares this product is vegan; the platform reviewed the declaration.",
           "claimTerms": ["vegan"]

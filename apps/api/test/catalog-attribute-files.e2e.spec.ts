@@ -64,8 +64,8 @@ describe('attribute export and import over HTTP (integration)', () => {
   const clock = new FixedClock(START);
   const http = () => request(app.getHttpServer());
   const marketOf = (code: string): MarketContext => testMarketContext(code, PLATFORM_TENANT_ID);
-  const localeOf = (code: string) => (code === 'AU' ? 'en-AU' : 'ja-JP');
-  const localesOf = (code: string) => (code === 'AU' ? ['en-AU'] : ['ja-JP', 'en-US']);
+  const localeOf = (code: string) => (code === 'AU' ? 'en' : 'ja');
+  const localesOf = (code: string) => (code === 'AU' ? ['en'] : ['ja', 'en']);
 
   async function boot(env: Record<string, string> = {}) {
     ({ app } = await createTestApp({

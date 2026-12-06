@@ -188,7 +188,7 @@ export async function sendOrderConfirmation(
     reference: order.value.reference,
     lines,
     orderUrl: url,
-    locale: deps.policy.defaultLocale(context.market),
+    locale: deps.policy.formatLocale(context.market),
     ...(acceptance === undefined ? {} : { acceptance }),
   });
   // A send failure throws: the delivery is retried by the outbox, the order is already paid.
@@ -237,7 +237,7 @@ export async function sendSellerNewOrders(
           name: names.get(line.offerId) ?? null,
           quantity: line.quantity,
         })),
-        locale: deps.policy.defaultLocale(context.market),
+        locale: deps.policy.formatLocale(context.market),
       });
       await deps.transport.send({
         to,
@@ -286,7 +286,7 @@ export async function sendSellerOrderDisputed(
   );
   const composed = sellerOrderDisputedMail({
     reference: part?.reference ?? order.value.reference,
-    locale: deps.policy.defaultLocale(context.market),
+    locale: deps.policy.formatLocale(context.market),
   });
   // A send failure throws: the outbox retries the delivery; the hold is already placed.
   await deps.transport.send({
@@ -331,7 +331,7 @@ export async function sendOrderShipped(
     trackingRef: notice.value.trackingRef,
     trackingUrl: notice.value.trackingUrl,
     orderUrl: url,
-    locale: deps.policy.defaultLocale(context.market),
+    locale: deps.policy.formatLocale(context.market),
   });
   // A send failure throws: the outbox retries the delivery; the shipment is already recorded.
   await deps.transport.send({
@@ -380,7 +380,7 @@ export async function sendItemUnavailableRefund(
     accountId: notice.value.accountId,
   });
   if (to === null) return finish(deps, context, input, name, { skipped: 'recipient.none' });
-  const locale = deps.policy.defaultLocale(context.market);
+  const locale = deps.policy.formatLocale(context.market);
   const composed =
     notice.value.reason === SELLER_UNAVAILABLE_REASON
       ? itemUnavailableRefundMail({
@@ -445,7 +445,7 @@ export async function sendOrderAccepted(
   const composed = orderAcceptedMail({
     reference: order.value.reference,
     orderUrl: url,
-    locale: deps.policy.defaultLocale(context.market),
+    locale: deps.policy.formatLocale(context.market),
   });
   // A send failure throws: the outbox retries the delivery; the acceptance is already recorded.
   await deps.transport.send({
@@ -487,7 +487,7 @@ export async function sendOrderReadyForPickup(
   const composed = mail({
     reference: order.value.reference,
     orderUrl: url,
-    locale: deps.policy.defaultLocale(context.market),
+    locale: deps.policy.formatLocale(context.market),
   });
   // A send failure throws: the outbox retries the delivery; the order is already ready.
   await deps.transport.send({

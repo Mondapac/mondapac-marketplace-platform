@@ -160,8 +160,8 @@ class StubSources implements ProductDetailSources {
 }
 
 describe.each([
-  ['AU', 'en-AU', 'AUD'],
-  ['ZZ', 'ja-JP', 'JPY'],
+  ['AU', 'en', 'AUD'],
+  ['ZZ', 'ja', 'JPY'],
 ] as const)('product page read in market %s', (code, locale, currency) => {
   const market = testMarketContext(code, 'default');
   const gate = createUseCaseGate(markets, { check: () => Promise.resolve({ allowed: true }) });

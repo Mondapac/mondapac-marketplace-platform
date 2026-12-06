@@ -26,7 +26,7 @@ const T0 = Temporal.Instant.from('2026-10-16T00:00:00Z');
 let sequence = 0;
 const uuid7 = (): string =>
   uuidV7(Date.now() + sequence++, crypto.getRandomValues(new Uint8Array(10)));
-const LOCALES = { requested: 'en-AU', fallback: 'ja-JP' };
+const LOCALES = { requested: 'en', fallback: 'ja' };
 
 // A variant number is unique within its product; one running number is unique everywhere.
 let variantNoSeq = 0;
@@ -45,8 +45,8 @@ describe.each(TEST_MARKETS)('catalog published product in market %s (database)',
     await owner.connect();
     products = new PrismaProductRepository(db.service);
     const units: Array<{ code: string; labels: Record<string, string> }> = [
-      { code: 'kg', labels: { 'en-AU': 'kg', 'fa-IR': 'کیلوگرم' } },
-      { code: 'g', labels: { 'en-AU': 'g' } },
+      { code: 'kg', labels: { en: 'kg', 'fa-IR': 'کیلوگرم' } },
+      { code: 'g', labels: { en: 'g' } },
     ];
     reader = new PrismaPublishedProductReader(db.service, () => units);
   });
@@ -126,7 +126,7 @@ describe.each(TEST_MARKETS)('catalog published product in market %s (database)',
         parentId: null,
         verticalRootCode: null,
         slug: `pp-${uuid7().slice(-10)}`,
-        names: [{ locale: 'en-AU', name: `Category ${index}` }],
+        names: [{ locale: 'en', name: `Category ${index}` }],
         createdByKind: 'seed',
         now: T0,
       });
@@ -240,13 +240,13 @@ describe.each(TEST_MARKETS)('catalog published product in market %s (database)',
     const a = await product(
       market,
       {
-        texts: { 'en-AU': { name: 'Dates', shortDescription: 'Sweet', description: 'Medjool' } },
+        texts: { en: { name: 'Dates', shortDescription: 'Sweet', description: 'Medjool' } },
         variants: [
-          { state: 'published', labels: { 'en-AU': '500 g' } },
-          { state: 'published', labels: { 'en-AU': '1 kg' } },
+          { state: 'published', labels: { en: '500 g' } },
+          { state: 'published', labels: { en: '1 kg' } },
         ],
       },
-      { texts: { 'en-AU': { name: 'DRAFT NAME' } }, variants: [] },
+      { texts: { en: { name: 'DRAFT NAME' } }, variants: [] },
     );
 
     const answer = await read(a.productId);
@@ -361,39 +361,39 @@ describe.each(TEST_MARKETS)('catalog published product in market %s (database)',
     ].map((name) => `${name}-${tag}`) as [string, string, string, string, string, string];
     await definition(market, origin, {
       dataType: 'text',
-      names: { 'en-AU': 'Country of origin', 'fa-IR': 'کشور سازنده' },
+      names: { en: 'Country of origin', 'fa-IR': 'کشور سازنده' },
     });
     await definition(market, roast, {
       dataType: 'select',
-      names: { 'en-AU': 'Roast' },
+      names: { en: 'Roast' },
       options: {
-        dark: { labels: { 'en-AU': 'Dark', 'fa-IR': 'تیره' } },
-        black: { labels: { 'en-AU': 'Black' }, mergedInto: 'dark' },
+        dark: { labels: { en: 'Dark', 'fa-IR': 'تیره' } },
+        black: { labels: { en: 'Black' }, mergedInto: 'dark' },
       },
     });
     await definition(market, tags, {
       dataType: 'multi-select',
-      names: { 'en-AU': 'Diet' },
-      options: { halal: { labels: { 'en-AU': 'Halal' } }, vegan: { labels: { 'en-AU': 'Vegan' } } },
+      names: { en: 'Diet' },
+      options: { halal: { labels: { en: 'Halal' } }, vegan: { labels: { en: 'Vegan' } } },
     });
     await definition(market, hidden, {
       dataType: 'text',
-      names: { 'en-AU': 'Hidden' },
+      names: { en: 'Hidden' },
       showOnProductPage: false,
     });
     await definition(market, draftAttr, {
       dataType: 'text',
-      names: { 'en-AU': 'Draft' },
+      names: { en: 'Draft' },
       status: 'draft',
     });
     await definition(market, material, {
       dataType: 'text',
       localizable: true,
-      names: { 'en-AU': 'Material' },
+      names: { en: 'Material' },
     });
     const entry = (code: string) => ({ code, required: false, isVariantOption: false });
     const a = await product(market, {
-      texts: { 'en-AU': { name: 'Dates' } },
+      texts: { en: { name: 'Dates' } },
       variants: [],
       attributes: {
         groups: [
@@ -406,7 +406,7 @@ describe.each(TEST_MARKETS)('catalog published product in market %s (database)',
           [tags]: ['halal', 'gone', 'vegan'],
           [hidden]: 'secret',
           [draftAttr]: 'not yet',
-          [material]: { 'en-AU': 'Cotton' },
+          [material]: { en: 'Cotton' },
         },
       },
     });
@@ -430,7 +430,7 @@ describe.each(TEST_MARKETS)('catalog published product in market %s (database)',
     ]);
     expect(JSON.stringify(english)).not.toContain('secret');
     // The asked locale wins where the admin wrote it, the fallback fills the rest.
-    const persian = (await read(a.productId, { requested: 'fa-IR', fallback: 'en-AU' }))
+    const persian = (await read(a.productId, { requested: 'fa-IR', fallback: 'en' }))
       ?.specifications;
     expect(persian?.[0]?.specifications[0]).toEqual({
       code: roast,
@@ -450,18 +450,18 @@ describe.each(TEST_MARKETS)('catalog published product in market %s (database)',
     const volume = `volume-${tag}`;
     await definition(market, weight, {
       dataType: 'measure',
-      names: { 'en-AU': 'Net weight' },
+      names: { en: 'Net weight' },
       bounds: { measure: { dimension: 'mass', units: ['g', 'kg'], defaultUnit: 'g', decimals: 3 } },
     });
     // A unit the Market does not list ('l' has no label) leaves the row out; a count shows none.
     await definition(market, volume, {
       dataType: 'measure',
-      names: { 'en-AU': 'Volume' },
+      names: { en: 'Volume' },
       bounds: { measure: { dimension: 'volume', units: ['l'], defaultUnit: 'l', decimals: 2 } },
     });
     const entry = (code: string) => ({ code, required: false, isVariantOption: false });
     const a = await product(market, {
-      texts: { 'en-AU': { name: 'Rice' } },
+      texts: { en: { name: 'Rice' } },
       variants: [],
       attributes: {
         groups: [{ groupCode: 'details', attributes: [entry(weight), entry(volume)] }],
@@ -483,7 +483,7 @@ describe.each(TEST_MARKETS)('catalog published product in market %s (database)',
         ],
       },
     ]);
-    const persian = (await read(a.productId, { requested: 'fa-IR', fallback: 'en-AU' }))
+    const persian = (await read(a.productId, { requested: 'fa-IR', fallback: 'en' }))
       ?.specifications[0]?.specifications[0]?.value;
     expect(persian).toEqual({ kind: 'measure', value: '0.5', unitLabel: 'کیلوگرم' });
   });
@@ -493,19 +493,19 @@ describe.each(TEST_MARKETS)('catalog published product in market %s (database)',
     const [container, pack] = [`container-${tag}`, `pack-${tag}`];
     const targetId = await definition(market, container, {
       dataType: 'select',
-      names: { 'en-AU': 'Container' },
-      options: { tin: { labels: { 'en-AU': 'Tin' } }, jar: { labels: { 'en-AU': 'Jar' } } },
+      names: { en: 'Container' },
+      options: { tin: { labels: { en: 'Tin' } }, jar: { labels: { en: 'Jar' } } },
     });
     await definition(market, pack, {
       dataType: 'select',
-      names: { 'en-AU': 'Pack type' },
-      options: { can: { labels: { 'en-AU': 'Can' } } },
+      names: { en: 'Pack type' },
+      options: { can: { labels: { en: 'Can' } } },
       mergedInto: { id: targetId, options: { can: 'tin' } },
     });
     const entry = (code: string) => ({ code, required: false, isVariantOption: false });
     // The family lists only the merged attribute: the target is read for it.
     const alone = await product(market, {
-      texts: { 'en-AU': { name: 'Tins' } },
+      texts: { en: { name: 'Tins' } },
       variants: [],
       attributes: {
         groups: [{ groupCode: 'details', attributes: [entry(pack)] }],
@@ -522,7 +522,7 @@ describe.each(TEST_MARKETS)('catalog published product in market %s (database)',
     ]);
     // A product that has a value of the target too shows that one, once.
     const both = await product(market, {
-      texts: { 'en-AU': { name: 'Jars' } },
+      texts: { en: { name: 'Jars' } },
       variants: [],
       attributes: {
         groups: [{ groupCode: 'details', attributes: [entry(pack), entry(container)] }],
@@ -568,8 +568,8 @@ describe.each(TEST_MARKETS)('catalog published product in market %s (database)',
       [target.marketId, productId, slug],
     );
   const SPEC: Spec = {
-    texts: { 'en-AU': { name: 'Branded' } },
-    variants: [{ state: 'published', labels: { 'en-AU': 'A' } }],
+    texts: { en: { name: 'Branded' } },
+    variants: [{ state: 'published', labels: { en: 'A' } }],
   };
 
   it("carries the product's active brand, and none for a draft brand or no brand", async () => {
@@ -635,11 +635,11 @@ describe.each(TEST_MARKETS)('catalog published product in market %s (database)',
 
   it('leaves out a variant that is proposed or retired in the registry', async () => {
     const a = await product(market, {
-      texts: { 'en-AU': { name: 'Mixed' } },
+      texts: { en: { name: 'Mixed' } },
       variants: [
-        { state: 'published', labels: { 'en-AU': 'A' } },
-        { state: 'proposed', labels: { 'en-AU': 'B' } },
-        { state: 'retired', labels: { 'en-AU': 'C' } },
+        { state: 'published', labels: { en: 'A' } },
+        { state: 'proposed', labels: { en: 'B' } },
+        { state: 'retired', labels: { en: 'C' } },
         { state: 'published', labels: {} },
       ],
     });
@@ -659,10 +659,10 @@ describe.each(TEST_MARKETS)('catalog published product in market %s (database)',
     ]);
   });
 
-  it('falls back to the default locale, then to the first locale, as one set of texts', async () => {
+  it('falls back to the default language, never to another one (ADR-0057 decision 4)', async () => {
     const a = await product(market, {
       texts: {
-        'ja-JP': { name: 'Fallback name', shortDescription: 'Fallback short' },
+        ja: { name: 'Fallback name', shortDescription: 'Fallback short' },
         zz: { name: 'Other name', shortDescription: 'Other short', description: 'Other long' },
       },
       variants: [{ state: 'published', labels: { zz: 'Z' } }],
@@ -673,21 +673,23 @@ describe.each(TEST_MARKETS)('catalog published product in market %s (database)',
     });
 
     const viaDefault = await read(a.productId);
-    const viaFirst = await read(b.productId);
 
+    // The texts come as one set, from the default language; a label only in another language is
+    // not shown (the old pick took the first key in sorted order).
     expect(viaDefault).toMatchObject({
       name: 'Fallback name',
       shortDescription: 'Fallback short',
       description: null,
     });
-    expect(viaDefault?.variants[0]?.label).toBe('Z');
-    expect(viaFirst).toMatchObject({ name: 'Only name', shortDescription: null });
+    expect(viaDefault?.variants[0]?.label).toBeNull();
+    // No text in the asked or the default language: nothing to show, never another language.
+    expect(await read(b.productId)).toBeNull();
   });
 
   it('answers null for a product with no published revision, however much draft content it has', async () => {
     const a = await product(market, null, {
-      texts: { 'en-AU': { name: 'DRAFT ONLY' } },
-      variants: [{ state: 'published', labels: { 'en-AU': 'x' } }],
+      texts: { en: { name: 'DRAFT ONLY' } },
+      variants: [{ state: 'published', labels: { en: 'x' } }],
     });
 
     expect(await read(a.productId)).toBeNull();
@@ -695,8 +697,8 @@ describe.each(TEST_MARKETS)('catalog published product in market %s (database)',
 
   it('answers null for an unpublished product, an unknown id and a product of another Market (canary)', async () => {
     const spec: Spec = {
-      texts: { 'en-AU': { name: 'CANARY' } },
-      variants: [{ state: 'published', labels: { 'en-AU': 'CANARY' } }],
+      texts: { en: { name: 'CANARY' } },
+      variants: [{ state: 'published', labels: { en: 'CANARY' } }],
     };
     const foreign = await product(other, spec);
     const gone = await product(market, spec);

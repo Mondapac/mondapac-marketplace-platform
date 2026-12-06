@@ -60,8 +60,8 @@ const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TE
 const market = (code: string): MarketContext => testMarketContext(code, 'default');
 
 const MARKETS = [
-  { code: 'AU', locale: 'en-AU', locales: ['en-AU'], currency: 'AUD' },
-  { code: 'ZZ', locale: 'ja-JP', locales: ['ja-JP', 'en-US'], currency: 'JPY' },
+  { code: 'AU', locale: 'en', locales: ['en'], currency: 'AUD' },
+  { code: 'ZZ', locale: 'ja', locales: ['ja', 'en'], currency: 'JPY' },
 ] as const;
 
 function setUp() {

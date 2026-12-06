@@ -277,7 +277,7 @@ export class MissingDetailsEmailSellers extends UseCase<
     const locales = deps.policy.locales(market);
     const ordered = [locales.default, ...locales.supported.filter((l) => l !== locales.default)];
     // The mail is English only: product and detail names are read in the Market's English locale,
-    // not its default (ZZ: ja-JP); a name missing there falls back to the code.
+    // not its default (ZZ: ja); a name missing there falls back to the code.
     const english = englishLocaleOf(locales);
     const read = await deps.unitOfWork.run(
       market,

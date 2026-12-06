@@ -30,7 +30,7 @@ export async function loadProposalsPage(): Promise<CatalogPage<ProposalsPageData
   if (own.kind === 'signed-out') redirect('/session-ended');
   if (own.kind === 'forbidden') return { kind: 'no-access', session };
   if (own.kind !== 'ok') return { kind: 'unavailable' };
-  let locales: CategoryLocales = { default: 'en-AU', supported: ['en-AU'] };
+  let locales: CategoryLocales = { default: 'en', supported: ['en'] };
   const options = session.permissionKeys.includes(EDIT_PERMISSION)
     ? await serverGet<ProductOptions>('catalog/seller/products/options')
     : null;

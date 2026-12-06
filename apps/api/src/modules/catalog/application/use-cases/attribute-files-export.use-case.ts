@@ -59,7 +59,7 @@ export interface AttributeFilesExportDependencies {
 /**
  * `attribute-files.export` (attributes plan, package A9): the attributes, their values or the
  * feature sets of the request's Market as a CSV (the default) or XLSX file, with one column per
- * language of the Market (`name[en-AU]`, `name[fa-AU]`, ...) and the number of products that use
+ * language of the Market (`name[en]`, `name[fa]`, ...) and the number of products that use
  * each row. `missing=<locale>` keeps only what has no text in that language, in the same columns,
  * so the file can be filled in and imported as it is (attributes: the name is missing; values:
  * an active value's label is missing; not allowed for feature sets). Rule: the key

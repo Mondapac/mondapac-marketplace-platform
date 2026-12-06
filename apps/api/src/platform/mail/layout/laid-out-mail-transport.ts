@@ -1,3 +1,4 @@
+import { marketIntlLocale } from '../../market-config/market-config';
 import type { MarketRegistry } from '../../market-config/market-registry';
 import type { MailAdapter, MailMessage, MailTransport } from '../mail-transport';
 import { readMailText } from './mail-document';
@@ -11,7 +12,8 @@ export function mailLayoutSettings(
   const market = markets.get(message.marketId);
   const layout = market.mailLayout;
   return {
-    locale: market.defaultLocale,
+    // `lang` of the HTML part: the Market's language with its region (ADR-0057 decision 3).
+    locale: marketIntlLocale(market),
     html: layout?.html ?? false,
     assetBaseUrl: layout?.assetBaseUrl ?? null,
     supportEmail: layout?.supportEmail ?? null,

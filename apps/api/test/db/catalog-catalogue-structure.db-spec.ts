@@ -133,8 +133,7 @@ describe.each(TEST_MARKETS)('catalogue structure requests in market %s (database
     match: (_context, texts) => Promise.resolve(ok(texts.map(() => []))),
   };
   const claimLocales: ClaimTermLocales = {
-    covered: () =>
-      Promise.resolve(ok(['en-AU', 'en-US', 'ja-JP', ...policy.locales(market).supported])),
+    covered: () => Promise.resolve(ok(['en', 'ja', ...policy.locales(market).supported])),
   };
 
   beforeAll(async () => {

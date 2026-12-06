@@ -66,7 +66,7 @@ class FakeKeys implements SubjectKeyService {
 describe.each(TEST_MARKETS)('SubjectKeyStoreProfileContentSealer in market %s', (code) => {
   const market = testMarketContext(code, PLATFORM_TENANT_ID);
   const other = testMarketContext(code === 'AU' ? 'ZZ' : 'AU', PLATFORM_TENANT_ID);
-  const about = { 'en-AU': 'Fresh bread every morning', 'ja-JP': '毎朝焼きたて' };
+  const about = { en: 'Fresh bread every morning', ja: '毎朝焼きたて' };
 
   it('seals under the store profile label, hashes under its purpose, and opens it again', async () => {
     const keys = new FakeKeys();
@@ -89,12 +89,8 @@ describe.each(TEST_MARKETS)('SubjectKeyStoreProfileContentSealer in market %s', 
     const sealer = new SubjectKeyStoreProfileContentSealer(new FakeKeys());
 
     const a = await sealer.seal(market, SELLER, contentOf(about));
-    const b = await sealer.seal(
-      market,
-      SELLER,
-      contentOf({ 'ja-JP': about['ja-JP'], 'en-AU': about['en-AU'] }),
-    );
-    const c = await sealer.seal(market, SELLER, contentOf({ 'en-AU': 'Other' }));
+    const b = await sealer.seal(market, SELLER, contentOf({ ja: about['ja'], en: about['en'] }));
+    const c = await sealer.seal(market, SELLER, contentOf({ en: 'Other' }));
     const d = await sealer.seal(other, SELLER, contentOf(about));
 
     const hash = (r: typeof a) => (r.ok ? r.value.contentHash : null);

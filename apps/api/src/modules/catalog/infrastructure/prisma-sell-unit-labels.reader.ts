@@ -1,3 +1,4 @@
+import { pickText } from '@mondapac/shared-kernel';
 import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
 import type { SellUnitLabelsReader } from '../application/ports/sell-unit-labels.reader';
@@ -8,11 +9,12 @@ import {
   type SellUnitLabelsMap,
 } from '../contracts/catalog.facade';
 
-/** The text for `locale`, else the first locale in code order, else undefined. */
+/**
+ * The text for `locale` (the Market's default language, as the callers pass it), else undefined:
+ * the shared rule of ADR-0057 decision 4, never the first locale in code order.
+ */
 function pick(texts: Readonly<Record<string, string>>, locale: string): string | undefined {
-  if (typeof texts[locale] === 'string') return texts[locale];
-  const first = Object.keys(texts).sort()[0];
-  return first === undefined ? undefined : texts[first];
+  return pickText(texts, locale, locale) ?? undefined;
 }
 
 /**

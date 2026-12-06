@@ -123,7 +123,7 @@ describe.each(['AU', 'ZZ'] as const)('seller category use cases in market %s', (
   /** The seller's activity scope: every category, a set, or unreadable. */
   let activityScope: 'all' | 'down' | ReadonlySet<Id<'Category'>>;
   const clock = new FixedClock(T0);
-  const englishVocabulary = code === 'AU' ? 'en-AU' : 'en-US';
+  const englishVocabulary = code === 'AU' ? 'en' : 'en';
 
   const check: AuthorisationCheck = {
     check: (_context, declaration) =>

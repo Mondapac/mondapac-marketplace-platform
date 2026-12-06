@@ -16,6 +16,7 @@ import {
   CATEGORY_LINKS_LOAD_MAX,
 } from '../attributes/category-links';
 import type { CategoryAttributeLinkStore } from '../ports/category-attribute-link.store';
+import type { CatalogMarketPolicy } from '../ports/catalog-market-policy';
 import type { CategoryTreeReader } from '../ports/category-tree.reader';
 import type { SearchFilterReader } from '../ports/search-filter.reader';
 
@@ -28,6 +29,8 @@ export interface SearchFiltersDependencies {
   readonly treeReader: CategoryTreeReader;
   readonly linkStore: CategoryAttributeLinkStore;
   readonly filterReader: SearchFilterReader;
+  /** The Market's default language: the fallback of a filter name (ADR-0057 decision 4). */
+  readonly policy: Pick<CatalogMarketPolicy, 'locales'>;
 }
 
 /**
@@ -85,7 +88,14 @@ export class SearchFiltersQuery extends UseCase<
           const links = await this.deps.linkStore.all(market, CATEGORY_LINKS_LOAD_MAX);
           const codes = effectiveOf(chain, links).filters.map((filter) => filter.code);
           const definitions = await this.deps.filterReader.definitions(market, codes);
-          return ok(buildCategoryFilters({ codes, definitions, locale: input.locale }));
+          return ok(
+            buildCategoryFilters({
+              codes,
+              definitions,
+              locale: input.locale,
+              defaultLocale: this.deps.policy.locales(market).default,
+            }),
+          );
         },
         { readOnly: true },
       );

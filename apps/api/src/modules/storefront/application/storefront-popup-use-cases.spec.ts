@@ -14,7 +14,7 @@ import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/suppo
 import type { AuditWriter } from '../../../platform/audit/audit-writer';
 import type { AccessDeclaration } from '../../../platform/authz';
 import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
-import { loadMarketConfigs } from '../../../platform/market-config/market-config';
+import { loadMarketConfigs, marketIntlLocale } from '../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import {
   STOREFRONT_POPUP_APPROVE,
@@ -312,7 +312,7 @@ describe.each([
       expect(answer.popup).toMatchObject({
         offerText: '$10 off',
         terms: `First order only · Min. spend $35 · Ends ${new Intl.DateTimeFormat(
-          markets.get(market.marketId).defaultLocale,
+          marketIntlLocale(markets.get(market.marketId)),
           { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Australia/Brisbane' },
         ).format(new Date(T0.add({ hours: 24 * 10 }).epochMilliseconds - 1))}.`,
       });

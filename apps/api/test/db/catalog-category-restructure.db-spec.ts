@@ -113,7 +113,7 @@ describe.each(TEST_MARKETS)(
           revisionId: uuid7() as Id<'CategoryRevision'>,
           parentId: parentId as Id<'Category'> | null,
           slug: `rs-${uuid7().slice(-12)}`,
-          texts: [{ locale: 'en-AU', name, shortDescription: null, keywords: [] }],
+          texts: [{ locale: 'en', name, shortDescription: null, keywords: [] }],
           seo: { title: null, description: null, noindex: false },
           showInMenu: true,
           authorAccountId: ADMIN,

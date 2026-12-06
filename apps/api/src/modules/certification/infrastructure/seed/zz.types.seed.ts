@@ -5,7 +5,7 @@ const code = (value: string): CertificationTypeCode => value as CertificationTyp
 
 /**
  * The synthetic Market's types (design 5.2): one with document and expiry, one active
- * `SELF_DECLARATION` with auto-approval. Its locales are ja-JP and en-US; the made-up words
+ * `SELF_DECLARATION` with auto-approval. Its locales are ja and en; the made-up words
  * carry no meaning in any real language.
  */
 export const ZZ_CERTIFICATION_TYPES: readonly SeededType[] = [
@@ -21,12 +21,12 @@ export const ZZ_CERTIFICATION_TYPES: readonly SeededType[] = [
       autoApproveSelfDeclaration: false,
       badgeIconKey: 'seal',
       locales: {
-        'ja-JP': {
+        ja: {
           name: 'コルヴェイン',
           customerDescription: '出品者はコルヴェインの証明書を保有しています。',
           claimTerms: ['コルヴェイン', 'qorvane'],
         },
-        'en-US': {
+        en: {
           name: 'Qorvane',
           customerDescription: 'The seller holds a Qorvane certificate.',
           claimTerms: ['qorvane', 'qorvaine'],
@@ -46,12 +46,12 @@ export const ZZ_CERTIFICATION_TYPES: readonly SeededType[] = [
       autoApproveSelfDeclaration: true,
       badgeIconKey: 'leaf',
       locales: {
-        'ja-JP': {
+        ja: {
           name: 'ゼッドピュア',
           customerDescription: '出品者はゼッドピュアを自己申告しています。',
           claimTerms: ['ゼッドピュア'],
         },
-        'en-US': {
+        en: {
           name: 'Zedpure',
           customerDescription: 'The seller declares this product is Zedpure.',
           claimTerms: ['zedpure', 'zed pure'],

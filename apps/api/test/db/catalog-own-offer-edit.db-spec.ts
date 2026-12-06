@@ -69,7 +69,7 @@ describe.each(TEST_MARKETS)(
         productId: product.value.state.id,
         sellerSku: sku,
         conditionCode: 'new',
-        description: { 'en-AU': 'First text' },
+        description: { en: 'First text' },
         now: T0,
       });
       if (!created.ok) throw new Error(created.error.code);
@@ -99,7 +99,7 @@ describe.each(TEST_MARKETS)(
       const result = offer.edit({
         sellerSku,
         conditionCode: 'new',
-        description: { 'en-AU': text },
+        description: { en: text },
         now: T1,
       });
       if (!result.ok) throw new Error(result.error.code);
@@ -144,7 +144,7 @@ describe.each(TEST_MARKETS)(
       expect(after).toMatchObject({
         status: 'draft',
         version: 2,
-        description: { 'en-AU': 'Second text' },
+        description: { en: 'Second text' },
       });
       expect(await history(id)).toEqual([
         { change_kind: 'created', changed_fields: [] },

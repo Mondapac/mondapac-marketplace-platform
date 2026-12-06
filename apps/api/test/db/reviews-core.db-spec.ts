@@ -158,7 +158,7 @@ describe.each(TEST_MARKETS)('reviews in market %s (database)', (code) => {
         rating: 5,
         title: 'Good',
         body: 'Good stuff',
-        locale: 'en-AU',
+        locale: 'en',
         anonymous: false,
         status: 'published',
         created_at: new Date(),

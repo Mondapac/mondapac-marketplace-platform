@@ -381,7 +381,7 @@ describe.each(TEST_MARKETS)('catalog attributes in market %s (database integrati
       const colour = form?.fields.find((field) => field.code === 'colour');
       expect(colour?.isVariantOption).toBe(true);
       expect(colour?.options.map((option) => option.code)).toEqual(['red', 'green']);
-      expect(colour?.options[0]?.labels).toEqual({ 'ja-JP': 'Red', 'en-US': 'Rouge' });
+      expect(colour?.options[0]?.labels).toEqual({ ja: 'Red', en: 'Rouge' });
       expect(form?.categories.length).toBeGreaterThan(0);
     } finally {
       await persistence.close();

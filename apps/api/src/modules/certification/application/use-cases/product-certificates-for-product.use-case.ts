@@ -61,8 +61,8 @@ export type ProductCertificatesForProductFailure =
   | ValidationFailure;
 
 /**
- * The English name of a type: the locale `en`, else the first `en-*` locale in code order (a Market
- * names its locales with a region, for example `en-AU`); null when the type has none.
+ * The English name of a type: the locale `en` (ADR-0057), else the first `en-*` locale in code
+ * order (a region tag of data written before ADR-0057); null when the type has none.
  */
 export function englishNameOf(names: Readonly<Record<string, string>>): string | null {
   const exact = names['en'];

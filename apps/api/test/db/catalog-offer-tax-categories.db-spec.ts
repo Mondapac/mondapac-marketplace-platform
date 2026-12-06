@@ -176,7 +176,7 @@ describe.each(TEST_MARKETS)('catalog offer tax categories in market %s (database
 
   const read = (offerIds: readonly Id<'Offer'>[]) =>
     run(market, () => reader.read(market, offerIds), true);
-  const spec = (tax: string): Spec => ({ texts: { 'en-AU': 'Dates' }, labels: {}, tax });
+  const spec = (tax: string): Spec => ({ texts: { en: 'Dates' }, labels: {}, tax });
 
   it('returns the published category, never a newer unpublished revision', async () => {
     const a = await unit(market, spec('published_cat'), spec('draft_cat'));

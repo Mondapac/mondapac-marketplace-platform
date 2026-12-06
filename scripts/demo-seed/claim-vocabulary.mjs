@@ -26,7 +26,7 @@ assertLocalDevelopment({ urls: { MIGRATION_DATABASE_URL: url } });
 const { Client } = createRequire(resolve(ROOT, 'apps/api/package.json'))('pg');
 const MARKET = process.env.DEMO_MARKET ?? 'AU';
 const TENANT = 'mondapac';
-const LOCALE = 'en-AU';
+const LOCALE = 'en';
 // A fixed system author: revisions need an account id and this stand-in has no account.
 const AUTHOR = '00000000-0000-7000-8000-000000000001';
 

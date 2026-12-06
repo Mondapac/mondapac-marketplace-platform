@@ -22,15 +22,16 @@ describe('loadLocaleCatalogues (INTL-11; identity design 9)', () => {
     return path.join(root, dir);
   }
 
-  it('loads the checked-in catalogues: the real en-AU and the synthetic ja-JP', () => {
+  it('loads the checked-in catalogues: the real en and the synthetic ja (ADR-0057 bare codes)', () => {
     const catalogues = loadLocaleCatalogues(TEST_LOCALE_CONFIG_DIRS);
 
-    expect(catalogues.locales()).toEqual(['en-AU', 'ja-JP']);
-    expect(catalogues.messages('identity', 'en-AU')).toMatchObject({
+    expect(catalogues.locales()).toEqual(['en', 'ja']);
+    expect(catalogues.messages('identity', 'en')).toMatchObject({
       'identity.mail.common.ignore': expect.any(String) as unknown,
     });
     expect(catalogues.messages('identity', 'fr-FR')).toBeNull();
-    expect(catalogues.messages('catalog', 'en-AU')).toBeNull();
+    expect(catalogues.messages('catalog', 'en')).toBeNull();
+    expect(catalogues.messages('identity', 'en-AU')).toBeNull();
   });
 
   it('reads `<locale>/<module>.json` from every directory, skipping files beside the locales', () => {

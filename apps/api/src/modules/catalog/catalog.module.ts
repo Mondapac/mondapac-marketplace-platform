@@ -3816,6 +3816,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       treeReader: true,
       linkStore: true,
       filterReader: true,
+      policy: true,
     }),
     {
       provide: CATALOG_FILTERS_FACADE,

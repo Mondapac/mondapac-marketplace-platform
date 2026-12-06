@@ -1,3 +1,4 @@
+import { pickText } from '@mondapac/shared-kernel';
 import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
 import type { ListingTags, OfferListingsReader } from '../application/ports/offer-listings.reader';
@@ -14,8 +15,8 @@ import { sellUnitDisplaySku } from '../domain/offer-sell-unit';
 import { variantCodeOf } from '../domain/product';
 import { readAxisValues } from './variant-axis-values';
 
-export { asTexts, pick } from './locale-pick';
-import { pick, asTexts } from './locale-pick';
+export { asTexts } from './locale-pick';
+import { asTexts } from './locale-pick';
 
 const isString = (value: unknown): value is string => typeof value === 'string';
 
@@ -251,8 +252,10 @@ export class PrismaOfferListingsReader implements OfferListingsReader {
         publishedRevisionId: revisionId as Id<'ProductRevision'>,
         listed: offer.listed,
         variantBelongs: inRevision && publishedVariants.has(`${offer.productId}:${key.variantId}`),
-        productName: names === undefined ? null : pick(names, locales),
-        variantLabel: labels === null ? null : pick(labels, locales),
+        productName:
+          names === undefined ? null : pickText(names, locales.requested, locales.fallback),
+        variantLabel:
+          labels === null ? null : pickText(labels, locales.requested, locales.fallback),
         variantNo: variantNo ?? null,
         variantCode:
           variantNo === undefined || !inRevision

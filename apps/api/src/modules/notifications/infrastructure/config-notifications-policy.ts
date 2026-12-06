@@ -1,5 +1,6 @@
 import type { MarketContext } from '@mondapac/shared-kernel';
 import type { MarketRegistry } from '../../../platform/market-config/market-registry';
+import { marketIntlLocale } from '../../../platform/market-config/market-config';
 import type {
   CartReminderSettings,
   MailSender,
@@ -25,6 +26,10 @@ export class ConfigNotificationsPolicy implements NotificationsPolicy {
 
   defaultLocale(market: MarketContext): string {
     return this.markets.get(market.marketId).defaultLocale;
+  }
+
+  formatLocale(market: MarketContext): string {
+    return marketIntlLocale(this.markets.get(market.marketId));
   }
 
   customerOrderUrl(market: MarketContext, orderId: string): string | null {

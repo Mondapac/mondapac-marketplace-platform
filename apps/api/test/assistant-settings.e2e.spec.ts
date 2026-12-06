@@ -392,11 +392,11 @@ describe.each(TEST_MARKETS)('assistant settings over HTTP in market %s', (code) 
     const market = marketOf();
     const plain = prompts.forBuyer(market, null);
     expect(plain.length).toBeGreaterThan(0);
-    // AU's default is en-AU; ZZ's is ja-JP, and its en-US has no prompts, so it falls back.
+    // AU's default is en; ZZ's is ja, and its en shares the checked-in English prompts.
     if (code === 'ZZ') {
       expect(plain[0]).toBe('今週の特売は？');
       expect(prompts.forBuyer(market, 'ja')).toEqual(plain);
-      expect(prompts.forBuyer(market, 'en-US')).toEqual(plain);
+      expect(prompts.forBuyer(market, 'en-US')[0]).toMatch(/special/);
     } else {
       expect(plain[0]).toMatch(/special/);
       expect(prompts.forBuyer(market, 'en-GB')).toEqual(plain);

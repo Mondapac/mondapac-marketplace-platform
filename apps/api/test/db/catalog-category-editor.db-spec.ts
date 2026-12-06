@@ -66,7 +66,7 @@ describe.each(TEST_MARKETS)('catalog category editor store in market %s (databas
   };
 
   const texts = (name: string, extra: Partial<EditableCategory['texts'][number]> = {}) => [
-    { locale: 'en-AU', name, shortDescription: null, keywords: [], ...extra },
+    { locale: 'en', name, shortDescription: null, keywords: [], ...extra },
   ];
   const slugOf = (): string => `ed-${uuid7().slice(-12)}`;
 
@@ -150,7 +150,7 @@ describe.each(TEST_MARKETS)('catalog category editor store in market %s (databas
         WHERE c.id = $1`,
       [second],
     );
-    expect(names.rows).toEqual([{ locale: 'en-AU', name: 'Second' }]);
+    expect(names.rows).toEqual([{ locale: 'en', name: 'Second' }]);
   });
 
   it('writes the next revision and moves the pointer; a stale version is refused', async () => {

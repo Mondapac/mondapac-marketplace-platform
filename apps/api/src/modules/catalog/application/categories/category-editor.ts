@@ -163,9 +163,9 @@ export async function refuseClaimTexts(
   if (asked.length === 0) return null;
   const covered = await deps.claimLocales.covered(context);
   if (!covered.ok) return { code: 'claim-text.check-unavailable' };
-  // The search fields and the slug are English, but a vocabulary is kept per full locale
-  // (en-AU, en-US), never as a bare `en`: they are checked with the Market's English
-  // vocabulary, and a Market with none cannot check them, so the write is refused.
+  // The search fields and the slug are English: they are checked with the Market's English
+  // vocabulary (keyed `en` since ADR-0057; a region tag such as `en-US` is still matched by its
+  // language), and a Market with none cannot check them, so the write is refused.
   const english =
     covered.value.find((locale) => locale === SEARCH_TEXT_LOCALE) ??
     covered.value.find((locale) => locale.split('-')[0] === SEARCH_TEXT_LOCALE);

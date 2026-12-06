@@ -1,6 +1,8 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import {
+  intlLocale,
+  isLanguageCode,
   MEASURE_BASE_UNITS,
   MEASURE_UNITS,
   measureUnit,
@@ -14,16 +16,15 @@ import { postcodeRegionsSchema } from './postcode-regions';
 const CURRENCIES = new Set(Intl.supportedValuesOf('currency'));
 const TIME_ZONES = new Set(Intl.supportedValuesOf('timeZone'));
 
-// Market locales always name a region: language[-Script]-REGION.
-const LOCALE_SHAPE = /^[a-z]{2,3}(-[A-Z][a-z]{3})?-[A-Z]{2}$/;
-const locale = z.string().refine((value) => {
-  if (!LOCALE_SHAPE.test(value)) return false;
-  try {
-    return Intl.getCanonicalLocales(value)[0] === value;
-  } catch {
-    return false;
-  }
-}, 'must be a BCP 47 locale of the form language-REGION');
+// A Market's languages are bare language codes (ADR-0057 decision 3): `en`, `fa`, `ar`. A region
+// tag is built from the language and the Market's code only to format with Intl
+// (`marketIntlLocale`); it is never a key of a text.
+const locale = z
+  .string()
+  .refine(
+    (value) => isLanguageCode(value),
+    'must be a bare language code (en, fa, ar), not a region tag',
+  );
 const currency = z.string().refine((value) => CURRENCIES.has(value), 'must be an ISO 4217 code');
 /** An amount in minor units of a stated currency (payments' transfer limits). */
 const transferAmountSchema = z.strictObject({
@@ -2448,4 +2449,12 @@ function deepFreeze<T>(value: T): T {
     Object.freeze(value);
   }
   return value;
+}
+
+/**
+ * The tag a Market formats money, numbers and dates with (`Intl`): its default language with the
+ * Market's code as region (`en` + `AU` -> `en-AU`). Never a key of a text (ADR-0057 decision 3).
+ */
+export function marketIntlLocale(config: Pick<MarketConfig, 'code' | 'defaultLocale'>): string {
+  return intlLocale(config.defaultLocale, config.code);
 }

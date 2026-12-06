@@ -76,7 +76,7 @@ describe.each(TEST_MARKETS)('catalog category image store in market %s (database
         parentId: null,
         slug: `img-${uuid7().slice(-12)}`,
         texts: [
-          { locale: 'en-AU', name: `Image ${id.slice(-6)}`, shortDescription: null, keywords: [] },
+          { locale: 'en', name: `Image ${id.slice(-6)}`, shortDescription: null, keywords: [] },
         ],
         seo: { title: null, description: null, noindex: false },
         showInMenu: true,

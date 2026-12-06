@@ -31,7 +31,7 @@ const unique = () => `f${uuid7().replaceAll('-', '').slice(-10)}`;
 describe.each(TEST_MARKETS)('catalog feature-set store in market %s (database)', (code) => {
   const market = marketOf(code);
   const other = marketOf(otherMarketOf(code));
-  const locale = code === 'AU' ? 'en-AU' : 'ja-JP';
+  const locale = code === 'AU' ? 'en' : 'ja';
   const author = uuid7() as Id<'Account'>;
   let db: Persistence;
   let owner: Client;

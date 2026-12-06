@@ -111,8 +111,8 @@ describe('material relaxation over HTTP (integration)', () => {
   }
 
   const marketOf = (code: string) => testMarketContext(code, PLATFORM_TENANT_ID);
-  const localeOf = (code: string) => (code === 'AU' ? 'en-AU' : 'ja-JP');
-  const localesOf = (code: string) => (code === 'AU' ? ['en-AU'] : ['ja-JP', 'en-US']);
+  const localeOf = (code: string) => (code === 'AU' ? 'en' : 'ja');
+  const localesOf = (code: string) => (code === 'AU' ? ['en'] : ['ja', 'en']);
 
   async function seeded(code: string) {
     await app.get(SeedRoles).execute(testCallContext(marketOf(code), 'system', 'attr-0002'), {});

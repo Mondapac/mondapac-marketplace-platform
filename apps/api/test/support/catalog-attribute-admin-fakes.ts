@@ -31,7 +31,7 @@ export function revisionRecord(
     material: false,
     isVariantOption: false,
     bounds: {},
-    names: { 'en-AU': 'Name' },
+    names: { en: 'Name' },
     options: [],
     display: DEFAULT_DISPLAY_SETTINGS,
     authorKind: 'seed',
@@ -74,7 +74,7 @@ export function definitionRecord(
           },
         }),
     revision: revisionRecord(`${id.slice(0, -4)}ffff`, options.revisionNo ?? 1, {
-      names: options.names ?? { 'en-AU': code },
+      names: options.names ?? { en: code },
       material: options.material ?? false,
       isVariantOption: options.isVariantOption ?? false,
       options: options.values ?? [],

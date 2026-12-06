@@ -13,8 +13,8 @@ import { loadMarketConfigs } from '../../../platform/market-config/market-config
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import { CatalogueQuickPrompts, InvalidQuickPromptsError } from './catalogue-quick-prompts';
 
-// The quick prompts from the checked-in catalogues on both Market fixtures (AU en-AU, ZZ ja-JP
-// with en-US supported but without an assistant catalogue), and the boot checks.
+// The quick prompts from the checked-in catalogues on both Market fixtures (AU en, ZZ ja
+// with en supported, which shares the checked-in en catalogue), and the boot checks.
 
 const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
 const AU = testMarketContext(testMarketId('AU'), 'default');
@@ -39,8 +39,8 @@ describe('CatalogueQuickPrompts', () => {
     expect(prompts.forBuyer(AU, 'en-GB')).toEqual(au);
     expect(prompts.forBuyer(AU, 'fa-IR')).toEqual(au);
     expect(prompts.forBuyer(ZZ, 'ja')).toEqual(prompts.forBuyer(ZZ, null));
-    // ZZ supports en-US but has no English prompts: the default answers.
-    expect(prompts.forBuyer(ZZ, 'en-US')).toEqual(prompts.forBuyer(ZZ, null));
+    // ZZ supports en, and the checked-in en catalogue has prompts (ADR-0057: one per language).
+    expect(prompts.forBuyer(ZZ, 'en')).toEqual(au);
   });
 
   it('keeps every checked-in prompt short and plain', () => {
@@ -69,32 +69,26 @@ describe('CatalogueQuickPrompts', () => {
 
     it("refuses to start when a hosted Market's default locale has no prompt", () => {
       expect(
-        () => new CatalogueQuickPrompts(markets, catalogues({ 'en-AU': { 'assistant.x': 'y' } })),
+        () => new CatalogueQuickPrompts(markets, catalogues({ en: { 'assistant.x': 'y' } })),
       ).toThrow(InvalidQuickPromptsError);
     });
 
     it('refuses a prompt over 80 characters', () => {
       const long = { 'assistant.quick-prompt.1': 'a'.repeat(81) };
-      expect(
-        () => new CatalogueQuickPrompts(markets, catalogues({ 'en-AU': long, 'ja-JP': long })),
-      ).toThrow(/over 80/);
+      expect(() => new CatalogueQuickPrompts(markets, catalogues({ en: long, ja: long }))).toThrow(
+        /over 80/,
+      );
     });
 
     it('reads prompts in order and stops at the first gap, at most six', () => {
       const messages: Record<string, string> = {};
       for (const n of [1, 2, 4, 5, 6, 7]) messages[`assistant.quick-prompt.${n}`] = `p${n}`;
-      const read = new CatalogueQuickPrompts(
-        markets,
-        catalogues({ 'en-AU': messages, 'ja-JP': messages }),
-      );
+      const read = new CatalogueQuickPrompts(markets, catalogues({ en: messages, ja: messages }));
       expect(read.forBuyer(AU, null)).toEqual(['p1', 'p2']);
       const seven: Record<string, string> = {};
       for (let n = 1; n <= 7; n++) seven[`assistant.quick-prompt.${n}`] = `p${n}`;
       rmSync(root, { recursive: true, force: true });
-      const full = new CatalogueQuickPrompts(
-        markets,
-        catalogues({ 'en-AU': seven, 'ja-JP': seven }),
-      );
+      const full = new CatalogueQuickPrompts(markets, catalogues({ en: seven, ja: seven }));
       expect(full.forBuyer(AU, null)).toHaveLength(6);
     });
   });

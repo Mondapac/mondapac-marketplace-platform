@@ -547,7 +547,7 @@ describe.each(TEST_MARKETS)('catalog revisions in market %s (database integratio
     expect(await text({ locale: 'yy', description: 'two\nlines\tand tab' })).toBeNull();
     expect(await text({ locale: 'yy' })).toBe('23505');
     // Persian-first: ZWNJ and ZWJ stay allowed; the bounds are inclusive; real locale forms.
-    for (const locale of ['fa', 'ar', 'zh-Hans-CN', 'en-AU', 'es-419']) {
+    for (const locale of ['fa', 'ar', 'zh-Hans-CN', 'en', 'es-419']) {
       expect(await text({ locale, name: 'می\u200cخواهم\u200dX' })).toBeNull();
     }
     expect(

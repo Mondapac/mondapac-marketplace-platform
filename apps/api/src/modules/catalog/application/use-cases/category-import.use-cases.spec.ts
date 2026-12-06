@@ -85,7 +85,7 @@ describe.each(['AU', 'ZZ'] as const)('category tree import and export in market 
   let audits: AuditEntry[];
   let events: PendingEvent[];
   let allow: boolean;
-  const englishVocabulary = code === 'AU' ? 'en-AU' : 'en-US';
+  const englishVocabulary = code === 'AU' ? 'en' : 'en';
   const coveredAll = (): Result<readonly string[], never> =>
     ok([...new Set([...locales.supported, englishVocabulary])]);
   let covered: Result<readonly string[], { code: 'claim-text.check-unavailable' }>;

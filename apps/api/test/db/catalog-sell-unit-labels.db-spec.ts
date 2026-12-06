@@ -250,14 +250,14 @@ describe.each(TEST_MARKETS)('catalog sell-unit labels in market %s (database)', 
 
   const read = (
     keys: readonly { offerId: Id<'Offer'>; variantId: Id<'Variant'> }[],
-    locale = 'en-AU',
+    locale = 'en',
   ) => run(market, () => reader.read(market, keys, locale), true);
 
   it('returns the published name and label, never a newer unpublished revision', async () => {
     const a = await unit(
       market,
-      { texts: { 'en-AU': 'Dates' }, labels: { 'en-AU': '500 g' } },
-      { texts: { 'en-AU': 'DRAFT NAME' }, labels: { 'en-AU': 'DRAFT LABEL' } },
+      { texts: { en: 'Dates' }, labels: { en: '500 g' } },
+      { texts: { en: 'DRAFT NAME' }, labels: { en: 'DRAFT LABEL' } },
     );
     const answer = await read([a]);
     expect(answer.get(sellUnitKey(a))).toEqual({
@@ -270,17 +270,13 @@ describe.each(TEST_MARKETS)('catalog sell-unit labels in market %s (database)', 
     expect(JSON.stringify([...answer])).not.toContain('DRAFT');
   });
 
-  it('falls back to another locale, and gives a null label when the revision has none', async () => {
-    const a = await unit(market, { texts: { xx: 'Fallback name' }, labels: { xx: 'Fallback' } });
-    const b = await unit(market, { texts: { 'en-AU': 'Plain' }, labels: {} });
-    const answer = await read([a, b]);
-    expect(answer.get(sellUnitKey(a))).toEqual({
-      productName: 'Fallback name',
-      variantLabel: 'Fallback',
-      categoryId: null,
-      productId: a.productId,
-      primaryImageId: null,
-    });
+  it('never falls back to another language, and gives a null label when the revision has none', async () => {
+    // Only another language (ADR-0057 decision 4): no name, so the unit is left out.
+    const a = await unit(market, { texts: { xx: 'Other name' }, labels: { xx: 'Other' } });
+    const b = await unit(market, { texts: { en: 'Plain' }, labels: {} });
+    const c = await unit(market, { texts: { en: 'Named' }, labels: { xx: 'Other' } });
+    const answer = await read([a, b, c]);
+    expect(answer.has(sellUnitKey(a))).toBe(false);
     expect(answer.get(sellUnitKey(b))).toEqual({
       productName: 'Plain',
       variantLabel: null,
@@ -288,17 +284,18 @@ describe.each(TEST_MARKETS)('catalog sell-unit labels in market %s (database)', 
       productId: b.productId,
       primaryImageId: null,
     });
+    expect(answer.get(sellUnitKey(c))?.variantLabel).toBeNull();
   });
 
   it('gives the first clean photo of the published revision, never a taken-down one', async () => {
     const withPhoto = await unit(market, {
-      texts: { 'en-AU': 'Photo' },
+      texts: { en: 'Photo' },
       labels: {},
       photo: 'clean',
     });
     const photoId = seededPhoto;
     const takenDown = await unit(market, {
-      texts: { 'en-AU': 'Taken down' },
+      texts: { en: 'Taken down' },
       labels: {},
       photo: 'taken-down',
     });
@@ -309,13 +306,13 @@ describe.each(TEST_MARKETS)('catalog sell-unit labels in market %s (database)', 
 
   it('gives the primary category of the published revision, else the first by position', async () => {
     const withPrimary = await unit(market, {
-      texts: { 'en-AU': 'Primary' },
+      texts: { en: 'Primary' },
       labels: {},
       categories: [{}, { primary: true }, {}],
     });
     const primaryId = seededCategories[1];
     const withoutPrimary = await unit(market, {
-      texts: { 'en-AU': 'First' },
+      texts: { en: 'First' },
       labels: {},
       categories: [{}, {}],
     });
@@ -327,18 +324,18 @@ describe.each(TEST_MARKETS)('catalog sell-unit labels in market %s (database)', 
 
   it('omits a product with no published revision, however much draft content it has', async () => {
     const a = await unit(market, null, {
-      texts: { 'en-AU': 'DRAFT ONLY' },
-      labels: { 'en-AU': 'x' },
+      texts: { en: 'DRAFT ONLY' },
+      labels: { en: 'x' },
     });
     expect((await read([a])).size).toBe(0);
   });
 
   it('omits an unknown Offer and an Offer of another Market (canary), and a foreign Variant gets no label', async () => {
     const foreign = await unit(other, {
-      texts: { 'en-AU': 'CANARY' },
-      labels: { 'en-AU': 'CANARY' },
+      texts: { en: 'CANARY' },
+      labels: { en: 'CANARY' },
     });
-    const mine = await unit(market, { texts: { 'en-AU': 'Mine' }, labels: { 'en-AU': 'L' } });
+    const mine = await unit(market, { texts: { en: 'Mine' }, labels: { en: 'L' } });
     const unknown = { offerId: uuid7() as Id<'Offer'>, variantId: uuid7() as Id<'Variant'> };
     const answer = await read([foreign, unknown, mine]);
     expect([...answer.keys()]).toEqual([sellUnitKey(mine)]);

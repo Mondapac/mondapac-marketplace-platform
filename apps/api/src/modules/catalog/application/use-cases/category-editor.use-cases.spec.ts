@@ -92,8 +92,8 @@ describe.each(['AU', 'ZZ'] as const)('category editor use cases in market %s', (
   let audits: AuditEntry[];
   let events: PendingEvent[];
   let allow: boolean;
-  // The real vocabularies are per full locale (AU: en-AU; ZZ: en-US and ja-JP), never a bare `en`.
-  const englishVocabulary = code === 'AU' ? 'en-AU' : 'en-US';
+  // The real vocabularies are per language (AU: en; ZZ: en and ja), ADR-0057.
+  const englishVocabulary = code === 'AU' ? 'en' : 'en';
   const coveredAll = (): Result<readonly string[], never> =>
     ok([...new Set([...locales.supported, englishVocabulary])]);
   let covered: Result<readonly string[], { code: 'claim-text.check-unavailable' }>;
@@ -471,8 +471,8 @@ describe.each(['AU', 'ZZ'] as const)('category editor use cases in market %s', (
       }
     });
 
-    it('creates a category with the real vocabulary list, which has no bare "en"', async () => {
-      expect(coveredAll()).toEqual(ok(expect.not.arrayContaining(['en'])));
+    it('creates a category with the real vocabulary list, keyed by bare codes (ADR-0057)', async () => {
+      expect(coveredAll()).toEqual(ok(expect.arrayContaining(['en'])));
       const answer = await build().create.execute(context(), {
         slug: 'rice',
         texts: text('Rice'),
@@ -483,7 +483,7 @@ describe.each(['AU', 'ZZ'] as const)('category editor use cases in market %s', (
     });
 
     it('refuses the slug and the search fields when the Market has no English vocabulary', async () => {
-      covered = ok(['ja-JP', 'fa']);
+      covered = ok(['ja', 'fa']);
       const answer = await build().create.execute(context(), {
         slug: 'rice',
         texts: text('Rice'),

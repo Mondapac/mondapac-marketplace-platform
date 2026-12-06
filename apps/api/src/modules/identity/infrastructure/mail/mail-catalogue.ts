@@ -1,6 +1,7 @@
 import type { MarketContext, Temporal } from '@mondapac/shared-kernel';
 import type { LocaleCatalogues } from '../../../../platform/i18n/locale-catalogues';
 import type { MarketRegistry } from '../../../../platform/market-config/market-registry';
+import { marketIntlLocale } from '../../../../platform/market-config/market-config';
 import {
   identityMailFamily,
   type ComposedMail,
@@ -204,7 +205,9 @@ export class CatalogueMailComposer implements IdentityMailComposer {
   }
 
   compose(market: MarketContext, mail: IdentityMail): ComposedMail {
-    const locale = this.markets.get(market.marketId).defaultLocale;
+    // The catalogue is keyed by the language; dates and numbers are formatted with the Market's
+    // region tag (ADR-0057 decision 3).
+    const locale = marketIntlLocale(this.markets.get(market.marketId));
     const catalogue = this.catalogueOf(market.marketId);
     const prefix = `identity.mail.${mail.template}.${mail.population}`;
     const key = (suffix: string): MailKey => {
