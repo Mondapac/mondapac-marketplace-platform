@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { Icon } from '../icons/icon.tsx';
 import type { IconName } from '../icons/icon-paths.tsx';
 import { useAccount } from './account-state.tsx';
+import { GOING } from './you-orders.tsx';
 import { useWallet } from './wallet-api.ts';
 
 /**
@@ -62,8 +63,8 @@ interface Quick {
 
 /**
  * Six round-icon buttons below the profile, each with its label always written (3 by 2 on a
- * phone): Your orders with the count of orders in progress, Buy again (delivered orders until the
- * Buy again row of PR 2), Saved lists, My stores, Credit and Help. Credit shows only while the
+ * phone): Your orders with the count of deliveries and pickups in progress, Buy again (the
+ * delivered orders), Saved lists, My stores, Credit and Help. Credit shows only while the
  * Market's wallet is active and the buyer has credit to spend, and always says the amount with the
  * word ("Credit A$12.50", never the amount alone); otherwise the row has five buttons.
  */
@@ -76,7 +77,12 @@ export function YouQuickButtons() {
     wallet.kind === 'ok' && wallet.wallet.status === 'active' && wallet.wallet.available.amount > 0
       ? ltr(formatMoney(wallet.wallet.available, locale), locale)
       : null;
-  const going = orders.filter((o) => o.status === 'in-progress').length;
+  // The badge counts the cards of the Your orders row that are on their way (one per store of an
+  // order), so the number matches the row below it (Reza, PR 1 review).
+  const going = orders.reduce(
+    (n, order) => n + order.parts.filter((part) => GOING.has(part.status)).length,
+    0,
+  );
   const quick: readonly Quick[] = [
     { key: 'orders', href: '/account/orders', icon: 'receipt' },
     { key: 'buy-again', href: '/account/orders?status=delivered', icon: 'repeat' },

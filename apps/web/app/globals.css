@@ -8291,6 +8291,149 @@ button.login {
   justify-self: start;
   min-height: 44px;
 }
+/* You hub, PR 2: one line for a card's item count and total; status lines take two lines' room so
+   the progress bars line up across cards (Reza, PR 1 review). */
+.you-keep {
+  white-space: nowrap;
+}
+.you-oc h3 {
+  min-height: calc(44px * var(--fs));
+}
+/* Buy again: a product picture, its name on at most two lines, the store, the price and Add. */
+.you-bc article {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  height: 100%;
+  padding: 14px;
+  border: 1px solid var(--sf-line);
+  border-radius: var(--sf-radius-tile);
+  background: var(--sf-white);
+}
+.you-bc .cim {
+  width: 96px;
+  height: 96px;
+  margin-bottom: 4px;
+}
+.you-bc .cim img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.you-bc h3 {
+  display: -webkit-box;
+  min-height: calc(40px * var(--fs));
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: calc(15px * var(--fs));
+  line-height: calc(20px * var(--fs));
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.you-price {
+  color: var(--sf-slate);
+  font-size: calc(13px * var(--fs));
+  white-space: nowrap;
+}
+.you-price b {
+  color: var(--sf-ink);
+  font-size: calc(16px * var(--fs));
+}
+.you-bc .btn {
+  gap: 6px;
+  min-height: 44px;
+}
+.you-bc .btn .ico {
+  width: 18px;
+  height: 18px;
+}
+.you-bc .btn[aria-disabled='true'] {
+  border-color: var(--sf-ok-ink);
+  color: var(--sf-ok-ink);
+  cursor: default;
+}
+/* Stores you follow: the banner (else the brand colours), the logo over its edge, name and area. */
+.you-sc > a {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+  height: 100%;
+  overflow: hidden;
+  padding-bottom: 14px;
+  border: 1px solid var(--sf-line);
+  border-radius: var(--sf-radius-tile);
+  background: var(--sf-white);
+  color: var(--sf-ink);
+  text-decoration: none;
+}
+.you-sc > a:hover {
+  border-color: var(--sf-teal);
+}
+.you-sc-cover {
+  display: block;
+  width: 100%;
+  height: 88px;
+  background: linear-gradient(115deg, var(--sf-teal) 0%, var(--sf-lagoon) 100%);
+}
+.you-sc-cover img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.you-sc-logo {
+  margin: -28px 14px 0;
+  border: 3px solid var(--sf-white);
+  border-radius: 14px;
+  background: var(--sf-white);
+  box-shadow: 0 1px 4px var(--sf-shadow-soft);
+}
+.you-sc-logo .lg {
+  display: block;
+  width: 52px;
+  height: 52px;
+  overflow: hidden;
+  border-radius: 11px;
+}
+.you-sc-logo .lg img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.you-sc b {
+  padding-inline: 14px;
+  font-size: calc(16px * var(--fs));
+  line-height: calc(22px * var(--fs));
+  overflow-wrap: anywhere;
+}
+.you-sc .you-meta {
+  padding-inline: 14px;
+}
+/* Products and stores are smaller cards than orders: five and four to a row, two-ish on a phone. */
+.you-row:has(> .you-bc) {
+  grid-auto-columns: minmax(170px, calc((100% - 48px) / 5));
+}
+.you-row:has(> .you-sc) {
+  grid-auto-columns: minmax(210px, calc((100% - 36px) / 4));
+}
+.you-skel {
+  min-height: 180px;
+  border-radius: var(--sf-radius-tile);
+  background: var(--sf-mist-soft);
+}
+@media (max-width: 899.98px) {
+  .you-bc .cim {
+    width: 80px;
+    height: 80px;
+  }
+  .you-row:has(> .you-bc) {
+    grid-auto-columns: 46%;
+  }
+  .you-row:has(> .you-sc) {
+    grid-auto-columns: 62%;
+  }
+}
 .ac-badge {
   display: inline-flex;
   align-items: center;
