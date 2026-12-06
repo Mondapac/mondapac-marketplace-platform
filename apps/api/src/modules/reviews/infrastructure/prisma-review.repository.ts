@@ -127,6 +127,7 @@ interface ReviewRow {
   readonly publishedAt: Date | null;
   readonly deletedAt: Date | null;
   readonly lastPurchaseAt: Date;
+  readonly tags: string[];
 }
 
 const toReview = (row: ReviewRow): ProductReviewRecord => ({
@@ -147,6 +148,7 @@ const toReview = (row: ReviewRow): ProductReviewRecord => ({
   publishedAt: fromNullable(row.publishedAt),
   deletedAt: fromNullable(row.deletedAt),
   lastPurchaseAt: fromDate(row.lastPurchaseAt),
+  tags: row.tags,
 });
 
 const reviewColumns = (record: ProductReviewRecord) => ({
@@ -165,6 +167,7 @@ const reviewColumns = (record: ProductReviewRecord) => ({
   publishedAt: record.publishedAt === null ? null : toDate(record.publishedAt),
   deletedAt: record.deletedAt === null ? null : toDate(record.deletedAt),
   lastPurchaseAt: toDate(record.lastPurchaseAt),
+  tags: [...record.tags],
 });
 
 const toRating = (row: {
@@ -717,6 +720,7 @@ export class PrismaReviewRepository implements ReviewRepository {
     query: {
       readonly sort: ReviewSort;
       readonly stars: number | null;
+      readonly tag?: string | null;
       readonly after: ReviewCursor | null;
       readonly limit: number;
     },
@@ -749,6 +753,8 @@ export class PrismaReviewRepository implements ReviewRepository {
         productId,
         status: 'published',
         ...(query.stars === null ? {} : { rating: query.stars }),
+        // The product's published rows come from the public list index; the tag is a filter.
+        ...(query.tag === undefined || query.tag === null ? {} : { tags: { has: query.tag } }),
         ...position,
       },
       orderBy:
@@ -1245,6 +1251,15 @@ export class PrismaReviewRepository implements ReviewRepository {
     return row === null ? null : { ...starsOf(row), rebuiltAt: fromDate(row.rebuiltAt) };
   }
 
+  async readTagCounts(market: MarketContext, productId: Id<'Product'>) {
+    // The primary key (market, product, tag) serves it.
+    const rows = await this.prisma.tx(market).reviewsTagCount.findMany({
+      where: { marketId: market.marketId, productId },
+      select: { tagCode: true, count: true },
+    });
+    return rows.map((row) => ({ tag: row.tagCode, count: row.count }));
+  }
+
   async readProductSummaries(market: MarketContext, productIds: readonly Id<'Product'>[]) {
     const found = new Map<Id<'Product'>, StoredStarSummary>();
     if (productIds.length === 0) return found;
@@ -1310,6 +1325,7 @@ export class PrismaReviewRepository implements ReviewRepository {
           current.get(productId),
         );
       }
+      written += await this.rebuildTagCounts(market, products, now);
     }
     if (sellers.length > 0) {
       const groups = await this.sellerGroups(market, sellers);
@@ -1356,6 +1372,67 @@ export class PrismaReviewRepository implements ReviewRepository {
       products: [...products].sort() as Id<'Product'>[],
       sellers: [...sellers].sort() as Id<'Seller'>[],
     };
+  }
+
+  /**
+   * Rebuilds the quick tag counts of the products (reviews v2 phase 3): counted from the tags of
+   * their published reviews, and a product's rows are written again only when a count changed.
+   * Reads the published tagged reviews of the products, through the public list index.
+   */
+  private async rebuildTagCounts(
+    market: MarketContext,
+    products: readonly string[],
+    now: Temporal.Instant,
+  ) {
+    const tx = this.prisma.tx(market);
+    const [tagged, stored] = await Promise.all([
+      tx.reviewsProductReview.findMany({
+        where: {
+          marketId: market.marketId,
+          status: 'published',
+          productId: { in: [...products] },
+          NOT: { tags: { isEmpty: true } },
+        },
+        select: { productId: true, tags: true },
+      }),
+      tx.reviewsTagCount.findMany({
+        where: { marketId: market.marketId, productId: { in: [...products] } },
+        select: { productId: true, tagCode: true, count: true },
+      }),
+    ]);
+    const key = (productId: string, tag: string) => `${productId} ${tag}`;
+    const fresh = new Map<string, number>();
+    for (const row of tagged) {
+      for (const tag of new Set(row.tags)) {
+        fresh.set(key(row.productId, tag), (fresh.get(key(row.productId, tag)) ?? 0) + 1);
+      }
+    }
+    const old = new Map(stored.map((row) => [key(row.productId, row.tagCode), row.count]));
+    const changed = products.filter((productId) => {
+      const mine = (map: Map<string, number>) =>
+        [...map].filter(([k]) => k.startsWith(`${productId} `));
+      const before = mine(old);
+      const after = mine(fresh);
+      return before.length !== after.length || after.some(([k, n]) => old.get(k) !== n);
+    });
+    if (changed.length === 0) return 0;
+    await tx.reviewsTagCount.deleteMany({
+      where: { marketId: market.marketId, productId: { in: changed } },
+    });
+    const rows = [...fresh]
+      .map(([k, count]) => ({ productId: k.split(' ')[0]!, tagCode: k.split(' ')[1]!, count }))
+      .filter((row) => changed.includes(row.productId));
+    if (rows.length > 0) {
+      await tx.reviewsTagCount.createMany({
+        data: rows.map((row) => ({
+          marketId: market.marketId,
+          tenantId: market.tenantId,
+          ...row,
+          rebuiltAt: toDate(now),
+        })),
+      });
+    }
+    return changed.length;
   }
 
   private async productGroups(market: MarketContext, productIds: readonly string[] | null) {

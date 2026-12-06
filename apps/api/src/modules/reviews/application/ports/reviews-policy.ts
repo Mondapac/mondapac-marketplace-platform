@@ -1,5 +1,6 @@
 import type { MarketContext } from '@mondapac/shared-kernel';
 import type { BuyerReportReason } from '../../domain/buyer-report';
+import type { QuickTag } from '../../domain/quick-tags';
 import type { SellerRatingReason } from '../../domain/rules';
 import type { TextRules } from '../../domain/text-checks';
 
@@ -37,6 +38,9 @@ export interface ReviewsSettings {
   readonly buyerReport: boolean;
   readonly buyerReportThreshold: number;
   readonly buyerReportReasons: readonly BuyerReportReason[];
+  /** Phase 3: the quick tags offered (empty while quick tags are off) and the most per review. */
+  readonly quickTags: readonly QuickTag[];
+  readonly quickTagsMax: number;
   /** A buyer may review or rate this many days after the seller order's delivery. */
   readonly reviewWindowDays: number;
   /** A review may be edited this many days after it was first submitted. */
