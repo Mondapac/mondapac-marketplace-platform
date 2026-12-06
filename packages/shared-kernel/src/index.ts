@@ -13,6 +13,13 @@
 //
 // Named exports only. Fakes and test builders live on the `/testing` entry and are never
 // re-exported from here.
+export {
+  BLOCKED_TERM_DISGUISE_MIN_LETTERS,
+  compileBlockedTerms,
+  foldForBlockedTerms,
+  holdsBlockedTerm,
+} from './blocked-terms';
+export type { BlockedTermMatcher } from './blocked-terms';
 export { foldForClaims, hasClaimWord, hasLookAlikeScripts } from './claim-words';
 export { err, ok } from './result';
 export type { Result } from './result';

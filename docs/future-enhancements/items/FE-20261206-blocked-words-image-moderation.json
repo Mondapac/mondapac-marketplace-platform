@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261206-blocked-words-image-moderation",
+  "area": "content",
+  "title": "بررسی تصویرها برای محتوای نامناسب",
+  "desc": "فهرست واحد کلمات غیرمجاز فقط متن را بررسی می‌کند؛ تصویر محصول، لوگو و عکس نظر هنوز بررسی خودکار ندارد.",
+  "src": "docs/design/domain/content-filter.md و design/content/blocked-words/blocked-words-design-fa.html (بخش موارد آینده)",
+  "date": "2026-12-06",
+  "trig": "تصمیم صاحب پروژه، ۶ دسامبر: بیرون از طرح فهرست واحد کلمات غیرمجاز",
+  "prio": "متوسط",
+  "status": "موکول"
+}
