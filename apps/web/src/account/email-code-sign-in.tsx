@@ -11,6 +11,7 @@ import {
   verifyEmailCode,
   type ApiResult,
 } from './customer-api.ts';
+import { CodeBoxes } from './code-boxes.tsx';
 import { AcField } from './fields.tsx';
 
 type Step = 'email' | 'code' | 'welcome';
@@ -278,33 +279,18 @@ export function EmailCodeSignIn({
         >
           <p id={`${id}-sent`}>{t('sent', { email })}</p>
           <div className={problem !== null ? 'ac-fld ac-code bad' : 'ac-fld ac-code'}>
-            <label htmlFor={`${id}-code`}>{t('code-label')}</label>
-            <input
-              id={`${id}-code`}
-              name="code"
-              type="text"
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              pattern="[0-9]*"
-              maxLength={6}
-              required
+            <CodeBoxes
+              groupId={`${id}-code`}
               value={digits}
-              aria-invalid={problem !== null ? true : undefined}
-              aria-describedby={problem !== null ? `${id}-sent ${id}-problem` : `${id}-sent`}
-              onChange={(event) => {
-                const next = digitsOf(event.currentTarget.value);
+              label={t('code-label')}
+              digitLabel={(position, total) => t('code-digit', { position, total })}
+              invalid={problem !== null}
+              describedBy={problem !== null ? `${id}-sent ${id}-problem` : `${id}-sent`}
+              onChange={(next) => {
                 setDigits(next);
                 if (problem !== null && problem.kind !== 'locked') setProblem(null);
                 // The sixth digit sends the code; Continue stays for anyone who prefers it.
                 if (next.length === 6) check(next);
-              }}
-              onPaste={(event) => {
-                // "123 456" and "123-456" paste as the six digits whatever the box length.
-                const pasted = digitsOf(event.clipboardData.getData('text'));
-                if (pasted === '') return;
-                event.preventDefault();
-                setDigits(pasted);
-                if (pasted.length === 6) check(pasted);
               }}
             />
             {alert}
