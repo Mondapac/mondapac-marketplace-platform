@@ -6,11 +6,13 @@ import {
   testCallContext,
 } from '@mondapac/shared-kernel/testing';
 import { buildManifest, type Manifest } from '@mondapac/translation-kit';
+import ExcelJS from 'exceljs';
 import { Client } from 'pg';
 import { InMemoryMarketLanguages } from '../../src/modules/languages/application/testing/in-memory-market-languages';
 import { PrismaTranslationRepository } from '../../src/modules/languages/infrastructure/prisma-translation.repository';
 import { ConfigMarketDefaultLanguage } from '../../src/modules/languages/infrastructure/config-market-default-language';
 import type { TranslationsDependencies } from '../../src/modules/languages/application/translations-dependencies';
+import { ImportTranslations } from '../../src/modules/languages/application/use-cases/import-translations.use-case';
 import { ApproveTranslation } from '../../src/modules/languages/application/use-cases/approve-translation.use-case';
 import { ListTranslations } from '../../src/modules/languages/application/use-cases/list-translations.use-case';
 import { ReadCatalogueVersion } from '../../src/modules/languages/application/use-cases/read-catalogue-version.use-case';
@@ -264,6 +266,50 @@ describe.each(TEST_MARKETS)('translation store in market %s (database)', (code) 
     await expect(
       sql.query(`DELETE FROM languages.translations WHERE market_id = $1`, [market.marketId]),
     ).rejects.toMatchObject({ code: DENIED });
+  });
+
+  it('imports a translator file through the store, in units of work (no write on a dry run)', async () => {
+    const key = await sql.query<{ fingerprint: string }>(
+      `SELECT fingerprint FROM languages.translation_keys
+        WHERE market_id = $1 AND key = 'header.search'`,
+      [market.marketId],
+    );
+    const book = new ExcelJS.Workbook();
+    const sheet = book.addWorksheet('Persian');
+    sheet.addRow(['Key', 'Fingerprint', 'Persian']);
+    sheet.addRow(['header.search', key.rows[0]?.fingerprint ?? '', 'جستجوی محصولات']);
+    sheet.addRow(['header.unknown', 'abcdef123456', 'ناشناخته']);
+    const data = Buffer.from(await book.xlsx.writeBuffer()).toString('base64');
+    const importFile = (dryRun: boolean) =>
+      new ImportTranslations(gate, deps).execute(as(market, writer), {
+        language: 'fa',
+        data,
+        dryRun,
+      });
+    const text = async () =>
+      (
+        await sql.query<{ status: string; text: string }>(
+          `SELECT status, text FROM languages.translations
+            WHERE market_id = $1 AND language = 'fa' AND key = 'header.search'`,
+          [market.marketId],
+        )
+      ).rows[0];
+
+    expect(await importFile(true)).toMatchObject({
+      ok: true,
+      value: { dryRun: true, rowsRead: 2, reviewed: 1, refused: 1 },
+    });
+    expect(await text()).toEqual({ status: 'changed', text: 'بگرد' });
+    expect(await importFile(false)).toMatchObject({
+      ok: true,
+      value: {
+        dryRun: false,
+        reviewed: 1,
+        refused: 1,
+        refusedRows: [{ key: 'header.unknown', code: 'unknown-key' }],
+      },
+    });
+    expect(await text()).toEqual({ status: 'reviewed', text: 'جستجوی محصولات' });
   });
 
   it('keeps the revisions insert-only and refuses a bidi control in a text (CHECKs)', async () => {

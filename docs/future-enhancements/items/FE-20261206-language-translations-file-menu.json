@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261206-language-translations-file-menu",
+  "area": "content",
+  "title": "Import and Export XLSX in the admin Translations menu",
+  "desc": "The translator file API (export, import with dry run and asDraft) exists since phase 6, but the admin Translations page has no header menu items for it and the panel BFF does not relay the two routes (binary download, large base64 body). Until then a file is imported only through the API (the ops-data languages pack does this locally).",
+  "src": "draft translations import (after language phase 10)",
+  "date": "2026-12-06",
+  "trig": "Before a translator sends a file back for a real Market, or before the first production import.",
+  "prio": "متوسط",
+  "status": "موکول"
+}
