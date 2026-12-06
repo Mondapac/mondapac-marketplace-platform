@@ -189,6 +189,35 @@ export function cardRatingsOf(body: unknown): readonly CardRating[] | null {
   return ratings;
 }
 
+/** The three rings of a seller page, whole percents, from the public seller summary. */
+export interface SellerRings {
+  readonly satisfaction: number;
+  readonly onTime: number;
+  readonly asDescribed: number;
+  /** Rated seller orders. */
+  readonly count: number;
+}
+
+/**
+ * The rings from `GET reviews/sellers/:id/summary`, or null: below the Market minimum the API
+ * sends the count only, and a share an admin switched off is null; either way no ring set shows.
+ * "On time" is the share of orders that arrived OK (the API's `arrivedOkBps`).
+ */
+export function sellerRingsOf(body: unknown): SellerRings | null {
+  if (!isRecord(body) || body.meetsMinimum !== true) return null;
+  const { count, satisfiedBps, asDescribedBps, arrivedOkBps } = body;
+  if (typeof count !== 'number' || !Number.isSafeInteger(count) || count < 1) return null;
+  const percent = (bps: unknown): number | null =>
+    typeof bps === 'number' && Number.isFinite(bps) && bps >= 0 && bps <= 10_000
+      ? Math.round(bps / 100)
+      : null;
+  const satisfaction = percent(satisfiedBps);
+  const asDescribed = percent(asDescribedBps);
+  const onTime = percent(arrivedOkBps);
+  if (satisfaction === null || asDescribed === null || onTime === null) return null;
+  return { satisfaction, onTime, asDescribed, count };
+}
+
 export type OwnReviewStatus = 'published' | 'held' | 'hidden' | 'removed' | 'deleted-by-author';
 const OWN_STATUSES: readonly string[] = [
   'published',

@@ -53,7 +53,7 @@ export function SellerHead({
           {ratingsShown && rated ? (
             <div className="shop-rings" role="group" aria-label={t('performance')}>
               <Ring label={t('satisfaction')} value={shop.ratings.satisfaction} />
-              <Ring label={t('on-time')} value={shop.ratings.onTime} />
+              <Ring label={t('arrived-ok')} value={shop.ratings.onTime} />
               <Ring label={t('as-described')} value={shop.ratings.asDescribed} />
             </div>
           ) : null}

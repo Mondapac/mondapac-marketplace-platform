@@ -8,8 +8,12 @@ export const SORTS = [
   'price-desc',
   'discount',
   'name',
+  'top-rated',
 ] as const;
 export type Sort = (typeof SORTS)[number];
+
+/** The orders a category page offers: every order but `top-rated`, which only search has. */
+export const CATEGORY_SORTS: readonly Sort[] = SORTS.filter((sort) => sort !== 'top-rated');
 
 /** The orders the search results offer; "recommended" reads "Best match" there. */
 export const SEARCH_SORTS: readonly Sort[] = [

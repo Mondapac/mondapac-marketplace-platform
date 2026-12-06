@@ -16,6 +16,7 @@ import {
   sampleSellerId,
 } from './sample-catalog.ts';
 import { storefrontApiConfig } from './config.ts';
+import { TOP_RATED_SORT_SHOWN } from './features.ts';
 import { liveFilterCount, type LiveFilters } from '../catalog/live-filters.ts';
 import {
   liveCategory,
@@ -194,6 +195,7 @@ const discount = (p: ProductCard) => (p.wasPrice ? p.wasPrice.amount - p.price.a
 /** Sample orders; "best seller" puts the products that are selling out first. */
 const ORDER: Readonly<Record<Sort, (a: ProductCard, b: ProductCard) => number>> = {
   recommended: () => 0,
+  'top-rated': () => 0,
   'best-seller': (a, b) => Number(b.lowStock !== undefined) - Number(a.lowStock !== undefined),
   'price-asc': (a, b) => a.price.amount - b.price.amount,
   'price-desc': (a, b) => b.price.amount - a.price.amount,
@@ -240,6 +242,8 @@ export async function findProducts(query: ProductQuery, read?: Reader): Promise<
       ...(query.category === undefined ? {} : { category: query.category }),
       ...(query.subcategory === undefined ? {} : { subcategory: query.subcategory }),
       ...(query.direct === true ? { direct: true } : {}),
+      // Only the live search ever sends an order (the Market's rating boost must be on).
+      ...(query.sort === 'top-rated' && TOP_RATED_SORT_SHOWN ? { sort: 'top-rated' as const } : {}),
       ...(query.live === undefined || liveFilterCount(query.live) === 0
         ? {}
         : { filters: query.live }),
