@@ -90,6 +90,7 @@ const KIND_KEY: Readonly<Record<NoticeKind, string>> = {
   'customer.review-removed': 'removed',
   'customer.review-restored': 'restored',
   'customer.review-replied': 'replied',
+  'customer.review-helpful': 'helpful',
 };
 
 const TONE: Readonly<Record<NoticeKind, string>> = {
@@ -99,6 +100,7 @@ const TONE: Readonly<Record<NoticeKind, string>> = {
   'customer.review-removed': 'no',
   'customer.review-restored': 'ok',
   'customer.review-replied': 'go',
+  'customer.review-helpful': 'ok',
 };
 
 type PageState =
@@ -244,7 +246,7 @@ export function AccountNotices() {
                 </div>
                 {/* The sentence is the link to the buyer's reviews, where the review is. */}
                 <Link className="nt-text" href="/account/reviews">
-                  {t(`text.${key}`, { product })}
+                  {t(`text.${key}`, { product, count: notice.count ?? 0 })}
                 </Link>
                 {removedOrHidden ? (
                   <p className="nt-why">

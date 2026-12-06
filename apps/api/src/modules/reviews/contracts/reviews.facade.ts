@@ -183,7 +183,38 @@ export interface ReviewsFacade {
       readonly deliveredAt: Temporal.Instant;
     },
   ): Promise<Result<SellerOrderReviewState, ReviewsFacadeFailure>>;
+
+  /**
+   * The published reviews with an author that got a helpful vote at or after `since`, with their
+   * helpful count now, a page in id order (reviews v2 phase 5b: the buyer's "your review was
+   * marked helpful" notice). Rule `system`. An empty page while reviews are not `on`.
+   */
+  recentlyHelpfulReviews(
+    context: CallContext,
+    request: {
+      readonly since: Temporal.Instant;
+      readonly after?: Id<'ProductReview'> | null;
+      readonly limit?: number;
+    },
+  ): Promise<Result<RecentlyHelpfulPage, ReviewsFacadeFailure>>;
 }
+
+/** A published review voted helpful lately (reviews v2 phase 5b): ids and its count now. */
+export interface RecentlyHelpfulReview {
+  readonly reviewId: Id<'ProductReview'>;
+  readonly productId: Id<'Product'>;
+  readonly accountId: Id<'Account'>;
+  readonly helpfulCount: number;
+}
+
+export interface RecentlyHelpfulPage {
+  readonly items: readonly RecentlyHelpfulReview[];
+  /** The `after` of the next call, or null on the last page. */
+  readonly next: Id<'ProductReview'> | null;
+}
+
+/** The most reviews one call returns. */
+export const MAX_RECENTLY_HELPFUL_PAGE = 500;
 
 /**
  * `open`: no review or rating of the seller order yet and the window is open; `reviewed`: the

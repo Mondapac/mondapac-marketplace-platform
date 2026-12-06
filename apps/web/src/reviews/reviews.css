@@ -555,3 +555,19 @@
   opacity: 0.5;
   cursor: not-allowed;
 }
+
+/* "Be the first to review" (phase 5b): a quiet card above the empty list, for a buyer who may review. */
+.rv-invite {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+  margin-block-end: 20px;
+  padding: 16px;
+  border: 1px solid var(--sf-line);
+  border-inline-start: 3px solid var(--sf-teal);
+  border-radius: var(--sf-radius-tile);
+  background: var(--sf-mist-soft);
+}
+.rv-invite p {
+  margin: 0;
+}

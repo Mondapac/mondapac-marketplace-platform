@@ -573,6 +573,39 @@ export class MemoryReviews implements ReviewRepository {
     );
   }
 
+  recentlyHelpfulReviews(
+    _m: MarketContext,
+    query: {
+      readonly since: Temporal.Instant;
+      readonly after: Id<'ProductReview'> | null;
+      readonly limit: number;
+    },
+  ) {
+    const recent = (id: string) =>
+      [...(this.votes.get(id)?.values() ?? [])].some(
+        (at) => Temporal.Instant.compare(at, query.since) >= 0,
+      );
+    return Promise.resolve(
+      [...this.productReviews.values()]
+        .filter(
+          (r) =>
+            r.status === 'published' &&
+            r.accountId !== null &&
+            (query.after === null || r.id > query.after) &&
+            this.helpfulCountOf(r.id) > 0 &&
+            recent(r.id),
+        )
+        .sort((a, b) => (a.id < b.id ? -1 : 1))
+        .slice(0, query.limit)
+        .map((r) => ({
+          reviewId: r.id,
+          productId: r.productId,
+          accountId: r.accountId!,
+          helpfulCount: this.helpfulCountOf(r.id),
+        })),
+    );
+  }
+
   ratedSellerOrderIds(
     _m: MarketContext,
     accountId: Id<'Account'>,

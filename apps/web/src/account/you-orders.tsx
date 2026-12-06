@@ -19,7 +19,8 @@ export const MOST_CARDS = 10;
 /** The most product pictures a card shows; more lines add a "+N". */
 const MOST_THUMBS = 3;
 
-const GOING: ReadonlySet<OrderPart['status']> = new Set<OrderPart['status']>([
+/** The part states the row counts as on their way (the quick button's badge counts them too). */
+export const GOING: ReadonlySet<OrderPart['status']> = new Set<OrderPart['status']>([
   'waiting',
   'paid',
   'awaiting-acceptance',
@@ -187,10 +188,13 @@ function PartCard({ order, part, index }: RecentPart) {
           </div>
         )}
         <p className="you-meta">
-          {t('meta', {
+          {/* The item count and the total stay on one line, so a narrow card never leaves the
+              price alone on a line (Reza, PR 1 review). */}
+          {t.rich('meta', {
             seller: isolate(part.sellerName, locale),
             count,
             total: formatMoney(partTotal(part), locale),
+            keep: (chunks) => <span className="you-keep">{chunks}</span>,
           })}
         </p>
         <div className="you-act">

@@ -1,4 +1,5 @@
 import { call, isRecord, text, type ApiResult } from './customer-api.ts';
+import { publicStoreOf } from '../storefront/real-sellers.ts';
 
 // The buyer's store follows and invite link, as the browser calls them through the same-origin
 // relay (customers management phases 3 and 4a; engagement and customers controllers). Bodies are
@@ -155,4 +156,26 @@ export function joinStore(
         }
       : undefined,
   );
+}
+
+export interface StoreCover {
+  /** The ServiceArea code of the store, for its display name. */
+  readonly areaCode: string;
+  /** The picture id of the banner, or null when the store has none. */
+  readonly bannerId: string | null;
+}
+
+/**
+ * `GET sellers/stores/:slug` (public): the area and banner a "Stores you follow" card shows. The
+ * whole answer is checked (`publicStoreOf`); one that is not the expected shape is `failed`.
+ */
+export function readStoreCover(slug: string): Promise<ApiResult<StoreCover>> {
+  return call('GET', `sellers/stores/${slug}`, undefined, (json) => {
+    try {
+      const store = publicStoreOf(json);
+      return { areaCode: store.serviceAreaCode, bannerId: store.banner?.id ?? null };
+    } catch {
+      return undefined;
+    }
+  });
 }

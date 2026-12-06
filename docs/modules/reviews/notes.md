@@ -527,6 +527,23 @@ Design section 4.1 (owner decision 5 Dec 2026: tags are public) and settings pro
 - Later: FE-20261206-reviews-quick-tags-admin-defined, FE-20261206-reviews-quick-tags-on-cards.
 
 
+## Reviews v2 phase 5b, PR 2 (6 Dec 2026): "helpful" notice and "Be the first to review"
+
+- New system read `reviews.list-recently-helpful` (facade `recentlyHelpfulReviews`): published
+  reviews with an author that got a helpful vote since an instant, with the author and the helpful
+  count, paged by review id (at most `MAX_RECENTLY_HELPFUL_PAGE` = 500). Empty unless the stored
+  status is `on`. Notifications turns it into the weekly in-account notice "Your review of
+  {product} was marked helpful N times", sent only when N grew; see
+  docs/modules/notifications/review-helpful-notices.md.
+- Storefront product page: while a product has no published review, a live signed-in buyer whose
+  `GET reviews/me/to-review` lists that product (bought, delivered, window open, not reviewed) sees
+  "You bought this. Write the first review", linking to `/account/reviews?order=&product=` (the
+  form opened on that order; it posts nothing). Every such buyer is asked alike; nobody else sees
+  it. `loadProductReviews` therefore answers a count of zero (not null) for a product with no review
+  (the API marks that summary `shown: false`; off and `internal` are still `reviews.disabled`); the product page then draws only that invite, in its own "Customer reviews" section,
+  and nothing at all for anyone else. `/account/notifications` words the new
+  `customer.review-helpful` notice with its count.
+
 ## Reviews v2 phase 6, PR 1 (6 Dec 2026): photos on reviews (API)
 
 Design section 4.2 (owner decision 5 Dec 2026: photos in phase 6, after phase 3).

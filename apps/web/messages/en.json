@@ -701,7 +701,7 @@
         "help": "Help",
         "credit": "Credit {amount}"
       },
-      "in-progress-count": "{count, plural, one {# order in progress} other {# orders in progress}}",
+      "in-progress-count": "{count, plural, one {# delivery or pickup in progress} other {# deliveries and pickups in progress}}",
       "previous": "Previous: {section}",
       "next": "Next: {section}",
       "start": {
@@ -715,6 +715,7 @@
         "addresses": "Addresses",
         "credit": "Store credit",
         "credit-note": "{amount} to spend",
+        "credit-unusable": "Can't be used right now",
         "credit-none": "No credit yet",
         "emails": "Emails & notifications",
         "look": "Language & appearance",
@@ -735,10 +736,25 @@
         "delivered-on": "Delivered {day}",
         "collected-on": "Collected {day}",
         "step": "Step {at} of {total}",
-        "meta": "{seller} · {count, plural, one {# item} other {# items}} · {total}",
+        "meta": "{seller} · <keep>{count, plural, one {# item} other {# items}} · {total}</keep>",
         "track": "Track order",
         "show-code": "Show pickup code",
         "buy-again": "Buy it again"
+      },
+      "buy": {
+        "title": "Buy again",
+        "all": "See delivered orders",
+        "last-paid": "Last paid {price}",
+        "add": "Add",
+        "added": "Added",
+        "add-label": "Add {product} to your cart",
+        "added-label": "{product} added",
+        "added-announce": "{product} added to your cart"
+      },
+      "stores": {
+        "title": "Stores you follow",
+        "all": "See all stores",
+        "loading": "Loading the stores you follow"
       }
     }
   },
@@ -956,6 +972,11 @@
       "saved": "Your changes were saved.",
       "deleted": "Your review was deleted.",
       "rating": "Thank you. Your rating was saved."
+    },
+    "first-invite": {
+      "title": "You bought this",
+      "body": "No one has reviewed it yet. Your review helps other shoppers choose.",
+      "action": "Write the first review"
     }
   },
   "personalization": {
@@ -2104,7 +2125,8 @@
       "hidden": "Hidden",
       "removed": "Removed",
       "restored": "Visible again",
-      "replied": "Seller replied"
+      "replied": "Seller replied",
+      "helpful": "Helpful"
     },
     "text": {
       "published": "Your review of {product} was checked and is now visible to other shoppers.",
@@ -2112,7 +2134,8 @@
       "hidden": "We hid your review of {product}.",
       "removed": "We removed your review of {product}.",
       "restored": "Your review of {product} is visible again.",
-      "replied": "The seller replied to your review of {product}."
+      "replied": "The seller replied to your review of {product}.",
+      "helpful": "Your review of {product} was marked helpful {count, plural, one {# time} other {# times}} so far. Thank you for helping other shoppers."
     }
   }
 }

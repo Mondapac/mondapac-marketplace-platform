@@ -4,6 +4,7 @@ import type {
   ModerationSort,
   ModerationViewCounts,
 } from '../../domain/moderation-list';
+import type { RecentlyHelpfulReview } from '../../contracts/reviews.facade';
 import type { QueueTab } from '../../domain/moderation';
 import type { ReviewStatus, SellerRatingReason, SellerRatingStatus } from '../../domain/rules';
 import type { SellerSummary, StarSummary } from '../../domain/summary';
@@ -541,6 +542,20 @@ export interface ReviewRepository {
     sellerOrderId: Id<'SellerOrder'>,
   ): Promise<boolean>;
 
+  /**
+   * Published reviews with an author that got a helpful vote at or after `since`, with their
+   * total helpful count now, in id order after `after` (reviews v2 phase 5b: the "your review
+   * helped" notice). Ids and the count only.
+   */
+  recentlyHelpfulReviews(
+    market: MarketContext,
+    query: {
+      readonly since: Temporal.Instant;
+      readonly after: Id<'ProductReview'> | null;
+      readonly limit: number;
+    },
+  ): Promise<readonly RecentlyHelpfulReview[]>;
+
   /** Among `sellerOrderIds`, those the account already rated. */
   ratedSellerOrderIds(
     market: MarketContext,
@@ -677,3 +692,5 @@ export interface ReviewWindow {
 }
 
 export const REVIEW_REPOSITORY = Symbol('REVIEW_REPOSITORY');
+
+export type { RecentlyHelpfulReview } from '../../contracts/reviews.facade';

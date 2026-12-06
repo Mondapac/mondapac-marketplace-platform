@@ -21,7 +21,8 @@ interface Tile {
 /**
  * The "Your account" grid at the foot of the account home ("You" hub, option D; PR 3): one icon
  * tile per part of the account, 3 across at 900px and wider, 2 on a tablet and 1 on a phone.
- * Store credit shows while the Market's wallet is on (its tile says what the buyer can spend);
+ * Store credit shows while the Market's wallet is on (its tile says what the buyer can spend, or
+ * that the credit cannot be used right now while the wallet is paused or frozen);
  * off, or in the sample store, the grid has five tiles. Below 900px Log out follows the grid (the
  * rail has it at 900px and wider), in place of the menu list the home had before.
  */
@@ -38,12 +39,16 @@ export function YouAccount() {
           key: 'credit',
           href: '/account/credit',
           icon: 'card',
+          // A paused or frozen wallet keeps the credit but it cannot be spent: the tile says so
+          // instead of "A$X to spend" (the Store credit page explains why).
           note:
-            wallet.wallet.available.amount > 0
-              ? t('credit-note', {
-                  amount: ltr(formatMoney(wallet.wallet.available, locale), locale),
-                })
-              : t('credit-none'),
+            wallet.wallet.available.amount <= 0
+              ? t('credit-none')
+              : wallet.wallet.status === 'active'
+                ? t('credit-note', {
+                    amount: ltr(formatMoney(wallet.wallet.available, locale), locale),
+                  })
+                : t('credit-unusable'),
         }
       : null;
   const tiles: readonly Tile[] = [
