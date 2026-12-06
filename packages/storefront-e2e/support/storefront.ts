@@ -22,7 +22,8 @@ export async function logIn(page: Page, buyer: Buyer): Promise<void> {
   );
   await page.locator('main form button[type=submit]').click();
   await signedIn;
-  await expect(page.getByText('Hello,')).toBeVisible();
+  // The account home ("You" hub): its profile block with Edit profile.
+  await expect(page.getByRole('link', { name: 'Edit profile' })).toBeVisible();
 }
 
 /** Finds a product by search, as a buyer does, and adds one to the cart from its card. */
