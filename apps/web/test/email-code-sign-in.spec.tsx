@@ -176,6 +176,18 @@ describe('email code sign-in', () => {
     });
   });
 
+  it('typing over a filled box on a soft keyboard keeps only the new digit', async () => {
+    renderLive();
+    const input = await start();
+    typeCode(input, '1');
+    fireEvent.change(boxesOf(input)[0]!, { target: { value: '19' } });
+    expect(
+      boxesOf(input)
+        .map((box) => box.value)
+        .join(''),
+    ).toBe('9');
+  });
+
   it('says how many tries are left on a wrong code, with the field marked invalid', async () => {
     answers['POST identity/customer/email-code/verify'] = refused(400, 'code.invalid', {
       attemptsLeft: 3,

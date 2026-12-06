@@ -59,7 +59,10 @@ export function CodeBoxes({
   };
 
   const onInput = (index: number, event: ChangeEvent<HTMLInputElement>) => {
-    const typed = digitsOnly(event.currentTarget.value);
+    let typed = digitsOnly(event.currentTarget.value);
+    // A soft keyboard (Android) sends no key event: typing in a filled box gives two digits, and
+    // only the new one (the last) is meant.
+    if (cells[index] !== '' && typed.length === 2) typed = typed.slice(-1);
     if (typed === '') {
       set(index, '');
       return;
