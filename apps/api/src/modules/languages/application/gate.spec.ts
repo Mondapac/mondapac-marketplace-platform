@@ -32,6 +32,8 @@ import { SaveTranslation } from './use-cases/save-translation.use-case';
 import { SignNativeReview } from './use-cases/sign-native-review.use-case';
 import { SyncTranslationKeys } from './use-cases/sync-translation-keys.use-case';
 import { ViewLanguageGate } from './use-cases/view-language-gate.use-case';
+import { ViewTurnOffImpact } from './use-cases/view-turn-off-impact.use-case';
+import { BuyerLanguageCountRegistryImpl } from '../infrastructure/buyer-language-count-registry';
 
 // The full publish gate in memory on both Market fixtures (ADR-0057 decision 7; language module
 // build phase 10): the six checks, the lawyer's sign-off of each legal page (refused until the
@@ -106,6 +108,7 @@ describe.each([['AU'], ['ZZ']] as const)('publish gate of market %s', (code) => 
   let signOffs: InMemorySignOffs;
   let files: InMemorySignOffFiles;
   let lists: FixedListCount[] | null;
+  let buyers: number | null;
   let audit: RecordingAudit;
   let store: TranslationsDependencies;
   let deps: GateDependencies;
@@ -207,6 +210,7 @@ describe.each([['AU'], ['ZZ']] as const)('publish gate of market %s', (code) => 
       workbook: new ExceljsTranslationWorkbook(),
       fileParser: createXlsxParser(),
     };
+    buyers = 12;
     deps = {
       unitOfWork,
       languages,
@@ -217,6 +221,7 @@ describe.each([['AU'], ['ZZ']] as const)('publish gate of market %s', (code) => 
         expectedLists: FIXED_LISTS,
         count: () => Promise.resolve(lists),
       },
+      buyers: { count: () => Promise.resolve(buyers) },
       defaults,
       audit,
       ids,
@@ -422,6 +427,16 @@ describe.each([['AU'], ['ZZ']] as const)('publish gate of market %s', (code) => 
     });
   });
 
+  it('counts the buyers a Turn off affects, unknown when the count fails', async () => {
+    const impact = (language: unknown) =>
+      new ViewTurnOffImpact(gate, deps).execute(admin(), { language });
+    expect(ok(await impact('fa'))).toEqual({ language: 'fa', buyers: 12 });
+    buyers = null;
+    expect(ok(await impact('fa'))).toEqual({ language: 'fa', buyers: null });
+    expect(failure(await impact('ar'))).toEqual({ code: 'languages.not-found' });
+    expect(failure(await impact('xx'))).toMatchObject({ code: 'validation.failed' });
+  });
+
   it('refuses an unknown or default language, a language not added, and acting-as writes', async () => {
     expect(failure(await view('xx'))).toMatchObject({ code: 'validation.failed' });
     const defaultLanguage = markets.get(market.marketId).defaultLocale;
@@ -466,6 +481,23 @@ describe('fixed lists registry', () => {
           : Promise.resolve([{ list: 'certificates', total: 4, translated: 4 }]),
     });
     expect(await registry.count(market, 'fa')).toHaveLength(5);
+    fail = true;
+    expect(await registry.count(market, 'fa')).toBeNull();
+  });
+});
+
+describe('buyer language count registry', () => {
+  const market = testMarketContext('ZZ', 'default');
+
+  it('answers null until identity is bound, and when its count fails', async () => {
+    const registry = new BuyerLanguageCountRegistryImpl();
+    expect(await registry.count(market, 'fa')).toBeNull();
+    let fail = false;
+    registry.bind({
+      count: (_market, language) =>
+        fail ? Promise.reject(new Error('down')) : Promise.resolve(language === 'fa' ? 3 : 0),
+    });
+    expect(await registry.count(market, 'fa')).toBe(3);
     fail = true;
     expect(await registry.count(market, 'fa')).toBeNull();
   });

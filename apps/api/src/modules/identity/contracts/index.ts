@@ -22,6 +22,7 @@ export {
 } from '../domain/events';
 export { IDENTITY_AUDIT_ACTIONS } from '../domain/audit';
 export * from './permissions';
+export { IDENTITY_CUSTOMER_LANGUAGE_COUNT } from './customer-language-count';
 export { IDENTITY_STEP_UP_ACTIONS, STEP_UP_PROOF_MINUTES, type StepUpFailure } from './step-up';
 export {
   IDENTITY_FACADE,

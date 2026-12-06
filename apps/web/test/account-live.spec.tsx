@@ -1003,6 +1003,50 @@ describe('settings', () => {
     expect(select.value).toBe('en');
   });
 
+  it('shows a turned-off language once, in English with a line in that language, and closes it by saving English', async () => {
+    signedIn({ 'PUT identity/customer/profile/language': { status: 200 } });
+    renderLive(<AccountSettings palette="B" textSize="auto" languages={['en']} language="ar" />);
+    await screen.findByLabelText('Full name');
+    const notice = within(main())
+      .getByText(/Arabic is no longer available/)
+      .closest('[role="status"]');
+    expect(notice).toBeTruthy();
+    const line = within(notice as HTMLElement).getByText('العربية لم تعد متاحة.');
+    expect(line.getAttribute('lang')).toBe('ar');
+    expect(line.getAttribute('dir')).toBe('rtl');
+    // Only English is published: no select to choose from.
+    expect(within(main()).queryByRole('combobox', { name: 'Site language' })).toBeNull();
+    fireEvent.click(within(main()).getByRole('button', { name: 'Close this notice' }));
+    await waitFor(() =>
+      expect(called('PUT', 'identity/customer/profile/language')[0]?.body).toEqual({
+        locale: null,
+      }),
+    );
+    await waitFor(() =>
+      expect(within(main()).queryByText(/Arabic is no longer available/)).toBeNull(),
+    );
+  });
+
+  it('keeps the notice when closing it fails, and shows no notice for a published language', async () => {
+    signedIn({ 'PUT identity/customer/profile/language': { status: 503, body: {} } });
+    const { unmount } = renderLive(
+      <AccountSettings palette="B" textSize="auto" languages={['en', 'fa']} language="ar" />,
+    );
+    await screen.findByLabelText('Full name');
+    fireEvent.click(within(main()).getByRole('button', { name: 'Close this notice' }));
+    expect(await within(main()).findByText(/could not close this notice/)).toBeTruthy();
+    expect(within(main()).getByText(/Arabic is no longer available/)).toBeTruthy();
+    expect(
+      within(main()).getByRole<HTMLSelectElement>('combobox', { name: 'Site language' }).value,
+    ).toBe('en');
+    unmount();
+    renderLive(
+      <AccountSettings palette="B" textSize="auto" languages={['en', 'fa']} language="fa" />,
+    );
+    await screen.findByLabelText('Full name');
+    expect(within(main()).queryByText(/no longer available/)).toBeNull();
+  });
+
   it.each([
     ['password.current-incorrect', 'That is not your current password.'],
     ['password.rejected', 'That password is not allowed. Choose a different one.'],

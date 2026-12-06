@@ -36,6 +36,9 @@ import { AddLegalSignOff } from './application/use-cases/add-legal-sign-off.use-
 import { ReadLegalSignOffFile } from './application/use-cases/read-legal-sign-off-file.use-case';
 import { SignNativeReview } from './application/use-cases/sign-native-review.use-case';
 import { ViewLanguageGate } from './application/use-cases/view-language-gate.use-case';
+import { ViewTurnOffImpact } from './application/use-cases/view-turn-off-impact.use-case';
+import { BUYER_LANGUAGE_COUNTER } from './application/ports/buyer-language-count';
+import { BUYER_LANGUAGE_COUNT } from '../../platform/languages/buyer-language-count';
 import { FIXED_LIST_COVERAGE } from '../../platform/languages/fixed-list-coverage';
 import { AdminLanguageGateController } from './presentation/gate.controller';
 import type { TranslationListDependencies } from './application/translation-list-flow';
@@ -145,6 +148,7 @@ const GATE_PORTS: readonly [keyof GateDependencies, InjectionToken][] = [
   ['signOffs', SIGN_OFF_REPOSITORY],
   ['files', SIGN_OFF_FILES],
   ['fixedLists', FIXED_LISTS_READER],
+  ['buyers', BUYER_LANGUAGE_COUNTER],
   ['defaults', MARKET_DEFAULT_LANGUAGE],
   ['audit', AUDIT_WRITER],
   ['ids', ID_GENERATOR],
@@ -266,9 +270,13 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       inject: [GATE_DEPENDENCIES],
       useFactory: (deps: GateDependencies): PublishGate => new StorePublishGate(deps),
     },
-    ...[ViewLanguageGate, AddLegalSignOff, ReadLegalSignOffFile, SignNativeReview].map((type) =>
-      gateUseCaseProvider(type as GateUseCaseClass<unknown>),
-    ),
+    ...[
+      ViewLanguageGate,
+      AddLegalSignOff,
+      ReadLegalSignOffFile,
+      SignNativeReview,
+      ViewTurnOffImpact,
+    ].map((type) => gateUseCaseProvider(type as GateUseCaseClass<unknown>)),
     HostedMarketContexts,
     ...[
       ViewMarketLanguages,
@@ -342,6 +350,12 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         ),
     },
   ],
-  exports: [LANGUAGES_FACADE, MARKET_LANGUAGES, MARKET_LOCALES, FIXED_LIST_COVERAGE],
+  exports: [
+    LANGUAGES_FACADE,
+    MARKET_LANGUAGES,
+    MARKET_LOCALES,
+    FIXED_LIST_COVERAGE,
+    BUYER_LANGUAGE_COUNT,
+  ],
 })
 export class LanguagesModule {}

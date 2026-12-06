@@ -25,6 +25,7 @@ import {
   gatePath,
   LANGUAGES_HREF,
   nativeReviewPath,
+  turnOffImpactPath,
   type LanguageGate,
   type LegalPage,
   PREVIEW_PATH,
@@ -64,6 +65,8 @@ export function LanguagePanel({
   const [removing, setRemoving] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [turningOff, setTurningOff] = useState(false);
+  // The Turn off impact: undefined while it is read, null when it could not be counted.
+  const [impact, setImpact] = useState<number | null | undefined>(undefined);
   const [signingNative, setSigningNative] = useState(false);
   const [signOffPage, setSignOffPage] = useState<LegalPage | null>(null);
   const [dialogProblem, setDialogProblem] = useState<string | null>(null);
@@ -130,6 +133,15 @@ export function LanguagePanel({
       inFlight.current = false;
       setPending(false);
     }
+  }
+
+  /** How many buyers keep the language (design 5.3 impact line); never blocks Turn off. */
+  async function readImpact() {
+    const result = await callApi<{ buyers: number | null }>(
+      'GET',
+      turnOffImpactPath(language.code),
+    );
+    setImpact(result.ok ? result.body.buyers : null);
   }
 
   /** Turn off (design 5.3): a reason, then confirm; no code. Its buyers see the default language. */
@@ -286,7 +298,9 @@ export function LanguagePanel({
                           tone: 'critical' as const,
                           onSelect: () => {
                             setDialogProblem(null);
+                            setImpact(undefined);
                             setTurningOff(true);
+                            void readImpact();
                           },
                         },
                       ]
@@ -393,7 +407,18 @@ export function LanguagePanel({
         open={turningOff}
         level={2}
         title={t('turn-off.title', { name: title })}
-        body={t('turn-off.body')}
+        body={
+          <>
+            <span className="block">{t('turn-off.body')}</span>
+            <span className="mt-2 block font-medium" role="status">
+              {impact === undefined
+                ? t('turn-off.impact-loading')
+                : impact === null
+                  ? t('turn-off.impact-unknown')
+                  : t('turn-off.impact', { count: impact })}
+            </span>
+          </>
+        }
         rowName={language.code}
         reason={{
           label: t('turn-off.reason'),

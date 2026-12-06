@@ -83,6 +83,16 @@ export class AddLegalSignOffRequest {
   file!: string;
 }
 
+export class TurnOffImpactBody {
+  @ApiProperty({ example: 'fa' }) language!: string;
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description: 'Active buyers who keep the language on their profile; null when not counted',
+  })
+  buyers!: number | null;
+}
+
 export class NativeReviewSignedBody {
   @ApiProperty({ format: 'date-time' }) signedAt!: string;
 }

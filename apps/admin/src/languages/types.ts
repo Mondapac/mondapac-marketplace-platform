@@ -136,6 +136,8 @@ export const legalSignOffsPath = (code: string) => `${languagePath(code)}/legal-
 export const legalSignOffFilePath = (code: string, id: string) =>
   `${legalSignOffsPath(code)}/${id}/file`;
 export const nativeReviewPath = (code: string) => `${languagePath(code)}/native-review`;
+/** How many buyers keep the language (the Turn off impact line; manage key). */
+export const turnOffImpactPath = (code: string) => `${languagePath(code)}/turn-off-impact`;
 /** The approval file: a PDF of at most 5 MiB (the API checks again). */
 export const MAX_SIGN_OFF_FILE_BYTES = 5 * 1024 * 1024;
 /** The Translations list of one language, where its texts are written and reviewed. */

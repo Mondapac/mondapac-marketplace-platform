@@ -6,6 +6,7 @@ import type { LegalSignOffRecord } from '../../src/modules/languages/application
 import { PrismaSignOffRepository } from '../../src/modules/languages/infrastructure/prisma-sign-off.repository';
 import { PrismaCatalogFixedLists } from '../../src/modules/catalog/infrastructure/prisma-catalog-fixed-lists';
 import { PrismaCertificationFixedLists } from '../../src/modules/certification/infrastructure/prisma-certification-fixed-lists';
+import { PrismaCustomerLanguageCount } from '../../src/modules/identity/infrastructure/prisma-customer-language-count';
 import { UuidV7IdGenerator } from '../../src/platform/ids/uuid-v7-id-generator';
 import { TEST_MARKETS } from '../support/test-config';
 import {
@@ -183,5 +184,46 @@ describe.each(TEST_MARKETS)('publish gate sign-offs in market %s (database)', (c
       expect(count.translated).toBeGreaterThanOrEqual(0);
       expect(count.translated).toBeLessThanOrEqual(count.total);
     }
+  });
+
+  it('counts the active customer accounts that keep a language, in this Market only', async () => {
+    const counter = new PrismaCustomerLanguageCount(db.service, db.unitOfWork);
+    const before = await counter.count(market, 'fa');
+    const owner = new Client({ connectionString: ownerTestDatabaseUrl() });
+    await owner.connect();
+    try {
+      const add = async (
+        target: string,
+        population: string,
+        status: string,
+        locale: string | null,
+      ) => {
+        const id = ids.next<'Account'>();
+        await owner.query(
+          `INSERT INTO identity.accounts (id, market_id, tenant_id, population, email,
+             email_normalized, display_name, status, locale, signed_up_at, version, created_at)
+           VALUES ($1, $2, 'default', $3, $4, $4, $5, $6, $7, now(), 1, now())`,
+          [
+            id,
+            target,
+            population,
+            `${id}@example.com`,
+            population === 'customer' ? null : 'Staff',
+            status,
+            locale,
+          ],
+        );
+      };
+      await add(market.marketId, 'customer', 'active', 'fa');
+      await add(market.marketId, 'customer', 'active', 'fa');
+      await add(market.marketId, 'customer', 'disabled', 'fa');
+      await add(market.marketId, 'customer', 'active', 'ar');
+      await add(market.marketId, 'customer', 'active', null);
+      await add(market.marketId, 'admin', 'active', 'fa');
+      await add(other.marketId, 'customer', 'active', 'fa');
+    } finally {
+      await owner.end();
+    }
+    expect((await counter.count(market, 'fa')) - before).toBe(2);
   });
 });

@@ -7663,6 +7663,22 @@ button.login {
 .ac-warn .ico {
   color: var(--sf-warn-ink);
 }
+/* The one-time notice of a turned-off language (language module phase 10): text, then the close button. */
+.ac-dismiss {
+  align-items: flex-start;
+}
+.ac-dismiss > span {
+  flex: 1;
+  min-width: 0;
+}
+.ac-dismiss .iconbtn .ico {
+  color: var(--sf-ink);
+  margin-top: 0;
+}
+.ac-block {
+  display: block;
+  margin-top: 4px;
+}
 .ac-row {
   display: flex;
   flex-wrap: wrap;

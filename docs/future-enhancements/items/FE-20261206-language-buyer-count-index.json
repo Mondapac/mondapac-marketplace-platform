@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261206-language-buyer-count-index",
+  "area": "content",
+  "title": "Index for the Turn off buyer count",
+  "desc": "The Turn off impact counts active customer accounts by locale (identity.accounts) without an index on locale; it is an admin read, rare and per Market. Add a partial index (market_id, locale) WHERE population = 'customer' if the count gets slow with many buyers. Review with Mojtaba.",
+  "src": "Language module build phase 10, part 3",
+  "date": "2026-12-06",
+  "trig": "when the Turn off dialog's count takes more than a second, or past 100,000 buyers in a Market",
+  "prio": "پایین",
+  "status": "موکول"
+}

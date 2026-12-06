@@ -25,6 +25,7 @@ import {
 } from '../domain/publish-gate';
 import { supportedLanguage, type SupportedLanguageCode } from '../domain/supported-languages';
 import { adminAccountId, type FieldIssue } from './languages-flow';
+import type { BuyerLanguageCounter } from './ports/buyer-language-count';
 import type { MarketDefaultLanguage } from './ports/market-default-language';
 import type {
   MarketLanguageRecord,
@@ -62,6 +63,7 @@ export interface GateDependencies {
   readonly signOffs: SignOffRepository;
   readonly files: SignOffFiles;
   readonly fixedLists: FixedListsReader;
+  readonly buyers: BuyerLanguageCounter;
   readonly defaults: MarketDefaultLanguage;
   readonly audit: AuditWriter;
   readonly ids: IdGenerator;
@@ -246,6 +248,36 @@ function languageOf(
     return err(languageIssue('default-language'));
   }
   return ok(entry.code);
+}
+
+export interface TurnOffImpact {
+  readonly language: string;
+  /** Active buyers who keep the language on their profile; null when it could not be counted. */
+  readonly buyers: number | null;
+}
+
+/**
+ * The Turn off impact of one added language (design 5.3): how many active buyers keep it and will
+ * see the default language. The count is read outside any unit from the owner of accounts.
+ */
+export async function viewTurnOffImpact(
+  deps: GateDependencies,
+  context: CallContext,
+  input: { readonly language?: unknown },
+): Promise<Result<TurnOffImpact, GateFailure>> {
+  const language = languageOf(deps, context, input?.language);
+  if (!language.ok) return language;
+  const found = await deps.unitOfWork.run<boolean, GateFailure>(
+    context.market,
+    async () => ok((await deps.languages.find(context.market, language.value)) !== null),
+    { readOnly: true },
+  );
+  if (!found.ok) return found;
+  if (!found.value) return err({ code: 'languages.not-found' });
+  return ok({
+    language: language.value,
+    buyers: await deps.buyers.count(context.market, language.value),
+  });
 }
 
 /** The gate of one added language, as the language page shows it (the caller holds the view key). */

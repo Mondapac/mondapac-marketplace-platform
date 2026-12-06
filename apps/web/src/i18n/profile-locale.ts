@@ -23,3 +23,15 @@ export async function readProfileLocale(published?: readonly string[]): Promise<
   const languages = published ?? (await readPublishedLocales());
   return languages.length <= 1 ? null : readCached(languages.join(','));
 }
+
+/**
+ * The language kept on the signed-in buyer's profile, read even while the Market publishes only
+ * English: the Settings page shows a one-time notice when the kept language was turned off
+ * (language module build phase 10). Null for a guest, an ended session, no choice or the API off.
+ */
+export async function readKeptLocale(): Promise<string | null> {
+  const read = await sessionGet<{ readonly locale?: unknown }>('identity/customer/session');
+  if (read.kind !== 'ok') return null;
+  const locale = read.body.locale;
+  return typeof locale === 'string' ? locale : null;
+}

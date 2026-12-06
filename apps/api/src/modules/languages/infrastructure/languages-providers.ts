@@ -21,6 +21,9 @@ import {
   type SignOffRepository,
 } from '../application/ports/sign-off.repository';
 import { FixedListsRegistry } from './fixed-lists-registry';
+import { BuyerLanguageCountRegistryImpl } from './buyer-language-count-registry';
+import { BUYER_LANGUAGE_COUNTER } from '../application/ports/buyer-language-count';
+import { BUYER_LANGUAGE_COUNT } from '../../../platform/languages/buyer-language-count';
 import { ObjectSignOffFiles } from './object-sign-off-files';
 import { PrismaSignOffRepository } from './prisma-sign-off.repository';
 import {
@@ -131,5 +134,16 @@ export const languagesProviders: readonly FactoryProvider[] = [
     provide: FIXED_LIST_COVERAGE,
     inject: [FIXED_LISTS_READER],
     useFactory: (registry: FixedListsRegistry): FixedListsRegistry => registry,
+  },
+  {
+    // Bound to identity's count at start (LanguagesGateBindingModule); unknown until then.
+    provide: BUYER_LANGUAGE_COUNTER,
+    useFactory: (): BuyerLanguageCountRegistryImpl => new BuyerLanguageCountRegistryImpl(),
+  },
+  {
+    provide: BUYER_LANGUAGE_COUNT,
+    inject: [BUYER_LANGUAGE_COUNTER],
+    useFactory: (registry: BuyerLanguageCountRegistryImpl): BuyerLanguageCountRegistryImpl =>
+      registry,
   },
 ];

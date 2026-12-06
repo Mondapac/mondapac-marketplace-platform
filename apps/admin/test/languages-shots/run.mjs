@@ -33,12 +33,26 @@ const server = createServer((req, res) => {
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const port = server.address().port;
 const { chromium } = createRequire(import.meta.url)('playwright');
+const only = process.env.STEPS ? process.env.STEPS.split(',') : null;
 const browser = await chromium.launch(
   process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {},
 );
 for (const scheme of ['light', 'dark']) {
   for (const width of [1280, 375]) {
-    for (const step of ['list', 'add', 'empty', 'page', 'sign-off', 'ready', 'publish', 'error']) {
+    for (const step of [
+      'list',
+      'add',
+      'empty',
+      'page',
+      'sign-off',
+      'ready',
+      'publish',
+      'turn-off-312',
+      'turn-off-unknown',
+      'turn-off-0',
+      'error',
+    ]) {
+      if (only && !only.includes(step)) continue;
       const ctx = await browser.newContext({
         viewport: { width, height: 900 },
         colorScheme: scheme,
@@ -46,7 +60,12 @@ for (const scheme of ['light', 'dark']) {
       });
       const page = await ctx.newPage();
       const view = { add: 'list', 'sign-off': 'page', publish: 'ready' }[step] ?? step;
-      await page.goto(`http://127.0.0.1:${port}/?state=${view}`);
+      const buyers = { 'turn-off-312': '312', 'turn-off-unknown': 'fail', 'turn-off-0': '0' }[step];
+      await page.goto(
+        buyers
+          ? `http://127.0.0.1:${port}/?state=published&buyers=${buyers}`
+          : `http://127.0.0.1:${port}/?state=${view}`,
+      );
       await page.evaluate(
         (s) => globalThis.document.documentElement.setAttribute('data-theme', s),
         scheme,
@@ -66,6 +85,11 @@ for (const scheme of ['light', 'dark']) {
         await page.getByRole('button', { name: 'Publish' }).click();
         await page.waitForTimeout(300);
       }
+      if (buyers) {
+        await page.getByRole('button', { name: 'More actions' }).click();
+        await page.getByRole('menuitem', { name: 'Turn off' }).click();
+        await page.getByText(/buyer|counted/).waitFor();
+      }
       await page.waitForTimeout(300);
       const over = await page.evaluate(
         () => globalThis.document.documentElement.scrollWidth > globalThis.innerWidth,
@@ -73,7 +97,7 @@ for (const scheme of ['light', 'dark']) {
       console.log(step, width, scheme, 'horizontal overflow:', over);
       await page.screenshot({
         path: join(out, `${step}-${width}-${scheme}.png`),
-        fullPage: !['add', 'sign-off', 'publish'].includes(step),
+        fullPage: !['add', 'sign-off', 'publish'].includes(step) && !buyers,
       });
       await ctx.close();
     }

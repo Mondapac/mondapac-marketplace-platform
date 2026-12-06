@@ -38,6 +38,8 @@ import { MarketRegistry } from '../../platform/market-config/market-registry';
 import { PersistenceModule } from '../../platform/persistence/persistence.module';
 import { registerJobsFrom } from '../../platform/scheduler/job-registry';
 import { UNIT_OF_WORK, type UnitOfWork } from '../../platform/unit-of-work/unit-of-work';
+import { IDENTITY_CUSTOMER_LANGUAGE_COUNT } from './contracts/customer-language-count';
+import { customerLanguageCountProvider } from './infrastructure/prisma-customer-language-count';
 import { AccountAuthorisationCheck } from './application/access/account-authorisation-check';
 import {
   EFFECTIVE_KEY_RESOLVER,
@@ -2454,8 +2456,11 @@ function useCaseProvider<D, U>(
           sendEmailSignInCodeMail,
         ),
     ),
+    // Counts for the languages Turn off impact line (language module build phase 10).
+    customerLanguageCountProvider,
   ],
   exports: [
+    IDENTITY_CUSTOMER_LANGUAGE_COUNT,
     AUTHENTICATOR,
     AUTHORISATION_CHECK,
     JOB_CALL_CONTEXTS,

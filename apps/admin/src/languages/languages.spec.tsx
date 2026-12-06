@@ -348,7 +348,8 @@ describe('LanguagePanel', () => {
     expect(screen.getAllByText(/someone else must publish/i).length).toBeGreaterThan(0);
   });
 
-  it('turns a published language off with a reason', async () => {
+  it('turns a published language off with a reason, saying how many buyers see English', async () => {
+    call.mockResolvedValueOnce({ ok: true, status: 200, body: { language: 'fa', buyers: 312 } });
     call.mockResolvedValueOnce({ ok: true, status: 200, body: { language: null } });
     render(
       wrap(
@@ -365,6 +366,8 @@ describe('LanguagePanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Turn off' }));
     const dialog = screen.getByRole('dialog');
+    expect(await within(dialog).findByText('312 buyers will see English.')).toBeTruthy();
+    expect(call).toHaveBeenCalledWith('GET', 'languages/admin/languages/fa/turn-off-impact');
     fireEvent.change(within(dialog).getByLabelText(/Reason/), {
       target: { value: ' Wrong prices in translated text ' },
     });
