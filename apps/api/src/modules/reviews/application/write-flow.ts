@@ -1,6 +1,7 @@
 import { err, ok, parseId } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel';
 import { evaluateEligibility } from '../domain/eligibility';
+import { validateQuickTags, type QuickTagRules } from '../domain/quick-tags';
 import {
   isEditableStatus,
   isWithinEditWindow,
@@ -199,6 +200,8 @@ export interface SubmitReviewInput {
   readonly body?: unknown;
   readonly anonymous?: unknown;
   readonly locale?: unknown;
+  /** Quick tag codes (reviews v2 phase 3). */
+  readonly tags?: unknown;
 }
 
 export interface SubmittedReview {
@@ -229,9 +232,18 @@ export async function submitProductReview(
   if (productId === null || !productId.ok) problems.push({ path: 'productId', code: 'format' });
   const content = validateProductReviewInput(input, settings);
   if (!content.ok) problems.push(...content.error);
+  const tags = validateQuickTags(input?.tags, quickTagRules(settings));
+  if (!tags.ok) problems.push(...tags.error);
   const locale = resolveLocale(settings, input?.locale);
   if (!locale.ok) problems.push(locale.issue);
-  if (problems.length > 0 || productId === null || !productId.ok || !content.ok || !locale.ok) {
+  if (
+    problems.length > 0 ||
+    productId === null ||
+    !productId.ok ||
+    !content.ok ||
+    !tags.ok ||
+    !locale.ok
+  ) {
     return invalid(problems);
   }
 
@@ -329,6 +341,7 @@ export async function submitProductReview(
       publishedAt: status === 'published' ? now : null,
       deletedAt: null,
       lastPurchaseAt: purchase.deliveredAt,
+      tags: tags.value,
     };
 
     // The common path: no review yet. Two concurrent submits both reach the insert; the unique
@@ -447,6 +460,8 @@ export interface EditReviewInput {
   readonly title?: unknown;
   readonly body?: unknown;
   readonly anonymous?: unknown;
+  /** Quick tag codes (reviews v2 phase 3); sent, they replace the stored ones. */
+  readonly tags?: unknown;
 }
 
 export async function editProductReview(
@@ -467,7 +482,12 @@ export async function editProductReview(
   const changed = ['rating', 'title', 'body', 'anonymous'].filter(
     (key) => (input as Record<string, unknown>)[key] !== undefined,
   );
-  if (changed.length === 0) return invalid([{ path: '', code: 'empty' }]);
+  const tagsSent = input?.tags !== undefined;
+  if (changed.length === 0 && !tagsSent) return invalid([{ path: '', code: 'empty' }]);
+  // Tags sent replace the stored ones and meet today's offered tags; not sent, they stay as they
+  // are (also a tag the Market no longer offers, which readers then no longer see).
+  const tags = tagsSent ? validateQuickTags(input.tags, quickTagRules(settings)) : null;
+  if (tags !== null && !tags.ok) return invalid(tags.error);
   const textRules = await textRulesWithWords(deps, context, settings);
   if (textRules === null) return err({ code: 'reviews.unavailable' } as const);
 
@@ -514,6 +534,7 @@ export async function editProductReview(
     const edited: ProductReviewRecord = {
       ...existing,
       ...contentColumns(content.value),
+      tags: tags === null || !tags.ok ? existing.tags : tags.value,
       status,
       editedAt: now,
       publishedAt: existing.publishedAt ?? (status === 'published' ? now : null),
@@ -546,6 +567,12 @@ export async function editProductReview(
     return ok(ownReviewView(edited, settings.editWindowDays));
   });
 }
+
+/** The Market's quick tag rules as the validator takes them. */
+const quickTagRules = (settings: ReviewsSettings): QuickTagRules => ({
+  offered: settings.quickTags,
+  max: settings.quickTagsMax,
+});
 
 const contentColumns = (content: ProductReviewContent) => ({
   rating: content.rating,
@@ -594,6 +621,7 @@ export async function deleteProductReview(
       ...existing,
       title: null,
       body: null,
+      tags: [],
       status: 'deleted-by-author',
       deletedAt: now,
     };

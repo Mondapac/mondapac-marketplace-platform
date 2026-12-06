@@ -33,6 +33,8 @@ export interface OwnReviewView {
    * null (not hidden, hidden by the system, or a code the buyer is not shown). Never text.
    */
   readonly hiddenReason: string | null;
+  /** The quick tags the author tapped (reviews v2 phase 3), as stored. */
+  readonly tags: readonly string[];
 }
 
 export function ownReviewView(
@@ -57,6 +59,7 @@ export function ownReviewView(
     lastPurchaseAt: record.lastPurchaseAt,
     editableUntil: windowEndsAt(record.createdAt, editWindowDays),
     hiddenReason,
+    tags: record.tags,
   };
 }
 
@@ -104,6 +107,8 @@ export interface PublicReviewView {
   readonly helpfulCount: number;
   /** The shop's one public reply, if it wrote one. */
   readonly reply: PublicReplyView | null;
+  /** Quick tags the buyer tapped that the Market still offers (reviews v2 phase 3). */
+  readonly tags: readonly string[];
 }
 
 /** The shop's reply as the public sees it: the day only, like the review. */

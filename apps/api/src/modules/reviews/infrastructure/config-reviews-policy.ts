@@ -3,6 +3,7 @@ import type { MarketLocales } from '../../../platform/languages/market-locales';
 import type { MarketRegistry } from '../../../platform/market-config/market-registry';
 import type { ReviewsPolicy, ReviewsSettings } from '../application/ports/reviews-policy';
 import { BUYER_REPORT_REASONS } from '../domain/buyer-report';
+import { QUICK_TAGS } from '../domain/quick-tags';
 import { SELLER_RATING_REASONS } from '../domain/rules';
 
 /**
@@ -30,6 +31,8 @@ export class ConfigReviewsPolicy implements ReviewsPolicy {
       buyerReport: true,
       buyerReportThreshold: 2,
       buyerReportReasons: BUYER_REPORT_REASONS,
+      quickTags: QUICK_TAGS,
+      quickTagsMax: 3,
       reviewWindowDays: reviews.reviewWindowDays,
       editWindowDays: reviews.editWindowDays,
       sellerRatingMinCount: reviews.sellerRatingMinCount,

@@ -87,9 +87,9 @@ describe('loadProductReviews', () => {
 });
 
 describe('loadReviewsPage', () => {
-  it('passes the star filter and the cursor in the query', async () => {
-    reads.answers.set(`${LIST}?stars=2&cursor=${REVIEW}`, { kind: 'ok', body: page });
-    const read = await loadReviewsPage(PRODUCT, { stars: 2, cursor: REVIEW });
+  it('passes the star filter, the cursor and the quick tag in the query', async () => {
+    reads.answers.set(`${LIST}?stars=2&cursor=${REVIEW}&tag=fresh`, { kind: 'ok', body: page });
+    const read = await loadReviewsPage(PRODUCT, { stars: 2, cursor: REVIEW, tag: 'fresh' });
     expect(read.kind === 'ok' && read.page.reviews).toHaveLength(1);
   });
   it('tells a body that is not a page, a throttle, a fault and "off" apart', async () => {

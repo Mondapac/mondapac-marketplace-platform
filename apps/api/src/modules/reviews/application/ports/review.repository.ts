@@ -37,6 +37,8 @@ export interface ProductReviewRecord {
   readonly deletedAt: Temporal.Instant | null;
   /** When the latest qualifying purchase was delivered. */
   readonly lastPurchaseAt: Temporal.Instant;
+  /** Quick tag codes the buyer tapped (reviews v2 phase 3), in the list's order. */
+  readonly tags: readonly string[];
 }
 
 /** A published review as the public list reads it: with the random id the public sees. */
@@ -301,6 +303,8 @@ export interface ReviewRepository {
     query: {
       readonly sort: ReviewSort;
       readonly stars: number | null;
+      /** Only reviews carrying this quick tag (reviews v2 phase 3); null: all. */
+      readonly tag?: string | null;
       readonly after: ReviewCursor | null;
       readonly limit: number;
     },
@@ -554,6 +558,15 @@ export interface ReviewRepository {
     market: MarketContext,
     productId: Id<'Product'>,
   ): Promise<StoredStarSummary | null>;
+
+  /**
+   * How many published reviews of the product carry each quick tag (reviews v2 phase 3), from the
+   * rebuilt counts; a tag no published review carries is left out.
+   */
+  readTagCounts(
+    market: MarketContext,
+    productId: Id<'Product'>,
+  ): Promise<readonly { readonly tag: string; readonly count: number }[]>;
 
   readSellerSummary(
     market: MarketContext,

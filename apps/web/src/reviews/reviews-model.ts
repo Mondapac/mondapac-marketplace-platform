@@ -35,7 +35,30 @@ export interface ProductSummary {
    * button. Only codes this site has words for are kept.
    */
   readonly reportReasons: readonly ReportReason[];
+  /**
+   * How many published reviews carry each quick tag (reviews v2 phase 3), in the list's order;
+   * empty while quick tags are off. Only tags this site has words for are kept.
+   */
+  readonly tagCounts: readonly { readonly tag: QuickTag; readonly count: number }[];
 }
+
+/** The grocery quick tags this site has words for (the API's closed list, in its order). */
+export const QUICK_TAGS = [
+  'fresh',
+  'well-packed',
+  'arrived-cold',
+  'good-value',
+  'would-buy-again',
+  'short-dated',
+  'damaged',
+  'not-fresh',
+] as const;
+export type QuickTag = (typeof QUICK_TAGS)[number];
+const isQuickTag = (value: unknown): value is QuickTag =>
+  typeof value === 'string' && (QUICK_TAGS as readonly string[]).includes(value);
+/** The known tags of a list, in the list's order, each once; anything else is dropped. */
+export const quickTagsOf = (value: unknown): QuickTag[] =>
+  Array.isArray(value) ? QUICK_TAGS.filter((tag) => value.includes(tag)) : [];
 
 /** The buyer's report reasons this site knows (the API's closed list). */
 export const REPORT_REASONS = ['personal-information', 'abusive', 'irrelevant', 'fake'] as const;
@@ -43,7 +66,7 @@ export type ReportReason = (typeof REPORT_REASONS)[number];
 
 export function productSummaryOf(body: unknown): ProductSummary | null {
   if (!isRecord(body)) return null;
-  const { count, averageTimes100, histogram, shown, reportReasons } = body;
+  const { count, averageTimes100, histogram, shown, reportReasons, tagCounts } = body;
   if (typeof count !== 'number' || !Number.isSafeInteger(count) || count < 0) return null;
   if (typeof shown !== 'boolean') return null;
   if (!Array.isArray(histogram) || histogram.length !== 5) return null;
@@ -63,7 +86,24 @@ export function productSummaryOf(body: unknown): ProductSummary | null {
     reportReasons: Array.isArray(reportReasons)
       ? REPORT_REASONS.filter((reason) => reportReasons.includes(reason))
       : [],
+    tagCounts: tagCountsOf(tagCounts),
   };
+}
+
+function tagCountsOf(value: unknown): ProductSummary['tagCounts'] {
+  if (!Array.isArray(value)) return [];
+  const found = new Map<QuickTag, number>();
+  for (const item of value) {
+    if (!isRecord(item) || !isQuickTag(item.tag)) continue;
+    const { count } = item;
+    if (typeof count === 'number' && Number.isSafeInteger(count) && count > 0) {
+      found.set(item.tag, count);
+    }
+  }
+  return QUICK_TAGS.flatMap((tag) => {
+    const count = found.get(tag);
+    return count === undefined ? [] : [{ tag, count }];
+  });
 }
 
 /** The name line of a published review's author; a name is shown only when the API sent one. */
@@ -87,6 +127,8 @@ export interface PublicReview {
   readonly helpfulCount: number;
   /** The shop's one public reply, if it wrote one. */
   readonly reply: PublicReply | null;
+  /** The quick tags the buyer tapped (reviews v2 phase 3). */
+  readonly tags: readonly QuickTag[];
 }
 
 /** The shop's reply under a review: the day only, like the review. */
@@ -156,6 +198,7 @@ export function reviewsPageOf(body: unknown): ReviewsPage | null {
       editedOn: day(item.editedOn),
       helpfulCount,
       reply,
+      tags: quickTagsOf(item.tags),
     });
   }
   const next = body.nextCursor;
@@ -254,6 +297,8 @@ export interface OwnReview {
   readonly editableUntil: string;
   /** Why a moderator hid or removed it (a code the page words), or null. */
   readonly hiddenReason: string | null;
+  /** The quick tags the buyer tapped (reviews v2 phase 3). */
+  readonly tags: readonly QuickTag[];
 }
 
 export function ownReviewOf(value: unknown): OwnReview | null {
@@ -283,6 +328,7 @@ export function ownReviewOf(value: unknown): OwnReview | null {
       typeof value.hiddenReason === 'string' && HIDDEN_REASONS.includes(value.hiddenReason)
         ? value.hiddenReason
         : null,
+    tags: quickTagsOf(value.tags),
   };
 }
 
@@ -332,6 +378,24 @@ export interface ToReviewSellerOrder {
 export interface ToReview {
   readonly products: readonly ToReviewProduct[];
   readonly sellerOrders: readonly ToReviewSellerOrder[];
+  /**
+   * The quick tags the form offers and how many one review may carry (reviews v2 phase 3);
+   * `offered` empty: no tags on the form.
+   */
+  readonly quickTags: QuickTagChoice;
+}
+export interface QuickTagChoice {
+  readonly offered: readonly QuickTag[];
+  readonly max: number;
+}
+export const NO_QUICK_TAGS: QuickTagChoice = { offered: [], max: 0 };
+
+function quickTagChoiceOf(value: unknown): QuickTagChoice {
+  if (!isRecord(value)) return NO_QUICK_TAGS;
+  const { max } = value;
+  if (typeof max !== 'number' || !Number.isSafeInteger(max) || max < 1) return NO_QUICK_TAGS;
+  const offered = quickTagsOf(value.offered);
+  return offered.length === 0 ? NO_QUICK_TAGS : { offered, max };
 }
 
 export function toReviewOf(body: unknown): ToReview | null {
@@ -361,7 +425,7 @@ export function toReviewOf(body: unknown): ToReview | null {
     if (deliveredAt === null || windowEndsAt === null) return null;
     sellerOrders.push({ sellerOrderId, sellerId, deliveredAt, windowEndsAt });
   }
-  return { products, sellerOrders };
+  return { products, sellerOrders, quickTags: quickTagChoiceOf(body.quickTags) };
 }
 
 /** The average as the page writes it: one decimal, "4.6", in the language's own separator. */

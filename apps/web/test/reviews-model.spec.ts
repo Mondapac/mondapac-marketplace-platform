@@ -43,7 +43,28 @@ describe('product summary', () => {
       histogram: [0, 0, 1, 1, 3],
       shown: true,
       reportReasons: [],
+      tagCounts: [],
     });
+  });
+  it('keeps the tag counts this site knows, in the list order, and drops a bad count', () => {
+    expect(
+      productSummaryOf({
+        count: 3,
+        averageTimes100: 400,
+        histogram: [0, 0, 0, 3, 0],
+        shown: true,
+        tagCounts: [
+          { tag: 'damaged', count: 1 },
+          { tag: 'tasty', count: 4 },
+          { tag: 'fresh', count: 2 },
+          { tag: 'good-value', count: 0 },
+          { tag: 'not-fresh', count: 'x' },
+        ],
+      })?.tagCounts,
+    ).toEqual([
+      { tag: 'fresh', count: 2 },
+      { tag: 'damaged', count: 1 },
+    ]);
   });
   it('keeps the report reasons this site knows, in its own order', () => {
     expect(
@@ -116,6 +137,19 @@ describe("the buyer's own reads", () => {
       sellerOrders: [],
     });
     expect(answer?.products).toHaveLength(1);
+    // An older API sends no quick tags: the form offers none.
+    expect(answer?.quickTags).toEqual({ offered: [], max: 0 });
+    expect(
+      toReviewOf({
+        products: [],
+        sellerOrders: [],
+        quickTags: { offered: ['damaged', 'tasty', 'fresh'], max: 3 },
+      })?.quickTags,
+    ).toEqual({ offered: ['fresh', 'damaged'], max: 3 });
+    expect(
+      toReviewOf({ products: [], sellerOrders: [], quickTags: { offered: ['fresh'], max: 0 } })
+        ?.quickTags,
+    ).toEqual({ offered: [], max: 0 });
     expect(toReviewOf({ products: [{}], sellerOrders: [] })).toBeNull();
   });
   it('keeps only published seller ratings', () => {
