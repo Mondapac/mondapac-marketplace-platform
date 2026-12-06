@@ -4,7 +4,7 @@ import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { Icon } from '../icons/icon.tsx';
 import { useStore } from '../shell/store-context.tsx';
-import { ACCOUNT_NAV, useLogOut } from './account-nav.ts';
+import { useAccountNav, useLogOut } from './account-nav.ts';
 import { useAccount } from './account-state.tsx';
 
 /**
@@ -17,23 +17,26 @@ export function AccountMenuList() {
   const logOut = useLogOut();
   const { addresses, lists } = useAccount();
   const { saved } = useStore();
-  const secondary: Partial<Record<(typeof ACCOUNT_NAV)[number]['key'], string>> = {
+  const nav = useAccountNav();
+  const secondary: Partial<Record<(typeof nav)[number]['key'], string>> = {
     addresses: t('overview.addresses-count', { count: addresses.length }),
     lists: t('overview.lists-count', { count: saved.length + lists.length }),
     settings: t('overview.settings-body'),
   };
   return (
     <nav className="ac-menu" aria-label={t('menu')}>
-      {ACCOUNT_NAV.filter((item) => item.key !== 'overview').map((item) => (
-        <Link key={item.key} href={item.href}>
-          <Icon name={item.icon} />
-          <span className="ac-menu-t">
-            <b>{t(`nav.${item.key}`)}</b>
-            {secondary[item.key] ? <small>{secondary[item.key]}</small> : null}
-          </span>
-          <Icon name="chevr" />
-        </Link>
-      ))}
+      {nav
+        .filter((item) => item.key !== 'overview')
+        .map((item) => (
+          <Link key={item.key} href={item.href}>
+            <Icon name={item.icon} />
+            <span className="ac-menu-t">
+              <b>{t(`nav.${item.key}`)}</b>
+              {secondary[item.key] ? <small>{secondary[item.key]}</small> : null}
+            </span>
+            <Icon name="chevr" />
+          </Link>
+        ))}
       <button type="button" onClick={logOut}>
         <Icon name="out" />
         <span className="ac-menu-t">

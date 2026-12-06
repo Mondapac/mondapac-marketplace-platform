@@ -1,6 +1,7 @@
 import type { ModerationListPage } from '../application/use-cases/query-moderation-reviews.use-case';
 import { ApiProperty } from '@nestjs/swagger';
 import { REVIEW_STATUSES, SELLER_RATING_REASONS } from '../domain/rules';
+import type { CardRating } from '../application/read-flow';
 import type { HelpfulVoteView } from '../application/use-cases/cast-helpful-vote.use-case';
 import { MODERATOR_ACTIONS, QUEUE_TABS } from '../domain/moderation';
 import type {
@@ -48,6 +49,13 @@ export class OwnReviewBody {
     description: 'After this instant the review can no longer be edited.',
   })
   editableUntil!: string;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description:
+      'Why a moderator hid or removed the review (a code of the closed list; the web words it), or null.',
+  })
+  hiddenReason!: string | null;
 }
 
 export class SubmittedReviewBody {
@@ -261,6 +269,7 @@ export const ownReviewBody = (view: OwnReviewView): OwnReviewBody => ({
   publishedAt: isoOrNull(view.publishedAt),
   lastPurchaseAt: iso(view.lastPurchaseAt),
   editableUntil: iso(view.editableUntil),
+  hiddenReason: view.hiddenReason,
 });
 
 export const submittedReviewBody = (view: SubmittedReview): SubmittedReviewBody => ({
@@ -473,4 +482,22 @@ export const moderationListBody = (page: ModerationListPage): ModerationListBody
   pageSize: page.pageSize,
   paging: page.paging,
   hasNext: page.hasNext,
+});
+
+class CardRatingBody {
+  @ApiProperty({ format: 'uuid' }) productId!: string;
+  @ApiProperty() count!: number;
+  @ApiProperty({ description: 'Hundredths of a star (433 is 4.33).' }) averageTimes100!: number;
+}
+
+export class CardRatingsBody {
+  @ApiProperty({ type: [CardRatingBody] }) ratings!: CardRatingBody[];
+}
+
+export const cardRatingsBody = (ratings: readonly CardRating[]): CardRatingsBody => ({
+  ratings: ratings.map((r) => ({
+    productId: r.productId,
+    count: r.count,
+    averageTimes100: r.averageTimes100,
+  })),
 });

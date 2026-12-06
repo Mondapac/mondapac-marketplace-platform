@@ -71,6 +71,7 @@ export function ProductPage({
 }) {
   const t = useTranslations('product');
   const tc = useTranslations('catalog');
+  const tr = useTranslations('reviews');
   return (
     <SellerCards>
       <SelectedOffer
@@ -144,17 +145,22 @@ export function ProductPage({
           </div>
         </div>
         {reviews === null ? null : (
-          <ProductReviews
-            productId={product.id}
-            summary={reviews.summary}
-            initial={reviews.page}
-            sellers={Object.fromEntries(
-              (product.variants?.flatMap((v) => v.offers) ?? product.offers).map((o) => [
-                o.seller.id.toLowerCase(),
-                o.seller.name,
-              ]),
-            )}
-          />
+          <>
+            <ProductReviews
+              productId={product.id}
+              summary={reviews.summary}
+              initial={reviews.page}
+              sellers={Object.fromEntries(
+                (product.variants?.flatMap((v) => v.offers) ?? product.offers).map((o) => [
+                  o.seller.id.toLowerCase(),
+                  o.seller.name,
+                ]),
+              )}
+            />
+            <p className="rv-policy">
+              <Link href="/review-policy">{tr('policy')}</Link>
+            </p>
+          </>
         )}
         {product.similar.length > 0 ? (
           <section className="sec">

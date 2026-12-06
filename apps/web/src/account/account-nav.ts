@@ -1,13 +1,14 @@
 'use client';
 
 import { usePathname, useRouter } from 'next/navigation';
-import { useCallback } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { readToReview } from '../reviews/reviews-api.ts';
 import type { IconName } from '../icons/icon-paths.tsx';
 import { useStore } from '../shell/store-context.tsx';
 
 /** The account pages, in menu order (the rail and the phone and tablet account panel). */
 export const ACCOUNT_NAV: readonly {
-  readonly key: 'overview' | 'orders' | 'addresses' | 'lists' | 'stores' | 'settings';
+  readonly key: 'overview' | 'orders' | 'addresses' | 'lists' | 'stores' | 'reviews' | 'settings';
   readonly href: string;
   readonly icon: IconName;
 }[] = [
@@ -16,8 +17,52 @@ export const ACCOUNT_NAV: readonly {
   { key: 'addresses', href: '/account/addresses', icon: 'pin' },
   { key: 'lists', href: '/account/lists', icon: 'heart' },
   { key: 'stores', href: '/account/stores', icon: 'store' },
+  { key: 'reviews', href: '/account/reviews', icon: 'chat' },
   { key: 'settings', href: '/account/settings', icon: 'gear' },
 ];
+
+/**
+ * The entries to show: Reviews only while the Market's reviews are open (the page itself says
+ * "not open yet" otherwise, so the menu never leads to a dead end). The answer is read once a
+ * minute at most, for the rail, the drawer and the phone menu together.
+ */
+export function useAccountNav(): typeof ACCOUNT_NAV {
+  const { live, customer } = useStore();
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!live || customer === null) {
+      setOpen(false);
+      return;
+    }
+    let current = true;
+    void reviewsAreOpen().then((answer) => {
+      if (current) setOpen(answer);
+    });
+    return () => {
+      current = false;
+    };
+  }, [live, customer]);
+  return open ? ACCOUNT_NAV : ACCOUNT_NAV.filter((item) => item.key !== 'reviews');
+}
+
+let openRead: { readonly at: number; readonly answer: Promise<boolean> } | null = null;
+
+/** Whether reviews are open: the buyer's own list answers (404 `reviews.disabled` when off). */
+function reviewsAreOpen(): Promise<boolean> {
+  const now = Date.now();
+  if (openRead === null || now - openRead.at > 60_000) {
+    openRead = {
+      at: now,
+      answer: readToReview().then((result) => result.kind === 'ok'),
+    };
+  }
+  return openRead.answer;
+}
+
+/** Forgets the stored answer (tests; sign-out). */
+export function forgetReviewsOpen(): void {
+  openRead = null;
+}
 
 /** The menu entry of the current page; an order's details belong to Orders. */
 export function useAccountCurrent(): string | undefined {

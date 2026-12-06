@@ -28,9 +28,18 @@ export interface OwnReviewView {
   readonly lastPurchaseAt: Temporal.Instant;
   /** After this instant the author can no longer edit (delete stays possible). */
   readonly editableUntil: Temporal.Instant;
+  /**
+   * Why a moderator hid or removed the review: one code of the closed hide or remove list, or
+   * null (not hidden, hidden by the system, or a code the buyer is not shown). Never text.
+   */
+  readonly hiddenReason: string | null;
 }
 
-export function ownReviewView(record: ProductReviewRecord, editWindowDays: number): OwnReviewView {
+export function ownReviewView(
+  record: ProductReviewRecord,
+  editWindowDays: number,
+  hiddenReason: string | null = null,
+): OwnReviewView {
   return {
     id: record.id,
     productId: record.productId,
@@ -47,6 +56,7 @@ export function ownReviewView(record: ProductReviewRecord, editWindowDays: numbe
     publishedAt: record.publishedAt,
     lastPurchaseAt: record.lastPurchaseAt,
     editableUntil: windowEndsAt(record.createdAt, editWindowDays),
+    hiddenReason,
   };
 }
 

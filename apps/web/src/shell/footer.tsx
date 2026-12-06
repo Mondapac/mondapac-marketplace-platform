@@ -50,6 +50,7 @@ const COLUMNS = [
       ['terms', '/terms'],
       ['privacy', '/privacy'],
       ['cookies', '/cookies'],
+      ['review-policy', '/review-policy'],
     ],
   },
 ] as const;

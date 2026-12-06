@@ -662,6 +662,24 @@ export class PrismaReviewRepository implements ReviewRepository {
     return Math.min(accounts.filter((accountId) => !known.has(accountId)).length, cap);
   }
 
+  async latestHideReasons(market: MarketContext, reviewIds: readonly Id<'ProductReview'>[]) {
+    const reasons = new Map<Id<'ProductReview'>, string>();
+    if (reviewIds.length === 0) return reasons;
+    const rows = await this.prisma.tx(market).reviewsModerationAction.findMany({
+      where: {
+        marketId: market.marketId,
+        reviewId: { in: [...reviewIds] },
+        action: { in: ['hide', 'remove'] },
+        actorAccountId: { not: null },
+      },
+      select: { reviewId: true, reasonCode: true },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    });
+    // Oldest first, so the latest action of a review is the one that stays in the map.
+    for (const row of rows) reasons.set(row.reviewId as Id<'ProductReview'>, row.reasonCode);
+    return reasons;
+  }
+
   async listOwnProductReviews(market: MarketContext, accountId: Id<'Account'>, limit: number) {
     const rows = await this.prisma.tx(market).reviewsProductReview.findMany({
       where: {
@@ -1161,6 +1179,25 @@ export class PrismaReviewRepository implements ReviewRepository {
       where: { marketId: market.marketId, subjectKind: 'product', subjectId: productId },
     });
     return row === null ? null : { ...starsOf(row), rebuiltAt: fromDate(row.rebuiltAt) };
+  }
+
+  async readProductSummaries(market: MarketContext, productIds: readonly Id<'Product'>[]) {
+    const found = new Map<Id<'Product'>, StoredStarSummary>();
+    if (productIds.length === 0) return found;
+    const rows = await this.prisma.tx(market).reviewsRatingSummary.findMany({
+      where: {
+        marketId: market.marketId,
+        subjectKind: 'product',
+        subjectId: { in: [...productIds] },
+      },
+    });
+    for (const row of rows) {
+      found.set(row.subjectId as Id<'Product'>, {
+        ...starsOf(row),
+        rebuiltAt: fromDate(row.rebuiltAt),
+      });
+    }
+    return found;
   }
 
   async readSellerSummary(

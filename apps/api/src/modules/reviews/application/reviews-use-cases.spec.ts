@@ -39,6 +39,7 @@ import { CountMarketReviews } from './use-cases/count-market-reviews.use-case';
 import { CountSellerReviews } from './use-cases/count-seller-reviews.use-case';
 import { DetachAuthor } from './use-cases/detach-author.use-case';
 import { EditProductReview } from './use-cases/edit-product-review.use-case';
+import { ViewCardRatings } from './use-cases/view-card-ratings.use-case';
 import { ListMyReviews } from './use-cases/list-my-reviews.use-case';
 import { ListProductRatingTotals } from './use-cases/list-product-rating-totals.use-case';
 import { ListProductReviews } from './use-cases/list-product-reviews.use-case';
@@ -1128,6 +1129,48 @@ describe.each([['AU'], ['ZZ']] as const)('reviews core in market %s', (code) => 
       expect(theirs).toEqual(ok({ reviews: [], sellerRatings: [] }));
     });
 
+    it('tells the author why a moderator hid or removed the review, by code only', async () => {
+      bought(1);
+      bought(2);
+      await submitted(1);
+      await submitted(2);
+      const mine = async () => {
+        const read = await new ListMyReviews(gate, deps).execute(customerCtx(), {});
+        if (!read.ok) throw new Error();
+        return read.value.reviews;
+      };
+      const [first, second] = await mine();
+      const record = (reviewId: Id<'ProductReview'>, status: 'hidden' | 'held') => {
+        const stored = reviews.productReviews.get(reviewId)!;
+        reviews.productReviews.set(reviewId, { ...stored, status });
+      };
+      const act = (
+        reviewId: Id<'ProductReview'>,
+        action: 'hide' | 'remove',
+        reasonCode: string,
+        actor: Id<'Account'> | null,
+      ) =>
+        reviews.actions.push({
+          id: id<'ModerationAction'>(0xf000 + reviews.actions.length),
+          reviewId,
+          actorAccountId: actor,
+          action,
+          reasonCode,
+          fromStatus: 'published',
+          toStatus: 'hidden',
+          at: clock.now(),
+        });
+      expect((await mine()).every((r) => r.hiddenReason === null)).toBe(true);
+      record(first!.id, 'hidden');
+      act(first!.id, 'hide', 'irrelevant', id<'Account'>(0xa1));
+      // A system action or a code outside the closed lists is never shown.
+      record(second!.id, 'hidden');
+      act(second!.id, 'hide', 'auto-check', null);
+      const shown = new Map((await mine()).map((r) => [r.id, r.hiddenReason]));
+      expect(shown.get(first!.id)).toBe('irrelevant');
+      expect(shown.get(second!.id)).toBeNull();
+    });
+
     it('refuses an acting-as session and a signed-out caller', async () => {
       expect(await new ListToReview(gate, deps).execute(actingAs(customerCtx()), {})).toEqual(
         err({ code: 'access.denied' }),
@@ -1140,6 +1183,37 @@ describe.each([['AU'], ['ZZ']] as const)('reviews core in market %s', (code) => 
 
   describe('the public list', () => {
     beforeEach(switchOn);
+
+    describe('ratings for a page of cards', () => {
+      const ratings = (ids: string) => new ViewCardRatings(gate, deps).execute(anonymous, { ids });
+      it('gives the average and count of the products that have reviews, and leaves out the rest', async () => {
+        reviews.productSummaries.set(product(1), {
+          count: 2,
+          sum: 9,
+          histogram: [0, 0, 0, 1, 1],
+          rebuiltAt: clock.now(),
+        });
+        const read = await ratings(`${product(1)},${product(2)},${product(1)}`);
+        expect(read).toEqual(ok([{ productId: product(1), count: 2, averageTimes100: 450 }]));
+      });
+      it('refuses an empty list, a bad id and more than 48 products', async () => {
+        for (const ids of [
+          '',
+          'nope',
+          `${product(1)},nope`,
+          Array(49).fill(product(1)).join(','),
+        ]) {
+          expect(await ratings(ids)).toMatchObject({
+            ok: false,
+            error: { code: 'validation.failed' },
+          });
+        }
+      });
+      it('answers reviews.disabled while the switch is off', async () => {
+        setting.status('off');
+        expect(await ratings(String(product(1)))).toEqual(err({ code: 'reviews.disabled' }));
+      });
+    });
 
     const readers = (n: number) => {
       const accounts: Id<'Account'>[] = [];

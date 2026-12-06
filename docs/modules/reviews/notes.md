@@ -391,3 +391,21 @@ unreadable.
   count and a sign-in link. The public list does not know who the caller is, so the button starts
   unpressed: a press for a vote that exists keeps it (the server is idempotent) and shows the true
   count; the next press takes it back. Reading the caller's own votes is a possible later step.
+
+## Reviews v2 phase 1, PR 2 (6 Dec 2026): stars on cards, menu link, hide reason, Review policy
+
+- `GET reviews/product-ratings?ids=` (public, 1 to 48 product ids): average (hundredths) and count
+  of the products that have a published review; others are left out. Reads the stored summaries in
+  one query. The storefront asks through `/api/product-ratings`; each card shows "4.5 (12)" with the
+  stars (`CardStars`), nothing without a review or while reviews are off. The asks of one moment
+  travel as one request, kept a minute in the browser; "off" is remembered too.
+- `GET reviews/me` carries `hiddenReason` on a review a moderator hid or removed: the code of the
+  latest moderator hide or remove action, only when it is on the closed hide or remove lists (never
+  a system action, never text). The account page words it ("We took this review down because ...")
+  and links to the policy. A held review still shows no reason.
+- The account menu (rail, phone drawer, phone list) has Reviews after My stores, only while reviews
+  are open for the buyer (the buyer's own to-review read answers; 404 hides it).
+- `/review-policy` is a page of the storefront (words in the message catalogue `review-policy`),
+  linked from the product reviews section and the footer. The v2 design called for an editor page;
+  that is recorded in the future-enhancements register (reviews-policy-page-in-editor). The words
+  need john's approval before real buyers see the switch on.

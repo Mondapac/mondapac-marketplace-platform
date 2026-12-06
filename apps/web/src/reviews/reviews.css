@@ -340,3 +340,24 @@
   cursor: default;
   opacity: 0.6;
 }
+.rv-policy {
+  margin-block: 0 16px;
+  font-size: calc(14px * var(--fs));
+}
+
+.rv-cardline {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-block-start: 2px;
+  color: var(--sf-slate);
+  font-size: calc(12px * var(--fs));
+}
+.rv-cardline .rv-stars {
+  font-size: calc(13px * var(--fs));
+  letter-spacing: 1px;
+}
+.rv-why {
+  margin: 4px 0;
+  color: var(--sf-slate);
+}

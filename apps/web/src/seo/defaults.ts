@@ -50,6 +50,7 @@ export const DESCRIPTION_KEYS = {
   personalization: 'personalization',
   'coming-soon': 'coming-soon',
   cookies: 'cookies',
+  'review-policy': 'review-policy',
   sell: 'sell',
   offline: 'offline',
   'unavailable-product': 'unavailable-product',

@@ -13,6 +13,7 @@ import type { ProductRatingSummary, SellerRatingSummary } from '../contracts/rev
 import { buyerAccountId } from './caller';
 import { activeSettings } from './market-switch';
 import type { FieldIssue, ReviewsFailure, SummaryFailure } from './failures';
+import { HIDE_REASON_CODES, REMOVE_REASON_CODES } from '../domain/moderation';
 import type { PublishedReviewRecord, ReviewCursor, ReviewSort } from './ports/review.repository';
 import { deliveredPurchases, lookbackSince } from './purchases';
 import type { ReviewsDependencies } from './reviews-dependencies';
@@ -148,6 +149,13 @@ export interface MyReviewsView {
   readonly sellerRatings: readonly OwnSellerRatingView[];
 }
 
+/** A moderator's reason as the author may see it: a code of the closed hide or remove list. */
+const shownHideReason = (code: string | undefined): string | null =>
+  code !== undefined &&
+  ([...HIDE_REASON_CODES, ...REMOVE_REASON_CODES] as readonly string[]).includes(code)
+    ? code
+    : null;
+
 export async function listMyReviews(
   deps: ReviewsDependencies,
   context: CallContext,
@@ -159,16 +167,34 @@ export async function listMyReviews(
   const settings = switched.value;
   const read = await deps.unitOfWork.run(
     context.market,
-    async () =>
-      ok({
-        reviews: await deps.reviews.listOwnProductReviews(context.market, accountId, MY_LIST_LIMIT),
+    async () => {
+      const reviewsRead = await deps.reviews.listOwnProductReviews(
+        context.market,
+        accountId,
+        MY_LIST_LIMIT,
+      );
+      return ok({
+        reviews: reviewsRead,
+        hideReasons: await deps.reviews.latestHideReasons(
+          context.market,
+          reviewsRead
+            .filter((r) => r.status === 'hidden' || r.status === 'removed')
+            .map((r) => r.id),
+        ),
         ratings: await deps.reviews.listOwnSellerRatings(context.market, accountId, MY_LIST_LIMIT),
-      }),
+      });
+    },
     { readOnly: true },
   );
   if (!read.ok) return err({ code: 'reviews.unavailable' });
   return ok({
-    reviews: read.value.reviews.map((record) => ownReviewView(record, settings.editWindowDays)),
+    reviews: read.value.reviews.map((record) =>
+      ownReviewView(
+        record,
+        settings.editWindowDays,
+        shownHideReason(read.value.hideReasons.get(record.id)),
+      ),
+    ),
     sellerRatings: read.value.ratings.map(ownSellerRatingView),
   });
 }
@@ -332,6 +358,54 @@ export async function viewProductSummary(
     histogram: summary.histogram,
     shown: summaryShownFrom(summary.count, 1),
   });
+}
+
+/** The most products one cards read may ask for (a page of cards). */
+export const MAX_CARD_RATINGS = 48;
+
+export interface CardRating {
+  readonly productId: Id<'Product'>;
+  readonly count: number;
+  /** Hundredths of a star (433 is 4.33). */
+  readonly averageTimes100: number;
+}
+
+/**
+ * The star average and count of the products on a page of cards (public). A product without a
+ * published review is left out, so a card shows nothing for it. `ids` is the comma list of the
+ * query; a repeated id counts once.
+ */
+export async function viewCardRatings(
+  deps: ReviewsDependencies,
+  context: CallContext,
+  input: { readonly ids?: unknown },
+): Promise<Result<readonly CardRating[], SummaryFailure>> {
+  const switched = await activeSettings(deps, context);
+  if (!switched.ok) return switched;
+  const parts = typeof input?.ids === 'string' ? input.ids.split(',') : [];
+  const ids: Id<'Product'>[] = [];
+  let bad = parts.length === 0 || parts.length > MAX_CARD_RATINGS;
+  for (const part of parts) {
+    const parsed = parseId<'Product'>(part);
+    if (!parsed.ok) bad = true;
+    else if (!ids.includes(parsed.value)) ids.push(parsed.value);
+  }
+  if (bad) return err({ code: 'validation.failed', fields: [{ path: 'ids', code: 'format' }] });
+  const read = await deps.unitOfWork.run(
+    context.market,
+    async () => ok(await deps.reviews.readProductSummaries(context.market, ids)),
+    { readOnly: true },
+  );
+  if (!read.ok) return err({ code: 'reviews.unavailable' });
+  const out: CardRating[] = [];
+  for (const productId of ids) {
+    const summary = read.value.get(productId);
+    const average = summary === undefined ? null : averageTimes100(summary);
+    if (summary !== undefined && average !== null && summaryShownFrom(summary.count, 1)) {
+      out.push({ productId, count: summary.count, averageTimes100: average });
+    }
+  }
+  return ok(out);
 }
 
 export async function viewSellerSummary(

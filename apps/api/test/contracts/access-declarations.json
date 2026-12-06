@@ -976,6 +976,7 @@
     "rule": "own-resources",
     "whenSellerNotApproved": "deny"
   },
+  { "name": "reviews.view-card-ratings", "rule": "anonymous" },
   { "name": "reviews.view-product-summary", "rule": "anonymous" },
   { "name": "reviews.view-seller-summary", "rule": "anonymous" },
   { "name": "search.list-bestsellers", "rule": "anonymous" },

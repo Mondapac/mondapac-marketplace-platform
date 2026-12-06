@@ -295,6 +295,11 @@
     "reason": "The product page lists a product's published reviews for a visitor with no session: published reviews only, the author shown as a short name or Verified buyer, never an account id, email or order id; reviews are off in a Market until an admin switches them on."
   },
   {
+    "name": "reviews.view-card-ratings",
+    "rule": "anonymous",
+    "reason": "Product cards show a product's star average and review count to a visitor with no session: counts and averages only, no author or text; products without a published review are left out."
+  },
+  {
     "name": "reviews.view-product-summary",
     "rule": "anonymous",
     "reason": "The product page and listings show a product's star summary to a visitor with no session: counts and averages only, no author or text."

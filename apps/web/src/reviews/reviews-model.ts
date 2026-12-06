@@ -150,6 +150,45 @@ export function reviewsPageOf(body: unknown): ReviewsPage | null {
   return { reviews, nextCursor: next === null ? null : (next as string) };
 }
 
+/** The reason codes a moderator can give for hiding or removing a review (the API's closed lists). */
+export const HIDDEN_REASONS: readonly string[] = [
+  'personal-information',
+  'abusive',
+  'irrelevant',
+  'not-a-purchase',
+  'extortion',
+  'incentivised',
+  'spam',
+  'other',
+  'illegal',
+  'defamatory',
+];
+
+/** The star average and count of one product on a card. */
+export interface CardRating {
+  readonly productId: string;
+  readonly count: number;
+  /** Hundredths of a star (433 is 4.33). */
+  readonly averageTimes100: number;
+}
+
+export function cardRatingsOf(body: unknown): readonly CardRating[] | null {
+  if (!isRecord(body) || !Array.isArray(body.ratings)) return null;
+  const ratings: CardRating[] = [];
+  for (const item of body.ratings) {
+    if (!isRecord(item)) return null;
+    const productId = uuid(item.productId);
+    const { count, averageTimes100 } = item;
+    if (productId === null) return null;
+    if (typeof count !== 'number' || !Number.isSafeInteger(count) || count < 1) return null;
+    if (typeof averageTimes100 !== 'number' || averageTimes100 < 100 || averageTimes100 > 500) {
+      return null;
+    }
+    ratings.push({ productId, count, averageTimes100 });
+  }
+  return ratings;
+}
+
 export type OwnReviewStatus = 'published' | 'held' | 'hidden' | 'removed' | 'deleted-by-author';
 const OWN_STATUSES: readonly string[] = [
   'published',
@@ -171,6 +210,8 @@ export interface OwnReview {
   readonly anonymous: boolean;
   readonly status: OwnReviewStatus;
   readonly editableUntil: string;
+  /** Why a moderator hid or removed it (a code the page words), or null. */
+  readonly hiddenReason: string | null;
 }
 
 export function ownReviewOf(value: unknown): OwnReview | null {
@@ -196,6 +237,10 @@ export function ownReviewOf(value: unknown): OwnReview | null {
     anonymous: value.anonymous,
     status: status as OwnReviewStatus,
     editableUntil: until,
+    hiddenReason:
+      typeof value.hiddenReason === 'string' && HIDDEN_REASONS.includes(value.hiddenReason)
+        ? value.hiddenReason
+        : null,
   };
 }
 

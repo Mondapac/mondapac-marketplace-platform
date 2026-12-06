@@ -235,6 +235,12 @@ function OwnReviewRow({
           </span>
         </span>
       </div>
+      {review.status === 'hidden' || review.status === 'removed' ? (
+        <p className="rv-why" role="note">
+          {t(`why.${review.hiddenReason ?? 'unknown'}`)}{' '}
+          <Link href="/review-policy">{t('policy')}</Link>
+        </p>
+      ) : null}
       {review.title ? <b dir="auto">{review.title}</b> : null}
       {review.body ? (
         <p className="rv-body" dir="auto">
