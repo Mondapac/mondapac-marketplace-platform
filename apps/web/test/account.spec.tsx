@@ -155,7 +155,7 @@ describe('log in', () => {
     fireEvent.submit(within(dialog).getByLabelText('Email').closest('form')!);
     expect(nav.push).toHaveBeenCalledWith('/account');
     expect(screen.queryByRole('dialog', { name: 'Log in' })).toBeNull();
-    expect(screen.getByRole('heading', { level: 1, name: 'My account' })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1, name: 'Alex Nguyen' })).toBeTruthy();
   });
 
   it('shows the password on request and resets without saying whether the email exists', () => {
@@ -245,48 +245,106 @@ describe('social sign-in', () => {
 });
 
 describe('overview', () => {
-  it('greets, shows the latest order and the quick tiles, without a Log out button', () => {
+  it('the profile: name as the h1, default address chip and Edit profile, without a Log out button', () => {
     renderStore(<AccountOverview />);
     const page = main();
-    expect(within(page).getByText('Hello, Alex')).toBeTruthy();
-    const latest = within(page).getByRole('region', { name: 'Latest order' });
-    expect(within(latest).getByText('MP-20481')).toBeTruthy();
-    expect(within(latest).getByText('A$93.10')).toBeTruthy();
-    const tiles = page.querySelector<HTMLElement>('.ac-quick');
-    expect(tiles).not.toBeNull();
-    expect(within(tiles!).getByRole('link', { name: /Addresses/ }).textContent).toContain(
-      '2 saved',
+    const profile = within(page).getByRole('region', { name: 'Alex Nguyen' });
+    expect(within(profile).getByRole('heading', { level: 1 }).textContent).toBe('Alex Nguyen');
+    expect(page.querySelectorAll('h1')).toHaveLength(1);
+    const chip = within(profile).getByRole('link', { name: /Delivers to/ });
+    expect(chip.getAttribute('href')).toBe('/account/addresses');
+    expect(within(profile).getByRole('link', { name: 'Edit profile' }).getAttribute('href')).toBe(
+      '/account/settings',
     );
-    expect(within(tiles!).queryByRole('button', { name: 'Log out' })).toBeNull();
+    expect(page.querySelector('.ac-quick')).toBeNull();
   });
 
-  it('phone and tablet: a menu list of the five sections and Log out beside the tiles (CSS switches them)', () => {
+  it('quick buttons: label always written, Your orders counts the orders in progress', () => {
+    renderStore(<AccountOverview />);
+    const quick = within(main()).getByRole('navigation', { name: 'Shortcuts' });
+    const links = within(quick)
+      .getAllByRole('link')
+      .map((a) => [a.querySelector('b')?.textContent, a.getAttribute('href')]);
+    expect(links).toEqual([
+      ['Your orders', '/account/orders'],
+      ['Buy again', '/account/orders?status=delivered'],
+      ['Saved lists', '/account/lists'],
+      ['My stores', '/account/stores'],
+      ['Help', '/help'],
+    ]);
+    const orders = within(quick).getByRole('link', { name: /Your orders/ });
+    expect(orders.querySelector('.you-count')?.textContent).toBe('3');
+    expect(orders.textContent).toContain('3 orders in progress');
+  });
+
+  it('Your orders: one card per part on its way, status line, step for screen readers, one action', () => {
+    renderStore(<AccountOverview />);
+    const row = within(main()).getByRole('region', { name: 'Your orders' });
+    expect(within(row).getByRole('link', { name: 'See all orders' }).getAttribute('href')).toBe(
+      '/account/orders',
+    );
+    const cards = within(row).getAllByRole('article');
+    // Four parts on their way (two in MP-20481, MP-20503, MP-20412); the delivered part of
+    // MP-20377 is weeks old and the cancelled order is never shown.
+    expect(cards.map((c) => c.querySelector('h3')?.textContent)).toEqual([
+      'Ready, waiting for the courier',
+      'On the way',
+      expect.stringMatching(/Ready to collect/),
+      'Waiting for the store to accept',
+    ]);
+    const first = cards[0]!;
+    expect(first.querySelector('.you-bar')?.textContent).toBe('Step 3 of 5');
+    const track = within(first).getByRole('link', { name: /Track order/ });
+    expect(track.getAttribute('href')).toMatch(/^\/account\/orders\/.+#part-0$/);
+    expect(
+      within(cards[1]!)
+        .getByRole('link', { name: /Track order/ })
+        .getAttribute('href'),
+    ).toMatch(/#part-1$/);
+  });
+
+  it('a new buyer gets Start shopping in place of the orders row', () => {
+    renderStore(<AccountOverview />, true, { ...account, orders: [] });
+    const page = main();
+    expect(within(page).queryByRole('region', { name: 'Your orders' })).toBeNull();
+    const start = within(page).getByRole('region', { name: 'Start shopping' });
+    expect(within(start).getByRole('link', { name: 'Browse products' }).getAttribute('href')).toBe(
+      '/',
+    );
+  });
+
+  it('Your account: the icon grid of the account parts, then Log out (CSS shows it below 900px)', () => {
     renderStore(<AccountOverview />);
     const page = main();
-    const menu = within(page).getByRole('navigation', { name: 'Account' });
-    expect(menu.className).toBe('ac-menu');
-    expect(menu.closest('.ac-quick')).toBeNull();
+    const grid = within(page).getByRole('region', { name: 'Your account' });
+    // The sample store has no wallet: five tiles, no Store credit.
     expect(
-      within(menu)
+      within(grid)
         .getAllByRole('link')
-        .map((a) => [a.textContent, a.getAttribute('href')]),
+        .map((a) => [a.querySelector('b')?.textContent, a.getAttribute('href')]),
     ).toEqual([
-      ['Orders', '/account/orders'],
-      ['Addresses2 saved', '/account/addresses'],
-      ['Saved lists1 saved', '/account/lists'],
-      ['My stores', '/account/stores'],
-      ['SettingsProfile, look, emails', '/account/settings'],
+      ['Profile & login', '/account/settings#settings-profile'],
+      ['Addresses', '/account/addresses'],
+      ['Emails & notifications', '/account/settings#settings-emails'],
+      ['Language & appearance', '/account/settings#settings-look'],
+      ['Help & support', '/help'],
     ]);
-    expect(within(menu).getByRole('button', { name: 'Log out' })).toBeTruthy();
-    // Both blocks are in the page; the sheet shows the list below 900px and the tiles above.
-    expect(page.querySelector('.ac-quick')).not.toBeNull();
-    // Hello card and latest order come before the menu.
-    const order = (el: Element) =>
-      Array.from(page.querySelectorAll('.ac-card, .ac-menu')).indexOf(el);
-    expect(order(menu)).toBeGreaterThan(order(page.querySelector('.ac-card')!));
+    expect(within(grid).getByRole('link', { name: /Addresses/ }).textContent).toContain('2 saved');
+    expect(within(grid).getByRole('button', { name: 'Log out' }).className).toBe('you-out');
+    // The old menu list is gone; the profile, the buttons and the orders row come first.
+    expect(page.querySelector('.ac-menu')).toBeNull();
+    const blocks = Array.from(
+      page.querySelectorAll('.you-profile, .you-quick, .you-shelf, .you-acct'),
+    );
+    expect(blocks.map((b) => b.className)).toEqual([
+      'you-profile',
+      'you-quick',
+      'you-shelf',
+      'you-acct',
+    ]);
   });
 
-  it('Log out in the menu list signs out and goes to the account address', async () => {
+  it('Log out below the account grid signs out and goes to the account address', async () => {
     renderStore(<AccountOverview />);
     fireEvent.click(within(main()).getByRole('button', { name: 'Log out' }));
     await waitFor(() => expect(nav.push).toHaveBeenCalledWith('/account'));

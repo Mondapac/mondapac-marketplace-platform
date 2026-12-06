@@ -456,6 +456,15 @@ unreadable.
   with the 90-day retention (FE-20261206-notifications-customer-notices-forget-on-erasure).
 - Phase 5 PR 2 adds the day-2 and day-7 review-request email with unsubscribe.
 
+## Reviews v2 phase 5, PR 2 (6 Dec 2026): the "How was your order?" email
+
+- New system read `reviews.view-seller-order-review-state` (facade `sellerOrderReviewState`):
+  `open`, `reviewed` or `closed` for one buyer and delivered seller order. `reviewed` means a
+  seller rating of that order, or a product review whose `last_seller_order_id` is that order and
+  that the author did not delete. `closed` unless the stored status is `on` (not `internal`), and
+  past the review window. Notifications sends the mail only for `open`; see
+  docs/modules/notifications/review-requests.md.
+
 ## Reviews v2 phase 3, PR 1 (6 Dec 2026): a buyer reports a review
 
 Design section 4.4 and settings proposal section 2.4 ("Buyer report").
@@ -516,15 +525,6 @@ Design section 4.1 (owner decision 5 Dec 2026: tags are public) and settings pro
   (through `/api/product-reviews/:id?tag=`, checked against the site's list), and each review and
   the buyer's own review list their tags.
 - Later: FE-20261206-reviews-quick-tags-admin-defined, FE-20261206-reviews-quick-tags-on-cards.
-
-## Reviews v2 phase 5, PR 2 (6 Dec 2026): the "How was your order?" email
-
-- New system read `reviews.view-seller-order-review-state` (facade `sellerOrderReviewState`):
-  `open`, `reviewed` or `closed` for one buyer and delivered seller order. `reviewed` means a
-  seller rating of that order, or a product review whose `last_seller_order_id` is that order and
-  that the author did not delete. `closed` unless the stored status is `on` (not `internal`), and
-  past the review window. Notifications sends the mail only for `open`; see
-  docs/modules/notifications/review-requests.md.
 
 ## Reviews v2 phase 5b, PR 1 (6 Dec 2026): asking every buyer in the site
 

@@ -140,6 +140,14 @@ expectedVersion}]`, each code once, all or nothing (every version checked before
   saving the opening and the closing time at once run one after the other, and the second checks
   what the first committed, so the stored hours never cross (a crossed pair would make `ordering`
   retry every payment confirmation until fixed).
+- Audit (fix of 6 Dec 2026): the mode is a `settings.market-setting.changed` row (`manual` is one
+  of its values), the six whole numbers `settings.market-setting.number-changed` rows, the days
+  `settings.order-acceptance-business-days.changed` (ISO weekdays as a list of numbers) and the
+  opening and closing times `settings.order-acceptance-hours.changed` (minutes after midnight), so
+  no stored text reaches the row. Before this fix none of the ten was in its action's target list,
+  and the audit writer refused every save of the page. The guard
+  `settings-audit-targets.spec.ts` builds the audit entry of every setting definition and checks it
+  the way the writer does: a new setting missing from its action's list fails there.
 - `GET` and `PUT settings/admin/order-acceptance`, the same `changes` list as Offer review. Keys
   `settings.order-acceptance.view` (Viewer role, seed 40) and `.manage` (protected); every change
   spends a fresh two-step code (`settings.order-acceptance.change`).

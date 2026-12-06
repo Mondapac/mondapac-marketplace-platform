@@ -651,24 +651,15 @@
       ["account.auth.google.connect", "2035e3f9baed", "اتصال به Google"],
       ["account.auth.google.connecting", "7f806263c4e3", "در حال اتصال به Google…"],
       ["account.auth.google.not-now", "a0e63d7c7125", "فعلاً نه"],
-      ["account.overview.hello", "ca234318c52e", "سلام، {name}"],
-      ["account.overview.latest", "de55c72ed90c", "آخرین سفارش"],
       ["account.overview.order", "6be090825c99", "سفارش"],
       ["account.overview.placed", "cfa70d64a482", "ثبت شد"],
       ["account.overview.total", "c9b3c38247f7", "جمع کل"],
       ["account.overview.view-order", "2cee5f8a9557", "مشاهدهٔ سفارش"],
-      ["account.overview.all-orders", "e655c2be4fa3", "همهٔ سفارش‌ها"],
       [
         "account.overview.addresses-count",
         "10b71f7015c5",
         "{count, plural, =0 {موردی ذخیره نشده} one {# مورد ذخیره‌شده} other {# مورد ذخیره‌شده}}"
       ],
-      [
-        "account.overview.lists-count",
-        "10b71f7015c5",
-        "{count, plural, =0 {موردی ذخیره نشده} one {# مورد ذخیره‌شده} other {# مورد ذخیره‌شده}}"
-      ],
-      ["account.overview.settings-body", "7198cbf82f3c", "نمایه، ظاهر، ایمیل‌ها"],
       ["account.no-orders", "104b6eb41be3", "هنوز سفارشی ندارید"],
       [
         "account.no-orders-body",
@@ -3846,7 +3837,100 @@
         "notifications.cart-reminder-second.body",
         "95dab6deccbc",
         "هنوز در حال فکر کردن هستید؟\n\nکالاهای سبد خرید: {lineCount}\nاین آخرین یادآوری ما دربارهٔ این سبد خرید است.\n\nمشاهدهٔ سبد خرید (از شما خواسته می‌شود وارد شوید):\n{cartUrl}\n"
-      ]
+      ],
+      ["account.you.no-name", "dbb5f6371b6a", "حساب شما"],
+      ["account.you.deliver-to", "72f5dbda1bcb", "ارسال به"],
+      ["account.you.add-address", "11861a9de84d", "افزودن نشانی تحویل"],
+      ["account.you.edit-profile", "15c4aa13037e", "ویرایش نمایه"],
+      ["account.you.quick", "46e978d0c193", "میان‌برها"],
+      ["account.you.buttons.orders", "9000c7d9c98b", "سفارش‌های شما"],
+      ["account.you.buttons.buy-again", "7c67dfe59c6c", "خرید دوباره"],
+      ["account.you.buttons.lists", "88b6a9ed9e34", "فهرست‌های ذخیره‌شده"],
+      ["account.you.buttons.stores", "9ee5ce7de330", "فروشگاه‌های من"],
+      ["account.you.buttons.help", "b79cac926e0b", "راهنما"],
+      [
+        "account.you.in-progress-count",
+        "34d12edea7ea",
+        "{count, plural, one {# سفارش در جریان} other {# سفارش در جریان}}"
+      ],
+      ["account.you.previous", "5079152c4e6e", "قبلی: {section}"],
+      ["account.you.next", "0aefb1348b5a", "بعدی: {section}"],
+      ["account.you.start.title", "f393770e76f3", "خرید را شروع کنید"],
+      [
+        "account.you.start.body",
+        "94e8ffddd3c3",
+        "سفارش‌های شما اینجا نشان داده می‌شوند، همراه با اینکه هر کدام کجاست."
+      ],
+      ["account.you.start.action", "0f96c11707fe", "دیدن محصولات"],
+      ["account.you.orders.title", "9000c7d9c98b", "سفارش‌های شما"],
+      ["account.you.orders.all", "5875f178742a", "همهٔ سفارش‌ها"],
+      [
+        "account.you.orders.none-recent",
+        "078fe0130556",
+        "اکنون سفارشی در راه نیست. سفارش‌های قدیمی‌تر در «همهٔ سفارش‌ها» هستند."
+      ],
+      ["account.you.orders.waiting", "216158630468", "در انتظار پذیرش فروشگاه"],
+      ["account.you.orders.preparing", "f0075175b0bf", "در حال آماده‌سازی"],
+      ["account.you.orders.ready-send", "e1da12923ece", "آماده، در انتظار پیک"],
+      ["account.you.orders.ready-collect", "13679bce9198", "آمادهٔ تحویل گرفتن"],
+      ["account.you.orders.ready-code", "f05af511207a", "آمادهٔ تحویل گرفتن · کد {code}"],
+      ["account.you.orders.on-the-way", "b63a305d73a3", "در راه"],
+      ["account.you.orders.delivered", "906115657390", "تحویل شد"],
+      ["account.you.orders.collected", "1533d367e933", "تحویل گرفته شد"],
+      ["account.you.orders.delivered-on", "da6571911708", "تحویل شد {day}"],
+      ["account.you.orders.collected-on", "f014fe240aee", "تحویل گرفته شد {day}"],
+      ["account.you.orders.step", "8aaceab5f3ca", "مرحلهٔ {at} از {total}"],
+      [
+        "account.you.orders.meta",
+        "b2d68e37fcc1",
+        "{seller} · {count, plural, one {# کالا} other {# کالا}} · {total}"
+      ],
+      ["account.you.orders.track", "f0648b2ae372", "پیگیری سفارش"],
+      ["account.you.orders.show-code", "62302829fa52", "نمایش کد تحویل"],
+      ["account.you.orders.buy-again", "08ae14811ee0", "دوباره بخرید"],
+      ["account.titles.credit", "53c7548e8a05", "اعتبار فروشگاه"],
+      [
+        "seo.descriptions.account-credit",
+        "d14076022804",
+        "اعتبار فروشگاه شما در {store}: آنچه اکنون می‌توانید خرج کنید و آنچه به‌زودی تمام می‌شود."
+      ],
+      ["account.credit.loading", "b28730955d52", "در حال بارگذاری اعتبار شما…"],
+      ["account.credit.off-title", "95d030ac6c16", "اینجا اعتبار فروشگاه نیست"],
+      [
+        "account.credit.off-body",
+        "23efc70ab0f3",
+        "این فروشگاه فعلاً اعتبار فروشگاه ارائه نمی‌دهد."
+      ],
+      ["account.credit.failed", "e85a7ddaa061", "اعتبار شما بارگذاری نشد."],
+      ["account.credit.retry", "d8b8392e2c54", "دوباره امتحان کنید"],
+      ["account.credit.available", "41de0c3003d9", "قابل خرج"],
+      [
+        "account.credit.held",
+        "ff230b652465",
+        "{amount} برای سفارش‌های در حال انجام کنار گذاشته شده است"
+      ],
+      [
+        "account.credit.paused",
+        "604b4b307cb2",
+        "اعتبار شما برایتان نگه داشته می‌شود، اما اکنون نمی‌توان از آن استفاده کرد."
+      ],
+      [
+        "account.credit.none",
+        "5e009c5d87a2",
+        "هنوز اعتباری ندارید. بازپرداخت‌هایی که به‌صورت اعتبار پرداخت می‌شوند و اعتبار تخفیف‌ها اینجا نشان داده می‌شوند."
+      ],
+      ["account.credit.expiring-title", "584cf74c33fb", "به‌زودی تمام می‌شود"],
+      ["account.credit.expiring", "b5a9b300a107", "{amount} در {day} تمام می‌شود"],
+      ["account.you.buttons.credit", "56d9b2316a3b", "اعتبار {amount}"],
+      ["account.you.account.title", "dbb5f6371b6a", "حساب شما"],
+      ["account.you.account.profile", "9a2980c36471", "نمایه و ورود"],
+      ["account.you.account.addresses", "76179aafc43c", "نشانی‌ها"],
+      ["account.you.account.credit", "53c7548e8a05", "اعتبار فروشگاه"],
+      ["account.you.account.credit-note", "80b0b84d0fe8", "{amount} قابل خرج"],
+      ["account.you.account.credit-none", "031a65b0730a", "هنوز اعتباری ندارید"],
+      ["account.you.account.emails", "fcfb91710843", "ایمیل‌ها و اعلان‌ها"],
+      ["account.you.account.look", "03ccd687bd8a", "زبان و ظاهر"],
+      ["account.you.account.help", "7a34ff85344e", "راهنما و پشتیبانی"]
     ],
     "ar": [
       ["store.name", "5691a2fd954d", "mondapac"],
@@ -4480,24 +4564,15 @@
       ["account.auth.google.connect", "2035e3f9baed", "ربط Google"],
       ["account.auth.google.connecting", "7f806263c4e3", "جارٍ الاتصال بـ Google…"],
       ["account.auth.google.not-now", "a0e63d7c7125", "ليس الآن"],
-      ["account.overview.hello", "ca234318c52e", "مرحبًا، {name}"],
-      ["account.overview.latest", "de55c72ed90c", "آخر طلب"],
       ["account.overview.order", "6be090825c99", "الطلب"],
       ["account.overview.placed", "cfa70d64a482", "تم تقديمه"],
       ["account.overview.total", "c9b3c38247f7", "الإجمالي"],
       ["account.overview.view-order", "2cee5f8a9557", "عرض الطلب"],
-      ["account.overview.all-orders", "e655c2be4fa3", "جميع الطلبات"],
       [
         "account.overview.addresses-count",
         "10b71f7015c5",
         "{count, plural, =0 {لا شيء محفوظ} zero {لا شيء محفوظ} one {عنصر محفوظ واحد} two {عنصران محفوظان} few {# عناصر محفوظة} many {# عنصرًا محفوظًا} other {# عنصر محفوظ}}"
       ],
-      [
-        "account.overview.lists-count",
-        "10b71f7015c5",
-        "{count, plural, =0 {لا شيء محفوظ} zero {لا شيء محفوظ} one {عنصر محفوظ واحد} two {عنصران محفوظان} few {# عناصر محفوظة} many {# عنصرًا محفوظًا} other {# عنصر محفوظ}}"
-      ],
-      ["account.overview.settings-body", "7198cbf82f3c", "الملف الشخصي، المظهر، الرسائل"],
       ["account.no-orders", "104b6eb41be3", "لا توجد طلبات بعد"],
       ["account.no-orders-body", "12dc47dc5f2b", "عند تقديم طلب، يمكنك متابعته هنا."],
       ["account.browse", "0f96c11707fe", "تصفح المنتجات"],
@@ -7417,7 +7492,84 @@
         "notifications.cart-reminder-second.body",
         "95dab6deccbc",
         "هل ما زلت تفكر في الأمر؟\n\nالمنتجات في سلتك: {lineCount}\nهذا تذكيرنا الأخير بشأن هذه السلة.\n\nعرض سلتك (سيُطلب منك تسجيل الدخول):\n{cartUrl}\n"
-      ]
+      ],
+      ["account.you.no-name", "dbb5f6371b6a", "حسابك"],
+      ["account.you.deliver-to", "72f5dbda1bcb", "التوصيل إلى"],
+      ["account.you.add-address", "11861a9de84d", "أضف عنوان توصيل"],
+      ["account.you.edit-profile", "15c4aa13037e", "تعديل الملف الشخصي"],
+      ["account.you.quick", "46e978d0c193", "اختصارات"],
+      ["account.you.buttons.orders", "9000c7d9c98b", "طلباتك"],
+      ["account.you.buttons.buy-again", "7c67dfe59c6c", "اشترِ مجددًا"],
+      ["account.you.buttons.lists", "88b6a9ed9e34", "القوائم المحفوظة"],
+      ["account.you.buttons.stores", "9ee5ce7de330", "متاجري"],
+      ["account.you.buttons.help", "b79cac926e0b", "المساعدة"],
+      [
+        "account.you.in-progress-count",
+        "34d12edea7ea",
+        "{count, plural, zero {لا طلبات قيد التنفيذ} one {طلب واحد قيد التنفيذ} two {طلبان قيد التنفيذ} few {# طلبات قيد التنفيذ} many {# طلبًا قيد التنفيذ} other {# طلب قيد التنفيذ}}"
+      ],
+      ["account.you.previous", "5079152c4e6e", "السابق: {section}"],
+      ["account.you.next", "0aefb1348b5a", "التالي: {section}"],
+      ["account.you.start.title", "f393770e76f3", "ابدأ التسوق"],
+      ["account.you.start.body", "94e8ffddd3c3", "ستظهر طلباتك هنا، مع مكان كل طلب منها."],
+      ["account.you.start.action", "0f96c11707fe", "تصفح المنتجات"],
+      ["account.you.orders.title", "9000c7d9c98b", "طلباتك"],
+      ["account.you.orders.all", "5875f178742a", "كل الطلبات"],
+      [
+        "account.you.orders.none-recent",
+        "078fe0130556",
+        "لا شيء في الطريق الآن. طلباتك الأقدم في «كل الطلبات»."
+      ],
+      ["account.you.orders.waiting", "216158630468", "بانتظار قبول المتجر"],
+      ["account.you.orders.preparing", "f0075175b0bf", "قيد التحضير"],
+      ["account.you.orders.ready-send", "e1da12923ece", "جاهز، بانتظار المندوب"],
+      ["account.you.orders.ready-collect", "13679bce9198", "جاهز للاستلام"],
+      ["account.you.orders.ready-code", "f05af511207a", "جاهز للاستلام · الرمز {code}"],
+      ["account.you.orders.on-the-way", "b63a305d73a3", "في الطريق"],
+      ["account.you.orders.delivered", "906115657390", "تم التوصيل"],
+      ["account.you.orders.collected", "1533d367e933", "تم الاستلام"],
+      ["account.you.orders.delivered-on", "da6571911708", "تم التوصيل {day}"],
+      ["account.you.orders.collected-on", "f014fe240aee", "تم الاستلام {day}"],
+      ["account.you.orders.step", "8aaceab5f3ca", "الخطوة {at} من {total}"],
+      [
+        "account.you.orders.meta",
+        "b2d68e37fcc1",
+        "{seller} · {count, plural, zero {لا منتجات} one {منتج واحد} two {منتجان} few {# منتجات} many {# منتجًا} other {# منتج}} · {total}"
+      ],
+      ["account.you.orders.track", "f0648b2ae372", "تتبع الطلب"],
+      ["account.you.orders.show-code", "62302829fa52", "عرض رمز الاستلام"],
+      ["account.you.orders.buy-again", "08ae14811ee0", "اشترِه مجددًا"],
+      ["account.titles.credit", "53c7548e8a05", "رصيد المتجر"],
+      [
+        "seo.descriptions.account-credit",
+        "d14076022804",
+        "رصيدك في {store}: ما يمكنك إنفاقه الآن وما ينتهي قريبًا."
+      ],
+      ["account.credit.loading", "b28730955d52", "جارٍ تحميل رصيدك…"],
+      ["account.credit.off-title", "95d030ac6c16", "لا يوجد رصيد للمتجر هنا"],
+      ["account.credit.off-body", "23efc70ab0f3", "لا يقدّم هذا المتجر رصيدًا في الوقت الحالي."],
+      ["account.credit.failed", "e85a7ddaa061", "تعذّر تحميل رصيدك."],
+      ["account.credit.retry", "d8b8392e2c54", "حاول مرة أخرى"],
+      ["account.credit.available", "41de0c3003d9", "متاح للإنفاق"],
+      ["account.credit.held", "ff230b652465", "{amount} محجوز لطلبات قيد التنفيذ"],
+      ["account.credit.paused", "604b4b307cb2", "رصيدك محفوظ لك، لكن لا يمكن استخدامه الآن."],
+      [
+        "account.credit.none",
+        "5e009c5d87a2",
+        "لا يوجد لديك رصيد بعد. تظهر هنا المبالغ المستردة كرصيد ورصيد العروض."
+      ],
+      ["account.credit.expiring-title", "584cf74c33fb", "ينتهي قريبًا"],
+      ["account.credit.expiring", "b5a9b300a107", "{amount} ينتهي في {day}"],
+      ["account.you.buttons.credit", "56d9b2316a3b", "الرصيد {amount}"],
+      ["account.you.account.title", "dbb5f6371b6a", "حسابك"],
+      ["account.you.account.profile", "9a2980c36471", "الملف الشخصي وتسجيل الدخول"],
+      ["account.you.account.addresses", "76179aafc43c", "العناوين"],
+      ["account.you.account.credit", "53c7548e8a05", "رصيد المتجر"],
+      ["account.you.account.credit-note", "80b0b84d0fe8", "{amount} متاح للإنفاق"],
+      ["account.you.account.credit-none", "031a65b0730a", "لا يوجد رصيد بعد"],
+      ["account.you.account.emails", "fcfb91710843", "الرسائل والإشعارات"],
+      ["account.you.account.look", "03ccd687bd8a", "اللغة والمظهر"],
+      ["account.you.account.help", "7a34ff85344e", "المساعدة والدعم"]
     ]
   }
 }

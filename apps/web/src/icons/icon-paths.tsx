@@ -196,6 +196,14 @@ export const ICON_PATHS = {
       <path d="M9 8h6M9 12h6" />
     </>
   ),
+  repeat: (
+    <>
+      <path d="M4 12a8 8 0 0 1 13.7-5.6L20 8.7" />
+      <path d="M20 4v4.7h-4.7" />
+      <path d="M20 12a8 8 0 0 1-13.7 5.6L4 15.3" />
+      <path d="M4 20v-4.7h4.7" />
+    </>
+  ),
   card: (
     <>
       <rect x="3" y="5" width="18" height="14" rx="2" />

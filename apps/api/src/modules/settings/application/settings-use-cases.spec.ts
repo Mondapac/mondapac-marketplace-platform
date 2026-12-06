@@ -2917,6 +2917,28 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
         'order-ready-grace-hours',
         'order-acceptance-reminder-minutes',
       ]);
+      // Each entry is one the audit writer accepts (settings-audit-targets.spec.ts): the days as
+      // numbers and the times as minutes after midnight, never the stored text.
+      expect(audit.entries.map(({ action, before, after }) => [action, before, after])).toEqual([
+        [
+          'settings.market-setting.changed',
+          { value: 'manual' },
+          { value: 'automatic', version: 1 },
+        ],
+        ['settings.market-setting.number-changed', { value: 30 }, { value: 15, version: 1 }],
+        [
+          'settings.order-acceptance-business-days.changed',
+          { days: [1, 2, 3, 4, 5, 6] },
+          { days: [1, 2, 3, 4, 5], version: 1 },
+        ],
+        [
+          'settings.order-acceptance-hours.changed',
+          { minuteOfDay: 540 },
+          { minuteOfDay: 510, version: 1 },
+        ],
+        ['settings.market-setting.number-changed', { value: 24 }, { value: 48, version: 1 }],
+        ['settings.market-setting.number-changed', { value: 10 }, { value: 5, version: 1 }],
+      ]);
       expect(await facade().orderAcceptance(system())).toEqual({
         mode: 'automatic',
         fastMinutes: 15,
