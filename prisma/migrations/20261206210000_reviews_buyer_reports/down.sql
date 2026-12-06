@@ -1,4 +1,4 @@
--- Reverses 20261206200000_reviews_buyer_reports. Refused while a buyer's report is waiting: the old
+-- Reverses 20261206210000_reviews_buyer_reports. Refused while a buyer's report is waiting: the old
 -- statuses cannot hold it, and opening or dismissing it here would be a decision nobody made.
 SET lock_timeout = '5s';
 
