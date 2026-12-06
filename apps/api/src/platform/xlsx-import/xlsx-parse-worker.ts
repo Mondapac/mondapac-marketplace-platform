@@ -1,7 +1,11 @@
 import { parentPort, workerData } from 'node:worker_threads';
-import type { FileRefusal, ParsedTable } from '../../domain/platform-import/import-file';
-import type { ImportLimits } from '../../domain/platform-import/limits';
 import { createXlsxParser } from './xlsx-import-parser';
+import {
+  type FileRefusal,
+  type ImportLimits,
+  type ParseOptions,
+  type ParsedTable,
+} from '@mondapac/platform-import';
 
 /**
  * The entry of the XLSX worker thread (Hassan M-586-8, round 4): it reads the bytes and the limits
@@ -16,6 +20,7 @@ import { createXlsxParser } from './xlsx-import-parser';
 export interface XlsxWorkerInput {
   readonly bytes: Uint8Array;
   readonly limits: ImportLimits;
+  readonly options?: ParseOptions;
 }
 
 /** What the thread posts back: the parse's own answer, as plain data. */
@@ -26,7 +31,7 @@ export type XlsxWorkerOutput =
 if (parentPort !== null && workerData !== null && typeof workerData === 'object') {
   const port = parentPort;
   const input = workerData as XlsxWorkerInput;
-  Promise.resolve(createXlsxParser().parse(input.bytes, input.limits))
+  Promise.resolve(createXlsxParser().parse(input.bytes, input.limits, input.options))
     .then((result) => {
       const output: XlsxWorkerOutput = result.ok
         ? { ok: true, value: result.value }

@@ -1,10 +1,9 @@
 import { spawnSync } from 'node:child_process';
 import { randomInt } from 'node:crypto';
 import path from 'node:path';
-import { contentTypesXml, MAIN_TYPE, zipOf } from '../../../../../test/support/zip-fixtures';
-import type { FileRefusal } from '../../domain/platform-import/import-file';
-import { IMPORT_LIMITS } from '../../domain/platform-import/limits';
+import { contentTypesXml, MAIN_TYPE, zipOf } from '../../../test/support/zip-fixtures';
 import { createXlsxParser } from './xlsx-import-parser';
+import { type FileRefusal, IMPORT_LIMITS } from '@mondapac/platform-import';
 
 const xlsxParser = createXlsxParser();
 
@@ -205,7 +204,7 @@ if (CASE !== undefined) {
   });
 } else {
   describe(`xlsx parse under a ${HEAP_MIB} MiB heap (Hassan M-586-1)`, () => {
-    const apiRoot = path.resolve(__dirname, '../../../../..');
+    const apiRoot = path.resolve(__dirname, '../../..');
     const jest = path.join(apiRoot, 'node_modules/jest/bin/jest.js');
 
     it.each(CASES.map((candidate) => [candidate.name]))(

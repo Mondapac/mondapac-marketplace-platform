@@ -121,6 +121,114 @@ function rowOf(
   };
 }
 
+/** What one write of a text needs: the target, the key and the row the writer saw. */
+export interface SaveTarget {
+  readonly language: string;
+  readonly plurals: readonly string[];
+}
+
+/**
+ * Writes one text inside the caller's open unit: the version check, the automatic checks (which
+ * decide the status), the row with its revision, the audit row and, unless `noteChange` is false,
+ * the catalogue change. A refusal writes nothing, so a caller that saves many texts in one unit
+ * (the XLSX import) keeps the rows that passed.
+ */
+export async function writeText(
+  deps: TranslationsDependencies,
+  context: CallContext,
+  adminId: Id<'Account'>,
+  target: SaveTarget,
+  key: TranslationKeyRecord,
+  existing: TranslationRecord | null,
+  request: {
+    readonly text: string;
+    readonly asDraft: boolean;
+    readonly expectedVersion: number;
+    readonly noteChange?: boolean;
+  },
+  now: Temporal.Instant,
+): Promise<Result<{ readonly row: TranslationRowView }, TranslationsFailure>> {
+  if ((existing?.version ?? 0) !== request.expectedVersion) {
+    return err({ code: 'translations.conflict' });
+  }
+  const judged = judgeSave({
+    key: key.key,
+    english: key.english,
+    text: request.text,
+    pluralCategories: target.plurals,
+    asDraft: request.asDraft,
+  });
+  if (!judged.ok) return err({ code: 'translations.rejected', problems: judged.error });
+  const version = (existing?.version ?? 0) + 1;
+  const id = existing?.id ?? deps.ids.next<'Translation'>();
+  const revision: TranslationRevision = {
+    id: deps.ids.next<'TranslationRevision'>(),
+    translationId: id,
+    language: target.language,
+    key: key.key,
+    version,
+    action: 'save',
+    text: request.text,
+    status: judged.value.status,
+    englishFingerprint: key.fingerprint,
+    changedAt: now,
+    changedBy: adminId,
+  };
+  const record: TranslationRecord = {
+    id,
+    language: target.language,
+    key: key.key,
+    text: request.text,
+    status: judged.value.status,
+    englishFingerprint: key.fingerprint,
+    sensitive: judged.value.sensitive,
+    version,
+    authorAccountId: adminId,
+    approvedByAccountId: null,
+    createdAt: existing?.createdAt ?? now,
+    updatedAt: now,
+  };
+  const written =
+    existing === null
+      ? await deps.translations.insert(context.market, record, revision)
+      : await deps.translations.update(
+          context.market,
+          {
+            id,
+            expectedVersion: existing.version,
+            text: request.text,
+            status: record.status,
+            englishFingerprint: record.englishFingerprint,
+            sensitive: record.sensitive,
+            authorAccountId: adminId,
+            approvedByAccountId: null,
+            at: now,
+          },
+          revision,
+        );
+  if (!written) return err({ code: 'translations.conflict' });
+  await deps.audit.record(
+    context,
+    TranslationSaved.entry(id, {
+      after: {
+        language: target.language as SupportedLanguageCode,
+        status: record.status,
+        sensitive: record.sensitive,
+        version,
+      },
+    }),
+  );
+  if (request.noteChange !== false) {
+    await deps.translations.noteChange(
+      context.market,
+      target.language,
+      now,
+      CATALOGUE_BATCH_WINDOW_MS,
+    );
+  }
+  return ok({ row: rowOf(key, record, adminId) });
+}
+
 export async function saveTranslation(
   deps: TranslationsDependencies,
   context: CallContext,
@@ -136,9 +244,11 @@ export async function saveTranslation(
   }
   if (!isVersion(input?.expectedVersion)) fields.push({ path: 'expectedVersion', code: 'type' });
   if (fields.length > 0 || target === null) return err({ code: 'validation.failed', fields });
-  const text = input.text as string;
-  const seen = input.expectedVersion as number;
-  const asDraft = input.asDraft === true;
+  const request = {
+    text: input.text as string,
+    asDraft: input.asDraft === true,
+    expectedVersion: input.expectedVersion as number,
+  };
   const now = deps.clock.now();
 
   const result = await deps.unitOfWork.run<
@@ -150,81 +260,7 @@ export async function saveTranslation(
     const key = await deps.translations.findKey(context.market, target.key);
     if (key === null || key.state !== 'active') return err({ code: 'translations.key-not-found' });
     const existing = await deps.translations.find(context.market, target.language, target.key);
-    if ((existing?.version ?? 0) !== seen) return err({ code: 'translations.conflict' });
-    const judged = judgeSave({
-      key: key.key,
-      english: key.english,
-      text,
-      pluralCategories: target.plurals,
-      asDraft,
-    });
-    if (!judged.ok) return err({ code: 'translations.rejected', problems: judged.error });
-    const version = (existing?.version ?? 0) + 1;
-    const id = existing?.id ?? deps.ids.next<'Translation'>();
-    const revision: TranslationRevision = {
-      id: deps.ids.next<'TranslationRevision'>(),
-      translationId: id,
-      language: target.language,
-      key: key.key,
-      version,
-      action: 'save',
-      text,
-      status: judged.value.status,
-      englishFingerprint: key.fingerprint,
-      changedAt: now,
-      changedBy: adminId,
-    };
-    const record: TranslationRecord = {
-      id,
-      language: target.language,
-      key: key.key,
-      text,
-      status: judged.value.status,
-      englishFingerprint: key.fingerprint,
-      sensitive: judged.value.sensitive,
-      version,
-      authorAccountId: adminId,
-      approvedByAccountId: null,
-      createdAt: existing?.createdAt ?? now,
-      updatedAt: now,
-    };
-    const written =
-      existing === null
-        ? await deps.translations.insert(context.market, record, revision)
-        : await deps.translations.update(
-            context.market,
-            {
-              id,
-              expectedVersion: existing.version,
-              text,
-              status: record.status,
-              englishFingerprint: record.englishFingerprint,
-              sensitive: record.sensitive,
-              authorAccountId: adminId,
-              approvedByAccountId: null,
-              at: now,
-            },
-            revision,
-          );
-    if (!written) return err({ code: 'translations.conflict' });
-    await deps.audit.record(
-      context,
-      TranslationSaved.entry(id, {
-        after: {
-          language: target.language as SupportedLanguageCode,
-          status: record.status,
-          sensitive: record.sensitive,
-          version,
-        },
-      }),
-    );
-    await deps.translations.noteChange(
-      context.market,
-      target.language,
-      now,
-      CATALOGUE_BATCH_WINDOW_MS,
-    );
-    return ok({ row: rowOf(key, record, adminId) });
+    return writeText(deps, context, adminId, target, key, existing, request, now);
   });
   logOutcome(context, 'save', target.language, result);
   return result;

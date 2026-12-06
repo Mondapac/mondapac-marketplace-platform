@@ -4,13 +4,14 @@ import type { CellValue, Row } from 'exceljs';
 import { err, ok } from '@mondapac/shared-kernel';
 import type { Result } from '@mondapac/shared-kernel';
 import {
-  isZipContainer,
   type FileRefusal,
   type ImportFileParser,
+  type ImportLimits,
+  type ParseOptions,
   type ParsedRow,
   type ParsedTable,
-} from '../../domain/platform-import/import-file';
-import type { ImportLimits } from '../../domain/platform-import/limits';
+  isZipContainer,
+} from '@mondapac/platform-import';
 import { prescanSharedStrings, prescanSheet } from './sheet-prescan';
 import { storedZip, type StoredPart } from './stored-zip';
 import { inspectXlsxContainer } from './zip-inspection';
@@ -137,10 +138,47 @@ const wanted = (name: string): boolean =>
   name === STYLES ||
   WORKSHEET.test(name);
 
-/** The part name of the first sheet of the workbook, in the order the workbook lists them. */
-function firstSheetPart(workbookXml: string, relsXml: string): string | null {
-  const sheet = /<sheet\b[^>]*>/i.exec(workbookXml)?.[0];
-  if (sheet === undefined) return null;
+const XML_ENTITIES: Readonly<Record<string, string>> = {
+  amp: '&',
+  lt: '<',
+  gt: '>',
+  quot: '"',
+  apos: "'",
+};
+
+/** The text of an XML attribute value: the five named entities and numeric references decoded. */
+function xmlAttributeText(value: string): string {
+  return value.replace(/&(#x[0-9a-f]{1,6}|#[0-9]{1,7}|[a-z]+);/gi, (whole, name: string) => {
+    if (name.startsWith('#')) {
+      const code =
+        name[1] === 'x' || name[1] === 'X' ? parseInt(name.slice(2), 16) : Number(name.slice(1));
+      return Number.isSafeInteger(code) && code > 0 && code <= 0x10ffff
+        ? String.fromCodePoint(code)
+        : whole;
+    }
+    return XML_ENTITIES[name.toLowerCase()] ?? whole;
+  });
+}
+
+/**
+ * The part name of a sheet of the workbook, in the order the workbook lists them: the first one,
+ * or the one called `name` (`undefined` when the sheet is not there; `null` when it is there but
+ * its part cannot be found).
+ */
+function sheetPart(
+  workbookXml: string,
+  relsXml: string,
+  name: string | undefined,
+): string | null | undefined {
+  const sheets = workbookXml.match(/<sheet\b[^>]*>/gi) ?? [];
+  const sheet =
+    name === undefined
+      ? sheets[0]
+      : sheets.find((tag) => {
+          const shown = /\sname\s*=\s*(?:"([^"]*)"|'([^']*)')/i.exec(tag);
+          return shown !== null && xmlAttributeText(shown[1] ?? shown[2] ?? '') === name;
+        });
+  if (sheet === undefined) return name === undefined ? null : undefined;
   const rid = /\s[\w.-]+:id\s*=\s*"([^"]*)"/i.exec(sheet)?.[1];
   if (rid === undefined) return null;
   for (const tag of relsXml.match(/<Relationship\b[^>]*>/gi) ?? []) {
@@ -231,13 +269,15 @@ export function createXlsxParser(observe?: RowObserver): ImportFileParser {
     async parse(
       bytes: Uint8Array,
       limits: ImportLimits,
+      options?: ParseOptions,
     ): Promise<Result<ParsedTable, FileRefusal>> {
       const inspected = await inspectXlsxContainer(bytes, limits, wanted);
       if (!inspected.ok) return inspected;
       const { parts } = inspected.value;
 
       const decode = (name: string): string => Buffer.from(parts.get(name) ?? []).toString('utf8');
-      const sheetName = firstSheetPart(decode(WORKBOOK), decode(WORKBOOK_RELS));
+      const sheetName = sheetPart(decode(WORKBOOK), decode(WORKBOOK_RELS), options?.sheet);
+      if (sheetName === undefined) return err({ code: 'file.sheet-not-found' });
       const sheet = sheetName === null ? undefined : parts.get(sheetName);
       if (sheet === undefined) return err({ code: 'file.unreadable' });
       // Before exceljs sees a byte: a row number or an element count that could never fit the

@@ -14,6 +14,8 @@ import type { AuditWriter } from '../../../platform/audit/audit-writer';
 import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
 import { loadMarketConfigs } from '../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
+import { createXlsxParser } from '../../../platform/xlsx-import/xlsx-import-parser';
+import { ExceljsTranslationWorkbook } from '../infrastructure/exceljs-translation-workbook';
 import { LANGUAGES_AUDIT_ACTIONS } from '../domain/audit';
 import { ConfigMarketDefaultLanguage } from '../infrastructure/config-market-default-language';
 import { PublicCatalogueController } from '../presentation/catalogue.controller';
@@ -147,6 +149,8 @@ describe.each([['AU'], ['ZZ']] as const)('translation store of market %s', (code
       audit,
       ids: new SequenceIdGenerator(clock),
       clock,
+      workbook: new ExceljsTranslationWorkbook(),
+      fileParser: createXlsxParser(),
     };
     addLanguage('fa');
     ok(await sync());

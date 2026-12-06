@@ -176,3 +176,61 @@ export function listInput(query: Record<string, unknown>): ListTranslationsInput
     ...(query['pageSize'] === undefined ? {} : { pageSize: asNumber(query['pageSize']) }),
   };
 }
+
+export class ImportTranslationsRequest {
+  @ApiProperty({ example: 'fa' }) language!: string;
+  @ApiProperty({
+    description:
+      'The XLSX file as base64, at most 10 MiB. Only the sheet named after the language is read.',
+  })
+  data!: string;
+  @ApiProperty({
+    required: false,
+    description: 'Save every row as a Draft: nothing reaches buyers or waits for a second person',
+  })
+  asDraft?: boolean;
+  @ApiProperty({
+    required: false,
+    description: 'Read and check only: the answer says what would happen, nothing is written',
+  })
+  dryRun?: boolean;
+}
+
+export class ImportRefusedRowBody {
+  @ApiProperty({ description: 'The row number the spreadsheet shows' }) rowNumber!: number;
+  @ApiProperty({ description: 'Empty when the row has no key' }) key!: string;
+  @ApiProperty({
+    enum: [
+      'unknown-key',
+      'english-changed',
+      'duplicate-key',
+      'incomplete-row',
+      'rejected',
+      'conflict',
+    ],
+  })
+  code!: string;
+  @ApiProperty({
+    required: false,
+    type: 'array',
+    items: { type: 'object' },
+    description: 'For `rejected`: the check codes and names (never the text)',
+  })
+  problems?: object[];
+}
+
+export class TranslationImportReportBody {
+  @ApiProperty() language!: string;
+  @ApiProperty() dryRun!: boolean;
+  @ApiProperty() asDraft!: boolean;
+  @ApiProperty({ description: 'Data rows of the sheet that were not blank' }) rowsRead!: number;
+  @ApiProperty({ description: 'Saved as Reviewed: buyers see them' }) reviewed!: number;
+  @ApiProperty({ description: 'Saved as Needs approval: a second person approves them' })
+  needsApproval!: number;
+  @ApiProperty({ description: 'Saved as Draft (asDraft)' }) drafts!: number;
+  @ApiProperty({ description: 'The text is the one already saved' }) unchanged!: number;
+  @ApiProperty({ description: 'Rows with no translation written in them' }) empty!: number;
+  @ApiProperty() refused!: number;
+  @ApiProperty({ type: [ImportRefusedRowBody], description: 'The first 200 refused rows' })
+  refusedRows!: ImportRefusedRowBody[];
+}

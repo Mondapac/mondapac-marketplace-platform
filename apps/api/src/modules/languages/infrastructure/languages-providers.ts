@@ -1,4 +1,6 @@
 import type { FactoryProvider } from '@nestjs/common';
+import type { ImportFileParser } from '@mondapac/platform-import';
+import { xlsxParser } from '../../../platform/xlsx-import/isolated-xlsx-parser';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import { PrismaService } from '../../../platform/persistence/prisma.service';
 import {
@@ -22,6 +24,12 @@ import {
   TRANSLATION_REPOSITORY,
   type TranslationRepository,
 } from '../application/ports/translation.repository';
+import {
+  TRANSLATION_FILE_PARSER,
+  TRANSLATION_WORKBOOK_WRITER,
+  type TranslationWorkbookWriter,
+} from '../application/ports/translation-workbook';
+import { ExceljsTranslationWorkbook } from './exceljs-translation-workbook';
 import { BuildTranslationManifestSource } from './build-translation-manifest-source';
 import { PrismaTranslationRepository } from './prisma-translation.repository';
 import { ConfigMarketDefaultLanguage } from './config-market-default-language';
@@ -44,6 +52,16 @@ export const languagesProviders: readonly FactoryProvider[] = [
   {
     provide: TRANSLATION_MANIFEST_SOURCE,
     useFactory: (): TranslationManifestSource => new BuildTranslationManifestSource(),
+  },
+  {
+    provide: TRANSLATION_WORKBOOK_WRITER,
+    useFactory: (): TranslationWorkbookWriter => new ExceljsTranslationWorkbook(),
+  },
+  {
+    // The shared XLSX reader: zip limits, no macro or formula, an isolated worker with a heap and
+    // time limit, one parse at a time per process.
+    provide: TRANSLATION_FILE_PARSER,
+    useFactory: (): ImportFileParser => xlsxParser,
   },
   {
     provide: MARKET_DEFAULT_LANGUAGE,

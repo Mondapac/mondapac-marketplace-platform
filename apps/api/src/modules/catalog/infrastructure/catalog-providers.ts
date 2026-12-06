@@ -188,7 +188,7 @@ import {
 } from '../application/ports/import-file-parsers';
 import { SHEET_WRITER, type SheetWriter } from '../../../platform/list-export/sheet-writer';
 import { ExceljsSheetWriter } from '../../../platform/list-export/exceljs-sheet-writer';
-import { xlsxParser } from './xlsx/isolated-xlsx-parser';
+import { xlsxParser } from '../../../platform/xlsx-import/isolated-xlsx-parser';
 import { OWN_CATALOG_READER, type OwnCatalogReader } from '../application/ports/own-catalog.reader';
 import { PrismaOfferSearchFactsReader } from './prisma-offer-search-facts.reader';
 import {

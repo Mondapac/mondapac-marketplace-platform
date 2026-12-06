@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261206-language-translation-export-csv",
+  "area": "content",
+  "title": "CSV export of the translation list",
+  "desc": "Design 6.3 names Export CSV / XLSX for the Translations super list. Phase 6 builds the XLSX translator file (export and import). A CSV export of the filtered list (with the formula guard of csvCell) is left for the super list build.",
+  "src": "Language module phase 6 (XLSX export/import)",
+  "date": "2026-12-06",
+  "trig": "phase 7 (Translations super list) when its Export menu is built",
+  "prio": "پایین",
+  "status": "موکول"
+}
