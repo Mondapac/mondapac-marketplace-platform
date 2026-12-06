@@ -94,7 +94,14 @@ export async function detachAuthor(
   return deps.unitOfWork.run<
     { readonly reviews: number; readonly ratings: number },
     MaintenanceFailure
-  >(context.market, async () =>
-    ok(await deps.reviews.detachAccount(context.market, accountId.value)),
-  );
+  >(context.market, async () => {
+    // Reviews v2 phase 6: the person's photos go (their face or home may show), before the reviews
+    // lose the account id that finds them. The sweep deletes the files.
+    await deps.photos.markDeleting(
+      context.market,
+      { accountId: accountId.value },
+      deps.clock.now(),
+    );
+    return ok(await deps.reviews.detachAccount(context.market, accountId.value));
+  });
 }

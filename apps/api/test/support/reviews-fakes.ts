@@ -27,6 +27,19 @@ import type {
   StoredStarSummary,
 } from '../../src/modules/reviews/application/ports/review.repository';
 import type { ReviewerNames } from '../../src/modules/reviews/application/ports/reviewer-names';
+import type {
+  LeavingPhoto,
+  NewReviewPhoto,
+  ReviewPhotoLookup,
+  ReviewPhotoRecord,
+  ReviewPhotoRepository,
+  StripPhotoRecord,
+} from '../../src/modules/reviews/application/ports/review-photo.repository';
+import type {
+  PreparedReviewPhotoRendition,
+  ReviewPhotoFiles,
+  ReviewPhotoRefusalCode,
+} from '../../src/modules/reviews/application/ports/review-photo-files';
 import type { SellerAffinity } from '../../src/modules/reviews/application/ports/seller-affinity';
 import type { SellerOverlapSource } from '../../src/modules/reviews/application/ports/seller-overlap';
 import type { OverlapAnswers } from '../../src/modules/reviews/domain/seller-overlap';
@@ -69,6 +82,8 @@ export class MemoryReviews implements ReviewRepository {
   readonly signals: NewSignal[] = [];
   readonly productSummaries = new Map<string, StoredStarSummary>();
   readonly sellerSummaries = new Map<string, StoredSellerSummary>();
+  /** The photos (reviews v2 phase 6), for the list's "with photos" filter; set by MemoryReviewPhotos. */
+  photos: MemoryReviewPhotos | null = null;
 
   private reviewsOf(accountId: Id<'Account'>) {
     return [...this.productReviews.values()].filter((r) => r.accountId === accountId);
@@ -209,6 +224,7 @@ export class MemoryReviews implements ReviewRepository {
       sort: ReviewSort;
       stars: number | null;
       tag?: string | null;
+      withPhotos?: boolean;
       after: ReviewCursor | null;
       limit: number;
     },
@@ -223,6 +239,7 @@ export class MemoryReviews implements ReviewRepository {
       .filter((r) => r.productId === productId && isPublic(r.status) && r.publishedAt !== null)
       .filter((r) => query.stars === null || r.rating === query.stars)
       .filter((r) => query.tag === undefined || query.tag === null || r.tags.includes(query.tag))
+      .filter((r) => query.withPhotos !== true || (this.photos?.hasActive(r.id) ?? false))
       .sort(order);
     const after = query.after;
     const rest =
@@ -1091,5 +1108,165 @@ export class FakeStepUp implements StepUpProofConsumer {
         verifiedAt: Temporal.Instant.from('2026-11-01T00:00:00Z'),
       }),
     );
+  }
+}
+
+/**
+ * The photo rows of reviews in memory (reviews v2 phase 6), joined to {@link MemoryReviews} for the
+ * review's status, author, product and public id, like the table's foreign key.
+ */
+export class MemoryReviewPhotos implements ReviewPhotoRepository {
+  readonly rows = new Map<string, ReviewPhotoRecord & { deletingAt: Temporal.Instant | null }>();
+
+  constructor(private readonly reviews: MemoryReviews) {
+    reviews.photos = this;
+  }
+
+  hasActive(reviewId: string): boolean {
+    return [...this.rows.values()].some((p) => p.reviewId === reviewId && p.status === 'active');
+  }
+
+  insert(_m: MarketContext, photo: NewReviewPhoto): Promise<ReviewPhotoRecord> {
+    const row = { ...photo, publicId: randomUUID(), status: 'active' as const, deletingAt: null };
+    this.rows.set(photo.id, row);
+    return Promise.resolve(row);
+  }
+
+  listActiveForReviews(_m: MarketContext, reviewIds: readonly Id<'ProductReview'>[]) {
+    const byReview = new Map<Id<'ProductReview'>, ReviewPhotoRecord[]>();
+    const rows = [...this.rows.values()]
+      .filter((p) => p.status === 'active' && reviewIds.includes(p.reviewId))
+      .sort((a, b) => a.createdAt.epochMilliseconds - b.createdAt.epochMilliseconds);
+    for (const row of rows)
+      byReview.set(row.reviewId, [...(byReview.get(row.reviewId) ?? []), row]);
+    return Promise.resolve(byReview);
+  }
+
+  findActiveByPublicId(_m: MarketContext, publicId: string): Promise<ReviewPhotoLookup | null> {
+    const photo = [...this.rows.values()].find((p) => p.publicId === publicId);
+    const review =
+      photo === undefined ? undefined : this.reviews.productReviews.get(photo.reviewId);
+    if (photo === undefined || photo.status !== 'active' || review === undefined) {
+      return Promise.resolve(null);
+    }
+    return Promise.resolve({
+      photo,
+      reviewStatus: review.status,
+      reviewAccountId: review.accountId,
+      productId: review.productId,
+    });
+  }
+
+  markDeleting(
+    _m: MarketContext,
+    target:
+      | { readonly photoId: Id<'ReviewPhoto'> }
+      | { readonly reviewId: Id<'ProductReview'> }
+      | { readonly accountId: Id<'Account'> },
+    at: Temporal.Instant,
+  ): Promise<number> {
+    let moved = 0;
+    for (const [id, row] of this.rows) {
+      const review = this.reviews.productReviews.get(row.reviewId);
+      const hit =
+        'photoId' in target
+          ? row.id === target.photoId
+          : 'reviewId' in target
+            ? row.reviewId === target.reviewId
+            : review?.accountId === target.accountId;
+      if (hit && row.status === 'active') {
+        this.rows.set(id, { ...row, status: 'deleting', deletingAt: at });
+        moved += 1;
+      }
+    }
+    return Promise.resolve(moved);
+  }
+
+  private shownOf(productId: Id<'Product'>) {
+    return [...this.rows.values()].filter((p) => {
+      const review = this.reviews.productReviews.get(p.reviewId);
+      return (
+        p.status === 'active' && review?.productId === productId && review.status === 'published'
+      );
+    });
+  }
+
+  countPublishedReviewsWithPhotos(_m: MarketContext, productId: Id<'Product'>) {
+    return Promise.resolve(new Set(this.shownOf(productId).map((p) => p.reviewId)).size);
+  }
+
+  listStrip(
+    _m: MarketContext,
+    productId: Id<'Product'>,
+    limit: number,
+  ): Promise<readonly StripPhotoRecord[]> {
+    return Promise.resolve(
+      this.shownOf(productId)
+        .sort((a, b) => b.createdAt.epochMilliseconds - a.createdAt.epochMilliseconds)
+        .slice(0, limit)
+        .map((p) => ({
+          publicId: p.publicId,
+          reviewPublicId: this.reviews.publicIdOf(p.reviewId),
+          width: p.width,
+          height: p.height,
+        })),
+    );
+  }
+
+  listLeaving(_m: MarketContext, limit: number): Promise<readonly LeavingPhoto[]> {
+    return Promise.resolve(
+      [...this.rows.values()]
+        .filter((p) => p.status === 'deleting')
+        .slice(0, limit)
+        .map((p) => ({ id: p.id, keys: [p.largeKey, p.thumbKey] })),
+    );
+  }
+
+  deleteLeaving(_m: MarketContext, photoIds: readonly Id<'ReviewPhoto'>[]): Promise<number> {
+    let deleted = 0;
+    for (const id of photoIds) {
+      if (this.rows.get(id)?.status === 'deleting') {
+        this.rows.delete(id);
+        deleted += 1;
+      }
+    }
+    return Promise.resolve(deleted);
+  }
+}
+
+/**
+ * The photo files in memory: `prepare` answers a fixed refusal when one is set, else two small
+ * renditions; `failRemove` makes removing a key fail (the sweep keeps that row).
+ */
+export class MemoryReviewPhotoFiles implements ReviewPhotoFiles {
+  readonly files = new Map<string, Buffer>();
+  refusal: ReviewPhotoRefusalCode | null = null;
+  failPut = false;
+  readonly failRemove = new Set<string>();
+  prepared = 0;
+
+  prepare(bytes: Buffer) {
+    this.prepared += 1;
+    if (this.refusal !== null) {
+      return Promise.resolve(err({ code: this.refusal }));
+    }
+    const renditions: PreparedReviewPhotoRendition[] = [
+      { size: 'large', bytes: Buffer.concat([Buffer.from('L:'), bytes]), width: 1280, height: 960 },
+      { size: 'thumb', bytes: Buffer.from('T'), width: 320, height: 320 },
+    ];
+    return Promise.resolve(ok(renditions));
+  }
+  put(key: string, bytes: Buffer): Promise<void> {
+    if (this.failPut) return Promise.reject(new Error('store down'));
+    this.files.set(key, bytes);
+    return Promise.resolve();
+  }
+  read(key: string): Promise<Buffer | null> {
+    return Promise.resolve(this.files.get(key) ?? null);
+  }
+  remove(key: string): Promise<void> {
+    if (this.failRemove.has(key)) return Promise.reject(new Error('store down'));
+    this.files.delete(key);
+    return Promise.resolve();
   }
 }

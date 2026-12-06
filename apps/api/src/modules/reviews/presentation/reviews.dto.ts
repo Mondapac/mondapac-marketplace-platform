@@ -19,11 +19,22 @@ import type { SubmittedReview } from '../application/use-cases/submit-product-re
 import type {
   OwnReviewView,
   PublicReviewView,
+  ReviewPhotoView,
 } from '../application/use-cases/edit-product-review.use-case';
 import type { OwnSellerRatingView } from '../application/use-cases/rate-seller-order.use-case';
 
 // Bodies of the reviews routes. Ids, codes, counts and the author's own text; instants are ISO
 // strings. A review's text appears only in the author's own answers and in published reviews.
+
+/** A photo of a review (reviews v2 phase 6): its random id; the photo routes serve its renditions. */
+export class ReviewPhotoBody {
+  @ApiProperty({ format: 'uuid', description: 'The public id of the photo.' }) id!: string;
+  @ApiProperty({ description: 'Width of the large rendition, in pixels.' }) width!: number;
+  @ApiProperty({ description: 'Height of the large rendition, in pixels.' }) height!: number;
+}
+
+const photoBodies = (photos: readonly ReviewPhotoView[]): ReviewPhotoBody[] =>
+  photos.map((photo) => ({ id: photo.id, width: photo.width, height: photo.height }));
 
 export class OwnReviewBody {
   @ApiProperty({ format: 'uuid' }) id!: string;
@@ -60,6 +71,12 @@ export class OwnReviewBody {
   hiddenReason!: string | null;
   @ApiProperty({ enum: [...QUICK_TAGS], isArray: true, description: 'Quick tags, as stored.' })
   tags!: string[];
+  @ApiProperty({
+    type: [ReviewPhotoBody],
+    description:
+      'The photos, oldest first; served to the author by GET reviews/me/photos/:id/:size.',
+  })
+  photos!: ReviewPhotoBody[];
 }
 
 export class SubmittedReviewBody {
@@ -108,6 +125,11 @@ class TagCountBody {
   @ApiProperty({ description: 'Published reviews carrying the tag.' }) count!: number;
 }
 
+class PhotoUploadsBody {
+  @ApiProperty({ description: 'The most photos one review may carry; 0: photos are off.' })
+  max!: number;
+}
+
 export class ToReviewBody {
   @ApiProperty({
     type: [ToReviewProductBody],
@@ -124,6 +146,11 @@ export class ToReviewBody {
     description: 'The quick tags the review form offers; `offered` is empty while they are off.',
   })
   quickTags!: QuickTagsBody;
+  @ApiProperty({
+    type: PhotoUploadsBody,
+    description: 'The most photos the review form takes per review; 0 while photos are off.',
+  })
+  photos!: PhotoUploadsBody;
 }
 
 export class MyReviewsBody {
@@ -176,6 +203,13 @@ export class PublicReviewBody {
     description: 'Quick tags the buyer tapped that the Market still offers.',
   })
   tags!: string[];
+  @ApiProperty({
+    type: [ReviewPhotoBody],
+    description:
+      'The photos, oldest first (none while photos are off); served by GET ' +
+      'reviews/public-photos/:market/:id/:size.',
+  })
+  photos!: ReviewPhotoBody[];
 }
 
 export class BuyerReportRequest {
@@ -203,6 +237,25 @@ export class ProductReviewsBody {
   @ApiProperty({ nullable: true, type: String }) nextCursor!: string | null;
 }
 
+class StripPhotoBody extends ReviewPhotoBody {
+  @ApiProperty({ format: 'uuid', description: 'The public id of the review the photo belongs to.' })
+  reviewId!: string;
+}
+
+class ProductPhotosBody {
+  @ApiProperty({
+    description: 'How many photos the review form takes per review; 0: no photo can be added.',
+  })
+  uploads!: number;
+  @ApiProperty({ description: 'Published reviews with a photo (the "With photos" filter).' })
+  reviewsWithPhotos!: number;
+  @ApiProperty({
+    type: [StripPhotoBody],
+    description: 'The newest photos of published reviews (at most 12); empty while photos are off.',
+  })
+  strip!: StripPhotoBody[];
+}
+
 export class ProductSummaryBody {
   @ApiProperty({ format: 'uuid' }) productId!: string;
   @ApiProperty() count!: number;
@@ -228,6 +281,7 @@ export class ProductSummaryBody {
     description: 'The quick tags the Market offers (the list filter takes one); empty: off.',
   })
   quickTags!: string[];
+  @ApiProperty({ type: ProductPhotosBody }) photos!: ProductPhotosBody;
 }
 
 export class SellerSummaryBody {
@@ -339,6 +393,7 @@ export const ownReviewBody = (view: OwnReviewView): OwnReviewBody => ({
   editableUntil: iso(view.editableUntil),
   hiddenReason: view.hiddenReason,
   tags: [...view.tags],
+  photos: photoBodies(view.photos),
 });
 
 export const submittedReviewBody = (view: SubmittedReview): SubmittedReviewBody => ({
@@ -374,6 +429,7 @@ export const toReviewBody = (view: ToReviewView): ToReviewBody => ({
     windowEndsAt: iso(item.windowEndsAt),
   })),
   quickTags: { offered: [...view.quickTags.offered], max: view.quickTags.max },
+  photos: { max: view.photos.max },
 });
 
 export const myReviewsBody = (view: MyReviewsView): MyReviewsBody => ({
@@ -397,6 +453,7 @@ export const publicReviewBody = (view: PublicReviewView): PublicReviewBody => ({
   helpfulCount: view.helpfulCount,
   reply: view.reply,
   tags: [...view.tags],
+  photos: photoBodies(view.photos),
 });
 
 export const helpfulVoteBody = (view: HelpfulVoteView): HelpfulVoteBody => ({
@@ -419,6 +476,11 @@ export const productSummaryBody = (summary: ProductRatingSummary): ProductSummar
   reportReasons: [...summary.reportReasons],
   tagCounts: summary.tagCounts.map((row) => ({ tag: row.tag, count: row.count })),
   quickTags: [...summary.quickTags],
+  photos: {
+    uploads: summary.photos.uploads,
+    reviewsWithPhotos: summary.photos.reviewsWithPhotos,
+    strip: summary.photos.strip.map((photo) => ({ ...photo })),
+  },
 });
 
 export const sellerSummaryBody = (summary: SellerRatingSummary): SellerSummaryBody => ({
@@ -463,6 +525,12 @@ export class ModerationHistoryBody {
 
 export class ModerationDetailBody extends ModerationReviewBody {
   @ApiProperty({ type: [ModerationReportReasonBody] }) reportReasons!: ModerationReportReasonBody[];
+  @ApiProperty({
+    type: [ReviewPhotoBody],
+    description:
+      'The photos, oldest first; served by GET reviews/admin/moderation/photos/:id/:size.',
+  })
+  photos!: ReviewPhotoBody[];
   @ApiProperty({ type: [ModerationHistoryBody] }) history!: ModerationHistoryBody[];
   @ApiProperty({ enum: [...MODERATOR_ACTIONS], isArray: true })
   allowedActions!: string[];
@@ -512,6 +580,7 @@ export const moderationQueueBody = (page: ModerationQueuePage): ModerationQueueB
 export const moderationDetailBody = (view: ModerationDetailView): ModerationDetailBody => ({
   ...moderationReviewBody(view),
   reportReasons: view.reportReasons.map((r) => ({ reasonCode: r.reasonCode, count: r.count })),
+  photos: photoBodies(view.photos),
   history: view.history.map((h) => ({
     action: h.action,
     reasonCode: h.reasonCode,

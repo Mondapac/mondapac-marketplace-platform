@@ -573,3 +573,37 @@ behind the reviews status switch (404 while off: nothing is shown).
 - The "How was your order?" mail (phase 5 PR 2) now links to `reviewsPage?order=<sellerOrderId>`.
   A star row in the mail is deferred (FE reviews-request-mail-stars: needs product names in the
   mail and the owner's approval of the text).
+
+## Reviews v2 phase 6, PR 1 (6 Dec 2026): photos on reviews (API)
+
+Design section 4.2 (owner decision 5 Dec 2026: photos in phase 6, after phase 3).
+
+- Live settings: `reviews-photos` (on/off, default and safe value off) and `reviews-photos-max`
+  (1 to 3, default 3). While off, no photo is taken, shown, counted or listed anywhere public; the
+  rows and files stay and come back when switched on.
+- Write: `POST reviews/products/:id/photos` (`{ data: <base64> }`, one photo per request, the
+  author's own review in its edit window, not hidden or removed). The upload goes through the file
+  intake: size (4 MiB), type sniffing, the malware scanner when configured (required in production,
+  fails closed: `file.scan-unavailable` 503), then `platform/images` re-encodes it into two JPEG
+  renditions (large 1280 px inside, thumb 320 px cover) with every metadata block stripped
+  (location included). The upload itself is never stored. Keys are built by code
+  (`review-photos/<market>/<photo id>/<size>`, CHECK in the table).
+- A photo always holds the review: adding one moves a published review to `held` (author-edit log
+  `photo-added`, signal `has-photo`, the held event and the author notice) until a moderator
+  publishes it. The add counts towards the daily write limit.
+- Read: own photos `GET reviews/me/photos/:photoId/:size`; the public
+  `GET reviews/public-photos/:market/:photoId/:size` (only an active photo of a published review,
+  photos on; random public id; `nosniff`, sandbox CSP, cached 5 minutes); moderators
+  `GET reviews/admin/moderation/photos/:photoId/:size`. Views carry `photos: [{ id, width, height }]`.
+- Product summary `photos: { uploads, reviewsWithPhotos, strip }` (strip: newest 12 photos of
+  published reviews); the public list takes `photos=with`. `to-review` carries `photos.max`.
+- Leaving: the author's `DELETE reviews/products/:id/photos/:photoId`, deleting the review, a
+  moderator's `remove` of the review, account deletion (`detachAuthor`) and the moderator's
+  `POST reviews/admin/moderation/:reviewId/photos/:photoId/remove` (reason code, step-up
+  `reviews.review.moderate`, audit `reviews.review-photo.removed`) mark the row `deleting`; it is
+  never served again. The job `reviews.sweep-photo-files` (every 15 minutes) deletes the files,
+  then the rows. Hiding a review keeps its photos.
+- Storage: `reviews.review_photos` (migration `20261207020000_reviews_photos`); the app role may
+  update only `status` and `deleting_at`.
+- Later: FE-20261206-reviews-photo-removed-author-notice, -photo-orphan-file-sweep,
+  -photo-modern-formats, -photos-in-seller-panel.

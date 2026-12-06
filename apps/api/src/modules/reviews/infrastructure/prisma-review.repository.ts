@@ -721,6 +721,7 @@ export class PrismaReviewRepository implements ReviewRepository {
       readonly sort: ReviewSort;
       readonly stars: number | null;
       readonly tag?: string | null;
+      readonly withPhotos?: boolean;
       readonly after: ReviewCursor | null;
       readonly limit: number;
     },
@@ -755,6 +756,8 @@ export class PrismaReviewRepository implements ReviewRepository {
         ...(query.stars === null ? {} : { rating: query.stars }),
         // The product's published rows come from the public list index; the tag is a filter.
         ...(query.tag === undefined || query.tag === null ? {} : { tags: { has: query.tag } }),
+        // Reviews v2 phase 6: an EXISTS on the review's photos (their review index).
+        ...(query.withPhotos === true ? { photos: { some: { status: 'active' } } } : {}),
         ...position,
       },
       orderBy:

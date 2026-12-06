@@ -33,6 +33,22 @@ export interface ProductRatingSummary {
    */
   readonly tagCounts: readonly { readonly tag: string; readonly count: number }[];
   readonly quickTags: readonly string[];
+  /**
+   * Phase 6: photos. `uploads` is how many photos the review form offers per review (0 while
+   * photos are off); `reviewsWithPhotos` counts the published reviews with a photo (the "With
+   * photos" filter); `strip` is the newest photos of the published reviews, for the strip above
+   * the list. Both are empty while photos are off.
+   */
+  readonly photos: {
+    readonly uploads: number;
+    readonly reviewsWithPhotos: number;
+    readonly strip: readonly {
+      readonly id: string;
+      readonly reviewId: string;
+      readonly width: number;
+      readonly height: number;
+    }[];
+  };
 }
 
 /** A seller's rated-order summary (owner decision N8): the web decides from `count`. */

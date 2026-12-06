@@ -531,6 +531,11 @@ export class PublicReviewsController {
     required: false,
     description: 'One quick tag the Market offers: only reviews carrying it.',
   })
+  @ApiQuery({
+    name: 'photos',
+    required: false,
+    description: '`with`: only reviews with a photo (refused while the Market has photos off).',
+  })
   @ApiOkResponse({ type: ProductReviewsBody })
   @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (details.fields)' })
   @ApiNotFoundResponse({ ...ERROR, description: 'reviews.disabled' })
@@ -543,7 +548,7 @@ export class PublicReviewsController {
     @Query() query: Record<string, unknown>,
   ) {
     response.setHeader('Cache-Control', 'no-store');
-    const unknown = closedQuery(query, ['stars', 'sort', 'cursor', 'tag']);
+    const unknown = closedQuery(query, ['stars', 'sort', 'cursor', 'tag', 'photos']);
     if (unknown !== null) throw unknown;
     const result = await this.list.execute(context, {
       productId,
@@ -551,6 +556,7 @@ export class PublicReviewsController {
       sort: query.sort,
       cursor: query.cursor,
       tag: query.tag,
+      photos: query.photos,
     });
     logRoute(
       this.#logger,

@@ -19,6 +19,12 @@ import { ModerateReview } from '../src/modules/reviews/application/use-cases/mod
 import { RemoveReview } from '../src/modules/reviews/application/use-cases/remove-review.use-case';
 import { ViewModerationReview } from '../src/modules/reviews/application/use-cases/view-moderation-review.use-case';
 import { RateSellerOrder } from '../src/modules/reviews/application/use-cases/rate-seller-order.use-case';
+import { AddReviewPhoto } from '../src/modules/reviews/application/use-cases/add-review-photo.use-case';
+import { ReadModerationReviewPhoto } from '../src/modules/reviews/application/use-cases/read-moderation-review-photo.use-case';
+import { ReadOwnReviewPhoto } from '../src/modules/reviews/application/use-cases/read-own-review-photo.use-case';
+import { ReadPublicReviewPhoto } from '../src/modules/reviews/application/use-cases/read-public-review-photo.use-case';
+import { RemoveOwnReviewPhoto } from '../src/modules/reviews/application/use-cases/remove-own-review-photo.use-case';
+import { RemoveReviewPhotoAsModerator } from '../src/modules/reviews/application/use-cases/remove-review-photo-as-moderator.use-case';
 import { SubmitProductReview } from '../src/modules/reviews/application/use-cases/submit-product-review.use-case';
 import { ViewProductSummary } from '../src/modules/reviews/application/use-cases/view-product-summary.use-case';
 import { ViewSellerSummary } from '../src/modules/reviews/application/use-cases/view-seller-summary.use-case';
@@ -66,8 +72,17 @@ it('maps every refusal code of the reviews routes to its exact status', () => {
     'reviews.not-editable': 409,
     'reviews.edit-window-closed': 409,
     'reviews.not-moderatable': 409,
+    'reviews.photos-disabled': 404,
+    'reviews.photo-limit': 409,
     'reviews.rate-limited': 429,
     'reviews.unavailable': 503,
+    'file.too-large': 413,
+    'file.unsupported-type': 415,
+    'file.too-small': 422,
+    'file.too-many-pixels': 422,
+    'file.unreadable': 422,
+    'file.infected': 422,
+    'file.scan-unavailable': 503,
     'second-factor.required': 403,
     'second-factor.enrolment-required': 403,
   });
@@ -89,6 +104,7 @@ describe.each(TEST_MARKETS)('reviews over HTTP in market %s', (code) => {
   const REVIEW = id<'ProductReview'>(0xe001);
   const PRODUCT = id<'Product'>(0xe002);
   const SELLER_ORDER = id<'SellerOrder'>(0xe003);
+  const PHOTO = '0193f1c2-0000-7000-8000-00000000e0a1';
 
   async function boot() {
     ({ app } = await createTestApp({
@@ -113,6 +129,12 @@ describe.each(TEST_MARKETS)('reviews over HTTP in market %s', (code) => {
           ['seller-edit-reply', EditReviewReply],
           ['seller-report', ReportReview],
           ['buyer-report', ReportReviewAsBuyer],
+          ['add-photo', AddReviewPhoto],
+          ['remove-own-photo', RemoveOwnReviewPhoto],
+          ['read-own-photo', ReadOwnReviewPhoto],
+          ['read-public-photo', ReadPublicReviewPhoto],
+          ['read-mod-photo', ReadModerationReviewPhoto],
+          ['remove-mod-photo', RemoveReviewPhotoAsModerator],
         ].reduce(
           (b, [name, type]) => b.overrideProvider(type as never).useValue(stub(name as string)),
           fakes.override(builder).overrideProvider(CLOCK).useValue(clock),
@@ -257,6 +279,7 @@ describe.each(TEST_MARKETS)('reviews over HTTP in market %s', (code) => {
     publishedAt: START,
     lastPurchaseAt: START,
     editableUntil: START.add({ hours: 24 }),
+    photos: [] as { id: string; width: number; height: number }[],
   };
 
   beforeEach(() => {
@@ -581,12 +604,16 @@ describe.each(TEST_MARKETS)('reviews over HTTP in market %s', (code) => {
       ],
       sellerOrders: [],
       quickTags: { offered: ['fresh', 'damaged'], max: 3 },
+      photos: { max: 3 },
     });
     const todo = await asCustomer('get', '/reviews/me/to-review', session);
     expect(todo.status).toBe(200);
     expect(todo.headers['cache-control']).toBe('no-store');
     expect((todo.body as { products: unknown[] }).products).toHaveLength(1);
-    expect(todo.body).toMatchObject({ quickTags: { offered: ['fresh', 'damaged'], max: 3 } });
+    expect(todo.body).toMatchObject({
+      quickTags: { offered: ['fresh', 'damaged'], max: 3 },
+      photos: { max: 3 },
+    });
     next = ok({ reviews: [ownReview], sellerRatings: [] });
     const mine = await asCustomer('get', '/reviews/me', session);
     expect(mine.status).toBe(200);
@@ -610,12 +637,13 @@ describe.each(TEST_MARKETS)('reviews over HTTP in market %s', (code) => {
           publishedOn: '2026-10-25',
           editedOn: null,
           tags: ['fresh'],
+          photos: [{ id: PHOTO, width: 1280, height: 960 }],
         },
       ],
       nextCursor: null,
     });
     const page = await http()
-      .get(`/reviews/products/${PRODUCT}?stars=5&tag=fresh`)
+      .get(`/reviews/products/${PRODUCT}?stars=5&tag=fresh&photos=with`)
       .set({ 'x-market-id': code });
     expect(page.status).toBe(200);
     expect(JSON.stringify(page.body)).not.toMatch(/accountId|email|orderId/i);
@@ -623,6 +651,7 @@ describe.each(TEST_MARKETS)('reviews over HTTP in market %s', (code) => {
       publishedOn: '2026-10-25',
       editedOn: null,
       tags: ['fresh'],
+      photos: [{ id: PHOTO, width: 1280, height: 960 }],
     });
     expect(JSON.stringify(page.body)).not.toContain('publishedAt');
     expect(calls).toEqual([
@@ -634,6 +663,7 @@ describe.each(TEST_MARKETS)('reviews over HTTP in market %s', (code) => {
           sort: undefined,
           cursor: undefined,
           tag: 'fresh',
+          photos: 'with',
         },
       },
     ]);
@@ -646,6 +676,11 @@ describe.each(TEST_MARKETS)('reviews over HTTP in market %s', (code) => {
       reportReasons: ['abusive'],
       tagCounts: [{ tag: 'fresh', count: 2 }],
       quickTags: ['fresh', 'damaged'],
+      photos: {
+        uploads: 3,
+        reviewsWithPhotos: 1,
+        strip: [{ id: PHOTO, reviewId: REVIEW, width: 1280, height: 960 }],
+      },
     });
     const summary = await http()
       .get(`/reviews/products/${PRODUCT}/summary`)
@@ -658,6 +693,11 @@ describe.each(TEST_MARKETS)('reviews over HTTP in market %s', (code) => {
       reportReasons: ['abusive'],
       tagCounts: [{ tag: 'fresh', count: 2 }],
       quickTags: ['fresh', 'damaged'],
+      photos: {
+        uploads: 3,
+        reviewsWithPhotos: 1,
+        strip: [{ id: PHOTO, reviewId: REVIEW, width: 1280, height: 960 }],
+      },
     });
     next = ok({
       sellerId: id<'Seller'>(0xe005),
@@ -684,6 +724,138 @@ describe.each(TEST_MARKETS)('reviews over HTTP in market %s', (code) => {
       (await http().get(`/reviews/products/${PRODUCT}/summary`).set({ 'x-market-id': code }))
         .status,
     ).toBe(404);
+  });
+
+  describe('the photo routes', () => {
+    const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0x00]);
+    const withPhoto = {
+      ...ownReview,
+      status: 'held',
+      photos: [{ id: PHOTO, width: 1280, height: 960 }],
+    };
+
+    it('takes a photo as a large JSON body for a buyer session with CSRF, and answers the review', async () => {
+      await boot();
+      const session = customer();
+      // About 2.7 MB of base64: far past the 64 KiB of the ordinary JSON routes.
+      const data = Buffer.alloc(2 * 1024 * 1024, 7).toString('base64');
+      next = ok(withPhoto);
+      const made = await asCustomer('post', `/reviews/products/${REVIEW}/photos`, session, {
+        data,
+      });
+      expect(made.status).toBe(201);
+      expect(made.headers['cache-control']).toBe('no-store');
+      expect(made.body).toMatchObject({
+        id: REVIEW,
+        status: 'held',
+        photos: [{ id: PHOTO, width: 1280, height: 960 }],
+      });
+      expect(calls).toEqual([{ name: 'add-photo', input: { reviewId: REVIEW, body: { data } } }]);
+    });
+
+    it('refuses an upload without CSRF, with a stray field, and maps the file refusals', async () => {
+      await boot();
+      const session = customer();
+      const path = `/reviews/products/${REVIEW}/photos`;
+      // Without the CSRF header the large body is not read: the small parser refuses it first.
+      const big = Buffer.alloc(200 * 1024, 7).toString('base64');
+      expect(
+        (await asCustomer('post', path, { cookie: session.cookie }, { data: big })).status,
+      ).toBe(413);
+      const data = Buffer.from('picture').toString('base64');
+      expect((await asCustomer('post', path, { cookie: session.cookie }, { data })).status).toBe(
+        403,
+      );
+      const extra = await asCustomer('post', path, session, { data, alt: 'x' });
+      expect(extra.status).toBe(400);
+      expect(extra.body).toMatchObject({
+        details: { fields: [{ path: 'alt', code: 'unknown-field' }] },
+      });
+      expect(calls).toEqual([]);
+      for (const [code, status] of [
+        ['file.too-large', 413],
+        ['file.unsupported-type', 415],
+        ['file.infected', 422],
+        ['file.scan-unavailable', 503],
+        ['reviews.photo-limit', 409],
+        ['reviews.photos-disabled', 404],
+      ] as const) {
+        next = err({ code });
+        const refused = await asCustomer('post', path, session, { data });
+        expect(refused.status).toBe(status);
+        expect(refused.body).toMatchObject({ code });
+      }
+      next = err({ code: 'reviews.unavailable', retryAfterSeconds: 3 });
+      const busy = await asCustomer('post', path, session, { data });
+      expect(busy.status).toBe(503);
+      expect(busy.headers['retry-after']).toBe('3');
+    });
+
+    it('takes a photo off and serves the author their own rendition, never cached', async () => {
+      await boot();
+      const session = customer();
+      next = ok(ownReview);
+      const removed = await asCustomer(
+        'delete',
+        `/reviews/products/${REVIEW}/photos/${PHOTO}`,
+        session,
+      );
+      expect(removed.status).toBe(200);
+      expect(removed.body).toMatchObject({ id: REVIEW, photos: [] });
+      next = ok({ bytes: JPEG, contentType: 'image/jpeg' });
+      const file = await asCustomer('get', `/reviews/me/photos/${PHOTO}/thumb`, session);
+      expect(file.status).toBe(200);
+      expect(file.headers['content-type']).toBe('image/jpeg');
+      expect(file.headers['cache-control']).toBe('private, no-store');
+      expect(file.headers['x-content-type-options']).toBe('nosniff');
+      expect(file.headers['content-security-policy']).toContain('sandbox');
+      expect(calls).toEqual([
+        { name: 'remove-own-photo', input: { reviewId: REVIEW, photoId: PHOTO } },
+        { name: 'read-own-photo', input: { photoId: PHOTO, size: 'thumb' } },
+      ]);
+    });
+
+    it('serves a public photo without a session, cacheable for minutes and never setting a cookie', async () => {
+      await boot();
+      next = ok({ bytes: JPEG, contentType: 'image/jpeg' });
+      const file = await http().get(`/reviews/public-photos/${code}/${PHOTO}/large`);
+      expect(file.status).toBe(200);
+      expect(file.headers['content-type']).toBe('image/jpeg');
+      expect(file.headers['cache-control']).toBe('public, max-age=300, s-maxage=300');
+      expect(file.headers['cross-origin-resource-policy']).toBe('cross-origin');
+      expect(file.headers['x-content-type-options']).toBe('nosniff');
+      expect(file.headers['set-cookie']).toBeUndefined();
+      expect(Buffer.from(file.body as Buffer)).toEqual(JPEG);
+      next = err({ code: 'reviews.not-found' });
+      const gone = await http().get(`/reviews/public-photos/${code}/${PHOTO}/large`);
+      expect(gone.status).toBe(404);
+      expect(gone.headers['cache-control']).toBe('no-store');
+      expect(calls).toEqual([
+        { name: 'read-public-photo', input: { photoId: PHOTO, size: 'large' } },
+        { name: 'read-public-photo', input: { photoId: PHOTO, size: 'large' } },
+      ]);
+    });
+
+    it('lets a moderator see a photo, and take one off only behind a fresh two-step proof', async () => {
+      await boot();
+      const session = admin();
+      const headers = { 'x-market-id': code, ...panelHeaders(code, 'admin'), ...session };
+      next = ok({ bytes: JPEG, contentType: 'image/jpeg' });
+      const file = await http().get(`/reviews/admin/moderation/photos/${PHOTO}/large`).set(headers);
+      expect(file.status).toBe(200);
+      expect(file.headers['cache-control']).toBe('private, no-store');
+      const path = `/reviews/admin/moderation/${REVIEW}/photos/${PHOTO}/remove`;
+      const unproved = await http().post(path).set(headers).send({ reasonCode: 'offensive' });
+      expect(unproved.status).toBe(403);
+      expect(unproved.body).toMatchObject({
+        code: 'second-factor.required',
+        details: { actionKey: 'reviews.review.moderate' },
+      });
+      prove('reviews.review.moderate');
+      const stray = await http().post(path).set(headers).send({ reasonCode: 'offensive', x: 1 });
+      expect(stray.status).toBe(400);
+      expect(calls).toEqual([{ name: 'read-mod-photo', input: { photoId: PHOTO, size: 'large' } }]);
+    });
   });
 
   describe('the seller routes', () => {

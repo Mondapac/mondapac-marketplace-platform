@@ -36,6 +36,15 @@ import {
   type ReviewsWorkQueueCountReader,
 } from '../application/ports/work-queue-count.reader';
 import { PrismaReviewsWorkQueueCountReader } from './prisma-work-queue-count.reader';
+import {
+  REVIEW_PHOTO_REPOSITORY,
+  type ReviewPhotoRepository,
+} from '../application/ports/review-photo.repository';
+import { REVIEW_PHOTO_FILES, type ReviewPhotoFiles } from '../application/ports/review-photo-files';
+import { MALWARE_SCANNER, type MalwareScanner } from '../../../platform/malware/malware-scanner';
+import { OBJECT_STORE, type ObjectStore } from '../../../platform/storage/object-store';
+import { PrismaReviewPhotoRepository } from './prisma-review-photo.repository';
+import { ScanningReviewPhotoFiles } from './scanning-review-photo-files';
 
 /** Binds the ports of reviews. Only this layer may reach `PrismaService`. */
 export const reviewsProviders: readonly FactoryProvider[] = [
@@ -49,6 +58,19 @@ export const reviewsProviders: readonly FactoryProvider[] = [
     provide: REVIEW_REPOSITORY,
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): ReviewRepository => new PrismaReviewRepository(prisma),
+  },
+  // Reviews v2 phase 6: the photos' rows, and their files (scanned, written again, stored).
+  {
+    provide: REVIEW_PHOTO_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): ReviewPhotoRepository =>
+      new PrismaReviewPhotoRepository(prisma),
+  },
+  {
+    provide: REVIEW_PHOTO_FILES,
+    inject: [OBJECT_STORE, MALWARE_SCANNER],
+    useFactory: (store: ObjectStore, scanner: MalwareScanner): ReviewPhotoFiles =>
+      new ScanningReviewPhotoFiles(store, scanner),
   },
   {
     provide: CUSTOMER_REVIEWS_READER,

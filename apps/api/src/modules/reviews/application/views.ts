@@ -3,6 +3,7 @@ import type { AuthorLabel } from '../domain/author';
 import type { ReviewStatus, SellerRatingReason, SellerRatingStatus } from '../domain/rules';
 import { windowEndsAt } from '../domain/rules';
 import type { ProductReviewRecord, SellerRatingRecord } from './ports/review.repository';
+import type { ReviewPhotoRecord } from './ports/review-photo.repository';
 
 // What the use cases answer. Ids, codes and the author's own text only; the product name, the
 // store name and the author's name are read by the web through catalog, sellers and the label
@@ -35,12 +36,31 @@ export interface OwnReviewView {
   readonly hiddenReason: string | null;
   /** The quick tags the author tapped (reviews v2 phase 3), as stored. */
   readonly tags: readonly string[];
+  /** The author's photos (reviews v2 phase 6), oldest first; the author sees them in any status. */
+  readonly photos: readonly ReviewPhotoView[];
 }
+
+/**
+ * A photo of a review as a reader gets it: the random public id (the routes build its address)
+ * and the size of the large rendition. Never an object key.
+ */
+export interface ReviewPhotoView {
+  readonly id: string;
+  readonly width: number;
+  readonly height: number;
+}
+
+export const reviewPhotoView = (photo: ReviewPhotoRecord): ReviewPhotoView => ({
+  id: photo.publicId,
+  width: photo.width,
+  height: photo.height,
+});
 
 export function ownReviewView(
   record: ProductReviewRecord,
   editWindowDays: number,
   hiddenReason: string | null = null,
+  photos: readonly ReviewPhotoRecord[] = [],
 ): OwnReviewView {
   return {
     id: record.id,
@@ -60,6 +80,7 @@ export function ownReviewView(
     editableUntil: windowEndsAt(record.createdAt, editWindowDays),
     hiddenReason,
     tags: record.tags,
+    photos: photos.map(reviewPhotoView),
   };
 }
 
@@ -109,6 +130,8 @@ export interface PublicReviewView {
   readonly reply: PublicReplyView | null;
   /** Quick tags the buyer tapped that the Market still offers (reviews v2 phase 3). */
   readonly tags: readonly string[];
+  /** The review's photos (reviews v2 phase 6), oldest first; none while photos are off. */
+  readonly photos: readonly ReviewPhotoView[];
 }
 
 /** The shop's reply as the public sees it: the day only, like the review. */

@@ -241,6 +241,35 @@ export function isPlatformProductImageUploadRequest(
   );
 }
 
+/**
+ * A buyer's photo of their own review (reviews v2 phase 6): `POST /reviews/products/<id>/photos`,
+ * one base64 photo of at most 4 MiB (the product photo body).
+ */
+const REVIEW_PHOTO_PATH = /^\/reviews\/products\/[0-9a-fA-F-]{36}\/photos\/?(?:\?.*)?$/;
+/** A customer session cookie of any Market: `__Host-session-customer-<MARKET>=...`. */
+const CUSTOMER_SESSION_COOKIE = /(?:^|;\s*)__Host-session-customer-[A-Z][A-Z0-9_]{1,7}=[^;\s]/;
+
+/**
+ * True for a review photo upload that may carry the photo body: a POST to the route that holds a
+ * customer session cookie and the CSRF header (the store images' pre-filter, Hassan H4), so an
+ * anonymous request never makes the server buffer a large body. A cheap pre-filter only: the actor
+ * guard still checks the session and the CSRF token itself.
+ */
+export function isReviewPhotoUploadRequest(
+  method: string | undefined,
+  url: string | undefined,
+  headers: IncomingHttpHeaders = {},
+): boolean {
+  if (method !== 'POST' || url === undefined || !REVIEW_PHOTO_PATH.test(url)) return false;
+  const csrf = headers[CSRF_HEADER];
+  return (
+    typeof headers.cookie === 'string' &&
+    CUSTOMER_SESSION_COOKIE.test(headers.cookie) &&
+    typeof csrf === 'string' &&
+    csrf.length > 0
+  );
+}
+
 /** A base64 certificate file of 10 MiB is 14 million characters; the rest is the JSON around it. */
 const CERTIFICATE_DOCUMENT_BODY_LIMIT = '14500kb';
 // The admin platform import's upload (catalog design 14a): a base64 CSV file of at most 10 MiB, read
@@ -520,6 +549,12 @@ export function configureApp(app: NestExpressApplication): void {
   });
   app.useBodyParser('raw', {
     type: (request) => isSellerImportPhotoRequest(request.method, request.url, request.headers),
+    limit: PRODUCT_IMAGE_BODY_LIMIT,
+    inflate: false,
+  });
+  // A buyer's review photo takes the photo body, under the customer cookie and CSRF pre-filter.
+  app.useBodyParser('raw', {
+    type: (request) => isReviewPhotoUploadRequest(request.method, request.url, request.headers),
     limit: PRODUCT_IMAGE_BODY_LIMIT,
     inflate: false,
   });

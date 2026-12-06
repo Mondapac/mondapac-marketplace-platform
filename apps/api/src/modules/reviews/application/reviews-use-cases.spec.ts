@@ -17,6 +17,7 @@ import {
   FakeNames,
   FakeOffers,
   MemoryReviews,
+  MemoryReviewPhotos,
   MemoryReviewsSetting,
 } from '../../../../test/support/reviews-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
@@ -177,6 +178,7 @@ describe.each([['AU'], ['ZZ']] as const)('reviews core in market %s', (code) => 
     deps = {
       unitOfWork: new FakeUnitOfWork(),
       reviews,
+      photos: new MemoryReviewPhotos(reviews),
       settings: setting,
       team,
       policy: new ConfigReviewsPolicy(markets),

@@ -29,6 +29,8 @@ import {
   recordPublished,
 } from './review-events';
 import { stepUpFailure } from './step-up-failure';
+import type { ReviewPhotoRecord } from './ports/review-photo.repository';
+import { reviewPhotoView, type ReviewPhotoView } from './views';
 
 // The admin moderation queue (buyer reviews and ratings package 2; design section 5). A moderator
 // reads the held, reported and actioned reviews, and publishes, hides, restores or removes a whole
@@ -75,6 +77,8 @@ export interface ModerationReviewView {
 
 export interface ModerationDetailView extends ModerationReviewView {
   readonly reportReasons: readonly { readonly reasonCode: string; readonly count: number }[];
+  /** The review's photos (reviews v2 phase 6), oldest first; the admin photo route serves them. */
+  readonly photos: readonly ReviewPhotoView[];
   readonly history: readonly HistoryRow[];
   /** The actions that apply to the review now (the web shows these and no others). */
   readonly allowedActions: readonly ModeratorAction[];
@@ -110,13 +114,17 @@ const allowedFor = (detail: ModerationDetailRecord): readonly ModeratorAction[] 
   return actions;
 };
 
-const detailView = (detail: ModerationDetailRecord): ModerationDetailView => ({
+export const detailView = (
+  detail: ModerationDetailRecord,
+  photos: readonly ReviewPhotoRecord[] = [],
+): ModerationDetailView => ({
   ...reviewView(
     detail.review,
     detail.openReports.reduce((sum, r) => sum + r.count, 0),
     detail.signalCodes,
   ),
   reportReasons: detail.openReports,
+  photos: photos.map(reviewPhotoView),
   history: detail.history,
   allowedActions: allowedFor(detail),
 });
@@ -213,7 +221,8 @@ export async function viewModerationReview(
     context.market,
     async () => {
       const detail = await deps.reviews.findForModeration(context.market, id.value);
-      return detail === null ? err({ code: 'reviews.not-found' } as const) : ok(detailView(detail));
+      if (detail === null) return err({ code: 'reviews.not-found' } as const);
+      return ok(detailView(detail, await photosOf(deps, context, detail.review.id)));
     },
     { readOnly: true },
   );
@@ -305,6 +314,11 @@ export async function moderateReview(
       if (action === 'hide' || action === 'remove') {
         await deps.reviews.closeOpenReports(context.market, review.id, 'actioned');
       }
+      // Reviews v2 phase 6: a removed review is never shown again, so its photos go (a hidden one
+      // keeps them: it may be restored).
+      if (action === 'remove') {
+        await deps.photos.markDeleting(context.market, { reviewId: review.id }, now);
+      }
       // Package 4b: the seller hears when a review becomes visible or leaves (ids only).
       if (action === 'publish') await recordPublished(deps, context, changed, now);
       else if (action === 'restore') {
@@ -347,6 +361,16 @@ export async function moderateReview(
       }),
     );
     const after = await deps.reviews.findForModeration(context.market, review.id);
-    return after === null ? err({ code: 'reviews.not-found' } as const) : ok(detailView(after));
+    if (after === null) return err({ code: 'reviews.not-found' } as const);
+    return ok(detailView(after, await photosOf(deps, context, review.id)));
   });
+}
+
+/** The active photos of one review, in the open unit. */
+export async function photosOf(
+  deps: ReviewsDependencies,
+  context: CallContext,
+  reviewId: Id<'ProductReview'>,
+): Promise<readonly ReviewPhotoRecord[]> {
+  return (await deps.photos.listActiveForReviews(context.market, [reviewId])).get(reviewId) ?? [];
 }

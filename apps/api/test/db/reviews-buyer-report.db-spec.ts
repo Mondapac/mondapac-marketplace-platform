@@ -12,6 +12,7 @@ import type { ReviewsDependencies } from '../../src/modules/reviews/application/
 import { ConfigReviewsPolicy } from '../../src/modules/reviews/infrastructure/config-reviews-policy';
 import { NO_TEAM_ACCOUNTS } from '../../src/modules/reviews/application/ports/reviews-settings-source';
 import { PrismaReviewRepository } from '../../src/modules/reviews/infrastructure/prisma-review.repository';
+import { PrismaReviewPhotoRepository } from '../../src/modules/reviews/infrastructure/prisma-review-photo.repository';
 import { UuidV7IdGenerator } from '../../src/platform/ids/uuid-v7-id-generator';
 import { createUseCaseGate } from '../../src/platform/authz/use-case-gate';
 import { loadMarketConfigs } from '../../src/platform/market-config/market-config';
@@ -71,6 +72,7 @@ describe.each(TEST_MARKETS)('reviews buyer reports in market %s (database)', (co
     deps = {
       unitOfWork: db.unitOfWork,
       reviews: new PrismaReviewRepository(db.service),
+      photos: new PrismaReviewPhotoRepository(db.service),
       // The live settings are the settings module's (reviews v2 phase 0): reviews is on.
       settings: new MemoryReviewsSetting().status('on'),
       team: NO_TEAM_ACCOUNTS,

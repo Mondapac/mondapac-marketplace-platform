@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261206-reviews-photo-modern-formats",
+  "area": "storefront",
+  "title": "Serve review photos as WebP or AVIF",
+  "desc": "Phase 6 stores JPEG renditions only (large 1280 px, thumb 320 px). WebP or AVIF variants chosen by the Accept header would cut bandwidth.",
+  "src": "Reviews v2 phase 6 (design 5 Dec 2026, section 4.2)",
+  "date": "2026-12-06",
+  "trig": "when photo traffic is a visible share of bandwidth",
+  "prio": "پایین",
+  "status": "موکول"
+}

@@ -2,6 +2,7 @@ import { auditField, defineAuditAction } from '@mondapac/shared-kernel';
 import { REVIEWS_STATUSES } from './market-status';
 import { MODERATOR_ACTIONS, REASONS_BY_ACTION } from './moderation';
 import { REVIEW_STATUSES } from './rules';
+import { PHOTO_REMOVE_REASONS } from './review-photos';
 
 // The audited action of reviews (the Market switch), registered at boot with
 // `registerAuditActions('reviews', REVIEWS_AUDIT_ACTIONS)`. A review's text is never audited: it
@@ -52,4 +53,27 @@ export const ReviewModerated = defineAuditAction({
   },
 });
 
-export const REVIEWS_AUDIT_ACTIONS = [ReviewsStatusChanged, ReviewModerated] as const;
+/**
+ * A moderator removed one photo of a review (reviews v2 phase 6); the review itself stays. The
+ * target is the review; `after` names the photo by its internal id, the reason code and the step-up
+ * proof the change spent. Never the picture or the review's text.
+ */
+export const ReviewPhotoRemoved = defineAuditAction({
+  action: 'reviews.review-photo.removed',
+  targetType: REVIEW_TARGET,
+  targetId: auditField.id(),
+  actors: ['authenticated'],
+  before: { status: auditField.enumOf(REVIEW_STATUSES) },
+  after: {
+    photoId: auditField.id(),
+    reasonCode: auditField.enumOf(PHOTO_REMOVE_REASONS),
+    stepUpSessionId: auditField.id(),
+    stepUpVerifiedAt: auditField.instant(),
+  },
+});
+
+export const REVIEWS_AUDIT_ACTIONS = [
+  ReviewsStatusChanged,
+  ReviewModerated,
+  ReviewPhotoRemoved,
+] as const;

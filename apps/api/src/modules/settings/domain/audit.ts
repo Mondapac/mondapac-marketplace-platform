@@ -104,6 +104,7 @@ export const SETTING_TARGET_IDS = [
   'reviews-quick-tag-short-dated',
   'reviews-quick-tag-damaged',
   'reviews-quick-tag-not-fresh',
+  'reviews-photos',
 ] as const;
 
 /** Every AI cap code (AI Gateway, G4), the target id of its audit row. */
@@ -182,6 +183,8 @@ export const NUMBER_SETTING_TARGET_IDS = [
   // Reviews v2 phase 3.
   'reviews-buyer-report-threshold',
   'reviews-quick-tags-max',
+  // Reviews v2 phase 6.
+  'reviews-photos-max',
 ] as const;
 
 /** An admin changed a Market setting. */

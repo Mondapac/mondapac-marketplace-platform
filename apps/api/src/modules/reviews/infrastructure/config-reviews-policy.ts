@@ -33,6 +33,9 @@ export class ConfigReviewsPolicy implements ReviewsPolicy {
       buyerReportReasons: BUYER_REPORT_REASONS,
       quickTags: QUICK_TAGS,
       quickTagsMax: 3,
+      // Photos are off until an admin switches them on (reviews v2 phase 6).
+      photos: false,
+      photosMax: 3,
       reviewWindowDays: reviews.reviewWindowDays,
       editWindowDays: reviews.editWindowDays,
       sellerRatingMinCount: reviews.sellerRatingMinCount,

@@ -43,6 +43,8 @@ import {
   REVIEWS_QUICK_TAGS_CODE,
   REVIEWS_QUICK_TAGS_MAX_CODE,
   reviewsQuickTagCode,
+  REVIEWS_PHOTOS_CODE,
+  REVIEWS_PHOTOS_MAX_CODE,
 } from '../../settings';
 import { adminAccountId, buyerAccountId } from './caller';
 import type { PublishMode, ReviewsSettings } from './ports/reviews-policy';
@@ -109,6 +111,8 @@ export function liveSettings(
         )
       : [],
     quickTagsMax: whole(stored[REVIEWS_QUICK_TAGS_MAX_CODE], base.quickTagsMax),
+    photos: on(REVIEWS_PHOTOS_CODE, base.photos),
+    photosMax: whole(stored[REVIEWS_PHOTOS_MAX_CODE], base.photosMax),
     reviewWindowDays: whole(stored[REVIEWS_REVIEW_WINDOW_CODE], base.reviewWindowDays),
     editWindowDays: whole(stored[REVIEWS_EDIT_WINDOW_CODE], base.editWindowDays),
     maxSubmissionsPerAccountPerDay: whole(
