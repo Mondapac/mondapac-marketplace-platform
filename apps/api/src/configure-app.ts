@@ -117,6 +117,12 @@ const CATEGORY_IMAGE_PATH = /^\/catalog\/admin\/categories\/[0-9a-fA-F-]{36}\/im
 const CATEGORY_IMPORT_PATH =
   /^\/catalog\/admin\/category-tree\/import\/(?:dry-run|apply)\/?(?:\?.*)?$/;
 
+/**
+ * An admin's translation file (language module phase 6): `POST /languages/admin/translations/import`,
+ * a base64 XLSX file of at most 10 MiB.
+ */
+const TRANSLATION_IMPORT_PATH = /^\/languages\/admin\/translations\/import\/?(?:\?.*)?$/;
+
 /** An admin's slide image (file storage pilot F9): `POST /storefront/admin/slide-images`. */
 const SLIDE_IMAGE_PATH = /^\/storefront\/admin\/slide-images\/?(?:\?.*)?$/;
 
@@ -247,6 +253,26 @@ export function isPlatformImportUploadRequest(
 ): boolean {
   return method === 'POST' && url !== undefined && PLATFORM_IMPORT_UPLOAD_PATH.test(url);
 }
+/**
+ * True for a translation file upload that may carry the large body: the import route with an admin
+ * session cookie and the CSRF header (the same pre-filter as the category import). A cheap
+ * pre-filter only: the actor guard still checks the session and token.
+ */
+export function isTranslationImportUploadRequest(
+  method: string | undefined,
+  url: string | undefined,
+  headers: IncomingHttpHeaders = {},
+): boolean {
+  if (method !== 'POST' || url === undefined || !TRANSLATION_IMPORT_PATH.test(url)) return false;
+  const csrf = headers[CSRF_HEADER];
+  return (
+    typeof headers.cookie === 'string' &&
+    ADMIN_SESSION_COOKIE.test(headers.cookie) &&
+    typeof csrf === 'string' &&
+    csrf.length > 0
+  );
+}
+
 // The attribute import's check and run (attributes package A9) take the same body: a base64 file of
 // at most 10 MiB, read as bytes; their controller parses the JSON itself. Only these two routes.
 const ATTRIBUTE_IMPORT_UPLOAD_PATH =
@@ -394,6 +420,14 @@ export function configureApp(app: NestExpressApplication): void {
   // for a request that carries an admin session cookie and the CSRF header.
   app.useBodyParser('raw', {
     type: (request) => isCategoryImportUploadRequest(request.method, request.url, request.headers),
+    limit: CERTIFICATE_DOCUMENT_BODY_LIMIT,
+    inflate: false,
+  });
+  // An admin's translation file takes a base64 file of at most 10 MiB (language module phase 6),
+  // only for a request that carries an admin session cookie and the CSRF header.
+  app.useBodyParser('raw', {
+    type: (request) =>
+      isTranslationImportUploadRequest(request.method, request.url, request.headers),
     limit: CERTIFICATE_DOCUMENT_BODY_LIMIT,
     inflate: false,
   });

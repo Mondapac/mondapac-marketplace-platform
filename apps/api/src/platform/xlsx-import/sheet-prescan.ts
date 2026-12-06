@@ -1,5 +1,4 @@
-import type { FileRefusal } from '../../domain/platform-import/import-file';
-import type { ImportLimits } from '../../domain/platform-import/limits';
+import { type FileRefusal, type ImportLimits } from '@mondapac/platform-import';
 
 const LT = 0x3c; // <
 const GT = 0x3e; // >

@@ -4,15 +4,15 @@ import {
   MAIN_TYPE,
   workbookBytes,
   zipOf,
-} from '../../../../../test/support/zip-fixtures';
+} from '../../../test/support/zip-fixtures';
 import path from 'node:path';
-import { IMPORT_LIMITS } from '../../domain/platform-import/limits';
 import {
   createIsolatedXlsxParser,
   xlsxParseRunning,
   XLSX_WORKER_LIMITS,
 } from './isolated-xlsx-parser';
 import { createXlsxParser } from './xlsx-import-parser';
+import { IMPORT_LIMITS } from '@mondapac/platform-import';
 
 // Hassan M-586-8 (round 4): the whole XLSX parse runs in a worker thread with a heap cap and a time
 // limit, one at a time. These specs start the REAL worker (no fake): every failure the thread can
@@ -226,7 +226,7 @@ describe('isolated xlsx parser (a real worker thread)', () => {
 
     it('a thread that ends without an answer is file.unreadable', async () => {
       const crashing = createIsolatedXlsxParser({
-        entry: path.resolve(__dirname, '../../../../../test/support/crashing-xlsx-worker.ts'),
+        entry: path.resolve(__dirname, '../../../test/support/crashing-xlsx-worker.ts'),
       });
       const result = await crashing.parse(await workbookBytes([['Title']]), IMPORT_LIMITS);
       expect(result).toEqual({ ok: false, error: { code: 'file.unreadable' } });
@@ -236,7 +236,7 @@ describe('isolated xlsx parser (a real worker thread)', () => {
     it('an error the thread raises after the time limit does not escape (L-586-9)', async () => {
       const late = createIsolatedXlsxParser({
         timeoutMs: 20,
-        entry: path.resolve(__dirname, '../../../../../test/support/late-throwing-xlsx-worker.ts'),
+        entry: path.resolve(__dirname, '../../../test/support/late-throwing-xlsx-worker.ts'),
       });
       const parsing = late.parse(await workbookBytes([['Title']]), IMPORT_LIMITS);
       // Hold this thread past both the time limit and the thread's throw (its start-up included),

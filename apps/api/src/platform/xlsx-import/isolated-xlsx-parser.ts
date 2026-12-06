@@ -4,12 +4,13 @@ import { Worker, type ResourceLimits } from 'node:worker_threads';
 import { err, ok } from '@mondapac/shared-kernel';
 import type { Result } from '@mondapac/shared-kernel';
 import {
-  isZipContainer,
   type FileRefusal,
   type ImportFileParser,
+  type ImportLimits,
+  type ParseOptions,
   type ParsedTable,
-} from '../../domain/platform-import/import-file';
-import type { ImportLimits } from '../../domain/platform-import/limits';
+  isZipContainer,
+} from '@mondapac/platform-import';
 import type { XlsxWorkerInput, XlsxWorkerOutput } from './xlsx-parse-worker';
 
 // Hassan M-586-8 (round 4): the XLSX parse cannot be made safe one amplification at a time, so the
@@ -163,11 +164,12 @@ function parseInWorker(
   bytes: Uint8Array,
   limits: ImportLimits,
   options: IsolatedXlsxParserOptions,
+  parseOptions: ParseOptions | undefined,
 ): Promise<Result<ParsedTable, FileRefusal>> {
   return new Promise((resolve) => {
     // The thread gets its own copy of the bytes (structured clone; a transfer is not possible from
     // every realm, Jest's among them).
-    const input: XlsxWorkerInput = { bytes, limits };
+    const input: XlsxWorkerInput = { bytes, limits, options: parseOptions };
     let worker: Worker;
     try {
       const resourceLimits = resourceLimitsOf(options);
@@ -255,11 +257,12 @@ export function createIsolatedXlsxParser(
     async parse(
       bytes: Uint8Array,
       limits: ImportLimits,
+      parseOptions?: ParseOptions,
     ): Promise<Result<ParsedTable, FileRefusal>> {
       if (running) return err({ code: 'file.busy', retryAfterSeconds: XLSX_BUSY_RETRY_SECONDS });
       running = true;
       try {
-        return await parseInWorker(bytes, limits, options);
+        return await parseInWorker(bytes, limits, options, parseOptions);
       } finally {
         running = false;
       }

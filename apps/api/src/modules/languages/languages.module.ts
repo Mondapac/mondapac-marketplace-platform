@@ -30,9 +30,15 @@ import { MARKET_LANGUAGE_REPOSITORY } from './application/ports/market-language.
 import { PUBLISH_GATE } from './application/ports/publish-gate';
 import type { TranslationListDependencies } from './application/translation-list-flow';
 import type { TranslationsDependencies } from './application/translations-dependencies';
+import {
+  TRANSLATION_FILE_PARSER,
+  TRANSLATION_WORKBOOK_WRITER,
+} from './application/ports/translation-workbook';
 import { TRANSLATION_MANIFEST_SOURCE } from './application/ports/translation-manifest-source';
 import { TRANSLATION_REPOSITORY } from './application/ports/translation.repository';
 import { ApproveTranslation } from './application/use-cases/approve-translation.use-case';
+import { ExportTranslations } from './application/use-cases/export-translations.use-case';
+import { ImportTranslations } from './application/use-cases/import-translations.use-case';
 import { ListTranslations } from './application/use-cases/list-translations.use-case';
 import { ListTranslationsToApprove } from './application/use-cases/list-translations-to-approve.use-case';
 import { ReadCatalogueVersion } from './application/use-cases/read-catalogue-version.use-case';
@@ -90,6 +96,8 @@ const TRANSLATION_PORTS: readonly [keyof TranslationListDependencies, InjectionT
   ['ids', ID_GENERATOR],
   ['clock', CLOCK],
   ['sheetWriter', SHEET_WRITER],
+  ['workbook', TRANSLATION_WORKBOOK_WRITER],
+  ['fileParser', TRANSLATION_FILE_PARSER],
 ];
 
 type TranslationUseCaseClass<U> = new (gate: UseCaseGate, deps: TranslationsDependencies) => U;
@@ -169,6 +177,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     ].map((type) => useCaseProvider(type as UseCaseClass<unknown>)),
     ...[
       SaveTranslation,
+      ExportTranslations,
+      ImportTranslations,
       ApproveTranslation,
       ListTranslations,
       ListTranslationsToApprove,

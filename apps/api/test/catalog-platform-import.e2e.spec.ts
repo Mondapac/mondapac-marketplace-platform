@@ -5,7 +5,7 @@ import { FixedClock, testCallContext, testMarketContext } from '@mondapac/shared
 import ExcelJS from 'exceljs';
 import request from 'supertest';
 import { RATE_COUNTER_REPOSITORY } from '../src/modules/catalog/application/ports/rate-counter.repository';
-import { xlsxParseRunning } from '../src/modules/catalog/infrastructure/xlsx/isolated-xlsx-parser';
+import { xlsxParseRunning } from '../src/platform/xlsx-import/isolated-xlsx-parser';
 import { PLATFORM_IMPORT_STATUS } from '../src/modules/catalog/presentation/platform-import.controller';
 import { SeedRoles } from '../src/modules/identity/application/use-cases/seed-roles.use-case';
 import type { AccountState } from '../src/modules/identity/domain/account';

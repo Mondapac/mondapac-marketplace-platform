@@ -7,6 +7,10 @@ import {
   ApiHeader,
   ApiNotFoundResponse,
   ApiOkResponse,
+  ApiPayloadTooLargeResponse,
+  ApiServiceUnavailableResponse,
+  ApiUnsupportedMediaTypeResponse,
+  ApiQuery,
   ApiOperation,
   ApiTags,
   ApiUnauthorizedResponse,
@@ -14,6 +18,7 @@ import {
 } from '@nestjs/swagger';
 import type { CallContext } from '@mondapac/shared-kernel';
 import type { Request, Response } from 'express';
+import { XLSX_CONTENT_TYPE } from '../../../platform/list-export';
 import { Call } from '../../../platform/call-context/call-context.decorator';
 import { CSRF_HEADER } from '../../../platform/call-context/csrf';
 import {
@@ -21,6 +26,8 @@ import {
   RoutePopulation,
 } from '../../../platform/call-context/route-population.decorator';
 import { ApproveTranslation } from '../application/use-cases/approve-translation.use-case';
+import { ExportTranslations } from '../application/use-cases/export-translations.use-case';
+import { ImportTranslations } from '../application/use-cases/import-translations.use-case';
 import { ListTranslations } from '../application/use-cases/list-translations.use-case';
 import { ListTranslationsToApprove } from '../application/use-cases/list-translations-to-approve.use-case';
 import { SaveTranslation } from '../application/use-cases/save-translation.use-case';
@@ -29,6 +36,8 @@ import { closedBody, closedQuery, refusal } from './http-answers';
 import {
   ApproveTranslationRequest,
   coverageBody,
+  ImportTranslationsRequest,
+  TranslationImportReportBody,
   listBody,
   LIST_QUERY_KEYS,
   listInput,
@@ -38,6 +47,16 @@ import {
   TranslationListBody,
   TranslationRowResultBody,
 } from './translations.dto';
+
+/** The upload arrives as bytes (its body parser takes the larger limit); the JSON is read here. */
+function jsonOf(body: unknown): unknown {
+  if (!Buffer.isBuffer(body)) return body;
+  try {
+    return JSON.parse(body.toString('utf8')) as unknown;
+  } catch {
+    return undefined;
+  }
+}
 
 const CSRF = { name: CSRF_HEADER, required: true, description: 'The CSRF token of the session' };
 const ERROR = { type: Object };
@@ -70,6 +89,8 @@ export class AdminTranslationsController {
     private readonly coverage: ViewTranslationCoverage,
     private readonly save: SaveTranslation,
     private readonly approve: ApproveTranslation,
+    private readonly exportFile: ExportTranslations,
+    private readonly importFile: ImportTranslations,
   ) {}
 
   @Get('coverage')
@@ -126,6 +147,54 @@ export class AdminTranslationsController {
     );
     if (!result.ok) throw refusal(result.error, context, this.#logger);
     return listBody(result.value);
+  }
+
+  @Get('export')
+  @ApiOperation({
+    summary: 'Download the translator file of one language (admin)',
+    description:
+      'Needs languages.translation.edit. Query: language (required, not the default language). ' +
+      'An XLSX attachment: a sheet named after the language with one row per active key (columns ' +
+      '# Type Key English Notes <Language> Fingerprint Status), then a Read me sheet. Every cell is ' +
+      'text; a text that a spreadsheet would run as a formula starts with a quote that the import ' +
+      'takes off.',
+  })
+  @ApiQuery({ name: 'language', required: true })
+  @ApiOkResponse({ description: 'An .xlsx file, as an attachment' })
+  @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse(UNAUTHENTICATED)
+  @ApiForbiddenResponse({ ...ERROR, description: 'access.denied' })
+  @ApiNotFoundResponse({ ...ERROR, description: 'languages.not-found' })
+  async downloadFile(
+    @Call() context: CallContext,
+    @Query() query: Record<string, unknown>,
+    @Res() response: Response,
+  ): Promise<void> {
+    const unknownQuery = closedQuery(query, ['language']);
+    const result = unknownQuery === null ? await this.exportFile.execute(context, query) : null;
+    logRoute(
+      this.#logger,
+      'languages.export-translations-route',
+      context,
+      result === null ? 'validation.failed' : result.ok ? 'exported' : result.error.code,
+    );
+    if (unknownQuery !== null || result === null || !result.ok) {
+      const error =
+        unknownQuery ??
+        (result !== null && !result.ok ? refusal(result.error, context, this.#logger) : null);
+      response
+        .status(error?.getStatus() ?? 500)
+        .setHeader('Cache-Control', 'no-store')
+        .json(error?.getResponse() ?? { statusCode: 500, code: 'internal' });
+      return;
+    }
+    response
+      .status(200)
+      .setHeader('Content-Type', XLSX_CONTENT_TYPE)
+      .setHeader('Content-Disposition', `attachment; filename="${result.value.filename}"`)
+      .setHeader('Cache-Control', 'no-store')
+      .setHeader('X-Content-Type-Options', 'nosniff')
+      .send(Buffer.from(result.value.bytes));
   }
 
   @Get()
@@ -252,5 +321,66 @@ export class AdminTranslationsController {
     );
     if (!result.ok) throw refusal(result.error, context, this.#logger);
     return rowResultBody(result.value);
+  }
+
+  @Post('import')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Apply the translator file to a language, or only check it (admin)',
+    description:
+      'Needs languages.translation.edit; refused in an acting-as session. `data` is the XLSX file ' +
+      'as base64 (at most 10 MiB). Only the sheet named after the language is read, with the ' +
+      'hardened XLSX reader (zip limits, no macro, no formula, an isolated worker). A row with no ' +
+      'translation is skipped; a row whose English changed since the file was made (column ' +
+      'Fingerprint), an unknown or repeated key, or a text that a check refuses is refused and ' +
+      'listed; every other row is saved as a save in the list is (Reviewed, Needs approval for a ' +
+      'claim word or a legal page, or Draft with asDraft). With dryRun nothing is written. The ' +
+      'answer holds counts and the first 200 refused rows (key and reason, never a text).',
+  })
+  @ApiHeader(CSRF)
+  @ApiBody({ type: ImportTranslationsRequest })
+  @ApiOkResponse({ type: TranslationImportReportBody })
+  @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse(UNAUTHENTICATED)
+  @ApiForbiddenResponse({ ...ERROR, description: 'access.denied or request.csrf' })
+  @ApiNotFoundResponse({ ...ERROR, description: 'languages.not-found' })
+  @ApiPayloadTooLargeResponse({
+    ...ERROR,
+    description: 'file.too-large or file.unpacked-too-large (details.maxBytes)',
+  })
+  @ApiUnsupportedMediaTypeResponse({ ...ERROR, description: 'file.unsupported-type' })
+  @ApiUnprocessableEntityResponse({
+    ...ERROR,
+    description:
+      'file.* (unreadable, formula-cell, too-many-rows, sheet-not-found…) or ' +
+      'translations.columns-invalid (details.columns)',
+  })
+  @ApiServiceUnavailableResponse({
+    ...ERROR,
+    description: 'file.busy (Retry-After; another XLSX is being read)',
+  })
+  async importTranslationFile(
+    @Call() context: CallContext,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Body() body: unknown,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    const invalid = closedBody(request, jsonOf(body), ['language', 'data', 'asDraft', 'dryRun']);
+    if (invalid !== null) throw invalid;
+    const result = await this.importFile.execute(context, jsonOf(body) as Record<string, unknown>);
+    logRoute(
+      this.#logger,
+      'languages.import-translations-route',
+      context,
+      result.ok ? (result.value.dryRun ? 'checked' : 'imported') : result.error.code,
+    );
+    if (!result.ok) {
+      if (result.error.code === 'file.busy') {
+        response.setHeader('Retry-After', String(result.error.retryAfterSeconds));
+      }
+      throw refusal(result.error, context, this.#logger);
+    }
+    return JSON.parse(JSON.stringify(result.value)) as TranslationImportReportBody;
   }
 }
