@@ -70,9 +70,40 @@ export const TranslationApproved = defineAuditAction({
   },
 });
 
+/**
+ * An admin downloaded the translation file of a language (the keys, the English and the texts so
+ * far). The file's contents are not in the audit row.
+ */
+export const TranslationsExported = defineAuditAction({
+  action: 'languages.translations.exported',
+  targetType: MARKET_LANGUAGE_TARGET,
+  targetId: auditField.id(),
+  actors: ['authenticated'],
+  after: { language: auditField.enumOf(SUPPORTED_LANGUAGE_CODES), rows: auditField.integer() },
+});
+
+/**
+ * An admin applied a translation file to a language. The counts only: each saved text has its own
+ * `languages.translation.saved` row, and no text is in any audit row.
+ */
+export const TranslationsImported = defineAuditAction({
+  action: 'languages.translations.imported',
+  targetType: MARKET_LANGUAGE_TARGET,
+  targetId: auditField.id(),
+  actors: ['authenticated'],
+  after: {
+    language: auditField.enumOf(SUPPORTED_LANGUAGE_CODES),
+    saved: auditField.integer(),
+    refused: auditField.integer(),
+    asDraft: auditField.boolean(),
+  },
+});
+
 export const LANGUAGES_AUDIT_ACTIONS = [
   MarketLanguageAdded,
   MarketLanguageStateChanged,
   TranslationSaved,
   TranslationApproved,
+  TranslationsExported,
+  TranslationsImported,
 ] as const;

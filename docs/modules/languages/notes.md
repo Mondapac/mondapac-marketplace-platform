@@ -122,3 +122,38 @@ Speed mode (CLAUDE.md): no G1/G2 or design document. The owner approved the lang
   the body route decides that from the cheap version read, without loading the texts.
 - Own rate-limit class `public-catalogue` (Market `requestLimits.publicCataloguePerMinute`, AU 120, Redis
   store; migration 20261206030000 widens the counter key CHECK).
+## Translator XLSX file (language module build phase 6)
+
+- Export: `GET languages/admin/translations/export?language=fa` (needs `languages.translation.edit`) answers an
+  `.xlsx` attachment: the sheet named after the language (English name, e.g. `Persian`) with columns
+  `# | Type | Key | English | Notes | <Language> | Fingerprint | Status`, one row per active key in key order,
+  then a `Read me` sheet. Every cell is text; a text that a spreadsheet would run as a formula (`= + - @`, tab,
+  CR, also behind leading spaces) is written with a leading quote (`guardCell`, the same rule as the CSV
+  exports) and the import takes it off (`unguardCell`). One audit row `languages.translations.exported`.
+- Notes column: `translatorNote()` in `packages/translation-kit` (from the full ICU parse: real placeholders,
+  plural forms, select words, tags; never words inside a branch).
+- Import: `POST languages/admin/translations/import` with JSON `{language, data (base64 XLSX, at most 10 MiB),
+  asDraft?, dryRun?}`; the body takes the large raw parser only with an admin cookie and the CSRF header
+  (`isTranslationImportUploadRequest`). The file is read by the shared hardened reader `platform/xlsx-import`
+  (zip-bomb and container checks, no macro, no formula, isolated worker, one parse at a time, 5,000 rows) and
+  only the sheet named after the language (`ParseOptions.sheet`; `file.sheet-not-found` otherwise). Required
+  header names: `Key`, `Fingerprint` and the language's English name; column H and the others are ignored.
+- Each row: no text written = skipped (`empty`); a key that is not active (`unknown-key`), a repeated key, a
+  missing key or fingerprint (`incomplete-row`) or a fingerprint that no longer matches the English
+  (`english-changed`) is refused and listed; a text equal to the saved one is `unchanged`; any other row is
+  saved by `writeText`, the same code as the save in the list (checks, status, revision, audit row), so a
+  claim word or a legal key becomes `needs-approval` and a check refusal is `rejected` (codes and names only).
+  Rows are saved in units of 200; one catalogue change per unit. `asDraft` saves every row as a Draft;
+  `dryRun` runs the same checks and writes nothing. The answer holds counts and the first 200 refused rows.
+  One audit row `languages.translations.imported` (counts only).
+- Check on the 5 Dec draft file (main e1e2eea manifest, 1,797 rows per language): 1,708 Reviewed, 38 Needs
+  approval, 51 refused: 14 `english-changed` (identity mail), 35 `unknown-key` (`notifications.*` order-mail
+  rows: the manifest has no order-mail keys until phase 9) and 2 `rejected` with `claim.new-claim`
+  (`account.auth.email-change.rejected-body`, `checkout.note-help`: the draft text adds a claim word).
+- Shared code moved: the XLSX parser (`platform/xlsx-import/`, was `catalog/infrastructure/xlsx/`) and the pure
+  import rules (`IMPORT_LIMITS`, `ParsedTable`, `FileRefusal`, `readImportFile`, `csvParser`: package
+  `@mondapac/platform-import`, because a module's domain may import only that package and the kernel).
+  The catalog keeps its own import names as re-exports.
+- Deferred: hourly cap per admin (FE-20261206-language-translation-import-rate-limit), CSV export of the list
+  (FE-20261206-language-translation-export-csv).
+

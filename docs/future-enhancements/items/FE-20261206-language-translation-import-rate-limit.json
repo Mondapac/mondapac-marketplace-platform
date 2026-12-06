@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261206-language-translation-import-rate-limit",
+  "area": "content",
+  "title": "Hourly cap on translation file imports per admin",
+  "desc": "The translation file import (Admin CMS Translations, XLSX) is limited today by the permission languages.translation.edit, the 10 MiB size, the one-parse-at-a-time isolated reader and the 5,000 row cap. An hourly count per admin (as the product import has) is not added yet.",
+  "src": "Language module phase 6 (XLSX export/import)",
+  "date": "2026-12-06",
+  "trig": "if an admin or a script is seen sending many files, or a security review asks for it",
+  "prio": "پایین",
+  "status": "موکول"
+}

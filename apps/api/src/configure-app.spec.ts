@@ -2,6 +2,7 @@ import {
   isBlogMediaUploadRequest,
   isCategoryImageUploadRequest,
   isCategoryImportUploadRequest,
+  isTranslationImportUploadRequest,
   isSlideImageUploadRequest,
   isPlatformProductImageUploadRequest,
   isStoreImageUploadRequest,
@@ -281,5 +282,36 @@ describe('isCategoryImportUploadRequest', () => {
     ['POST', undefined],
   ])('keeps the 64 KiB parser for %s %s', (method, url) => {
     expect(isCategoryImportUploadRequest(method, url, ADMIN_OK)).toBe(false);
+  });
+});
+
+describe('isTranslationImportUploadRequest', () => {
+  const ADMIN = '__Host-session-admin-AU=abc123_-XYZ';
+  const ADMIN_OK = { cookie: ADMIN, 'x-csrf-token': 'token' };
+  const PATH = '/languages/admin/translations/import';
+
+  it('takes the large body of a POST to the import with an admin session and CSRF header', () => {
+    expect(isTranslationImportUploadRequest('POST', PATH, ADMIN_OK)).toBe(true);
+    expect(isTranslationImportUploadRequest('POST', `${PATH}/?x=1`, ADMIN_OK)).toBe(true);
+  });
+
+  it.each([
+    ['no headers at all', undefined],
+    ['no CSRF header', { cookie: ADMIN }],
+    ['a seller cookie', { cookie: COOKIE, 'x-csrf-token': 't' }],
+  ])('keeps the 64 KiB parser for %s', (_, headers) => {
+    expect(isTranslationImportUploadRequest('POST', PATH, headers)).toBe(false);
+  });
+
+  it.each([
+    ['GET', PATH],
+    ['PUT', PATH],
+    ['POST', '/languages/admin/translations/save'],
+    ['POST', '/languages/admin/translations/export'],
+    ['POST', `${PATH}/x`],
+    [undefined, PATH],
+    ['POST', undefined],
+  ])('keeps the 64 KiB parser for %s %s', (method, url) => {
+    expect(isTranslationImportUploadRequest(method, url, ADMIN_OK)).toBe(false);
   });
 });

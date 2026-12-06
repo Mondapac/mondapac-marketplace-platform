@@ -21,6 +21,8 @@ import { createUseCaseGate } from '../../src/platform/authz/use-case-gate';
 import { UuidV7IdGenerator } from '../../src/platform/ids/uuid-v7-id-generator';
 import { loadMarketConfigs } from '../../src/platform/market-config/market-config';
 import { MarketRegistry } from '../../src/platform/market-config/market-registry';
+import { createXlsxParser } from '../../src/platform/xlsx-import/xlsx-import-parser';
+import { ExceljsTranslationWorkbook } from '../../src/modules/languages/infrastructure/exceljs-translation-workbook';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS, TEST_MARKETS } from '../support/test-config';
 import { createPersistence, marketOf, type Persistence } from './persistence-support';
 import { testDatabaseUrl } from './test-database';
@@ -73,6 +75,8 @@ describe.each(TEST_MARKETS)('translation store in market %s (database)', (code) 
       audit: { record: () => Promise.resolve() },
       ids,
       clock,
+      workbook: new ExceljsTranslationWorkbook(),
+      fileParser: createXlsxParser(),
     };
     languages.rows.set(market.marketId, [
       {

@@ -35,6 +35,15 @@ export function csvCell(value: string | number | null): string {
   return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 }
 
+/**
+ * A text as a spreadsheet cell: a text that a spreadsheet would read as a formula gets a leading
+ * quote (`'`), the same guard as {@link csvCell} without the CSV quoting. {@link unguardCell} takes
+ * it off again when the file is read back.
+ */
+export function guardCell(value: string): string {
+  return NEEDS_QUOTE.test(value) ? `'${value}` : value;
+}
+
 /** One line of cells, ending in CRLF. */
 export function csvLine(cells: readonly (string | number | null)[]): string {
   return `${cells.map(csvCell).join(',')}\r\n`;

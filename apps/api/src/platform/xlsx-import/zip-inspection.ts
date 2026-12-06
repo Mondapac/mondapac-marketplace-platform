@@ -2,8 +2,7 @@ import { crc32, inflateRaw } from 'node:zlib';
 import { promisify } from 'node:util';
 import { err, ok } from '@mondapac/shared-kernel';
 import type { Result } from '@mondapac/shared-kernel';
-import type { FileRefusal } from '../../domain/platform-import/import-file';
-import type { ImportLimits } from '../../domain/platform-import/limits';
+import { type FileRefusal, type ImportLimits } from '@mondapac/platform-import';
 
 const inflate = promisify(inflateRaw);
 
