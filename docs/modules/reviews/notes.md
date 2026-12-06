@@ -472,7 +472,7 @@ Design section 4.4 and settings proposal section 2.4 ("Buyer report").
   `validation.failed` on `reasonCode`. The product summary carries `reportReasons` (empty while off or
   read-only), so the page draws the Report button only when a report can be made.
 - Waiting reports: a buyer's report is stored `waiting` (new status, migration
-  `20261206160000_reviews_buyer_reports`) until the Market's number of buyers has reported the
+  `20261206200000_reviews_buyer_reports`) until the Market's number of buyers has reported the
   review; the report that reaches it opens every waiting report together and writes one
   `review-reported` event (the existing admin notice). A review already in the Reported tab takes a
   new report as `open` with no second notice. The write locks the review row first, so racing
