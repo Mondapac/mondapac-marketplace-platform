@@ -43,7 +43,9 @@ Bedrock Sydney as the production route.
    live the evaluation is run again on the Bedrock route and that pass is recorded (Hassan, runbook
    step 4).
 5. Production is unchanged: AU keeps `dataResidency: in-market-region` and Bedrock Sydney as its
-   only route; the `anthropic-api` rows keep `region: null` and `dataTerms: null`.
+   only route; the `anthropic-api` rows keep `region: null` and `dataTerms: null`. The router reads
+   a route's check as it is now, so recording a check on the `anthropic-api` rows needs a new ADR
+   that also decides the status of the passes already measured there (Ali, Hassan, 6 Dec 2026).
 
 ## Consequences
 - Claude can be evaluated and tried on a laptop or test stack before the AWS account exists.
@@ -53,6 +55,8 @@ Bedrock Sydney as the production route.
   holds real customer data, and a stack copied from production never sets `AI_TEST_ROUTES`. A
   stronger guard (refusing the variable when the database is marked as an operational copy) is
   left to Hassan and Ali to decide; it is not required by this ADR.
+- `measuredOn` in `results.ts` is written by hand in a PR: the reviewer of that PR checks that it
+  matches the `route` in the linked run's report (Hassan, Ali, 6 Dec 2026).
 
 ## Alternatives considered
 - Change AU to `dataResidency: none`: rejected, it would also open production.

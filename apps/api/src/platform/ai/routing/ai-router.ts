@@ -351,6 +351,9 @@ export class AiRouter {
     // A pass holds on each route of its family (owner decision Q1), but only when it was measured
     // on a route whose contract check is recorded, or on a route that is test-only on this stack
     // (ADR-0058 decision 4): a pass measured on an unchecked route never opens a route in production.
+    // The check is read as it is now, not as it was at the run: recording a check on the
+    // `anthropic-api` rows needs a new ADR that also decides the passes already measured there
+    // (ADR-0058 decision 5).
     return measured.some(
       (route) =>
         this.models.testRoute(route) ||

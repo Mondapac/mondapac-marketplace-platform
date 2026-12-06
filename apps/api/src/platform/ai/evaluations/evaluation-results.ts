@@ -29,7 +29,7 @@ export interface EvaluationPass {
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
-/** The passes, validated once at load; the router asks only {@link EvaluationResults.passed}. */
+/** The passes, validated once at load; the router asks only {@link EvaluationResults.measuredOn}. */
 export class EvaluationResults {
   readonly #passes: ReadonlyMap<string, readonly RouteKind[]>;
 
