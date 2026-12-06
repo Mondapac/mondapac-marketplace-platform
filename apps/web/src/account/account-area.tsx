@@ -84,7 +84,8 @@ export function AccountFrame({
   back,
   children,
 }: {
-  readonly title: string;
+  /** The page's h1; null when a part of the page carries the h1 itself (the account home's name). */
+  readonly title: string | null;
   readonly back?: AccountBack | null;
   readonly children: ReactNode;
 }) {
@@ -99,7 +100,7 @@ export function AccountFrame({
           {t(target.key)}
         </Link>
       ) : null}
-      <h1>{title}</h1>
+      {title === null ? null : <h1>{title}</h1>}
       <div className="ac-main">{children}</div>
     </div>
   );
