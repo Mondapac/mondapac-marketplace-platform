@@ -1923,6 +1923,7 @@
     "close": "Close",
     "privacy": "The store sees your first name and a code only, not your email.",
     "learn-more": "Learn more",
+    "privacy-label": "What the store sees",
     "privacy-help": "A store you follow sees your first name and a customer code. Your email address and account details are never shared with it. You can unfollow at any time in My stores.",
     "error-failed": "Couldn't update. Try again.",
     "error-not-found": "This store isn't available.",
