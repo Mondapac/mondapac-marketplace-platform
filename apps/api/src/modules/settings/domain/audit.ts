@@ -35,6 +35,8 @@ const VALUES = [
   'required',
   'none',
   'required-low-stars',
+  // Order acceptance (seller accept flow phase 2): the mode ('automatic' is listed above).
+  'manual',
 ] as const;
 
 /** Every setting code, the audit row's target id. */
@@ -85,6 +87,14 @@ export const SETTING_TARGET_IDS = [
   'reviews-arrived-reason-missing-items',
   'reviews-arrived-reason-temperature',
   'reviews-arrived-reason-other',
+  // Order acceptance (seller accept flow phase 2).
+  'order-acceptance-mode',
+  // Phase 3.
+  'reviews-buyer-report',
+  'reviews-buyer-report-reason-personal-information',
+  'reviews-buyer-report-reason-abusive',
+  'reviews-buyer-report-reason-irrelevant',
+  'reviews-buyer-report-reason-fake',
 ] as const;
 
 /** Every AI cap code (AI Gateway, G4), the target id of its audit row. */
@@ -153,6 +163,15 @@ export const NUMBER_SETTING_TARGET_IDS = [
   // PR 1b.
   'reviews-title-min-length',
   'reviews-body-min-length',
+  // Order acceptance (seller accept flow phase 2).
+  'order-acceptance-fast-minutes',
+  'order-acceptance-business-minutes',
+  'order-acceptance-fast-target-minutes',
+  'order-acceptance-business-target-minutes',
+  'order-ready-grace-hours',
+  'order-acceptance-reminder-minutes',
+  // Reviews v2 phase 3.
+  'reviews-buyer-report-threshold',
 ] as const;
 
 /** An admin changed a Market setting. */
@@ -321,6 +340,32 @@ export const ReviewsBlockedWordRemoved = defineAuditAction({
   actors: ['authenticated'],
 });
 
+/**
+ * An admin changed the Order acceptance business days: the ISO weekdays (1 Monday to 7 Sunday)
+ * before and after, and the new version. A list of numbers, not the stored text (no free text).
+ */
+export const OrderAcceptanceBusinessDaysChanged = defineAuditAction({
+  action: 'settings.order-acceptance-business-days.changed',
+  targetType: SETTINGS_TARGET,
+  targetId: auditField.enumOf(['order-acceptance-business-days'] as const),
+  actors: ['authenticated'],
+  before: { days: auditField.listOf(auditField.integer(), 7) },
+  after: { days: auditField.listOf(auditField.integer(), 7), version: auditField.integer() },
+});
+
+/**
+ * An admin changed when the Order acceptance business hours open or close: the local time before
+ * and after as minutes after midnight (09:00 is 540), and the new version.
+ */
+export const OrderAcceptanceHoursChanged = defineAuditAction({
+  action: 'settings.order-acceptance-hours.changed',
+  targetType: SETTINGS_TARGET,
+  targetId: auditField.enumOf(['order-acceptance-opens', 'order-acceptance-closes'] as const),
+  actors: ['authenticated'],
+  before: { minuteOfDay: auditField.integer() },
+  after: { minuteOfDay: auditField.integer(), version: auditField.integer() },
+});
+
 export const SETTINGS_AUDIT_ACTIONS = [
   AiCapChanged,
   AiEvaluationCancelled,
@@ -331,6 +376,8 @@ export const SETTINGS_AUDIT_ACTIONS = [
   MarketSettingChanged,
   MarketNumberSettingChanged,
   MonthlyRevenueTargetChanged,
+  OrderAcceptanceBusinessDaysChanged,
+  OrderAcceptanceHoursChanged,
   ReviewsBlockedWordAdded,
   ReviewsBlockedWordRemoved,
   ReviewsTeamGroupChanged,

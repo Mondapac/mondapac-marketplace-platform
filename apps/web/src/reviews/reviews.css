@@ -340,6 +340,67 @@
   cursor: default;
   opacity: 0.6;
 }
+.rv-action {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin: 0;
+}
+/* Report: a quiet text button after Helpful; its form opens under the review (phase 3). */
+.rv-report {
+  min-block-size: 44px;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: var(--sf-slate);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.rv-report:hover {
+  color: var(--sf-ink);
+}
+.rv-reported {
+  color: var(--sf-slate);
+}
+.rv-report-form {
+  flex-basis: 100%;
+}
+.rv-report-form fieldset {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--sf-line);
+  border-radius: var(--sf-radius-tile);
+}
+.rv-report-form legend {
+  padding-inline: 4px;
+  font-weight: 700;
+}
+.rv-report-form label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-block-size: 44px;
+  cursor: pointer;
+}
+.rv-report-form input[type='radio'] {
+  inline-size: 18px;
+  block-size: 18px;
+  accent-color: var(--sf-teal);
+}
+.rv-report-note {
+  margin: 0;
+  color: var(--sf-slate);
+  font-size: calc(13px * var(--fs));
+}
+.rv-report-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
 .rv-policy {
   margin-block: 0 16px;
   font-size: calc(14px * var(--fs));

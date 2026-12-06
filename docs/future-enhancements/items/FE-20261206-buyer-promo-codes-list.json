@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261206-buyer-promo-codes-list",
+  "area": "storefront",
+  "title": "Buyer list of their promo codes (Store credit and codes)",
+  "desc": "The You hub Your account grid has Store credit and codes, but there is no buyer endpoint that lists the promo codes a buyer may use. Add a buyer read in promotions and show the codes on the account home and Settings.",
+  "src": "Buyer account home, You hub option D (build PR 1, 6 Dec 2026)",
+  "date": "2026-12-06",
+  "trig": "when promotions issue personal codes to buyers",
+  "prio": "متوسط",
+  "status": "موکول"
+}

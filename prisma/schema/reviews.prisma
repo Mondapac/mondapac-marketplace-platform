@@ -136,7 +136,8 @@ model ReviewsReply {
   @@schema("reviews")
 }
 
-/// A report of a review (package 2 reads them). Reason codes only; never free text.
+/// A report of a review by a store (package 4a) or a buyer (reviews v2 phase 3); package 2 reads
+/// them. Reason codes only; never free text.
 model ReviewsReport {
   id                String               @id @db.Uuid
   marketId          String               @map("market_id") @db.VarChar(8)
@@ -145,7 +146,8 @@ model ReviewsReport {
   reporterAccountId String?              @map("reporter_account_id") @db.Uuid
   /// A closed list of codes (CHECK).
   reasonCode        String               @map("reason_code")
-  /// open, dismissed or actioned (CHECK).
+  /// waiting (a buyer's report below the Market's number, reviews v2 phase 3), open, dismissed or
+  /// actioned (CHECK).
   status            String
   createdAt         DateTime             @map("created_at") @db.Timestamptz(6)
   review            ReviewsProductReview @relation(fields: [marketId, reviewId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)

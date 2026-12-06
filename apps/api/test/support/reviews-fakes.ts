@@ -489,7 +489,38 @@ export class MemoryReviews implements ReviewRepository {
       return Promise.resolve(false);
     }
     this.sellerReports.push(report);
+    this.reportStatus.set(report.id, report.status ?? 'open');
     return Promise.resolve(true);
+  }
+  /** The status of each report row by id (`sellerReports` holds the buyers' reports too). */
+  readonly reportStatus = new Map<string, 'waiting' | 'open' | 'dismissed' | 'actioned'>();
+  lockPublishedReview(_m: MarketContext, reviewId: Id<'ProductReview'>) {
+    return Promise.resolve(this.productReviews.get(reviewId)?.status === 'published');
+  }
+  reportStateOf(_m: MarketContext, reviewId: Id<'ProductReview'>) {
+    const of = (status: string) =>
+      this.sellerReports.filter(
+        (r) => r.reviewId === reviewId && this.reportStatus.get(r.id) === status,
+      ).length;
+    return Promise.resolve({ open: of('open'), waiting: of('waiting') });
+  }
+  openWaitingReports(_m: MarketContext, reviewId: Id<'ProductReview'>) {
+    let changed = 0;
+    for (const r of this.sellerReports) {
+      if (r.reviewId === reviewId && this.reportStatus.get(r.id) === 'waiting') {
+        this.reportStatus.set(r.id, 'open');
+        changed += 1;
+      }
+    }
+    return Promise.resolve(changed);
+  }
+  countReportsSince(_m: MarketContext, accountId: Id<'Account'>, since: Temporal.Instant) {
+    return Promise.resolve(
+      this.sellerReports.filter(
+        (r) =>
+          r.reporterAccountId === accountId && Temporal.Instant.compare(r.createdAt, since) >= 0,
+      ).length,
+    );
   }
   insertSellerRatingIfAbsent(_m: MarketContext, record: SellerRatingRecord) {
     if ([...this.sellerRatings.values()].some((r) => r.sellerOrderId === record.sellerOrderId)) {

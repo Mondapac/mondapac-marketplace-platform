@@ -123,6 +123,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'cart/saved/:id/move-to-cart',
     // The buyer rates one delivered seller order.
     'reviews/seller-orders/:id/rating',
+    // The buyer reports a published review to the moderators (by the id the public list shows).
+    'reviews/products/:id/report',
     // A new pickup code for one ready pickup part of the buyer's own order (order id, seller id;
     // the API answers only the order's own customer). BUG-050.
     'orders/:id/pickup/:id/regenerate',

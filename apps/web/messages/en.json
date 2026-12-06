@@ -369,13 +369,10 @@
       }
     },
     "overview": {
-      "hello": "Hello, {name}",
-      "latest": "Latest order",
       "order": "Order",
       "placed": "Placed",
       "total": "Total",
       "view-order": "View order",
-      "all-orders": "All orders",
       "addresses-count": "{count, plural, =0 {None saved} one {# saved} other {# saved}}",
       "lists-count": "{count, plural, =0 {None saved} one {# saved} other {# saved}}",
       "settings-body": "Profile, look, emails"
@@ -677,6 +674,48 @@
       "unavailable": "This store isn't available.",
       "undo-limit": "You follow the maximum number of stores, so this one can't be followed again.",
       "undo-gone": "This store isn't available, so it can't be followed again."
+    },
+    "you": {
+      "no-name": "Your account",
+      "deliver-to": "Delivers to",
+      "add-address": "Add a delivery address",
+      "edit-profile": "Edit profile",
+      "quick": "Shortcuts",
+      "buttons": {
+        "orders": "Your orders",
+        "buy-again": "Buy again",
+        "lists": "Saved lists",
+        "stores": "My stores",
+        "help": "Help"
+      },
+      "in-progress-count": "{count, plural, one {# order in progress} other {# orders in progress}}",
+      "previous": "Previous: {section}",
+      "next": "Next: {section}",
+      "start": {
+        "title": "Start shopping",
+        "body": "Your orders will show here, with where each one is.",
+        "action": "Browse products"
+      },
+      "orders": {
+        "title": "Your orders",
+        "all": "See all orders",
+        "none-recent": "Nothing on its way right now. Your older orders are in See all orders.",
+        "waiting": "Waiting for the store to accept",
+        "preparing": "Being prepared",
+        "ready-send": "Ready, waiting for the courier",
+        "ready-collect": "Ready to collect",
+        "ready-code": "Ready to collect · code {code}",
+        "on-the-way": "On the way",
+        "delivered": "Delivered",
+        "collected": "Collected",
+        "delivered-on": "Delivered {day}",
+        "collected-on": "Collected {day}",
+        "step": "Step {at} of {total}",
+        "meta": "{seller} · {count, plural, one {# item} other {# items}} · {total}",
+        "track": "Track order",
+        "show-code": "Show pickup code",
+        "buy-again": "Buy it again"
+      }
     }
   },
   "review-policy": {
@@ -742,6 +781,23 @@
     "helpful-signed-out": "Sign in to mark a review helpful.",
     "helpful-own": "You cannot mark your own review.",
     "helpful-failed": "We could not save that. Try again in a moment.",
+    "report": "Report",
+    "report-why": "Why are you reporting this review?",
+    "report-reason": {
+      "personal-information": "It shares personal information",
+      "abusive": "It is abusive or offensive",
+      "irrelevant": "It is not about this product",
+      "fake": "I think it is fake"
+    },
+    "report-note": "Our team checks reported reviews against the Review policy. The review stays up while we look.",
+    "report-send": "Send report",
+    "report-cancel": "Cancel",
+    "report-done": "Thanks. Our team will look at this review.",
+    "report-pick": "Choose a reason first.",
+    "report-own": "You cannot report this review.",
+    "report-limit": "You have sent many reports today. Try again tomorrow.",
+    "report-signed-out": "Sign in to report a review.",
+    "report-failed": "We could not send that. Try again in a moment.",
     "reply-from": "Reply from {seller}",
     "reply-from-seller": "Reply from the seller",
     "shown": "{count, plural, one {Showing # review} other {Showing # reviews}}",

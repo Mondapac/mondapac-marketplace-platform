@@ -2,6 +2,7 @@
 
 import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import { lineLimit } from '../cart/cart.ts';
 import { unitOf } from '../cart/live-cart.ts';
@@ -22,6 +23,8 @@ import { ltr } from '../i18n/bidi.ts';
 
 type Filter = 'all' | OrderStatus;
 const FILTERS: readonly Filter[] = ['all', 'in-progress', 'delivered', 'cancelled'];
+const isFilter = (value: string | null): value is Filter =>
+  value !== null && (FILTERS as readonly string[]).includes(value);
 
 const tabCountsOf = (orders: readonly AccountOrder[]): OrderTabCounts => ({
   all: orders.length,
@@ -36,7 +39,9 @@ export function AccountOrders() {
   const locale = useLocale();
   const placedDay = useInstantDay();
   const { orders, source } = useAccount();
-  const [filter, setFilter] = useState<Filter>('all');
+  // `?status=delivered` opens a tab (the account home's Buy again button); anything else is All.
+  const asked = useSearchParams().get('status');
+  const [filter, setFilter] = useState<Filter>(isFilter(asked) ? asked : 'all');
   // Future enhancement (docs/future-enhancements, orders-list-load-more): the list reads 100 orders,
   // the counts cover all of them; over 100 orders a Load more is needed.
   // Live, the API's counts cover every order; otherwise (sample data, a failed read) the orders in hand.
@@ -136,9 +141,12 @@ export function AccountOrders() {
 export function BuyAgain({
   order,
   ghost = false,
+  label,
 }: {
   readonly order: AccountOrder;
   readonly ghost?: boolean;
+  /** The button's words before the press (default "Buy again"). */
+  readonly label?: string;
 }) {
   const t = useTranslations('account.orders');
   const { addMany, cartSource } = useStore();
@@ -164,7 +172,7 @@ export function BuyAgain({
           setDone(true);
         }}
       >
-        {done ? t('added') : t('buy-again')}
+        {done ? t('added') : (label ?? t('buy-again'))}
       </button>
       <span className="sr-only" role="status">
         {done ? t('added') : ''}

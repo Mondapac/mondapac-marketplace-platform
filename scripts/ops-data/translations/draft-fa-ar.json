@@ -651,13 +651,10 @@
       ["account.auth.google.connect", "2035e3f9baed", "اتصال به Google"],
       ["account.auth.google.connecting", "7f806263c4e3", "در حال اتصال به Google…"],
       ["account.auth.google.not-now", "a0e63d7c7125", "فعلاً نه"],
-      ["account.overview.hello", "ca234318c52e", "سلام، {name}"],
-      ["account.overview.latest", "de55c72ed90c", "آخرین سفارش"],
       ["account.overview.order", "6be090825c99", "سفارش"],
       ["account.overview.placed", "cfa70d64a482", "ثبت شد"],
       ["account.overview.total", "c9b3c38247f7", "جمع کل"],
       ["account.overview.view-order", "2cee5f8a9557", "مشاهدهٔ سفارش"],
-      ["account.overview.all-orders", "e655c2be4fa3", "همهٔ سفارش‌ها"],
       [
         "account.overview.addresses-count",
         "10b71f7015c5",
@@ -3846,7 +3843,57 @@
         "notifications.cart-reminder-second.body",
         "95dab6deccbc",
         "هنوز در حال فکر کردن هستید؟\n\nکالاهای سبد خرید: {lineCount}\nاین آخرین یادآوری ما دربارهٔ این سبد خرید است.\n\nمشاهدهٔ سبد خرید (از شما خواسته می‌شود وارد شوید):\n{cartUrl}\n"
-      ]
+      ],
+      ["account.you.no-name", "dbb5f6371b6a", "حساب شما"],
+      ["account.you.deliver-to", "72f5dbda1bcb", "ارسال به"],
+      ["account.you.add-address", "11861a9de84d", "افزودن نشانی تحویل"],
+      ["account.you.edit-profile", "15c4aa13037e", "ویرایش نمایه"],
+      ["account.you.quick", "46e978d0c193", "میان‌برها"],
+      ["account.you.buttons.orders", "9000c7d9c98b", "سفارش‌های شما"],
+      ["account.you.buttons.buy-again", "7c67dfe59c6c", "خرید دوباره"],
+      ["account.you.buttons.lists", "88b6a9ed9e34", "فهرست‌های ذخیره‌شده"],
+      ["account.you.buttons.stores", "9ee5ce7de330", "فروشگاه‌های من"],
+      ["account.you.buttons.help", "b79cac926e0b", "راهنما"],
+      [
+        "account.you.in-progress-count",
+        "34d12edea7ea",
+        "{count, plural, one {# سفارش در جریان} other {# سفارش در جریان}}"
+      ],
+      ["account.you.previous", "5079152c4e6e", "قبلی: {section}"],
+      ["account.you.next", "0aefb1348b5a", "بعدی: {section}"],
+      ["account.you.start.title", "f393770e76f3", "خرید را شروع کنید"],
+      [
+        "account.you.start.body",
+        "94e8ffddd3c3",
+        "سفارش‌های شما اینجا نشان داده می‌شوند، همراه با اینکه هر کدام کجاست."
+      ],
+      ["account.you.start.action", "0f96c11707fe", "دیدن محصولات"],
+      ["account.you.orders.title", "9000c7d9c98b", "سفارش‌های شما"],
+      ["account.you.orders.all", "5875f178742a", "همهٔ سفارش‌ها"],
+      [
+        "account.you.orders.none-recent",
+        "078fe0130556",
+        "اکنون سفارشی در راه نیست. سفارش‌های قدیمی‌تر در «همهٔ سفارش‌ها» هستند."
+      ],
+      ["account.you.orders.waiting", "216158630468", "در انتظار پذیرش فروشگاه"],
+      ["account.you.orders.preparing", "f0075175b0bf", "در حال آماده‌سازی"],
+      ["account.you.orders.ready-send", "e1da12923ece", "آماده، در انتظار پیک"],
+      ["account.you.orders.ready-collect", "13679bce9198", "آمادهٔ تحویل گرفتن"],
+      ["account.you.orders.ready-code", "f05af511207a", "آمادهٔ تحویل گرفتن · کد {code}"],
+      ["account.you.orders.on-the-way", "b63a305d73a3", "در راه"],
+      ["account.you.orders.delivered", "906115657390", "تحویل شد"],
+      ["account.you.orders.collected", "1533d367e933", "تحویل گرفته شد"],
+      ["account.you.orders.delivered-on", "da6571911708", "تحویل شد {day}"],
+      ["account.you.orders.collected-on", "f014fe240aee", "تحویل گرفته شد {day}"],
+      ["account.you.orders.step", "8aaceab5f3ca", "مرحلهٔ {at} از {total}"],
+      [
+        "account.you.orders.meta",
+        "b2d68e37fcc1",
+        "{seller} · {count, plural, one {# کالا} other {# کالا}} · {total}"
+      ],
+      ["account.you.orders.track", "f0648b2ae372", "پیگیری سفارش"],
+      ["account.you.orders.show-code", "62302829fa52", "نمایش کد تحویل"],
+      ["account.you.orders.buy-again", "08ae14811ee0", "دوباره بخرید"]
     ],
     "ar": [
       ["store.name", "5691a2fd954d", "mondapac"],
@@ -4480,13 +4527,10 @@
       ["account.auth.google.connect", "2035e3f9baed", "ربط Google"],
       ["account.auth.google.connecting", "7f806263c4e3", "جارٍ الاتصال بـ Google…"],
       ["account.auth.google.not-now", "a0e63d7c7125", "ليس الآن"],
-      ["account.overview.hello", "ca234318c52e", "مرحبًا، {name}"],
-      ["account.overview.latest", "de55c72ed90c", "آخر طلب"],
       ["account.overview.order", "6be090825c99", "الطلب"],
       ["account.overview.placed", "cfa70d64a482", "تم تقديمه"],
       ["account.overview.total", "c9b3c38247f7", "الإجمالي"],
       ["account.overview.view-order", "2cee5f8a9557", "عرض الطلب"],
-      ["account.overview.all-orders", "e655c2be4fa3", "جميع الطلبات"],
       [
         "account.overview.addresses-count",
         "10b71f7015c5",
@@ -7417,7 +7461,53 @@
         "notifications.cart-reminder-second.body",
         "95dab6deccbc",
         "هل ما زلت تفكر في الأمر؟\n\nالمنتجات في سلتك: {lineCount}\nهذا تذكيرنا الأخير بشأن هذه السلة.\n\nعرض سلتك (سيُطلب منك تسجيل الدخول):\n{cartUrl}\n"
-      ]
+      ],
+      ["account.you.no-name", "dbb5f6371b6a", "حسابك"],
+      ["account.you.deliver-to", "72f5dbda1bcb", "التوصيل إلى"],
+      ["account.you.add-address", "11861a9de84d", "أضف عنوان توصيل"],
+      ["account.you.edit-profile", "15c4aa13037e", "تعديل الملف الشخصي"],
+      ["account.you.quick", "46e978d0c193", "اختصارات"],
+      ["account.you.buttons.orders", "9000c7d9c98b", "طلباتك"],
+      ["account.you.buttons.buy-again", "7c67dfe59c6c", "اشترِ مجددًا"],
+      ["account.you.buttons.lists", "88b6a9ed9e34", "القوائم المحفوظة"],
+      ["account.you.buttons.stores", "9ee5ce7de330", "متاجري"],
+      ["account.you.buttons.help", "b79cac926e0b", "المساعدة"],
+      [
+        "account.you.in-progress-count",
+        "34d12edea7ea",
+        "{count, plural, zero {لا طلبات قيد التنفيذ} one {طلب واحد قيد التنفيذ} two {طلبان قيد التنفيذ} few {# طلبات قيد التنفيذ} many {# طلبًا قيد التنفيذ} other {# طلب قيد التنفيذ}}"
+      ],
+      ["account.you.previous", "5079152c4e6e", "السابق: {section}"],
+      ["account.you.next", "0aefb1348b5a", "التالي: {section}"],
+      ["account.you.start.title", "f393770e76f3", "ابدأ التسوق"],
+      ["account.you.start.body", "94e8ffddd3c3", "ستظهر طلباتك هنا، مع مكان كل طلب منها."],
+      ["account.you.start.action", "0f96c11707fe", "تصفح المنتجات"],
+      ["account.you.orders.title", "9000c7d9c98b", "طلباتك"],
+      ["account.you.orders.all", "5875f178742a", "كل الطلبات"],
+      [
+        "account.you.orders.none-recent",
+        "078fe0130556",
+        "لا شيء في الطريق الآن. طلباتك الأقدم في «كل الطلبات»."
+      ],
+      ["account.you.orders.waiting", "216158630468", "بانتظار قبول المتجر"],
+      ["account.you.orders.preparing", "f0075175b0bf", "قيد التحضير"],
+      ["account.you.orders.ready-send", "e1da12923ece", "جاهز، بانتظار المندوب"],
+      ["account.you.orders.ready-collect", "13679bce9198", "جاهز للاستلام"],
+      ["account.you.orders.ready-code", "f05af511207a", "جاهز للاستلام · الرمز {code}"],
+      ["account.you.orders.on-the-way", "b63a305d73a3", "في الطريق"],
+      ["account.you.orders.delivered", "906115657390", "تم التوصيل"],
+      ["account.you.orders.collected", "1533d367e933", "تم الاستلام"],
+      ["account.you.orders.delivered-on", "da6571911708", "تم التوصيل {day}"],
+      ["account.you.orders.collected-on", "f014fe240aee", "تم الاستلام {day}"],
+      ["account.you.orders.step", "8aaceab5f3ca", "الخطوة {at} من {total}"],
+      [
+        "account.you.orders.meta",
+        "b2d68e37fcc1",
+        "{seller} · {count, plural, zero {لا منتجات} one {منتج واحد} two {منتجان} few {# منتجات} many {# منتجًا} other {# منتج}} · {total}"
+      ],
+      ["account.you.orders.track", "f0648b2ae372", "تتبع الطلب"],
+      ["account.you.orders.show-code", "62302829fa52", "عرض رمز الاستلام"],
+      ["account.you.orders.buy-again", "08ae14811ee0", "اشترِه مجددًا"]
     ]
   }
 }

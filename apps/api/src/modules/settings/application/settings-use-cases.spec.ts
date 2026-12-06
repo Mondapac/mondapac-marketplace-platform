@@ -16,7 +16,11 @@ import type { AccessDecision, StepUpProofConsumer } from '../../../platform/auth
 import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
 import { loadMarketConfigs } from '../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
-import { SETTINGS_AUDIT_ACTIONS } from '../domain/audit';
+import {
+  NUMBER_SETTING_TARGET_IDS,
+  SETTING_TARGET_IDS,
+  SETTINGS_AUDIT_ACTIONS,
+} from '../domain/audit';
 import type {
   MarketSettingChange,
   MarketSettingHistoryRecord,
@@ -24,6 +28,7 @@ import type {
   MarketSettingRepository,
 } from './ports/market-setting.repository';
 import type { SettingsDependencies } from './settings-dependencies';
+import { REVIEWS_CODES, SETTING_DEFINITIONS } from '../domain/definitions';
 import { readSettingValue, SETTING_SUBJECT_KIND } from './settings-flow';
 import { SettingsReverter } from './settings-reverter';
 import { SettingsFacadeImplementation } from '../presentation/settings.facade';
@@ -2912,6 +2917,28 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
         'order-ready-grace-hours',
         'order-acceptance-reminder-minutes',
       ]);
+      // Each entry is one the audit writer accepts (settings-audit-targets.spec.ts): the days as
+      // numbers and the times as minutes after midnight, never the stored text.
+      expect(audit.entries.map(({ action, before, after }) => [action, before, after])).toEqual([
+        [
+          'settings.market-setting.changed',
+          { value: 'manual' },
+          { value: 'automatic', version: 1 },
+        ],
+        ['settings.market-setting.number-changed', { value: 30 }, { value: 15, version: 1 }],
+        [
+          'settings.order-acceptance-business-days.changed',
+          { days: [1, 2, 3, 4, 5, 6] },
+          { days: [1, 2, 3, 4, 5], version: 1 },
+        ],
+        [
+          'settings.order-acceptance-hours.changed',
+          { minuteOfDay: 540 },
+          { minuteOfDay: 510, version: 1 },
+        ],
+        ['settings.market-setting.number-changed', { value: 24 }, { value: 48, version: 1 }],
+        ['settings.market-setting.number-changed', { value: 10 }, { value: 5, version: 1 }],
+      ]);
       expect(await facade().orderAcceptance(system())).toEqual({
         mode: 'automatic',
         fastMinutes: 15,
@@ -3162,7 +3189,11 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
       expect(valueOf(shown.value, 'reviews-question-as-described')).toBe('on');
       expect(valueOf(shown.value, 'reviews-arrived-reason-damaged')).toBe('on');
       expect(valueOf(shown.value, 'reviews-team-group')).toBe('none');
-      expect(shown.value).toHaveLength(37);
+      // Phase 3: buyer reports, their number and four reasons.
+      expect(valueOf(shown.value, 'reviews-buyer-report')).toBe('on');
+      expect(valueOf(shown.value, 'reviews-buyer-report-threshold')).toBe('2');
+      expect(valueOf(shown.value, 'reviews-buyer-report-reason-fake')).toBe('on');
+      expect(shown.value).toHaveLength(43);
     });
 
     it('saves the page all or nothing, audited per setting, and the facade hands the stored rows to reviews', async () => {
@@ -3194,6 +3225,24 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
           'reviews-review-window-days': '45',
         });
       }
+    });
+
+    it('saves and audits the buyer report number and reasons (reviews v2 phase 3)', async () => {
+      const saved = await save({
+        changes: [
+          { code: 'reviews-buyer-report-threshold', value: '3', expectedVersion: 0 },
+          { code: 'reviews-buyer-report-reason-fake', value: 'off', expectedVersion: 0 },
+        ],
+      });
+      expect(saved.ok).toBe(true);
+      expect(audit.entries).toEqual([
+        expect.objectContaining({
+          targetId: 'reviews-buyer-report-threshold',
+          before: { value: 2 },
+          after: { value: 3, version: 1 },
+        }),
+        expect.objectContaining({ targetId: 'reviews-buyer-report-reason-fake' }),
+      ]);
     });
 
     it('refuses a value outside the bounds or the list, the emergency stop on the page, and negatives-only', async () => {
@@ -3499,5 +3548,25 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
         expect(ReadReviewsBlockedWords.access.rule).toEqual({ kind: 'anonymous' });
       });
     });
+  });
+});
+
+describe('reviews settings audit targets', () => {
+  // The audit writer checks each entry's target against its action's enum, which the unit fakes do
+  // not: a whole-number setting missing from the number list would fail to save for real.
+  it('lists every whole-number reviews setting among the number targets, every other among the rest', () => {
+    const reviews = SETTING_DEFINITIONS.filter((d) => REVIEWS_CODES.includes(d.code));
+    const numbers = reviews.filter((d) => d.integer !== undefined).map((d) => d.code);
+    const choices = reviews.filter((d) => d.integer === undefined).map((d) => d.code);
+    expect(
+      numbers.filter((code) => !(NUMBER_SETTING_TARGET_IDS as readonly string[]).includes(code)),
+    ).toEqual([]);
+    expect(
+      choices.filter(
+        (code) =>
+          code !== 'reviews-team-group' &&
+          !(SETTING_TARGET_IDS as readonly string[]).includes(code),
+      ),
+    ).toEqual([]);
   });
 });

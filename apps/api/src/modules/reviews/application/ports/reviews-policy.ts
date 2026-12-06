@@ -1,4 +1,5 @@
 import type { MarketContext } from '@mondapac/shared-kernel';
+import type { BuyerReportReason } from '../../domain/buyer-report';
 import type { SellerRatingReason } from '../../domain/rules';
 import type { TextRules } from '../../domain/text-checks';
 
@@ -29,6 +30,13 @@ export interface ReviewsSettings {
   /** A store may reply to a review; may report a review to the moderators. */
   readonly sellerReply: boolean;
   readonly sellerReport: boolean;
+  /**
+   * Phase 3: a signed-in buyer may report a review; how many buyers must report it before it goes to
+   * the Reported tab; the reasons a buyer may pick.
+   */
+  readonly buyerReport: boolean;
+  readonly buyerReportThreshold: number;
+  readonly buyerReportReasons: readonly BuyerReportReason[];
   /** A buyer may review or rate this many days after the seller order's delivery. */
   readonly reviewWindowDays: number;
   /** A review may be edited this many days after it was first submitted. */

@@ -1,17 +1,25 @@
 'use client';
 
 import { useLocale, useTranslations } from 'next-intl';
-import { useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { formatDate } from '../format/date.ts';
 import { intlLocale } from '../i18n/locale.ts';
 import Link from 'next/link';
 import { useStore } from '../shell/store-context.tsx';
-import { markHelpful, readReviewsPage, unmarkHelpful, type ReviewSort } from './reviews-api.ts';
+import {
+  markHelpful,
+  readReviewsPage,
+  reportReview,
+  unmarkHelpful,
+  type ReviewSort,
+} from './reviews-api.ts';
 import {
   averageOf,
   shareOf,
   type ProductSummary,
   type PublicReview,
+  REPORT_REASONS,
+  type ReportReason,
   type ReviewsPage,
 } from './reviews-model.ts';
 import { Stars } from './stars.tsx';
@@ -162,7 +170,12 @@ export function ProductReviews({
         <ul className="rv-list" aria-busy={busy}>
           {page.reviews.map((review) => (
             <li key={review.id}>
-              <ReviewCard review={review} sellers={sellers} locale={locale} />
+              <ReviewCard
+                review={review}
+                sellers={sellers}
+                locale={locale}
+                reportReasons={summary.reportReasons}
+              />
             </li>
           ))}
         </ul>
@@ -190,10 +203,12 @@ function ReviewCard({
   review,
   sellers,
   locale,
+  reportReasons,
 }: {
   readonly review: PublicReview;
   readonly sellers: Readonly<Record<string, string>>;
   readonly locale: string;
+  readonly reportReasons: readonly ReportReason[];
 }) {
   const t = useTranslations('reviews');
   const day = (iso: string) =>
@@ -243,7 +258,10 @@ function ReviewCard({
           </p>
         </div>
       )}
-      <HelpfulButton review={review} />
+      <div className="rv-actions">
+        <HelpfulButton review={review} />
+        <ReportControl review={review} reasons={reportReasons} />
+      </div>
     </article>
   );
 }
@@ -277,7 +295,7 @@ function HelpfulButton({ review }: { readonly review: PublicReview }) {
   }
 
   return (
-    <div className="rv-actions">
+    <div className="rv-action">
       {customer === null ? (
         <>
           <span className="rv-helpful-count num">{t('helpful-count', { count })}</span>
@@ -300,5 +318,128 @@ function HelpfulButton({ review }: { readonly review: PublicReview }) {
         </span>
       )}
     </div>
+  );
+}
+
+/**
+ * "Report": a signed-in buyer tells the moderators a review breaks the rules, with one reason from
+ * the Market's list. A report never hides the review, and the answer is the same whether or not it
+ * reached the moderators. Guests see no Report link (nothing to do until they sign in).
+ */
+function ReportControl({
+  review,
+  reasons,
+}: {
+  readonly review: PublicReview;
+  readonly reasons: readonly ReportReason[];
+}) {
+  const t = useTranslations('reviews');
+  const { customer } = useStore();
+  const id = useId();
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState<ReportReason | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState(false);
+  const [problem, setProblem] = useState<'own' | 'failed' | 'signed-out' | 'limit' | 'pick' | null>(
+    null,
+  );
+  // Only reasons this site has words for (the summary reader keeps only those too).
+  const offered = REPORT_REASONS.filter((code) => reasons.includes(code));
+  if (customer === null || offered.length === 0) return null;
+  if (done) {
+    return (
+      <p className="rv-action rv-reported" role="status">
+        {t('report-done')}
+      </p>
+    );
+  }
+
+  async function send(): Promise<void> {
+    if (reason === null) {
+      setProblem('pick');
+      return;
+    }
+    setBusy(true);
+    setProblem(null);
+    const answer = await reportReview(review.id, reason);
+    setBusy(false);
+    if (answer.kind === 'ok') {
+      setDone(true);
+      return;
+    }
+    if (answer.kind === 'signed-out') setProblem('signed-out');
+    else if (answer.kind === 'throttled') setProblem('limit');
+    else if (
+      answer.kind === 'invalid' &&
+      (answer.code === 'reviews.own-review' || answer.code === 'reviews.own-store')
+    ) {
+      setProblem('own');
+    } else setProblem('failed');
+  }
+
+  if (!open) {
+    return (
+      <div className="rv-action">
+        <button
+          type="button"
+          className="rv-report"
+          aria-expanded={false}
+          aria-controls={`${id}-form`}
+          onClick={() => setOpen(true)}
+        >
+          {t('report')}
+        </button>
+      </div>
+    );
+  }
+  return (
+    <form
+      id={`${id}-form`}
+      className="rv-report-form"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void send();
+      }}
+    >
+      <fieldset disabled={busy}>
+        <legend>{t('report-why')}</legend>
+        {offered.map((code) => (
+          <label key={code}>
+            <input
+              type="radio"
+              name={`${id}-reason`}
+              value={code}
+              checked={reason === code}
+              onChange={() => {
+                setReason(code);
+                setProblem(null);
+              }}
+            />
+            <span>{t(`report-reason.${code}`)}</span>
+          </label>
+        ))}
+        <p className="rv-report-note">{t('report-note')}</p>
+        <div className="rv-report-buttons">
+          <button type="submit" className="btn">
+            {t('report-send')}
+          </button>
+          <button
+            type="button"
+            className="btn ghost"
+            onClick={() => {
+              setOpen(false);
+              setProblem(null);
+            }}
+          >
+            {t('report-cancel')}
+          </button>
+        </div>
+      </fieldset>
+      {problem === null ? null : (
+        <p className="rv-err" role="alert">
+          {t(`report-${problem}`)}
+        </p>
+      )}
+    </form>
   );
 }

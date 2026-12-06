@@ -13,3 +13,16 @@ export function ltr(text: string, locale: string): string {
   if (text === '' || directionOf(languageTag(locale)) !== 'rtl') return text;
   return `${LRI}${text}${PDI}`;
 }
+
+const FSI = '\u2068';
+
+/**
+ * Text of either direction set by people (a store's name, a street) as one island on a
+ * right-to-left page: it takes the direction of its first strong letter (FSI ... PDI), so an
+ * English name keeps its order inside a Persian sentence and a Persian name inside an English one.
+ * An English page gets the text unchanged.
+ */
+export function isolate(text: string, locale: string): string {
+  if (text === '' || directionOf(languageTag(locale)) !== 'rtl') return text;
+  return `${FSI}${text}${PDI}`;
+}

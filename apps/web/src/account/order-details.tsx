@@ -475,6 +475,22 @@ function endedKey(part: OrderPart): string {
   return part.cancelKind === 'customer' ? 'customer' : 'cancelled';
 }
 
+/**
+ * Where a part that is not over stands: the index of its current step (from 0) and how many steps
+ * its kind of handover has (five for delivery, four for pickup). The order page's step line and
+ * the account home's progress bar both count with it.
+ */
+export function partStep(
+  status: Exclude<OrderPart['status'], EndedStatus>,
+  pickup: boolean,
+): { readonly at: number; readonly total: number } {
+  // A pickup part never goes out for delivery: should the API say so, it is still just ready.
+  const at = pickup
+    ? Math.min(status === 'delivered' ? 3 : status === 'out-for-delivery' ? 2 : STEP_OF[status], 3)
+    : STEP_OF[status];
+  return { at, total: pickup ? PICKUP_STEPS.length : STEPS.length };
+}
+
 /** The delivery steps of a seller's part (three for pickup), done up to the current one. */
 function Progress({
   status,
@@ -485,10 +501,7 @@ function Progress({
 }) {
   const t = useTranslations('account.order');
   const steps: readonly string[] = pickup ? PICKUP_STEPS : STEPS;
-  // A pickup part never goes out for delivery: should the API say so, it is still just ready.
-  const at = pickup
-    ? Math.min(status === 'delivered' ? 3 : status === 'out-for-delivery' ? 2 : STEP_OF[status], 3)
-    : STEP_OF[status];
+  const { at } = partStep(status, pickup);
   return (
     <ol className="ac-tl" aria-label={t('progress')}>
       {steps.map((step, k) => (

@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261206-reviews-buyer-report-daily-cap-setting",
+  "area": "storefront",
+  "title": "Make the buyer report daily limit a Market setting",
+  "desc": "Reviews v2 phase 3 lets one account report at most 20 reviews in 24 hours (constant BUYER_REPORTS_PER_DAY in reviews/application/buyer-report-flow.ts). Move it into the live reviews settings with a history, so admins tune it per Market.",
+  "src": "Reviews v2 phase 3 (design 5 Dec 2026, section 4.4)",
+  "date": "2026-12-06",
+  "trig": "when real report volumes show 20 a day is too high or too low",
+  "prio": "پایین",
+  "status": "موکول"
+}

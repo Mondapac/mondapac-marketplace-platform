@@ -2,6 +2,7 @@ import type { MarketContext } from '@mondapac/shared-kernel';
 import type { MarketLocales } from '../../../platform/languages/market-locales';
 import type { MarketRegistry } from '../../../platform/market-config/market-registry';
 import type { ReviewsPolicy, ReviewsSettings } from '../application/ports/reviews-policy';
+import { BUYER_REPORT_REASONS } from '../domain/buyer-report';
 import { SELLER_RATING_REASONS } from '../domain/rules';
 
 /**
@@ -26,6 +27,9 @@ export class ConfigReviewsPolicy implements ReviewsPolicy {
       publishMode: 'publish-clean',
       sellerReply: true,
       sellerReport: true,
+      buyerReport: true,
+      buyerReportThreshold: 2,
+      buyerReportReasons: BUYER_REPORT_REASONS,
       reviewWindowDays: reviews.reviewWindowDays,
       editWindowDays: reviews.editWindowDays,
       sellerRatingMinCount: reviews.sellerRatingMinCount,
