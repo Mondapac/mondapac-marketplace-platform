@@ -1,0 +1,77 @@
+/* The buyer's notices (reviews v2 phase 5): the unread count beside the menu entry and the list
+   on the account's Notifications page. Tokens only. */
+
+.ac-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  margin-inline-start: auto;
+  padding: 0 7px;
+  border-radius: var(--sf-radius-pill);
+  background: var(--sf-teal);
+  color: var(--sf-white);
+  font-size: calc(12px * var(--fs));
+  font-weight: 700;
+  line-height: 1;
+}
+
+.nt-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.nt-list li {
+  display: grid;
+  gap: 6px;
+  padding: 14px 0;
+  border-top: 1px solid var(--sf-line);
+}
+.nt-list li:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+.nt-list li p {
+  margin: 0;
+}
+.nt-text {
+  color: var(--sf-ink);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.nt-text:hover {
+  color: var(--sf-teal);
+  text-decoration: underline;
+}
+.nt-list li.new .nt-text {
+  font-weight: 600;
+}
+.nt-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.nt-head small {
+  margin-inline-start: auto;
+  color: var(--sf-slate);
+  font-size: calc(13px * var(--fs));
+}
+.nt-new {
+  color: var(--sf-teal);
+  font-size: calc(12px * var(--fs));
+  font-weight: 700;
+}
+.nt-why {
+  color: var(--sf-slate);
+  font-size: calc(13px * var(--fs));
+}
+.nt-why a {
+  color: var(--sf-teal);
+  font-weight: 600;
+}
+.nt-list + .btn {
+  margin-top: 12px;
+}

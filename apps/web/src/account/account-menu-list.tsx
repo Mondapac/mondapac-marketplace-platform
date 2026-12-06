@@ -6,6 +6,7 @@ import { Icon } from '../icons/icon.tsx';
 import { useStore } from '../shell/store-context.tsx';
 import { useAccountNav, useLogOut } from './account-nav.ts';
 import { useAccount } from './account-state.tsx';
+import { UnreadCount, useUnreadNotices } from './notices.tsx';
 
 /**
  * The account home as a menu list on the phone and tablet layout (below 900px, where the CSS
@@ -18,6 +19,7 @@ export function AccountMenuList() {
   const { addresses, lists } = useAccount();
   const { saved } = useStore();
   const nav = useAccountNav();
+  const unread = useUnreadNotices();
   const secondary: Partial<Record<(typeof nav)[number]['key'], string>> = {
     addresses: t('overview.addresses-count', { count: addresses.length }),
     lists: t('overview.lists-count', { count: saved.length + lists.length }),
@@ -34,6 +36,7 @@ export function AccountMenuList() {
               <b>{t(`nav.${item.key}`)}</b>
               {secondary[item.key] ? <small>{secondary[item.key]}</small> : null}
             </span>
+            {item.key === 'notifications' ? <UnreadCount count={unread} /> : null}
             <Icon name="chevr" />
           </Link>
         ))}

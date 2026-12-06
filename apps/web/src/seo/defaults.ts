@@ -46,6 +46,7 @@ export const DESCRIPTION_KEYS = {
   'account-stores': 'account-stores',
   'account-settings': 'account-settings',
   'account-reviews': 'account-reviews',
+  'account-notifications': 'account-notifications',
   'account-delete': 'account-delete',
   personalization: 'personalization',
   'coming-soon': 'coming-soon',

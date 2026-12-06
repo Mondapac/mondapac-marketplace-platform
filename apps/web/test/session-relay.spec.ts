@@ -3,6 +3,7 @@ import { parseStorefrontApiConfig, type StorefrontApiConfig } from '../src/store
 import { sessionGetWith } from '../src/storefront/session.ts';
 import {
   isSessionPathAllowed,
+  noticesQuery,
   PAYMENT_TIMEOUT_MS,
   RELAY_TIMEOUT_MS,
   relaySession,
@@ -293,6 +294,32 @@ describe('storefront session relay: what may cross', () => {
     expect(isSessionPathAllowed('PATCH', ['reviews', 'products', 'not-a-uuid'])).toBe(false);
     expect(isSessionPathAllowed('PUT', ['reviews', 'products', ID])).toBe(false);
     expect(isSessionPathAllowed('POST', ['reviews', 'products', ID])).toBe(false);
+  });
+
+  it("allows only the buyer's own notices routes, each with its own method (reviews v2 phase 5)", () => {
+    const ID = '3f2504e0-4f89-41d3-9a0c-0305e82c3301';
+    expect(isSessionPathAllowed('GET', ['notifications', 'me', 'notices'])).toBe(true);
+    expect(isSessionPathAllowed('GET', ['notifications', 'me', 'notices', 'unread-count'])).toBe(
+      true,
+    );
+    expect(isSessionPathAllowed('POST', ['notifications', 'me', 'notices', 'read-all'])).toBe(true);
+    expect(isSessionPathAllowed('POST', ['notifications', 'me', 'notices', ID, 'read'])).toBe(true);
+    // The panels' notices, other methods and a bad id do not cross.
+    expect(isSessionPathAllowed('GET', ['notifications', 'seller', 'notices'])).toBe(false);
+    expect(isSessionPathAllowed('GET', ['notifications', 'admin', 'notices'])).toBe(false);
+    expect(isSessionPathAllowed('POST', ['notifications', 'me', 'notices'])).toBe(false);
+    expect(isSessionPathAllowed('GET', ['notifications', 'me', 'notices', 'read-all'])).toBe(false);
+    expect(
+      isSessionPathAllowed('POST', ['notifications', 'me', 'notices', 'not-a-uuid', 'read']),
+    ).toBe(false);
+  });
+
+  it('passes on only a well shaped notices query', () => {
+    const base = 'https://shop.example/api/notifications/me/notices';
+    const ID = '3f2504e0-4f89-41d3-9a0c-0305e82c3301';
+    expect(noticesQuery(`${base}?before=${ID}&show=all`)).toBe(`?before=${ID}&show=all`);
+    expect(noticesQuery(`${base}?before=x&show=everything&other=1`)).toBe('');
+    expect(noticesQuery(base)).toBe('');
   });
 
   it("allows the buyer's own cancel route for one seller part, POST only", () => {

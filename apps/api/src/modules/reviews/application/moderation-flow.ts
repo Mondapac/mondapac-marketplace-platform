@@ -22,7 +22,12 @@ import type {
   QueueRow,
 } from './ports/review.repository';
 import type { ReviewsDependencies } from './reviews-dependencies';
-import { recordModerated, recordPublished } from './review-events';
+import {
+  authorReason,
+  recordAuthorUpdate,
+  recordModerated,
+  recordPublished,
+} from './review-events';
 import { stepUpFailure } from './step-up-failure';
 
 // The admin moderation queue (buyer reviews and ratings package 2; design section 5). A moderator
@@ -306,6 +311,20 @@ export async function moderateReview(
         await recordModerated(deps, context, changed, actionId, 'restored', now);
       } else if (review.status === 'published' && (action === 'hide' || action === 'remove')) {
         await recordModerated(deps, context, changed, actionId, 'hidden', now);
+      }
+      // Reviews v2 phase 5: the author hears it too, with the reason of a hide or a removal.
+      if (action === 'publish') await recordAuthorUpdate(deps, context, changed, 'published', now);
+      else if (action === 'restore') {
+        await recordAuthorUpdate(deps, context, changed, 'restored', now);
+      } else if (action === 'hide' || action === 'remove') {
+        await recordAuthorUpdate(
+          deps,
+          context,
+          changed,
+          action === 'hide' ? 'hidden' : 'removed',
+          now,
+          authorReason(reasonCode),
+        );
       }
       await deps.reviews.rebuildSummaries(
         context.market,

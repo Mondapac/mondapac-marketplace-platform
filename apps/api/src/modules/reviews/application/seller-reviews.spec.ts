@@ -217,6 +217,24 @@ describe.each([['AU'], ['ZZ']] as const)('seller reviews in market %s', (code) =
       expect(listed.ok && listed.value.items[0]!.reply?.body).toBe('Sorry about that');
     });
 
+    it('tells the author once that the shop replied (reviews v2 phase 5), never on an edit', async () => {
+      const review = addReview();
+      const detached = addReview({ accountId: null });
+      expect((await reply(review.id)).ok).toBe(true);
+      expect((await reply(detached.id)).ok).toBe(true);
+      clock.set(T0.add({ hours: 1 }));
+      expect((await editReply(review.id, 'We changed our packing')).ok).toBe(true);
+      expect(outbox.types).toEqual(['reviews.review-update-for-author.v1']);
+      expect(outbox.appended[0]!.payload).toEqual({
+        reviewId: review.id,
+        productId: review.productId,
+        accountId: BUYER,
+        update: 'seller-replied',
+        reason: 'none',
+      });
+      expect(JSON.stringify(outbox.appended)).not.toContain('Sorry about that');
+    });
+
     it('shows the shop reply, by day only, in the public list of the product', async () => {
       const review = addReview();
       const other = addReview({ productId: review.productId });

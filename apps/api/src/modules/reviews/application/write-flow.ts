@@ -22,6 +22,7 @@ import {
 import { checkText, type TextRules } from '../domain/text-checks';
 import { buyerAccountId } from './caller';
 import {
+  recordAuthorUpdate,
   recordDeliveryProblem,
   recordHeld,
   recordPublished,
@@ -426,8 +427,11 @@ async function afterWrite(
       signalsOf(deps, 'product-review', review.id, signals, now),
     );
   }
-  if (review.status === 'held') await recordHeld(deps, context, review, now);
-  else if (review.status === 'published') await recordPublished(deps, context, review, now);
+  if (review.status === 'held') {
+    await recordHeld(deps, context, review, now);
+    // Reviews v2 phase 5: the buyer's account keeps a notice that the review waits for a check.
+    await recordAuthorUpdate(deps, context, review, 'held', now);
+  } else if (review.status === 'published') await recordPublished(deps, context, review, now);
   await deps.reviews.rebuildSummaries(
     context.market,
     { products: [review.productId], sellers: [] },
@@ -532,6 +536,7 @@ export async function editProductReview(
     // A flagged edit sends a visible review back to the admins; a held one is already there.
     if (status === 'held' && existing.status !== 'held') {
       await recordHeld(deps, context, edited, now);
+      await recordAuthorUpdate(deps, context, edited, 'held', now);
     }
     await deps.reviews.rebuildSummaries(
       context.market,
