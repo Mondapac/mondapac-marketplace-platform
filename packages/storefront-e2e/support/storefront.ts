@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import type { Buyer } from './backend.mjs';
 
 /** Stripe's test cards (https://docs.stripe.com/testing): never a real card. */
@@ -64,10 +64,42 @@ export async function choosePickup(page: Page): Promise<void> {
 }
 
 /**
+ * Waits for Stripe's card frame. The frame comes from js.stripe.com, a network the run does not
+ * control: when Stripe.js or the Payment Element does not load, the page says "The payment fields
+ * did not load. Try again." and offers that button (run 47608594483 of main waited 2 minutes on
+ * the frame here and failed as a bare timeout). The test presses it as a buyer would, up to twice,
+ * and notes each press on the test; a third failure fails by name, not as a timeout. Nothing the
+ * test asserts afterwards is relaxed.
+ */
+async function waitForCardFields(page: Page): Promise<void> {
+  const frame = page.locator('iframe[title="Secure payment input frame"]').first();
+  const failed = page.getByText('The payment fields did not load. Try again.');
+  for (let retries = 0; ; retries++) {
+    const outcome = await Promise.race([
+      frame.waitFor({ state: 'attached', timeout: 45_000 }).then(() => 'frame' as const),
+      failed.waitFor({ state: 'visible', timeout: 45_000 }).then(() => 'failed' as const),
+    ]).catch(() => 'timeout' as const);
+    if (outcome === 'frame') return;
+    if (retries === 2 || outcome === 'timeout') {
+      throw new Error(
+        `Stripe's card fields did not load (${outcome}, after ${retries} press(es) of Try again)`,
+      );
+    }
+    test.info().annotations.push({
+      type: 'stripe-card-fields-retry',
+      description: `Stripe's fields did not load; pressed Try again (${retries + 1})`,
+    });
+    await page.getByRole('button', { name: 'Try again' }).click();
+    await failed.waitFor({ state: 'hidden', timeout: 10_000 });
+  }
+}
+
+/**
  * Types a test card into Stripe's Payment Element (its fields live in Stripe's own frame) and the
  * name on the card into the page.
  */
 export async function enterCard(page: Page, number: string): Promise<void> {
+  await waitForCardFields(page);
   const frame = page.frameLocator('iframe[title="Secure payment input frame"]').first();
   await frame.locator('[name="number"]').fill(number);
   await frame.locator('[name="expiry"]').fill('12 / 34');
