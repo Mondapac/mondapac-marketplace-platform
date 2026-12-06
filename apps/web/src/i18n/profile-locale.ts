@@ -1,7 +1,7 @@
 import 'server-only';
 import { cache } from 'react';
 import { sessionGet } from '../storefront/session.ts';
-import { publishedLocales } from './locale.ts';
+import { readPublishedLocales } from './catalogue-source.ts';
 
 /**
  * The signed-in buyer's language kept on the profile, or null (a guest, an ended session, no
@@ -19,8 +19,7 @@ async function readOnce(published: readonly string[]): Promise<string | null> {
 const readCached = cache((publishedKey: string) => readOnce(publishedKey.split(',')));
 
 /** {@link readOnce} once per request: the layout's request config and the Settings page share it. */
-export function readProfileLocale(
-  published: readonly string[] = publishedLocales(),
-): Promise<string | null> {
-  return published.length <= 1 ? Promise.resolve(null) : readCached(published.join(','));
+export async function readProfileLocale(published?: readonly string[]): Promise<string | null> {
+  const languages = published ?? (await readPublishedLocales());
+  return languages.length <= 1 ? null : readCached(languages.join(','));
 }

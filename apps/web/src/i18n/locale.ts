@@ -7,17 +7,12 @@ import { registryDirection } from './supported-languages.ts';
 export const DEFAULT_LOCALE = 'en';
 
 /**
- * The languages published for the Market. Seam for the admin's per-Market publishing (W3): it
- * replaces this constant with the Market's list; the default is always part of it.
+ * The request's language: the profile's, when it is a published one; English otherwise. The
+ * published list is the Market's (`readPublishedLocales`, ./catalogue-source.ts).
  */
-export function publishedLocales(): readonly string[] {
-  return [DEFAULT_LOCALE];
-}
-
-/** The request's language: the profile's, when it is a published one; English otherwise. */
 export function resolveLocale(
   profileLocale: string | null | undefined,
-  published: readonly string[] = publishedLocales(),
+  published: readonly string[] = [DEFAULT_LOCALE],
 ): string {
   if (typeof profileLocale !== 'string') return DEFAULT_LOCALE;
   let canonical: string;

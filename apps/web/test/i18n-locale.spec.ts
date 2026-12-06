@@ -10,22 +10,17 @@ import {
   directionOf,
   intlLocale,
   languageTag,
-  publishedLocales,
   resolveLocale,
 } from '../src/i18n/locale.ts';
 import { loadMessages } from '../src/i18n/messages.ts';
 import en from '../messages/en.json';
 
 describe('request locale', () => {
-  it('publishes English alone until a Market publishes more', () => {
-    expect(publishedLocales()).toEqual(['en']);
-  });
-
   it('serves guests and unknown profiles in English', () => {
     expect(resolveLocale(null)).toBe('en');
     expect(resolveLocale(undefined)).toBe('en');
     expect(resolveLocale('')).toBe('en');
-    expect(resolveLocale('fa')).toBe('en'); // not published today
+    expect(resolveLocale('fa')).toBe('en'); // not in the default list (English alone)
     expect(resolveLocale('en')).toBe('en');
   });
 

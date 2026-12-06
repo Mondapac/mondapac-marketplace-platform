@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { ga4IdFor } from './src/analytics/ga4-config.ts';
-import { DEFAULT_LOCALE, publishedLocales } from './src/i18n/locale.ts';
+import { readPublishedLocalesWith } from './src/i18n/catalogue-source.ts';
+import { DEFAULT_LOCALE } from './src/i18n/locale.ts';
 import { makeNonce, policyPath, storefrontCsp } from './src/security/storefront-csp.ts';
 import { mapIsOn } from './src/delivery/map-config.ts';
 import { NOINDEX_HEADER, indexingOn } from './src/seo/indexing.ts';
@@ -63,7 +64,14 @@ export async function proxy(request?: NextRequest): Promise<NextResponse> {
     }
   }
   const missing = request ? await missingRoute(request) : null;
-  return pageResponse(request, missing);
+  return pageResponse(request, missing, await otherLanguagePublished(request));
+}
+
+/** True when the host's Market publishes a language other than the default (read with a short TTL). */
+async function otherLanguagePublished(request?: NextRequest): Promise<boolean> {
+  if (!request || !policyPath(request.nextUrl.pathname)) return false;
+  const published = await readPublishedLocalesWith(storefrontApiConfig(), request.headers);
+  return published.some((locale) => locale !== DEFAULT_LOCALE);
 }
 
 /**
@@ -107,7 +115,11 @@ async function missingRoute(request: NextRequest): Promise<string | null> {
   return null;
 }
 
-function pageResponse(request?: NextRequest, missing: string | null = null): NextResponse {
+function pageResponse(
+  request?: NextRequest,
+  missing: string | null = null,
+  multilingual = false,
+): NextResponse {
   let response: NextResponse;
   if (request && policyPath(request.nextUrl.pathname)) {
     const policy = storefrontCsp(
@@ -126,9 +138,7 @@ function pageResponse(request?: NextRequest, missing: string | null = null): Nex
       response = NextResponse.rewrite(target, { request: { headers }, status: 404 });
     }
     response.headers.set('Content-Security-Policy', policy);
-    if (publishedLocales().some((locale) => locale !== DEFAULT_LOCALE)) {
-      response.headers.set('Cache-Control', 'private, no-store');
-    }
+    if (multilingual) response.headers.set('Cache-Control', 'private, no-store');
   } else response = NextResponse.next();
   if (!indexingOn()) response.headers.set(NOINDEX_HEADER.name, NOINDEX_HEADER.value);
   return response;
