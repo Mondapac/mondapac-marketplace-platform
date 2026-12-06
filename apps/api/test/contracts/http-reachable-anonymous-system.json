@@ -245,14 +245,14 @@
     "reason": "The public catalogue version of a Published language, read by the buyer site before it fetches the texts. A guest has no account or session. It answers a number for a language that is Published in the request's Market and nothing else: no text, no draft, no account data; the Market is the request's and the answer carries a version ETag and is revalidated each time (no-cache)."
   },
   {
-    "name": "languages.read-market-languages",
-    "rule": "anonymous",
-    "reason": "The buyer site asks which languages the Market publishes (GET languages/catalogue) before it picks a catalogue. A guest has no account or session. The answer is language codes only, the default first, then the Published ones; a store that cannot be read answers the default alone; nothing changes and the answer is no-store."
-  },
-  {
     "name": "languages.read-language-preview",
     "rule": "anonymous",
     "reason": "The buyer site's read of a staff preview (ADR-0057 decision 10) on every page with the preview cookie. The cookie's secret, sent in a header, is the proof, and the admin who started the preview is checked again on every call: the admin session must be live and the account must still hold languages.language.view, else nothing is answered. It answers only the language and the saved texts of a Draft or Published language of the request's Market, no author, approver or account data; no-store."
+  },
+  {
+    "name": "languages.read-market-languages",
+    "rule": "anonymous",
+    "reason": "The buyer site asks which languages the Market publishes (GET languages/catalogue) before it picks a catalogue. A guest has no account or session. The answer is language codes only, the default first, then the Published ones; a store that cannot be read answers the default alone; nothing changes and the answer is no-store."
   },
   {
     "name": "languages.read-translation-catalogue",
