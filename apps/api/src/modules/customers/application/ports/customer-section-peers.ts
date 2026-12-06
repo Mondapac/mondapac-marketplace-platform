@@ -202,8 +202,9 @@ export interface SectionSellerRating {
   readonly sellerId: string;
   readonly sellerOrderId: string | null;
   readonly satisfaction: number;
-  readonly asDescribed: boolean;
-  readonly arrivedOk: boolean;
+  /** Null when the Market did not ask the question. */
+  readonly asDescribed: boolean | null;
+  readonly arrivedOk: boolean | null;
   readonly reasonCode: string | null;
   readonly status: string;
   readonly createdAt: string;

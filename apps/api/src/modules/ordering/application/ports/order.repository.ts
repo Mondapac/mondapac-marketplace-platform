@@ -146,6 +146,10 @@ export interface DeliveredSellerOrderRecord {
   readonly sellerId: Id<'Seller'>;
   readonly deliveredAt: Temporal.Instant;
   readonly offerIds: readonly Id<'Offer'>[];
+  /** Delivery method `pickup`. */
+  readonly pickup: boolean;
+  /** Offers of the lines with refunded units (a refund not failed). */
+  readonly refundedOfferIds: readonly Id<'Offer'>[];
 }
 
 /**

@@ -16,6 +16,12 @@ export interface SellerSummary extends StarSummary {
   readonly satisfiedCount: number;
   readonly asDescribedYes: number;
   readonly arrivedOkYes: number;
+  /**
+   * Ratings that answered each question (reviews v2 phase 0, PR 1b: a question can be switched
+   * off, and a rating then has no answer); each share is of these.
+   */
+  readonly asDescribedAnswered: number;
+  readonly arrivedOkAnswered: number;
 }
 
 const isStar = (value: number): boolean => Number.isInteger(value) && value >= 1 && value <= 5;
@@ -41,8 +47,8 @@ export function summariseStarGroups(
 export function summariseSellerGroups(
   groups: readonly {
     readonly satisfaction: number;
-    readonly asDescribed: boolean;
-    readonly arrivedOk: boolean;
+    readonly asDescribed: boolean | null;
+    readonly arrivedOk: boolean | null;
     readonly count: number;
   }[],
 ): SellerSummary {
@@ -51,10 +57,14 @@ export function summariseSellerGroups(
   );
   let asDescribedYes = 0;
   let arrivedOkYes = 0;
+  let asDescribedAnswered = 0;
+  let arrivedOkAnswered = 0;
   for (const group of groups) {
     if (!isStar(group.satisfaction) || !isCount(group.count)) continue;
-    if (group.asDescribed) asDescribedYes += group.count;
-    if (group.arrivedOk) arrivedOkYes += group.count;
+    if (group.asDescribed !== null) asDescribedAnswered += group.count;
+    if (group.arrivedOk !== null) arrivedOkAnswered += group.count;
+    if (group.asDescribed === true) asDescribedYes += group.count;
+    if (group.arrivedOk === true) arrivedOkYes += group.count;
   }
   return {
     ...stars,
@@ -62,6 +72,8 @@ export function summariseSellerGroups(
     satisfiedCount: stars.histogram[3] + stars.histogram[4],
     asDescribedYes,
     arrivedOkYes,
+    asDescribedAnswered,
+    arrivedOkAnswered,
   };
 }
 

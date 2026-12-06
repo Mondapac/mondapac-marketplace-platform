@@ -67,6 +67,13 @@ export interface SettingsFacade {
    * fails closed as unavailable.
    */
   reviewsSettings(context: CallContext): Promise<ReviewsStoredSettings | null>;
+
+  /**
+   * Every live reviews blocked word of the Market, any language, folded (reviews v2 phase 0, PR
+   * 1b), for the profanity check of a buyer's review; never to be shown. Null when the store cannot
+   * be read, or on a refusal or throw: reviews then fails closed as unavailable.
+   */
+  reviewsBlockedWords(context: CallContext): Promise<readonly string[] | null>;
 }
 
 export const SETTINGS_FACADE = Symbol('SETTINGS_FACADE');

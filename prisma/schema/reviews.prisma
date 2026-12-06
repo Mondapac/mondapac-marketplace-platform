@@ -96,8 +96,9 @@ model ReviewsSellerRating {
   sellerId      String   @map("seller_id") @db.Uuid
   /// 1 to 5 (CHECK).
   satisfaction  Int      @db.SmallInt
-  asDescribed   Boolean  @map("as_described")
-  arrivedOk     Boolean  @map("arrived_ok")
+  /// Null when the Market did not ask the question (an admin switched it off, reviews v2 phase 0).
+  asDescribed   Boolean? @map("as_described")
+  arrivedOk     Boolean? @map("arrived_ok")
   /// damaged, missing-items, temperature or other; only when `arrivedOk` is false (CHECK).
   reasonCode    String?  @map("reason_code")
   /// published, hidden or removed (CHECK).
@@ -224,6 +225,10 @@ model ReviewsRatingSummary {
   asDescribedYes    Int      @map("as_described_yes")
   /// Seller rows only: arrived ok, yes.
   arrivedOkYes      Int      @map("arrived_ok_yes")
+  /// Seller rows only: ratings that answered "as described" (the question can be switched off).
+  asDescribedAnswered Int    @map("as_described_answered")
+  /// Seller rows only: ratings that answered "arrived OK".
+  arrivedOkAnswered   Int    @map("arrived_ok_answered")
   rebuiltAt         DateTime @map("rebuilt_at") @db.Timestamptz(6)
 
   @@id([marketId, subjectKind, subjectId])

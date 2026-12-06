@@ -173,8 +173,8 @@ const toRating = (row: {
   readonly sellerOrderId: string | null;
   readonly sellerId: string;
   readonly satisfaction: number;
-  readonly asDescribed: boolean;
-  readonly arrivedOk: boolean;
+  readonly asDescribed: boolean | null;
+  readonly arrivedOk: boolean | null;
   readonly reasonCode: string | null;
   readonly status: string;
   readonly createdAt: Date;
@@ -237,6 +237,8 @@ const summaryColumns = (
   satisfiedCount: seller?.satisfiedCount ?? 0,
   asDescribedYes: seller?.asDescribedYes ?? 0,
   arrivedOkYes: seller?.arrivedOkYes ?? 0,
+  asDescribedAnswered: seller?.asDescribedAnswered ?? 0,
+  arrivedOkAnswered: seller?.arrivedOkAnswered ?? 0,
   rebuiltAt: toDate(now),
 });
 
@@ -1097,6 +1099,8 @@ export class PrismaReviewRepository implements ReviewRepository {
           satisfiedCount: row.satisfiedCount,
           asDescribedYes: row.asDescribedYes,
           arrivedOkYes: row.arrivedOkYes,
+          asDescribedAnswered: row.asDescribedAnswered,
+          arrivedOkAnswered: row.arrivedOkAnswered,
           rebuiltAt: fromDate(row.rebuiltAt),
         };
   }
@@ -1205,7 +1209,12 @@ export class PrismaReviewRepository implements ReviewRepository {
     });
     const bySeller = new Map<
       string,
-      { satisfaction: number; asDescribed: boolean; arrivedOk: boolean; count: number }[]
+      {
+        satisfaction: number;
+        asDescribed: boolean | null;
+        arrivedOk: boolean | null;
+        count: number;
+      }[]
     >();
     for (const row of rows) {
       const list = bySeller.get(row.sellerId) ?? [];

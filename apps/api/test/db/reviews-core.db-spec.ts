@@ -263,12 +263,16 @@ describe.each(TEST_MARKETS)('reviews in market %s (database)', (code) => {
       expect(await run(ratingSql({ arrived_ok: true, reason_code: 'damaged' }))).toBe(CHECK);
       expect(await run(ratingSql({ arrived_ok: false, reason_code: 'lost' }))).toBe(CHECK);
       expect(await run(ratingSql({ arrived_ok: false, reason_code: 'damaged' }))).toBe('allowed');
+      // PR 1b: a question that was off is stored unanswered (NULL), and never carries a reason.
+      expect(await run(ratingSql({ as_described: null, arrived_ok: null }))).toBe('allowed');
+      expect(await run(ratingSql({ arrived_ok: null, reason_code: 'damaged' }))).toBe(CHECK);
       const summary = (counts: Record<string, number>, kind = 'product') =>
         run([
           `INSERT INTO reviews.rating_summaries (market_id, tenant_id, subject_kind, subject_id, count, sum,
              histogram_1, histogram_2, histogram_3, histogram_4, histogram_5, rated_seller_orders,
-             satisfied_count, as_described_yes, arrived_ok_yes, rebuilt_at)
-           VALUES ($1, 'default', $2, $3, $4, $5, $6, $7, $8, $9, $10, 0, 0, 0, 0, now())`,
+             satisfied_count, as_described_yes, arrived_ok_yes, as_described_answered,
+             arrived_ok_answered, rebuilt_at)
+           VALUES ($1, 'default', $2, $3, $4, $5, $6, $7, $8, $9, $10, 0, 0, 0, 0, 0, 0, now())`,
           [
             mk,
             kind,
@@ -290,6 +294,19 @@ describe.each(TEST_MARKETS)('reviews in market %s (database)', (code) => {
       expect(await summary({ count: 0, sum: 0, h1: 0, h2: 0, h3: 0, h4: 0, h5: 0 }, 'other')).toBe(
         CHECK,
       );
+      // A seller summary: each share is of the answers to its question, at most the count.
+      const sellerSummary = (answered: number, yes: number) =>
+        run([
+          `INSERT INTO reviews.rating_summaries (market_id, tenant_id, subject_kind, subject_id, count, sum,
+             histogram_1, histogram_2, histogram_3, histogram_4, histogram_5, rated_seller_orders,
+             satisfied_count, as_described_yes, arrived_ok_yes, as_described_answered,
+             arrived_ok_answered, rebuilt_at)
+           VALUES ($1, 'default', 'seller', $2, 2, 9, 0, 0, 0, 1, 1, 2, 2, $3, 0, $4, 0, now())`,
+          [mk, ids.next(), yes, answered],
+        ]);
+      expect(await sellerSummary(1, 1)).toBe('allowed');
+      expect(await sellerSummary(1, 2)).toBe(CHECK);
+      expect(await sellerSummary(3, 0)).toBe(CHECK);
     });
 
     it('refuses a live review or rating without its order link, and a time that runs backwards', async () => {
@@ -645,6 +662,59 @@ describe.each(TEST_MARKETS)('reviews in market %s (database)', (code) => {
           satisfiedBps: null,
         },
       });
+    });
+
+    it('stores a switched-off question unanswered and counts its share over the answers only', async () => {
+      const seller = ids.next<'Seller'>();
+      const first = bought(ids.next<'Account'>(), ids.next<'Product'>(), seller);
+      const second = bought(ids.next<'Account'>(), ids.next<'Product'>(), seller);
+      const rate = (account: Id<'Account'>, sellerOrderId: Id<'SellerOrder'>) =>
+        new RateSellerOrder(gate, deps).execute(customer(account), {
+          sellerOrderId,
+          satisfaction: 5,
+          asDescribed: true,
+          arrivedOk: true,
+        });
+      const accountOf = (order: Id<'SellerOrder'>) =>
+        [...deliveries.byAccount.entries()].find(([, list]) =>
+          list.some((row) => row.sellerOrderId === order),
+        )![0] as Id<'Account'>;
+      expect((await rate(accountOf(first), first)).ok).toBe(true);
+      const settings = deps.settings as MemoryReviewsSetting;
+      settings.set('reviews-question-arrived-ok', 'off');
+      try {
+        expect((await rate(accountOf(second), second)).ok).toBe(true);
+      } finally {
+        settings.set('reviews-question-arrived-ok', 'on');
+      }
+      expect(
+        await rows(
+          `SELECT as_described, arrived_ok FROM reviews.seller_ratings
+            WHERE market_id = $1 AND seller_id = $2 ORDER BY arrived_ok NULLS LAST`,
+          [market.marketId, seller],
+        ),
+      ).toEqual([
+        { as_described: true, arrived_ok: true },
+        { as_described: true, arrived_ok: null },
+      ]);
+      await new RebuildRatingSummaries(gate, deps).execute(system, {});
+      expect(
+        await rows(
+          `SELECT rated_seller_orders, as_described_answered, as_described_yes, arrived_ok_answered,
+                  arrived_ok_yes
+             FROM reviews.rating_summaries
+            WHERE market_id = $1 AND subject_kind = 'seller' AND subject_id = $2`,
+          [market.marketId, seller],
+        ),
+      ).toEqual([
+        {
+          rated_seller_orders: 2,
+          as_described_answered: 2,
+          as_described_yes: 2,
+          arrived_ok_answered: 1,
+          arrived_ok_yes: 1,
+        },
+      ]);
     });
 
     it('rebuilds a drifted summary from the published rows', async () => {

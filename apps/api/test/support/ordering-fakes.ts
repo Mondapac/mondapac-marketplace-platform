@@ -926,6 +926,8 @@ export class MemoryOrders implements OrderRepository {
     }
     return Promise.resolve({ paidAt, ready, accept });
   }
+  /** Tests: the offers of a seller order whose units a refund gave back (reviews v2 PR 1b). */
+  readonly refundedOffersOf = new Map<Id<'SellerOrder'>, readonly Id<'Offer'>[]>();
   deliveredSellerOrdersOf(
     _m: MarketContext,
     accountId: Id<'Account'>,
@@ -940,6 +942,8 @@ export class MemoryOrders implements OrderRepository {
       sellerId: Id<'Seller'>;
       deliveredAt: Temporal.Instant;
       offerIds: Id<'Offer'>[];
+      pickup: boolean;
+      refundedOfferIds: Id<'Offer'>[];
     }[] = [];
     for (const order of this.rows.values()) {
       if (order.accountId !== accountId || order.status !== 'confirmed') continue;
@@ -958,6 +962,8 @@ export class MemoryOrders implements OrderRepository {
               order.lines.filter((l) => l.sellerOrderId === sellerOrder.id).map((l) => l.offerId),
             ),
           ],
+          pickup: sellerOrder.deliveryMethod === 'pickup',
+          refundedOfferIds: [...(this.refundedOffersOf.get(sellerOrder.id) ?? [])],
         });
       }
     }

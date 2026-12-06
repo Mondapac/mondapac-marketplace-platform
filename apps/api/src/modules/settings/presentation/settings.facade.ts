@@ -11,6 +11,7 @@ import type { ReadOrderAcceptance } from '../application/use-cases/read-order-ac
 import type { ReadPublicOrderAcceptance } from '../application/use-cases/read-public-order-acceptance.use-case';
 import type { ReadReviewsSettings } from '../application/use-cases/read-reviews-settings.use-case';
 import type { ReadReviewsSettingsSystem } from '../application/use-cases/read-reviews-settings-system.use-case';
+import type { ReadReviewsBlockedWords } from '../application/use-cases/read-reviews-blocked-words.use-case';
 import type { SettingsFacade } from '../contracts/settings.facade';
 
 /** {@link SettingsFacade} on the settings use cases; a refusal or a throw is off (or
@@ -26,7 +27,18 @@ export class SettingsFacadeImplementation implements SettingsFacade {
     private readonly readPublicOrderAcceptance?: ReadPublicOrderAcceptance,
     private readonly readReviewsSettings?: ReadReviewsSettings,
     private readonly readReviewsSettingsSystem?: ReadReviewsSettingsSystem,
+    private readonly readReviewsBlockedWords?: ReadReviewsBlockedWords,
   ) {}
+
+  async reviewsBlockedWords(context: CallContext) {
+    try {
+      const answer = await this.readReviewsBlockedWords?.execute(context, {});
+      if (answer?.ok) return answer.value;
+    } catch {
+      // Null below.
+    }
+    return null;
+  }
 
   async reviewsSettings(context: CallContext) {
     try {

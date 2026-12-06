@@ -39,6 +39,28 @@ model SettingsMarketSettingHistory {
   @@schema("settings")
 }
 
+/// One blocked word of the Market's buyer reviews, in one language (reviews v2 phase 0, PR 1b). The
+/// profanity check holds a review whose title or text has a live word of any language. Removed, never
+/// deleted (trigger); one live row of a word per language (partial unique index in the migration).
+model SettingsReviewsBlockedWord {
+  marketId           String    @map("market_id") @db.VarChar(8)
+  tenantId           String    @map("tenant_id")
+  id                 String    @db.Uuid
+  /// ISO 639 language code, lower case (CHECK).
+  language           String    @db.VarChar(3)
+  /// Folded (NFKC, lower case, trimmed, inner spaces single), 2 to 64 characters (CHECK).
+  word               String
+  addedAt            DateTime  @map("added_at") @db.Timestamptz(6)
+  addedByAccountId   String    @map("added_by_account_id") @db.Uuid
+  /// Set once with `removedByAccountId` (pair CHECK); never cleared (trigger).
+  removedAt          DateTime? @map("removed_at") @db.Timestamptz(6)
+  removedByAccountId String?   @map("removed_by_account_id") @db.Uuid
+
+  @@id([marketId, id])
+  @@map("reviews_blocked_words")
+  @@schema("settings")
+}
+
 /// settings' outbox (AI Gateway G6e2): the in-house auto-rollback event the admin bell notice
 /// follows. Codes only (task type, stage, reason), never a model's text. Every outbox of every
 /// module has exactly these fields.

@@ -773,6 +773,20 @@ describe('relay allowlist for seller decisions', () => {
     expect((await call('PUT', path)).status).toBe(404);
     expect((await call('PUT', 'settings/admin/reviews')).status).toBe(200);
     expect((await call('PUT', 'settings/admin/reviews/emergency-stop')).status).toBe(200);
+    // Reviews v2 phase 0 PR 1b: the blocked words, read, added, and one removed by its UUID.
+    const words = 'settings/admin/reviews/blocked-words';
+    const read = await relay(
+      config,
+      new Request(`http://admin.localhost:3002/api/${words}`, { headers: sameOrigin }),
+      words.split('/'),
+      fetchImpl,
+    );
+    expect(read.status).toBe(200);
+    expect((await call('POST', words)).status).toBe(200);
+    expect((await call('PUT', words)).status).toBe(404);
+    const one = `${words}/0190a000-0000-7000-8000-0000000000b1/remove`;
+    expect((await call('POST', one)).status).toBe(200);
+    expect((await call('POST', `${words}/not-a-uuid/remove`)).status).toBe(404);
   });
 
   it('relays the evaluation queries with their own keys only, and drops anything else', async () => {

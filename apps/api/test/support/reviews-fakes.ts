@@ -666,7 +666,12 @@ export class MemoryReviews implements ReviewRepository {
   private rebuildSeller(sellerId: Id<'Seller'>, now: Temporal.Instant) {
     const groups = new Map<
       string,
-      { satisfaction: number; asDescribed: boolean; arrivedOk: boolean; count: number }
+      {
+        satisfaction: number;
+        asDescribed: boolean | null;
+        arrivedOk: boolean | null;
+        count: number;
+      }
     >();
     for (const r of this.sellerRatings.values()) {
       if (r.sellerId !== sellerId || r.status !== 'published') continue;
@@ -799,6 +804,12 @@ export class MemoryReviewsSetting implements ReviewsSettingsSource {
     this.values[code] = value;
     return this;
   }
+  /** The Market's live blocked words (PR 1b); `wordsFailing` answers null (unreadable). */
+  words: string[] = [];
+  wordsFailing = false;
+  blockedWords() {
+    return Promise.resolve(this.wordsFailing ? null : [...this.words]);
+  }
 }
 
 /** Ordering's delivered seller orders per account, as the facade would answer them. */
@@ -807,8 +818,16 @@ export class FakeDeliveries {
   failing = false;
   calls = 0;
 
-  add(accountId: Id<'Account'>, order: DeliveredSellerOrder): void {
-    this.byAccount.set(accountId, [...(this.byAccount.get(accountId) ?? []), order]);
+  /** A delivered seller order; by default delivered (not Pickup) and nothing refunded. */
+  add(
+    accountId: Id<'Account'>,
+    order: Omit<DeliveredSellerOrder, 'pickup' | 'refundedOfferIds'> &
+      Partial<Pick<DeliveredSellerOrder, 'pickup' | 'refundedOfferIds'>>,
+  ): void {
+    this.byAccount.set(accountId, [
+      ...(this.byAccount.get(accountId) ?? []),
+      { pickup: false, refundedOfferIds: [], ...order },
+    ]);
   }
 
   facade(): OrderingFacade {

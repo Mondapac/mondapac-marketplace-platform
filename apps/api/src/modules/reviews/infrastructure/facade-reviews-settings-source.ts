@@ -9,4 +9,8 @@ export class FacadeReviewsSettingsSource implements ReviewsSettingsSource {
   read(context: CallContext) {
     return this.settings.reviewsSettings(context);
   }
+
+  blockedWords(context: CallContext) {
+    return this.settings.reviewsBlockedWords(context);
+  }
 }

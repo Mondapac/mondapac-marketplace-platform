@@ -58,8 +58,9 @@ interface RatingRow {
   readonly sellerId: string;
   readonly sellerOrderId: string | null;
   readonly satisfaction: number;
-  readonly asDescribed: boolean;
-  readonly arrivedOk: boolean;
+  /** Null: the question was switched off when the buyer rated (reviews v2 phase 0, PR 1b). */
+  readonly asDescribed: boolean | null;
+  readonly arrivedOk: boolean | null;
   readonly reasonCode: string | null;
   readonly status: string;
   readonly createdAt: string;
@@ -103,7 +104,7 @@ export function CustomerReviews(context: SectionContext) {
   /** A reason code in the moderation queue's words; an unknown code reads as its own text. */
   const reason = (code: string) =>
     tm.has(`reason.${code}`) ? tm(`reason.${code}`) : code.replace(/-/g, ' ');
-  const yesNo = (value: boolean) => (value ? t('yes') : t('no'));
+  const yesNo = (value: boolean | null) => (value === null ? '—' : value ? t('yes') : t('no'));
 
   const reviews: SectionColumn<ReviewRow>[] = [
     {

@@ -1,4 +1,5 @@
 import type { MarketContext } from '@mondapac/shared-kernel';
+import type { SellerRatingReason } from '../../domain/rules';
 import type { TextRules } from '../../domain/text-checks';
 
 /**
@@ -40,6 +41,21 @@ export interface ReviewsSettings {
   readonly maxHelpfulVotesPerAccountPerDay: number;
   readonly titleMaxLength: number;
   readonly bodyMaxLength: number;
+  /** PR 1b: the title and the text (optional, required, none; required for 1 or 2 stars). */
+  readonly titleMode: 'optional' | 'required' | 'none';
+  readonly textMode: 'optional' | 'required-low-stars' | 'required';
+  /** The shortest title and text a buyer may send (0: no minimum). */
+  readonly titleMinLength: number;
+  readonly bodyMinLength: number;
+  /** Whether a refunded purchase, and a Pickup purchase, may be reviewed or rated. */
+  readonly refundedOrders: boolean;
+  readonly pickupOrders: boolean;
+  /** Whether a buyer may post as "Verified buyer". */
+  readonly anonymous: boolean;
+  /** The seller rating questions asked, and the "arrived not OK" reasons offered. */
+  readonly askAsDescribed: boolean;
+  readonly askArrivedOk: boolean;
+  readonly arrivedReasons: readonly SellerRatingReason[];
   /** A seller may edit its reply this many days after writing it. */
   readonly replyEditWindowDays: number;
   readonly replyMaxLength: number;

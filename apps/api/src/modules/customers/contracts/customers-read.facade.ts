@@ -68,6 +68,16 @@ export interface CustomersReadFacade {
   ): Promise<Result<{ readonly member: boolean }, CustomerGroupMembershipFailure>>;
 
   /**
+   * Whether the signed-in customer is in one of the Market's manual groups, as
+   * {@link isGroupMember} for their own account. Rule `own-resources`, a customer session only
+   * (reviews: is the buyer a team account). Any failure: the caller fails closed.
+   */
+  isOwnGroupMember(
+    context: CallContext,
+    groupId: string,
+  ): Promise<Result<{ readonly member: boolean }, CustomerGroupMembershipFailure>>;
+
+  /**
    * The seller whose exclusive customer the account is at `at`: the customer joined through the
    * seller's invite link at or before `at`, and the attribution is active (customers phase 4a).
    * Null otherwise. Rule `system`; ids and an instant only. A caller that gets a failure treats the

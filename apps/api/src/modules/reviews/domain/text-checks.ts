@@ -73,11 +73,21 @@ const STREET_ADDRESS = new RegExp(
 
 const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-// One alternation per Market list, compiled once (the list is the same array on every call).
+// One alternation per list, compiled once: Market config's list is the same array on every call;
+// a list with the Market's live blocked words (PR 1b) is a new array per request, so it is also
+// kept by its words, a few lists at most (a word added or removed makes a new list).
 const BLOCKED_PATTERNS = new WeakMap<readonly string[], RegExp | null>();
+const BLOCKED_PATTERNS_BY_WORDS = new Map<string, RegExp | null>();
+const MAX_LISTS_BY_WORDS = 16;
 
 function blockedPattern(terms: readonly string[]): RegExp | null {
   if (BLOCKED_PATTERNS.has(terms)) return BLOCKED_PATTERNS.get(terms)!;
+  const key = JSON.stringify(terms);
+  if (BLOCKED_PATTERNS_BY_WORDS.has(key)) {
+    const known = BLOCKED_PATTERNS_BY_WORDS.get(key)!;
+    BLOCKED_PATTERNS.set(terms, known);
+    return known;
+  }
   const needles = terms.map((term) => canonical(term).trim()).filter((needle) => needle !== '');
   const pattern =
     needles.length === 0
@@ -87,6 +97,11 @@ function blockedPattern(terms: readonly string[]): RegExp | null {
           'u',
         );
   BLOCKED_PATTERNS.set(terms, pattern);
+  if (BLOCKED_PATTERNS_BY_WORDS.size >= MAX_LISTS_BY_WORDS) {
+    // The oldest list first (a Map keeps insertion order).
+    BLOCKED_PATTERNS_BY_WORDS.delete(BLOCKED_PATTERNS_BY_WORDS.keys().next().value!);
+  }
+  BLOCKED_PATTERNS_BY_WORDS.set(key, pattern);
   return pattern;
 }
 

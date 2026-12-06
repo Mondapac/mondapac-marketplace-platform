@@ -750,3 +750,49 @@ export const settingHistoryBody = (views: readonly SettingHistoryView[]): Settin
     current: view.current,
   })),
 });
+
+// Reviews blocked words (reviews v2 phase 0, PR 1b).
+export class ReviewsBlockedWordBody {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty({ description: 'ISO 639 language code, lower case (en, ar, fa…).' })
+  language!: string;
+  @ApiProperty({ description: 'Folded: lower case, single spaces; 2 to 64 characters.' })
+  word!: string;
+  @ApiProperty({ format: 'date-time' }) addedAt!: string;
+}
+
+export class ReviewsBlockedWordsBody {
+  @ApiProperty({
+    type: [ReviewsBlockedWordBody],
+    description: 'Live words, by language then word.',
+  })
+  words!: ReviewsBlockedWordBody[];
+}
+
+export class AddReviewsBlockedWordsRequest {
+  @ApiProperty({ description: 'ISO 639 language code, lower case.' }) language!: string;
+  @ApiProperty({ type: [String], description: '1 to 50 words or short phrases.' })
+  words!: string[];
+}
+
+export class ReviewsBlockedWordsAddedBody {
+  @ApiProperty({ type: [ReviewsBlockedWordBody] }) added!: ReviewsBlockedWordBody[];
+  @ApiProperty({ description: 'Words asked for that were listed already.' })
+  alreadyListed!: number;
+}
+
+export class ReviewsBlockedWordRemovedBody {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+}
+
+export const reviewsBlockedWordBody = (view: {
+  readonly id: string;
+  readonly language: string;
+  readonly word: string;
+  readonly addedAt: { toString(): string };
+}): ReviewsBlockedWordBody => ({
+  id: view.id,
+  language: view.language,
+  word: view.word,
+  addedAt: view.addedAt.toString(),
+});
