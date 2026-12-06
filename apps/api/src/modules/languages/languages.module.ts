@@ -10,6 +10,9 @@ import {
 } from '../../platform/authz';
 import { CLOCK } from '../../platform/clock/clock.module';
 import { MARKET_LANGUAGES } from '../../platform/languages/market-languages';
+import { MARKET_LOCALES } from '../../platform/languages/market-locales';
+import { MarketRegistry } from '../../platform/market-config/market-registry';
+import { HostedMarketContexts } from '../../platform/languages/hosted-market-contexts';
 import { registerEvents } from '../../platform/events/event-catalogue';
 import { OUTBOX_WRITER } from '../../platform/events/outbox-writer';
 import { ID_GENERATOR } from '../../platform/ids/ids.module';
@@ -34,6 +37,7 @@ import { LANGUAGES_PERMISSIONS } from './contracts/permissions';
 import { LANGUAGES_STEP_UP_ACTIONS } from './contracts/step-up';
 import { LANGUAGES_AUDIT_ACTIONS } from './domain/audit';
 import { LANGUAGES_EVENTS } from './domain/events';
+import { CachedMarketLocales } from './infrastructure/cached-market-locales';
 import { languagesProviders } from './infrastructure/languages-providers';
 import { AdminLanguagesController } from './presentation/languages.controller';
 import { LanguagesFacadeImplementation } from './presentation/languages.facade';
@@ -89,6 +93,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     registerPermissions('languages', LANGUAGES_PERMISSIONS),
     registerStepUpActions('languages', LANGUAGES_STEP_UP_ACTIONS),
     ...languagesProviders,
+    HostedMarketContexts,
     ...[
       ViewMarketLanguages,
       ViewLanguageHistory,
@@ -105,7 +110,30 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         new LanguagesFacadeImplementation(read, defaults),
     },
     { provide: MARKET_LANGUAGES, useExisting: LANGUAGES_FACADE },
+    {
+      // The synchronous snapshot for modules whose ports answer without waiting (phase 3b).
+      provide: MARKET_LOCALES,
+      inject: [
+        UNIT_OF_WORK,
+        MARKET_LANGUAGE_REPOSITORY,
+        MARKET_DEFAULT_LANGUAGE,
+        HostedMarketContexts,
+        MarketRegistry,
+      ],
+      useFactory: (
+        unitOfWork: LanguagesDependencies['unitOfWork'],
+        languages: LanguagesDependencies['languages'],
+        defaults: MarketDefaultLanguage,
+        hosted: HostedMarketContexts,
+        markets: MarketRegistry,
+      ) =>
+        new CachedMarketLocales(
+          { unitOfWork, languages, defaults },
+          hosted,
+          (market) => markets.get(market.marketId).supportedLocales,
+        ),
+    },
   ],
-  exports: [LANGUAGES_FACADE, MARKET_LANGUAGES],
+  exports: [LANGUAGES_FACADE, MARKET_LANGUAGES, MARKET_LOCALES],
 })
 export class LanguagesModule {}

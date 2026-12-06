@@ -214,7 +214,9 @@ export function validateCandidateClaimTerms(
 }
 
 /**
- * Validates a revision against the Market's `supportedLocales` and, when there is a previous
+ * Validates a revision against the Market's `supportedLocales` (the languages every revision must
+ * be written in: the default and the Published ones) and `allowedLocales` (the languages it may
+ * also carry: Draft ones too, default `supportedLocales`) and, when there is a previous
  * published revision, the immutability of `verificationMode` (H1). Every supported locale
  * needs a name and a description; claim terms may be empty for a locale. The badge names one of
  * `badgeArtworkKeys`, the checked-in artwork list (configuration, FE-091): only artwork that
@@ -225,6 +227,7 @@ export function validateTypeRevision(
   supportedLocales: readonly string[],
   previous: TypeRevisionContent | null,
   badgeArtworkKeys: readonly string[],
+  allowedLocales: readonly string[] = supportedLocales,
 ): Result<TypeRevisionContent, readonly TypeRevisionProblem[]> {
   const problems: TypeRevisionProblem[] = [];
   if (!(VERIFICATION_MODES as readonly string[]).includes(content.verificationMode)) {
@@ -253,7 +256,7 @@ export function validateTypeRevision(
     problems.push({ code: 'type.badge-icon-invalid' });
   }
   for (const locale of Object.keys(content.locales)) {
-    if (!supportedLocales.includes(locale)) {
+    if (!allowedLocales.includes(locale) && !supportedLocales.includes(locale)) {
       problems.push({ code: 'type.locale-not-supported', locale });
     }
   }

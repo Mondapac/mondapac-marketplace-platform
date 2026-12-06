@@ -28,8 +28,10 @@ export interface RegistryDependencies {
    * claim policy opens its review in the unit of the save (certification-review.ts).
    */
   readonly review: SystemRequestRecorder;
-  /** The Market's `supportedLocales` (a type revision names every one). */
+  /** The Market's Published languages, default first (a type revision names every one). */
   readonly supportedLocales: (market: MarketContext) => readonly string[];
+  /** The languages a revision may also carry: Draft and Published (default `supportedLocales`). */
+  readonly writableLocales?: (market: MarketContext) => readonly string[];
   /** The badge artwork keys a revision may name (configuration, FE-091). */
   readonly badgeArtworkKeys: readonly string[];
 }

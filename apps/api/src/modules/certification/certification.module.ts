@@ -14,6 +14,7 @@ import { registerSubscriptionsFrom } from '../../platform/events/event-subscript
 import { registerEvents } from '../../platform/events/event-catalogue';
 import { ID_GENERATOR } from '../../platform/ids/ids.module';
 import { MarketRegistry } from '../../platform/market-config/market-registry';
+import { MARKET_LOCALES, type MarketLocales } from '../../platform/languages/market-locales';
 import { registerJobsFrom } from '../../platform/scheduler/job-registry';
 import { UNIT_OF_WORK, type UnitOfWork } from '../../platform/unit-of-work/unit-of-work';
 import { USE_CASE_GATE, type UseCaseGate } from '../../platform/authz';
@@ -128,9 +129,9 @@ const readerUseCases = [
 const candidateMatchUseCases = [MatchCandidateClaimTerms, MatchCandidateClaimTermsSystem].map(
   (type): FactoryProvider => ({
     provide: type,
-    inject: [USE_CASE_GATE, MarketRegistry],
-    useFactory: (gate: UseCaseGate, markets: MarketRegistry) =>
-      new type(gate, (market: MarketContext) => markets.get(market.marketId).supportedLocales),
+    inject: [USE_CASE_GATE, MARKET_LOCALES],
+    useFactory: (gate: UseCaseGate, locales: MarketLocales) =>
+      new type(gate, (market: MarketContext) => locales.writable(market)),
   }),
 );
 
@@ -297,7 +298,7 @@ const validTypesUseCases = [SellerValidCertificateTypes, SellerValidCertificateT
         UNIT_OF_WORK,
         CERTIFICATION_TYPE_REPOSITORY,
         CERTIFICATION_TYPE_SEED,
-        MarketRegistry,
+        MARKET_LOCALES,
         CLOCK,
         ID_GENERATOR,
       ],
@@ -306,7 +307,7 @@ const validTypesUseCases = [SellerValidCertificateTypes, SellerValidCertificateT
         unitOfWork: UnitOfWork,
         types: CertificationTypeRepository,
         seed: CertificationTypeSeed,
-        markets: MarketRegistry,
+        locales: MarketLocales,
         clock: Clock,
         ids: IdGenerator,
       ) =>
@@ -314,8 +315,8 @@ const validTypesUseCases = [SellerValidCertificateTypes, SellerValidCertificateT
           unitOfWork,
           types,
           seed,
-          supportedLocales: (market: MarketContext) =>
-            markets.get(market.marketId).supportedLocales,
+          supportedLocales: (market: MarketContext) => locales.published(market),
+          writableLocales: (market: MarketContext) => locales.writable(market),
           badgeArtworkKeys: loadBadgeArtworkKeys(),
           clock,
           ids,

@@ -1,6 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { err, ok } from '@mondapac/shared-kernel';
-import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel';
+import type { CallContext, Id, MarketContext, Result, Temporal } from '@mondapac/shared-kernel';
 import type { StepUpRefusal } from '../../../platform/authz';
 import { MarketLanguageAdded, MarketLanguageStateChanged } from '../domain/audit';
 import {
@@ -197,33 +197,42 @@ export async function viewLanguageHistory(
 /**
  * The languages of the Market for another module's port: the default first, then those whose
  * state is in `states`, in registry order. A store that cannot be read answers the default alone
- * (the safe value, ADR-0057 decision 6), logged with a code only.
+ * (the safe value, ADR-0057 decision 6), logged with a code only. This strict read throws instead,
+ * for the snapshot that keeps its last answer.
  */
+export async function readMarketLanguagesStrict(
+  deps: Pick<LanguagesDependencies, 'unitOfWork' | 'languages' | 'defaults'>,
+  market: MarketContext,
+  states: readonly LanguageState[],
+): Promise<readonly string[]> {
+  const defaultLanguage = deps.defaults.defaultLanguage(market);
+  const read = await deps.unitOfWork.run(
+    market,
+    async () => ok(await deps.languages.list(market)),
+    { readOnly: true },
+  );
+  if (!read.ok) throw new Error('unit-failed');
+  const chosen = read.value
+    .filter((row) => row.language !== defaultLanguage && states.includes(row.state))
+    .map((row) => row.language)
+    .sort((a, b) => registryOrder(a) - registryOrder(b));
+  return [defaultLanguage, ...chosen];
+}
+
 export async function readMarketLanguages(
   deps: LanguagesDependencies,
   context: CallContext,
   states: readonly LanguageState[],
 ): Promise<readonly string[]> {
-  const defaultLanguage = deps.defaults.defaultLanguage(context.market);
   try {
-    const read = await deps.unitOfWork.run(
-      context.market,
-      async () => ok(await deps.languages.list(context.market)),
-      { readOnly: true },
-    );
-    if (!read.ok) throw new Error('unit-failed');
-    const chosen = read.value
-      .filter((row) => row.language !== defaultLanguage && states.includes(row.state))
-      .map((row) => row.language)
-      .sort((a, b) => registryOrder(a) - registryOrder(b));
-    return [defaultLanguage, ...chosen];
+    return await readMarketLanguagesStrict(deps, context.market, states);
   } catch {
     logger.warn({
       msg: 'languages.read-fell-back-to-default',
       marketId: context.market.marketId,
       correlationId: context.correlationId,
     });
-    return [defaultLanguage];
+    return [deps.defaults.defaultLanguage(context.market)];
   }
 }
 

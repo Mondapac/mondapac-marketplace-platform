@@ -267,6 +267,7 @@ import {
   type ClaimTextImpactReader,
 } from '../application/ports/claim-text-impact.reader';
 import { CERTIFICATION_FACADE, type CertificationFacade } from '../../certification';
+import { MARKET_LOCALES, type MarketLocales } from '../../../platform/languages/market-locales';
 import { ConfigCatalogMarketPolicy } from './config-catalog-market-policy';
 import { HmacRateCounterKeys, localCatalogSecret } from './hmac-rate-counter-keys';
 import { PrismaRateCounterRepository } from './prisma-rate-counter.repository';
@@ -701,9 +702,9 @@ export const catalogProviders: readonly Provider[] = [
   },
   {
     provide: CATALOG_MARKET_POLICY,
-    inject: [MarketRegistry],
-    useFactory: (markets: MarketRegistry): CatalogMarketPolicy =>
-      new ConfigCatalogMarketPolicy(markets),
+    inject: [MarketRegistry, MARKET_LOCALES],
+    useFactory: (markets: MarketRegistry, locales: MarketLocales): CatalogMarketPolicy =>
+      new ConfigCatalogMarketPolicy(markets, locales),
   },
   {
     provide: PRODUCT_REPOSITORY,

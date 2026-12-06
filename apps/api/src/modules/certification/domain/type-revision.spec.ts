@@ -117,6 +117,26 @@ describe('validateTypeRevision', () => {
     );
   });
 
+  it('accepts texts in a Draft language without requiring them (languages module, ADR-0057)', () => {
+    const en = base().locales.en!;
+    const allowed = ['en', 'ar', 'fa'];
+    // Required: the default only. Arabic and Persian are Draft: allowed, never required.
+    expect(validateTypeRevision(base(), ['en'], null, KEYS, allowed).ok).toBe(true);
+    expect(validateTypeRevision(base({ locales: { en } }), ['en'], null, KEYS, allowed).ok).toBe(
+      true,
+    );
+    const unknown = validateTypeRevision(
+      base({ locales: { en, fr: en } }),
+      ['en'],
+      null,
+      KEYS,
+      allowed,
+    );
+    expect(unknown.ok ? [] : unknown.error.map((p) => p.code)).toContain(
+      'type.locale-not-supported',
+    );
+  });
+
   it('refuses markup, control characters and empty text', () => {
     const l = (name: string, terms: string[] = ['halal']) => ({
       en: { name, customerDescription: 'ok', claimTerms: terms },

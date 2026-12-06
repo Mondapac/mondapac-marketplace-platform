@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261206-language-snapshot-cross-instance-latency",
+  "area": "content",
+  "title": "Language snapshot refresh interval and push invalidation",
+  "desc": "The MARKET_LOCALES snapshot re-reads each Market every 5 seconds, so a language change shows on other API instances within that time. If the delay matters, invalidate on the languages events instead of polling.",
+  "src": "Language module build phase 3b (ADR-0057)",
+  "date": "2026-12-06",
+  "trig": "language module phase 10 (publish and turn-off flows) if turn-off must apply at once",
+  "prio": "پایین",
+  "status": "موکول"
+}

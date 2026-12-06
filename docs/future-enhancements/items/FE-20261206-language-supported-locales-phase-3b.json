@@ -2,10 +2,10 @@
   "id": "FE-20261206-language-supported-locales-phase-3b",
   "area": "content",
   "title": "Replace supportedLocales and the storefront language lists with the languages module",
-  "desc": "catalog, certification, blog, reviews and the seller store profile/assistant still read supportedLocales from Market config (about 104 synchronous call sites); the storefront keeps LANGUAGE_NAMES and RTL_LANGUAGES. Move them to the languages facade (a cached per-Market snapshot for the synchronous callers).",
+  "desc": "catalog, certification, blog, reviews and the seller store profile/assistant still read supportedLocales from Market config (about 104 synchronous call sites); the storefront keeps LANGUAGE_NAMES and RTL_LANGUAGES. Move them to the languages facade (a cached per-Market snapshot for the synchronous callers). DONE in build phase 3b: a cached per-Market snapshot (MARKET_LOCALES) feeds catalog, certification, blog, reviews and the store profile; the storefront keeps one language table (supported-languages.ts).",
   "src": "Language module build phase 3 (ADR-0057)",
   "date": "2026-12-06",
   "trig": "language module phase 3b, right after phase 3 and phase 2 (RTL storefront) are merged",
   "prio": "بالا",
-  "status": "موکول"
+  "status": "انجام‌شد"
 }

@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261206-language-site-registry-from-api",
+  "area": "storefront",
+  "title": "Storefront reads language names and direction from the API registry",
+  "desc": "apps/web/src/i18n/supported-languages.ts mirrors the API supported-language registry (name, direction) for the Language card and RTL detection; build phase 8 should read these details from the languages API so one list remains.",
+  "src": "Language module build phase 3b (ADR-0057)",
+  "date": "2026-12-06",
+  "trig": "language module phase 8 (storefront reads published list and version)",
+  "prio": "متوسط",
+  "status": "موکول"
+}

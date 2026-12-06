@@ -6,6 +6,7 @@ import { CLOCK } from '../../../platform/clock/clock.module';
 import { OUTBOX_WRITER, type OutboxWriter } from '../../../platform/events/outbox-writer';
 import { ID_GENERATOR } from '../../../platform/ids/ids.module';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
+import { MARKET_LOCALES, type MarketLocales } from '../../../platform/languages/market-locales';
 import { PrismaService } from '../../../platform/persistence/prisma.service';
 import { OBJECT_STORE, type ObjectStore } from '../../../platform/storage/object-store';
 import {
@@ -111,13 +112,13 @@ function marketZoneOf(markets: MarketRegistry): (market: MarketContext) => TimeZ
   };
 }
 
-/** The Market's published locales when the Market is hosted here, else null (fail closed). */
+/** The Market's Published languages when the Market is hosted here, else null (fail closed). */
 function marketLocalesOf(
-  markets: MarketRegistry,
+  locales: MarketLocales,
 ): (market: MarketContext) => readonly string[] | null {
   return (market) => {
     try {
-      return markets.get(market.marketId).supportedLocales;
+      return locales.published(market);
     } catch {
       return null;
     }
@@ -267,17 +268,17 @@ export const productCertificationProviders: readonly Provider[] = [
   {
     // The product page's lookup: the certificates that name one product (read-only).
     provide: ProductCertificatesForProduct,
-    inject: [USE_CASE_GATE, UNIT_OF_WORK, PRODUCT_CERTIFICATION_REPOSITORY, MarketRegistry],
+    inject: [USE_CASE_GATE, UNIT_OF_WORK, PRODUCT_CERTIFICATION_REPOSITORY, MARKET_LOCALES],
     useFactory: (
       gate: UseCaseGate,
       unitOfWork: UnitOfWork,
       products: ProductCertificationRepository,
-      markets: MarketRegistry,
+      locales: MarketLocales,
     ) =>
       new ProductCertificatesForProduct(gate, {
         unitOfWork,
         products,
-        marketLocales: marketLocalesOf(markets),
+        marketLocales: marketLocalesOf(locales),
       }),
   },
   {

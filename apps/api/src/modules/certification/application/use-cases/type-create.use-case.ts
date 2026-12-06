@@ -107,6 +107,7 @@ export class TypeCreate extends UseCase<TypeCreateInput, TypeCreateOutput, TypeC
       deps.supportedLocales(market),
       null,
       deps.badgeArtworkKeys,
+      (deps.writableLocales ?? deps.supportedLocales)(market),
     );
     if (!checked.ok) return err({ code: 'type.revision-invalid', issues: checked.error });
     const content = checked.value;

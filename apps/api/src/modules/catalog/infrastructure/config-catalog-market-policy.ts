@@ -1,6 +1,7 @@
 import { measureUnit } from '@mondapac/shared-kernel';
 import type { MarketContext } from '@mondapac/shared-kernel';
 import type { MarketConfig } from '../../../platform/market-config/market-config';
+import type { MarketLocales } from '../../../platform/languages/market-locales';
 import type { MarketRegistry } from '../../../platform/market-config/market-registry';
 import {
   CatalogNotConfiguredError,
@@ -14,7 +15,10 @@ type CatalogSection = NonNullable<MarketConfig['catalog']>;
 
 /** Reads the `catalog` section of the Market file (catalog design 7.1) through the registry. */
 export class ConfigCatalogMarketPolicy implements CatalogMarketPolicy {
-  constructor(private readonly markets: MarketRegistry) {}
+  constructor(
+    private readonly markets: MarketRegistry,
+    private readonly languages?: MarketLocales,
+  ) {}
 
   taxCategoryCodes(market: MarketContext): readonly string[] {
     return this.section(market).taxCategories.map((category) => category.code);
@@ -36,7 +40,9 @@ export class ConfigCatalogMarketPolicy implements CatalogMarketPolicy {
     // a configuration fault (the same answer as the other settings).
     this.section(market);
     const config = this.markets.get(market.marketId);
-    return { default: config.defaultLocale, supported: [...config.supportedLocales] };
+    // Catalogue texts may be written in Draft and Published languages (ADR-0057).
+    const supported = this.languages?.writable(market) ?? config.supportedLocales;
+    return { default: config.defaultLocale, supported: [...supported] };
   }
 
   maxVariantsPerProduct(market: MarketContext): number {
