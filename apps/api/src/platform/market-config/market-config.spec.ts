@@ -43,6 +43,7 @@ const VALID = {
     anonymousIdentityPerMinute: 20,
     publicMediaPerMinute: 1500,
     publicSearchPerMinute: 120,
+    publicCataloguePerMinute: 120,
     defaultPerMinute: 300,
   },
   allowedOrigins: {
@@ -213,6 +214,7 @@ describe('loadMarketConfigs', () => {
           anonymousIdentityPerMinute: 0,
           publicMediaPerMinute: 1500,
           publicSearchPerMinute: 120,
+          publicCataloguePerMinute: 120,
           defaultPerMinute: 300,
         },
       },

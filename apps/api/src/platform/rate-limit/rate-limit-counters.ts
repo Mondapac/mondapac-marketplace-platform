@@ -44,7 +44,7 @@ export interface RateLimitCount {
  * The counters of the generic per-origin rate limiter (identity design 6.8 and 13) and of the
  * per-subject limits: one fixed window per limit class and key, shared by every API instance.
  * ADR-0054: each class has its store (`RATE_LIMIT_STORE_OF` in `routed-rate-limit-counters.ts`).
- * The high-traffic per-origin classes (`default`, `public-search`, `public-media`) are counted
+ * The high-traffic per-origin classes (`default`, `public-search`, `public-catalogue`, `public-media`) are counted
  * in Redis and, while Redis is unreachable, in each instance's memory; every other class in
  * PostgreSQL (`platform/persistence/`, the PostgreSQL store of `rate-limiter-flexible`), where a
  * counter that cannot be read or written rejects and the caller fails closed. The key is the

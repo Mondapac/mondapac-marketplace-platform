@@ -38,7 +38,7 @@ export const UNAVAILABLE_CODE = 'access.unavailable';
  *   socket's, or the one a BFF proved), as the IPv4 address or the IPv6 /64
  *   ({@link clientOriginOf}). Forwarded headers are never read.
  * - **Counters:** shared by every API instance ({@link RateLimitCounters}; identity design 13,
- *   buyer scale-out item (a)): `default`, `public-search` and `public-media` in Redis, and in
+ *   buyer scale-out item (a)): `default`, `public-search`, `public-catalogue` and `public-media` in Redis, and in
  *   each instance's memory while Redis is unreachable; `anonymous-identity` in PostgreSQL, where
  *   a failure fails closed (ADR-0054). One per limit class and origin, not split by Market (PF
  *   I11): the limiter is the cross-Market control. The stored key is the keyed hash of the
@@ -91,7 +91,9 @@ export class RateLimitGuard implements CanActivate {
             ? limits.publicMediaPerMinute
             : limitClass === 'public-search'
               ? limits.publicSearchPerMinute
-              : limits.defaultPerMinute;
+              : limitClass === 'public-catalogue'
+                ? limits.publicCataloguePerMinute
+                : limits.defaultPerMinute;
       stage = 'origin';
       const origin = clientOriginOf(clientAddressFrom(request));
       if (origin === null) throw new Error('no client origin');

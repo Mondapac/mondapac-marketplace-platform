@@ -294,3 +294,41 @@ describe('RateLimitGuard public-search class (Hassan L-3)', () => {
     await expect(guard.canActivate(contextFor(request))).resolves.toBe(true);
   });
 });
+
+@RateLimit('public-catalogue')
+class CatalogueController {
+  handle(this: void): void {}
+}
+
+describe('RateLimitGuard public-catalogue class (ADR-0057 decision 10)', () => {
+  const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
+  const limits = markets.get(testMarketContext('ZZ', 'default').marketId).requestLimits;
+  const catalogueContext = (request: object): ExecutionContext =>
+    ({
+      ...(contextFor(request) as unknown as object),
+      getClass: () => CatalogueController,
+      getHandler: () => CatalogueController.prototype.handle,
+    }) as unknown as ExecutionContext;
+
+  it('has its own limit and its own counter, apart from the default class', async () => {
+    expect(limits.publicCataloguePerMinute).toBeLessThan(limits.defaultPerMinute);
+    const guard = new RateLimitGuard(
+      new Reflector(),
+      markets,
+      new MemoryRateLimitCounters(),
+      testAppConfig(),
+    );
+    const request = resolvedRequest('203.0.113.70');
+    attachMarketContext(request, testMarketContext('ZZ', 'default'));
+
+    for (let i = 0; i < limits.publicCataloguePerMinute; i += 1) {
+      await expect(guard.canActivate(catalogueContext(request))).resolves.toBe(true);
+    }
+    const refused = await guard.canActivate(catalogueContext(request)).then(
+      () => 200,
+      (error: unknown) => (error instanceof HttpException ? error.getStatus() : -1),
+    );
+    expect(refused).toBe(429);
+    await expect(guard.canActivate(contextFor(request))).resolves.toBe(true);
+  });
+});

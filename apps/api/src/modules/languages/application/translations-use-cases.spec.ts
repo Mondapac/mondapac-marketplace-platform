@@ -574,18 +574,19 @@ describe.each([['AU'], ['ZZ']] as const)('translation store of market %s', (code
       const controller = new PublicCatalogueController(
         new ReadTranslationCatalogue(gate, deps),
         new ReadCatalogueVersion(gate, deps),
+        { execute: () => Promise.resolve({ ok: true, value: ['en', 'fa'] }) } as never,
       );
-      const response = { setHeader: jest.fn() };
-      const body = await controller.catalogueOf(anonymous(), 'fa', response as never);
+      const response = { setHeader: jest.fn(), status: jest.fn() };
+      const body = await controller.catalogueOf(anonymous(), 'fa', undefined, response as never);
       expect(body).toMatchObject({ language: 'fa', messages: { 'header.search': 'جستجو' } });
-      expect(response.setHeader).toHaveBeenCalledWith('Cache-Control', 'no-store');
+      expect(response.setHeader).toHaveBeenCalledWith('Cache-Control', 'no-cache');
       await expect(
-        controller.catalogueOf(anonymous(), 'ar', response as never),
+        controller.catalogueOf(anonymous(), 'ar', undefined, response as never),
       ).rejects.toMatchObject({
         status: 404,
       });
       await expect(
-        controller.versionOf(anonymous(), 'ar', response as never),
+        controller.versionOf(anonymous(), 'ar', undefined, response as never),
       ).rejects.toMatchObject({
         status: 404,
       });
