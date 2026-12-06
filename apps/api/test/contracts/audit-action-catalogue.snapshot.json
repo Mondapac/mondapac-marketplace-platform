@@ -2717,6 +2717,33 @@
     }
   },
   {
+    "action": "languages.translation.approved",
+    "targetType": "languages.translation",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": {
+      "status": "enumOf(draft|reviewed|needs-approval|changed|obsolete)"
+    },
+    "after": {
+      "language": "enumOf(en|fa|ar)",
+      "status": "enumOf(draft|reviewed|needs-approval|changed|obsolete)",
+      "version": "integer"
+    }
+  },
+  {
+    "action": "languages.translation.saved",
+    "targetType": "languages.translation",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "language": "enumOf(en|fa|ar)",
+      "sensitive": "boolean",
+      "status": "enumOf(draft|reviewed|needs-approval|changed|obsolete)",
+      "version": "integer"
+    }
+  },
+  {
     "action": "lists.saved-filter.changed",
     "targetType": "lists.saved-filter",
     "targetId": "id",

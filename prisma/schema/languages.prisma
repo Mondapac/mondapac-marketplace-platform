@@ -85,3 +85,121 @@ model LanguagesOutbox {
   @@map("outbox")
   @@schema("languages")
 }
+
+// ---- Translation store (ADR-0057 decisions 8 and 9; language module build phase 5) ----
+//
+// The key catalogue and the translations are kept per Market. The English source stays with the
+// code: the keys come from the build-time manifest (packages/translation-kit) and are synced as a
+// release step. A translation is never deleted: a key that leaves the code becomes `obsolete`.
+
+/// One translatable key of the Market, with the English of the release that last synced it.
+model LanguagesTranslationKey {
+  marketId     String   @map("market_id") @db.VarChar(8)
+  tenantId     String   @map("tenant_id")
+  /// Dotted key, 1 to 200 characters (CHECK).
+  key          String   @db.VarChar(200)
+  /// `site` or `email` (CHECK).
+  kind         String   @db.VarChar(8)
+  english      String
+  /// First 12 hex digits of the SHA-256 of the English; a translation remembers the one it follows.
+  fingerprint  String   @db.VarChar(12)
+  /// `active`, or `obsolete` once a release no longer has the key (CHECK).
+  state        String   @db.VarChar(8)
+  /// Release ordinals (the commit time in seconds): the release that added the key, and the one of its last change.
+  firstRelease BigInt   @map("first_release")
+  lastRelease  BigInt   @map("last_release")
+  updatedAt    DateTime @map("updated_at") @db.Timestamptz(6)
+
+  translations LanguagesTranslation[]
+
+  @@id([marketId, key])
+  @@map("translation_keys")
+  @@schema("languages")
+}
+
+/// The release the key catalogue of a Market was last synced from: one row per Market. A sync runs
+/// only for a manifest whose release is newer (the release step, ADR-0057 decision 9).
+model LanguagesTranslationRelease {
+  marketId     String   @id @map("market_id") @db.VarChar(8)
+  tenantId     String   @map("tenant_id")
+  release      BigInt
+  manifestHash String   @map("manifest_hash") @db.VarChar(12)
+  syncedAt     DateTime @map("synced_at") @db.Timestamptz(6)
+
+  @@map("translation_release")
+  @@schema("languages")
+}
+
+/// One translation of one key into one language of the Market. No row means Missing.
+model LanguagesTranslation {
+  id                  String   @id @db.Uuid
+  marketId            String   @map("market_id") @db.VarChar(8)
+  tenantId            String   @map("tenant_id")
+  /// Bare language code (CHECK).
+  language            String   @db.VarChar(3)
+  key                 String   @db.VarChar(200)
+  /// The translated message, ICU syntax, never HTML; at most 20,000 characters (CHECK).
+  text                String
+  /// `draft`, `reviewed`, `needs-approval`, `changed` or `obsolete` (CHECK). Only `reviewed` reaches buyers.
+  status              String   @db.VarChar(16)
+  /// The fingerprint of the English this text was written against.
+  englishFingerprint  String   @map("english_fingerprint") @db.VarChar(12)
+  /// True for a text that holds a claim word, translates one, or belongs to a legal page.
+  sensitive           Boolean
+  version             Int
+  /// The account that saved the current text; it may not approve it.
+  authorAccountId     String   @map("author_account_id") @db.Uuid
+  approvedByAccountId String?  @map("approved_by_account_id") @db.Uuid
+  createdAt           DateTime @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime @map("updated_at") @db.Timestamptz(6)
+
+  translationKey LanguagesTranslationKey        @relation(fields: [marketId, key], references: [marketId, key], onDelete: Restrict, onUpdate: Restrict, map: "translations_key_fkey")
+  revisions      LanguagesTranslationRevision[]
+
+  @@unique([marketId, language, key])
+  @@index([marketId, language, status])
+  @@map("translations")
+  @@schema("languages")
+}
+
+/// One row per change of a translation (a save, an approval, a sync change), insert-only.
+model LanguagesTranslationRevision {
+  id                 String   @id @db.Uuid
+  marketId           String   @map("market_id") @db.VarChar(8)
+  tenantId           String   @map("tenant_id")
+  translationId      String   @map("translation_id") @db.Uuid
+  language           String   @db.VarChar(3)
+  key                String   @db.VarChar(200)
+  version            Int
+  /// `save`, `approve` (CHECK).
+  action             String   @db.VarChar(8)
+  text               String
+  status             String   @db.VarChar(16)
+  englishFingerprint String   @map("english_fingerprint") @db.VarChar(12)
+  changedAt          DateTime @map("changed_at") @db.Timestamptz(6)
+  changedByAccountId String   @map("changed_by_account_id") @db.Uuid
+
+  translation LanguagesTranslation @relation(fields: [translationId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "translation_revisions_translation_fkey")
+
+  @@unique([marketId, translationId, version])
+  @@index([marketId, language, changedByAccountId, changedAt(sort: Desc)])
+  @@map("translation_revisions")
+  @@schema("languages")
+}
+
+/// The version of the catalogue a buyer site reads, per Market and language. A save marks the
+/// catalogue `pending`; changes within a few seconds share one new version (batch bump).
+model LanguagesCatalogueVersion {
+  marketId String   @map("market_id") @db.VarChar(8)
+  tenantId String   @map("tenant_id")
+  language String   @db.VarChar(3)
+  version  Int
+  /// When `version` last moved.
+  bumpedAt DateTime @map("bumped_at") @db.Timestamptz(6)
+  /// True when a change is waiting for its batch window to close.
+  pending  Boolean
+
+  @@id([marketId, language])
+  @@map("catalogue_versions")
+  @@schema("languages")
+}

@@ -3,10 +3,12 @@ import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { LanguagesPanel } from '../../../../src/languages/languages-panel.tsx';
 import {
+  COVERAGE_PATH,
   LANGUAGES_MANAGE_PERMISSION,
   LANGUAGES_PATH,
   LANGUAGES_VIEW_PERMISSION,
   type MarketLanguages,
+  type TranslationCoverage,
 } from '../../../../src/languages/types.ts';
 import { serverGet } from '../../../../src/server/server-fetch.ts';
 import { requireSession } from '../../../../src/server/session.ts';
@@ -56,9 +58,12 @@ export default async function LanguagesPage() {
       </SettingsPage>,
     );
   }
+  // A failed coverage read only leaves dashes in the Coverage column.
+  const coverage = await serverGet<TranslationCoverage>(COVERAGE_PATH);
   return shell(
     <LanguagesPanel
       initial={read.body}
+      initialCoverage={coverage.kind === 'ok' ? coverage.body : null}
       csrfToken={csrfToken}
       canManage={permissionKeys.includes(LANGUAGES_MANAGE_PERMISSION)}
     />,

@@ -1,7 +1,9 @@
 import type { CallContext, MarketContext } from '@mondapac/shared-kernel';
 import type { MarketLanguages } from '../../../platform/languages/market-languages';
 import type { ReadMarketLanguages } from '../application/use-cases/read-market-languages.use-case';
+import type { ReadTranslationCatalogue } from '../application/use-cases/read-translation-catalogue.use-case';
 import type { LanguagesFacade } from '../contracts/languages.facade';
+import type { TranslationCatalogue } from '../contracts/translation-catalogue';
 
 /**
  * {@link LanguagesFacade} over `languages.read-market-languages`. A refused call (the system actor)
@@ -11,6 +13,7 @@ export class LanguagesFacadeImplementation implements LanguagesFacade, MarketLan
   constructor(
     private readonly read: ReadMarketLanguages,
     private readonly defaults: { defaultLanguage(market: MarketContext): string },
+    private readonly catalogue: ReadTranslationCatalogue,
   ) {}
 
   publishedLanguages(context: CallContext): Promise<readonly string[]> {
@@ -19,6 +22,18 @@ export class LanguagesFacadeImplementation implements LanguagesFacade, MarketLan
 
   writableLanguages(context: CallContext): Promise<readonly string[]> {
     return this.languages(context, 'writable');
+  }
+
+  async translationCatalogue(
+    context: CallContext,
+    language: string,
+  ): Promise<TranslationCatalogue | null> {
+    try {
+      const result = await this.catalogue.execute(context, { language });
+      return result.ok ? result.value : null;
+    } catch {
+      return null;
+    }
   }
 
   private async languages(

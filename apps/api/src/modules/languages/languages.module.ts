@@ -16,6 +16,7 @@ import { HostedMarketContexts } from '../../platform/languages/hosted-market-con
 import { registerEvents } from '../../platform/events/event-catalogue';
 import { OUTBOX_WRITER } from '../../platform/events/outbox-writer';
 import { ID_GENERATOR } from '../../platform/ids/ids.module';
+import { registerJobsFrom } from '../../platform/scheduler/job-registry';
 import { PersistenceModule } from '../../platform/persistence/persistence.module';
 import { UNIT_OF_WORK } from '../../platform/unit-of-work/unit-of-work';
 import type { LanguagesDependencies } from './application/languages-dependencies';
@@ -25,6 +26,17 @@ import {
 } from './application/ports/market-default-language';
 import { MARKET_LANGUAGE_REPOSITORY } from './application/ports/market-language.repository';
 import { PUBLISH_GATE } from './application/ports/publish-gate';
+import type { TranslationsDependencies } from './application/translations-dependencies';
+import { TRANSLATION_MANIFEST_SOURCE } from './application/ports/translation-manifest-source';
+import { TRANSLATION_REPOSITORY } from './application/ports/translation.repository';
+import { ApproveTranslation } from './application/use-cases/approve-translation.use-case';
+import { ListTranslations } from './application/use-cases/list-translations.use-case';
+import { ListTranslationsToApprove } from './application/use-cases/list-translations-to-approve.use-case';
+import { ReadCatalogueVersion } from './application/use-cases/read-catalogue-version.use-case';
+import { ReadTranslationCatalogue } from './application/use-cases/read-translation-catalogue.use-case';
+import { SaveTranslation } from './application/use-cases/save-translation.use-case';
+import { SyncTranslationKeys } from './application/use-cases/sync-translation-keys.use-case';
+import { ViewTranslationCoverage } from './application/use-cases/view-translation-coverage.use-case';
 import { AddLanguage } from './application/use-cases/add-language.use-case';
 import { PublishLanguage } from './application/use-cases/publish-language.use-case';
 import { ReadMarketLanguages } from './application/use-cases/read-market-languages.use-case';
@@ -40,7 +52,10 @@ import { LANGUAGES_EVENTS } from './domain/events';
 import { CachedMarketLocales } from './infrastructure/cached-market-locales';
 import { languagesProviders } from './infrastructure/languages-providers';
 import { AdminLanguagesController } from './presentation/languages.controller';
+import { syncTranslationKeysJob } from './presentation/jobs/sync-translation-keys.job';
 import { LanguagesFacadeImplementation } from './presentation/languages.facade';
+import { PublicCatalogueController } from './presentation/catalogue.controller';
+import { AdminTranslationsController } from './presentation/translations.controller';
 
 type UseCaseClass<U> = new (gate: UseCaseGate, deps: LanguagesDependencies) => U;
 
@@ -55,6 +70,34 @@ const PORTS: readonly [keyof LanguagesDependencies, InjectionToken][] = [
   ['ids', ID_GENERATOR],
   ['clock', CLOCK],
 ];
+
+const TRANSLATION_PORTS: readonly [keyof TranslationsDependencies, InjectionToken][] = [
+  ['unitOfWork', UNIT_OF_WORK],
+  ['translations', TRANSLATION_REPOSITORY],
+  ['languages', MARKET_LANGUAGE_REPOSITORY],
+  ['defaults', MARKET_DEFAULT_LANGUAGE],
+  ['manifest', TRANSLATION_MANIFEST_SOURCE],
+  ['audit', AUDIT_WRITER],
+  ['ids', ID_GENERATOR],
+  ['clock', CLOCK],
+];
+
+type TranslationUseCaseClass<U> = new (gate: UseCaseGate, deps: TranslationsDependencies) => U;
+
+/** The translation-store use cases share one dependency object, built from the same ports. */
+function translationUseCaseProvider<U>(type: TranslationUseCaseClass<U>): FactoryProvider<U> {
+  return {
+    provide: type,
+    inject: [USE_CASE_GATE, ...TRANSLATION_PORTS.map(([, token]) => token)],
+    useFactory: (gate: UseCaseGate, ...values: unknown[]) =>
+      new type(
+        gate,
+        Object.fromEntries(
+          TRANSLATION_PORTS.map(([name], index) => [name, values[index]]),
+        ) as unknown as TranslationsDependencies,
+      ),
+  };
+}
 
 /** Every languages use case shares one dependency object, built from the same ports. */
 function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
@@ -79,12 +122,15 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
  * turning off needs a reason and no code. Other modules read the Market's languages through
  * {@link LANGUAGES_FACADE}; identity, which may import no module, reads the same answers through
  * the platform token {@link MARKET_LANGUAGES}, which is why this module is global (like
- * system-requests). languages imports no module. The translation store, the gate's checks and the
- * buyer-site reads follow in later build phases.
+ * system-requests). languages imports no module. The translation store (build phase 5: the key
+ * catalogue synced from the build-time manifest as a release step, translations per Market and
+ * language with the ICU and claim checks, the second approval of sensitive texts, and the versioned
+ * catalogue of Published languages) lives in the same module. The gate's checks and the buyer-site
+ * reads follow in later build phases.
  */
 @Global()
 @Module({
-  controllers: [AdminLanguagesController],
+  controllers: [AdminLanguagesController, AdminTranslationsController, PublicCatalogueController],
   providers: [
     PersistenceModule.auditWriterFor('languages'),
     PersistenceModule.outboxWriterFor('languages'),
@@ -103,11 +149,27 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       RemoveLanguage,
       ReadMarketLanguages,
     ].map((type) => useCaseProvider(type as UseCaseClass<unknown>)),
+    ...[
+      SaveTranslation,
+      ApproveTranslation,
+      ListTranslations,
+      ListTranslationsToApprove,
+      ViewTranslationCoverage,
+      SyncTranslationKeys,
+      ReadTranslationCatalogue,
+      ReadCatalogueVersion,
+    ].map((type) => translationUseCaseProvider(type as TranslationUseCaseClass<unknown>)),
+    registerJobsFrom('languages', [SyncTranslationKeys], (sync: SyncTranslationKeys) => [
+      syncTranslationKeysJob(sync),
+    ]),
     {
       provide: LANGUAGES_FACADE,
-      inject: [ReadMarketLanguages, MARKET_DEFAULT_LANGUAGE],
-      useFactory: (read: ReadMarketLanguages, defaults: MarketDefaultLanguage) =>
-        new LanguagesFacadeImplementation(read, defaults),
+      inject: [ReadMarketLanguages, MARKET_DEFAULT_LANGUAGE, ReadTranslationCatalogue],
+      useFactory: (
+        read: ReadMarketLanguages,
+        defaults: MarketDefaultLanguage,
+        catalogue: ReadTranslationCatalogue,
+      ) => new LanguagesFacadeImplementation(read, defaults, catalogue),
     },
     { provide: MARKET_LANGUAGES, useExisting: LANGUAGES_FACADE },
     {

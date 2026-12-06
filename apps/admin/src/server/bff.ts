@@ -160,6 +160,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // The Market's buyer languages (languages, ADR-0057): the list. One language's history is
     // read by its code (LANGUAGE_ROUTES).
     'languages/admin/languages',
+    // The translation coverage of every added language (languages, ADR-0057), read-only.
+    'languages/admin/translations/coverage',
     // The product form's certificates card (certification): what the form's dialog offers (types
     // with their issuers). The certificates of one product and one certificate are read by id below.
     'certification/admin/product-certificates/options',

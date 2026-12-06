@@ -2,6 +2,7 @@
 // permission catalogue, the step-up actions, the events and the supported-language registry.
 // Other modules may import only what this file exports, through ../index.ts.
 export { LANGUAGES_FACADE, type LanguagesFacade } from './languages.facade';
+export type { TranslationCatalogue } from './translation-catalogue';
 export {
   LANGUAGES_LANGUAGE_MANAGE,
   LANGUAGES_LANGUAGE_VIEW,

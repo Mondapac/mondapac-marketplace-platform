@@ -1,0 +1,131 @@
+import { err, hasClaimWord, ok } from '@mondapac/shared-kernel';
+import type { Result } from '@mondapac/shared-kernel';
+import { checkTranslation, type Manifest, type ManifestKey } from '@mondapac/translation-kit';
+import type { TranslationProblem } from '@mondapac/translation-kit';
+
+// The rules of the translation store (ADR-0057 decisions 8 and 9; language module design 6.1 and
+// 6.2). Pure: no I/O. A translator saves a text; if the automatic checks pass it is `reviewed` at
+// once and reaches buyers. Only sensitive texts (a claim word, or a legal page) wait for a second
+// person. A text whose English changed, or whose key left the code, stops reaching buyers.
+
+/**
+ * `draft`: saved as work in progress, never shown. `reviewed`: shown to buyers. `needs-approval`:
+ * sensitive, waits for a second person, English is shown meanwhile. `changed`: the English moved
+ * on after the text was written. `obsolete`: the key left the code. No row at all is Missing.
+ */
+export const TRANSLATION_STATUSES = [
+  'draft',
+  'reviewed',
+  'needs-approval',
+  'changed',
+  'obsolete',
+] as const;
+export type TranslationStatus = (typeof TRANSLATION_STATUSES)[number];
+
+/** What the list may filter on: a status, or Missing (no translation row yet). */
+export type TranslationListStatus = TranslationStatus | 'missing';
+export const TRANSLATION_LIST_STATUSES: readonly TranslationListStatus[] = [
+  'missing',
+  ...TRANSLATION_STATUSES,
+];
+
+export type KeyState = 'active' | 'obsolete';
+
+/**
+ * Keys that belong to a legal page (terms, privacy, cookies policy) are always sensitive: a second
+ * person approves every translation of them. The legal pages are still "coming soon"; when they
+ * arrive their texts live under this prefix.
+ */
+export const LEGAL_KEY_PREFIXES: readonly string[] = ['legal.'];
+
+export const isLegalKey = (key: string): boolean =>
+  LEGAL_KEY_PREFIXES.some((prefix) => key.startsWith(prefix));
+
+export type SaveProblem =
+  | TranslationProblem
+  /** The translation carries a claim word the English does not (a new claim). */
+  | { readonly code: 'claim.new-claim' }
+  /** The claim check could not run: the save is refused (fail closed). */
+  | { readonly code: 'claim.check-unavailable' };
+
+export interface SaveJudgement {
+  readonly status: 'draft' | 'reviewed' | 'needs-approval';
+  readonly sensitive: boolean;
+}
+
+export interface SaveInput {
+  readonly key: string;
+  readonly english: string;
+  readonly text: string;
+  /** The language's CLDR cardinal plural categories. */
+  readonly pluralCategories: readonly string[];
+  /** Saved as work in progress: it never reaches buyers whatever it holds. */
+  readonly asDraft: boolean;
+}
+
+/**
+ * Whether a text may be saved, and in which status. The ICU and character checks come first, then
+ * the claim check (it runs on every translation and fails closed, design 6.1): a claim word the
+ * English does not have refuses the save; a claim word that the English has, or a legal key, makes
+ * the row sensitive.
+ */
+export function judgeSave(input: SaveInput): Result<SaveJudgement, readonly SaveProblem[]> {
+  const problems: SaveProblem[] = [
+    ...checkTranslation(input.english, input.text, input.pluralCategories),
+  ];
+  let inEnglish: boolean;
+  let inText: boolean;
+  try {
+    inEnglish = hasClaimWord(input.english);
+    inText = hasClaimWord(input.text);
+  } catch {
+    return err([...problems, { code: 'claim.check-unavailable' }]);
+  }
+  if (!inEnglish && inText) problems.push({ code: 'claim.new-claim' });
+  if (problems.length > 0) return err(problems);
+  const sensitive = isLegalKey(input.key) || inEnglish || inText;
+  return ok({
+    status: input.asDraft ? 'draft' : sensitive ? 'needs-approval' : 'reviewed',
+    sensitive,
+  });
+}
+
+/** A key as the catalogue holds it, for planning a sync. */
+export interface ExistingKey {
+  readonly key: string;
+  readonly fingerprint: string;
+  readonly state: KeyState;
+}
+
+export interface KeySyncPlan {
+  /** In the manifest, not yet in the catalogue. */
+  readonly insert: readonly ManifestKey[];
+  /** Active in the catalogue with other English: its translations become Changed. */
+  readonly changed: readonly ManifestKey[];
+  /** Obsolete in the catalogue, back in the manifest: translations become Changed (re-check). */
+  readonly revived: readonly ManifestKey[];
+  /** Active in the catalogue, gone from the manifest: translations become Obsolete. */
+  readonly obsolete: readonly string[];
+}
+
+/** What a sync of `manifest` onto the catalogue changes. Never deletes anything. */
+export function planKeySync(manifest: Manifest, existing: readonly ExistingKey[]): KeySyncPlan {
+  const have = new Map(existing.map((entry) => [entry.key, entry]));
+  const inManifest = new Set(manifest.keys.map((entry) => entry.key));
+  const insert: ManifestKey[] = [];
+  const changed: ManifestKey[] = [];
+  const revived: ManifestKey[] = [];
+  for (const wanted of manifest.keys) {
+    const current = have.get(wanted.key);
+    if (current === undefined) insert.push(wanted);
+    else if (current.state === 'obsolete') revived.push(wanted);
+    else if (current.fingerprint !== wanted.fingerprint) changed.push(wanted);
+  }
+  const obsolete = existing
+    .filter((entry) => entry.state === 'active' && !inManifest.has(entry.key))
+    .map((entry) => entry.key);
+  return { insert, changed, revived, obsolete };
+}
+
+export const planIsEmpty = (plan: KeySyncPlan): boolean =>
+  plan.insert.length + plan.changed.length + plan.revived.length + plan.obsolete.length === 0;

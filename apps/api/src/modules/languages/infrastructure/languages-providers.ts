@@ -14,6 +14,16 @@ import {
   PUBLISH_GATE,
   type PublishGate,
 } from '../application/ports/publish-gate';
+import {
+  TRANSLATION_MANIFEST_SOURCE,
+  type TranslationManifestSource,
+} from '../application/ports/translation-manifest-source';
+import {
+  TRANSLATION_REPOSITORY,
+  type TranslationRepository,
+} from '../application/ports/translation.repository';
+import { BuildTranslationManifestSource } from './build-translation-manifest-source';
+import { PrismaTranslationRepository } from './prisma-translation.repository';
 import { ConfigMarketDefaultLanguage } from './config-market-default-language';
 import { PrismaMarketLanguageRepository } from './prisma-market-language.repository';
 
@@ -24,6 +34,16 @@ export const languagesProviders: readonly FactoryProvider[] = [
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): MarketLanguageRepository =>
       new PrismaMarketLanguageRepository(prisma),
+  },
+  {
+    provide: TRANSLATION_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): TranslationRepository =>
+      new PrismaTranslationRepository(prisma),
+  },
+  {
+    provide: TRANSLATION_MANIFEST_SOURCE,
+    useFactory: (): TranslationManifestSource => new BuildTranslationManifestSource(),
   },
   {
     provide: MARKET_DEFAULT_LANGUAGE,

@@ -96,6 +96,7 @@ export function AddLanguageDialog({
             label: language.englishName,
             description: `${language.nativeName} · ${language.direction.toUpperCase()}`,
           }))}
+          placeholder={t('choose')}
           value={picked}
           onChange={setPicked}
           labels={{ search: t('search'), noResults: t('no-results') }}

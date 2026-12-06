@@ -5,6 +5,7 @@
 export const LANGUAGES_VIEW_PERMISSION = 'languages.language.view';
 export const LANGUAGES_MANAGE_PERMISSION = 'languages.language.manage';
 export const LANGUAGES_PATH = 'languages/admin/languages';
+export const COVERAGE_PATH = 'languages/admin/translations/coverage';
 export const LANGUAGES_HREF = '/settings/languages';
 
 export type LanguageState = 'draft' | 'published' | 'turned-off';
@@ -79,3 +80,17 @@ export const GATE_CHECKS = [
   'native-reviewer',
 ] as const;
 export type GateCheck = (typeof GATE_CHECKS)[number];
+
+/** How much of a language's site text and emails is Reviewed (the translation store, phase 5). */
+export interface LanguageCoverage {
+  readonly language: string;
+  /** Active keys. */
+  readonly total: number;
+  readonly counts: Readonly<Record<string, number>>;
+  /** Whole percent of the active keys that are Reviewed. */
+  readonly percent: number;
+}
+
+export interface TranslationCoverage {
+  readonly languages: readonly LanguageCoverage[];
+}

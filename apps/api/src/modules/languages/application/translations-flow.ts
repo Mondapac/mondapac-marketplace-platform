@@ -1,0 +1,690 @@
+import { Logger } from '@nestjs/common';
+import { err, ok } from '@mondapac/shared-kernel';
+import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel';
+import { areaOf, KEY_PATTERN } from '@mondapac/translation-kit';
+import { TranslationApproved, TranslationSaved } from '../domain/audit';
+import { supportedLanguage, type SupportedLanguageCode } from '../domain/supported-languages';
+import {
+  judgeSave,
+  planKeySync,
+  TRANSLATION_LIST_STATUSES,
+  type SaveProblem,
+  type TranslationListStatus,
+  type TranslationStatus,
+} from '../domain/translation';
+import { adminAccountId, type FieldIssue } from './languages-flow';
+import type { TranslationsDependencies } from './translations-dependencies';
+import type {
+  TranslationKeyRecord,
+  TranslationRecord,
+  TranslationRevision,
+} from './ports/translation.repository';
+
+// The translation store (ADR-0057 decisions 8 and 9). A translator saves a text; the automatic
+// checks decide its status; sensitive texts wait for a second person who is not the author. Every
+// write checks the version the translator saw, writes its revision row and an audit row, and notes
+// the catalogue change, all in one unit.
+
+const logger = new Logger('TranslationsFlow');
+
+/** Changes made within this window share one catalogue version (design 6.2). */
+export const CATALOGUE_BATCH_WINDOW_MS = 5000;
+
+export type TranslationsFailure =
+  | { readonly code: 'access.denied' }
+  | { readonly code: 'validation.failed'; readonly fields: readonly FieldIssue[] }
+  /** The language is not added to the Market, or is its default language. */
+  | { readonly code: 'languages.not-found' }
+  | { readonly code: 'translations.key-not-found' }
+  /** Someone saved the text first (a stale `expectedVersion`): reload. */
+  | { readonly code: 'translations.conflict' }
+  /** A check refused the text; the problems name a placeholder, tag or category, never the text. */
+  | { readonly code: 'translations.rejected'; readonly problems: readonly SaveProblem[] }
+  | { readonly code: 'translations.not-awaiting-approval' }
+  /** The approver wrote the text: a second person must approve it. */
+  | { readonly code: 'translations.own-text' }
+  | { readonly code: 'access.unavailable' };
+
+// ---- input checks --------------------------------------------------------------------------
+
+interface TargetInput {
+  readonly language?: unknown;
+  readonly key?: unknown;
+}
+
+function targetOf(
+  deps: TranslationsDependencies,
+  context: CallContext,
+  input: TargetInput,
+  fields: FieldIssue[],
+): { readonly language: string; readonly key: string; readonly plurals: readonly string[] } | null {
+  const entry = supportedLanguage(input?.language);
+  if (entry === null) fields.push({ path: 'language', code: 'value' });
+  else if (entry.code === deps.defaults.defaultLanguage(context.market)) {
+    fields.push({ path: 'language', code: 'default-language' });
+  }
+  const key = input?.key;
+  if (typeof key !== 'string' || !KEY_PATTERN.test(key))
+    fields.push({ path: 'key', code: 'value' });
+  if (fields.length > 0 || entry === null || typeof key !== 'string') return null;
+  return { language: entry.code, key, plurals: entry.pluralCategories };
+}
+
+const isVersion = (value: unknown): value is number =>
+  Number.isSafeInteger(value) && (value as number) >= 0;
+
+// ---- save ----------------------------------------------------------------------------------
+
+export interface SaveTranslationInput extends TargetInput {
+  readonly text?: unknown;
+  readonly asDraft?: unknown;
+  /** The version the translator saw: 0 when there is no translation yet. */
+  readonly expectedVersion?: unknown;
+}
+
+export interface TranslationRowView {
+  readonly key: string;
+  readonly kind: 'site' | 'email';
+  readonly area: string;
+  readonly english: string;
+  /** `missing` when no translation exists yet. */
+  readonly status: TranslationListStatus;
+  readonly text: string | null;
+  readonly sensitive: boolean;
+  /** 0 when there is no translation yet. */
+  readonly version: number;
+  readonly updatedAt: Temporal.Instant | null;
+  /** The translation was saved by the asking admin. */
+  readonly mine: boolean;
+  /** Needs a second person and the asking admin did not write it. */
+  readonly approvableByYou: boolean;
+}
+
+function rowOf(
+  key: TranslationKeyRecord,
+  row: TranslationRecord | undefined,
+  adminId: Id<'Account'>,
+): TranslationRowView {
+  return {
+    key: key.key,
+    kind: key.kind,
+    area: areaOf(key.key),
+    english: key.english,
+    status: row?.status ?? 'missing',
+    text: row?.text ?? null,
+    sensitive: row?.sensitive ?? false,
+    version: row?.version ?? 0,
+    updatedAt: row?.updatedAt ?? null,
+    mine: row !== undefined && row.authorAccountId === adminId,
+    approvableByYou:
+      row !== undefined && row.status === 'needs-approval' && row.authorAccountId !== adminId,
+  };
+}
+
+export async function saveTranslation(
+  deps: TranslationsDependencies,
+  context: CallContext,
+  input: SaveTranslationInput,
+): Promise<Result<{ readonly row: TranslationRowView }, TranslationsFailure>> {
+  const adminId = adminAccountId(context);
+  if (adminId === null) return err({ code: 'access.denied' });
+  const fields: FieldIssue[] = [];
+  const target = targetOf(deps, context, input, fields);
+  if (typeof input?.text !== 'string') fields.push({ path: 'text', code: 'type' });
+  if (input?.asDraft !== undefined && typeof input.asDraft !== 'boolean') {
+    fields.push({ path: 'asDraft', code: 'type' });
+  }
+  if (!isVersion(input?.expectedVersion)) fields.push({ path: 'expectedVersion', code: 'type' });
+  if (fields.length > 0 || target === null) return err({ code: 'validation.failed', fields });
+  const text = input.text as string;
+  const seen = input.expectedVersion as number;
+  const asDraft = input.asDraft === true;
+  const now = deps.clock.now();
+
+  const result = await deps.unitOfWork.run<
+    { readonly row: TranslationRowView },
+    TranslationsFailure
+  >(context.market, async () => {
+    const language = await deps.languages.find(context.market, target.language);
+    if (language === null) return err({ code: 'languages.not-found' });
+    const key = await deps.translations.findKey(context.market, target.key);
+    if (key === null || key.state !== 'active') return err({ code: 'translations.key-not-found' });
+    const existing = await deps.translations.find(context.market, target.language, target.key);
+    if ((existing?.version ?? 0) !== seen) return err({ code: 'translations.conflict' });
+    const judged = judgeSave({
+      key: key.key,
+      english: key.english,
+      text,
+      pluralCategories: target.plurals,
+      asDraft,
+    });
+    if (!judged.ok) return err({ code: 'translations.rejected', problems: judged.error });
+    const version = (existing?.version ?? 0) + 1;
+    const id = existing?.id ?? deps.ids.next<'Translation'>();
+    const revision: TranslationRevision = {
+      id: deps.ids.next<'TranslationRevision'>(),
+      translationId: id,
+      language: target.language,
+      key: key.key,
+      version,
+      action: 'save',
+      text,
+      status: judged.value.status,
+      englishFingerprint: key.fingerprint,
+      changedAt: now,
+      changedBy: adminId,
+    };
+    const record: TranslationRecord = {
+      id,
+      language: target.language,
+      key: key.key,
+      text,
+      status: judged.value.status,
+      englishFingerprint: key.fingerprint,
+      sensitive: judged.value.sensitive,
+      version,
+      authorAccountId: adminId,
+      approvedByAccountId: null,
+      createdAt: existing?.createdAt ?? now,
+      updatedAt: now,
+    };
+    const written =
+      existing === null
+        ? await deps.translations.insert(context.market, record, revision)
+        : await deps.translations.update(
+            context.market,
+            {
+              id,
+              expectedVersion: existing.version,
+              text,
+              status: record.status,
+              englishFingerprint: record.englishFingerprint,
+              sensitive: record.sensitive,
+              authorAccountId: adminId,
+              approvedByAccountId: null,
+              at: now,
+            },
+            revision,
+          );
+    if (!written) return err({ code: 'translations.conflict' });
+    await deps.audit.record(
+      context,
+      TranslationSaved.entry(id, {
+        after: {
+          language: target.language as SupportedLanguageCode,
+          status: record.status,
+          sensitive: record.sensitive,
+          version,
+        },
+      }),
+    );
+    await deps.translations.noteChange(
+      context.market,
+      target.language,
+      now,
+      CATALOGUE_BATCH_WINDOW_MS,
+    );
+    return ok({ row: rowOf(key, record, adminId) });
+  });
+  logOutcome(context, 'save', target.language, result);
+  return result;
+}
+
+// ---- approve -------------------------------------------------------------------------------
+
+export async function approveTranslation(
+  deps: TranslationsDependencies,
+  context: CallContext,
+  input: TargetInput & { readonly expectedVersion?: unknown },
+): Promise<Result<{ readonly row: TranslationRowView }, TranslationsFailure>> {
+  const adminId = adminAccountId(context);
+  if (adminId === null) return err({ code: 'access.denied' });
+  const fields: FieldIssue[] = [];
+  const target = targetOf(deps, context, input, fields);
+  if (!isVersion(input?.expectedVersion) || input.expectedVersion === 0) {
+    fields.push({ path: 'expectedVersion', code: 'type' });
+  }
+  if (fields.length > 0 || target === null) return err({ code: 'validation.failed', fields });
+  const seen = input.expectedVersion as number;
+  const now = deps.clock.now();
+
+  const result = await deps.unitOfWork.run<
+    { readonly row: TranslationRowView },
+    TranslationsFailure
+  >(context.market, async () => {
+    const key = await deps.translations.findKey(context.market, target.key);
+    if (key === null || key.state !== 'active') return err({ code: 'translations.key-not-found' });
+    const existing = await deps.translations.find(context.market, target.language, target.key);
+    if (existing === null) return err({ code: 'translations.key-not-found' });
+    if (existing.version !== seen) return err({ code: 'translations.conflict' });
+    if (existing.status !== 'needs-approval' || existing.englishFingerprint !== key.fingerprint) {
+      return err({ code: 'translations.not-awaiting-approval' });
+    }
+    if (existing.authorAccountId === adminId) return err({ code: 'translations.own-text' });
+    // The checks run again: the claim lists or the English rules may have moved since the save.
+    const judged = judgeSave({
+      key: key.key,
+      english: key.english,
+      text: existing.text,
+      pluralCategories: target.plurals,
+      asDraft: false,
+    });
+    if (!judged.ok) return err({ code: 'translations.rejected', problems: judged.error });
+    const version = existing.version + 1;
+    const revision: TranslationRevision = {
+      id: deps.ids.next<'TranslationRevision'>(),
+      translationId: existing.id,
+      language: target.language,
+      key: key.key,
+      version,
+      action: 'approve',
+      text: existing.text,
+      status: 'reviewed',
+      englishFingerprint: existing.englishFingerprint,
+      changedAt: now,
+      changedBy: adminId,
+    };
+    const changed = await deps.translations.update(
+      context.market,
+      {
+        id: existing.id,
+        expectedVersion: existing.version,
+        text: existing.text,
+        status: 'reviewed',
+        englishFingerprint: existing.englishFingerprint,
+        sensitive: existing.sensitive,
+        authorAccountId: existing.authorAccountId,
+        approvedByAccountId: adminId,
+        at: now,
+      },
+      revision,
+    );
+    if (!changed) return err({ code: 'translations.conflict' });
+    await deps.audit.record(
+      context,
+      TranslationApproved.entry(existing.id, {
+        before: { status: 'needs-approval' },
+        after: {
+          language: target.language as SupportedLanguageCode,
+          status: 'reviewed',
+          version,
+        },
+      }),
+    );
+    await deps.translations.noteChange(
+      context.market,
+      target.language,
+      now,
+      CATALOGUE_BATCH_WINDOW_MS,
+    );
+    return ok({
+      row: rowOf(
+        key,
+        { ...existing, status: 'reviewed', version, approvedByAccountId: adminId, updatedAt: now },
+        adminId,
+      ),
+    });
+  });
+  logOutcome(context, 'approve', target.language, result);
+  return result;
+}
+
+// ---- list and coverage ---------------------------------------------------------------------
+
+export const LIST_PAGE_SIZE_MAX = 200;
+
+export interface ListTranslationsInput {
+  readonly language?: unknown;
+  readonly status?: unknown;
+  readonly area?: unknown;
+  readonly search?: unknown;
+  readonly mine?: unknown;
+  readonly sort?: unknown;
+  readonly page?: unknown;
+  readonly pageSize?: unknown;
+}
+
+export type StatusCounts = Readonly<Record<TranslationListStatus, number>>;
+
+export interface TranslationListView {
+  readonly language: string;
+  readonly rows: readonly TranslationRowView[];
+  /** Rows matching every filter, before paging. */
+  readonly total: number;
+  readonly page: number;
+  readonly pageSize: number;
+  /** Per status over every active key, whatever the other filters say (the tabs' counts). */
+  readonly counts: StatusCounts;
+  /** The areas of the active keys, for the area filter. */
+  readonly areas: readonly string[];
+}
+
+const emptyCounts = (): Record<TranslationListStatus, number> => ({
+  missing: 0,
+  draft: 0,
+  reviewed: 0,
+  'needs-approval': 0,
+  changed: 0,
+  obsolete: 0,
+});
+
+/** Active keys joined with the language's translations; an obsolete key appears only with its row. */
+async function joinedRows(
+  deps: TranslationsDependencies,
+  context: CallContext,
+  language: string,
+  adminId: Id<'Account'>,
+): Promise<readonly TranslationRowView[]> {
+  const [keys, rows] = await Promise.all([
+    deps.translations.keys(context.market),
+    deps.translations.ofLanguage(context.market, language),
+  ]);
+  const byKey = new Map(rows.map((row) => [row.key, row]));
+  const out: TranslationRowView[] = [];
+  for (const key of keys) {
+    const row = byKey.get(key.key);
+    if (key.state === 'active' || row !== undefined) out.push(rowOf(key, row, adminId));
+  }
+  return out;
+}
+
+export async function listTranslations(
+  deps: TranslationsDependencies,
+  context: CallContext,
+  input: ListTranslationsInput,
+  fixedStatus?: readonly TranslationListStatus[],
+): Promise<Result<TranslationListView, TranslationsFailure>> {
+  const adminId = adminAccountId(context);
+  if (adminId === null) return err({ code: 'access.denied' });
+  const fields: FieldIssue[] = [];
+  const entry = supportedLanguage(input?.language);
+  if (entry === null || entry.code === deps.defaults.defaultLanguage(context.market)) {
+    fields.push({ path: 'language', code: 'value' });
+  }
+  let statuses: readonly TranslationListStatus[] | null = null;
+  if (input?.status !== undefined) {
+    const wanted = Array.isArray(input.status) ? input.status : [input.status];
+    if (
+      wanted.length === 0 ||
+      wanted.length > TRANSLATION_LIST_STATUSES.length ||
+      !wanted.every((s) => TRANSLATION_LIST_STATUSES.includes(s as TranslationListStatus))
+    ) {
+      fields.push({ path: 'status', code: 'value' });
+    } else {
+      statuses = wanted as TranslationListStatus[];
+    }
+  }
+  if (input?.area !== undefined && (typeof input.area !== 'string' || input.area.length > 64)) {
+    fields.push({ path: 'area', code: 'value' });
+  }
+  if (
+    input?.search !== undefined &&
+    (typeof input.search !== 'string' || input.search.length > 200)
+  ) {
+    fields.push({ path: 'search', code: 'value' });
+  }
+  if (input?.mine !== undefined && typeof input.mine !== 'boolean') {
+    fields.push({ path: 'mine', code: 'type' });
+  }
+  if (input?.sort !== undefined && input.sort !== 'key' && input.sort !== 'updated') {
+    fields.push({ path: 'sort', code: 'value' });
+  }
+  const page = input?.page === undefined ? 1 : input.page;
+  if (!Number.isSafeInteger(page) || (page as number) < 1)
+    fields.push({ path: 'page', code: 'value' });
+  const pageSize = input?.pageSize === undefined ? 50 : input.pageSize;
+  if (
+    !Number.isSafeInteger(pageSize) ||
+    (pageSize as number) < 1 ||
+    (pageSize as number) > LIST_PAGE_SIZE_MAX
+  ) {
+    fields.push({ path: 'pageSize', code: 'value' });
+  }
+  if (fields.length > 0 || entry === null) return err({ code: 'validation.failed', fields });
+  if (fixedStatus !== undefined) statuses = fixedStatus;
+
+  const all = await deps.unitOfWork.run<readonly TranslationRowView[], TranslationsFailure>(
+    context.market,
+    async () => ok(await joinedRows(deps, context, entry.code, adminId)),
+    { readOnly: true },
+  );
+  if (!all.ok) return all;
+  const counts = emptyCounts();
+  for (const row of all.value) counts[row.status] += 1;
+  const needle = typeof input.search === 'string' ? input.search.trim().toLowerCase() : '';
+  const filtered = all.value.filter((row) => {
+    if (statuses !== null && !statuses.includes(row.status)) return false;
+    if (typeof input.area === 'string' && row.area !== input.area) return false;
+    if (input.mine === true && !row.mine) return false;
+    if (needle !== '') {
+      const hay = `${row.key}\n${row.english}\n${row.text ?? ''}`.toLowerCase();
+      if (!hay.includes(needle)) return false;
+    }
+    return true;
+  });
+  const sorted = filtered.slice().sort((a, b) => {
+    if (input.sort === 'updated') {
+      const at = (b.updatedAt?.epochMilliseconds ?? 0) - (a.updatedAt?.epochMilliseconds ?? 0);
+      if (at !== 0) return at;
+    }
+    return a.key < b.key ? -1 : a.key > b.key ? 1 : 0;
+  });
+  const size = pageSize as number;
+  const current = page as number;
+  const areas = [...new Set(all.value.map((row) => row.area))].sort();
+  return ok({
+    language: entry.code,
+    rows: sorted.slice((current - 1) * size, current * size),
+    total: sorted.length,
+    page: current,
+    pageSize: size,
+    counts,
+    areas,
+  });
+}
+
+export interface LanguageCoverageView {
+  readonly language: string;
+  /** Active keys. */
+  readonly total: number;
+  readonly counts: StatusCounts;
+  /** Whole percent of the active keys that are Reviewed (100 only when every key is). */
+  readonly percent: number;
+}
+
+/** Coverage of every language the Market has added (Settings › Languages). */
+export async function viewTranslationCoverage(
+  deps: TranslationsDependencies,
+  context: CallContext,
+): Promise<Result<readonly LanguageCoverageView[], TranslationsFailure>> {
+  const defaultLanguage = deps.defaults.defaultLanguage(context.market);
+  return deps.unitOfWork.run<readonly LanguageCoverageView[], TranslationsFailure>(
+    context.market,
+    async () => {
+      const added = (await deps.languages.list(context.market)).filter(
+        (row) => row.language !== defaultLanguage,
+      );
+      const keys = (await deps.translations.keys(context.market)).filter(
+        (k) => k.state === 'active',
+      );
+      const activeKeys = new Set(keys.map((k) => k.key));
+      const views: LanguageCoverageView[] = [];
+      for (const language of added) {
+        const rows = (await deps.translations.ofLanguage(context.market, language.language)).filter(
+          (row) => activeKeys.has(row.key) && row.status !== 'obsolete',
+        );
+        const counts = emptyCounts();
+        for (const row of rows) counts[row.status] += 1;
+        counts.missing = keys.length - rows.length;
+        views.push({
+          language: language.language,
+          total: keys.length,
+          counts,
+          percent:
+            keys.length === 0
+              ? 0
+              : Math.min(100, Math.floor((counts.reviewed * 100) / keys.length)),
+        });
+      }
+      return ok(views);
+    },
+    { readOnly: true },
+  );
+}
+
+// ---- key sync ------------------------------------------------------------------------------
+
+export interface KeySyncReport {
+  readonly outcome: 'synced' | 'up-to-date';
+  readonly inserted: number;
+  readonly changed: number;
+  readonly revived: number;
+  readonly obsolete: number;
+}
+
+/**
+ * The release step (ADR-0057 decision 9): take the Market's sync lock, and only when the running
+ * release is newer than the recorded one, bring the key catalogue to the manifest. Translations
+ * whose English changed become Changed, those of a removed key Obsolete; none is deleted. A worker
+ * that starts with an older release, or a second one racing, finds the newer release recorded and
+ * changes nothing.
+ */
+export async function syncTranslationKeys(
+  deps: TranslationsDependencies,
+  context: CallContext,
+): Promise<Result<KeySyncReport, TranslationsFailure>> {
+  if (context.actor.kind !== 'system') return err({ code: 'access.denied' });
+  const manifest = deps.manifest.current();
+  const now = deps.clock.now();
+  const result = await deps.unitOfWork.run<KeySyncReport, TranslationsFailure>(
+    context.market,
+    async () => {
+      await deps.translations.lockKeySync(context.market);
+      const recorded = await deps.translations.recordedRelease(context.market);
+      if (recorded !== null && manifest.release <= recorded.release) {
+        return ok({ outcome: 'up-to-date', inserted: 0, changed: 0, revived: 0, obsolete: 0 });
+      }
+      const existing = await deps.translations.keys(context.market);
+      const plan = planKeySync(manifest, existing);
+      const taken = await deps.translations.applySync(
+        context.market,
+        plan,
+        { release: manifest.release, hash: manifest.hash },
+        now,
+      );
+      for (const language of taken) {
+        await deps.translations.noteChange(
+          context.market,
+          language,
+          now,
+          CATALOGUE_BATCH_WINDOW_MS,
+        );
+      }
+      return ok({
+        outcome: 'synced',
+        inserted: plan.insert.length,
+        changed: plan.changed.length,
+        revived: plan.revived.length,
+        obsolete: plan.obsolete.length,
+      });
+    },
+  );
+  if (result.ok) {
+    logger.log({
+      msg: 'languages.translation-keys-synced',
+      ...result.value,
+      marketId: context.market.marketId,
+      correlationId: context.correlationId,
+    });
+  }
+  return result;
+}
+
+// ---- catalogue reads -----------------------------------------------------------------------
+
+export interface TranslationCatalogueView {
+  readonly language: string;
+  readonly version: number;
+  /** Reviewed texts by key; a key with no entry shows its English. */
+  readonly messages: Readonly<Record<string, string>>;
+}
+
+async function publishedLanguage(
+  deps: TranslationsDependencies,
+  context: CallContext,
+  language: unknown,
+): Promise<string | null> {
+  const entry = supportedLanguage(language);
+  if (entry === null || entry.code === deps.defaults.defaultLanguage(context.market)) return null;
+  const row = await deps.languages.find(context.market, entry.code);
+  return row?.state === 'published' ? entry.code : null;
+}
+
+/**
+ * The Reviewed texts of a Published language and the catalogue version, or null when the language
+ * is the default (its English is code), not added, a Draft or Turned off: the buyer then sees the
+ * default language. A pending change whose batch window has closed becomes a new version here.
+ */
+export async function readTranslationCatalogue(
+  deps: TranslationsDependencies,
+  context: CallContext,
+  input: { readonly language?: unknown },
+): Promise<TranslationCatalogueView | null> {
+  const unit = await deps.unitOfWork.run<TranslationCatalogueView | null, never>(
+    context.market,
+    async () => {
+      const language = await publishedLanguage(deps, context, input?.language);
+      if (language === null) return ok(null);
+      const version = await deps.translations.settleVersion(
+        context.market,
+        language,
+        deps.clock.now(),
+        CATALOGUE_BATCH_WINDOW_MS,
+      );
+      const texts = await deps.translations.reviewedTexts(context.market, language);
+      return ok({ language, version, messages: Object.fromEntries(texts) });
+    },
+  );
+  return unit.ok ? unit.value : null;
+}
+
+/** The catalogue version alone (a cheap read for the site's cache check), or null as above. */
+export async function readCatalogueVersion(
+  deps: TranslationsDependencies,
+  context: CallContext,
+  input: { readonly language?: unknown },
+): Promise<{ readonly language: string; readonly version: number } | null> {
+  const unit = await deps.unitOfWork.run<{ language: string; version: number } | null, never>(
+    context.market,
+    async () => {
+      const language = await publishedLanguage(deps, context, input?.language);
+      if (language === null) return ok(null);
+      const version = await deps.translations.settleVersion(
+        context.market,
+        language,
+        deps.clock.now(),
+        CATALOGUE_BATCH_WINDOW_MS,
+      );
+      return ok({ language, version });
+    },
+  );
+  return unit.ok ? unit.value : null;
+}
+
+function logOutcome(
+  context: CallContext,
+  action: string,
+  language: string,
+  result: Result<unknown, TranslationsFailure>,
+): void {
+  // Codes only: never a key, a text or a problem's detail.
+  logger.log({
+    msg: `languages.translation-${action}`,
+    outcome: result.ok ? 'done' : result.error.code,
+    language,
+    marketId: context.market.marketId,
+    correlationId: context.correlationId,
+  });
+}
+
+export type { TranslationStatus };

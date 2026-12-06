@@ -19,6 +19,7 @@
     "@aws-sdk/client-s3": "^3.1161.0",
     "@mondapac/platform-import": "workspace:*",
     "@mondapac/shared-kernel": "workspace:*",
+    "@mondapac/translation-kit": "workspace:*",
     "@nestjs/common": "^12.1.2",
     "@nestjs/core": "^12.1.2",
     "@nestjs/platform-express": "^12.1.2",
