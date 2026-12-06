@@ -785,11 +785,19 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       columnUpdate: ['updated_at', 'updated_by_account_id', 'value', 'version'],
     },
     'settings.market_setting_history': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
-    // Reviews v2 phase 0 PR 1b: a blocked word is added and later removed (stamped), never deleted
-    // or changed otherwise (triggers refuse the rest).
-    'settings.reviews_blocked_words': {
+    // Reviews v2 phase 0 PR 1b, renamed by unified blocked words phase 2: a blocked word is added
+    // and later removed (stamped), never deleted or changed otherwise (triggers refuse the rest).
+    'settings.blocked_words': {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['removed_at', 'removed_by_account_id'],
+    },
+    // Unified blocked words phase 2: the starter categories are seeded (the admin page of phase 3
+    // adds its UPDATE grant); never deleted (trigger).
+    'settings.blocked_word_categories': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // Unified blocked words phase 2: the list version only grows (trigger); never deleted.
+    'settings.blocked_word_lists': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['changed_at', 'version'],
     },
     // AI Gateway G6e2: settings' outbox (the in-house auto-rollback event), as every module's.
     'settings.outbox': { table: ['INSERT', 'SELECT'], columnUpdate: ['published_at'] },

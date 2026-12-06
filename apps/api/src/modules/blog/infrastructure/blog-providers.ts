@@ -20,6 +20,7 @@ import { ExceljsSheetWriter, SHEET_WRITER, type SheetWriter } from '../../../pla
 import { PrismaAdminPostListReader } from './prisma-admin-post-list.reader';
 import { MARKET_LOCALES, type MarketLocales } from '../../../platform/languages/market-locales';
 import { ConfigBlogPolicy } from './config-blog-policy';
+import { ContentFilter } from '../../../platform/content-filter/content-filter';
 import { FacadeBlogLinks } from './facade-blog-links';
 import { PrismaBlogMediaStore } from './prisma-blog-media.store';
 import { PrismaBlogRepository } from './prisma-blog.repository';
@@ -44,9 +45,12 @@ export const blogProviders: readonly FactoryProvider[] = [
   },
   {
     provide: BLOG_POLICY,
-    inject: [MarketRegistry, MARKET_LOCALES],
-    useFactory: (markets: MarketRegistry, locales: MarketLocales): BlogPolicy =>
-      new ConfigBlogPolicy(markets, locales),
+    inject: [MarketRegistry, MARKET_LOCALES, ContentFilter],
+    useFactory: (
+      markets: MarketRegistry,
+      locales: MarketLocales,
+      contentFilter: ContentFilter,
+    ): BlogPolicy => new ConfigBlogPolicy(markets, locales, contentFilter),
   },
   {
     provide: BLOG_LINKS,

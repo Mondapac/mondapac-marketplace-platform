@@ -60,7 +60,15 @@ import { ownerTestDatabaseUrl, testDatabaseUrl } from './test-database';
 import { AddReviewsBlockedWords } from '../../src/modules/settings/application/use-cases/add-reviews-blocked-words.use-case';
 import { RemoveReviewsBlockedWord } from '../../src/modules/settings/application/use-cases/remove-reviews-blocked-word.use-case';
 import { ReadReviewsBlockedWords } from '../../src/modules/settings/application/use-cases/read-reviews-blocked-words.use-case';
-import { PrismaReviewsBlockedWordRepository } from '../../src/modules/settings/infrastructure/prisma-reviews-blocked-word.repository';
+import { PrismaBlockedWordRepository } from '../../src/modules/settings/infrastructure/prisma-blocked-word.repository';
+import { CachedBlockedWords } from '../../src/modules/settings/infrastructure/cached-blocked-words';
+import { LiveBlockedWords } from '../../src/platform/content-filter/live-blocked-words';
+import { SeedBlockedWords } from '../../src/modules/settings/application/use-cases/seed-blocked-words.use-case';
+import { SETTINGS_EVENTS } from '../../src/modules/settings/domain/events';
+import { EventCatalogue } from '../../src/platform/events/event-catalogue';
+import { NO_PERMISSION_KEYS } from '../../src/platform/events/outbox-writer';
+import { PrismaOutboxWriterFactory } from '../../src/platform/persistence/outbox/prisma-outbox-writer';
+import { modelMap } from './persistence-support';
 
 // A task type's in-house page with no stored row (G6c).
 const OFF_PAGE = { stage: 'off', family: null, shadowPercent: 0, rolloutPercent: 0 };
@@ -149,7 +157,9 @@ describe.each(TEST_MARKETS)('settings in market %s (database)', (code) => {
     for (const [table, trigger] of [
       ['market_settings', 'market_settings_no_delete'],
       ['market_setting_history', 'market_setting_history_no_delete'],
-      ['reviews_blocked_words', 'reviews_blocked_words_no_delete'],
+      ['blocked_words', 'blocked_words_no_delete'],
+      ['blocked_word_categories', 'blocked_word_categories_no_delete'],
+      ['blocked_word_lists', 'blocked_word_lists_no_delete'],
     ] as const) {
       await owner.query(`ALTER TABLE settings.${table} DISABLE TRIGGER ${trigger}`);
       await owner.query(`DELETE FROM settings.${table} WHERE market_id = $1`, [market.marketId]);
@@ -274,33 +284,70 @@ describe.each(TEST_MARKETS)('settings in market %s (database)', (code) => {
     });
   });
 
-  describe('reviews blocked words (reviews v2 phase 0, PR 1b)', () => {
-    const word = (over: Record<string, unknown> = {}) => {
-      const v = {
+  describe('blocked words (reviews v2 phase 0, PR 1b; unified list, phase 2)', () => {
+    const insert = (table: string, v: Record<string, unknown>, client: Client = sql) => {
+      const keys = Object.keys(v);
+      return client.query(
+        `INSERT INTO settings.${table} (${keys.join(', ')}) VALUES (${keys.map((_, i) => `$${i + 1}`).join(', ')})`,
+        Object.values(v),
+      );
+    };
+    const category = (over: Record<string, unknown> = {}) =>
+      insert('blocked_word_categories', {
+        market_id: market.marketId,
+        tenant_id: 'default',
+        id: ids.next<'BlockedWordCategory'>(),
+        code: null,
+        names: JSON.stringify({ en: 'Test' }),
+        catalogue_action: 'refuse',
+        reviews_action: 'hold',
+        assistant_action: 'off',
+        version: 1,
+        created_at: new Date('2020-03-01T10:00:00Z'),
+        created_by_account_id: ids.next<'Account'>(),
+        updated_at: new Date('2020-03-01T10:00:00Z'),
+        ...over,
+      });
+    let categoryId: string;
+    beforeEach(async () => {
+      categoryId = ids.next<'BlockedWordCategory'>();
+      await category({ id: categoryId });
+    });
+    const word = (over: Record<string, unknown> = {}) =>
+      insert('blocked_words', {
         market_id: market.marketId,
         tenant_id: 'default',
         id: ids.next<'ReviewsBlockedWord'>(),
         language: 'en',
         word: 'bad word',
+        category_id: categoryId,
+        source: 'admin',
         added_at: new Date('2020-03-01T10:00:00Z'),
         added_by_account_id: ids.next<'Account'>(),
         ...over,
+      });
+    const catalogue = new EventCatalogue();
+    catalogue.register('settings', SETTINGS_EVENTS);
+    catalogue.seal();
+    const wordDeps = () => {
+      const words = new PrismaBlockedWordRepository(db.service);
+      return {
+        unitOfWork: db.unitOfWork,
+        words,
+        settings: deps.settings,
+        audit: deps.audit,
+        stepUp: SPENT,
+        outbox: new PrismaOutboxWriterFactory(
+          modelMap,
+          db.service,
+          catalogue,
+          ids,
+          NO_PERMISSION_KEYS,
+        ).forModule('settings'),
+        ids,
+        clock,
       };
-      const keys = Object.keys(v);
-      return sql.query(
-        `INSERT INTO settings.reviews_blocked_words (${keys.join(', ')}) VALUES (${keys.map((_, i) => `$${i + 1}`).join(', ')})`,
-        Object.values(v),
-      );
     };
-    const wordDeps = () => ({
-      unitOfWork: db.unitOfWork,
-      words: new PrismaReviewsBlockedWordRepository(db.service),
-      settings: deps.settings,
-      audit: deps.audit,
-      stepUp: SPENT,
-      ids,
-      clock,
-    });
 
     it('refuses a bad language or word, keeps one live row per word, and never deletes', async () => {
       expect(await code_(word({ language: 'EN' }))).toBe(CHECK);
@@ -316,14 +363,23 @@ describe.each(TEST_MARKETS)('settings in market %s (database)', (code) => {
       expect(
         await code_(
           sql.query(
-            `UPDATE settings.reviews_blocked_words SET word = 'other' WHERE market_id = $1 AND id = $2`,
+            `UPDATE settings.blocked_words SET word = 'other' WHERE market_id = $1 AND id = $2`,
             [market.marketId, id],
+          ),
+        ),
+      ).toBe(NO_PRIVILEGE);
+      // Phase 2 grants no category change yet (the admin page, phase 3, does).
+      expect(
+        await code_(
+          sql.query(
+            `UPDATE settings.blocked_words SET category_id = $3 WHERE market_id = $1 AND id = $2`,
+            [market.marketId, id, categoryId],
           ),
         ),
       ).toBe(NO_PRIVILEGE);
       const takeOut = () =>
         sql.query(
-          `UPDATE settings.reviews_blocked_words SET removed_at = now(), removed_by_account_id = $3
+          `UPDATE settings.blocked_words SET removed_at = now(), removed_by_account_id = $3
             WHERE market_id = $1 AND id = $2`,
           [market.marketId, id, ids.next<'Account'>()],
         );
@@ -331,10 +387,79 @@ describe.each(TEST_MARKETS)('settings in market %s (database)', (code) => {
       // Removed stays removed; the word may be added again as a new row.
       expect(await code_(takeOut())).toBe(RESTRICT);
       expect(await code_(word())).toBe('allowed');
-      const purge = 'DEL' + 'ETE FROM settings.reviews_blocked_words WHERE market_id = $1';
+      const purge = 'DEL' + 'ETE FROM settings.blocked_words WHERE market_id = $1';
       expect(await code_(sql.query(purge, [market.marketId]))).toBe(NO_PRIVILEGE);
       expect(await code_(owner.query(purge, [market.marketId]))).toBe(RESTRICT);
-      expect(await code_(owner.query('TRUNCATE settings.reviews_blocked_words'))).toBe(RESTRICT);
+      expect(await code_(owner.query('TRUNCATE settings.blocked_words'))).toBe(RESTRICT);
+    });
+
+    it("holds a word's source, its adder, its note and its category to the rules", async () => {
+      // A starter word has no adder; an admin's word always has one.
+      expect(await code_(word({ word: 'aa', source: 'base', added_by_account_id: null }))).toBe(
+        'allowed',
+      );
+      expect(await code_(word({ word: 'bb', source: 'base' }))).toBe(CHECK);
+      expect(await code_(word({ word: 'cc', added_by_account_id: null }))).toBe(CHECK);
+      expect(await code_(word({ word: 'dd', source: 'other' }))).toBe(CHECK);
+      expect(await code_(word({ word: 'ee', note: ' padded' }))).toBe(CHECK);
+      expect(await code_(word({ word: 'ff', note: '' }))).toBe(CHECK);
+      expect(await code_(word({ word: 'gg', note: 'x'.repeat(501) }))).toBe(CHECK);
+      expect(await code_(word({ word: 'hh', note: 'x'.repeat(500) }))).toBe('allowed');
+      // The category is the same Market's (composite foreign key).
+      const FOREIGN_KEY = '23503';
+      expect(
+        await code_(word({ word: 'ii', category_id: ids.next<'BlockedWordCategory'>() })),
+      ).toBe(FOREIGN_KEY);
+      const other = marketOf(TEST_MARKETS.find((m) => m !== code)!);
+      expect(await code_(word({ word: 'jj', market_id: other.marketId }))).toBe(FOREIGN_KEY);
+    });
+
+    it('holds categories to their names, actions and one starter code, and never deletes one', async () => {
+      expect(await code_(category({ names: JSON.stringify({}) }))).toBe(CHECK);
+      expect(await code_(category({ names: JSON.stringify(['x']) }))).toBe(CHECK);
+      expect(await code_(category({ catalogue_action: 'warn' }))).toBe(CHECK);
+      expect(await code_(category({ reviews_action: 'REFUSE' }))).toBe(CHECK);
+      expect(await code_(category({ code: 'Bad Code' }))).toBe(CHECK);
+      expect(await code_(category({ version: 0 }))).toBe(CHECK);
+      expect(await code_(category({ archived_at: new Date() }))).toBe(CHECK);
+      expect(await code_(category({ code: 'political' }))).toBe('allowed');
+      expect(await code_(category({ code: 'political' }))).toBe(UNIQUE);
+      expect(
+        await code_(
+          sql.query(
+            `UPDATE settings.blocked_word_categories SET reviews_action = 'off' WHERE market_id = $1`,
+            [market.marketId],
+          ),
+        ),
+      ).toBe(NO_PRIVILEGE);
+      const purge = 'DEL' + 'ETE FROM settings.blocked_word_categories WHERE market_id = $1';
+      expect(await code_(sql.query(purge, [market.marketId]))).toBe(NO_PRIVILEGE);
+      expect(await code_(owner.query(purge, [market.marketId]))).toBe(RESTRICT);
+    });
+
+    it('moves the list version only forward, and never deletes it', async () => {
+      const listId = ids.next<'BlockedWordList'>();
+      const list = (version: number) =>
+        insert('blocked_word_lists', {
+          market_id: market.marketId,
+          tenant_id: 'default',
+          id: listId,
+          version,
+          changed_at: new Date(),
+        });
+      expect(await code_(list(0))).toBe(CHECK);
+      expect(await code_(list(1))).toBe('allowed');
+      const set = (version: number) =>
+        sql.query(`UPDATE settings.blocked_word_lists SET version = $2 WHERE market_id = $1`, [
+          market.marketId,
+          version,
+        ]);
+      expect(await code_(set(2))).toBe('allowed');
+      expect(await code_(set(2))).toBe(RESTRICT);
+      expect(await code_(set(1))).toBe(RESTRICT);
+      const purge = 'DEL' + 'ETE FROM settings.blocked_word_lists WHERE market_id = $1';
+      expect(await code_(sql.query(purge, [market.marketId]))).toBe(NO_PRIVILEGE);
+      expect(await code_(owner.query(purge, [market.marketId]))).toBe(RESTRICT);
     });
 
     it('adds, reads for reviews and takes out words on the real store, one Market only', async () => {
@@ -349,21 +474,77 @@ describe.each(TEST_MARKETS)('settings in market %s (database)', (code) => {
         { language: 'en', words: ['crap'] },
       );
       expect(again.ok && again.value).toEqual({ added: [], alreadyListed: 1 });
+      // Each server's snapshot follows the list version (here a fresh one per read).
       const read = (where = market) =>
-        new ReadReviewsBlockedWords(gate, wordDeps()).execute(
-          testCallContext(where, 'anonymous', 'words-read-1'),
-          {},
-        );
-      expect(await read()).toEqual(ok(['bad word', 'crap']));
+        new ReadReviewsBlockedWords(
+          gate,
+          new CachedBlockedWords(wordDeps(), new LiveBlockedWords(markets), { all: () => [] }),
+        ).execute(testCallContext(where, 'anonymous', 'words-read-1'), {});
+      const config = markets.get(market.marketId);
+      const fallback = [
+        ...new Set([
+          ...(config.contentFilter?.blockedTerms ?? []),
+          ...(config.reviews?.autoChecks.blockedTerms ?? []),
+        ]),
+      ];
+      // Not seeded: the Market file's list stands in beside the admins' words.
+      expect(await read()).toEqual(ok([...fallback, 'bad word', 'crap']));
       const taken = await new RemoveReviewsBlockedWord(gate, wordDeps()).execute(
         admin('words-del-1'),
         { id: add.value.added[1]!.id },
       );
       expect(taken.ok).toBe(true);
-      expect(await read()).toEqual(ok(['bad word']));
+      expect(await read()).toEqual(ok([...fallback, 'bad word']));
       const other = marketOf(TEST_MARKETS.find((m) => m !== code)!);
       const elsewhere = await read(other);
       expect(elsewhere.ok && elsewhere.value).not.toContain('bad word');
+      // Each change moved the list version and wrote its event, with no word in it.
+      const events = await owner.query<{ aggregate_version: number; payload: unknown }>(
+        `SELECT aggregate_version, payload FROM settings.outbox
+          WHERE market_id = $1 AND type = 'settings.blocked-words-changed.v1'
+            AND aggregate_id = (SELECT id FROM settings.blocked_word_lists WHERE market_id = $1)
+          ORDER BY aggregate_version`,
+        [market.marketId],
+      );
+      expect(events.rows.map((row) => [row.aggregate_version, row.payload])).toEqual([
+        [1, { change: 'words-added' }],
+        [2, { change: 'word-removed' }],
+      ]);
+    });
+
+    it('seeds the starter categories and words once, as the system actor', async () => {
+      const config = markets.get(market.marketId);
+      const seed = new SeedBlockedWords(gate, {
+        ...wordDeps(),
+        starterWords: () => ({
+          defaultLanguage: config.defaultLocale,
+          terms: config.contentFilter?.blockedTerms ?? [],
+          termLanguages: config.contentFilter?.termLanguages ?? {},
+          termCategories: config.contentFilter?.termCategories ?? {},
+        }),
+      });
+      const system = testCallContext(market, 'system', 'words-seed-1');
+      const first = await seed.execute(system, {});
+      expect(first).toEqual(
+        ok({ categoriesAdded: 6, wordsAdded: config.contentFilter?.blockedTerms.length ?? 0 }),
+      );
+      expect(await seed.execute(system, {})).toEqual(ok({ categoriesAdded: 0, wordsAdded: 0 }));
+      const rows = await owner.query<{ code: string; words: number }>(
+        `SELECT c.code, count(*)::int AS words FROM settings.blocked_words w
+           JOIN settings.blocked_word_categories c ON c.market_id = w.market_id AND c.id = w.category_id
+          WHERE w.market_id = $1 AND w.source = 'base' GROUP BY c.code ORDER BY c.code`,
+        [market.marketId],
+      );
+      const expected = new Map<string, number>();
+      for (const term of config.contentFilter?.blockedTerms ?? []) {
+        const codeOf = config.contentFilter?.termCategories?.[term] ?? 'profanity';
+        expected.set(codeOf, (expected.get(codeOf) ?? 0) + 1);
+      }
+      expect(rows.rows).toEqual(
+        [...expected.entries()]
+          .sort(([a], [b]) => a.localeCompare(b))
+          .map(([codeOf, words]) => ({ code: codeOf, words })),
+      );
     });
   });
 

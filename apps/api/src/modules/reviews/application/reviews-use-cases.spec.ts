@@ -518,10 +518,21 @@ describe.each([['AU'], ['ZZ']] as const)('reviews core in market %s', (code) => 
       expect(persian.review.status).toBe('held');
     });
 
-    it("Market config's own list still counts beside the live words", async () => {
+    it("Market config's own list still counts beside the live words until the Market is seeded", async () => {
       bought(1);
       setting.words = ['zzbadword'];
       const held = await submitted(1, { body: `so ${blocked} really` });
+      expect(held.review.status).toBe('held');
+    });
+
+    it('once seeded, the live list alone counts: a starter word an admin removed holds nothing (Q1)', async () => {
+      bought(1);
+      bought(2);
+      setting.seeded = true;
+      setting.words = ['zzbadword'];
+      const clean = await submitted(1, { body: `so ${blocked} really` });
+      expect(clean.review.status).not.toBe('held');
+      const held = await submitted(2, { body: 'so zzbadword really' });
       expect(held.review.status).toBe('held');
     });
 

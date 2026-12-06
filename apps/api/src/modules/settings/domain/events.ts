@@ -27,5 +27,26 @@ export const AiInHouseRolledBack = defineEvent({
   },
 });
 
+/** What moved the blocked words list (codes only; never a word). */
+export const BLOCKED_WORDS_CHANGES = ['words-added', 'word-removed', 'seeded'] as const;
+
+/**
+ * The Market's blocked words list changed (unified blocked words, phase 2; design section 3): words
+ * added or removed by an admin, or the starter list seeded. The aggregate is the list (its id in
+ * `settings.blocked_word_lists`), the version its new version. The payload is the kind of change
+ * only: never a word, a language or a category. Every server also compares the list version on its
+ * own, since an event reaches one consumer and not every server.
+ */
+export const BlockedWordsChanged = defineEvent({
+  type: 'settings.blocked-words-changed.v1',
+  aggregateType: 'blocked-word-list',
+  payload: {
+    change: eventField.enumOf(BLOCKED_WORDS_CHANGES),
+  },
+});
+
 /** Every event type settings publishes, registered with the event catalogue at boot. */
-export const SETTINGS_EVENTS: readonly EventDefinition[] = [AiInHouseRolledBack];
+export const SETTINGS_EVENTS: readonly EventDefinition[] = [
+  AiInHouseRolledBack,
+  BlockedWordsChanged,
+];

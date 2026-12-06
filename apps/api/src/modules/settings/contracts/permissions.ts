@@ -174,6 +174,29 @@ export const SETTINGS_REVIEWS_MANAGE = definePermission('settings', {
   protected: true,
 });
 
+/**
+ * See the Market's blocked words list, its categories and their actions (unified blocked words;
+ * Settings › Content › Blocked words, phase 3). Protected like the Reviews keys it was split from:
+ * the migration gives it to every role that held `settings.reviews.view`.
+ */
+export const SETTINGS_CONTENT_VIEW = definePermission('settings', {
+  key: 'settings.content.view',
+  scope: 'platform',
+  protected: true,
+});
+
+/**
+ * Add, import, remove and categorise blocked words, and change the categories and their actions.
+ * Protected: one change can let any word through every form of the Market; every change also
+ * spends a fresh two-step code. The migration gives it to every role that held
+ * `settings.reviews.manage`.
+ */
+export const SETTINGS_CONTENT_MANAGE = definePermission('settings', {
+  key: 'settings.content.manage',
+  scope: 'platform',
+  protected: true,
+});
+
 export const SETTINGS_PERMISSIONS = declarePermissions('settings', [
   SETTINGS_AI_GATEWAY_MANAGE,
   SETTINGS_AI_GATEWAY_VIEW,
@@ -182,6 +205,8 @@ export const SETTINGS_PERMISSIONS = declarePermissions('settings', [
   SETTINGS_AI_VIEW,
   SETTINGS_CART_MODE_MANAGE,
   SETTINGS_CART_MODE_VIEW,
+  SETTINGS_CONTENT_MANAGE,
+  SETTINGS_CONTENT_VIEW,
   SETTINGS_LIST_PAGING_MANAGE,
   SETTINGS_LIST_PAGING_VIEW,
   SETTINGS_MONTHLY_REVENUE_TARGET_MANAGE,

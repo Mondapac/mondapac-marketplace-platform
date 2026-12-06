@@ -2,6 +2,7 @@ import { Global, Module } from '@nestjs/common';
 import type { AppConfig } from '../config/app-config';
 import { APP_CONFIG } from '../config/config.module';
 import { ContentFilter } from '../content-filter/content-filter';
+import { LiveBlockedWords } from '../content-filter/live-blocked-words';
 import { loadMarketConfigs } from './market-config';
 import { MarketRegistry } from './market-registry';
 import { loadServiceAreas } from './service-area-config';
@@ -17,10 +18,17 @@ import { ServiceAreaDirectory } from './service-area-directory';
       useFactory: (config: AppConfig) =>
         new MarketRegistry(loadMarketConfigs(config.marketConfigDirs, config.hostedMarkets)),
     },
+    // The live blocked words snapshot (unified blocked words, phase 2): settings publishes into it.
+    {
+      provide: LiveBlockedWords,
+      inject: [MarketRegistry],
+      useFactory: (markets: MarketRegistry) => new LiveBlockedWords(markets),
+    },
     {
       provide: ContentFilter,
-      inject: [MarketRegistry],
-      useFactory: (markets: MarketRegistry) => new ContentFilter(markets),
+      inject: [MarketRegistry, LiveBlockedWords],
+      useFactory: (markets: MarketRegistry, live: LiveBlockedWords) =>
+        new ContentFilter(markets, live),
     },
     {
       provide: ServiceAreaDirectory,
@@ -33,6 +41,6 @@ import { ServiceAreaDirectory } from './service-area-directory';
         ),
     },
   ],
-  exports: [MarketRegistry, ServiceAreaDirectory, ContentFilter],
+  exports: [MarketRegistry, ServiceAreaDirectory, ContentFilter, LiveBlockedWords],
 })
 export class MarketConfigModule {}

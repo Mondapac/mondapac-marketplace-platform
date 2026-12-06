@@ -2,6 +2,10 @@ import { randomUUID } from 'node:crypto';
 import { err, ok, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, MarketContext } from '@mondapac/shared-kernel';
 import type { StepUpProofConsumer } from '../../src/platform/authz';
+import { LiveBlockedWords } from '../../src/platform/content-filter/live-blocked-words';
+import { loadMarketConfigs } from '../../src/platform/market-config/market-config';
+import { MarketRegistry } from '../../src/platform/market-config/market-registry';
+import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from './test-config';
 import type { CatalogFacade } from '../../src/modules/catalog';
 import type { DeliveredSellerOrder, OrderingFacade } from '../../src/modules/ordering';
 import type { ReviewsSettingsSource } from '../../src/modules/reviews/application/ports/reviews-settings-source';
@@ -959,6 +963,11 @@ export class MemoryReviews implements ReviewRepository {
   }
 }
 
+/** The test Markets' files, for the blocked words the settings facade answers before a seed. */
+const STARTER_WORDS = new LiveBlockedWords(
+  new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS)),
+);
+
 /**
  * The Market's live review settings as the settings facade answers them (`code -> value` of the
  * rows an admin changed); none means every setting is at its initial value, so reviews are off.
@@ -981,11 +990,19 @@ export class MemoryReviewsSetting implements ReviewsSettingsSource {
     this.values[code] = value;
     return this;
   }
-  /** The Market's live blocked words (PR 1b); `wordsFailing` answers null (unreadable). */
+  /**
+   * The Market's live blocked words (PR 1b) an admin added; `wordsFailing` answers null (a refusal
+   * or a throw). The settings facade answers them after the Market file's list while the Market's
+   * starter list is not seeded (unified blocked words phase 2), and so does this fake; `seeded`
+   * answers the admins' words alone, as after the seed.
+   */
   words: string[] = [];
   wordsFailing = false;
-  blockedWords() {
-    return Promise.resolve(this.wordsFailing ? null : [...this.words]);
+  seeded = false;
+  blockedWords(context: CallContext) {
+    if (this.wordsFailing) return Promise.resolve(null);
+    const starter = this.seeded ? [] : STARTER_WORDS.terms(context.market, 'reviews');
+    return Promise.resolve([...new Set([...starter, ...this.words])]);
   }
 }
 

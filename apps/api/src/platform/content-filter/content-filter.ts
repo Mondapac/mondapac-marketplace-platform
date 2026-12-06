@@ -7,6 +7,7 @@
 import { holdsBlockedTerm } from '@mondapac/shared-kernel';
 import type { MarketContext } from '@mondapac/shared-kernel';
 import type { MarketRegistry } from '../market-config/market-registry';
+import type { LiveBlockedWords } from './live-blocked-words';
 
 // The matching itself is the shared kernel's (one matcher for every blocked-words list, unified
 // blocked words phase 1): whole words or phrases, Persian and Arabic letter forms, marks and
@@ -27,13 +28,19 @@ export function blockedFields(
 export const BLOCKED_TERM_CODE = 'blocked-term';
 
 /**
- * The Market's content filter (Market config `contentFilter.blockedTerms`). A Market without the
- * section has an empty list: nothing is refused.
+ * The Market's content filter. With the live list (unified blocked words, phase 2): the words of
+ * every category whose action in catalogue and shop texts is `refuse` or `hold` (no review queue
+ * there, so hold refuses: owner decision Q5), any language. Without it (a unit test), the Market
+ * config's `contentFilter.blockedTerms`; a Market without the section has an empty list.
  */
 export class ContentFilter {
-  constructor(private readonly markets: MarketRegistry) {}
+  constructor(
+    private readonly markets: MarketRegistry,
+    private readonly live?: LiveBlockedWords,
+  ) {}
 
   termsOf(market: MarketContext): readonly string[] {
+    if (this.live !== undefined) return this.live.terms(market, 'catalogue');
     return this.markets.get(market.marketId).contentFilter?.blockedTerms ?? [];
   }
 

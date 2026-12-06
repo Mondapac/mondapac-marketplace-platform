@@ -162,22 +162,21 @@ export async function overDailyLimit(
 }
 
 /**
- * The Market's text rules with its live blocked words (reviews v2 phase 0, PR 1b) added to Market
- * config's list: a word of any language counts, since a review may mix languages. Read through the
- * settings facade, so before the unit opens; unreadable words fail closed (unavailable).
+ * The Market's text rules with its live blocked words (reviews v2 phase 0, PR 1b; unified blocked
+ * words phase 2): the words of every category that acts in reviews, any language, since a review may
+ * mix languages. The live list is the whole list: the Market file's starter words are in it once
+ * seeded (and settings answers the Market file's list until then), so an admin can remove one (owner
+ * decision Q1). Read through the settings facade, so before the unit opens; unreadable words fail
+ * closed (unavailable).
  */
-async function textRulesWithWords(
-  deps: ReviewsDependencies,
+export async function textRulesWithWords(
+  deps: Pick<ReviewsDependencies, 'settings'>,
   context: CallContext,
   settings: ReviewsSettings,
 ): Promise<TextRules | null> {
   const words = await deps.settings.blockedWords(context);
   if (words === null) return null;
-  if (words.length === 0) return settings.textRules;
-  return {
-    ...settings.textRules,
-    blockedTerms: [...new Set([...settings.textRules.blockedTerms, ...words])],
-  };
+  return { ...settings.textRules, blockedTerms: words };
 }
 
 function resolveLocale(
