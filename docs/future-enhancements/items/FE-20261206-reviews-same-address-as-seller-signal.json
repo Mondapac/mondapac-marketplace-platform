@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261206-reviews-same-address-as-seller-signal",
+  "area": "storefront",
+  "title": "Same delivery address as the seller signal for reviews",
+  "desc": "The same-address-as-seller signal is still unanswered (UnavailableSellerOverlap). It needs an asynchronous check run as the system actor (never a buyer-callable yes/no, which would let a buyer guess a seller's address): ordering opens the order's sealed address, sellers compares with the approved operating address, and reviews adds the signal and holds the review afterwards. Needs Hassan and Mojtaba.",
+  "src": "Reviews v2 phase 4; john chose alerts first, address later (6 Dec 2026)",
+  "date": "2026-12-06",
+  "trig": "next reviews v2 build after phase 4 alerts merge",
+  "prio": "متوسط",
+  "status": "موکول"
+}

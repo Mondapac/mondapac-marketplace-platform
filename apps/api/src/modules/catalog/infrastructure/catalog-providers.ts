@@ -1,5 +1,8 @@
 import type { Provider } from '@nestjs/common';
 import { PrismaCatalogWorkQueueCountReader } from './prisma-work-queue-count.reader';
+import { CATALOG_FIXED_LISTS } from '../contracts/catalog-fixed-lists';
+import type { FixedListCoverageSource } from '../../../platform/languages/fixed-list-coverage';
+import { PrismaCatalogFixedLists } from './prisma-catalog-fixed-lists';
 import {
   CATALOG_WORK_QUEUE_COUNT_READER,
   type CatalogWorkQueueCountReader,
@@ -485,6 +488,13 @@ import { UNIT_OF_WORK, type UnitOfWork } from '../../../platform/unit-of-work/un
 import { AUDIT_WRITER, type AuditWriter } from '../../../platform/audit/audit-writer';
 
 export const catalogProviders: readonly Provider[] = [
+  {
+    // Counts for the languages publish gate (language module build phase 10).
+    provide: CATALOG_FIXED_LISTS,
+    inject: [PrismaService, UNIT_OF_WORK],
+    useFactory: (prisma: PrismaService, unitOfWork: UnitOfWork): FixedListCoverageSource =>
+      new PrismaCatalogFixedLists(prisma, unitOfWork),
+  },
   {
     provide: CATALOG_WORK_QUEUE_COUNT_READER,
     inject: [PrismaService],

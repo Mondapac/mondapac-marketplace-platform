@@ -3,10 +3,13 @@ import { notFound, redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { LanguagePanel } from '../../../../../src/languages/language-panel.tsx';
 import {
+  gatePath,
   LANGUAGES_MANAGE_PERMISSION,
   LANGUAGES_PATH,
   LANGUAGES_VIEW_PERMISSION,
   languagePath,
+  TRANSLATION_APPROVE_PERMISSION,
+  type LanguageGate,
   type LanguageHistory,
   type MarketLanguages,
 } from '../../../../../src/languages/types.ts';
@@ -68,18 +71,26 @@ export default async function LanguagePage({
   if (found === undefined) notFound();
   // The default language has no history rows: nothing to read for it.
   let entries: LanguageHistory['entries'] = [];
+  // The publish gate (phase 10); a failed read leaves Publish off and says so on the page.
+  let languageGate: LanguageGate | null = null;
   if (!found.isDefault) {
-    const history = await serverGet<LanguageHistory>(`${languagePath(language)}/history`);
-    if (history.kind === 'signed-out') redirect('/session-ended');
+    const [history, gateRead] = await Promise.all([
+      serverGet<LanguageHistory>(`${languagePath(language)}/history`),
+      serverGet<LanguageGate>(gatePath(language)),
+    ]);
+    if (history.kind === 'signed-out' || gateRead.kind === 'signed-out') redirect('/session-ended');
     if (history.kind === 'ok') entries = history.body.entries;
+    if (gateRead.kind === 'ok') languageGate = gateRead.body;
   }
   return shell(
     <LanguagePanel
       key={found.version}
       initial={found}
+      initialGate={languageGate}
       history={entries}
       csrfToken={csrfToken}
       canManage={permissionKeys.includes(LANGUAGES_MANAGE_PERMISSION)}
+      canSignNative={permissionKeys.includes(TRANSLATION_APPROVE_PERMISSION)}
     />,
   );
 }

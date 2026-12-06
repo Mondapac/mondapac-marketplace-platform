@@ -249,6 +249,10 @@ export const LANGUAGE_CODES = ['en', 'fa', 'ar'] as const;
 export const ADMIN_REVIEW_HELD = 'admin.review-held';
 /** A seller reported a review; it waits in the reported tab. */
 export const ADMIN_REVIEW_REPORTED = 'admin.review-reported';
+/** A seller's reviews need an admin's eye: a wave of first-time reviewers or many arrival problems. */
+export const ADMIN_SELLER_REVIEW_ALERT = 'admin.seller-review-alert';
+/** reviews' alert kinds; in-app-notice-use-cases.spec checks they match reviews' event. */
+export const SELLER_REVIEW_ALERT_KINDS = ['burst', 'arrival-problems'] as const;
 
 /**
  * The areas of a system request (the same codes as system-requests' `REVIEW_AREAS`; a test holds
@@ -341,6 +345,7 @@ export type AdminNoticeKind =
   | typeof ADMIN_SELLER_REFUND_LIMIT_REACHED
   | typeof ADMIN_REVIEW_HELD
   | typeof ADMIN_REVIEW_REPORTED
+  | typeof ADMIN_SELLER_REVIEW_ALERT
   | typeof ADMIN_ASSISTANT_SPEND_CAP_REACHED
   | typeof ADMIN_AI_IN_HOUSE_ROLLED_BACK
   | typeof ADMIN_LANGUAGE_TURNED_OFF
@@ -357,6 +362,7 @@ export const ADMIN_NOTICE_KINDS: readonly AdminNoticeKind[] = [
   ADMIN_SELLER_REFUND_LIMIT_REACHED,
   ADMIN_REVIEW_HELD,
   ADMIN_REVIEW_REPORTED,
+  ADMIN_SELLER_REVIEW_ALERT,
   ADMIN_ASSISTANT_SPEND_CAP_REACHED,
   ADMIN_AI_IN_HOUSE_ROLLED_BACK,
   ADMIN_LANGUAGE_TURNED_OFF,
@@ -452,6 +458,7 @@ const PARAM_SHAPES: Readonly<
   ) as unknown as Record<AdminSystemRequestOverdueKind, ParamShape>),
   [ADMIN_REVIEW_HELD]: { ids: ['reviewId'], enums: {} },
   [ADMIN_REVIEW_REPORTED]: { ids: ['reviewId'], enums: {} },
+  [ADMIN_SELLER_REVIEW_ALERT]: { ids: ['sellerId'], enums: { alert: SELLER_REVIEW_ALERT_KINDS } },
   [ADMIN_SELLER_REINSTATED_HOLD_REMAINS]: { ids: ['sellerId'], enums: {} },
   [ADMIN_SELLER_CERTIFICATE_SUBMITTED]: {
     ids: ['sellerId', 'sellerCertificationId'],

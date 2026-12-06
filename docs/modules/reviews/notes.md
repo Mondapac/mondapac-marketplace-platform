@@ -123,10 +123,11 @@ the review switch is on or off.
 
 ## Open questions for the owner
 
-1. Where does the public short name come from? `identity.customerShortNames` serves a seller's
-   own orders and refuses other callers, so the public list cannot use it. Until a public-safe
-   source exists `UnavailableReviewerNames` is bound and every non-anonymous review shows as
-   "Verified buyer" (safe, never a wrong name). Swap `REVIEWER_NAMES` when decided.
+1. (Answered, reviews v2 phase 2) The public short name comes from `identity.reviewerShortNames`
+   (rule `anonymous`, in-process only): "Maryam R." (first word cut at a few characters plus the
+   last word's initial), never the full name, address or status. `IdentityReviewerNames` is bound
+   to `REVIEWER_NAMES`; reviews asks only for authors of published, non-anonymous reviews. A
+   failure or a nameless account shows "Verified buyer".
 2. Seller team membership: identity keeps one population per account, so a customer session is
    never a team member and `StructuralSellerAffinity` answers "not tied". A person with a
    customer account and a seller account on the same email is not caught; that needs an identity
@@ -243,8 +244,8 @@ Owner approved the build 2026-11-01. Everything is behind the runtime switch abo
   session relay drops query strings, and these reads are anonymous). Text is shown as plain text.
 - "Bought from" is resolved from the product's own offers (seller id to store name); a seller who
   no longer offers the product leaves the label out. The public body has no seller name.
-- Reviewer names: the page shows what the API sends. Until open question 1 is decided every
-  non-anonymous review reads "Verified buyer"; a "named" author without a usable name does too.
+- Reviewer names: the page shows what the API sends: the short name ("Maryam R."), or "Verified
+  buyer" for an anonymous author, a nameless account or a failed name read.
 - Account: `/account/reviews` (not in the account menu yet: the switch is runtime and the menu is
   static; Orders shows a "N waiting for your review" link when the switch is on). Lists what waits
   for a review, the review form (stars, title, text, "show me as Verified buyer"), edit and delete
@@ -409,3 +410,22 @@ unreadable.
   linked from the product reviews section and the footer. The v2 design called for an editor page;
   that is recorded in the future-enhancements register (reviews-policy-page-in-editor). The words
   need john's approval before real buyers see the switch on.
+
+## Reviews v2 phase 2 (seller rings, Top rated)
+
+- Seller page rings (web): `loadSeller` reads `GET reviews/sellers/:id/summary` and shows the three
+  rings (Satisfaction, Arrived OK, As described) only when the API says `meetsMinimum` (AU: 10 rated
+  orders) and all three shares exist. Reviews off (404) or any fault shows no rings.
+  `SELLER_RATINGS_SHOWN` is now `true`; "Arrived OK" is the share that arrived OK (it was labelled
+  "On time" in the sample design).
+- "Top rated" order: web offers it in the live search only while `TOP_RATED_SORT_SHOWN` (off) is
+  true. It sends `sort=top-rated`, which the API refuses until the Market's `search.ratingBoost`
+  is enabled, so john turns on `ratingBoost.enabled` in the Market config and the web switch
+  together (with the reviews switch on).
+- Admin alerts (phase 4, PR 2): event `reviews.seller-review-alert-raised.v1` (`sellerId`, `alert` = `burst` | `arrival-problems`)
+  becomes the admin notice `admin.seller-review-alert` for admins with `reviews.moderation.queue`. `burst` is raised by the
+  review that makes the count of other first-time reviewers reach exactly 20 (later ones are held but silent).
+  `arrival-problems` is raised by the summary rebuild when a seller's share of "did not arrive ok" answers crosses 20% with at
+  least 10 answers (compared with the stored summary before the rebuild, so once per crossing). The limits are constants in
+  `domain/seller-overlap.ts`; see the FE register for making them settings.
+- Same-address signal: not built; it must be an asynchronous system-actor check, see FE-20261206-reviews-same-address-as-seller-signal.

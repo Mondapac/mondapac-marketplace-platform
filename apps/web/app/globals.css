@@ -12130,3 +12130,10 @@ button.login {
   outline: 2px solid var(--sf-teal);
   outline-offset: 2px;
 }
+
+/* Live search: the "Sort by" select above the grid (the live search has no other result bar). */
+.sr .sort-live {
+  display: flex;
+  justify-content: flex-end;
+  margin: 8px 0;
+}

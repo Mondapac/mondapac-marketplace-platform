@@ -9,6 +9,18 @@ const BY_CODE: Readonly<Record<string, string>> = {
   'request.csrf': 'csrf',
   'access.denied': 'denied',
   'languages.preview-unavailable': 'preview-unavailable',
+  'languages.gate-not-ready': 'gate-not-ready',
+  'languages.native-reviewer-cannot-publish': 'native-reviewer',
+  'languages.native-review-done': 'native-review-done',
+  'languages.legal-english-missing': 'legal-english-missing',
+  'languages.legal-translation-incomplete': 'legal-translation-incomplete',
+  'languages.sign-off-not-found': 'not-found',
+  'file.unsupported-type': 'file-type',
+  'file.too-large': 'file-too-large',
+  'file.infected': 'file-infected',
+  'file.scan-unavailable': 'unavailable',
+  'file.storage-unavailable': 'unavailable',
+  'second-factor.enrolment-required': 'step-up-enrol',
 };
 
 /** The message key (under `languages.error`) for a failed read or write. */

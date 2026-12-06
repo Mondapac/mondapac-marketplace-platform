@@ -214,3 +214,12 @@ describe('live search results', () => {
     );
   });
 });
+
+describe('Top rated order of the live search', () => {
+  it('sends sort=top-rated only for that order', async () => {
+    reads.paths.length = 0;
+    // The switch is off in code, so even an asked order is not sent to the API.
+    await findProducts({ q: 'rice', page: 1, sort: 'top-rated' });
+    expect(reads.paths.some((path) => path.includes('sort='))).toBe(false);
+  });
+});

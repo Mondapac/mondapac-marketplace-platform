@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261206-language-sign-off-file-sweep",
+  "area": "content",
+  "title": "Sweep approval files whose sign-off row was never written",
+  "desc": "A lawyer sign-off stores its PDF in object storage before the row is written (outside the unit). If the unit then fails or the Draft language was removed meanwhile, the file stays without a row. Add a sweep of languages/legal-sign-offs/ objects older than a grace period that no row names, like the certification and catalog orphan-file sweeps.",
+  "src": "Language module build phase 10, part 1 (ADR-0057 decision 7)",
+  "date": "2026-12-06",
+  "trig": "when sign-offs are in use, or with the next storage clean-up",
+  "prio": "پایین",
+  "status": "موکول"
+}

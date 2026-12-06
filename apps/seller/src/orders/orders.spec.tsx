@@ -799,6 +799,7 @@ describe('SellerOrders board', () => {
     });
   const column = (stage: string) =>
     document.querySelector(`section[data-stage="${stage}"]`) as HTMLElement;
+  const body = (stage: string) => document.getElementById(`board-body-${stage}`) as HTMLElement;
   const openBoard = async (cards = 4) => {
     mountList();
     fireEvent.click(screen.getByRole('button', { name: 'Board' }));
@@ -812,10 +813,12 @@ describe('SellerOrders board', () => {
   it('opens the board and asks for each stage by its own status, by cursor', async () => {
     mockApi();
     await openBoard();
-    const asked = call.mock.calls.map((c) => c[1]).sort();
+    const asked = call.mock.calls
+      .map((c) => String(c[1]).replace(/&from=[^&]+/, '&from=30-days-ago'))
+      .sort();
     expect(asked).toEqual([
       'ordering/seller/orders?limit=20&status=awaiting-acceptance',
-      'ordering/seller/orders?limit=20&status=delivered',
+      'ordering/seller/orders?limit=20&status=delivered&from=30-days-ago',
       'ordering/seller/orders?limit=20&status=preparing',
       'ordering/seller/orders?limit=20&status=ready',
       'ordering/seller/orders?limit=20&status=shipped',
@@ -847,11 +850,11 @@ describe('SellerOrders board', () => {
     expect(within(column('preparing')).getByRole('button', { name: 'Mark ready…' })).toBeTruthy();
     expect(within(column('preparing')).queryByText(/min left/)).toBeNull();
     // Only the step of the card's own stage: a ready card's further steps are on its page.
-    expect(within(column('ready')).queryByRole('button')).toBeNull();
-    expect(within(column('shipped')).queryByRole('button')).toBeNull();
+    expect(within(body('ready')).queryByRole('button')).toBeNull();
+    expect(within(body('shipped')).queryByRole('button')).toBeNull();
   });
 
-  it('accepts from a card after asking, then reads every stage again', async () => {
+  it('accepts from a card after asking, then reads the working stages again', async () => {
     mockApi();
     await openBoard();
     call.mockClear();
@@ -869,8 +872,11 @@ describe('SellerOrders board', () => {
       ),
     );
     await waitFor(() =>
-      expect(call.mock.calls.filter(([m]) => m === 'GET').map((c) => c[1])).toHaveLength(5),
+      expect(call.mock.calls.filter(([m]) => m === 'GET').map((c) => c[1])).toHaveLength(3),
     );
+    const read = call.mock.calls.filter(([m]) => m === 'GET').map((c) => String(c[1]));
+    // Shipped and Delivered keep the pages already loaded.
+    expect(read.some((path) => /status=(shipped|delivered)/.test(path))).toBe(false);
   });
 
   it('shows more of a stage by its cursor and returns to the table', async () => {
@@ -898,19 +904,27 @@ describe('SellerOrders board', () => {
     expect(screen.getAllByRole('button', { name: 'Try again' }).length).toBe(5);
   });
 
-  it('shows one stage at a time on a phone, from the stage buttons', async () => {
+  it('shows the stages as an accordion on a phone: New orders open, one open at a time', async () => {
     mockApi();
     render(wrap(<SellerOrders initial={page([order()])} initialView="board" />));
     await waitFor(() => expect(screen.getAllByRole('link', { name: /^MP-/ })).toHaveLength(4));
-    const stages = screen.getByRole('group', { name: 'Order stages' });
-    expect(within(stages).getAllByRole('button')).toHaveLength(5);
-    const shippedButton = within(stages).getByRole('button', { name: /^Shipped/ });
-    fireEvent.click(shippedButton);
-    expect(shippedButton.getAttribute('aria-pressed')).toBe('true');
-    expect(column('shipped').className).toContain('flex');
-    expect(column('shipped').className).not.toContain('max-md:hidden');
-    expect(column('awaiting-acceptance').className).toContain('max-md:hidden');
-    expect(within(stages).getByRole('button', { name: /^New orders/ }).textContent).toContain('1+');
+    const header = (name: RegExp) =>
+      within(column('awaiting-acceptance').parentElement as HTMLElement).getByRole('button', {
+        name,
+        expanded: undefined,
+      });
+    const newOrders = header(/^New orders/);
+    const shipped = header(/^Shipped/);
+    expect(newOrders.getAttribute('aria-expanded')).toBe('true');
+    expect(shipped.getAttribute('aria-expanded')).toBe('false');
+    expect(newOrders.textContent).toContain('1+');
+    fireEvent.click(shipped);
+    expect(shipped.getAttribute('aria-expanded')).toBe('true');
+    expect(newOrders.getAttribute('aria-expanded')).toBe('false');
+    expect(body('shipped').className).not.toContain('max-md:hidden');
+    expect(body('awaiting-acceptance').className).toContain('max-md:hidden');
+    fireEvent.click(shipped);
+    expect(shipped.getAttribute('aria-expanded')).toBe('false');
   });
 
   it('appends the next page of a stage under the first', async () => {

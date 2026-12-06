@@ -10,6 +10,8 @@ import {
   ADMIN_PRICE_HOLD_OPENED,
   ADMIN_PRODUCT_REVISION_SUBMITTED,
   ADMIN_REVIEW_HELD,
+  ADMIN_SELLER_REVIEW_ALERT,
+  type SELLER_REVIEW_ALERT_KINDS,
   ADMIN_REVIEW_REPORTED,
   ADMIN_SELLER_CERTIFICATE_SUBMITTED,
   ADMIN_SELLER_FILE_SUBMITTED,
@@ -95,6 +97,11 @@ export type AdminReviewItem =
       readonly reviewId: string;
     }
   | {
+      readonly kind: typeof ADMIN_SELLER_REVIEW_ALERT;
+      readonly sellerId: string;
+      readonly alert: (typeof SELLER_REVIEW_ALERT_KINDS)[number];
+    }
+  | {
       readonly kind: AdminSystemRequestOverdueKind;
       readonly requestId: string;
       readonly number: number;
@@ -145,6 +152,8 @@ function paramsOf(item: AdminReviewItem): Readonly<Record<string, string | numbe
     case ADMIN_REVIEW_HELD:
     case ADMIN_REVIEW_REPORTED:
       return { reviewId: item.reviewId };
+    case ADMIN_SELLER_REVIEW_ALERT:
+      return { sellerId: item.sellerId, alert: item.alert };
     default:
       // A system request reminder: the request's id, SR number and age; never its note or values.
       return { requestId: item.requestId, number: item.number, ageDays: item.ageDays };

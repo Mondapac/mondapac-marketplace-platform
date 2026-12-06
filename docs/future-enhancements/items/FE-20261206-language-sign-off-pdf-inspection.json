@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261206-language-sign-off-pdf-inspection",
+  "area": "content",
+  "title": "Inspect the lawyer's approval PDF for active content",
+  "desc": "Phase 10 stores the lawyer's approval file of a legal-page sign-off as a PDF checked by its first bytes and size, malware-scanned when a scanner is configured, and served only as an attachment with nosniff and a sandbox CSP. The certification intake also refuses PDFs with scripts, launch actions, embedded files, forms or encryption, and caps pages. Move that inspection to a shared platform intake and use it for the sign-off file too.",
+  "src": "Language module build phase 10, part 1 (ADR-0057 decision 7)",
+  "date": "2026-12-06",
+  "trig": "before the first legal-page sign-off is recorded in production",
+  "prio": "متوسط",
+  "status": "موکول"
+}

@@ -5,7 +5,7 @@ import messages from '../../messages/en.json';
 import './shots.css';
 import { LanguagePanel } from '../../src/languages/language-panel.tsx';
 import { LanguagesPanel } from '../../src/languages/languages-panel.tsx';
-import type { MarketLanguage } from '../../src/languages/types.ts';
+import type { LanguageGate, MarketLanguage } from '../../src/languages/types.ts';
 
 const english: MarketLanguage = {
   code: 'en',
@@ -43,6 +43,44 @@ const arabic: MarketLanguage = {
 const addable = [
   { code: 'ar', nativeName: 'العربية', englishName: 'Arabic', direction: 'rtl' as const },
 ];
+const gate: LanguageGate = {
+  language: 'fa',
+  state: 'draft',
+  version: 2,
+  ready: false,
+  checksLeft: 4,
+  checks: [
+    { id: 'site-text', done: false, progress: { done: 1512, total: 1728 } },
+    { id: 'buyer-emails', done: true, progress: { done: 139, total: 139 } },
+    { id: 'fixed-lists', done: false, progress: { done: 32, total: 50 } },
+    { id: 'claim-words', done: true, progress: null },
+    { id: 'legal-pages', done: false, progress: { done: 1, total: 3 } },
+    { id: 'native-review', done: false, progress: null },
+  ],
+  fixedLists: [{ list: 'categories', total: 50, translated: 32 }],
+  legalPages: [
+    {
+      page: 'terms',
+      status: 'signed',
+      signOff: {
+        id: '01990000-0000-7000-8000-000000000001',
+        lawyerName: 'Sara Ahmadi',
+        signedOn: '2026-12-01',
+        createdAt: '2026-12-02T01:00:00Z',
+        fileSize: 2048,
+      },
+    },
+    { page: 'privacy', status: 'translation-changed', signOff: null },
+    { page: 'cookies', status: 'english-missing', signOff: null },
+  ],
+  nativeReview: null,
+};
+const readyGate: LanguageGate = {
+  ...gate,
+  ready: true,
+  checksLeft: 0,
+  checks: gate.checks.map((check) => ({ ...check, done: true })),
+};
 const q = new URLSearchParams(location.search);
 const state = q.get('state') ?? 'list';
 window.fetch = () => Promise.resolve(new Response('{}', { status: 200 }));
@@ -71,7 +109,22 @@ createRoot(document.getElementById('root')!).render(
           />
         </SettingsPage>
       ) : state === 'page' ? (
-        <LanguagePanel initial={persian} history={entries} csrfToken="tok" canManage />
+        <LanguagePanel
+          initial={persian}
+          initialGate={gate}
+          history={entries}
+          csrfToken="tok"
+          canManage
+          canSignNative
+        />
+      ) : state === 'ready' ? (
+        <LanguagePanel
+          initial={persian}
+          initialGate={readyGate}
+          history={entries}
+          csrfToken="tok"
+          canManage
+        />
       ) : (
         <LanguagesPanel
           initial={{

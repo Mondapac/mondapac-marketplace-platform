@@ -313,6 +313,7 @@ import { CATALOG_ASSISTANT_FACADE } from './contracts/catalog-assistant.facade';
 import { CATALOG_FACADE } from './contracts/catalog.facade';
 import { CATALOG_ACTIVITIES_FACADE } from './contracts/catalog-activities.facade';
 import { CATALOG_CULTURES_FACADE } from './contracts/catalog-cultures.facade';
+import { CATALOG_FIXED_LISTS } from './contracts/catalog-fixed-lists';
 import { CatalogCulturesFacadeImplementation } from './presentation/catalog-cultures.facade';
 import { ActiveCulturesQuery } from './application/use-cases/active-cultures.use-case';
 import { ActiveCulturesSystemQuery } from './application/use-cases/active-cultures-system.use-case';
@@ -3837,6 +3838,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
     CATALOG_FILTERS_FACADE,
     CATALOG_ACTIVITIES_FACADE,
     CATALOG_CULTURES_FACADE,
+    CATALOG_FIXED_LISTS,
   ],
 })
 export class CatalogModule {}

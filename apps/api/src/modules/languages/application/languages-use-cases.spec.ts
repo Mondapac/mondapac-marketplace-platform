@@ -19,7 +19,7 @@ import { parseReason } from '../domain/market-language';
 import { ConfigMarketDefaultLanguage } from '../infrastructure/config-market-default-language';
 import { LanguagesFacadeImplementation } from '../presentation/languages.facade';
 import type { LanguagesDependencies } from './languages-dependencies';
-import { PENDING_PUBLISH_GATE, type PublishGateAnswer } from './ports/publish-gate';
+import type { PublishGateAnswer } from './ports/publish-gate';
 import { InMemoryMarketLanguages } from './testing/in-memory-market-languages';
 import { RecordingLanguagesOutbox } from './testing/recording-languages-outbox';
 import { AddLanguage } from './use-cases/add-language.use-case';
@@ -234,19 +234,26 @@ describe.each([['AU'], ['ZZ']] as const)('buyer languages of market %s', (code) 
     ]);
   });
 
-  it('fails closed with the pending gate until the full gate is built', async () => {
-    deps = { ...deps, gate: PENDING_PUBLISH_GATE };
+  it('fails closed when the gate cannot answer, and spends no code', async () => {
     await add('fa');
-    expect(await publish('fa', 1)).toEqual({
-      ok: false,
-      error: { code: 'languages.gate-not-ready', checksLeft: 1 },
-    });
     deps = { ...deps, gate: { check: () => Promise.reject(new Error('down')) } };
     expect(await publish('fa', 1)).toEqual({
       ok: false,
       error: { code: 'languages.gate-not-ready', checksLeft: 1 },
     });
     expect(spent).toEqual([]);
+  });
+
+  it('refuses the native reviewer of the language as its publisher, before any code is spent', async () => {
+    await add('fa');
+    gateAnswer = { ready: true, checksLeft: 0, nativeReviewer: ADMIN };
+    expect(await publish('fa', 1)).toEqual({
+      ok: false,
+      error: { code: 'languages.native-reviewer-cannot-publish' },
+    });
+    expect(spent).toEqual([]);
+    gateAnswer = { ready: true, checksLeft: 0, nativeReviewer: id<'Account'>(0xbe) };
+    expect(await publish('fa', 1)).toMatchObject({ ok: true });
   });
 
   it('turns a published language off with a reason and no code, and publishes it again', async () => {

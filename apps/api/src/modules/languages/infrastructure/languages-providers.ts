@@ -11,11 +11,18 @@ import {
   MARKET_LANGUAGE_REPOSITORY,
   type MarketLanguageRepository,
 } from '../application/ports/market-language.repository';
+import { MALWARE_SCANNER, type MalwareScanner } from '../../../platform/malware/malware-scanner';
+import { OBJECT_STORE, type ObjectStore } from '../../../platform/storage/object-store';
+import { FIXED_LIST_COVERAGE } from '../../../platform/languages/fixed-list-coverage';
+import { FIXED_LISTS_READER } from '../application/ports/fixed-lists';
+import { SIGN_OFF_FILES, type SignOffFiles } from '../application/ports/sign-off-files';
 import {
-  PENDING_PUBLISH_GATE,
-  PUBLISH_GATE,
-  type PublishGate,
-} from '../application/ports/publish-gate';
+  SIGN_OFF_REPOSITORY,
+  type SignOffRepository,
+} from '../application/ports/sign-off.repository';
+import { FixedListsRegistry } from './fixed-lists-registry';
+import { ObjectSignOffFiles } from './object-sign-off-files';
+import { PrismaSignOffRepository } from './prisma-sign-off.repository';
 import {
   TRANSLATION_MANIFEST_SOURCE,
   type TranslationManifestSource,
@@ -105,8 +112,24 @@ export const languagesProviders: readonly FactoryProvider[] = [
       new LiveAdminPreviewStaffCheck(live, StartLanguagePreview.access),
   },
   {
-    // Fail closed until build phase 10 brings the full gate.
-    provide: PUBLISH_GATE,
-    useFactory: (): PublishGate => PENDING_PUBLISH_GATE,
+    provide: SIGN_OFF_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): SignOffRepository => new PrismaSignOffRepository(prisma),
+  },
+  {
+    provide: SIGN_OFF_FILES,
+    inject: [OBJECT_STORE, MALWARE_SCANNER],
+    useFactory: (store: ObjectStore, scanner: MalwareScanner): SignOffFiles =>
+      new ObjectSignOffFiles(store, scanner),
+  },
+  {
+    // One registry: the binding module binds the owners of fixed lists; the gate reads it.
+    provide: FIXED_LISTS_READER,
+    useFactory: (): FixedListsRegistry => new FixedListsRegistry(),
+  },
+  {
+    provide: FIXED_LIST_COVERAGE,
+    inject: [FIXED_LISTS_READER],
+    useFactory: (registry: FixedListsRegistry): FixedListsRegistry => registry,
   },
 ];

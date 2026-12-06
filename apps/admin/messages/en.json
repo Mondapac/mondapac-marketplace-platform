@@ -10287,6 +10287,7 @@
       "platform-import-finished": "A <strong>product import</strong> {outcome, select, stopped {stopped part way} other {finished}}",
       "review-held": "A <strong>review</strong> is held for moderation",
       "review-reported": "A seller reported a <strong>review</strong>",
+      "seller-review-alert": "{alert, select, burst {A <strong>seller</strong> got a wave of reviews from first-time reviewers. Their new reviews are held} arrivals {Many buyers say orders from a <strong>seller</strong> did not arrive in good order} other {The reviews of a <strong>seller</strong> need a look}}",
       "seller-refund-limit-reached": "{limit, select, count {A seller reached the <strong>refund count limit</strong>} amount {A seller reached the <strong>refund amount limit</strong>} unset {A seller tried to refund with <strong>no refund limit set</strong>} other {A seller reached a <strong>refund limit</strong>}}",
       "system-request-overdue": "<strong>SR-{number}</strong> has waited {ageDays, plural, one {# day} other {# days}} for review",
       "assistant-spend-cap-reached": "{cap, select, daily {The shopping assistant reached its <strong>daily spend cap</strong> and is switched off until tomorrow} monthly {The shopping assistant reached its <strong>monthly spend cap</strong> and is switched off until next month} other {The shopping assistant reached a <strong>spend cap</strong> and is switched off}}",
@@ -15610,13 +15611,14 @@
       "default-body": "English is the default language of this Market. It is always published and cannot be changed or removed.",
       "checks": {
         "site-text": "Site text reviewed",
-        "emails": "Buyer emails reviewed",
-        "fixed-lists": "Fixed lists (categories, attributes, allergens, certificates, tags)",
+        "buyer-emails": "Buyer emails reviewed",
+        "fixed-lists": "Fixed lists (categories, attributes and their values, tags, certificates)",
         "claim-words": "Claim words for this language (halal, gluten free…)",
         "legal-pages": "Legal pages: lawyer sign-off",
-        "native-reviewer": "Native reviewer sign-off"
+        "native-review": "Native reviewer sign-off"
       },
-      "preview": "Preview on site"
+      "preview": "Preview on site",
+      "done": "Done"
     },
     "remove": {
       "item": "Remove draft",
@@ -15636,7 +15638,89 @@
       "denied": "Your role cannot change languages.",
       "unavailable": "Languages are not available right now. Try again shortly.",
       "unknown": "Something went wrong. Try again.",
-      "preview-unavailable": "Preview is not set up for this Market's site yet."
+      "preview-unavailable": "Preview is not set up for this Market's site yet.",
+      "gate-not-ready": "Some checks are not done yet. Reload the page to see which.",
+      "native-reviewer": "You signed the native review of this language, so someone else must publish it.",
+      "native-review-done": "The native review is already signed.",
+      "legal-english-missing": "This page has no English text yet, so it cannot be signed off.",
+      "legal-translation-incomplete": "Every text of this page must be reviewed before the lawyer signs off.",
+      "file-type": "The file must be a PDF.",
+      "file-too-large": "The file is larger than 5 MB.",
+      "file-infected": "The file was refused by the virus scan.",
+      "step-up-enrol": "Set up two-step sign-in first, in your profile."
+    },
+    "legal-page": {
+      "terms": "Terms of service",
+      "privacy": "Privacy policy",
+      "cookies": "Cookie policy"
+    },
+    "gate": {
+      "action": "Action",
+      "unavailable": "The publish checks could not be loaded. Publish stays off until they load.",
+      "of": "{done} of {total}",
+      "of-left": "{done} of {total} · {left} left",
+      "percent": "{percent}%",
+      "lists-unknown": "Could not be counted",
+      "lists-empty": "Nothing to translate",
+      "open-translations": "Open in Translations",
+      "add-sign-off": "Add sign-off",
+      "signed-by": "{name}, {date}",
+      "download": "Download approval",
+      "download-failed": "The file could not be downloaded.",
+      "sign-native": "Sign off",
+      "native-signed": "Signed on {date}",
+      "native-by-you": "You signed on {date}. Someone else must publish.",
+      "native-before": "Not needed: published before",
+      "legal": {
+        "signed": "Signed",
+        "not-signed": "Not signed",
+        "english-missing": "No English yet",
+        "english-changed": "English changed",
+        "translation-changed": "Translation changed"
+      },
+      "retry": "Try again"
+    },
+    "publish": {
+      "title": "Publish {name}?",
+      "body": "Buyers can choose this language in their account. Its reviewed texts are shown on the site and in their emails; anything not reviewed stays in English.",
+      "step-up": "You will be asked for a two-step code next.",
+      "confirm": "Publish",
+      "cancel": "Cancel",
+      "done": "Language published.",
+      "by-reviewer": "You signed the native review of this language, so someone else must publish it."
+    },
+    "turn-off": {
+      "item": "Turn off",
+      "title": "Turn off {name}?",
+      "body": "Buyers who chose this language will see English and get a one-time notice. Translations are kept, and you can publish it again later. Admins who manage languages are alerted.",
+      "reason": "Reason",
+      "reason-help": "Shown in the history and the alert. Up to 500 characters.",
+      "confirm": "Turn off",
+      "cancel": "Cancel",
+      "done": "Language turned off."
+    },
+    "native": {
+      "title": "Sign off {name} as native reviewer?",
+      "body": "Confirm you read a sample of the reviewed texts and they read naturally. You will not be able to publish this language yourself.",
+      "confirm": "Sign off",
+      "cancel": "Cancel",
+      "done": "Native review signed."
+    },
+    "sign-off": {
+      "title": "Add lawyer sign-off: {page}",
+      "body": "Record the lawyer's approval of this page's translation. It stays valid until the English or the translation of the page changes.",
+      "name": "Lawyer's name",
+      "name-error": "Enter the lawyer’s name (up to 120 characters).",
+      "date": "Date on the approval",
+      "date-error": "Enter the date on the approval. It cannot be later than today in UTC.",
+      "file": "Approval file",
+      "file-help": "A PDF of up to 5 MB.",
+      "file-missing": "Choose the approval file.",
+      "choose": "Choose file",
+      "replace": "Replace file",
+      "confirm": "Add sign-off",
+      "cancel": "Cancel",
+      "done": "Sign-off added."
     }
   },
   "ai-gateway": {

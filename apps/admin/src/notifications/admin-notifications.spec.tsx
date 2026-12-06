@@ -63,6 +63,10 @@ const LISTED: readonly AdminNotice[] = [
     kind: 'admin.review-reported',
     params: { reviewId: NEW },
   }),
+  notice('0190a000-0000-7000-8000-00000000000c', {
+    kind: 'admin.seller-review-alert',
+    params: { sellerId: SELLER, alert: 'arrival-problems' },
+  }),
 ];
 
 let counts: { unread: number; newest: AdminNotice | null }[] = [];
@@ -211,6 +215,8 @@ describe('AdminNotifications drawer', () => {
     expect(held.getAttribute('href')).toBe('/reviews');
     const reported = screen.getByRole('link', { name: /A seller reported a review/ });
     expect(reported.getAttribute('href')).toBe('/reviews');
+    const alert = screen.getByRole('link', { name: /did not arrive in good order/ });
+    expect(alert.getAttribute('href')).toBe('/reviews');
   });
 
   it('marks a notice without a page read in place, and opens a linked one after marking it', async () => {

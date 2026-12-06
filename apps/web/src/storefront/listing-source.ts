@@ -97,6 +97,8 @@ export interface LiveQuery {
   readonly direct?: boolean;
   /** Attribute and price filters, in the API's words. */
   readonly filters?: LiveFilters;
+  /** The API's `sort`; absent is its default (relevance). */
+  readonly sort?: 'top-rated';
   readonly page: number;
   readonly pageSize: number;
 }
@@ -199,6 +201,7 @@ export async function liveProducts(
   }
   for (const [key, value] of liveParams(query.filters ?? { choices: [], price: null }))
     params.append(key, value);
+  if (query.sort !== undefined) params.set('sort', query.sort);
   params.set('page', String(query.page));
   params.set('pageSize', String(query.pageSize));
   const answer = await read(`search/products?${params.toString()}`);

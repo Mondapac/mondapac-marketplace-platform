@@ -51,6 +51,8 @@ export type LanguagesFailure =
   | { readonly code: 'languages.state-invalid' }
   /** The publish gate is not green; checked again on the server before any code is spent. */
   | { readonly code: 'languages.gate-not-ready'; readonly checksLeft: number }
+  /** The admin signed the language off as its native reviewer: another admin publishes it. */
+  | { readonly code: 'languages.native-reviewer-cannot-publish' }
   | {
       readonly code: 'second-factor.required' | 'second-factor.enrolment-required';
       readonly actionKey: string;
@@ -366,6 +368,11 @@ export async function changeLanguageState(
         code: 'languages.gate-not-ready' as const,
         checksLeft: Math.max(1, answer.checksLeft),
       });
+      logOutcome(context, transition, language, result);
+      return result;
+    }
+    if (answer.nativeReviewer !== undefined && answer.nativeReviewer === adminId) {
+      const result = err({ code: 'languages.native-reviewer-cannot-publish' as const });
       logOutcome(context, transition, language, result);
       return result;
     }

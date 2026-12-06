@@ -6214,3 +6214,65 @@ describe('relay of the delivery costs list and export', () => {
     },
   );
 });
+
+describe('relay of the language publish gate (languages, phase 10)', () => {
+  const signOff = '0190a000-0000-7000-8000-000000000001';
+  const send = (target: string, body = '{}') =>
+    new Request(`http://admin.localhost:3002/api/${target}`, {
+      method: 'POST',
+      headers: sameOrigin,
+      body,
+    });
+  const get = (target: string) =>
+    new Request(`http://admin.localhost:3002/api/${target}`, {
+      method: 'GET',
+      headers: { host: 'admin.localhost:3002' },
+    });
+  const path = (target: string) => target.split('/');
+
+  it('relays the gate read, the sign-off file, and the four writes of one language', async () => {
+    const upstream = upstreamOk();
+    for (const target of [
+      'languages/admin/languages/fa/gate',
+      `languages/admin/languages/fa/legal-sign-offs/${signOff}/file`,
+    ]) {
+      expect((await relay(config, get(target), path(target), upstream)).status).toBe(200);
+    }
+    for (const action of ['publish', 'turn-off', 'legal-sign-offs', 'native-review']) {
+      const target = `languages/admin/languages/fa/${action}`;
+      expect((await relay(config, send(target), path(target), upstream)).status).toBe(200);
+    }
+    expect(upstream).toHaveBeenCalledTimes(6);
+  });
+
+  it('refuses a malformed language or sign-off id, and a write without the same origin', async () => {
+    const upstream = upstreamOk();
+    for (const target of [
+      'languages/admin/languages/FA/gate',
+      'languages/admin/languages/fa/legal-sign-offs/nope/file',
+      `languages/admin/languages/fa/legal-sign-offs/${signOff}`,
+    ]) {
+      expect((await relay(config, get(target), path(target), upstream)).status).toBe(404);
+    }
+    const publish = 'languages/admin/languages/persian/publish';
+    expect((await relay(config, send(publish), path(publish), upstream)).status).toBe(404);
+    const plain = 'languages/admin/languages/fa/publish';
+    expect(
+      (await relay(config, post(plain, { host: 'admin.localhost:3002' }), path(plain), upstream))
+        .status,
+    ).toBe(403);
+    expect(upstream).not.toHaveBeenCalled();
+  });
+
+  it('lets a lawyer sign-off carry a 5 MiB PDF as base64, and keeps the other writes at 16 KB', async () => {
+    const upstream = upstreamOk();
+    const target = 'languages/admin/languages/fa/legal-sign-offs';
+    const large = JSON.stringify({ page: 'terms', file: 'A'.repeat(7 * 1024 * 1024) });
+    expect((await relay(config, send(target, large), path(target), upstream)).status).toBe(200);
+    const tooLarge = JSON.stringify({ page: 'terms', file: 'A'.repeat(7_300 * 1024) });
+    expect((await relay(config, send(target, tooLarge), path(target), upstream)).status).toBe(413);
+    const turnOff = 'languages/admin/languages/fa/turn-off';
+    expect((await relay(config, send(turnOff, large), path(turnOff), upstream)).status).toBe(413);
+    expect(upstream).toHaveBeenCalledTimes(1);
+  });
+});

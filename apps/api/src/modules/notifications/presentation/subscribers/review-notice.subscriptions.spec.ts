@@ -119,12 +119,27 @@ describe('review notice subscriptions', () => {
     ]);
   });
 
+  it('turns a seller review alert into an admin notice with the seller and the kind only', async () => {
+    const { seen, named } = subscriptions();
+    await named(REVIEW_NOTICE_SUBSCRIBERS.adminSellerAlert).handle(
+      { payload: { sellerId: IDS.sellerId, alert: 'burst' } } as never,
+      delivery,
+      context,
+    );
+    expect(seen.admin).toEqual([
+      {
+        delivery,
+        item: { kind: 'admin.seller-review-alert', sellerId: IDS.sellerId, alert: 'burst' },
+      },
+    ]);
+  });
+
   it('throws a refusal so that the delivery is retried', async () => {
     const { all } = subscriptions(true);
     expect(all).toHaveLength(Object.keys(REVIEW_NOTICE_SUBSCRIBERS).length);
     for (const item of all) {
       await expect(
-        item.handle({ payload: { ...IDS, rating: 1 } } as never, delivery, context),
+        item.handle({ payload: { ...IDS, rating: 1, alert: 'burst' } } as never, delivery, context),
       ).rejects.toThrow(/refused/);
     }
   });

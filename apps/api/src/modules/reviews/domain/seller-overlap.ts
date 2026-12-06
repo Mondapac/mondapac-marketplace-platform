@@ -47,3 +47,30 @@ export function fastDeliverySignals(
 export const BURST_SIGNAL = 'burst-of-new-reviewers';
 export const BURST_WINDOW_HOURS = 24;
 export const BURST_MIN_ACCOUNTS = 20;
+
+// A seller whose buyers say "did not arrive in good order" too often is told to the admins once,
+// when the share crosses the limit (not on every rebuild). Of the ratings that answered the
+// question, at least this share (basis points) said no, with at least this many answers.
+export const ARRIVAL_PROBLEM_SHARE_BPS = 2000;
+export const ARRIVAL_PROBLEM_MIN_ANSWERS = 10;
+
+interface ArrivalCounts {
+  readonly arrivedOkYes: number;
+  readonly arrivedOkAnswered: number;
+}
+
+function overArrivalLimit(counts: ArrivalCounts): boolean {
+  if (counts.arrivedOkAnswered < ARRIVAL_PROBLEM_MIN_ANSWERS) return false;
+  const no = counts.arrivedOkAnswered - counts.arrivedOkYes;
+  return no * 10_000 >= ARRIVAL_PROBLEM_SHARE_BPS * counts.arrivedOkAnswered;
+}
+
+/** True when the rebuilt summary is over the limit and the stored one was not (a crossing). */
+export function crossedArrivalLimit(
+  before: ArrivalCounts | null,
+  after: ArrivalCounts | null,
+): boolean {
+  return (
+    after !== null && overArrivalLimit(after) && (before === null || !overArrivalLimit(before))
+  );
+}
