@@ -787,7 +787,7 @@ module.exports = {
       name: 'domain-is-pure',
       comment:
         'domain/ holds pure business rules: it may import only its own domain/ and the ' +
-        'shared kernel and @mondapac/platform-import. No NestJS, no Prisma, no I/O, no other layer.',
+        'shared kernel, @mondapac/platform-import and @mondapac/translation-kit. No NestJS, no Prisma, no I/O, no other layer.',
       severity: 'error',
       from: { path: '^src/modules/([^/]+)/domain/' },
       // The kernel arrives through tsconfig.json's paths (positive fixture: domain/uses-kernel.ts).
@@ -797,6 +797,8 @@ module.exports = {
           'packages/shared-kernel/',
           // The shared CSV rules, framework free like the kernel (catalog design 14b).
           'packages/platform-import/',
+          // The shared translation checks (language module phase 5), framework free as well.
+          'packages/translation-kit/',
         ],
       },
     },

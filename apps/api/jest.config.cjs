@@ -8,6 +8,11 @@ module.exports = {
   moduleNameMapper: {
     // The shared CSV rules (catalog design 14b), from source in tests as the kernel is.
     '^@mondapac/platform-import$': '<rootDir>/../../packages/platform-import/src/index.ts',
+    // The translation checks and key manifest rules (language module phase 5), from source.
+    // The manifest the build writes is read from the source tree in tests (no build step).
+    '^@mondapac/translation-kit/manifest$':
+      '<rootDir>/../../packages/translation-kit/src/manifest.source-tree.ts',
+    '^@mondapac/translation-kit$': '<rootDir>/../../packages/translation-kit/src/index.ts',
     '^@mondapac/shared-kernel$': '<rootDir>/../../packages/shared-kernel/src/index.ts',
     // Fakes and builders (platform-foundations 8.1). Both entries map to the kernel's sources,
     // so tests load one copy of the kernel, as the built API loads one copy of its dist/.

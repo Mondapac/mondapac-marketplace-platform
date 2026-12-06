@@ -15562,12 +15562,9 @@
       "language": "Language",
       "direction": "Direction",
       "status": "Status",
-      "site-text": "Site text",
-      "emails": "Emails",
-      "fixed-lists": "Fixed lists",
-      "legal-pages": "Legal pages",
-      "changed": "Changed English"
+      "coverage": "Coverage"
     },
+    "coverage-value": "{percent}% of {total, number} texts reviewed",
     "state": {
       "draft": "Draft",
       "published": "Published",
@@ -15578,6 +15575,7 @@
       "title": "Add a language",
       "body": "The language is added as a Draft. Buyers cannot see it until it is published.",
       "language": "Language",
+      "choose": "Choose a language",
       "search": "Search languages",
       "no-results": "No language matches.",
       "cancel": "Cancel",

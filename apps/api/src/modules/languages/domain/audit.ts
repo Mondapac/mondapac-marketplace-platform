@@ -1,5 +1,6 @@
 import { auditField, defineAuditAction } from '@mondapac/shared-kernel';
 import { LANGUAGE_HISTORY_STATES, LANGUAGE_STATES } from './market-language';
+import { TRANSLATION_STATUSES } from './translation';
 import { SUPPORTED_LANGUAGE_CODES } from './supported-languages';
 
 // The audited actions of the languages module, registered at boot with
@@ -35,4 +36,43 @@ export const MarketLanguageStateChanged = defineAuditAction({
   },
 });
 
-export const LANGUAGES_AUDIT_ACTIONS = [MarketLanguageAdded, MarketLanguageStateChanged] as const;
+/** The audit target type of a translation; the target id is the translation row's id. */
+export const TRANSLATION_TARGET = 'languages.translation';
+
+/**
+ * A translator saved a text (a Draft, a Reviewed text, or one that now waits for a second person).
+ * The text and the key are on the revision row, not in the audit row (ADR-0009: no free text).
+ */
+export const TranslationSaved = defineAuditAction({
+  action: 'languages.translation.saved',
+  targetType: TRANSLATION_TARGET,
+  targetId: auditField.id(),
+  actors: ['authenticated'],
+  after: {
+    language: auditField.enumOf(SUPPORTED_LANGUAGE_CODES),
+    status: auditField.enumOf(TRANSLATION_STATUSES),
+    sensitive: auditField.boolean(),
+    version: auditField.integer(),
+  },
+});
+
+/** A second person approved a sensitive text; it reaches buyers. */
+export const TranslationApproved = defineAuditAction({
+  action: 'languages.translation.approved',
+  targetType: TRANSLATION_TARGET,
+  targetId: auditField.id(),
+  actors: ['authenticated'],
+  before: { status: auditField.enumOf(TRANSLATION_STATUSES) },
+  after: {
+    language: auditField.enumOf(SUPPORTED_LANGUAGE_CODES),
+    status: auditField.enumOf(TRANSLATION_STATUSES),
+    version: auditField.integer(),
+  },
+});
+
+export const LANGUAGES_AUDIT_ACTIONS = [
+  MarketLanguageAdded,
+  MarketLanguageStateChanged,
+  TranslationSaved,
+  TranslationApproved,
+] as const;

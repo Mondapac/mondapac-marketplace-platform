@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261206-language-list-sql-pagination",
+  "area": "content",
+  "title": "SQL-side paging and duplicate grouping for translations",
+  "desc": "The translations list pages in memory per language; duplicate-text grouping and SQL paging come with the phase 7 super list.",
+  "src": "language module phase 5",
+  "date": "2026-12-06",
+  "trig": "Phase 7 translations super list.",
+  "prio": "پایین",
+  "status": "موکول"
+}

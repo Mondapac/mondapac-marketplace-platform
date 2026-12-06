@@ -1,0 +1,594 @@
+import { encodeAuditFields, parseId, Temporal } from '@mondapac/shared-kernel';
+import type { AuditEntry, CallContext, Id } from '@mondapac/shared-kernel';
+import {
+  FixedClock,
+  SequenceIdGenerator,
+  testAuthenticatedActor,
+  testCallContext,
+  testMarketContext,
+} from '@mondapac/shared-kernel/testing';
+import { buildManifest, type Manifest } from '@mondapac/translation-kit';
+import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
+import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
+import type { AuditWriter } from '../../../platform/audit/audit-writer';
+import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
+import { loadMarketConfigs } from '../../../platform/market-config/market-config';
+import { MarketRegistry } from '../../../platform/market-config/market-registry';
+import { LANGUAGES_AUDIT_ACTIONS } from '../domain/audit';
+import { ConfigMarketDefaultLanguage } from '../infrastructure/config-market-default-language';
+import { PublicCatalogueController } from '../presentation/catalogue.controller';
+import { InMemoryMarketLanguages } from './testing/in-memory-market-languages';
+import { InMemoryTranslations } from './testing/in-memory-translations';
+import type { TranslationsDependencies } from './translations-dependencies';
+import { ApproveTranslation } from './use-cases/approve-translation.use-case';
+import { ListTranslations } from './use-cases/list-translations.use-case';
+import { ListTranslationsToApprove } from './use-cases/list-translations-to-approve.use-case';
+import { ReadCatalogueVersion } from './use-cases/read-catalogue-version.use-case';
+import { ReadTranslationCatalogue } from './use-cases/read-translation-catalogue.use-case';
+import { SaveTranslation } from './use-cases/save-translation.use-case';
+import { SyncTranslationKeys } from './use-cases/sync-translation-keys.use-case';
+import { ViewTranslationCoverage } from './use-cases/view-translation-coverage.use-case';
+
+// The translation store in memory on both Market fixtures (ADR-0057 decisions 8 and 9; language
+// module build phase 5): the release step (newer release only, nothing deleted), a save and the
+// status the checks give it, the second approval of a sensitive text, the lists and the coverage,
+// and the versioned catalogue of a Published language.
+
+const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
+const T0 = Temporal.Instant.from('2026-12-06T02:00:00Z');
+const id = <T extends string>(n: number): Id<T> => {
+  const parsed = parseId(`01990000-0000-7000-8000-${n.toString(16).padStart(12, '0')}`);
+  if (!parsed.ok) throw new Error('bad id');
+  return parsed.value as Id<T>;
+};
+const ADMIN = id<'Account'>(0xad);
+const OTHER = id<'Account'>(0xae);
+
+class RecordingAudit implements AuditWriter {
+  readonly rows: AuditEntry[] = [];
+  record(context: CallContext, entry: AuditEntry): Promise<void> {
+    const definition = LANGUAGES_AUDIT_ACTIONS.find((d) => d.action === entry.action);
+    if (definition === undefined) throw new Error(`audit: unknown action ${entry.action}`);
+    if (definition.after !== null) {
+      const checked = encodeAuditFields(definition.after, entry.after, {
+        isKnownPermissionKey: () => false,
+      });
+      if (!checked.ok) throw new Error(`audit: ${JSON.stringify(checked.error)}`);
+    }
+    this.rows.push(entry);
+    return Promise.resolve();
+  }
+}
+
+const manifestOf = (release: number, site: Record<string, unknown>): Manifest =>
+  buildManifest({ site, identityMail: {}, notifications: new Map(), release });
+
+const SITE = {
+  header: {
+    cart: '{count, plural, =0 {Cart, empty} one {Cart, # item} other {Cart, # items}}',
+    search: 'Search',
+  },
+  assistant: { 'quick-halal': 'Show halal meat' },
+  legal: { terms: 'Our terms of service' },
+  footer: { copyright: 'Copyright {year} <b>Mondapac</b>' },
+};
+
+describe.each([['AU'], ['ZZ']] as const)('translation store of market %s', (code) => {
+  const market = testMarketContext(code, 'default');
+  const defaultLanguage = markets.get(market.marketId).defaultLocale;
+  const admin = (account: Id<'Account'> = ADMIN, population: 'admin' | 'customer' = 'admin') =>
+    testCallContext(
+      market,
+      testAuthenticatedActor(market, {
+        population,
+        accountId: account,
+        sessionId: id<'Session'>(0x61),
+        sellerId: null,
+      }),
+      `tr-${account.slice(-2)}-abcdefgh`,
+    );
+  const system = () => testCallContext(market, 'system');
+  const anonymous = () => testCallContext(market, 'anonymous');
+  const gate = createUseCaseGate(markets, { check: () => Promise.resolve({ allowed: true }) });
+
+  let clock: FixedClock;
+  let manifest: Manifest;
+  let store: InMemoryTranslations;
+  let languages: InMemoryMarketLanguages;
+  let audit: RecordingAudit;
+  let deps: TranslationsDependencies;
+
+  const addLanguage = (language: string, state: 'draft' | 'published' = 'published') => {
+    languages.rows.set(market.marketId, [
+      ...(languages.rows.get(market.marketId) ?? []),
+      {
+        id: id<'MarketLanguage'>(0x700 + language.charCodeAt(0)),
+        language,
+        state,
+        version: 1,
+        firstPublishedAt: state === 'published' ? T0 : null,
+        addedAt: T0,
+        updatedAt: T0,
+      },
+    ]);
+  };
+  const sync = () => new SyncTranslationKeys(gate, deps).execute(system(), {});
+  const save = (input: Record<string, unknown>, context = admin()) =>
+    new SaveTranslation(gate, deps).execute(context, input);
+  const approve = (input: Record<string, unknown>, context = admin(OTHER)) =>
+    new ApproveTranslation(gate, deps).execute(context, input);
+  const list = (input: Record<string, unknown>, context = admin()) =>
+    new ListTranslations(gate, deps).execute(context, input);
+  const catalogue = (language: string) =>
+    new ReadTranslationCatalogue(gate, deps).execute(anonymous(), { language });
+  const version = (language: string) =>
+    new ReadCatalogueVersion(gate, deps).execute(anonymous(), { language });
+  const ok = <T, E>(result: { ok: true; value: T } | { ok: false; error: E }): T => {
+    if (!result.ok) throw new Error(JSON.stringify(result.error));
+    return result.value;
+  };
+  const failure = <T, E>(result: { ok: true; value: T } | { ok: false; error: E }): E => {
+    if (result.ok) throw new Error('expected a refusal');
+    return result.error;
+  };
+
+  beforeEach(async () => {
+    clock = new FixedClock(T0);
+    manifest = manifestOf(100, SITE);
+    store = new InMemoryTranslations();
+    languages = new InMemoryMarketLanguages();
+    audit = new RecordingAudit();
+    deps = {
+      unitOfWork: new FakeUnitOfWork(),
+      translations: store,
+      languages,
+      defaults: new ConfigMarketDefaultLanguage(markets),
+      manifest: { current: () => manifest },
+      audit,
+      ids: new SequenceIdGenerator(clock),
+      clock,
+    };
+    addLanguage('fa');
+    ok(await sync());
+  });
+
+  describe('key sync (the release step)', () => {
+    it('adds every key of the manifest and records the release', async () => {
+      expect((await store.keys(market)).map((k) => k.key)).toEqual([
+        'assistant.quick-halal',
+        'footer.copyright',
+        'header.cart',
+        'header.search',
+        'legal.terms',
+      ]);
+      expect(await store.recordedRelease(market)).toEqual({ release: 100, hash: manifest.hash });
+    });
+
+    it('does nothing for the same or an older release, and takes the lock', async () => {
+      const before = store.locks;
+      expect(ok(await sync())).toMatchObject({ outcome: 'up-to-date' });
+      manifest = manifestOf(50, { header: { search: 'Look up' } });
+      expect(ok(await sync())).toMatchObject({ outcome: 'up-to-date' });
+      expect(store.locks).toBe(before + 2);
+      expect((await store.keys(market)).find((k) => k.key === 'header.search')?.english).toBe(
+        'Search',
+      );
+    });
+
+    it('marks a translation Changed when its English changes, and keeps it', async () => {
+      ok(await save({ language: 'fa', key: 'header.search', text: 'جستجو', expectedVersion: 0 }));
+      manifest = manifestOf(101, {
+        ...SITE,
+        header: { ...SITE.header, search: 'Search products' },
+      });
+      expect(ok(await sync())).toMatchObject({ outcome: 'synced', changed: 1 });
+      const row = await store.find(market, 'fa', 'header.search');
+      expect(row).toMatchObject({ status: 'changed', text: 'جستجو' });
+      // The catalogue no longer shows it, so buyers see the English of the code.
+      expect(ok(await catalogue('fa'))?.messages).toEqual({});
+    });
+
+    it('makes a removed key Obsolete with its translations, and revives it as Changed', async () => {
+      ok(await save({ language: 'fa', key: 'header.search', text: 'جستجو', expectedVersion: 0 }));
+      manifest = manifestOf(101, { ...SITE, header: { cart: SITE.header.cart } });
+      expect(ok(await sync())).toMatchObject({ obsolete: 1 });
+      expect((await store.findKey(market, 'header.search'))?.state).toBe('obsolete');
+      expect((await store.find(market, 'fa', 'header.search'))?.status).toBe('obsolete');
+      manifest = manifestOf(102, SITE);
+      expect(ok(await sync())).toMatchObject({ revived: 1 });
+      expect((await store.findKey(market, 'header.search'))?.state).toBe('active');
+      expect(await store.find(market, 'fa', 'header.search')).toMatchObject({
+        status: 'changed',
+        text: 'جستجو',
+      });
+    });
+
+    it('is a job of the system alone', async () => {
+      const refused = await new SyncTranslationKeys(gate, deps).execute(admin(), {});
+      expect(failure(refused)).toEqual({ code: 'access.denied' });
+    });
+  });
+
+  describe('save', () => {
+    it('makes an ordinary text Reviewed at once, with a revision and an audit row', async () => {
+      const { row } = ok(
+        await save({ language: 'fa', key: 'header.search', text: 'جستجو', expectedVersion: 0 }),
+      );
+      expect(row).toMatchObject({ status: 'reviewed', version: 1, sensitive: false, mine: true });
+      expect(store.revisions).toHaveLength(1);
+      expect(audit.rows.map((r) => r.action)).toEqual(['languages.translation.saved']);
+      expect(ok(await catalogue('fa'))?.messages).toEqual({ 'header.search': 'جستجو' });
+    });
+
+    it('saves as a Draft that buyers never see', async () => {
+      const { row } = ok(
+        await save({
+          language: 'fa',
+          key: 'header.search',
+          text: 'جستجو',
+          asDraft: true,
+          expectedVersion: 0,
+        }),
+      );
+      expect(row.status).toBe('draft');
+      expect(ok(await catalogue('fa'))?.messages).toEqual({});
+    });
+
+    it('holds a text with a claim word, and a legal key, for a second person', async () => {
+      const claim = ok(
+        await save({
+          language: 'fa',
+          key: 'assistant.quick-halal',
+          text: 'گوشت حلال را نشان بده',
+          expectedVersion: 0,
+        }),
+      );
+      expect(claim.row).toMatchObject({ status: 'needs-approval', sensitive: true });
+      const legal = ok(
+        await save({
+          language: 'fa',
+          key: 'legal.terms',
+          text: 'شرایط استفاده',
+          expectedVersion: 0,
+        }),
+      );
+      expect(legal.row).toMatchObject({ status: 'needs-approval', sensitive: true });
+      expect(ok(await catalogue('fa'))?.messages).toEqual({});
+    });
+
+    it('refuses a text that brings a claim the English does not make', async () => {
+      const refused = failure(
+        await save({
+          language: 'fa',
+          key: 'header.search',
+          text: 'جستجوی حلال',
+          expectedVersion: 0,
+        }),
+      );
+      expect(refused).toMatchObject({
+        code: 'translations.rejected',
+        problems: [{ code: 'claim.new-claim' }],
+      });
+      expect(await store.find(market, 'fa', 'header.search')).toBeNull();
+    });
+
+    it('refuses what the ICU checks refuse, naming the problem and never the text', async () => {
+      const refused = failure(
+        await save({ language: 'fa', key: 'footer.copyright', text: 'حق نشر', expectedVersion: 0 }),
+      );
+      expect(refused).toMatchObject({ code: 'translations.rejected' });
+      const problems = (refused as unknown as { problems: { code: string; detail?: string }[] })
+        .problems;
+      expect(problems).toEqual(
+        expect.arrayContaining([
+          { code: 'icu.placeholder-missing', detail: 'year' },
+          { code: 'icu.tags', detail: 'b' },
+        ]),
+      );
+      expect(JSON.stringify(refused)).not.toContain('حق نشر');
+    });
+
+    it('needs every plural form of the language', async () => {
+      const refused = failure(
+        await save({
+          language: 'fa',
+          key: 'header.cart',
+          text: '{count, plural, =0 {خالی} other {# مورد}}',
+          expectedVersion: 0,
+        }),
+      );
+      expect((refused as unknown as { problems: unknown[] }).problems).toEqual([
+        { code: 'icu.plural-forms', detail: 'count:one' },
+      ]);
+      ok(
+        await save({
+          language: 'fa',
+          key: 'header.cart',
+          text: '{count, plural, =0 {خالی} one {# مورد} other {# مورد}}',
+          expectedVersion: 0,
+        }),
+      );
+    });
+
+    it('refuses a stale version, and a first save that was beaten', async () => {
+      ok(await save({ language: 'fa', key: 'header.search', text: 'جستجو', expectedVersion: 0 }));
+      expect(
+        failure(
+          await save({ language: 'fa', key: 'header.search', text: 'بگرد', expectedVersion: 0 }),
+        ),
+      ).toEqual({ code: 'translations.conflict' });
+      const next = ok(
+        await save({ language: 'fa', key: 'header.search', text: 'بگرد', expectedVersion: 1 }),
+      );
+      expect(next.row.version).toBe(2);
+    });
+
+    it('refuses a language the Market has not added, the default language and an unknown key', async () => {
+      expect(
+        failure(
+          await save({ language: 'ar', key: 'header.search', text: 'بحث', expectedVersion: 0 }),
+        ),
+      ).toEqual({ code: 'languages.not-found' });
+      expect(
+        failure(
+          await save({
+            language: defaultLanguage,
+            key: 'header.search',
+            text: 'x',
+            expectedVersion: 0,
+          }),
+        ),
+      ).toMatchObject({ code: 'validation.failed' });
+      expect(
+        failure(await save({ language: 'fa', key: 'nope.nothing', text: 'x', expectedVersion: 0 })),
+      ).toEqual({ code: 'translations.key-not-found' });
+    });
+
+    it('validates the input and refuses an acting-as session and a non-admin', async () => {
+      const invalid = failure(await save({ language: 'fa', key: 'header.search' }));
+      expect(invalid).toMatchObject({ code: 'validation.failed' });
+      expect((invalid as unknown as { fields: unknown[] }).fields).toEqual([
+        { path: 'text', code: 'type' },
+        { path: 'expectedVersion', code: 'type' },
+      ]);
+      const base = admin();
+      const actingAs = {
+        ...base,
+        actor: { ...base.actor, actingAs: { adminAccountId: ADMIN } },
+      } as unknown as CallContext;
+      expect(
+        failure(
+          await save(
+            { language: 'fa', key: 'header.search', text: 'جستجو', expectedVersion: 0 },
+            actingAs,
+          ),
+        ),
+      ).toEqual({ code: 'access.denied' });
+      expect(
+        failure(
+          await save(
+            { language: 'fa', key: 'header.search', text: 'جستجو', expectedVersion: 0 },
+            admin(ADMIN, 'customer'),
+          ),
+        ),
+      ).toEqual({ code: 'access.denied' });
+    });
+
+    it('lets a translator write a Draft language, which buyers cannot read', async () => {
+      addLanguage('ar', 'draft');
+      ok(
+        await save({
+          language: 'ar',
+          key: 'header.search',
+          text: 'بحث',
+          expectedVersion: 0,
+        }),
+      );
+      expect(ok(await catalogue('ar'))).toBeNull();
+      expect(ok(await version('ar'))).toBeNull();
+    });
+  });
+
+  describe('second approval', () => {
+    const sensitive = () =>
+      save({
+        language: 'fa',
+        key: 'assistant.quick-halal',
+        text: 'گوشت حلال را نشان بده',
+        expectedVersion: 0,
+      });
+
+    it('lets a second person approve, and the text then reaches buyers', async () => {
+      ok(await sensitive());
+      const { row } = ok(
+        await approve({ language: 'fa', key: 'assistant.quick-halal', expectedVersion: 1 }),
+      );
+      expect(row).toMatchObject({ status: 'reviewed', version: 2 });
+      expect(ok(await catalogue('fa'))?.messages).toEqual({
+        'assistant.quick-halal': 'گوشت حلال را نشان بده',
+      });
+      expect(audit.rows.map((r) => r.action)).toEqual([
+        'languages.translation.saved',
+        'languages.translation.approved',
+      ]);
+    });
+
+    it('never lets the author approve their own text', async () => {
+      ok(await sensitive());
+      expect(
+        failure(
+          await approve(
+            { language: 'fa', key: 'assistant.quick-halal', expectedVersion: 1 },
+            admin(ADMIN),
+          ),
+        ),
+      ).toEqual({ code: 'translations.own-text' });
+    });
+
+    it('refuses a text that does not wait, a stale version and an ordinary text', async () => {
+      ok(await sensitive());
+      expect(
+        failure(
+          await approve({ language: 'fa', key: 'assistant.quick-halal', expectedVersion: 5 }),
+        ),
+      ).toEqual({ code: 'translations.conflict' });
+      ok(await save({ language: 'fa', key: 'header.search', text: 'جستجو', expectedVersion: 0 }));
+      expect(
+        failure(await approve({ language: 'fa', key: 'header.search', expectedVersion: 1 })),
+      ).toEqual({ code: 'translations.not-awaiting-approval' });
+    });
+
+    it('sends a re-saved text back to the queue and clears the earlier approver', async () => {
+      ok(await sensitive());
+      ok(await approve({ language: 'fa', key: 'assistant.quick-halal', expectedVersion: 1 }));
+      const again = ok(
+        await save(
+          {
+            language: 'fa',
+            key: 'assistant.quick-halal',
+            text: 'گوشت حلال را نمایش بده',
+            expectedVersion: 2,
+          },
+          admin(OTHER),
+        ),
+      );
+      expect(again.row).toMatchObject({ status: 'needs-approval' });
+      expect(
+        (await store.find(market, 'fa', 'assistant.quick-halal'))?.approvedByAccountId,
+      ).toBeNull();
+    });
+
+    it('is listed for an approver, and only what waits', async () => {
+      ok(await sensitive());
+      ok(await save({ language: 'fa', key: 'header.search', text: 'جستجو', expectedVersion: 0 }));
+      const queue = ok(
+        await new ListTranslationsToApprove(gate, deps).execute(admin(OTHER), { language: 'fa' }),
+      );
+      expect(queue.rows.map((r) => r.key)).toEqual(['assistant.quick-halal']);
+      expect(queue.rows[0]).toMatchObject({ approvableByYou: true, mine: false });
+    });
+  });
+
+  describe('list and coverage', () => {
+    it('lists every active key with Missing for the untranslated, and counts per status', async () => {
+      ok(await save({ language: 'fa', key: 'header.search', text: 'جستجو', expectedVersion: 0 }));
+      ok(
+        await save({
+          language: 'fa',
+          key: 'footer.copyright',
+          text: 'حق نشر {year} <b>موندپک</b>',
+          asDraft: true,
+          expectedVersion: 0,
+        }),
+      );
+      const all = ok(await list({ language: 'fa' }));
+      expect(all.total).toBe(5);
+      expect(all.counts).toMatchObject({ missing: 3, reviewed: 1, draft: 1 });
+      expect(all.areas).toEqual(['assistant', 'footer', 'header', 'legal']);
+      const missing = ok(await list({ language: 'fa', status: ['missing'] }));
+      expect(missing.rows.map((r) => r.key)).toEqual([
+        'assistant.quick-halal',
+        'header.cart',
+        'legal.terms',
+      ]);
+      expect(missing.counts.reviewed).toBe(1);
+    });
+
+    it('filters by area, search and my edits, sorts, and pages', async () => {
+      ok(await save({ language: 'fa', key: 'header.search', text: 'جستجو', expectedVersion: 0 }));
+      expect(ok(await list({ language: 'fa', area: 'header' })).total).toBe(2);
+      expect(ok(await list({ language: 'fa', search: 'جست' })).rows.map((r) => r.key)).toEqual([
+        'header.search',
+      ]);
+      expect(ok(await list({ language: 'fa', mine: true })).total).toBe(1);
+      expect(ok(await list({ language: 'fa' }, admin(OTHER))).rows.every((r) => !r.mine)).toBe(
+        true,
+      );
+      const page = ok(await list({ language: 'fa', page: 2, pageSize: 2, sort: 'key' }));
+      expect(page.rows.map((r) => r.key)).toEqual(['header.cart', 'header.search']);
+      expect(ok(await list({ language: 'fa', sort: 'updated' })).rows[0]?.key).toBe(
+        'header.search',
+      );
+    });
+
+    it('validates the query', async () => {
+      expect(failure(await list({ language: 'fa', pageSize: 500 }))).toMatchObject({
+        code: 'validation.failed',
+        fields: [{ path: 'pageSize', code: 'value' }],
+      });
+      expect(failure(await list({ language: 'fa', status: ['nope'] }))).toMatchObject({
+        code: 'validation.failed',
+      });
+      expect(failure(await list({ language: defaultLanguage }))).toMatchObject({
+        code: 'validation.failed',
+      });
+    });
+
+    it('answers the coverage of each added language', async () => {
+      addLanguage('ar', 'draft');
+      ok(await save({ language: 'fa', key: 'header.search', text: 'جستجو', expectedVersion: 0 }));
+      const coverage = ok(await new ViewTranslationCoverage(gate, deps).execute(admin(), {}));
+      expect(coverage.map((c) => c.language)).toEqual(['fa', 'ar']);
+      expect(coverage[0]).toMatchObject({ total: 5, percent: 20 });
+      expect(coverage[0]?.counts).toMatchObject({ reviewed: 1, missing: 4 });
+      expect(coverage[1]).toMatchObject({ percent: 0 });
+    });
+  });
+
+  describe('catalogue and its version', () => {
+    it('batches changes made within the window into one version', async () => {
+      ok(await save({ language: 'fa', key: 'header.search', text: 'جستجو', expectedVersion: 0 }));
+      expect(ok(await version('fa'))).toEqual({ language: 'fa', version: 1 });
+      clock.set(T0.add({ seconds: 1 }));
+      ok(await save({ language: 'fa', key: 'header.search', text: 'بگرد', expectedVersion: 1 }));
+      clock.set(T0.add({ seconds: 2 }));
+      ok(
+        await save({ language: 'fa', key: 'header.search', text: 'جستجو کن', expectedVersion: 2 }),
+      );
+      // Still inside the window: no new version yet.
+      expect(ok(await version('fa'))).toEqual({ language: 'fa', version: 1 });
+      clock.set(T0.add({ seconds: 6 }));
+      expect(ok(await version('fa'))).toEqual({ language: 'fa', version: 2 });
+      expect(ok(await version('fa'))).toEqual({ language: 'fa', version: 2 });
+      expect(ok(await catalogue('fa'))).toMatchObject({
+        version: 2,
+        messages: { 'header.search': 'جستجو کن' },
+      });
+    });
+
+    it('moves at once for the first change after a quiet window', async () => {
+      ok(await save({ language: 'fa', key: 'header.search', text: 'جستجو', expectedVersion: 0 }));
+      clock.set(T0.add({ seconds: 60 }));
+      ok(await save({ language: 'fa', key: 'header.search', text: 'بگرد', expectedVersion: 1 }));
+      expect(ok(await version('fa'))).toEqual({ language: 'fa', version: 2 });
+    });
+
+    it('answers null for the default language and an unknown one', async () => {
+      expect(ok(await catalogue(defaultLanguage))).toBeNull();
+      expect(ok(await catalogue('zz'))).toBeNull();
+      expect(ok(await catalogue('../etc'))).toBeNull();
+    });
+
+    it('serves it through the public route and 404s for a language not published', async () => {
+      ok(await save({ language: 'fa', key: 'header.search', text: 'جستجو', expectedVersion: 0 }));
+      const controller = new PublicCatalogueController(
+        new ReadTranslationCatalogue(gate, deps),
+        new ReadCatalogueVersion(gate, deps),
+      );
+      const response = { setHeader: jest.fn() };
+      const body = await controller.catalogueOf(anonymous(), 'fa', response as never);
+      expect(body).toMatchObject({ language: 'fa', messages: { 'header.search': 'جستجو' } });
+      expect(response.setHeader).toHaveBeenCalledWith('Cache-Control', 'no-store');
+      await expect(
+        controller.catalogueOf(anonymous(), 'ar', response as never),
+      ).rejects.toMatchObject({
+        status: 404,
+      });
+      await expect(
+        controller.versionOf(anonymous(), 'ar', response as never),
+      ).rejects.toMatchObject({
+        status: 404,
+      });
+    });
+  });
+});

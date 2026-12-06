@@ -1,0 +1,283 @@
+import { Temporal } from '@mondapac/shared-kernel';
+import type { CallContext, MarketContext } from '@mondapac/shared-kernel';
+import {
+  FixedClock,
+  testAuthenticatedActor,
+  testCallContext,
+} from '@mondapac/shared-kernel/testing';
+import { buildManifest, type Manifest } from '@mondapac/translation-kit';
+import { Client } from 'pg';
+import { InMemoryMarketLanguages } from '../../src/modules/languages/application/testing/in-memory-market-languages';
+import { PrismaTranslationRepository } from '../../src/modules/languages/infrastructure/prisma-translation.repository';
+import { ConfigMarketDefaultLanguage } from '../../src/modules/languages/infrastructure/config-market-default-language';
+import type { TranslationsDependencies } from '../../src/modules/languages/application/translations-dependencies';
+import { ApproveTranslation } from '../../src/modules/languages/application/use-cases/approve-translation.use-case';
+import { ListTranslations } from '../../src/modules/languages/application/use-cases/list-translations.use-case';
+import { ReadCatalogueVersion } from '../../src/modules/languages/application/use-cases/read-catalogue-version.use-case';
+import { ReadTranslationCatalogue } from '../../src/modules/languages/application/use-cases/read-translation-catalogue.use-case';
+import { SaveTranslation } from '../../src/modules/languages/application/use-cases/save-translation.use-case';
+import { SyncTranslationKeys } from '../../src/modules/languages/application/use-cases/sync-translation-keys.use-case';
+import { createUseCaseGate } from '../../src/platform/authz/use-case-gate';
+import { UuidV7IdGenerator } from '../../src/platform/ids/uuid-v7-id-generator';
+import { loadMarketConfigs } from '../../src/platform/market-config/market-config';
+import { MarketRegistry } from '../../src/platform/market-config/market-registry';
+import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS, TEST_MARKETS } from '../support/test-config';
+import { createPersistence, marketOf, type Persistence } from './persistence-support';
+import { testDatabaseUrl } from './test-database';
+
+// The translation store as the application role, in both Market fixtures (ADR-0057, build phase
+// 5): the release step under its advisory lock and for a newer release only, a save and its
+// revision, the four eyes of a sensitive text, the batched catalogue version, and the CHECKs and
+// the grants that keep a translation from being deleted or approved by its author.
+
+const T0 = Temporal.Instant.from('2026-12-06T04:00:00Z');
+const CHECK = '23514';
+const DENIED = '42501';
+const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
+
+// Releases far above any a build writes (the commit time in seconds), so a worker job that ran
+// elsewhere in the run can never make this spec's releases look old.
+const BASE = 9_000_000_000;
+const manifestOf = (release: number, site: Record<string, unknown>): Manifest =>
+  buildManifest({ site, identityMail: {}, notifications: new Map(), release });
+const SITE = {
+  header: { cart: '{count, plural, one {# item} other {# items}}', search: 'Search' },
+  assistant: { 'quick-halal': 'Show halal meat' },
+};
+
+describe.each(TEST_MARKETS)('translation store in market %s (database)', (code) => {
+  const market = marketOf(code);
+  const clock = new FixedClock(T0);
+  const ids = new UuidV7IdGenerator(clock);
+  const gate = createUseCaseGate(markets, { check: () => Promise.resolve({ allowed: true }) });
+  const writer = ids.next<'Account'>();
+  const checker = ids.next<'Account'>();
+  let manifest: Manifest = manifestOf(BASE + 100, SITE);
+  let db: Persistence;
+  let sql: Client;
+  let deps: TranslationsDependencies;
+  // The language rows are another spec's tables (and its data): a published `fa` is kept in memory
+  // here, and only the translation tables are written.
+  const languages = new InMemoryMarketLanguages();
+
+  beforeAll(async () => {
+    db = createPersistence();
+    sql = new Client({ connectionString: testDatabaseUrl() });
+    await sql.connect();
+    deps = {
+      unitOfWork: db.unitOfWork,
+      translations: new PrismaTranslationRepository(db.service),
+      languages,
+      defaults: new ConfigMarketDefaultLanguage(markets),
+      manifest: { current: () => manifest },
+      audit: { record: () => Promise.resolve() },
+      ids,
+      clock,
+    };
+    languages.rows.set(market.marketId, [
+      {
+        id: ids.next<'MarketLanguage'>(),
+        language: 'fa',
+        state: 'published',
+        version: 2,
+        firstPublishedAt: T0,
+        addedAt: T0,
+        updatedAt: T0,
+      },
+    ]);
+  });
+  afterAll(async () => {
+    await db.close();
+    await sql.end();
+  });
+
+  const as = (target: MarketContext, account: string): CallContext =>
+    testCallContext(
+      target,
+      testAuthenticatedActor(target, {
+        population: 'admin',
+        accountId: account as never,
+        sessionId: ids.next<'Session'>(),
+        sellerId: null,
+      }),
+      'trans-db-abcd',
+    );
+  const sync = (target: MarketContext) =>
+    new SyncTranslationKeys(gate, deps).execute(testCallContext(target, 'system'), {});
+  const save = (input: Record<string, unknown>, account: string = writer) =>
+    new SaveTranslation(gate, deps).execute(as(market, account), input);
+
+  it('syncs keys once per release, for this Market only', async () => {
+    expect(await sync(market)).toMatchObject({
+      ok: true,
+      value: { outcome: 'synced', inserted: 3 },
+    });
+    expect(await sync(market)).toMatchObject({ ok: true, value: { outcome: 'up-to-date' } });
+    const keys = await sql.query(
+      `SELECT count(*)::int AS n FROM languages.translation_keys WHERE market_id = $1`,
+      [market.marketId],
+    );
+    expect(keys.rows[0]).toEqual({ n: 3 });
+    const release = await sql.query(
+      `SELECT release FROM languages.translation_release WHERE market_id = $1`,
+      [market.marketId],
+    );
+    expect(release.rows).toEqual([{ release: String(BASE + 100) }]);
+  });
+
+  it('lets only one of two workers of the same new release change anything', async () => {
+    manifest = manifestOf(BASE + 101, {
+      ...SITE,
+      header: { ...SITE.header, search: 'Search all' },
+    });
+    const results = await Promise.all([sync(market), sync(market)]);
+    const outcomes = results.map((r) => (r.ok ? r.value.outcome : 'refused')).sort();
+    expect(outcomes).toEqual(['synced', 'up-to-date']);
+    const row = await sql.query(
+      `SELECT english, last_release FROM languages.translation_keys
+        WHERE market_id = $1 AND key = 'header.search'`,
+      [market.marketId],
+    );
+    expect(row.rows[0]).toMatchObject({ english: 'Search all', last_release: String(BASE + 101) });
+  });
+
+  it('saves with a revision, batches the catalogue version and reads it back', async () => {
+    const first = await save({
+      language: 'fa',
+      key: 'header.search',
+      text: 'جستجوی همه',
+      expectedVersion: 0,
+    });
+    expect(first).toMatchObject({ ok: true, value: { row: { status: 'reviewed', version: 1 } } });
+    clock.advance(Temporal.Duration.from({ seconds: 1 }));
+    expect(
+      await save({ language: 'fa', key: 'header.search', text: 'بگرد', expectedVersion: 1 }),
+    ).toMatchObject({ ok: true });
+    const read = (target: MarketContext) =>
+      new ReadCatalogueVersion(gate, deps).execute(testCallContext(target, 'anonymous'), {
+        language: 'fa',
+      });
+    expect(await read(market)).toEqual({ ok: true, value: { language: 'fa', version: 1 } });
+    clock.advance(Temporal.Duration.from({ seconds: 6 }));
+    expect(await read(market)).toEqual({ ok: true, value: { language: 'fa', version: 2 } });
+    const body = await new ReadTranslationCatalogue(gate, deps).execute(
+      testCallContext(market, 'anonymous'),
+      { language: 'fa' },
+    );
+    expect(body).toMatchObject({
+      ok: true,
+      value: { version: 2, messages: { 'header.search': 'بگرد' } },
+    });
+    const revisions = await sql.query(
+      `SELECT version, action FROM languages.translation_revisions
+        WHERE market_id = $1 AND key = 'header.search' ORDER BY version`,
+      [market.marketId],
+    );
+    expect(revisions.rows).toEqual([
+      { version: 1, action: 'save' },
+      { version: 2, action: 'save' },
+    ]);
+    // One row per Market, language and key, never one shared across Markets.
+    const rows = await sql.query(
+      `SELECT count(*)::int AS n FROM languages.translations
+        WHERE market_id = $1 AND key = 'header.search'`,
+      [market.marketId],
+    );
+    expect(rows.rows[0]).toEqual({ n: 1 });
+  });
+
+  it('lets exactly one of two concurrent first saves win', async () => {
+    const results = await Promise.all([
+      save({
+        language: 'fa',
+        key: 'header.cart',
+        text: '{count, plural, one {#} other {#}}',
+        expectedVersion: 0,
+      }),
+      save({
+        language: 'fa',
+        key: 'header.cart',
+        text: '{count, plural, one {# مورد} other {# مورد}}',
+        expectedVersion: 0,
+      }),
+    ]);
+    expect(results.filter((r) => r.ok)).toHaveLength(1);
+    expect(results.filter((r) => !r.ok)).toEqual([
+      { ok: false, error: { code: 'translations.conflict' } },
+    ]);
+  });
+
+  it('holds a sensitive text for a second person, and the database refuses a self-approval', async () => {
+    const saved = await save({
+      language: 'fa',
+      key: 'assistant.quick-halal',
+      text: 'گوشت حلال را نشان بده',
+      expectedVersion: 0,
+    });
+    expect(saved).toMatchObject({ ok: true, value: { row: { status: 'needs-approval' } } });
+    const approver = (account: string) =>
+      new ApproveTranslation(gate, deps).execute(as(market, account), {
+        language: 'fa',
+        key: 'assistant.quick-halal',
+        expectedVersion: 1,
+      });
+    expect(await approver(writer)).toEqual({ ok: false, error: { code: 'translations.own-text' } });
+    // Even by hand, as the application role, the CHECK says the approver is not the author.
+    await expect(
+      sql.query(
+        `UPDATE languages.translations SET approved_by_account_id = author_account_id
+          WHERE market_id = $1 AND key = 'assistant.quick-halal'`,
+        [market.marketId],
+      ),
+    ).rejects.toMatchObject({ code: CHECK });
+    expect(await approver(checker)).toMatchObject({
+      ok: true,
+      value: { row: { status: 'reviewed', version: 2 } },
+    });
+    const listed = await new ListTranslations(gate, deps).execute(as(market, writer), {
+      language: 'fa',
+      status: ['reviewed'],
+    });
+    expect(listed.ok && listed.value.rows.map((r) => r.key)).toEqual([
+      'assistant.quick-halal',
+      'header.cart',
+      'header.search',
+    ]);
+  });
+
+  it('marks a translation Changed when its English moves in a later release, and deletes none', async () => {
+    manifest = manifestOf(BASE + 102, {
+      ...SITE,
+      header: { ...SITE.header, search: 'Search products' },
+    });
+    expect(await sync(market)).toMatchObject({ ok: true, value: { changed: 1 } });
+    const row = await sql.query(
+      `SELECT status, text FROM languages.translations
+        WHERE market_id = $1 AND key = 'header.search'`,
+      [market.marketId],
+    );
+    expect(row.rows[0]).toEqual({ status: 'changed', text: 'بگرد' });
+    await expect(
+      sql.query(`DELETE FROM languages.translations WHERE market_id = $1`, [market.marketId]),
+    ).rejects.toMatchObject({ code: DENIED });
+  });
+
+  it('keeps the revisions insert-only and refuses a bidi control in a text (CHECKs)', async () => {
+    await expect(
+      sql.query(`UPDATE languages.translation_revisions SET text = 'x' WHERE market_id = $1`, [
+        market.marketId,
+      ]),
+    ).rejects.toMatchObject({ code: DENIED });
+    await expect(
+      sql.query(
+        `UPDATE languages.translations SET text = $2 WHERE market_id = $1 AND key = 'header.search'`,
+        [market.marketId, 'سلام‮خطر'],
+      ),
+    ).rejects.toMatchObject({ code: CHECK });
+    await expect(
+      sql.query(`UPDATE languages.translation_keys SET fingerprint = 'XYZ' WHERE market_id = $1`, [
+        market.marketId,
+      ]),
+    ).rejects.toMatchObject({ code: CHECK });
+  });
+});

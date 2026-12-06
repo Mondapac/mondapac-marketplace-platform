@@ -12,6 +12,11 @@ export const LANGUAGES_STATUS: Readonly<Record<string, number>> = Object.freeze(
   'languages.conflict': 409,
   'languages.state-invalid': 409,
   'languages.gate-not-ready': 409,
+  'translations.key-not-found': 404,
+  'translations.conflict': 409,
+  'translations.rejected': 422,
+  'translations.not-awaiting-approval': 409,
+  'translations.own-text': 409,
   'second-factor.required': 403,
   'second-factor.enrolment-required': 403,
 });
@@ -43,6 +48,19 @@ export function closedBody(
   return unknown.length > 0 ? fail(400, 'validation.failed', { fields: unknown }) : null;
 }
 
+/** The query of a GET is a closed set too: a name outside `allowed` is a 400 naming it. */
+export function closedQuery(query: object, allowed: readonly string[]): HttpException | null {
+  const unknown = Object.keys(query)
+    .filter((key) => !allowed.includes(key))
+    .sort()
+    .slice(0, 10)
+    .map((key) => ({
+      path: Array.from(key).slice(0, 64).join('').replace(/\p{C}/gu, '�'),
+      code: 'unknown-field',
+    }));
+  return unknown.length > 0 ? fail(400, 'validation.failed', { fields: unknown }) : null;
+}
+
 /** Turns a use case's refusal into the HTTP error; an unmapped code is a 500 and is logged. */
 export function refusal(
   error: { readonly code: string } & Record<string, unknown>,
@@ -62,6 +80,7 @@ export function refusal(
     return fail(500, 'internal');
   }
   if (error.fields !== undefined) return fail(status, error.code, { fields: error.fields });
+  if (Array.isArray(error.problems)) return fail(status, error.code, { problems: error.problems });
   if (typeof error.actionKey === 'string') {
     return fail(status, error.code, { actionKey: error.actionKey });
   }

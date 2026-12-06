@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261206-language-draft-import-fingerprints",
+  "area": "content",
+  "title": "Draft translation import: 14 English texts changed",
+  "desc": "14 English fingerprints differ from the 5 Dec translator xlsx; the later import refuses those rows and they need re-translation.",
+  "src": "language module phase 5",
+  "date": "2026-12-06",
+  "trig": "Importing translator-text-fa-ar-draft.xlsx.",
+  "prio": "پایین",
+  "status": "موکول"
+}

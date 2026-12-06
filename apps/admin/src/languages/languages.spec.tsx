@@ -94,6 +94,27 @@ describe('LanguagesPanel', () => {
     );
   });
 
+  it('shows one Coverage column, with dashes while the coverage is unknown', () => {
+    const coverage = {
+      languages: [{ language: 'fa', total: 1797, counts: { reviewed: 359 }, percent: 20 }],
+    };
+    const { unmount } = render(
+      wrap(
+        <LanguagesPanel
+          initial={data([english, persian])}
+          initialCoverage={coverage}
+          csrfToken="csrf"
+          canManage
+        />,
+      ),
+    );
+    expect(screen.getAllByRole('columnheader', { name: 'Coverage' })).toHaveLength(1);
+    expect(screen.getByText('20% of 1,797 texts reviewed')).toBeTruthy();
+    unmount();
+    render(wrap(<LanguagesPanel initial={data([english, persian])} csrfToken="csrf" canManage />));
+    expect(screen.getAllByLabelText('Not available yet').length).toBeGreaterThan(0);
+  });
+
   it('hides Add language from a viewer', () => {
     render(
       wrap(
@@ -129,6 +150,7 @@ describe('LanguagesPanel', () => {
   it('shows the refusal in the dialog and reads the list again', async () => {
     call.mockResolvedValueOnce({ ok: false, failure: { status: 409, code: 'languages.conflict' } });
     call.mockResolvedValueOnce({ ok: true, status: 200, body: data([english, persian]) });
+    call.mockResolvedValueOnce({ ok: true, status: 200, body: { languages: [] } });
     render(wrap(<LanguagesPanel initial={data()} csrfToken="csrf" canManage />));
     fireEvent.click(screen.getByRole('button', { name: 'Add language' }));
     const dialog = screen.getByRole('dialog');
@@ -138,7 +160,10 @@ describe('LanguagesPanel', () => {
     expect(
       await screen.findByText('Someone changed this language. Reload to see the latest.'),
     ).toBeTruthy();
-    await waitFor(() => expect(call).toHaveBeenLastCalledWith('GET', 'languages/admin/languages'));
+    await waitFor(() => expect(call).toHaveBeenCalledWith('GET', 'languages/admin/languages'));
+    await waitFor(() =>
+      expect(call).toHaveBeenLastCalledWith('GET', 'languages/admin/translations/coverage'),
+    );
   });
 
   it('merges the history of the added languages, newest first', async () => {

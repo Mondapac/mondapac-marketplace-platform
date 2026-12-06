@@ -1,0 +1,33 @@
+{
+  "name": "@mondapac/translation-kit",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Framework-free translation rules shared by the API, the panels and the build (language module phase 5): the build-time key manifest, the English fingerprint and the ICU message checks every saved translation passes.",
+  "license": "UNLICENSED",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./manifest": {
+      "types": "./dist/manifest.generated.d.ts",
+      "default": "./dist/manifest.generated.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/generate-manifest.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js"
+  },
+  "devDependencies": {
+    "@types/jest": "^30.0.0",
+    "@types/node": "^24.0.0",
+    "jest": "^30.5.2",
+    "ts-jest": "^29.4.14"
+  }
+}

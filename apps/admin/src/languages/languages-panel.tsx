@@ -9,29 +9,34 @@ import { AddLanguageDialog } from './add-language-dialog.tsx';
 import { HistoryList } from './history-list.tsx';
 import { LanguageStateBadge } from './state-badge.tsx';
 import {
+  COVERAGE_PATH,
   LANGUAGES_PATH,
   languageHref,
   languagePath,
   type LanguageHistory,
   type LanguageHistoryEntry,
   type MarketLanguage,
+  type LanguageCoverage,
   type MarketLanguages,
+  type TranslationCoverage,
 } from './types.ts';
-
-const COVERAGE_COLUMNS = ['site-text', 'emails', 'fixed-lists', 'legal-pages', 'changed'] as const;
 
 /** Settings › Languages: the Market's buyer languages, one row each (always under 50 rows). */
 export function LanguagesPanel({
   initial,
+  initialCoverage = null,
   csrfToken,
   canManage,
 }: {
   readonly initial: MarketLanguages;
+  /** The coverage of every added language; null when it could not be read (dashes show). */
+  readonly initialCoverage?: TranslationCoverage | null;
   readonly csrfToken: string;
   readonly canManage: boolean;
 }) {
   const t = useTranslations('languages');
   const [data, setData] = useState(initial);
+  const [coverage, setCoverage] = useState(initialCoverage);
   const [adding, setAdding] = useState(false);
   const [history, setHistory] = useState<
     readonly LanguageHistoryEntry[] | 'loading' | 'failed' | null
@@ -44,6 +49,8 @@ export function LanguagesPanel({
   const reload = async () => {
     const result = await callApi<MarketLanguages>('GET', LANGUAGES_PATH);
     if (result.ok) setData(result.body);
+    const covered = await callApi<TranslationCoverage>('GET', COVERAGE_PATH);
+    if (covered.ok) setCoverage(covered.body);
   };
 
   // The history of every added language, newest first (the API reads one language at a time).
@@ -111,16 +118,18 @@ export function LanguagesPanel({
                   <th scope="col" className="px-3 py-3 font-medium">
                     {t('col.status')}
                   </th>
-                  {COVERAGE_COLUMNS.map((column) => (
-                    <th key={column} scope="col" className="px-3 py-3 font-medium">
-                      {t(`col.${column}`)}
-                    </th>
-                  ))}
+                  <th scope="col" className="px-3 py-3 font-medium">
+                    {t('col.coverage')}
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line-row max-sm:block">
                 {data.languages.map((language) => (
-                  <LanguageRow key={language.code} language={language} />
+                  <LanguageRow
+                    key={language.code}
+                    language={language}
+                    coverage={coverage?.languages.find((c) => c.language === language.code) ?? null}
+                  />
                 ))}
               </tbody>
             </table>
@@ -164,7 +173,13 @@ export function LanguagesPanel({
   );
 }
 
-function LanguageRow({ language }: { readonly language: MarketLanguage }) {
+function LanguageRow({
+  language,
+  coverage,
+}: {
+  readonly language: MarketLanguage;
+  readonly coverage: LanguageCoverage | null;
+}) {
   const t = useTranslations('languages');
   const english = language.englishName ?? language.code;
   return (
@@ -189,12 +204,13 @@ function LanguageRow({ language }: { readonly language: MarketLanguage }) {
           {language.isDefault ? <span className="text-fg-muted">{t('default')}</span> : null}
         </span>
       </td>
-      {COVERAGE_COLUMNS.map((column) => (
-        <td key={column} className="px-3 py-3 text-fg-muted max-sm:hidden">
-          {/* Coverage comes with the translation store (build phase 5). */}
+      <td className="px-3 py-3 text-fg-muted max-sm:block max-sm:p-0">
+        {coverage === null ? (
           <span aria-label={t('coverage-later')}>—</span>
-        </td>
-      ))}
+        ) : (
+          <span>{t('coverage-value', { percent: coverage.percent, total: coverage.total })}</span>
+        )}
+      </td>
     </tr>
   );
 }

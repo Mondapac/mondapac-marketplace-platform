@@ -1257,6 +1257,35 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     },
     'languages.market_language_history': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'languages.outbox': { table: ['INSERT', 'SELECT'], columnUpdate: ['published_at'] },
+    // Languages translation store (build phase 5): keys and the synced release change in place, a
+    // translation changes text, status and approver but is never deleted, its revisions are
+    // insert-only, and the catalogue version moves.
+    'languages.translation_keys': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['english', 'fingerprint', 'last_release', 'state', 'updated_at'],
+    },
+    'languages.translation_release': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['manifest_hash', 'release', 'synced_at'],
+    },
+    'languages.translations': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: [
+        'approved_by_account_id',
+        'author_account_id',
+        'english_fingerprint',
+        'sensitive',
+        'status',
+        'text',
+        'updated_at',
+        'version',
+      ],
+    },
+    'languages.translation_revisions': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'languages.catalogue_versions': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['bumped_at', 'pending', 'version'],
+    },
     // Legal (personalization 1b): the current marketing consent changes (granted, source, time)
     // and is never removed by the API; its history is append-only.
     'legal.marketing_consents': {

@@ -18,7 +18,12 @@ const refresh = spawnSync(
 );
 if (refresh.error) console.warn(`!! Local Market files not checked: ${refresh.error.message}`);
 
-for (const filter of ['@mondapac/shared-kernel', '@mondapac/platform-import', '@mondapac/api']) {
+for (const filter of [
+  '@mondapac/shared-kernel',
+  '@mondapac/platform-import',
+  '@mondapac/translation-kit',
+  '@mondapac/api',
+]) {
   const build = spawnSync(pnpm, ['--filter', filter, 'build'], options);
   if (build.status !== 0) process.exit(build.status ?? 1);
 }

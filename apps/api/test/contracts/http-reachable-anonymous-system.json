@@ -235,6 +235,16 @@
     "reason": "The storefront's Create account form shows the Market's password length rule before the visitor has an account; the answer is the Market's configuration only."
   },
   {
+    "name": "languages.read-catalogue-version",
+    "rule": "anonymous",
+    "reason": "The public catalogue version of a Published language, read by the buyer site before it fetches the texts. A guest has no account or session. It answers a number for a language that is Published in the request's Market and nothing else: no text, no draft, no account data; the Market is the request's and the answer is no-store."
+  },
+  {
+    "name": "languages.read-translation-catalogue",
+    "rule": "anonymous",
+    "reason": "The Reviewed texts of a Published language, read by the buyer site. A guest has no account or session. Only Reviewed texts of a language that is Published in the request's Market are answered: no Draft, Needs-approval or Changed text, no author or approver; the site renders them escaped, never as HTML, and the answer is no-store."
+  },
+  {
     "name": "notifications.unsubscribe-marketing-email",
     "rule": "anonymous",
     "reason": "One-click unsubscribe of a marketing mail (RFC 8058, Spam Act): the mail client or the reader has no session; the signed token names the account and can only withdraw consent."

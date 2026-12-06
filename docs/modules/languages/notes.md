@@ -59,3 +59,28 @@ Speed mode (CLAUDE.md): no G1/G2 or design document. The owner approved the lang
   with "N checks left"). Publish, Turn off, Preview on site, Export and Import arrive with phases 10, 8, 6.
 - The panel relay allows `GET/POST languages/admin/languages`, `GET .../:language/history` and
   `POST .../:language/remove` (language code segment `^[a-z]{2,3}$`); publish and turn-off are not relayed yet.
+
+## Translation store (language module build phase 5)
+
+- Key manifest: `packages/translation-kit` reads `en.json` and the buyer-mail catalogue at its build and
+  writes the manifest (key, kind `site`/`email`, English, fingerprint = first 12 hex of SHA-256 of the
+  English). The API reads it through the `@mondapac/translation-kit/manifest` subpath (tsconfig maps it to
+  a `.d.ts`, jest to `manifest.source-tree.ts`); `scripts/check-built-manifest.mjs` runs at the end of the build.
+- Key sync is a release step: the `sync-translation-keys` job (system actor) takes an advisory lock
+  (named statement), runs only for a release newer than the one stored, inserts new keys, marks changed
+  English (translations become `changed`), revives returned keys and marks gone keys `obsolete`. Nothing is deleted.
+- Tables (`languages` schema): `translation_keys`, `translation_release`, `translations` (one row per
+  Market, language and key; no row = Missing), insert-only `translation_revisions`, `catalogue_versions`.
+- Statuses: `draft`, `reviewed`, `needs-approval`, `changed`, `obsolete`; only `reviewed` reaches buyers.
+- Saving checks the ICU message against the English (same placeholders and types, same select branches,
+  every plural form of the language, exactly the English rich tags, no other HTML, no control or bidi
+  characters U+202A–202E and U+2066–2069). A claim word (`hasClaimWord`, fails closed) in the English or
+  the text, or a key under `legal.`, makes the row sensitive: it waits as `needs-approval` until someone
+  other than its author approves it (a CHECK also keeps approver different from author).
+- `expectedVersion` is the version the user saw; 0 means nothing is saved yet (first save races end as `translations.conflict`).
+- Catalogue API: `GET languages/catalogue/version` and `GET languages/catalogue` (anonymous, published
+  languages only, Reviewed texts). A save marks the language `pending`; changes inside a 5 second window
+  share one new version.
+- Admin routes: `GET languages/admin/translations` (status, area, search, mine, sort, page, pageSize ≤ 200,
+  with counts), `.../coverage`, `.../to-approve`, `POST .../save`, `POST .../approve`. Settings › Languages
+  shows one Coverage column from `.../coverage` (relayed read-only).

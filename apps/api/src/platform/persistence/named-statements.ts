@@ -85,6 +85,9 @@ export function isApprovedStatement(request: RawStatementRequest, market: Market
         UUID.test(values[2])
       );
     }
+    if (sql === LOCK_TRANSLATION_SYNC_TEXT) {
+      return values.length === 2 && values[0] === market.marketId && values[1] === market.tenantId;
+    }
     if (sql === LOCK_SETTINGS_PAGE_TEXT) {
       return (
         values.length === 3 &&
@@ -180,6 +183,11 @@ export interface LockedReviewsAccount {
 
 /** The answer of `settings.lock-page`: the lock is held until the unit ends. */
 export interface LockedSettingsPage {
+  readonly locked: true;
+}
+
+/** The answer of `languages.lock-translation-sync`: the lock is held until the unit ends. */
+export interface LockedTranslationSync {
   readonly locked: true;
 }
 
@@ -327,6 +335,17 @@ export interface NamedStatements {
    * 1708, which is this statement's alone. Always one row; released at COMMIT or ROLLBACK; a wait
    * past `lock_timeout` (55P03) ends the unit as a conflict.
    */
+  /**
+   * Takes the exclusive transaction advisory lock of the translation key sync in the unit's Market
+   * and tenant (languages, language module phase 5), so two workers started by one release run the
+   * sync one after the other and the second sees the release the first recorded. The key is
+   * `hashtext` of Market, tenant and a fixed word under class 1709, which is this statement's
+   * alone. Always one row; released at COMMIT or ROLLBACK.
+   */
+  readonly 'languages.lock-translation-sync': {
+    readonly params: Record<string, never>;
+    readonly row: LockedTranslationSync;
+  };
   readonly 'settings.lock-page': {
     readonly params: { readonly page: SettingsLockedPage };
     readonly row: LockedSettingsPage;
@@ -752,6 +771,34 @@ const LOCK_SETTINGS_PAGE_TEXT = lockSettingsPageStatement(
   '',
 ).sql;
 
+/** The advisory-lock class of `languages.lock-translation-sync`. */
+export const LANGUAGES_TRANSLATION_SYNC_LOCK_CLASS = 1709;
+
+/** The statement of `languages.lock-translation-sync`: Market, then tenant. */
+export function lockTranslationSyncStatement(market: MarketContext): Prisma.Sql {
+  const key = Prisma.sql`hashtext(${market.marketId}::text || ':' || ${market.tenantId}::text || ':translation-sync')`;
+  return Prisma.sql`
+    SELECT true AS locked
+      FROM pg_advisory_xact_lock(${Prisma.raw(String(LANGUAGES_TRANSLATION_SYNC_LOCK_CLASS))}::int4, ${key})`;
+}
+
+async function lockTranslationSync(
+  runner: RawRunner,
+  market: MarketContext,
+): Promise<LockedTranslationSync[]> {
+  const name = 'languages.lock-translation-sync';
+  const rows = (await runner.query(lockTranslationSyncStatement(market))) as { locked: boolean }[];
+  if (rows.length !== 1 || rows[0]!.locked !== true) {
+    throw new NamedStatementRefusedError(name, 'rows-missing');
+  }
+  return [{ locked: true }];
+}
+
+const LOCK_TRANSLATION_SYNC_TEXT = lockTranslationSyncStatement({
+  marketId: 'XX',
+  tenantId: 'x',
+} as MarketContext).sql;
+
 /** The advisory-lock class of `catalog.lock-category-slug`. */
 export const CATALOG_CATEGORY_SLUG_LOCK_CLASS = 1704;
 
@@ -994,6 +1041,8 @@ export async function runNamedStatement<K extends NamedStatementName>(
         market,
         params as NamedStatementParams<'commission-payouts.lock-seller-order'>,
       );
+    case 'languages.lock-translation-sync':
+      return await lockTranslationSync(runner, market);
     case 'settings.lock-page':
       return await lockSettingsPage(
         runner,

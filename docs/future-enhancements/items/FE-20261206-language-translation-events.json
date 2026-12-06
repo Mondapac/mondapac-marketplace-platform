@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261206-language-translation-events",
+  "area": "content",
+  "title": "Events for translation changes",
+  "desc": "Saves and approvals emit no domain event yet; add outbox events when another module needs to react.",
+  "src": "language module phase 5",
+  "date": "2026-12-06",
+  "trig": "A module needs to react to a translation change.",
+  "prio": "پایین",
+  "status": "موکول"
+}
