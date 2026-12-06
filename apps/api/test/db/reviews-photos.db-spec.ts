@@ -64,7 +64,7 @@ describe.each(TEST_MARKETS)('reviews photos in market %s (database)', (code) => 
          (id, market_id, tenant_id, account_id, product_id, offer_id, seller_id, last_seller_order_id,
           rating, title, body, locale, anonymous, status, created_at, published_at, last_purchase_at)
        VALUES ($1, $2, 'default', $3, $4, $5, $6, $7, 5, 'Mock', 'Mock review text', 'en', false,
-               $8, now(), CASE WHEN $8 = 'published' THEN now() END, now())
+               $8, $9, CASE WHEN $8 = 'published' THEN $9::timestamptz END, $9)
        RETURNING id, public_id`,
       [
         ids.next<'ProductReview'>(),
@@ -75,6 +75,8 @@ describe.each(TEST_MARKETS)('reviews photos in market %s (database)', (code) => 
         ids.next<'Seller'>(),
         ids.next<'SellerOrder'>(),
         status,
+        // Long ago: the dashboard count of reviews-core compares the reviews published around now.
+        new Date('2020-01-15T10:00:00Z'),
       ],
     );
     return {
