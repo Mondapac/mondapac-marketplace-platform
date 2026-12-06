@@ -330,6 +330,31 @@ describe.each([['AU'], ['ZZ']] as const)('translation file of market %s', (code)
       expect((await store.find(market, 'fa', 'header.search'))?.version).toBe(1);
     });
 
+    it('saves again a Changed or Draft row that has the same text, so the file re-confirms it', async () => {
+      const first = await filled(await exported(), { 'header.search': 'جستجو' });
+      ok(await importFile({ language: 'fa', data: asBase64(first), asDraft: true }));
+      expect((await store.find(market, 'fa', 'header.search'))?.status).toBe('draft');
+      // The same text again, now for real: the Draft becomes Reviewed.
+      ok(await importFile({ language: 'fa', data: asBase64(first) }));
+      expect((await store.find(market, 'fa', 'header.search'))?.status).toBe('reviewed');
+      // English changes, the translator confirms the same text against the new English.
+      manifest = manifestOf(101, {
+        ...SITE,
+        header: { ...SITE.header, search: 'Search products' },
+      });
+      ok(await new SyncTranslationKeys(gate, deps).execute(system(), {}));
+      expect((await store.find(market, 'fa', 'header.search'))?.status).toBe('changed');
+      const again = await filled(await exported(), { 'header.search': 'جستجو' });
+      const report = ok(await importFile({ language: 'fa', data: asBase64(again) }));
+      expect(report).toMatchObject({ reviewed: 1, unchanged: 0 });
+      expect((await store.find(market, 'fa', 'header.search'))?.status).toBe('reviewed');
+      // A Draft import never downgrades a Reviewed text.
+      const draftAgain = ok(
+        await importFile({ language: 'fa', data: asBase64(again), asDraft: true }),
+      );
+      expect(draftAgain).toMatchObject({ unchanged: 1, drafts: 0 });
+    });
+
     it('refuses a row whose English changed after the file was made, and keeps the others', async () => {
       const file = await filled(await exported(), {
         'header.search': 'جستجو',

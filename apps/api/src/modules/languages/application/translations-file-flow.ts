@@ -13,7 +13,7 @@ import { TranslationsExported, TranslationsImported } from '../domain/audit';
 import { supportedLanguage, type SupportedLanguage } from '../domain/supported-languages';
 import { judgeSave, type SaveProblem, type TranslationListStatus } from '../domain/translation';
 import { adminAccountId, type FieldIssue } from './languages-flow';
-import type { TranslationKeyRecord } from './ports/translation.repository';
+import type { TranslationKeyRecord, TranslationRecord } from './ports/translation.repository';
 import type { TranslationsDependencies } from './translations-dependencies';
 import {
   CATALOGUE_BATCH_WINDOW_MS,
@@ -433,7 +433,7 @@ async function run(
         let changed = false;
         for (const item of chunk) {
           const existing = await deps.translations.find(market, language.code, item.key.key);
-          if (existing !== null && existing.status !== 'obsolete' && existing.text === item.text) {
+          if (isUnchanged(existing, item, options.asDraft)) {
             outcomes.push({ item, unchanged: true });
             continue;
           }
@@ -512,6 +512,19 @@ async function run(
     ...counts,
     refusedRows,
   });
+}
+
+/**
+ * The row's text is what is saved already and saving it again would change nothing: the same text
+ * for the same English that is Reviewed or waiting for approval (or, for a Draft import, already a
+ * Draft). A Changed, Obsolete or Draft row with the same text is saved again, so the translator's
+ * file re-confirms it.
+ */
+function isUnchanged(existing: TranslationRecord | null, item: Pending, asDraft: boolean): boolean {
+  if (existing === null || existing.text !== item.text) return false;
+  if (existing.englishFingerprint !== item.key.fingerprint) return false;
+  if (existing.status === 'reviewed' || existing.status === 'needs-approval') return true;
+  return asDraft && existing.status === 'draft';
 }
 
 type ChunkOutcome =
