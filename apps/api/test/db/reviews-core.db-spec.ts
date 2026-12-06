@@ -13,6 +13,7 @@ import { CountSellerReviews } from '../../src/modules/reviews/application/use-ca
 import { DetachAuthor } from '../../src/modules/reviews/application/use-cases/detach-author.use-case';
 import { ListProductReviews } from '../../src/modules/reviews/application/use-cases/list-product-reviews.use-case';
 import { RateSellerOrder } from '../../src/modules/reviews/application/use-cases/rate-seller-order.use-case';
+import { ViewSellerOrderReviewState } from '../../src/modules/reviews/application/use-cases/view-seller-order-review-state.use-case';
 import { RebuildRatingSummaries } from '../../src/modules/reviews/application/use-cases/rebuild-rating-summaries.use-case';
 import { SubmitProductReview } from '../../src/modules/reviews/application/use-cases/submit-product-review.use-case';
 import { ViewProductSummary } from '../../src/modules/reviews/application/use-cases/view-product-summary.use-case';
@@ -662,6 +663,38 @@ describe.each(TEST_MARKETS)('reviews in market %s (database)', (code) => {
           satisfiedBps: null,
         },
       });
+    });
+
+    it('answers whether the buyer of a seller order may still be asked for a review (phase 5)', async () => {
+      const account = ids.next<'Account'>();
+      const productId = ids.next<'Product'>();
+      const seller = ids.next<'Seller'>();
+      const reviewed = bought(account, productId, seller);
+      const rated = bought(account, ids.next<'Product'>(), seller);
+      const state = (sellerOrderId: Id<'SellerOrder'>) =>
+        new ViewSellerOrderReviewState(gate, deps).execute(system, {
+          accountId: account,
+          sellerOrderId,
+          deliveredAt: clock.now().subtract({ hours: 24 }).toString(),
+        });
+      expect(await state(reviewed)).toEqual(ok('open'));
+      expect(await state(rated)).toEqual(ok('open'));
+      const created = await submit(account, productId);
+      if (!created.ok) throw new Error(created.error.code);
+      expect(await state(reviewed)).toEqual(ok('reviewed'));
+      const rating = await new RateSellerOrder(gate, deps).execute(customer(account), {
+        sellerOrderId: rated,
+        satisfaction: 5,
+        asDescribed: true,
+        arrivedOk: true,
+      });
+      expect(rating.ok).toBe(true);
+      expect(await state(rated)).toEqual(ok('reviewed'));
+      // A deleted review asks again.
+      await new DeleteProductReview(gate, deps).execute(customer(account), {
+        reviewId: created.value.review.id,
+      });
+      expect(await state(reviewed)).toEqual(ok('open'));
     });
 
     it('stores a switched-off question unanswered and counts its share over the answers only', async () => {

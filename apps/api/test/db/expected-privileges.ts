@@ -1451,6 +1451,12 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     // Personalization 1c: a cart reminder is taken once per account, cart change and stage, never
     // updated, and deleted by retention (30 days, the reminder job).
     'notifications.cart_reminders': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
+    // Reviews v2 phase 5: a review request is inserted once per delivered seller order; only its
+    // two taken instants are updated; deleted by retention (30 days after delivery).
+    'notifications.review_requests': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: ['first_taken_at', 'second_taken_at'],
+    },
     // Search (Phase 6 package 2): a projection of catalog, upserted by events and the rebuild job
     // and deleted when an Offer is no longer sellable. The vector is set by a trigger, so it is
     // not an updatable column for the application.

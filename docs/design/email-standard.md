@@ -125,7 +125,9 @@ No hero banner, no illustration, no social icons, no tagline.
 | **Order** | YOUR ORDER · #FFEFE2 / #B04A00 | order-confirmation, -accepted, -awaiting, order-accepted, order-ready, order-ready-pickup, order-shipped |
 | **Refund** | REFUND · #E8F4EA / #226030 | item-unavailable-refund, order-refunded, part-rejected, part-expired, part-not-ready, part-not-collected, part-cancelled-by-customer |
 | **Cancelled** | CANCELLED · #FCEBE9 / #9E2B20 | order-cancelled (whole order) |
-| **Marketing** | YOUR CART (or topic) · #FFEFE2 / #B04A00 | cart-reminder-first, cart-reminder-second; any future newsletter or offer |
+| **Marketing** | YOUR CART (or topic) · #FFEFE2 / #B04A00 | cart-reminder-first, cart-reminder-second, review-request-first, review-request-second; any future newsletter or offer |
+
+A marketing mail may name its topic for the pill (`MailMessage.marketingTopic`, a closed list in `MARKETING_TOPIC_LABEL`: `cart` = Your cart, the default; `order` = Your order, used by the review request mails).
 
 A new template picks its family by what the buyer learns: money back → Refund; anything that
 signs in, changes credentials or contact → Security; progress of an order → Order; promotion →

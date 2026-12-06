@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261206-notifications-review-request-local-day",
+  "area": "content",
+  "title": "Send the review request mail at a reasonable local hour of the buyer",
+  "desc": "The How was your order? mail goes about 48 hours and 168 hours after delivery, at whatever hour the hourly job reaches it. Hold a due mail until a daytime hour in the delivery address's or the Market's zone (ADR-0005), as a newsletter tool would.",
+  "src": "Reviews v2 phase 5 PR 2",
+  "date": "2026-12-06",
+  "trig": "when buyers complain about night mails or open rates are measured",
+  "prio": "پایین",
+  "status": "موکول"
+}

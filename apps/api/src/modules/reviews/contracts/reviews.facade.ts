@@ -142,7 +142,27 @@ export interface ReviewsFacade {
     context: CallContext,
     accountId: Id<'Account'>,
   ): Promise<Result<{ readonly reviews: number; readonly ratings: number }, ReviewsFacadeFailure>>;
+
+  /**
+   * Whether the buyer of a delivered seller order may still be asked for a review, for the "How
+   * was your order?" mail (reviews v2 phase 5). Rule `system`. `closed` while reviews are not `on`
+   * (also when off: no `reviews.disabled` here) or the review window has passed.
+   */
+  sellerOrderReviewState(
+    context: CallContext,
+    request: {
+      readonly accountId: Id<'Account'>;
+      readonly sellerOrderId: Id<'SellerOrder'>;
+      readonly deliveredAt: Temporal.Instant;
+    },
+  ): Promise<Result<SellerOrderReviewState, ReviewsFacadeFailure>>;
 }
+
+/**
+ * `open`: no review or rating of the seller order yet and the window is open; `reviewed`: the
+ * buyer rated it or reviewed a product of it; `closed`: reviews not `on`, or the window passed.
+ */
+export type SellerOrderReviewState = 'open' | 'reviewed' | 'closed';
 
 /** Nest token of the {@link ReviewsFacade}, provided and exported by `ReviewsModule`. */
 export const REVIEWS_FACADE = Symbol('REVIEWS_FACADE');

@@ -503,6 +503,21 @@ export class MemoryReviews implements ReviewRepository {
       [...this.sellerRatings.values()].filter((r) => r.accountId === accountId).slice(0, limit),
     );
   }
+  reviewedSellerOrder(
+    _m: MarketContext,
+    accountId: Id<'Account'>,
+    sellerOrderId: Id<'SellerOrder'>,
+  ) {
+    return Promise.resolve(
+      this.reviewsOf(accountId).some(
+        (r) => r.status !== 'deleted-by-author' && r.lastSellerOrderId === sellerOrderId,
+      ) ||
+        [...this.sellerRatings.values()].some(
+          (r) => r.accountId === accountId && r.sellerOrderId === sellerOrderId,
+        ),
+    );
+  }
+
   ratedSellerOrderIds(
     _m: MarketContext,
     accountId: Id<'Account'>,

@@ -5,6 +5,8 @@ import {
   EMAIL_FONT,
   EMAIL_LOGO,
   EMAIL_NOTICE,
+  MARKETING_TOPIC_LABEL,
+  type MarketingTopic,
 } from './email-tokens';
 import type { MailAction, MailBlock, MailDocument } from './mail-document';
 
@@ -251,13 +253,17 @@ export function renderHtml(
   doc: MailDocument,
   subject: string,
   settings: MailLayoutSettings,
+  topic?: MarketingTopic,
 ): string | null {
   if (!settings.html || settings.assetBaseUrl === null) return null;
   const base = settings.assetBaseUrl.replace(/\/+$/u, '');
   const language = settings.locale.split('-')[0] ?? 'en';
   const dir = RTL_LANGUAGES.has(language) ? 'rtl' : 'ltr';
   const align = dir === 'rtl' ? 'right' : 'left';
-  const family = EMAIL_FAMILY[doc.family];
+  const family =
+    doc.family === 'marketing' && topic !== undefined
+      ? { ...EMAIL_FAMILY.marketing, label: MARKETING_TOPIC_LABEL[topic] }
+      : EMAIL_FAMILY[doc.family];
   const header = EMAIL_LOGO.header;
   const smallPrint = doc.smallPrint
     .map((line) =>

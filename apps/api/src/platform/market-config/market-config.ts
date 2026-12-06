@@ -771,9 +771,13 @@ function checkMailLinkOrigins(
   }
   const pages = [
     ...POPULATIONS.flatMap((population) => linkPagesOf(market.identity.links.targets[population])),
-    ...Object.values(market.notifications ?? {}).filter(
-      (value): value is string => typeof value === 'string' && /^https?:\/\//u.test(value),
-    ),
+    ...Object.values(market.notifications ?? {})
+      .flatMap((value): unknown[] =>
+        typeof value === 'object' && value !== null
+          ? Object.values(value as Record<string, unknown>)
+          : [value],
+      )
+      .filter((value): value is string => typeof value === 'string' && /^https?:\/\//u.test(value)),
   ];
   for (const page of pages) {
     const origin = hostOf(page)?.origin;
@@ -2238,6 +2242,22 @@ const marketSchema = z
           .strictObject({
             mode: z.enum(['off', 'test', 'live']),
             cartPage: pageUrl,
+            testAccountIds: z.array(z.uuid()).max(50).optional(),
+          })
+          .optional(),
+        /**
+         * The "How was your order?" email (reviews v2 phase 5): a marketing mail to a customer with
+         * consent about 2 days after a seller order is delivered, and a reminder about 7 days
+         * after, while reviews are on, the review window is open and the order is not reviewed
+         * yet. `mode`: `off` sends nothing; `test` records and sends only for the accounts in
+         * `testAccountIds` (staff test accounts); `live` for every customer with consent.
+         * `reviewsPage`: the storefront page where the buyer reviews their orders (sign-in
+         * needed; no personal data in the URL). Without this section the Market sends none.
+         */
+        reviewRequests: z
+          .strictObject({
+            mode: z.enum(['off', 'test', 'live']),
+            reviewsPage: pageUrl,
             testAccountIds: z.array(z.uuid()).max(50).optional(),
           })
           .optional(),

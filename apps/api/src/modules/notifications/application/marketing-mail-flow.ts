@@ -1,5 +1,6 @@
 import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
+import type { MarketingTopic } from '../../../platform/mail/layout/email-tokens';
 import type { MailTransport } from '../../../platform/mail/mail-transport';
 import type { UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
 import type { IdentityFacade } from '../../identity';
@@ -36,6 +37,8 @@ export interface MarketingMailInput {
   readonly translated?: TranslatedTexts | undefined;
   readonly subject: string;
   readonly text: string;
+  /** The pill of the mail's HTML part (`cart` when absent). */
+  readonly topic?: MarketingTopic;
 }
 
 /**
@@ -100,6 +103,7 @@ export async function sendMarketingMail(
     family: 'marketing',
     marketId: context.market.marketId,
     listUnsubscribe: urls.oneClick,
+    ...(input.topic === undefined ? {} : { marketingTopic: input.topic }),
   });
   return 'sent';
 }

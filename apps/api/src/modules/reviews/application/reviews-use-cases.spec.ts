@@ -45,6 +45,7 @@ import { ListProductRatingTotals } from './use-cases/list-product-rating-totals.
 import { ListProductReviews } from './use-cases/list-product-reviews.use-case';
 import { ListToReview } from './use-cases/list-to-review.use-case';
 import { RateSellerOrder } from './use-cases/rate-seller-order.use-case';
+import { ViewSellerOrderReviewState } from './use-cases/view-seller-order-review-state.use-case';
 import { RebuildRatingSummaries } from './use-cases/rebuild-rating-summaries.use-case';
 import { RemoveHelpfulVote } from './use-cases/remove-helpful-vote.use-case';
 import { SubmitProductReview } from './use-cases/submit-product-review.use-case';
@@ -1815,6 +1816,7 @@ describe.each([['AU'], ['ZZ']] as const)('reviews core in market %s', (code) => 
         new ListProductRatingTotals(gate, deps),
         new CountSellerReviews(gate, deps),
         new CountMarketReviews(gate, deps),
+        new ViewSellerOrderReviewState(gate, deps),
       );
       expect(await facade.productSummary(anonymous, product(1))).toMatchObject({
         ok: true,
@@ -1825,6 +1827,74 @@ describe.each([['AU'], ['ZZ']] as const)('reviews core in market %s', (code) => 
         value: { count: 0, averageTimes100: null },
       });
       expect(await facade.detachAuthor(system, BUYER)).toEqual(ok({ reviews: 1, ratings: 0 }));
+    });
+  });
+
+  describe('review request state (phase 5)', () => {
+    const state = (n: number, context = system, daysAgo = 1, accountId = BUYER) =>
+      new ViewSellerOrderReviewState(gate, deps).execute(context, {
+        accountId,
+        sellerOrderId: sellerOrder(n),
+        deliveredAt: T0.subtract({ hours: 24 * daysAgo }).toString(),
+      });
+
+    it('is open for a delivery in the window that the buyer has not reviewed or rated', async () => {
+      switchOn();
+      bought(1);
+      expect(await state(1)).toEqual(ok('open'));
+    });
+
+    it('is reviewed once the buyer reviewed a product of the seller order, or rated it', async () => {
+      switchOn();
+      bought(1);
+      bought(2);
+      await submitted(1);
+      expect(await state(1)).toEqual(ok('reviewed'));
+      const rated = await rate(2);
+      expect(rated.ok).toBe(true);
+      expect(await state(2)).toEqual(ok('reviewed'));
+      expect(await state(2, system, 1, OTHER)).toEqual(ok('open'));
+    });
+
+    it('is open again after the buyer deleted their review', async () => {
+      switchOn();
+      bought(1);
+      const review = await submitted(1);
+      expect((await remove(review.review.id)).ok).toBe(true);
+      expect(await state(1)).toEqual(ok('open'));
+    });
+
+    it('is closed past the review window', async () => {
+      switchOn();
+      bought(1, rules.reviewWindowDays + 1);
+      expect(await state(1, system, rules.reviewWindowDays + 1)).toEqual(ok('closed'));
+    });
+
+    it('is closed unless reviews are on for everyone', async () => {
+      bought(1);
+      for (const status of ['off', 'internal', 'read-only'] as const) {
+        setting.status(status);
+        expect(await state(1)).toEqual(ok('closed'));
+      }
+      switchOn();
+      setting.set('reviews-emergency-stop', 'on');
+      expect(await state(1)).toEqual(ok('closed'));
+    });
+
+    it('answers the system actor only, and refuses a malformed request', async () => {
+      switchOn();
+      bought(1);
+      expect(await state(1, customerCtx())).toMatchObject({
+        ok: false,
+        error: { code: 'access.denied' },
+      });
+      expect(
+        await new ViewSellerOrderReviewState(gate, deps).execute(system, {
+          accountId: 'x',
+          sellerOrderId: sellerOrder(1),
+          deliveredAt: 'yesterday',
+        }),
+      ).toMatchObject({ ok: false, error: { code: 'validation.failed' } });
     });
   });
 
