@@ -1024,6 +1024,30 @@ describe.each([['AU'], ['ZZ']] as const)('reviews core in market %s', (code) => 
       expect(outbox.types).toHaveLength(1);
     });
 
+    it('tells the admins once when the share of arrival problems crosses the limit', async () => {
+      const alerts = () =>
+        outbox.appended.filter((event) => event.type === 'reviews.seller-review-alert-raised.v1');
+      for (let i = 1; i <= 10; i += 1) {
+        const account = id<'Account'>(0xa00 + i);
+        bought(60 + i, 1, account);
+        // Two in ten say no: 20 percent, at the limit.
+        const arrivedOk = i > 2;
+        const rated = await new RateSellerOrder(gate, deps).execute(customerCtx(account), {
+          sellerOrderId: sellerOrder(60 + i),
+          satisfaction: 4,
+          asDescribed: true,
+          arrivedOk,
+          ...(arrivedOk ? {} : { reasonCode: 'damaged' }),
+        });
+        expect(rated.ok).toBe(true);
+      }
+      await repair();
+      expect(alerts()).toHaveLength(1);
+      expect(alerts()[0]!.payload).toEqual({ sellerId: SELLER, alert: 'arrival-problems' });
+      await repair();
+      expect(alerts()).toHaveLength(1);
+    });
+
     it('gives only the count while the seller is below the Market minimum', async () => {
       bought(1);
       await rate(1);
@@ -2127,6 +2151,31 @@ describe.each([['AU'], ['ZZ']] as const)('reviews core in market %s', (code) => 
         const result = await submitted(1);
         expect(result.review.status).toBe('held');
         expect(codes()).toContain('burst-of-new-reviewers');
+      });
+
+      it('tells the admins once, by the review that reaches the burst limit', async () => {
+        for (let i = 1; i <= 19; i += 1) {
+          const account = id<'Account'>(0x900 + i);
+          bought(10 + i, 1, account);
+          await submit(10 + i, {}, customerCtx(account));
+        }
+        const alerts = () =>
+          outbox.appended.filter((event) => event.type === 'reviews.seller-review-alert-raised.v1');
+        // Nineteen others so far: this review is the twentieth first-timer, no limit yet.
+        bought(1);
+        await submitted(1);
+        expect(alerts()).toHaveLength(0);
+        // Twenty others: this review reaches the limit and tells the admins.
+        const next = id<'Account'>(0x9f0);
+        bought(40, 1, next);
+        await submit(40, {}, customerCtx(next));
+        expect(alerts()).toHaveLength(1);
+        expect(alerts()[0]!.payload).toEqual({ sellerId: SELLER, alert: 'burst' });
+        // The next one is over the limit, held, and says nothing more.
+        const later = id<'Account'>(0x9f1);
+        bought(41, 1, later);
+        await submit(41, {}, customerCtx(later));
+        expect(alerts()).toHaveLength(1);
       });
 
       it('does not count a reviewer who wrote before the window, or fewer than twenty', async () => {

@@ -58,6 +58,7 @@ import {
   ADMIN_REVIEW_HELD,
   ADMIN_SYSTEM_REQUEST_OVERDUE_KINDS,
   ADMIN_REVIEW_REPORTED,
+  ADMIN_SELLER_REVIEW_ALERT,
   SELLER_PRICE_HOLD_DECIDED,
   type SellerOrderPaidParams,
 } from '../domain/in-app-notice';
@@ -960,6 +961,23 @@ describe.each([['AU'], ['ZZ']] as const)('in-app notices in market %s', (code) =
       expect(queue.ok && queue.value.items.map((item) => item.kind)).toEqual([
         ADMIN_REVIEW_REPORTED,
         ADMIN_REVIEW_HELD,
+      ]);
+      expect(await list(admin(ADMIN_PRICES))).toEqual(ok({ items: [], next: null }));
+    });
+
+    it('writes the seller review alert with the seller and the kind and shows it to the moderation queue admins', async () => {
+      const sellerId = id<'Seller'>(0x95);
+      expect(await review({ kind: ADMIN_SELLER_REVIEW_ALERT, sellerId, alert: 'burst' })).toEqual(
+        ok({ code: 'notices.recorded', notices: 1 }),
+      );
+      expect(notices.rows.map((row) => [row.audience, row.kind, row.params])).toEqual([
+        ['admin', ADMIN_SELLER_REVIEW_ALERT, { sellerId, alert: 'burst' }],
+      ]);
+      adminKeys.set(ADMIN_ALL, ['reviews.moderation.queue']);
+      adminKeys.set(ADMIN_PRICES, ['pricing.price-hold.decide']);
+      const queue = await list(admin(ADMIN_ALL));
+      expect(queue.ok && queue.value.items.map((item) => item.kind)).toEqual([
+        ADMIN_SELLER_REVIEW_ALERT,
       ]);
       expect(await list(admin(ADMIN_PRICES))).toEqual(ok({ items: [], next: null }));
     });

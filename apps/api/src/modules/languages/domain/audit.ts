@@ -1,5 +1,6 @@
 import { auditField, defineAuditAction } from '@mondapac/shared-kernel';
 import { LANGUAGE_HISTORY_STATES, LANGUAGE_STATES } from './market-language';
+import { LEGAL_PAGES } from './publish-gate';
 import { TRANSLATION_STATUSES } from './translation';
 import { SUPPORTED_LANGUAGE_CODES } from './supported-languages';
 
@@ -117,6 +118,30 @@ export const LanguagePreviewStarted = defineAuditAction({
   },
 });
 
+/**
+ * An admin recorded a lawyer's sign-off of one legal page's translation (build phase 10). The
+ * lawyer's name and the file are on the sign-off row, not in the audit row (no free text).
+ */
+export const LegalSignOffAdded = defineAuditAction({
+  action: 'languages.legal-sign-off.added',
+  targetType: MARKET_LANGUAGE_TARGET,
+  targetId: auditField.id(),
+  actors: ['authenticated'],
+  after: {
+    language: auditField.enumOf(SUPPORTED_LANGUAGE_CODES),
+    page: auditField.enumOf(LEGAL_PAGES),
+  },
+});
+
+/** A native reviewer signed a language off before its first publish (build phase 10). */
+export const NativeReviewSigned = defineAuditAction({
+  action: 'languages.native-review.signed',
+  targetType: MARKET_LANGUAGE_TARGET,
+  targetId: auditField.id(),
+  actors: ['authenticated'],
+  after: { language: auditField.enumOf(SUPPORTED_LANGUAGE_CODES) },
+});
+
 export const LANGUAGES_AUDIT_ACTIONS = [
   MarketLanguageAdded,
   MarketLanguageStateChanged,
@@ -125,4 +150,6 @@ export const LANGUAGES_AUDIT_ACTIONS = [
   TranslationsExported,
   TranslationsImported,
   LanguagePreviewStarted,
+  LegalSignOffAdded,
+  NativeReviewSigned,
 ] as const;

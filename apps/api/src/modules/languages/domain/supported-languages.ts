@@ -24,6 +24,13 @@ export interface SupportedLanguage {
   readonly pluralCategories: readonly PluralCategory[];
   /** Whether Stripe's card field (Payment Element) has this locale; else it shows in English. */
   readonly stripeCardSupported: boolean;
+  /**
+   * Whether the shared claim-word check (`hasClaimWord`, shared kernel) reads this language's script
+   * and spellings of the claim words (halal, gluten free, organic…), so a translation that adds a
+   * claim is refused and one that carries a claim waits for a second person. A language whose
+   * words the check does not cover cannot pass the publish gate (design 5.2, "Claim words").
+   */
+  readonly claimWordsCovered: boolean;
 }
 
 // Plural categories: CLDR plural rules (cardinal). Stripe: the locales of Stripe.js Elements
@@ -37,6 +44,7 @@ export const SUPPORTED_LANGUAGES: readonly SupportedLanguage[] = Object.freeze([
     font: 'Inter',
     pluralCategories: Object.freeze(['one', 'other'] as const),
     stripeCardSupported: true,
+    claimWordsCovered: true,
   }),
   Object.freeze({
     code: 'fa',
@@ -46,6 +54,7 @@ export const SUPPORTED_LANGUAGES: readonly SupportedLanguage[] = Object.freeze([
     font: 'Vazirmatn',
     pluralCategories: Object.freeze(['one', 'other'] as const),
     stripeCardSupported: false,
+    claimWordsCovered: true,
   }),
   Object.freeze({
     code: 'ar',
@@ -55,6 +64,7 @@ export const SUPPORTED_LANGUAGES: readonly SupportedLanguage[] = Object.freeze([
     font: 'Noto Sans Arabic',
     pluralCategories: Object.freeze(['zero', 'one', 'two', 'few', 'many', 'other'] as const),
     stripeCardSupported: true,
+    claimWordsCovered: true,
   }),
 ] satisfies SupportedLanguage[]);
 

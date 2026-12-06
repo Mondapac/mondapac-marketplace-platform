@@ -14,6 +14,7 @@ import type { CancelCustomerEmailChangeForDeletion } from '../application/use-ca
 import type { SearchCustomerAccounts } from '../application/use-cases/search-customer-accounts.use-case';
 import type { CustomerAccountSummaries } from '../application/use-cases/customer-account-summaries.use-case';
 import type { CustomerShortNames } from '../application/use-cases/customer-short-names.use-case';
+import type { ReviewerShortNames } from '../application/use-cases/reviewer-short-names.use-case';
 import type { OwnAccountTiedToSeller } from '../application/use-cases/own-account-tied-to-seller.use-case';
 import type { CustomerDirectoryPage } from '../application/use-cases/customer-directory-page.use-case';
 import type { CustomerDirectoryRecords } from '../application/use-cases/customer-directory-records.use-case';
@@ -70,6 +71,7 @@ export interface IdentityFacadeUseCases {
   readonly customerAccountSummaries: CustomerAccountSummaries;
   readonly searchCustomerAccounts: SearchCustomerAccounts;
   readonly customerShortNames: CustomerShortNames;
+  readonly reviewerShortNames: ReviewerShortNames;
   readonly teamMemberLabels: TeamMemberLabels;
   readonly changeActorLabels: ChangeActorLabels;
   readonly endOtherCustomerSessions: EndOtherCustomerSessions;
@@ -242,6 +244,13 @@ export class IdentityFacadeImplementation implements IdentityFacade {
     accountIds: readonly Id<'Account'>[],
   ): Promise<Result<readonly CustomerShortName[], AccessDenied | IdentityValidationFailed>> {
     return this.useCases.customerShortNames.execute(context, { accountIds });
+  }
+
+  reviewerShortNames(
+    context: CallContext,
+    accountIds: readonly Id<'Account'>[],
+  ): Promise<Result<readonly CustomerShortName[], AccessDenied | IdentityValidationFailed>> {
+    return this.useCases.reviewerShortNames.execute(context, { accountIds });
   }
 
   async teamMemberLabels(

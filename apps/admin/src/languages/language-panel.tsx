@@ -1,10 +1,10 @@
 'use client';
 
 import {
-  Badge,
   Banner,
   Button,
   ConfirmAction,
+  Dialog,
   Menu,
   SettingsPage,
   SettingsSection,
@@ -13,14 +13,20 @@ import {
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
-import { callApi } from '../api/client.ts';
+import { callApi, type ApiFailure } from '../api/client.ts';
+import { isStepUpCancelled, useGuardedCall } from '../step-up/step-up.tsx';
 import { languageProblemOf } from './errors.ts';
+import { GateChecklist } from './gate-checklist.tsx';
 import { HistoryList } from './history-list.tsx';
+import { LegalSignOffDialog } from './legal-sign-off-dialog.tsx';
 import { LanguageStateBadge } from './state-badge.tsx';
 import {
   canPreview,
-  GATE_CHECKS,
+  gatePath,
   LANGUAGES_HREF,
+  nativeReviewPath,
+  type LanguageGate,
+  type LegalPage,
   PREVIEW_PATH,
   type StartedPreview,
   languagePath,
@@ -33,27 +39,150 @@ import {
 /** Settings › Languages › one language: its state, the publish checklist and its history. */
 export function LanguagePanel({
   initial,
+  initialGate = null,
   history,
   csrfToken,
   canManage,
+  canSignNative = false,
 }: {
   readonly initial: MarketLanguage;
+  /** Null for the default language, or when the gate could not be read (Publish stays off). */
+  readonly initialGate?: LanguageGate | null;
   readonly history: readonly LanguageHistoryEntry[];
   readonly csrfToken: string;
   readonly canManage: boolean;
+  /** `languages.translation.approve`: may sign the native reviewer's check. */
+  readonly canSignNative?: boolean;
 }) {
   const t = useTranslations('languages');
   const errors = useTranslations('languages.error');
   const router = useRouter();
+  const guarded = useGuardedCall();
   const [language] = useState(initial);
+  const [gate, setGate] = useState(initialGate);
+  const [readingGate, setReadingGate] = useState(false);
   const [removing, setRemoving] = useState(false);
+  const [publishing, setPublishing] = useState(false);
+  const [turningOff, setTurningOff] = useState(false);
+  const [signingNative, setSigningNative] = useState(false);
+  const [signOffPage, setSignOffPage] = useState<LegalPage | null>(null);
+  const [dialogProblem, setDialogProblem] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const inFlight = useRef(false);
   const title = languageTitle(language);
-  // Every check reads "Not done" until the translation store and the full gate arrive (phases 5, 10).
-  const checksLeft = language.isDefault ? 0 : GATE_CHECKS.length;
+  const checksLeft = language.isDefault ? 0 : (gate?.checksLeft ?? 6);
   const canRemove = canManage && language.state === 'draft' && !language.everPublished;
+  const canTurnOff = canManage && language.state === 'published';
+  const publishable = language.state === 'draft' || language.state === 'turned-off';
+  // The native reviewer may not publish the language they signed (four eyes; the server refuses).
+  const signedByYou = gate?.nativeReview?.byYou === true;
+  const canPublish = canManage && publishable && gate?.ready === true && !signedByYou;
+  const publishNote =
+    !publishable || !canManage
+      ? null
+      : signedByYou
+        ? t('publish.by-reviewer')
+        : t('page.checks-left', { count: checksLeft });
+
+  /** Reads the gate again (after a sign-off, or Try again); a failed read keeps what is shown. */
+  async function refreshGate() {
+    const result = await callApi<LanguageGate>('GET', gatePath(language.code));
+    if (result.ok) setGate(result.body);
+    else if (result.failure.status === 401) window.location.assign('/session-ended');
+  }
+
+  /** A failed write: back to sign-in on 401, otherwise the message for the dialog. */
+  function failureMessage(failure: ApiFailure): string | null {
+    if (failure.status === 401) {
+      window.location.assign('/session-ended');
+      return null;
+    }
+    return errors(languageProblemOf(failure));
+  }
+
+  /**
+   * Publish (design 5.3): a summary, then the two-step code the server asks for (the shared
+   * step-up dialog, no sign-out). The server checks the gate again and spends no code when it is
+   * not ready.
+   */
+  async function publish() {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setPending(true);
+    setDialogProblem(null);
+    try {
+      const result = await guarded<LanguageChange>(
+        'POST',
+        `${languagePath(language.code)}/publish`,
+        { expectedVersion: language.version },
+        csrfToken,
+      );
+      if (result.ok) {
+        setPublishing(false);
+        toast.success(t('publish.done'));
+        router.refresh();
+        return;
+      }
+      if (isStepUpCancelled(result)) return;
+      setDialogProblem(failureMessage(result.failure));
+    } finally {
+      inFlight.current = false;
+      setPending(false);
+    }
+  }
+
+  /** Turn off (design 5.3): a reason, then confirm; no code. Its buyers see the default language. */
+  async function turnOff(reason: string) {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setPending(true);
+    setDialogProblem(null);
+    try {
+      const result = await callApi<LanguageChange>(
+        'POST',
+        `${languagePath(language.code)}/turn-off`,
+        { expectedVersion: language.version, reason: reason.trim() },
+        csrfToken,
+      );
+      if (result.ok) {
+        setTurningOff(false);
+        toast.success(t('turn-off.done'));
+        router.refresh();
+        return;
+      }
+      setDialogProblem(failureMessage(result.failure));
+    } finally {
+      inFlight.current = false;
+      setPending(false);
+    }
+  }
+
+  /** The native reviewer's one-time sign-off (before the first publish). */
+  async function signNative() {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setPending(true);
+    setDialogProblem(null);
+    try {
+      const result = await callApi<{ signedAt: string }>(
+        'POST',
+        nativeReviewPath(language.code),
+        {},
+        csrfToken,
+      );
+      if (result.ok) {
+        setSigningNative(false);
+        toast.success(t('native.done'));
+        await refreshGate();
+        return;
+      }
+      setDialogProblem(failureMessage(result.failure));
+    } finally {
+      inFlight.current = false;
+      setPending(false);
+    }
+  }
 
   /**
    * "Preview on site" (ADR-0057 decision 10; design 5.4): the API answers a one-time buyer-site
@@ -132,19 +261,46 @@ export function LanguagePanel({
                 {t('page.preview')}
               </Button>
             ) : null}
-            <Button softDisabled aria-describedby="language-checks-left" onClick={() => undefined}>
-              {t('page.publish')}
-            </Button>
-            {canRemove ? (
+            {publishable ? (
+              <Button
+                softDisabled={!canPublish}
+                aria-describedby="language-checks-left"
+                onClick={() => {
+                  if (!canPublish) return;
+                  setDialogProblem(null);
+                  setPublishing(true);
+                }}
+              >
+                {t('page.publish')}
+              </Button>
+            ) : null}
+            {canRemove || canTurnOff ? (
               <Menu
                 label={t('page.more')}
                 items={[
-                  {
-                    id: 'remove',
-                    label: t('remove.item'),
-                    tone: 'critical',
-                    onSelect: () => setRemoving(true),
-                  },
+                  ...(canTurnOff
+                    ? [
+                        {
+                          id: 'turn-off',
+                          label: t('turn-off.item'),
+                          tone: 'critical' as const,
+                          onSelect: () => {
+                            setDialogProblem(null);
+                            setTurningOff(true);
+                          },
+                        },
+                      ]
+                    : []),
+                  ...(canRemove
+                    ? [
+                        {
+                          id: 'remove',
+                          label: t('remove.item'),
+                          tone: 'critical' as const,
+                          onSelect: () => setRemoving(true),
+                        },
+                      ]
+                    : []),
                 ]}
               />
             ) : null}
@@ -161,39 +317,34 @@ export function LanguagePanel({
         <SettingsSection title={t('page.ready')}>
           <div className="p-5">
             <p id="language-checks-left" className="mb-3 text-sm text-fg-secondary">
-              {t('page.checks-left', { count: checksLeft })}
+              {publishNote ?? t('page.checks-left', { count: checksLeft })}
             </p>
-            <div className="overflow-x-auto rounded-lg border border-line">
-              <table className="w-full text-start text-sm max-sm:block">
-                <caption className="sr-only">{t('page.ready')}</caption>
-                <thead className="bg-muted text-fg-muted max-sm:hidden">
-                  <tr>
-                    <th scope="col" className="px-3 py-3 font-medium">
-                      {t('page.check')}
-                    </th>
-                    <th scope="col" className="px-3 py-3 font-medium">
-                      {t('page.progress')}
-                    </th>
-                    <th scope="col" className="px-3 py-3 font-medium">
-                      {t('page.status')}
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-line-row max-sm:block">
-                  {GATE_CHECKS.map((check) => (
-                    <tr key={check} className="max-sm:block max-sm:space-y-1 max-sm:p-4">
-                      <td className="px-3 py-3 text-fg max-sm:block max-sm:p-0">
-                        {t(`page.checks.${check}`)}
-                      </td>
-                      <td className="px-3 py-3 text-fg-muted max-sm:block max-sm:p-0">—</td>
-                      <td className="px-3 py-3 max-sm:block max-sm:p-0">
-                        <Badge tone="neutral">{t('page.not-done')}</Badge>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            {gate === null ? (
+              <div className="flex flex-col items-start gap-3">
+                <Banner tone="attention">{t('gate.unavailable')}</Banner>
+                <Button
+                  variant="secondary"
+                  loading={readingGate}
+                  onClick={() => {
+                    setReadingGate(true);
+                    void refreshGate().finally(() => setReadingGate(false));
+                  }}
+                >
+                  {t('gate.retry')}
+                </Button>
+              </div>
+            ) : (
+              <GateChecklist
+                gate={gate}
+                canManage={canManage}
+                canSignNative={canSignNative}
+                onAddSignOff={setSignOffPage}
+                onSignNative={() => {
+                  setDialogProblem(null);
+                  setSigningNative(true);
+                }}
+              />
+            )}
           </div>
         </SettingsSection>
       )}
@@ -214,6 +365,72 @@ export function LanguagePanel({
         error={problem}
         onConfirm={() => void remove()}
         onCancel={() => setRemoving(false)}
+      />
+      <Dialog
+        open={publishing}
+        title={t('publish.title', { name: title })}
+        onClose={() => {
+          if (!pending) setPublishing(false);
+        }}
+        actions={
+          <>
+            <Button variant="secondary" disabled={pending} onClick={() => setPublishing(false)}>
+              {t('publish.cancel')}
+            </Button>
+            <Button loading={pending} onClick={() => void publish()}>
+              {t('publish.confirm')}
+            </Button>
+          </>
+        }
+      >
+        <div className="flex flex-col gap-3 text-sm text-fg">
+          {dialogProblem === null ? null : <Banner tone="critical">{dialogProblem}</Banner>}
+          <p>{t('publish.body')}</p>
+          <p className="text-fg-muted">{t('publish.step-up')}</p>
+        </div>
+      </Dialog>
+      <ConfirmAction
+        open={turningOff}
+        level={2}
+        title={t('turn-off.title', { name: title })}
+        body={t('turn-off.body')}
+        rowName={language.code}
+        reason={{
+          label: t('turn-off.reason'),
+          help: t('turn-off.reason-help'),
+          required: true,
+          maxLength: 500,
+        }}
+        confirmLabel={t('turn-off.confirm')}
+        cancelLabel={t('turn-off.cancel')}
+        pending={pending}
+        error={dialogProblem}
+        onConfirm={(reason) => void turnOff(reason)}
+        onCancel={() => setTurningOff(false)}
+      />
+      <ConfirmAction
+        open={signingNative}
+        level={2}
+        title={t('native.title', { name: title })}
+        body={t('native.body')}
+        rowName={language.code}
+        confirmLabel={t('native.confirm')}
+        cancelLabel={t('native.cancel')}
+        pending={pending}
+        error={dialogProblem}
+        onConfirm={() => void signNative()}
+        onCancel={() => setSigningNative(false)}
+      />
+      <LegalSignOffDialog
+        language={language.code}
+        page={signOffPage}
+        csrfToken={csrfToken}
+        onClose={() => setSignOffPage(null)}
+        onSigned={() => {
+          setSignOffPage(null);
+          toast.success(t('sign-off.done'));
+          void refreshGate();
+        }}
       />
     </SettingsPage>
   );

@@ -25,6 +25,7 @@ import {
   PRODUCT_REVISION_SUBMITTED,
   REVIEW_HELD,
   REVIEW_REPORTED,
+  SELLER_REVIEW_ALERT,
   SELLER_REFUND_LIMIT_REACHED,
   RINGING_KINDS,
   SELLER_FILE_SUBMITTED,
@@ -48,6 +49,7 @@ const LOOK: Readonly<
   [PLATFORM_IMPORT_FINISHED]: { icon: 'package', tone: 'info', category: 'products' },
   [REVIEW_HELD]: { icon: 'star', tone: 'info', category: 'reviews' },
   [REVIEW_REPORTED]: { icon: 'star', tone: 'attention', category: 'reviews' },
+  [SELLER_REVIEW_ALERT]: { icon: 'star', tone: 'attention', category: 'reviews' },
   [SELLER_REFUND_LIMIT_REACHED]: { icon: 'wallet', tone: 'attention', category: 'refunds' },
   [ASSISTANT_SPEND_CAP_REACHED]: { icon: 'wallet', tone: 'attention', category: 'assistant' },
   [OFFER_QUEUE_BACKLOG]: { icon: 'alert-circle', tone: 'attention', category: 'offer-queue' },
@@ -74,7 +76,13 @@ function hrefOf(notice: AdminNotice): string | null {
   }
   if (notice.kind === PRICE_HOLD_OPENED) return '/price-holds';
   if (notice.kind === OFFER_QUEUE_BACKLOG) return '/review?type=offer';
-  if (notice.kind === REVIEW_HELD || notice.kind === REVIEW_REPORTED) return '/reviews';
+  if (
+    notice.kind === REVIEW_HELD ||
+    notice.kind === REVIEW_REPORTED ||
+    notice.kind === SELLER_REVIEW_ALERT
+  ) {
+    return '/reviews';
+  }
   if (
     notice.kind === SELLER_REFUND_LIMIT_REACHED &&
     notice.params.sellerId !== undefined &&
@@ -162,6 +170,15 @@ export function AdminNotifications({ csrfToken }: { readonly csrfToken: string }
         return t.rich('kind.review-held', { strong });
       case REVIEW_REPORTED:
         return t.rich('kind.review-reported', { strong });
+      case SELLER_REVIEW_ALERT:
+        return t.rich('kind.seller-review-alert', {
+          strong,
+          // ICU selectors cannot hold a hyphen.
+          alert:
+            notice.params.alert === 'arrival-problems'
+              ? 'arrivals'
+              : (notice.params.alert ?? 'other'),
+        });
       case SELLER_REFUND_LIMIT_REACHED:
         return t.rich('kind.seller-refund-limit-reached', {
           strong,

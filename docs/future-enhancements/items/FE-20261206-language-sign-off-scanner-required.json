@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261206-language-sign-off-scanner-required",
+  "area": "content",
+  "title": "Require a malware scanner for legal sign-off files in production",
+  "desc": "A lawyer sign-off file is scanned only when MALWARE_SCANNER is configured; without one it is stored unscanned. Make the scanner required for this path in production (refuse the upload or warn at start-up when none is configured). Review of PR 1706 (Hassan).",
+  "src": "Language module build phase 10, part 1 review (PR 1706)",
+  "date": "2026-12-06",
+  "trig": "before the first legal sign-off is recorded in production",
+  "prio": "متوسط",
+  "status": "موکول"
+}

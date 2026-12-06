@@ -609,6 +609,7 @@
   { "name": "identity.require-step-up", "rule": "own-resources", "whenSellerNotApproved": "allow" },
   { "name": "identity.reset-admin-second-factor", "rule": "system" },
   { "name": "identity.reset-password", "rule": "anonymous" },
+  { "name": "identity.reviewer-short-names", "rule": "anonymous" },
   { "name": "identity.seed-roles", "rule": "system" },
   { "name": "identity.seller-access-of", "rule": "anonymous" },
   { "name": "identity.seller-access-of-system", "rule": "system" },

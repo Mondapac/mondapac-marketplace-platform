@@ -3479,10 +3479,18 @@ const PAGE_SEGMENTS: Readonly<Record<string, (value: string) => boolean>> = {
   ':placement': (value) => UUID.test(value),
   // A code of the supported-language registry: a bare language code (en, fa, ar).
   ':language': (value) => /^[a-z]{2,3}$/.test(value),
+  // One lawyer sign-off of a language (languages, phase 10).
+  ':signOff': (value) => UUID.test(value),
 };
 const PAGE_ROUTES: Readonly<Record<string, readonly string[]>> = {
   // The history of one buyer language (languages, ADR-0057).
-  GET: ['languages/admin/languages/:language/history'],
+  GET: [
+    'languages/admin/languages/:language/history',
+    // The publish gate of one language, and the approval file (a PDF attachment) of one lawyer
+    // sign-off, an audited read (languages, phase 10).
+    'languages/admin/languages/:language/gate',
+    'languages/admin/languages/:language/legal-sign-offs/:signOff/file',
+  ],
   // The page's settings, replaced as a whole (a draft change; publishing is another route).
   PUT: [
     'storefront/admin/pages/:page',
@@ -3500,6 +3508,13 @@ const PAGE_ROUTES: Readonly<Record<string, readonly string[]>> = {
     'storefront/admin/pages/:page/archive',
     // A never-published Draft language removed (languages, ADR-0057).
     'languages/admin/languages/:language/remove',
+    // Publish (two-step code, gate asked again on the server) and Turn off (a reason) of a
+    // language, a lawyer's sign-off of one legal page (a PDF as base64, its own body cap) and the
+    // native reviewer's sign-off (languages, phase 10). The API judges the keys.
+    'languages/admin/languages/:language/publish',
+    'languages/admin/languages/:language/turn-off',
+    'languages/admin/languages/:language/legal-sign-offs',
+    'languages/admin/languages/:language/native-review',
   ],
   // A module removed from a slot.
   DELETE: ['storefront/admin/pages/:page/slots/:slot/modules/:placement'],
@@ -3612,6 +3627,13 @@ const MAX_EMAIL_CHANGE_BODY_BYTES = 1024;
 /** Adding or removing up to 1000 ticked customers of a group (customers, phase 2a): the same cap. */
 const GROUP_MEMBERS_PATH = /^customers\/admin\/groups\/[0-9a-f-]{36}\/members\/(add|remove)$/i;
 
+/**
+ * A lawyer's sign-off of a legal page (languages, phase 10) carries a PDF of at most 5 MiB as base64
+ * (about 7 MB). The API accepts 7200 kB for this one route and checks the real size itself.
+ */
+const LEGAL_SIGN_OFF_PATH = /^languages\/admin\/languages\/[a-z]{2,3}\/legal-sign-offs$/;
+const MAX_SIGN_OFF_BODY_BYTES = 7_200 * 1024;
+
 /** The body cap of a request: the larger upload caps on their own paths, 16 KB for the rest. */
 function bodyCapOf(method: string, target: string): number {
   if (method === 'POST' && target === UPLOAD_PATH) return MAX_UPLOAD_BODY_BYTES;
@@ -3625,6 +3647,7 @@ function bodyCapOf(method: string, target: string): number {
   if (method === 'POST' && CERT_DOCUMENT_PATH.test(target)) return MAX_UPLOAD_BODY_BYTES;
   if (method === 'POST' && PRODUCT_IMAGE_PATH.test(target)) return MAX_IMAGE_BODY_BYTES;
   if (method === 'POST' && target === BLOG_MEDIA_PATH) return MAX_IMAGE_BODY_BYTES;
+  if (method === 'POST' && LEGAL_SIGN_OFF_PATH.test(target)) return MAX_SIGN_OFF_BODY_BYTES;
   return MAX_BODY_BYTES;
 }
 

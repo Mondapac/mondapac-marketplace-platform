@@ -21,7 +21,7 @@ import {
   searchCategories,
 } from '../../src/storefront/catalog.ts';
 import { pageMetadata, seoDescription } from '../../src/seo/metadata.ts';
-import { SELLER_RATINGS_SHOWN } from '../../src/storefront/features.ts';
+import { SELLER_RATINGS_SHOWN, TOP_RATED_SORT_SHOWN } from '../../src/storefront/features.ts';
 import { productHref } from '../../src/storefront/links.ts';
 import { loadStorefrontContent } from '../../src/storefront/source.ts';
 import type { StorefrontContent } from '../../src/storefront/types.ts';
@@ -80,9 +80,10 @@ async function Results({
   const category = await searchCategory(code);
   const asked = listingStateOf(query);
   // Search offers fewer orders than a category; any other falls back to Best match.
-  const sorted = SEARCH_SORTS.includes(asked.sort)
-    ? asked
-    : { ...asked, sort: 'recommended' as const };
+  const sorted =
+    SEARCH_SORTS.includes(asked.sort) || (asked.sort === 'top-rated' && TOP_RATED_SORT_SHOWN)
+      ? asked
+      : { ...asked, sort: 'recommended' as const };
   const through = throughOf(query, sorted.page);
   const scope = { q, ...(category ? { category: category.code } : {}) };
   const facets = await listingFacets(scope);

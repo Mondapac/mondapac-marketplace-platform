@@ -19,8 +19,8 @@ Speed mode (CLAUDE.md): no G1/G2 or design document. The owner approved the lang
   step-up action `languages.language.publish`), turn off (a reason, no code) and remove a draft.
   Keys: `languages.language.view` (Viewer role, seed version 41), `languages.language.manage`
   (protected), `languages.translation.edit` and `languages.translation.approve` (used from phase 5).
-- Publishing asks the publish gate first. Until build phase 10 the gate is `PENDING_PUBLISH_GATE`:
-  it answers "not ready", so no language can be published yet (fail closed).
+- Publishing asks the publish gate first (the full gate of build phase 10, below); an error counts
+  as not ready, and no two-step code is spent.
 - A turn-off raises the admin bell notice `admin.language-turned-off` for holders of
   `languages.language.manage`. The alert mail to senior admins is FE-20261206-language-turn-off-alert-mail.
 
@@ -200,3 +200,63 @@ Speed mode (CLAUDE.md): no G1/G2 or design document. The owner approved the lang
   the system actor (closes FE-20261206-language-catalogue-system-actor). `notifications` reads the
   profile language through `identity.customerLanguageOf` and renders with `renderTemplate(..., translated)`.
   See docs/modules/notifications/order-emails.md.
+
+## Phase 10: the full publish gate (part 1, backend)
+
+- `StorePublishGate` (application/gate-flow.ts) replaces `PENDING_PUBLISH_GATE`. Six checks, pure in
+  domain/publish-gate.ts: site text Reviewed, buyer emails Reviewed (every active key of the kind;
+  Needs approval, Draft and Changed are not), fixed lists, claim words, legal pages, native review.
+  `languages.publish-language` asks it again on the server: 409 `languages.gate-not-ready` with
+  `checksLeft`, and 409 `languages.native-reviewer-cannot-publish` when the admin signed the
+  language off as its native reviewer (four eyes).
+- Fixed lists: categories, attributes, attribute values, tags (catalog) and certificate types
+  (certification), counted by `FixedListCoverageSource`s (platform/languages/fixed-list-coverage.ts)
+  that `LanguagesGateBindingModule` binds at start. A list with no source, or a count that fails,
+  makes the check not done (fail closed). Counts only; the gate's use case checks access.
+- Claim words: the registry flag `claimWordsCovered` (the shared `hasClaimWord` reads the
+  language's script and spellings): en, fa and ar are covered.
+- Legal pages: `terms`, `privacy`, `cookies`; their texts are the keys `legal.<page>.*`. The page's
+  English fingerprint is the fingerprint of all its active keys. A lawyer sign-off
+  (`languages.legal_sign_offs`, insert-only; newest per page counts) holds the lawyer's name, the
+  date, the PDF approval file (object storage `languages/legal-sign-offs/<Market>/<id>`, at most
+  5 MiB, malware-scanned when a scanner is configured), the English fingerprint and the
+  translation fingerprint (the language's Reviewed texts of the page) it was signed against: when
+  the English changes the page reads `english-changed`, and when a text of the page is edited
+  (even approved again) it reads `translation-changed`; either needs a new sign-off. A
+  sign-off is refused while the page has no English (`languages.legal-english-missing`) or a text
+  of it is not Reviewed (`languages.legal-translation-incomplete`). The English legal pages do not
+  exist yet, so no language can pass the gate until they are written (design D4).
+- The gate is asked at publish time only: a Live language stays Live when a later change (new
+  English, an edited legal text, a fixed-list entry added) would fail the gate; the language page
+  shows the open checks again and the next publish needs them done. Fixed lists count an entry as
+  translated when it has a name in the language (categories, attributes, values, tags,
+  certificate types); a text check beyond the name is not made. Malware scan of the approval file
+  runs only when a scanner is configured (FE-20261206-language-sign-off-scanner-required).
+- Native review: `languages.native_reviews`, one per language row, before the first publish only;
+  a language published once does not ask for it again.
+- Routes (`languages/admin/languages/:language/...`): `GET gate` (view key), `POST legal-sign-offs`
+  (protected manage key; large-body parser for this path only), `GET legal-sign-offs/:id/file`
+  (view key; PDF attachment, `nosniff`, sandbox CSP), `POST native-review`
+  (`languages.translation.approve`). Audit actions `languages.legal-sign-off.added` and
+  `languages.native-review.signed`.
+- Deferred: FE-20261206-language-sign-off-pdf-inspection (the certification intake's PDF active
+  content checks for the approval file), FE-20261206-language-sign-off-file-sweep (a file whose row
+  was never written). Parts 2 (admin Publish, Turn off and sign-off dialogs, relay) and 3 (the
+  buyer's one-time notice and the end-to-end test) follow in their own PRs.
+
+## Phase 10: the language page (part 2, admin)
+
+- Settings › Languages › one language reads `GET .../gate` with the page and shows the six checks
+  (progress, status label, the work in its own column). A failed read says so and keeps Publish
+  off. Site text and emails link to the Translations list of the language; each legal page shows
+  its status (`signed`, `not-signed`, `english-missing`, `english-changed`,
+  `translation-changed`), its newest sign-off with a download of the approval file, and "Add
+  sign-off" (manage key; not for a signed page or one without English). "Sign off" for the native
+  review needs `languages.translation.approve`; the admin who signed it sees Publish off with the
+  reason (the server refuses too).
+- Publish: a summary dialog, then the shared step-up code dialog (`useGuardedCall`); the server
+  asks the gate again. Turn off: in the ⋯ menu of a Published language, a reason of 1 to 500
+  characters, no code. The impact count ("N buyers will see English") comes with part 3, with the
+  buyer's one-time notice.
+- Relay: the gate, the sign-off file (`:signOff` UUID), publish, turn-off, legal-sign-offs (its own
+  7200 kB body cap, like the API) and native-review, all with the `:language` segment check.

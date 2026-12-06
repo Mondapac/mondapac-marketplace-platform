@@ -9,6 +9,7 @@ export const DELIVERY_FALLBACK_OVER_CAP = 'admin.delivery-fallback-over-cap';
 export const PLATFORM_IMPORT_FINISHED = 'admin.platform-import-finished';
 export const REVIEW_HELD = 'admin.review-held';
 export const REVIEW_REPORTED = 'admin.review-reported';
+export const SELLER_REVIEW_ALERT = 'admin.seller-review-alert';
 export const SELLER_REFUND_LIMIT_REACHED = 'admin.seller-refund-limit-reached';
 export const ASSISTANT_SPEND_CAP_REACHED = 'admin.assistant-spend-cap-reached';
 export const OFFER_QUEUE_BACKLOG = 'admin.offer-queue-backlog';
@@ -40,6 +41,7 @@ export const RINGING_KINDS: ReadonlySet<string> = new Set([
   PLATFORM_IMPORT_FINISHED,
   REVIEW_HELD,
   REVIEW_REPORTED,
+  SELLER_REVIEW_ALERT,
   SELLER_REFUND_LIMIT_REACHED,
   ASSISTANT_SPEND_CAP_REACHED,
   OFFER_QUEUE_BACKLOG,
@@ -114,6 +116,8 @@ export interface AdminNoticeParams {
   readonly requestId?: string;
   readonly number?: number;
   readonly ageDays?: number;
+  /** admin.seller-review-alert (sellerId above too): a wave of first-time reviewers, or many arrival problems. */
+  readonly alert?: 'burst' | 'arrival-problems';
   /** admin.language-turned-off: the buyer language a senior admin turned off. */
   readonly language?: 'en' | 'fa' | 'ar';
 }

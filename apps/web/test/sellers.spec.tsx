@@ -200,7 +200,7 @@ describe('sellers page', () => {
   });
 
   it('hides the satisfaction line unless ratings are shown', () => {
-    expect(SELLER_RATINGS_SHOWN).toBe(false);
+    expect(SELLER_RATINGS_SHOWN).toBe(true);
     renderPage(read(START));
     expect(screen.queryByText(/satisfaction/)).toBeNull();
     cleanup();

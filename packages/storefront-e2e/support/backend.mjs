@@ -341,9 +341,37 @@ export async function courierOrderByApi(buyer, lines, paymentMethod = 'pm_card_v
   });
 }
 
+/**
+ * Waits (at most 15 s) until the buyer's cart stops changing under the test: the API clears the
+ * lines a paid order bought just after the order is confirmed, so right after a payment the cart
+ * can still show them. Returns when the cart held the same lines on two reads a moment apart.
+ */
+async function cartIsEmptyOfPaidLines(session) {
+  let previous = null;
+  for (let waited = 0; waited < 30; waited += 1) {
+    const ids = (await cartLines(session))
+      .map((line) => line.lineId)
+      .sort()
+      .join(',');
+    if (ids === '' || ids === previous) return;
+    previous = ids;
+    await sleep(500);
+  }
+}
+
 async function paidOrder(buyer, lines, paymentMethod, choose) {
+  // A previous paid order of this buyer clears its lines from the cart a moment after the order
+  // leaves pending-payment (the API clears them after the confirming commit), so wait for that
+  // first: a late clear would otherwise delete the lines added below (the same offer again) or
+  // make a DELETE here answer cart.line-not-found.
+  await cartIsEmptyOfPaidLines(buyer.session);
   for (const line of await cartLines(buyer.session)) {
-    await buyer.session.ok('DELETE', `/cart/items/${line.lineId}`);
+    const gone = await buyer.session.request('DELETE', `/cart/items/${line.lineId}`);
+    // Already gone is what this loop wants; anything else is a real failure.
+    const already = gone.status === 404 && gone.body?.code === 'cart.line-not-found';
+    if (!already && (gone.status < 200 || gone.status > 299)) {
+      throw new Error(`DELETE /cart/items -> ${gone.status} ${gone.body?.code ?? ''}`);
+    }
   }
   for (const line of lines) await buyer.session.ok('POST', '/cart/items', line);
   const quotes = await buyer.session.ok('POST', '/orders/delivery-quotes', {

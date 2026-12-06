@@ -11,6 +11,8 @@ import {
 import { ActiveFilters, NumberedPager, ResultCount } from '../catalog/listing.tsx';
 import { ProductResults } from '../catalog/results.tsx';
 import { StoreCard } from '../sellers/store-card.tsx';
+import type { Sort } from '../catalog/listing-state.ts';
+import { TOP_RATED_SORT_SHOWN } from '../storefront/features.ts';
 import type {
   CategoryCount,
   ListingFacets,
@@ -196,6 +198,9 @@ export function SearchResults(props: SearchResultsProps) {
   );
 }
 
+/** The orders of the live search: the API ranks by relevance, or by the Bayesian star average. */
+const LIVE_SORTS: readonly Sort[] = ['recommended', 'top-rated'];
+
 export interface LiveSearchResultsProps {
   readonly query: string;
   readonly category?: Category;
@@ -247,6 +252,11 @@ export function LiveSearchResults({
           ]}
           clearHref={searchHref(query)}
         />
+      ) : null}
+      {TOP_RATED_SORT_SHOWN ? (
+        <div className="sort-live">
+          <SortSelect kind="search" path={path} state={state} options={LIVE_SORTS} />
+        </div>
       ) : null}
       <ProductResults
         result={products}

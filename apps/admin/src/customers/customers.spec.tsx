@@ -160,10 +160,11 @@ describe('CustomersList', () => {
   it('loads the first page with the tab counts, and a row links to the customer page', async () => {
     route();
     render(wrap(<CustomersList {...listProps} permissionKeys={[VIEW]} />));
+    // The tab counts come from their own request (useBaseTabCounts) and can render before the
+    // rows: wait for each thing the next synchronous query reads.
+    const link = await screen.findByRole('link', { name: 'Sara Ahmadi' });
     expect(await screen.findByRole('button', { name: 'Never ordered (50)' })).toBeTruthy();
     expect(screen.queryByText(/customers in the/)).toBeNull();
-    expect(screen.getByRole('button', { name: 'Never ordered (50)' })).toBeTruthy();
-    const link = screen.getByRole('link', { name: 'Sara Ahmadi' });
     expect(link.getAttribute('href')).toBe(`/customers/${ID}`);
     expect(listBodies()[0]).toEqual({
       view: 'all',

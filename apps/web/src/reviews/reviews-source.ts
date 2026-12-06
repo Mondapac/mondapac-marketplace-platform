@@ -5,6 +5,8 @@ import {
   productSummaryOf,
   type CardRating,
   reviewsPageOf,
+  sellerRingsOf,
+  type SellerRings,
   type ProductSummary,
   type ReviewsPage,
 } from './reviews-model.ts';
@@ -85,4 +87,16 @@ export async function loadCardRatings(ids: readonly string[]): Promise<RatingsRe
   }
   const ratings = cardRatingsOf(read.body);
   return ratings === null ? { kind: 'failed' } : { kind: 'ok', ratings: { ratings } };
+}
+
+/**
+ * The rings of a seller page, or null: reviews off, a seller under the Market minimum, or any
+ * fault. The seller page never waits for, or fails on, its ratings.
+ */
+export async function loadSellerRings(sellerId: string): Promise<SellerRings | null> {
+  if (!UUID.test(sellerId)) return null;
+  const read = await apiGet<unknown>(
+    `reviews/sellers/${encodeURIComponent(sellerId.toLowerCase())}/summary`,
+  );
+  return read.kind === 'ok' ? sellerRingsOf(read.body) : null;
 }

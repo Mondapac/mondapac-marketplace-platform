@@ -1,4 +1,5 @@
 import type { CallContext, Id, Temporal } from '@mondapac/shared-kernel';
+import type { SELLER_REVIEW_ALERTS } from '../domain/events';
 import {
   DeliveryProblemFlagged,
   ReviewHeld,
@@ -6,6 +7,7 @@ import {
   ReviewPublished,
   ReviewReported,
   ReviewRestored,
+  SellerReviewAlertRaised,
 } from '../domain/events';
 import type { ProductReviewRecord } from './ports/review.repository';
 import type { ReviewsDependencies } from './reviews-dependencies';
@@ -105,6 +107,24 @@ export async function recordDeliveryProblem(
       aggregateVersion: 1,
       occurredAt: at,
       payload: { sellerId },
+    }),
+  ]);
+}
+
+/** A seller's reviews need an admin's eye (a wave of first-time reviewers, many arrival problems). */
+export async function recordSellerAlert(
+  deps: ReviewsDependencies,
+  context: CallContext,
+  sellerId: Id<'Seller'>,
+  alert: (typeof SELLER_REVIEW_ALERTS)[number],
+  at: Temporal.Instant,
+): Promise<void> {
+  await deps.outbox.append(context, [
+    SellerReviewAlertRaised.record({
+      aggregateId: deps.ids.next(),
+      aggregateVersion: 1,
+      occurredAt: at,
+      payload: { sellerId, alert },
     }),
   ]);
 }

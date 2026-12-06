@@ -121,6 +121,9 @@ describe('search, sort and presets', () => {
     expect(boardQuery('to-ship', 'c1')).toBe(
       'ordering/seller/orders?limit=20&status=to-ship&cursor=c1',
     );
+    expect(boardQuery('delivered', null, new Date('2026-12-31T00:00:00Z'))).toBe(
+      'ordering/seller/orders?limit=20&status=delivered&from=2026-12-01T00%3A00%3A00.000Z',
+    );
     expect(firstPagePath('prev-next')).toContain('paging=prev-next');
   });
 });

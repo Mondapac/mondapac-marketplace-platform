@@ -163,11 +163,21 @@ export function queryString(query: Query, context: QueryContext): string {
 export const firstPagePath = (paging: ListPaging): string =>
   `ordering/seller/orders?${queryString(DEFAULT_QUERY, { paging, zone: 'UTC', now: new Date() })}`;
 
+/** The Delivered column shows the orders paid in the last 30 days; older ones stay in the table. */
+export const BOARD_DELIVERED_DAYS = 30;
+
 /** The board reads each stage by cursor, newest first (it does not page by number). */
-export function boardQuery(status: FulfilmentFilter, cursor: string | null): string {
+export function boardQuery(
+  status: FulfilmentFilter,
+  cursor: string | null,
+  now: Date = new Date(),
+): string {
   const params = new URLSearchParams();
   params.set('limit', '20');
   if (status !== 'all') params.set('status', status);
+  if (status === 'delivered') {
+    params.set('from', new Date(now.getTime() - BOARD_DELIVERED_DAYS * 86_400_000).toISOString());
+  }
   if (cursor !== null) params.set('cursor', cursor);
   return `ordering/seller/orders?${params.toString()}`;
 }
