@@ -6,7 +6,7 @@ import {
   paletteOf,
   textSizeOf,
 } from '../../../../../src/preferences/preferences.ts';
-import { publishedLocales } from '../../../../../src/i18n/locale.ts';
+import { readPublishedLocales } from '../../../../../src/i18n/catalogue-source.ts';
 import { readProfileLocale } from '../../../../../src/i18n/profile-locale.ts';
 import { accountMetadata } from '../../../../../src/seo/metadata.ts';
 
@@ -14,7 +14,7 @@ export const generateMetadata = () => accountMetadata('settings', '/account/sett
 
 export default async function AccountSettingsPage() {
   const jar = await cookies();
-  const languages = publishedLocales();
+  const languages = await readPublishedLocales();
   return (
     <AccountSettings
       palette={paletteOf(jar.get(PALETTE_COOKIE)?.value)}

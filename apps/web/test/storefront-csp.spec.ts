@@ -69,15 +69,15 @@ describe('cache headers by language', () => {
 
   it('makes documents private and uncacheable once a Market publishes another language', async () => {
     vi.resetModules();
-    vi.doMock('../src/i18n/locale.ts', async (importOriginal) => ({
+    vi.doMock('../src/i18n/catalogue-source.ts', async (importOriginal) => ({
       ...(await importOriginal<object>()),
-      publishedLocales: () => ['en', 'fa'],
+      readPublishedLocalesWith: () => Promise.resolve(['en', 'fa']),
     }));
     const { proxy: multilingual } = await import('../proxy.ts');
     const page = await multilingual(at('/'));
     expect(page.headers.get('Cache-Control')).toBe('private, no-store');
     // Build files stay cacheable.
     expect((await multilingual(at('/_next/static/a.js'))).headers.get('Cache-Control')).toBeNull();
-    vi.doUnmock('../src/i18n/locale.ts');
+    vi.doUnmock('../src/i18n/catalogue-source.ts');
   });
 });
