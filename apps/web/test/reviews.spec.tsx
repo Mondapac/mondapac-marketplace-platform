@@ -476,9 +476,9 @@ describe('review form', () => {
     fireEvent.click(screen.getByRole('radio', { name: '4 stars' }));
     fireEvent.click(screen.getByRole('checkbox', { name: 'Damaged' }));
     fireEvent.click(screen.getByRole('checkbox', { name: 'Fresh' }));
-    expect(
-      (screen.getByRole('checkbox', { name: 'Good value' }) as HTMLInputElement).disabled,
-    ).toBe(true);
+    expect(screen.getByRole<HTMLInputElement>('checkbox', { name: 'Good value' }).disabled).toBe(
+      true,
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Submit review' }));
     await waitFor(() => expect(saved).toHaveBeenCalled());
     expect(calls.find((c) => c.path === 'reviews/products')?.body).toEqual({
