@@ -336,6 +336,35 @@ describe('To review tab and the one form per order', () => {
     expect(writes()).toHaveLength(1);
   });
 
+  it('shows a title field when the Market requires a title, and sends it', async () => {
+    // A Market whose title mode is `required` refuses the form's review without a title.
+    answers['POST reviews/products'] = {
+      status: 422,
+      body: {
+        statusCode: 422,
+        code: 'validation.failed',
+        details: { fields: [{ path: 'title', code: 'required' }] },
+      },
+    };
+    await inAccount(<AccountReviews />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Review this order' }));
+    const form = screen.getByRole('form', { name: 'Review your order from Halal Corner' });
+    const lamb = within(form).getByRole('group', { name: 'Lamb mince' });
+    expect(within(form).queryByLabelText('A title for your review of Lamb mince')).toBeNull();
+    fireEvent.click(within(lamb).getByRole('radio', { name: '5 stars for Lamb mince' }));
+    fireEvent.click(within(form).getByRole('button', { name: 'Submit' }));
+    const title = await within(form).findByLabelText('A title for your review of Lamb mince');
+    expect(title.getAttribute('aria-invalid')).toBe('true');
+    answers['POST reviews/products'] = saved(LAMB);
+    fireEvent.change(title, { target: { value: 'Great mince' } });
+    fireEvent.click(within(form).getByRole('button', { name: 'Submit' }));
+    await waitFor(() => expect(screen.getByText(/Your reviews were saved/)).toBeTruthy());
+    const sent = writes().map((call) => call.body as { title?: string });
+    expect(sent).toHaveLength(2);
+    expect(sent[0]?.title).toBeUndefined();
+    expect(sent[1]?.title).toBe('Great mince');
+  });
+
   it('opens the order of a link with the stars filled in, and sends nothing until Submit', async () => {
     nav.query = new URLSearchParams(`order=${SELLER_ORDER}&product=${RICE}&stars=5`);
     answers['POST reviews/products'] = saved(RICE, 'held');

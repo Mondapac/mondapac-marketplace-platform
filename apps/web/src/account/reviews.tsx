@@ -171,7 +171,10 @@ export function AccountReviews() {
                               </>
                             )}
                             {t('account.delivered', { date: day(order.deliveredAt.slice(0, 10)) })}{' '}
-                            · {t('account.until', { date: day(order.windowEndsAt.slice(0, 10)) })}
+                            {/* The date stays whole on a phone: the line breaks before it. */}
+                            <span className="rv-until">
+                              · {t('account.until', { date: day(order.windowEndsAt.slice(0, 10)) })}
+                            </span>
                           </small>
                           <small className="rv-todo-items">
                             {order.products.length === 0

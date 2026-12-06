@@ -977,7 +977,8 @@
       "seller-title": "Rate {seller} (optional)",
       "seller-hint": "How was the order as a whole?",
       "nothing-starred": "Tap the stars for at least one item, or rate the seller.",
-      "submit": "Submit"
+      "submit": "Submit",
+      "title-for": "A title for your review of {name}"
     },
     "pending": {
       "waiting": "Waiting for your review",

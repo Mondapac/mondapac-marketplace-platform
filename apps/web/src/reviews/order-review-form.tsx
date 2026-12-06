@@ -18,11 +18,24 @@ import { StarInput } from './stars.tsx';
 interface ItemDraft {
   readonly rating: number;
   readonly tags: readonly QuickTag[];
+  readonly title: string;
   readonly body: string;
   /** The "Add a few words" box is open. */
   readonly writing: boolean;
+  /**
+   * The title field is shown: the form asks for no title, but a Market that requires one (or
+   * refuses the one sent) answers `title`, and the buyer then needs the field to send the review.
+   */
+  readonly titled: boolean;
 }
-const EMPTY_ITEM: ItemDraft = { rating: 0, tags: [], body: '', writing: false };
+const EMPTY_ITEM: ItemDraft = {
+  rating: 0,
+  tags: [],
+  title: '',
+  body: '',
+  writing: false,
+  titled: false,
+};
 
 /** How the order's form ended: what was saved, for the page's thank-you note. */
 export interface OrderReviewOutcome {
@@ -114,7 +127,7 @@ export function OrderReviewForm({
       const draft = itemOf(product.productId);
       const result = await submitReview(product.productId, {
         rating: draft.rating,
-        title: '',
+        title: draft.title,
         body: draft.body,
         anonymous,
         ...(quickTags.offered.length === 0 ? {} : { tags: draft.tags }),
@@ -126,9 +139,13 @@ export function OrderReviewForm({
           key: key ?? 'failed',
           fields: result.kind === 'invalid' ? result.fields : [],
         };
-        // A text the Market requires (or refuses) shows the box again.
+        // A text the Market requires (or refuses) shows the box again, and the title field when the
+        // title is what was refused.
         if (result.kind === 'invalid' && result.fields.length > 0)
-          change(product.productId, { writing: true });
+          change(product.productId, {
+            writing: true,
+            ...(result.fields.some((field) => field.path === 'title') ? { titled: true } : {}),
+          });
         continue;
       }
       nextStates[product.productId] = { kind: 'saved' };
@@ -181,7 +198,9 @@ export function OrderReviewForm({
           const draft = itemOf(product.productId);
           const refused = state?.kind === 'refused' ? state : null;
           const bodyBad = refused?.fields.some((field) => field.path === 'body') ?? false;
+          const titleBad = refused?.fields.some((field) => field.path === 'title') ?? false;
           const textId = `${id}-${product.productId}-text`;
+          const titleId = `${id}-${product.productId}-title`;
           return (
             <li key={product.productId} className="rv-order-item">
               <StarInput
@@ -201,6 +220,19 @@ export function OrderReviewForm({
                       invalid={refused?.fields.some((field) => field.path === 'tags') ?? false}
                     />
                   )}
+                  {draft.titled ? (
+                    <div className={titleBad ? 'ac-fld bad' : 'ac-fld'}>
+                      <label htmlFor={titleId}>{t('title-for', { name })}</label>
+                      <input
+                        id={titleId}
+                        value={draft.title}
+                        aria-invalid={titleBad || undefined}
+                        onChange={(event) =>
+                          change(product.productId, { title: event.target.value })
+                        }
+                      />
+                    </div>
+                  ) : null}
                   {draft.writing ? (
                     <div className={bodyBad ? 'ac-fld bad' : 'ac-fld'}>
                       <label htmlFor={textId}>{t('words', { name })}</label>

@@ -176,7 +176,8 @@
   place-items: center;
   inline-size: 44px;
   block-size: 44px;
-  color: var(--sf-line);
+  /* An empty star is a control: at least 3:1 against the form (WCAG 1.4.11). */
+  color: color-mix(in srgb, var(--sf-ink) 50%, var(--sf-white));
   font-size: calc(30px * var(--fs));
   cursor: pointer;
 }
@@ -612,6 +613,13 @@
   flex: 1;
   font-weight: 700;
 }
+.rv-pending .btn {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.rv-until {
+  white-space: nowrap;
+}
 .rv-pending-star,
 .rv-reminder-star {
   color: var(--sf-saffron);
@@ -659,7 +667,7 @@
   place-items: center;
   inline-size: 44px;
   block-size: 44px;
-  color: var(--sf-line);
+  color: color-mix(in srgb, var(--sf-ink) 50%, var(--sf-white));
   font-size: calc(28px * var(--fs));
   text-decoration: none;
 }
