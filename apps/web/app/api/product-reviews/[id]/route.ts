@@ -8,7 +8,7 @@ const HEADERS = { 'cache-control': 'no-store' } as const;
 /**
  * One page of a product's published reviews for the product page ("Show more" and the star
  * filter). Public, no session; read through the same server-side read as the page, so the API's
- * origin and rate-limit identity stay on the server. Only two query values pass, each checked.
+ * origin and rate-limit identity stay on the server. Only three query values pass, each checked.
  * "Off or nothing to show" is a 404; a throttled or failed read is 429 or 503, so a client can
  * back off.
  */
@@ -17,6 +17,10 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
   const query = new URL(request.url).searchParams;
   const starsText = query.get('stars');
   const cursor = query.get('cursor');
+  const sortText = query.get('sort');
+  if (sortText !== null && sortText !== 'recent' && sortText !== 'helpful') {
+    return Response.json({ code: 'validation.failed' }, { status: 400, headers: HEADERS });
+  }
   const stars = starsText === null ? undefined : Number(starsText);
   if (stars !== undefined && !(Number.isInteger(stars) && stars >= 1 && stars <= 5)) {
     return Response.json({ code: 'validation.failed' }, { status: 400, headers: HEADERS });
@@ -27,6 +31,7 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
   const read = await loadReviewsPage(id, {
     ...(stars === undefined ? {} : { stars }),
     ...(cursor === null ? {} : { cursor: cursor.toLowerCase() }),
+    ...(sortText === 'helpful' ? { sort: 'helpful' as const } : {}),
   });
   if (read.kind === 'ok') return Response.json(read.page, { headers: HEADERS });
   if (read.kind === 'off') {

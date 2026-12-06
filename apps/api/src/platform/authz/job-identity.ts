@@ -24,6 +24,14 @@ export interface JobIdentity {
 export interface JobIdentityResolver {
   resumeAdmin(market: MarketContext, identity: JobIdentity): Promise<AuthenticatedActor | null>;
   /**
+   * The stricter admin resume of a staff preview (ADR-0057 decision 10, language module build phase
+   * 8): as {@link resumeAdmin}, but the session must still be **live** (not revoked for any reason,
+   * a sign-out included, inside both lifetimes, not followed by a bulk end of the account's
+   * sessions). Ending the admin's session ends what it started. Nothing is cached and nothing is
+   * written (the session's last-seen time is not moved).
+   */
+  resumeLiveAdmin(market: MarketContext, identity: JobIdentity): Promise<AuthenticatedActor | null>;
+  /**
    * The seller counterpart (catalog design 14c): an authenticated seller actor of the kept seller
    * only while, in one read-only unit, the session is the account's, of this Market, of the seller
    * population and of **this** seller, carries no acting-as marker, was not revoked for any reason
@@ -63,6 +71,22 @@ export class JobCallContexts {
     const actor = await this.resolver.resumeAdmin(job.market, identity);
     if (actor === null || actor.population !== 'admin') return null;
     return createCallContext(job.market, actor, job.correlationId);
+  }
+
+  /**
+   * The admin's context for a request that rides on something the admin started while signed in
+   * (a staff preview of a Draft language, ADR-0057 decision 10): the request's own Market and
+   * correlation id with the admin actor, or null unless the session is still live and the account an
+   * active admin of the Market. The request itself is anonymous (the buyer site's); the actor holds
+   * no permission, so the caller asks the authorisation check for the rule it needs.
+   */
+  async asLiveAdmin(request: CallContext, identity: JobIdentity): Promise<AdminJobContext | null> {
+    if (request.actor.kind !== 'anonymous') return null;
+    const actor = await this.resolver.resumeLiveAdmin(request.market, identity);
+    if (actor === null || actor.population !== 'admin' || actor.accountId !== identity.accountId) {
+      return null;
+    }
+    return createCallContext(request.market, actor, request.correlationId);
   }
 
   /**

@@ -16,6 +16,8 @@ import { nonceOf } from '../src/security/nonce.ts';
 import { CONSENT_COOKIE, consentOf } from '../src/consent/consent.ts';
 import { fontClassNames } from '../src/i18n/fonts.ts';
 import { directionOf, languageTag } from '../src/i18n/locale.ts';
+import { PreviewBar } from '../src/i18n/preview-bar.tsx';
+import { readPreview } from '../src/i18n/preview-source.ts';
 import { DELIVER_TO_COOKIE, deliverToOf } from '../src/delivery/deliver-to.ts';
 import { geoGuessConfig, geoGuessOf } from '../src/delivery/geo-guess.ts';
 import { countryFor, placesDeps } from '../src/delivery/places-server.ts';
@@ -76,6 +78,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
     locator,
     incoming,
     departments,
+    preview,
   ] = await Promise.all([
     getMessages(),
     getLocale(),
@@ -89,6 +92,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
     loadDeliveryLocator(),
     headers(),
     loadDepartments(),
+    readPreview(),
   ]);
   const ga4Id = ga4IdFor(incoming.get('host'));
   const deliverTo = deliverToOf(jar.get(DELIVER_TO_COOKIE)?.value);
@@ -113,6 +117,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
     >
       <body>
         <NextIntlClientProvider messages={messages}>
+          {preview === null ? null : <PreviewBar preview={preview} />}
           <StoreShell
             content={content}
             cartSource={cartSource}

@@ -15615,7 +15615,8 @@
         "claim-words": "Claim words for this language (halal, gluten free…)",
         "legal-pages": "Legal pages: lawyer sign-off",
         "native-reviewer": "Native reviewer sign-off"
-      }
+      },
+      "preview": "Preview on site"
     },
     "remove": {
       "item": "Remove draft",
@@ -15634,7 +15635,8 @@
       "csrf": "Your session needs a refresh. Reload the page and try again.",
       "denied": "Your role cannot change languages.",
       "unavailable": "Languages are not available right now. Try again shortly.",
-      "unknown": "Something went wrong. Try again."
+      "unknown": "Something went wrong. Try again.",
+      "preview-unavailable": "Preview is not set up for this Market's site yet."
     }
   },
   "ai-gateway": {

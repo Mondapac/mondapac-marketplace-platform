@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261206-language-preview-row-purge",
+  "area": "content",
+  "title": "Purge old staff preview rows",
+  "desc": "languages.preview_sessions keeps every preview row (start, redeem, end); the API cannot delete. Add a scheduled purge of rows older than the audit retention, with a DELETE grant for that job only.",
+  "src": "language-module-phase-8-preview",
+  "date": "2026-12-06",
+  "trig": "More than about 100,000 preview rows, or a data-retention review.",
+  "prio": "پایین",
+  "status": "موکول"
+}

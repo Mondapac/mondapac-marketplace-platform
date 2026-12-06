@@ -222,8 +222,22 @@ export class MemoryReviews implements ReviewRepository {
         ...r,
         publicId: this.publicIdOf(r.id),
         helpfulCount: this.helpfulCountOf(r.id),
+        reply: this.publicReplyOf(r.id),
       })),
     );
+  }
+  private publicReplyOf(reviewId: string) {
+    const reply = [...this.replies.values()].find(
+      (x) => x.reviewId === reviewId && x.status === 'published',
+    );
+    return reply === undefined
+      ? null
+      : {
+          sellerId: reply.sellerId,
+          body: reply.body,
+          createdAt: reply.createdAt,
+          editedAt: reply.editedAt,
+        };
   }
   /** A random version 4 id per review, as the database default makes it. */
   readonly publicIds = new Map<string, string>();

@@ -1,4 +1,5 @@
 import en from '../../messages/en.json';
+import { readCatalogue } from './catalogue-source.ts';
 import { DEFAULT_LOCALE } from './locale.ts';
 
 type Messages = Record<string, unknown>;
@@ -16,23 +17,53 @@ function overlay(base: Messages, over: Messages): Messages {
   return out;
 }
 
-/**
- * The catalogues a Market can publish, by language. A language's `messages/<locale>.json` is added
- * here with its static import when it is translated (W3), e.g.
- * `fa: () => import('../../messages/fa.json')`: the build bundles only what is listed.
- */
-const CATALOGUES: Readonly<Record<string, () => Promise<{ default: Messages }>>> = {};
+const UNSAFE_SEGMENTS: ReadonlySet<string> = new Set(['__proto__', 'constructor', 'prototype']);
 
-const fromRegistry = async (locale: string): Promise<Messages> => {
-  const load = CATALOGUES[locale];
-  if (load === undefined) throw new Error(`no catalogue for ${locale}`);
-  return (await load()).default;
+/**
+ * The catalogue's dotted keys (`header.search`) as the message tree next-intl reads. A key with an
+ * empty or prototype-polluting segment, or one that would sit under a text, is dropped.
+ */
+export function nestMessages(flat: Readonly<Record<string, string>>): Messages {
+  const root: Messages = {};
+  for (const [key, text] of Object.entries(flat)) {
+    const path = key.split('.');
+    if (path.some((segment) => segment === '' || UNSAFE_SEGMENTS.has(segment))) continue;
+    let node = root;
+    let blocked = false;
+    for (const segment of path.slice(0, -1)) {
+      const next = Object.hasOwn(node, segment) ? node[segment] : undefined;
+      if (next === undefined) {
+        const created: Messages = {};
+        node[segment] = created;
+        node = created;
+      } else if (isTree(next)) node = next;
+      else {
+        blocked = true;
+        break;
+      }
+    }
+    const last = path[path.length - 1] as string;
+    if (!blocked && !(Object.hasOwn(node, last) && isTree(node[last]))) node[last] = text;
+  }
+  return root;
+}
+
+/** The Market's published catalogue of a language, as a message tree; throws when it has none. */
+const fromApi = async (locale: string): Promise<Messages> => {
+  const flat = await readCatalogue(locale);
+  if (flat === null) throw new Error(`no catalogue for ${locale}`);
+  return nestMessages(flat);
 };
+
+/** A staff preview's saved texts over the English catalogue (ADR-0057 decision 10). */
+export function previewMessages(flat: Readonly<Record<string, string>>): Messages {
+  return overlay(en, nestMessages(flat));
+}
 
 /** The language's catalogue over the English one; English when it has none. */
 export async function loadMessages(
   locale: string,
-  load: (locale: string) => Promise<Messages> = fromRegistry,
+  load: (locale: string) => Promise<Messages> = fromApi,
 ): Promise<Messages> {
   if (locale === DEFAULT_LOCALE) return en;
   try {

@@ -117,6 +117,8 @@ export interface AdminJobIdentityDependencies {
   readonly unitOfWork: UnitOfWork;
   readonly accounts: AccountRepository;
   readonly sessions: SessionRepository;
+  /** Needed by {@link AdminJobIdentityResolver.resumeLiveAdmin} only. */
+  readonly clock?: Clock;
 }
 
 /**
@@ -142,8 +144,53 @@ export const SESSION_REASONS_THAT_LEAVE_JOBS: ReadonlySet<string> = new Set<Sess
  * the bulk update skipped it (`sessionsInvalidatedAt`; Hassan M-585-1). Nothing is cached, and the
  * actor holds no permission: the gate asks `identity` again for every use case the job calls.
  */
-export class AdminJobIdentityResolver implements Pick<JobIdentityResolver, 'resumeAdmin'> {
+export class AdminJobIdentityResolver implements Pick<
+  JobIdentityResolver,
+  'resumeAdmin' | 'resumeLiveAdmin'
+> {
   constructor(private readonly deps: AdminJobIdentityDependencies) {}
+
+  /**
+   * The staff-preview resume (ADR-0057 decision 10): the same reads, and the session must be live
+   * now ({@link sessionIsLive}: not revoked for any reason, inside both lifetimes) and not followed
+   * by a bulk end of the account's sessions. With no clock it answers null (fail closed).
+   */
+  async resumeLiveAdmin(market: MarketContext, identity: JobIdentity) {
+    const clock = this.deps.clock;
+    if (clock === undefined) return null;
+    const found = await this.deps.unitOfWork.run(
+      market,
+      async () =>
+        ok({
+          session: await this.deps.sessions.findById(market, identity.sessionId),
+          account: await this.deps.accounts.findById(market, identity.accountId),
+          invalidatedAt: await this.deps.sessions.sessionsInvalidatedAt(market, identity.accountId),
+        }),
+      { readOnly: true },
+    );
+    if (!found.ok) return null;
+    const { session, account, invalidatedAt } = found.value;
+    if (
+      session === null ||
+      account === null ||
+      session.marketId !== market.marketId ||
+      session.accountId !== identity.accountId ||
+      session.population !== 'admin' ||
+      session.sellerId !== null ||
+      !sessionIsLive(session, clock.now()) ||
+      (invalidatedAt !== null && Temporal.Instant.compare(invalidatedAt, session.createdAt) >= 0) ||
+      account.state.population !== 'admin' ||
+      account.state.status !== 'active'
+    ) {
+      return null;
+    }
+    return authenticatedActor(market, {
+      population: 'admin',
+      accountId: identity.accountId,
+      sessionId: identity.sessionId,
+      sellerId: null,
+    });
+  }
 
   async resumeAdmin(market: MarketContext, identity: JobIdentity) {
     const found = await this.deps.unitOfWork.run(
@@ -258,11 +305,12 @@ function hasActingAsMarker(session: object): boolean {
 
 /** Both resumes behind the one port the platform names (`JOB_IDENTITY_RESOLVER`). */
 export function jobIdentityResolverOf(
-  admin: Pick<JobIdentityResolver, 'resumeAdmin'>,
+  admin: Pick<JobIdentityResolver, 'resumeAdmin' | 'resumeLiveAdmin'>,
   seller: Pick<JobIdentityResolver, 'resumeSeller'>,
 ): JobIdentityResolver {
   return {
     resumeAdmin: (market, identity) => admin.resumeAdmin(market, identity),
+    resumeLiveAdmin: (market, identity) => admin.resumeLiveAdmin(market, identity),
     resumeSeller: (market, identity) => seller.resumeSeller(market, identity),
   };
 }

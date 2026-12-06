@@ -6,6 +6,18 @@ export const LANGUAGES_VIEW_PERMISSION = 'languages.language.view';
 export const LANGUAGES_MANAGE_PERMISSION = 'languages.language.manage';
 export const LANGUAGES_PATH = 'languages/admin/languages';
 export const COVERAGE_PATH = 'languages/admin/translations/coverage';
+/** Start a staff preview of a Draft or Published language on the buyer site (phase 8). */
+export const PREVIEW_PATH = 'languages/admin/preview';
+
+/** The answer of a started preview: the buyer-site address (one-time token in it) and its end. */
+export interface StartedPreview {
+  readonly url: string;
+  readonly expiresAt: string;
+}
+
+/** A language a staff preview can show: an added Draft or Published one, never the default. */
+export const canPreview = (language: MarketLanguage): boolean =>
+  !language.isDefault && (language.state === 'draft' || language.state === 'published');
 export const LANGUAGES_HREF = '/settings/languages';
 
 export type LanguageState = 'draft' | 'published' | 'turned-off';

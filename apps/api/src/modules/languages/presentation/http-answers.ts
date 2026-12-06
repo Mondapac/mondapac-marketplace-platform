@@ -32,6 +32,8 @@ export const LANGUAGES_STATUS: Readonly<Record<string, number>> = Object.freeze(
   'file.too-complex': 422,
   'file.sheet-not-found': 422,
   'file.busy': 503,
+  'languages.preview-unavailable': 503,
+  'languages.preview-invalid': 404,
   'second-factor.required': 403,
   'second-factor.enrolment-required': 403,
 });

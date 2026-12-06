@@ -82,6 +82,15 @@ async function errorCodeOf(response: Response): Promise<string | undefined> {
   }
 }
 
+/** A call other than a plain GET: its method, extra headers and JSON body. */
+export interface ApiSend {
+  readonly method: 'GET' | 'POST';
+  /** Extra request headers (names in lower case); never `x-market-id` or the client address. */
+  readonly headers?: Readonly<Record<string, string>>;
+  /** Sent as JSON. */
+  readonly body?: unknown;
+}
+
 /** What a read does with an answer that is ok: parse it into the caller's type. */
 type ReadBody<T> = (response: Response) => Promise<T>;
 
@@ -94,6 +103,7 @@ async function readWith<T>(
   accept: string,
   readBody: ReadBody<T>,
   timeoutMs: number = READ_TIMEOUT_MS,
+  send?: ApiSend,
 ): Promise<ApiRead<T>> {
   if (config === null) return { kind: 'off' };
   const url = urlOf(config.apiBaseUrl, path);
@@ -107,7 +117,10 @@ async function readWith<T>(
     return { kind: 'failed' };
   }
   try {
-    const upstream = new Headers({ accept, 'x-market-id': host.marketId });
+    const upstream = new Headers(send?.headers ?? {});
+    upstream.set('accept', accept);
+    upstream.set('x-market-id', host.marketId);
+    if (send?.body !== undefined) upstream.set('content-type', 'application/json');
     if (config.clientAddressKey !== null) {
       upstream.set(
         CLIENT_ADDRESS_HEADER,
@@ -120,6 +133,8 @@ async function readWith<T>(
       );
     }
     const response = await fetch(url, {
+      method: send?.method ?? 'GET',
+      ...(send?.body === undefined ? {} : { body: JSON.stringify(send.body) }),
       headers: upstream,
       cache: 'no-store',
       redirect: 'error',
@@ -144,6 +159,29 @@ async function readWith<T>(
     log({ msg: 'storefront.api-read-failed', path: routeOf(path), error: reason });
     return { kind: 'failed' };
   }
+}
+
+/**
+ * One call of a public API route with a method, extra headers and a JSON body (the staff preview's
+ * redeem, read and end). Never shared through the page-read cache; otherwise as {@link apiGetWith}.
+ */
+export async function apiSendWith<T>(
+  config: StorefrontApiConfig | null,
+  incoming: RequestHeaders,
+  path: string,
+  send: ApiSend,
+  nowMilliseconds: () => number = Date.now,
+): Promise<ApiRead<T>> {
+  return readWith(
+    config,
+    incoming,
+    path,
+    nowMilliseconds,
+    'application/json',
+    async (response) => (await response.json()) as T,
+    READ_TIMEOUT_MS,
+    send,
+  );
 }
 
 /** {@link apiGet} with its inputs given (the proxy's read, and tests). */

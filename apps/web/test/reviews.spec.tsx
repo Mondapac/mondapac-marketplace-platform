@@ -63,6 +63,8 @@ const publicReview = (id: string, extra: object = {}) => ({
   boughtFrom: { offerId: OFFER, sellerId: SELLER },
   publishedOn: '2026-10-12',
   editedOn: null,
+  helpfulCount: 0,
+  reply: null,
   ...extra,
 });
 const own = (extra: object = {}) => ({
@@ -117,15 +119,23 @@ describe('product page reviews', () => {
     ],
     nextCursor: REVIEW_B,
   })!;
-  const draw = () =>
+  const BUYER = {
+    firstName: 'Ali',
+    fullName: 'Ali R.',
+    email: 'ali@example.com',
+    addresses: [],
+  };
+  const draw = (signedIn = false) =>
     render(
       intl(
-        <ProductReviews
-          productId={PRODUCT}
-          summary={SUMMARY as never}
-          initial={initial}
-          sellers={{ [SELLER]: 'Tehran Grocer' }}
-        />,
+        <StoreProvider initialCustomer={signedIn ? BUYER : null}>
+          <ProductReviews
+            productId={PRODUCT}
+            summary={SUMMARY as never}
+            initial={initial}
+            sellers={{ [SELLER]: 'Tehran Grocer' }}
+          />
+        </StoreProvider>,
       ),
     );
 
@@ -142,15 +152,17 @@ describe('product page reviews', () => {
   it('shows review text as plain text, never as markup', () => {
     render(
       intl(
-        <ProductReviews
-          productId={PRODUCT}
-          summary={SUMMARY as never}
-          initial={reviewsPageOf({
-            reviews: [publicReview(REVIEW_A, { body: '<img src=x onerror=alert(1)>' })],
-            nextCursor: null,
-          })!}
-          sellers={{}}
-        />,
+        <StoreProvider>
+          <ProductReviews
+            productId={PRODUCT}
+            summary={SUMMARY as never}
+            initial={reviewsPageOf({
+              reviews: [publicReview(REVIEW_A, { body: '<img src=x onerror=alert(1)>' })],
+              nextCursor: null,
+            })!}
+            sellers={{}}
+          />
+        </StoreProvider>,
       ),
     );
     expect(screen.getByText('<img src=x onerror=alert(1)>')).toBeTruthy();
@@ -188,6 +200,80 @@ describe('product page reviews', () => {
     expect(await screen.findByText('Older one')).toBeTruthy();
     expect(screen.getAllByRole('article')).toHaveLength(3);
     expect(screen.queryByRole('button', { name: 'Show more reviews' })).toBeNull();
+  });
+
+  it("shows the shop's reply under its review, as plain text", () => {
+    render(
+      intl(
+        <StoreProvider>
+          <ProductReviews
+            productId={PRODUCT}
+            summary={SUMMARY as never}
+            initial={reviewsPageOf({
+              reviews: [
+                publicReview(REVIEW_A, {
+                  reply: {
+                    sellerId: SELLER,
+                    body: '<b>Sorry</b> about this',
+                    repliedOn: '2026-10-13',
+                    editedOn: null,
+                  },
+                }),
+                publicReview(REVIEW_B),
+              ],
+              nextCursor: null,
+            })!}
+            sellers={{ [SELLER]: 'Tehran Grocer' }}
+          />
+        </StoreProvider>,
+      ),
+    );
+    expect(screen.getByText('Reply from Tehran Grocer')).toBeTruthy();
+    expect(screen.getByText('<b>Sorry</b> about this')).toBeTruthy();
+    expect(screen.getAllByText(/Reply from/)).toHaveLength(1);
+  });
+
+  it('asks for the most helpful order through the site route and back to "Most recent"', async () => {
+    answers[`GET product-reviews/${PRODUCT}?sort=helpful`] = {
+      status: 200,
+      body: {
+        reviews: [publicReview(REVIEW_B, { title: 'Most voted', helpfulCount: 9 })],
+        nextCursor: null,
+      },
+    };
+    draw();
+    fireEvent.change(screen.getByLabelText('Sort by'), { target: { value: 'helpful' } });
+    expect(await screen.findByText('Most voted')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Sort by'), { target: { value: 'recent' } });
+    expect(await screen.findByText('Torn')).toBeTruthy();
+    expect(calls.filter((c) => c.path.includes('sort=helpful'))).toHaveLength(1);
+  });
+
+  it('lets a signed-in buyer mark a review helpful and take it back', async () => {
+    answers['GET identity/customer/session'] = {
+      status: 200,
+      body: { email: 'ali@example.com', displayName: null, csrfToken: 'tok' },
+    };
+    answers[`PUT reviews/products/${REVIEW_A}/helpful`] = {
+      status: 200,
+      body: { reviewId: REVIEW_A, helpfulCount: 4, voted: true },
+    };
+    answers[`DELETE reviews/products/${REVIEW_A}/helpful`] = {
+      status: 200,
+      body: { reviewId: REVIEW_A, helpfulCount: 3, voted: false },
+    };
+    draw(true);
+    const [first] = screen.getAllByRole('button', { name: /^Helpful/ });
+    fireEvent.click(first!);
+    expect(await screen.findByRole('button', { name: 'Helpful (4)' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Helpful (4)' }));
+    expect(await screen.findByRole('button', { name: 'Helpful (3)' })).toBeTruthy();
+  });
+
+  it('shows a guest the count and a way to sign in, never a vote button', () => {
+    draw(false);
+    expect(screen.queryByRole('button', { name: /^Helpful/ })).toBeNull();
+    expect(screen.getAllByRole('link', { name: 'Sign in to mark this helpful' })).toHaveLength(2);
   });
 
   it('says so when a page cannot be loaded and keeps what is shown', async () => {

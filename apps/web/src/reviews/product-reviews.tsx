@@ -4,7 +4,9 @@ import { useLocale, useTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
 import { formatDate } from '../format/date.ts';
 import { intlLocale } from '../i18n/locale.ts';
-import { readReviewsPage } from './reviews-api.ts';
+import Link from 'next/link';
+import { useStore } from '../shell/store-context.tsx';
+import { markHelpful, readReviewsPage, unmarkHelpful, type ReviewSort } from './reviews-api.ts';
 import {
   averageOf,
   shareOf,
@@ -34,6 +36,7 @@ export function ProductReviews({
   const t = useTranslations('reviews');
   const locale = useLocale();
   const [filter, setFilter] = useState<number | null>(null);
+  const [sort, setSort] = useState<ReviewSort>('recent');
   const [page, setPage] = useState<ReviewsPage>(initial);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -43,19 +46,28 @@ export function ProductReviews({
   const average =
     summary.averageTimes100 === null ? null : averageOf(summary.averageTimes100, locale);
 
-  async function load(stars: number | null, cursor?: string, back?: number | null): Promise<void> {
+  async function load(
+    stars: number | null,
+    order: ReviewSort,
+    cursor?: string,
+    back?: { readonly stars: number | null; readonly sort: ReviewSort },
+  ): Promise<void> {
     const ticket = ++latest.current;
     setBusy(true);
     setFailed(false);
     const next = await readReviewsPage(productId, {
       ...(stars === null ? {} : { stars }),
       ...(cursor === undefined ? {} : { cursor }),
+      sort: order,
     });
     if (ticket !== latest.current) return;
     setBusy(false);
     if (next === null) {
-      // The list still shows the earlier filter, so the chart goes back to it.
-      if (back !== undefined) setFilter(back);
+      // The list still shows the earlier filter and order, so the controls go back to them.
+      if (back !== undefined) {
+        setFilter(back.stars);
+        setSort(back.sort);
+      }
       setFailed(true);
       return;
     }
@@ -66,19 +78,24 @@ export function ProductReviews({
     );
   }
 
-  function choose(stars: number | null): void {
-    if (stars === filter) return;
-    const before = filter;
+  function show(stars: number | null, order: ReviewSort): void {
+    const back = { stars: filter, sort };
     setFilter(stars);
-    if (stars === null) {
-      // "All" is the page the server drew, no request.
+    setSort(order);
+    if (stars === null && order === 'recent') {
+      // "All, newest first" is the page the server drew, no request.
       latest.current++;
       setBusy(false);
       setFailed(false);
       setPage(initial);
       return;
     }
-    void load(stars, undefined, before);
+    void load(stars, order, undefined, back);
+  }
+
+  function choose(stars: number | null): void {
+    if (stars === filter) return;
+    show(stars, sort);
   }
 
   return (
@@ -122,6 +139,20 @@ export function ProductReviews({
           )}
         </div>
       </div>
+      <div className="rv-tools">
+        <label className="rv-sort">
+          <span>{t('sort')}</span>
+          <select
+            value={sort}
+            onChange={(event) =>
+              show(filter, event.target.value === 'helpful' ? 'helpful' : 'recent')
+            }
+          >
+            <option value="recent">{t('sort-recent')}</option>
+            <option value="helpful">{t('sort-helpful')}</option>
+          </select>
+        </label>
+      </div>
       <div role="status" className="sr-only">
         {busy ? t('loading') : t('shown', { count: page.reviews.length })}
       </div>
@@ -146,7 +177,7 @@ export function ProductReviews({
           type="button"
           className="btn ghost"
           disabled={busy}
-          onClick={() => void load(filter, page.nextCursor ?? undefined)}
+          onClick={() => void load(filter, sort, page.nextCursor ?? undefined)}
         >
           {t('more')}
         </button>
@@ -194,6 +225,80 @@ function ReviewCard({
           <span>{t('edited', { date: day(review.editedOn) })}</span>
         )}
       </p>
+      {review.reply === null ? null : (
+        <div className="rv-reply">
+          <p className="rv-reply-by">
+            <b>
+              {sellers[review.reply.sellerId] === undefined
+                ? t('reply-from-seller')
+                : t('reply-from', { seller: sellers[review.reply.sellerId] ?? '' })}
+            </b>
+            <time dateTime={review.reply.repliedOn}>{day(review.reply.repliedOn)}</time>
+            {review.reply.editedOn === null ? null : (
+              <span>{t('edited', { date: day(review.reply.editedOn) })}</span>
+            )}
+          </p>
+          <p className="rv-body" dir="auto">
+            {review.reply.body}
+          </p>
+        </div>
+      )}
+      <HelpfulButton review={review} />
     </article>
+  );
+}
+
+/**
+ * "Helpful (n)": a signed-in buyer marks the review, and presses again to take the vote back.
+ * Whether this buyer voted before is not read (the list is public), so the button starts
+ * unpressed; a press is idempotent on the server, so pressing for a vote that exists keeps it.
+ */
+function HelpfulButton({ review }: { readonly review: PublicReview }) {
+  const t = useTranslations('reviews');
+  const { customer } = useStore();
+  const [count, setCount] = useState(review.helpfulCount);
+  const [voted, setVoted] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<'own' | 'failed' | 'signed-out' | null>(null);
+
+  async function press(): Promise<void> {
+    setBusy(true);
+    setProblem(null);
+    const answer = await (voted ? unmarkHelpful(review.id) : markHelpful(review.id));
+    setBusy(false);
+    if (answer.kind === 'ok') {
+      setCount(answer.value.helpfulCount);
+      setVoted(answer.value.voted);
+      return;
+    }
+    if (answer.kind === 'signed-out') setProblem('signed-out');
+    else if (answer.kind === 'invalid' && answer.code === 'reviews.own-review') setProblem('own');
+    else setProblem('failed');
+  }
+
+  return (
+    <div className="rv-actions">
+      {customer === null ? (
+        <>
+          <span className="rv-helpful-count num">{t('helpful-count', { count })}</span>
+          <Link href="/account">{t('helpful-sign-in')}</Link>
+        </>
+      ) : (
+        <button
+          type="button"
+          className="rv-helpful"
+          aria-pressed={voted}
+          disabled={busy}
+          onClick={() => void press()}
+        >
+          {t('helpful', { count })}
+        </button>
+      )}
+      {problem === null ? null : (
+        <span className="rv-err" role="alert">
+          {t(`helpful-${problem}`)}
+        </span>
+      )}
+    </div>
   );
 }

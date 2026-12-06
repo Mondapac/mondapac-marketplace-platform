@@ -99,6 +99,24 @@ export const TranslationsImported = defineAuditAction({
   },
 });
 
+/** The audit target type of a staff preview; the target id is the preview row's id. */
+export const LANGUAGE_PREVIEW_TARGET = 'languages.preview';
+
+/**
+ * An admin started a staff preview of a language on the buyer site (ADR-0057 decision 10). The
+ * link token is never in the row: the language and the lifetime only.
+ */
+export const LanguagePreviewStarted = defineAuditAction({
+  action: 'languages.preview.started',
+  targetType: LANGUAGE_PREVIEW_TARGET,
+  targetId: auditField.id(),
+  actors: ['authenticated'],
+  after: {
+    language: auditField.enumOf(SUPPORTED_LANGUAGE_CODES),
+    lifetimeSeconds: auditField.integer(),
+  },
+});
+
 export const LANGUAGES_AUDIT_ACTIONS = [
   MarketLanguageAdded,
   MarketLanguageStateChanged,
@@ -106,4 +124,5 @@ export const LANGUAGES_AUDIT_ACTIONS = [
   TranslationApproved,
   TranslationsExported,
   TranslationsImported,
+  LanguagePreviewStarted,
 ] as const;

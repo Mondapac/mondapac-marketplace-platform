@@ -379,3 +379,15 @@ unreadable.
 - Still open: a real same-address and same-card answer from ordering and payments (the bound source is still
   `UnavailableSellerOverlap`; payments keeps no card fingerprint), admin alerts for a burst and for a high share of
   "did not arrive ok" per seller.
+
+## Reviews v2 phase 1, PR 1 (6 Dec 2026): reply, helpful and sort on the product page
+
+- The public list (`GET reviews/products/:productId`) now carries each review's `reply`: the shop's
+  one published reply (`sellerId`, `body`, `repliedOn`, `editedOn`, days only, UTC), or null. A hidden,
+  removed or superseded reply is never read. No new route, no schema change.
+- The product page shows the reply under its review ("Reply from <store>"), a Sort by control (Most
+  recent / Most helpful, through `/api/product-reviews/:id?sort=`) and a Helpful button. The button
+  is for a signed-in buyer (relay: `PUT` and `DELETE reviews/products/:id/helpful`); a guest sees the
+  count and a sign-in link. The public list does not know who the caller is, so the button starts
+  unpressed: a press for a vote that exists keeps it (the server is idempotent) and shows the true
+  count; the next press takes it back. Reading the caller's own votes is a possible later step.

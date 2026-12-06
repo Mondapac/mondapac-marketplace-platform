@@ -29,6 +29,7 @@ import { ConfigReviewsPolicy } from '../infrastructure/config-reviews-policy';
 import type { ProductReviewRecord } from './ports/review.repository';
 import type { ReviewsDependencies } from './reviews-dependencies';
 import { EditReviewReply } from './use-cases/edit-review-reply.use-case';
+import { ListProductReviews } from './use-cases/list-product-reviews.use-case';
 import { ListSellerReviews } from './use-cases/list-seller-reviews.use-case';
 import { DeleteProductReview } from './use-cases/delete-product-review.use-case';
 import { SubmitProductReview } from './use-cases/submit-product-review.use-case';
@@ -214,6 +215,28 @@ describe.each([['AU'], ['ZZ']] as const)('seller reviews in market %s', (code) =
       expect(second.ok ? null : second.error.code).toBe('reviews.already-replied');
       const listed = await list();
       expect(listed.ok && listed.value.items[0]!.reply?.body).toBe('Sorry about that');
+    });
+
+    it('shows the shop reply, by day only, in the public list of the product', async () => {
+      const review = addReview();
+      const other = addReview({ productId: review.productId });
+      expect((await reply(review.id)).ok).toBe(true);
+      clock.set(T0.add({ hours: 30 }));
+      expect((await editReply(review.id, 'We changed our packing')).ok).toBe(true);
+      const page = await new ListProductReviews(gate, deps).execute(customerCtx(), {
+        productId: review.productId,
+      });
+      if (!page.ok) throw new Error(page.error.code);
+      const shown = page.value.reviews;
+      const withReply = shown.find((r) => r.id === reviews.publicIdOf(review.id));
+      const without = shown.find((r) => r.id === reviews.publicIdOf(other.id));
+      expect(withReply?.reply).toEqual({
+        sellerId: SELLER,
+        body: 'We changed our packing',
+        repliedOn: T0.toString().slice(0, 10),
+        editedOn: T0.add({ hours: 30 }).toString().slice(0, 10),
+      });
+      expect(without?.reply).toBeNull();
     });
 
     it("answers not-found for another shop's, a held or a missing review", async () => {
