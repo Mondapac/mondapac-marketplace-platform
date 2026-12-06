@@ -123,8 +123,9 @@ function termSource(term: string): string | null {
   return folded.split(' ').map(wordSource).join(' ');
 }
 
-// A hit must start and end at a word edge: no letter, digit or disguise character just outside.
-const BEFORE = '(?<![\\p{L}\\p{N}@$*])';
+// A hit must start and end at a word edge: no letter or digit just outside. Markup or a stray
+// character around a word (`*word*`, `**word**`, `@word`) is an edge, not part of the word.
+const BEFORE = '(?<![\\p{L}\\p{N}])';
 const AFTER = '(?![\\p{L}\\p{N}])';
 const edged = (source: string): string => `${BEFORE}(?:${source})${AFTER}`;
 

@@ -104,6 +104,14 @@ describe('holdsBlockedTerm', () => {
     expect(holdsBlockedTerm('****', TERMS)).toBe(false);
   });
 
+  it('treats markup or a stray character around a word as an edge', () => {
+    expect(holdsBlockedTerm('*fuck*', TERMS)).toBe(true);
+    expect(holdsBlockedTerm('**fuck**', TERMS)).toBe(true);
+    expect(holdsBlockedTerm('@fuck', TERMS)).toBe(true);
+    expect(holdsBlockedTerm('$shit$', TERMS)).toBe(true);
+    expect(holdsBlockedTerm('_ass_', TERMS)).toBe(true);
+  });
+
   it('a disguised word must still stand alone', () => {
     expect(holdsBlockedTerm('sh1take', TERMS)).toBe(false);
     expect(holdsBlockedTerm('x$hit', TERMS)).toBe(false);
