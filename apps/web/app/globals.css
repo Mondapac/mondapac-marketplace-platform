@@ -6968,21 +6968,22 @@ svg {
   height: 20px;
   color: var(--sf-teal);
 }
-.shop-share-url {
-  display: flex;
-  align-items: center;
+.shop-share-qr {
+  display: grid;
+  justify-items: center;
   gap: 8px;
   margin-bottom: 6px;
-  padding: 8px 10px;
+  padding: 12px 10px;
   border-radius: 10px;
   background: var(--sf-mist-soft);
   color: var(--sf-slate);
-  font-size: calc(12px * var(--fs));
-  overflow-wrap: anywhere;
+  font-size: calc(13px * var(--fs));
 }
-.shop-share-url .ico {
-  width: 16px;
-  height: 16px;
+.shop-qr {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: 8px;
 }
 /* Tabs */
 .shop-tabs {

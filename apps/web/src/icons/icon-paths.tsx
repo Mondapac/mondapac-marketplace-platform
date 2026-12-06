@@ -208,6 +208,12 @@ export const ICON_PATHS = {
       <path d="M3 7l9 6 9-6" />
     </>
   ),
+  download: (
+    <>
+      <path d="M12 4v10M7 10l5 5 5-5" />
+      <path d="M5 19h14" />
+    </>
+  ),
   up: (
     <>
       <path d="M6 14l6-6 6 6" />
