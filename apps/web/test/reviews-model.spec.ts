@@ -37,7 +37,24 @@ describe('product summary', () => {
         histogram: [0, 0, 1, 1, 3],
         shown: true,
       }),
-    ).toEqual({ count: 5, averageTimes100: 460, histogram: [0, 0, 1, 1, 3], shown: true });
+    ).toEqual({
+      count: 5,
+      averageTimes100: 460,
+      histogram: [0, 0, 1, 1, 3],
+      shown: true,
+      reportReasons: [],
+    });
+  });
+  it('keeps the report reasons this site knows, in its own order', () => {
+    expect(
+      productSummaryOf({
+        count: 0,
+        averageTimes100: null,
+        histogram: [0, 0, 0, 0, 0],
+        shown: false,
+        reportReasons: ['fake', 'new-reason', 'abusive'],
+      })?.reportReasons,
+    ).toEqual(['abusive', 'fake']);
   });
   it('refuses a body that is not a summary', () => {
     expect(productSummaryOf(null)).toBeNull();

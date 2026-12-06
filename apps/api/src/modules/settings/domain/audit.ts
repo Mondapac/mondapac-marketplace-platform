@@ -89,6 +89,12 @@ export const SETTING_TARGET_IDS = [
   'reviews-arrived-reason-other',
   // Order acceptance (seller accept flow phase 2).
   'order-acceptance-mode',
+  // Phase 3.
+  'reviews-buyer-report',
+  'reviews-buyer-report-reason-personal-information',
+  'reviews-buyer-report-reason-abusive',
+  'reviews-buyer-report-reason-irrelevant',
+  'reviews-buyer-report-reason-fake',
 ] as const;
 
 /** Every AI cap code (AI Gateway, G4), the target id of its audit row. */
@@ -164,6 +170,8 @@ export const NUMBER_SETTING_TARGET_IDS = [
   'order-acceptance-business-target-minutes',
   'order-ready-grace-hours',
   'order-acceptance-reminder-minutes',
+  // Reviews v2 phase 3.
+  'reviews-buyer-report-threshold',
 ] as const;
 
 /** An admin changed a Market setting. */

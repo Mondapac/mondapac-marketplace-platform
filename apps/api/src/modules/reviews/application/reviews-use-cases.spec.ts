@@ -30,6 +30,7 @@ import { ConfigReviewsPolicy } from '../infrastructure/config-reviews-policy';
 import { ReviewsFacadeImplementation } from '../presentation/reviews.facade';
 import type { ReviewsDependencies } from './reviews-dependencies';
 import { CastHelpfulVote } from './use-cases/cast-helpful-vote.use-case';
+import { ReportReviewAsBuyer } from './use-cases/report-review-as-buyer.use-case';
 import { ListModerationQueue } from './use-cases/list-moderation-queue.use-case';
 import { ModerateReview } from './use-cases/moderate-review.use-case';
 import { RemoveReview } from './use-cases/remove-review.use-case';
@@ -2068,6 +2069,134 @@ describe.each([['AU'], ['ZZ']] as const)('reviews core in market %s', (code) => 
       if (!result.ok) throw new Error(`submit refused: ${result.error.code}`);
       return result.value.review.id;
     };
+
+    describe('buyer reports (reviews v2 phase 3)', () => {
+      const report = (reviewId: Id<'ProductReview'>, account = OTHER, reasonCode = 'abusive') =>
+        new ReportReviewAsBuyer(gate, deps).execute(customerCtx(account), {
+          reviewId: publicIdOf(reviewId),
+          reasonCode,
+        });
+      const statusesOf = (reviewId: Id<'ProductReview'>) =>
+        reviews.sellerReports
+          .filter((r) => r.reviewId === reviewId)
+          .map((r) => reviews.reportStatus.get(r.id));
+      const reportedEvents = () =>
+        outbox.appended.filter((e) => e.type === 'reviews.review-reported.v1').length;
+
+      it('waits below the Market number, then opens every report together with one notice', async () => {
+        const review = await reviewBy(BUYER, 1);
+        const before = reportedEvents();
+        expect(await report(review)).toEqual(ok({ reported: true }));
+        expect(statusesOf(review)).toEqual(['waiting']);
+        expect(reportedEvents()).toBe(before);
+        // The same buyer again changes nothing.
+        expect(await report(review, OTHER, 'fake')).toEqual(ok({ reported: true }));
+        expect(statusesOf(review)).toEqual(['waiting']);
+        // The second buyer reaches the default number (2).
+        expect(await report(review, id<'Account'>(0xb3), 'fake')).toEqual(ok({ reported: true }));
+        expect(statusesOf(review)).toEqual(['open', 'open']);
+        expect(reportedEvents()).toBe(before + 1);
+        // Once in the queue, a further report opens at once and raises no second notice.
+        expect(await report(review, id<'Account'>(0xb4))).toEqual(ok({ reported: true }));
+        expect(statusesOf(review)).toEqual(['open', 'open', 'open']);
+        expect(reportedEvents()).toBe(before + 1);
+        // The review itself stays published.
+        expect(reviews.productReviews.get(review)!.status).toBe('published');
+      });
+
+      it('follows the live number and reasons, and is off with its switch', async () => {
+        const review = await reviewBy(BUYER, 1);
+        setting.set('reviews-buyer-report-threshold', '1');
+        expect(await report(review)).toEqual(ok({ reported: true }));
+        expect(statusesOf(review)).toEqual(['open']);
+        setting.set('reviews-buyer-report-reason-fake', 'off');
+        expect(await report(review, id<'Account'>(0xb3), 'fake')).toEqual(
+          err({ code: 'validation.failed', fields: [{ path: 'reasonCode', code: 'unknown' }] }),
+        );
+        // A store's reason is not a buyer's.
+        expect(await report(review, id<'Account'>(0xb3), 'extortion')).toMatchObject({
+          ok: false,
+          error: { code: 'validation.failed' },
+        });
+        setting.set('reviews-buyer-report', 'off');
+        expect(await report(review, id<'Account'>(0xb3))).toEqual(
+          err({ code: 'reviews.disabled' }),
+        );
+      });
+
+      it('tells the page which reasons to offer, none while buyer reports are off or read-only', async () => {
+        await reviewBy(BUYER, 1);
+        const summary = () =>
+          new ViewProductSummary(gate, deps).execute(anonymous, { productId: product(1) });
+        expect(await summary()).toMatchObject({
+          ok: true,
+          value: { reportReasons: ['personal-information', 'abusive', 'irrelevant', 'fake'] },
+        });
+        setting.set('reviews-buyer-report-reason-irrelevant', 'off');
+        expect(await summary()).toMatchObject({
+          ok: true,
+          value: { reportReasons: ['personal-information', 'abusive', 'fake'] },
+        });
+        setting.status('read-only');
+        expect(await summary()).toMatchObject({ ok: true, value: { reportReasons: [] } });
+        setting.status('on');
+        setting.set('reviews-buyer-report', 'off');
+        expect(await summary()).toMatchObject({ ok: true, value: { reportReasons: [] } });
+      });
+
+      it('refuses the author, a member of the seller, an unknown or unpublished review, a guest and acting-as', async () => {
+        const review = await reviewBy(BUYER, 1);
+        expect(await report(review, BUYER)).toEqual(err({ code: 'reviews.own-review' }));
+        affinity.tied.add(`${OTHER}:${SELLER}`);
+        expect(await report(review)).toEqual(err({ code: 'reviews.own-store' }));
+        affinity.tied.clear();
+        expect(
+          await new ReportReviewAsBuyer(gate, deps).execute(customerCtx(OTHER), {
+            reviewId: '00000000-0000-4000-8000-000000000000',
+            reasonCode: 'abusive',
+          }),
+        ).toEqual(err({ code: 'reviews.not-found' }));
+        const held = await reviewBy(id<'Account'>(0xb4), 2);
+        const stored = reviews.productReviews.get(held)!;
+        reviews.productReviews.set(held, { ...stored, status: 'held' });
+        expect(await report(held)).toEqual(err({ code: 'reviews.not-found' }));
+        expect(
+          await new ReportReviewAsBuyer(gate, deps).execute(anonymous, {
+            reviewId: publicIdOf(review),
+            reasonCode: 'abusive',
+          }),
+        ).toEqual(err({ code: 'access.unauthenticated' }));
+        expect(
+          await new ReportReviewAsBuyer(gate, deps).execute(actingAs(customerCtx(OTHER)), {
+            reviewId: publicIdOf(review),
+            reasonCode: 'abusive',
+          }),
+        ).toEqual(err({ code: 'access.denied' }));
+        expect(statusesOf(review)).toEqual([]);
+      });
+
+      it('limits an account to 20 reports a day and rolls the one over it back', async () => {
+        const ids: Id<'ProductReview'>[] = [];
+        for (let n = 1; n <= 21; n += 1) {
+          ids.push(await reviewBy(id<'Account'>(0xc00 + n), n));
+        }
+        // Twenty-one new reviewers of one seller in a day hold the last review (the burst signal);
+        // publish it so it can be reported.
+        for (const review of ids) {
+          reviews.productReviews.set(review, {
+            ...reviews.productReviews.get(review)!,
+            status: 'published',
+          });
+        }
+        clock.set(T0.add({ minutes: 30 }));
+        for (const review of ids.slice(0, 20)) {
+          expect(await report(review)).toEqual(ok({ reported: true }));
+        }
+        // The in-memory unit of work does not roll back, so only the answer is checked here; the
+        // database spec checks the rollback.
+        expect(await report(ids[20]!)).toEqual(err({ code: 'reviews.rate-limited' }));
+      });
+    });
 
     describe('helpful votes', () => {
       it('casts a vote once, answers a repeat the same, and takes it back', async () => {

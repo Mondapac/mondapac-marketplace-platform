@@ -358,6 +358,11 @@ export async function viewProductSummary(
     averageTimes100: averageTimes100(summary),
     histogram: summary.histogram,
     shown: summaryShownFrom(summary.count, 1),
+    // A read-only Market takes no new report.
+    reportReasons:
+      switched.value.buyerReport && switched.value.status === 'on'
+        ? switched.value.buyerReportReasons
+        : [],
   });
 }
 
