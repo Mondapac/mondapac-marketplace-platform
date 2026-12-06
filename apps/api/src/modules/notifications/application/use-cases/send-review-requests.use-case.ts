@@ -202,7 +202,7 @@ export class SendReviewRequests extends UseCase<
       const mail = renderTemplate(
         stage.template,
         this.deps.policy.defaultLocale(context.market),
-        { reviewsUrl: reviewsPage },
+        { reviewsUrl: reviewsLinkOf(reviewsPage, request.sellerOrderId) },
         translated,
       );
       return await sendMarketingMail(this.deps, context, {
@@ -228,4 +228,15 @@ export class SendReviewRequests extends UseCase<
       cause,
     });
   }
+}
+
+/**
+ * The reviews page opened on this seller order's form (reviews v2 phase 5b). The id is only a
+ * pointer: the page needs the buyer's own sign-in, shows nothing of another account and posts
+ * nothing by itself, so the link carries no token.
+ */
+export function reviewsLinkOf(reviewsPage: string, sellerOrderId: string): string {
+  const url = new URL(reviewsPage);
+  url.searchParams.set('order', sellerOrderId);
+  return url.toString();
 }

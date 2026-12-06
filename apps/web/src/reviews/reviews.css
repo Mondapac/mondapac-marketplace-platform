@@ -555,3 +555,146 @@
   opacity: 0.5;
   cursor: not-allowed;
 }
+
+/* Reviews v2 phase 5b: one form per order, the pending cards and the reminder. */
+.rv-order-hint,
+.rv-todo-items {
+  margin: 0;
+  color: var(--sf-slate);
+}
+.rv-order-items {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rv-order-item {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding-block-end: 12px;
+  border-block-end: 1px solid var(--sf-line);
+}
+.rv-order-item.done {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.rv-add-words {
+  justify-self: start;
+}
+.rv-order-seller {
+  display: grid;
+  gap: 10px;
+  padding-block-start: 12px;
+  border-block-start: 1px solid var(--sf-line);
+}
+.rv-order-seller h4 {
+  margin: 0;
+  font-size: calc(15px * var(--fs));
+}
+.rv-order-seller > small {
+  color: var(--sf-slate);
+}
+.rv-pending {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 8px 12px;
+  border-radius: var(--sf-radius-tile);
+  background: var(--sf-saffron-soft);
+  color: var(--sf-ink);
+}
+.rv-pending > span:nth-child(2) {
+  flex: 1;
+  font-weight: 700;
+}
+.rv-pending-star,
+.rv-reminder-star {
+  color: var(--sf-saffron);
+  font-size: calc(20px * var(--fs));
+  line-height: 1;
+}
+.rv-pending-card {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+  margin-block: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--sf-line);
+  border-radius: var(--sf-radius-tile);
+  background: var(--sf-surface);
+}
+.rv-pending-card h3 {
+  margin: 0;
+  font-size: calc(16px * var(--fs));
+}
+.rv-pending-card ul {
+  display: grid;
+  gap: 6px;
+  inline-size: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rv-pending-card li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+.rv-tap {
+  display: inline-flex;
+  direction: ltr;
+}
+:dir(rtl) .rv-tap {
+  flex-direction: row-reverse;
+}
+.rv-tap a {
+  display: grid;
+  place-items: center;
+  inline-size: 44px;
+  block-size: 44px;
+  color: var(--sf-line);
+  font-size: calc(28px * var(--fs));
+  text-decoration: none;
+}
+.rv-tap a:hover,
+.rv-tap a:focus-visible,
+.rv-tap:has(a:hover) a:has(~ a:hover),
+.rv-tap:has(a:focus-visible) a:has(~ a:focus-visible) {
+  color: var(--sf-saffron);
+}
+.rv-tap a:focus-visible {
+  outline: 2px solid var(--sf-teal);
+  outline-offset: 1px;
+  border-radius: 8px;
+}
+.rv-reminder {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-block-end: 16px;
+  padding: 10px 14px;
+  border: 1px solid var(--sf-line);
+  border-radius: 12px;
+  background: var(--sf-saffron-soft);
+  color: var(--sf-ink);
+}
+.rv-reminder p {
+  flex: 1;
+  min-inline-size: 180px;
+  margin: 0;
+  font-weight: 700;
+}
+.rv-reminder-close {
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  padding: 0;
+  font-size: calc(22px * var(--fs));
+}

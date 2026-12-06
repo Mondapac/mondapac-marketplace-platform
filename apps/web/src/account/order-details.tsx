@@ -26,6 +26,8 @@ import {
 } from './account-state.tsx';
 import { BuyAgain } from './orders.tsx';
 import { ltr } from '../i18n/bidi.ts';
+import { reviewLinkOf, type PendingOrder } from '../reviews/reviews-model.ts';
+import { usePendingOrders } from '../reviews/use-reviews.ts';
 
 /** The tracking link as it may be shown: an absolute https URL, else null (never rendered). */
 export function safeTrackingHref(value: string | undefined): string | null {
@@ -92,7 +94,8 @@ export function OrderDetails({
   const locale = useLocale();
   const day = useDay();
   const instantDay = useInstantDay();
-  const { orders, cancelOrder, cancelPart, renewPickupCode } = useAccount();
+  const { orders, cancelOrder, cancelPart, renewPickupCode, source } = useAccount();
+  const pending = usePendingOrders(source.live);
   const [asking, setAsking] = useState(false);
   // The parts this buyer cancelled on this page: the page's order was read on the server, so it
   // shows them as cancelled at once, before any reload.
@@ -239,6 +242,7 @@ export function OrderDetails({
               </div>
             ))}
           </div>
+          <PartReviewCard part={part} pending={pending} />
           {part.note ? (
             <p className="ac-note">
               <Icon name="note" />
@@ -606,5 +610,65 @@ function PickupCodeCard({
         {said === null ? '' : t(said)}
       </p>
     </div>
+  );
+}
+
+/**
+ * "How was it?" under a delivered part that still waits for the buyer's review (reviews v2 phase
+ * 5b): one-tap stars for each product still open, which open the part's one form with those stars
+ * filled in (nothing is sent from here), and a link to the whole form.
+ */
+function PartReviewCard({
+  part,
+  pending,
+}: {
+  readonly part: OrderPart;
+  readonly pending: readonly PendingOrder[] | null;
+}) {
+  const t = useTranslations('reviews.pending');
+  const waiting = (pending ?? []).find(
+    (item) => item.sellerOrderId === part.sellerOrderId?.toLowerCase(),
+  );
+  if (waiting === undefined) return null;
+  // Each product is listed under its latest purchase, which is this part: its offer is a line here.
+  const nameOf = (offerId: string): string | null =>
+    part.lines.find((line) => line.offerId.split(':')[0]?.toLowerCase() === offerId)?.name ?? null;
+  const headingId = `rv-pending-${waiting.sellerOrderId}`;
+  return (
+    <section className="rv-pending-card" aria-labelledby={headingId}>
+      <h3 id={headingId}>{t('title')}</h3>
+      <ul>
+        {waiting.products.map((product) => {
+          const name = nameOf(product.offerId);
+          if (name === null) return null;
+          return (
+            <li key={product.productId}>
+              <span>{name}</span>
+              <span className="rv-tap" role="group" aria-label={t('tap', { name })}>
+                {[1, 2, 3, 4, 5].map((stars) => (
+                  <Link
+                    key={stars}
+                    href={reviewLinkOf({
+                      sellerOrderId: waiting.sellerOrderId,
+                      productId: product.productId,
+                      stars,
+                    })}
+                    aria-label={t('tap-stars', { stars, name })}
+                  >
+                    <span aria-hidden="true">★</span>
+                  </Link>
+                ))}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+      <Link
+        className="btn ghost"
+        href={reviewLinkOf({ sellerOrderId: waiting.sellerOrderId, productId: null, stars: null })}
+      >
+        {waiting.products.length === 0 ? t('rate-seller') : t('review')}
+      </Link>
+    </section>
   );
 }
