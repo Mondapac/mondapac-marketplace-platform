@@ -97,6 +97,7 @@ export async function deliveredPurchases(
         offerId,
         productId,
         deliveredAt: order.deliveredAt,
+        paidAt: order.paidAt,
       });
     }
   }

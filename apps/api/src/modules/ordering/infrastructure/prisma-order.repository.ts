@@ -1147,6 +1147,7 @@ export class PrismaOrderRepository implements OrderRepository {
         id: true,
         sellerId: true,
         deliveredAt: true,
+        paidAt: true,
         deliveryMethod: true,
         lines: {
           select: {
@@ -1171,6 +1172,10 @@ export class PrismaOrderRepository implements OrderRepository {
               sellerOrderId: row.id as Id<'SellerOrder'>,
               sellerId: row.sellerId as Id<'Seller'>,
               deliveredAt: Temporal.Instant.fromEpochMilliseconds(row.deliveredAt.getTime()),
+              paidAt:
+                row.paidAt === null
+                  ? null
+                  : Temporal.Instant.fromEpochMilliseconds(row.paidAt.getTime()),
               offerIds: [...new Set(row.lines.map((line) => line.offerId as Id<'Offer'>))],
               pickup: row.deliveryMethod === 'pickup',
               refundedOfferIds: [

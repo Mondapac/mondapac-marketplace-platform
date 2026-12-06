@@ -1,4 +1,5 @@
-import { overlapSignals } from './seller-overlap';
+import { Temporal } from '@mondapac/shared-kernel';
+import { fastDeliverySignals, overlapSignals } from './seller-overlap';
 
 describe('overlap signals', () => {
   it('raises nothing for "no" and for "cannot say"', () => {
@@ -20,5 +21,18 @@ describe('overlap signals', () => {
       'same-address-as-seller',
       'same-payment-fingerprint',
     ]);
+  });
+});
+
+describe('fast delivery signal', () => {
+  const paid = Temporal.Instant.from('2026-12-01T10:00:00Z');
+  it('is raised for a delivery within five minutes of payment', () => {
+    expect(fastDeliverySignals(paid, paid.add({ seconds: 120 }))).toEqual(['delivered-too-fast']);
+  });
+  it('is not raised for a normal time, an unknown payment time or a time before payment', () => {
+    expect(fastDeliverySignals(paid, paid.add({ minutes: 5 }))).toEqual([]);
+    expect(fastDeliverySignals(null, paid)).toEqual([]);
+    expect(fastDeliverySignals(undefined, paid)).toEqual([]);
+    expect(fastDeliverySignals(paid, paid.subtract({ seconds: 5 }))).toEqual([]);
   });
 });

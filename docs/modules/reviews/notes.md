@@ -364,3 +364,18 @@ unreadable.
 - Internal only: `TEAM_ACCOUNTS` asks the customers facade `isOwnGroupMember` (rule own-resources:
   the buyer asks about themselves) for the group in `reviews-team-group`; `none` means no team
   account, so `internal` is closed like `off`.
+
+## Phase 4 of reviews v2 (6 Dec 2026): trust signals
+
+- Look-alike letters: `text-checks.ts` folds a short list of Cyrillic and Greek letters to Latin (`skeleton`) and
+  reads O/o and l/I/| between digits as 0 and 1 (`digitSkeleton`) before the markup, email, web and phone checks. The
+  stored text is never changed. Account deletion already reaches `detachAuthor` through customers (the older note
+  "nothing calls it yet" is out of date).
+- `delivered-too-fast`: ordering's `DeliveredSellerOrder` now carries `paidAt`; a delivery within 300 seconds of payment
+  raises the signal on a product review (held) and on a seller rating (recorded only).
+- `burst-of-new-reviewers`: 20 or more other accounts whose first-ever review or rating was for this seller in the last
+  24 hours hold the next review (`countFirstTimeReviewersOfSeller`, counted in the submit unit). The numbers are
+  constants, see FE-20261206-reviews-burst-threshold-setting.
+- Still open: a real same-address and same-card answer from ordering and payments (the bound source is still
+  `UnavailableSellerOverlap`; payments keeps no card fingerprint), admin alerts for a burst and for a high share of
+  "did not arrive ok" per seller.

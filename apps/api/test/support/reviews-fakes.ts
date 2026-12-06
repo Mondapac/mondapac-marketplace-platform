@@ -133,6 +133,35 @@ export class MemoryReviews implements ReviewRepository {
       ),
     );
   }
+  countFirstTimeReviewersOfSeller(
+    _m: MarketContext,
+    sellerId: Id<'Seller'>,
+    since: Temporal.Instant,
+    exceptAccountId: Id<'Account'>,
+    cap: number,
+  ) {
+    const rows = [...this.productReviews.values(), ...this.sellerRatings.values()];
+    const recent = new Set<Id<'Account'>>();
+    for (const row of rows) {
+      if (
+        row.sellerId !== sellerId ||
+        row.accountId === null ||
+        row.accountId === exceptAccountId
+      ) {
+        continue;
+      }
+      if (row.createdAt.epochMilliseconds >= since.epochMilliseconds) recent.add(row.accountId);
+    }
+    let fresh = 0;
+    for (const accountId of recent) {
+      const earlier = rows.some(
+        (row) =>
+          row.accountId === accountId && row.createdAt.epochMilliseconds < since.epochMilliseconds,
+      );
+      if (!earlier) fresh += 1;
+    }
+    return Promise.resolve(Math.min(fresh, cap));
+  }
   listOwnProductReviews(_m: MarketContext, accountId: Id<'Account'>, limit: number) {
     return Promise.resolve(
       this.reviewsOf(accountId)

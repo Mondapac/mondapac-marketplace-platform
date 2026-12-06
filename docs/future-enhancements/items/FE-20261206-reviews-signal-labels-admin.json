@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261206-reviews-signal-labels-admin",
+  "area": "storefront",
+  "title": "Readable names for review signal codes in the admin queue",
+  "desc": "The moderation list and review dialog show signal codes as written (for example burst-of-new-reviewers) because the signal.<code> labels do not exist. Add English labels for every text, overlap, fast-delivery and burst code.",
+  "src": "Reviews v2 phase 4 (design 5 Dec 2026, section 4.6)",
+  "date": "2026-12-06",
+  "trig": "next admin reviews UI change",
+  "prio": "متوسط",
+  "status": "موکول"
+}

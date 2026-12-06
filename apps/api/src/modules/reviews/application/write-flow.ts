@@ -12,7 +12,13 @@ import {
   type ProductReviewContent,
   type ReviewStatus,
 } from '../domain/rules';
-import { overlapSignals } from '../domain/seller-overlap';
+import {
+  BURST_MIN_ACCOUNTS,
+  BURST_SIGNAL,
+  BURST_WINDOW_HOURS,
+  fastDeliverySignals,
+  overlapSignals,
+} from '../domain/seller-overlap';
 import { checkText, type TextRules } from '../domain/text-checks';
 import { buyerAccountId } from './caller';
 import { recordDeliveryProblem, recordHeld, recordPublished } from './review-events';
@@ -251,15 +257,28 @@ export async function submitProductReview(
 
   // A text hit or an overlap with the seller holds the review for a human (design section 6: it
   // is not in the average until looked at). An overlap never refuses the review.
-  const signals = [
+  const baseSignals = [
     ...checkText(content.value, textRules),
     ...(await overlapCodes(deps, context, accountId, purchase)),
+    ...fastDeliverySignals(purchase.paidAt, purchase.deliveredAt),
   ];
-  const status: ReviewStatus = heldByPublishMode(settings.publishMode, content.value)
+  const baseStatus: ReviewStatus = heldByPublishMode(settings.publishMode, content.value)
     ? 'held'
-    : statusForSignals(signals);
+    : statusForSignals(baseSignals);
 
   return deps.unitOfWork.run<SubmittedReview, ReviewsFailure>(context.market, async () => {
+    // Many first-time reviewers of one seller in a day holds the new review for a moderator (a
+    // signal, never a refusal). Counted in the unit, from this module's own tables.
+    const bursting =
+      (await deps.reviews.countFirstTimeReviewersOfSeller(
+        context.market,
+        purchase.sellerId,
+        now.subtract({ hours: BURST_WINDOW_HOURS }),
+        accountId,
+        BURST_MIN_ACCOUNTS,
+      )) >= BURST_MIN_ACCOUNTS;
+    const signals = bursting ? [...baseSignals, BURST_SIGNAL] : baseSignals;
+    const status: ReviewStatus = bursting ? 'held' : baseStatus;
     // A buyer at the limit still gets the real answer for a review that exists (N3): the limit
     // applies only when this call would write a new review or restart a deleted one.
     const existing0 = await deps.reviews.findOwnProductReview(
@@ -640,7 +659,10 @@ export async function rateSellerOrder(
   }
   // A seller rating has no `held` state: an overlap with the seller is recorded as a signal for
   // the admin queue and the rating stays as it is.
-  const overlap = await overlapCodes(deps, context, accountId, order);
+  const overlap = [
+    ...(await overlapCodes(deps, context, accountId, order)),
+    ...fastDeliverySignals(order.paidAt, order.deliveredAt),
+  ];
 
   return deps.unitOfWork.run<OwnSellerRatingView, ReviewsFailure>(context.market, async () => {
     if (await overDailyLimit(deps, context, accountId, now, settings)) {

@@ -598,6 +598,62 @@ export class PrismaReviewRepository implements ReviewRepository {
     return found !== null;
   }
 
+  async countFirstTimeReviewersOfSeller(
+    market: MarketContext,
+    sellerId: Id<'Seller'>,
+    since: Temporal.Instant,
+    exceptAccountId: Id<'Account'>,
+    cap: number,
+  ) {
+    const tx = this.prisma.tx(market);
+    const sinceDate = toDate(since);
+    const [reviews, ratings] = await Promise.all([
+      tx.reviewsProductReview.findMany({
+        where: {
+          marketId: market.marketId,
+          sellerId,
+          createdAt: { gte: sinceDate },
+          accountId: { not: null, notIn: [exceptAccountId] },
+        },
+        select: { accountId: true },
+        distinct: ['accountId'],
+        take: cap * 4,
+      }),
+      tx.reviewsSellerRating.findMany({
+        where: {
+          marketId: market.marketId,
+          sellerId,
+          createdAt: { gte: sinceDate },
+          accountId: { not: null, notIn: [exceptAccountId] },
+        },
+        select: { accountId: true },
+        distinct: ['accountId'],
+        take: cap * 4,
+      }),
+    ]);
+    const accounts = [
+      ...new Set(
+        [...reviews, ...ratings].flatMap((row) => (row.accountId === null ? [] : [row.accountId])),
+      ),
+    ];
+    let fresh = 0;
+    for (const accountId of accounts) {
+      const [earlierReview, earlierRating] = await Promise.all([
+        tx.reviewsProductReview.findFirst({
+          where: { marketId: market.marketId, accountId, createdAt: { lt: sinceDate } },
+          select: { id: true },
+        }),
+        tx.reviewsSellerRating.findFirst({
+          where: { marketId: market.marketId, accountId, createdAt: { lt: sinceDate } },
+          select: { id: true },
+        }),
+      ]);
+      if (earlierReview === null && earlierRating === null) fresh += 1;
+      if (fresh >= cap) break;
+    }
+    return fresh;
+  }
+
   async listOwnProductReviews(market: MarketContext, accountId: Id<'Account'>, limit: number) {
     const rows = await this.prisma.tx(market).reviewsProductReview.findMany({
       where: {
