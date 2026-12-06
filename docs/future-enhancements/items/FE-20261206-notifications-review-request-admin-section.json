@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261206-notifications-review-request-admin-section",
+  "area": "content",
+  "title": "Show the review request mails a customer was sent on the admin customer page",
+  "desc": "Cart reminders appear as a section of the admin customer page (customers phase 2b). The review request mails (reviews v2 phase 5) are kept in notifications.review_requests for 30 days but have no admin read yet. Add a facade read and a customer page section like Cart reminders.",
+  "src": "Reviews v2 phase 5 PR 2",
+  "date": "2026-12-06",
+  "trig": "when support asks why a buyer did or did not get the review email",
+  "prio": "پایین",
+  "status": "موکول"
+}

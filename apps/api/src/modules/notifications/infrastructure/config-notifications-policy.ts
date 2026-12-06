@@ -5,6 +5,7 @@ import type {
   CartReminderSettings,
   MailSender,
   NotificationsPolicy,
+  ReviewRequestSettings,
 } from '../application/ports/notifications-policy';
 
 /** The Market's notifications settings, read from its configuration. */
@@ -56,6 +57,16 @@ export class ConfigNotificationsPolicy implements NotificationsPolicy {
     return {
       mode: settings.mode,
       cartPage: settings.cartPage,
+      testAccountIds: settings.testAccountIds ?? [],
+    };
+  }
+
+  reviewRequests(market: MarketContext): ReviewRequestSettings | null {
+    const settings = this.markets.get(market.marketId).notifications?.reviewRequests;
+    if (settings === undefined) return null;
+    return {
+      mode: settings.mode,
+      reviewsPage: settings.reviewsPage,
       testAccountIds: settings.testAccountIds ?? [],
     };
   }

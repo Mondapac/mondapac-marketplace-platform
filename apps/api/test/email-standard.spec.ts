@@ -47,7 +47,9 @@ import {
   EMAIL_FAMILY,
   EMAIL_NOTICE,
   MAIL_FAMILIES,
+  MARKETING_TOPIC_LABEL,
   type MailFamily,
+  type MarketingTopic,
 } from '../src/platform/mail/layout/email-tokens';
 import type { OutgoingMail } from '../src/platform/mail/mail-transport';
 import { loadMarketConfigs } from '../src/platform/market-config/market-config';
@@ -72,6 +74,7 @@ interface Sample {
   readonly subject: string;
   readonly text: string;
   readonly listUnsubscribe?: string;
+  readonly marketingTopic?: MarketingTopic;
 }
 
 const NOTIFICATION_VALUES: Readonly<Record<string, string>> = {
@@ -85,6 +88,7 @@ const NOTIFICATION_VALUES: Readonly<Record<string, string>> = {
   reason: 'item damaged in transit',
   lineCount: '3',
   cartUrl: 'https://www.mondapac.com.au/cart',
+  reviewsUrl: 'https://www.mondapac.com.au/account/reviews',
   senderName: 'Mondapac',
   unsubscribeUrl: 'https://www.mondapac.com.au/email/unsubscribe?token=u1.abc',
   contactEmail: 'support@mondapac.com.au',
@@ -109,6 +113,8 @@ function notificationSamples(): Sample[] {
         // As marketing-mail-flow appends the footer.
         text: marketing ? `${mail.text.replace(/\s+$/u, '')}\n${footer}\n` : mail.text,
         ...(marketing ? { listUnsubscribe: 'https://api.mondapac.com.au/u?token=u1.abc' } : {}),
+        // As send-review-requests names its topic.
+        ...(id.startsWith('review-request') ? { marketingTopic: 'order' as const } : {}),
       };
     });
 }
@@ -287,6 +293,7 @@ async function layOut(sample: Sample): Promise<OutgoingMail> {
     family: sample.family,
     marketId: AU.marketId,
     ...(sample.listUnsubscribe === undefined ? {} : { listUnsubscribe: sample.listUnsubscribe }),
+    ...(sample.marketingTopic === undefined ? {} : { marketingTopic: sample.marketingTopic }),
   });
   return sent[0]!;
 }
@@ -325,7 +332,12 @@ describe('Mondapac email standard v1.0 over every platform mail', () => {
       expect(html).toContain(
         'logo-horizontal-fullcolour@2x.png" width="160" height="28" alt="Mondapac"',
       );
-      expect(html).toContain(`>${EMAIL_FAMILY[sample.family].label}</span>`);
+      // Section 3: the pill names the family, or a marketing mail's topic.
+      const pill =
+        sample.marketingTopic === undefined
+          ? EMAIL_FAMILY[sample.family].label
+          : MARKETING_TOPIC_LABEL[sample.marketingTopic];
+      expect(html).toContain(`>${pill}</span>`);
       expect((html.match(/<h1 /gu) ?? []).length).toBe(1);
       // S7: at most one primary button (orange fill, navy label, never white on orange).
       expect((html.match(/bgcolor="#FE7002"/gu) ?? []).length).toBeLessThanOrEqual(1);

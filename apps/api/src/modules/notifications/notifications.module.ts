@@ -77,6 +77,18 @@ import { AdminNoticesController } from './presentation/admin-notices.controller'
 import { purgeExpiredNoticesJob } from './presentation/jobs/purge-expired-notices.job';
 import { raiseOfferQueueBacklogAlertJob } from './presentation/jobs/raise-offer-queue-backlog-alert.job';
 import { sendCartRemindersJob } from './presentation/jobs/send-cart-reminders.job';
+import { sendReviewRequestsJob } from './presentation/jobs/send-review-requests.job';
+import { reviewRequestSubscriptions } from './presentation/subscribers/review-request.subscriptions';
+import {
+  RecordReviewRequest,
+  type RecordReviewRequestDependencies,
+} from './application/use-cases/record-review-request.use-case';
+import {
+  SendReviewRequests,
+  type ReviewRequestDependencies,
+} from './application/use-cases/send-review-requests.use-case';
+import { REVIEW_REQUEST_REPOSITORY } from './application/ports/review-request.repository';
+import { REVIEWS_FACADE, ReviewsModule } from '../reviews';
 import { SellerNoticesController } from './presentation/seller-notices.controller';
 import { systemRequestNoticeSubscriptions } from './presentation/subscribers/system-request-notice.subscriptions';
 import { reviewNoticeSubscriptions } from './presentation/subscribers/review-notice.subscriptions';
@@ -188,6 +200,50 @@ const cartReminderProvider: FactoryProvider<SendCartReminders> = {
     ),
 };
 
+const REVIEW_REQUEST_PORTS: readonly [keyof ReviewRequestDependencies, InjectionToken][] = [
+  ...MARKETING_PORTS,
+  ['reviews', REVIEWS_FACADE],
+  ['requests', REVIEW_REQUEST_REPOSITORY],
+  ['clock', CLOCK],
+];
+
+/** The review request mail (reviews v2 phase 5): the marketing ports plus reviews, its record and the clock. */
+const reviewRequestProvider: FactoryProvider<SendReviewRequests> = {
+  provide: SendReviewRequests,
+  inject: [USE_CASE_GATE, ...REVIEW_REQUEST_PORTS.map(([, token]) => token)],
+  useFactory: (gate: UseCaseGate, ...values: unknown[]) =>
+    new SendReviewRequests(
+      gate,
+      Object.fromEntries(
+        REVIEW_REQUEST_PORTS.map(([name], index) => [name, values[index]]),
+      ) as unknown as ReviewRequestDependencies,
+    ),
+};
+
+const RECORD_REVIEW_REQUEST_PORTS: readonly [
+  keyof RecordReviewRequestDependencies,
+  InjectionToken,
+][] = [
+  ['unitOfWork', UNIT_OF_WORK],
+  ['ordering', ORDERING_FACADE],
+  ['requests', REVIEW_REQUEST_REPOSITORY],
+  ['policy', NOTIFICATIONS_POLICY],
+  ['clock', CLOCK],
+];
+
+/** Keeps a delivered seller order for the review request mail (reviews v2 phase 5). */
+const recordReviewRequestProvider: FactoryProvider<RecordReviewRequest> = {
+  provide: RecordReviewRequest,
+  inject: [USE_CASE_GATE, ...RECORD_REVIEW_REQUEST_PORTS.map(([, token]) => token)],
+  useFactory: (gate: UseCaseGate, ...values: unknown[]) =>
+    new RecordReviewRequest(
+      gate,
+      Object.fromEntries(
+        RECORD_REVIEW_REQUEST_PORTS.map(([name], index) => [name, values[index]]),
+      ) as unknown as RecordReviewRequestDependencies,
+    ),
+};
+
 const IN_APP_NOTICE_PORTS: readonly [keyof InAppNoticeDependencies, InjectionToken][] = [
   ['unitOfWork', UNIT_OF_WORK],
   ['notices', IN_APP_NOTICE_REPOSITORY],
@@ -255,7 +311,15 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
  * email (the job `notifications.cart-reminders`, a marketing mail at about 4 and 24 hours idle).
  */
 @Module({
-  imports: [OrderingModule, CatalogModule, IdentityModule, LegalModule, CartModule, SettingsModule],
+  imports: [
+    OrderingModule,
+    CatalogModule,
+    IdentityModule,
+    LegalModule,
+    CartModule,
+    SettingsModule,
+    ReviewsModule,
+  ],
   controllers: [
     AdminNoticesController,
     AdminSupportContactController,
@@ -286,6 +350,8 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
     marketingProvider(ViewUnsubscribeLink),
     marketingProvider(UnsubscribeMarketingEmail),
     cartReminderProvider,
+    reviewRequestProvider,
+    recordReviewRequestProvider,
     offerQueueBacklogProvider,
     ...[
       RecordSellerOrderNotices,
@@ -361,17 +427,25 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
       [RecordAdminReviewNotice],
       (adminNotice: RecordAdminReviewNotice) => systemRequestNoticeSubscriptions(adminNotice),
     ),
+    // Reviews v2 phase 5: a delivered seller order is kept for the "How was your order?" mail.
+    registerSubscriptionsFrom(
+      'notifications',
+      [RecordReviewRequest],
+      (record: RecordReviewRequest) => reviewRequestSubscriptions(record),
+    ),
     registerJobsFrom(
       'notifications',
-      [PurgeExpiredNotices, SendCartReminders, RaiseOfferQueueBacklogAlert],
+      [PurgeExpiredNotices, SendCartReminders, RaiseOfferQueueBacklogAlert, SendReviewRequests],
       (
         purge: PurgeExpiredNotices,
         cartReminders: SendCartReminders,
         backlogAlert: RaiseOfferQueueBacklogAlert,
+        reviewRequests: SendReviewRequests,
       ) => [
         purgeExpiredNoticesJob(purge),
         sendCartRemindersJob(cartReminders),
         raiseOfferQueueBacklogAlertJob(backlogAlert),
+        sendReviewRequestsJob(reviewRequests),
       ],
     ),
     {

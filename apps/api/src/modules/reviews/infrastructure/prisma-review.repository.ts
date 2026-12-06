@@ -1118,6 +1118,29 @@ export class PrismaReviewRepository implements ReviewRepository {
     return rows.map(toRating);
   }
 
+  async reviewedSellerOrder(
+    market: MarketContext,
+    accountId: Id<'Account'>,
+    sellerOrderId: Id<'SellerOrder'>,
+  ) {
+    const tx = this.prisma.tx(market);
+    const review = await tx.reviewsProductReview.findFirst({
+      where: {
+        marketId: market.marketId,
+        accountId,
+        lastSellerOrderId: sellerOrderId,
+        status: { not: 'deleted-by-author' },
+      },
+      select: { id: true },
+    });
+    if (review !== null) return true;
+    const rating = await tx.reviewsSellerRating.findFirst({
+      where: { marketId: market.marketId, accountId, sellerOrderId },
+      select: { id: true },
+    });
+    return rating !== null;
+  }
+
   async ratedSellerOrderIds(
     market: MarketContext,
     accountId: Id<'Account'>,

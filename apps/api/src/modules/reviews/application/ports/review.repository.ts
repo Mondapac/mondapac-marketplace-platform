@@ -499,6 +499,16 @@ export interface ReviewRepository {
     limit: number,
   ): Promise<readonly SellerRatingRecord[]>;
 
+  /**
+   * Whether the account already reviewed a product of this seller order (a review it did not
+   * delete) or rated the seller order: the review request mail is then not sent (phase 5).
+   */
+  reviewedSellerOrder(
+    market: MarketContext,
+    accountId: Id<'Account'>,
+    sellerOrderId: Id<'SellerOrder'>,
+  ): Promise<boolean>;
+
   /** Among `sellerOrderIds`, those the account already rated. */
   ratedSellerOrderIds(
     market: MarketContext,
