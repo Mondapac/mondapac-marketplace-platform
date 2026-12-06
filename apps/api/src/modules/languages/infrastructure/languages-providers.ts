@@ -30,12 +30,7 @@ import {
   type TranslationWorkbookWriter,
 } from '../application/ports/translation-workbook';
 import { ExceljsTranslationWorkbook } from './exceljs-translation-workbook';
-import {
-  AUTHORISATION_CHECK,
-  JOB_CALL_CONTEXTS,
-  type AuthorisationCheck,
-  type JobCallContexts,
-} from '../../../platform/authz';
+import { LIVE_ADMIN_CHECK, type LiveAdminCheck } from '../../../platform/authz';
 import { PREVIEW_SECRETS, type PreviewSecrets } from '../application/ports/preview-secrets';
 import {
   PREVIEW_SESSION_REPOSITORY,
@@ -48,7 +43,7 @@ import {
 } from '../application/ports/preview-staff-check';
 import { StartLanguagePreview } from '../application/use-cases/start-language-preview.use-case';
 import { ConfigPreviewSite } from './config-preview-site';
-import { JobContextsPreviewStaffCheck } from './job-contexts-preview-staff-check';
+import { LiveAdminPreviewStaffCheck } from './live-admin-preview-staff-check';
 import { PrismaPreviewSessionRepository } from './prisma-preview-session.repository';
 import { RandomPreviewSecrets } from './random-preview-secrets';
 import { BuildTranslationManifestSource } from './build-translation-manifest-source';
@@ -105,9 +100,9 @@ export const languagesProviders: readonly FactoryProvider[] = [
   {
     // Every read of a preview asks identity again: live session, active admin, the start's rule.
     provide: PREVIEW_STAFF_CHECK,
-    inject: [JOB_CALL_CONTEXTS, AUTHORISATION_CHECK],
-    useFactory: (contexts: JobCallContexts, authorisation: AuthorisationCheck): PreviewStaffCheck =>
-      new JobContextsPreviewStaffCheck(contexts, authorisation, StartLanguagePreview.access),
+    inject: [LIVE_ADMIN_CHECK],
+    useFactory: (live: LiveAdminCheck): PreviewStaffCheck =>
+      new LiveAdminPreviewStaffCheck(live, StartLanguagePreview.access),
   },
   {
     // Fail closed until build phase 10 brings the full gate.

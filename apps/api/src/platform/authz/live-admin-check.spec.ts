@@ -1,29 +1,34 @@
 import { parseId } from '@mondapac/shared-kernel';
-import type { AuthenticatedActor, Id } from '@mondapac/shared-kernel';
+import type { AuthenticatedActor, CallContext, Id } from '@mondapac/shared-kernel';
 import {
   testAuthenticatedActor,
   testCallContext,
   testMarketContext,
 } from '@mondapac/shared-kernel/testing';
-import { TEST_MARKETS } from '../../../../test/support/test-config';
-import { JobCallContexts, type AuthorisationCheck } from '../../../platform/authz';
-import { StartLanguagePreview } from '../application/use-cases/start-language-preview.use-case';
-import { JobContextsPreviewStaffCheck } from './job-contexts-preview-staff-check';
+import { TEST_MARKETS } from '../../../test/support/test-config';
+import type { AccessDeclaration } from './access-rule';
+import type { AuthorisationCheck } from './authorisation-check';
+import { JobCallContexts } from './job-identity';
+import { IdentityLiveAdminCheck } from './live-admin-check';
 
-// Every read of a staff preview asks identity again (ADR-0057 decision 10): the admin session must
-// be live and the account must still hold languages.language.view. Any failure is false.
+// An anonymous request that rides on an admin's start (a staff preview, ADR-0057 decision 10) holds
+// only while the admin session is live and the account still holds the rule. Any failure is false.
 
 const id = <T extends string>(n: number): Id<T> => {
   const parsed = parseId(`01990000-0000-7000-8000-${n.toString(16).padStart(12, '0')}`);
   if (!parsed.ok) throw new Error('bad id');
   return parsed.value as Id<T>;
 };
+const RULE = {
+  name: 'languages.start-language-preview',
+  rule: { kind: 'permissions', allOf: ['languages.language.view'] },
+} as unknown as AccessDeclaration;
 const HOLDER = { accountId: id<'Account'>(0xad), sessionId: id<'Session'>(0x61) };
 
-describe.each(TEST_MARKETS)('JobContextsPreviewStaffCheck in market %s', (code) => {
+describe.each(TEST_MARKETS)('IdentityLiveAdminCheck in market %s', (code) => {
   const market = testMarketContext(code, 'default');
   const request = testCallContext(market, 'anonymous');
-  const live = testAuthenticatedActor(market, {
+  const admin = testAuthenticatedActor(market, {
     population: 'admin',
     accountId: HOLDER.accountId,
     sessionId: HOLDER.sessionId,
@@ -46,30 +51,30 @@ describe.each(TEST_MARKETS)('JobContextsPreviewStaffCheck in market %s', (code) 
         );
       },
     };
+    const live = new IdentityLiveAdminCheck(contexts, authorisation);
     return {
-      subject: new JobContextsPreviewStaffCheck(
-        contexts,
-        authorisation,
-        StartLanguagePreview.access,
-      ),
+      subject: {
+        stillHolds: (request: CallContext, holder: typeof HOLDER) =>
+          live.holds(request, holder, RULE),
+      },
       asked,
     };
   }
 
   it('holds while the session is live and the permission is held', async () => {
-    const { subject, asked } = check(live, true);
+    const { subject, asked } = check(admin, true);
     expect(await subject.stillHolds(request, HOLDER)).toBe(true);
-    expect(asked).toEqual([[live, { kind: 'permissions', allOf: ['languages.language.view'] }]]);
+    expect(asked).toEqual([[admin, { kind: 'permissions', allOf: ['languages.language.view'] }]]);
   });
 
   it('does not hold once the session ended, the permission is gone, or identity fails', async () => {
     expect(await check(null, true).subject.stillHolds(request, HOLDER)).toBe(false);
-    expect(await check(live, false).subject.stillHolds(request, HOLDER)).toBe(false);
-    expect(await check(live, 'throw').subject.stillHolds(request, HOLDER)).toBe(false);
+    expect(await check(admin, false).subject.stillHolds(request, HOLDER)).toBe(false);
+    expect(await check(admin, 'throw').subject.stillHolds(request, HOLDER)).toBe(false);
   });
 
   it('never resumes from a request that is not anonymous', async () => {
-    const signedIn = testCallContext(market, live);
-    expect(await check(live, true).subject.stillHolds(signedIn, HOLDER)).toBe(false);
+    const signedIn = testCallContext(market, admin);
+    expect(await check(admin, true).subject.stillHolds(signedIn, HOLDER)).toBe(false);
   });
 });
