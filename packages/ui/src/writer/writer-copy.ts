@@ -26,6 +26,7 @@ export const WRITER_COPY = {
   buttonBusy: 'Writing…',
   /** On an Add page, before the first Save draft: the draft is kept with the product (13.1 R6). */
   saveFirst: 'Save the draft first to write with AI.',
+  saveFirstNote: "Saving a draft doesn't send it for review.",
   title: 'Write description with AI',
   intro:
     'Give a few keywords and a short note. The draft uses only what you give and what the form already says.',

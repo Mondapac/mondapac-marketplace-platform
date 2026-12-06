@@ -485,7 +485,13 @@ describe('the button', () => {
     render(<Host call={call} productId={null} />);
     const button = await screen.findByRole('button', { name: 'Write with AI' });
     expect((button as HTMLButtonElement).disabled).toBe(true);
-    expect(button.getAttribute('title')).toBe('Save the draft first to write with AI.');
+    // The reason is visible text, not a tooltip (a disabled button gets no focus or touch tooltip).
+    expect(
+      screen.getByText(
+        "Save the draft first to write with AI. Saving a draft doesn't send it for review.",
+      ),
+    ).toBeTruthy();
+    expect(button.getAttribute('aria-describedby')).toBe('description-writer-save-first');
     await user.click(button);
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(call.mock.calls.every(([method]) => method === 'GET')).toBe(true);

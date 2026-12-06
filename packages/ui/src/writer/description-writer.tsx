@@ -70,22 +70,22 @@ export function DescriptionWriter(props: DescriptionWriterProps) {
 
   const { productId } = props;
   if (productId === null) {
+    // A disabled button takes no focus and shows no tooltip on touch: the reason is visible text.
     return (
-      <>
+      <span className="inline-flex flex-wrap items-center gap-2">
+        <span id="description-writer-save-first" className="text-xs text-fg-muted">
+          {C.saveFirst} {C.saveFirstNote}
+        </span>
         <Button
           variant="secondary"
           className="h-(--mp-size-control-sm) text-sm"
           disabled
-          title={C.saveFirst}
           aria-describedby="description-writer-save-first"
         >
           <Icon name="zap" className="me-1.5" />
           {C.button}
         </Button>
-        <span id="description-writer-save-first" className="sr-only">
-          {C.saveFirst}
-        </span>
-      </>
+      </span>
     );
   }
 
