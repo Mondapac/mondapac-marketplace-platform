@@ -25,12 +25,8 @@ async function base64Of(file: File): Promise<string> {
   return btoa(binary);
 }
 
-/** Today as an ISO date in the admin's own zone (the date input's ceiling). */
-function today(): string {
-  const now = new Date();
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-}
+/** Today as an ISO date in UTC: the API checks the date against UTC, so the field does too. */
+const today = (): string => new Date().toISOString().slice(0, 10);
 
 const sizeOf = (bytes: number) =>
   bytes < 1024 * 1024

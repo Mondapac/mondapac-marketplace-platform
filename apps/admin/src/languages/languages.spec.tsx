@@ -238,6 +238,17 @@ describe('LanguagePanel', () => {
     expect(publish.getAttribute('aria-describedby')).toBe('language-checks-left');
   });
 
+  it('reads the checks again on Try again', async () => {
+    call.mockResolvedValueOnce({ ok: true, status: 200, body: gateOf() });
+    render(wrap(<LanguagePanel initial={persian} history={[]} csrfToken="csrf" canManage />));
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() =>
+      expect(call).toHaveBeenCalledWith('GET', 'languages/admin/languages/fa/gate'),
+    );
+    expect(await screen.findByText('4 checks left.')).toBeTruthy();
+    expect(screen.queryByText(/could not be loaded/)).toBeNull();
+  });
+
   it('lists the six checks with their progress, and keeps Publish off until all are done', () => {
     render(
       wrap(

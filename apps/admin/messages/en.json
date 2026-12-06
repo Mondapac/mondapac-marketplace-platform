@@ -15611,7 +15611,7 @@
       "checks": {
         "site-text": "Site text reviewed",
         "buyer-emails": "Buyer emails reviewed",
-        "fixed-lists": "Fixed lists (categories, attributes, allergens, certificates, tags)",
+        "fixed-lists": "Fixed lists (categories, attributes and their values, tags, certificates)",
         "claim-words": "Claim words for this language (halal, gluten free…)",
         "legal-pages": "Legal pages: lawyer sign-off",
         "native-review": "Native reviewer sign-off"
@@ -15655,7 +15655,7 @@
     },
     "gate": {
       "action": "Action",
-      "unavailable": "The publish checks could not be loaded. Reload the page to try again; Publish stays off until they load.",
+      "unavailable": "The publish checks could not be loaded. Publish stays off until they load.",
       "of": "{done} of {total}",
       "of-left": "{done} of {total} · {left} left",
       "percent": "{percent}%",
@@ -15676,7 +15676,8 @@
         "english-missing": "No English yet",
         "english-changed": "English changed",
         "translation-changed": "Translation changed"
-      }
+      },
+      "retry": "Try again"
     },
     "publish": {
       "title": "Publish {name}?",
@@ -15710,7 +15711,7 @@
       "name": "Lawyer's name",
       "name-error": "Enter the lawyer’s name (up to 120 characters).",
       "date": "Date on the approval",
-      "date-error": "Enter the date on the approval. It cannot be in the future.",
+      "date-error": "Enter the date on the approval. It cannot be later than today in UTC.",
       "file": "Approval file",
       "file-help": "A PDF of up to 5 MB.",
       "file-missing": "Choose the approval file.",

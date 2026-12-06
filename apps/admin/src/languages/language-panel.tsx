@@ -60,6 +60,7 @@ export function LanguagePanel({
   const guarded = useGuardedCall();
   const [language] = useState(initial);
   const [gate, setGate] = useState(initialGate);
+  const [readingGate, setReadingGate] = useState(false);
   const [removing, setRemoving] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [turningOff, setTurningOff] = useState(false);
@@ -84,10 +85,11 @@ export function LanguagePanel({
         ? t('publish.by-reviewer')
         : t('page.checks-left', { count: checksLeft });
 
-  /** Reads the gate again after a sign-off; a failed read keeps the table as it was. */
+  /** Reads the gate again (after a sign-off, or Try again); a failed read keeps what is shown. */
   async function refreshGate() {
     const result = await callApi<LanguageGate>('GET', gatePath(language.code));
     if (result.ok) setGate(result.body);
+    else if (result.failure.status === 401) window.location.assign('/session-ended');
   }
 
   /** A failed write: back to sign-in on 401, otherwise the message for the dialog. */
@@ -318,7 +320,19 @@ export function LanguagePanel({
               {publishNote ?? t('page.checks-left', { count: checksLeft })}
             </p>
             {gate === null ? (
-              <Banner tone="attention">{t('gate.unavailable')}</Banner>
+              <div className="flex flex-col items-start gap-3">
+                <Banner tone="attention">{t('gate.unavailable')}</Banner>
+                <Button
+                  variant="secondary"
+                  loading={readingGate}
+                  onClick={() => {
+                    setReadingGate(true);
+                    void refreshGate().finally(() => setReadingGate(false));
+                  }}
+                >
+                  {t('gate.retry')}
+                </Button>
+              </div>
             ) : (
               <GateChecklist
                 gate={gate}
