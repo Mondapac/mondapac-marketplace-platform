@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261206-seller-qr-device-scan",
+  "area": "storefront",
+  "title": "Real-phone QR scan check and Safari download timing",
+  "desc": "Scan the Share menu QR with a phone and test PNG download in Safari; defer URL.revokeObjectURL after the click.",
+  "src": "PR 1712 review (Reza, Sajad)",
+  "date": "2026-12-06",
+  "trig": "Next storefront polish pass",
+  "prio": "پایین",
+  "status": "موکول"
+}
