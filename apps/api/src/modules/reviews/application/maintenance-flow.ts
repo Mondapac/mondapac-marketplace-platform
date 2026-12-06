@@ -2,6 +2,9 @@ import { err, ok, parseId } from '@mondapac/shared-kernel';
 import type { CallContext, Result } from '@mondapac/shared-kernel';
 import { REVIEWS_STATUS_CODE } from '../../settings';
 import type { FieldIssue } from './failures';
+import { crossedArrivalLimit } from '../domain/seller-overlap';
+import type { StoredSellerSummary } from './ports/review.repository';
+import { recordSellerAlert } from './review-events';
 import type { ReviewsDependencies } from './reviews-dependencies';
 
 // The system's two jobs in reviews: rebuild the summaries from the source tables (worker), and
@@ -46,18 +49,27 @@ export async function rebuildSummaries(
   let rebuilt = 0;
   for (let from = 0; from < subjects.length; from += REBUILD_BATCH) {
     const batch = subjects.slice(from, from + REBUILD_BATCH);
-    const done = await deps.unitOfWork.run<number, MaintenanceFailure>(context.market, async () =>
-      ok(
-        await deps.reviews.rebuildSummaries(
-          context.market,
-          {
-            products: batch.flatMap((s) => (s.kind === 'product' ? [s.id] : [])),
-            sellers: batch.flatMap((s) => (s.kind === 'seller' ? [s.id] : [])),
-          },
-          now,
-        ),
-      ),
-    );
+    const done = await deps.unitOfWork.run<number, MaintenanceFailure>(context.market, async () => {
+      const sellers = batch.flatMap((s) => (s.kind === 'seller' ? [s.id] : []));
+      // The stored seller numbers before the rebuild, to tell the admins about a seller whose share
+      // of "did not arrive in good order" has just crossed the limit (once, not on every rebuild).
+      const before = new Map<string, StoredSellerSummary | null>();
+      for (const sellerId of sellers) {
+        before.set(sellerId, await deps.reviews.readSellerSummary(context.market, sellerId));
+      }
+      const written = await deps.reviews.rebuildSummaries(
+        context.market,
+        { products: batch.flatMap((s) => (s.kind === 'product' ? [s.id] : [])), sellers },
+        now,
+      );
+      for (const sellerId of sellers) {
+        const after = await deps.reviews.readSellerSummary(context.market, sellerId);
+        if (crossedArrivalLimit(before.get(sellerId) ?? null, after)) {
+          await recordSellerAlert(deps, context, sellerId, 'arrival-problems', now);
+        }
+      }
+      return ok(written);
+    });
     if (!done.ok) return done;
     rebuilt += done.value;
   }

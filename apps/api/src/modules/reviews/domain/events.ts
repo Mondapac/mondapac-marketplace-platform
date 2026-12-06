@@ -75,6 +75,23 @@ export const DeliveryProblemFlagged = defineEvent({
   },
 });
 
+/** The kinds of seller review alert an admin is told about (reviews v2 phase 4). */
+export const SELLER_REVIEW_ALERTS = ['burst', 'arrival-problems'] as const;
+
+/**
+ * Something about one seller's reviews needs an admin's eye: a wave of first-time reviewers
+ * (`burst`) or a share of "did not arrive in good order" answers over the limit
+ * (`arrival-problems`). The seller id and the kind only; notifications makes it an admin notice.
+ */
+export const SellerReviewAlertRaised = defineEvent({
+  type: 'reviews.seller-review-alert-raised.v1',
+  aggregateType: 'seller-review-alert',
+  payload: {
+    sellerId: eventField.id(),
+    alert: eventField.enumOf(SELLER_REVIEW_ALERTS),
+  },
+});
+
 /** Every event reviews publishes, registered with the event catalogue by `ReviewsModule`. */
 export const REVIEWS_EVENTS: readonly EventDefinition[] = [
   ReviewPublished,
@@ -83,4 +100,5 @@ export const REVIEWS_EVENTS: readonly EventDefinition[] = [
   ReviewRestored,
   ReviewReported,
   DeliveryProblemFlagged,
+  SellerReviewAlertRaised,
 ];

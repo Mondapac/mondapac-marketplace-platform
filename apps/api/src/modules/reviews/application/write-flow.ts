@@ -21,7 +21,12 @@ import {
 } from '../domain/seller-overlap';
 import { checkText, type TextRules } from '../domain/text-checks';
 import { buyerAccountId } from './caller';
-import { recordDeliveryProblem, recordHeld, recordPublished } from './review-events';
+import {
+  recordDeliveryProblem,
+  recordHeld,
+  recordPublished,
+  recordSellerAlert,
+} from './review-events';
 import { activeSettings } from './market-switch';
 import type {
   NewModerationAction,
@@ -269,14 +274,18 @@ export async function submitProductReview(
   return deps.unitOfWork.run<SubmittedReview, ReviewsFailure>(context.market, async () => {
     // Many first-time reviewers of one seller in a day holds the new review for a moderator (a
     // signal, never a refusal). Counted in the unit, from this module's own tables.
-    const bursting =
-      (await deps.reviews.countFirstTimeReviewersOfSeller(
-        context.market,
-        purchase.sellerId,
-        now.subtract({ hours: BURST_WINDOW_HOURS }),
-        accountId,
-        BURST_MIN_ACCOUNTS,
-      )) >= BURST_MIN_ACCOUNTS;
+    const firstTimers = await deps.reviews.countFirstTimeReviewersOfSeller(
+      context.market,
+      purchase.sellerId,
+      now.subtract({ hours: BURST_WINDOW_HOURS }),
+      accountId,
+      BURST_MIN_ACCOUNTS + 1,
+    );
+    const bursting = firstTimers >= BURST_MIN_ACCOUNTS;
+    // The admins are told once, by the review that reaches the limit, not by every one after it.
+    if (firstTimers === BURST_MIN_ACCOUNTS) {
+      await recordSellerAlert(deps, context, purchase.sellerId, 'burst', now);
+    }
     const signals = bursting ? [...baseSignals, BURST_SIGNAL] : baseSignals;
     const status: ReviewStatus = bursting ? 'held' : baseStatus;
     // A buyer at the limit still gets the real answer for a review that exists (N3): the limit

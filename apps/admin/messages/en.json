@@ -10287,6 +10287,7 @@
       "platform-import-finished": "A <strong>product import</strong> {outcome, select, stopped {stopped part way} other {finished}}",
       "review-held": "A <strong>review</strong> is held for moderation",
       "review-reported": "A seller reported a <strong>review</strong>",
+      "seller-review-alert": "{alert, select, burst {A <strong>seller</strong> got a wave of reviews from first-time reviewers. Their new reviews are held} arrivals {Many buyers say orders from a <strong>seller</strong> did not arrive in good order} other {The reviews of a <strong>seller</strong> need a look}}",
       "seller-refund-limit-reached": "{limit, select, count {A seller reached the <strong>refund count limit</strong>} amount {A seller reached the <strong>refund amount limit</strong>} unset {A seller tried to refund with <strong>no refund limit set</strong>} other {A seller reached a <strong>refund limit</strong>}}",
       "system-request-overdue": "<strong>SR-{number}</strong> has waited {ageDays, plural, one {# day} other {# days}} for review",
       "assistant-spend-cap-reached": "{cap, select, daily {The shopping assistant reached its <strong>daily spend cap</strong> and is switched off until tomorrow} monthly {The shopping assistant reached its <strong>monthly spend cap</strong> and is switched off until next month} other {The shopping assistant reached a <strong>spend cap</strong> and is switched off}}",

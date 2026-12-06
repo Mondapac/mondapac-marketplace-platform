@@ -9,6 +9,7 @@ import {
   ReviewPublished,
   ReviewReported,
   ReviewRestored,
+  SellerReviewAlertRaised,
 } from '../../../reviews';
 import type { RecordAdminReviewNotice } from '../../application/use-cases/record-admin-review-notice.use-case';
 import type {
@@ -18,6 +19,7 @@ import type {
 import {
   ADMIN_REVIEW_HELD,
   ADMIN_REVIEW_REPORTED,
+  ADMIN_SELLER_REVIEW_ALERT,
   SELLER_DELIVERY_PROBLEM,
   SELLER_REVIEW_HIDDEN,
   SELLER_REVIEW_POSTED,
@@ -34,6 +36,7 @@ export const REVIEW_NOTICE_SUBSCRIBERS = {
   sellerDeliveryProblem: 'notifications.seller-delivery-problem-notice',
   adminHeld: 'notifications.admin-review-held-notice',
   adminReported: 'notifications.admin-review-reported-notice',
+  adminSellerAlert: 'notifications.admin-seller-review-alert-notice',
 } as const;
 
 /**
@@ -139,6 +142,21 @@ export function reviewNoticeSubscriptions(
           delivery,
           context,
         ),
+    }),
+    subscription({
+      name: names.adminSellerAlert,
+      event: SellerReviewAlertRaised,
+      handle: async (event, delivery, context) => {
+        const result = await adminNotice.execute(context, {
+          delivery,
+          item: {
+            kind: ADMIN_SELLER_REVIEW_ALERT,
+            sellerId: event.payload.sellerId,
+            alert: event.payload.alert,
+          },
+        });
+        if (!result.ok) throw new Error(`${names.adminSellerAlert} refused: ${result.error.code}`);
+      },
     }),
   ];
 }
