@@ -515,7 +515,9 @@ function translatedFor(
   if (body === undefined || body.trim() === '') return null;
   if (TEMPLATES[id].en.subject === undefined) return { body };
   const subject = own('subject');
-  return subject === undefined || subject.trim() === '' ? null : { subject, body };
+  // A subject is one line whatever a translator typed: no line break can reach the mail header.
+  const oneLine = subject?.replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, ' ').trim();
+  return oneLine === undefined || oneLine === '' ? null : { subject: oneLine, body };
 }
 
 export function renderTemplate(

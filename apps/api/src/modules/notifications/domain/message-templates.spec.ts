@@ -97,6 +97,13 @@ describe('translated texts (language module phase 9)', () => {
     const out = renderTemplate('order-accepted', 'en-AU', values, translated);
     expect(out.text).toBe(renderTemplate('order-accepted', 'en-AU', values).text);
   });
+  it('keeps a translated subject on one line', () => {
+    const out = renderTemplate('order-accepted', 'en', values, {
+      'notifications.order-accepted.subject': 'A\r\nBcc: x@evil.example',
+      'notifications.order-accepted.body': 'B',
+    });
+    expect(out.subject).toBe('A Bcc: x@evil.example');
+  });
   it('does not expand a slot inside a translated value', () => {
     const out = renderTemplate(
       'order-accepted',

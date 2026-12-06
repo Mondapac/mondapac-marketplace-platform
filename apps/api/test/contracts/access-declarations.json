@@ -529,7 +529,6 @@
   { "name": "identity.confirm-seller-second-factor-reset", "rule": "anonymous" },
   { "name": "identity.contact-email-of", "rule": "system" },
   { "name": "identity.customer-account-exists", "rule": "system" },
-  { "name": "identity.customer-language-of", "rule": "system" },
   {
     "name": "identity.customer-account-of",
     "rule": "own-resources",
@@ -537,6 +536,7 @@
   },
   { "name": "identity.customer-directory-page", "rule": "system" },
   { "name": "identity.customer-directory-records", "rule": "system" },
+  { "name": "identity.customer-language-of", "rule": "system" },
   { "name": "identity.describe-actor", "rule": "own-resources", "whenSellerNotApproved": "allow" },
   {
     "name": "identity.describe-seller-status",
