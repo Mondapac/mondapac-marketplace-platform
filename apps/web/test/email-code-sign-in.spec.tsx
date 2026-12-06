@@ -116,10 +116,12 @@ const start = async (email = 'jo.citizen@example.com') => {
   await screen.findByRole('heading', { level: 1, name: 'Log in or create account' });
   fireEvent.change(within(main()).getByLabelText('Email'), { target: { value: email } });
   fireEvent.click(within(main()).getByRole('button', { name: 'Continue' }));
-  return screen.findByLabelText('6-digit code');
+  return screen.findByRole('group', { name: '6-digit code' });
 };
-const typeCode = (input: HTMLElement, value: string) =>
-  fireEvent.change(input, { target: { value } });
+const boxesOf = (group: HTMLElement) => within(group).getAllByRole<HTMLInputElement>('textbox');
+/** Types into the first box what a buyer types or autofills; a whole code fills every box. */
+const typeCode = (group: HTMLElement, value: string) =>
+  fireEvent.change(boxesOf(group)[0]!, { target: { value } });
 
 describe('email code sign-in', () => {
   it('leads the log-in page: email and Continue, then the password link', async () => {
@@ -136,13 +138,15 @@ describe('email code sign-in', () => {
     expect(called('POST', 'identity/customer/email-code')[0]?.body).toEqual({
       email: 'jo.citizen@example.com',
     });
-    expect(input.getAttribute('inputmode')).toBe('numeric');
-    expect(input.getAttribute('autocomplete')).toBe('one-time-code');
-    expect(input.maxLength).toBe(6);
+    const boxes = boxesOf(input);
+    expect(boxes).toHaveLength(6);
+    expect(boxes[0]?.getAttribute('inputmode')).toBe('numeric');
+    expect(boxes[0]?.getAttribute('autocomplete')).toBe('one-time-code');
+    expect(input.querySelector('[dir="ltr"]')).toBeTruthy();
     expect(
       within(main()).getByText(/We sent a 6-digit code to jo\.citizen@example\.com/),
     ).toBeTruthy();
-    expect(document.activeElement).toBe(input);
+    expect(document.activeElement).toBe(boxes[0]);
   });
 
   it('signs in on the sixth digit, reads the session and shows the account', async () => {
@@ -160,12 +164,28 @@ describe('email code sign-in', () => {
     renderLive();
     const input = await start();
     typeCode(input, '12a3');
-    expect((input as HTMLInputElement).value).toBe('123');
-    fireEvent.paste(input, { clipboardData: { getData: () => '987-654' } });
+    expect(
+      boxesOf(input)
+        .map((box) => box.value)
+        .join(''),
+    ).toBe('123');
+    fireEvent.paste(boxesOf(input)[0]!, { clipboardData: { getData: () => '987-654' } });
     await screen.findByText('the account');
     expect(called('POST', 'identity/customer/email-code/verify')[0]?.body).toEqual({
       code: '987654',
     });
+  });
+
+  it('typing over a filled box on a soft keyboard keeps only the new digit', async () => {
+    renderLive();
+    const input = await start();
+    typeCode(input, '1');
+    fireEvent.change(boxesOf(input)[0]!, { target: { value: '19' } });
+    expect(
+      boxesOf(input)
+        .map((box) => box.value)
+        .join(''),
+    ).toBe('9');
   });
 
   it('says how many tries are left on a wrong code, with the field marked invalid', async () => {
@@ -177,9 +197,13 @@ describe('email code sign-in', () => {
     typeCode(input, '111111');
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toContain('You have 3 tries left.');
-    expect(input.getAttribute('aria-invalid')).toBe('true');
+    expect(boxesOf(input)[0]?.getAttribute('aria-invalid')).toBe('true');
     expect(input.getAttribute('aria-describedby')).toContain(alert.id);
-    expect((input as HTMLInputElement).value).toBe('');
+    expect(
+      boxesOf(input)
+        .map((box) => box.value)
+        .join(''),
+    ).toBe('');
   });
 
   it.each([
@@ -237,7 +261,7 @@ describe('email code sign-in', () => {
     fireEvent.change(within(main()).getByLabelText('Email'), { target: { value: 'nope' } });
     fireEvent.click(within(main()).getByRole('button', { name: 'Continue' }));
     expect(await within(main()).findByText(/Enter an email address like/)).toBeTruthy();
-    expect(screen.queryByLabelText('6-digit code')).toBeNull();
+    expect(screen.queryByRole('group', { name: '6-digit code' })).toBeNull();
   });
 
   it('a Market without the feature (404 email-code.unavailable) shows the password form with the typed address', async () => {

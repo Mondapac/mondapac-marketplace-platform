@@ -6,7 +6,7 @@ import { usePathname } from 'next/navigation';
 import { useState } from 'react';
 import { Icon } from '../icons/icon.tsx';
 import type { IconName } from '../icons/icon-paths.tsx';
-import { ACCOUNT_NAV, useAccountCurrent, useLogOut } from '../account/account-nav.ts';
+import { useAccountCurrent, useAccountNav, useLogOut } from '../account/account-nav.ts';
 import { useStore } from './store-context.tsx';
 
 interface RailLink {
@@ -90,6 +90,7 @@ function RailAccount() {
   const t = useTranslations('account');
   const { customer, setLoginOpen } = useStore();
   const current = useAccountCurrent();
+  const nav = useAccountNav();
   const logOut = useLogOut();
   const name = customer?.fullName.trim() ?? '';
   if (!customer)
@@ -110,7 +111,7 @@ function RailAccount() {
           {name ? <span className="sr-only"> ({t('my-account')})</span> : null}
         </span>
       </h3>
-      {ACCOUNT_NAV.map((link) => (
+      {nav.map((link) => (
         <Link
           key={link.key}
           href={link.href}

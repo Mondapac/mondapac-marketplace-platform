@@ -1,7 +1,9 @@
 import 'server-only';
 import { apiGet } from '../storefront/api.ts';
 import {
+  cardRatingsOf,
   productSummaryOf,
+  type CardRating,
   reviewsPageOf,
   type ProductSummary,
   type ReviewsPage,
@@ -64,4 +66,23 @@ export async function loadProductReviews(productId: string): Promise<ProductRevi
   return summary === null || !summary.shown || summary.count === 0
     ? null
     : { summary, page: page.page };
+}
+
+export type RatingsRead =
+  | { readonly kind: 'ok'; readonly ratings: { readonly ratings: readonly CardRating[] } }
+  | { readonly kind: 'off' }
+  | { readonly kind: 'throttled' }
+  | { readonly kind: 'failed' };
+
+/** The stars of the products on a page of cards; a product without a review is left out. */
+export async function loadCardRatings(ids: readonly string[]): Promise<RatingsRead> {
+  if (ids.length === 0 || !ids.every((id) => UUID.test(id))) return { kind: 'off' };
+  const read = await apiGet<unknown>(`reviews/product-ratings?ids=${ids.join(',')}`);
+  if (read.kind === 'off') return { kind: 'off' };
+  if (read.kind === 'failed') {
+    if (read.status === 404) return { kind: 'off' };
+    return read.status === 429 ? { kind: 'throttled' } : { kind: 'failed' };
+  }
+  const ratings = cardRatingsOf(read.body);
+  return ratings === null ? { kind: 'failed' } : { kind: 'ok', ratings: { ratings } };
 }

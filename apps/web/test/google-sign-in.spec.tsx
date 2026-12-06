@@ -213,8 +213,8 @@ describe('Continue with Google', () => {
       target: { value: 'jo.citizen@example.com' },
     });
     fireEvent.click(within(main()).getByRole('button', { name: 'Continue' }));
-    const code = await screen.findByLabelText('6-digit code');
-    fireEvent.change(code, { target: { value: '123456' } });
+    const code = await screen.findByRole('group', { name: '6-digit code' });
+    fireEvent.change(within(code).getAllByRole('textbox')[0]!, { target: { value: '123456' } });
     await screen.findByText('the account');
     const connect = await screen.findByRole('button', { name: 'Connect Google' });
     fireEvent.click(connect);

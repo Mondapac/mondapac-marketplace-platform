@@ -273,6 +273,15 @@ export interface ReviewRepository {
     limit: number,
   ): Promise<readonly ProductReviewRecord[]>;
 
+  /**
+   * For each of the reviews, the reason code of the latest moderator action that hid or removed
+   * it (a review with none is left out). Codes only, never text.
+   */
+  latestHideReasons(
+    market: MarketContext,
+    reviewIds: readonly Id<'ProductReview'>[],
+  ): Promise<ReadonlyMap<Id<'ProductReview'>, string>>;
+
   /** Among `productIds`, those the account has a live (not deleted-by-author) review of. */
   reviewedProductIds(
     market: MarketContext,
@@ -514,6 +523,12 @@ export interface ReviewRepository {
     market: MarketContext,
     sellerId: Id<'Seller'>,
   ): Promise<StoredSellerSummary | null>;
+
+  /** The stored star summaries of the products that have one (others are left out). */
+  readProductSummaries(
+    market: MarketContext,
+    productIds: readonly Id<'Product'>[],
+  ): Promise<ReadonlyMap<Id<'Product'>, StoredStarSummary>>;
 
   /**
    * Whether the author deleted this review while a moderator had hidden or removed it (read from

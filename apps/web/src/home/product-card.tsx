@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { CertificationSeal } from '../certification/certification-seal.tsx';
 import { formatMoney } from '../format/money.ts';
 import { CategoryArt } from '../icons/category-icon.tsx';
+import { CardStars } from '../reviews/card-stars.tsx';
 import { productHref, productQuery } from '../storefront/links.ts';
 import type { ShelfCard } from '../storefront/types.ts';
 import { AddControl } from './add-control.tsx';
@@ -73,6 +74,7 @@ export function ProductCard({
         </Link>
       </h3>
       {product.sellerName === '' ? null : <div className="by">{product.sellerName}</div>}
+      <CardStars productId={product.id} />
       {product.lowStock !== undefined ? (
         <div className="low">{t('only-left', { count: product.lowStock })}</div>
       ) : null}

@@ -105,6 +105,7 @@ On Windows, `scripts\ops-local.bat` does it all (`scripts\demo-local.bat`, the o
 | Command | What it does | Time |
 |---|---|---|
 | `scripts\ops-local.bat` | Starts Docker services, the API, the worker, the panels and the buyer site (as `dev-local.bat`), marks the database, runs the loader (a rerun changes nothing). The first run also saves the backup. | first run: minutes |
+| `scripts\ops-local.bat update` | The command after every `git pull`: closes the old windows, runs `pnpm install` only when `pnpm-lock.yaml` changed (the hash is kept in `.local\pnpm-lock.hash`), regenerates the Prisma client, runs the migrations, refreshes `.local\markets`, starts the API, worker, panels and buyer site on the data already there. No loader, nothing deleted. | ~2 min (API build) |
 | `scripts\ops-local.bat reset` | Closes the running windows, drops and creates the database, hands it to the migration role (`bootstrap-dev.sql`), empties Redis, runs the migrations and the loader, then saves the backup. | minutes |
 | `scripts\ops-local.bat fast` | Closes the windows and restores the backup, then starts. Refused when the code's migrations are not the backup's (then run `reset`). | seconds |
 

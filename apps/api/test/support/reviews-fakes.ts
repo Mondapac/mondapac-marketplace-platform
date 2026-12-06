@@ -162,6 +162,20 @@ export class MemoryReviews implements ReviewRepository {
     }
     return Promise.resolve(Math.min(fresh, cap));
   }
+
+  latestHideReasons(_m: MarketContext, reviewIds: readonly Id<'ProductReview'>[]) {
+    const reasons = new Map<Id<'ProductReview'>, string>();
+    for (const action of this.actions) {
+      if (
+        reviewIds.includes(action.reviewId) &&
+        (action.action === 'hide' || action.action === 'remove') &&
+        action.actorAccountId !== null
+      ) {
+        reasons.set(action.reviewId, action.reasonCode);
+      }
+    }
+    return Promise.resolve(reasons);
+  }
   listOwnProductReviews(_m: MarketContext, accountId: Id<'Account'>, limit: number) {
     return Promise.resolve(
       this.reviewsOf(accountId)
@@ -678,6 +692,14 @@ export class MemoryReviews implements ReviewRepository {
   }
   readProductSummary(_m: MarketContext, productId: Id<'Product'>) {
     return Promise.resolve(this.productSummaries.get(productId) ?? null);
+  }
+  readProductSummaries(_m: MarketContext, productIds: readonly Id<'Product'>[]) {
+    const found = new Map<Id<'Product'>, StoredStarSummary>();
+    for (const productId of productIds) {
+      const summary = this.productSummaries.get(productId);
+      if (summary !== undefined) found.set(productId, summary);
+    }
+    return Promise.resolve(found);
   }
   readSellerSummary(_m: MarketContext, sellerId: Id<'Seller'>) {
     return Promise.resolve(this.sellerSummaries.get(sellerId) ?? null);

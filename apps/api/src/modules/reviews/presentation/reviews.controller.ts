@@ -52,6 +52,7 @@ import { ListProductReviews } from '../application/use-cases/list-product-review
 import { ListToReview } from '../application/use-cases/list-to-review.use-case';
 import { RateSellerOrder } from '../application/use-cases/rate-seller-order.use-case';
 import { SubmitProductReview } from '../application/use-cases/submit-product-review.use-case';
+import { ViewCardRatings } from '../application/use-cases/view-card-ratings.use-case';
 import { ViewProductSummary } from '../application/use-cases/view-product-summary.use-case';
 import { ViewSellerSummary } from '../application/use-cases/view-seller-summary.use-case';
 import { EXPORT_FORMATS, writeChunks } from '../../../platform/list-export';
@@ -82,6 +83,8 @@ import {
   ProductReviewsBody,
   productReviewsBody,
   ProductSummaryBody,
+  CardRatingsBody,
+  cardRatingsBody,
   productSummaryBody,
   RateSellerOrderRequest,
   SellerSummaryBody,
@@ -443,6 +446,7 @@ export class PublicReviewsController {
   constructor(
     private readonly list: ListProductReviews,
     private readonly productSummary: ViewProductSummary,
+    private readonly cardRatings: ViewCardRatings,
     private readonly sellerSummary: ViewSellerSummary,
   ) {}
 
@@ -515,6 +519,32 @@ export class PublicReviewsController {
     const result = await this.productSummary.execute(context, { productId });
     if (!result.ok) throw refusal(result.error, context, this.#logger);
     return productSummaryBody(result.value);
+  }
+
+  @Get('product-ratings')
+  @ApiOperation({
+    summary: 'The star average and count of the products on a page of cards (public)',
+    description:
+      'No session needed. `ids` is a comma list of at most 48 product ids. A product without a ' +
+      'published review is left out, so a card shows nothing for it. Answers reviews.disabled ' +
+      '(404) while reviews are off.',
+  })
+  @ApiQuery({ name: 'ids', required: true, description: 'Comma list of product ids (1 to 48).' })
+  @ApiOkResponse({ type: CardRatingsBody })
+  @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (details.fields)' })
+  @ApiNotFoundResponse({ ...ERROR, description: 'reviews.disabled' })
+  @ApiServiceUnavailableResponse({ ...ERROR, description: 'reviews.unavailable' })
+  async cardRatingsRoute(
+    @Call() context: CallContext,
+    @Res({ passthrough: true }) response: Response,
+    @Query() query: Record<string, unknown>,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    const unknown = closedQuery(query, ['ids']);
+    if (unknown !== null) throw unknown;
+    const result = await this.cardRatings.execute(context, { ids: query.ids });
+    if (!result.ok) throw refusal(result.error, context, this.#logger);
+    return cardRatingsBody(result.value);
   }
 
   @Get('sellers/:sellerId/summary')
