@@ -170,6 +170,7 @@ export const NUMBER_SETTING_TARGET_IDS = [
   'reviews-body-min-length',
   // Reviews v2 phase 3.
   'reviews-buyer-report-threshold',
+  'reviews-quick-tags-max',
 ] as const;
 
 /** An admin changed a Market setting. */
