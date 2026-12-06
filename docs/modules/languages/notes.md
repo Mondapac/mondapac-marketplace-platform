@@ -165,7 +165,6 @@ Speed mode (CLAUDE.md): no G1/G2 or design document. The owner approved the lang
 - Deferred: hourly cap per admin (FE-20261206-language-translation-import-rate-limit), CSV export of the list
   (FE-20261206-language-translation-export-csv).
 
-
 ## Staff preview of a language (build phase 8, part 2)
 - Permission: `languages.language.view` (design 6.5: "preview" is in the view key), checked when the preview
   starts and again on every read of it. Refused in an acting-as session.
