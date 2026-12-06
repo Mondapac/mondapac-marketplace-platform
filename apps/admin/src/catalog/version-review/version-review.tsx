@@ -16,7 +16,13 @@ import {
   type Change,
 } from './diff.ts';
 import { PhotoTiles } from './photos.tsx';
-import type { RevisionImage, RevisionRead, RevisionVariant } from './types.ts';
+import type {
+  ProvenanceLabel,
+  RevisionContent,
+  RevisionImage,
+  RevisionRead,
+  RevisionVariant,
+} from './types.ts';
 
 const KNOWN_REASONS: ReadonlySet<string> = new Set(REVISION_REASONS);
 
@@ -135,6 +141,7 @@ export function VersionReview({
                       before={row.before}
                       after={row.after}
                       first={published === null}
+                      provenance={provenanceLabel(revision, row.field, group.locale, row.after)}
                     />
                   ))}
                 </div>
@@ -292,6 +299,25 @@ function Marked({ change, children }: { readonly change: Change; readonly childr
   );
 }
 
+const PROVENANCE_LABELS: ReadonlySet<string> = new Set(['typed', 'ai-unchanged', 'ai-edited']);
+
+/**
+ * The server's provenance of one text of this version (catalog design 13.1 R6; ux
+ * `review.provenance.*`): only for a filled description whose label the server stored.
+ */
+function provenanceLabel(
+  revision: RevisionContent,
+  field: string,
+  locale: string,
+  after: string | null,
+): { readonly label: ProvenanceLabel; readonly author: string } | null {
+  if (field !== 'description' || after === null) return null;
+  const label = revision.fieldProvenance?.[`description.${locale}`];
+  return label !== undefined && PROVENANCE_LABELS.has(label)
+    ? { label, author: revision.authorKind }
+    : null;
+}
+
 /**
  * Published and This version side by side from 640 px, stacked below; an unchanged value shows
  * once. The old value is struck through with −, the new one underlined with +.
@@ -302,6 +328,7 @@ function DiffPair({
   before,
   after,
   first,
+  provenance = null,
 }: {
   readonly label: string;
   readonly change: Change;
@@ -309,13 +336,25 @@ function DiffPair({
   readonly after: string | null;
   /** A first publication: there is no published side. */
   readonly first: boolean;
+  /** Where this version's text came from (13.1 R6); null shows nothing. */
+  readonly provenance?: { readonly label: ProvenanceLabel; readonly author: string } | null;
 }) {
   const t = useTranslations('catalog.version');
   const empty = <span className="text-fg-muted">{t('empty-value')}</span>;
+  const origin =
+    provenance === null ? null : (
+      <Badge tone={provenance.label === 'typed' ? 'neutral' : 'attention'}>
+        {t(
+          `provenance.${provenance.label === 'typed' && provenance.author === 'admin' ? 'typed-admin' : provenance.label}`,
+        )}
+      </Badge>
+    );
   if (first || change === 'same') {
     return (
       <div className="flex flex-col gap-1">
-        <div className="text-sm font-medium text-fg-muted">{label}</div>
+        <div className="flex flex-wrap items-center gap-2 text-sm font-medium text-fg-muted">
+          {label} {origin}
+        </div>
         <div className="whitespace-pre-wrap break-words">{after ?? empty}</div>
       </div>
     );
@@ -323,7 +362,7 @@ function DiffPair({
   return (
     <div className="flex flex-col gap-1">
       <div className="flex flex-wrap items-center gap-2 text-sm font-medium text-fg-muted">
-        {label} <Badge tone="info">{t(`mark.${change}`)}</Badge>
+        {label} <Badge tone="info">{t(`mark.${change}`)}</Badge> {origin}
       </div>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div className="rounded-md bg-muted p-3">

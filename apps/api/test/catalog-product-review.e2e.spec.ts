@@ -902,6 +902,8 @@ describe('admin product revision review over HTTP (integration)', () => {
             },
           ],
           imageIds: [],
+          // No AI suggestion for this product: no provenance (catalog design 13.1 R6).
+          fieldProvenance: null,
         },
         topicRefs: [],
         topicDiff: { added: [], removed: [] },

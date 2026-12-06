@@ -9,7 +9,7 @@ import {
 } from '../ai/description-writer.flow';
 
 /**
- * `catalog.admin-description-draft` (AIS-03): an admin's description draft for a platform product (owner decision 2026-10-31: the writer in the admin panel too). Nothing is stored.
+ * `catalog.admin-description-draft` (AIS-03): an admin's description draft for a platform product (owner decision 2026-10-31: the writer in the admin panel too). Only the draft's fingerprints are stored with the product (13.1 R6), never the text.
  * Rule: `catalog.platform-product.edit`; an acting-as session gets no AI (ADR-0019 R3).
  */
 export class AdminDescriptionDraft extends UseCase<

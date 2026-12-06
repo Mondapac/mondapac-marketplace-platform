@@ -61,7 +61,8 @@ type Phase =
   | { readonly kind: 'withheld'; readonly leftOut: LeftOut };
 
 /**
- * The "Write with AI" modal (catalog design 13.1). Nothing is stored: the draft goes into the
+ * The "Write with AI" modal (catalog design 13.1). The panel stores nothing (the server keeps only
+ * the draft's fingerprints, for the review provenance): the draft goes into the
  * field only on "Use text", as plain text. The dialog's content is mounted only while it is open,
  * so every opening starts clean. Esc closes it except while a draft is being written; closing
  * with a draft on screen asks first.

@@ -13,8 +13,8 @@ export interface RevisionClaimShape {
 /**
  * The store of product revisions (catalog data design 3.7 to 3.10). Every method runs in the open
  * unit of the caller, through the Market-scoped client. Revisions are insert-only: there is no
- * update and no delete. `field_provenance` (D 13.1) is not carried yet: it arrives with the first
- * AI-assisted draft slice, and the column stays NULL until then.
+ * update and no delete. `field_provenance` (D 13.1 R6) is written by the submit from the AI
+ * writer's stored fingerprints, and is NULL when the product had none.
  */
 export interface ProductRevisionRepository extends ProductRevisionDecisions {
   /**

@@ -1901,6 +1901,9 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     'catalog.product_revision_topics': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'catalog.product_revision_variants': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'catalog.product_revision_decisions': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // AI writer provenance (data design 3.25): fingerprints of issued texts, insert-only; the
+    // rows go with the product by the cascade.
+    'catalog.ai_listing_suggestions': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // Photos (slice 13): a photo is inserted, read and deleted while no revision uses it; its
     // renditions go with it by the cascade; the revision's photo rows are insert-only. A photo's state
     // and its takedown columns are updated (takedown, forward-only by trigger).

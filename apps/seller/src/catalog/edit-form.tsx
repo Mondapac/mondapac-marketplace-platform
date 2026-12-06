@@ -616,6 +616,7 @@ export function EditForm({
                         call={callApi}
                         base="catalog/own/description-writer"
                         csrfToken={csrfToken}
+                        productId={adding ? null : product.productId}
                         title={texts.name}
                         category={writerCategory(form.categories, categoryIds, defaultLocale)}
                         details={writerDetails(attributeFields, inputs, defaultLocale)}

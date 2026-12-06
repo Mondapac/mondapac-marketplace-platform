@@ -12,6 +12,7 @@ import type { CatalogMarketPolicy } from '../src/modules/catalog/application/por
 import { CLAIM_TEXT_MATCHER } from '../src/modules/catalog/application/ports/claim-text-matcher';
 import { OFFER_REPOSITORY } from '../src/modules/catalog/application/ports/offer.repository';
 import { PRODUCT_REPOSITORY } from '../src/modules/catalog/application/ports/product.repository';
+import { AI_LISTING_SUGGESTION_REPOSITORY } from '../src/modules/catalog/application/ports/ai-listing-suggestion.repository';
 import { PRODUCT_REVISION_REPOSITORY } from '../src/modules/catalog/application/ports/product-revision.repository';
 import { RATE_COUNTER_REPOSITORY } from '../src/modules/catalog/application/ports/rate-counter.repository';
 import { TAG_REEVALUATION_REQUESTS } from '../src/modules/catalog/application/ports/tag-reevaluation-requests';
@@ -123,6 +124,9 @@ describe('claim-text control behind the platform product routes (integration, sl
               return Promise.resolve();
             },
           })
+          // No AI writer suggestion for these products (catalog design 13.1 R6).
+          .overrideProvider(AI_LISTING_SUGGESTION_REPOSITORY)
+          .useValue({ add: () => Promise.resolve(), forProduct: () => Promise.resolve([]) })
           .overrideProvider(PRODUCT_REVISION_REPOSITORY)
           .useValue({
             nextRevisionNo: () => Promise.resolve(revisions.size + 1),

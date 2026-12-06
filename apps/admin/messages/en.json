@@ -6952,6 +6952,12 @@
       "removed-text": "Removed:",
       "added-text": "Added:",
       "empty-value": "(empty)",
+      "provenance": {
+        "typed": "Typed by the seller",
+        "typed-admin": "Typed by an admin",
+        "ai-unchanged": "AI suggestion, used as it was",
+        "ai-edited": "AI suggestion, edited"
+      },
       "variants": {
         "none": "No variants.",
         "single": "Single variant",

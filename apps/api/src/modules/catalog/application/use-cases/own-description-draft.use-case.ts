@@ -10,7 +10,7 @@ import {
 
 export type { WriterDraft } from '../ai/description-writer.flow';
 /**
- * `catalog.own-description-draft` (AIS-03): a seller's description draft from the form data, keywords and short note. Nothing is stored.
+ * `catalog.own-description-draft` (AIS-03): a seller's description draft from the form data, keywords and short note, for the seller's own product. Only the draft's fingerprints are stored with the product (13.1 R6), never the text.
  * Rule: `catalog.own-product.edit`; an acting-as session gets no AI (ADR-0019 R3).
  */
 export class OwnDescriptionDraft extends UseCase<
