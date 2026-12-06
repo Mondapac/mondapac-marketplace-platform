@@ -251,6 +251,53 @@ export const REVIEWS_REPLY_MAX_CODE = 'reviews-reply-max-length';
 export const REVIEWS_SELLER_REPORT_CODE = 'reviews-seller-report';
 export const REVIEWS_ON_OFF_VALUES = ['on', 'off'] as const;
 
+// Reviews v2 phase 0, PR 1b (settings proposal section 2.2 and 2.3).
+/**
+ * The review title: `optional` (today), `required`, or `none` (no title field; a title sent is
+ * refused). A stored title of an earlier review stays.
+ */
+export const REVIEWS_TITLE_MODE_CODE = 'reviews-title-mode';
+export const REVIEWS_TITLE_MODE_VALUES = ['optional', 'required', 'none'] as const;
+export type ReviewsTitleMode = (typeof REVIEWS_TITLE_MODE_VALUES)[number];
+/**
+ * The review text: `optional` (today), `required-low-stars` (needed for a 1 or 2 star review, so a
+ * low rating says why), or `required` (every review).
+ */
+export const REVIEWS_TEXT_MODE_CODE = 'reviews-text-mode';
+export const REVIEWS_TEXT_MODE_VALUES = ['optional', 'required-low-stars', 'required'] as const;
+export type ReviewsTextMode = (typeof REVIEWS_TEXT_MODE_VALUES)[number];
+/** The shortest title and text a buyer may send (0: no minimum); never above the longest. */
+export const REVIEWS_TITLE_MIN_CODE = 'reviews-title-min-length';
+export const REVIEWS_BODY_MIN_CODE = 'reviews-body-min-length';
+/** Whether a refunded purchase may still be reviewed or rated (default on: a true bad review stays). */
+export const REVIEWS_REFUNDED_ORDERS_CODE = 'reviews-refunded-orders';
+/** Whether a Pickup purchase (collected by the buyer) may be reviewed or rated. */
+export const REVIEWS_PICKUP_ORDERS_CODE = 'reviews-pickup-orders';
+/** Whether a buyer may post as "Verified buyer" instead of their name. */
+export const REVIEWS_ANONYMOUS_CODE = 'reviews-anonymous';
+/** The seller rating questions, each asked or not: "Matched description", "Arrived OK". */
+export const REVIEWS_QUESTION_AS_DESCRIBED_CODE = 'reviews-question-as-described';
+export const REVIEWS_QUESTION_ARRIVED_OK_CODE = 'reviews-question-arrived-ok';
+/** The reasons a buyer may pick when an order did not arrive OK, each offered or not. */
+export const REVIEWS_ARRIVED_REASONS = [
+  'damaged',
+  'missing-items',
+  'temperature',
+  'other',
+] as const;
+export type ReviewsArrivedReason = (typeof REVIEWS_ARRIVED_REASONS)[number];
+export const reviewsArrivedReasonCode = (reason: ReviewsArrivedReason): string =>
+  `reviews-arrived-reason-${reason}`;
+/**
+ * The customer group whose members are the team accounts of the `internal` status (owner decision
+ * of 5 Dec 2026: a manual customer group, by default named "Team"). `none`: no group, so
+ * `internal` is open to platform admins only. A group that no longer exists, or is archived, has
+ * no members (fail closed).
+ */
+export const REVIEWS_TEAM_GROUP_CODE = 'reviews-team-group';
+export const REVIEWS_TEAM_GROUP_NONE = 'none';
+const UUID_VALUE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
 /** The bounds of the number settings (proposal section 2; Market config is checked within them). */
 export const REVIEWS_BOUNDS = {
   [REVIEWS_REVIEW_WINDOW_CODE]: { min: 7, max: 180 },
@@ -262,6 +309,8 @@ export const REVIEWS_BOUNDS = {
   [REVIEWS_DAILY_CAP_CODE]: { min: 1, max: 200 },
   [REVIEWS_REPLY_EDIT_WINDOW_CODE]: { min: 0, max: 90 },
   [REVIEWS_REPLY_MAX_CODE]: { min: 100, max: 2000 },
+  [REVIEWS_TITLE_MIN_CODE]: { min: 0, max: 50 },
+  [REVIEWS_BODY_MIN_CODE]: { min: 0, max: 500 },
 } as const satisfies Readonly<Record<string, IntegerBounds>>;
 
 /** Every code of the Reviews page's tabs, as the page shows and saves them (not the stop). */
@@ -282,6 +331,18 @@ export const REVIEWS_CODES: readonly string[] = Object.freeze([
   REVIEWS_REPLY_EDIT_WINDOW_CODE,
   REVIEWS_REPLY_MAX_CODE,
   REVIEWS_SELLER_REPORT_CODE,
+  // PR 1b.
+  REVIEWS_TITLE_MODE_CODE,
+  REVIEWS_TEXT_MODE_CODE,
+  REVIEWS_TITLE_MIN_CODE,
+  REVIEWS_BODY_MIN_CODE,
+  REVIEWS_REFUNDED_ORDERS_CODE,
+  REVIEWS_PICKUP_ORDERS_CODE,
+  REVIEWS_ANONYMOUS_CODE,
+  REVIEWS_QUESTION_AS_DESCRIBED_CODE,
+  REVIEWS_QUESTION_ARRIVED_OK_CODE,
+  ...REVIEWS_ARRIVED_REASONS.map(reviewsArrivedReasonCode),
+  REVIEWS_TEAM_GROUP_CODE,
 ]);
 
 /** Every reviews code the facade answers, the emergency stop included. */
@@ -1030,6 +1091,67 @@ export const SETTING_DEFINITIONS: readonly SettingDefinition[] = Object.freeze([
     values: REVIEWS_PUBLISH_MODE_VALUES,
     defaultValue: 'publish-clean',
     safeValue: 'hold-all',
+  },
+  // PR 1b: the content rules, who may review, the seller rating questions and the team group.
+  {
+    code: REVIEWS_TITLE_MODE_CODE,
+    label: 'Review title',
+    values: REVIEWS_TITLE_MODE_VALUES,
+    defaultValue: 'optional',
+    safeValue: 'optional',
+  },
+  {
+    code: REVIEWS_TEXT_MODE_CODE,
+    label: 'Review text',
+    values: REVIEWS_TEXT_MODE_VALUES,
+    defaultValue: 'optional',
+    safeValue: 'optional',
+  },
+  ...(
+    [
+      [REVIEWS_TITLE_MIN_CODE, 'Review title, shortest (characters)'],
+      [REVIEWS_BODY_MIN_CODE, 'Review text, shortest (characters)'],
+    ] as const
+  ).map(([code, label]) => ({
+    code,
+    label,
+    values: [] as readonly string[],
+    integer: REVIEWS_BOUNDS[code],
+    defaultValue: '0',
+    safeValue: '0',
+  })),
+  ...(
+    [
+      // An unreadable value never widens who may review: refunded and Pickup purchases are left out.
+      [REVIEWS_REFUNDED_ORDERS_CODE, 'Refunded orders can review', 'off'],
+      [REVIEWS_PICKUP_ORDERS_CODE, 'Pickup orders can review', 'off'],
+      // An unreadable value never takes a buyer's choice of anonymity away.
+      [REVIEWS_ANONYMOUS_CODE, 'Anonymous reviews', 'on'],
+      [REVIEWS_QUESTION_AS_DESCRIBED_CODE, 'Seller rating question: matched description', 'on'],
+      [REVIEWS_QUESTION_ARRIVED_OK_CODE, 'Seller rating question: arrived OK', 'on'],
+      ...REVIEWS_ARRIVED_REASONS.map(
+        (reason) =>
+          [
+            reviewsArrivedReasonCode(reason),
+            `Arrived not OK reason: ${reason.replace('-', ' ')}`,
+            'on',
+          ] as const,
+      ),
+    ] as const
+  ).map(([code, label, safeValue]) => ({
+    code,
+    label,
+    values: REVIEWS_ON_OFF_VALUES,
+    defaultValue: 'on',
+    safeValue,
+  })),
+  {
+    code: REVIEWS_TEAM_GROUP_CODE,
+    label: 'Reviews team group',
+    values: [REVIEWS_TEAM_GROUP_NONE],
+    pattern: UUID_VALUE,
+    defaultValue: REVIEWS_TEAM_GROUP_NONE,
+    safeValue: REVIEWS_TEAM_GROUP_NONE,
   },
   ...REVIEWS_CHECKS.map((check) => ({
     code: reviewsCheckCode(check),

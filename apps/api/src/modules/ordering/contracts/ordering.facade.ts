@@ -147,6 +147,13 @@ export interface DeliveredSellerOrder {
   readonly sellerId: Id<'Seller'>;
   readonly deliveredAt: Temporal.Instant;
   readonly offerIds: readonly Id<'Offer'>[];
+  /** The buyer collected it themselves (delivery method Pickup). */
+  readonly pickup: boolean;
+  /**
+   * The offers of the lines with units given back by a refund that has not failed (pending or
+   * succeeded); a refund of the shipping fee alone names none. Empty when nothing was refunded.
+   */
+  readonly refundedOfferIds: readonly Id<'Offer'>[];
 }
 
 /** The seller health feed's counters for one window. */

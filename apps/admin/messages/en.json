@@ -21435,8 +21435,6 @@
     "permission-view": "Buyer reviews settings: view",
     "load-failed": "Couldn't load the buyer reviews settings.",
     "read-only": "You can view these settings but not change them.",
-    "version-defaults": "Not changed yet. The Market's initial values are in force.",
-    "changed-before": "Changed by an admin. Each change is in the History tab and the audit log.",
     "saved": "Saved.",
     "review-section": "Review",
     "invalid-number": "Enter a whole number from {min} to {max}.",
@@ -21458,7 +21456,10 @@
       "repeated": "Repeated text",
       "abuse": "Limits",
       "replies": "Seller replies",
-      "reports": "Seller reports"
+      "reports": "Seller reports",
+      "who": "Who can review",
+      "questions": "Seller rating questions",
+      "blocked-words": "Blocked words"
     },
     "state": {
       "on": "On",
@@ -21575,6 +21576,110 @@
       "label": "Sellers can report a review",
       "help": "A report sends the review to the moderators. A seller never hides or deletes a review."
     },
+    "reviews-team-group": {
+      "label": "Team group",
+      "help": "Customers in this group are the team accounts of Internal only. With none, Internal only works like Off.",
+      "no-groups": "You can't read customer groups, so the group in force shows by its id. With none, Internal only works like Off.",
+      "none": "None",
+      "unknown": "A group you can't see"
+    },
+    "reviews-refunded-orders": {
+      "label": "Refunded orders can review",
+      "help": "Off: an item that was refunded can't be reviewed, and its store can't be rated for that order."
+    },
+    "reviews-pickup-orders": {
+      "label": "Pickup orders can review",
+      "help": "Off: orders the buyer collected can't be reviewed or rated."
+    },
+    "reviews-anonymous": {
+      "label": "Anonymous reviews",
+      "help": "Buyers can post as \"Verified buyer\" instead of their name."
+    },
+    "reviews-title-mode": {
+      "label": "Title",
+      "option": {
+        "optional": "Optional",
+        "required": "Required",
+        "none": "No title"
+      },
+      "about": {
+        "optional": "Buyers may add a title.",
+        "required": "Every review needs a title.",
+        "none": "Reviews have no title. A title sent is refused."
+      }
+    },
+    "reviews-text-mode": {
+      "label": "Text",
+      "option": {
+        "optional": "Optional",
+        "required-low-stars": "Required for 1 or 2 stars",
+        "required": "Required"
+      },
+      "about": {
+        "optional": "A star rating alone is enough.",
+        "required-low-stars": "A review of 1 or 2 stars needs text, so the seller knows what went wrong.",
+        "required": "Every review needs text."
+      }
+    },
+    "reviews-title-min-length": {
+      "label": "Title, shortest (characters)",
+      "help": "0 means no shortest. {min} to {max}."
+    },
+    "reviews-body-min-length": {
+      "label": "Text, shortest (characters)",
+      "help": "0 means no shortest. {min} to {max}."
+    },
+    "reviews-question-as-described": {
+      "label": "Ask \"Matched description\"",
+      "help": "Buyers say if the items matched how the store described them."
+    },
+    "reviews-question-arrived-ok": {
+      "label": "Ask \"Arrived OK\"",
+      "help": "Buyers say if the order arrived in good condition. A \"no\" alerts the store."
+    },
+    "reviews-arrived-reason-damaged": {
+      "label": "Reason: Damaged",
+      "help": "Offered when a buyer says the order didn't arrive OK."
+    },
+    "reviews-arrived-reason-missing-items": {
+      "label": "Reason: Missing items",
+      "help": "Offered when a buyer says the order didn't arrive OK."
+    },
+    "reviews-arrived-reason-temperature": {
+      "label": "Reason: Wrong temperature",
+      "help": "Offered when a buyer says the order didn't arrive OK."
+    },
+    "reviews-arrived-reason-other": {
+      "label": "Reason: Other",
+      "help": "Offered when a buyer says the order didn't arrive OK."
+    },
+    "blocked-words": {
+      "intro": "The \"Bad language\" check flags a review that has any of these words, in any language, together with the Market's built-in list. Each add and remove is saved at once after a fresh two-step code.",
+      "loading": "Loading…",
+      "load-failed": "Couldn't load the blocked words. Try again.",
+      "empty": "No blocked words yet.",
+      "language-list": "Language: {language}",
+      "language": "Language code",
+      "language-help": "2 or 3 letters, for example en, ar or fa.",
+      "language-error": "Enter a language code of 2 or 3 letters.",
+      "words": "Words to add",
+      "words-help": "One per line or separated by commas. Up to {max} at a time, each {min} to {longest} characters.",
+      "words-error": "Enter 1 to {max} words of 2 to 64 characters each.",
+      "add": "Add words",
+      "added": "{added, plural, one {# word added} other {# words added}}{listed, plural, =0 {} other {, # already listed}}.",
+      "removed": "\"{word}\" removed.",
+      "remove": "Remove {word}",
+      "problem": {
+        "invalid": "One of these words isn't allowed.",
+        "denied": "You don't have permission to change the blocked words.",
+        "acting-as": "You can't change settings while acting as someone else.",
+        "csrf": "Your session expired. Reload the page.",
+        "throttled": "Too many attempts. Wait a moment and try again.",
+        "unavailable": "The service isn't available right now. Try again.",
+        "conflict": "The list changed meanwhile. Try again.",
+        "unknown": "Something went wrong. Try again."
+      }
+    },
     "stop": {
       "turn-on": "Emergency stop",
       "turn-off": "Turn off emergency stop",
@@ -21627,6 +21732,8 @@
       "unavailable": "The service isn't available right now. Try again.",
       "unknown": "Something went wrong. Try again.",
       "stop-refreshed": "The emergency stop changed meanwhile. The page shows what is in force now."
-    }
+    },
+    "min-above-max": "The shortest can't be more than the longest.",
+    "questions-intro": "A question that is off isn't asked. Ratings without an answer don't count toward its share."
   }
 }

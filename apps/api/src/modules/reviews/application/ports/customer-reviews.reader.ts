@@ -33,8 +33,9 @@ export interface AccountSellerRatingRow {
   readonly sellerId: Id<'Seller'>;
   readonly sellerOrderId: Id<'SellerOrder'> | null;
   readonly satisfaction: number;
-  readonly asDescribed: boolean;
-  readonly arrivedOk: boolean;
+  /** Null when the Market did not ask the question. */
+  readonly asDescribed: boolean | null;
+  readonly arrivedOk: boolean | null;
   readonly reasonCode: SellerRatingReason | null;
   readonly status: SellerRatingStatus;
   readonly createdAt: Temporal.Instant;

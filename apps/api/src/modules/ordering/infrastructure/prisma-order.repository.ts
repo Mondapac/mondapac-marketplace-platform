@@ -1147,7 +1147,18 @@ export class PrismaOrderRepository implements OrderRepository {
         id: true,
         sellerId: true,
         deliveredAt: true,
-        lines: { select: { offerId: true } },
+        deliveryMethod: true,
+        lines: {
+          select: {
+            offerId: true,
+            // Any unit of the line given back by a refund that has not failed (reviews v2 PR 1b).
+            refundLines: {
+              where: { refund: { state: { not: 'failed' } } },
+              select: { refundId: true },
+              take: 1,
+            },
+          },
+        },
       },
       orderBy: [{ deliveredAt: 'desc' }, { id: 'desc' }],
       take: query.limit,
@@ -1161,6 +1172,14 @@ export class PrismaOrderRepository implements OrderRepository {
               sellerId: row.sellerId as Id<'Seller'>,
               deliveredAt: Temporal.Instant.fromEpochMilliseconds(row.deliveredAt.getTime()),
               offerIds: [...new Set(row.lines.map((line) => line.offerId as Id<'Offer'>))],
+              pickup: row.deliveryMethod === 'pickup',
+              refundedOfferIds: [
+                ...new Set(
+                  row.lines
+                    .filter((line) => line.refundLines.length > 0)
+                    .map((line) => line.offerId as Id<'Offer'>),
+                ),
+              ],
             },
           ],
     );

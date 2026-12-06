@@ -85,6 +85,13 @@ import { ReadReviewsSettings } from './application/use-cases/read-reviews-settin
 import { ReadReviewsSettingsSystem } from './application/use-cases/read-reviews-settings-system.use-case';
 import { reviewsDefaultOf } from './application/reviews-defaults';
 import { ViewReviewsHistory } from './application/use-cases/view-reviews-history.use-case';
+import { ViewReviewsBlockedWords } from './application/use-cases/view-reviews-blocked-words.use-case';
+import { AddReviewsBlockedWords } from './application/use-cases/add-reviews-blocked-words.use-case';
+import { RemoveReviewsBlockedWord } from './application/use-cases/remove-reviews-blocked-word.use-case';
+import { ReadReviewsBlockedWords } from './application/use-cases/read-reviews-blocked-words.use-case';
+import { REVIEWS_BLOCKED_WORD_REPOSITORY } from './application/ports/reviews-blocked-word.repository';
+import type { BlockedWordsDependencies } from './application/reviews-blocked-words';
+import { ID_GENERATOR } from '../../platform/ids/ids.module';
 import { settingsProviders } from './infrastructure/settings-providers';
 import {
   AdminSettingsController,
@@ -184,6 +191,35 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         new type(gate, dependenciesOf(values), (context) =>
           reviewsDefaultOf(markets.get(context.market.marketId).reviews),
         ),
+    })),
+    // The reviews blocked words (reviews v2 phase 0, PR 1b): their own table and repository.
+    ...[
+      ViewReviewsBlockedWords,
+      AddReviewsBlockedWords,
+      RemoveReviewsBlockedWord,
+      ReadReviewsBlockedWords,
+    ].map((type): FactoryProvider => ({
+      provide: type,
+      inject: [
+        USE_CASE_GATE,
+        UNIT_OF_WORK,
+        REVIEWS_BLOCKED_WORD_REPOSITORY,
+        MARKET_SETTING_REPOSITORY,
+        AUDIT_WRITER,
+        STEP_UP_CONSUMER,
+        ID_GENERATOR,
+        CLOCK,
+      ],
+      useFactory: (
+        gate: UseCaseGate,
+        unitOfWork: BlockedWordsDependencies['unitOfWork'],
+        words: BlockedWordsDependencies['words'],
+        settings: BlockedWordsDependencies['settings'],
+        audit: BlockedWordsDependencies['audit'],
+        stepUp: BlockedWordsDependencies['stepUp'],
+        ids: BlockedWordsDependencies['ids'],
+        clock: BlockedWordsDependencies['clock'],
+      ) => new type(gate, { unitOfWork, words, settings, audit, stepUp, ids, clock }),
     })),
     // The External models tab (G4b) checks lists against platform/ai's catalogue; AiModule is
     // global, so its AiModelChoices reaches this module without an import (and without a cycle).
@@ -311,6 +347,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         ReadPublicOrderAcceptance,
         ReadReviewsSettings,
         ReadReviewsSettingsSystem,
+        ReadReviewsBlockedWords,
       ],
       useFactory: (
         read: ReadAiDescriptionWriter,
@@ -322,6 +359,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         publicOrderAcceptance: ReadPublicOrderAcceptance,
         reviews: ReadReviewsSettings,
         reviewsSystem: ReadReviewsSettingsSystem,
+        reviewsBlockedWords: ReadReviewsBlockedWords,
       ) =>
         new SettingsFacadeImplementation(
           read,
@@ -333,6 +371,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
           publicOrderAcceptance,
           reviews,
           reviewsSystem,
+          reviewsBlockedWords,
         ),
     },
   ],

@@ -736,6 +736,44 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
     expect((await refund(o, 3)).ok).toBe(true);
   });
 
+  it('tells reviews which delivered offers were refunded and whether it was a Pickup (reviews v2 PR 1b)', async () => {
+    const accountId = ids.next<'Account'>();
+    const delivered = async (o: { sellerOrderId: Id<'SellerOrder'> }) =>
+      sql.query(
+        `UPDATE ordering.seller_orders
+            SET fulfilment = 'delivered', carrier = 'Australia Post',
+                shipped_at = now() - interval '2 hours', delivered_at = now() - interval '1 hour'
+          WHERE market_id = $1 AND id = $2`,
+        [market.marketId, o.sellerOrderId],
+      );
+    const kept = await paidOrder(undefined, true, accountId);
+    const refunded = await paidOrder(undefined, true, accountId, undefined, 'pickup');
+    const failed = await paidOrder(undefined, true, accountId);
+    expect((await refund(refunded, 1)).ok).toBe(true);
+    gateway.refundFails = { code: 'payment.provider-rejected' };
+    expect((await refund(failed, 1)).ok).toBe(false);
+    gateway.refundFails = null;
+    // A shipping-only refund gives back no item: the offer still counts.
+    expect((await refund(kept, 0, '100')).ok).toBe(true);
+    for (const o of [kept, refunded, failed]) await delivered(o);
+    const read = await db.unitOfWork.run(market, async () =>
+      ok(
+        await deps.orders.deliveredSellerOrdersOf(market, accountId, {
+          deliveredSince: Temporal.Instant.from(new Date(Date.now() - 86_400_000).toISOString()),
+          sellerOrderId: null,
+          limit: 10,
+        }),
+      ),
+    );
+    if (!read.ok) throw new Error('read failed');
+    const of = (o: { sellerOrderId: Id<'SellerOrder'> }) =>
+      read.value.find((row) => row.sellerOrderId === o.sellerOrderId);
+    expect(of(kept)).toMatchObject({ pickup: false, refundedOfferIds: [] });
+    expect(of(refunded)).toMatchObject({ pickup: true });
+    expect(of(refunded)!.refundedOfferIds).toEqual(of(refunded)!.offerIds);
+    expect(of(failed)).toMatchObject({ pickup: false, refundedOfferIds: [] });
+  });
+
   it('marks the seller order refunded in full only when the refunds reach its total', async () => {
     const o = await paidOrder();
     const allShipping = (inclusive ? shipping : shipping + shippingTax).toString();

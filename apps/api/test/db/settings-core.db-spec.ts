@@ -57,6 +57,10 @@ import { RevertAiGatewaySetting } from '../../src/modules/settings/application/u
 import { ViewAiGatewayHistory } from '../../src/modules/settings/application/use-cases/view-ai-gateway-history.use-case';
 import { ChangeOrderAcceptanceSettings } from '../../src/modules/settings/application/use-cases/change-order-acceptance-settings.use-case';
 import { ownerTestDatabaseUrl, testDatabaseUrl } from './test-database';
+import { AddReviewsBlockedWords } from '../../src/modules/settings/application/use-cases/add-reviews-blocked-words.use-case';
+import { RemoveReviewsBlockedWord } from '../../src/modules/settings/application/use-cases/remove-reviews-blocked-word.use-case';
+import { ReadReviewsBlockedWords } from '../../src/modules/settings/application/use-cases/read-reviews-blocked-words.use-case';
+import { PrismaReviewsBlockedWordRepository } from '../../src/modules/settings/infrastructure/prisma-reviews-blocked-word.repository';
 
 // A task type's in-house page with no stored row (G6c).
 const OFF_PAGE = { stage: 'off', family: null, shadowPercent: 0, rolloutPercent: 0 };
@@ -145,6 +149,7 @@ describe.each(TEST_MARKETS)('settings in market %s (database)', (code) => {
     for (const [table, trigger] of [
       ['market_settings', 'market_settings_no_delete'],
       ['market_setting_history', 'market_setting_history_no_delete'],
+      ['reviews_blocked_words', 'reviews_blocked_words_no_delete'],
     ] as const) {
       await owner.query(`ALTER TABLE settings.${table} DISABLE TRIGGER ${trigger}`);
       await owner.query(`DELETE FROM settings.${table} WHERE market_id = $1`, [market.marketId]);
@@ -266,6 +271,99 @@ describe.each(TEST_MARKETS)('settings in market %s (database)', (code) => {
       expect(await code_(withNote(1, null))).toBe('allowed');
       expect(await code_(withNote(2, 'x'.repeat(500)))).toBe('allowed');
       expect(await code_(withNote(3, 'Leak suspected'))).toBe('allowed');
+    });
+  });
+
+  describe('reviews blocked words (reviews v2 phase 0, PR 1b)', () => {
+    const word = (over: Record<string, unknown> = {}) => {
+      const v = {
+        market_id: market.marketId,
+        tenant_id: 'default',
+        id: ids.next<'ReviewsBlockedWord'>(),
+        language: 'en',
+        word: 'bad word',
+        added_at: new Date('2020-03-01T10:00:00Z'),
+        added_by_account_id: ids.next<'Account'>(),
+        ...over,
+      };
+      const keys = Object.keys(v);
+      return sql.query(
+        `INSERT INTO settings.reviews_blocked_words (${keys.join(', ')}) VALUES (${keys.map((_, i) => `$${i + 1}`).join(', ')})`,
+        Object.values(v),
+      );
+    };
+    const wordDeps = () => ({
+      unitOfWork: db.unitOfWork,
+      words: new PrismaReviewsBlockedWordRepository(db.service),
+      settings: deps.settings,
+      audit: deps.audit,
+      stepUp: SPENT,
+      ids,
+      clock,
+    });
+
+    it('refuses a bad language or word, keeps one live row per word, and never deletes', async () => {
+      expect(await code_(word({ language: 'EN' }))).toBe(CHECK);
+      expect(await code_(word({ word: 'Bad' }))).toBe(CHECK);
+      expect(await code_(word({ word: ' bad' }))).toBe(CHECK);
+      expect(await code_(word({ word: 'b' }))).toBe(CHECK);
+      expect(await code_(word({ word: 'x'.repeat(65) }))).toBe(CHECK);
+      expect(await code_(word({ removed_at: new Date() }))).toBe(CHECK);
+      const id = ids.next<'ReviewsBlockedWord'>();
+      expect(await code_(word({ id }))).toBe('allowed');
+      expect(await code_(word())).toBe(UNIQUE);
+      expect(await code_(word({ language: 'fa' }))).toBe('allowed');
+      expect(
+        await code_(
+          sql.query(
+            `UPDATE settings.reviews_blocked_words SET word = 'other' WHERE market_id = $1 AND id = $2`,
+            [market.marketId, id],
+          ),
+        ),
+      ).toBe(NO_PRIVILEGE);
+      const takeOut = () =>
+        sql.query(
+          `UPDATE settings.reviews_blocked_words SET removed_at = now(), removed_by_account_id = $3
+            WHERE market_id = $1 AND id = $2`,
+          [market.marketId, id, ids.next<'Account'>()],
+        );
+      expect(await code_(takeOut())).toBe('allowed');
+      // Removed stays removed; the word may be added again as a new row.
+      expect(await code_(takeOut())).toBe(RESTRICT);
+      expect(await code_(word())).toBe('allowed');
+      const purge = 'DEL' + 'ETE FROM settings.reviews_blocked_words WHERE market_id = $1';
+      expect(await code_(sql.query(purge, [market.marketId]))).toBe(NO_PRIVILEGE);
+      expect(await code_(owner.query(purge, [market.marketId]))).toBe(RESTRICT);
+      expect(await code_(owner.query('TRUNCATE settings.reviews_blocked_words'))).toBe(RESTRICT);
+    });
+
+    it('adds, reads for reviews and takes out words on the real store, one Market only', async () => {
+      const add = await new AddReviewsBlockedWords(gate, wordDeps()).execute(admin('words-add-1'), {
+        language: 'en',
+        words: ['Bad Word', 'crap', 'crap'],
+      });
+      if (!add.ok) throw new Error(add.error.code);
+      expect(add.value.added.map((row) => row.word)).toEqual(['bad word', 'crap']);
+      const again = await new AddReviewsBlockedWords(gate, wordDeps()).execute(
+        admin('words-add-2'),
+        { language: 'en', words: ['crap'] },
+      );
+      expect(again.ok && again.value).toEqual({ added: [], alreadyListed: 1 });
+      const read = (where = market) =>
+        new ReadReviewsBlockedWords(gate, wordDeps()).execute(
+          testCallContext(where, 'anonymous', 'words-read-1'),
+          {},
+        );
+      expect(await read()).toEqual(ok(['bad word', 'crap']));
+      const taken = await new RemoveReviewsBlockedWord(gate, wordDeps()).execute(
+        admin('words-del-1'),
+        { id: add.value.added[1]!.id },
+      );
+      expect(taken.ok).toBe(true);
+      expect(await read()).toEqual(ok(['bad word']));
+      const other = marketOf(TEST_MARKETS.find((m) => m !== code)!);
+      const elsewhere = await read(other);
+      expect(elsewhere.ok && elsewhere.value).not.toContain('bad word');
     });
   });
 

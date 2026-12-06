@@ -346,6 +346,22 @@ describe('summary math', () => {
       satisfiedCount: 8,
       asDescribedYes: 8,
       arrivedOkYes: 6,
+      asDescribedAnswered: 10,
+      arrivedOkAnswered: 10,
+    });
+  });
+
+  it('counts each question over the ratings that answered it (PR 1b: a question can be off)', () => {
+    const summary = summariseSellerGroups([
+      { satisfaction: 5, asDescribed: true, arrivedOk: null, count: 3 },
+      { satisfaction: 4, asDescribed: null, arrivedOk: false, count: 1 },
+    ]);
+    expect(summary).toMatchObject({
+      ratedSellerOrders: 4,
+      asDescribedYes: 3,
+      asDescribedAnswered: 3,
+      arrivedOkYes: 0,
+      arrivedOkAnswered: 1,
     });
   });
 

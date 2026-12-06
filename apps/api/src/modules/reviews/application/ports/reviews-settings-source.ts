@@ -1,4 +1,4 @@
-import type { CallContext, Id } from '@mondapac/shared-kernel';
+import type { CallContext } from '@mondapac/shared-kernel';
 
 /**
  * The Market's live buyer reviews settings (reviews v2 phase 0), kept by `settings` and read
@@ -9,20 +9,26 @@ import type { CallContext, Id } from '@mondapac/shared-kernel';
  */
 export interface ReviewsSettingsSource {
   read(context: CallContext): Promise<Readonly<Record<string, string>> | null>;
+  /**
+   * Every live reviews blocked word of the Market, any language (PR 1b), for the profanity check
+   * of a buyer's review; never shown. Null when unreadable: the write fails closed.
+   */
+  blockedWords(context: CallContext): Promise<readonly string[] | null>;
 }
 
 export const REVIEWS_SETTINGS_SOURCE = Symbol('REVIEWS_SETTINGS_SOURCE');
 
 /**
- * Whether an account is one of the platform's team accounts, for the `internal` status (owner
- * decision of 5 Dec 2026: the customer group "Team"). Until that group is wired (reviews v2 phase
- * 0, PR 1b) the answer is always false, so `internal` is closed to everyone, like `off`.
+ * Whether the signed-in buyer is one of the platform's team accounts, for the `internal` status
+ * (owner decision of 5 Dec 2026: a member of the customer group the setting `reviews-team-group`
+ * names, "Team"). Asked with the buyer's own context; any failure, an unknown or archived group
+ * is false (fail closed).
  */
 export interface TeamAccounts {
-  isTeam(context: CallContext, accountId: Id<'Account'>): Promise<boolean>;
+  isTeam(context: CallContext, groupId: string): Promise<boolean>;
 }
 
 export const TEAM_ACCOUNTS = Symbol('REVIEWS_TEAM_ACCOUNTS');
 
-/** No team account yet: `internal` is closed to everyone (fail closed). */
+/** No team account: `internal` is closed to every buyer (fail closed; tests). */
 export const NO_TEAM_ACCOUNTS: TeamAccounts = { isTeam: () => Promise.resolve(false) };

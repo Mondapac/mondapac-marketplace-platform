@@ -25,6 +25,7 @@ import { ListsModule, registerLists } from '../lists';
 import { REVIEWS_MODERATION_LISTS } from './application/moderation-saved-filter-list';
 import { REVIEWS_LISTS } from './application/saved-filter-list';
 import { ORDERING_FACADE, OrderingModule } from '../ordering';
+import { CustomersModule } from '../customers';
 import {
   REVIEWS_SETTINGS_SOURCE,
   TEAM_ACCOUNTS,
@@ -256,7 +257,15 @@ function moderationListUseCaseProvider<U>(type: ModerationListUseCaseClass<U>): 
  * code, behind the admin's two-step proof. The seller's side (package 4) lists the shop's reviews, writes and edits one public reply and reports a review.
  */
 @Module({
-  imports: [OrderingModule, CatalogModule, IdentityModule, ListsModule, SettingsModule],
+  imports: [
+    OrderingModule,
+    CatalogModule,
+    IdentityModule,
+    ListsModule,
+    SettingsModule,
+    // The team customer group of the `internal` status (reviews v2 phase 0, PR 1b).
+    CustomersModule,
+  ],
   controllers: [
     BuyerReviewsController,
     PublicReviewsController,

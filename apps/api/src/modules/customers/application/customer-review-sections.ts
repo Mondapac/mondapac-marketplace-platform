@@ -21,6 +21,10 @@ import type { SectionListSpec } from './customer-section-lists';
 
 type NoFilters = Readonly<Record<string, never>>;
 
+/** A seller rating answer in the export: yes, no, or empty when the question was not asked. */
+const answerCell = (answer: boolean | null): string =>
+  answer === null ? '' : answer ? 'yes' : 'no';
+
 const query = <S extends string>(sort: S) => ({
   sorts: [sort] as const,
   defaultSort: sort,
@@ -133,8 +137,8 @@ export const SELLER_RATINGS_SECTION: SectionListSpec<
       row.sellerId,
       row.sellerOrderId,
       row.satisfaction,
-      row.asDescribed ? 'yes' : 'no',
-      row.arrivedOk ? 'yes' : 'no',
+      answerCell(row.asDescribed),
+      answerCell(row.arrivedOk),
       row.reasonCode,
       row.status,
       row.createdAt,

@@ -19,6 +19,21 @@ import {
   REVIEWS_SELLER_REPORT_CODE,
   REVIEWS_STATUS_CODE,
   REVIEWS_TITLE_MAX_CODE,
+  REVIEWS_ANONYMOUS_CODE,
+  REVIEWS_ARRIVED_REASONS,
+  REVIEWS_BODY_MIN_CODE,
+  REVIEWS_PICKUP_ORDERS_CODE,
+  REVIEWS_QUESTION_ARRIVED_OK_CODE,
+  REVIEWS_QUESTION_AS_DESCRIBED_CODE,
+  REVIEWS_REFUNDED_ORDERS_CODE,
+  REVIEWS_TEAM_GROUP_CODE,
+  REVIEWS_TEAM_GROUP_NONE,
+  REVIEWS_TEXT_MODE_CODE,
+  REVIEWS_TEXT_MODE_VALUES,
+  REVIEWS_TITLE_MIN_CODE,
+  REVIEWS_TITLE_MODE_CODE,
+  REVIEWS_TITLE_MODE_VALUES,
+  reviewsArrivedReasonCode,
   reviewsCheckCode,
 } from '../../settings';
 import { adminAccountId, buyerAccountId } from './caller';
@@ -37,6 +52,12 @@ type SwitchFailure =
   { readonly code: 'reviews.disabled' } | { readonly code: 'reviews.unavailable' };
 
 const DISABLED = err({ code: 'reviews.disabled' } as const);
+
+function oneOf<T extends string>(stored: string | undefined, values: readonly T[], initial: T): T {
+  return stored !== undefined && (values as readonly string[]).includes(stored)
+    ? (stored as T)
+    : initial;
+}
 
 function whole(stored: string | undefined, initial: number): number {
   if (stored === undefined) return initial;
@@ -75,6 +96,18 @@ export function liveSettings(
     bodyMaxLength: whole(stored[REVIEWS_BODY_MAX_CODE], base.bodyMaxLength),
     replyEditWindowDays: whole(stored[REVIEWS_REPLY_EDIT_WINDOW_CODE], base.replyEditWindowDays),
     replyMaxLength: whole(stored[REVIEWS_REPLY_MAX_CODE], base.replyMaxLength),
+    titleMode: oneOf(stored[REVIEWS_TITLE_MODE_CODE], REVIEWS_TITLE_MODE_VALUES, base.titleMode),
+    textMode: oneOf(stored[REVIEWS_TEXT_MODE_CODE], REVIEWS_TEXT_MODE_VALUES, base.textMode),
+    titleMinLength: whole(stored[REVIEWS_TITLE_MIN_CODE], base.titleMinLength),
+    bodyMinLength: whole(stored[REVIEWS_BODY_MIN_CODE], base.bodyMinLength),
+    refundedOrders: on(REVIEWS_REFUNDED_ORDERS_CODE, base.refundedOrders),
+    pickupOrders: on(REVIEWS_PICKUP_ORDERS_CODE, base.pickupOrders),
+    anonymous: on(REVIEWS_ANONYMOUS_CODE, base.anonymous),
+    askAsDescribed: on(REVIEWS_QUESTION_AS_DESCRIBED_CODE, base.askAsDescribed),
+    askArrivedOk: on(REVIEWS_QUESTION_ARRIVED_OK_CODE, base.askArrivedOk),
+    arrivedReasons: REVIEWS_ARRIVED_REASONS.filter((reason) =>
+      on(reviewsArrivedReasonCode(reason), base.arrivedReasons.includes(reason)),
+    ),
     textRules: {
       ...base.textRules,
       // The check codes are the text signals, one for one.
@@ -92,18 +125,20 @@ export function liveSettings(
 
 /**
  * Who meets reviews while the status is `internal`: a platform admin (not acting as anyone), the
- * Market's system actor (jobs), and a buyer whose account is a team account. A store, a guest and
- * any other buyer meet `off`.
+ * Market's system actor (jobs), and a buyer in the team customer group (`reviews-team-group`; none
+ * set: no buyer). A store, a guest and any other buyer meet `off`.
  */
 async function isTeamCaller(
   deps: Pick<ReviewsDependencies, 'team'>,
   context: CallContext,
+  stored: Readonly<Record<string, string>>,
 ): Promise<boolean> {
   if (context.actor.kind === 'system' || adminAccountId(context) !== null) return true;
-  const buyer = buyerAccountId(context);
-  if (buyer === null) return false;
+  if (buyerAccountId(context) === null) return false;
+  const group = stored[REVIEWS_TEAM_GROUP_CODE] ?? REVIEWS_TEAM_GROUP_NONE;
+  if (group === REVIEWS_TEAM_GROUP_NONE) return false;
   try {
-    return await deps.team.isTeam(context, buyer);
+    return await deps.team.isTeam(context, group);
   } catch {
     return false;
   }
@@ -130,7 +165,7 @@ export async function activeSettings(
   const status = stored[REVIEWS_STATUS_CODE] ?? 'off';
   if (status === 'off') return DISABLED;
   if (status === 'internal') {
-    if (!(await isTeamCaller(deps, context))) return DISABLED;
+    if (!(await isTeamCaller(deps, context, stored))) return DISABLED;
   } else if (status !== 'on' && status !== 'read-only') {
     return DISABLED;
   }

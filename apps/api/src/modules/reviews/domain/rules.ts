@@ -69,6 +69,26 @@ export interface TextLimits {
   readonly bodyMaxLength: number;
 }
 
+/**
+ * The Market's content rules of a product review (reviews v2 phase 0, PR 1b), over the lengths.
+ * Absent: today's behaviour (title and text optional, no minimum, anonymous allowed).
+ */
+export interface ContentRules extends TextLimits {
+  /** `none`: no title (a title sent is refused); `required`: every review has one. */
+  readonly titleMode?: 'optional' | 'required' | 'none';
+  /** `required-low-stars`: a 1 or 2 star review has a text; `required`: every review has one. */
+  readonly textMode?: 'optional' | 'required-low-stars' | 'required';
+  /** The shortest title and text a buyer may send (0: none). */
+  readonly titleMinLength?: number;
+  readonly bodyMinLength?: number;
+  /** Whether a buyer may post as "Verified buyer"; false refuses `anonymous: true`. */
+  readonly anonymous?: boolean;
+}
+
+/** The fields of a review a request sets, for the rules that refuse what was sent. */
+export type ContentField = 'title' | 'body' | 'anonymous';
+const ALL_FIELDS: ReadonlySet<ContentField> = new Set(['title', 'body', 'anonymous']);
+
 export interface ProductReviewContent {
   readonly rating: number;
   readonly title: string | null;
@@ -116,20 +136,58 @@ const asRecord = (input: unknown): Record<string, unknown> =>
     ? (input as Record<string, unknown>)
     : {};
 
-/** A product review's content as the buyer sends it: rating (required), title, body, anonymous. */
+/** Whether the Market's text mode asks for a text with this rating. */
+export const textRequired = (mode: ContentRules['textMode'], rating: number): boolean =>
+  mode === 'required' || (mode === 'required-low-stars' && rating <= 2);
+
+/**
+ * A product review's content as the buyer sends it: rating (required), title, body, anonymous, under
+ * the Market's content rules. The rules that refuse what was sent (a title while titles are off, a
+ * text below the shortest, anonymous while it is off) apply only to the fields in `sent`: an edit
+ * that changes the rating keeps a title written before titles were switched off. The rules that ask
+ * for something (a required title or text) apply to the review as it would stand.
+ */
 export function validateProductReviewInput(
   input: unknown,
-  limits: TextLimits,
+  rules: ContentRules,
+  sent: ReadonlySet<ContentField> = ALL_FIELDS,
 ): Validated<ProductReviewContent> {
   const source = asRecord(input);
   const problems: FieldProblem[] = [];
   if (!isStar(source.rating)) problems.push({ path: 'rating', code: 'range' });
-  const title = optionalText(source, 'title', limits.titleMaxLength, problems);
-  const body = optionalText(source, 'body', limits.bodyMaxLength, problems);
+  const title = optionalText(source, 'title', rules.titleMaxLength, problems);
+  const body = optionalText(source, 'body', rules.bodyMaxLength, problems);
   let anonymous = false;
   if (source.anonymous !== undefined) {
     if (typeof source.anonymous === 'boolean') anonymous = source.anonymous;
     else problems.push({ path: 'anonymous', code: 'type' });
+  }
+  if (sent.has('title') && title !== null) {
+    if (rules.titleMode === 'none') problems.push({ path: 'title', code: 'not-allowed' });
+    else if (lengthOf(title) < (rules.titleMinLength ?? 0)) {
+      problems.push({ path: 'title', code: 'length' });
+    }
+  }
+  if (sent.has('body') && body !== null && lengthOf(body) < (rules.bodyMinLength ?? 0)) {
+    problems.push({ path: 'body', code: 'length' });
+  }
+  if (sent.has('anonymous') && anonymous && rules.anonymous === false) {
+    problems.push({ path: 'anonymous', code: 'not-allowed' });
+  }
+  if (
+    rules.titleMode === 'required' &&
+    title === null &&
+    !problems.some((p) => p.path === 'title')
+  ) {
+    problems.push({ path: 'title', code: 'required' });
+  }
+  if (
+    isStar(source.rating) &&
+    textRequired(rules.textMode, source.rating) &&
+    body === null &&
+    !problems.some((p) => p.path === 'body')
+  ) {
+    problems.push({ path: 'body', code: 'required' });
   }
   if (problems.length > 0) return { ok: false, error: problems };
   return { ok: true, value: { rating: source.rating as number, title, body, anonymous } };
@@ -137,25 +195,48 @@ export function validateProductReviewInput(
 
 export interface SellerRatingContent {
   readonly satisfaction: number;
-  readonly asDescribed: boolean;
-  readonly arrivedOk: boolean;
+  /** Null when the Market does not ask the question. */
+  readonly asDescribed: boolean | null;
+  readonly arrivedOk: boolean | null;
   readonly reasonCode: SellerRatingReason | null;
 }
 
-/** A seller rating as the buyer sends it (N2): no question about timeliness, courier never rated. */
-export function validateSellerRatingInput(input: unknown): Validated<SellerRatingContent> {
+/**
+ * The Market's seller rating questions (reviews v2 phase 0, PR 1b). Absent: both asked and every
+ * reason offered (today's behaviour).
+ */
+export interface SellerRatingQuestions {
+  readonly askAsDescribed?: boolean;
+  readonly askArrivedOk?: boolean;
+  /** The "arrived not OK" reasons the Market offers. */
+  readonly arrivedReasons?: readonly SellerRatingReason[];
+}
+
+/**
+ * A seller rating as the buyer sends it (N2): no question about timeliness, courier never rated. A
+ * question the Market does not ask is not answered (an answer sent is ignored, so a form that
+ * still shows it keeps working); a reason must be one the Market offers.
+ */
+export function validateSellerRatingInput(
+  input: unknown,
+  questions: SellerRatingQuestions = {},
+): Validated<SellerRatingContent> {
   const source = asRecord(input);
   const problems: FieldProblem[] = [];
+  const askAsDescribed = questions.askAsDescribed ?? true;
+  const askArrivedOk = questions.askArrivedOk ?? true;
+  const offered = questions.arrivedReasons ?? SELLER_RATING_REASONS;
   if (!isStar(source.satisfaction)) problems.push({ path: 'satisfaction', code: 'range' });
-  if (typeof source.asDescribed !== 'boolean') problems.push({ path: 'asDescribed', code: 'type' });
-  if (typeof source.arrivedOk !== 'boolean') problems.push({ path: 'arrivedOk', code: 'type' });
+  if (askAsDescribed && typeof source.asDescribed !== 'boolean') {
+    problems.push({ path: 'asDescribed', code: 'type' });
+  }
+  if (askArrivedOk && typeof source.arrivedOk !== 'boolean') {
+    problems.push({ path: 'arrivedOk', code: 'type' });
+  }
   let reasonCode: SellerRatingReason | null = null;
   const rawReason = source.reasonCode;
-  if (rawReason !== undefined && rawReason !== null) {
-    if (
-      typeof rawReason !== 'string' ||
-      !(SELLER_RATING_REASONS as readonly string[]).includes(rawReason)
-    ) {
+  if (askArrivedOk && rawReason !== undefined && rawReason !== null) {
+    if (typeof rawReason !== 'string' || !(offered as readonly string[]).includes(rawReason)) {
       problems.push({ path: 'reasonCode', code: 'value' });
     } else if (source.arrivedOk === true) {
       problems.push({ path: 'reasonCode', code: 'not-allowed' });
@@ -168,8 +249,8 @@ export function validateSellerRatingInput(input: unknown): Validated<SellerRatin
     ok: true,
     value: {
       satisfaction: source.satisfaction as number,
-      asDescribed: source.asDescribed as boolean,
-      arrivedOk: source.arrivedOk as boolean,
+      asDescribed: askAsDescribed ? (source.asDescribed as boolean) : null,
+      arrivedOk: askArrivedOk ? (source.arrivedOk as boolean) : null,
       reasonCode,
     },
   };

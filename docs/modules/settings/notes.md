@@ -241,10 +241,25 @@ note: docs/design/domain/platform-ai.md (Built in G4d3).
 - Facade `reviewsSettings(context)`: the stored rows of the 23 codes (`code -> value`; a bad row is
   its safe value), through `settings.read-reviews-settings` (anonymous) or its system twin; null
   when the store cannot be read, and reviews then fails closed as unavailable.
-- Deferred to PR 1b (owner decision of 5 Dec 2026, two PRs): blocked words per language (longer
-  than the 64-character value), title and text modes and minimum lengths, refunded and pickup
-  orders, the anonymous option, seller-rating questions and reasons, and the "Team" customer group
-  for `internal` (until then `internal` is closed to every buyer, like `off`).
+- PR 1b (owner decision of 5 Dec 2026) adds 14 codes (37 in all): `reviews-title-mode`,
+  `reviews-text-mode`, `reviews-title-min-length` (0 to 50) and `reviews-body-min-length` (0 to
+  500), refused above their longest (`range`, checked under the `reviews` page lock),
+  `reviews-refunded-orders` and `reviews-pickup-orders` (safe `off`), `reviews-anonymous`, the two
+  seller-rating questions and four `reviews-arrived-reason-*` switches, and `reviews-team-group`
+  (a customer group UUID or `none`; high risk; own audit action
+  `settings.reviews-team-group.changed` with the group id). The owner chose the customer group
+  "Team" as the team accounts of `internal`.
+- Blocked words (PR 1b): table `settings.reviews_blocked_words` (language, folded word 2 to 64
+  characters; one live row per Market, language and word; removed, never deleted or edited:
+  triggers). Routes `GET`/`POST settings/admin/reviews/blocked-words` and `POST
+  settings/admin/reviews/blocked-words/:id/remove`; view and manage keys as the page, each add or
+  remove spends `settings.reviews.change` and is audited by the word's row id only
+  (`settings.reviews-blocked-word.added|removed`, no free text). At most 50 words an add and 500
+  live words a language. Facade `reviewsBlockedWords` (use case
+  `settings.read-reviews-blocked-words`, anonymous, facade only) gives reviews every live word.
+- Admin page (PR 1b rows): General gains the Team group picker (by group name; by id without the
+  customer groups key), Who can review, and the title and text rows; Moderation the Blocked words
+  list (saved at once, not with Save); Sellers the rating questions and reasons.
 - Admin page (PR 2): Settings › Catalogue › Buyer reviews (`apps/admin/src/reviews-settings`),
   tabs General (status, what buyers rate, time limits, lengths), Moderation (publish mode, the
   seven checks, repeated-text numbers, daily cap), Sellers (reply and report) and History (the

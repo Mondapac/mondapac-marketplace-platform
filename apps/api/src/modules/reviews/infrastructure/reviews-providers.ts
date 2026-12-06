@@ -2,7 +2,6 @@ import type { FactoryProvider } from '@nestjs/common';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import { PrismaService } from '../../../platform/persistence/prisma.service';
 import {
-  NO_TEAM_ACCOUNTS,
   REVIEWS_SETTINGS_SOURCE,
   TEAM_ACCOUNTS,
   type ReviewsSettingsSource,
@@ -10,6 +9,8 @@ import {
 } from '../application/ports/reviews-settings-source';
 import { SETTINGS_FACADE, type SettingsFacade } from '../../settings';
 import { FacadeReviewsSettingsSource } from './facade-reviews-settings-source';
+import { FacadeTeamAccounts } from './facade-team-accounts';
+import { CUSTOMERS_READ_FACADE, type CustomersReadFacade } from '../../customers';
 import {
   CUSTOMER_REVIEWS_READER,
   type CustomerReviewsReader,
@@ -61,8 +62,12 @@ export const reviewsProviders: readonly FactoryProvider[] = [
     useFactory: (settings: SettingsFacade): ReviewsSettingsSource =>
       new FacadeReviewsSettingsSource(settings),
   },
-  // The "Team" customer group is wired in PR 1b; until then `internal` is closed to everyone.
-  { provide: TEAM_ACCOUNTS, useFactory: (): TeamAccounts => NO_TEAM_ACCOUNTS },
+  // Team accounts (`internal` status): members of the customer group `reviews-team-group` names.
+  {
+    provide: TEAM_ACCOUNTS,
+    inject: [CUSTOMERS_READ_FACADE],
+    useFactory: (customers: CustomersReadFacade): TeamAccounts => new FacadeTeamAccounts(customers),
+  },
   {
     provide: REVIEWS_POLICY,
     inject: [MarketRegistry],

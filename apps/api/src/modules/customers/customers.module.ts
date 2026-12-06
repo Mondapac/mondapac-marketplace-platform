@@ -198,6 +198,7 @@ import {
   type TimelineRecordDependencies,
 } from './application/use-cases/record-customer-timeline.use-case';
 import { ReadCustomerGroupMembership } from './application/use-cases/read-customer-group-membership.use-case';
+import { ReadOwnCustomerGroupMembership } from './application/use-cases/read-own-customer-group-membership.use-case';
 import { ReadExclusiveSeller } from './application/use-cases/read-exclusive-seller.use-case';
 import { AdminCustomerManagementController } from './presentation/admin-customer-management.controller';
 import type { SellerCustomerDependencies } from './application/seller-customers-flow';
@@ -813,6 +814,15 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         groups: CustomerManagementDependencies['groups'],
       ) => new ReadCustomerGroupMembership(gate, { unitOfWork, groups }),
     },
+    {
+      provide: ReadOwnCustomerGroupMembership,
+      inject: [USE_CASE_GATE, UNIT_OF_WORK, CUSTOMER_GROUP_REPOSITORY],
+      useFactory: (
+        gate: UseCaseGate,
+        unitOfWork: CustomerManagementDependencies['unitOfWork'],
+        groups: CustomerManagementDependencies['groups'],
+      ) => new ReadOwnCustomerGroupMembership(gate, { unitOfWork, groups }),
+    },
     ...[AdminCustomersList, AdminCustomersIds].map((type) =>
       listUseCaseProvider(type as ListUseCaseClass<unknown>),
     ),
@@ -879,6 +889,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         ReadCustomerGroupMembership,
         ReadExclusiveSeller,
         SellerOrderCustomers,
+        ReadOwnCustomerGroupMembership,
       ],
       useFactory: (
         read: ReadCustomerLastOrder,
@@ -886,7 +897,16 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         membership: ReadCustomerGroupMembership,
         exclusive: ReadExclusiveSeller,
         orderCustomers: SellerOrderCustomers,
-      ) => new CustomersReadFacadeImplementation(read, own, membership, exclusive, orderCustomers),
+        ownMembership: ReadOwnCustomerGroupMembership,
+      ) =>
+        new CustomersReadFacadeImplementation(
+          read,
+          own,
+          membership,
+          exclusive,
+          orderCustomers,
+          ownMembership,
+        ),
     },
     {
       provide: CUSTOMERS_ACCOUNT_DELETION_FACADE,

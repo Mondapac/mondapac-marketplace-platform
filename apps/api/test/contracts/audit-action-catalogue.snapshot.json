@@ -3832,20 +3832,20 @@
   {
     "action": "settings.market-setting.changed",
     "targetType": "settings.market-setting",
-    "targetId": "enumOf(list-paging|cart-mode|ai-description-writer|ai-description-writer-tier|offer-review-mode|offer-review-certificate-badges|offer-review-emergency-stop|ai-gateway-emergency-stop|ai-capability-assistant-buyer-chat|ai-capability-catalog-description-writer-seller|ai-capability-catalog-description-writer-admin|ai-in-house-stage-chat|ai-in-house-stage-extract|ai-in-house-stage-write|ai-in-house-stage-vision|reviews-status|reviews-emergency-stop|reviews-product-reviews|reviews-seller-ratings|reviews-seller-reply|reviews-seller-report|reviews-publish-mode|reviews-check-profanity|reviews-check-phone-number|reviews-check-email-address|reviews-check-web-address|reviews-check-street-address|reviews-check-markup|reviews-check-repeated-text)",
+    "targetId": "enumOf(list-paging|cart-mode|ai-description-writer|ai-description-writer-tier|offer-review-mode|offer-review-certificate-badges|offer-review-emergency-stop|ai-gateway-emergency-stop|ai-capability-assistant-buyer-chat|ai-capability-catalog-description-writer-seller|ai-capability-catalog-description-writer-admin|ai-in-house-stage-chat|ai-in-house-stage-extract|ai-in-house-stage-write|ai-in-house-stage-vision|reviews-status|reviews-emergency-stop|reviews-product-reviews|reviews-seller-ratings|reviews-seller-reply|reviews-seller-report|reviews-publish-mode|reviews-check-profanity|reviews-check-phone-number|reviews-check-email-address|reviews-check-web-address|reviews-check-street-address|reviews-check-markup|reviews-check-repeated-text|reviews-title-mode|reviews-text-mode|reviews-refunded-orders|reviews-pickup-orders|reviews-anonymous|reviews-question-as-described|reviews-question-arrived-ok|reviews-arrived-reason-damaged|reviews-arrived-reason-missing-items|reviews-arrived-reason-temperature|reviews-arrived-reason-other)",
     "actors": ["authenticated"],
     "before": {
-      "value": "enumOf(pages|prev-next|multi-store|single-store|off|on|fast|balanced|all|risk-based|review|automatic|shadow|percent|default|internal|read-only|publish-clean|hold-text|hold-all)"
+      "value": "enumOf(pages|prev-next|multi-store|single-store|off|on|fast|balanced|all|risk-based|review|automatic|shadow|percent|default|internal|read-only|publish-clean|hold-text|hold-all|optional|required|none|required-low-stars)"
     },
     "after": {
-      "value": "enumOf(pages|prev-next|multi-store|single-store|off|on|fast|balanced|all|risk-based|review|automatic|shadow|percent|default|internal|read-only|publish-clean|hold-text|hold-all)",
+      "value": "enumOf(pages|prev-next|multi-store|single-store|off|on|fast|balanced|all|risk-based|review|automatic|shadow|percent|default|internal|read-only|publish-clean|hold-text|hold-all|optional|required|none|required-low-stars)",
       "version": "integer"
     }
   },
   {
     "action": "settings.market-setting.number-changed",
     "targetType": "settings.market-setting",
-    "targetId": "enumOf(ai-saver-percent|offer-review-probation-offers|offer-review-reference-sellers|offer-review-price-band|offer-review-sampling|offer-review-backlog-count|offer-review-backlog-hours|ai-in-house-shadow-chat|ai-in-house-shadow-extract|ai-in-house-shadow-write|ai-in-house-shadow-vision|ai-in-house-rollout-chat|ai-in-house-rollout-extract|ai-in-house-rollout-write|ai-in-house-rollout-vision|ai-in-house-rollback-errors|ai-in-house-rollback-guard|ai-in-house-rollback-sample|reviews-review-window-days|reviews-edit-window-days|reviews-title-max-length|reviews-body-max-length|reviews-repeated-char-run|reviews-repeated-word-share|reviews-daily-cap|reviews-reply-edit-window-days|reviews-reply-max-length)",
+    "targetId": "enumOf(ai-saver-percent|offer-review-probation-offers|offer-review-reference-sellers|offer-review-price-band|offer-review-sampling|offer-review-backlog-count|offer-review-backlog-hours|ai-in-house-shadow-chat|ai-in-house-shadow-extract|ai-in-house-shadow-write|ai-in-house-shadow-vision|ai-in-house-rollout-chat|ai-in-house-rollout-extract|ai-in-house-rollout-write|ai-in-house-rollout-vision|ai-in-house-rollback-errors|ai-in-house-rollback-guard|ai-in-house-rollback-sample|reviews-review-window-days|reviews-edit-window-days|reviews-title-max-length|reviews-body-max-length|reviews-repeated-char-run|reviews-repeated-word-share|reviews-daily-cap|reviews-reply-edit-window-days|reviews-reply-max-length|reviews-title-min-length|reviews-body-min-length)",
     "actors": ["authenticated"],
     "before": {
       "value": "integer"
@@ -3865,6 +3865,35 @@
     },
     "after": {
       "target": "optional(money)",
+      "version": "integer"
+    }
+  },
+  {
+    "action": "settings.reviews-blocked-word.added",
+    "targetType": "settings.reviews-blocked-word",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": null
+  },
+  {
+    "action": "settings.reviews-blocked-word.removed",
+    "targetType": "settings.reviews-blocked-word",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": null
+  },
+  {
+    "action": "settings.reviews-team-group.changed",
+    "targetType": "settings.market-setting",
+    "targetId": "enumOf(reviews-team-group)",
+    "actors": ["authenticated"],
+    "before": {
+      "groupId": "optional(id)"
+    },
+    "after": {
+      "groupId": "optional(id)",
       "version": "integer"
     }
   },

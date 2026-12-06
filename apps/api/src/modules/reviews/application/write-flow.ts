@@ -7,12 +7,13 @@ import {
   isWithinReviewWindow,
   validateProductReviewInput,
   validateSellerRatingInput,
+  type ContentField,
   type FieldProblem,
   type ProductReviewContent,
   type ReviewStatus,
 } from '../domain/rules';
 import { overlapSignals } from '../domain/seller-overlap';
-import { checkText } from '../domain/text-checks';
+import { checkText, type TextRules } from '../domain/text-checks';
 import { buyerAccountId } from './caller';
 import { recordDeliveryProblem, recordHeld, recordPublished } from './review-events';
 import { activeSettings } from './market-switch';
@@ -147,6 +148,25 @@ async function overDailyLimit(
   return recent >= settings.maxSubmissionsPerAccountPerDay;
 }
 
+/**
+ * The Market's text rules with its live blocked words (reviews v2 phase 0, PR 1b) added to Market
+ * config's list: a word of any language counts, since a review may mix languages. Read through the
+ * settings facade, so before the unit opens; unreadable words fail closed (unavailable).
+ */
+async function textRulesWithWords(
+  deps: ReviewsDependencies,
+  context: CallContext,
+  settings: ReviewsSettings,
+): Promise<TextRules | null> {
+  const words = await deps.settings.blockedWords(context);
+  if (words === null) return null;
+  if (words.length === 0) return settings.textRules;
+  return {
+    ...settings.textRules,
+    blockedTerms: [...new Set([...settings.textRules.blockedTerms, ...words])],
+  };
+}
+
 function resolveLocale(
   settings: ReviewsSettings,
   locale: unknown,
@@ -210,6 +230,7 @@ export async function submitProductReview(
     context,
     { since: lookbackSince(now, settings) },
     true,
+    settings,
   );
   if (!purchases.ok) return purchases;
   const eligibility = evaluateEligibility(
@@ -225,11 +246,13 @@ export async function submitProductReview(
   if (await deps.affinity.isTiedToSeller(context, accountId, purchase.sellerId)) {
     return err({ code: 'reviews.own-store' });
   }
+  const textRules = await textRulesWithWords(deps, context, settings);
+  if (textRules === null) return err({ code: 'reviews.unavailable' } as const);
 
   // A text hit or an overlap with the seller holds the review for a human (design section 6: it
   // is not in the average until looked at). An overlap never refuses the review.
   const signals = [
-    ...checkText(content.value, settings.textRules),
+    ...checkText(content.value, textRules),
     ...(await overlapCodes(deps, context, accountId, purchase)),
   ];
   const status: ReviewStatus = heldByPublishMode(settings.publishMode, content.value)
@@ -413,6 +436,8 @@ export async function editProductReview(
     (key) => (input as Record<string, unknown>)[key] !== undefined,
   );
   if (changed.length === 0) return invalid([{ path: '', code: 'empty' }]);
+  const textRules = await textRulesWithWords(deps, context, settings);
+  if (textRules === null) return err({ code: 'reviews.unavailable' } as const);
 
   const now = deps.clock.now();
   return deps.unitOfWork.run<OwnReviewView, ReviewsFailure>(context.market, async () => {
@@ -440,10 +465,13 @@ export async function editProductReview(
       anonymous: existing.anonymous,
     };
     for (const key of changed) merged[key] = (input as Record<string, unknown>)[key];
-    const content = validateProductReviewInput(merged, settings);
+    // The rules that refuse what was sent apply to the fields this edit sets (PR 1b): a title
+    // written before titles were switched off stays when only the rating changes.
+    const sent = new Set(changed.filter((key): key is ContentField => key !== 'rating'));
+    const content = validateProductReviewInput(merged, settings, sent);
     if (!content.ok) return invalid(content.error);
 
-    const signals = checkText(content.value, settings.textRules);
+    const signals = checkText(content.value, textRules);
     // A clean edit leaves a held review held (a human releases it); a flagged edit holds it.
     const status: ReviewStatus =
       signals.length > 0 ||
@@ -589,7 +617,8 @@ export async function rateSellerOrder(
   if (sellerOrderId === null || !sellerOrderId.ok) {
     return invalid([{ path: 'sellerOrderId', code: 'format' }]);
   }
-  const content = validateSellerRatingInput(input);
+  // Only the questions the Market asks, and the reasons it offers (PR 1b).
+  const content = validateSellerRatingInput(input, settings);
   if (!content.ok) return invalid(content.error);
 
   const now = deps.clock.now();
@@ -598,6 +627,7 @@ export async function rateSellerOrder(
     context,
     { since: lookbackSince(now, settings), sellerOrderId: sellerOrderId.value },
     false,
+    settings,
   );
   if (!purchases.ok) return purchases;
   const order = purchases.value.orders.find((o) => o.sellerOrderId === sellerOrderId.value);
@@ -631,7 +661,8 @@ export async function rateSellerOrder(
     if (!(await deps.reviews.insertSellerRatingIfAbsent(context.market, record))) {
       return err({ code: 'reviews.already-rated' } as const);
     }
-    if (!record.arrivedOk) {
+    // Only an answered "no": a question the Market did not ask raises nothing.
+    if (record.arrivedOk === false) {
       await recordDeliveryProblem(deps, context, record.id, record.sellerId, now);
     }
     if (overlap.length > 0) {

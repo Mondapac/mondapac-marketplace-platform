@@ -67,6 +67,9 @@ import { ViewReviewsSettings } from '../application/use-cases/view-reviews-setti
 import { ChangeReviewsSettings } from '../application/use-cases/change-reviews-settings.use-case';
 import { ChangeReviewsEmergencyStop } from '../application/use-cases/change-reviews-emergency-stop.use-case';
 import { ViewReviewsHistory } from '../application/use-cases/view-reviews-history.use-case';
+import { ViewReviewsBlockedWords } from '../application/use-cases/view-reviews-blocked-words.use-case';
+import { AddReviewsBlockedWords } from '../application/use-cases/add-reviews-blocked-words.use-case';
+import { RemoveReviewsBlockedWord } from '../application/use-cases/remove-reviews-blocked-word.use-case';
 import { ChangeCartModeSetting } from '../application/use-cases/change-cart-mode-setting.use-case';
 import { ChangeListPagingSetting } from '../application/use-cases/change-list-paging-setting.use-case';
 import { ReadListPaging } from '../application/use-cases/read-list-paging.use-case';
@@ -130,6 +133,11 @@ import {
   aiModelUsageBody,
   RunAiEvaluationRequest,
   RunAiPlaygroundRequest,
+  AddReviewsBlockedWordsRequest,
+  ReviewsBlockedWordRemovedBody,
+  ReviewsBlockedWordsAddedBody,
+  ReviewsBlockedWordsBody,
+  reviewsBlockedWordBody,
 } from './settings.dto';
 
 const CSRF = { name: CSRF_HEADER, required: true, description: 'The CSRF token of the session' };
@@ -209,7 +217,114 @@ export class AdminSettingsController {
     private readonly changeReviews: ChangeReviewsSettings,
     private readonly changeReviewsStop: ChangeReviewsEmergencyStop,
     private readonly viewReviewsHistory: ViewReviewsHistory,
+    private readonly viewBlockedWords: ViewReviewsBlockedWords,
+    private readonly addBlockedWords: AddReviewsBlockedWords,
+    private readonly removeBlockedWord: RemoveReviewsBlockedWord,
   ) {}
+
+  // The reviews blocked words (reviews v2 phase 0, PR 1b): their own list, per language.
+  @Get('reviews/blocked-words')
+  @ApiOperation({
+    summary: 'The reviews blocked words of the Market (admin)',
+    description:
+      'Needs settings.reviews.view. The live words, by language then word. The profanity check ' +
+      'holds a review whose title or text has one of them (any language), with the Market ' +
+      "config's list. Only this route shows them.",
+  })
+  @ApiOkResponse({ type: ReviewsBlockedWordsBody })
+  @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })
+  @ApiForbiddenResponse({ ...ERROR, description: 'access.denied' })
+  async reviewsBlockedWords(
+    @Call() context: CallContext,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    const result = await this.viewBlockedWords.execute(context, {});
+    logRoute(
+      this.#logger,
+      'settings.view-reviews-blocked-words-route',
+      context,
+      result.ok ? 'read' : result.error.code,
+    );
+    if (!result.ok) throw refusal(result.error, context, this.#logger);
+    return { words: result.value.map(reviewsBlockedWordBody) };
+  }
+
+  @Post('reviews/blocked-words')
+  @HttpCode(200)
+  @RequiresStepUp(SETTINGS_REVIEWS_STEP_UP)
+  @ApiOperation({
+    summary: 'Add reviews blocked words in one language (admin)',
+    description:
+      'Needs the protected settings.reviews.manage and a fresh two-step proof of this admin ' +
+      '(`POST identity/admin/step-up/verify` for settings.reviews.change); refused in an ' +
+      'acting-as session. `language` is an ISO 639 code; `words` 1 to 50 words or short phrases ' +
+      '(2 to 64 characters, folded to lower case). A word listed already is not added again. At ' +
+      'most 500 live words a language (400 too-many). Live at once; each word added is audited.',
+  })
+  @ApiHeader(CSRF)
+  @ApiBody({ type: AddReviewsBlockedWordsRequest })
+  @ApiOkResponse({ type: ReviewsBlockedWordsAddedBody })
+  @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })
+  @ApiForbiddenResponse({ ...ERROR, description: STEP_UP_FORBIDDEN })
+  async postReviewsBlockedWords(
+    @Call() context: CallContext,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Body() requestBody: unknown,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    const invalid = closedBody(request, requestBody, ['language', 'words']);
+    if (invalid !== null) throw invalid;
+    const { language, words } = requestBody as Record<string, unknown>;
+    const result = await this.addBlockedWords.execute(context, { language, words });
+    logRoute(
+      this.#logger,
+      'settings.add-reviews-blocked-words-route',
+      context,
+      result.ok ? 'set' : result.error.code,
+    );
+    if (!result.ok) throw refusal(result.error, context, this.#logger);
+    return {
+      added: result.value.added.map(reviewsBlockedWordBody),
+      alreadyListed: result.value.alreadyListed,
+    };
+  }
+
+  @Post('reviews/blocked-words/:id/remove')
+  @HttpCode(200)
+  @RequiresStepUp(SETTINGS_REVIEWS_STEP_UP)
+  @ApiOperation({
+    summary: 'Remove a reviews blocked word (admin)',
+    description:
+      'Needs the protected settings.reviews.manage and a fresh two-step proof of this admin ' +
+      '(`POST identity/admin/step-up/verify` for settings.reviews.change); refused in an ' +
+      'acting-as session. The word stops counting at once; its row keeps who removed it and ' +
+      'when. A word that is gone already is the same answer. Audited.',
+  })
+  @ApiHeader(CSRF)
+  @ApiParam({ name: 'id', format: 'uuid' })
+  @ApiOkResponse({ type: ReviewsBlockedWordRemovedBody })
+  @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })
+  @ApiForbiddenResponse({ ...ERROR, description: STEP_UP_FORBIDDEN })
+  async removeReviewsBlockedWord(
+    @Call() context: CallContext,
+    @Res({ passthrough: true }) response: Response,
+    @Param('id') id: string,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    const result = await this.removeBlockedWord.execute(context, { id });
+    logRoute(
+      this.#logger,
+      'settings.remove-reviews-blocked-word-route',
+      context,
+      result.ok ? 'set' : result.error.code,
+    );
+    if (!result.ok) throw refusal(result.error, context, this.#logger);
+    return { id: result.value.id };
+  }
 
   // Buyer reviews (reviews v2 phase 0): the Reviews page, its emergency stop and its history.
   @Get('reviews')
