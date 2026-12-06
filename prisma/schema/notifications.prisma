@@ -49,10 +49,13 @@ model NotificationsInAppNotice {
   /// A UUIDv7, so the id sorts by creation time (the list's cursor).
   id        String   @db.Uuid
   tenantId  String   @map("tenant_id")
-  /// `seller` or `admin` (package 3: the Market's admins, no seller).
+  /// `seller`, `admin` (package 3: the Market's admins, no seller) or `customer` (reviews v2
+  /// phase 5: one buyer's account).
   audience  String
   /// Set if and only if the audience is `seller` (a plain id, no foreign key).
   sellerId  String?  @map("seller_id") @db.Uuid
+  /// Set if and only if the audience is `customer`: the buyer's account (a plain id, no foreign key).
+  accountId String?  @map("account_id") @db.Uuid
   /// What happened, for example `seller.order-paid`.
   kind      String   @db.VarChar(64)
   params    Json     @db.JsonB
@@ -62,6 +65,7 @@ model NotificationsInAppNotice {
 
   @@id([marketId, id])
   @@index([marketId, sellerId, id(sort: Desc)])
+  @@index([marketId, accountId, id(sort: Desc)])
   @@index([marketId, createdAt])
   @@map("in_app_notices")
   @@schema("notifications")

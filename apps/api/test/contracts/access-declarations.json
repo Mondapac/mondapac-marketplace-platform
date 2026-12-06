@@ -784,6 +784,7 @@
   { "name": "notifications.purge-expired-notices", "rule": "system" },
   { "name": "notifications.raise-offer-queue-backlog-alert", "rule": "system" },
   { "name": "notifications.record-admin-review-notice", "rule": "system" },
+  { "name": "notifications.record-customer-notice", "rule": "system" },
   { "name": "notifications.record-review-request", "rule": "system" },
   { "name": "notifications.record-seller-notice", "rule": "system" },
   { "name": "notifications.record-seller-order-notices", "rule": "system" },

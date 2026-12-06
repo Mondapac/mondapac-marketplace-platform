@@ -175,7 +175,8 @@
       "lists": "Saved lists",
       "settings": "Settings",
       "stores": "My stores",
-      "reviews": "Reviews"
+      "reviews": "Reviews",
+      "notifications": "Notifications"
     },
     "log-out": "Log out",
     "back": {
@@ -192,7 +193,8 @@
       "settings": "Settings",
       "reviews": "My reviews",
       "delete": "Delete account",
-      "stores": "My stores"
+      "stores": "My stores",
+      "notifications": "Notifications"
     },
     "auth": {
       "log-in": "Log in",
@@ -1903,6 +1905,7 @@
       "account-lists": "Products you saved on {store}.",
       "account-settings": "Your {store} account settings and email choices.",
       "account-reviews": "The products and sellers you can review on {store}, and the reviews you wrote.",
+      "account-notifications": "What happened to the reviews you wrote on {store}.",
       "account-delete": "Delete your {store} account: what is removed, what stays and how to cancel.",
       "personalization": "Choose the colours and text size of {store} on this device.",
       "coming-soon": "{name}: coming soon to {store}.",
@@ -1984,5 +1987,34 @@
   "preview": {
     "bar": "Preview — buyers can't see this",
     "exit": "Exit preview"
+  },
+  "notices": {
+    "title": "Notifications",
+    "loading": "Loading your notifications…",
+    "failed": "We could not load your notifications",
+    "failed-body": "Please try again in a moment.",
+    "empty": "No notifications yet",
+    "empty-body": "When something happens to a review you wrote, we will tell you here.",
+    "unread": "{count, plural, one {# new notification} other {# new notifications}}",
+    "new": "New",
+    "a-product": "a product",
+    "policy": "Review policy",
+    "more": "Show older",
+    "badge": {
+      "published": "Published",
+      "held": "Being checked",
+      "hidden": "Hidden",
+      "removed": "Removed",
+      "restored": "Visible again",
+      "replied": "Seller replied"
+    },
+    "text": {
+      "published": "Your review of {product} was checked and is now visible to other shoppers.",
+      "held": "Your review of {product} is being checked before it is shown. This usually takes a day or two.",
+      "hidden": "We hid your review of {product}.",
+      "removed": "We removed your review of {product}.",
+      "restored": "Your review of {product} is visible again.",
+      "replied": "The seller replied to your review of {product}."
+    }
   }
 }

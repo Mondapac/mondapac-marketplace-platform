@@ -100,7 +100,7 @@ describe('the Reviews entry of the account menu', () => {
   };
   const menu = () => screen.getByRole('navigation', { name: 'Main menu' });
 
-  it('shows once reviews are open, after My stores and before Settings', async () => {
+  it('shows once reviews are open, after My stores and before Notifications and Settings', async () => {
     answers['GET reviews/me/to-review'] = { status: 200, body: NONE };
     await draw();
     expect(await within(menu()).findByRole('link', { name: 'Reviews' })).toBeTruthy();
@@ -108,7 +108,7 @@ describe('the Reviews entry of the account menu', () => {
       .getAllByRole('link')
       .filter((a) => a.getAttribute('href')?.startsWith('/account'))
       .map((a) => a.textContent);
-    expect(names.slice(-3)).toEqual(['My stores', 'Reviews', 'Settings']);
+    expect(names.slice(-4)).toEqual(['My stores', 'Reviews', 'Notifications', 'Settings']);
   });
 
   it('is not there while reviews are off', async () => {

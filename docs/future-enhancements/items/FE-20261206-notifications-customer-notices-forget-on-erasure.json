@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261206-notifications-customer-notices-forget-on-erasure",
+  "area": "content",
+  "title": "Delete a buyer's notices when the account is erased",
+  "desc": "Buyer notices (reviews v2 phase 5) hold the account id and review ids. The account deletion job does not ask notifications to forget them; they become unreadable at once and leave with the 90-day retention. Add a notifications peer to the customers deletion flow that deletes the account's notices and reads in the erasure step.",
+  "src": "Reviews v2 phase 5 PR 1",
+  "date": "2026-12-06",
+  "trig": "when the account deletion flow gains its next peer, or if a review asks for immediate erasure",
+  "prio": "پایین",
+  "status": "موکول"
+}

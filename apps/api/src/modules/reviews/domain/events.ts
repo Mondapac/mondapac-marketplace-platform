@@ -92,6 +92,55 @@ export const SellerReviewAlertRaised = defineEvent({
   },
 });
 
+/** What happened to a buyer's own review that the buyer is told about (reviews v2 phase 5). */
+export const AUTHOR_REVIEW_UPDATES = [
+  'published',
+  'held',
+  'hidden',
+  'removed',
+  'restored',
+  'seller-replied',
+] as const;
+
+/**
+ * The moderator's reason a buyer is told when their review was hidden or removed, or `none` (every
+ * other update). The codes of `domain/moderation.ts` (hide and remove), never a text.
+ */
+export const AUTHOR_REVIEW_REASONS = [
+  'none',
+  'personal-information',
+  'abusive',
+  'irrelevant',
+  'not-a-purchase',
+  'extortion',
+  'incentivised',
+  'spam',
+  'other',
+  'illegal',
+  'defamatory',
+] as const;
+
+/**
+ * Something happened to a buyer's own review that the buyer is told about in their account
+ * (reviews v2 phase 5): a held review was released (`published`), the checks or an edit held it
+ * (`held`), an admin hid, removed or restored it (with the reason code of a hide or removal), or
+ * the shop replied. Names the author's account so notifications can address the buyer's notice;
+ * no seller id, so a consumer cannot tie a buyer to a shop's answer through it. Not raised for a
+ * review whose author was detached ("Former customer"), nor for a review published at once (the
+ * buyer sees that on the form).
+ */
+export const ReviewUpdateForAuthor = defineEvent({
+  type: 'reviews.review-update-for-author.v1',
+  aggregateType: 'review-author-update',
+  payload: {
+    reviewId: eventField.id(),
+    productId: eventField.id(),
+    accountId: eventField.id(),
+    update: eventField.enumOf(AUTHOR_REVIEW_UPDATES),
+    reason: eventField.enumOf(AUTHOR_REVIEW_REASONS),
+  },
+});
+
 /** Every event reviews publishes, registered with the event catalogue by `ReviewsModule`. */
 export const REVIEWS_EVENTS: readonly EventDefinition[] = [
   ReviewPublished,
@@ -101,4 +150,5 @@ export const REVIEWS_EVENTS: readonly EventDefinition[] = [
   ReviewReported,
   DeliveryProblemFlagged,
   SellerReviewAlertRaised,
+  ReviewUpdateForAuthor,
 ];

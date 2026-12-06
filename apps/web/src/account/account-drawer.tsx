@@ -8,6 +8,7 @@ import { createPortal } from 'react-dom';
 import { Icon } from '../icons/icon.tsx';
 import { useStore } from '../shell/store-context.tsx';
 import { useAccountCurrent, useAccountNav, useLogOut } from './account-nav.ts';
+import { UnreadCount, useUnreadNotices } from './notices.tsx';
 import { useDialog } from './use-dialog.ts';
 import { from } from '../shell/breakpoints.ts';
 
@@ -23,6 +24,7 @@ export function AccountDrawer() {
   const open = accountOpen && customer !== null;
   const current = useAccountCurrent();
   const nav = useAccountNav();
+  const unread = useUnreadNotices();
   const logOut = useLogOut();
   const [mounted, setMounted] = useState(false);
   const panel = useRef<HTMLElement>(null);
@@ -81,6 +83,7 @@ export function AccountDrawer() {
             >
               <Icon name={item.icon} />
               {t(`nav.${item.key}`)}
+              {item.key === 'notifications' ? <UnreadCount count={unread} /> : null}
             </Link>
           ))}
           <hr />

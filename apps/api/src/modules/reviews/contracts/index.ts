@@ -3,7 +3,10 @@
 // ../index.ts.
 export { REVIEWS_AUDIT_ACTIONS } from '../domain/audit';
 export {
+  AUTHOR_REVIEW_REASONS,
+  AUTHOR_REVIEW_UPDATES,
   DeliveryProblemFlagged,
+  ReviewUpdateForAuthor,
   SELLER_REVIEW_ALERTS,
   SellerReviewAlertRaised,
   ReviewHeld,

@@ -1390,8 +1390,11 @@ describe.each([['AU'], ['ZZ']] as const)('reviews core in market %s', (code) => 
     });
 
     describe('events for the notices (package 4b)', () => {
-      const events = () => outbox.appended.map((event) => event.type);
-      const lastPayload = () => outbox.appended[outbox.appended.length - 1]!.payload;
+      // The seller's and admins' events; the author's (phase 5) are checked below.
+      const AUTHOR = 'reviews.review-update-for-author.v1';
+      const forSellers = () => outbox.appended.filter((event) => event.type !== AUTHOR);
+      const events = () => forSellers().map((event) => event.type);
+      const lastPayload = () => forSellers()[forSellers().length - 1]!.payload;
 
       it('writes review-published for a clean review and review-held for a held one, ids only', async () => {
         const liveId = await live(1);
@@ -1470,7 +1473,71 @@ describe.each([['AU'], ['ZZ']] as const)('reviews core in market %s', (code) => 
         stepUp.proofs = 0;
         const refused = await moderate(a, 'hide', 'spam');
         expect(refused.ok).toBe(false);
-        expect(events()).toEqual([]);
+        expect(outbox.appended).toEqual([]);
+      });
+    });
+
+    describe("events for the author's notices (reviews v2 phase 5)", () => {
+      const AUTHOR = 'reviews.review-update-for-author.v1';
+      const updates = () =>
+        outbox.appended
+          .filter((event) => event.type === AUTHOR)
+          .map((event) => {
+            const payload = event.payload as { update: string; reason: string };
+            return `${payload.update}:${payload.reason}`;
+          });
+
+      it('tells the author of a held review, never of one published at once, ids only', async () => {
+        const liveId = await live(1);
+        expect(updates()).toEqual([]);
+        const heldId = await held(2);
+        expect(updates()).toEqual(['held:none']);
+        const event = outbox.appended.find((e) => e.type === AUTHOR)!;
+        expect(event.payload).toEqual({
+          reviewId: heldId,
+          productId: product(2),
+          accountId: BUYER,
+          update: 'held',
+          reason: 'none',
+        });
+        // No seller, and no text.
+        expect(JSON.stringify(event.payload)).not.toContain(SELLER);
+        expect(JSON.stringify(outbox.appended)).not.toContain(blocked);
+        expect(liveId).not.toBe(heldId);
+      });
+
+      it('tells the author when an edit sends a visible review back to the admins', async () => {
+        const liveId = await live(1);
+        clock.set(T0.add({ hours: 25 }));
+        await new EditProductReview(gate, deps).execute(customerCtx(), {
+          reviewId: liveId,
+          body: `This is ${blocked} now`,
+        });
+        expect(updates()).toEqual(['held:none']);
+      });
+
+      it('tells the author of a release, a hide or removal with its reason, and a restore', async () => {
+        const a = await held(1);
+        const b = await live(2, OTHER);
+        outbox.appended.length = 0;
+        expect((await moderate(a, 'publish', 'checked-ok')).ok).toBe(true);
+        expect((await moderate(a, 'hide', 'spam')).ok).toBe(true);
+        expect((await moderate(a, 'restore', 'hidden-in-error')).ok).toBe(true);
+        expect((await removeIt(b, 'defamatory')).ok).toBe(true);
+        expect(updates()).toEqual([
+          'published:none',
+          'hidden:spam',
+          'restored:none',
+          'removed:defamatory',
+        ]);
+      });
+
+      it('tells nothing when a moderation action is refused', async () => {
+        const a = await held(1);
+        outbox.appended.length = 0;
+        stepUp.proofs = 0;
+        expect((await moderate(a, 'hide', 'spam')).ok).toBe(false);
+        expect(updates()).toEqual([]);
       });
     });
 

@@ -432,6 +432,30 @@ unreadable.
   `domain/seller-overlap.ts`; see the FE register for making them settings.
 - Same-address signal: not built; it must be an asynchronous system-actor check, see FE-20261206-reviews-same-address-as-seller-signal.
 
+## Reviews v2 phase 5, PR 1 (6 Dec 2026): the buyer's notices
+
+- New event `reviews.review-update-for-author.v1` (`reviewId`, `productId`, `accountId`, `update`,
+  `reason`), written in the unit of the change, so the author hears what happened to their own
+  review: `held` (the checks held a new review, or an edit sent a visible one back), `published`
+  (an admin released a held review), `hidden` / `removed` (with the moderator's hide or remove code
+  as `reason`; `none` for every other update), `restored`, and `seller-replied` (the shop's first
+  reply; an edit of the reply says nothing). Not written for a review published at once (the buyer
+  sees that on the form) nor for a detached author ("Former customer"). It names no seller, so the
+  buyer's event cannot tie a buyer to a shop's answer.
+- Notifications turns it into a notice with a new audience, `customer` (column `account_id`,
+  migration `20261206190000_notifications_customer_notices`): kinds `customer.review-published`,
+  `-held`, `-hidden`, `-removed` (both with `reason`), `-restored`, `-replied`; ids and codes only;
+  kept 90 days, at most 50 per buyer and kind. The buyer reads them on
+  `GET /notifications/me/notices` (`?before=&show=`), `GET .../unread-count`, `POST .../read-all`
+  and `POST .../:id/read` (storefront session, CSRF on the POSTs, never in an acting-as session).
+- Storefront: the account menu has "Notifications" (live signed-in buyer only) with the unread count;
+  `/account/notifications` words each notice, names the product from the buyer's own reviews and
+  orders ("a product" otherwise), gives the plain-language reason of a take-down with the Review
+  policy link, and marks the notices read once seen.
+- Erasure: a deleted account's notices are not removed at once; nobody can read them and they leave
+  with the 90-day retention (FE-20261206-notifications-customer-notices-forget-on-erasure).
+- Phase 5 PR 2 adds the day-2 and day-7 review-request email with unsubscribe.
+
 ## Reviews v2 phase 5, PR 2 (6 Dec 2026): the "How was your order?" email
 
 - New system read `reviews.view-seller-order-review-state` (facade `sellerOrderReviewState`):
