@@ -44,6 +44,7 @@ import { SELLER_AFFINITY } from './application/ports/seller-affinity';
 import { SELLER_OVERLAP_SOURCE } from './application/ports/seller-overlap';
 import type { ReviewsDependencies } from './application/reviews-dependencies';
 import { CastHelpfulVote } from './application/use-cases/cast-helpful-vote.use-case';
+import { ReportReviewAsBuyer } from './application/use-cases/report-review-as-buyer.use-case';
 import { ListModerationQueue } from './application/use-cases/list-moderation-queue.use-case';
 import { ModerateReview } from './application/use-cases/moderate-review.use-case';
 import { RemoveReview } from './application/use-cases/remove-review.use-case';
@@ -321,6 +322,7 @@ function moderationListUseCaseProvider<U>(type: ModerationListUseCaseClass<U>): 
       ViewSellerOrderReviewState,
       CastHelpfulVote,
       RemoveHelpfulVote,
+      ReportReviewAsBuyer,
       ListProductRatingTotals,
       ListSellerReviews,
       ReplyToReview,

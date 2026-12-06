@@ -274,3 +274,7 @@ note: docs/design/domain/platform-ai.md (Built in G4d3).
   latest 50 changes of one setting, read-only). One save writes every changed setting of every
   tab; a Display tab comes with the first display setting (phase 1). The Emergency stop button in
   the header switches the stop on its own, with a reason, never with Save.
+- Reviews v2 phase 3 (buyer reports): `reviews-buyer-report` (on/off, safe off), the number
+  `reviews-buyer-report-threshold` (1 to 10, default 2) and `reviews-buyer-report-reason-<code>` for
+  `personal-information`, `abusive`, `irrelevant`, `fake` (default and safe on). On the Moderation
+  tab, section "Buyer reports". Read by reviews through `reviewsSettings`.

@@ -579,7 +579,7 @@ export class PrismaReviewRepository implements ReviewRepository {
     status: 'actioned' | 'dismissed',
   ) {
     const result = await this.prisma.tx(market).reviewsReport.updateMany({
-      where: { marketId: market.marketId, reviewId, status: 'open' },
+      where: { marketId: market.marketId, reviewId, status: { in: ['open', 'waiting'] } },
       data: { status },
     });
     return result.count;
@@ -1075,13 +1075,54 @@ export class PrismaReviewRepository implements ReviewRepository {
           reviewId: report.reviewId,
           reporterAccountId: report.reporterAccountId,
           reasonCode: report.reasonCode,
-          status: 'open',
+          status: report.status ?? 'open',
           createdAt: toDate(report.createdAt),
         },
       ],
       skipDuplicates: true,
     });
     return created.count > 0;
+  }
+
+  // ---- buyer reports (reviews v2 phase 3) ----------------------------------------------------
+
+  async lockPublishedReview(market: MarketContext, reviewId: Id<'ProductReview'>) {
+    // The row is rewritten with its own value, so a second report of the review waits here.
+    const locked = await this.prisma.tx(market).reviewsProductReview.updateMany({
+      where: { marketId: market.marketId, id: reviewId, status: 'published' },
+      data: { status: 'published' },
+    });
+    return locked.count > 0;
+  }
+
+  async reportStateOf(market: MarketContext, reviewId: Id<'ProductReview'>) {
+    // Served by the unique key (market, review, reporter).
+    const groups = await this.prisma.tx(market).reviewsReport.groupBy({
+      by: ['status'],
+      where: { marketId: market.marketId, reviewId, status: { in: ['open', 'waiting'] } },
+      _count: { _all: true },
+    });
+    const of = (status: string) => groups.find((g) => g.status === status)?._count._all ?? 0;
+    return { open: of('open'), waiting: of('waiting') };
+  }
+
+  async openWaitingReports(market: MarketContext, reviewId: Id<'ProductReview'>) {
+    const result = await this.prisma.tx(market).reviewsReport.updateMany({
+      where: { marketId: market.marketId, reviewId, status: 'waiting' },
+      data: { status: 'open' },
+    });
+    return result.count;
+  }
+
+  countReportsSince(market: MarketContext, accountId: Id<'Account'>, since: Temporal.Instant) {
+    // Served by (market, reporter, created desc).
+    return this.prisma.tx(market).reviewsReport.count({
+      where: {
+        marketId: market.marketId,
+        reporterAccountId: accountId,
+        createdAt: { gte: toDate(since) },
+      },
+    });
   }
 
   // ---- seller ratings -----------------------------------------------------------------------

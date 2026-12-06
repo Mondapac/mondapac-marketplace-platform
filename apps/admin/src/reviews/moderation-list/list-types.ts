@@ -57,8 +57,9 @@ export const RATINGS = ['1', '2', '3', '4', '5'] as const;
 export type Rating = (typeof RATINGS)[number];
 
 /**
- * The reasons a review can be reported for: a shop reports a review of it with one of these (the
- * API's closed list, `SELLER_REPORT_REASONS`, which the saved-filter document also takes).
+ * The reasons a review can be reported for: a shop's (`SELLER_REPORT_REASONS`) and a buyer's
+ * (`BUYER_REPORT_REASONS`, reviews v2 phase 3) together, the API's `REPORT_REASONS`, which the
+ * saved-filter document also takes.
  */
 export const REPORT_REASONS: readonly string[] = [
   'personal-information',
@@ -66,6 +67,7 @@ export const REPORT_REASONS: readonly string[] = [
   'irrelevant',
   'not-a-purchase',
   'extortion',
+  'fake',
 ];
 
 /** The conditions of the filter panel; each is one value. */

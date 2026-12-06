@@ -288,6 +288,24 @@ export const REVIEWS_ARRIVED_REASONS = [
 export type ReviewsArrivedReason = (typeof REVIEWS_ARRIVED_REASONS)[number];
 export const reviewsArrivedReasonCode = (reason: ReviewsArrivedReason): string =>
   `reviews-arrived-reason-${reason}`;
+// Reviews v2 phase 3 (settings proposal section 2.4, "Buyer report").
+/**
+ * Whether a signed-in buyer may report a review to the moderators (the review stays as it is), and
+ * how many buyers must report a review before it goes to the Reported tab of the queue (1 to 10).
+ * A store's report still goes to the queue at once.
+ */
+export const REVIEWS_BUYER_REPORT_CODE = 'reviews-buyer-report';
+export const REVIEWS_BUYER_REPORT_THRESHOLD_CODE = 'reviews-buyer-report-threshold';
+/** The reasons a buyer may pick when reporting a review, each offered or not. */
+export const REVIEWS_BUYER_REPORT_REASONS = [
+  'personal-information',
+  'abusive',
+  'irrelevant',
+  'fake',
+] as const;
+export type ReviewsBuyerReportReason = (typeof REVIEWS_BUYER_REPORT_REASONS)[number];
+export const reviewsBuyerReportReasonCode = (reason: ReviewsBuyerReportReason): string =>
+  `reviews-buyer-report-reason-${reason}`;
 /**
  * The customer group whose members are the team accounts of the `internal` status (owner decision
  * of 5 Dec 2026: a manual customer group, by default named "Team"). `none`: no group, so
@@ -311,6 +329,7 @@ export const REVIEWS_BOUNDS = {
   [REVIEWS_REPLY_MAX_CODE]: { min: 100, max: 2000 },
   [REVIEWS_TITLE_MIN_CODE]: { min: 0, max: 50 },
   [REVIEWS_BODY_MIN_CODE]: { min: 0, max: 500 },
+  [REVIEWS_BUYER_REPORT_THRESHOLD_CODE]: { min: 1, max: 10 },
 } as const satisfies Readonly<Record<string, IntegerBounds>>;
 
 /** Every code of the Reviews page's tabs, as the page shows and saves them (not the stop). */
@@ -343,6 +362,10 @@ export const REVIEWS_CODES: readonly string[] = Object.freeze([
   REVIEWS_QUESTION_ARRIVED_OK_CODE,
   ...REVIEWS_ARRIVED_REASONS.map(reviewsArrivedReasonCode),
   REVIEWS_TEAM_GROUP_CODE,
+  // Phase 3.
+  REVIEWS_BUYER_REPORT_CODE,
+  REVIEWS_BUYER_REPORT_THRESHOLD_CODE,
+  ...REVIEWS_BUYER_REPORT_REASONS.map(reviewsBuyerReportReasonCode),
 ]);
 
 /** Every reviews code the facade answers, the emergency stop included. */
@@ -1058,6 +1081,7 @@ export const SETTING_DEFINITIONS: readonly SettingDefinition[] = Object.freeze([
     [REVIEWS_SELLER_RATINGS_CODE, 'Seller ratings'],
     [REVIEWS_SELLER_REPLY_CODE, 'Seller replies'],
     [REVIEWS_SELLER_REPORT_CODE, 'Seller reports'],
+    [REVIEWS_BUYER_REPORT_CODE, 'Buyer reports'],
   ].map(([code, label]) => ({
     code: code!,
     label: label!,
@@ -1144,6 +1168,23 @@ export const SETTING_DEFINITIONS: readonly SettingDefinition[] = Object.freeze([
     values: REVIEWS_ON_OFF_VALUES,
     defaultValue: 'on',
     safeValue,
+  })),
+  // Phase 3: buyer reports. Reviews fail closed on an unreadable store, so the safe values only
+  // keep today's defaults: two buyers, every reason offered.
+  {
+    code: REVIEWS_BUYER_REPORT_THRESHOLD_CODE,
+    label: 'Buyer reports before a review goes to the queue',
+    values: [] as readonly string[],
+    integer: REVIEWS_BOUNDS[REVIEWS_BUYER_REPORT_THRESHOLD_CODE],
+    defaultValue: '2',
+    safeValue: '2',
+  },
+  ...REVIEWS_BUYER_REPORT_REASONS.map((reason) => ({
+    code: reviewsBuyerReportReasonCode(reason),
+    label: `Buyer report reason: ${reason.replace('-', ' ')}`,
+    values: REVIEWS_ON_OFF_VALUES,
+    defaultValue: 'on',
+    safeValue: 'on',
   })),
   {
     code: REVIEWS_TEAM_GROUP_CODE,
