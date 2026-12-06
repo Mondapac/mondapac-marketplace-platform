@@ -712,7 +712,6 @@
       "illegal": "We took this review down because it broke the law.",
       "defamatory": "We took this review down because it made false claims about a person or business."
     },
-    "policy": "Review policy",
     "loading": "Loading reviews…",
     "average-label": "{average} out of 5 stars",
     "card-count": "{count, plural, one {# review} other {# reviews}}",
@@ -1395,7 +1394,6 @@
     "certificates-tab": "Certificates",
     "search": "Search in {name}",
     "search-placeholder": "Search in this shop",
-    "policy": "Review policy",
     "sort": "Sort by",
     "sort-popular": "Popular",
     "sort-newest": "Newest",
