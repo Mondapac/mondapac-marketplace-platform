@@ -9,6 +9,7 @@ import { SeedRoles } from '../src/modules/identity/application/use-cases/seed-ro
 import { EditReviewReply } from '../src/modules/reviews/application/use-cases/edit-review-reply.use-case';
 import { ListSellerReviews } from '../src/modules/reviews/application/use-cases/list-seller-reviews.use-case';
 import { ReplyToReview } from '../src/modules/reviews/application/use-cases/reply-to-review.use-case';
+import { ReportReviewAsBuyer } from '../src/modules/reviews/application/use-cases/report-review-as-buyer.use-case';
 import { ReportReview } from '../src/modules/reviews/application/use-cases/report-review.use-case';
 import { ListMyReviews } from '../src/modules/reviews/application/use-cases/list-my-reviews.use-case';
 import { ListProductReviews } from '../src/modules/reviews/application/use-cases/list-product-reviews.use-case';
@@ -111,6 +112,7 @@ describe.each(TEST_MARKETS)('reviews over HTTP in market %s', (code) => {
           ['seller-reply', ReplyToReview],
           ['seller-edit-reply', EditReviewReply],
           ['seller-report', ReportReview],
+          ['buyer-report', ReportReviewAsBuyer],
         ].reduce(
           (b, [name, type]) => b.overrideProvider(type as never).useValue(stub(name as string)),
           fakes.override(builder).overrideProvider(CLOCK).useValue(clock),
@@ -524,6 +526,44 @@ describe.each(TEST_MARKETS)('reviews over HTTP in market %s', (code) => {
     ).toBe(409);
   });
 
+  it('reports a review as a buyer through the public id (200), passing only the reason', async () => {
+    await boot();
+    const session = customer();
+    const PUBLIC = '6f1e2d3c-4b5a-4987-8a6b-5c4d3e2f1a0b';
+    next = ok({ reported: true });
+    const reported = await asCustomer('post', `/reviews/products/${PUBLIC}/report`, session, {
+      reasonCode: 'fake',
+    });
+    expect(reported.status).toBe(200);
+    expect(reported.body).toEqual({ reported: true });
+    expect(reported.headers['cache-control']).toBe('no-store');
+    expect(calls).toEqual([
+      { name: 'buyer-report', input: { reasonCode: 'fake', reviewId: PUBLIC } },
+    ]);
+    const stray = await asCustomer('post', `/reviews/products/${PUBLIC}/report`, session, {
+      reasonCode: 'fake',
+      reviewId: REVIEW,
+    });
+    expect(stray.status).toBe(400);
+    next = err({ code: 'reviews.own-review' });
+    expect(
+      (
+        await asCustomer('post', `/reviews/products/${PUBLIC}/report`, session, {
+          reasonCode: 'abusive',
+        })
+      ).status,
+    ).toBe(403);
+    next = err({ code: 'reviews.rate-limited' });
+    expect(
+      (
+        await asCustomer('post', `/reviews/products/${PUBLIC}/report`, session, {
+          reasonCode: 'abusive',
+        })
+      ).status,
+    ).toBe(429);
+    expect(calls).toHaveLength(3);
+  });
+
   it('serves the buyer lists with no-store', async () => {
     await boot();
     const session = customer();
@@ -592,12 +632,18 @@ describe.each(TEST_MARKETS)('reviews over HTTP in market %s', (code) => {
       averageTimes100: 450,
       histogram: [0, 0, 0, 1, 1],
       shown: true,
+      reportReasons: ['abusive'],
     });
     const summary = await http()
       .get(`/reviews/products/${PRODUCT}/summary`)
       .set({ 'x-market-id': code });
     expect(summary.status).toBe(200);
-    expect(summary.body).toMatchObject({ count: 2, averageTimes100: 450, shown: true });
+    expect(summary.body).toMatchObject({
+      count: 2,
+      averageTimes100: 450,
+      shown: true,
+      reportReasons: ['abusive'],
+    });
     next = ok({
       sellerId: id<'Seller'>(0xe005),
       count: 4,
