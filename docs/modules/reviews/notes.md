@@ -409,3 +409,15 @@ unreadable.
   linked from the product reviews section and the footer. The v2 design called for an editor page;
   that is recorded in the future-enhancements register (reviews-policy-page-in-editor). The words
   need john's approval before real buyers see the switch on.
+
+## Reviews v2 phase 2 (seller rings, Top rated)
+
+- Seller page rings (web): `loadSeller` reads `GET reviews/sellers/:id/summary` and shows the three
+  rings (Satisfaction, Arrived OK, As described) only when the API says `meetsMinimum` (AU: 10 rated
+  orders) and all three shares exist. Reviews off (404) or any fault shows no rings.
+  `SELLER_RATINGS_SHOWN` is now `true`; "Arrived OK" is the share that arrived OK (it was labelled
+  "On time" in the sample design).
+- "Top rated" order: web offers it in the live search only while `TOP_RATED_SORT_SHOWN` (off) is
+  true. It sends `sort=top-rated`, which the API refuses until the Market's `search.ratingBoost`
+  is enabled, so john turns on `ratingBoost.enabled` in the Market config and the web switch
+  together (with the reviews switch on).

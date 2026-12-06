@@ -1,10 +1,19 @@
 // Storefront feature switches. Each one stays off until john decides; change it here, nowhere else.
 
 /**
- * The seller page's three performance rings (Satisfaction, On time, As described). Off: whether
- * real percentages show before orders exist is not decided (handoffs/seller-page.md).
+ * The seller page's three performance rings (Satisfied, Arrived OK, As described), reviews v2
+ * phase 2. On: a ring set shows only for a seller the reviews API answers a summary for, which it
+ * does only while the Market's reviews switch is on and the seller has the Market minimum of rated
+ * orders (10 in AU); otherwise nothing shows. Sample sellers keep their sample figures.
  */
-export const SELLER_RATINGS_SHOWN = false;
+export const SELLER_RATINGS_SHOWN = true;
+
+/**
+ * The "Top rated" order of the search results (reviews v2 phase 2). Off until john turns on the
+ * Market's `search.ratingBoost` (AU.json, off) together with the reviews switch: the API refuses
+ * `sort=top-rated` while the boost is off, so this switch and that setting go on together.
+ */
+export const TOP_RATED_SORT_SHOWN = false;
 
 /**
  * The order page's "Tax invoice (PDF)" button. Off: it shows only when tax invoices are switched on
