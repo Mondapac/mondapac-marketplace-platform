@@ -446,7 +446,7 @@ describe.each(TEST_MARKETS)(
         await issue(other.state.id, DRAFT);
         const product = await draftedProduct();
         await withDescription(product, DRAFT);
-        expect((await submitted(product))?.fieldProvenance).toBeNull();
+        expect((await submitted(product))?.fieldProvenance ?? null).toBeNull();
         const { rows } = await app.query(
           `SELECT field_provenance FROM catalog.product_revisions WHERE product_id = $1`,
           [product.state.id],

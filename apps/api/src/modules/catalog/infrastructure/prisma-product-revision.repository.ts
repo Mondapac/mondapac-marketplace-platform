@@ -224,6 +224,7 @@ export class PrismaProductRevisionRepository implements ProductRevisionRepositor
       },
       contentSchemaVersion: row.contentSchemaVersion,
     };
+    const provenance = parseFieldProvenance(row.fieldProvenance);
     return {
       id: row.id as Id<'ProductRevision'>,
       productId: row.productId as Id<'Product'>,
@@ -239,7 +240,8 @@ export class PrismaProductRevisionRepository implements ProductRevisionRepositor
       authorAccountId: row.authorAccountId as Id<'Account'>,
       actingAdminAccountId: row.actingAdminAccountId as Id<'Account'> | null,
       submittedAt: toInstant(row.submittedAt),
-      fieldProvenance: parseFieldProvenance(row.fieldProvenance),
+      // Absent when NULL, so a revision stored without provenance reads back as it was written.
+      ...(provenance === null ? {} : { fieldProvenance: provenance }),
       content,
     };
   }
