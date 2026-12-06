@@ -1,3 +1,5 @@
+import type { Temporal } from '@mondapac/shared-kernel';
+
 // Fraud signals of package 5: does a buyer look like the seller they review? Two yes or no
 // answers from the modules that own the data (ordering for the address, payments for the payment
 // fingerprint). They only ever RAISE A SIGNAL (a code on a review or rating); they never refuse a
@@ -23,3 +25,25 @@ export function overlapSignals(answers: OverlapAnswers): readonly OverlapSignalC
   if (answers.samePaymentFingerprint === true) codes.push('same-payment-fingerprint');
   return codes;
 }
+
+// A very short time from payment to delivery (a pickup collected within minutes, a "delivery"
+// marked at once) is a common sign of a staged order. It only raises a signal.
+export const FAST_DELIVERY_SIGNAL = 'delivered-too-fast';
+export const FAST_DELIVERY_SECONDS = 300;
+
+/** The fast-delivery signal when the order was delivered within five minutes of being paid. */
+export function fastDeliverySignals(
+  paidAt: Temporal.Instant | null | undefined,
+  deliveredAt: Temporal.Instant,
+): readonly string[] {
+  if (paidAt === null || paidAt === undefined) return [];
+  const seconds = (deliveredAt.epochMilliseconds - paidAt.epochMilliseconds) / 1000;
+  return seconds >= 0 && seconds < FAST_DELIVERY_SECONDS ? [FAST_DELIVERY_SIGNAL] : [];
+}
+
+// Many accounts writing their first review or rating ever for one seller inside a day looks like
+// a bought or organised wave. At least this many other first-time reviewers in the window raise
+// the signal on the next review, which is then held for a moderator.
+export const BURST_SIGNAL = 'burst-of-new-reviewers';
+export const BURST_WINDOW_HOURS = 24;
+export const BURST_MIN_ACCOUNTS = 20;

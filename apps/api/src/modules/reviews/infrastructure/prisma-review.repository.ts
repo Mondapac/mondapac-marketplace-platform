@@ -598,6 +598,70 @@ export class PrismaReviewRepository implements ReviewRepository {
     return found !== null;
   }
 
+  async countFirstTimeReviewersOfSeller(
+    market: MarketContext,
+    sellerId: Id<'Seller'>,
+    since: Temporal.Instant,
+    exceptAccountId: Id<'Account'>,
+    cap: number,
+  ) {
+    const tx = this.prisma.tx(market);
+    const sinceDate = toDate(since);
+    const [reviews, ratings] = await Promise.all([
+      tx.reviewsProductReview.findMany({
+        where: {
+          marketId: market.marketId,
+          sellerId,
+          createdAt: { gte: sinceDate },
+          accountId: { not: null, notIn: [exceptAccountId] },
+        },
+        select: { accountId: true },
+        distinct: ['accountId'],
+        take: cap * 4,
+      }),
+      tx.reviewsSellerRating.findMany({
+        where: {
+          marketId: market.marketId,
+          sellerId,
+          createdAt: { gte: sinceDate },
+          accountId: { not: null, notIn: [exceptAccountId] },
+        },
+        select: { accountId: true },
+        distinct: ['accountId'],
+        take: cap * 4,
+      }),
+    ]);
+    const accounts = [
+      ...new Set(
+        [...reviews, ...ratings].flatMap((row) => (row.accountId === null ? [] : [row.accountId])),
+      ),
+    ];
+    if (accounts.length === 0) return 0;
+    // Two queries for all candidates together (never one per account).
+    const [earlierReviews, earlierRatings] = await Promise.all([
+      tx.reviewsProductReview.findMany({
+        where: {
+          marketId: market.marketId,
+          accountId: { in: accounts },
+          createdAt: { lt: sinceDate },
+        },
+        select: { accountId: true },
+        distinct: ['accountId'],
+      }),
+      tx.reviewsSellerRating.findMany({
+        where: {
+          marketId: market.marketId,
+          accountId: { in: accounts },
+          createdAt: { lt: sinceDate },
+        },
+        select: { accountId: true },
+        distinct: ['accountId'],
+      }),
+    ]);
+    const known = new Set([...earlierReviews, ...earlierRatings].map((row) => row.accountId));
+    return Math.min(accounts.filter((accountId) => !known.has(accountId)).length, cap);
+  }
+
   async listOwnProductReviews(market: MarketContext, accountId: Id<'Account'>, limit: number) {
     const rows = await this.prisma.tx(market).reviewsProductReview.findMany({
       where: {

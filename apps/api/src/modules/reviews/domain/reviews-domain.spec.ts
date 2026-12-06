@@ -215,6 +215,23 @@ describe.each([
     expect(checkText({ title: null, body: `a${blocked}ing and ${blocked}s` }, rules)).toEqual([]);
   });
 
+  it('sees through look-alike letters in contact details', () => {
+    expect(checkText({ title: null, body: 'mail ali@ex\u0430mple.com' }, rules)).toEqual([
+      'email-address',
+    ]);
+    expect(checkText({ title: null, body: 'visit www.sh\u043Ep.com' }, rules)).toContain(
+      'web-address',
+    );
+    expect(checkText({ title: null, body: 'call O412 345 67l' }, rules)).toEqual(['phone-number']);
+    expect(checkText({ title: null, body: 'Loved the olive oil, 5 stars' }, rules)).toEqual([]);
+    expect(
+      checkText(
+        { title: null, body: '\u0645\u062D\u0635\u0648\u0644 \u0639\u0627\u0644\u06CC' },
+        rules,
+      ),
+    ).toEqual([]);
+  });
+
   it('flags a phone number written with spaces, dashes, brackets or other digits', () => {
     for (const body of [
       'call me 0412 345 678',

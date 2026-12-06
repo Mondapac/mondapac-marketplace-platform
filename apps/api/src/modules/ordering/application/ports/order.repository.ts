@@ -145,6 +145,8 @@ export interface DeliveredSellerOrderRecord {
   readonly sellerOrderId: Id<'SellerOrder'>;
   readonly sellerId: Id<'Seller'>;
   readonly deliveredAt: Temporal.Instant;
+  /** When the order was paid; null when not recorded. */
+  readonly paidAt?: Temporal.Instant | null;
   readonly offerIds: readonly Id<'Offer'>[];
   /** Delivery method `pickup`. */
   readonly pickup: boolean;

@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261206-reviews-same-card-as-seller-signal",
+  "area": "storefront",
+  "title": "Same payment card as the seller signal for reviews",
+  "desc": "Payments keeps no card fingerprint, so the same-payment-fingerprint signal stays unanswered (UnavailableSellerOverlap). Store a keyed hash of the Stripe card fingerprint on payments, compare with cards of the seller team accounts, answer only yes or no to reviews. Needs Hassan's review.",
+  "src": "Reviews v2 phase 4; john chose address only for now (6 Dec 2026)",
+  "date": "2026-12-06",
+  "trig": "after phase 4 merges and security approves storing a hashed card fingerprint",
+  "prio": "متوسط",
+  "status": "موکول"
+}

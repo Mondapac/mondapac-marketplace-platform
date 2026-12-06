@@ -2025,6 +2025,48 @@ describe.each([['AU'], ['ZZ']] as const)('reviews core in market %s', (code) => 
       });
     });
 
+    describe('signals for a staged order or a wave of new reviewers', () => {
+      const codes = () => reviews.signals.map((x) => x.code);
+
+      it('holds a review of an order delivered minutes after it was paid', async () => {
+        offers.offers.set(offer(1), { productId: product(1), sellerId: SELLER });
+        deliveries.add(BUYER, {
+          sellerOrderId: sellerOrder(1),
+          sellerId: SELLER,
+          deliveredAt: T0.subtract({ hours: 24 }),
+          paidAt: T0.subtract({ hours: 24, minutes: 2 }),
+          offerIds: [offer(1)],
+        });
+        const result = await submitted(1);
+        expect(result.review.status).toBe('held');
+        expect(codes()).toEqual(['delivered-too-fast']);
+      });
+
+      it('holds the next review when twenty first-time reviewers wrote for the seller today', async () => {
+        for (let i = 1; i <= 20; i += 1) {
+          const account = id<'Account'>(0x900 + i);
+          bought(10 + i, 1, account);
+          const done = await submit(10 + i, {}, customerCtx(account));
+          expect(done.ok).toBe(true);
+        }
+        bought(1);
+        const result = await submitted(1);
+        expect(result.review.status).toBe('held');
+        expect(codes()).toContain('burst-of-new-reviewers');
+      });
+
+      it('does not count a reviewer who wrote before the window, or fewer than twenty', async () => {
+        for (let i = 1; i <= 19; i += 1) {
+          const account = id<'Account'>(0x900 + i);
+          bought(10 + i, 1, account);
+          await submit(10 + i, {}, customerCtx(account));
+        }
+        bought(1);
+        expect((await submitted(1)).review.status).toBe('published');
+        expect(codes()).not.toContain('burst-of-new-reviewers');
+      });
+    });
+
     describe('star totals for search', () => {
       const totals = (input: object = {}, context: CallContext = system) =>
         new ListProductRatingTotals(gate, deps).execute(context, input);

@@ -146,6 +146,8 @@ export interface DeliveredSellerOrder {
   readonly sellerOrderId: Id<'SellerOrder'>;
   readonly sellerId: Id<'Seller'>;
   readonly deliveredAt: Temporal.Instant;
+  /** When the order was paid; null when not recorded. Reviews uses it for a "too fast" signal. */
+  readonly paidAt?: Temporal.Instant | null;
   readonly offerIds: readonly Id<'Offer'>[];
   /** The buyer collected it themselves (delivery method Pickup). */
   readonly pickup: boolean;

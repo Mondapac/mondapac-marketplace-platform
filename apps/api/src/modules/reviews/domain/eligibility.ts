@@ -12,6 +12,8 @@ export interface PurchaseCandidate {
   readonly offerId: Id<'Offer'>;
   readonly productId: Id<'Product'>;
   readonly deliveredAt: Temporal.Instant;
+  /** When the order was paid; null when ordering does not know. */
+  readonly paidAt?: Temporal.Instant | null;
 }
 
 export type Eligibility =

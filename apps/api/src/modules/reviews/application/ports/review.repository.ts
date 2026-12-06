@@ -522,6 +522,19 @@ export interface ReviewRepository {
   wasDeletedAfterModeration(market: MarketContext, reviewId: Id<'ProductReview'>): Promise<boolean>;
 
   /**
+   * How many other accounts wrote their first review or rating ever, of this seller, since
+   * `since`: the "many reviews of one seller from fresh accounts" signal (reviews v2 phase 4).
+   * `exceptAccountId` is the author being checked. Counts accounts only; capped at `cap`.
+   */
+  countFirstTimeReviewersOfSeller(
+    market: MarketContext,
+    sellerId: Id<'Seller'>,
+    since: Temporal.Instant,
+    exceptAccountId: Id<'Account'>,
+    cap: number,
+  ): Promise<number>;
+
+  /**
    * Recomputes the summary row of each subject from the published source rows and stores it
    * (a subject with none is stored as zeros, never deleted). A row whose numbers did not change
    * is not written. Returns how many rows were written.

@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261206-reviews-fast-delivery-setting",
+  "area": "storefront",
+  "title": "Make the fast-delivery signal limit a Market setting",
+  "desc": "Phase 4 raises delivered-too-fast when an order is delivered within 300 seconds of payment (FAST_DELIVERY_SECONDS). A Market setting, and separate limits for Pickup and Delivery, would avoid false holds.",
+  "src": "Reviews v2 phase 4 (design 5 Dec 2026, section 4.6)",
+  "date": "2026-12-06",
+  "trig": "after the first weeks of live reviews",
+  "prio": "متوسط",
+  "status": "موکول"
+}

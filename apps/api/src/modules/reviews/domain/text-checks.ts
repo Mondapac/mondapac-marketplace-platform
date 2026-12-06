@@ -48,6 +48,54 @@ function canonical(text: string): string {
   return toAsciiDigits(text.normalize('NFKC')).toLowerCase();
 }
 
+// Look-alike letters (UTS #39 style, a short list of the Cyrillic and Greek letters that read as
+// Latin ones) folded to Latin so "ali@exаmple.com" or "0O4l 234 567" cannot slip past the contact
+// checks. Used for matching only: the stored text is never changed.
+const LOOKALIKES: Readonly<Record<string, string>> = {
+  а: 'a',
+  в: 'b',
+  с: 'c',
+  е: 'e',
+  к: 'k',
+  м: 'm',
+  н: 'h',
+  о: 'o',
+  р: 'p',
+  т: 't',
+  х: 'x',
+  у: 'y',
+  і: 'i',
+  ј: 'j',
+  ѕ: 's',
+  ԁ: 'd',
+  ɡ: 'g',
+  α: 'a',
+  β: 'b',
+  ε: 'e',
+  ι: 'i',
+  κ: 'k',
+  ν: 'v',
+  ο: 'o',
+  ρ: 'p',
+  τ: 't',
+  υ: 'u',
+  χ: 'x',
+  ϲ: 'c',
+};
+const LOOKALIKE_CHARS = new RegExp(`[${Object.keys(LOOKALIKES).join('')}]`, 'g');
+
+/** The canonical form with look-alike Cyrillic and Greek letters turned into Latin ones. */
+function skeleton(canonicalText: string): string {
+  return canonicalText.replace(LOOKALIKE_CHARS, (letter) => LOOKALIKES[letter]!);
+}
+
+/** Letters written in place of digits inside a number: O and o for 0, l, I and | for 1. */
+function digitSkeleton(skeletonText: string): string {
+  return skeletonText
+    .replace(/(?<=[\d\s().+-])[ol|](?=[\d\s().+-])/g, (letter) => (letter === 'o' ? '0' : '1'))
+    .replace(/(?<=\d)[ol|]|[ol|](?=\d)/g, (letter) => (letter === 'o' ? '0' : '1'));
+}
+
 const MARKUP = /<\s*\/?\s*[a-z!][^>]*>|\bjavascript\s*:|\bdata\s*:\s*text\/html|&#x?[0-9a-f]+;/i;
 const EMAIL = /[^\s@<>()]+@[^\s@<>()]+\.[^\s@<>()]{2,}/;
 // A technical list of common top-level domains; not a Market's. A hit only holds the review.
@@ -136,11 +184,17 @@ export function checkText(text: ReviewText, rules: TextRules): readonly TextSign
   const joined = [text.title, text.body].filter((part): part is string => part !== null).join('\n');
   if (joined === '') return [];
   const subject = canonical(joined);
+  const folded = skeleton(subject);
   const found = new Set<TextSignal>();
-  if (MARKUP.test(subject)) found.add('markup');
-  if (EMAIL.test(subject)) found.add('email-address');
-  if (WEB_ADDRESS.test(subject.replace(EMAIL, ' '))) found.add('web-address');
-  if (PHONE_RUN.test(subject)) found.add('phone-number');
+  if (MARKUP.test(subject) || MARKUP.test(folded)) found.add('markup');
+  if (EMAIL.test(subject) || EMAIL.test(folded)) found.add('email-address');
+  if (
+    WEB_ADDRESS.test(subject.replace(EMAIL, ' ')) ||
+    WEB_ADDRESS.test(folded.replace(EMAIL, ' '))
+  ) {
+    found.add('web-address');
+  }
+  if (PHONE_RUN.test(subject) || PHONE_RUN.test(digitSkeleton(folded))) found.add('phone-number');
   if (STREET_ADDRESS.test(subject)) found.add('street-address');
   if (hasBlockedTerm(subject, rules.blockedTerms)) found.add('profanity');
   if (isRepeated(subject, rules)) found.add('repeated-text');

@@ -365,6 +365,21 @@ unreadable.
   the buyer asks about themselves) for the group in `reviews-team-group`; `none` means no team
   account, so `internal` is closed like `off`.
 
+## Phase 4 of reviews v2 (6 Dec 2026): trust signals
+
+- Look-alike letters: `text-checks.ts` folds a short list of Cyrillic and Greek letters to Latin (`skeleton`) and
+  reads O/o and l/I/| between digits as 0 and 1 (`digitSkeleton`) before the markup, email, web and phone checks. The
+  stored text is never changed. Account deletion already reaches `detachAuthor` through customers (the older note
+  "nothing calls it yet" is out of date).
+- `delivered-too-fast`: ordering's `DeliveredSellerOrder` now carries `paidAt`; a delivery within 300 seconds of payment
+  raises the signal on a product review (held) and on a seller rating (recorded only).
+- `burst-of-new-reviewers`: 20 or more other accounts whose first-ever review or rating was for this seller in the last
+  24 hours hold the next review (`countFirstTimeReviewersOfSeller`, counted in the submit unit). The numbers are
+  constants, see FE-20261206-reviews-burst-threshold-setting. The burst check applies to product reviews only, not to seller ratings. It reads `product_reviews` and `seller_ratings` by seller and time without a dedicated index; add (market_id, seller_id, created_at) with CREATE INDEX CONCURRENTLY if it shows in slow queries.
+- Still open: a real same-address and same-card answer from ordering and payments (the bound source is still
+  `UnavailableSellerOverlap`; payments keeps no card fingerprint), admin alerts for a burst and for a high share of
+  "did not arrive ok" per seller.
+
 ## Reviews v2 phase 1, PR 1 (6 Dec 2026): reply, helpful and sort on the product page
 
 - The public list (`GET reviews/products/:productId`) now carries each review's `reply`: the shop's
