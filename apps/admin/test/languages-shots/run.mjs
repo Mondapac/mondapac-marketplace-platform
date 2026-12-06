@@ -38,14 +38,15 @@ const browser = await chromium.launch(
 );
 for (const scheme of ['light', 'dark']) {
   for (const width of [1280, 375]) {
-    for (const step of ['list', 'add', 'empty', 'page', 'error']) {
+    for (const step of ['list', 'add', 'empty', 'page', 'sign-off', 'ready', 'publish', 'error']) {
       const ctx = await browser.newContext({
         viewport: { width, height: 900 },
         colorScheme: scheme,
         deviceScaleFactor: 2,
       });
       const page = await ctx.newPage();
-      await page.goto(`http://127.0.0.1:${port}/?state=${step === 'add' ? 'list' : step}`);
+      const view = { add: 'list', 'sign-off': 'page', publish: 'ready' }[step] ?? step;
+      await page.goto(`http://127.0.0.1:${port}/?state=${view}`);
       await page.evaluate(
         (s) => globalThis.document.documentElement.setAttribute('data-theme', s),
         scheme,
@@ -57,6 +58,14 @@ for (const scheme of ['light', 'dark']) {
         await page.getByRole('button', { name: 'Add language' }).click();
         await page.waitForTimeout(300);
       }
+      if (step === 'sign-off') {
+        await page.getByRole('button', { name: 'Add sign-off' }).click();
+        await page.waitForTimeout(300);
+      }
+      if (step === 'publish') {
+        await page.getByRole('button', { name: 'Publish' }).click();
+        await page.waitForTimeout(300);
+      }
       await page.waitForTimeout(300);
       const over = await page.evaluate(
         () => globalThis.document.documentElement.scrollWidth > globalThis.innerWidth,
@@ -64,7 +73,7 @@ for (const scheme of ['light', 'dark']) {
       console.log(step, width, scheme, 'horizontal overflow:', over);
       await page.screenshot({
         path: join(out, `${step}-${width}-${scheme}.png`),
-        fullPage: step !== 'add',
+        fullPage: !['add', 'sign-off', 'publish'].includes(step),
       });
       await ctx.close();
     }

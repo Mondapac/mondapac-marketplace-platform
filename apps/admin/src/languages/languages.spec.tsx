@@ -13,7 +13,7 @@ import { callApi } from '../api/client.ts';
 import { languageProblemOf } from './errors.ts';
 import { LanguagePanel } from './language-panel.tsx';
 import { LanguagesPanel } from './languages-panel.tsx';
-import type { MarketLanguage, MarketLanguages } from './types.ts';
+import type { LanguageGate, MarketLanguage, MarketLanguages } from './types.ts';
 
 const call = vi.mocked(callApi);
 const wrap = (node: ReactNode) => (
@@ -46,6 +46,44 @@ const persian: MarketLanguage = {
   addedAt: '2026-12-06T01:00:00Z',
   updatedAt: '2026-12-06T01:00:00Z',
 };
+const gateOf = (over: Partial<LanguageGate> = {}): LanguageGate => ({
+  language: 'fa',
+  state: 'draft',
+  version: 3,
+  ready: false,
+  checksLeft: 4,
+  checks: [
+    { id: 'site-text', done: false, progress: { done: 1512, total: 1728 } },
+    { id: 'buyer-emails', done: true, progress: { done: 139, total: 139 } },
+    { id: 'fixed-lists', done: false, progress: { done: 32, total: 50 } },
+    { id: 'claim-words', done: true, progress: null },
+    { id: 'legal-pages', done: false, progress: { done: 1, total: 3 } },
+    { id: 'native-review', done: false, progress: null },
+  ],
+  fixedLists: [{ list: 'categories', total: 50, translated: 32 }],
+  legalPages: [
+    {
+      page: 'terms',
+      status: 'signed',
+      signOff: {
+        id: '01990000-0000-7000-8000-000000000001',
+        lawyerName: 'Sara Ahmadi',
+        signedOn: '2026-12-01',
+        createdAt: '2026-12-02T01:00:00Z',
+        fileSize: 2048,
+      },
+    },
+    { page: 'privacy', status: 'not-signed', signOff: null },
+    { page: 'cookies', status: 'english-missing', signOff: null },
+  ],
+  nativeReview: null,
+  ...over,
+});
+const readyGate = gateOf({
+  ready: true,
+  checksLeft: 0,
+  checks: gateOf().checks.map((check) => ({ ...check, done: true })),
+});
 const arabic = {
   code: 'ar',
   nativeName: 'العربية',
@@ -192,14 +230,238 @@ describe('LanguagesPanel', () => {
 });
 
 describe('LanguagePanel', () => {
-  it('shows the six checks as not done, with Publish unavailable and the reason beside it', () => {
+  it('says the checks could not be read, with Publish unavailable and the reason beside it', () => {
     render(wrap(<LanguagePanel initial={persian} history={[]} csrfToken="csrf" canManage />));
-    expect(screen.getByText('6 checks left.')).toBeTruthy();
-    expect(screen.getAllByText('Not done')).toHaveLength(6);
+    expect(screen.getByText(/could not be loaded/)).toBeTruthy();
     const publish = screen.getByRole('button', { name: 'Publish' });
     expect(publish.getAttribute('aria-disabled')).toBe('true');
     expect(publish.getAttribute('aria-describedby')).toBe('language-checks-left');
-    expect(screen.getByText('Persian · فارسی')).toBeTruthy();
+  });
+
+  it('lists the six checks with their progress, and keeps Publish off until all are done', () => {
+    render(
+      wrap(
+        <LanguagePanel
+          initial={persian}
+          initialGate={gateOf()}
+          history={[]}
+          csrfToken="csrf"
+          canManage
+          canSignNative
+        />,
+      ),
+    );
+    expect(screen.getByText('4 checks left.')).toBeTruthy();
+    expect(screen.getByText('1,512 of 1,728 · 216 left')).toBeTruthy();
+    expect(screen.getByText('64%')).toBeTruthy();
+    expect(screen.getAllByText('Not done')).toHaveLength(4);
+    expect(screen.getAllByText('Done')).toHaveLength(2);
+    expect(screen.getByRole('link', { name: 'Open in Translations' }).getAttribute('href')).toBe(
+      '/content/translations?language=fa',
+    );
+    // Only the page that has English and no valid sign-off offers one.
+    expect(screen.getAllByRole('button', { name: 'Add sign-off' })).toHaveLength(1);
+    expect(screen.getByText('No English yet')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Sign off' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Publish' }).getAttribute('aria-disabled')).toBe(
+      'true',
+    );
+  });
+
+  it('publishes a ready language with the version it saw, after the summary', async () => {
+    call.mockResolvedValueOnce({ ok: true, status: 200, body: { language: null } });
+    render(
+      wrap(
+        <LanguagePanel
+          initial={persian}
+          initialGate={readyGate}
+          history={[]}
+          csrfToken="csrf"
+          canManage
+        />,
+      ),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByText(/two-step code/)).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Publish' }));
+    await waitFor(() =>
+      expect(call).toHaveBeenCalledWith(
+        'POST',
+        'languages/admin/languages/fa/publish',
+        { expectedVersion: 3 },
+        'csrf',
+      ),
+    );
+  });
+
+  it('shows why the server refused a publish, in the dialog', async () => {
+    call.mockResolvedValueOnce({
+      ok: false,
+      failure: { status: 409, code: 'languages.gate-not-ready' },
+    });
+    render(
+      wrap(
+        <LanguagePanel
+          initial={persian}
+          initialGate={readyGate}
+          history={[]}
+          csrfToken="csrf"
+          canManage
+        />,
+      ),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Publish' }));
+    expect(await screen.findByText(/Some checks are not done yet/)).toBeTruthy();
+  });
+
+  it('keeps Publish off for the admin who signed the native review', () => {
+    render(
+      wrap(
+        <LanguagePanel
+          initial={persian}
+          initialGate={{
+            ...readyGate,
+            nativeReview: { signedAt: '2026-12-05T01:00:00Z', byYou: true },
+          }}
+          history={[]}
+          csrfToken="csrf"
+          canManage
+        />,
+      ),
+    );
+    expect(screen.getByRole('button', { name: 'Publish' }).getAttribute('aria-disabled')).toBe(
+      'true',
+    );
+    expect(screen.getAllByText(/someone else must publish/i).length).toBeGreaterThan(0);
+  });
+
+  it('turns a published language off with a reason', async () => {
+    call.mockResolvedValueOnce({ ok: true, status: 200, body: { language: null } });
+    render(
+      wrap(
+        <LanguagePanel
+          initial={{ ...persian, state: 'published', everPublished: true }}
+          initialGate={{ ...readyGate, state: 'published' }}
+          history={[]}
+          csrfToken="csrf"
+          canManage
+        />,
+      ),
+    );
+    expect(screen.queryByRole('button', { name: 'Publish' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Turn off' }));
+    const dialog = screen.getByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText(/Reason/), {
+      target: { value: ' Wrong prices in translated text ' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Turn off' }));
+    await waitFor(() =>
+      expect(call).toHaveBeenCalledWith(
+        'POST',
+        'languages/admin/languages/fa/turn-off',
+        { expectedVersion: 3, reason: 'Wrong prices in translated text' },
+        'csrf',
+      ),
+    );
+  });
+
+  it('adds a lawyer sign-off with the PDF as base64, then reads the gate again', async () => {
+    call.mockResolvedValueOnce({
+      ok: true,
+      status: 201,
+      body: {
+        id: '01990000-0000-7000-8000-000000000002',
+        lawyerName: 'Sara Ahmadi',
+        signedOn: '2026-12-01',
+        createdAt: '2026-12-06T01:00:00Z',
+        fileSize: 9,
+      },
+    });
+    call.mockResolvedValueOnce({ ok: true, status: 200, body: readyGate });
+    render(
+      wrap(
+        <LanguagePanel
+          initial={persian}
+          initialGate={gateOf()}
+          history={[]}
+          csrfToken="csrf"
+          canManage
+        />,
+      ),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Add sign-off' }));
+    const dialog = screen.getByRole('dialog');
+    // Nothing filled: the dialog says what is missing and sends nothing.
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Add sign-off' }));
+    expect(await within(dialog).findByText('Choose the approval file.')).toBeTruthy();
+    expect(call).not.toHaveBeenCalled();
+    fireEvent.change(within(dialog).getByLabelText("Lawyer's name"), {
+      target: { value: ' Sara Ahmadi ' },
+    });
+    fireEvent.change(within(dialog).getByLabelText('Date on the approval'), {
+      target: { value: '2026-12-01' },
+    });
+    const pdf = new File(['%PDF-1.7\n'], 'approval.pdf', { type: 'application/pdf' });
+    fireEvent.change(dialog.querySelector('input[type="file"]') as HTMLInputElement, {
+      target: { files: [pdf] },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Add sign-off' }));
+    await waitFor(() =>
+      expect(call).toHaveBeenCalledWith(
+        'POST',
+        'languages/admin/languages/fa/legal-sign-offs',
+        {
+          page: 'privacy',
+          lawyerName: 'Sara Ahmadi',
+          signedOn: '2026-12-01',
+          file: btoa('%PDF-1.7\n'),
+        },
+        'csrf',
+      ),
+    );
+    await waitFor(() =>
+      expect(call).toHaveBeenCalledWith('GET', 'languages/admin/languages/fa/gate'),
+    );
+    await waitFor(() => expect(screen.getByText('Every check is done.')).toBeTruthy());
+  });
+
+  it('signs the native review once and reads the gate again', async () => {
+    call.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      body: { signedAt: '2026-12-06T01:00:00Z' },
+    });
+    call.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      body: gateOf({ nativeReview: { signedAt: '2026-12-06T01:00:00Z', byYou: true } }),
+    });
+    render(
+      wrap(
+        <LanguagePanel
+          initial={persian}
+          initialGate={gateOf()}
+          history={[]}
+          csrfToken="csrf"
+          canManage
+          canSignNative
+        />,
+      ),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Sign off' }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Sign off' }));
+    await waitFor(() =>
+      expect(call).toHaveBeenCalledWith(
+        'POST',
+        'languages/admin/languages/fa/native-review',
+        {},
+        'csrf',
+      ),
+    );
+    expect(await screen.findByText(/You signed on/)).toBeTruthy();
   });
 
   it('opens the buyer site in a new tab with a one-time preview address', async () => {

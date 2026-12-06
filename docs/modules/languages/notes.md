@@ -243,3 +243,20 @@ Speed mode (CLAUDE.md): no G1/G2 or design document. The owner approved the lang
   content checks for the approval file), FE-20261206-language-sign-off-file-sweep (a file whose row
   was never written). Parts 2 (admin Publish, Turn off and sign-off dialogs, relay) and 3 (the
   buyer's one-time notice and the end-to-end test) follow in their own PRs.
+
+## Phase 10: the language page (part 2, admin)
+
+- Settings › Languages › one language reads `GET .../gate` with the page and shows the six checks
+  (progress, status label, the work in its own column). A failed read says so and keeps Publish
+  off. Site text and emails link to the Translations list of the language; each legal page shows
+  its status (`signed`, `not-signed`, `english-missing`, `english-changed`,
+  `translation-changed`), its newest sign-off with a download of the approval file, and "Add
+  sign-off" (manage key; not for a signed page or one without English). "Sign off" for the native
+  review needs `languages.translation.approve`; the admin who signed it sees Publish off with the
+  reason (the server refuses too).
+- Publish: a summary dialog, then the shared step-up code dialog (`useGuardedCall`); the server
+  asks the gate again. Turn off: in the ⋯ menu of a Published language, a reason of 1 to 500
+  characters, no code. The impact count ("N buyers will see English") comes with part 3, with the
+  buyer's one-time notice.
+- Relay: the gate, the sign-off file (`:signOff` UUID), publish, turn-off, legal-sign-offs (its own
+  7200 kB body cap, like the API) and native-review, all with the `:language` segment check.
