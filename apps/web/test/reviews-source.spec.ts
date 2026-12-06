@@ -75,13 +75,9 @@ describe('loadProductReviews', () => {
     reads.answers.set(LIST, { kind: 'failed', status: 404, code: 'reviews.disabled' });
     expect(await loadProductReviews(PRODUCT)).toBeNull();
 
-    // Not shown to everyone (`internal`): nothing, also with reviews.
+    // A summary the API does not show although the product has reviews: nothing.
     reads.answers.set(`${LIST}/summary`, { kind: 'ok', body: summary({ shown: false }) });
     reads.answers.set(LIST, { kind: 'ok', body: page });
-    expect(await loadProductReviews(PRODUCT)).toBeNull();
-
-    reads.answers.set(`${LIST}/summary`, { kind: 'ok', body: summary({ count: 0, shown: false }) });
-    reads.answers.set(LIST, { kind: 'ok', body: { reviews: [], nextCursor: null } });
     expect(await loadProductReviews(PRODUCT)).toBeNull();
 
     reads.answers.set(`${LIST}/summary`, { kind: 'ok', body: summary() });
@@ -92,7 +88,8 @@ describe('loadProductReviews', () => {
   it('answers a count of zero for a product with no review yet, for the first-review invite', async () => {
     reads.answers.set(`${LIST}/summary`, {
       kind: 'ok',
-      body: summary({ count: 0, averageTimes100: null, histogram: [0, 0, 0, 0, 0] }),
+      // The API's real answer for a product with no review: `shown` is false at a count of zero.
+      body: summary({ count: 0, averageTimes100: null, histogram: [0, 0, 0, 0, 0], shown: false }),
     });
     reads.answers.set(LIST, { kind: 'ok', body: { reviews: [], nextCursor: null } });
     const found = await loadProductReviews(PRODUCT);

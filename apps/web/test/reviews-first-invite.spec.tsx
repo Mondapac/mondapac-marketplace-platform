@@ -29,7 +29,8 @@ const SELLER = '886313e1-3b8a-5372-9b90-0c9aee199e5d';
 const ORDER_LATE = '11111111-2222-4333-8444-555555555555';
 const ORDER_SOON = '22222222-2222-4333-8444-555555555555';
 const BUYER = { firstName: 'Ali', fullName: 'Ali R.', email: 'ali@example.com', addresses: [] };
-const EMPTY = { count: 0, averageTimes100: null, histogram: [0, 0, 0, 0, 0], shown: true };
+// The API's real summary of a product with no review (`shown` is false at a count of zero).
+const EMPTY = { count: 0, averageTimes100: null, histogram: [0, 0, 0, 0, 0], shown: false };
 const ONE = { count: 1, averageTimes100: 500, histogram: [0, 0, 0, 0, 1], shown: true };
 const TO_REVIEW = 'GET reviews/me/to-review';
 
