@@ -308,6 +308,18 @@ export class PrismaTranslationRepository implements TranslationRepository {
     return new Map(rows.map((row) => [row.key, row.text]));
   }
 
+  async previewTexts(
+    market: MarketContext,
+    language: string,
+  ): Promise<ReadonlyMap<string, string>> {
+    const rows = await this.prisma.tx(market).languagesTranslation.findMany({
+      where: { marketId: market.marketId, language, status: { not: 'obsolete' } },
+      select: { key: true, text: true },
+      orderBy: { key: 'asc' },
+    });
+    return new Map(rows.map((row) => [row.key, row.text]));
+  }
+
   async noteChange(
     market: MarketContext,
     language: string,

@@ -204,3 +204,39 @@ model LanguagesCatalogueVersion {
   @@map("catalogue_versions")
   @@schema("languages")
 }
+
+// ---- Staff preview of a Draft language (ADR-0057 decision 10; language module build phase 8) ----
+
+/// One staff preview: an admin's one-time link to the buyer site in a Draft (or Published) language
+/// of the Market, and, once the site redeemed it, the preview cookie of that browser. Only the
+/// SHA-256 of each secret is stored. Bound to the admin's account and session, the Market and the
+/// language; valid one hour from the start. Ending the admin's session or removing the permission
+/// voids it (checked on every read); the Exit button ends it here.
+model LanguagesPreviewSession {
+  /// UUIDv7.
+  id             String    @id @db.Uuid
+  marketId       String    @map("market_id") @db.VarChar(8)
+  tenantId       String    @map("tenant_id")
+  /// Bare language code (CHECK); never the Market's default language.
+  language       String    @db.VarChar(3)
+  adminAccountId String    @map("admin_account_id") @db.Uuid
+  /// The admin session that started the preview (an id, never the token).
+  adminSessionId String    @map("admin_session_id") @db.Uuid
+  /// SHA-256 of the one-time link token (32 bytes, CHECK).
+  tokenHash      Bytes     @map("token_hash") @db.ByteA
+  /// SHA-256 of the preview cookie, set when the link is redeemed (32 bytes, CHECK).
+  cookieHash     Bytes?    @map("cookie_hash") @db.ByteA
+  createdAt      DateTime  @map("created_at") @db.Timestamptz(6)
+  /// At most one hour after `created_at` (CHECK).
+  expiresAt      DateTime  @map("expires_at") @db.Timestamptz(6)
+  /// Set once, when the site redeems the link; the link is single use.
+  redeemedAt     DateTime? @map("redeemed_at") @db.Timestamptz(6)
+  /// Set when the admin leaves the preview with Exit.
+  endedAt        DateTime? @map("ended_at") @db.Timestamptz(6)
+
+  @@unique([tokenHash])
+  @@unique([cookieHash])
+  @@index([marketId, adminAccountId, createdAt(sort: Desc)])
+  @@map("preview_sessions")
+  @@schema("languages")
+}
