@@ -68,7 +68,9 @@ export function ProductCard({
         </>
       )}
       <h3 className="nm">
-        <Link href={href}>{product.name}</Link>
+        <Link href={href}>
+          <bdi>{product.name}</bdi>
+        </Link>
       </h3>
       {product.sellerName === '' ? null : <div className="by">{product.sellerName}</div>}
       {product.lowStock !== undefined ? (

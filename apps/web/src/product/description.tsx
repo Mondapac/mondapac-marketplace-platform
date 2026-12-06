@@ -33,6 +33,7 @@ export function Description({ text }: { readonly text: string }) {
         className={expanded ? 'desc' : overflows ? 'desc clamp fade' : 'desc clamp'}
         id={id}
         ref={box}
+        dir="auto"
       >
         {text}
       </p>

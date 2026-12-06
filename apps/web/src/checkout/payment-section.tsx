@@ -166,7 +166,7 @@ function CardFields({ card }: { readonly card: CardForm }) {
           {t('card-loading')}
         </p>
       ) : null}
-      <div ref={card.target} className="sfr" hidden={card.state === 'failed'} />
+      <div ref={card.target} className="sfr" dir="ltr" hidden={card.state === 'failed'} />
       {card.wallet ? null : (
         <Field
           label={t('card-name')}

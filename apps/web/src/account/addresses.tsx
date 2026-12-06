@@ -1,6 +1,6 @@
 'use client';
 
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
 import { inServiceArea } from '../checkout/checkout-page.tsx';
 import { Icon } from '../icons/icon.tsx';
@@ -10,6 +10,7 @@ import { addressLine, recipientName } from './address-line.ts';
 import { useAccount, type SaveOutcome } from './account-state.tsx';
 import { AcField } from './fields.tsx';
 import { takeAddressPrefill, type AddressPrefill } from '../delivery/address-prefill.ts';
+import { ltr } from '../i18n/bidi.ts';
 
 interface Draft {
   readonly firstName: string;
@@ -47,6 +48,7 @@ const DRAFT_OF_PATH: Readonly<Record<string, keyof Draft>> = {
  */
 export function AccountAddresses() {
   const t = useTranslations('account');
+  const locale = useLocale();
   const { addresses, source, makeDefault, deleteAddress } = useAccount();
   const area = source.serviceArea;
   const [editing, setEditing] = useState<string | null>(null);
@@ -138,7 +140,7 @@ export function AccountAddresses() {
                 {a.isDefault ? <span className="ac-badge ok">{t('addresses.default')}</span> : null}
               </div>
               <span>{addressLine(a, area.regionCode)}</span>
-              <span>{a.phone}</span>
+              <span>{ltr(a.phone, locale)}</span>
               {inServiceArea(area, a.postcode) ? null : (
                 <span className="ac-badge wait ac-start">{t('addresses.outside')}</span>
               )}

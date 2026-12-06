@@ -2678,7 +2678,10 @@ svg {
   width: 14px;
   height: 14px;
 }
+/* Positioned, so the screen-reader counts (.sr-only, absolute) are clipped by the scroller too and
+   never widen the page (a sideways scroll on the category page). */
 .fchips {
+  position: relative;
   display: flex;
   gap: 8px;
   overflow-x: auto;
@@ -10272,6 +10275,12 @@ button.login {
 }
 :dir(rtl) .cbp {
   mask-image: linear-gradient(to left, transparent, var(--sf-black) 25%);
+}
+/* Phone numbers, email addresses and postcodes are typed and read left to right; the text still
+   sits on the start (right) side of the field, in line with the labels. */
+:dir(rtl) input:is([type='tel'], [type='email'], [inputmode='tel'], [autocomplete='postal-code']) {
+  direction: ltr;
+  text-align: end;
 }
 
 /* Fonts for scripts the brand fonts do not cover. Figtree and Plus Jakarta Sans stay first, so

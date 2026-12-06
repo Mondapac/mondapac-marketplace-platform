@@ -15,6 +15,7 @@ import { formatMoney } from '../format/money.ts';
 import { Icon } from '../icons/icon.tsx';
 import { useStore } from '../shell/store-context.tsx';
 import { CheckoutProgress } from './progress.tsx';
+import { ltr } from '../i18n/bidi.ts';
 
 /** A page heading that takes the focus when the page opens (after the redirect back). */
 function PageTitle({
@@ -230,6 +231,9 @@ function PlacedConfirmation({
   const confirmed = state === 'confirmed';
   const reference = order.reference ?? late?.reference ?? '';
   const has = reference === '' ? 'no' : 'yes';
+  // Read left to right inside a right-to-left sentence (src/i18n/bidi.ts).
+  const shownReference = ltr(reference, locale);
+  const shownEmail = ltr(email, locale);
   // Parts: the API's, from Pay or from the late read; never made up from the order's reference
   // unless the order's own was known at Pay (sample data).
   const partRef = (sellerId: string, n: number): string =>
@@ -251,19 +255,19 @@ function PlacedConfirmation({
             {!confirmed
               ? t(state === 'slow' ? 'confirming-slow' : 'confirming-body', {
                   has,
-                  reference,
+                  reference: shownReference,
                   total,
                 })
               : order.discountCode && order.view.discount.amount > 0
                 ? t('placed-discount', {
                     has,
-                    reference,
+                    reference: shownReference,
                     total,
                     discount: formatMoney(order.view.discount, locale),
-                    code: order.discountCode,
-                    email,
+                    code: ltr(order.discountCode, locale),
+                    email: shownEmail,
                   })
-                : t('placed', { has, reference, total, email })}
+                : t('placed', { has, reference: shownReference, total, email: shownEmail })}
           </p>
         </div>
         {order.view.groups.length >= 2 ? (
@@ -292,7 +296,7 @@ function PlacedConfirmation({
             <small className="legal">
               {t('part', {
                 has: partRef(g.seller.id, n) === '' ? 'no' : 'yes',
-                reference: partRef(g.seller.id, n),
+                reference: ltr(partRef(g.seller.id, n), locale),
                 method: g.delivery?.method ?? 'scheduled',
               })}
             </small>
@@ -343,6 +347,7 @@ function PlacedConfirmation({
  */
 export function PaymentReturned({ reference }: { readonly reference: string | null }) {
   const t = useTranslations('checkout');
+  const locale = useLocale();
   const { customer, clearCart } = useStore();
   // The API empties the cart once Stripe's signed event confirms the order, which can come after
   // this page: reading it now could show the paid items again, so this page only clears its own.
@@ -361,7 +366,7 @@ export function PaymentReturned({ reference }: { readonly reference: string | nu
           <p>
             {reference === null
               ? t('hosted-done-body-plain')
-              : t('hosted-done-body', { reference })}
+              : t('hosted-done-body', { reference: ltr(reference, locale) })}
           </p>
         </div>
         <div className="dact">

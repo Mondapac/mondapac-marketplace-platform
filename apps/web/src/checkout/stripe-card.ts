@@ -181,6 +181,9 @@ export function useStripeCard(keys: StripeCardKeys | null, total: Money | null) 
           captureMethod: 'manual',
           paymentMethodConfiguration,
           appearance: appearance(),
+          // A right-to-left page keeps the card fields left to right (language module design):
+          // Stripe lays out its fields in the direction of its own language.
+          ...(document.documentElement.dir === 'rtl' ? { locale: 'en' } : {}),
         });
         element = elements.create('payment', {
           layout: 'tabs',
