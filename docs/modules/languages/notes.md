@@ -114,3 +114,12 @@ Speed mode (CLAUDE.md): no G1/G2 or design document. The owner approved the lang
 - Not in phase 7 (registered in docs/future-enhancements): Glossary, Translate separately, Show on site,
   History, Edit in drawer, Clear translation, filters Longer than space / Edited by / date. The header ⋯
   menu (Export XLSX translator file, Import) comes with phase 6.
+
+## Storefront reads the Market's languages (build phase 8, part 1)
+- `apps/web/src/i18n/catalogue-source.ts`: the published list (`GET languages/catalogue`) and a language's
+  catalogue version are each reused at most 5 s (a failure 2 s); the body is read only when the version moves
+  and is kept by (Market, language, version), 8 bodies per process. Any failure shows English.
+- `messages.ts` nests the dotted keys over the English tree (keys with `__proto__`, empty segments or under a text
+  are dropped). `proxy.ts` sets `Cache-Control: private, no-store` on documents once a second language is published.
+- Needs the API routes of PR 1697; without them the site stays English. Staff preview (Draft languages) is the
+  next PR.
