@@ -5,7 +5,7 @@ import type { TranslationCatalogue } from './translation-catalogue';
  * What other modules may ask languages (ADR-0057 decision 1: they read it through their own ports
  * and never import its internals). Both answers start with the Market's default language. A store
  * that cannot be read answers the default language alone, never an error (the safe value,
- * decision 6). Rule `anonymous`: any caller of a request may ask; the system actor may not.
+ * decision 6). Any caller of a request may ask; the system actor (a worker sending buyer mail) may ask for the translation catalogue only, which it reads through its own use case.
  */
 export interface LanguagesFacade {
   /** The languages buyers may choose in the Market: the default, then every Published one. */

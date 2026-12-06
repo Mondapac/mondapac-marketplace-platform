@@ -68,3 +68,18 @@ come with their own packages.
   is a new entry per template; no flow changes. Today only English exists, and the three mails read
   exactly as before.
 - **Text messages:** not built (owner decision 2026-10-16: provider "later", phone-number storage is its own identity package).
+
+## Buyer mail in the buyer's language (language module phase 9, ADR-0057)
+
+- Every buyer mail (order confirmation, accepted, ready, shipped, refund and cancel mails, cart
+  reminders and the marketing footer) is written in the language the customer kept on the profile.
+  Read **at send time**: `identity.customerLanguageOf` (system rule) gives the language, and
+  `languages.translationCatalogue` gives its Reviewed texts when the language is Published
+  (system actors read through `languages.read-mail-catalogue`, the same texts the site gets).
+- English (the code's texts) is sent when: no language is chosen, it is the Market's default
+  language, it is not Published, the read fails, or the text of that mail is missing. A mail never
+  mixes two languages: a translated body is used only with its subject when the template has one.
+  A failed read never loses a mail.
+- Keys are `notifications.<template id>.subject|body` (the manifest); slots are the same
+  `{name}` slots, filled in one pass. Seller and admin mails stay English only (john, 11 Nov 2026).
+- Not yet translatable: the refund reason words and amount style (see FE-20261206-language-mail-*).

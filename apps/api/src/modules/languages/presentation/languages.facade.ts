@@ -1,6 +1,7 @@
 import type { CallContext, MarketContext } from '@mondapac/shared-kernel';
 import type { MarketLanguages } from '../../../platform/languages/market-languages';
 import type { ReadMarketLanguages } from '../application/use-cases/read-market-languages.use-case';
+import type { ReadMailCatalogue } from '../application/use-cases/read-mail-catalogue.use-case';
 import type { ReadTranslationCatalogue } from '../application/use-cases/read-translation-catalogue.use-case';
 import type { LanguagesFacade } from '../contracts/languages.facade';
 import type { TranslationCatalogue } from '../contracts/translation-catalogue';
@@ -14,6 +15,7 @@ export class LanguagesFacadeImplementation implements LanguagesFacade, MarketLan
     private readonly read: ReadMarketLanguages,
     private readonly defaults: { defaultLanguage(market: MarketContext): string },
     private readonly catalogue: ReadTranslationCatalogue,
+    private readonly mailCatalogue: ReadMailCatalogue,
   ) {}
 
   publishedLanguages(context: CallContext): Promise<readonly string[]> {
@@ -29,7 +31,11 @@ export class LanguagesFacadeImplementation implements LanguagesFacade, MarketLan
     language: string,
   ): Promise<TranslationCatalogue | null> {
     try {
-      const result = await this.catalogue.execute(context, { language });
+      // The system actor (a worker sending buyer mail) reads through its own use case.
+      const result =
+        context.actor.kind === 'system'
+          ? await this.mailCatalogue.execute(context, { language })
+          : await this.catalogue.execute(context, { language });
       return result.ok ? result.value : null;
     } catch {
       return null;

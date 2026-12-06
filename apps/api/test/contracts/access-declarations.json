@@ -536,6 +536,7 @@
   },
   { "name": "identity.customer-directory-page", "rule": "system" },
   { "name": "identity.customer-directory-records", "rule": "system" },
+  { "name": "identity.customer-language-of", "rule": "system" },
   { "name": "identity.describe-actor", "rule": "own-resources", "whenSellerNotApproved": "allow" },
   {
     "name": "identity.describe-seller-status",
@@ -683,6 +684,7 @@
   { "name": "languages.end-language-preview", "rule": "anonymous" },
   { "name": "languages.read-catalogue-version", "rule": "anonymous" },
   { "name": "languages.read-language-preview", "rule": "anonymous" },
+  { "name": "languages.read-mail-catalogue", "rule": "system" },
   { "name": "languages.read-market-languages", "rule": "anonymous" },
   { "name": "languages.read-translation-catalogue", "rule": "anonymous" },
   { "name": "languages.redeem-language-preview", "rule": "anonymous" },

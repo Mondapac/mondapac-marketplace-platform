@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261206-language-mail-reason-words",
+  "area": "content",
+  "title": "Refund reason words in buyer mail are translatable",
+  "desc": "The reason slot of the admin refund mail (e.g. 'the order was not received') is English text built in code, so a Persian or Arabic mail has one English phrase. Move the words into manifest keys.",
+  "src": "language module phase 9",
+  "date": "2026-12-06",
+  "trig": "First Arabic or Persian publish with refund mail.",
+  "prio": "متوسط",
+  "status": "موکول"
+}

@@ -56,6 +56,7 @@ import { ListTranslations } from './application/use-cases/list-translations.use-
 import { ListTranslationsToApprove } from './application/use-cases/list-translations-to-approve.use-case';
 import { ReadCatalogueVersion } from './application/use-cases/read-catalogue-version.use-case';
 import { ReadTranslationCatalogue } from './application/use-cases/read-translation-catalogue.use-case';
+import { ReadMailCatalogue } from './application/use-cases/read-mail-catalogue.use-case';
 import { SaveTranslation } from './application/use-cases/save-translation.use-case';
 import { SyncTranslationKeys } from './application/use-cases/sync-translation-keys.use-case';
 import { ViewTranslationCoverage } from './application/use-cases/view-translation-coverage.use-case';
@@ -235,6 +236,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       ExportTranslationGroups,
       SyncTranslationKeys,
       ReadTranslationCatalogue,
+      ReadMailCatalogue,
       ReadCatalogueVersion,
     ].map((type) => translationUseCaseProvider(type as TranslationUseCaseClass<unknown>)),
     ...[StartLanguagePreview, RedeemLanguagePreview, ReadLanguagePreview, EndLanguagePreview].map(
@@ -245,12 +247,18 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     ]),
     {
       provide: LANGUAGES_FACADE,
-      inject: [ReadMarketLanguages, MARKET_DEFAULT_LANGUAGE, ReadTranslationCatalogue],
+      inject: [
+        ReadMarketLanguages,
+        MARKET_DEFAULT_LANGUAGE,
+        ReadTranslationCatalogue,
+        ReadMailCatalogue,
+      ],
       useFactory: (
         read: ReadMarketLanguages,
         defaults: MarketDefaultLanguage,
         catalogue: ReadTranslationCatalogue,
-      ) => new LanguagesFacadeImplementation(read, defaults, catalogue),
+        mailCatalogue: ReadMailCatalogue,
+      ) => new LanguagesFacadeImplementation(read, defaults, catalogue, mailCatalogue),
     },
     { provide: MARKET_LANGUAGES, useExisting: LANGUAGES_FACADE },
     {

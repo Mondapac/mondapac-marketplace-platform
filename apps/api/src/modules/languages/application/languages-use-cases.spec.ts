@@ -24,6 +24,7 @@ import { InMemoryMarketLanguages } from './testing/in-memory-market-languages';
 import { RecordingLanguagesOutbox } from './testing/recording-languages-outbox';
 import { AddLanguage } from './use-cases/add-language.use-case';
 import { PublishLanguage } from './use-cases/publish-language.use-case';
+import type { ReadMailCatalogue } from './use-cases/read-mail-catalogue.use-case';
 import type { ReadTranslationCatalogue } from './use-cases/read-translation-catalogue.use-case';
 import { ReadMarketLanguages } from './use-cases/read-market-languages.use-case';
 import { RemoveLanguage } from './use-cases/remove-language.use-case';
@@ -138,6 +139,7 @@ describe.each([['AU'], ['ZZ']] as const)('buyer languages of market %s', (code) 
       new ReadMarketLanguages(gate, deps),
       new ConfigMarketDefaultLanguage(markets),
       { execute: () => Promise.resolve(ok(null)) } as unknown as ReadTranslationCatalogue,
+      { execute: () => Promise.resolve(ok(null)) } as unknown as ReadMailCatalogue,
     );
 
   it('starts with the default language alone, always Published, and the registry to add', async () => {

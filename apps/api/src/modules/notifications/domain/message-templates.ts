@@ -492,12 +492,41 @@ export function fill(template: string, values: Readonly<Record<string, string>>)
   return template.replace(/\{(\w+)\}/g, (slot, key: string) => values[key] ?? slot);
 }
 
+/**
+ * Reviewed texts of a Published language by manifest key (`notifications.<id>.subject|body`), as
+ * `languages` serves them (ADR-0057 decision 6, language module phase 9).
+ */
+export type TranslatedTexts = Readonly<Record<string, string>>;
+
+/**
+ * The translated text of a template, or null: a text is used only when its body is there and, for
+ * a template that has a subject, its subject too, so one mail never mixes two languages.
+ */
+function translatedFor(
+  id: TemplateId,
+  translated: TranslatedTexts | undefined,
+): TemplateText | null {
+  if (translated === undefined) return null;
+  const own = (part: string): string | undefined =>
+    Object.hasOwn(translated, `notifications.${id}.${part}`)
+      ? translated[`notifications.${id}.${part}`]
+      : undefined;
+  const body = own('body');
+  if (body === undefined || body.trim() === '') return null;
+  if (TEMPLATES[id].en.subject === undefined) return { body };
+  const subject = own('subject');
+  // A subject is one line whatever a translator typed: no line break can reach the mail header.
+  const oneLine = subject?.replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, ' ').trim();
+  return oneLine === undefined || oneLine === '' ? null : { subject: oneLine, body };
+}
+
 export function renderTemplate(
   id: TemplateId,
   locale: string,
   values: Readonly<Record<string, string>>,
+  translated?: TranslatedTexts,
 ): RenderedMessage {
-  const found = templateFor(id, locale);
+  const found = translatedFor(id, translated) ?? templateFor(id, locale);
   return {
     subject: fill(found.subject ?? '', values),
     text: fill(found.body, values),

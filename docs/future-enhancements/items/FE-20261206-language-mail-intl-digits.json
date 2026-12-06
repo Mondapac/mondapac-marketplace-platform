@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261206-language-mail-intl-digits",
+  "area": "content",
+  "title": "Amounts in buyer mail follow the buyer's language",
+  "desc": "Amounts in a translated mail are still formatted with the Market's tag (Latin digits, decision D3). Offer the buyer's own number style only if john asks.",
+  "src": "language module phase 9",
+  "date": "2026-12-06",
+  "trig": "john asks for Persian or Arabic digits.",
+  "prio": "پایین",
+  "status": "موکول"
+}
