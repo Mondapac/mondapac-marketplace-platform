@@ -48,6 +48,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // The buyer's own notices (reviews v2 phase 5; `?before=&show=` only) and their unread count.
     'notifications/me/notices',
     'notifications/me/notices/unread-count',
+    // The buyer's own store credit: balance, held and expiring soon ("You" hub PR 3). Read only;
+    // the API takes the customer from the session and answers 404 while the wallet is off.
+    'wallet/me',
   ]),
   POST: new Set([
     // The buyer marks every own notice read (opening Notifications).

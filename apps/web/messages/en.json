@@ -194,7 +194,8 @@
       "reviews": "My reviews",
       "delete": "Delete account",
       "stores": "My stores",
-      "notifications": "Notifications"
+      "notifications": "Notifications",
+      "credit": "Store credit"
     },
     "auth": {
       "log-in": "Log in",
@@ -373,9 +374,7 @@
       "placed": "Placed",
       "total": "Total",
       "view-order": "View order",
-      "addresses-count": "{count, plural, =0 {None saved} one {# saved} other {# saved}}",
-      "lists-count": "{count, plural, =0 {None saved} one {# saved} other {# saved}}",
-      "settings-body": "Profile, look, emails"
+      "addresses-count": "{count, plural, =0 {None saved} one {# saved} other {# saved}}"
     },
     "no-orders": "No orders yet",
     "no-orders-body": "When you place an order, you can follow it here.",
@@ -675,6 +674,19 @@
       "undo-limit": "You follow the maximum number of stores, so this one can't be followed again.",
       "undo-gone": "This store isn't available, so it can't be followed again."
     },
+    "credit": {
+      "loading": "Loading your credit…",
+      "off-title": "No store credit here",
+      "off-body": "This store does not offer store credit at the moment.",
+      "failed": "Your credit could not be loaded.",
+      "retry": "Try again",
+      "available": "Available to spend",
+      "held": "{amount} set aside for orders in progress",
+      "paused": "Your credit is kept for you, but it cannot be used right now.",
+      "none": "You have no credit yet. Refunds paid as credit and credit from promotions show here.",
+      "expiring-title": "Ending soon",
+      "expiring": "{amount} ends on {day}"
+    },
     "you": {
       "no-name": "Your account",
       "deliver-to": "Delivers to",
@@ -686,7 +698,8 @@
         "buy-again": "Buy again",
         "lists": "Saved lists",
         "stores": "My stores",
-        "help": "Help"
+        "help": "Help",
+        "credit": "Credit {amount}"
       },
       "in-progress-count": "{count, plural, one {# order in progress} other {# orders in progress}}",
       "previous": "Previous: {section}",
@@ -695,6 +708,17 @@
         "title": "Start shopping",
         "body": "Your orders will show here, with where each one is.",
         "action": "Browse products"
+      },
+      "account": {
+        "title": "Your account",
+        "profile": "Profile & login",
+        "addresses": "Addresses",
+        "credit": "Store credit",
+        "credit-note": "{amount} to spend",
+        "credit-none": "No credit yet",
+        "emails": "Emails & notifications",
+        "look": "Language & appearance",
+        "help": "Help & support"
       },
       "orders": {
         "title": "Your orders",
@@ -1945,6 +1969,7 @@
       "account-settings": "Your {store} account settings and email choices.",
       "account-reviews": "The products and sellers you can review on {store}, and the reviews you wrote.",
       "account-notifications": "What happened to the reviews you wrote on {store}.",
+      "account-credit": "Your store credit on {store}: what you can spend now and what ends soon.",
       "account-delete": "Delete your {store} account: what is removed, what stays and how to cancel.",
       "personalization": "Choose the colours and text size of {store} on this device.",
       "coming-soon": "{name}: coming soon to {store}.",

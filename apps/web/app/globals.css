@@ -8138,6 +8138,159 @@ button.login {
     grid-auto-columns: 84%;
   }
 }
+/* The "Your account" grid of the account home (PR 3): icon tiles, 3 across, 2 below 900px and 1
+   below 700px; Log out follows below 900px (the rail has it at 900px and wider). */
+.you-acct {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.you-acct h2 {
+  font-size: calc(20px * var(--fs));
+  line-height: calc(26px * var(--fs));
+  font-weight: 800;
+}
+.you-acct ul {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.you-acct a {
+  box-sizing: border-box;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 72px;
+  padding: 12px 14px;
+  border: 1px solid var(--sf-line);
+  border-radius: var(--sf-radius-tile);
+  background: var(--sf-white);
+  color: var(--sf-ink);
+  text-decoration: none;
+}
+.you-acct a:hover {
+  border-color: var(--sf-teal);
+}
+.you-acct a > .ico {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--sf-slate);
+}
+.you-acct-i {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--sf-surface);
+  color: var(--sf-teal);
+}
+.you-acct-i .ico {
+  width: 22px;
+  height: 22px;
+}
+.you-acct-t {
+  display: grid;
+  flex: 1 1 auto;
+  min-width: 0;
+  gap: 2px;
+}
+.you-acct-t b {
+  font-size: calc(15px * var(--fs));
+  line-height: calc(20px * var(--fs));
+  overflow-wrap: anywhere;
+}
+.you-acct-t small {
+  color: var(--sf-slate);
+  font-size: calc(13px * var(--fs));
+  line-height: calc(18px * var(--fs));
+  overflow-wrap: anywhere;
+}
+.you-out {
+  display: none;
+}
+@media (max-width: 899.98px) {
+  .you-acct ul {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .you-out {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 48px;
+    border: 1px solid var(--sf-line);
+    border-radius: var(--sf-radius-tile);
+    background: var(--sf-white);
+    color: var(--sf-ink);
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .you-out:hover {
+    background: var(--sf-surface);
+  }
+  .you-out .ico {
+    width: 20px;
+    height: 20px;
+    color: var(--sf-slate);
+  }
+}
+@media (max-width: 699.98px) {
+  .you-acct ul {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .you-acct a {
+    min-height: 60px;
+  }
+}
+/* Store credit (PR 3): the amount large, left to right in every language. */
+.you-credit-sum {
+  color: var(--sf-ink);
+  font-size: calc(32px * var(--fs));
+  line-height: calc(40px * var(--fs));
+  font-weight: 800;
+}
+.ac-card p.you-credit-line,
+.ac-card p.you-credit-wait {
+  color: var(--sf-slate);
+  text-align: start;
+}
+.you-credit-paused {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.you-credit-paused .ico,
+.you-credit-list .ico {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  color: var(--sf-teal);
+}
+.you-credit-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.you-credit-list li {
+  display: flex;
+  gap: 8px;
+}
+.you-credit > .btn {
+  justify-self: start;
+  min-height: 44px;
+}
 .ac-badge {
   display: inline-flex;
   align-items: center;
@@ -8283,8 +8436,7 @@ button.login {
 .ac-seg button[aria-pressed='true'] .ac-seg-n {
   background: rgb(255 255 255 / 0.22);
 }
-.ac-back,
-.ac-menu {
+.ac-back {
   display: none;
 }
 @media (max-width: 899.98px) {
@@ -8305,73 +8457,6 @@ button.login {
   }
   .ac-quick {
     display: none;
-  }
-  .ac-menu {
-    display: grid;
-    min-width: 0;
-    overflow: hidden;
-    border: 1px solid var(--sf-line);
-    border-radius: var(--sf-radius-tile);
-    background: var(--sf-white);
-  }
-  .ac-menu a,
-  .ac-menu button {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    min-width: 0;
-    min-height: 64px;
-    padding: 8px 16px;
-    border: 0;
-    border-top: 1px solid var(--sf-line);
-    background: none;
-    color: var(--sf-ink);
-    font: inherit;
-    text-align: start;
-    text-decoration: none;
-  }
-  .ac-menu > :first-child {
-    border-top: 0;
-  }
-  .ac-menu button {
-    cursor: pointer;
-  }
-  .ac-menu a:hover,
-  .ac-menu button:hover {
-    background: var(--sf-surface);
-  }
-  .ac-menu a:active,
-  .ac-menu button:active {
-    background: var(--sf-mist-soft);
-  }
-  .ac-menu a:focus-visible,
-  .ac-menu button:focus-visible {
-    outline-offset: -2px;
-  }
-  .ac-menu .ico {
-    flex: none;
-    width: 22px;
-    height: 22px;
-    color: var(--sf-slate);
-  }
-  .ac-menu a > .ico:first-child {
-    color: var(--sf-teal);
-  }
-  .ac-menu-t {
-    display: grid;
-    flex: 1 1 auto;
-    min-width: 0;
-    gap: 2px;
-  }
-  .ac-menu-t b {
-    font-size: calc(16px * var(--fs));
-    line-height: calc(22px * var(--fs));
-    overflow-wrap: anywhere;
-  }
-  .ac-menu-t small {
-    color: var(--sf-slate);
-    font-size: calc(13px * var(--fs));
-    overflow-wrap: anywhere;
   }
 }
 @media (max-width: 699.98px) {
