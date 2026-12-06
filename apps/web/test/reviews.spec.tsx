@@ -85,7 +85,13 @@ const own = (extra: object = {}) => ({
   editableUntil: '2099-01-01T00:00:00.000Z',
   ...extra,
 });
-const SUMMARY = { count: 3, averageTimes100: 433, histogram: [0, 1, 0, 1, 1], shown: true };
+const SUMMARY = {
+  count: 3,
+  averageTimes100: 433,
+  histogram: [0, 1, 0, 1, 1],
+  shown: true,
+  reportReasons: ['personal-information', 'abusive', 'irrelevant', 'fake'],
+};
 
 function intl(children: ReactNode) {
   return (
@@ -125,13 +131,13 @@ describe('product page reviews', () => {
     email: 'ali@example.com',
     addresses: [],
   };
-  const draw = (signedIn = false) =>
+  const draw = (signedIn = false, summary: object = SUMMARY) =>
     render(
       intl(
         <StoreProvider initialCustomer={signedIn ? BUYER : null}>
           <ProductReviews
             productId={PRODUCT}
-            summary={SUMMARY as never}
+            summary={summary as never}
             initial={initial}
             sellers={{ [SELLER]: 'Tehran Grocer' }}
           />
@@ -274,6 +280,58 @@ describe('product page reviews', () => {
     draw(false);
     expect(screen.queryByRole('button', { name: /^Helpful/ })).toBeNull();
     expect(screen.getAllByRole('link', { name: 'Sign in to mark this helpful' })).toHaveLength(2);
+  });
+
+  it('lets a signed-in buyer report a review with a reason, and thanks them', async () => {
+    answers['GET identity/customer/session'] = {
+      status: 200,
+      body: { email: 'ali@example.com', displayName: null, csrfToken: 'tok' },
+    };
+    answers[`POST reviews/products/${REVIEW_A}/report`] = {
+      status: 200,
+      body: { reported: true },
+    };
+    draw(true);
+    const [first] = screen.getAllByRole('button', { name: 'Report' });
+    fireEvent.click(first!);
+    expect(screen.getByRole('group', { name: 'Why are you reporting this review?' })).toBeTruthy();
+    // No reason picked: nothing is sent.
+    fireEvent.click(screen.getByRole('button', { name: 'Send report' }));
+    expect((await screen.findByRole('alert')).textContent).toBe('Choose a reason first.');
+    fireEvent.click(screen.getByRole('radio', { name: 'I think it is fake' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Send report' }));
+    expect(await screen.findByText('Thanks. Our team will look at this review.')).toBeTruthy();
+    const sent = calls.filter((c) => c.method === 'POST');
+    expect(sent).toEqual([
+      { method: 'POST', path: `reviews/products/${REVIEW_A}/report`, body: { reasonCode: 'fake' } },
+    ]);
+  });
+
+  it('offers only the reasons the Market keeps, and says when the buyer cannot report', async () => {
+    answers['GET identity/customer/session'] = {
+      status: 200,
+      body: { email: 'ali@example.com', displayName: null, csrfToken: 'tok' },
+    };
+    answers[`POST reviews/products/${REVIEW_A}/report`] = {
+      status: 403,
+      body: { code: 'reviews.own-review' },
+    };
+    draw(true, { ...SUMMARY, reportReasons: ['abusive', 'something-new'] });
+    fireEvent.click(screen.getAllByRole('button', { name: 'Report' })[0]!);
+    expect(screen.getAllByRole('radio').map((r) => (r as HTMLInputElement).value)).toEqual([
+      'abusive',
+    ]);
+    fireEvent.click(screen.getByRole('radio', { name: 'It is abusive or offensive' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Send report' }));
+    expect((await screen.findByRole('alert')).textContent).toBe('You cannot report this review.');
+  });
+
+  it('shows no Report to a guest, nor while the Market keeps no buyer reports', () => {
+    draw(false);
+    expect(screen.queryByRole('button', { name: 'Report' })).toBeNull();
+    cleanup();
+    draw(true, { ...SUMMARY, reportReasons: [] });
+    expect(screen.queryByRole('button', { name: 'Report' })).toBeNull();
   });
 
   it('says so when a page cannot be loaded and keeps what is shown', async () => {

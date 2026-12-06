@@ -30,11 +30,20 @@ export interface ProductSummary {
   /** Reviews of 1, 2, 3, 4 and 5 stars. */
   readonly histogram: readonly [number, number, number, number, number];
   readonly shown: boolean;
+  /**
+   * The reasons a signed-in buyer may report a review for (reviews v2 phase 3); empty: no Report
+   * button. Only codes this site has words for are kept.
+   */
+  readonly reportReasons: readonly ReportReason[];
 }
+
+/** The buyer's report reasons this site knows (the API's closed list). */
+export const REPORT_REASONS = ['personal-information', 'abusive', 'irrelevant', 'fake'] as const;
+export type ReportReason = (typeof REPORT_REASONS)[number];
 
 export function productSummaryOf(body: unknown): ProductSummary | null {
   if (!isRecord(body)) return null;
-  const { count, averageTimes100, histogram, shown } = body;
+  const { count, averageTimes100, histogram, shown, reportReasons } = body;
   if (typeof count !== 'number' || !Number.isSafeInteger(count) || count < 0) return null;
   if (typeof shown !== 'boolean') return null;
   if (!Array.isArray(histogram) || histogram.length !== 5) return null;
@@ -50,6 +59,10 @@ export function productSummaryOf(body: unknown): ProductSummary | null {
     averageTimes100: average,
     histogram: histogram as unknown as ProductSummary['histogram'],
     shown,
+    // An older API sends none: no Report button.
+    reportReasons: Array.isArray(reportReasons)
+      ? REPORT_REASONS.filter((reason) => reportReasons.includes(reason))
+      : [],
   };
 }
 

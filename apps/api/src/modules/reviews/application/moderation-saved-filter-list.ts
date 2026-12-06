@@ -11,7 +11,7 @@ import {
   type ModerationListView,
   type ModerationSortKey,
 } from '../domain/moderation-list';
-import { SELLER_REPORT_REASONS, type SellerReportReason } from '../domain/seller-reply';
+import { REPORT_REASONS, type ReportReason } from '../domain/buyer-report';
 
 // The saved filters of the admin review moderation list (super list phase 3, list 18; CLAUDE.md
 // rule 14), through the generic routes of `lists`. This module keeps the meaning of a saved
@@ -48,7 +48,7 @@ export interface ModerationFilterPayload {
   readonly filters?: {
     readonly minRating?: Stars;
     readonly maxRating?: Stars;
-    readonly reportReason?: SellerReportReason;
+    readonly reportReason?: ReportReason;
     readonly submitted?: ModerationDatePreset;
   };
   readonly sort?: ModerationSortKey;
@@ -90,7 +90,7 @@ export function parseModerationFilterPayload(
   const filters: {
     minRating?: Stars;
     maxRating?: Stars;
-    reportReason?: SellerReportReason;
+    reportReason?: ReportReason;
     submitted?: ModerationDatePreset;
   } = {};
   const given = raw['filters'];
@@ -117,7 +117,7 @@ export function parseModerationFilterPayload(
     }
     const reason = given['reportReason'];
     if (!unset(reason)) {
-      const known = SELLER_REPORT_REASONS.find((candidate) => candidate === reason);
+      const known = REPORT_REASONS.find((candidate) => candidate === reason);
       if (known === undefined) return invalid('payload.filters.reportReason', 'value');
       filters.reportReason = known;
     }

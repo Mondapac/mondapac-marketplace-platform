@@ -40,6 +40,7 @@ import {
 } from '../../../platform/call-context/route-population.decorator';
 import { CastHelpfulVote } from '../application/use-cases/cast-helpful-vote.use-case';
 import { RemoveHelpfulVote } from '../application/use-cases/remove-helpful-vote.use-case';
+import { ReportReviewAsBuyer } from '../application/use-cases/report-review-as-buyer.use-case';
 import { RequiresStepUp } from '../../../platform/authz';
 import { ListModerationQueue } from '../application/use-cases/list-moderation-queue.use-case';
 import { ModerateReview } from '../application/use-cases/moderate-review.use-case';
@@ -96,6 +97,8 @@ import {
   toReviewBody,
   ModerationListBody,
   moderationListBody,
+  BuyerReportRequest,
+  BuyerReportedBody,
 } from './reviews.dto';
 
 const CSRF = { name: CSRF_HEADER, required: true, description: 'The CSRF token of the session' };
@@ -132,6 +135,7 @@ export class BuyerReviewsController {
     private readonly rate: RateSellerOrder,
     private readonly castVote: CastHelpfulVote,
     private readonly removeVote: RemoveHelpfulVote,
+    private readonly reportAsBuyer: ReportReviewAsBuyer,
   ) {}
 
   @Get('me/to-review')
@@ -376,6 +380,54 @@ export class BuyerReviewsController {
     );
     if (!result.ok) throw refusal(result.error, context, this.#logger);
     return helpfulVoteBody(result.value);
+  }
+
+  @Post('products/:publicId/report')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Report a review to the moderators',
+    description:
+      'Any signed-in buyer, once per review (repeating it answers the same), with a reason code ' +
+      "from the Market's list. Never on your own review or by a member of the seller's team, at " +
+      "most 20 reports a day. The review stays visible; once the Market's number of buyers has " +
+      'reported it, it goes to the moderators. The answer never says whether it did. Answers ' +
+      'reviews.disabled (404) while reviews or buyer reports are off.',
+  })
+  @ApiHeader(CSRF)
+  @ApiParam({ name: 'publicId', description: 'The id the public list shows.' })
+  @ApiBody({ type: BuyerReportRequest })
+  @ApiOkResponse({ type: BuyerReportedBody })
+  @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })
+  @ApiForbiddenResponse({
+    ...ERROR,
+    description: 'access.denied, request.csrf, reviews.own-review or reviews.own-store',
+  })
+  @ApiNotFoundResponse({ ...ERROR, description: 'reviews.disabled or reviews.not-found' })
+  @ApiTooManyRequestsResponse({ ...ERROR, description: 'reviews.rate-limited' })
+  @ApiServiceUnavailableResponse({ ...ERROR, description: 'reviews.unavailable' })
+  async reportReview(
+    @Call() context: CallContext,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Param('publicId') publicId: string,
+    @Body() requestBody: unknown,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    const invalid = closedBody(request, requestBody, ['reasonCode']);
+    if (invalid !== null) throw invalid;
+    const result = await this.reportAsBuyer.execute(context, {
+      ...(requestBody as Record<string, unknown>),
+      reviewId: publicId,
+    });
+    logRoute(
+      this.#logger,
+      'reviews.report-review-as-buyer-route',
+      context,
+      result.ok ? 'reported' : result.error.code,
+    );
+    if (!result.ok) throw refusal(result.error, context, this.#logger);
+    return result.value;
   }
 
   @Post('seller-orders/:sellerOrderId/rating')

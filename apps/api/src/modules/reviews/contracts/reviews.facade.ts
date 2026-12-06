@@ -22,6 +22,11 @@ export interface ProductRatingSummary {
   readonly histogram: readonly [number, number, number, number, number];
   /** A product summary is shown from the first review. */
   readonly shown: boolean;
+  /**
+   * The reasons a signed-in buyer may pick to report a review (reviews v2 phase 3); empty while the
+   * Market's buyer reports are off, so the page shows no Report button.
+   */
+  readonly reportReasons: readonly string[];
 }
 
 /** A seller's rated-order summary (owner decision N8): the web decides from `count`. */

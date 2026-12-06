@@ -1,3 +1,4 @@
+import { BUYER_REPORT_REASONS } from '../domain/buyer-report';
 import type { ModerationListPage } from '../application/use-cases/query-moderation-reviews.use-case';
 import { ApiProperty } from '@nestjs/swagger';
 import { REVIEW_STATUSES, SELLER_RATING_REASONS } from '../domain/rules';
@@ -153,6 +154,18 @@ export class PublicReviewBody {
   reply!: PublicReplyBody | null;
 }
 
+export class BuyerReportRequest {
+  @ApiProperty({
+    enum: [...BUYER_REPORT_REASONS],
+    description: 'One of the reasons the Market offers today (a reason switched off is refused).',
+  })
+  reasonCode!: string;
+}
+
+export class BuyerReportedBody {
+  @ApiProperty({ enum: [true] }) reported!: true;
+}
+
 export class HelpfulVoteBody {
   @ApiProperty() reviewId!: string;
   @ApiProperty() helpfulCount!: number;
@@ -174,6 +187,12 @@ export class ProductSummaryBody {
   @ApiProperty({ type: [Number], description: 'Reviews of 1, 2, 3, 4 and 5 stars.' })
   histogram!: number[];
   @ApiProperty({ description: 'True from the first review.' }) shown!: boolean;
+  @ApiProperty({
+    enum: [...BUYER_REPORT_REASONS],
+    isArray: true,
+    description: 'The reasons a signed-in buyer may report a review for; empty: no Report button.',
+  })
+  reportReasons!: string[];
 }
 
 export class SellerSummaryBody {
@@ -345,6 +364,7 @@ export const productSummaryBody = (summary: ProductRatingSummary): ProductSummar
   averageTimes100: summary.averageTimes100,
   histogram: [...summary.histogram],
   shown: summary.shown,
+  reportReasons: [...summary.reportReasons],
 });
 
 export const sellerSummaryBody = (summary: SellerRatingSummary): SellerSummaryBody => ({

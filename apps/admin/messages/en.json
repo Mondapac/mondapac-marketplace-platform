@@ -13012,6 +13012,7 @@
       "irrelevant": "Not relevant",
       "not-a-purchase": "Not a purchase",
       "extortion": "Extortion",
+      "fake": "Fake review",
       "incentivised": "Paid or rewarded",
       "spam": "Spam",
       "other": "Other"
@@ -21676,6 +21677,7 @@
       "abuse": "Limits",
       "replies": "Seller replies",
       "reports": "Seller reports",
+      "buyer-reports": "Buyer reports",
       "who": "Who can review",
       "questions": "Seller rating questions",
       "blocked-words": "Blocked words"
@@ -21872,6 +21874,30 @@
       "label": "Reason: Other",
       "help": "Offered when a buyer says the order didn't arrive OK."
     },
+    "reviews-buyer-report": {
+      "label": "Buyers can report a review",
+      "help": "Shows a Report button under each review for signed-in buyers. A report never hides a review."
+    },
+    "reviews-buyer-report-threshold": {
+      "label": "Buyer reports before review",
+      "help": "How many buyers must report a review before it goes to the Reported tab. {min} to {max}."
+    },
+    "reviews-buyer-report-reason-personal-information": {
+      "label": "Reason: Personal information",
+      "help": "Offered when a buyer reports a review."
+    },
+    "reviews-buyer-report-reason-abusive": {
+      "label": "Reason: Abusive",
+      "help": "Offered when a buyer reports a review."
+    },
+    "reviews-buyer-report-reason-irrelevant": {
+      "label": "Reason: Not relevant",
+      "help": "Offered when a buyer reports a review."
+    },
+    "reviews-buyer-report-reason-fake": {
+      "label": "Reason: Fake review",
+      "help": "Offered when a buyer reports a review."
+    },
     "blocked-words": {
       "intro": "The \"Bad language\" check flags a review that has any of these words, in any language, together with the Market's built-in list. Each add and remove is saved at once after a fresh two-step code.",
       "loading": "Loading…",
@@ -21953,7 +21979,8 @@
       "stop-refreshed": "The emergency stop changed meanwhile. The page shows what is in force now."
     },
     "min-above-max": "The shortest can't be more than the longest.",
-    "questions-intro": "A question that is off isn't asked. Ratings without an answer don't count toward its share."
+    "questions-intro": "A question that is off isn't asked. Ratings without an answer don't count toward its share.",
+    "buyer-reports-intro": "A buyer's report waits until enough buyers report the same review. Seller reports go to the queue at once."
   },
   "translations": {
     "title": "Translations",
