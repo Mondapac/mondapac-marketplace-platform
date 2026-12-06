@@ -44,6 +44,16 @@ export interface PublishedReviewRecord extends ProductReviewRecord {
   readonly publicId: string;
   /** How many accounts voted this review helpful. */
   readonly helpfulCount: number;
+  /** The shop's published reply (the one that is not superseded, hidden or removed), if any. */
+  readonly reply: PublicReplyRecord | null;
+}
+
+/** The part of a shop's reply the public list shows. */
+export interface PublicReplyRecord {
+  readonly sellerId: Id<'Seller'>;
+  readonly body: string;
+  readonly createdAt: Temporal.Instant;
+  readonly editedAt: Temporal.Instant | null;
 }
 
 /** A published review looked up by the id the public sees, for a helpful vote. */

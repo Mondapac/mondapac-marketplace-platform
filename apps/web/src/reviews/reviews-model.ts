@@ -70,6 +70,18 @@ export interface PublicReview {
   /** The UTC day (ISO date). */
   readonly publishedOn: string;
   readonly editedOn: string | null;
+  /** How many buyers marked the review helpful. */
+  readonly helpfulCount: number;
+  /** The shop's one public reply, if it wrote one. */
+  readonly reply: PublicReply | null;
+}
+
+/** The shop's reply under a review: the day only, like the review. */
+export interface PublicReply {
+  readonly sellerId: string;
+  readonly body: string;
+  readonly repliedOn: string;
+  readonly editedOn: string | null;
 }
 
 export interface ReviewsPage {
@@ -90,6 +102,17 @@ function authorOf(value: unknown): ReviewAuthor | null {
   return null;
 }
 
+function replyOf(value: unknown): PublicReply | null | undefined {
+  // `undefined`: present but malformed (the whole page is then "no answer"); `null`: no reply.
+  if (value === null || value === undefined) return null;
+  if (!isRecord(value)) return undefined;
+  const sellerId = uuid(value.sellerId);
+  const repliedOn = day(value.repliedOn);
+  if (sellerId === null || repliedOn === null) return undefined;
+  if (typeof value.body !== 'string' || value.body.trim() === '') return undefined;
+  return { sellerId, body: value.body, repliedOn, editedOn: day(value.editedOn) };
+}
+
 export function reviewsPageOf(body: unknown): ReviewsPage | null {
   if (!isRecord(body) || !Array.isArray(body.reviews)) return null;
   const reviews: PublicReview[] = [];
@@ -103,6 +126,11 @@ export function reviewsPageOf(body: unknown): ReviewsPage | null {
     const publishedOn = day(item.publishedOn);
     if (id === null || rating === null || author === null) return null;
     if (offerId === null || sellerId === null || publishedOn === null) return null;
+    const reply = replyOf(item.reply);
+    const helpfulCount = item.helpfulCount;
+    if (reply === undefined) return null;
+    if (typeof helpfulCount !== 'number' || !Number.isSafeInteger(helpfulCount)) return null;
+    if (helpfulCount < 0) return null;
     reviews.push({
       id,
       rating,
@@ -113,6 +141,8 @@ export function reviewsPageOf(body: unknown): ReviewsPage | null {
       sellerId,
       publishedOn,
       editedOn: day(item.editedOn),
+      helpfulCount,
+      reply,
     });
   }
   const next = body.nextCursor;

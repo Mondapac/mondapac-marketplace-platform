@@ -673,13 +673,28 @@ export class PrismaReviewRepository implements ReviewRepository {
         query.sort === 'recent'
           ? [{ publishedAt: 'desc' }, { id: 'desc' }]
           : [{ helpfulCount: 'desc' }, { publishedAt: 'desc' }, { id: 'desc' }],
+      include: {
+        replies: { where: { status: 'published' }, orderBy: { createdAt: 'desc' }, take: 1 },
+      },
       take: query.limit,
     });
-    return rows.map((row) => ({
-      ...toReview(row),
-      publicId: row.publicId,
-      helpfulCount: row.helpfulCount,
-    }));
+    return rows.map((row) => {
+      const reply = toReply(row.replies[0] ?? null);
+      return {
+        ...toReview(row),
+        publicId: row.publicId,
+        helpfulCount: row.helpfulCount,
+        reply:
+          reply === null
+            ? null
+            : {
+                sellerId: reply.sellerId,
+                body: reply.body,
+                createdAt: reply.createdAt,
+                editedAt: reply.editedAt,
+              },
+      };
+    });
   }
 
   async findPublicCursor(market: MarketContext, productId: Id<'Product'>, publicId: string) {

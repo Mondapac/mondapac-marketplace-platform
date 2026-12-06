@@ -118,6 +118,13 @@ class BoughtFromBody {
   @ApiProperty({ format: 'uuid' }) sellerId!: string;
 }
 
+class PublicReplyBody {
+  @ApiProperty({ format: 'uuid' }) sellerId!: string;
+  @ApiProperty() body!: string;
+  @ApiProperty({ format: 'date', description: 'The day only (UTC).' }) repliedOn!: string;
+  @ApiProperty({ format: 'date', nullable: true, type: String }) editedOn!: string | null;
+}
+
 export class PublicReviewBody {
   @ApiProperty({ format: 'uuid' }) id!: string;
   @ApiProperty({ minimum: 1, maximum: 5 }) rating!: number;
@@ -130,6 +137,12 @@ export class PublicReviewBody {
   @ApiProperty({ format: 'date', nullable: true, type: String }) editedOn!: string | null;
   @ApiProperty({ description: 'How many buyers marked the review helpful.' })
   helpfulCount!: number;
+  @ApiProperty({
+    type: PublicReplyBody,
+    nullable: true,
+    description: "The shop's one public reply, or null.",
+  })
+  reply!: PublicReplyBody | null;
 }
 
 export class HelpfulVoteBody {
@@ -303,6 +316,7 @@ export const publicReviewBody = (view: PublicReviewView): PublicReviewBody => ({
   publishedOn: view.publishedOn,
   editedOn: view.editedOn,
   helpfulCount: view.helpfulCount,
+  reply: view.reply,
 });
 
 export const helpfulVoteBody = (view: HelpfulVoteView): HelpfulVoteBody => ({

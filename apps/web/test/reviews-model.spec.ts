@@ -21,6 +21,8 @@ const review = (extra: object = {}) => ({
   boughtFrom: { offerId: OFFER, sellerId: SELLER },
   publishedOn: '2026-10-12',
   editedOn: null,
+  helpfulCount: 0,
+  reply: null,
   ...extra,
 });
 

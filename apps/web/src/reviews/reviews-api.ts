@@ -122,14 +122,53 @@ export function rateSellerOrder(
   );
 }
 
+export type ReviewSort = 'recent' | 'helpful';
+
+export interface HelpfulAnswer {
+  readonly helpfulCount: number;
+  readonly voted: boolean;
+}
+
+const helpfulOf = (json: Record<string, unknown>): HelpfulAnswer | undefined =>
+  typeof json.helpfulCount === 'number' &&
+  Number.isSafeInteger(json.helpfulCount) &&
+  typeof json.voted === 'boolean'
+    ? { helpfulCount: json.helpfulCount, voted: json.voted }
+    : undefined;
+
+/** `PUT reviews/products/:id/helpful`: the signed-in buyer marks a published review helpful. */
+export function markHelpful(publicId: string): Promise<ApiResult<HelpfulAnswer>> {
+  return call(
+    'PUT',
+    `reviews/products/${encodeURIComponent(publicId)}/helpful`,
+    undefined,
+    helpfulOf,
+  );
+}
+
+/** `DELETE reviews/products/:id/helpful`: takes the vote back. */
+export function unmarkHelpful(publicId: string): Promise<ApiResult<HelpfulAnswer>> {
+  return call(
+    'DELETE',
+    `reviews/products/${encodeURIComponent(publicId)}/helpful`,
+    undefined,
+    helpfulOf,
+  );
+}
+
 /** One page of a product's published reviews through the site's own route (anonymous). */
 export async function readReviewsPage(
   productId: string,
-  options: { readonly stars?: number; readonly cursor?: string },
+  options: {
+    readonly stars?: number;
+    readonly cursor?: string;
+    readonly sort?: ReviewSort;
+  },
 ): Promise<ReviewsPage | null> {
   const query = new URLSearchParams();
   if (options.stars !== undefined) query.set('stars', String(options.stars));
   if (options.cursor !== undefined) query.set('cursor', options.cursor);
+  if (options.sort === 'helpful') query.set('sort', 'helpful');
   const suffix = query.size === 0 ? '' : `?${query.toString()}`;
   try {
     const response = await fetch(`/api/product-reviews/${encodeURIComponent(productId)}${suffix}`, {
