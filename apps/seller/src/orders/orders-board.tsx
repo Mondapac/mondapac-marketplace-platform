@@ -199,7 +199,7 @@ export function OrdersBoard({
               {orders.length === 0 && !source.loading && !source.failed && source.next === null ? (
                 <p className="px-1 py-4 text-sm text-fg-muted">{t('board.empty')}</p>
               ) : (
-                <ul className="flex flex-col gap-3 md:max-h-[70vh] md:overflow-y-auto md:overscroll-contain md:pe-1">
+                <ScrollList>
                   {orders.map((order) => (
                     <li key={order.sellerOrderId}>
                       <OrderCard
@@ -220,24 +220,32 @@ export function OrdersBoard({
                       />
                     </li>
                   ) : null}
-                </ul>
+                </ScrollList>
               )}
               <p className="px-1 text-sm text-fg-muted empty:hidden" aria-live="polite">
                 {source.loading && !source.loaded ? t('board.loading') : ''}
               </p>
-              {source.next !== null || source.failed ? (
-                <Button
-                  variant="secondary"
-                  disabled={source.loading}
-                  onClick={() => void load(id, source.failed ? source.retry : source.next)}
-                >
-                  {source.failed ? t('board.retry') : t('board.more')}
-                </Button>
-              ) : null}
-              {id === 'delivered' && onShowAllDelivered ? (
-                <Button variant="secondary" onClick={onShowAllDelivered}>
-                  {t('board.all-delivered')}
-                </Button>
+              {source.next !== null ||
+              source.failed ||
+              (id === 'delivered' && onShowAllDelivered) ? (
+                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-1 text-sm">
+                  {source.next !== null || source.failed ? (
+                    <Button
+                      variant="link"
+                      disabled={source.loading}
+                      onClick={() => void load(id, source.failed ? source.retry : source.next)}
+                    >
+                      {source.failed ? t('board.retry') : t('board.more')}
+                    </Button>
+                  ) : (
+                    <span />
+                  )}
+                  {id === 'delivered' && onShowAllDelivered ? (
+                    <Button variant="link" onClick={onShowAllDelivered}>
+                      {t('board.all-delivered')}
+                    </Button>
+                  ) : null}
+                </div>
               ) : null}
             </section>
           );
@@ -336,4 +344,46 @@ function LoadMoreSentinel({
     return () => observer.disconnect();
   }, [disabled]);
   return <div ref={ref} aria-hidden="true" className="h-px" />;
+}
+
+/**
+ * A column's cards. From md up the list scrolls inside the column (a thin scrollbar always shows
+ * when it overflows), and a fade at the foot says there is more below, so a card cut at the edge
+ * reads as "scroll" and not as broken. On a phone the page scrolls, as before.
+ */
+function ScrollList({ children }: { readonly children: ReactNode }): ReactNode {
+  const ref = useRef<HTMLUListElement>(null);
+  const [more, setMore] = useState(false);
+  const measure = useCallback(() => {
+    const node = ref.current;
+    if (node === null) return;
+    setMore(node.scrollHeight - node.scrollTop - node.clientHeight > 8);
+  }, []);
+  useEffect(() => {
+    const node = ref.current;
+    if (node === null) return;
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    for (const child of Array.from(node.children)) observer.observe(child);
+    return () => observer.disconnect();
+  }, [children, measure]);
+  return (
+    <div className="relative">
+      <ul
+        ref={ref}
+        onScroll={measure}
+        className="flex flex-col gap-3 md:max-h-[70vh] md:overflow-y-auto md:overscroll-contain md:pe-1 md:[scrollbar-width:thin]"
+      >
+        {children}
+      </ul>
+      {more ? (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 bottom-0 hidden h-12 bg-gradient-to-t from-muted to-transparent md:block"
+        />
+      ) : null}
+    </div>
+  );
 }
