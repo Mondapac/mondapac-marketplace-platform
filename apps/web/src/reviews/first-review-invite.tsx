@@ -14,8 +14,16 @@ import type { ToReviewProduct } from './reviews-model.ts';
  * invite asks every such buyer alike and never shows to anyone else; it only links to the form and
  * posts nothing. Quiet when signed out, in sample mode, or when the read fails.
  */
-export function FirstReviewInvite({ productId }: { readonly productId: string }) {
+export function FirstReviewInvite({
+  productId,
+  section = false,
+}: {
+  readonly productId: string;
+  /** Drawn alone on the page (a product with no review): inside its own "Reviews" section. */
+  readonly section?: boolean;
+}) {
   const t = useTranslations('reviews.first-invite');
+  const tr = useTranslations('reviews');
   const { live, customer } = useStore();
   const [item, setItem] = useState<ToReviewProduct | null>(null);
   const signedIn = customer !== null;
@@ -39,7 +47,7 @@ export function FirstReviewInvite({ productId }: { readonly productId: string })
   }, [live, signedIn, productId]);
 
   if (item === null) return null;
-  return (
+  const invite = (
     <aside className="rv-invite" aria-labelledby="rv-invite-title">
       <b id="rv-invite-title">{t('title')}</b>
       <p>{t('body')}</p>
@@ -47,6 +55,13 @@ export function FirstReviewInvite({ productId }: { readonly productId: string })
         {t('action')}
       </Link>
     </aside>
+  );
+  if (!section) return invite;
+  return (
+    <section className="sec rv" id="reviews" aria-labelledby="reviews-title">
+      <h2 id="reviews-title">{tr('title')}</h2>
+      {invite}
+    </section>
   );
 }
 

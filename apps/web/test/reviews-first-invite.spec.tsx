@@ -6,12 +6,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import messages from '../messages/en.json';
 import { forgetCsrfToken } from '../src/account/customer-api.ts';
 import { firstReviewLinkOf } from '../src/reviews/first-review-invite.tsx';
-import { ProductReviews } from '../src/reviews/product-reviews.tsx';
+import { ProductPage } from '../src/product/product-page.tsx';
 import { reviewsPageOf } from '../src/reviews/reviews-model.ts';
 import { StoreProvider } from '../src/shell/store-context.tsx';
+import { loadProduct } from '../src/storefront/source.ts';
+import type { ProductDetail } from '../src/storefront/types.ts';
 
 // "Be the first to review" (reviews v2 phase 5b): the product page invites a signed-in buyer who
 // bought the product, had it delivered and may still review it, and only while it has no review.
+// Drawn through the whole product page, with the reviews data the page's loader hands it.
 
 vi.mock('next/navigation', () => ({
   usePathname: () => '/p/dates',
@@ -52,7 +55,15 @@ const item = (productId: string, sellerOrderId: string, windowEndsAt: string) =>
   windowEndsAt,
 });
 
-beforeEach(() => {
+beforeEach(async () => {
+  const found = await loadProduct('whole-chicken');
+  if (!found) throw new Error('no sample product');
+  sample = found;
+  window.matchMedia = (() => ({
+    matches: false,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+  })) as unknown as typeof window.matchMedia;
   answers = {};
   paths = [];
   forgetCsrfToken();
@@ -75,25 +86,23 @@ function draw({
   summary = EMPTY,
   signedIn = true,
   live = true,
-}: { summary?: object; signedIn?: boolean; live?: boolean } = {}) {
-  const page = reviewsPageOf({
-    reviews: [],
-    nextCursor: null,
-  })!;
+  reviews = true,
+}: { summary?: object; signedIn?: boolean; live?: boolean; reviews?: boolean } = {}) {
+  const page = reviewsPageOf({ reviews: [], nextCursor: null })!;
   return render(
     intl(
       <StoreProvider live={live} initialLiveCart={null} initialCustomer={signedIn ? BUYER : null}>
-        <ProductReviews
-          productId={PRODUCT}
-          summary={summary as never}
-          initial={page}
-          sellers={{}}
+        <ProductPage
+          product={{ ...sample, id: PRODUCT }}
+          category={undefined}
+          reviews={reviews ? { summary: summary as never, page } : null}
         />
       </StoreProvider>,
     ),
   );
 }
 
+let sample: ProductDetail;
 const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
 
 describe('Be the first to review', () => {
@@ -115,6 +124,10 @@ describe('Be the first to review', () => {
       `/account/reviews?order=${ORDER_SOON}&product=${PRODUCT}`,
     );
     expect(screen.getByText('You bought this')).toBeTruthy();
+    // Only the invite: no stars summary, chart, sort or empty list for a product with no review.
+    const section = document.querySelector('section#reviews');
+    expect(section?.textContent).toContain('You bought this');
+    expect(section?.querySelector('.rv-sum, .rv-tools, .rv-none')).toBeNull();
     // A pointer only: nothing is posted.
     expect(paths.filter((path) => path.startsWith('POST'))).toEqual([]);
   });
@@ -130,6 +143,14 @@ describe('Be the first to review', () => {
     expect(screen.queryByText('You bought this')).toBeNull();
   });
 
+  it('draws no reviews section for a buyer who may not review it', async () => {
+    answers[TO_REVIEW] = { status: 200, body: { products: [], sellerOrders: [] } };
+    draw();
+    await settle();
+    expect(document.querySelector('section#reviews')).toBeNull();
+    expect(screen.queryByText('Review policy')).toBeNull();
+  });
+
   it('stays away when the read fails', async () => {
     answers[TO_REVIEW] = { status: 503, body: {} };
     draw();
@@ -137,12 +158,15 @@ describe('Be the first to review', () => {
     expect(screen.queryByText('You bought this')).toBeNull();
   });
 
-  it('does not ask once the product has a review, when signed out, or in sample mode', async () => {
+  it('does not ask once the product has a review, while reviews are off, signed out, or in sample mode', async () => {
     answers[TO_REVIEW] = {
       status: 200,
       body: { products: [item(PRODUCT, ORDER_SOON, '2026-12-10T00:00:00.000Z')], sellerOrders: [] },
     };
     draw({ summary: ONE });
+    await settle();
+    cleanup();
+    draw({ reviews: false });
     await settle();
     cleanup();
     draw({ signedIn: false });

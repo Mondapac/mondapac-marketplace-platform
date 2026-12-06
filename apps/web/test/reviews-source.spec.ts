@@ -66,7 +66,7 @@ describe('loadProductReviews', () => {
     expect(found?.page.reviews).toHaveLength(1);
   });
 
-  it('shows nothing while reviews are off, on a fault, or without a review', async () => {
+  it('shows nothing while reviews are off or internal, or on a fault', async () => {
     reads.answers.set(`${LIST}/summary`, {
       kind: 'failed',
       status: 404,
@@ -75,9 +75,29 @@ describe('loadProductReviews', () => {
     reads.answers.set(LIST, { kind: 'failed', status: 404, code: 'reviews.disabled' });
     expect(await loadProductReviews(PRODUCT)).toBeNull();
 
+    // Not shown to everyone (`internal`): nothing, also with reviews.
+    reads.answers.set(`${LIST}/summary`, { kind: 'ok', body: summary({ shown: false }) });
+    reads.answers.set(LIST, { kind: 'ok', body: page });
+    expect(await loadProductReviews(PRODUCT)).toBeNull();
+
     reads.answers.set(`${LIST}/summary`, { kind: 'ok', body: summary({ count: 0, shown: false }) });
     reads.answers.set(LIST, { kind: 'ok', body: { reviews: [], nextCursor: null } });
     expect(await loadProductReviews(PRODUCT)).toBeNull();
+
+    reads.answers.set(`${LIST}/summary`, { kind: 'ok', body: summary() });
+    reads.answers.set(LIST, { kind: 'failed', status: 503 });
+    expect(await loadProductReviews(PRODUCT)).toBeNull();
+  });
+
+  it('answers a count of zero for a product with no review yet, for the first-review invite', async () => {
+    reads.answers.set(`${LIST}/summary`, {
+      kind: 'ok',
+      body: summary({ count: 0, averageTimes100: null, histogram: [0, 0, 0, 0, 0] }),
+    });
+    reads.answers.set(LIST, { kind: 'ok', body: { reviews: [], nextCursor: null } });
+    const found = await loadProductReviews(PRODUCT);
+    expect(found?.summary.count).toBe(0);
+    expect(found?.page.reviews).toEqual([]);
   });
 
   it('asks nothing for a sample product id', async () => {

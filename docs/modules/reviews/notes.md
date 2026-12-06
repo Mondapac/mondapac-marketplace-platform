@@ -477,4 +477,7 @@ unreadable.
   `GET reviews/me/to-review` lists that product (bought, delivered, window open, not reviewed) sees
   "You bought this. Write the first review", linking to `/account/reviews?order=&product=` (the
   form opened on that order; it posts nothing). Every such buyer is asked alike; nobody else sees
-  it. `/account/notifications` words the new `customer.review-helpful` notice with its count.
+  it. `loadProductReviews` therefore answers a count of zero (not null) while reviews are shown to
+  everyone; the product page then draws only that invite, in its own "Customer reviews" section,
+  and nothing at all for anyone else. `/account/notifications` words the new
+  `customer.review-helpful` notice with its count.
