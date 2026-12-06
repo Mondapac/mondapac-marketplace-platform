@@ -108,6 +108,8 @@ export function useAddressSearch({
     input.current?.focus();
   };
   const onKey = (event: KeyboardEvent<HTMLInputElement>) => {
+    // Enter in the search never submits a surrounding form (the address book's Add form).
+    if (event.key === 'Enter') event.preventDefault();
     if (!results) return;
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();

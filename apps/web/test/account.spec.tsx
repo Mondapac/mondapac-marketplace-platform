@@ -641,6 +641,15 @@ describe('addresses', () => {
       }
     });
 
+    it('does not submit the form on Enter in the search', () => {
+      const page = openAdd();
+      const box = within(page).getByRole('combobox', { name: 'Search your address' });
+      fireEvent.change(box, { target: { value: 'zz' } });
+      const enter = fireEvent.keyDown(box, { key: 'Enter' });
+      expect(enter).toBe(false);
+      expect(within(page).queryByText('Enter the first name.')).toBeNull();
+    });
+
     it('has no search without a lookup', () => {
       renderStore(<AccountAddresses />);
       fireEvent.click(within(main()).getByRole('button', { name: 'Add an address' }));
