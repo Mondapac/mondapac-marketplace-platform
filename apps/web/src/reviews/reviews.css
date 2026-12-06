@@ -361,3 +361,25 @@
   margin: 4px 0;
   color: var(--sf-slate);
 }
+
+/* The Review policy page: the same single column as the cookie settings, with air between the
+   sections. */
+.state.policy {
+  gap: 16px;
+  max-inline-size: 720px;
+  text-align: start;
+}
+.state.policy section {
+  display: grid;
+  gap: 6px;
+  inline-size: 100%;
+  padding: 16px;
+  border: 1px solid var(--sf-line);
+  border-radius: 12px;
+}
+.state.policy h2 {
+  font: 700 calc(18px * var(--fs)) / calc(24px * var(--fs)) var(--sf-font-head);
+}
+.state.policy p {
+  margin: 0;
+}
