@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261206-buyer-credit-history",
+  "area": "storefront",
+  "title": "Buyer store credit history on the Store credit page",
+  "desc": "The Store credit page (You hub PR 3) shows the balance, credit held for orders and credit ending soon from GET wallet/me. The API also has GET wallet/me/history (grants, spends, expiries, refunds), but it is not in the storefront relay. Add it (cursor and limit only, Hassan review) and list the entries on the page.",
+  "src": "Buyer account home, You hub option D (build PR 3, 6 Dec 2026)",
+  "date": "2026-12-06",
+  "trig": "when buyers ask where their credit came from or went, or credit is used at checkout",
+  "prio": "متوسط",
+  "status": "موکول"
+}

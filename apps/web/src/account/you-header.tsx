@@ -1,11 +1,13 @@
 'use client';
 
 import { useLocale, useTranslations } from 'next-intl';
-import { isolate } from '../i18n/bidi.ts';
+import { isolate, ltr } from '../i18n/bidi.ts';
+import { formatMoney } from '../format/money.ts';
 import Link from 'next/link';
 import { Icon } from '../icons/icon.tsx';
 import type { IconName } from '../icons/icon-paths.tsx';
 import { useAccount } from './account-state.tsx';
+import { useWallet } from './wallet-api.ts';
 
 /**
  * The top of the account home ("You" hub, option D): a low cover band in the brand colours, the
@@ -53,7 +55,7 @@ export function YouProfile() {
 }
 
 interface Quick {
-  readonly key: 'orders' | 'buy-again' | 'lists' | 'stores' | 'help';
+  readonly key: 'orders' | 'buy-again' | 'lists' | 'stores' | 'credit' | 'help';
   readonly href: string;
   readonly icon: IconName;
 }
@@ -61,18 +63,26 @@ interface Quick {
 /**
  * Six round-icon buttons below the profile, each with its label always written (3 by 2 on a
  * phone): Your orders with the count of orders in progress, Buy again (delivered orders until the
- * Buy again row of PR 2), Saved lists, My stores and Help. The Credit button comes with the wallet
- * read (PR 3); without it the row has five buttons.
+ * Buy again row of PR 2), Saved lists, My stores, Credit and Help. Credit shows only while the
+ * Market's wallet is active and the buyer has credit to spend, and always says the amount with the
+ * word ("Credit A$12.50", never the amount alone); otherwise the row has five buttons.
  */
 export function YouQuickButtons() {
   const t = useTranslations('account.you');
+  const locale = useLocale();
   const { orders } = useAccount();
+  const { state: wallet } = useWallet();
+  const credit =
+    wallet.kind === 'ok' && wallet.wallet.status === 'active' && wallet.wallet.available.amount > 0
+      ? ltr(formatMoney(wallet.wallet.available, locale), locale)
+      : null;
   const going = orders.filter((o) => o.status === 'in-progress').length;
   const quick: readonly Quick[] = [
     { key: 'orders', href: '/account/orders', icon: 'receipt' },
     { key: 'buy-again', href: '/account/orders?status=delivered', icon: 'repeat' },
     { key: 'lists', href: '/account/lists', icon: 'heart' },
     { key: 'stores', href: '/account/stores', icon: 'store' },
+    ...(credit === null ? [] : [{ key: 'credit', href: '/account/credit', icon: 'card' } as const]),
     { key: 'help', href: '/help', icon: 'chat' },
   ];
   return (
@@ -89,7 +99,11 @@ export function YouQuickButtons() {
                   </span>
                 ) : null}
               </span>
-              <b>{t(`buttons.${q.key}`)}</b>
+              <b>
+                {q.key === 'credit' && credit !== null
+                  ? t('buttons.credit', { amount: credit })
+                  : t(`buttons.${q.key}`)}
+              </b>
               {q.key === 'orders' && going > 0 ? (
                 <span className="sr-only">{t('in-progress-count', { count: going })}</span>
               ) : null}
