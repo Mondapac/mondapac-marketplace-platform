@@ -2,11 +2,12 @@
 
 import { Badge, Banner, Button, EmptyState, type MenuItem } from '@mondapac/ui';
 import { useLocale, useTimeZone, useTranslations } from 'next-intl';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { callApi } from '../api/client.ts';
 import { shortInstant } from '../catalog/format.ts';
 import { formatMinor } from '../price/money.ts';
-import { AcceptCountdown } from './accept-countdown.tsx';
+import { deadlineLeft, isUrgent } from './acceptance.ts';
+import { AcceptCountdown, useNow } from './accept-countdown.tsx';
 import { boardQuery } from './orders-query.ts';
 import { useOrderRowActions } from './orders-row-actions.tsx';
 import { statusOf, TONE } from './status.ts';
@@ -25,6 +26,9 @@ export const BOARD_STAGES = [
   'delivered',
 ] as const;
 export type BoardStage = (typeof BOARD_STAGES)[number];
+
+/** The stages a card's step can change: an order leaves one for the next (or for Closed). */
+const WORKING_STAGES: readonly BoardStage[] = ['awaiting-acceptance', 'preparing', 'ready'];
 
 /** The row actions a card offers as buttons: the next step of its stage. The rest stay on the order page. */
 const CARD_ACTIONS = ['accept', 'reject', 'ready'] as const;
@@ -66,7 +70,14 @@ const FRESH: Sources = {
  * 768 px the columns sit side by side (two across on a tablet, three from 1024 px, five from
  * 1280 px); on a phone one stage shows at a time, picked from the stage buttons.
  */
-export function OrdersBoard({ csrfToken = '' }: { readonly csrfToken?: string }) {
+export function OrdersBoard({
+  csrfToken = '',
+  onShowAllDelivered,
+}: {
+  readonly csrfToken?: string;
+  /** Opens the table on its Delivered tab (the board shows only the last 30 days). */
+  readonly onShowAllDelivered?: () => void;
+}) {
   const t = useTranslations('orders');
   const locale = useLocale();
   const zone = useTimeZone();
@@ -121,7 +132,12 @@ export function OrdersBoard({ csrfToken = '' }: { readonly csrfToken?: string })
     for (const source of BOARD_STAGES) void load(source, null);
   }, [load]);
   useEffect(reloadAll, [reloadAll]);
-  const rowActions = useOrderRowActions(csrfToken, reloadAll);
+  // A card's step (Accept, Reject, Mark ready) moves an order only among these stages, so
+  // Shipped and Delivered keep the pages already loaded.
+  const reloadWorking = useCallback(() => {
+    for (const source of WORKING_STAGES) void load(source, null);
+  }, [load]);
+  const rowActions = useOrderRowActions(csrfToken, reloadWorking);
 
   const everyLoaded = BOARD_STAGES.every((s) => sources[s].loaded && !sources[s].loading);
   const nothing =
@@ -132,6 +148,9 @@ export function OrdersBoard({ csrfToken = '' }: { readonly csrfToken?: string })
     );
   }
 
+  // With IntersectionObserver the next 20 load as the column scrolls: "Show more" is then only
+  // for a failed read (Try again); without it the button stays the way to load more.
+  const lazy = typeof IntersectionObserver !== 'undefined';
   const number = (n: number) => n.toLocaleString(locale);
   const countLabel = (id: BoardStage) => {
     const source = sources[id];
@@ -173,13 +192,15 @@ export function OrdersBoard({ csrfToken = '' }: { readonly csrfToken?: string })
                 className="flex items-center justify-between gap-2 px-1 text-sm font-semibold max-md:sr-only"
               >
                 <span>{stageLabel(id)}</span>
-                <span className="font-normal tabular-nums text-fg-muted">{countLabel(id)}</span>
+                <Badge tone={source.orders.length === 0 ? 'neutral' : TONE[id]}>
+                  <span className="tabular-nums">{countLabel(id)}</span>
+                </Badge>
               </h2>
               {source.failed ? <Banner tone="critical">{t('error.unavailable')}</Banner> : null}
               {orders.length === 0 && !source.loading && !source.failed && source.next === null ? (
                 <p className="px-1 py-4 text-sm text-fg-muted">{t('board.empty')}</p>
               ) : (
-                <ul className="flex flex-col gap-3">
+                <ScrollList>
                   {orders.map((order) => (
                     <li key={order.sellerOrderId}>
                       <OrderCard
@@ -192,19 +213,42 @@ export function OrdersBoard({ csrfToken = '' }: { readonly csrfToken?: string })
                       />
                     </li>
                   ))}
-                </ul>
+                  {source.next !== null && !source.failed ? (
+                    <li aria-hidden="true">
+                      <LoadMoreSentinel
+                        disabled={source.loading}
+                        onVisible={() => void load(id, source.next)}
+                      />
+                    </li>
+                  ) : null}
+                </ScrollList>
               )}
               <p className="px-1 text-sm text-fg-muted empty:hidden" aria-live="polite">
                 {source.loading && !source.loaded ? t('board.loading') : ''}
               </p>
-              {source.next !== null || source.failed ? (
-                <Button
-                  variant="secondary"
-                  disabled={source.loading}
-                  onClick={() => void load(id, source.failed ? source.retry : source.next)}
-                >
-                  {source.failed ? t('board.retry') : t('board.more')}
-                </Button>
+              {(!lazy && source.next !== null) ||
+              source.failed ||
+              (id === 'delivered' && onShowAllDelivered) ? (
+                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-1 text-sm">
+                  {(!lazy && source.next !== null) || source.failed ? (
+                    <Button
+                      variant="link"
+                      disabled={source.loading}
+                      onClick={() => void load(id, source.failed ? source.retry : source.next)}
+                    >
+                      {source.failed ? t('board.retry') : t('board.more')}
+                    </Button>
+                  ) : id === 'delivered' ? (
+                    <span className="text-xs text-fg-muted">{t('board.last-30-days')}</span>
+                  ) : (
+                    <span />
+                  )}
+                  {id === 'delivered' && onShowAllDelivered ? (
+                    <Button variant="link" onClick={onShowAllDelivered}>
+                      {t('board.all-delivered')}
+                    </Button>
+                  ) : null}
+                </div>
               ) : null}
             </section>
           );
@@ -230,39 +274,59 @@ function OrderCard({
   const t = useTranslations('orders');
   const count = order.lines.reduce((sum, line) => sum + line.quantity, 0);
   const status = statusOf(order);
+  const now = useNow();
+  const left =
+    status === 'awaiting-acceptance' && order.acceptBy !== null
+      ? deadlineLeft(order.acceptBy, now)
+      : null;
+  const first = order.lines[0]?.productName ?? null;
+  const others = order.lines.length - 1;
   // The reference is the card's link; the buttons sit beside it, never inside a link.
   return (
     <article
       aria-label={t('row-name', { id: order.reference })}
-      className="flex flex-col gap-1 rounded-lg border border-line bg-surface p-3 text-sm"
+      className="flex flex-col gap-1.5 rounded-lg border border-line bg-surface p-3 text-sm"
     >
-      {/* The badge wraps under the reference when the column is narrow, so the reference never breaks. */}
-      <span className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1">
-        <a
-          href={`/orders/${order.sellerOrderId}`}
-          className="min-h-6 max-w-full shrink-0 break-words font-medium text-link underline focus-visible:outline-2 focus-visible:outline-focus"
-        >
-          {t('ref', { id: order.reference })}
-        </a>
-        <Badge tone={TONE[status]}>{t(`status.${status}`)}</Badge>
-      </span>
-      {status === 'awaiting-acceptance' && order.acceptBy !== null ? (
-        <span>
-          <AcceptCountdown acceptBy={order.acceptBy} compact />
+      <a
+        href={`/orders/${order.sellerOrderId}`}
+        className="min-h-6 w-fit max-w-full whitespace-nowrap font-medium text-link underline focus-visible:outline-2 focus-visible:outline-focus"
+      >
+        {t('ref', { id: order.reference })}
+      </a>
+      {/* What was ordered, and the total opposite it; a long name wraps, the total never does. */}
+      <span className="flex items-start justify-between gap-2">
+        <span className="min-w-0 font-medium">
+          {first}
+          {others > 0 ? (
+            <span className="font-normal text-fg-muted">
+              {first === null ? '' : ' '}
+              {t('board.more-products', { count: others })}
+            </span>
+          ) : null}
         </span>
-      ) : null}
-      <span className="text-fg-muted">
-        <time dateTime={order.paidAt}>{shortInstant(order.paidAt, locale, zone)}</time>
-      </span>
-      <span className="flex items-center justify-between gap-2">
-        <span className="text-fg-muted">{t('items-count', { count })}</span>
-        <span className="font-medium tabular-nums">
+        <span className="shrink-0 font-semibold tabular-nums">
           {formatMinor(order.total.amount, order.total.currency, locale)}
         </span>
       </span>
-      <span className="text-fg-muted">{t(`method.${order.deliveryMethod}`)}</span>
+      <span className="flex">
+        {left !== null && order.acceptBy !== null ? (
+          // The time left to answer takes the place of the status on a new order.
+          <Badge tone={isUrgent(left) ? 'critical' : 'attention'}>
+            <AcceptCountdown acceptBy={order.acceptBy} compact />
+          </Badge>
+        ) : (
+          <Badge tone={TONE[status]}>{t(`status.${status}`)}</Badge>
+        )}
+      </span>
+      <span className="text-fg-muted">
+        {t('items-count', { count })} · {t(`method.${order.deliveryMethod}`)}
+      </span>
+      <span className="text-xs text-fg-muted">
+        {t('board.paid')}{' '}
+        <time dateTime={order.paidAt}>{shortInstant(order.paidAt, locale, zone)}</time>
+      </span>
       {actions.length === 0 ? null : (
-        <span className="mt-2 flex flex-wrap gap-2">
+        <span className="mt-2 grid grid-flow-col auto-cols-fr gap-2">
           {actions.map((action) => (
             <Button
               key={action.id}
@@ -276,5 +340,73 @@ function OrderCard({
         </span>
       )}
     </article>
+  );
+}
+
+/**
+ * An empty line at the end of a column's list: when it scrolls into view the next page loads.
+ * The "Show more" button stays as the fallback for a browser without IntersectionObserver.
+ */
+function LoadMoreSentinel({
+  disabled,
+  onVisible,
+}: {
+  readonly disabled: boolean;
+  readonly onVisible: () => void;
+}): ReactNode {
+  const ref = useRef<HTMLDivElement>(null);
+  const latest = useRef(onVisible);
+  latest.current = onVisible;
+  useEffect(() => {
+    const node = ref.current;
+    if (disabled || node === null || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) latest.current();
+    });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [disabled]);
+  return <div ref={ref} aria-hidden="true" className="h-px" />;
+}
+
+/**
+ * A column's cards. From md up the list scrolls inside the column (a thin scrollbar always shows
+ * when it overflows), and a fade at the foot says there is more below, so a card cut at the edge
+ * reads as "scroll" and not as broken. On a phone the page scrolls, as before.
+ */
+function ScrollList({ children }: { readonly children: ReactNode }): ReactNode {
+  const ref = useRef<HTMLUListElement>(null);
+  const [more, setMore] = useState(false);
+  const measure = useCallback(() => {
+    const node = ref.current;
+    if (node === null) return;
+    setMore(node.scrollHeight - node.scrollTop - node.clientHeight > 8);
+  }, []);
+  useEffect(() => {
+    const node = ref.current;
+    if (node === null) return;
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    for (const child of Array.from(node.children)) observer.observe(child);
+    return () => observer.disconnect();
+  }, [children, measure]);
+  return (
+    <div className="relative">
+      <ul
+        ref={ref}
+        onScroll={measure}
+        className="flex flex-col gap-3 md:max-h-[70vh] md:overflow-y-auto md:overscroll-contain md:pe-1 md:[scrollbar-width:thin]"
+      >
+        {children}
+      </ul>
+      {more ? (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 bottom-0 hidden h-12 bg-gradient-to-t from-muted to-transparent md:block"
+        />
+      ) : null}
+    </div>
   );
 }
