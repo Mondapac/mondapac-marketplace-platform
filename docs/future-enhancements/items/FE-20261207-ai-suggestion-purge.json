@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261207-ai-suggestion-purge",
+  "area": "assistant",
+  "title": "Purge AI writer fingerprints with the working copy",
+  "desc": "catalog.ai_listing_suggestions keeps only hashes, one row per draft (bounded by the daily draft limits). They go with the product by cascade, but no job removes them when a working copy is pruned, because the prune job does not exist yet. Add the delete to that job (and a DELETE grant).",
+  "src": "AI writer provenance PR (catalog 13.1 R6)",
+  "date": "2026-12-07",
+  "trig": "The working-copy prune job (data design 10.1) is built.",
+  "prio": "پایین",
+  "status": "موکول"
+}

@@ -153,7 +153,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // The packing slips of a selection of orders (up to 50 ids in the body; a read).
     'ordering/seller/orders/documents',
     // A description draft from the "Write with AI" modal (catalog, AIS-03): the form's title,
-    // category label, details, keywords and note in; plain text out. Nothing is stored.
+    // product id, category label, details, keywords and note in; plain text out. Only the draft's
+    // fingerprints are kept with the product (review provenance); never the text.
     'catalog/own/description-writer/drafts',
     // The signed-in member's other sessions are ended; this one stays (profile).
     'identity/seller/profile/sessions/sign-out-others',

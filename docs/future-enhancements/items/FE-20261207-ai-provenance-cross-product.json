@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261207-ai-provenance-cross-product",
+  "area": "assistant",
+  "title": "AI provenance across a seller's products",
+  "desc": "Provenance compares a description only with the drafts issued for the same product, as the design says. A draft written on one product and pasted into another shows as typed there. Option: also compare with the same seller's recent drafts (a seller-scoped fingerprint read).",
+  "src": "AI writer provenance PR (catalog 13.1 R6), Hassan review item",
+  "date": "2026-12-07",
+  "trig": "Reviewers report AI text labelled typed, or the writer opens to many sellers.",
+  "prio": "پایین",
+  "status": "موکول"
+}

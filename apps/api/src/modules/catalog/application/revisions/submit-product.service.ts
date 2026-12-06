@@ -19,6 +19,8 @@ import { classify, decideOutcome } from '../../domain/product-revision-policy';
 import type { RevisionContent } from '../../domain/revision-content';
 import { revisionTextsOf, summaryOf } from '../../domain/revision-texts';
 import type { StoredRevision } from '../../domain/stored-revision';
+import { MAX_COMPARED_SUGGESTIONS, provenanceOf } from '../ai/suggestion-fingerprint';
+import type { AiListingSuggestionRepository } from '../ports/ai-listing-suggestion.repository';
 import type { CheckClaimText } from '../claim-text/check-claim-text.service';
 import type { BrandAssigner } from '../ports/brand-assigner';
 import type { CatalogMarketPolicy } from '../ports/catalog-market-policy';
@@ -140,6 +142,12 @@ export interface SubmitProductDependencies {
    * use it. The module wires it.
    */
   readonly sellerCategories?: Pick<SellerCategoryScope, 'allowedCategoryIdsForSeller'>;
+  /**
+   * The AI writer's fingerprints for the product (catalog design 13.1 R6): read in the write unit
+   * to build the revision's `fieldProvenance`. The module wires it; a service built without it
+   * stores no provenance.
+   */
+  readonly aiSuggestions?: Pick<AiListingSuggestionRepository, 'forProduct'>;
 }
 
 /** A PLATFORM publish marks every Offer of the product in its unit: room for a large product. */
@@ -387,6 +395,18 @@ export class SubmitProduct {
             authorAccountId: actor.accountId,
             actingAdminAccountId: null,
             submittedAt: now,
+            fieldProvenance:
+              this.deps.aiSuggestions === undefined
+                ? null
+                : provenanceOf(
+                    frozen.value.content.texts,
+                    await this.deps.aiSuggestions.forProduct(
+                      market,
+                      product.state.id,
+                      'description',
+                      MAX_COMPARED_SUGGESTIONS,
+                    ),
+                  ),
             content: frozen.value.content,
           };
           await revisions.add(market, revision);

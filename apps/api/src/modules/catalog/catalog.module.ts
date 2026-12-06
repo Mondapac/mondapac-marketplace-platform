@@ -283,6 +283,7 @@ import { RATE_COUNTER_KEYS } from './application/ports/rate-counter-keys';
 import { RATE_COUNTER_REPOSITORY } from './application/ports/rate-counter.repository';
 import { RATE_COUNTER_WINDOWS } from './application/ports/rate-counter-windows';
 import { WORKING_COPY_REPOSITORY } from './application/ports/working-copy.repository';
+import { AI_LISTING_SUGGESTION_REPOSITORY } from './application/ports/ai-listing-suggestion.repository';
 import { CheckClaimText } from './application/claim-text/check-claim-text.service';
 import { FreezeRevision } from './application/revisions/freeze-revision.service';
 import { ProductFamilyResolver } from './application/attributes/product-family-resolver';
@@ -709,6 +710,7 @@ const NO_SAVE_BUDGET = { reserveSaves: (): Promise<null> => Promise.resolve(null
 
 const PORT = {
   unitOfWork: UNIT_OF_WORK,
+  aiSuggestions: AI_LISTING_SUGGESTION_REPOSITORY,
   model: DESCRIPTION_WRITER_MODEL,
   switches: DESCRIPTION_WRITER_SWITCHES,
   calendar: MARKET_DAY_CALENDAR,
@@ -1382,6 +1384,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       audit: true,
       brandAssigner: true,
       sellerCategories: true,
+      aiSuggestions: true,
     }),
     useCaseProvider(OwnDescriptionWriterStatus, {
       unitOfWork: true,
@@ -1392,6 +1395,9 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       model: true,
       switches: true,
       calendar: true,
+      products: true,
+      aiSuggestions: true,
+      ids: true,
     }),
     useCaseProvider(OwnDescriptionDraft, {
       unitOfWork: true,
@@ -1402,6 +1408,9 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       model: true,
       switches: true,
       calendar: true,
+      products: true,
+      aiSuggestions: true,
+      ids: true,
     }),
     useCaseProvider(AdminDescriptionWriterStatus, {
       unitOfWork: true,
@@ -1412,6 +1421,9 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       model: true,
       switches: true,
       calendar: true,
+      products: true,
+      aiSuggestions: true,
+      ids: true,
     }),
     useCaseProvider(AdminDescriptionDraft, {
       unitOfWork: true,
@@ -1422,6 +1434,9 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       model: true,
       switches: true,
       calendar: true,
+      products: true,
+      aiSuggestions: true,
+      ids: true,
     }),
     useCaseProvider(AdminAiModelSetup, {
       unitOfWork: true,
@@ -1432,6 +1447,9 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       model: true,
       switches: true,
       calendar: true,
+      products: true,
+      aiSuggestions: true,
+      ids: true,
     }),
     useCaseProvider(BusinessActivityList, {
       unitOfWork: true,

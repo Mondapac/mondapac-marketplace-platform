@@ -433,7 +433,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // approved (storefront.navigation.approve, protected): the API judges the keys.
     'storefront/admin/navigation/restore',
     'storefront/admin/navigation/approve',
-    // A description draft from the "Write with AI" modal (catalog, AIS-03); nothing is stored.
+    // A description draft from the "Write with AI" modal (catalog, AIS-03); only the draft's
+    // fingerprints are kept with the platform product (review provenance), never the text.
     'catalog/admin/description-writer/drafts',
     // "Email sellers" from the Missing details report: the picked product ids, 'dryRun' for the
     // preview (catalog, attributes A4-4).

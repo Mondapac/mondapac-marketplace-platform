@@ -899,10 +899,15 @@ full with slice 24.
 
 ### 3.25 AI (slices 25, 26; outline)
 
-`ai_listing_suggestions`: `id`; `product_id`; `field_id`; `suggestion_sha256 bytea`;
-`prompt_version text`; `created_at`; FK to `products`, deleted explicitly with the working copy
-(10.1; D 13.1 storage). The text itself is not stored (D 13.1:
-"id, field, hash, prompt version"). `ai_claim_flags` (insert-only): PK `(market_id, revision_id,
+`ai_listing_suggestions` (built 2026-12-07, migration `20261207000000_catalog_ai_listing_suggestions`):
+PK `(market_id, id)`; `tenant_id`; `product_id` (composite FK to `products`, `ON DELETE CASCADE`, so
+the rows go with the product's working copy; no job deletes them yet: FE-20261207-ai-suggestion-purge);
+`field_id` (CHECK `IN ('description')`); `suggestion_sha256 bytea` (32 bytes, CHECK);
+`sentence_sha256 bytea[]` (not null, at most 100, no null element; the sentence fingerprints that
+tell `ai-edited` from `typed`, D 13.1); `prompt_version text` (CHECK shape); `created_at`. Index
+`(market_id, product_id, created_at DESC)` for the submit's read (latest 500). Grant: `SELECT,
+INSERT` only (insert-only). The text itself is not stored (D 13.1: "id, field, hash, prompt
+version"). `ai_claim_flags` (insert-only): PK `(market_id, revision_id,
 field_id)`; `quotation text` (≤ 500); `content_hash` (the revision's); `created_at`. Designed with
 slice 25 after `platform/ai` part 1.
 

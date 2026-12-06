@@ -487,6 +487,8 @@ marked (L). Category names, tax category labels, conditions, reasons and type na
 | `review.photos.lead (L)` | Look for badges, stickers or words about certification that the seller added. A mark printed on the real package is fine. |
 | `review.badges.line` | Badges come from MondaPac's certificate check, not from this review. |
 | `review.provenance.typed · ai-used · ai-edited` | Typed by the seller · AI suggestion, used as it was · AI suggestion, edited |
+| `review.provenance.typed-admin` (2026-12-07) | Typed by an admin (a platform product's revision authored by an admin) |
+| `writer.save-first` (2026-12-07) | Save the draft first to write with AI. (the "Write with AI" button, disabled on an Add page until the product exists) |
 | `review.check.tax · category · photos · duplicate` | Tax category fits the product · Category fits the product · No certification mark or claim words in photos · Not a duplicate of a shared product |
 | `review.matches.hint` | This is a hint. It doesn't stop a decision. |
 | `review.ai.title · fixed · none · off · failed` | Possible certification wording · No flag means not checked, not clean. · Not available yet. The review is the same. · AI flagging isn't on for this seller. The review is the same. · Not available. The review is the same. |

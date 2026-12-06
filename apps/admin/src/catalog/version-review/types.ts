@@ -77,7 +77,15 @@ export interface RevisionContent {
   readonly variants: readonly RevisionVariant[];
   /** Photo ids in order; the first is the primary. */
   readonly imageIds: readonly string[];
+  /**
+   * Where each description came from, built by the server at submit (catalog design 13.1 R6):
+   * `description.<locale>` to typed, ai-unchanged or ai-edited. Absent or null when the product had
+   * no AI suggestion.
+   */
+  readonly fieldProvenance?: Readonly<Record<string, ProvenanceLabel>> | null;
 }
+
+export type ProvenanceLabel = 'typed' | 'ai-unchanged' | 'ai-edited';
 
 export interface RevisionDecision {
   readonly outcome: string;

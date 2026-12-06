@@ -8,6 +8,9 @@ import {
 } from '@mondapac/shared-kernel/testing';
 import { WRITER_EVALUATION_SET } from '../../domain/description-writer/evaluation-set';
 import type { RateReservation } from '../../domain/rate-limits';
+import type { IdGenerator } from '@mondapac/shared-kernel';
+import type { Product } from '../../domain/product';
+import type { IssuedSuggestion } from '../ports/ai-listing-suggestion.repository';
 import type { ClaimTextMatcher } from '../ports/claim-text-matcher';
 import type {
   DescriptionWriterModel,
@@ -15,6 +18,7 @@ import type {
   WriterModelAnswer,
 } from '../ports/description-writer';
 import type { RateCounterRepository } from '../ports/rate-counter.repository';
+import { fingerprintOf } from './suggestion-fingerprint';
 import {
   type DescriptionWriterDependencies,
   writeDescriptionDraft,
@@ -35,6 +39,15 @@ const SELLER_ACCOUNT = '01990000-0000-7000-8000-0000000000c1' as Id<'Account'>;
 const OTHER_ACCOUNT = '01990000-0000-7000-8000-0000000000c2' as Id<'Account'>;
 const ADMIN = '01990000-0000-7000-8000-0000000000a1' as Id<'Account'>;
 const CANARY_SESSION = '01990000-0000-7000-8000-00000000ca11' as never;
+// Products: SELLER's own, OTHER_SELLER's own, and a platform product.
+const OWN_PRODUCT = '01990000-0000-7000-8000-0000000000d1' as Id<'Product'>;
+const OTHER_PRODUCT = '01990000-0000-7000-8000-0000000000d2' as Id<'Product'>;
+const PLATFORM_PRODUCT = '01990000-0000-7000-8000-0000000000d3' as Id<'Product'>;
+const PRODUCTS = new Map<string, { scope: 'SELLER' | 'PLATFORM'; ownerSellerId: string | null }>([
+  [OWN_PRODUCT, { scope: 'SELLER', ownerSellerId: SELLER }],
+  [OTHER_PRODUCT, { scope: 'SELLER', ownerSellerId: OTHER_SELLER }],
+  [PLATFORM_PRODUCT, { scope: 'PLATFORM', ownerSellerId: null }],
+]);
 
 const BODY = {
   title: 'Sella basmati rice',
@@ -84,6 +97,8 @@ describe.each(['AU', 'ZZ'] as const)('description writer in market %s', (code) =
   let preset: Map<string, number>;
   let matcherState: 'up' | 'down' | 'throws' | 'short';
   let matched: string[][];
+  let issued: IssuedSuggestion[];
+  let storeState: 'up' | 'throws';
 
   const model: DescriptionWriterModel = {
     // The gateway's evaluation, as far as the writer sees it: the route and the seller's switch.
@@ -152,6 +167,22 @@ describe.each(['AU', 'ZZ'] as const)('description writer in market %s', (code) =
     model,
     switches,
     calendar,
+    products: {
+      findById: (_m, id) => {
+        const found = PRODUCTS.get(id);
+        return Promise.resolve(
+          found === undefined ? null : ({ state: { id, ...found } } as unknown as Product),
+        );
+      },
+    },
+    aiSuggestions: {
+      add: (_m, suggestion) => {
+        if (storeState === 'throws') return Promise.reject(new Error('store down'));
+        issued.push(suggestion);
+        return Promise.resolve();
+      },
+    },
+    ids: { next: () => '01990000-0000-7000-8000-0000000000e1' } as unknown as IdGenerator,
   });
 
   beforeEach(() => {
@@ -167,10 +198,25 @@ describe.each(['AU', 'ZZ'] as const)('description writer in market %s', (code) =
     preset = new Map();
     matcherState = 'up';
     matched = [];
+    issued = [];
+    storeState = 'up';
   });
 
+  // A body without `productId` gets the caller's own product: the seller's, or a platform one.
+  const productFor = (context: CallContext, kind: 'seller' | 'admin'): Id<'Product'> => {
+    if (kind === 'admin') return PLATFORM_PRODUCT;
+    const actor = context.actor as { sellerId?: string | null };
+    return actor.sellerId === OTHER_SELLER ? OTHER_PRODUCT : OWN_PRODUCT;
+  };
   const write = (context: CallContext, body: unknown = BODY, kind: 'seller' | 'admin' = 'seller') =>
-    writeDescriptionDraft(deps(), context, kind, body);
+    writeDescriptionDraft(
+      deps(),
+      context,
+      kind,
+      typeof body === 'object' && body !== null && !('productId' in body)
+        ? { ...body, productId: productFor(context, kind) }
+        : body,
+    );
 
   it('writes a draft for a seller and keeps the paragraphs', async () => {
     const result = await write(sellerContext());
@@ -383,4 +429,73 @@ describe.each(['AU', 'ZZ'] as const)('description writer in market %s', (code) =
       }
     },
   );
+
+  describe('provenance (catalog design 13.1 R6)', () => {
+    it('keeps the fingerprints of the given draft with the product, never the text', async () => {
+      const result = await write(sellerContext());
+      expect(result.ok).toBe(true);
+      expect(issued).toHaveLength(1);
+      const [kept] = issued;
+      expect(kept?.productId).toBe(OWN_PRODUCT);
+      expect(kept?.field).toBe('description');
+      expect(kept?.promptVersion).toBe('description-writer-1');
+      expect(kept?.fingerprint).toEqual(fingerprintOf(result.ok ? result.value.text : ''));
+      expect(JSON.stringify(kept)).not.toContain('basmati');
+    });
+
+    it('never sends the product id to the model', async () => {
+      await write(sellerContext());
+      const sent = `${requests[0]?.system ?? ''}\n${requests[0]?.input ?? ''}`;
+      expect(sent).not.toContain(OWN_PRODUCT);
+    });
+
+    it.each([
+      ["another seller's product", OTHER_PRODUCT],
+      ['a platform product', PLATFORM_PRODUCT],
+      ['an unknown product', '01990000-0000-7000-8000-0000000000ff'],
+    ])('refuses a seller writing for %s, before counting or calling', async (_name, productId) => {
+      const result = await write(sellerContext(), { ...BODY, productId });
+      expect(result).toEqual(err({ code: 'product.not-found' }));
+      expect(requests).toHaveLength(0);
+      expect(counts.size).toBe(0);
+      expect(issued).toHaveLength(0);
+    });
+
+    it("refuses an admin writing for a seller's product", async () => {
+      const result = await write(adminContext(), { ...BODY, productId: OWN_PRODUCT }, 'admin');
+      expect(result).toEqual(err({ code: 'product.not-found' }));
+      expect(requests).toHaveLength(0);
+    });
+
+    it("an admin's draft is kept with the platform product", async () => {
+      expect((await write(adminContext(), BODY, 'admin')).ok).toBe(true);
+      expect(issued.map((s) => s.productId)).toEqual([PLATFORM_PRODUCT]);
+    });
+
+    it.each([
+      ['missing', undefined, 'required'],
+      ['not a string', 7, 'type'],
+      ['not an id', 'abc', 'format'],
+    ])('refuses a product id that is %s', async (_name, productId, code) => {
+      const result = await writeDescriptionDraft(deps(), sellerContext(), 'seller', {
+        ...BODY,
+        productId,
+      });
+      expect(result).toEqual(
+        err({ code: 'validation.failed', fields: [{ path: 'productId', code }] }),
+      );
+      expect(requests).toHaveLength(0);
+    });
+
+    it('gives no draft when its fingerprints cannot be kept (fail closed)', async () => {
+      storeState = 'throws';
+      expect(await write(sellerContext())).toEqual(err({ code: 'ai.writer-failed' }));
+    });
+
+    it('keeps nothing for a withheld draft', async () => {
+      answer = { ok: true, text: 'Certified halal. Free delivery today.' };
+      await write(sellerContext());
+      expect(issued).toHaveLength(0);
+    });
+  });
 });

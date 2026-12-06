@@ -277,6 +277,11 @@ import { PrismaRateCounterRepository } from './prisma-rate-counter.repository';
 import { PrismaProductRevisionRepository } from './prisma-product-revision.repository';
 import { OBJECT_STORE, type ObjectStore } from '../../../platform/storage/object-store';
 import { PrismaWorkingCopyRepository } from './prisma-working-copy.repository';
+import { PrismaAiListingSuggestionRepository } from './prisma-ai-listing-suggestion.repository';
+import {
+  AI_LISTING_SUGGESTION_REPOSITORY,
+  type AiListingSuggestionRepository,
+} from '../application/ports/ai-listing-suggestion.repository';
 import { PrismaPlatformImportRepository } from './prisma-platform-import.repository';
 import { PrismaSellerImportRepository } from './prisma-seller-import.repository';
 import { PrismaSellerImportFactsReader } from './prisma-seller-import-facts.reader';
@@ -1104,6 +1109,12 @@ export const catalogProviders: readonly Provider[] = [
     provide: IMPORT_FILE_STORE,
     inject: [OBJECT_STORE],
     useFactory: (store: ObjectStore): ImportFileStore => new ObjectImportFileStore(store),
+  },
+  {
+    provide: AI_LISTING_SUGGESTION_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): AiListingSuggestionRepository =>
+      new PrismaAiListingSuggestionRepository(prisma),
   },
   {
     provide: WORKING_COPY_REPOSITORY,
