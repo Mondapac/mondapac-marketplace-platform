@@ -69,6 +69,7 @@ export const HELP_REGISTRY: HelpRegistry = {
     { route: '/content/popups', slug: 'content-popups' },
     { route: '/content/popups/new', slug: 'content-popups-new' },
     { route: '/content/popups/[popupId]', slug: 'content-popups-popupId' },
+    { route: '/content/translations', slug: 'content-translations' },
     { route: '/content/navigation', slug: 'content-navigation' },
     { route: '/content/blog', slug: 'content-blog' },
     { route: '/content/blog/new', slug: 'content-blog-new' },

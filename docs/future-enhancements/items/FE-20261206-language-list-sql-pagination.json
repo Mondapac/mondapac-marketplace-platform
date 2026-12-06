@@ -2,10 +2,10 @@
   "id": "FE-20261206-language-list-sql-pagination",
   "area": "content",
   "title": "SQL-side paging and duplicate grouping for translations",
-  "desc": "The translations list pages in memory per language; duplicate-text grouping and SQL paging come with the phase 7 super list.",
+  "desc": "The translations super list groups duplicate English texts and pages in memory per language (phase 7, about 1,800 keys per language); move grouping and paging into SQL when a Market has far more keys.",
   "src": "language module phase 5",
   "date": "2026-12-06",
-  "trig": "Phase 7 translations super list.",
+  "trig": "A Market with more than about 20,000 translation keys, or a slow list.",
   "prio": "پایین",
   "status": "موکول"
 }

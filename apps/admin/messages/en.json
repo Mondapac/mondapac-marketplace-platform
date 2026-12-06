@@ -154,7 +154,8 @@
     "customer-groups": "Customer groups",
     "deletion-requests": "Deletion requests",
     "customer-attributions": "Suspicious attributions",
-    "offer-reviews": "Offer reviews"
+    "offer-reviews": "Offer reviews",
+    "translations": "Translations"
   },
   "home": {
     "title": "Dashboard",
@@ -19542,6 +19543,21 @@
           }
         ]
       },
+      "content-translations": {
+        "title": "Translations",
+        "about": "Translate the buyer site and its emails into the Market’s languages, one language at a time.",
+        "good": [
+          "Keys with the same English text and the same translation are one row; the Uses column counts them, and saving writes the translation for all of them.",
+          "Click a translation to edit it. Enter saves and moves down, Tab saves and moves to the next empty text, Esc cancels.",
+          "A text with a claim word (halal, allergens, gluten free…) or legal wording waits for a second person; the English shows meanwhile."
+        ],
+        "related": [
+          {
+            "label": "Languages",
+            "href": "/settings/languages"
+          }
+        ]
+      },
       "content-slides": {
         "title": "Slides",
         "about": "Slides on the buyer site, for this Market.",
@@ -21849,5 +21865,201 @@
     },
     "min-above-max": "The shortest can't be more than the longest.",
     "questions-intro": "A question that is off isn't asked. Ratings without an answer don't count toward its share."
+  },
+  "translations": {
+    "title": "Translations",
+    "unavailable": "The translations could not be loaded. Try again shortly.",
+    "none": "No language has been added to this Market yet, so there is nothing to translate.",
+    "none-action": "Open Settings › Languages",
+    "language": {
+      "label": "Language"
+    },
+    "state": {
+      "draft": "Draft",
+      "published": "Published",
+      "turned-off": "Turned off"
+    },
+    "summary": {
+      "done": "{percent}% done",
+      "left": "{count, plural, one {# unique text left} other {# unique texts left}}",
+      "waiting": "{count, plural, one {# needs second approval} other {# need second approval}}"
+    },
+    "status": {
+      "missing": "To translate",
+      "draft": "Draft",
+      "reviewed": "Done",
+      "needs-approval": "Needs second approval",
+      "changed": "English changed",
+      "obsolete": "No longer used"
+    },
+    "cell": {
+      "click": "Click to translate",
+      "empty": "Not translated",
+      "edit": "Edit translation of “{text}”",
+      "field": "Translation of “{text}”",
+      "hint": "Enter saves and moves down · Tab saves and moves to the next empty text · Esc cancels"
+    },
+    "error": {
+      "rejected": "This text was not saved.",
+      "conflict": "Someone saved this text first. Reload the page to see their version.",
+      "own-text": "You wrote this text. A second person has to approve it.",
+      "not-awaiting": "This text is not waiting for approval any more. Reload the page.",
+      "key-not-found": "This text is not used on the site any more. Reload the page.",
+      "language-gone": "This language is no longer in the Market. Reload the page.",
+      "invalid": "The request was refused. Reload the page and try again.",
+      "throttled": "Too many attempts. Wait a moment and try again.",
+      "csrf": "Your session needs a refresh. Reload the page and try again.",
+      "denied": "Your role cannot do this.",
+      "unavailable": "Translations are not available right now. Try again shortly.",
+      "unknown": "Something went wrong. Try again."
+    },
+    "problem": {
+      "text-empty": "The text is empty.",
+      "text-too-long": "The text is too long.",
+      "text-control-character": "The text holds a control character.",
+      "text-bidi-control": "The text holds a hidden direction mark. Remove it.",
+      "icu-syntax": "The braces do not match. Check every { and }.",
+      "icu-source-invalid": "The English text could not be read.",
+      "icu-placeholder-missing": "Missing placeholder {name}.",
+      "icu-placeholder-extra": "Unknown placeholder {name}.",
+      "icu-placeholder-type": "Placeholder {name} has the wrong kind.",
+      "icu-select-branches": "The choices of {name} do not match the English.",
+      "icu-plural-forms": "The plural forms of {name} do not fit this language.",
+      "icu-tags": "The tags do not match the English: {name}.",
+      "claim-new-claim": "The translation makes a claim ({name}) that the English does not make.",
+      "claim-check-unavailable": "The claim check is not available. Try again shortly."
+    },
+    "approve": {
+      "title": "{count, plural, one {Approve # text?} other {Approve # texts?}}",
+      "body": "{count, plural, one {This text} other {These texts}} hold a claim word or legal wording and {count, plural, one {was} other {were}} written by someone else. After you approve, buyers see the {language} text within seconds.",
+      "none": "None of the chosen texts waits for your approval. Texts you wrote yourself need a second person.",
+      "confirm": "{count, plural, one {Approve # text} other {Approve # texts}}",
+      "working": "Approving…",
+      "cancel": "Cancel",
+      "close": "Close",
+      "refused": "{count, plural, one {# text} other {# texts}} could not be approved (written by you, or changed meanwhile). They stay as they were.",
+      "done": "{count, plural, one {# text approved} other {# texts approved}}"
+    },
+    "list": {
+      "tabs": "Translation views",
+      "tab": {
+        "to-translate": "To translate",
+        "needs-approval": "Needs second approval",
+        "english-changed": "English changed",
+        "all": "All",
+        "my-edits": "My edits"
+      },
+      "search": {
+        "label": "Search translations",
+        "placeholder": "English, translation or key"
+      },
+      "filter": {
+        "title": "Filter translations",
+        "yes": "Yes",
+        "name": {
+          "area": "Area",
+          "status": "Status",
+          "claim": "Has a claim word or legal text",
+          "placeholders": "Has a placeholder, plural or tag"
+        }
+      },
+      "sort": {
+        "by": "Sort by",
+        "order": "Order",
+        "field": {
+          "area": "Area",
+          "uses": "Most used",
+          "updated": "Last edited",
+          "english": "English"
+        },
+        "area": {
+          "first": "A to Z",
+          "second": "Z to A"
+        },
+        "uses": {
+          "first": "Most used first",
+          "second": "Least used first"
+        },
+        "date": {
+          "first": "Newest first",
+          "second": "Oldest first"
+        },
+        "az": {
+          "first": "A to Z",
+          "second": "Z to A"
+        }
+      },
+      "sorted": "Sorted by {field}, {order}",
+      "col": {
+        "where": "Area · where",
+        "english": "English",
+        "translation": "Translation",
+        "uses": "Uses",
+        "status": "Status",
+        "key": "Key",
+        "updated": "Last edited"
+      },
+      "chip-search": "Search: {text}",
+      "many-areas": "Many areas",
+      "keys-count": "{count, plural, one {# place} other {# places}}",
+      "loading": "Loading translations",
+      "match": "{count, plural, one {# text matches} other {# texts match}}",
+      "range": "{from}–{to} of {total}",
+      "too-many": "More than {limit} texts match. Add a search to see the rest.",
+      "row-name": "{name}",
+      "error": {
+        "unavailable": "The translations could not be loaded. Check your connection and try again.",
+        "refused": "The search cannot be used. Change it and try again."
+      },
+      "empty": {
+        "title": "Nothing to translate here",
+        "body": "Every text in this view is translated. Open another view to see the rest.",
+        "no-match": "No texts match",
+        "no-match-help": "Change the search or the filters, or clear them."
+      },
+      "select": {
+        "page": "Select all texts on this page",
+        "page-short": "Select all on this page",
+        "row": "Select {name}"
+      },
+      "selection": {
+        "selected": "{count, plural, one {# text selected} other {# texts selected}}",
+        "all": "{count, plural, one {The # matching text is selected} other {All # matching texts are selected}}",
+        "all-open": "All matching texts are selected",
+        "select-all": "Select all {count, number} matching",
+        "select-all-open": "Select all matching",
+        "clear": "Clear selection"
+      },
+      "actions": {
+        "header": "Actions",
+        "for": "Actions for {name}",
+        "approve": "Approve…",
+        "copy-key": "{count, plural, one {Copy key} other {Copy keys}}"
+      },
+      "bulk": {
+        "button": "Bulk action",
+        "selected": "{count, plural, one {# text selected} other {# texts selected}}",
+        "all-open": "All matching texts selected",
+        "export": "Export…",
+        "approve": "Approve…"
+      },
+      "export": {
+        "title": "Export translations",
+        "body": "The file holds every text the current view, search and filters match, in the list’s order.",
+        "legend": "File format",
+        "csv": "CSV",
+        "csv-help": "Plain text. Opens in any spreadsheet or tool.",
+        "xlsx": "XLSX",
+        "xlsx-help": "An Excel workbook. Every cell is plain text, so nothing runs as a formula.",
+        "confirm": "Export",
+        "cancel": "Cancel",
+        "pending": "Preparing the file",
+        "done": "File downloaded",
+        "too-large": "More than {max} texts match. Narrow the filter and export again.",
+        "unavailable": "The file could not be made. Try again in a moment."
+      },
+      "no-access": "You can't see translations.",
+      "title": "Translations"
+    }
   }
 }

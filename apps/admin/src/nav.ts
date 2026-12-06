@@ -322,6 +322,14 @@ export const adminNav: NavConfig = {
       anyOf: ['storefront.page.read'],
     },
     {
+      id: 'translations',
+      icon: 'file',
+      labelKey: 'nav.translations',
+      href: '/content/translations',
+      group: 'cms',
+      anyOf: ['languages.translation.edit'],
+    },
+    {
       id: 'security',
       icon: 'shield-check',
       labelKey: 'nav.security',

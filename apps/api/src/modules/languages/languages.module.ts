@@ -13,6 +13,8 @@ import { MARKET_LANGUAGES } from '../../platform/languages/market-languages';
 import { MARKET_LOCALES } from '../../platform/languages/market-locales';
 import { MarketRegistry } from '../../platform/market-config/market-registry';
 import { HostedMarketContexts } from '../../platform/languages/hosted-market-contexts';
+import { ListsModule, registerLists } from '../lists';
+import { ExceljsSheetWriter, SHEET_WRITER, type SheetWriter } from '../../platform/list-export';
 import { registerEvents } from '../../platform/events/event-catalogue';
 import { OUTBOX_WRITER } from '../../platform/events/outbox-writer';
 import { ID_GENERATOR } from '../../platform/ids/ids.module';
@@ -26,6 +28,7 @@ import {
 } from './application/ports/market-default-language';
 import { MARKET_LANGUAGE_REPOSITORY } from './application/ports/market-language.repository';
 import { PUBLISH_GATE } from './application/ports/publish-gate';
+import type { TranslationListDependencies } from './application/translation-list-flow';
 import type { TranslationsDependencies } from './application/translations-dependencies';
 import { TRANSLATION_MANIFEST_SOURCE } from './application/ports/translation-manifest-source';
 import { TRANSLATION_REPOSITORY } from './application/ports/translation.repository';
@@ -37,6 +40,11 @@ import { ReadTranslationCatalogue } from './application/use-cases/read-translati
 import { SaveTranslation } from './application/use-cases/save-translation.use-case';
 import { SyncTranslationKeys } from './application/use-cases/sync-translation-keys.use-case';
 import { ViewTranslationCoverage } from './application/use-cases/view-translation-coverage.use-case';
+import { CountTranslationGroups } from './application/use-cases/count-translation-groups.use-case';
+import { ExportTranslationGroups } from './application/use-cases/export-translation-groups.use-case';
+import { ListTranslatableLanguages } from './application/use-cases/list-translatable-languages.use-case';
+import { ListTranslationGroups } from './application/use-cases/list-translation-groups.use-case';
+import { LANGUAGES_LISTS } from './application/saved-filters/list-definitions';
 import { AddLanguage } from './application/use-cases/add-language.use-case';
 import { PublishLanguage } from './application/use-cases/publish-language.use-case';
 import { ReadMarketLanguages } from './application/use-cases/read-market-languages.use-case';
@@ -55,6 +63,7 @@ import { AdminLanguagesController } from './presentation/languages.controller';
 import { syncTranslationKeysJob } from './presentation/jobs/sync-translation-keys.job';
 import { LanguagesFacadeImplementation } from './presentation/languages.facade';
 import { PublicCatalogueController } from './presentation/catalogue.controller';
+import { AdminTranslationListController } from './presentation/translation-list.controller';
 import { AdminTranslationsController } from './presentation/translations.controller';
 
 type UseCaseClass<U> = new (gate: UseCaseGate, deps: LanguagesDependencies) => U;
@@ -71,7 +80,7 @@ const PORTS: readonly [keyof LanguagesDependencies, InjectionToken][] = [
   ['clock', CLOCK],
 ];
 
-const TRANSLATION_PORTS: readonly [keyof TranslationsDependencies, InjectionToken][] = [
+const TRANSLATION_PORTS: readonly [keyof TranslationListDependencies, InjectionToken][] = [
   ['unitOfWork', UNIT_OF_WORK],
   ['translations', TRANSLATION_REPOSITORY],
   ['languages', MARKET_LANGUAGE_REPOSITORY],
@@ -80,6 +89,7 @@ const TRANSLATION_PORTS: readonly [keyof TranslationsDependencies, InjectionToke
   ['audit', AUDIT_WRITER],
   ['ids', ID_GENERATOR],
   ['clock', CLOCK],
+  ['sheetWriter', SHEET_WRITER],
 ];
 
 type TranslationUseCaseClass<U> = new (gate: UseCaseGate, deps: TranslationsDependencies) => U;
@@ -130,11 +140,19 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
  */
 @Global()
 @Module({
-  controllers: [AdminLanguagesController, AdminTranslationsController, PublicCatalogueController],
+  imports: [ListsModule],
+  controllers: [
+    AdminLanguagesController,
+    AdminTranslationsController,
+    AdminTranslationListController,
+    PublicCatalogueController,
+  ],
   providers: [
     PersistenceModule.auditWriterFor('languages'),
     PersistenceModule.outboxWriterFor('languages'),
     registerAuditActions('languages', LANGUAGES_AUDIT_ACTIONS),
+    registerLists('languages', LANGUAGES_LISTS),
+    { provide: SHEET_WRITER, useFactory: (): SheetWriter => new ExceljsSheetWriter() },
     registerEvents('languages', LANGUAGES_EVENTS),
     registerPermissions('languages', LANGUAGES_PERMISSIONS),
     registerStepUpActions('languages', LANGUAGES_STEP_UP_ACTIONS),
@@ -155,6 +173,10 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       ListTranslations,
       ListTranslationsToApprove,
       ViewTranslationCoverage,
+      ListTranslationGroups,
+      ListTranslatableLanguages,
+      CountTranslationGroups,
+      ExportTranslationGroups,
       SyncTranslationKeys,
       ReadTranslationCatalogue,
       ReadCatalogueVersion,

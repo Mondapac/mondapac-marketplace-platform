@@ -162,6 +162,14 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'languages/admin/languages',
     // The translation coverage of every added language (languages, ADR-0057), read-only.
     'languages/admin/translations/coverage',
+    // The Translations super list of one language (languages, build phase 7; query: `language`,
+    // `view`, `q`, `area`, `status`, `claim`, `placeholders`, `sort`, `direction`, `paging`,
+    // `page`, `pageSize`), the counts of its views and its export as a file (the chosen row ids
+    // or the list's own query).
+    'languages/admin/translation-list',
+    'languages/admin/translation-list/languages',
+    'languages/admin/translation-list/counts',
+    'languages/admin/translation-list/export',
     // The product form's certificates card (certification): what the form's dialog offers (types
     // with their issuers). The certificates of one product and one certificate are read by id below.
     'certification/admin/product-certificates/options',
@@ -463,6 +471,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // Add a buyer language to the Market as a Draft (languages, ADR-0057). Publishing is not
     // relayed yet (build phase 10); remove and history are by code (PAGE_ROUTES).
     'languages/admin/languages',
+    // One translation saved, and a sensitive one approved by a second person (languages, phase 5).
+    'languages/admin/translations/save',
+    'languages/admin/translations/approve',
     'notifications/admin/notices/read-all',
     // A new blog category or tag (blog).
     'blog/admin/taxonomy/categories',
@@ -1519,6 +1530,43 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
     'sort',
     'direction',
   ],
+  // The Translations super list of one language (the API validates every value again).
+  'languages/admin/translation-list': [
+    'language',
+    'view',
+    'q',
+    'area',
+    'status',
+    'claim',
+    'placeholders',
+    'sort',
+    'direction',
+    'paging',
+    'page',
+    'pageSize',
+  ],
+  'languages/admin/translation-list/counts': [
+    'language',
+    'q',
+    'area',
+    'status',
+    'claim',
+    'placeholders',
+  ],
+  'languages/admin/translation-list/export': [
+    'language',
+    'format',
+    'columns',
+    'ids',
+    'view',
+    'q',
+    'area',
+    'status',
+    'claim',
+    'placeholders',
+    'sort',
+    'direction',
+  ],
   // The view, filters, sort and page mode of the held-price super list (the API validates them).
   'pricing/admin/price-holds/list': [
     'view',
@@ -2545,6 +2593,43 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     sort: /^(opened|amount|evidence-due|updated)$/,
     direction: /^(asc|desc)$/,
   },
+  'languages/admin/translation-list': {
+    language: /^[a-z]{2,3}$/,
+    view: /^(to-translate|needs-approval|english-changed|all|my-edits)$/,
+    q: /^.{1,200}$/s,
+    area: /^[a-z][a-z0-9-]{0,63}$/,
+    status: /^(missing|draft|reviewed|needs-approval|changed|obsolete)$/,
+    claim: /^yes$/,
+    placeholders: /^yes$/,
+    sort: /^(area|uses|updated|english)$/,
+    direction: /^(asc|desc)$/,
+    paging: /^(pages|prev-next)$/,
+    page: /^[1-9][0-9]{0,4}$/,
+    pageSize: /^([1-9][0-9]?|100)$/,
+  },
+  'languages/admin/translation-list/counts': {
+    language: /^[a-z]{2,3}$/,
+    q: /^.{1,200}$/s,
+    area: /^[a-z][a-z0-9-]{0,63}$/,
+    status: /^(missing|draft|reviewed|needs-approval|changed|obsolete)$/,
+    claim: /^yes$/,
+    placeholders: /^yes$/,
+  },
+  'languages/admin/translation-list/export': {
+    language: /^[a-z]{2,3}$/,
+    format: /^(csv|xlsx)$/,
+    columns: /^(key|updated)(,(key|updated))?$/,
+    // At most 200 row ids (the first key of each row).
+    ids: /^[A-Za-z0-9][A-Za-z0-9._-]{0,199}(,[A-Za-z0-9][A-Za-z0-9._-]{0,199}){0,199}$/,
+    view: /^(to-translate|needs-approval|english-changed|all|my-edits)$/,
+    q: /^.{1,200}$/s,
+    area: /^[a-z][a-z0-9-]{0,63}$/,
+    status: /^(missing|draft|reviewed|needs-approval|changed|obsolete)$/,
+    claim: /^yes$/,
+    placeholders: /^yes$/,
+    sort: /^(area|uses|updated|english)$/,
+    direction: /^(asc|desc)$/,
+  },
   'pricing/admin/price-holds/list': {
     view: /^(all|regular|special|up|down)$/,
     kind: /^(regular|special)$/,
@@ -3232,6 +3317,7 @@ const QUERY_VALUE_MAX_FOR: Readonly<Record<string, number>> = {
   'commission-payouts/admin/disputes/export:ids': 7400,
   'system-requests/admin/requests/export:ids': 3700,
   'pricing/admin/price-holds/export:ids': 7400,
+  'languages/admin/translation-list/export:ids': 7400,
   'sellers/admin/health-queue/export:ids': 7400,
   'certification/admin/issuer-requests/export:ids': 7400,
   'certification/admin/seller-certificates/export:ids': 7400,
@@ -3295,6 +3381,8 @@ const STRICT_QUERY_TARGETS: ReadonlySet<string> = new Set([
   'certification/admin/issuer-requests/export',
   'certification/admin/seller-certificates/export',
   'reviews/admin/moderation/export',
+  // The Translations export: a bad `ids` or filter refuses, never widens the file.
+  'languages/admin/translation-list/export',
   // Super list phase 4 exports (Hassan S1): a bad `ids` or filter refuses, never widens the file.
   'commission-payouts/admin/payouts/export',
   'commission-payouts/admin/disputes/export',

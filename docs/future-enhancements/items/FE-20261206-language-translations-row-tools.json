@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261206-language-translations-row-tools",
+  "area": "content",
+  "title": "Row tools of the Translations list: translate separately, show on site, history, drawer, clear",
+  "desc": "Row menu items Translate separately (give one key of a shared text its own translation), Show on site (preview with the text coloured), History, Edit in drawer (long and plural texts, design 6.4), and the bulk Clear translation. Phase 7 shipped inline editing, Approve and Copy key only.",
+  "src": "language module phase 7",
+  "date": "2026-12-06",
+  "trig": "Phase 8 (staff preview) for Show on site; a translator asks for the rest.",
+  "prio": "متوسط",
+  "status": "موکول"
+}

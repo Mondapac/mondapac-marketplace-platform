@@ -35,13 +35,14 @@ describe('admin nav: CMS', () => {
     expect(ids(['storefront.slide.edit', 'storefront.slide.publish'])).toEqual(['home']);
   });
 
-  it('holds Pages, Blog, Slides, Popups and Menus in this order', () => {
+  it('holds Pages, Blog, Slides, Popups, Menus and Translations in this order', () => {
     expect(adminNav.items.filter((item) => item.group === 'cms').map((item) => item.id)).toEqual([
       'content',
       'blog',
       'slides',
       'popups',
       'menus',
+      'translations',
     ]);
   });
 });
@@ -222,6 +223,7 @@ describe('admin nav: daily work only', () => {
       'slides',
       'popups',
       'menus',
+      'translations',
       'security',
     ]);
   });
