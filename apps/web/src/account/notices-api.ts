@@ -11,6 +11,7 @@ export const NOTICE_KINDS = [
   'customer.review-removed',
   'customer.review-restored',
   'customer.review-replied',
+  'customer.review-helpful',
 ] as const;
 export type NoticeKind = (typeof NOTICE_KINDS)[number];
 
@@ -21,6 +22,8 @@ export interface BuyerNotice {
   readonly productId: string;
   /** The moderator's reason code of a hide or removal, else null. */
   readonly reason: string | null;
+  /** How many shoppers marked the review helpful (`customer.review-helpful` only), else null. */
+  readonly count: number | null;
   /** ISO 8601 instant. */
   readonly createdAt: string;
   readonly read: boolean;
@@ -34,6 +37,9 @@ export interface NoticePage {
 
 const string = (value: unknown): string | null => (typeof value === 'string' ? value : null);
 
+const countOf = (value: unknown): number | null =>
+  typeof value === 'number' && Number.isSafeInteger(value) && value > 0 ? value : null;
+
 /** One notice of the API's answer, or null when it is not one the page can word. */
 export function noticeOf(value: unknown): BuyerNotice | null {
   if (!isRecord(value) || !isRecord(value.params)) return null;
@@ -44,12 +50,15 @@ export function noticeOf(value: unknown): BuyerNotice | null {
   const productId = string(value.params.productId);
   const createdAt = string(value.createdAt);
   if (id === null || reviewId === null || productId === null || createdAt === null) return null;
+  // The helpful notice is worded with its count; without one it cannot be.
+  if (kind === 'customer.review-helpful' && countOf(value.params.count) === null) return null;
   return {
     id,
     kind: kind as NoticeKind,
     reviewId,
     productId,
     reason: string(value.params.reason),
+    count: countOf(value.params.count),
     createdAt,
     read: value.read === true,
   };

@@ -78,6 +78,8 @@ model ReviewsHelpfulVote {
   @@id([marketId, reviewId, accountId])
   /// The voter's own votes (the daily limit and account deletion).
   @@index([marketId, accountId, createdAt(sort: Desc)])
+  /// The votes of the last days (reviews v2 phase 5b: the "your review helped" notice).
+  @@index([marketId, createdAt])
   @@map("helpful_votes")
   @@schema("reviews")
 }

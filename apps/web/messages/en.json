@@ -859,6 +859,11 @@
       "saved": "Your changes were saved.",
       "deleted": "Your review was deleted.",
       "rating": "Thank you. Your rating was saved."
+    },
+    "first-invite": {
+      "title": "You bought this",
+      "body": "No one has reviewed it yet. Your review helps other shoppers choose.",
+      "action": "Write the first review"
     }
   },
   "personalization": {
@@ -2006,7 +2011,8 @@
       "hidden": "Hidden",
       "removed": "Removed",
       "restored": "Visible again",
-      "replied": "Seller replied"
+      "replied": "Seller replied",
+      "helpful": "Helpful"
     },
     "text": {
       "published": "Your review of {product} was checked and is now visible to other shoppers.",
@@ -2014,7 +2020,8 @@
       "hidden": "We hid your review of {product}.",
       "removed": "We removed your review of {product}.",
       "restored": "Your review of {product} is visible again.",
-      "replied": "The seller replied to your review of {product}."
+      "replied": "The seller replied to your review of {product}.",
+      "helpful": "Your review of {product} was marked helpful {count, plural, one {# time} other {# times}} so far. Thank you for helping other shoppers."
     }
   }
 }

@@ -1141,6 +1141,43 @@ export class PrismaReviewRepository implements ReviewRepository {
     return rating !== null;
   }
 
+  async recentlyHelpfulReviews(
+    market: MarketContext,
+    query: {
+      readonly since: Temporal.Instant;
+      readonly after: Id<'ProductReview'> | null;
+      readonly limit: number;
+    },
+  ) {
+    // The votes are read by (market, created_at) through `helpful_votes_market_id_created_at_idx`
+    // (phase 5b); the reviews by their key.
+    const rows = await this.prisma.tx(market).reviewsProductReview.findMany({
+      where: {
+        marketId: market.marketId,
+        status: 'published',
+        accountId: { not: null },
+        helpfulCount: { gt: 0 },
+        ...(query.after === null ? {} : { id: { gt: query.after } }),
+        helpfulVotes: { some: { createdAt: { gte: new Date(query.since.epochMilliseconds) } } },
+      },
+      orderBy: { id: 'asc' },
+      take: query.limit,
+      select: { id: true, productId: true, accountId: true, helpfulCount: true },
+    });
+    return rows.flatMap((row) =>
+      row.accountId === null
+        ? []
+        : [
+            {
+              reviewId: row.id as Id<'ProductReview'>,
+              productId: row.productId as Id<'Product'>,
+              accountId: row.accountId as Id<'Account'>,
+              helpfulCount: row.helpfulCount,
+            },
+          ],
+    );
+  }
+
   async ratedSellerOrderIds(
     market: MarketContext,
     accountId: Id<'Account'>,

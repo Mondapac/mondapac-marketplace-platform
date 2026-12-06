@@ -47,11 +47,14 @@ export {
 } from './customer-reviews.facade';
 export {
   MAX_RATING_TOTALS_PAGE,
+  MAX_RECENTLY_HELPFUL_PAGE,
   REVIEWS_FACADE,
   type MarketReviewCount,
   type ProductRatingSummary,
   type ProductRatingTotal,
   type ProductRatingTotalsPage,
+  type RecentlyHelpfulPage,
+  type RecentlyHelpfulReview,
   type ReviewsFacade,
   type ReviewsFacadeFailure,
   type SellerOrderReviewState,

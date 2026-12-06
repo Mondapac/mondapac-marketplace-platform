@@ -464,3 +464,17 @@ unreadable.
   that the author did not delete. `closed` unless the stored status is `on` (not `internal`), and
   past the review window. Notifications sends the mail only for `open`; see
   docs/modules/notifications/review-requests.md.
+
+## Reviews v2 phase 5b, PR 2 (6 Dec 2026): "helpful" notice and "Be the first to review"
+
+- New system read `reviews.list-recently-helpful` (facade `recentlyHelpfulReviews`): published
+  reviews with an author that got a helpful vote since an instant, with the author and the helpful
+  count, paged by review id (at most `MAX_RECENTLY_HELPFUL_PAGE` = 500). Empty unless the stored
+  status is `on`. Notifications turns it into the weekly in-account notice "Your review of
+  {product} was marked helpful N times", sent only when N grew; see
+  docs/modules/notifications/review-helpful-notices.md.
+- Storefront product page: while a product has no published review, a live signed-in buyer whose
+  `GET reviews/me/to-review` lists that product (bought, delivered, window open, not reviewed) sees
+  "You bought this. Write the first review", linking to `/account/reviews?order=&product=` (the
+  form opened on that order; it posts nothing). Every such buyer is asked alike; nobody else sees
+  it. `/account/notifications` words the new `customer.review-helpful` notice with its count.

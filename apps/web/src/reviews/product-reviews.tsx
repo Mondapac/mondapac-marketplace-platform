@@ -14,6 +14,7 @@ import {
   type PublicReview,
   type ReviewsPage,
 } from './reviews-model.ts';
+import { FirstReviewInvite } from './first-review-invite.tsx';
 import { Stars } from './stars.tsx';
 
 /**
@@ -139,6 +140,7 @@ export function ProductReviews({
           )}
         </div>
       </div>
+      {summary.count === 0 ? <FirstReviewInvite productId={productId} /> : null}
       <div className="rv-tools">
         <label className="rv-sort">
           <span>{t('sort')}</span>
