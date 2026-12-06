@@ -1011,7 +1011,8 @@
       "deleted": "Your review was deleted.",
       "rating": "Thank you. Your rating was saved.",
       "order": "Thank you. Your reviews were saved and are now on the product pages.",
-      "order-held": "Thank you. Your reviews were saved. Some are being checked and will show once they pass."
+      "order-held": "Thank you. Your reviews were saved. Some are being checked and will show once they pass.",
+      "order-photos-failed": "Thank you. Your reviews were saved, but some photos could not be added. You can add them again under Your reviews."
     },
     "order-form": {
       "title": "Review your order from {seller}",

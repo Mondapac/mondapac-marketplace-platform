@@ -70,7 +70,7 @@ type Phase =
  * Sends the form's photo changes after the review itself was saved: the marked ones taken off,
  * then the new ones added one by one. Answers the review as it is now and how many failed.
  */
-async function sendPhotos(
+export async function sendPhotos(
   review: OwnReview,
   removed: readonly string[],
   picked: readonly PickedPhoto[],

@@ -87,6 +87,7 @@ const toReview = {
     offered: ['fresh', 'well-packed', 'arrived-cold', 'good-value', 'would-buy-again'],
     max: 3,
   },
+  photos: { max: 3 },
 };
 globalThis.fetch = (input: RequestInfo | URL) => {
   const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;

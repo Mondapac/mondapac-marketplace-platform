@@ -117,11 +117,13 @@ export function AccountReviews() {
   };
   const orderDone = (outcome: OrderReviewOutcome) =>
     done(
-      outcome.held > 0
-        ? 'order-held'
-        : outcome.published + outcome.recorded > 0
-          ? 'order'
-          : 'rating',
+      outcome.photoProblems > 0
+        ? 'order-photos-failed'
+        : outcome.held > 0
+          ? 'order-held'
+          : outcome.published + outcome.recorded > 0
+            ? 'order'
+            : 'rating',
     );
   return (
     <AccountFrame title={t('account.title')}>
@@ -199,6 +201,7 @@ export function AccountReviews() {
                           sellerName={seller}
                           productName={(product) => productOf(product.offerId)}
                           quickTags={toReview.quickTags}
+                          photosMax={toReview.photosMax}
                           startWith={
                             fromLink?.productId != null && fromLink.stars !== null
                               ? { productId: fromLink.productId, stars: fromLink.stars }

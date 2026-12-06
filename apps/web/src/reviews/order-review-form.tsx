@@ -3,7 +3,9 @@
 import { useTranslations } from 'next-intl';
 import { useId, useState, type FormEvent } from 'react';
 import type { FieldProblem } from '../account/customer-api.ts';
-import { errorKeyOf, QuickTagPicker } from './review-form.tsx';
+import { errorKeyOf, QuickTagPicker, sendPhotos } from './review-form.tsx';
+import { PhotoPicker, type PickedPhoto } from './review-photo-ui.tsx';
+import { ownReviewPhotoUrl } from './review-photos.ts';
 import { submitReview } from './reviews-api.ts';
 import type { PendingOrder, QuickTag, QuickTagChoice, ToReviewProduct } from './reviews-model.ts';
 import {
@@ -27,6 +29,8 @@ interface ItemDraft {
    * refuses the one sent) answers `title`, and the buyer then needs the field to send the review.
    */
   readonly titled: boolean;
+  /** Photos picked for this product (reviews v2 phase 6), sent after its review is saved. */
+  readonly photos: readonly PickedPhoto[];
 }
 const EMPTY_ITEM: ItemDraft = {
   rating: 0,
@@ -35,6 +39,7 @@ const EMPTY_ITEM: ItemDraft = {
   body: '',
   writing: false,
   titled: false,
+  photos: [],
 };
 
 /** How the order's form ended: what was saved, for the page's thank-you note. */
@@ -43,6 +48,8 @@ export interface OrderReviewOutcome {
   readonly held: number;
   readonly recorded: number;
   readonly rated: boolean;
+  /** Photos that could not be added (their reviews were saved). */
+  readonly photoProblems: number;
 }
 
 type ItemState =
@@ -60,6 +67,7 @@ export function OrderReviewForm({
   productName,
   sellerName,
   quickTags,
+  photosMax = 0,
   startWith,
   onDone,
   onCancel,
@@ -68,6 +76,8 @@ export function OrderReviewForm({
   readonly productName: (product: ToReviewProduct) => string;
   readonly sellerName: string;
   readonly quickTags: QuickTagChoice;
+  /** How many photos one review may carry (reviews v2 phase 6); 0: no photo part. */
+  readonly photosMax?: number;
   /** Stars a link filled in for one product of this order. */
   readonly startWith?: { readonly productId: string; readonly stars: number } | null;
   readonly onDone: (outcome: OrderReviewOutcome) => void;
@@ -94,6 +104,7 @@ export function OrderReviewForm({
     held: 0,
     recorded: 0,
     rated: false,
+    photoProblems: 0,
   });
 
   const itemOf = (productId: string): ItemDraft => items[productId] ?? EMPTY_ITEM;
@@ -150,10 +161,16 @@ export function OrderReviewForm({
       }
       nextStates[product.productId] = { kind: 'saved' };
       const saved = result.value;
+      // A recorded purchase changed no review, so its photos are not sent.
+      const photos =
+        saved.outcome === 'purchase-recorded' || draft.photos.length === 0
+          ? { review: saved.review, problems: 0 }
+          : await sendPhotos(saved.review, [], draft.photos);
+      next = { ...next, photoProblems: next.photoProblems + photos.problems };
       next =
         saved.outcome === 'purchase-recorded'
           ? { ...next, recorded: next.recorded + 1 }
-          : saved.review.status === 'held'
+          : photos.review.status === 'held'
             ? { ...next, held: next.held + 1 }
             : { ...next, published: next.published + 1 };
     }
@@ -257,6 +274,17 @@ export function OrderReviewForm({
                       {t('add-words')}
                     </button>
                   )}
+                  {photosMax > 0 ? (
+                    <PhotoPicker
+                      max={photosMax}
+                      existing={[]}
+                      url={ownReviewPhotoUrl}
+                      removed={[]}
+                      picked={draft.photos}
+                      onRemoved={() => undefined}
+                      onPicked={(photos) => change(product.productId, { photos })}
+                    />
+                  ) : null}
                 </>
               )}
               {refused === null ? null : (

@@ -7,6 +7,7 @@ import messages from '../messages/en.json';
 import { forgetCsrfToken } from '../src/account/customer-api.ts';
 import { ProductReviews } from '../src/reviews/product-reviews.tsx';
 import { ownReviewOf, reviewsPageOf } from '../src/reviews/reviews-model.ts';
+import { OrderReviewForm } from '../src/reviews/order-review-form.tsx';
 import { ReviewForm } from '../src/reviews/review-form.tsx';
 import { publicReviewPhotoUrl, ownReviewPhotoUrl } from '../src/reviews/review-photos.ts';
 import type * as shrinkPhotoModule from '../src/reviews/shrink-photo.ts';
@@ -381,6 +382,86 @@ describe('review form photos', () => {
       ),
     );
     expect(screen.queryByText('Photos (optional)')).toBeNull();
+    expect(document.querySelector('input[type="file"]')).toBeNull();
+  });
+});
+
+describe('order form photos', () => {
+  const ORDER = {
+    sellerOrderId: '11111111-2222-4333-8444-555555555555',
+    sellerId: '886313e1-3b8a-5372-9b90-0c9aee199e5d',
+    deliveredAt: '2026-10-25T00:00:00.000Z',
+    windowEndsAt: '2026-12-24T00:00:00.000Z',
+    rateSeller: false,
+    products: [
+      {
+        productId: PRODUCT,
+        offerId: '0f8fad5b-d9cb-469f-a165-70867728950e',
+        sellerId: '886313e1-3b8a-5372-9b90-0c9aee199e5d',
+        sellerOrderId: '11111111-2222-4333-8444-555555555555',
+        deliveredAt: '2026-10-25T00:00:00.000Z',
+        windowEndsAt: '2026-12-24T00:00:00.000Z',
+      },
+    ],
+  };
+  const drawOrderForm = (photosMax: number, onDone = vi.fn()) => {
+    render(
+      intl(
+        <OrderReviewForm
+          order={ORDER}
+          productName={() => 'Lamb mince'}
+          sellerName="Halal Corner"
+          quickTags={{ offered: [], max: 0 }}
+          photosMax={photosMax}
+          onDone={onDone}
+          onCancel={() => undefined}
+        />,
+      ),
+    );
+    return onDone;
+  };
+
+  it('offers photos once a product has stars, and sends them after its review is saved', async () => {
+    answers['GET identity/customer/session'] = SESSION;
+    answers['POST reviews/products'] = { status: 201, body: { outcome: 'created', review: own() } };
+    answers[`POST reviews/products/${REVIEW_A}/photos`] = {
+      status: 201,
+      body: own({ status: 'held', photos: [{ id: PHOTO_1, width: 1280, height: 960 }] }),
+    };
+    const onDone = drawOrderForm(3);
+    expect(document.querySelector('input[type="file"]')).toBeNull();
+    fireEvent.click(screen.getByRole('radio', { name: '5 stars for Lamb mince' }));
+    const input = document.querySelector<HTMLInputElement>('input[type="file"]')!;
+    fireEvent.change(input, {
+      target: { files: [new File(['x'], 'a.jpg', { type: 'image/jpeg' })] },
+    });
+    expect(await screen.findByRole('img', { name: 'New photo 1' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+    await waitFor(() => expect(onDone).toHaveBeenCalled());
+    const writes = calls.filter((c) => c.method !== 'GET').map((c) => c.path);
+    expect(writes).toEqual(['reviews/products', `reviews/products/${REVIEW_A}/photos`]);
+    expect(onDone.mock.calls[0]?.[0]).toMatchObject({ held: 1, published: 0, photoProblems: 0 });
+  });
+
+  it('counts a photo that could not be added, and shows no photo part while photos are off', async () => {
+    answers['GET identity/customer/session'] = SESSION;
+    answers['POST reviews/products'] = { status: 201, body: { outcome: 'created', review: own() } };
+    answers[`POST reviews/products/${REVIEW_A}/photos`] = {
+      status: 422,
+      body: { code: 'file.infected' },
+    };
+    const onDone = drawOrderForm(3);
+    fireEvent.click(screen.getByRole('radio', { name: '5 stars for Lamb mince' }));
+    fireEvent.change(document.querySelector<HTMLInputElement>('input[type="file"]')!, {
+      target: { files: [new File(['x'], 'a.jpg', { type: 'image/jpeg' })] },
+    });
+    await screen.findByRole('img', { name: 'New photo 1' });
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+    await waitFor(() => expect(onDone).toHaveBeenCalled());
+    expect(onDone.mock.calls[0]?.[0]).toMatchObject({ photoProblems: 1 });
+    cleanup();
+    drawOrderForm(0);
+    fireEvent.click(screen.getByRole('radio', { name: '5 stars for Lamb mince' }));
     expect(document.querySelector('input[type="file"]')).toBeNull();
   });
 });
