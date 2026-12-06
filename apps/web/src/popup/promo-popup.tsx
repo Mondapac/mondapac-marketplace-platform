@@ -239,9 +239,13 @@ export function PromoPopup({ consentPending }: { readonly consentPending: boolea
       <div className="pu-text">
         {view.eyebrow === undefined ? null : <p className="pu-eyebrow">{view.eyebrow}</p>}
         <h2 id="pu-title" tabIndex={-1}>
-          {view.headline}
+          <bdi>{view.headline}</bdi>
         </h2>
-        {view.body === undefined ? null : <p className="pu-body">{view.body}</p>}
+        {view.body === undefined ? null : (
+          <p className="pu-body">
+            <bdi>{view.body}</bdi>
+          </p>
+        )}
       </div>
       <div className="pu-actions">
         <Link className="btn" href={view.href} onClick={used}>

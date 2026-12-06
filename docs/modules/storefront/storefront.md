@@ -261,6 +261,21 @@ left) is published per Market by an admin (W3) and chosen only in the signed-in 
 - `<html lang dir>` come from the locale (`directionOf`); the stylesheet uses logical properties
   and mirrors the rest under `:dir(rtl)`. Persian loads Vazirmatn and Arabic Noto Sans Arabic,
   after the Latin brand fonts, only on their own pages (`src/i18n/fonts.ts`).
+- Right-to-left rules (language module phase 2, Dec 2026; `test/rtl-storefront.spec.tsx`):
+  - Prices, order numbers, phone numbers, postcodes, emails and discount codes stay left to
+    right: `ltr(text, locale)` (`src/i18n/bidi.ts`) wraps them in Unicode isolates on an RTL page
+    (English output is unchanged), so they also work inside a translated sentence or an
+    aria-label. `formatMoney` applies it to every amount.
+  - Content in an unknown language (product, seller, brand and banner text) is isolated:
+    names, titles and one-line banner text in `<bdi>` (the line keeps the page's alignment),
+    paragraphs (product description, seller About, brand summary) with `dir="auto"`.
+  - Mirrored icons: `chevl`, `chevr`, `out` (sign out) and `send` (`FLIPPED` in
+    `src/icons/icon.tsx`); other icons keep their drawing.
+  - Phone, email and postcode fields type left to right; the Stripe card fields are LTR (an RTL
+    page mounts the Payment Element with `locale: 'en'`, as Stripe lays out its fields in the
+    direction of its language).
+  - Physical `left`/`right` only for a screen edge: the safe-area gutters (`--gl`, `--gr`) and the
+    centred dialog; a test refuses any other.
 - A page in a non-default language must never be cached shared: once `publishedLocales()` lists
   more than English, the proxy sets `Cache-Control: private, no-store` on every document.
 

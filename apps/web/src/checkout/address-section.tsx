@@ -1,6 +1,6 @@
 'use client';
 
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { addressLine as savedLine, recipientName } from '../account/address-line.ts';
 import { Icon } from '../icons/icon.tsx';
@@ -13,6 +13,7 @@ import type {
 import { deliveryAreaFor } from './actions.ts';
 import { AddressCard, AddressDialog } from './address-picker.tsx';
 import { isPostcodeQuery, placeLine, suggestPlaces } from './address-search.ts';
+import { ltr } from '../i18n/bidi.ts';
 
 // The checkout's Delivery address section: one row per saved address, or a new address found
 // with one search field (postcode or street; a suburb pick narrows to its streets) and confirmed
@@ -167,6 +168,7 @@ export function AddressSection({
   readonly saveNew?: SaveNewAddress;
 }) {
   const t = useTranslations('checkout');
+  const locale = useLocale();
   const area = source.serviceArea;
   const heading = useId();
   const isNew = !addresses.some((a) => a.id === choice);
@@ -249,7 +251,7 @@ export function AddressSection({
               {a.isDefault ? <span className="badge">{t('default')}</span> : null}
             </b>
             <span>{savedLine(a, source.serviceArea.regionCode)}</span>
-            <span>{a.phone}</span>
+            <span>{ltr(a.phone, locale)}</span>
           </label>
         ))}
         <label className="aopt">
@@ -395,9 +397,10 @@ function PickedAddress({
   readonly onChange: () => void;
 }) {
   const t = useTranslations('checkout');
+  const locale = useLocale();
   const problem =
     areaState === 'out'
-      ? t('outside-area', { postcode: place.postcode, area: area.name })
+      ? t('outside-area', { postcode: ltr(place.postcode, locale), area: area.name })
       : areaState === 'failed'
         ? t('area-check-failed')
         : null;

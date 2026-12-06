@@ -73,8 +73,12 @@ function Promos({ banners }: { readonly banners: readonly PromoBanner[] }) {
                 <img key={src} className={`i${i}`} src={src} alt="" />
               ))}
             </div>
-            <Heading>{banner.title}</Heading>
-            <p>{banner.body}</p>
+            <Heading>
+              <bdi>{banner.title}</bdi>
+            </Heading>
+            <p>
+              <bdi>{banner.body}</bdi>
+            </p>
             {banner.action ? (
               <Link
                 className={banner.variant === 'primary' ? 'btn' : 'btn alt'}

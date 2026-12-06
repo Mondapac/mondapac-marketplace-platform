@@ -36,8 +36,12 @@ export function ListingBannerView({ banner }: { readonly banner: ListingBanner }
         <Icon name="tag" />
       </span>
       <div className="cbt">
-        <h2>{banner.title}</h2>
-        <p>{banner.body}</p>
+        <h2>
+          <bdi>{banner.title}</bdi>
+        </h2>
+        <p>
+          <bdi>{banner.body}</bdi>
+        </p>
       </div>
       <Link className="btn alt" href={banner.action.href}>
         {banner.action.label}

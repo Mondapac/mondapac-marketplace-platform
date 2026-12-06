@@ -55,7 +55,11 @@ export function BrandPage({ page }: { readonly page: BrandPageData }) {
           <BrandLogo name={brand.name} logo={brand.logo} size="lg" />
           <div className="br-title">
             <h1>{brand.name}</h1>
-            {brand.summary === undefined ? null : <p className="br-summary">{brand.summary}</p>}
+            {brand.summary === undefined ? null : (
+              <p className="br-summary" dir="auto">
+                {brand.summary}
+              </p>
+            )}
             <p className="br-meta">
               {country === undefined ? null : (
                 <span>

@@ -8,6 +8,7 @@ import { useStore } from '../shell/store-context.tsx';
 import { AccountEmpty, AccountFrame, OrderBadge, useInstantDay } from './account-area.tsx';
 import { AccountMenuList } from './account-menu-list.tsx';
 import { orderTotals, useAccount } from './account-state.tsx';
+import { ltr } from '../i18n/bidi.ts';
 
 /** Overview: hello card, the latest order (or "No orders yet") and quick tiles (phone and tablet: a menu list with Log out). */
 export function AccountOverview() {
@@ -43,7 +44,7 @@ export function AccountOverview() {
           <dl className="ac-dl">
             <div>
               <dt>{t('overview.order')}</dt>
-              <dd>{latest.reference}</dd>
+              <dd>{ltr(latest.reference, locale)}</dd>
             </div>
             <div>
               <dt>{t('overview.placed')}</dt>

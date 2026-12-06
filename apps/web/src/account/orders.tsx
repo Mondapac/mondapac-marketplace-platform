@@ -18,6 +18,7 @@ import {
 } from './account-area.tsx';
 import { orderTotals, useAccount } from './account-state.tsx';
 import { ReviewsPrompt } from './reviews.tsx';
+import { ltr } from '../i18n/bidi.ts';
 
 type Filter = 'all' | OrderStatus;
 const FILTERS: readonly Filter[] = ['all', 'in-progress', 'delivered', 'cancelled'];
@@ -71,12 +72,12 @@ export function AccountOrders() {
             <article
               className="ac-ord"
               key={order.id ?? order.reference}
-              aria-label={order.reference}
+              aria-label={ltr(order.reference, locale)}
             >
               <div className="ac-oh">
                 <div>
                   <small>{t('overview.order')}</small>
-                  <b>{order.reference}</b>
+                  <b>{ltr(order.reference, locale)}</b>
                 </div>
                 <div>
                   <small>{t('overview.placed')}</small>
@@ -113,7 +114,7 @@ export function AccountOrders() {
                   <Link
                     className="btn"
                     href={`/account/orders/${order.id ?? order.reference}`}
-                    aria-label={t('orders.view-order', { reference: order.reference })}
+                    aria-label={t('orders.view-order', { reference: ltr(order.reference, locale) })}
                   >
                     {t('overview.view-order')}
                   </Link>

@@ -1,11 +1,12 @@
 'use client';
 
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { addressLine as savedLine, recipientName } from '../account/address-line.ts';
 import { Icon } from '../icons/icon.tsx';
 import type { SavedAddress } from '../storefront/types.ts';
+import { ltr } from '../i18n/bidi.ts';
 
 // The checkout's address picker for a buyer with saved addresses: the chosen address as one card,
 // and a dialog (a bottom sheet on a phone) to change it. The search shows from SEARCH_FROM
@@ -52,6 +53,7 @@ export function AddressCard({
   readonly onChange: () => void;
 }) {
   const t = useTranslations('checkout');
+  const locale = useLocale();
   return (
     <div className="pkc">
       <div className="pkcard">
@@ -62,7 +64,7 @@ export function AddressCard({
             {isDefault ? <span className="badge">{t('default')}</span> : null}
           </b>
           <span>{line}</span>
-          <span>{phone}</span>
+          <span>{ltr(phone, locale)}</span>
         </div>
         <button className="btn ghost small" type="button" ref={changeRef} onClick={onChange}>
           {t('change')}
@@ -100,6 +102,7 @@ export function AddressDialog({
   readonly children: React.ReactNode;
 }) {
   const t = useTranslations('checkout');
+  const locale = useLocale();
   const ids = useId();
   const dialog = useRef<HTMLDivElement>(null);
   const root = useRef<HTMLDivElement>(null);
@@ -235,7 +238,7 @@ export function AddressDialog({
                         {a.isDefault ? <span className="badge">{t('default')}</span> : null}
                       </b>
                       <span>{savedLine(a, region)}</span>
-                      <span>{a.phone}</span>
+                      <span>{ltr(a.phone, locale)}</span>
                     </label>
                   ))}
                 </div>

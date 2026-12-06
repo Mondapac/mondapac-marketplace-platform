@@ -95,7 +95,9 @@ export function ProductPage({
         <div className="pdp">
           <div className="pl1">
             <div className="ptit">
-              <h1>{product.name}</h1>
+              <h1>
+                <bdi>{product.name}</bdi>
+              </h1>
               <SelectedByline />
             </div>
             <SelectedGallery />

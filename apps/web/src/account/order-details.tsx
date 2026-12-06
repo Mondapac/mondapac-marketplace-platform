@@ -25,6 +25,7 @@ import {
   type RenewOutcome,
 } from './account-state.tsx';
 import { BuyAgain } from './orders.tsx';
+import { ltr } from '../i18n/bidi.ts';
 
 /** The tracking link as it may be shown: an absolute https URL, else null (never rendered). */
 export function safeTrackingHref(value: string | undefined): string | null {
@@ -124,7 +125,7 @@ export function OrderDetails({
         <div className="ac-row">
           <div>
             <h2 id="order-title" tabIndex={-1}>
-              {t('order.title', { reference: order.reference })}
+              {t('order.title', { reference: ltr(order.reference, locale) })}
             </h2>
             <small className="ac-sub">
               {t('order.placed', { date: instantDay(order.placedAt, order.placedOn) })}
@@ -155,7 +156,7 @@ export function OrderDetails({
             <PartBadge status={part.status} pickup={part.deliveryMethod === 'pickup'} />
           </div>
           <small className="ac-sub">
-            {t('order.part', { reference: part.reference })} ·{' '}
+            {t('order.part', { reference: ltr(part.reference, locale) })} ·{' '}
             {ENDED.has(part.status)
               ? t('order.cancelled-part')
               : part.deliveredOn
@@ -346,7 +347,9 @@ export function OrderDetails({
           aria-labelledby="cancel-title"
           aria-describedby="cancel-body"
         >
-          <b id="cancel-title">{t('order.cancel-title', { reference: order.reference })}</b>
+          <b id="cancel-title">
+            {t('order.cancel-title', { reference: ltr(order.reference, locale) })}
+          </b>
           <span id="cancel-body">{t('order.cancel-body')}</span>
           <div className="ac-acts">
             <button
@@ -390,6 +393,7 @@ function CancelPart({
   readonly onCancel: () => Promise<CancelPartOutcome>;
 }) {
   const t = useTranslations('account.order');
+  const locale = useLocale();
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<Exclude<CancelPartOutcome, { ok: true }>['reason'] | null>(
@@ -405,7 +409,7 @@ function CancelPart({
         aria-describedby={`cancel-part-body-${part.reference}`}
       >
         <b id={`cancel-part-title-${part.reference}`}>
-          {t('cancel-part-title', { reference: part.reference })}
+          {t('cancel-part-title', { reference: ltr(part.reference, locale) })}
         </b>
         <span id={`cancel-part-body-${part.reference}`}>
           {t('cancel-part-body', { seller: part.sellerName, count: order.parts.length })}
