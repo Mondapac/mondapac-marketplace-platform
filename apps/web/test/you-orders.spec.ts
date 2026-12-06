@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { boughtLines, MOST_BUY_AGAIN } from '../src/account/you-buy-again.tsx';
 import { partTotal, recentParts } from '../src/account/you-orders.tsx';
 import type { AccountOrder, OrderPart } from '../src/storefront/types.ts';
 
@@ -70,6 +71,41 @@ describe('partTotal', () => {
   it('items and delivery less what promotions took off', () => {
     expect(partTotal(part('paid', { discount: money(300), deliveryDiscount: money(500) }))).toEqual(
       money(1700),
+    );
+  });
+});
+
+describe('boughtLines', () => {
+  const line = (offerId: string) => ({
+    offerId,
+    name: offerId,
+    category: 'meat',
+    quantity: 1,
+    unitPrice: money(500),
+  });
+  it('delivered parts only, newest order first, each product once, only what the cart takes', () => {
+    const cards = boughtLines(
+      [
+        order('A', [
+          part('preparing', { lines: [line('going')] }),
+          part('delivered', { sellerName: 'New shop', lines: [line('x'), line('gone')] }),
+        ]),
+        order('B', [
+          part('delivered', { sellerName: 'Old shop', lines: [line('x'), line('y')] }),
+          part('cancelled', { lines: [line('z')] }),
+        ]),
+      ],
+      (id) => id !== 'gone',
+    );
+    expect(cards.map((c) => [c.line.offerId, c.sellerName])).toEqual([
+      ['x', 'New shop'],
+      ['y', 'Old shop'],
+    ]);
+  });
+  it('at most twelve', () => {
+    const lines = Array.from({ length: 20 }, (_, n) => line(`o${n}`));
+    expect(boughtLines([order('A', [part('delivered', { lines })])], () => true)).toHaveLength(
+      MOST_BUY_AGAIN,
     );
   });
 });

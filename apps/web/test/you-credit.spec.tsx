@@ -154,7 +154,8 @@ describe('the account home', () => {
 
   it.each([
     ['no credit', { available: '0' }, 'No credit yet'],
-    ['a paused wallet', { marketStatus: 'paused' }, 'A$12.50 to spend'],
+    ['a paused wallet', { marketStatus: 'paused' }, "Can't be used right now"],
+    ['a frozen wallet', { marketStatus: 'frozen' }, "Can't be used right now"],
   ])('%s: no Credit button, the tile stays', async (_name, over, note) => {
     answers['GET wallet/me'] = wallet(over);
     await draw(<AccountOverview />);

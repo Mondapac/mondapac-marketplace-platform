@@ -3850,8 +3850,8 @@
       ["account.you.buttons.help", "b79cac926e0b", "راهنما"],
       [
         "account.you.in-progress-count",
-        "34d12edea7ea",
-        "{count, plural, one {# سفارش در جریان} other {# سفارش در جریان}}"
+        "53f587bc9c1e",
+        "{count, plural, one {# ارسال یا تحویل حضوری در جریان} other {# ارسال و تحویل حضوری در جریان}}"
       ],
       ["account.you.previous", "5079152c4e6e", "قبلی: {section}"],
       ["account.you.next", "0aefb1348b5a", "بعدی: {section}"],
@@ -3882,8 +3882,8 @@
       ["account.you.orders.step", "8aaceab5f3ca", "مرحلهٔ {at} از {total}"],
       [
         "account.you.orders.meta",
-        "b2d68e37fcc1",
-        "{seller} · {count, plural, one {# کالا} other {# کالا}} · {total}"
+        "de1452f44cb0",
+        "{seller} · <keep>{count, plural, one {# کالا} other {# کالا}} · {total}</keep>"
       ],
       ["account.you.orders.track", "f0648b2ae372", "پیگیری سفارش"],
       ["account.you.orders.show-code", "62302829fa52", "نمایش کد تحویل"],
@@ -3927,10 +3927,26 @@
       ["account.you.account.addresses", "76179aafc43c", "نشانی‌ها"],
       ["account.you.account.credit", "53c7548e8a05", "اعتبار فروشگاه"],
       ["account.you.account.credit-note", "80b0b84d0fe8", "{amount} قابل خرج"],
+      ["account.you.account.credit-unusable", "915849c06cc4", "فعلاً قابل استفاده نیست"],
       ["account.you.account.credit-none", "031a65b0730a", "هنوز اعتباری ندارید"],
       ["account.you.account.emails", "fcfb91710843", "ایمیل‌ها و اعلان‌ها"],
       ["account.you.account.look", "03ccd687bd8a", "زبان و ظاهر"],
-      ["account.you.account.help", "7a34ff85344e", "راهنما و پشتیبانی"]
+      ["account.you.account.help", "7a34ff85344e", "راهنما و پشتیبانی"],
+      ["account.you.buy.title", "7c67dfe59c6c", "خرید دوباره"],
+      ["account.you.buy.all", "025618d8bcf3", "دیدن سفارش‌های تحویل‌شده"],
+      ["account.you.buy.last-paid", "b0a9ad65f4c7", "آخرین بار {price}"],
+      ["account.you.buy.add", "9fd728c66c9a", "افزودن"],
+      ["account.you.buy.added", "6b02e0d363a4", "افزوده شد"],
+      ["account.you.buy.add-label", "431ef11a533e", "افزودن {product} به سبد خرید"],
+      ["account.you.buy.added-label", "6763aa40b14c", "{product} افزوده شد"],
+      ["account.you.buy.added-announce", "d54d6e550fea", "{product} به سبد خرید شما افزوده شد"],
+      ["account.you.stores.title", "8de9805762ee", "فروشگاه‌هایی که دنبال می‌کنید"],
+      ["account.you.stores.all", "d3d31db53565", "دیدن همهٔ فروشگاه‌ها"],
+      [
+        "account.you.stores.loading",
+        "ee125950d462",
+        "در حال بارگذاری فروشگاه‌هایی که دنبال می‌کنید"
+      ]
     ],
     "ar": [
       ["store.name", "5691a2fd954d", "mondapac"],
@@ -7505,8 +7521,8 @@
       ["account.you.buttons.help", "b79cac926e0b", "المساعدة"],
       [
         "account.you.in-progress-count",
-        "34d12edea7ea",
-        "{count, plural, zero {لا طلبات قيد التنفيذ} one {طلب واحد قيد التنفيذ} two {طلبان قيد التنفيذ} few {# طلبات قيد التنفيذ} many {# طلبًا قيد التنفيذ} other {# طلب قيد التنفيذ}}"
+        "53f587bc9c1e",
+        "{count, plural, zero {لا توصيلات أو استلامات قيد التنفيذ} one {توصيل أو استلام واحد قيد التنفيذ} two {توصيلان أو استلامان قيد التنفيذ} few {# توصيلات واستلامات قيد التنفيذ} many {# توصيلًا واستلامًا قيد التنفيذ} other {# توصيل واستلام قيد التنفيذ}}"
       ],
       ["account.you.previous", "5079152c4e6e", "السابق: {section}"],
       ["account.you.next", "0aefb1348b5a", "التالي: {section}"],
@@ -7533,8 +7549,8 @@
       ["account.you.orders.step", "8aaceab5f3ca", "الخطوة {at} من {total}"],
       [
         "account.you.orders.meta",
-        "b2d68e37fcc1",
-        "{seller} · {count, plural, zero {لا منتجات} one {منتج واحد} two {منتجان} few {# منتجات} many {# منتجًا} other {# منتج}} · {total}"
+        "de1452f44cb0",
+        "{seller} · <keep>{count, plural, zero {لا منتجات} one {منتج واحد} two {منتجان} few {# منتجات} many {# منتجًا} other {# منتج}} · {total}</keep>"
       ],
       ["account.you.orders.track", "f0648b2ae372", "تتبع الطلب"],
       ["account.you.orders.show-code", "62302829fa52", "عرض رمز الاستلام"],
@@ -7566,10 +7582,22 @@
       ["account.you.account.addresses", "76179aafc43c", "العناوين"],
       ["account.you.account.credit", "53c7548e8a05", "رصيد المتجر"],
       ["account.you.account.credit-note", "80b0b84d0fe8", "{amount} متاح للإنفاق"],
+      ["account.you.account.credit-unusable", "915849c06cc4", "لا يمكن استخدامه حاليًا"],
       ["account.you.account.credit-none", "031a65b0730a", "لا يوجد رصيد بعد"],
       ["account.you.account.emails", "fcfb91710843", "الرسائل والإشعارات"],
       ["account.you.account.look", "03ccd687bd8a", "اللغة والمظهر"],
-      ["account.you.account.help", "7a34ff85344e", "المساعدة والدعم"]
+      ["account.you.account.help", "7a34ff85344e", "المساعدة والدعم"],
+      ["account.you.buy.title", "7c67dfe59c6c", "اشترِ مجددًا"],
+      ["account.you.buy.all", "025618d8bcf3", "عرض الطلبات المسلَّمة"],
+      ["account.you.buy.last-paid", "b0a9ad65f4c7", "آخر سعر دفعته {price}"],
+      ["account.you.buy.add", "9fd728c66c9a", "أضف"],
+      ["account.you.buy.added", "6b02e0d363a4", "تمت الإضافة"],
+      ["account.you.buy.add-label", "431ef11a533e", "أضف {product} إلى سلتك"],
+      ["account.you.buy.added-label", "6763aa40b14c", "تمت إضافة {product}"],
+      ["account.you.buy.added-announce", "d54d6e550fea", "تمت إضافة {product} إلى سلتك"],
+      ["account.you.stores.title", "8de9805762ee", "المتاجر التي تتابعها"],
+      ["account.you.stores.all", "d3d31db53565", "عرض كل المتاجر"],
+      ["account.you.stores.loading", "ee125950d462", "جارٍ تحميل المتاجر التي تتابعها"]
     ]
   }
 }

@@ -8,6 +8,7 @@ import { AccountArea } from '../src/account/account-area.tsx';
 import { forgetCsrfToken } from '../src/account/customer-api.ts';
 import { ANNOUNCE_MS, FollowControl, readFollowIntent } from '../src/account/follow-button.tsx';
 import { MyStores, UNDO_MS } from '../src/account/my-stores.tsx';
+import { MOST_STORES, storesToShow, YouStores } from '../src/account/you-stores.tsx';
 import { AccountSettings } from '../src/account/settings.tsx';
 import { reportedPath, reportedTitle } from '../src/analytics/page-path.ts';
 import { clearInvite, keepInvite, readInvite } from '../src/invite/invite-cookie.ts';
@@ -723,5 +724,101 @@ describe('Account privacy line', () => {
     await screen.findByRole('heading', { name: 'Privacy and data' });
     await waitFor(() => expect(count('GET', 'customers/me/store-invitation')).toBe(2));
     expect(screen.queryByText(/never your email/)).toBeNull();
+  });
+});
+
+describe('Stores you follow (account home)', () => {
+  const BANNER = '7a2b3c4d-1e2f-4a5b-8c6d-0e1f2a3b4c5d';
+  const youStores = () =>
+    show(
+      <AccountArea source={{ ...sampleAccount, live: true }}>
+        <YouStores />
+      </AccountArea>,
+    );
+  beforeEach(() => {
+    answers[`GET ${LIST}`] = {
+      status: 200,
+      body: { items: [ROW_A, ROW_B], total: 2, nextCursor: null },
+    };
+    answers['GET sellers/stores/green-grocer'] = {
+      status: 200,
+      body: {
+        slug: 'green-grocer',
+        name: 'Green Grocer',
+        serviceAreaCode: 'greater-brisbane',
+        sellingSince: 2024,
+        banner: { id: BANNER, width: 1600, height: 400 },
+      },
+    };
+  });
+
+  it('one card per public store: banner, logo, name and area, opening the store', async () => {
+    youStores();
+    const row = await screen.findByRole('region', { name: 'Stores you follow' });
+    expect(within(row).getByRole('link', { name: 'See all stores' }).getAttribute('href')).toBe(
+      '/account/stores',
+    );
+    const card = await within(row).findByRole('link', { name: /Green Grocer/ });
+    expect(card.getAttribute('href')).toBe('/s/green-grocer');
+    await waitFor(() => expect(card.textContent).toContain('Greater Brisbane'));
+    expect(card.querySelector('.you-sc-cover img')?.getAttribute('src')).toBe(
+      `/s/green-grocer/images/${BANNER}/small`,
+    );
+    expect(card.querySelector('.you-sc-logo img')?.getAttribute('src')).toContain(
+      `green-grocer/images/${LOGO}/small`,
+    );
+    // The store that is not public now is left out; no "new this week" chip without its backend.
+    expect(within(row).getAllByRole('listitem')).toHaveLength(1);
+    expect(row.textContent).not.toMatch(/new/i);
+  });
+
+  it('a store read that fails leaves the brand colours and no area', async () => {
+    answers['GET sellers/stores/green-grocer'] = { status: 503, body: {} };
+    youStores();
+    const card = await screen.findByRole('link', { name: /Green Grocer/ });
+    await waitFor(() => expect(count('GET', 'sellers/stores/green-grocer')).toBe(1));
+    expect(card.querySelector('.you-sc-cover img')).toBeNull();
+    expect(card.textContent).toBe('Green Grocer');
+  });
+
+  it('hidden when the buyer follows no public store, or the list cannot be read', async () => {
+    answers[`GET ${LIST}`] = { status: 200, body: { items: [ROW_B], total: 1, nextCursor: null } };
+    youStores();
+    await waitFor(() => expect(count('GET', LIST)).toBe(1));
+    await waitFor(() =>
+      expect(screen.queryByRole('region', { name: 'Stores you follow' })).toBeNull(),
+    );
+    cleanup();
+    calls = [];
+    answers[`GET ${LIST}`] = { status: 503, body: {} };
+    youStores();
+    await waitFor(() => expect(count('GET', LIST)).toBe(1));
+    await waitFor(() =>
+      expect(screen.queryByRole('region', { name: 'Stores you follow' })).toBeNull(),
+    );
+  });
+
+  it('hidden without the live API, and nothing is read', () => {
+    show(
+      <AccountArea source={sampleAccount}>
+        <YouStores />
+      </AccountArea>,
+      false,
+    );
+    expect(screen.queryByRole('region', { name: 'Stores you follow' })).toBeNull();
+    expect(count('GET', LIST)).toBe(0);
+  });
+
+  it('storesToShow keeps public stores, newest first, at most eight', () => {
+    const rows = Array.from({ length: 12 }, (_, n) => ({
+      sellerId: `s${n}`,
+      slug: n === 0 ? null : `store-${n}`,
+      name: n === 0 ? null : `Store ${n}`,
+      logoId: null,
+      followedAt: '2026-11-10T12:00:00Z',
+    }));
+    const shown = storesToShow(rows);
+    expect(shown).toHaveLength(MOST_STORES);
+    expect(shown[0]?.slug).toBe('store-1');
   });
 });
