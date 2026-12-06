@@ -1,4 +1,4 @@
--- Reverses 20261206160000_notifications_customer_notices: the customer notices (and their reads,
+-- Reverses 20261206170000_notifications_customer_notices: the customer notices (and their reads,
 -- by the cascade) are deleted, then the column, its index and checks go and the audience is
 -- limited to sellers and admins again.
 SET lock_timeout = '5s';
