@@ -17,6 +17,21 @@ export const LANGUAGES_STATUS: Readonly<Record<string, number>> = Object.freeze(
   'translations.rejected': 422,
   'translations.not-awaiting-approval': 409,
   'translations.own-text': 409,
+  'translations.columns-invalid': 422,
+  // The refusals of the translation file (the shared XLSX reader; the same statuses as the catalog's).
+  'file.empty': 422,
+  'file.too-large': 413,
+  'file.unpacked-too-large': 413,
+  'file.unsupported-type': 415,
+  'file.unreadable': 422,
+  'file.too-many-columns': 422,
+  'file.cell-too-long': 422,
+  'file.too-many-rows': 422,
+  'file.formula-cell': 422,
+  'file.no-rows': 422,
+  'file.too-complex': 422,
+  'file.sheet-not-found': 422,
+  'file.busy': 503,
   'second-factor.required': 403,
   'second-factor.enrolment-required': 403,
 });
@@ -79,6 +94,15 @@ export function refusal(
     });
     return fail(500, 'internal');
   }
+  if (error.code.startsWith('file.')) {
+    // Numbers and codes of the refusal, never a cell.
+    const details: Record<string, unknown> = {};
+    for (const name of ['maxBytes', 'rows', 'max', 'detected', 'rowNumber', 'retryAfterSeconds']) {
+      if (error[name] !== undefined) details[name] = error[name];
+    }
+    return fail(status, error.code, Object.keys(details).length > 0 ? details : undefined);
+  }
+  if (Array.isArray(error.columns)) return fail(status, error.code, { columns: error.columns });
   if (error.fields !== undefined) return fail(status, error.code, { fields: error.fields });
   if (Array.isArray(error.problems)) return fail(status, error.code, { problems: error.problems });
   if (typeof error.actionKey === 'string') {

@@ -7,17 +7,17 @@ import {
   workbookSkeleton,
   zipOf,
   type Cells,
-} from '../../../../../test/support/zip-fixtures';
-import {
-  csvParser,
-  readImportFile,
-  type FileRefusal,
-  type ParsedTable,
-} from '../../domain/platform-import/import-file';
-import { IMPORT_LIMITS } from '../../domain/platform-import/limits';
-import { ExceljsSheetWriter } from '../../../../platform/list-export/exceljs-sheet-writer';
+} from '../../../test/support/zip-fixtures';
+import { ExceljsSheetWriter } from '../list-export/exceljs-sheet-writer';
 import { createXlsxParser, dateText, numberText } from './xlsx-import-parser';
 import { inspectXlsxContainer } from './zip-inspection';
+import {
+  type FileRefusal,
+  IMPORT_LIMITS,
+  type ParsedTable,
+  csvParser,
+  readImportFile,
+} from '@mondapac/platform-import';
 
 // The parse itself, in this thread (the worker that production runs it in has its own spec).
 const xlsxParser = createXlsxParser();
@@ -53,6 +53,35 @@ describe('xlsxParser: a good file', () => {
       { rowNumber: 4, cells: ['Chicken', 'Meat', 'simple', 'Other'] },
     ]);
     expect(table.rowCount).toBe(2);
+  });
+
+  it('reads the sheet of the asked name, wherever it stands in the workbook', async () => {
+    const bytes = await workbookBytes([['Read me'], ['text']], {
+      Persian: [
+        ['#', 'Key'],
+        ['1', 'a.b'],
+      ],
+      'Q&A <1>': [['x'], ['y']],
+    });
+    const persian = await readImportFile(bytes, IMPORT_LIMITS, PARSERS, { sheet: 'Persian' });
+    expect(persian.ok && persian.value.header).toEqual(['#', 'Key']);
+    expect(persian.ok && persian.value.rows).toEqual([{ rowNumber: 2, cells: ['1', 'a.b'] }]);
+    // The name is XML-escaped in the workbook; the asked name is plain text.
+    const escaped = await readImportFile(bytes, IMPORT_LIMITS, PARSERS, { sheet: 'Q&A <1>' });
+    expect(escaped.ok && escaped.value.header).toEqual(['x']);
+    // Without a name: the first sheet, as before.
+    const first = await read(bytes);
+    expect(first.header).toEqual(['Read me']);
+  });
+
+  it('refuses a workbook that has no sheet of the asked name', async () => {
+    const bytes = await workbookBytes([['Read me']], { Persian: [['#'], ['1']] });
+    const result = await readImportFile(bytes, IMPORT_LIMITS, PARSERS, { sheet: 'Arabic' });
+    expect(result.ok).toBe(false);
+    expect(!result.ok && result.error).toEqual({ code: 'file.sheet-not-found' });
+    // A prefix or another case is not a match.
+    const near = await readImportFile(bytes, IMPORT_LIMITS, PARSERS, { sheet: 'persian' });
+    expect(!near.ok && near.error.code).toBe('file.sheet-not-found');
   });
 
   it('pads short rows to the header and ignores cells past it', async () => {

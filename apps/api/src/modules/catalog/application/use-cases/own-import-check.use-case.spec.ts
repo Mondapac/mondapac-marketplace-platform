@@ -32,7 +32,7 @@ import { IMPORT_LIMITS } from '../../domain/platform-import/limits';
 import { simpleProductType } from '../../domain/product-types/simple';
 import type { SellerRowRecord } from '../../domain/seller-import/seller-import-job';
 import { ConfigCatalogMarketPolicy } from '../../infrastructure/config-catalog-market-policy';
-import { xlsxParser } from '../../infrastructure/xlsx/isolated-xlsx-parser';
+import { xlsxParser } from '../../../../platform/xlsx-import/isolated-xlsx-parser';
 import type { AttributeRepository } from '../ports/attribute.repository';
 import type { ImportFileStore } from '../ports/import-file-store';
 import type { NewSellerImportJob, SellerImportRepository } from '../ports/seller-import.repository';

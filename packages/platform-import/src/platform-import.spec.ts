@@ -3,6 +3,7 @@ import {
   CSV_BOM,
   csvCell,
   csvLine,
+  guardCell,
   looksLikeText,
   parseCsvBytes,
   startsLikeFormula,
@@ -191,5 +192,14 @@ describe('formula guard', () => {
     expect(parsed.ok && parsed.value.rows.map((row) => unguardCell(row.cells[0]!))).toEqual(
       originals.filter((value) => value !== ''),
     );
+  });
+
+  it('guards a spreadsheet cell the same way and gives the original text back', () => {
+    for (const original of ['=SUM(A1)', '-5', '+x', '@home', ' =1', "'=1", 'plain', "'plain", '']) {
+      expect(unguardCell(guardCell(original))).toBe(original);
+    }
+    expect(guardCell('=1+1')).toBe("'=1+1");
+    expect(guardCell('plain')).toBe('plain');
+    expect(guardCell('a,b "c"')).toBe('a,b "c"');
   });
 });
