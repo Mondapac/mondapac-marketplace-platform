@@ -108,6 +108,7 @@
     "anonymousIdentityPerMinute": 10,
     "publicMediaPerMinute": 600,
     "publicSearchPerMinute": 90,
+    "publicCataloguePerMinute": 60,
     "defaultPerMinute": 200
   },
   "notifications": {

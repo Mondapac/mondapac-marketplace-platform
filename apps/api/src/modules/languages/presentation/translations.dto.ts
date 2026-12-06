@@ -106,6 +106,14 @@ export class CatalogueBody {
   messages!: Record<string, string>;
 }
 
+export class CatalogueLanguagesBody {
+  @ApiProperty({
+    type: [String],
+    description: 'The default language first, then the Published ones',
+  })
+  languages!: string[];
+}
+
 export class CatalogueVersionBody {
   @ApiProperty() language!: string;
   @ApiProperty() version!: number;

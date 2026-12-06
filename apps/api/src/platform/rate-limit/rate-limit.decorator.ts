@@ -12,6 +12,9 @@ import { Reflector } from '@nestjs/core';
  *   search/stores`), which reads up to 20,001 index rows a call for its counts (Hassan L-3 on
  *   search 1a). Lower than the default, so it can be tuned apart from every other route.
  *   120 a minute for AU.
+ * - `public-catalogue`: the anonymous buyer-site translation catalogue (`GET languages/catalogue`
+ *   routes, ADR-0057 decision 10): the site reads it at most once per few seconds per instance,
+ *   but each body is large, so its limit is tuned apart from the default. 120 a minute for AU.
  * - `default`: every other market-scoped route. 300 a minute for AU.
  *
  * A new class names its store in `RATE_LIMIT_STORE_OF` (ADR-0054; it does not compile until it
@@ -25,6 +28,7 @@ export const RATE_LIMIT_CLASSES = [
   'anonymous-identity',
   'public-media',
   'public-search',
+  'public-catalogue',
   'default',
 ] as const;
 export type RateLimitClass = (typeof RATE_LIMIT_CLASSES)[number];
