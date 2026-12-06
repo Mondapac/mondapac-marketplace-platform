@@ -543,3 +543,33 @@ Design section 4.1 (owner decision 5 Dec 2026: tags are public) and settings pro
   (the API marks that summary `shown: false`; off and `internal` are still `reviews.disabled`); the product page then draws only that invite, in its own "Customer reviews" section,
   and nothing at all for anyone else. `/account/notifications` words the new
   `customer.review-helpful` notice with its count.
+
+## Reviews v2 phase 5b, PR 1 (6 Dec 2026): asking every buyer in the site
+
+Owner decision 6 Dec 2026: build the in-site nudges; no reward of any kind for now (FE
+reviews-money-incentive). ACCC rules held: every buyer with a delivered order waiting is asked the
+same way, nothing is filtered by stars or by a guess of the buyer's mood, and an unhappy buyer is
+never sent to support instead of the form. All of it reads `GET reviews/me/to-review`, so it is
+behind the reviews status switch (404 while off: nothing is shown).
+
+- No new API read: the web groups the to-review list by seller order (`pendingOrdersOf`). Each
+  product sits under its latest delivered purchase; a seller order with only the seller rating
+  left still has a card.
+- Account > Reviews has two tabs, "To review (N orders)" and "Your reviews". One form per seller
+  order (`OrderReviewForm`): stars and quick tags for each product, "Add a few words" (optional),
+  one "show me as Verified buyer" choice, the seller rating (optional; once it has stars every
+  question must be answered) and one Submit. Only the products that got stars are sent, one request
+  at a time (the daily cap counts them); a refused product stays open with its reason.
+- Links: `/account/reviews?order=<sellerOrderId>&product=<productId>&stars=1..5` open that order's
+  form with the stars filled in. The link is a pointer only: the page needs the buyer's own
+  sign-in and never posts by itself. An order with nothing left says so.
+- Order page: under a delivered part that still waits, "How was it?" with five star links per
+  product (they only open the form) and "Review this order". Orders list: "Waiting for your review"
+  on the order card; the top note counts orders now.
+- Reminder banner (`ReviewReminder`, in the store shell): a signed-in buyer of a live storefront
+  sees "N orders are waiting for your review" at most once per browser session (sessionStorage
+  key `mondapac.review-reminder`, set when shown); it can be closed; never on the reviews page or
+  checkout; nothing when storage is unavailable.
+- The "How was your order?" mail (phase 5 PR 2) now links to `reviewsPage?order=<sellerOrderId>`.
+  A star row in the mail is deferred (FE reviews-request-mail-stars: needs product names in the
+  mail and the owner's approval of the text).

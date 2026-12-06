@@ -20,6 +20,7 @@ import type {
 import { BrowsePanel } from './browse-panel.tsx';
 import { FocusHeader } from './checkout-focus.tsx';
 import { PromoPopup } from '../popup/promo-popup.tsx';
+import { ReviewReminder } from '../reviews/review-reminder.tsx';
 import { Dock } from './dock.tsx';
 import { Footer } from './footer.tsx';
 import { Header } from './header.tsx';
@@ -96,6 +97,7 @@ export function StoreShell({
             <main className="main" id="main">
               <OfflineBanner />
               <InviteJoiner />
+              <ReviewReminder />
               {children}
             </main>
           </div>

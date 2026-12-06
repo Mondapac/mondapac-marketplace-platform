@@ -698,7 +698,8 @@ describe('account reviews page', () => {
     await renderPage();
     const waiting = await screen.findByRole('region', { name: 'Waiting for your review' });
     expect(within(waiting).getByText('Lamb mince')).toBeTruthy();
-    expect(within(waiting).getByText('Rate your order from Halal Corner')).toBeTruthy();
+    expect(within(waiting).getByText('Your order from Halal Corner')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /^Your reviews/ }));
     const mine = screen.getByRole('region', { name: 'Your reviews' });
     expect(within(mine).getAllByRole('listitem')).toHaveLength(1);
     expect(within(mine).getByText('Would buy again.')).toBeTruthy();

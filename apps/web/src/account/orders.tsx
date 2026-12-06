@@ -19,6 +19,8 @@ import {
 } from './account-area.tsx';
 import { orderTotals, useAccount } from './account-state.tsx';
 import { ReviewsPrompt } from './reviews.tsx';
+import { reviewLinkOf, type PendingOrder } from '../reviews/reviews-model.ts';
+import { usePendingOrders } from '../reviews/use-reviews.ts';
 import { ltr } from '../i18n/bidi.ts';
 
 type Filter = 'all' | OrderStatus;
@@ -42,6 +44,7 @@ export function AccountOrders() {
   // `?status=delivered` opens a tab (the account home's Buy again button); anything else is All.
   const asked = useSearchParams().get('status');
   const [filter, setFilter] = useState<Filter>(isFilter(asked) ? asked : 'all');
+  const pending = usePendingOrders(source.live);
   // Future enhancement (docs/future-enhancements, orders-list-load-more): the list reads 100 orders,
   // the counts cover all of them; over 100 orders a Load more is needed.
   // Live, the API's counts cover every order; otherwise (sample data, a failed read) the orders in hand.
@@ -49,7 +52,7 @@ export function AccountOrders() {
   const shown = orders.filter((o) => filter === 'all' || o.status === filter);
   return (
     <AccountFrame title={t('titles.orders')}>
-      <ReviewsPrompt />
+      <ReviewsPrompt pending={pending} />
       <div className="ac-seg" role="group" aria-label={t('orders.filter')}>
         {FILTERS.map((f) => (
           <button key={f} type="button" aria-pressed={filter === f} onClick={() => setFilter(f)}>
@@ -115,6 +118,7 @@ export function AccountOrders() {
                     </div>
                   </div>
                 ))}
+                <ReviewWaiting order={order} pending={pending} />
                 <div className="ac-acts">
                   <Link
                     className="btn"
@@ -131,6 +135,40 @@ export function AccountOrders() {
         </div>
       )}
     </AccountFrame>
+  );
+}
+
+/**
+ * The pending card of one order on the Orders list (reviews v2 phase 5b): a delivered part of it
+ * still waits for the buyer's review. The link opens that part's one form; nothing while reviews
+ * are off or nothing waits.
+ */
+function ReviewWaiting({
+  order,
+  pending,
+}: {
+  readonly order: AccountOrder;
+  readonly pending: readonly PendingOrder[] | null;
+}) {
+  const t = useTranslations('reviews.pending');
+  const waiting = (pending ?? []).filter((item) =>
+    order.parts.some((part) => part.sellerOrderId?.toLowerCase() === item.sellerOrderId),
+  );
+  const first = waiting[0];
+  if (first === undefined) return null;
+  return (
+    <div className="rv-pending">
+      <span className="rv-pending-star" aria-hidden="true">
+        ★
+      </span>
+      <span>{t('waiting')}</span>
+      <Link
+        className="btn ghost"
+        href={reviewLinkOf({ sellerOrderId: first.sellerOrderId, productId: null, stars: null })}
+      >
+        {t('review')}
+      </Link>
+    </div>
   );
 }
 
