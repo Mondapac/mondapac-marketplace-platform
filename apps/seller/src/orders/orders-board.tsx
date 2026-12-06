@@ -192,11 +192,14 @@ export function OrdersBoard({
                   <span className="tabular-nums">{countLabel(id)}</span>
                 </Badge>
               </h2>
+              {id === 'delivered' ? (
+                <p className="px-1 text-xs text-fg-muted">{t('board.last-30-days')}</p>
+              ) : null}
               {source.failed ? <Banner tone="critical">{t('error.unavailable')}</Banner> : null}
               {orders.length === 0 && !source.loading && !source.failed && source.next === null ? (
                 <p className="px-1 py-4 text-sm text-fg-muted">{t('board.empty')}</p>
               ) : (
-                <ul className="flex max-h-[70vh] flex-col gap-3 overflow-y-auto overscroll-contain pe-1">
+                <ul className="flex flex-col gap-3 md:max-h-[70vh] md:overflow-y-auto md:overscroll-contain md:pe-1">
                   {orders.map((order) => (
                     <li key={order.sellerOrderId}>
                       <OrderCard

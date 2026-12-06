@@ -3681,7 +3681,8 @@
       "loading": "Loading orders",
       "retry": "Try again",
       "more": "Show more",
-      "all-delivered": "All delivered orders"
+      "all-delivered": "All delivered orders",
+      "last-30-days": "Last 30 days"
     },
     "range": "{from} to {to} of {total}",
     "export": {
