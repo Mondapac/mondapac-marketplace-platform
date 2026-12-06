@@ -118,6 +118,10 @@
     "cartReminders": {
       "mode": "test",
       "cartPage": "https://storefront.zz.test/cart"
+    },
+    "reviewRequests": {
+      "mode": "test",
+      "reviewsPage": "https://storefront.zz.test/account/reviews"
     }
   },
   "customers": {

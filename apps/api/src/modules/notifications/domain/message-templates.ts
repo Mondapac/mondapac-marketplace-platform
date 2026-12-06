@@ -27,6 +27,8 @@ export type TemplateId =
   | 'marketing-footer'
   | 'cart-reminder-first'
   | 'cart-reminder-second'
+  | 'review-request-first'
+  | 'review-request-second'
   | 'offer-queue-backlog-alert';
 
 /**
@@ -56,6 +58,8 @@ export const TEMPLATE_FAMILY: Readonly<Record<TemplateId, MessageFamily>> = {
   'marketing-footer': 'marketing',
   'cart-reminder-first': 'marketing',
   'cart-reminder-second': 'marketing',
+  'review-request-first': 'marketing',
+  'review-request-second': 'marketing',
   'offer-queue-backlog-alert': 'account',
 };
 
@@ -443,6 +447,38 @@ const TEMPLATES: Readonly<Record<TemplateId, TemplateSet>> = {
         '',
         'View your cart (you will be asked to sign in):',
         '{cartUrl}',
+        '',
+      ),
+    },
+  },
+  // The "How was your order?" email (reviews v2 phase 5), a marketing mail: the marketing footer is
+  // appended. Only the link to the buyer's reviews page: no product, seller, price or name.
+  'review-request-first': {
+    en: {
+      subject: 'How was your order?',
+      body: lines(
+        'Tell us how it went',
+        '',
+        'Your order was delivered a couple of days ago. We hope everything arrived well.',
+        'Rate the seller and review what you bought. It takes a minute and helps other shoppers choose.',
+        '',
+        'Review your order (you will be asked to sign in):',
+        '{reviewsUrl}',
+        '',
+      ),
+    },
+  },
+  'review-request-second': {
+    en: {
+      subject: 'A quick review of your order?',
+      body: lines(
+        'Still time to review your order',
+        '',
+        'Your order was delivered last week. Your rating and review help other shoppers and the seller.',
+        'This is our last reminder about this order.',
+        '',
+        'Review your order (you will be asked to sign in):',
+        '{reviewsUrl}',
         '',
       ),
     },

@@ -1,5 +1,5 @@
 import type { MarketId } from '@mondapac/shared-kernel';
-import type { MailFamily } from './layout/email-tokens';
+import type { MailFamily, MarketingTopic } from './layout/email-tokens';
 
 export type { MailFamily } from './layout/email-tokens';
 
@@ -39,6 +39,8 @@ export interface MailMessage {
    * every other mail. It holds a signed token; never logged.
    */
   readonly listUnsubscribe?: string;
+  /** A marketing mail's topic, the label of its pill (`cart` when absent). */
+  readonly marketingTopic?: MarketingTopic;
 }
 
 /** Why a send failed: a code, never a server message or a value. */

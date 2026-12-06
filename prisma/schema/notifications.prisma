@@ -109,6 +109,33 @@ model NotificationsCartReminder {
   @@schema("notifications")
 }
 
+/// One delivered seller order whose buyer may get the "How was your order?" email (reviews v2
+/// phase 5): written when ordering reports the delivery, while the Market's review request mail is
+/// on. The job sends stage 1 about 2 days after `deliveredAt` and stage 2 about 7 days after; each
+/// stage is taken (its column set) before the send, so it goes out at most once even when two runs
+/// overlap. Ids and instants only: no address, no order content. Rows leave 30 days after the
+/// delivery. The CHECKs and the grants are hand-written in the migration.
+model NotificationsReviewRequest {
+  marketId      String    @map("market_id") @db.VarChar(8)
+  /// The delivered seller order (a plain id, no foreign key).
+  sellerOrderId String    @map("seller_order_id") @db.Uuid
+  /// The buyer's account (a plain id, no foreign key).
+  accountId     String    @map("account_id") @db.Uuid
+  tenantId      String    @map("tenant_id")
+  deliveredAt   DateTime  @map("delivered_at") @db.Timestamptz(6)
+  createdAt     DateTime  @map("created_at") @db.Timestamptz(6)
+  /// When stage 1 (about day 2) was taken for sending, sent or skipped; null while still due.
+  firstTakenAt  DateTime? @map("first_taken_at") @db.Timestamptz(6)
+  /// When stage 2 (about day 7) was taken for sending, sent or skipped; null while still due.
+  secondTakenAt DateTime? @map("second_taken_at") @db.Timestamptz(6)
+
+  @@id([marketId, sellerOrderId])
+  /// The job's reads by delivery instant, and the retention purge.
+  @@index([marketId, deliveredAt, sellerOrderId])
+  @@map("review_requests")
+  @@schema("notifications")
+}
+
 /// One crossing of a limit of the Offer review queue (risk-based Offer approval, slice 8): the
 /// alert raised when the queue passed its size or age limit, open until the queue was back within
 /// both. A partial unique index (hand-written in the migration) lets one open alert exist per

@@ -46,6 +46,18 @@ export interface NotificationsPolicy {
 
   /** The Market's cart reminder settings; null when it configures none (no reminder). */
   cartReminders(market: MarketContext): CartReminderSettings | null;
+
+  /** The Market's review request mail settings; null when it configures none (no mail). */
+  reviewRequests(market: MarketContext): ReviewRequestSettings | null;
+}
+
+/** The "How was your order?" email settings of a Market (reviews v2 phase 5). */
+export interface ReviewRequestSettings {
+  /** `test`: only the accounts in `testAccountIds` are recorded and mailed. */
+  readonly mode: 'off' | 'test' | 'live';
+  /** The storefront page where the buyer reviews their orders (My reviews). */
+  readonly reviewsPage: string;
+  readonly testAccountIds: readonly string[];
 }
 
 /** The abandoned-cart email settings of a Market (personalization 1c). */

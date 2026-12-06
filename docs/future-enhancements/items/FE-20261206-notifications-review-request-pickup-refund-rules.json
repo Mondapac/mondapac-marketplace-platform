@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261206-notifications-review-request-pickup-refund-rules",
+  "area": "content",
+  "title": "Skip the review request mail when the Market's pickup or refund rules leave nothing to review",
+  "desc": "The How was your order? mail (reviews v2 phase 5) asks reviews only whether the seller order is reviewed or rated and the window is open. When the Market does not let Pickup or refunded orders review, such a buyer still gets the mail and finds nothing to review. Pass the pickup and refund facts (or ask reviews with them) so the mail follows the same purchase rules.",
+  "src": "Reviews v2 phase 5 PR 2",
+  "date": "2026-12-06",
+  "trig": "when Pickup or refunded orders are excluded from reviews in a live Market",
+  "prio": "پایین",
+  "status": "موکول"
+}

@@ -54,6 +54,7 @@ export {
   type ProductRatingTotalsPage,
   type ReviewsFacade,
   type ReviewsFacadeFailure,
+  type SellerOrderReviewState,
   type SellerRatingSummary,
   type SellerReviewCount,
 } from './reviews.facade';

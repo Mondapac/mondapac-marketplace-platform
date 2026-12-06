@@ -38,7 +38,7 @@ export class LaidOutMailTransport implements MailTransport {
   send(message: MailMessage): Promise<void> {
     const settings = this.settingsOf(message);
     const doc = readMailText(message.text, message.family, message.subject);
-    const html = renderHtml(doc, message.subject, settings);
+    const html = renderHtml(doc, message.subject, settings, message.marketingTopic);
     return this.adapter.send({
       to: message.to,
       from: message.from,

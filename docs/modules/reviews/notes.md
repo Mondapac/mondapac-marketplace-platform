@@ -111,6 +111,7 @@ report reasons and history, `POST :id/{publish,hide,restore,remove}` and `POST :
 Permission `reviews.moderation.queue`. It is named so it is not a `.view` key: the Viewer role
 would otherwise get it automatically (open owner question, Viewer role). Moderation works whether
 the review switch is on or off.
+
 - Publish, hide, restore and remove each need a fresh step-up proof of the one action
   `reviews.review.moderate`, spent once inside the unit of work. Dismissing reports needs none.
 - `moderation_actions` is insert-only and holds the moderator id and a reason code, never text.
@@ -323,6 +324,7 @@ Owner approved the build 2026-11-01. Everything is behind the runtime switch abo
   never the order, so the seller cannot tie a "not in good order" answer to one buyer.
 
 ## Seller Reviews list: saved filters (rule 14)
+
 The seller Reviews super list registers `seller.reviews.list` with `lists` (`registerLists('reviews', ...)`, `application/saved-filter-list.ts`), so its saved filters use the generic routes `lists/seller/saved-filters`. One set per store, guarded by `reviews.seller.view`; sharing a filter with the store needs the new unprotected seller key `reviews.seller-saved-filter.share` (no default role lists it; the Seller Owner holds every seller key). The document is closed and read by the list's own selector parser (so a shared filter can always be applied): `v`, `view`, `q`, `reply`, `minRating`, `maxRating`, `within` (7, 30 or 90 days), `sort`, `direction`; page keys and anything else are refused. No migration (the list key CHECK is a pattern); the key is added to the lists audit vocabulary and its snapshot.
 
 ### Market review counts for the admin dashboard (dashboards v2, phase 2)
@@ -515,3 +517,11 @@ Design section 4.1 (owner decision 5 Dec 2026: tags are public) and settings pro
   the buyer's own review list their tags.
 - Later: FE-20261206-reviews-quick-tags-admin-defined, FE-20261206-reviews-quick-tags-on-cards.
 
+## Reviews v2 phase 5, PR 2 (6 Dec 2026): the "How was your order?" email
+
+- New system read `reviews.view-seller-order-review-state` (facade `sellerOrderReviewState`):
+  `open`, `reviewed` or `closed` for one buyer and delivered seller order. `reviewed` means a
+  seller rating of that order, or a product review whose `last_seller_order_id` is that order and
+  that the author did not delete. `closed` unless the stored status is `on` (not `internal`), and
+  past the review window. Notifications sends the mail only for `open`; see
+  docs/modules/notifications/review-requests.md.

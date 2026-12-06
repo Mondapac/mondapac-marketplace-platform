@@ -50,6 +50,16 @@ export const EMAIL_FAMILY: Readonly<
   marketing: { label: 'Your cart', pillBg: '#FFEFE2', pillText: '#B04A00' },
 };
 
+/**
+ * The pill of a marketing mail names its topic (standard section 3: "YOUR CART (or topic)"). A
+ * closed list: the label is never free text from a caller.
+ */
+export const MARKETING_TOPIC_LABEL = {
+  cart: 'Your cart',
+  order: 'Your order',
+} as const;
+export type MarketingTopic = keyof typeof MARKETING_TOPIC_LABEL;
+
 export const EMAIL_NOTICE = {
   info: { bg: '#E9EDF4', bar: '#00255C' },
   security: { bg: '#FFF7D6', bar: '#6E5300' },

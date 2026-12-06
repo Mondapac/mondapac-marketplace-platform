@@ -51,6 +51,7 @@ import { RemoveReview } from './application/use-cases/remove-review.use-case';
 import { ViewModerationReview } from './application/use-cases/view-moderation-review.use-case';
 import { DeleteProductReview } from './application/use-cases/delete-product-review.use-case';
 import { CountMarketReviews } from './application/use-cases/count-market-reviews.use-case';
+import { ViewSellerOrderReviewState } from './application/use-cases/view-seller-order-review-state.use-case';
 import { CountSellerReviews } from './application/use-cases/count-seller-reviews.use-case';
 import { DetachAuthor } from './application/use-cases/detach-author.use-case';
 import { EditProductReview } from './application/use-cases/edit-product-review.use-case';
@@ -318,6 +319,7 @@ function moderationListUseCaseProvider<U>(type: ModerationListUseCaseClass<U>): 
       DetachAuthor,
       CountSellerReviews,
       CountMarketReviews,
+      ViewSellerOrderReviewState,
       CastHelpfulVote,
       RemoveHelpfulVote,
       ReportReviewAsBuyer,
@@ -386,6 +388,7 @@ function moderationListUseCaseProvider<U>(type: ModerationListUseCaseClass<U>): 
         ListProductRatingTotals,
         CountSellerReviews,
         CountMarketReviews,
+        ViewSellerOrderReviewState,
       ],
       useFactory: (
         product: ViewProductSummary,
@@ -394,7 +397,17 @@ function moderationListUseCaseProvider<U>(type: ModerationListUseCaseClass<U>): 
         totals: ListProductRatingTotals,
         count: CountSellerReviews,
         countMarket: CountMarketReviews,
-      ) => new ReviewsFacadeImplementation(product, seller, detach, totals, count, countMarket),
+        reviewState: ViewSellerOrderReviewState,
+      ) =>
+        new ReviewsFacadeImplementation(
+          product,
+          seller,
+          detach,
+          totals,
+          count,
+          countMarket,
+          reviewState,
+        ),
     },
     registerJobsFrom(
       'reviews',
