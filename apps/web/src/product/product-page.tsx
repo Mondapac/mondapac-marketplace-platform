@@ -5,6 +5,7 @@ import { ProductCard } from '../home/product-card.tsx';
 import { Icon } from '../icons/icon.tsx';
 import { categoryHref } from '../storefront/links.ts';
 import type { Category, ProductDetail, ProductSpecification } from '../storefront/types.ts';
+import { FirstReviewInvite } from '../reviews/first-review-invite.tsx';
 import { ProductReviews } from '../reviews/product-reviews.tsx';
 import type { ProductReviews as ProductReviewsData } from '../reviews/reviews-source.ts';
 import { TabBarAutoHide } from '../shell/tabbar-autohide.tsx';
@@ -60,7 +61,10 @@ export function ProductPage({
   readonly category: Pick<Category, 'code' | 'name'> | undefined;
   /** The category path of the breadcrumb, top level first; absent shows `category` alone. */
   readonly trail?: readonly Pick<Category, 'code' | 'name'>[];
-  /** The product's reviews while the Market's reviews switch is on and there is one; else null. */
+  /**
+   * The product's reviews while the Market's reviews switch is on for everyone; else null. With a
+   * count of zero only the "Be the first to review" invite is drawn, and only for a buyer who may.
+   */
   readonly reviews?: ProductReviewsData | null;
   /** The Variant the link names (`?v=`), already checked; absent opens the default Variant. */
   readonly initialVariantId?: string | undefined;
@@ -144,7 +148,9 @@ export function ProductPage({
             <SelectedOtherSellers />
           </div>
         </div>
-        {reviews === null ? null : (
+        {reviews === null ? null : reviews.summary.count === 0 ? (
+          <FirstReviewInvite productId={product.id} section />
+        ) : (
           <>
             <ProductReviews
               productId={product.id}

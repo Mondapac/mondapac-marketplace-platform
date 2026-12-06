@@ -80,6 +80,12 @@ import { purgeExpiredNoticesJob } from './presentation/jobs/purge-expired-notice
 import { raiseOfferQueueBacklogAlertJob } from './presentation/jobs/raise-offer-queue-backlog-alert.job';
 import { sendCartRemindersJob } from './presentation/jobs/send-cart-reminders.job';
 import { sendReviewRequestsJob } from './presentation/jobs/send-review-requests.job';
+import { sendReviewHelpfulNoticesJob } from './presentation/jobs/send-review-helpful-notices.job';
+import {
+  SendReviewHelpfulNotices,
+  type ReviewHelpfulNoticeDependencies,
+} from './application/use-cases/send-review-helpful-notices.use-case';
+import { REVIEW_HELPFUL_NOTICE_REPOSITORY } from './application/ports/review-helpful-notice.repository';
 import { reviewRequestSubscriptions } from './presentation/subscribers/review-request.subscriptions';
 import {
   RecordReviewRequest,
@@ -223,6 +229,28 @@ const reviewRequestProvider: FactoryProvider<SendReviewRequests> = {
     ),
 };
 
+const REVIEW_HELPFUL_PORTS: readonly [keyof ReviewHelpfulNoticeDependencies, InjectionToken][] = [
+  ['unitOfWork', UNIT_OF_WORK],
+  ['notices', IN_APP_NOTICE_REPOSITORY],
+  ['helpful', REVIEW_HELPFUL_NOTICE_REPOSITORY],
+  ['reviews', REVIEWS_FACADE],
+  ['ids', ID_GENERATOR],
+  ['clock', CLOCK],
+];
+
+/** The buyer's "your review was marked helpful" notice (reviews v2 phase 5b). */
+const reviewHelpfulProvider: FactoryProvider<SendReviewHelpfulNotices> = {
+  provide: SendReviewHelpfulNotices,
+  inject: [USE_CASE_GATE, ...REVIEW_HELPFUL_PORTS.map(([, token]) => token)],
+  useFactory: (gate: UseCaseGate, ...values: unknown[]) =>
+    new SendReviewHelpfulNotices(
+      gate,
+      Object.fromEntries(
+        REVIEW_HELPFUL_PORTS.map(([name], index) => [name, values[index]]),
+      ) as unknown as ReviewHelpfulNoticeDependencies,
+    ),
+};
+
 const RECORD_REVIEW_REQUEST_PORTS: readonly [
   keyof RecordReviewRequestDependencies,
   InjectionToken,
@@ -356,6 +384,7 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
     marketingProvider(UnsubscribeMarketingEmail),
     cartReminderProvider,
     reviewRequestProvider,
+    reviewHelpfulProvider,
     recordReviewRequestProvider,
     offerQueueBacklogProvider,
     ...[
@@ -447,17 +476,25 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
     ),
     registerJobsFrom(
       'notifications',
-      [PurgeExpiredNotices, SendCartReminders, RaiseOfferQueueBacklogAlert, SendReviewRequests],
+      [
+        PurgeExpiredNotices,
+        SendCartReminders,
+        RaiseOfferQueueBacklogAlert,
+        SendReviewRequests,
+        SendReviewHelpfulNotices,
+      ],
       (
         purge: PurgeExpiredNotices,
         cartReminders: SendCartReminders,
         backlogAlert: RaiseOfferQueueBacklogAlert,
         reviewRequests: SendReviewRequests,
+        reviewHelpful: SendReviewHelpfulNotices,
       ) => [
         purgeExpiredNoticesJob(purge),
         sendCartRemindersJob(cartReminders),
         raiseOfferQueueBacklogAlertJob(backlogAlert),
         sendReviewRequestsJob(reviewRequests),
+        sendReviewHelpfulNoticesJob(reviewHelpful),
       ],
     ),
     {

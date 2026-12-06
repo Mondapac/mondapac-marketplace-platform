@@ -158,3 +158,19 @@ model NotificationsOfferQueueBacklogAlert {
   @@map("offer_queue_backlog_alerts")
   @@schema("notifications")
 }
+
+/// The buyer's "your review was marked helpful N times" notice (reviews v2 phase 5b): per review,
+/// the helpful count the buyer was last told and when. Ids, a count and an instant only; the
+/// author is read from reviews on every run.
+model NotificationsReviewHelpfulNotice {
+  marketId      String   @map("market_id") @db.VarChar(8)
+  /// The review (a plain id, no foreign key).
+  reviewId      String   @map("review_id") @db.Uuid
+  tenantId      String   @map("tenant_id")
+  notifiedCount Int      @map("notified_count")
+  notifiedAt    DateTime @map("notified_at") @db.Timestamptz(6)
+
+  @@id([marketId, reviewId])
+  @@map("review_helpful_notices")
+  @@schema("notifications")
+}

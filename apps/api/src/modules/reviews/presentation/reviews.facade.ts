@@ -6,6 +6,7 @@ import type { ListProductRatingTotals } from '../application/use-cases/list-prod
 import type { ViewProductSummary } from '../application/use-cases/view-product-summary.use-case';
 import type { ViewSellerSummary } from '../application/use-cases/view-seller-summary.use-case';
 import type { ViewSellerOrderReviewState } from '../application/use-cases/view-seller-order-review-state.use-case';
+import type { ListRecentlyHelpfulReviews } from '../application/use-cases/list-recently-helpful.use-case';
 import type { ReviewsFacade } from '../contracts';
 
 /** Passes the caller's `CallContext` unchanged to one use case, so the gate runs. */
@@ -18,7 +19,23 @@ export class ReviewsFacadeImplementation implements ReviewsFacade {
     private readonly countReviews: CountSellerReviews,
     private readonly countMarket: CountMarketReviews,
     private readonly reviewState: ViewSellerOrderReviewState,
+    private readonly recentlyHelpful: ListRecentlyHelpfulReviews,
   ) {}
+
+  recentlyHelpfulReviews(
+    context: CallContext,
+    request: {
+      readonly since: Temporal.Instant;
+      readonly after?: Id<'ProductReview'> | null;
+      readonly limit?: number;
+    },
+  ) {
+    return this.recentlyHelpful.execute(context, {
+      since: request.since.toString(),
+      after: request.after ?? null,
+      ...(request.limit === undefined ? {} : { limit: request.limit }),
+    });
+  }
 
   sellerOrderReviewState(
     context: CallContext,

@@ -86,9 +86,15 @@ describe('reading a notice', () => {
       reviewId: REVIEW,
       productId: PRODUCT,
       reason: 'spam',
+      count: null,
       createdAt: '2026-12-06T10:00:00Z',
       read: false,
     });
+    expect(noticeOf(notice(N1, 'customer.review-helpful', { count: 3 }))?.count).toBe(3);
+    // The helpful notice is worded with its count; without a whole count above zero it is left out.
+    expect(noticeOf(notice(N1, 'customer.review-helpful'))).toBeNull();
+    expect(noticeOf(notice(N1, 'customer.review-helpful', { count: 0 }))).toBeNull();
+    expect(noticeOf(notice(N1, 'customer.review-helpful', { count: '3' }))).toBeNull();
     expect(noticeOf(notice(N1, 'customer.something-new'))).toBeNull();
     expect(noticeOf({ id: N1, kind: 'customer.review-held' })).toBeNull();
     expect(
@@ -152,6 +158,25 @@ describe('the Notifications page', () => {
         expect.objectContaining({ method: 'POST' }),
       ),
     );
+  });
+
+  it('words the helpful notice with its count', async () => {
+    answers[LIST] = {
+      status: 200,
+      body: {
+        items: [
+          notice(N2, 'customer.review-helpful', { count: 1 }, true),
+          notice(N1, 'customer.review-helpful', { count: 4 }, true),
+        ],
+        next: null,
+      },
+    };
+    await draw();
+    const list = await screen.findByRole('list');
+    const [one, four] = within(list).getAllByRole('listitem');
+    expect(one!.textContent).toContain('Helpful');
+    expect(one!.textContent).toContain('was marked helpful 1 time so far');
+    expect(four!.textContent).toContain('was marked helpful 4 times so far');
   });
 
   it('says so when there is nothing, and marks nothing', async () => {

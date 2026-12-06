@@ -1,3 +1,8 @@
+import {
+  REVIEW_HELPFUL_NOTICE_REPOSITORY,
+  type ReviewHelpfulNoticeRepository,
+} from '../application/ports/review-helpful-notice.repository';
+import { PrismaReviewHelpfulNoticeRepository } from './prisma-review-helpful-notice.repository';
 import type { FactoryProvider } from '@nestjs/common';
 import type { AppConfig } from '../../../platform/config/app-config';
 import { APP_CONFIG } from '../../../platform/config/config.module';
@@ -65,6 +70,12 @@ export const notificationsProviders: readonly FactoryProvider[] = [
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): ReviewRequestRepository =>
       new PrismaReviewRequestRepository(prisma),
+  },
+  {
+    provide: REVIEW_HELPFUL_NOTICE_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): ReviewHelpfulNoticeRepository =>
+      new PrismaReviewHelpfulNoticeRepository(prisma),
   },
   {
     provide: OFFER_QUEUE_BACKLOG_REPOSITORY,

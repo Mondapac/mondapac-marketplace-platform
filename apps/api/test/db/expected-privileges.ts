@@ -1460,6 +1460,11 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: ['first_taken_at', 'second_taken_at'],
     },
+    // Reviews v2 phase 5b: the count each buyer was last told about their review's helpful votes.
+    'notifications.review_helpful_notices': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['notified_at', 'notified_count'],
+    },
     // Search (Phase 6 package 2): a projection of catalog, upserted by events and the rebuild job
     // and deleted when an Offer is no longer sellable. The vector is set by a trigger, so it is
     // not an updatable column for the application.
