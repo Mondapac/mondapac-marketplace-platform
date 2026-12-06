@@ -4,9 +4,15 @@ import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { ReviewForm, DeleteReview } from '../reviews/review-form.tsx';
-import type { OwnReview, ToReviewProduct, ToReviewSellerOrder } from '../reviews/reviews-model.ts';
+import type {
+  OwnReview,
+  QuickTagChoice,
+  ToReviewProduct,
+  ToReviewSellerOrder,
+} from '../reviews/reviews-model.ts';
 import { SellerRatingForm } from '../reviews/seller-rating-form.tsx';
 import { Stars } from '../reviews/stars.tsx';
+import { TagList } from '../reviews/tag-list.tsx';
 import { useReviews, useWaitingCount } from '../reviews/use-reviews.ts';
 import { AccountEmpty, AccountFrame, useDay } from './account-area.tsx';
 import { productHref } from '../storefront/links.ts';
@@ -130,6 +136,7 @@ export function AccountReviews() {
                     <ReviewForm
                       productId={item.productId}
                       productName={productOf(item.offerId)}
+                      quickTags={toReview.quickTags}
                       onSaved={(review, outcome) =>
                         done(
                           outcome === 'purchase-recorded'
@@ -190,6 +197,7 @@ export function AccountReviews() {
                   review={review}
                   name={productOf(review.offerId)}
                   knownName={names.products.get(review.offerId.toLowerCase())}
+                  quickTags={toReview.quickTags}
                   editing={open === `r-${review.id}`}
                   onEdit={() => setOpen(open === `r-${review.id}` ? null : `r-${review.id}`)}
                   onChanged={(kind) => done(kind)}
@@ -207,6 +215,7 @@ function OwnReviewRow({
   review,
   name,
   knownName,
+  quickTags,
   editing,
   onEdit,
   onChanged,
@@ -215,6 +224,7 @@ function OwnReviewRow({
   readonly name: string;
   /** The product's real name, when the account holds it; not the "a product" stand-in. */
   readonly knownName?: string | undefined;
+  readonly quickTags: QuickTagChoice;
   readonly editing: boolean;
   readonly onEdit: () => void;
   readonly onChanged: (kind: 'saved' | 'deleted') => void;
@@ -247,11 +257,13 @@ function OwnReviewRow({
           {review.body}
         </p>
       ) : null}
+      {review.tags.length === 0 ? null : <TagList tags={review.tags} />}
       {editing ? (
         <ReviewForm
           productId={review.productId}
           productName={name}
           existing={review}
+          quickTags={quickTags}
           onSaved={() => onChanged('saved')}
           onCancel={onEdit}
         />

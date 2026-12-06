@@ -43,6 +43,10 @@ import {
   BUYER_REPORT_CODE,
   BUYER_REPORT_REASONS,
   BUYER_REPORT_THRESHOLD_CODE,
+  QUICK_TAGS,
+  QUICK_TAGS_CODE,
+  QUICK_TAGS_MAX_CODE,
+  quickTagCode,
   buyerReportReasonCode,
   AS_DESCRIBED_CODE,
   BODY_MIN_CODE,
@@ -474,6 +478,14 @@ export function ReviewsSettingsPanel({
           {choiceRow(TEXT_MODE_CODE)}
           {numberRow(BODY_MIN_CODE)}
           {numberRow(BODY_MAX_CODE)}
+        </SettingsSection>
+        <SettingsSection
+          title={t(`${P}.section.quick-tags`)}
+          description={t(`${P}.quick-tags-intro`)}
+        >
+          {switchRow(QUICK_TAGS_CODE)}
+          {numberRow(QUICK_TAGS_MAX_CODE)}
+          {QUICK_TAGS.map((tag) => switchRow(quickTagCode(tag)))}
         </SettingsSection>
       </>
     ),

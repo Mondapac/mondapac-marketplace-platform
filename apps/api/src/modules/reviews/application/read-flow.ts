@@ -1,5 +1,6 @@
 import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
+import { shownTags } from '../domain/quick-tags';
 import { authorLabel } from '../domain/author';
 import { windowEndsAt } from '../domain/rules';
 import {
@@ -59,6 +60,11 @@ export interface ToReviewSellerOrder {
 export interface ToReviewView {
   readonly products: readonly ToReviewProduct[];
   readonly sellerOrders: readonly ToReviewSellerOrder[];
+  /**
+   * The quick tags the review form offers (reviews v2 phase 3), in the list's order, and the most
+   * one review may carry; `offered` is empty while quick tags are off.
+   */
+  readonly quickTags: { readonly offered: readonly string[]; readonly max: number };
 }
 
 export async function listToReview(
@@ -140,6 +146,7 @@ export async function listToReview(
         deliveredAt: order.deliveredAt,
         windowEndsAt: windowEndsAt(order.deliveredAt, settings.reviewWindowDays),
       })),
+    quickTags: { offered: settings.quickTags, max: settings.quickTagsMax },
   });
 }
 
@@ -207,6 +214,8 @@ export interface ListProductReviewsInput {
   readonly stars?: unknown;
   readonly sort?: unknown;
   readonly cursor?: unknown;
+  /** One quick tag the Market offers (reviews v2 phase 3). */
+  readonly tag?: unknown;
 }
 
 export interface ProductReviewsPage {
@@ -245,6 +254,15 @@ export async function listProductReviews(
     if (input.sort === 'recent' || input.sort === 'helpful') sort = input.sort;
     else fields.push({ path: 'sort', code: 'value' });
   }
+  let tag: string | null = null;
+  if (input?.tag !== undefined) {
+    if (
+      typeof input.tag === 'string' &&
+      (settings.quickTags as readonly string[]).includes(input.tag)
+    ) {
+      tag = input.tag;
+    } else fields.push({ path: 'tag', code: 'value' });
+  }
   let cursorId: string | null = null;
   if (input?.cursor !== undefined) {
     if (typeof input.cursor === 'string' && PUBLIC_ID.test(input.cursor)) cursorId = input.cursor;
@@ -272,6 +290,7 @@ export async function listProductReviews(
         await deps.reviews.listPublishedProductReviews(context.market, productId.value, {
           sort,
           stars,
+          tag,
           after,
           limit: settings.pageSize + 1,
         }),
@@ -324,6 +343,7 @@ export async function listProductReviews(
               repliedOn: dayOf(record.reply.createdAt),
               editedOn: record.reply.editedAt === null ? null : dayOf(record.reply.editedAt),
             },
+      tags: shownTags(record.tags, settings.quickTags),
     })),
     nextCursor: read.value.length > settings.pageSize && last !== undefined ? last.publicId : null,
   });
@@ -345,13 +365,23 @@ export async function viewProductSummary(
   if (productId === null || !productId.ok) {
     return err({ code: 'validation.failed', fields: [{ path: 'productId', code: 'format' }] });
   }
+  const offeredTags = switched.value.quickTags;
   const read = await deps.unitOfWork.run(
     context.market,
-    async () => ok(await deps.reviews.readProductSummary(context.market, productId.value)),
+    async () =>
+      ok({
+        summary: await deps.reviews.readProductSummary(context.market, productId.value),
+        // Quick tags off: no counts are read or shown.
+        tags:
+          offeredTags.length === 0
+            ? []
+            : await deps.reviews.readTagCounts(context.market, productId.value),
+      }),
     { readOnly: true },
   );
   if (!read.ok) return err({ code: 'reviews.unavailable' });
-  const summary: StarSummary = read.value ?? NO_STARS;
+  const summary: StarSummary = read.value.summary ?? NO_STARS;
+  const counted = new Map(read.value.tags.map((row) => [row.tag, row.count]));
   return ok({
     productId: productId.value,
     count: summary.count,
@@ -363,6 +393,12 @@ export async function viewProductSummary(
       switched.value.buyerReport && switched.value.status === 'on'
         ? switched.value.buyerReportReasons
         : [],
+    // The offered tags with at least one review, in the list's order (a tag switched off is gone).
+    tagCounts: offeredTags.flatMap((tag) => {
+      const count = counted.get(tag) ?? 0;
+      return count > 0 ? [{ tag, count }] : [];
+    }),
+    quickTags: offeredTags,
   });
 }
 

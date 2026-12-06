@@ -39,6 +39,10 @@ import {
   REVIEWS_BUYER_REPORT_REASONS,
   REVIEWS_BUYER_REPORT_THRESHOLD_CODE,
   reviewsBuyerReportReasonCode,
+  REVIEWS_QUICK_TAGS,
+  REVIEWS_QUICK_TAGS_CODE,
+  REVIEWS_QUICK_TAGS_MAX_CODE,
+  reviewsQuickTagCode,
 } from '../../settings';
 import { adminAccountId, buyerAccountId } from './caller';
 import type { PublishMode, ReviewsSettings } from './ports/reviews-policy';
@@ -98,6 +102,13 @@ export function liveSettings(
     buyerReportReasons: REVIEWS_BUYER_REPORT_REASONS.filter((reason) =>
       on(reviewsBuyerReportReasonCode(reason), base.buyerReportReasons.includes(reason)),
     ),
+    // Quick tags off offers none; on, each tag that is not switched off.
+    quickTags: on(REVIEWS_QUICK_TAGS_CODE, base.quickTags.length > 0)
+      ? REVIEWS_QUICK_TAGS.filter((tag) =>
+          on(reviewsQuickTagCode(tag), base.quickTags.includes(tag)),
+        )
+      : [],
+    quickTagsMax: whole(stored[REVIEWS_QUICK_TAGS_MAX_CODE], base.quickTagsMax),
     reviewWindowDays: whole(stored[REVIEWS_REVIEW_WINDOW_CODE], base.reviewWindowDays),
     editWindowDays: whole(stored[REVIEWS_EDIT_WINDOW_CODE], base.editWindowDays),
     maxSubmissionsPerAccountPerDay: whole(

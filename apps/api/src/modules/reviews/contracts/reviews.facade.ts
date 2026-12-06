@@ -27,6 +27,12 @@ export interface ProductRatingSummary {
    * Market's buyer reports are off, so the page shows no Report button.
    */
   readonly reportReasons: readonly string[];
+  /**
+   * Phase 3: how many published reviews carry each quick tag the Market offers (only tags with a
+   * review, in the list's order), and the offered tags (empty: quick tags are off).
+   */
+  readonly tagCounts: readonly { readonly tag: string; readonly count: number }[];
+  readonly quickTags: readonly string[];
 }
 
 /** A seller's rated-order summary (owner decision N8): the web decides from `count`. */

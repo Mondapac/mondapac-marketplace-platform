@@ -744,9 +744,12 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
         'rating',
         'seller_id',
         'status',
+        'tags',
         'title',
       ],
     },
+    // Reviews v2 phase 3: a product's tag counts are deleted and written again by the rebuild.
+    'reviews.tag_counts': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
     'reviews.seller_ratings': {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['account_id', 'seller_order_id', 'status'],

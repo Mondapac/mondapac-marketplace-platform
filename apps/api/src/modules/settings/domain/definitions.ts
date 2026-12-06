@@ -307,6 +307,25 @@ export type ReviewsBuyerReportReason = (typeof REVIEWS_BUYER_REPORT_REASONS)[num
 export const reviewsBuyerReportReasonCode = (reason: ReviewsBuyerReportReason): string =>
   `reviews-buyer-report-reason-${reason}`;
 /**
+ * Quick tags (reviews v2 phase 3, design section 4.1): whether buyers may tap ready-made tags on a
+ * review, which tags are offered (one switch each) and how many one review may carry (1 to 8). The
+ * words of each tag are in the site's message catalogues, per language.
+ */
+export const REVIEWS_QUICK_TAGS_CODE = 'reviews-quick-tags';
+export const REVIEWS_QUICK_TAGS_MAX_CODE = 'reviews-quick-tags-max';
+export const REVIEWS_QUICK_TAGS = [
+  'fresh',
+  'well-packed',
+  'arrived-cold',
+  'good-value',
+  'would-buy-again',
+  'short-dated',
+  'damaged',
+  'not-fresh',
+] as const;
+export type ReviewsQuickTag = (typeof REVIEWS_QUICK_TAGS)[number];
+export const reviewsQuickTagCode = (tag: ReviewsQuickTag): string => `reviews-quick-tag-${tag}`;
+/**
  * The customer group whose members are the team accounts of the `internal` status (owner decision
  * of 5 Dec 2026: a manual customer group, by default named "Team"). `none`: no group, so
  * `internal` is open to platform admins only. A group that no longer exists, or is archived, has
@@ -330,6 +349,7 @@ export const REVIEWS_BOUNDS = {
   [REVIEWS_TITLE_MIN_CODE]: { min: 0, max: 50 },
   [REVIEWS_BODY_MIN_CODE]: { min: 0, max: 500 },
   [REVIEWS_BUYER_REPORT_THRESHOLD_CODE]: { min: 1, max: 10 },
+  [REVIEWS_QUICK_TAGS_MAX_CODE]: { min: 1, max: 8 },
 } as const satisfies Readonly<Record<string, IntegerBounds>>;
 
 /** Every code of the Reviews page's tabs, as the page shows and saves them (not the stop). */
@@ -366,6 +386,9 @@ export const REVIEWS_CODES: readonly string[] = Object.freeze([
   REVIEWS_BUYER_REPORT_CODE,
   REVIEWS_BUYER_REPORT_THRESHOLD_CODE,
   ...REVIEWS_BUYER_REPORT_REASONS.map(reviewsBuyerReportReasonCode),
+  REVIEWS_QUICK_TAGS_CODE,
+  REVIEWS_QUICK_TAGS_MAX_CODE,
+  ...REVIEWS_QUICK_TAGS.map(reviewsQuickTagCode),
 ]);
 
 /** Every reviews code the facade answers, the emergency stop included. */
@@ -1082,6 +1105,7 @@ export const SETTING_DEFINITIONS: readonly SettingDefinition[] = Object.freeze([
     [REVIEWS_SELLER_REPLY_CODE, 'Seller replies'],
     [REVIEWS_SELLER_REPORT_CODE, 'Seller reports'],
     [REVIEWS_BUYER_REPORT_CODE, 'Buyer reports'],
+    [REVIEWS_QUICK_TAGS_CODE, 'Review quick tags'],
   ].map(([code, label]) => ({
     code: code!,
     label: label!,
@@ -1182,6 +1206,22 @@ export const SETTING_DEFINITIONS: readonly SettingDefinition[] = Object.freeze([
   ...REVIEWS_BUYER_REPORT_REASONS.map((reason) => ({
     code: reviewsBuyerReportReasonCode(reason),
     label: `Buyer report reason: ${reason.replace('-', ' ')}`,
+    values: REVIEWS_ON_OFF_VALUES,
+    defaultValue: 'on',
+    safeValue: 'on',
+  })),
+  // Phase 3: quick tags. Safe values keep the defaults (reviews fail closed on an unreadable store).
+  {
+    code: REVIEWS_QUICK_TAGS_MAX_CODE,
+    label: 'Quick tags per review, most',
+    values: [] as readonly string[],
+    integer: REVIEWS_BOUNDS[REVIEWS_QUICK_TAGS_MAX_CODE],
+    defaultValue: '3',
+    safeValue: '3',
+  },
+  ...REVIEWS_QUICK_TAGS.map((tag) => ({
+    code: reviewsQuickTagCode(tag),
+    label: `Quick tag: ${tag.replaceAll('-', ' ')}`,
     values: REVIEWS_ON_OFF_VALUES,
     defaultValue: 'on',
     safeValue: 'on',

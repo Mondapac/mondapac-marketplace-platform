@@ -205,7 +205,13 @@ export class MemoryReviews implements ReviewRepository {
   listPublishedProductReviews(
     _m: MarketContext,
     productId: Id<'Product'>,
-    query: { sort: ReviewSort; stars: number | null; after: ReviewCursor | null; limit: number },
+    query: {
+      sort: ReviewSort;
+      stars: number | null;
+      tag?: string | null;
+      after: ReviewCursor | null;
+      limit: number;
+    },
   ) {
     const published = (r: ProductReviewRecord) => r.publishedAt!.epochMilliseconds;
     const votes = (r: ProductReviewRecord) => this.helpfulCountOf(r.id);
@@ -216,6 +222,7 @@ export class MemoryReviews implements ReviewRepository {
     const rows = [...this.productReviews.values()]
       .filter((r) => r.productId === productId && isPublic(r.status) && r.publishedAt !== null)
       .filter((r) => query.stars === null || r.rating === query.stars)
+      .filter((r) => query.tag === undefined || query.tag === null || r.tags.includes(query.tag))
       .sort(order);
     const after = query.after;
     const rest =
@@ -771,6 +778,15 @@ export class MemoryReviews implements ReviewRepository {
   }
   readProductSummary(_m: MarketContext, productId: Id<'Product'>) {
     return Promise.resolve(this.productSummaries.get(productId) ?? null);
+  }
+  /** Counted live from the published reviews (the database rebuilds them with the summary). */
+  readTagCounts(_m: MarketContext, productId: Id<'Product'>) {
+    const counts = new Map<string, number>();
+    for (const review of this.productReviews.values()) {
+      if (review.productId !== productId || review.status !== 'published') continue;
+      for (const tag of review.tags) counts.set(tag, (counts.get(tag) ?? 0) + 1);
+    }
+    return Promise.resolve([...counts].map(([tag, count]) => ({ tag, count })));
   }
   readProductSummaries(_m: MarketContext, productIds: readonly Id<'Product'>[]) {
     const found = new Map<Id<'Product'>, StoredStarSummary>();

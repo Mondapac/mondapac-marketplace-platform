@@ -2282,6 +2282,102 @@ describe.each([['AU'], ['ZZ']] as const)('reviews core in market %s', (code) => 
       });
     });
 
+    describe('quick tags (reviews v2 phase 3)', () => {
+      it('stores offered tags in list order, refuses unknown, repeated or too many, and edits them', async () => {
+        switchOn();
+        bought(1);
+        const created = await submitted(1, { tags: ['damaged', 'fresh'] });
+        expect(created.review.tags).toEqual(['fresh', 'damaged']);
+        expect(await submit(2, { tags: ['tasty'] })).toEqual(
+          err({ code: 'validation.failed', fields: [{ path: 'tags', code: 'unknown' }] }),
+        );
+        bought(2);
+        expect(await submit(2, { tags: ['fresh', 'fresh'] })).toEqual(
+          err({ code: 'validation.failed', fields: [{ path: 'tags', code: 'duplicate' }] }),
+        );
+        expect(
+          await submit(2, { tags: ['fresh', 'damaged', 'good-value', 'well-packed'] }),
+        ).toEqual(err({ code: 'validation.failed', fields: [{ path: 'tags', code: 'too-many' }] }));
+        // A tags-only edit replaces the tags, up to the Market's live number.
+        setting.set('reviews-quick-tags-max', '4');
+        const edited = await edit(created.review.id, {
+          tags: ['would-buy-again', 'fresh', 'damaged', 'good-value'],
+        });
+        expect(edited).toMatchObject({
+          ok: true,
+          value: { tags: ['fresh', 'good-value', 'would-buy-again', 'damaged'] },
+        });
+        expect(reviews.productReviews.get(created.review.id)!.tags).toEqual([
+          'fresh',
+          'good-value',
+          'would-buy-again',
+          'damaged',
+        ]);
+      });
+
+      it('refuses tags while switched off, and hides a tag the Market switched off', async () => {
+        switchOn();
+        bought(1);
+        const created = await submitted(1, { tags: ['fresh', 'short-dated'] });
+        setting.set('reviews-quick-tag-short-dated', 'off');
+        const page = await list(1);
+        expect(page.ok && page.value.reviews[0]!.tags).toEqual(['fresh']);
+        setting.set('reviews-quick-tags', 'off');
+        bought(2);
+        expect(await submit(2, { tags: ['fresh'] })).toEqual(
+          err({ code: 'validation.failed', fields: [{ path: 'tags', code: 'not-allowed' }] }),
+        );
+        const hidden = await list(1);
+        expect(hidden.ok && hidden.value.reviews[0]!.tags).toEqual([]);
+        expect(reviews.productReviews.get(created.review.id)!.tags).toEqual([
+          'fresh',
+          'short-dated',
+        ]);
+      });
+
+      it('counts tags on the summary, filters the list by a tag and offers tags to the writer', async () => {
+        switchOn();
+        bought(1, 1);
+        await submitted(1, { tags: ['fresh', 'damaged'] });
+        const second = await reviewBy(id<'Account'>(0xb7), 1);
+        await new EditProductReview(gate, deps).execute(customerCtx(id<'Account'>(0xb7)), {
+          reviewId: second,
+          tags: ['fresh'],
+        });
+        const summary = await productSummary(1);
+        expect(summary.tagCounts).toEqual([
+          { tag: 'fresh', count: 2 },
+          { tag: 'damaged', count: 1 },
+        ]);
+        expect(summary.quickTags).toHaveLength(8);
+        const damaged = await list(1, { tag: 'damaged' });
+        expect(damaged.ok && damaged.value.reviews).toHaveLength(1);
+        expect(await list(1, { tag: 'tasty' })).toMatchObject({
+          ok: false,
+          error: { code: 'validation.failed' },
+        });
+        bought(3);
+        const todo = await new ListToReview(gate, deps).execute(customerCtx(), {});
+        expect(todo.ok && todo.value.quickTags).toEqual({
+          offered: [
+            'fresh',
+            'well-packed',
+            'arrived-cold',
+            'good-value',
+            'would-buy-again',
+            'short-dated',
+            'damaged',
+            'not-fresh',
+          ],
+          max: 3,
+        });
+        setting.set('reviews-quick-tags', 'off');
+        const off = await productSummary(1);
+        expect(off.tagCounts).toEqual([]);
+        expect(off.quickTags).toEqual([]);
+      });
+    });
+
     describe('helpful votes', () => {
       it('casts a vote once, answers a repeat the same, and takes it back', async () => {
         const review = await reviewBy(BUYER, 1);

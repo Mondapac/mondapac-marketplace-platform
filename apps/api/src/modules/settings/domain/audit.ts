@@ -95,6 +95,15 @@ export const SETTING_TARGET_IDS = [
   'reviews-buyer-report-reason-abusive',
   'reviews-buyer-report-reason-irrelevant',
   'reviews-buyer-report-reason-fake',
+  'reviews-quick-tags',
+  'reviews-quick-tag-fresh',
+  'reviews-quick-tag-well-packed',
+  'reviews-quick-tag-arrived-cold',
+  'reviews-quick-tag-good-value',
+  'reviews-quick-tag-would-buy-again',
+  'reviews-quick-tag-short-dated',
+  'reviews-quick-tag-damaged',
+  'reviews-quick-tag-not-fresh',
 ] as const;
 
 /** Every AI cap code (AI Gateway, G4), the target id of its audit row. */
@@ -172,6 +181,7 @@ export const NUMBER_SETTING_TARGET_IDS = [
   'order-acceptance-reminder-minutes',
   // Reviews v2 phase 3.
   'reviews-buyer-report-threshold',
+  'reviews-quick-tags-max',
 ] as const;
 
 /** An admin changed a Market setting. */

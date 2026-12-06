@@ -36,6 +36,8 @@ export async function loadReviewsPage(
     readonly stars?: number;
     readonly cursor?: string;
     readonly sort?: 'recent' | 'helpful';
+    /** Only reviews carrying this quick tag (reviews v2 phase 3). */
+    readonly tag?: string;
   } = {},
 ): Promise<PageRead> {
   if (!UUID.test(productId)) return { kind: 'off' };
@@ -43,6 +45,7 @@ export async function loadReviewsPage(
   if (options.stars !== undefined) query.set('stars', String(options.stars));
   if (options.cursor !== undefined) query.set('cursor', options.cursor);
   if (options.sort === 'helpful') query.set('sort', 'helpful');
+  if (options.tag !== undefined) query.set('tag', options.tag);
   const suffix = query.size === 0 ? '' : `?${query.toString()}`;
   const read = await apiGet<unknown>(
     `reviews/products/${encodeURIComponent(productId.toLowerCase())}${suffix}`,

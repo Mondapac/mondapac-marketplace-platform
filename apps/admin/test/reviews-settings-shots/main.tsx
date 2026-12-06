@@ -29,6 +29,9 @@ const VALUES: Readonly<Record<string, string>> = {
   'reviews-team-group': '0190a000-0000-7000-8000-0000000000b1',
   'reviews-pickup-orders': 'off',
   'reviews-arrived-reason-temperature': 'off',
+  'reviews-buyer-report-threshold': '2',
+  'reviews-quick-tags-max': '3',
+  'reviews-quick-tag-short-dated': 'off',
 };
 const GROUPS = {
   items: [

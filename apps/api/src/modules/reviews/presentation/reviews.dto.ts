@@ -1,4 +1,5 @@
 import { BUYER_REPORT_REASONS } from '../domain/buyer-report';
+import { QUICK_TAGS } from '../domain/quick-tags';
 import type { ModerationListPage } from '../application/use-cases/query-moderation-reviews.use-case';
 import { ApiProperty } from '@nestjs/swagger';
 import { REVIEW_STATUSES, SELLER_RATING_REASONS } from '../domain/rules';
@@ -57,6 +58,8 @@ export class OwnReviewBody {
       'Why a moderator hid or removed the review (a code of the closed list; the web words it), or null.',
   })
   hiddenReason!: string | null;
+  @ApiProperty({ enum: [...QUICK_TAGS], isArray: true, description: 'Quick tags, as stored.' })
+  tags!: string[];
 }
 
 export class SubmittedReviewBody {
@@ -95,6 +98,16 @@ class ToReviewSellerOrderBody {
   @ApiProperty({ format: 'date-time' }) windowEndsAt!: string;
 }
 
+class QuickTagsBody {
+  @ApiProperty({ enum: [...QUICK_TAGS], isArray: true }) offered!: string[];
+  @ApiProperty({ description: 'The most tags one review may carry.' }) max!: number;
+}
+
+class TagCountBody {
+  @ApiProperty({ enum: [...QUICK_TAGS] }) tag!: string;
+  @ApiProperty({ description: 'Published reviews carrying the tag.' }) count!: number;
+}
+
 export class ToReviewBody {
   @ApiProperty({
     type: [ToReviewProductBody],
@@ -106,6 +119,11 @@ export class ToReviewBody {
     description: 'Delivered, inside the window, not rated yet.',
   })
   sellerOrders!: ToReviewSellerOrderBody[];
+  @ApiProperty({
+    type: QuickTagsBody,
+    description: 'The quick tags the review form offers; `offered` is empty while they are off.',
+  })
+  quickTags!: QuickTagsBody;
 }
 
 export class MyReviewsBody {
@@ -152,6 +170,12 @@ export class PublicReviewBody {
     description: "The shop's one public reply, or null.",
   })
   reply!: PublicReplyBody | null;
+  @ApiProperty({
+    enum: [...QUICK_TAGS],
+    isArray: true,
+    description: 'Quick tags the buyer tapped that the Market still offers.',
+  })
+  tags!: string[];
 }
 
 export class BuyerReportRequest {
@@ -193,6 +217,17 @@ export class ProductSummaryBody {
     description: 'The reasons a signed-in buyer may report a review for; empty: no Report button.',
   })
   reportReasons!: string[];
+  @ApiProperty({
+    type: [TagCountBody],
+    description: 'Offered quick tags with at least one published review, in the list order.',
+  })
+  tagCounts!: TagCountBody[];
+  @ApiProperty({
+    enum: [...QUICK_TAGS],
+    isArray: true,
+    description: 'The quick tags the Market offers (the list filter takes one); empty: off.',
+  })
+  quickTags!: string[];
 }
 
 export class SellerSummaryBody {
@@ -233,6 +268,13 @@ export class SubmitReviewRequest {
     description: "One of the Market's locales; default the Market's.",
   })
   locale?: string;
+  @ApiProperty({
+    required: false,
+    enum: [...QUICK_TAGS],
+    isArray: true,
+    description: "Quick tags the Market offers, each once, at most the Market's number.",
+  })
+  tags?: string[];
 }
 
 export class EditReviewRequest {
@@ -240,6 +282,13 @@ export class EditReviewRequest {
   @ApiProperty({ required: false, nullable: true, type: String }) title?: string | null;
   @ApiProperty({ required: false, nullable: true, type: String }) body?: string | null;
   @ApiProperty({ required: false }) anonymous?: boolean;
+  @ApiProperty({
+    required: false,
+    enum: [...QUICK_TAGS],
+    isArray: true,
+    description: 'Replaces the quick tags; [] clears them.',
+  })
+  tags?: string[];
 }
 
 export class DeletedReviewBody {
@@ -289,6 +338,7 @@ export const ownReviewBody = (view: OwnReviewView): OwnReviewBody => ({
   lastPurchaseAt: iso(view.lastPurchaseAt),
   editableUntil: iso(view.editableUntil),
   hiddenReason: view.hiddenReason,
+  tags: [...view.tags],
 });
 
 export const submittedReviewBody = (view: SubmittedReview): SubmittedReviewBody => ({
@@ -323,6 +373,7 @@ export const toReviewBody = (view: ToReviewView): ToReviewBody => ({
     deliveredAt: iso(item.deliveredAt),
     windowEndsAt: iso(item.windowEndsAt),
   })),
+  quickTags: { offered: [...view.quickTags.offered], max: view.quickTags.max },
 });
 
 export const myReviewsBody = (view: MyReviewsView): MyReviewsBody => ({
@@ -345,6 +396,7 @@ export const publicReviewBody = (view: PublicReviewView): PublicReviewBody => ({
   editedOn: view.editedOn,
   helpfulCount: view.helpfulCount,
   reply: view.reply,
+  tags: [...view.tags],
 });
 
 export const helpfulVoteBody = (view: HelpfulVoteView): HelpfulVoteBody => ({
@@ -365,6 +417,8 @@ export const productSummaryBody = (summary: ProductRatingSummary): ProductSummar
   histogram: [...summary.histogram],
   shown: summary.shown,
   reportReasons: [...summary.reportReasons],
+  tagCounts: summary.tagCounts.map((row) => ({ tag: row.tag, count: row.count })),
+  quickTags: [...summary.quickTags],
 });
 
 export const sellerSummaryBody = (summary: SellerRatingSummary): SellerSummaryBody => ({

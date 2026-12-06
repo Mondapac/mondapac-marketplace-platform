@@ -660,12 +660,6 @@
         "10b71f7015c5",
         "{count, plural, =0 {موردی ذخیره نشده} one {# مورد ذخیره‌شده} other {# مورد ذخیره‌شده}}"
       ],
-      [
-        "account.overview.lists-count",
-        "10b71f7015c5",
-        "{count, plural, =0 {موردی ذخیره نشده} one {# مورد ذخیره‌شده} other {# مورد ذخیره‌شده}}"
-      ],
-      ["account.overview.settings-body", "7198cbf82f3c", "نمایه، ظاهر، ایمیل‌ها"],
       ["account.no-orders", "104b6eb41be3", "هنوز سفارشی ندارید"],
       [
         "account.no-orders-body",
@@ -3893,7 +3887,50 @@
       ],
       ["account.you.orders.track", "f0648b2ae372", "پیگیری سفارش"],
       ["account.you.orders.show-code", "62302829fa52", "نمایش کد تحویل"],
-      ["account.you.orders.buy-again", "08ae14811ee0", "دوباره بخرید"]
+      ["account.you.orders.buy-again", "08ae14811ee0", "دوباره بخرید"],
+      ["account.titles.credit", "53c7548e8a05", "اعتبار فروشگاه"],
+      [
+        "seo.descriptions.account-credit",
+        "d14076022804",
+        "اعتبار فروشگاه شما در {store}: آنچه اکنون می‌توانید خرج کنید و آنچه به‌زودی تمام می‌شود."
+      ],
+      ["account.credit.loading", "b28730955d52", "در حال بارگذاری اعتبار شما…"],
+      ["account.credit.off-title", "95d030ac6c16", "اینجا اعتبار فروشگاه نیست"],
+      [
+        "account.credit.off-body",
+        "23efc70ab0f3",
+        "این فروشگاه فعلاً اعتبار فروشگاه ارائه نمی‌دهد."
+      ],
+      ["account.credit.failed", "e85a7ddaa061", "اعتبار شما بارگذاری نشد."],
+      ["account.credit.retry", "d8b8392e2c54", "دوباره امتحان کنید"],
+      ["account.credit.available", "41de0c3003d9", "قابل خرج"],
+      [
+        "account.credit.held",
+        "ff230b652465",
+        "{amount} برای سفارش‌های در حال انجام کنار گذاشته شده است"
+      ],
+      [
+        "account.credit.paused",
+        "604b4b307cb2",
+        "اعتبار شما برایتان نگه داشته می‌شود، اما اکنون نمی‌توان از آن استفاده کرد."
+      ],
+      [
+        "account.credit.none",
+        "5e009c5d87a2",
+        "هنوز اعتباری ندارید. بازپرداخت‌هایی که به‌صورت اعتبار پرداخت می‌شوند و اعتبار تخفیف‌ها اینجا نشان داده می‌شوند."
+      ],
+      ["account.credit.expiring-title", "584cf74c33fb", "به‌زودی تمام می‌شود"],
+      ["account.credit.expiring", "b5a9b300a107", "{amount} در {day} تمام می‌شود"],
+      ["account.you.buttons.credit", "56d9b2316a3b", "اعتبار {amount}"],
+      ["account.you.account.title", "dbb5f6371b6a", "حساب شما"],
+      ["account.you.account.profile", "9a2980c36471", "نمایه و ورود"],
+      ["account.you.account.addresses", "76179aafc43c", "نشانی‌ها"],
+      ["account.you.account.credit", "53c7548e8a05", "اعتبار فروشگاه"],
+      ["account.you.account.credit-note", "80b0b84d0fe8", "{amount} قابل خرج"],
+      ["account.you.account.credit-none", "031a65b0730a", "هنوز اعتباری ندارید"],
+      ["account.you.account.emails", "fcfb91710843", "ایمیل‌ها و اعلان‌ها"],
+      ["account.you.account.look", "03ccd687bd8a", "زبان و ظاهر"],
+      ["account.you.account.help", "7a34ff85344e", "راهنما و پشتیبانی"]
     ],
     "ar": [
       ["store.name", "5691a2fd954d", "mondapac"],
@@ -4536,12 +4573,6 @@
         "10b71f7015c5",
         "{count, plural, =0 {لا شيء محفوظ} zero {لا شيء محفوظ} one {عنصر محفوظ واحد} two {عنصران محفوظان} few {# عناصر محفوظة} many {# عنصرًا محفوظًا} other {# عنصر محفوظ}}"
       ],
-      [
-        "account.overview.lists-count",
-        "10b71f7015c5",
-        "{count, plural, =0 {لا شيء محفوظ} zero {لا شيء محفوظ} one {عنصر محفوظ واحد} two {عنصران محفوظان} few {# عناصر محفوظة} many {# عنصرًا محفوظًا} other {# عنصر محفوظ}}"
-      ],
-      ["account.overview.settings-body", "7198cbf82f3c", "الملف الشخصي، المظهر، الرسائل"],
       ["account.no-orders", "104b6eb41be3", "لا توجد طلبات بعد"],
       ["account.no-orders-body", "12dc47dc5f2b", "عند تقديم طلب، يمكنك متابعته هنا."],
       ["account.browse", "0f96c11707fe", "تصفح المنتجات"],
@@ -7507,7 +7538,38 @@
       ],
       ["account.you.orders.track", "f0648b2ae372", "تتبع الطلب"],
       ["account.you.orders.show-code", "62302829fa52", "عرض رمز الاستلام"],
-      ["account.you.orders.buy-again", "08ae14811ee0", "اشترِه مجددًا"]
+      ["account.you.orders.buy-again", "08ae14811ee0", "اشترِه مجددًا"],
+      ["account.titles.credit", "53c7548e8a05", "رصيد المتجر"],
+      [
+        "seo.descriptions.account-credit",
+        "d14076022804",
+        "رصيدك في {store}: ما يمكنك إنفاقه الآن وما ينتهي قريبًا."
+      ],
+      ["account.credit.loading", "b28730955d52", "جارٍ تحميل رصيدك…"],
+      ["account.credit.off-title", "95d030ac6c16", "لا يوجد رصيد للمتجر هنا"],
+      ["account.credit.off-body", "23efc70ab0f3", "لا يقدّم هذا المتجر رصيدًا في الوقت الحالي."],
+      ["account.credit.failed", "e85a7ddaa061", "تعذّر تحميل رصيدك."],
+      ["account.credit.retry", "d8b8392e2c54", "حاول مرة أخرى"],
+      ["account.credit.available", "41de0c3003d9", "متاح للإنفاق"],
+      ["account.credit.held", "ff230b652465", "{amount} محجوز لطلبات قيد التنفيذ"],
+      ["account.credit.paused", "604b4b307cb2", "رصيدك محفوظ لك، لكن لا يمكن استخدامه الآن."],
+      [
+        "account.credit.none",
+        "5e009c5d87a2",
+        "لا يوجد لديك رصيد بعد. تظهر هنا المبالغ المستردة كرصيد ورصيد العروض."
+      ],
+      ["account.credit.expiring-title", "584cf74c33fb", "ينتهي قريبًا"],
+      ["account.credit.expiring", "b5a9b300a107", "{amount} ينتهي في {day}"],
+      ["account.you.buttons.credit", "56d9b2316a3b", "الرصيد {amount}"],
+      ["account.you.account.title", "dbb5f6371b6a", "حسابك"],
+      ["account.you.account.profile", "9a2980c36471", "الملف الشخصي وتسجيل الدخول"],
+      ["account.you.account.addresses", "76179aafc43c", "العناوين"],
+      ["account.you.account.credit", "53c7548e8a05", "رصيد المتجر"],
+      ["account.you.account.credit-note", "80b0b84d0fe8", "{amount} متاح للإنفاق"],
+      ["account.you.account.credit-none", "031a65b0730a", "لا يوجد رصيد بعد"],
+      ["account.you.account.emails", "fcfb91710843", "الرسائل والإشعارات"],
+      ["account.you.account.look", "03ccd687bd8a", "اللغة والمظهر"],
+      ["account.you.account.help", "7a34ff85344e", "المساعدة والدعم"]
     ]
   }
 }

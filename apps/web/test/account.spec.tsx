@@ -313,36 +313,38 @@ describe('overview', () => {
     );
   });
 
-  it('phone and tablet: the menu list of the sections and Log out follows the hub (CSS shows it)', () => {
+  it('Your account: the icon grid of the account parts, then Log out (CSS shows it below 900px)', () => {
     renderStore(<AccountOverview />);
     const page = main();
-    const menu = within(page).getByRole('navigation', { name: 'Account' });
-    expect(menu.className).toBe('ac-menu');
+    const grid = within(page).getByRole('region', { name: 'Your account' });
+    // The sample store has no wallet: five tiles, no Store credit.
     expect(
-      within(menu)
+      within(grid)
         .getAllByRole('link')
-        .map((a) => [a.textContent, a.getAttribute('href')]),
+        .map((a) => [a.querySelector('b')?.textContent, a.getAttribute('href')]),
     ).toEqual([
-      ['Orders', '/account/orders'],
-      ['Addresses2 saved', '/account/addresses'],
-      ['Saved lists1 saved', '/account/lists'],
-      ['My stores', '/account/stores'],
-      ['SettingsProfile, look, emails', '/account/settings'],
+      ['Profile & login', '/account/settings#settings-profile'],
+      ['Addresses', '/account/addresses'],
+      ['Emails & notifications', '/account/settings#settings-emails'],
+      ['Language & appearance', '/account/settings#settings-look'],
+      ['Help & support', '/help'],
     ]);
-    expect(within(menu).getByRole('button', { name: 'Log out' })).toBeTruthy();
-    // The profile, the buttons and the orders row come before the menu.
+    expect(within(grid).getByRole('link', { name: /Addresses/ }).textContent).toContain('2 saved');
+    expect(within(grid).getByRole('button', { name: 'Log out' }).className).toBe('you-out');
+    // The old menu list is gone; the profile, the buttons and the orders row come first.
+    expect(page.querySelector('.ac-menu')).toBeNull();
     const blocks = Array.from(
-      page.querySelectorAll('.you-profile, .you-quick, .you-shelf, .ac-menu'),
+      page.querySelectorAll('.you-profile, .you-quick, .you-shelf, .you-acct'),
     );
     expect(blocks.map((b) => b.className)).toEqual([
       'you-profile',
       'you-quick',
       'you-shelf',
-      'ac-menu',
+      'you-acct',
     ]);
   });
 
-  it('Log out in the menu list signs out and goes to the account address', async () => {
+  it('Log out below the account grid signs out and goes to the account address', async () => {
     renderStore(<AccountOverview />);
     fireEvent.click(within(main()).getByRole('button', { name: 'Log out' }));
     await waitFor(() => expect(nav.push).toHaveBeenCalledWith('/account'));
