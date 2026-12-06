@@ -30,7 +30,7 @@ import { PrismaReviewRepository } from './prisma-review.repository';
 import { UnavailableSellerOverlap } from './unavailable-seller-overlap';
 import { IDENTITY_FACADE, type IdentityFacade } from '../../identity';
 import { IdentitySellerAffinity } from './identity-seller-affinity';
-import { UnavailableReviewerNames } from './unavailable-reviewer-names';
+import { IdentityReviewerNames } from './identity-reviewer-names';
 import {
   REVIEWS_WORK_QUEUE_COUNT_READER,
   type ReviewsWorkQueueCountReader,
@@ -77,7 +77,8 @@ export const reviewsProviders: readonly FactoryProvider[] = [
   },
   {
     provide: REVIEWER_NAMES,
-    useFactory: (): ReviewerNames => new UnavailableReviewerNames(),
+    inject: [IDENTITY_FACADE],
+    useFactory: (identity: IdentityFacade): ReviewerNames => new IdentityReviewerNames(identity),
   },
   {
     provide: SELLER_AFFINITY,
