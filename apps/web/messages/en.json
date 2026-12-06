@@ -142,7 +142,8 @@
       "about": "About us",
       "terms": "Terms of use",
       "privacy": "Privacy policy",
-      "cookies": "Cookie settings"
+      "cookies": "Cookie settings",
+      "review-policy": "Review policy"
     },
     "copyright": "© 2026 Mondapac. ABN 00 000 000 000",
     "terms": "Terms",
@@ -173,7 +174,8 @@
       "addresses": "Addresses",
       "lists": "Saved lists",
       "settings": "Settings",
-      "stores": "My stores"
+      "stores": "My stores",
+      "reviews": "Reviews"
     },
     "log-out": "Log out",
     "back": {
@@ -665,10 +667,54 @@
       "undo-gone": "This store isn't available, so it can't be followed again."
     }
   },
+  "review-policy": {
+    "title": "Review policy",
+    "intro": "Reviews help buyers choose. This page explains how reviews work on Mondapac so you can trust what you read.",
+    "who": {
+      "title": "Who can write a review",
+      "body": "Only a buyer who received an order can review the products in it and rate the seller, and only for a limited time after delivery. Every review is marked Verified purchase. A seller cannot review its own products, and a member of a seller's team cannot mark reviews helpful for that seller."
+    },
+    "honest": {
+      "title": "We do not hide honest reviews",
+      "body": "A review is published as the buyer wrote it, good or bad. We never hide or remove a review because it is negative, and a seller cannot ask us to. Sellers cannot hide or change a review."
+    },
+    "incentives": {
+      "title": "No rewards for reviews",
+      "body": "We do not give credit, discounts or other rewards for writing a review, and sellers must not offer them. A review that was paid for or rewarded is removed."
+    },
+    "moderation": {
+      "title": "How reviews are checked",
+      "body": "Automatic checks look for contact details, links, abusive words and repeated text. A review that is flagged waits for a person to look at it. A person may hide a review only for a clear reason: it shares personal information, it is abusive, it is not about the product, it is not from a real purchase, it is spam, it was paid for, or it is illegal or defamatory. If a review of yours is hidden, your account shows the reason."
+    },
+    "sellers": {
+      "title": "What sellers can do",
+      "body": "A seller can write one public reply under a review, shown with the date. A seller can also report a review that breaks these rules. A report does not hide the review: a person checks it first."
+    },
+    "yours": {
+      "title": "Your reviews",
+      "body": "You can edit your review for a limited time and delete it at any time. You can choose to show only Verified buyer instead of your first name. If you delete your account, your reviews stay as Former customer."
+    },
+    "home": "Back to the shop"
+  },
   "reviews": {
     "title": "Customer reviews",
+    "policy": "Review policy",
+    "why": {
+      "unknown": "We took this review down because it did not follow our review rules.",
+      "personal-information": "We took this review down because it shared personal information.",
+      "abusive": "We took this review down because it used abusive language.",
+      "irrelevant": "We took this review down because it was not about the product or the order.",
+      "not-a-purchase": "We took this review down because we could not match it to a real purchase.",
+      "extortion": "We took this review down because it demanded something in return for a better rating.",
+      "incentivised": "We took this review down because it was written in return for a reward.",
+      "spam": "We took this review down because it looked like spam.",
+      "other": "We took this review down because it did not follow our review rules.",
+      "illegal": "We took this review down because it broke the law.",
+      "defamatory": "We took this review down because it made false claims about a person or business."
+    },
     "loading": "Loading reviews…",
     "average-label": "{average} out of 5 stars",
+    "card-count": "{count, plural, one {# review} other {# reviews}}",
     "rating-label": "{stars} out of 5 stars",
     "count": "{count, plural, one {# review} other {# reviews}}",
     "filter": "Filter reviews by stars",
@@ -1847,6 +1893,7 @@
       "coming-soon": "{name}: coming soon to {store}.",
       "offers": "Products on special right now from local sellers on {store}. Every price includes GST.",
       "cookies": "The cookies {store} uses and the optional ones you can switch on or off.",
+      "review-policy": "How reviews work on {store}: who can write one, how they are checked, and what we never do.",
       "sell": "Sell your food to local buyers on {store}. Sign up as a seller.",
       "offline": "You are offline. Pages you opened on {store} before still work.",
       "unavailable-product": "{name} is no longer sold on {store}. See similar products from local sellers.",

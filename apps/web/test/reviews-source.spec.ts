@@ -1,6 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApiRead } from '../src/storefront/api.ts';
-import { loadProductReviews, loadReviewsPage } from '../src/reviews/reviews-source.ts';
+import {
+  loadCardRatings,
+  loadProductReviews,
+  loadReviewsPage,
+} from '../src/reviews/reviews-source.ts';
 
 // The product page's read of the reviews API: which routes it asks, and that every refusal,
 // the Market's switch being off among them, leaves the page without a reviews section.
@@ -97,5 +101,31 @@ describe('loadReviewsPage', () => {
     expect(await loadReviewsPage(PRODUCT)).toEqual({ kind: 'failed' });
     reads.answers.set(LIST, { kind: 'failed', status: 404, code: 'reviews.disabled' });
     expect(await loadReviewsPage(PRODUCT)).toEqual({ kind: 'off' });
+  });
+});
+
+describe('loadCardRatings', () => {
+  const PATH = `reviews/product-ratings?ids=${PRODUCT}`;
+  it('reads the stars of the products and tells "off", a throttle and a bad body apart', async () => {
+    reads.answers.set(PATH, {
+      kind: 'ok',
+      body: { ratings: [{ productId: PRODUCT, count: 12, averageTimes100: 450 }] },
+    });
+    expect(await loadCardRatings([PRODUCT])).toEqual({
+      kind: 'ok',
+      ratings: { ratings: [{ productId: PRODUCT, count: 12, averageTimes100: 450 }] },
+    });
+    reads.answers.set(PATH, { kind: 'ok', body: { ratings: [{ productId: PRODUCT, count: 0 }] } });
+    expect(await loadCardRatings([PRODUCT])).toEqual({ kind: 'failed' });
+    reads.answers.set(PATH, { kind: 'failed', status: 429 });
+    expect(await loadCardRatings([PRODUCT])).toEqual({ kind: 'throttled' });
+    reads.answers.set(PATH, { kind: 'failed', status: 404, code: 'reviews.disabled' });
+    expect(await loadCardRatings([PRODUCT])).toEqual({ kind: 'off' });
+  });
+  it('asks nothing for an empty list or a sample id', async () => {
+    reads.paths.length = 0;
+    expect(await loadCardRatings([])).toEqual({ kind: 'off' });
+    expect(await loadCardRatings(['lamb-mince'])).toEqual({ kind: 'off' });
+    expect(reads.paths).toEqual([]);
   });
 });

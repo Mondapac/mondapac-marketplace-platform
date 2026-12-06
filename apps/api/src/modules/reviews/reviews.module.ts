@@ -81,6 +81,7 @@ import { RateSellerOrder } from './application/use-cases/rate-seller-order.use-c
 import { RebuildRatingSummaries } from './application/use-cases/rebuild-rating-summaries.use-case';
 import { RemoveHelpfulVote } from './application/use-cases/remove-helpful-vote.use-case';
 import { SubmitProductReview } from './application/use-cases/submit-product-review.use-case';
+import { ViewCardRatings } from './application/use-cases/view-card-ratings.use-case';
 import { ViewProductSummary } from './application/use-cases/view-product-summary.use-case';
 import { ViewSellerSummary } from './application/use-cases/view-seller-summary.use-case';
 import {
@@ -306,6 +307,7 @@ function moderationListUseCaseProvider<U>(type: ModerationListUseCaseClass<U>): 
       ListMyReviews,
       ListProductReviews,
       ViewProductSummary,
+      ViewCardRatings,
       ViewSellerSummary,
       ListModerationQueue,
       ViewModerationReview,

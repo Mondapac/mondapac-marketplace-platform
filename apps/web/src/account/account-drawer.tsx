@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../icons/icon.tsx';
 import { useStore } from '../shell/store-context.tsx';
-import { ACCOUNT_NAV, useAccountCurrent, useLogOut } from './account-nav.ts';
+import { useAccountCurrent, useAccountNav, useLogOut } from './account-nav.ts';
 import { useDialog } from './use-dialog.ts';
 import { from } from '../shell/breakpoints.ts';
 
@@ -22,6 +22,7 @@ export function AccountDrawer() {
   const { customer, accountOpen, setAccountOpen } = useStore();
   const open = accountOpen && customer !== null;
   const current = useAccountCurrent();
+  const nav = useAccountNav();
   const logOut = useLogOut();
   const [mounted, setMounted] = useState(false);
   const panel = useRef<HTMLElement>(null);
@@ -71,7 +72,7 @@ export function AccountDrawer() {
           </button>
         </div>
         <nav className="adl" aria-label={t('menu')}>
-          {ACCOUNT_NAV.map((item) => (
+          {nav.map((item) => (
             <Link
               key={item.key}
               href={item.href}
