@@ -226,6 +226,12 @@ Speed mode (CLAUDE.md): no G1/G2 or design document. The owner approved the lang
   sign-off is refused while the page has no English (`languages.legal-english-missing`) or a text
   of it is not Reviewed (`languages.legal-translation-incomplete`). The English legal pages do not
   exist yet, so no language can pass the gate until they are written (design D4).
+- The gate is asked at publish time only: a Live language stays Live when a later change (new
+  English, an edited legal text, a fixed-list entry added) would fail the gate; the language page
+  shows the open checks again and the next publish needs them done. Fixed lists count an entry as
+  translated when it has a name in the language (categories, attributes, values, tags,
+  certificate types); a text check beyond the name is not made. Malware scan of the approval file
+  runs only when a scanner is configured (FE-20261206-language-sign-off-scanner-required).
 - Native review: `languages.native_reviews`, one per language row, before the first publish only;
   a language published once does not ask for it again.
 - Routes (`languages/admin/languages/:language/...`): `GET gate` (view key), `POST legal-sign-offs`
