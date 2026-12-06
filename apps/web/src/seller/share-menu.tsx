@@ -4,7 +4,7 @@ import { useTranslations } from 'next-intl';
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { Icon } from '../icons/icon.tsx';
 
-// The Share pill on the seller banner and its menu: Copy link, WhatsApp, Email and, where the
+// The Share button in the seller header's actions and its menu: Copy link, WhatsApp, Email and, where the
 // browser has a share sheet, More options. Esc and an outside click close it; focus returns to the
 // pill on Esc and after a channel is chosen. Arrow keys, Home and End move between the items.
 
@@ -90,6 +90,8 @@ export function ShareMenu({ name, path }: { readonly name: string; readonly path
     <div className="shop-share" ref={wrap}>
       <button
         type="button"
+        className="shop-share-btn"
+        aria-label={t('share')}
         ref={pill}
         aria-haspopup="menu"
         aria-expanded={open}
@@ -97,7 +99,7 @@ export function ShareMenu({ name, path }: { readonly name: string; readonly path
         onClick={toggle}
       >
         <Icon name="share" />
-        {t('share')}
+        <span className="shop-share-label">{t('share')}</span>
       </button>
       <div
         className="shop-share-menu"

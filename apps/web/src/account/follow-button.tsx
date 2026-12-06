@@ -3,7 +3,7 @@
 import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { formatInstantDay } from '../format/instant.ts';
 import { formatMoney } from '../format/money.ts';
@@ -125,11 +125,14 @@ export function FollowControl({
   storeName,
   slug,
   variant,
+  after,
 }: {
   readonly sellerId: string | undefined;
   readonly storeName: string;
   readonly slug?: string;
   readonly variant: 'page' | 'card';
+  /** The store page's Share button, placed after Follow in the actions at the row end. */
+  readonly after?: ReactNode;
 }) {
   const t = useTranslations('follow');
   const path = usePathname();
@@ -202,6 +205,27 @@ export function FollowControl({
     return () => clearTimeout(timer);
   }, [announce]);
 
+  // The privacy popover closes on Esc (focus back to its button) and on an outside click.
+  const infoWrap = useRef<HTMLDivElement>(null);
+  const infoButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!help || variant !== 'page') return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      setHelp(false);
+      infoButton.current?.focus({ preventScroll: true });
+    };
+    const onClick = (event: MouseEvent) => {
+      if (!infoWrap.current?.contains(event.target as Node)) setHelp(false);
+    };
+    document.addEventListener('keydown', onKey);
+    document.addEventListener('click', onClick);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.removeEventListener('click', onClick);
+    };
+  }, [help, variant]);
+
   // What the buyer's account says now; a follow asked for before signing in is applied here.
   useEffect(() => {
     if (!active || !signedIn || !sessionReady) return;
@@ -221,7 +245,15 @@ export function FollowControl({
     };
   }, [active, signedIn, sessionReady, sellerId, follow]);
 
-  if (!active) return null;
+  if (!active)
+    // No Follow here (an unknown store or a stopped storefront): Share still shows on the page.
+    return variant === 'page' && after !== undefined ? (
+      <div className="fl fl-page">
+        <div className="fl-actions">
+          <div className="fl-row">{after}</div>
+        </div>
+      </div>
+    ) : null;
 
   const unfollow = async () => {
     if (busyRef.current) return;
@@ -254,21 +286,30 @@ export function FollowControl({
   };
 
   const on = following === true;
-  return (
-    <div className={`fl fl-${variant}`}>
-      <button
-        className={on ? 'btn fl-btn on' : 'btn ghost fl-btn'}
-        type="button"
-        aria-pressed={on}
-        aria-describedby={problem === null ? undefined : `${helpId}-err`}
-        ref={button}
-        disabled={busy}
-        onClick={onClick}
-      >
-        {busy ? <span className="fl-spin" aria-hidden="true" /> : on ? <Icon name="check" /> : null}
-        {on ? t('following') : t('follow')}
-        <span className="fl-sr"> {storeName}</span>
-      </button>
+  const page = variant === 'page';
+  const followButton = (
+    <button
+      className={on ? 'btn fl-btn on' : page ? 'btn fl-btn fl-fill' : 'btn ghost fl-btn'}
+      type="button"
+      aria-pressed={on}
+      aria-describedby={problem === null ? undefined : `${helpId}-err`}
+      ref={button}
+      disabled={busy}
+      onClick={onClick}
+    >
+      {busy ? (
+        <span className="fl-spin" aria-hidden="true" />
+      ) : on ? (
+        <Icon name="check" />
+      ) : page ? (
+        <Icon name="plus" />
+      ) : null}
+      {on ? t('following') : t('follow')}
+      <span className="fl-sr"> {storeName}</span>
+    </button>
+  );
+  const messages = (
+    <>
       <div className="fl-live" role="status" aria-live="polite">
         {announce}
       </div>
@@ -285,9 +326,63 @@ export function FollowControl({
                 : t('error-failed')}
         </p>
       )}
-      {variant === 'page' && !on && gifts.length > 0 ? (
-        <p className="fl-gift">{t('follow-to-get', { offer: giftLine(gifts[0]!) })}</p>
-      ) : null}
+    </>
+  );
+  const giftLineNode =
+    page && !on && gifts.length > 0 ? (
+      <p className="fl-gift">
+        <Icon name="gift" />
+        {t('follow-to-get', { offer: giftLine(gifts[0]!) })}
+      </p>
+    ) : null;
+  const dialogNode =
+    dialog === null ? null : (
+      <GiftDialog
+        gifts={dialog}
+        storeName={storeName}
+        shopHref={variant === 'card' && slug !== undefined ? `/s/${slug}` : undefined}
+        onClose={() => {
+          setDialog(null);
+          // The button was disabled while the follow ran, so focus went nowhere: bring it back.
+          button.current?.focus({ preventScroll: true });
+        }}
+      />
+    );
+  if (page)
+    return (
+      <div className="fl fl-page">
+        <div className="fl-actions">
+          <div className="fl-row">
+            <div className="fl-info" ref={infoWrap}>
+              <button
+                className="fl-info-btn"
+                type="button"
+                ref={infoButton}
+                aria-label={t('privacy-label')}
+                aria-expanded={help}
+                aria-controls={`${helpId}-help`}
+                onClick={() => setHelp((open) => !open)}
+              >
+                <Icon name="info" />
+              </button>
+              <div className="fl-pop" id={`${helpId}-help`} role="note" hidden={!help}>
+                <p className="fl-privacy">{t('privacy')}</p>
+                <p className="fl-help">{t('privacy-help')}</p>
+              </div>
+            </div>
+            {followButton}
+            {after}
+          </div>
+          {messages}
+        </div>
+        {giftLineNode}
+        {dialogNode}
+      </div>
+    );
+  return (
+    <div className={`fl fl-${variant}`}>
+      {followButton}
+      {messages}
       <p className="fl-privacy">
         {t('privacy')}{' '}
         <button
@@ -303,18 +398,7 @@ export function FollowControl({
       <p className="fl-help" id={`${helpId}-help`} hidden={!help}>
         {t('privacy-help')}
       </p>
-      {dialog === null ? null : (
-        <GiftDialog
-          gifts={dialog}
-          storeName={storeName}
-          shopHref={variant === 'card' && slug !== undefined ? `/s/${slug}` : undefined}
-          onClose={() => {
-            setDialog(null);
-            // The button was disabled while the follow ran, so focus went nowhere: bring it back.
-            button.current?.focus({ preventScroll: true });
-          }}
-        />
-      )}
+      {dialogNode}
     </div>
   );
 }

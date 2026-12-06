@@ -250,11 +250,13 @@ describe('Follow button', () => {
 
   it('shows the privacy text and its help line', async () => {
     show(store());
-    expect(await screen.findByText(/The store sees your first name and a code only/)).toBeTruthy();
-    const more = screen.getByRole('button', { name: 'Learn more' });
-    expect(more.getAttribute('aria-expanded')).toBe('false');
-    fireEvent.click(more);
-    expect(more.getAttribute('aria-expanded')).toBe('true');
+    const info = await screen.findByRole('button', { name: 'What the store sees' });
+    expect(info.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(info);
+    expect(info.getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByText(/The store sees your first name and a code only/)).toBeTruthy();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(info.getAttribute('aria-expanded')).toBe('false');
   });
 
   it.each([

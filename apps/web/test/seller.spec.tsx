@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { firstSentence } from '../src/seller/seller-head.tsx';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -64,6 +65,18 @@ describe('ring colour', () => {
     expect(heat(78)).toBe('rgb(242, 194, 0)');
     expect(heat(84)).toBe('rgb(183, 187, 33)');
     expect(heat(100)).toBe('rgb(27, 94, 32)');
+  });
+});
+
+describe('first About sentence', () => {
+  it('keeps the first sentence, in Latin and Persian punctuation, or the whole text', () => {
+    expect(firstSentence('Family butcher since 1990. We deliver daily.')).toBe(
+      'Family butcher since 1990.',
+    );
+    expect(firstSentence('  Fresh   meat\n today  ')).toBe('Fresh meat today');
+    expect(firstSentence('قصابی خانوادگی. هر روز تحویل')).toBe('قصابی خانوادگی.');
+    expect(firstSentence('Price is 3.5 kg')).toBe('Price is 3.5 kg');
+    expect(firstSentence(undefined)).toBe('');
   });
 });
 
