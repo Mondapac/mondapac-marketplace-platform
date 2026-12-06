@@ -113,6 +113,7 @@ describe.each([['AU'], ['ZZ']] as const)('seller reviews in market %s', (code) =
       publishedAt: clock.now().add({ seconds: n }),
       deletedAt: null,
       lastPurchaseAt: clock.now(),
+      tags: [],
       ...extra,
     };
     reviews.productReviews.set(record.id, record);

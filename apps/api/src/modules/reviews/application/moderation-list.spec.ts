@@ -101,6 +101,7 @@ describe.each([['AU'], ['ZZ']] as const)('moderation list in market %s', (code) 
       publishedAt: null,
       deletedAt: null,
       lastPurchaseAt: T0,
+      tags: [],
       ...extra,
     };
     reviews.productReviews.set(record.id, record);

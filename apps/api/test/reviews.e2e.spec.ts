@@ -250,6 +250,7 @@ describe.each(TEST_MARKETS)('reviews over HTTP in market %s', (code) => {
     body: 'Fresh',
     locale: 'en-AU',
     anonymous: false,
+    tags: ['fresh'],
     status: 'published',
     createdAt: START,
     editedAt: null,
@@ -579,11 +580,13 @@ describe.each(TEST_MARKETS)('reviews over HTTP in market %s', (code) => {
         },
       ],
       sellerOrders: [],
+      quickTags: { offered: ['fresh', 'damaged'], max: 3 },
     });
     const todo = await asCustomer('get', '/reviews/me/to-review', session);
     expect(todo.status).toBe(200);
     expect(todo.headers['cache-control']).toBe('no-store');
     expect((todo.body as { products: unknown[] }).products).toHaveLength(1);
+    expect(todo.body).toMatchObject({ quickTags: { offered: ['fresh', 'damaged'], max: 3 } });
     next = ok({ reviews: [ownReview], sellerRatings: [] });
     const mine = await asCustomer('get', '/reviews/me', session);
     expect(mine.status).toBe(200);
@@ -606,24 +609,32 @@ describe.each(TEST_MARKETS)('reviews over HTTP in market %s', (code) => {
           boughtFrom: { offerId: id<'Offer'>(0xe004), sellerId: id<'Seller'>(0xe005) },
           publishedOn: '2026-10-25',
           editedOn: null,
+          tags: ['fresh'],
         },
       ],
       nextCursor: null,
     });
     const page = await http()
-      .get(`/reviews/products/${PRODUCT}?stars=5`)
+      .get(`/reviews/products/${PRODUCT}?stars=5&tag=fresh`)
       .set({ 'x-market-id': code });
     expect(page.status).toBe(200);
     expect(JSON.stringify(page.body)).not.toMatch(/accountId|email|orderId/i);
     expect((page.body as { reviews: object[] }).reviews[0]).toMatchObject({
       publishedOn: '2026-10-25',
       editedOn: null,
+      tags: ['fresh'],
     });
     expect(JSON.stringify(page.body)).not.toContain('publishedAt');
     expect(calls).toEqual([
       {
         name: 'list-product-reviews',
-        input: { productId: PRODUCT, stars: '5', sort: undefined, cursor: undefined },
+        input: {
+          productId: PRODUCT,
+          stars: '5',
+          sort: undefined,
+          cursor: undefined,
+          tag: 'fresh',
+        },
       },
     ]);
     next = ok({
@@ -633,6 +644,8 @@ describe.each(TEST_MARKETS)('reviews over HTTP in market %s', (code) => {
       histogram: [0, 0, 0, 1, 1],
       shown: true,
       reportReasons: ['abusive'],
+      tagCounts: [{ tag: 'fresh', count: 2 }],
+      quickTags: ['fresh', 'damaged'],
     });
     const summary = await http()
       .get(`/reviews/products/${PRODUCT}/summary`)
@@ -643,6 +656,8 @@ describe.each(TEST_MARKETS)('reviews over HTTP in market %s', (code) => {
       averageTimes100: 450,
       shown: true,
       reportReasons: ['abusive'],
+      tagCounts: [{ tag: 'fresh', count: 2 }],
+      quickTags: ['fresh', 'damaged'],
     });
     next = ok({
       sellerId: id<'Seller'>(0xe005),

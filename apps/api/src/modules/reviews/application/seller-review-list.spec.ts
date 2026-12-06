@@ -106,6 +106,7 @@ describe.each([['AU'], ['ZZ']] as const)('seller review list in market %s', (cod
       publishedAt: T0.add({ seconds: n }),
       deletedAt: null,
       lastPurchaseAt: T0,
+      tags: [],
       ...extra,
     };
     reviews.productReviews.set(record.id, record);

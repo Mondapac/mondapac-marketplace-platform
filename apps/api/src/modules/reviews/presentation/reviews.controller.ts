@@ -224,6 +224,7 @@ export class BuyerReviewsController {
       'body',
       'anonymous',
       'locale',
+      'tags',
     ]);
     if (invalid !== null) throw invalid;
     const result = await this.submit.execute(context, requestBody as Record<string, unknown>);
@@ -266,7 +267,13 @@ export class BuyerReviewsController {
     @Body() requestBody: unknown,
   ) {
     response.setHeader('Cache-Control', 'no-store');
-    const invalid = closedBody(request, requestBody, ['rating', 'title', 'body', 'anonymous']);
+    const invalid = closedBody(request, requestBody, [
+      'rating',
+      'title',
+      'body',
+      'anonymous',
+      'tags',
+    ]);
     if (invalid !== null) throw invalid;
     const result = await this.edit.execute(context, {
       ...(requestBody as Record<string, unknown>),
@@ -519,6 +526,11 @@ export class PublicReviewsController {
     description: '`recent` (default) or `helpful` (most helpful first).',
   })
   @ApiQuery({ name: 'cursor', required: false, description: 'The `nextCursor` of the last page.' })
+  @ApiQuery({
+    name: 'tag',
+    required: false,
+    description: 'One quick tag the Market offers: only reviews carrying it.',
+  })
   @ApiOkResponse({ type: ProductReviewsBody })
   @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (details.fields)' })
   @ApiNotFoundResponse({ ...ERROR, description: 'reviews.disabled' })
@@ -531,13 +543,14 @@ export class PublicReviewsController {
     @Query() query: Record<string, unknown>,
   ) {
     response.setHeader('Cache-Control', 'no-store');
-    const unknown = closedQuery(query, ['stars', 'sort', 'cursor']);
+    const unknown = closedQuery(query, ['stars', 'sort', 'cursor', 'tag']);
     if (unknown !== null) throw unknown;
     const result = await this.list.execute(context, {
       productId,
       stars: query.stars,
       sort: query.sort,
       cursor: query.cursor,
+      tag: query.tag,
     });
     logRoute(
       this.#logger,

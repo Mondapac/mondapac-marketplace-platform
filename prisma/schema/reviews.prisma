@@ -45,6 +45,9 @@ model ReviewsProductReview {
   /// How many accounts voted this review helpful. Kept exact by triggers on `helpful_votes` (never
   /// written by the application); 0 or more (CHECK).
   helpfulCount      Int                       @default(0) @map("helpful_count")
+  /// Quick tags the buyer tapped (reviews v2 phase 3): codes of the closed list, at most 8 (CHECK),
+  /// in the list's order. Never free text.
+  tags              String[]                  @default([])
   replies           ReviewsReply[]
   helpfulVotes      ReviewsHelpfulVote[]
   reports           ReviewsReport[]
@@ -207,34 +210,51 @@ model ReviewsSignal {
 /// orders). Never the source of truth: the worker (and the write path) recompute it from the
 /// source tables. `histogramN` counts ratings of N stars.
 model ReviewsRatingSummary {
-  marketId          String   @map("market_id") @db.VarChar(8)
-  tenantId          String   @map("tenant_id")
+  marketId            String   @map("market_id") @db.VarChar(8)
+  tenantId            String   @map("tenant_id")
   /// product or seller (CHECK).
-  subjectKind       String   @map("subject_kind")
-  subjectId         String   @map("subject_id") @db.Uuid
-  count             Int
-  sum               Int
-  histogram1        Int      @map("histogram_1")
-  histogram2        Int      @map("histogram_2")
-  histogram3        Int      @map("histogram_3")
-  histogram4        Int      @map("histogram_4")
-  histogram5        Int      @map("histogram_5")
+  subjectKind         String   @map("subject_kind")
+  subjectId           String   @map("subject_id") @db.Uuid
+  count               Int
+  sum                 Int
+  histogram1          Int      @map("histogram_1")
+  histogram2          Int      @map("histogram_2")
+  histogram3          Int      @map("histogram_3")
+  histogram4          Int      @map("histogram_4")
+  histogram5          Int      @map("histogram_5")
   /// Seller rows only: rated seller orders (equals `count`); 0 for a product.
-  ratedSellerOrders Int      @map("rated_seller_orders")
+  ratedSellerOrders   Int      @map("rated_seller_orders")
   /// Seller rows only: satisfaction 4 or 5.
-  satisfiedCount    Int      @map("satisfied_count")
+  satisfiedCount      Int      @map("satisfied_count")
   /// Seller rows only: as described, yes.
-  asDescribedYes    Int      @map("as_described_yes")
+  asDescribedYes      Int      @map("as_described_yes")
   /// Seller rows only: arrived ok, yes.
-  arrivedOkYes      Int      @map("arrived_ok_yes")
+  arrivedOkYes        Int      @map("arrived_ok_yes")
   /// Seller rows only: ratings that answered "as described" (the question can be switched off).
-  asDescribedAnswered Int    @map("as_described_answered")
+  asDescribedAnswered Int      @map("as_described_answered")
   /// Seller rows only: ratings that answered "arrived OK".
-  arrivedOkAnswered   Int    @map("arrived_ok_answered")
-  rebuiltAt         DateTime @map("rebuilt_at") @db.Timestamptz(6)
+  arrivedOkAnswered   Int      @map("arrived_ok_answered")
+  rebuiltAt           DateTime @map("rebuilt_at") @db.Timestamptz(6)
 
   @@id([marketId, subjectKind, subjectId])
   @@map("rating_summaries")
+  @@schema("reviews")
+}
+
+/// How many published reviews of a product carry each quick tag (reviews v2 phase 3). Rebuilt with
+/// the product's summary (rows of the product deleted and written again); never the source of
+/// truth. Only tags with at least one review have a row.
+model ReviewsTagCount {
+  marketId  String   @map("market_id") @db.VarChar(8)
+  tenantId  String   @map("tenant_id")
+  productId String   @map("product_id") @db.Uuid
+  tagCode   String   @map("tag_code")
+  /// 1 or more (CHECK).
+  count     Int
+  rebuiltAt DateTime @map("rebuilt_at") @db.Timestamptz(6)
+
+  @@id([marketId, productId, tagCode])
+  @@map("tag_counts")
   @@schema("reviews")
 }
 
