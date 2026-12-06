@@ -157,6 +157,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'shipping/admin/delivery-settings',
     // The service areas with their names (sellers, ADR-0041), read-only.
     'sellers/admin/service-areas',
+    // The Market's buyer languages (languages, ADR-0057): the list. One language's history is
+    // read by its code (LANGUAGE_ROUTES).
+    'languages/admin/languages',
     // The product form's certificates card (certification): what the form's dialog offers (types
     // with their issuers). The certificates of one product and one certificate are read by id below.
     'certification/admin/product-certificates/options',
@@ -455,6 +458,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'sellers/admin/sellers/export',
     // The names of one service area, set or restored (sellers, ADR-0041).
     'sellers/admin/service-areas/names',
+    // Add a buyer language to the Market as a Draft (languages, ADR-0057). Publishing is not
+    // relayed yet (build phase 10); remove and history are by code (PAGE_ROUTES).
+    'languages/admin/languages',
     'notifications/admin/notices/read-all',
     // A new blog category or tag (blog).
     'blog/admin/taxonomy/categories',
@@ -3378,8 +3384,12 @@ const PAGE_SEGMENTS: Readonly<Record<string, (value: string) => boolean>> = {
   ':page': (value) => UUID.test(value) || PAGE_KEYS.includes(value),
   ':slot': (value) => /^[a-z][a-z0-9-]{0,31}$/.test(value),
   ':placement': (value) => UUID.test(value),
+  // A code of the supported-language registry: a bare language code (en, fa, ar).
+  ':language': (value) => /^[a-z]{2,3}$/.test(value),
 };
 const PAGE_ROUTES: Readonly<Record<string, readonly string[]>> = {
+  // The history of one buyer language (languages, ADR-0057).
+  GET: ['languages/admin/languages/:language/history'],
   // The page's settings, replaced as a whole (a draft change; publishing is another route).
   PUT: [
     'storefront/admin/pages/:page',
@@ -3395,6 +3405,8 @@ const PAGE_ROUTES: Readonly<Record<string, readonly string[]>> = {
     'storefront/admin/pages/:page/restore',
     'storefront/admin/pages/:page/publish',
     'storefront/admin/pages/:page/archive',
+    // A never-published Draft language removed (languages, ADR-0057).
+    'languages/admin/languages/:language/remove',
   ],
   // A module removed from a slot.
   DELETE: ['storefront/admin/pages/:page/slots/:slot/modules/:placement'],

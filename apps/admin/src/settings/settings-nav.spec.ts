@@ -12,7 +12,15 @@ describe('settings map', () => {
   it('lists the groups and pages that exist today, in design order', () => {
     expect(settingsGroups.map((group) => [group.id, group.links.map((link) => link.href)])).toEqual(
       [
-        ['general', ['/settings/support', '/settings/service-areas', '/settings/lists']],
+        [
+          'general',
+          [
+            '/settings/support',
+            '/settings/service-areas',
+            '/settings/languages',
+            '/settings/lists',
+          ],
+        ],
         ['orders', ['/settings/order-acceptance']],
         ['delivery', ['/settings/delivery', '/settings/fleets']],
         ['catalogue', ['/settings/offer-review', '/settings/emergency-stop', '/settings/reviews']],
@@ -98,6 +106,7 @@ describe('settings map', () => {
     expect(keys('admins')).toEqual(['identity.admin-account.view']);
     expect(keys('roles')).toEqual(['identity.platform-role.view']);
     expect(keys('review-policy')).toEqual(['system-requests.policy.view']);
+    expect(keys('languages')).toEqual(['languages.language.view']);
     expect(keys('offer-review')).toEqual(['settings.offer-review.view']);
     expect(keys('order-acceptance')).toEqual(['settings.order-acceptance.view']);
     expect(keys('emergency-stop')).toEqual([
@@ -105,7 +114,7 @@ describe('settings map', () => {
       'settings.offer-review.emergency-stop',
     ]);
     expect(keys('reviews')).toEqual(['settings.reviews.view']);
-    expect(settingsViewKeys).toHaveLength(23);
+    expect(settingsViewKeys).toHaveLength(24);
   });
 
   it('finds a link with its group, and nothing for an unknown id', () => {
@@ -120,7 +129,7 @@ describe('visibleSettings', () => {
       group.links.flatMap((link) => [...link.view, ...link.manage]),
     );
     expect(shape(all)).toEqual([
-      ['general', ['support', 'service-areas', 'lists']],
+      ['general', ['support', 'service-areas', 'languages', 'lists']],
       ['orders', ['order-acceptance']],
       ['delivery', ['delivery', 'fleets']],
       ['catalogue', ['offer-review', 'emergency-stop', 'reviews']],
