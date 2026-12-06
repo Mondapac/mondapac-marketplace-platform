@@ -1,11 +1,14 @@
 import { Logger } from '@nestjs/common';
 import { err, ok, parseId } from '@mondapac/shared-kernel';
 import type { CallContext, Clock, Result } from '@mondapac/shared-kernel';
+import { derivedId } from '../../../../platform/hashing/derived-id';
+import type { OutboxWriter } from '../../../../platform/events/outbox-writer';
 import type { AuditWriter } from '../../../../platform/audit/audit-writer';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import { SELLERS_SELLER_SETTINGS_EDIT } from '../../contracts/permissions';
 import { AiAccessChanged } from '../../domain/audit';
+import { SellerAiAccessEnabled } from '../../domain/events';
 import type { AiAccessSettingRepository } from '../ports/ai-access-setting.repository';
 
 /** The seller from the path and the body as it came: `{ enabled }`. */
@@ -36,6 +39,7 @@ export interface ChangeAiAccessDependencies {
   readonly unitOfWork: UnitOfWork;
   readonly aiAccessSetting: AiAccessSettingRepository;
   readonly audit: AuditWriter;
+  readonly outbox: OutboxWriter;
   readonly clock: Clock;
 }
 
@@ -45,9 +49,9 @@ const BODY_KEYS = ['enabled'] as const;
  * `sellers.change-ai-access` (SEL-25; ADR-0019 decision 7): an admin switches AI on or off for one
  * seller. Rule `permissions [sellers.seller-settings.edit]` (platform scope, not protected); admin
  * population only. One read-write unit: the settings row is locked by a version bump, the switch is
- * set with who and when and the audit row `sellers.ai-access.changed` is written. No outbox event:
- * `platform/ai` reads the switch at use time through the `aiAccessOf` facade, nothing consumes a
- * change. A repeat of the value already held is `changed: false` with no audit row. An unknown
+ * set with who and when and the audit row `sellers.ai-access.changed` is written. Turning it ON also
+ * appends `sellers.ai-access-enabled.v1` (Hassan L4: the seller is told); turning it off appends
+ * nothing: `platform/ai` reads the switch at use time through the `aiAccessOf` facade. A repeat of the value already held is `changed: false` with no audit row. An unknown
  * seller and another Market's seller are both `file.not-found`. An acting-as session is refused
  * on the reserved `actingAs` marker (identity design 3.4), as the settings store does: no session
  * carries it yet, and the first one that does is refused here without a change.
@@ -119,7 +123,7 @@ export class ChangeAiAccessUseCase extends UseCase<
       return err({ code: 'validation.failed', fields });
     }
 
-    const { unitOfWork, aiAccessSetting, audit, clock } = this.deps;
+    const { unitOfWork, aiAccessSetting, audit, outbox, clock } = this.deps;
     return unitOfWork.run<ChangeAiAccessResult, ChangeAiAccessFailure>(market, async () => {
       const state = await aiAccessSetting.lock(market, sellerId);
       if (state === null) return err({ code: 'file.not-found' });
@@ -137,6 +141,16 @@ export class ChangeAiAccessUseCase extends UseCase<
           after: { enabled: enabled },
         }),
       );
+      if (enabled) {
+        await outbox.append(context, [
+          SellerAiAccessEnabled.record({
+            aggregateId: derivedId<'SellerAiAccess'>('seller-ai-access', sellerId),
+            aggregateVersion: state.version,
+            occurredAt: now,
+            payload: { sellerId },
+          }),
+        ]);
+      }
       return ok({ enabled, changed: true });
     });
   }

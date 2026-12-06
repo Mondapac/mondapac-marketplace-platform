@@ -1291,6 +1291,13 @@
     }
   },
   {
+    "type": "sellers.ai-access-enabled.v1",
+    "aggregateType": "seller-ai-access",
+    "fields": {
+      "sellerId": "id"
+    }
+  },
+  {
     "type": "sellers.category-proposals-granted.v1",
     "aggregateType": "seller-admin-settings",
     "fields": {

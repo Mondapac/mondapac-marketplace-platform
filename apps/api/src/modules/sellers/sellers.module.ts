@@ -34,6 +34,13 @@ import { ListsModule, registerLists } from '../lists';
 import { SELLERS_LISTS } from './application/saved-filters/list-definitions';
 import { BUSINESS_FILE_REVISION_REPOSITORY } from './application/ports/business-file-revision.repository';
 import { REVIEWER_NOTIFIER } from './application/ports/reviewer-notifier';
+import {
+  SELLER_MAIL_POLICY,
+  SELLER_OWNER_CONTACT,
+} from './application/ports/ai-access-notice.ports';
+import { SendAiAccessNotice } from './application/use-cases/send-ai-access-notice.use-case';
+import { aiAccessNoticeSubscriptions } from './presentation/subscribers/ai-access-notice.subscriptions';
+import { MAIL_TRANSPORT } from '../../platform/mail/mail-transport';
 import { REVISION_CONTENT_SEALER } from './application/ports/revision-content-sealer';
 import { SELLER_HEALTH_POLICY } from './application/ports/seller-health-policy';
 import { SELLER_HEALTH_REQUEST_STORE } from './application/ports/seller-health-request.store';
@@ -317,6 +324,9 @@ const PORT = {
   blogAccess: BLOG_ACCESS_REPOSITORY,
   categoryProposalsSetting: CATEGORY_PROPOSALS_SETTING_REPOSITORY,
   aiAccessSetting: AI_ACCESS_SETTING_REPOSITORY,
+  contacts: SELLER_OWNER_CONTACT,
+  transport: MAIL_TRANSPORT,
+  mailPolicy: SELLER_MAIL_POLICY,
   offerReviewFlags: OFFER_REVIEW_FLAGS_REPOSITORY,
   stepUp: STEP_UP_CONSUMER,
   businessActivities: SELLER_BUSINESS_ACTIVITY_REPOSITORY,
@@ -960,7 +970,15 @@ const REVIEW_DECISION_PORTS = {
       unitOfWork: true,
       aiAccessSetting: true,
       audit: true,
+      outbox: true,
       clock: true,
+    }),
+    useCaseProvider(SendAiAccessNotice, {
+      unitOfWork: true,
+      aiAccessSetting: true,
+      contacts: true,
+      transport: true,
+      mailPolicy: true,
     }),
     useCaseProvider(ViewAiAccessUseCase, { unitOfWork: true, aiAccessSetting: true }),
     // SEL-25, the Offer review flags (risk-based Offer approval slice 4): the read pair behind
@@ -1376,15 +1394,17 @@ const REVIEW_DECISION_PORTS = {
     ),
     registerSubscriptionsFrom(
       'sellers',
-      [CreateSellerFile, AfterSubmission, CloseDecision, ApplySignupCultures],
+      [CreateSellerFile, AfterSubmission, CloseDecision, ApplySignupCultures, SendAiAccessNotice],
       (
         createFile: CreateSellerFile,
         afterSubmission: AfterSubmission,
         closeDecision: CloseDecision,
         applySignupCultures: ApplySignupCultures,
+        aiAccessNotice: SendAiAccessNotice,
       ) => [
         ...sellerFileSubscriptions(createFile, afterSubmission, applySignupCultures),
         ...decisionSubscriptions(closeDecision),
+        ...aiAccessNoticeSubscriptions(aiAccessNotice),
       ],
     ),
   ],

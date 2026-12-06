@@ -286,6 +286,8 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'search.index-type-deactivated',
       'search.unindex-suspended-seller',
       'sellers.after-submission',
+      // Hassan L4: the mail that tells a seller AI was switched on for them.
+      'sellers.ai-access-notice',
       // Multi-culture package 2 (ADR-0048): a new seller's default "universal" cultures.
       'sellers.apply-signup-cultures',
       'sellers.close-decision-approved',
