@@ -92,4 +92,14 @@ export interface PublicReviewView {
   readonly editedOn: string | null;
   /** How many accounts found the review helpful (a number only: never who). */
   readonly helpfulCount: number;
+  /** The shop's one public reply, if it wrote one. */
+  readonly reply: PublicReplyView | null;
+}
+
+/** The shop's reply as the public sees it: the day only, like the review. */
+export interface PublicReplyView {
+  readonly sellerId: Id<'Seller'>;
+  readonly body: string;
+  readonly repliedOn: string;
+  readonly editedOn: string | null;
 }

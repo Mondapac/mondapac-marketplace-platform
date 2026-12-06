@@ -129,13 +129,21 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
   ],
   // The buyer edits their own review.
   PATCH: ['reviews/products/:id'],
-  PUT: ['cart/items/:id', 'customers/me/addresses/:id', 'customers/me/followed-stores/:id'],
+  PUT: [
+    'cart/items/:id',
+    'customers/me/addresses/:id',
+    'customers/me/followed-stores/:id',
+    // The buyer marks a published review helpful (by the id the public list shows).
+    'reviews/products/:id/helpful',
+  ],
   DELETE: [
     'customers/me/followed-stores/:id',
     'cart/items/:id',
     'customers/me/addresses/:id',
     'cart/saved/:id',
     'reviews/products/:id',
+    // The buyer takes a helpful vote back.
+    'reviews/products/:id/helpful',
     // The buyer deletes one of their own assistant conversations.
     'assistant/conversations/:id',
   ],

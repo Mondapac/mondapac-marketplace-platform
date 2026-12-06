@@ -281,6 +281,9 @@ describe('storefront session relay: what may cross', () => {
     expect(isSessionPathAllowed('PATCH', ['reviews', 'products', ID])).toBe(true);
     expect(isSessionPathAllowed('DELETE', ['reviews', 'products', ID])).toBe(true);
     expect(isSessionPathAllowed('POST', ['reviews', 'seller-orders', ID, 'rating'])).toBe(true);
+    expect(isSessionPathAllowed('PUT', ['reviews', 'products', ID, 'helpful'])).toBe(true);
+    expect(isSessionPathAllowed('DELETE', ['reviews', 'products', ID, 'helpful'])).toBe(true);
+    expect(isSessionPathAllowed('POST', ['reviews', 'products', ID, 'helpful'])).toBe(false);
 
     // The admin routes, the public reads and the other methods do not cross.
     expect(isSessionPathAllowed('GET', ['reviews', 'admin', 'settings'])).toBe(false);

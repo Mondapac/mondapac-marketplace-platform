@@ -288,6 +288,15 @@ export async function listProductReviews(
       publishedOn: dayOf(record.publishedAt!),
       editedOn: record.editedAt === null ? null : dayOf(record.editedAt),
       helpfulCount: record.helpfulCount,
+      reply:
+        record.reply === null
+          ? null
+          : {
+              sellerId: record.reply.sellerId,
+              body: record.reply.body,
+              repliedOn: dayOf(record.reply.createdAt),
+              editedOn: record.reply.editedAt === null ? null : dayOf(record.reply.editedAt),
+            },
     })),
     nextCursor: read.value.length > settings.pageSize && last !== undefined ? last.publicId : null,
   });
