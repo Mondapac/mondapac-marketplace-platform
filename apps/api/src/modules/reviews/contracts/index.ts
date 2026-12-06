@@ -4,6 +4,8 @@
 export { REVIEWS_AUDIT_ACTIONS } from '../domain/audit';
 export {
   DeliveryProblemFlagged,
+  SELLER_REVIEW_ALERTS,
+  SellerReviewAlertRaised,
   ReviewHeld,
   ReviewHidden,
   ReviewPublished,

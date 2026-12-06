@@ -1211,6 +1211,14 @@
     }
   },
   {
+    "type": "reviews.seller-review-alert-raised.v1",
+    "aggregateType": "seller-review-alert",
+    "fields": {
+      "sellerId": "id",
+      "alert": "enumOf(burst|arrival-problems)"
+    }
+  },
+  {
     "type": "sellers.business-file-submitted.v1",
     "aggregateType": "seller-file",
     "fields": {

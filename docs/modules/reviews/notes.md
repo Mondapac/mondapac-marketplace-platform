@@ -422,3 +422,10 @@ unreadable.
   true. It sends `sort=top-rated`, which the API refuses until the Market's `search.ratingBoost`
   is enabled, so john turns on `ratingBoost.enabled` in the Market config and the web switch
   together (with the reviews switch on).
+- Admin alerts (phase 4, PR 2): event `reviews.seller-review-alert-raised.v1` (`sellerId`, `alert` = `burst` | `arrival-problems`)
+  becomes the admin notice `admin.seller-review-alert` for admins with `reviews.moderation.queue`. `burst` is raised by the
+  review that makes the count of other first-time reviewers reach exactly 20 (later ones are held but silent).
+  `arrival-problems` is raised by the summary rebuild when a seller's share of "did not arrive ok" answers crosses 20% with at
+  least 10 answers (compared with the stored summary before the rebuild, so once per crossing). The limits are constants in
+  `domain/seller-overlap.ts`; see the FE register for making them settings.
+- Same-address signal: not built; it must be an asynchronous system-actor check, see FE-20261206-reviews-same-address-as-seller-signal.
