@@ -1906,5 +1906,9 @@
     "close": "Close offer",
     "no-thanks": "No, thanks",
     "region": "Offer"
+  },
+  "preview": {
+    "bar": "Preview — buyers can't see this",
+    "exit": "Exit preview"
   }
 }

@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261206-language-preview-outage-keeps-cookie",
+  "area": "content",
+  "title": "Keep the preview cookie through a short API outage",
+  "desc": "The site drops the preview cookie whenever the API does not confirm it, also on a network failure; the admin then starts a new preview. Tell a refusal (404) from a failure and keep the cookie on a failure.",
+  "src": "language-module-phase-8-preview",
+  "date": "2026-12-06",
+  "trig": "Admins report losing previews during API restarts.",
+  "prio": "پایین",
+  "status": "موکول"
+}

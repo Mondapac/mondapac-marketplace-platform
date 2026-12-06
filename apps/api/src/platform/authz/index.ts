@@ -28,6 +28,7 @@ export {
   type SellerJobContext,
   type SellerJobIdentity,
 } from './job-identity';
+export { LIVE_ADMIN_CHECK, type LiveAdminCheck } from './live-admin-check';
 export type {
   AccessDeclaration,
   AccessRule,

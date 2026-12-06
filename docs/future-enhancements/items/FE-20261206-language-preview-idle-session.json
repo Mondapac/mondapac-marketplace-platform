@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261206-language-preview-idle-session",
+  "area": "content",
+  "title": "Preview survives the admin panel's idle timeout",
+  "desc": "A preview ends when the admin session that started it stops being live, which includes the panel's idle timeout, because the buyer-site requests do not move the session's last-seen time. Consider letting a live preview count as activity, after Hassan's review.",
+  "src": "language-module-phase-8-preview",
+  "date": "2026-12-06",
+  "trig": "Admins report previews ending while they browse the site.",
+  "prio": "پایین",
+  "status": "موکول"
+}

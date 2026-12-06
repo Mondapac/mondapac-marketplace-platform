@@ -8,6 +8,7 @@ const BY_CODE: Readonly<Record<string, string>> = {
   'request.throttled': 'throttled',
   'request.csrf': 'csrf',
   'access.denied': 'denied',
+  'languages.preview-unavailable': 'preview-unavailable',
 };
 
 /** The message key (under `languages.error`) for a failed read or write. */

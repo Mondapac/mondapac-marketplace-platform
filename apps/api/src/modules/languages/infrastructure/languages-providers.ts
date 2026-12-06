@@ -30,6 +30,22 @@ import {
   type TranslationWorkbookWriter,
 } from '../application/ports/translation-workbook';
 import { ExceljsTranslationWorkbook } from './exceljs-translation-workbook';
+import { LIVE_ADMIN_CHECK, type LiveAdminCheck } from '../../../platform/authz';
+import { PREVIEW_SECRETS, type PreviewSecrets } from '../application/ports/preview-secrets';
+import {
+  PREVIEW_SESSION_REPOSITORY,
+  type PreviewSessionRepository,
+} from '../application/ports/preview-session.repository';
+import { PREVIEW_SITE, type PreviewSite } from '../application/ports/preview-site';
+import {
+  PREVIEW_STAFF_CHECK,
+  type PreviewStaffCheck,
+} from '../application/ports/preview-staff-check';
+import { StartLanguagePreview } from '../application/use-cases/start-language-preview.use-case';
+import { ConfigPreviewSite } from './config-preview-site';
+import { LiveAdminPreviewStaffCheck } from './live-admin-preview-staff-check';
+import { PrismaPreviewSessionRepository } from './prisma-preview-session.repository';
+import { RandomPreviewSecrets } from './random-preview-secrets';
 import { BuildTranslationManifestSource } from './build-translation-manifest-source';
 import { PrismaTranslationRepository } from './prisma-translation.repository';
 import { ConfigMarketDefaultLanguage } from './config-market-default-language';
@@ -68,6 +84,25 @@ export const languagesProviders: readonly FactoryProvider[] = [
     inject: [MarketRegistry],
     useFactory: (markets: MarketRegistry): MarketDefaultLanguage =>
       new ConfigMarketDefaultLanguage(markets),
+  },
+  {
+    provide: PREVIEW_SESSION_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): PreviewSessionRepository =>
+      new PrismaPreviewSessionRepository(prisma),
+  },
+  { provide: PREVIEW_SECRETS, useFactory: (): PreviewSecrets => new RandomPreviewSecrets() },
+  {
+    provide: PREVIEW_SITE,
+    inject: [MarketRegistry],
+    useFactory: (markets: MarketRegistry): PreviewSite => new ConfigPreviewSite(markets),
+  },
+  {
+    // Every read of a preview asks identity again: live session, active admin, the start's rule.
+    provide: PREVIEW_STAFF_CHECK,
+    inject: [LIVE_ADMIN_CHECK],
+    useFactory: (live: LiveAdminCheck): PreviewStaffCheck =>
+      new LiveAdminPreviewStaffCheck(live, StartLanguagePreview.access),
   },
   {
     // Fail closed until build phase 10 brings the full gate.

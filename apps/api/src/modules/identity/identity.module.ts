@@ -692,15 +692,22 @@ function useCaseProvider<D, U>(
     },
     {
       provide: JOB_IDENTITY_RESOLVER,
-      inject: [UNIT_OF_WORK, ACCOUNT_REPOSITORY, SESSION_REPOSITORY, SELLER_MEMBERSHIP_REPOSITORY],
+      inject: [
+        UNIT_OF_WORK,
+        ACCOUNT_REPOSITORY,
+        SESSION_REPOSITORY,
+        SELLER_MEMBERSHIP_REPOSITORY,
+        CLOCK,
+      ],
       useFactory: (
         unitOfWork: UnitOfWork,
         accounts: AccountRepository,
         sessions: SessionRepository,
         memberships: SellerMembershipRepository,
+        clock: Clock,
       ) =>
         jobIdentityResolverOf(
-          new AdminJobIdentityResolver({ unitOfWork, accounts, sessions }),
+          new AdminJobIdentityResolver({ unitOfWork, accounts, sessions, clock }),
           new SellerJobIdentityResolver({ unitOfWork, accounts, sessions, memberships }),
         ),
     },

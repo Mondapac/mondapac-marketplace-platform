@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261206-language-preview-invalid-notice",
+  "area": "content",
+  "title": "Tell the admin why a preview link did not open",
+  "desc": "A spent, expired or foreign preview link now just opens the home page in the buyer's language. Show a short notice (link used or expired; start a new preview from Settings > Languages).",
+  "src": "language-module-phase-8-preview",
+  "date": "2026-12-06",
+  "trig": "Admins are confused by a spent link.",
+  "prio": "پایین",
+  "status": "موکول"
+}

@@ -202,6 +202,75 @@ describe('LanguagePanel', () => {
     expect(screen.getByText('Persian · فارسی')).toBeTruthy();
   });
 
+  it('opens the buyer site in a new tab with a one-time preview address', async () => {
+    const tab = { opener: {} as unknown, location: { replace: vi.fn() }, close: vi.fn() };
+    const open = vi.spyOn(window, 'open').mockReturnValue(tab as unknown as Window);
+    call.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      body: {
+        url: 'https://storefront.test/language-preview?token=mlp1_x',
+        expiresAt: '2026-12-06T09:00:00Z',
+      },
+    });
+    render(
+      wrap(<LanguagePanel initial={persian} history={[]} csrfToken="csrf" canManage={false} />),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Preview on site' }));
+    // Opened inside the click (no pop-up blocker), with no opener.
+    expect(open).toHaveBeenCalledWith('', '_blank');
+    expect(tab.opener).toBeNull();
+    await waitFor(() =>
+      expect(tab.location.replace).toHaveBeenCalledWith(
+        'https://storefront.test/language-preview?token=mlp1_x',
+      ),
+    );
+    expect(call).toHaveBeenCalledWith(
+      'POST',
+      'languages/admin/preview',
+      { language: 'fa' },
+      'csrf',
+    );
+    expect(screen.queryByText(/mlp1_x/)).toBeNull();
+    open.mockRestore();
+  });
+
+  it('closes the tab and says why when the preview cannot start', async () => {
+    const tab = { opener: {} as unknown, location: { replace: vi.fn() }, close: vi.fn() };
+    const open = vi.spyOn(window, 'open').mockReturnValue(tab as unknown as Window);
+    call.mockResolvedValueOnce({
+      ok: false,
+      failure: { status: 503, code: 'languages.preview-unavailable' },
+    });
+    render(wrap(<LanguagePanel initial={persian} history={[]} csrfToken="csrf" canManage />));
+    fireEvent.click(screen.getByRole('button', { name: 'Preview on site' }));
+    expect(
+      await screen.findByText("Preview is not set up for this Market's site yet."),
+    ).toBeTruthy();
+    expect(tab.close).toHaveBeenCalled();
+    expect(tab.location.replace).not.toHaveBeenCalled();
+    open.mockRestore();
+  });
+
+  it('offers no preview of the default language or a turned-off one', () => {
+    const { unmount } = render(
+      wrap(<LanguagePanel initial={english} history={[]} csrfToken="csrf" canManage />),
+    );
+    expect(screen.queryByRole('button', { name: 'Preview on site' })).toBeNull();
+    unmount();
+    render(
+      wrap(
+        <LanguagePanel
+          initial={{ ...persian, state: 'turned-off', everPublished: true }}
+          history={[]}
+          csrfToken="csrf"
+          canManage
+        />,
+      ),
+    );
+    expect(screen.queryByRole('button', { name: 'Preview on site' })).toBeNull();
+  });
+
   it('shows English as the fixed default, with no checks and no actions', () => {
     render(wrap(<LanguagePanel initial={english} history={[]} csrfToken="csrf" canManage />));
     expect(screen.queryByRole('button', { name: 'Publish' })).toBeNull();

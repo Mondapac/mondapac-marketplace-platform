@@ -36,6 +36,19 @@ import {
 } from './application/ports/translation-workbook';
 import { TRANSLATION_MANIFEST_SOURCE } from './application/ports/translation-manifest-source';
 import { TRANSLATION_REPOSITORY } from './application/ports/translation.repository';
+import type { PreviewDependencies } from './application/preview-flow';
+import { PREVIEW_SECRETS } from './application/ports/preview-secrets';
+import { PREVIEW_SESSION_REPOSITORY } from './application/ports/preview-session.repository';
+import { PREVIEW_SITE } from './application/ports/preview-site';
+import { PREVIEW_STAFF_CHECK } from './application/ports/preview-staff-check';
+import { EndLanguagePreview } from './application/use-cases/end-language-preview.use-case';
+import { ReadLanguagePreview } from './application/use-cases/read-language-preview.use-case';
+import { RedeemLanguagePreview } from './application/use-cases/redeem-language-preview.use-case';
+import { StartLanguagePreview } from './application/use-cases/start-language-preview.use-case';
+import {
+  AdminLanguagePreviewController,
+  PublicLanguagePreviewController,
+} from './presentation/preview.controller';
 import { ApproveTranslation } from './application/use-cases/approve-translation.use-case';
 import { ExportTranslations } from './application/use-cases/export-translations.use-case';
 import { ImportTranslations } from './application/use-cases/import-translations.use-case';
@@ -100,6 +113,37 @@ const TRANSLATION_PORTS: readonly [keyof TranslationListDependencies, InjectionT
   ['fileParser', TRANSLATION_FILE_PARSER],
 ];
 
+const PREVIEW_PORTS: readonly [keyof PreviewDependencies, InjectionToken][] = [
+  ['unitOfWork', UNIT_OF_WORK],
+  ['previews', PREVIEW_SESSION_REPOSITORY],
+  ['languages', MARKET_LANGUAGE_REPOSITORY],
+  ['defaults', MARKET_DEFAULT_LANGUAGE],
+  ['translations', TRANSLATION_REPOSITORY],
+  ['secrets', PREVIEW_SECRETS],
+  ['staff', PREVIEW_STAFF_CHECK],
+  ['site', PREVIEW_SITE],
+  ['audit', AUDIT_WRITER],
+  ['ids', ID_GENERATOR],
+  ['clock', CLOCK],
+];
+
+type PreviewUseCaseClass<U> = new (gate: UseCaseGate, deps: PreviewDependencies) => U;
+
+/** The staff-preview use cases (build phase 8) share one dependency object. */
+function previewUseCaseProvider<U>(type: PreviewUseCaseClass<U>): FactoryProvider<U> {
+  return {
+    provide: type,
+    inject: [USE_CASE_GATE, ...PREVIEW_PORTS.map(([, token]) => token)],
+    useFactory: (gate: UseCaseGate, ...values: unknown[]) =>
+      new type(
+        gate,
+        Object.fromEntries(
+          PREVIEW_PORTS.map(([name], index) => [name, values[index]]),
+        ) as unknown as PreviewDependencies,
+      ),
+  };
+}
+
 type TranslationUseCaseClass<U> = new (gate: UseCaseGate, deps: TranslationsDependencies) => U;
 
 /** The translation-store use cases share one dependency object, built from the same ports. */
@@ -143,8 +187,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
  * system-requests). languages imports no module. The translation store (build phase 5: the key
  * catalogue synced from the build-time manifest as a release step, translations per Market and
  * language with the ICU and claim checks, the second approval of sensitive texts, and the versioned
- * catalogue of Published languages) lives in the same module. The gate's checks and the buyer-site
- * reads follow in later build phases.
+ * catalogue of Published languages) lives in the same module, and so does the staff preview of a
+ * Draft language on the buyer site (build phase 8). The gate's checks follow in a later phase.
  */
 @Global()
 @Module({
@@ -154,6 +198,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     AdminTranslationsController,
     AdminTranslationListController,
     PublicCatalogueController,
+    AdminLanguagePreviewController,
+    PublicLanguagePreviewController,
   ],
   providers: [
     PersistenceModule.auditWriterFor('languages'),
@@ -191,6 +237,9 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       ReadTranslationCatalogue,
       ReadCatalogueVersion,
     ].map((type) => translationUseCaseProvider(type as TranslationUseCaseClass<unknown>)),
+    ...[StartLanguagePreview, RedeemLanguagePreview, ReadLanguagePreview, EndLanguagePreview].map(
+      (type) => previewUseCaseProvider(type as PreviewUseCaseClass<unknown>),
+    ),
     registerJobsFrom('languages', [SyncTranslationKeys], (sync: SyncTranslationKeys) => [
       syncTranslationKeysJob(sync),
     ]),

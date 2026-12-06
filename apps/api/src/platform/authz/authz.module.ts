@@ -15,6 +15,8 @@ import {
 } from './step-up.guard';
 import { createUseCaseGate } from './use-case-gate';
 import { USE_CASE_GATE } from './use-case-gate.token';
+import { JOB_CALL_CONTEXTS, type JobCallContexts } from './job-identity';
+import { IdentityLiveAdminCheck, LIVE_ADMIN_CHECK, type LiveAdminCheck } from './live-admin-check';
 
 /**
  * The access-rule mechanism (identity design 5.2; platform-foundations design 6). Global, like
@@ -58,6 +60,16 @@ export class AuthzModule {
           useFactory: (source: StepUpProofConsumer): StepUpProofConsumer => source,
         },
         StepUpGuard,
+        // identity's live-admin answer for an anonymous request that rides on an admin's start
+        // (a staff preview of a Draft language, ADR-0057 decision 10).
+        {
+          provide: LIVE_ADMIN_CHECK,
+          inject: [JOB_CALL_CONTEXTS, AUTHORISATION_CHECK],
+          useFactory: (
+            contexts: JobCallContexts,
+            authorisation: AuthorisationCheck,
+          ): LiveAdminCheck => new IdentityLiveAdminCheck(contexts, authorisation),
+        },
         {
           provide: USE_CASE_GATE,
           inject: [MarketRegistry, AUTHORISATION_CHECK],
@@ -73,6 +85,7 @@ export class AuthzModule {
         STEP_UP_CHECK,
         STEP_UP_CONSUMER,
         StepUpGuard,
+        LIVE_ADMIN_CHECK,
       ],
     };
   }

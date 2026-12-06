@@ -2,6 +2,13 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { ga4IdFor } from './src/analytics/ga4-config.ts';
 import { readPublishedLocalesWith } from './src/i18n/catalogue-source.ts';
 import { DEFAULT_LOCALE } from './src/i18n/locale.ts';
+import {
+  PREVIEW_PATH,
+  previewCookieName,
+  previewCookieValue,
+  previewMarketOf,
+  readPreviewWith,
+} from './src/i18n/preview-source.ts';
 import { makeNonce, policyPath, storefrontCsp } from './src/security/storefront-csp.ts';
 import { mapIsOn } from './src/delivery/map-config.ts';
 import { NOINDEX_HEADER, indexingOn } from './src/seo/indexing.ts';
@@ -64,7 +71,47 @@ export async function proxy(request?: NextRequest): Promise<NextResponse> {
     }
   }
   const missing = request ? await missingRoute(request) : null;
-  return pageResponse(request, missing, await otherLanguagePublished(request));
+  const preview = await previewState(request);
+  const response = pageResponse(
+    request,
+    missing,
+    preview !== 'none' || (await otherLanguagePublished(request)),
+  );
+  if (preview !== 'none') {
+    // A staff preview (ADR-0057 decision 10): never cached anywhere, and no address leaves with a
+    // Referer. A cookie the API no longer confirms is dropped.
+    response.headers.set('Referrer-Policy', 'no-referrer');
+    if (preview.kind === 'gone') {
+      response.cookies.set({
+        name: preview.name,
+        value: '',
+        httpOnly: true,
+        secure: true,
+        sameSite: 'lax',
+        path: '/',
+        maxAge: 0,
+      });
+    }
+  }
+  return response;
+}
+
+type PreviewState = 'none' | { readonly kind: 'live' | 'gone'; readonly name: string };
+
+/** Whether a page request carries a staff-preview cookie, and whether the API still confirms it. */
+async function previewState(request?: NextRequest): Promise<PreviewState> {
+  if (!request || !policyPath(request.nextUrl.pathname)) return 'none';
+  // The preview's own routes set and clear the cookie themselves.
+  if (request.nextUrl.pathname.startsWith(PREVIEW_PATH)) return 'none';
+  const config = storefrontApiConfig();
+  const market = previewMarketOf(config, request.headers);
+  if (market === undefined) return 'none';
+  const name = previewCookieName(market);
+  const raw = request.cookies.get(name)?.value;
+  if (raw === undefined) return 'none';
+  const cookie = previewCookieValue(raw);
+  const live = await readPreviewWith(config, request.headers, cookie);
+  return { kind: live === null ? 'gone' : 'live', name };
 }
 
 /** True when the host's Market publishes a language other than the default (read with a short TTL). */

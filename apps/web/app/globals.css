@@ -11949,3 +11949,53 @@ button.login {
 :root[data-popup='open'] .aslaunch {
   display: none;
 }
+
+/* Staff preview of a Draft language (ADR-0057 decision 10): a bar above the whole page. */
+.preview-bar {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 60;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 12px;
+  padding-block: 8px;
+  padding-inline: 16px;
+  background: var(--sf-warn-soft);
+  color: var(--sf-warn-ink-strong);
+  border-block-end: 1px solid var(--sf-warn-line);
+  font-size: 14px;
+  line-height: 1.4;
+}
+.preview-bar__text {
+  font-weight: 600;
+}
+.preview-bar__language {
+  padding-inline: 6px;
+  border: 1px solid var(--sf-warn-line);
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.preview-bar__form {
+  margin: 0;
+}
+.preview-bar__exit {
+  min-block-size: 32px;
+  padding-inline: 12px;
+  border: 1px solid var(--sf-warn-ink);
+  border-radius: 999px;
+  background: var(--sf-white);
+  color: var(--sf-warn-ink-strong);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.preview-bar__exit:hover {
+  background: var(--sf-saffron-soft);
+}
+.preview-bar__exit:focus-visible {
+  outline: 2px solid var(--sf-teal);
+  outline-offset: 2px;
+}

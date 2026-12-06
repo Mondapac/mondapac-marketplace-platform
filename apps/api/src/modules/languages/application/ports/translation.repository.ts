@@ -101,6 +101,11 @@ export interface TranslationRepository {
   /** The text of every Reviewed translation of a language, by key: what a buyer site shows. */
   reviewedTexts(market: MarketContext, language: string): Promise<ReadonlyMap<string, string>>;
   /**
+   * The text of every saved translation of a language that is not Obsolete (Draft, Reviewed, Needs
+   * approval, Changed), by key: what a staff preview shows (ADR-0057 decision 10). Never a buyer's.
+   */
+  previewTexts(market: MarketContext, language: string): Promise<ReadonlyMap<string, string>>;
+  /**
    * Notes that the language's catalogue changed: the first change after a quiet window moves the
    * version at once; changes inside the window only mark it pending, and the next read after the
    * window moves it once (a few changes made together make one version).

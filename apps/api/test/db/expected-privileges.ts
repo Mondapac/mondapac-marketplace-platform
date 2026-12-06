@@ -1286,6 +1286,12 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['bumped_at', 'pending', 'version'],
     },
+    // Languages staff preview (build phase 8): a preview is inserted, redeemed once (cookie hash and
+    // time) and ended; never deleted by the API.
+    'languages.preview_sessions': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['cookie_hash', 'ended_at', 'redeemed_at'],
+    },
     // Legal (personalization 1b): the current marketing consent changes (granted, source, time)
     // and is never removed by the API; its history is append-only.
     'legal.marketing_consents': {

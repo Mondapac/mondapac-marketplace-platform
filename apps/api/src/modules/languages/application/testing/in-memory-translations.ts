@@ -163,6 +163,16 @@ export class InMemoryTranslations implements TranslationRepository {
     );
   }
 
+  previewTexts(market: MarketContext, language: string): Promise<ReadonlyMap<string, string>> {
+    return Promise.resolve(
+      new Map(
+        [...this.rowsOf(market).values()]
+          .filter((r) => r.language === language && r.status !== 'obsolete')
+          .map((r) => [r.key, r.text]),
+      ),
+    );
+  }
+
   noteChange(
     market: MarketContext,
     language: string,
