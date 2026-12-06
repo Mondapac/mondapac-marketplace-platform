@@ -23,9 +23,14 @@ function recordingStore(name: string) {
 }
 
 describe('RoutedRateLimitCounters (ADR-0054 decision 1)', () => {
-  it('names a store for every counted class, and Redis for exactly the three high-traffic per-origin classes', () => {
+  it('names a store for every counted class, and Redis for exactly the four high-traffic per-origin classes', () => {
     expect(Object.keys(RATE_LIMIT_STORE_OF).sort()).toEqual([...ALL_CLASSES].sort());
-    expect([...REDIS_COUNTED_CLASSES].sort()).toEqual(['default', 'public-media', 'public-search']);
+    expect([...REDIS_COUNTED_CLASSES].sort()).toEqual([
+      'default',
+      'public-catalogue',
+      'public-media',
+      'public-search',
+    ]);
   });
 
   it('keeps anonymous-identity and every per-subject class in PostgreSQL (fail closed, Hassan)', () => {
@@ -42,7 +47,12 @@ describe('RoutedRateLimitCounters (ADR-0054 decision 1)', () => {
 
     for (const counted of ALL_CLASSES) await counters.consume(counted, 'k');
 
-    expect(redis.calls).toEqual(['public-media:k', 'public-search:k', 'default:k']);
+    expect(redis.calls).toEqual([
+      'public-media:k',
+      'public-search:k',
+      'public-catalogue:k',
+      'default:k',
+    ]);
     expect(postgres.calls).toEqual([
       'anonymous-identity:k',
       'assistant-message:k',

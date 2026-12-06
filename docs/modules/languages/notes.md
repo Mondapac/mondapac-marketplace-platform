@@ -123,6 +123,13 @@ Speed mode (CLAUDE.md): no G1/G2 or design document. The owner approved the lang
   are dropped). `proxy.ts` sets `Cache-Control: private, no-store` on documents once a second language is published.
 - Needs the API routes of PR 1697; without them the site stays English. Staff preview (Draft languages) is the
   next PR.
+## Public catalogue hardening (before build phase 8)
+- `GET languages/catalogue` (new): the default language first, then the Published ones; never cached.
+- `GET languages/catalogue/:language` and `/:language/version` carry the strong ETag `"<language>.<version>"`,
+  `Cache-Control: no-cache` and `Vary: X-Market-Id`; `If-None-Match` of the current version answers 304, and
+  the body route decides that from the cheap version read, without loading the texts.
+- Own rate-limit class `public-catalogue` (Market `requestLimits.publicCataloguePerMinute`, AU 120, Redis
+  store; migration 20261206030000 widens the counter key CHECK).
 ## Translator XLSX file (language module build phase 6)
 
 - Export: `GET languages/admin/translations/export?language=fa` (needs `languages.translation.edit`) answers an
