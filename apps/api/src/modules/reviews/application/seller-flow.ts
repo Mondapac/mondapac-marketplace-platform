@@ -15,7 +15,7 @@ import type {
   ReplyRecord,
   SellerReviewCursor,
 } from './ports/review.repository';
-import { recordReported } from './review-events';
+import { recordAuthorUpdate, recordReported } from './review-events';
 import type { ReviewsDependencies } from './reviews-dependencies';
 
 // The seller's side of reviews (buyer reviews and ratings package 4; owner decision N6, design 5.2
@@ -211,6 +211,8 @@ export async function writeReply(
       if (!(await deps.reviews.insertReplyIfAbsent(context.market, reply))) {
         return err({ code: 'reviews.already-replied' });
       }
+      // Reviews v2 phase 5: the author hears that the shop replied (a first reply only).
+      await recordAuthorUpdate(deps, context, found.review, 'seller-replied', now);
       return ok(reviewView({ review: found.review, reply }, settings.replyEditWindowDays));
     }
     if (found.reply === null || found.reply.status !== 'published') {

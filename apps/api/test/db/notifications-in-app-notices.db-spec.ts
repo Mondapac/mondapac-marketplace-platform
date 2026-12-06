@@ -5,6 +5,8 @@ import { Client } from 'pg';
 import type { NoticeScope } from '../../src/modules/notifications/application/ports/in-app-notice.repository';
 import {
   ADMIN_PRICE_HOLD_OPENED,
+  CUSTOMER_REVIEW_HELD,
+  CUSTOMER_REVIEW_REPLIED,
   SELLER_LOW_STOCK,
   SELLER_ORDER_PAID,
 } from '../../src/modules/notifications/domain/in-app-notice';
@@ -321,24 +323,121 @@ describe.each(TEST_MARKETS)('in-app notice repository in market %s (database)', 
     expect(reads.rowCount).toBe(0);
   });
 
+  it("keeps a buyer's notices to that account, per Market, capped per kind (reviews v2 phase 5)", async () => {
+    clock.advance(Temporal.Duration.from({ seconds: 1 }));
+    const since = clock.now();
+    const buyer = ids.next<'Account'>();
+    const otherBuyer = ids.next<'Account'>();
+    const addCustomer = async (target: MarketContext, accountId: Id<'Account'>, kind: string) => {
+      clock.advance(Temporal.Duration.from({ milliseconds: 1 }));
+      const noticeId = ids.next<'InAppNotice'>();
+      await value(target, () =>
+        repository.add(target, [
+          {
+            id: noticeId,
+            owner: { audience: 'customer', accountId },
+            kind,
+            params: { reviewId: ids.next(), productId: ids.next() },
+            createdAt: clock.now(),
+          },
+        ]),
+      );
+      return noticeId;
+    };
+    const first = await addCustomer(market, buyer, CUSTOMER_REVIEW_HELD);
+    const second = await addCustomer(market, buyer, CUSTOMER_REVIEW_HELD);
+    const reply = await addCustomer(market, buyer, CUSTOMER_REVIEW_REPLIED);
+    await addCustomer(market, otherBuyer, CUSTOMER_REVIEW_HELD);
+    const elsewhere = await addCustomer(other, buyer, CUSTOMER_REVIEW_HELD);
+    const scope = (accountId: Id<'Account'>): NoticeScope => ({
+      owner: { audience: 'customer', accountId },
+      accountId,
+      kinds: [CUSTOMER_REVIEW_HELD, CUSTOMER_REVIEW_REPLIED, SELLER_ORDER_PAID],
+      since,
+    });
+
+    const listed = await value(market, () =>
+      repository.list(market, scope(buyer), { before: null, limit: 20, show: 'all' }),
+    );
+    expect(listed.map((row) => row.id)).toEqual([reply, second, first]);
+    expect((await value(market, () => repository.unread(market, scope(buyer), []))).count).toBe(3);
+    expect(
+      await value(market, () => repository.markRead(market, buyer, [reply], clock.now())),
+    ).toBe(1);
+    expect(
+      [...(await value(market, () => repository.unreadIds(market, scope(buyer), 'all')))].sort(),
+    ).toEqual([second, first].sort());
+    expect(await value(market, () => repository.exists(market, scope(otherBuyer), first))).toBe(
+      false,
+    );
+
+    expect(
+      await value(market, () =>
+        repository.trim(
+          market,
+          { audience: 'customer', accountId: buyer },
+          1,
+          CUSTOMER_REVIEW_HELD,
+        ),
+      ),
+    ).toBe(1);
+    const left = await value(market, () =>
+      repository.list(market, scope(buyer), { before: null, limit: 20, show: 'all' }),
+    );
+    expect(left.map((row) => row.id)).toEqual([reply, second]);
+    const theirs = await value(market, () =>
+      repository.list(market, scope(otherBuyer), { before: null, limit: 20, show: 'all' }),
+    );
+    expect(theirs).toHaveLength(1);
+    const there = await value(other, () =>
+      repository.list(other, scope(buyer), { before: null, limit: 20, show: 'all' }),
+    );
+    expect(there.map((row) => row.id)).toEqual([elsewhere]);
+    // A seller scope and an admin scope never reach a buyer's notice.
+    const admin = await value(market, () =>
+      repository.list(
+        market,
+        { ...scope(buyer), owner: { audience: 'admin' } },
+        { before: null, limit: 200, show: 'all' },
+      ),
+    );
+    expect(admin.map((row) => row.id)).not.toContain(reply);
+  });
+
   it('refuses a row that breaks a CHECK', async () => {
-    const insert = (audience: string, sellerId: string | null, kind: string, params: string) =>
+    const insert = (
+      audience: string,
+      sellerId: string | null,
+      kind: string,
+      params: string,
+      accountId: string | null = null,
+    ) =>
       sql.query(
         `INSERT INTO notifications.in_app_notices
-           (market_id, id, tenant_id, audience, seller_id, kind, params, created_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, now())`,
-        [code, ids.next(), market.tenantId, audience, sellerId, kind, params],
+           (market_id, id, tenant_id, audience, seller_id, account_id, kind, params, created_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, now())`,
+        [code, ids.next(), market.tenantId, audience, sellerId, accountId, kind, params],
       );
     const seller = ids.next<'Seller'>();
-    for (const [audience, sellerId, kind, params] of [
-      ['admin', seller, SELLER_ORDER_PAID, '{}'],
-      ['seller', null, SELLER_ORDER_PAID, '{}'],
-      ['customer', null, SELLER_ORDER_PAID, '{}'],
-      ['seller', seller, 'Seller Order', '{}'],
-      ['seller', seller, SELLER_ORDER_PAID, '[]'],
-      ['seller', seller, SELLER_ORDER_PAID, JSON.stringify({ x: 'y'.repeat(1100) })],
+    const account = ids.next<'Account'>();
+    for (const [audience, sellerId, kind, params, accountId] of [
+      ['admin', seller, SELLER_ORDER_PAID, '{}', null],
+      ['seller', null, SELLER_ORDER_PAID, '{}', null],
+      ['customer', null, CUSTOMER_REVIEW_HELD, '{}', null],
+      ['customer', seller, CUSTOMER_REVIEW_HELD, '{}', account],
+      ['seller', seller, SELLER_ORDER_PAID, '{}', account],
+      ['admin', null, ADMIN_PRICE_HOLD_OPENED, '{}', account],
+      ['buyer', null, CUSTOMER_REVIEW_HELD, '{}', account],
+      ['seller', seller, 'Seller Order', '{}', null],
+      ['seller', seller, SELLER_ORDER_PAID, '[]', null],
+      ['seller', seller, SELLER_ORDER_PAID, JSON.stringify({ x: 'y'.repeat(1100) }), null],
     ] as const) {
-      await expect(insert(audience, sellerId, kind, params)).rejects.toMatchObject({ code: CHECK });
+      await expect(insert(audience, sellerId, kind, params, accountId)).rejects.toMatchObject({
+        code: CHECK,
+      });
     }
+    await expect(
+      insert('customer', null, CUSTOMER_REVIEW_HELD, '{}', account),
+    ).resolves.toBeDefined();
   });
 });

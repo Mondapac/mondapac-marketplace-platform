@@ -1,8 +1,13 @@
 import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
 
-/** Whom a notice is for: one seller's members, or the admins of the Market. */
+/**
+ * Whom a notice is for: one seller's members, the admins of the Market, or one customer account
+ * (reviews v2 phase 5).
+ */
 export type NoticeOwner =
-  { readonly audience: 'seller'; readonly sellerId: Id<'Seller'> } | { readonly audience: 'admin' };
+  | { readonly audience: 'seller'; readonly sellerId: Id<'Seller'> }
+  | { readonly audience: 'admin' }
+  | { readonly audience: 'customer'; readonly accountId: Id<'Account'> };
 
 /** A new notice, as the writer adds it. */
 export interface NewNotice {
@@ -26,8 +31,8 @@ export interface StoredNotice {
 }
 
 /**
- * Which notices one reader may see: the owner's (the reader's own seller, or the Market's admin
- * notices), of these kinds, since then.
+ * Which notices one reader may see: the owner's (the reader's own seller, the Market's admin
+ * notices, or the customer's own), of these kinds, since then.
  */
 export interface NoticeScope {
   readonly owner: NoticeOwner;

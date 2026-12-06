@@ -636,7 +636,7 @@ describe.each([['AU'], ['ZZ']] as const)('in-app notices in market %s', (code) =
       expect(await count(member(MEMBER_1, SELLER_A))).toEqual(ok({ unread: 0, newest: null }));
     });
 
-    it('shows an admin no seller notice, and refuses a customer', async () => {
+    it('shows an admin no seller notice, and a customer none (only their own, reviews v2 phase 5)', async () => {
       const admin = testCallContext(
         market,
         testAuthenticatedActor(market, {
@@ -660,8 +660,8 @@ describe.each([['AU'], ['ZZ']] as const)('in-app notices in market %s', (code) =
           }),
           'notice-other-0001',
         );
-        expect(await list(context)).toEqual({ ok: false, error: { code: 'access.denied' } });
-        expect(await count(context)).toEqual({ ok: false, error: { code: 'access.denied' } });
+        expect(await list(context, undefined, 'all')).toEqual(ok({ items: [], next: null }));
+        expect(await count(context)).toEqual(ok({ unread: 0, newest: null }));
       }
     });
 

@@ -45,8 +45,13 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // through (customers management phases 3 and 4a).
     'customers/me/followed-stores',
     'customers/me/store-invitation',
+    // The buyer's own notices (reviews v2 phase 5; `?before=&show=` only) and their unread count.
+    'notifications/me/notices',
+    'notifications/me/notices/unread-count',
   ]),
   POST: new Set([
+    // The buyer marks every own notice read (opening Notifications).
+    'notifications/me/notices/read-all',
     'cart/items',
     'cart/merge',
     'cart/saved',
@@ -113,6 +118,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
   ],
   POST: [
     'customers/me/addresses/:id/default',
+    // The buyer marks one own notice read.
+    'notifications/me/notices/:id/read',
     'cart/saved/:id/move-to-cart',
     // The buyer rates one delivered seller order.
     'reviews/seller-orders/:id/rating',
@@ -256,6 +263,26 @@ export function myStoresQuery(url: string): string {
   if (cursor !== null && CURSOR_SHAPE.test(cursor)) kept.set('cursor', cursor);
   const limit = params.get('limit');
   if (limit !== null && LIMIT_SHAPE.test(limit)) kept.set('limit', limit);
+  const text = kept.toString();
+  return text === '' ? '' : `?${text}`;
+}
+
+const NOTICE_ID_SHAPE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const NOTICE_SHOW = new Set(['unread', 'read', 'all']);
+
+/** The buyer's notices query: `before` (a notice id) and `show`, each only when well shaped. */
+export function noticesQuery(url: string): string {
+  let params: URLSearchParams;
+  try {
+    params = new URL(url).searchParams;
+  } catch {
+    return '';
+  }
+  const kept = new URLSearchParams();
+  const before = params.get('before');
+  if (before !== null && NOTICE_ID_SHAPE.test(before)) kept.set('before', before);
+  const show = params.get('show');
+  if (show !== null && NOTICE_SHOW.has(show)) kept.set('show', show);
   const text = kept.toString();
   return text === '' ? '' : `?${text}`;
 }
@@ -654,7 +681,9 @@ export async function relaySession(
         ? assistantQuery(request.url)
         : target === 'customers/me/followed-stores' || target === 'assistant/conversations'
           ? myStoresQuery(request.url)
-          : '';
+          : target === 'notifications/me/notices'
+            ? noticesQuery(request.url)
+            : '';
     upstream = await fetchImpl(`${config.apiBaseUrl}/${target}${query}`, {
       method: request.method,
       headers: outgoing,

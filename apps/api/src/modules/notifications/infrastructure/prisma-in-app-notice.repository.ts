@@ -15,9 +15,14 @@ const date = (at: Temporal.Instant) => new Date(at.epochMilliseconds);
 
 /** The rows of one owner (the Market is added by each query). */
 function ownerRows(owner: NoticeOwner) {
-  return owner.audience === 'seller'
-    ? { audience: 'seller', sellerId: owner.sellerId }
-    : { audience: 'admin', sellerId: null };
+  switch (owner.audience) {
+    case 'seller':
+      return { audience: 'seller', sellerId: owner.sellerId, accountId: null };
+    case 'customer':
+      return { audience: 'customer', sellerId: null, accountId: owner.accountId };
+    default:
+      return { audience: 'admin', sellerId: null, accountId: null };
+  }
 }
 
 /** The rows one reader may see (the Market is added by each query). */

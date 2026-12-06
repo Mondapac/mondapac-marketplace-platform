@@ -43,6 +43,7 @@ import { SETTINGS_AI_MODELS_MANAGE } from '../../settings';
 import {
   ADMIN_NOTICE_KINDS,
   ADMIN_SYSTEM_REQUEST_OVERDUE_KINDS,
+  CUSTOMER_NOTICE_KINDS,
   ADMIN_PLATFORM_IMPORT_FINISHED,
   ADMIN_REVIEW_HELD,
   ADMIN_SELLER_REVIEW_ALERT,
@@ -296,6 +297,14 @@ const ADMIN_KIND_ACCESS: Readonly<Record<AdminNoticeKind, AccessDeclaration>> = 
 
 const logger = new Logger('InAppNotices');
 
+/** Whether the actor is an acting-as session: the reserved marker on the actor. */
+function isActingAs(context: CallContext): boolean {
+  const actor = context.actor;
+  if (!Object.hasOwn(actor, 'actingAs')) return false;
+  const marker = (actor as { readonly actingAs?: unknown }).actingAs;
+  return marker !== null && marker !== undefined;
+}
+
 /** The kinds, among `kinds`, whose permission the actor holds now. Fails closed per kind. */
 async function permittedKinds<K extends string>(
   deps: InAppNoticeDependencies,
@@ -331,8 +340,8 @@ async function permittedKinds<K extends string>(
 
 /**
  * The scope of a reader: a seller-side member sees their own seller's notices, an admin the
- * Market's admin notices, each only of the kinds whose permission they hold now. Refused for
- * anyone else (a customer, the system actor, an anonymous caller).
+ * Market's admin notices, each only of the kinds whose permission they hold now, a buyer their own
+ * account's notices. Refused for anyone else (the system actor, an anonymous caller).
  */
 export async function readerScope(
   deps: InAppNoticeDependencies,
@@ -357,6 +366,17 @@ export async function readerScope(
       since,
     });
   }
+  // A buyer (reviews v2 phase 5) sees the notices addressed to their own account, every customer
+  // kind: they are about the buyer's own reviews, so no permission is asked. Never in an acting-as
+  // session (support never reads a buyer's notices as the buyer).
+  if (actor.population === 'customer' && !isActingAs(context)) {
+    return ok({
+      owner: { audience: 'customer', accountId: actor.accountId },
+      accountId: actor.accountId,
+      kinds: CUSTOMER_NOTICE_KINDS,
+      since,
+    });
+  }
   return err({ code: 'access.denied' });
 }
 
@@ -366,6 +386,8 @@ export async function readerScope(
  */
 export function ringingKinds(scope: NoticeScope): readonly string[] {
   if (scope.owner.audience === 'admin') return scope.kinds;
+  // A buyer's account shows a count only; nothing rings on the storefront.
+  if (scope.owner.audience === 'customer') return [];
   return scope.kinds.filter((kind) => (SELLER_RINGING_KINDS as readonly string[]).includes(kind));
 }
 

@@ -1211,6 +1211,17 @@
     }
   },
   {
+    "type": "reviews.review-update-for-author.v1",
+    "aggregateType": "review-author-update",
+    "fields": {
+      "reviewId": "id",
+      "productId": "id",
+      "accountId": "id",
+      "update": "enumOf(published|held|hidden|removed|restored|seller-replied)",
+      "reason": "enumOf(none|personal-information|abusive|irrelevant|not-a-purchase|extortion|incentivised|spam|other|illegal|defamatory)"
+    }
+  },
+  {
     "type": "reviews.seller-review-alert-raised.v1",
     "aggregateType": "seller-review-alert",
     "fields": {

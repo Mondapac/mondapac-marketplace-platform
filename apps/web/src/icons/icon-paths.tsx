@@ -19,6 +19,12 @@ export const ICON_PATHS = {
       <circle cx="12" cy="10" r="2.5" />
     </>
   ),
+  bell: (
+    <>
+      <path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4l2-2z" />
+      <path d="M10 20a2 2 0 0 0 4 0" />
+    </>
+  ),
   user: (
     <>
       <circle cx="12" cy="8" r="4" />

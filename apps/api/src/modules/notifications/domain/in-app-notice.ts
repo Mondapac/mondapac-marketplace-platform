@@ -15,6 +15,8 @@ export const NOTICE_RETENTION_DAYS = 90;
 export const NOTICES_PER_SELLER = 200;
 /** At most this many admin notices per Market and kind; the oldest beyond it are deleted. */
 export const ADMIN_NOTICES_PER_MARKET = 200;
+/** At most this many notices per customer and kind; the oldest beyond it are deleted. */
+export const NOTICES_PER_CUSTOMER = 50;
 /** One page of the list. */
 export const NOTICE_PAGE_SIZE = 20;
 
@@ -254,6 +256,54 @@ export const ADMIN_SELLER_REVIEW_ALERT = 'admin.seller-review-alert';
 /** reviews' alert kinds; in-app-notice-use-cases.spec checks they match reviews' event. */
 export const SELLER_REVIEW_ALERT_KINDS = ['burst', 'arrival-problems'] as const;
 
+// Customer notices (reviews v2 phase 5): what happened to the buyer's own review, shown in the
+// buyer's account on the storefront. Addressed to one customer account; the storefront renders the
+// text in the buyer's language and names the product from the buyer's own orders. The review and
+// product ids, and for a hide or removal the moderator's reason code; never a text or a seller.
+
+/** A held review was released by an admin and is visible now. */
+export const CUSTOMER_REVIEW_PUBLISHED = 'customer.review-published';
+/** The automatic checks (or an edit) held the review; an admin looks at it. */
+export const CUSTOMER_REVIEW_HELD = 'customer.review-held';
+/** An admin hid the review (reversible), with the reason code. */
+export const CUSTOMER_REVIEW_HIDDEN = 'customer.review-hidden';
+/** An admin removed the review (final), with the reason code. */
+export const CUSTOMER_REVIEW_REMOVED = 'customer.review-removed';
+/** An admin restored a hidden review. */
+export const CUSTOMER_REVIEW_RESTORED = 'customer.review-restored';
+/** The shop replied to the review. */
+export const CUSTOMER_REVIEW_REPLIED = 'customer.review-replied';
+/** The moderator reasons a buyer is told (reviews' hide and remove codes). */
+export const CUSTOMER_REVIEW_REASONS = [
+  'personal-information',
+  'abusive',
+  'irrelevant',
+  'not-a-purchase',
+  'extortion',
+  'incentivised',
+  'spam',
+  'other',
+  'illegal',
+  'defamatory',
+] as const;
+
+/** Every kind a customer may see. */
+export type CustomerNoticeKind =
+  | typeof CUSTOMER_REVIEW_PUBLISHED
+  | typeof CUSTOMER_REVIEW_HELD
+  | typeof CUSTOMER_REVIEW_HIDDEN
+  | typeof CUSTOMER_REVIEW_REMOVED
+  | typeof CUSTOMER_REVIEW_RESTORED
+  | typeof CUSTOMER_REVIEW_REPLIED;
+export const CUSTOMER_NOTICE_KINDS: readonly CustomerNoticeKind[] = [
+  CUSTOMER_REVIEW_PUBLISHED,
+  CUSTOMER_REVIEW_HELD,
+  CUSTOMER_REVIEW_HIDDEN,
+  CUSTOMER_REVIEW_REMOVED,
+  CUSTOMER_REVIEW_RESTORED,
+  CUSTOMER_REVIEW_REPLIED,
+];
+
 /**
  * The areas of a system request (the same codes as system-requests' `REVIEW_AREAS`; a test holds
  * the two lists equal). One notice kind per area, so each is shown only to the admins who hold
@@ -398,8 +448,23 @@ interface ParamShape {
  * else is read back.
  */
 const PARAM_SHAPES: Readonly<
-  Record<Exclude<SellerNoticeKind, typeof SELLER_ORDER_PAID> | AdminNoticeKind, ParamShape>
+  Record<
+    Exclude<SellerNoticeKind, typeof SELLER_ORDER_PAID> | AdminNoticeKind | CustomerNoticeKind,
+    ParamShape
+  >
 > = {
+  [CUSTOMER_REVIEW_PUBLISHED]: { ids: ['reviewId', 'productId'], enums: {} },
+  [CUSTOMER_REVIEW_HELD]: { ids: ['reviewId', 'productId'], enums: {} },
+  [CUSTOMER_REVIEW_HIDDEN]: {
+    ids: ['reviewId', 'productId'],
+    enums: { reason: CUSTOMER_REVIEW_REASONS },
+  },
+  [CUSTOMER_REVIEW_REMOVED]: {
+    ids: ['reviewId', 'productId'],
+    enums: { reason: CUSTOMER_REVIEW_REASONS },
+  },
+  [CUSTOMER_REVIEW_RESTORED]: { ids: ['reviewId', 'productId'], enums: {} },
+  [CUSTOMER_REVIEW_REPLIED]: { ids: ['reviewId', 'productId'], enums: {} },
   [SELLER_LOW_STOCK]: { ids: ['offerId', 'variantId'], enums: {}, counts: ['onlyLeft'] },
   [SELLER_CERTIFICATE_DECIDED]: {
     ids: ['sellerCertificationId'],

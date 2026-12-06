@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { Icon } from '../icons/icon.tsx';
 import type { IconName } from '../icons/icon-paths.tsx';
 import { useAccountCurrent, useAccountNav, useLogOut } from '../account/account-nav.ts';
+import { UnreadCount, useUnreadNotices } from '../account/notices.tsx';
 import { useStore } from './store-context.tsx';
 
 interface RailLink {
@@ -91,6 +92,7 @@ function RailAccount() {
   const { customer, setLoginOpen } = useStore();
   const current = useAccountCurrent();
   const nav = useAccountNav();
+  const unread = useUnreadNotices();
   const logOut = useLogOut();
   const name = customer?.fullName.trim() ?? '';
   if (!customer)
@@ -120,6 +122,7 @@ function RailAccount() {
         >
           <Icon name={link.icon} />
           {t(`nav.${link.key}`)}
+          {link.key === 'notifications' ? <UnreadCount count={unread} /> : null}
         </Link>
       ))}
       <button type="button" className="rout" onClick={logOut}>

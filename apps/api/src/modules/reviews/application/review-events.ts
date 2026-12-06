@@ -1,5 +1,9 @@
 import type { CallContext, Id, Temporal } from '@mondapac/shared-kernel';
-import type { SELLER_REVIEW_ALERTS } from '../domain/events';
+import {
+  AUTHOR_REVIEW_REASONS,
+  type AUTHOR_REVIEW_UPDATES,
+  type SELLER_REVIEW_ALERTS,
+} from '../domain/events';
 import {
   DeliveryProblemFlagged,
   ReviewHeld,
@@ -7,6 +11,7 @@ import {
   ReviewPublished,
   ReviewReported,
   ReviewRestored,
+  ReviewUpdateForAuthor,
   SellerReviewAlertRaised,
 } from '../domain/events';
 import type { ProductReviewRecord } from './ports/review.repository';
@@ -127,4 +132,40 @@ export async function recordSellerAlert(
       payload: { sellerId, alert },
     }),
   ]);
+}
+
+/**
+ * Tells the author what happened to their review (reviews v2 phase 5): one event, in the unit that
+ * made the change. Nothing when the author was detached (the account is gone).
+ */
+export async function recordAuthorUpdate(
+  deps: ReviewsDependencies,
+  context: CallContext,
+  review: ProductReviewRecord,
+  update: (typeof AUTHOR_REVIEW_UPDATES)[number],
+  at: Temporal.Instant,
+  reason: (typeof AUTHOR_REVIEW_REASONS)[number] = 'none',
+): Promise<void> {
+  if (review.accountId === null) return;
+  await deps.outbox.append(context, [
+    ReviewUpdateForAuthor.record({
+      aggregateId: deps.ids.next(),
+      aggregateVersion: 1,
+      occurredAt: at,
+      payload: {
+        reviewId: review.id,
+        productId: review.productId,
+        accountId: review.accountId,
+        update,
+        reason,
+      },
+    }),
+  ]);
+}
+
+/** A moderator's hide or remove reason as the author's event carries it; `other` if unknown. */
+export function authorReason(code: string): (typeof AUTHOR_REVIEW_REASONS)[number] {
+  return (AUTHOR_REVIEW_REASONS as readonly string[]).includes(code) && code !== 'none'
+    ? (code as (typeof AUTHOR_REVIEW_REASONS)[number])
+    : 'other';
 }

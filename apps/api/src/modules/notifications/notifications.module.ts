@@ -44,6 +44,7 @@ import {
   type OfferQueueBacklogDependencies,
 } from './application/use-cases/raise-offer-queue-backlog-alert.use-case';
 import { RecordAdminReviewNotice } from './application/use-cases/record-admin-review-notice.use-case';
+import { RecordCustomerNotice } from './application/use-cases/record-customer-notice.use-case';
 import { RecordSellerNotice } from './application/use-cases/record-seller-notice.use-case';
 import { RecordSellerOrderNotices } from './application/use-cases/record-seller-order-notices.use-case';
 import {
@@ -74,12 +75,14 @@ import { NOTIFICATIONS_PERMISSIONS } from './contracts';
 import { NOTIFICATIONS_AUDIT_ACTIONS } from './domain/audit';
 import { notificationsProviders } from './infrastructure/notifications-providers';
 import { AdminNoticesController } from './presentation/admin-notices.controller';
+import { CustomerNoticesController } from './presentation/customer-notices.controller';
 import { purgeExpiredNoticesJob } from './presentation/jobs/purge-expired-notices.job';
 import { raiseOfferQueueBacklogAlertJob } from './presentation/jobs/raise-offer-queue-backlog-alert.job';
 import { sendCartRemindersJob } from './presentation/jobs/send-cart-reminders.job';
 import { SellerNoticesController } from './presentation/seller-notices.controller';
 import { systemRequestNoticeSubscriptions } from './presentation/subscribers/system-request-notice.subscriptions';
 import { reviewNoticeSubscriptions } from './presentation/subscribers/review-notice.subscriptions';
+import { customerReviewNoticeSubscriptions } from './presentation/subscribers/customer-review-notice.subscriptions';
 import { payoutNoticeSubscriptions } from './presentation/subscribers/payout-notice.subscriptions';
 import { inAppNoticeSubscriptions } from './presentation/subscribers/in-app-notice.subscriptions';
 import { orderMailSubscriptions } from './presentation/subscribers/order-mail.subscriptions';
@@ -249,7 +252,8 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
  * arrives: the customer's "Order confirmation" and the sellers' "New order". In-app notices
  * (package 1): the sellers' "New order" notice under the panel bell, read per member, kept 90 days;
  * (package 3) the admins' review notices (certificate, product revision, seller file, held price);
- * (package 4) the sellers' other notices (stock, certificates, catalog, prices, access).
+ * (package 4) the sellers' other notices (stock, certificates, catalog, prices, access);
+ * (reviews v2 phase 5) the buyers' notices about their own reviews, in the storefront account.
  * Personalization 1b: the marketing mail rule (consent from `legal`, sender, contact and
  * unsubscribe link) and the one-click unsubscribe route. Personalization 1c: the abandoned-cart
  * email (the job `notifications.cart-reminders`, a marketing mail at about 4 and 24 hours idle).
@@ -259,6 +263,7 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
   controllers: [
     AdminNoticesController,
     AdminSupportContactController,
+    CustomerNoticesController,
     PublicSupportContactController,
     SellerNoticesController,
     UnsubscribeController,
@@ -291,6 +296,7 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
       RecordSellerOrderNotices,
       RecordAdminReviewNotice,
       RecordSellerNotice,
+      RecordCustomerNotice,
       ListOwnNotices,
       CountOwnUnreadNotices,
       MarkOwnNoticesRead,
@@ -354,6 +360,12 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
       [RecordSellerNotice, RecordAdminReviewNotice],
       (sellerNotice: RecordSellerNotice, adminNotice: RecordAdminReviewNotice) =>
         reviewNoticeSubscriptions(sellerNotice, adminNotice),
+    ),
+    // Reviews v2 phase 5: what happened to the buyer's own review, in the buyer's account.
+    registerSubscriptionsFrom(
+      'notifications',
+      [RecordCustomerNotice],
+      (notice: RecordCustomerNotice) => customerReviewNoticeSubscriptions(notice),
     ),
     // System requests: an open request past its review date (reminder for its area's reviewers).
     registerSubscriptionsFrom(
