@@ -65,6 +65,7 @@ const item = (productId: string, sellerOrderId: string, windowEndsAt: string) =>
   offerId: OFFER,
   sellerId: SELLER,
   sellerOrderId,
+  deliveredAt: '2026-12-01T00:00:00.000Z',
   windowEndsAt,
 });
 

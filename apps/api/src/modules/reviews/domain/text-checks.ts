@@ -1,3 +1,5 @@
+import { holdsBlockedTerm } from '@mondapac/shared-kernel';
+
 // The automatic checks of review text (owner decision N5): pure functions of the text and the
 // Market's rules. A hit never refuses a review: the review is `held` for a human, with the signal
 // codes below. The text itself is never logged, audited, evented or put in a signal: only these
@@ -21,7 +23,10 @@ export interface TextRules {
    * listed never raises its signal. Absent: every check runs.
    */
   readonly checks?: readonly TextSignal[];
-  /** The Market's profanity list; matched as whole words, case-insensitive. */
+  /**
+   * The Market's profanity list; matched by the shared kernel's blocked-words matcher (whole
+   * words or phrases, every language, letter forms and simple disguises folded).
+   */
   readonly blockedTerms: readonly string[];
   /** This many of one character in a row is spam. */
   readonly repeatedCharRun: number;
@@ -119,44 +124,6 @@ const STREET_ADDRESS = new RegExp(
   'iu',
 );
 
-const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
-// One alternation per list, compiled once: Market config's list is the same array on every call;
-// a list with the Market's live blocked words (PR 1b) is a new array per request, so it is also
-// kept by its words, a few lists at most (a word added or removed makes a new list).
-const BLOCKED_PATTERNS = new WeakMap<readonly string[], RegExp | null>();
-const BLOCKED_PATTERNS_BY_WORDS = new Map<string, RegExp | null>();
-const MAX_LISTS_BY_WORDS = 16;
-
-function blockedPattern(terms: readonly string[]): RegExp | null {
-  if (BLOCKED_PATTERNS.has(terms)) return BLOCKED_PATTERNS.get(terms)!;
-  const key = JSON.stringify(terms);
-  if (BLOCKED_PATTERNS_BY_WORDS.has(key)) {
-    const known = BLOCKED_PATTERNS_BY_WORDS.get(key)!;
-    BLOCKED_PATTERNS.set(terms, known);
-    return known;
-  }
-  const needles = terms.map((term) => canonical(term).trim()).filter((needle) => needle !== '');
-  const pattern =
-    needles.length === 0
-      ? null
-      : new RegExp(
-          `(?<![\\p{L}\\p{N}])(?:${needles.map(escapeRegExp).join('|')})(?![\\p{L}\\p{N}])`,
-          'u',
-        );
-  BLOCKED_PATTERNS.set(terms, pattern);
-  if (BLOCKED_PATTERNS_BY_WORDS.size >= MAX_LISTS_BY_WORDS) {
-    // The oldest list first (a Map keeps insertion order).
-    BLOCKED_PATTERNS_BY_WORDS.delete(BLOCKED_PATTERNS_BY_WORDS.keys().next().value!);
-  }
-  BLOCKED_PATTERNS_BY_WORDS.set(key, pattern);
-  return pattern;
-}
-
-function hasBlockedTerm(text: string, terms: readonly string[]): boolean {
-  return blockedPattern(terms)?.test(text) ?? false;
-}
-
 function isRepeated(text: string, rules: TextRules): boolean {
   const characters = Array.from(text.replace(/\s+/g, ' '));
   let run = 1;
@@ -196,7 +163,7 @@ export function checkText(text: ReviewText, rules: TextRules): readonly TextSign
   }
   if (PHONE_RUN.test(subject) || PHONE_RUN.test(digitSkeleton(folded))) found.add('phone-number');
   if (STREET_ADDRESS.test(subject)) found.add('street-address');
-  if (hasBlockedTerm(subject, rules.blockedTerms)) found.add('profanity');
+  if (holdsBlockedTerm(joined, rules.blockedTerms)) found.add('profanity');
   if (isRepeated(subject, rules)) found.add('repeated-text');
   const runs = rules.checks;
   return [...found].filter((signal) => runs === undefined || runs.includes(signal)).sort();

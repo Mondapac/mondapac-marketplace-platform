@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261206-blocked-words-ai-semantic-moderation",
+  "area": "content",
+  "title": "بررسی معنایی متن با هوش مصنوعی",
+  "desc": "تطبیق امروز فقط واژه‌به‌واژه است؛ توهین بدون واژهٔ فهرست یا با معنای پنهان را نمی‌گیرد. نیازمند قواعد ADR-0019 و ارزیابی.",
+  "src": "docs/design/domain/content-filter.md و design/content/blocked-words/blocked-words-design-fa.html (بخش موارد آینده)",
+  "date": "2026-12-06",
+  "trig": "تصمیم صاحب پروژه، ۶ دسامبر: بیرون از طرح فهرست واحد کلمات غیرمجاز",
+  "prio": "پایین",
+  "status": "موکول"
+}

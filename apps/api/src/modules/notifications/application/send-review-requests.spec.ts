@@ -303,7 +303,10 @@ describe.each([['AU'], ['ZZ']] as const)('review request mail in market %s', (co
       family: 'marketing',
       marketingTopic: 'order',
     });
-    expect(mail!.text).toContain(reviewsPage);
+    // The link opens the reviews page on this seller order's form (phase 5b), nothing more.
+    const link = new URL(reviewsPage);
+    link.searchParams.set('order', sellerOrder(1));
+    expect(mail!.text).toContain(link.toString());
     expect(mail!.text).toContain('Unsubscribe at any time:');
     expect(mail!.listUnsubscribe).toContain('token=');
     expect(mail!.text).not.toMatch(/\{\w+\}/);

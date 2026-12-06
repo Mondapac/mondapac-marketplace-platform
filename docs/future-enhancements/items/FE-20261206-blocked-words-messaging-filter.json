@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261206-blocked-words-messaging-filter",
+  "area": "content",
+  "title": "فیلتر کلمات غیرمجاز در پیام خریدار و فروشنده",
+  "desc": "وقتی پیام‌رسانی خریدار و فروشنده ساخته شود، همان تابع تطبیق مشترک و دسته‌ها باید روی پیام‌ها هم اجرا شود.",
+  "src": "docs/design/domain/content-filter.md و design/content/blocked-words/blocked-words-design-fa.html (بخش موارد آینده)",
+  "date": "2026-12-06",
+  "trig": "ساخت پیام‌رسانی خریدار و فروشنده",
+  "prio": "متوسط",
+  "status": "موکول"
+}
