@@ -26,6 +26,12 @@ export interface DescriptionWriterProps {
   /** `catalog/own/description-writer` (seller) or `catalog/admin/description-writer` (admin). */
   readonly base: string;
   readonly csrfToken: string;
+  /**
+   * The product the description is for, or null on an Add page before the first Save draft: the
+   * button is then shown disabled with "Save the draft first", because the server keeps each draft's
+   * fingerprints with the product so that the reviewer sees whether the text came from AI.
+   */
+  readonly productId: string | null;
   readonly title: string;
   /** The category label the form shows (a path such as "Pantry › Rice"). */
   readonly category: string;
@@ -62,8 +68,29 @@ export function DescriptionWriter(props: DescriptionWriterProps) {
 
   if (status === null || !status.available) return null;
 
+  const { productId } = props;
+  if (productId === null) {
+    // A disabled button takes no focus and shows no tooltip on touch: the reason is visible text.
+    return (
+      <span className="inline-flex flex-wrap items-center gap-2">
+        <span id="description-writer-save-first" className="text-xs text-fg-muted">
+          {C.saveFirst} {C.saveFirstNote}
+        </span>
+        <Button
+          variant="secondary"
+          className="h-(--mp-size-control-sm) text-sm"
+          disabled
+          aria-describedby="description-writer-save-first"
+        >
+          <Icon name="zap" className="me-1.5" />
+          {C.button}
+        </Button>
+      </span>
+    );
+  }
+
   const generate = (request: WriterRequest, signal: AbortSignal) =>
-    requestDraft(call, base, csrfToken, request, signal);
+    requestDraft(call, base, csrfToken, request, signal, productId);
 
   return (
     <>

@@ -334,7 +334,7 @@ describe('the API mapping', () => {
     length: 80,
   };
   const draft = (result: Awaited<ReturnType<WriterCall>>) =>
-    requestDraft(answer(result), 'base', 'tok', request, new AbortController().signal);
+    requestDraft(answer(result), 'base', 'tok', request, new AbortController().signal, 'p-1');
   const fail = (status: number, code: string, details?: object) =>
     ({
       ok: false,
@@ -376,10 +376,12 @@ describe('the API mapping', () => {
       'tok',
       request,
       new AbortController().signal,
+      'p-1',
     );
     expect(call.mock.calls[0]?.[0]).toBe('POST');
     expect(call.mock.calls[0]?.[1]).toBe('catalog/own/description-writer/drafts');
     expect(call.mock.calls[0]?.[2]).toEqual({
+      productId: 'p-1',
       title: 'T',
       category: 'C',
       tone: 'clear-friendly',
@@ -407,7 +409,15 @@ describe('the API mapping', () => {
 });
 
 describe('the button', () => {
-  function Host({ call, current = '' }: { call: WriterCall; current?: string }) {
+  function Host({
+    call,
+    current = '',
+    productId = 'p-1',
+  }: {
+    call: WriterCall;
+    current?: string;
+    productId?: string | null;
+  }) {
     const [text, setText] = useState(current);
     return (
       <>
@@ -415,6 +425,7 @@ describe('the button', () => {
           call={call}
           base="catalog/own/description-writer"
           csrfToken="tok"
+          productId={productId}
           title="Rice"
           category="Pantry"
           details={[]}
@@ -461,5 +472,28 @@ describe('the button', () => {
     await user.click(screen.getByRole('button', { name: 'Use text' }));
     expect(screen.getByTestId('field').textContent).toBe('Existing.\n\nDrafted.');
     expect(screen.queryByRole('dialog')).toBeNull();
+    // The draft names the product it is for (the server keeps its fingerprints there).
+    const post = call.mock.calls.find(([method]) => method === 'POST');
+    expect(post?.[2]).toMatchObject({ productId: 'p-1' });
+  });
+
+  it('asks to save the draft first on an Add page, and opens nothing', async () => {
+    const user = userEvent.setup();
+    const call = vi.fn<WriterCall>(() =>
+      Promise.resolve({ ok: true, body: { available: true, resetZone: 'Australia/Brisbane' } }),
+    );
+    render(<Host call={call} productId={null} />);
+    const button = await screen.findByRole('button', { name: 'Write with AI' });
+    expect((button as HTMLButtonElement).disabled).toBe(true);
+    // The reason is visible text, not a tooltip (a disabled button gets no focus or touch tooltip).
+    expect(
+      screen.getByText(
+        "Save the draft first to write with AI. Saving a draft doesn't send it for review.",
+      ),
+    ).toBeTruthy();
+    expect(button.getAttribute('aria-describedby')).toBe('description-writer-save-first');
+    await user.click(button);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(call.mock.calls.every(([method]) => method === 'GET')).toBe(true);
   });
 });

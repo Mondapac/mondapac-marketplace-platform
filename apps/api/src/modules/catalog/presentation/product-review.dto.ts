@@ -1,4 +1,4 @@
-import { ApiExtraModels, ApiProperty } from '@nestjs/swagger';
+import { ApiExtraModels, ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { PRODUCT_CHANGE_REASONS } from '../domain/events';
 import { REVIEW_CHECK_CODES } from '../domain/review-check-codes';
 import { TopicRefBody } from './topic.dto';
@@ -101,6 +101,17 @@ export class AdminRevisionContentDto {
     description: 'Photo ids in order; the photos come from .../revisions/:r/images.',
   })
   imageIds!: string[];
+  @ApiPropertyOptional({
+    type: 'object',
+    additionalProperties: { type: 'string', enum: ['typed', 'ai-unchanged', 'ai-edited'] },
+    nullable: true,
+    example: { 'description.en': 'ai-edited' },
+    description:
+      'Where each description came from, built by the server at submit by comparing it with the ' +
+      "texts the AI writer issued for the product (never the client's word): `description.<locale>` " +
+      'to typed, ai-unchanged or ai-edited. Null when the product had no AI suggestion.',
+  })
+  fieldProvenance!: Record<string, 'typed' | 'ai-unchanged' | 'ai-edited'> | null;
 }
 
 class RevisionDecisionDto {

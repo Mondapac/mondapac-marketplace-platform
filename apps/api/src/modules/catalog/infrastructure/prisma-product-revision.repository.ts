@@ -11,6 +11,7 @@ import type {
 } from '../application/ports/product-revision.repository';
 import type { SensitiveReason } from '../domain/product-revision-policy';
 import type { RevisionContent } from '../domain/revision-content';
+import { parseFieldProvenance } from '../domain/field-provenance';
 import type { RevisionKind, StoredRevision } from '../domain/stored-revision';
 
 const REVISION_NO_KEY = 'product_revisions_market_id_product_id_revision_no_key';
@@ -69,6 +70,8 @@ export class PrismaProductRevisionRepository implements ProductRevisionRepositor
         definitionRevisionIds: [...content.schemaRef.definitionRevisionIds],
         taxCategoryCode: content.taxCategoryCode,
         attributeValues: content.attributeValues as object,
+        // Built by the submit (catalog design 13.1 R6); absent or null leaves the column NULL.
+        ...(revision.fieldProvenance ? { fieldProvenance: { ...revision.fieldProvenance } } : {}),
         sensitive: revision.sensitive,
         sensitiveReasons: [...revision.sensitiveReasons],
         contentSchemaVersion: content.contentSchemaVersion,
@@ -221,6 +224,7 @@ export class PrismaProductRevisionRepository implements ProductRevisionRepositor
       },
       contentSchemaVersion: row.contentSchemaVersion,
     };
+    const provenance = parseFieldProvenance(row.fieldProvenance);
     return {
       id: row.id as Id<'ProductRevision'>,
       productId: row.productId as Id<'Product'>,
@@ -236,6 +240,8 @@ export class PrismaProductRevisionRepository implements ProductRevisionRepositor
       authorAccountId: row.authorAccountId as Id<'Account'>,
       actingAdminAccountId: row.actingAdminAccountId as Id<'Account'> | null,
       submittedAt: toInstant(row.submittedAt),
+      // Absent when NULL, so a revision stored without provenance reads back as it was written.
+      ...(provenance === null ? {} : { fieldProvenance: provenance }),
       content,
     };
   }

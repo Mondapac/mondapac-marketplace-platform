@@ -5,6 +5,7 @@ import {
   ApiConflictResponse,
   ApiForbiddenResponse,
   ApiHeader,
+  ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
   ApiProperty,
@@ -49,6 +50,7 @@ export const DESCRIPTION_WRITER_STATUS: Readonly<Record<string, number>> = Objec
   'validation.failed': 400,
   'access.denied': 403,
   'access.acting-as-refused': 403,
+  'product.not-found': 404,
   'ai.writer-off': 409,
   'ai.draft-withheld': 422,
   'ai.limit-reached': 429,
@@ -63,6 +65,14 @@ class WriterDetailRequest {
 }
 
 export class DescriptionDraftRequest {
+  @ApiProperty({
+    format: 'uuid',
+    description:
+      "The product the description is for: the seller's own product (seller route) or a " +
+      "platform product (admin route). Never sent to the model; the draft's fingerprints are " +
+      'kept with it for the review provenance.',
+  })
+  productId!: string;
   @ApiProperty({ maxLength: MAX_TITLE_CHARS, description: 'The title as the form has it.' })
   title!: string;
   @ApiProperty({ maxLength: MAX_CATEGORY_CHARS, description: 'The category label the form shows.' })
@@ -111,10 +121,14 @@ const UNAUTHORIZED = 'session.invalid (the cookie is cleared) or access.unauthen
 const CSRF = { name: CSRF_HEADER, required: true, description: 'The CSRF token of the session' };
 const DRAFT_DESCRIPTION =
   'The draft uses only the fields sent (title, category label, product details, keywords, note); ' +
-  'no image, price, tag or other data goes to the model. Nothing is stored: put the text into the ' +
+  'no image, price, tag or other data goes to the model. Only fingerprints (hashes) of the draft ' +
+  'are stored with the product, so that its next submit tells the reviewer whether the ' +
+  'description is typed, the AI text as it was, or the AI text edited; the text itself is not ' +
+  'stored. Put the text into the ' +
   'field only when the user chooses "Use text"; it is saved only with the form and passes the ' +
   'same claim-text refusal as typed text. Sentences naming a certification, a health claim, a ' +
   'price, stock or delivery, or a number not in the input are left out (counted in leftOut). ' +
+  'product.not-found (404): not a product the caller may write for. ' +
   'ai.writer-off (409): hide the button. ai.limit-reached (429, details.resetZone): drafts are ' +
   'used up until midnight in that zone. ai.writer-failed (503): try again or write it yourself.';
 
@@ -193,6 +207,7 @@ export class OwnDescriptionWriterController {
     type: ApiErrorBody,
     description: 'access.denied, access.acting-as-refused or request.csrf',
   })
+  @ApiNotFoundResponse({ type: ApiErrorBody, description: 'product.not-found' })
   @ApiConflictResponse({ type: ApiErrorBody, description: 'ai.writer-off' })
   @ApiUnprocessableEntityResponse({
     type: ApiErrorBody,
@@ -296,6 +311,7 @@ export class AdminDescriptionWriterController {
     type: ApiErrorBody,
     description: 'access.denied, access.acting-as-refused or request.csrf',
   })
+  @ApiNotFoundResponse({ type: ApiErrorBody, description: 'product.not-found' })
   @ApiConflictResponse({ type: ApiErrorBody, description: 'ai.writer-off' })
   @ApiUnprocessableEntityResponse({
     type: ApiErrorBody,

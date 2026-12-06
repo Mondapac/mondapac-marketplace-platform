@@ -130,6 +130,37 @@ describe('VersionReview edge cases', () => {
     expect(screen.getByRole('heading', { name: 'Details' })).toBeTruthy();
   });
 
+  it('says where each description came from, as the server stored it (13.1 R6)', () => {
+    mount({
+      revision: {
+        ...read.revision,
+        fieldProvenance: { [`description.${Object.keys(read.revision.texts)[0]!}`]: 'ai-edited' },
+      },
+    });
+    expect(screen.getByText('AI suggestion, edited')).toBeTruthy();
+    cleanup();
+    mount({
+      revision: {
+        ...read.revision,
+        authorKind: 'admin',
+        fieldProvenance: { [`description.${Object.keys(read.revision.texts)[0]!}`]: 'typed' },
+      },
+    });
+    expect(screen.getByText('Typed by an admin')).toBeTruthy();
+    cleanup();
+    // No provenance (no AI suggestion, or an older version), or an unknown word: no label.
+    mount({ revision: { ...read.revision, fieldProvenance: null } });
+    expect(screen.queryByText(/AI suggestion|Typed by/)).toBeNull();
+    cleanup();
+    mount({
+      revision: {
+        ...read.revision,
+        fieldProvenance: { 'description.en': 'made-up' as never },
+      },
+    });
+    expect(screen.queryByText(/AI suggestion|Typed by/)).toBeNull();
+  });
+
   it('shows an unknown check by its code', () => {
     mount({ requiredChecks: ['future-check'] });
     expect(screen.getByLabelText('future-check')).toBeTruthy();
