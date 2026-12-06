@@ -156,6 +156,7 @@ model LanguagesTranslation {
   translationKey LanguagesTranslationKey        @relation(fields: [marketId, key], references: [marketId, key], onDelete: Restrict, onUpdate: Restrict, map: "translations_key_fkey")
   revisions      LanguagesTranslationRevision[]
 
+  @@unique([marketId, id])
   @@unique([marketId, language, key])
   @@index([marketId, language, status])
   @@map("translations")
@@ -179,7 +180,7 @@ model LanguagesTranslationRevision {
   changedAt          DateTime @map("changed_at") @db.Timestamptz(6)
   changedByAccountId String   @map("changed_by_account_id") @db.Uuid
 
-  translation LanguagesTranslation @relation(fields: [translationId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "translation_revisions_translation_fkey")
+  translation LanguagesTranslation @relation(fields: [marketId, translationId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict, map: "translation_revisions_translation_fkey")
 
   @@unique([marketId, translationId, version])
   @@index([marketId, language, changedByAccountId, changedAt(sort: Desc)])

@@ -88,6 +88,9 @@ CREATE TABLE "languages"."catalogue_versions" (
 CREATE INDEX "translations_market_id_language_status_idx" ON "languages"."translations"("market_id", "language", "status");
 
 -- CreateIndex
+CREATE UNIQUE INDEX "translations_market_id_id_key" ON "languages"."translations"("market_id", "id");
+
+-- CreateIndex
 CREATE UNIQUE INDEX "translations_market_id_language_key_key" ON "languages"."translations"("market_id", "language", "key");
 
 -- CreateIndex
@@ -101,8 +104,8 @@ ALTER TABLE "languages"."translations"
   ADD CONSTRAINT "translations_key_fkey" FOREIGN KEY ("market_id", "key")
     REFERENCES "languages"."translation_keys" ("market_id", "key") ON DELETE RESTRICT ON UPDATE RESTRICT;
 ALTER TABLE "languages"."translation_revisions"
-  ADD CONSTRAINT "translation_revisions_translation_fkey" FOREIGN KEY ("translation_id")
-    REFERENCES "languages"."translations" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
+  ADD CONSTRAINT "translation_revisions_translation_fkey" FOREIGN KEY ("market_id", "translation_id")
+    REFERENCES "languages"."translations" ("market_id", "id") ON DELETE RESTRICT ON UPDATE RESTRICT;
 
 ALTER TABLE "languages"."translation_keys"
   ADD CONSTRAINT "translation_keys_market_id_check" CHECK ("market_id" ~ '^[A-Z][A-Z0-9_]{1,7}$'),
