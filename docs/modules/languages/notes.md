@@ -192,3 +192,11 @@ Speed mode (CLAUDE.md): no G1/G2 or design document. The owner approved the lang
   click, gets no opener and is closed again on a refusal.
 - Later (docs/future-enhancements): FE-20261206-language-preview-row-purge, -outage-keeps-cookie,
   -invalid-notice, -idle-session; "Show on site" stays in FE-20261206-language-translations-row-tools.
+
+## Phase 9: buyer mail in the profile language
+
+- `languages.read-mail-catalogue` (rule `system`) serves the same Reviewed texts as
+  `read-translation-catalogue`; `LanguagesFacade.translationCatalogue` picks it when the caller is
+  the system actor (closes FE-20261206-language-catalogue-system-actor). `notifications` reads the
+  profile language through `identity.customerLanguageOf` and renders with `renderTemplate(..., translated)`.
+  See docs/modules/notifications/order-emails.md.

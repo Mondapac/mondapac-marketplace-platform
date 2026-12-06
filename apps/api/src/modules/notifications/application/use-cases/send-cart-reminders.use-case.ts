@@ -4,6 +4,7 @@ import type { CallContext, Clock, Id, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import type { CartReminderFacade, IdleCart } from '../../../cart';
 import { renderTemplate, type TemplateId } from '../../domain/message-templates';
+import { buyerTexts } from '../buyer-texts';
 import {
   sendMarketingMail,
   type MarketingDependencies,
@@ -179,12 +180,16 @@ export class SendCartReminders extends UseCase<
         return 'failed';
       }
       if (!taken.value) return 'taken-before';
-      const mail = renderTemplate(stage.template, this.deps.policy.defaultLocale(context.market), {
-        lineCount: String(cart.lineCount),
-        cartUrl: cartPage,
-      });
+      const translated = await buyerTexts(this.deps, context, cart.accountId);
+      const mail = renderTemplate(
+        stage.template,
+        this.deps.policy.defaultLocale(context.market),
+        { lineCount: String(cart.lineCount), cartUrl: cartPage },
+        translated,
+      );
       return await sendMarketingMail(this.deps, context, {
         accountId: cart.accountId,
+        translated,
         subject: mail.subject,
         text: mail.text,
       });

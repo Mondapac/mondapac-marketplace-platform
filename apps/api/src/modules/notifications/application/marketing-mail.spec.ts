@@ -8,6 +8,7 @@ import { MailSendError, type MailMessage } from '../../../platform/mail/mail-tra
 import { loadMarketConfigs } from '../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import type { ContactEmailTarget, IdentityFacade } from '../../identity';
+import type { LanguagesFacade } from '../../languages';
 import type { LegalFacade } from '../../legal';
 import { ConfigNotificationsPolicy } from '../infrastructure/config-notifications-policy';
 import { HmacUnsubscribeTokens } from '../infrastructure/hmac-unsubscribe-tokens';
@@ -87,6 +88,9 @@ describe.each([['AU'], ['ZZ']] as const)('marketing mail in market %s', (code) =
             ok(target.kind === 'customer' ? (addresses.get(target.accountId) ?? null) : null),
           ),
       } as unknown as IdentityFacade,
+      languages: {
+        translationCatalogue: () => Promise.resolve(null),
+      } as unknown as LanguagesFacade,
       transport: {
         send: (message: MailMessage) => {
           sent.push(message);

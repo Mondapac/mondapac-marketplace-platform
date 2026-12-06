@@ -18,6 +18,7 @@ import { CART_REMINDER_FACADE, CartModule } from '../cart';
 import { CATALOG_FACADE, CATALOG_WORK_QUEUE_FACADE, CatalogModule } from '../catalog';
 import { SETTINGS_FACADE, SettingsModule } from '../settings';
 import { changeTrailProvider, IDENTITY_FACADE, IdentityModule } from '../identity';
+import { LANGUAGES_FACADE } from '../languages';
 import { CHANGE_TRAIL } from '../../platform/audit/change-trail';
 import { LEGAL_FACADE, LegalModule } from '../legal';
 import { ORDERING_FACADE, OrderingModule } from '../ordering';
@@ -117,6 +118,7 @@ const ORDER_MAIL_PORTS: readonly [keyof OrderMailDependencies, InjectionToken][]
   ['ordering', ORDERING_FACADE],
   ['catalog', CATALOG_FACADE],
   ['identity', IDENTITY_FACADE],
+  ['languages', LANGUAGES_FACADE],
   ['transport', MAIL_TRANSPORT],
   ['policy', NOTIFICATIONS_POLICY],
 ];
@@ -143,6 +145,7 @@ const MARKETING_PORTS: readonly [keyof MarketingDependencies, InjectionToken][] 
   ['contacts', SUPPORT_CONTACT_REPOSITORY],
   ['legal', LEGAL_FACADE],
   ['identity', IDENTITY_FACADE],
+  ['languages', LANGUAGES_FACADE],
   ['transport', MAIL_TRANSPORT],
   ['policy', NOTIFICATIONS_POLICY],
   ['tokens', UNSUBSCRIBE_TOKENS],

@@ -3,8 +3,10 @@ import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import type { MailTransport } from '../../../platform/mail/mail-transport';
 import type { UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
 import type { IdentityFacade } from '../../identity';
+import type { LanguagesFacade } from '../../languages';
 import type { LegalFacade } from '../../legal';
-import { renderTemplate } from '../domain/message-templates';
+import { renderTemplate, type TranslatedTexts } from '../domain/message-templates';
+import { buyerTexts } from './buyer-texts';
 import type { NotificationsPolicy } from './ports/notifications-policy';
 import type { SupportContactRepository } from './ports/support-contact.repository';
 import type { UnsubscribeTokens } from './ports/unsubscribe-tokens';
@@ -21,6 +23,7 @@ export interface MarketingDependencies {
   readonly contacts: SupportContactRepository;
   readonly legal: LegalFacade;
   readonly identity: IdentityFacade;
+  readonly languages: LanguagesFacade;
   readonly transport: MailTransport;
   readonly policy: NotificationsPolicy;
   readonly tokens: UnsubscribeTokens;
@@ -29,6 +32,8 @@ export interface MarketingDependencies {
 /** One marketing mail to one customer: the subject and plain text of the mail itself. */
 export interface MarketingMailInput {
   readonly accountId: Id<'Account'>;
+  /** The buyer's Reviewed texts when already read (the footer is then written in them too). */
+  readonly translated?: TranslatedTexts | undefined;
   readonly subject: string;
   readonly text: string;
 }
@@ -76,11 +81,17 @@ export async function sendMarketingMail(
   if (to.value === null) return 'no-address';
 
   const sender = deps.policy.mailSender(context.market);
-  const footer = renderTemplate('marketing-footer', deps.policy.defaultLocale(context.market), {
-    senderName: sender.name,
-    unsubscribeUrl: urls.page,
-    contactEmail: contactEmail.value,
-  });
+  const translated = input.translated ?? (await buyerTexts(deps, context, input.accountId));
+  const footer = renderTemplate(
+    'marketing-footer',
+    deps.policy.defaultLocale(context.market),
+    {
+      senderName: sender.name,
+      unsubscribeUrl: urls.page,
+      contactEmail: contactEmail.value,
+    },
+    translated,
+  );
   await deps.transport.send({
     to: to.value,
     from: sender,

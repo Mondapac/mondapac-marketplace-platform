@@ -529,6 +529,7 @@
   { "name": "identity.confirm-seller-second-factor-reset", "rule": "anonymous" },
   { "name": "identity.contact-email-of", "rule": "system" },
   { "name": "identity.customer-account-exists", "rule": "system" },
+  { "name": "identity.customer-language-of", "rule": "system" },
   {
     "name": "identity.customer-account-of",
     "rule": "own-resources",
@@ -683,6 +684,7 @@
   { "name": "languages.end-language-preview", "rule": "anonymous" },
   { "name": "languages.read-catalogue-version", "rule": "anonymous" },
   { "name": "languages.read-language-preview", "rule": "anonymous" },
+  { "name": "languages.read-mail-catalogue", "rule": "system" },
   { "name": "languages.read-market-languages", "rule": "anonymous" },
   { "name": "languages.read-translation-catalogue", "rule": "anonymous" },
   { "name": "languages.redeem-language-preview", "rule": "anonymous" },

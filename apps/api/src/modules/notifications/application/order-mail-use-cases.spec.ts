@@ -11,6 +11,7 @@ import { loadMarketConfigs } from '../../../platform/market-config/market-config
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import type { CatalogFacade } from '../../catalog';
 import type { ContactEmailTarget, IdentityFacade } from '../../identity';
+import type { LanguagesFacade, TranslationCatalogue } from '../../languages';
 import type { OrderingFacade, OrderNotice, RefundNotice, ShipmentNotice } from '../../ordering';
 import { ConfigNotificationsPolicy } from '../infrastructure/config-notifications-policy';
 import type { OrderMailDependencies } from './order-mail-flow';
@@ -111,6 +112,8 @@ describe.each([['AU'], ['ZZ']] as const)('order emails in market %s', (code) => 
   let unitOfWork: FakeUnitOfWork;
   let deps: OrderMailDependencies;
   let nextEvent: number;
+  let chosenLanguage: string | null;
+  let catalogue: TranslationCatalogue | null;
 
   const delivery = (subscriber: string, eventNo = 1): EventDelivery => ({
     eventId: id<'event'>(0xe0 + eventNo),
@@ -123,6 +126,8 @@ describe.each([['AU'], ['ZZ']] as const)('order emails in market %s', (code) => 
   beforeEach(() => {
     sent = [];
     sendError = null;
+    chosenLanguage = null;
+    catalogue = null;
     nextEvent = 1;
     notice = Promise.resolve(ok(NOTICE));
     shipment = Promise.resolve(ok(SHIPMENT));
@@ -148,12 +153,18 @@ describe.each([['AU'], ['ZZ']] as const)('order emails in market %s', (code) => 
     const identity = {
       contactEmailOf: (_context: CallContext, target: ContactEmailTarget) =>
         Promise.resolve(ok(addresses.get(keyOf(target)) ?? null)),
+      customerLanguageOf: () => Promise.resolve(ok(chosenLanguage)),
     } as unknown as IdentityFacade;
+    const languages = {
+      translationCatalogue: (_context: CallContext, language: string) =>
+        Promise.resolve(language === chosenLanguage ? catalogue : null),
+    } as unknown as LanguagesFacade;
     deps = {
       unitOfWork,
       ordering,
       catalog,
       identity,
+      languages,
       transport: {
         send: (message) => {
           if (sendError !== null) return Promise.reject(sendError);
@@ -244,6 +255,72 @@ describe.each([['AU'], ['ZZ']] as const)('order emails in market %s', (code) => 
       sendError = new MailSendError('mail.transport-unreachable');
       await expect(acceptedMail(String(id<'SellerOrder'>(0x21)), 1)).rejects.toThrow(MailSendError);
       expect(unitOfWork.handled.size).toBe(0);
+    });
+  });
+
+  describe('buyer language (language module phase 9)', () => {
+    const FA = {
+      'notifications.order-confirmation-awaiting.subject': 'تأیید سفارش',
+      'notifications.order-confirmation-awaiting.body': 'سفارش {reference}\n{items}\n{orderUrl}',
+      'notifications.order-confirmation-accepted.subject': 'تأیید سفارش',
+      'notifications.order-confirmation-accepted.body': 'سفارش {reference}\n{items}\n{orderUrl}',
+      'notifications.order-accepted.body': 'only a body',
+    };
+    const published = (messages: Record<string, string>): TranslationCatalogue => ({
+      language: 'fa',
+      version: 3,
+      messages,
+    });
+
+    it('writes the confirmation in the language kept on the profile', async () => {
+      chosenLanguage = 'fa';
+      catalogue = published(FA);
+      await confirmation();
+      expect(sent).toHaveLength(1);
+      expect(sent[0]?.subject).toBe('تأیید سفارش');
+      expect(sent[0]?.text).toContain('سفارش MP-');
+      expect(sent[0]?.text).not.toContain('{reference}');
+    });
+
+    it.each([
+      ['no language chosen', null, published(FA)],
+      ['a language that is not Published', 'fa', null],
+      ['the default language', 'DEFAULT', published(FA)],
+    ])('sends English for %s', async (_name, language, texts) => {
+      chosenLanguage = language === 'DEFAULT' ? deps.policy.defaultLocale(market) : language;
+      catalogue = texts;
+      await confirmation();
+      expect(sent[0]?.subject).toBe('Order confirmation');
+      expect(sent[0]?.text).toContain('Order reference:');
+    });
+
+    it('never mixes two languages: a subject with no translated subject stays English', async () => {
+      chosenLanguage = 'fa';
+      catalogue = published({
+        'notifications.order-confirmation-awaiting.body': 'سفارش {reference}',
+        'notifications.order-confirmation-accepted.body': 'سفارش {reference}',
+      });
+      await confirmation();
+      expect(sent[0]?.text).toContain('Order reference:');
+    });
+
+    it('still sends in English when the language cannot be read', async () => {
+      (
+        deps.identity as unknown as { customerLanguageOf: () => Promise<never> }
+      ).customerLanguageOf = () => Promise.reject(new Error('down'));
+      await confirmation();
+      expect(sent).toHaveLength(1);
+      expect(sent[0]?.subject).toBe('Order confirmation');
+    });
+
+    it('keeps seller mails in English', async () => {
+      chosenLanguage = 'fa';
+      catalogue = published({
+        'notifications.seller-new-order.body': 'متن',
+        'notifications.seller-new-order.subject': 'سفارش',
+      });
+      await sellerMails();
+      expect(sent.every((mail) => !/[\u0600-\u06FF]/u.test(mail.text))).toBe(true);
     });
   });
 

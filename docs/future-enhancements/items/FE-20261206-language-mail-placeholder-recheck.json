@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261206-language-mail-placeholder-recheck",
+  "area": "content",
+  "title": "Recheck placeholders of a translated mail at send time",
+  "desc": "A mail uses a Reviewed text as stored (checked at save by the ICU rules). A second slot check at send time would turn a text with a missing slot into the English mail.",
+  "src": "language module phase 9",
+  "date": "2026-12-06",
+  "trig": "A mail with a missing link is reported.",
+  "prio": "پایین",
+  "status": "موکول"
+}

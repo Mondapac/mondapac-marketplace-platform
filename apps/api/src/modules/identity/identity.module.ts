@@ -199,6 +199,7 @@ import { DescribeActor } from './application/use-cases/describe-actor.use-case';
 import { DescribeSellerStatus } from './application/use-cases/describe-seller-status.use-case';
 import { ListRegisteredSellers } from './application/use-cases/list-registered-sellers.use-case';
 import { ContactEmailOf } from './application/use-cases/contact-email-of.use-case';
+import { CustomerLanguageOf } from './application/use-cases/customer-language-of.use-case';
 import { OfferReviewAlertRecipients } from './application/use-cases/offer-review-alert-recipients.use-case';
 import { OwnOwnerEmail } from './application/use-cases/own-owner-email.use-case';
 import { CustomerAccountOf } from './application/use-cases/customer-account-of.use-case';
@@ -1221,6 +1222,7 @@ function useCaseProvider<D, U>(
       memberships: true,
       grants: true,
     }),
+    useCaseProvider(CustomerLanguageOf, { unitOfWork: true, accounts: true }),
     useCaseProvider(OfferReviewAlertRecipients, { keyHolders: true }),
     useCaseProvider(OwnOwnerEmail, {
       unitOfWork: true,
@@ -2248,6 +2250,7 @@ function useCaseProvider<D, U>(
         TeamMembershipOf,
         ConfirmSellerSecondFactor,
         ContactEmailOf,
+        CustomerLanguageOf,
         OfferReviewAlertRecipients,
         OwnOwnerEmail,
         RequireStepUp,
@@ -2282,6 +2285,7 @@ function useCaseProvider<D, U>(
         teamMembershipOf: TeamMembershipOf,
         confirmSellerSecondFactor: ConfirmSellerSecondFactor,
         contactEmailOf: ContactEmailOf,
+        customerLanguageOf: CustomerLanguageOf,
         offerReviewAlertRecipients: OfferReviewAlertRecipients,
         ownOwnerEmail: OwnOwnerEmail,
         requireStepUp: RequireStepUp,
@@ -2316,6 +2320,7 @@ function useCaseProvider<D, U>(
           teamMembershipOf,
           confirmSellerSecondFactor,
           contactEmailOf,
+          customerLanguageOf,
           offerReviewAlertRecipients,
           ownOwnerEmail,
           requireStepUp,

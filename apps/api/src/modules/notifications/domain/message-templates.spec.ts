@@ -1,4 +1,4 @@
-import { fill, templateFor } from './message-templates';
+import { fill, renderTemplate, templateFor } from './message-templates';
 import {
   orderAcceptedMail,
   orderConfirmationMail,
@@ -68,5 +68,45 @@ describe('message templates', () => {
     expect(orderShippedMail({ ...base, trackingRef: null }).text).toContain(
       'Carrier: Australia Post\n\nView your order',
     );
+  });
+});
+
+describe('translated texts (language module phase 9)', () => {
+  const values = { reference: 'MP-1', orderUrl: 'https://s.test/o1' };
+  it('uses a translated body and subject together, filling the slots once', () => {
+    const out = renderTemplate('order-accepted', 'en-AU', values, {
+      'notifications.order-accepted.subject': 'S {reference}',
+      'notifications.order-accepted.body': 'B {reference} {orderUrl}',
+    });
+    expect(out.subject).toBe('S MP-1');
+    expect(out.text).toBe('B MP-1 https://s.test/o1');
+    expect(out.family).toBe('order');
+  });
+  it.each([
+    ['no texts', undefined],
+    ['no entry for the template', { 'notifications.order-ready.body': 'x' }],
+    ['a body without its subject', { 'notifications.order-accepted.body': 'x' }],
+    [
+      'a blank body',
+      {
+        'notifications.order-accepted.body': '  ',
+        'notifications.order-accepted.subject': 'S',
+      },
+    ],
+  ])('falls back to English with %s', (_name, translated) => {
+    const out = renderTemplate('order-accepted', 'en-AU', values, translated);
+    expect(out.text).toBe(renderTemplate('order-accepted', 'en-AU', values).text);
+  });
+  it('does not expand a slot inside a translated value', () => {
+    const out = renderTemplate(
+      'order-accepted',
+      'en',
+      { reference: '{orderUrl}', orderUrl: 'U' },
+      {
+        'notifications.order-accepted.subject': 'S',
+        'notifications.order-accepted.body': '{reference}',
+      },
+    );
+    expect(out.text).toBe('{orderUrl}');
   });
 });

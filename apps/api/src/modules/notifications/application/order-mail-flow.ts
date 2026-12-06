@@ -6,6 +6,7 @@ import type { MailTransport } from '../../../platform/mail/mail-transport';
 import type { UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
 import type { CatalogFacade } from '../../catalog';
 import type { IdentityFacade } from '../../identity';
+import type { LanguagesFacade } from '../../languages';
 import { SELLER_UNAVAILABLE_REASON } from '../../ordering';
 import type { OrderingFacade, OrderNotice } from '../../ordering';
 import {
@@ -21,6 +22,7 @@ import {
   sellerOrderDisputedMail,
   type MailLine,
 } from '../domain/order-mail';
+import { buyerTexts } from './buyer-texts';
 import type { NotificationsPolicy } from './ports/notifications-policy';
 
 export interface OrderMailDependencies {
@@ -28,6 +30,7 @@ export interface OrderMailDependencies {
   readonly ordering: OrderingFacade;
   readonly catalog: CatalogFacade;
   readonly identity: IdentityFacade;
+  readonly languages: LanguagesFacade;
   readonly transport: MailTransport;
   readonly policy: NotificationsPolicy;
 }
@@ -184,8 +187,10 @@ export async function sendOrderConfirmation(
       : atPayment === 0
         ? ('awaiting' as const)
         : undefined;
+  const translated = await buyerTexts(deps, context, order.value.accountId);
   const composed = orderConfirmationMail({
     reference: order.value.reference,
+    translated,
     lines,
     orderUrl: url,
     locale: deps.policy.formatLocale(context.market),
@@ -325,8 +330,10 @@ export async function sendOrderShipped(
     accountId: notice.value.accountId,
   });
   if (to === null) return finish(deps, context, input, name, { skipped: 'recipient.none' });
+  const translated = await buyerTexts(deps, context, notice.value.accountId);
   const composed = orderShippedMail({
     reference: notice.value.reference,
+    translated,
     carrier: notice.value.carrier,
     trackingRef: notice.value.trackingRef,
     trackingUrl: notice.value.trackingUrl,
@@ -381,6 +388,7 @@ export async function sendItemUnavailableRefund(
   });
   if (to === null) return finish(deps, context, input, name, { skipped: 'recipient.none' });
   const locale = deps.policy.formatLocale(context.market);
+  const translated = await buyerTexts(deps, context, notice.value.accountId);
   const composed =
     notice.value.reason === SELLER_UNAVAILABLE_REASON
       ? itemUnavailableRefundMail({
@@ -389,6 +397,7 @@ export async function sendItemUnavailableRefund(
           amount: notice.value.amount,
           orderUrl: url,
           locale,
+          translated,
         })
       : cancelled
         ? orderCancelledMail({
@@ -396,6 +405,7 @@ export async function sendItemUnavailableRefund(
             amount: notice.value.refundedTotal,
             orderUrl: url,
             locale,
+            translated,
           })
         : orderRefundedMail({
             reference: notice.value.reference,
@@ -403,6 +413,7 @@ export async function sendItemUnavailableRefund(
             amount: notice.value.amount,
             orderUrl: url,
             locale,
+            translated,
           });
   // A send failure throws: the outbox retries the delivery; the refund is already made.
   await deps.transport.send({
@@ -442,8 +453,10 @@ export async function sendOrderAccepted(
     accountId: order.value.accountId,
   });
   if (to === null) return finish(deps, context, input, name, { skipped: 'recipient.none' });
+  const translated = await buyerTexts(deps, context, order.value.accountId);
   const composed = orderAcceptedMail({
     reference: order.value.reference,
+    translated,
     orderUrl: url,
     locale: deps.policy.formatLocale(context.market),
   });
@@ -484,8 +497,10 @@ export async function sendOrderReadyForPickup(
   });
   if (to === null) return finish(deps, context, input, name, { skipped: 'recipient.none' });
   const mail = sellerOrder.deliveryMethod === 'pickup' ? orderReadyPickupMail : orderReadyMail;
+  const translated = await buyerTexts(deps, context, order.value.accountId);
   const composed = mail({
     reference: order.value.reference,
+    translated,
     orderUrl: url,
     locale: deps.policy.formatLocale(context.market),
   });

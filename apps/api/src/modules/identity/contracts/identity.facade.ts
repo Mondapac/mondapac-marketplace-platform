@@ -248,6 +248,17 @@ export interface IdentityFacade {
   ): Promise<Result<string | null, AccessDenied>>;
 
   /**
+   * The language a customer kept on the profile, for the `system` caller only (buyer mail, language
+   * module phase 9). `null` when the account is not an active customer account of the Market, has
+   * chosen none, or cannot be read: the caller writes the Market's default language. The caller
+   * checks that the language is Published.
+   */
+  customerLanguageOf(
+    context: CallContext,
+    accountId: Id<'Account'>,
+  ): Promise<Result<string | null, AccessDenied>>;
+
+  /**
    * The addresses of the Offer review queue backlog mail (slice 8b), for the `system` caller
    * only: admins of the context's Market who hold `catalog.product.approve`, are active, have a
    * verified email and an active second factor; at most 50, by account id. `access.unavailable`

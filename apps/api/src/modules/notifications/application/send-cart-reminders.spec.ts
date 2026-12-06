@@ -14,6 +14,7 @@ import { loadMarketConfigs } from '../../../platform/market-config/market-config
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import type { CartReminderFacade, IdleCart } from '../../cart';
 import type { ContactEmailTarget, IdentityFacade } from '../../identity';
+import type { LanguagesFacade } from '../../languages';
 import type { LegalFacade } from '../../legal';
 import { ConfigNotificationsPolicy } from '../infrastructure/config-notifications-policy';
 import { HmacUnsubscribeTokens } from '../infrastructure/hmac-unsubscribe-tokens';
@@ -190,6 +191,9 @@ describe.each([['AU'], ['ZZ']] as const)('cart reminders in market %s', (code) =
             ),
           ),
       } as unknown as IdentityFacade,
+      languages: {
+        translationCatalogue: () => Promise.resolve(null),
+      } as unknown as LanguagesFacade,
       transport: {
         send: (message: MailMessage) => {
           if (failSend) return Promise.reject(new MailSendError('mail.transport-refused'));

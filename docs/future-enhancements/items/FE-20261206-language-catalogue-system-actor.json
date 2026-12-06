@@ -2,10 +2,10 @@
   "id": "FE-20261206-language-catalogue-system-actor",
   "area": "content",
   "title": "System actor reads the translation catalogue",
-  "desc": "The catalogue read uses the anonymous rule, which refuses the system actor; phase 9 mail rendering needs a system read.",
+  "desc": "The catalogue read uses the anonymous rule, which refuses the system actor; phase 9 mail rendering needs a system read. Done in phase 9: the system actor reads through languages.read-mail-catalogue.",
   "src": "language module phase 5",
   "date": "2026-12-06",
   "trig": "Phase 9 renders buyer mail in the buyer's language.",
   "prio": "پایین",
-  "status": "موکول"
+  "status": "انجام‌شد"
 }
