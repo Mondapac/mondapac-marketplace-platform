@@ -147,6 +147,9 @@ export function OrdersBoard({
     );
   }
 
+  // With IntersectionObserver the next 20 load as the column scrolls: "Show more" is then only
+  // for a failed read (Try again); without it the button stays the way to load more.
+  const lazy = typeof IntersectionObserver !== 'undefined';
   const number = (n: number) => n.toLocaleString(locale);
   const countLabel = (id: BoardStage) => {
     const source = sources[id];
@@ -225,11 +228,11 @@ export function OrdersBoard({
               <p className="px-1 text-sm text-fg-muted empty:hidden" aria-live="polite">
                 {source.loading && !source.loaded ? t('board.loading') : ''}
               </p>
-              {source.next !== null ||
+              {(!lazy && source.next !== null) ||
               source.failed ||
               (id === 'delivered' && onShowAllDelivered) ? (
                 <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-1 text-sm">
-                  {source.next !== null || source.failed ? (
+                  {(!lazy && source.next !== null) || source.failed ? (
                     <Button
                       variant="link"
                       disabled={source.loading}
