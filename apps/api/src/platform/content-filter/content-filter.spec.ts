@@ -1,4 +1,5 @@
-import { blockedFields, canonicalText, holdsBlockedTerm } from './content-filter';
+import { foldForBlockedTerms } from '@mondapac/shared-kernel';
+import { blockedFields, holdsBlockedTerm } from './content-filter';
 
 const TERMS = ['shit', 'bad phrase', 'جنده', 'شرموطة'];
 
@@ -19,7 +20,7 @@ describe('content filter', () => {
     expect(holdsBlockedTerm('شرموطه', TERMS)).toBe(true); // heh for teh marbuta
     expect(holdsBlockedTerm('جَنده', TERMS)).toBe(true); // a mark inside
     expect(holdsBlockedTerm('ج‌نده', TERMS)).toBe(true); // a joiner inside
-    expect(canonicalText('كيك')).toBe('کیک');
+    expect(foldForBlockedTerms('كيك')).toBe('کیک');
   });
 
   it('folds fullwidth letters and digits', () => {

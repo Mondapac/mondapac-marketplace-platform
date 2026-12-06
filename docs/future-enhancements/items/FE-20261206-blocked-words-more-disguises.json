@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261206-blocked-words-more-disguises",
+  "area": "content",
+  "title": "ترفندهای نوشتاری بیشتر در تطبیق کلمات غیرمجاز",
+  "desc": "فاز ۱ فقط @ 0 1 $ و ستاره به‌جای حرف و نقطه/خط تیره بین حرف‌ها را می‌گیرد. ستاره بین حرف‌ها (f*u*c*k)، فاصله بین حرف‌ها (f u c k)، حروف لاتین با اعراب (fück) و تکرار حرف (fuuuck) گرفته نمی‌شوند.",
+  "src": "docs/design/domain/content-filter.md و design/content/blocked-words/blocked-words-design-fa.html (بخش موارد آینده)",
+  "date": "2026-12-06",
+  "trig": "گزارش عبور یک ترفند از فیلتر یا درخواست صاحب پروژه",
+  "prio": "پایین",
+  "status": "موکول"
+}
