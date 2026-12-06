@@ -46,7 +46,8 @@ contract and region before it is used, and the panel must not be able to bypass 
    - not past its retirement date.
    One exception breaks the loop with the evaluation: an evaluation or playground run may use a row
    that meets every other condition (no retention, region, key, not retired), with synthetic samples
-   only. Nothing else may use it.
+   only. Nothing else may use it. A second, narrow exception for development and test stacks only
+   (a test-only route, without the recorded check and the residency region) is ADR-0058.
    When a provider reports the processing region in its answer, the gateway compares it with the
    row; a mismatch is a failed call, sets the route aside (circuit breaker) and sends a security
    alert to Kazem and Hassan.

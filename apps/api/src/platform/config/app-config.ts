@@ -368,6 +368,10 @@ const envSchema = z.object({
       'must be MARKET=key pairs separated by commas (a key is 32 to 500 of A-Z a-z 0-9 + / = _ -)',
     )
     .optional(),
+  // Test-only AI routes (owner decision 6 Dec 2026, ADR-0058): route kinds usable without a recorded
+  // data-terms check and outside the Market's residency regions, for testing with synthetic data.
+  // Only `anthropic-api`; refused (boot fails) unless NODE_ENV is explicitly development or test.
+  AI_TEST_ROUTES: z.string().max(100).optional(),
   // Social sign-in: the Google OAuth client of this stack (Google Cloud console, "Web
   // application"). Both or neither; unset: Google sign-in is off in every Market. The secret is a
   // server secret and is never echoed. Each Market that offers it also names its redirect URI
@@ -394,6 +398,41 @@ export interface AssistantModelConfig {
    * logged once as `ai.config.removed` by `platform/ai` so an operator can delete them.
    */
   readonly removedVariables: readonly string[];
+  /**
+   * `AI_TEST_ROUTES` (ADR-0058): route kinds a test environment may use without a recorded
+   * data-terms check and outside the Market's residency regions. Empty in production: the value
+   * is refused unless NODE_ENV is explicitly development or test. Absent means none.
+   */
+  readonly testRoutes?: readonly AiTestRouteKind[];
+}
+
+/** The route kinds `AI_TEST_ROUTES` may name: Anthropic's own API only (owner decision 6 Dec 2026). */
+export const AI_TEST_ROUTE_KINDS = ['anthropic-api'] as const;
+export type AiTestRouteKind = (typeof AI_TEST_ROUTE_KINDS)[number];
+
+/** `AI_TEST_ROUTES` checked: the route kinds, or the issues that fail boot. */
+export function parseAiTestRoutes(
+  value: string | undefined,
+  nodeEnv: string | undefined,
+): { readonly routes: readonly AiTestRouteKind[]; readonly issues: readonly string[] } {
+  if (value === undefined || value.trim() === '') return { routes: [], issues: [] };
+  if (nodeEnv !== 'development' && nodeEnv !== 'test') {
+    return {
+      routes: [],
+      issues: [
+        'AI_TEST_ROUTES: refused unless NODE_ENV is explicitly development or test (production uses only checked routes in the Market region)',
+      ],
+    };
+  }
+  const names = value.split(',').map((name) => name.trim());
+  const allowed: ReadonlySet<string> = new Set(AI_TEST_ROUTE_KINDS);
+  if (names.some((name) => !allowed.has(name)) || names.length !== new Set(names).size) {
+    return {
+      routes: [],
+      issues: [`AI_TEST_ROUTES: must be distinct names among ${AI_TEST_ROUTE_KINDS.join(', ')}`],
+    };
+  }
+  return { routes: names as AiTestRouteKind[], issues: [] };
 }
 
 /**
@@ -906,6 +945,7 @@ export function parseMarketValues(
 function assistantModelConfig(
   env: z.infer<typeof envSchema>,
   raw: Record<string, string | undefined>,
+  nodeEnv: string | undefined,
 ): {
   config: AssistantModelConfig;
   issues: string[];
@@ -916,6 +956,7 @@ function assistantModelConfig(
   const keys = read('ASSISTANT_MODEL_API_KEY');
   const bedrockKeys = read('AI_BEDROCK_API_KEY');
   const inHouseKeys = read('AI_IN_HOUSE_API_KEY');
+  const testRoutes = parseAiTestRoutes(env.AI_TEST_ROUTES, nodeEnv);
   return {
     config: Object.freeze({
       apiKeys: keys.values,
@@ -924,8 +965,12 @@ function assistantModelConfig(
       removedVariables: Object.freeze(
         REMOVED_AI_VARIABLES.filter((variable) => (raw[variable] ?? '') !== ''),
       ),
+      testRoutes: Object.freeze([...testRoutes.routes]),
     }),
-    issues: [keys, bedrockKeys, inHouseKeys].flatMap((read) => read.issues),
+    issues: [
+      ...[keys, bedrockKeys, inHouseKeys].flatMap((read) => read.issues),
+      ...testRoutes.issues,
+    ],
   };
 }
 
@@ -1074,7 +1119,7 @@ export function loadAppConfig(env: Record<string, string | undefined>): AppConfi
   const auspostAccounts = auspostValues('AUSPOST_ACCOUNT_NUMBER');
   issues.push(...auspostKeys.issues, ...auspostPasswords.issues, ...auspostAccounts.issues);
   const assistant = parsed.success
-    ? assistantModelConfig(parsed.data, env)
+    ? assistantModelConfig(parsed.data, env, env.NODE_ENV)
     : { config: null, issues: [] };
   issues.push(...assistant.issues);
   const objectStore = parsed.success

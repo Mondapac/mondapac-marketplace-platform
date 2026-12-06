@@ -310,10 +310,14 @@ export class AiRouter {
   #rowProblem(marketId: MarketId, task: CapabilityTask, row: RouteRow): RouteProblem | null {
     // Image input is not in the provider contract yet (section 5): no route serves `vision`.
     if (task === 'vision') return 'task-unsupported';
-    if (row.dataTerms === null) return 'not-checked';
-    const routing = this.markets.get(marketId).aiRouting;
-    if (routing === undefined || routing.dataResidency !== 'in-market-region') return 'region';
-    if (row.region === null || !routing.regions.includes(row.region)) return 'region';
+    // A test-only route of this stack (ADR-0058, never in production) skips the contract check and
+    // the Market's residency regions; the key, the retirement day and the evaluation gate stay.
+    if (!this.models.testRoute(row.route)) {
+      if (row.dataTerms === null) return 'not-checked';
+      const routing = this.markets.get(marketId).aiRouting;
+      if (routing === undefined || routing.dataResidency !== 'in-market-region') return 'region';
+      if (row.region === null || !routing.regions.includes(row.region)) return 'region';
+    }
     if (!this.models.routeKeyConfigured(marketId, row.route)) return 'no-key';
     if (row.retiresOn !== null) {
       const today = this.clock.now().toZonedDateTimeISO('UTC').toPlainDate();

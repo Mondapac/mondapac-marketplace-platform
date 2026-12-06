@@ -213,6 +213,13 @@ number so the partner team can work in parallel (G6).
   (FE-20261125-ai-gateway-region-check); Bedrock prices are first-party list prices until Kazem
   records Bedrock's (FE-20261125-ai-gateway-bedrock-price).
 
+### Test-only route (ADR-0058, 6 Dec 2026)
+`AI_TEST_ROUTES=anthropic-api` (development and test stacks only; refused at boot otherwise) makes
+the `anthropic-api` rows skip the recorded data-terms check and the Market's residency region. The
+key, the retirement day and the evaluation gate still apply. Synthetic or operational-test data
+only. The evaluation workflow sets it when it runs on Anthropic's own key; a pass recorded that way
+is run again on the Bedrock route before the Market goes live.
+
 ## 7. Cost and limits
 
 - **Unit.** Cost is recorded in US micro-dollars, because providers bill in dollars; the panel also

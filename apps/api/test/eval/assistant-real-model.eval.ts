@@ -30,7 +30,7 @@ import type { AuditWriter } from '../../src/platform/audit/audit-writer';
 import { createUseCaseGate } from '../../src/platform/authz/use-case-gate';
 import { SystemClock } from '../../src/platform/clock/system-clock';
 import type { AppConfig } from '../../src/platform/config/app-config';
-import { parseMarketValues } from '../../src/platform/config/app-config';
+import { parseAiTestRoutes, parseMarketValues } from '../../src/platform/config/app-config';
 import { loadMarketConfigs } from '../../src/platform/market-config/market-config';
 import { MarketRegistry } from '../../src/platform/market-config/market-registry';
 import type { ServiceAreaDirectory } from '../../src/platform/market-config/service-area-directory';
@@ -435,7 +435,11 @@ function configFromEnvironment(): { config: AppConfig; family: string; markets: 
     parseMarketValues(env[variable] || undefined, TEST_MARKET_IDS, variable);
   const keys = read('ASSISTANT_MODEL_API_KEY');
   const bedrockKeys = read('AI_BEDROCK_API_KEY');
-  const issues = [keys, bedrockKeys].flatMap((parsed) => parsed.issues);
+  // Test-only routes (ADR-0058): the workflow names `anthropic-api` when it runs on Anthropic's own
+  // API key, so the run may use that route outside the Market's residency regions. Synthetic data
+  // only; the run's NODE_ENV is test.
+  const testRoutes = parseAiTestRoutes(env.AI_TEST_ROUTES || undefined, env.NODE_ENV);
+  const issues = [...[keys, bedrockKeys].flatMap((parsed) => parsed.issues), ...testRoutes.issues];
   if (issues.length > 0) throw new Error(`evaluation configuration: ${issues.join('; ')}`);
   // The family to evaluate: required, and a family (or a row's model id) of the route catalogue.
   // A malformed value is never echoed.
@@ -461,6 +465,7 @@ function configFromEnvironment(): { config: AppConfig; family: string; markets: 
       bedrockApiKeys: bedrockKeys.values,
       inHouseApiKeys: {},
       removedVariables: [],
+      testRoutes: testRoutes.routes,
     },
   } as unknown as AppConfig;
   return { config, family, markets };

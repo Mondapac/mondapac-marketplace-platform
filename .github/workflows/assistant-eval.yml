@@ -12,9 +12,11 @@ name: Assistant real-model evaluation
 # held under the no-retention, no-training contract the owner approved (R7), used for both Market
 # fixtures of the run and never printed. All data sent is synthetic.
 # ASSISTANT_EVAL_BEDROCK_API_KEY (same environment) is the Amazon Bedrock API key of the
-# bedrock-mantle route in Sydney (ADR-0052 decision 5). AU has no other usable route (owner
-# decision, 25 Nov 2026), so an AU pass needs it (Hassan, Bedrock Sydney review 2). At least one of
-# the two keys is set.
+# bedrock-mantle route in Sydney (ADR-0052 decision 5), the only production route of AU (owner
+# decision, 25 Nov 2026). With ASSISTANT_EVAL_MODEL_API_KEY the run uses Anthropic's own API as a
+# test-only route (AI_TEST_ROUTES=anthropic-api, ADR-0058, owner decision 6 Dec 2026); a pass
+# recorded from it is re-run on the Bedrock route before AU goes live. At least one of the two keys
+# is set.
 on:
   workflow_dispatch:
     inputs:
@@ -88,6 +90,9 @@ jobs:
           if [ -n "$KEY" ]; then
             export ASSISTANT_MODEL_API_KEY="AU=$KEY,ZZ=$KEY"
             echo "::add-mask::$ASSISTANT_MODEL_API_KEY"
+            # Anthropic's own API has no Australian region and no recorded data-terms check: it is
+            # a test-only route here (ADR-0058, owner decision 6 Dec 2026). Synthetic data only.
+            export AI_TEST_ROUTES=anthropic-api
           fi
           if [ -n "$BEDROCK_KEY" ]; then
             export AI_BEDROCK_API_KEY="AU=$BEDROCK_KEY,ZZ=$BEDROCK_KEY"
