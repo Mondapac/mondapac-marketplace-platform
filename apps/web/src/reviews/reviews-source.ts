@@ -59,7 +59,13 @@ export async function loadReviewsPage(
   return page === null ? { kind: 'failed' } : { kind: 'ok', page };
 }
 
-/** The summary and the first page of a product's reviews; null when reviews are off or empty. */
+/**
+ * The summary and the first page of a product's reviews; null when reviews are off (also `internal`
+ * for a public read: the API answers `reviews.disabled`), on a fault, or when the API does not show
+ * the summary of a product that has reviews. A product with no review yet still answers, with a
+ * count of zero (the API marks it `shown: false`), so the page can invite a buyer who may write the
+ * first one (phase 5b); it draws nothing else for it.
+ */
 export async function loadProductReviews(productId: string): Promise<ProductReviews | null> {
   if (!UUID.test(productId)) return null;
   const [summaryRead, page] = await Promise.all([
@@ -68,9 +74,8 @@ export async function loadProductReviews(productId: string): Promise<ProductRevi
   ]);
   if (summaryRead.kind !== 'ok' || page.kind !== 'ok') return null;
   const summary = productSummaryOf(summaryRead.body);
-  return summary === null || !summary.shown || summary.count === 0
-    ? null
-    : { summary, page: page.page };
+  if (summary === null || (!summary.shown && summary.count !== 0)) return null;
+  return { summary, page: page.page };
 }
 
 export type RatingsRead =

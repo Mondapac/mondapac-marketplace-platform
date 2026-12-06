@@ -97,7 +97,8 @@ async function ProductContent({
     loadStorefrontContent(),
     requestOrigin(),
     getTranslations('catalog'),
-    // Null while the Market's reviews switch is off, on a fault, and for a product with none.
+    // Null while the Market's reviews switch is off (or `internal`) and on a fault; a count of zero
+    // for a product with none, where the page only invites a buyer who may write the first one.
     loadProductReviews(product.id),
   ]);
   // The live tree's path of the product's category (top level first); the sample data has none,

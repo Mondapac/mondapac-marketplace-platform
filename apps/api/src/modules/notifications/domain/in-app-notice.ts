@@ -273,6 +273,11 @@ export const CUSTOMER_REVIEW_REMOVED = 'customer.review-removed';
 export const CUSTOMER_REVIEW_RESTORED = 'customer.review-restored';
 /** The shop replied to the review. */
 export const CUSTOMER_REVIEW_REPLIED = 'customer.review-replied';
+/**
+ * Other shoppers marked the review helpful (reviews v2 phase 5b): the count now, sent when it grew,
+ * at most once a week per review. Params: the review and product ids and `count`.
+ */
+export const CUSTOMER_REVIEW_HELPFUL = 'customer.review-helpful';
 /** The moderator reasons a buyer is told (reviews' hide and remove codes). */
 export const CUSTOMER_REVIEW_REASONS = [
   'personal-information',
@@ -294,7 +299,8 @@ export type CustomerNoticeKind =
   | typeof CUSTOMER_REVIEW_HIDDEN
   | typeof CUSTOMER_REVIEW_REMOVED
   | typeof CUSTOMER_REVIEW_RESTORED
-  | typeof CUSTOMER_REVIEW_REPLIED;
+  | typeof CUSTOMER_REVIEW_REPLIED
+  | typeof CUSTOMER_REVIEW_HELPFUL;
 export const CUSTOMER_NOTICE_KINDS: readonly CustomerNoticeKind[] = [
   CUSTOMER_REVIEW_PUBLISHED,
   CUSTOMER_REVIEW_HELD,
@@ -302,6 +308,7 @@ export const CUSTOMER_NOTICE_KINDS: readonly CustomerNoticeKind[] = [
   CUSTOMER_REVIEW_REMOVED,
   CUSTOMER_REVIEW_RESTORED,
   CUSTOMER_REVIEW_REPLIED,
+  CUSTOMER_REVIEW_HELPFUL,
 ];
 
 /**
@@ -465,6 +472,7 @@ const PARAM_SHAPES: Readonly<
   },
   [CUSTOMER_REVIEW_RESTORED]: { ids: ['reviewId', 'productId'], enums: {} },
   [CUSTOMER_REVIEW_REPLIED]: { ids: ['reviewId', 'productId'], enums: {} },
+  [CUSTOMER_REVIEW_HELPFUL]: { ids: ['reviewId', 'productId'], enums: {}, counts: ['count'] },
   [SELLER_LOW_STOCK]: { ids: ['offerId', 'variantId'], enums: {}, counts: ['onlyLeft'] },
   [SELLER_CERTIFICATE_DECIDED]: {
     ids: ['sellerCertificationId'],

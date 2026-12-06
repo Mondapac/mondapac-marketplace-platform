@@ -259,7 +259,7 @@ describe('overview', () => {
     expect(page.querySelector('.ac-quick')).toBeNull();
   });
 
-  it('quick buttons: label always written, Your orders counts the orders in progress', () => {
+  it('quick buttons: label always written, Your orders counts the cards on their way', () => {
     renderStore(<AccountOverview />);
     const quick = within(main()).getByRole('navigation', { name: 'Shortcuts' });
     const links = within(quick)
@@ -273,8 +273,10 @@ describe('overview', () => {
       ['Help', '/help'],
     ]);
     const orders = within(quick).getByRole('link', { name: /Your orders/ });
-    expect(orders.querySelector('.you-count')?.textContent).toBe('3');
-    expect(orders.textContent).toContain('3 orders in progress');
+    // The badge counts what the Your orders row shows on its way (one card per store of an
+    // order): four parts of three orders.
+    expect(orders.querySelector('.you-count')?.textContent).toBe('4');
+    expect(orders.textContent).toContain('4 deliveries and pickups in progress');
   });
 
   it('Your orders: one card per part on its way, status line, step for screen readers, one action', () => {
@@ -301,6 +303,44 @@ describe('overview', () => {
         .getByRole('link', { name: /Track order/ })
         .getAttribute('href'),
     ).toMatch(/#part-1$/);
+  });
+
+  it('Your orders: the item count and total stay together on one line', () => {
+    renderStore(<AccountOverview />);
+    const row = within(main()).getByRole('region', { name: 'Your orders' });
+    const meta = row.querySelector('.you-meta')!;
+    expect(meta.querySelector('.you-keep')?.textContent).toMatch(/^\d+ items? · A\$/);
+  });
+
+  it('Buy again: products of delivered orders, each once, with the price last paid and Add', () => {
+    renderStore(<AccountOverview />);
+    const row = within(main()).getByRole('region', { name: 'Buy again' });
+    expect(
+      within(row).getByRole('link', { name: 'See delivered orders' }).getAttribute('href'),
+    ).toBe('/account/orders?status=delivered');
+    const cards = within(row).getAllByRole('article');
+    expect(cards.length).toBeGreaterThan(0);
+    const names = cards.map((c) => c.querySelector('h3')?.textContent);
+    expect(new Set(names).size).toBe(names.length);
+    const first = cards[0]!;
+    const before = cartCount();
+    const name = first.querySelector('h3')!.textContent;
+    const add = within(first).getByRole('button', { name: `Add ${name} to your cart` });
+    fireEvent.click(add);
+    expect(cartCount()).toBe(before + 1);
+    expect(add.textContent).toBe('Added');
+    expect(add.getAttribute('aria-label')).toBe(`${name} added`);
+    expect(add.getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(add);
+    expect(cartCount()).toBe(before + 1);
+  });
+
+  it('Buy again is hidden while nothing was delivered', () => {
+    renderStore(<AccountOverview />, true, {
+      ...account,
+      orders: account.orders.filter((o) => o.parts.every((p) => p.status !== 'delivered')),
+    });
+    expect(within(main()).queryByRole('region', { name: 'Buy again' })).toBeNull();
   });
 
   it('a new buyer gets Start shopping in place of the orders row', () => {
@@ -336,9 +376,11 @@ describe('overview', () => {
     const blocks = Array.from(
       page.querySelectorAll('.you-profile, .you-quick, .you-shelf, .you-acct'),
     );
+    // Your orders, then Buy again (Stores you follow needs the live API).
     expect(blocks.map((b) => b.className)).toEqual([
       'you-profile',
       'you-quick',
+      'you-shelf',
       'you-shelf',
       'you-acct',
     ]);

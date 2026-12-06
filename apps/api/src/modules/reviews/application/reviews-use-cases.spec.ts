@@ -47,6 +47,7 @@ import { ListProductReviews } from './use-cases/list-product-reviews.use-case';
 import { ListToReview } from './use-cases/list-to-review.use-case';
 import { RateSellerOrder } from './use-cases/rate-seller-order.use-case';
 import { ViewSellerOrderReviewState } from './use-cases/view-seller-order-review-state.use-case';
+import { ListRecentlyHelpfulReviews } from './use-cases/list-recently-helpful.use-case';
 import { RebuildRatingSummaries } from './use-cases/rebuild-rating-summaries.use-case';
 import { RemoveHelpfulVote } from './use-cases/remove-helpful-vote.use-case';
 import { SubmitProductReview } from './use-cases/submit-product-review.use-case';
@@ -1818,6 +1819,7 @@ describe.each([['AU'], ['ZZ']] as const)('reviews core in market %s', (code) => 
         new CountSellerReviews(gate, deps),
         new CountMarketReviews(gate, deps),
         new ViewSellerOrderReviewState(gate, deps),
+        new ListRecentlyHelpfulReviews(gate, deps),
       );
       expect(await facade.productSummary(anonymous, product(1))).toMatchObject({
         ok: true,
@@ -1896,6 +1898,88 @@ describe.each([['AU'], ['ZZ']] as const)('reviews core in market %s', (code) => 
           deliveredAt: 'yesterday',
         }),
       ).toMatchObject({ ok: false, error: { code: 'validation.failed' } });
+    });
+  });
+
+  describe('recently helpful reviews (phase 5b)', () => {
+    const recent = (input: object, context = system) =>
+      new ListRecentlyHelpfulReviews(gate, deps).execute(context, input);
+    const voteOn = (reviewId: Id<'ProductReview'>, account: Id<'Account'>) =>
+      new CastHelpfulVote(gate, deps).execute(customerCtx(account), {
+        reviewId: reviews.publicIdOf(reviewId),
+      });
+
+    it('names the published reviews voted on since the instant, with author and count now', async () => {
+      switchOn();
+      bought(1);
+      bought(2);
+      const first = (await submitted(1)).review.id;
+      const second = (await submitted(2)).review.id;
+      clock.set(T0.add({ hours: 1 }));
+      expect((await voteOn(first, OTHER)).ok).toBe(true);
+      expect((await voteOn(first, id<'Account'>(0xf01))).ok).toBe(true);
+      clock.set(T0.add({ hours: 240 }));
+      expect((await voteOn(second, OTHER)).ok).toBe(true);
+
+      const all = await recent({ since: T0.toString() });
+      expect(all.ok && all.value.next).toBe(null);
+      expect(
+        all.ok && [...all.value.items].sort((a, b) => a.productId.localeCompare(b.productId)),
+      ).toEqual([
+        { reviewId: first, productId: product(1), accountId: BUYER, helpfulCount: 2 },
+        { reviewId: second, productId: product(2), accountId: BUYER, helpfulCount: 1 },
+      ]);
+      // Only the votes since the instant count; the review's total is still the whole count.
+      const lately = await recent({ since: T0.add({ hours: 120 }).toString() });
+      expect(lately).toEqual(
+        ok({
+          items: [{ reviewId: second, productId: product(2), accountId: BUYER, helpfulCount: 1 }],
+          next: null,
+        }),
+      );
+      // Pages in id order with a cursor.
+      const one = await recent({ since: T0.toString(), limit: 1 });
+      if (!one.ok) throw new Error();
+      expect(one.value.items).toHaveLength(1);
+      expect(one.value.next).toBe(one.value.items[0]!.reviewId);
+      const rest = await recent({ since: T0.toString(), after: one.value.next, limit: 1 });
+      if (!rest.ok) throw new Error();
+      expect(rest.value.items.map((item) => item.reviewId)).not.toContain(one.value.next);
+    });
+
+    it('names nobody while reviews are not on for everyone, nor a detached author', async () => {
+      switchOn();
+      bought(1);
+      const mine = (await submitted(1)).review.id;
+      expect((await voteOn(mine, OTHER)).ok).toBe(true);
+      for (const status of ['off', 'internal', 'read-only'] as const) {
+        setting.status(status);
+        expect(await recent({ since: T0.toString() })).toEqual(ok({ items: [], next: null }));
+      }
+      switchOn();
+      expect((await new DetachAuthor(gate, deps).execute(system, { accountId: BUYER })).ok).toBe(
+        true,
+      );
+      expect(await recent({ since: T0.toString() })).toEqual(ok({ items: [], next: null }));
+    });
+
+    it('answers the system actor only, and refuses a malformed request', async () => {
+      switchOn();
+      expect(await recent({ since: T0.toString() }, customerCtx())).toMatchObject({
+        ok: false,
+        error: { code: 'access.denied' },
+      });
+      for (const bad of [
+        {},
+        { since: 'yesterday' },
+        { since: T0.toString(), limit: 501 },
+        { since: T0.toString(), after: 'x' },
+      ]) {
+        expect(await recent(bad)).toMatchObject({
+          ok: false,
+          error: { code: 'validation.failed' },
+        });
+      }
     });
   });
 

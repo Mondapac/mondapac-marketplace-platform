@@ -20,6 +20,7 @@ import type { OrderingFacade } from '../../ordering';
 import {
   CUSTOMER_NOTICE_KINDS,
   CUSTOMER_REVIEW_HELD,
+  CUSTOMER_REVIEW_HELPFUL,
   CUSTOMER_REVIEW_HIDDEN,
   CUSTOMER_REVIEW_PUBLISHED,
   CUSTOMER_REVIEW_REASONS,
@@ -45,6 +46,12 @@ import {
   RecordCustomerNotice,
   type CustomerNoticeItem,
 } from './use-cases/record-customer-notice.use-case';
+import type { RecentlyHelpfulReview, ReviewsFacade } from '../../reviews';
+import type {
+  ReviewHelpfulNoticeRepository,
+  ReviewHelpfulNotified,
+} from './ports/review-helpful-notice.repository';
+import { SendReviewHelpfulNotices } from './use-cases/send-review-helpful-notices.use-case';
 
 // Reviews v2 phase 5: the buyer's notices about their own reviews, in memory on both Market
 // fixtures. Each update of reviews' event becomes one notice for the author's account, once; a
@@ -162,8 +169,10 @@ class CountingIds implements IdGenerator {
 }
 
 describe("the buyer notice codes match reviews' event, both ways", () => {
-  it('has one kind per update', () => {
-    expect(CUSTOMER_NOTICE_KINDS).toHaveLength(AUTHOR_REVIEW_UPDATES.length);
+  it('has one kind per update, and the helpful notice of its own job', () => {
+    expect(CUSTOMER_NOTICE_KINDS.filter((kind) => kind !== CUSTOMER_REVIEW_HELPFUL)).toHaveLength(
+      AUTHOR_REVIEW_UPDATES.length,
+    );
   });
 
   it('has every reason but "none"', () => {
@@ -376,5 +385,146 @@ describe.each([['AU'], ['ZZ']] as const)('buyer review notices in market %s', (c
       };
       expect(await list(member, 'all')).toEqual(ok({ items: [], next: null }));
     });
+  });
+});
+
+/** The record of helpful notices in memory, with the repository's "told once" rule. */
+class MemoryHelpful implements ReviewHelpfulNoticeRepository {
+  readonly rows = new Map<string, ReviewHelpfulNotified>();
+  notified(_market: MarketContext, reviewIds: readonly Id<'ProductReview'>[]) {
+    const found = new Map<Id<'ProductReview'>, ReviewHelpfulNotified>();
+    for (const reviewId of reviewIds) {
+      const row = this.rows.get(reviewId);
+      if (row !== undefined) found.set(reviewId, row);
+    }
+    return Promise.resolve(found);
+  }
+  record(
+    _market: MarketContext,
+    reviewId: Id<'ProductReview'>,
+    count: number,
+    at: Temporal.Instant,
+    notBefore: Temporal.Instant,
+  ) {
+    const row = this.rows.get(reviewId);
+    if (
+      row !== undefined &&
+      (row.count >= count || Temporal.Instant.compare(row.at, notBefore) > 0)
+    ) {
+      return Promise.resolve(false);
+    }
+    this.rows.set(reviewId, { count, at });
+    return Promise.resolve(true);
+  }
+}
+
+describe.each([['AU'], ['ZZ']] as const)('"your review helped" notices in market %s', (code) => {
+  const market = testMarketContext(code, 'default');
+  const system = testCallContext(market, 'system', 'helpful-sys-0001');
+  const gate = createUseCaseGate(markets, { check: () => Promise.resolve({ allowed: true }) });
+  const REVIEW_2 = id<'ProductReview'>(0x42);
+
+  let notices: MemoryNotices;
+  let helpful: MemoryHelpful;
+  let clock: FixedClock;
+  let voted: RecentlyHelpfulReview[];
+  let asked: { since: Temporal.Instant; after: unknown }[];
+  let reviewsDown: boolean;
+
+  const reviewsFacade = {
+    recentlyHelpfulReviews: (
+      context: CallContext,
+      request: { since: Temporal.Instant; after?: Id<'ProductReview'> | null; limit?: number },
+    ) => {
+      expect(context).toBe(system);
+      asked.push({ since: request.since, after: request.after ?? null });
+      if (reviewsDown) {
+        return Promise.resolve({
+          ok: false as const,
+          error: { code: 'reviews.unavailable' as const },
+        });
+      }
+      const after = request.after ?? null;
+      const limit = request.limit ?? 500;
+      const page = voted.filter((item) => after === null || item.reviewId > after).slice(0, limit);
+      return Promise.resolve(
+        ok({ items: page, next: page.length === limit ? page.at(-1)!.reviewId : null }),
+      );
+    },
+  } as unknown as ReviewsFacade;
+
+  const run = (context: CallContext = system) =>
+    new SendReviewHelpfulNotices(gate, {
+      unitOfWork: new FakeUnitOfWork(),
+      notices,
+      helpful,
+      reviews: reviewsFacade,
+      ids: new CountingIds(),
+      clock,
+    }).execute(context, {});
+  const helpfulNotices = () => notices.rows.filter((row) => row.kind === CUSTOMER_REVIEW_HELPFUL);
+
+  beforeEach(() => {
+    notices = new MemoryNotices();
+    helpful = new MemoryHelpful();
+    clock = new FixedClock(T0);
+    voted = [{ reviewId: REVIEW, productId: PRODUCT, accountId: BUYER_A, helpfulCount: 2 }];
+    asked = [];
+    reviewsDown = false;
+  });
+
+  it("tells the author once, with the count now, and asks for the last 8 days' votes", async () => {
+    expect(await run()).toEqual(ok({ told: 1, unchanged: 0 }));
+    expect(asked[0]!.since).toEqual(T0.subtract({ hours: 24 * 8 }));
+    expect(helpfulNotices()).toEqual([
+      expect.objectContaining({
+        owner: { audience: 'customer', accountId: BUYER_A },
+        params: { reviewId: REVIEW, productId: PRODUCT, count: 2 },
+      }),
+    ]);
+    expect(parseNoticeParams(CUSTOMER_REVIEW_HELPFUL, helpfulNotices()[0]!.params)).toEqual({
+      reviewId: REVIEW,
+      productId: PRODUCT,
+      count: 2,
+    });
+    // The next day nothing grew: nothing more.
+    clock.set(T0.add({ hours: 24 }));
+    expect(await run()).toEqual(ok({ told: 0, unchanged: 1 }));
+    expect(helpfulNotices()).toHaveLength(1);
+  });
+
+  it('tells again only when the count grew, and not within a week', async () => {
+    await run();
+    voted = [{ ...voted[0]!, helpfulCount: 5 }];
+    clock.set(T0.add({ hours: 24 * 6 }));
+    expect(await run()).toEqual(ok({ told: 0, unchanged: 1 }));
+    clock.set(T0.add({ hours: 24 * 7 }));
+    expect(await run()).toEqual(ok({ told: 1, unchanged: 0 }));
+    expect(helpfulNotices().map((row) => row.params.count)).toEqual([2, 5]);
+  });
+
+  it('pages through every review voted on lately, each to its own author', async () => {
+    voted = [
+      { reviewId: REVIEW, productId: PRODUCT, accountId: BUYER_A, helpfulCount: 1 },
+      { reviewId: REVIEW_2, productId: PRODUCT, accountId: BUYER_B, helpfulCount: 3 },
+    ];
+    expect(await run()).toEqual(ok({ told: 2, unchanged: 0 }));
+    expect(helpfulNotices().map((row) => row.owner)).toEqual([
+      { audience: 'customer', accountId: BUYER_A },
+      { audience: 'customer', accountId: BUYER_B },
+    ]);
+  });
+
+  it('fails the run when reviews cannot answer, and tells nobody', async () => {
+    reviewsDown = true;
+    expect(await run()).toEqual({
+      ok: false,
+      error: { code: 'notifications.review-helpful-failed' },
+    });
+    expect(helpfulNotices()).toEqual([]);
+  });
+
+  it('is system-only', async () => {
+    await expectSystemOnly(code, (context) => run(context));
   });
 });
