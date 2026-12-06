@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261206-ops-local-update-linux-mac",
+  "area": "infra",
+  "title": "ops-local update برای macOS و Linux",
+  "desc": "حالت update در ops-local.bat فقط ویندوز است؛ معادل shell یا راه‌انداز Node لازم است (همان FE-135).",
+  "src": "PR ops-local update (کاظم)",
+  "date": "2026-12-06",
+  "trig": "همراه FE-135",
+  "prio": "پایین",
+  "status": "موکول"
+}

@@ -7,6 +7,8 @@ rem
 rem   scripts\ops-local.bat          start everything and top up the data (first run builds all of it, minutes)
 rem   scripts\ops-local.bat reset    empty the database, build everything again, then save a backup
 rem   scripts\ops-local.bat fast     bring the saved backup back (seconds) and start; needs a reset done before
+rem   scripts\ops-local.bat update   after a git pull: close the old windows, install packages only if pnpm-lock.yaml changed,
+rem                                 run the migrations, refresh .local\markets, start every service on the data you have (nothing deleted)
 rem   scripts\ops-local.bat refresh  add today's activity to the running environment, deleting nothing (a minute):
 rem                                 shelves filled, special prices renewed, a batch of today's orders (--orders N, default 6)
 rem
@@ -18,8 +20,8 @@ setlocal
 cd /d "%~dp0.."
 set "MODE=%~1"
 if "%MODE%"=="" set "MODE=start"
-if /i not "%MODE%"=="start" if /i not "%MODE%"=="reset" if /i not "%MODE%"=="fast" if /i not "%MODE%"=="refresh" (
-  echo Usage: scripts\ops-local.bat [start^|reset^|fast^|refresh [--orders N]]
+if /i not "%MODE%"=="start" if /i not "%MODE%"=="reset" if /i not "%MODE%"=="fast" if /i not "%MODE%"=="refresh" if /i not "%MODE%"=="update" (
+  echo Usage: scripts\ops-local.bat [start^|update^|reset^|fast^|refresh [--orders N]]
   goto :fail
 )
 where node >nul 2>nul || (echo Node.js is not installed. & goto :fail)
@@ -45,6 +47,14 @@ if /i "%MODE%"=="refresh" (
   node scripts\ops-data\refresh.mjs %2 %3 %4 %5 || goto :fail
   endlocal
   exit /b 0
+)
+if /i "%MODE%"=="update" (
+  rem The daily way after a git pull: restart on the data already there. No loader, no wipe, no restore.
+  docker compose up -d --wait postgres redis mailpit || goto :fail
+  node scripts\ops-data\ops.mjs check || goto :checkfailed
+  call :closewindows
+  set "OPS_LOADER_ARGS=skip"
+  goto :run
 )
 if /i "%MODE%"=="start" (
   docker compose up -d --wait postgres redis mailpit || goto :fail
