@@ -6,7 +6,8 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { callApi } from '../api/client.ts';
 import { shortInstant } from '../catalog/format.ts';
 import { formatMinor } from '../price/money.ts';
-import { AcceptCountdown } from './accept-countdown.tsx';
+import { deadlineLeft, isUrgent } from './acceptance.ts';
+import { AcceptCountdown, useNow } from './accept-countdown.tsx';
 import { boardQuery } from './orders-query.ts';
 import { useOrderRowActions } from './orders-row-actions.tsx';
 import { statusOf, TONE } from './status.ts';
@@ -274,39 +275,59 @@ function OrderCard({
   const t = useTranslations('orders');
   const count = order.lines.reduce((sum, line) => sum + line.quantity, 0);
   const status = statusOf(order);
+  const now = useNow();
+  const left =
+    status === 'awaiting-acceptance' && order.acceptBy !== null
+      ? deadlineLeft(order.acceptBy, now)
+      : null;
+  const first = order.lines[0]?.productName ?? null;
+  const others = order.lines.length - 1;
   // The reference is the card's link; the buttons sit beside it, never inside a link.
   return (
     <article
       aria-label={t('row-name', { id: order.reference })}
-      className="flex flex-col gap-1 rounded-lg border border-line bg-surface p-3 text-sm"
+      className="flex flex-col gap-1.5 rounded-lg border border-line bg-surface p-3 text-sm"
     >
-      {/* The badge wraps under the reference when the column is narrow, so the reference never breaks. */}
-      <span className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1">
-        <a
-          href={`/orders/${order.sellerOrderId}`}
-          className="min-h-6 max-w-full shrink-0 break-words font-medium text-link underline focus-visible:outline-2 focus-visible:outline-focus"
-        >
-          {t('ref', { id: order.reference })}
-        </a>
-        <Badge tone={TONE[status]}>{t(`status.${status}`)}</Badge>
-      </span>
-      {status === 'awaiting-acceptance' && order.acceptBy !== null ? (
-        <span>
-          <AcceptCountdown acceptBy={order.acceptBy} compact />
+      <a
+        href={`/orders/${order.sellerOrderId}`}
+        className="min-h-6 w-fit max-w-full whitespace-nowrap font-medium text-link underline focus-visible:outline-2 focus-visible:outline-focus"
+      >
+        {t('ref', { id: order.reference })}
+      </a>
+      {/* What was ordered, and the total opposite it; a long name wraps, the total never does. */}
+      <span className="flex items-start justify-between gap-2">
+        <span className="min-w-0 font-medium">
+          {first}
+          {others > 0 ? (
+            <span className="font-normal text-fg-muted">
+              {first === null ? '' : ' '}
+              {t('board.more-products', { count: others })}
+            </span>
+          ) : null}
         </span>
-      ) : null}
-      <span className="text-fg-muted">
-        <time dateTime={order.paidAt}>{shortInstant(order.paidAt, locale, zone)}</time>
-      </span>
-      <span className="flex items-center justify-between gap-2">
-        <span className="text-fg-muted">{t('items-count', { count })}</span>
-        <span className="font-medium tabular-nums">
+        <span className="shrink-0 font-semibold tabular-nums">
           {formatMinor(order.total.amount, order.total.currency, locale)}
         </span>
       </span>
-      <span className="text-fg-muted">{t(`method.${order.deliveryMethod}`)}</span>
+      <span className="flex">
+        {left !== null && order.acceptBy !== null ? (
+          // The time left to answer takes the place of the status on a new order.
+          <Badge tone={isUrgent(left) ? 'critical' : 'attention'}>
+            <AcceptCountdown acceptBy={order.acceptBy} compact />
+          </Badge>
+        ) : (
+          <Badge tone={TONE[status]}>{t(`status.${status}`)}</Badge>
+        )}
+      </span>
+      <span className="text-fg-muted">
+        {t('items-count', { count })} · {t(`method.${order.deliveryMethod}`)}
+      </span>
+      <span className="text-xs text-fg-muted">
+        {t('board.paid')}{' '}
+        <time dateTime={order.paidAt}>{shortInstant(order.paidAt, locale, zone)}</time>
+      </span>
       {actions.length === 0 ? null : (
-        <span className="mt-2 flex flex-wrap gap-2">
+        <span className="mt-2 grid grid-flow-col auto-cols-fr gap-2">
           {actions.map((action) => (
             <Button
               key={action.id}

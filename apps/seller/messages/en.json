@@ -3682,7 +3682,9 @@
       "retry": "Try again",
       "more": "Show more",
       "all-delivered": "All delivered orders",
-      "last-30-days": "Last 30 days"
+      "last-30-days": "Last 30 days",
+      "more-products": "+{count} more",
+      "paid": "Paid"
     },
     "range": "{from} to {to} of {total}",
     "export": {
@@ -3825,6 +3827,8 @@
         "yesterday": "Yesterday",
         "last-7-days": "Last 7 days",
         "last-30-days": "Last 30 days",
+        "more-products": "+{count} more",
+        "paid": "Paid",
         "this-month": "This month",
         "last-month": "Last month"
       },
@@ -5046,6 +5050,8 @@
         "yesterday": "Yesterday",
         "last-7-days": "Last 7 days",
         "last-30-days": "Last 30 days",
+        "more-products": "+{count} more",
+        "paid": "Paid",
         "this-month": "This month",
         "last-month": "Last month",
         "next-7-days": "Next 7 days",
@@ -5921,6 +5927,8 @@
       "yesterday": "Yesterday",
       "last-7-days": "Last 7 days",
       "last-30-days": "Last 30 days",
+      "more-products": "+{count} more",
+      "paid": "Paid",
       "this-month": "This month",
       "last-month": "Last month"
     },
