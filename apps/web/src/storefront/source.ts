@@ -52,6 +52,8 @@ import { sellerSignInUrls } from './seller-sign-in.ts';
 import { callSellerSignUp, type SellerSignUpCall } from './seller-sign-up-api.ts';
 import { sampleSellers } from './sample-sellers.ts';
 import { sampleClosedStore, sampleUnavailableProduct } from './sample-unavailable.ts';
+import { loadSellerRings } from '../reviews/reviews-source.ts';
+import { SELLER_RATINGS_SHOWN } from './features.ts';
 import { keepProductAnswer, keepStoreAnswer } from './page-read-cache.ts';
 import { orderReferencesOf } from '../account/customer-api.ts';
 import { isTimeZone } from '../format/instant.ts';
@@ -392,8 +394,13 @@ export async function loadSeller(slug: string, page = 1): Promise<SellerShop | u
     areaNames(),
     loadStoreProducts(store.slug, page),
   ]);
+  const rings =
+    SELLER_RATINGS_SHOWN && store.sellerId !== undefined
+      ? await loadSellerRings(store.sellerId)
+      : null;
   return {
     ...shopOf(store, areaName(store.serviceAreaCode)),
+    ...(rings === null ? {} : { ratings: rings }),
     storeProducts,
   };
 }

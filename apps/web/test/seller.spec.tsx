@@ -84,8 +84,8 @@ describe('seller page header', () => {
     ).toEqual(['Halal certificate checked', 'A$40.00 minimum order']);
   });
 
-  it('keeps the performance rings off by default', async () => {
-    expect(SELLER_RATINGS_SHOWN).toBe(false);
+  it('keeps the performance rings off when the switch is off', async () => {
+    expect(SELLER_RATINGS_SHOWN).toBe(true);
     await renderPage();
     expect(screen.queryByRole('group', { name: 'Seller performance' })).toBeNull();
   });
@@ -97,7 +97,7 @@ describe('seller page header', () => {
       within(rings)
         .getAllByRole('img')
         .map((r) => r.getAttribute('aria-label')),
-    ).toEqual(['Satisfaction: 96 percent', 'On time: 98 percent', 'As described: 99 percent']);
+    ).toEqual(['Satisfaction: 96 percent', 'Arrived OK: 98 percent', 'As described: 99 percent']);
     expect(within(rings).getByText('96%')).toBeTruthy();
   });
 

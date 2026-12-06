@@ -812,10 +812,12 @@ describe('SellerOrders board', () => {
   it('opens the board and asks for each stage by its own status, by cursor', async () => {
     mockApi();
     await openBoard();
-    const asked = call.mock.calls.map((c) => c[1]).sort();
+    const asked = call.mock.calls
+      .map((c) => String(c[1]).replace(/&from=[^&]+/, '&from=30-days-ago'))
+      .sort();
     expect(asked).toEqual([
       'ordering/seller/orders?limit=20&status=awaiting-acceptance',
-      'ordering/seller/orders?limit=20&status=delivered',
+      'ordering/seller/orders?limit=20&status=delivered&from=30-days-ago',
       'ordering/seller/orders?limit=20&status=preparing',
       'ordering/seller/orders?limit=20&status=ready',
       'ordering/seller/orders?limit=20&status=shipped',
@@ -851,7 +853,7 @@ describe('SellerOrders board', () => {
     expect(within(column('shipped')).queryByRole('button')).toBeNull();
   });
 
-  it('accepts from a card after asking, then reads every stage again', async () => {
+  it('accepts from a card after asking, then reads the working stages again', async () => {
     mockApi();
     await openBoard();
     call.mockClear();
@@ -869,8 +871,11 @@ describe('SellerOrders board', () => {
       ),
     );
     await waitFor(() =>
-      expect(call.mock.calls.filter(([m]) => m === 'GET').map((c) => c[1])).toHaveLength(5),
+      expect(call.mock.calls.filter(([m]) => m === 'GET').map((c) => c[1])).toHaveLength(3),
     );
+    const read = call.mock.calls.filter(([m]) => m === 'GET').map((c) => String(c[1]));
+    // Shipped and Delivered keep the pages already loaded.
+    expect(read.some((path) => /status=(shipped|delivered)/.test(path))).toBe(false);
   });
 
   it('shows more of a stage by its cursor and returns to the table', async () => {

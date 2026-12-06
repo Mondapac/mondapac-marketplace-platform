@@ -10,7 +10,7 @@ import { priceBandLabel } from './filter-labels.ts';
 import { FilterGroupView, FilterOption, FiltersDrawerFrame } from './filters-drawer.tsx';
 import {
   SEARCH_SORTS,
-  SORTS,
+  CATEGORY_SORTS,
   activeFilterCount,
   listingHref,
   withFlag,
@@ -214,7 +214,10 @@ export function SortSelect({
   path,
   state,
   inBar = false,
+  options,
 }: Pick<Props, 'kind' | 'path' | 'state'> & {
+  /** The orders to offer, when not the page kind's own (the live search offers two). */
+  readonly options?: readonly Sort[];
   /** The copy inside the quick-filter bar, which only the phone shows (the result bar has the other). */
   readonly inBar?: boolean;
 }) {
@@ -235,7 +238,7 @@ export function SortSelect({
           value={current.sort}
           onChange={(event) => apply(withSort(current, event.target.value as Sort))}
         >
-          {(kind === 'search' ? SEARCH_SORTS : SORTS).map((sort) => (
+          {(options ?? (kind === 'search' ? SEARCH_SORTS : CATEGORY_SORTS)).map((sort) => (
             <option key={sort} value={sort}>
               {kind === 'search' && sort === 'recommended'
                 ? t('sort-best-match')

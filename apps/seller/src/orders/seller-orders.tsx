@@ -435,7 +435,13 @@ export function SellerOrders({
     return (
       <div className="flex flex-col gap-4">
         {toggle}
-        <OrdersBoard csrfToken={csrfToken} />
+        <OrdersBoard
+          csrfToken={csrfToken}
+          onShowAllDelivered={() => {
+            openView('delivered');
+            pick('table');
+          }}
+        />
       </div>
     );
   }

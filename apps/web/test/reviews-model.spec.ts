@@ -4,6 +4,7 @@ import {
   myReviewsOf,
   productSummaryOf,
   reviewsPageOf,
+  sellerRingsOf,
   shareOf,
   toReviewOf,
 } from '../src/reviews/reviews-model.ts';
@@ -122,5 +123,36 @@ describe("the buyer's own reads", () => {
     });
     expect(mine?.reviews[0]?.status).toBe('held');
     expect(mine?.sellerRatings).toHaveLength(1);
+  });
+});
+
+describe('sellerRingsOf', () => {
+  const summary = (extra: object = {}) => ({
+    sellerId: SELLER,
+    count: 24,
+    minimumCount: 10,
+    meetsMinimum: true,
+    averageTimes100: 450,
+    histogram: [0, 0, 1, 5, 18],
+    satisfiedBps: 9167,
+    asDescribedBps: 9500,
+    arrivedOkBps: 9800,
+    ...extra,
+  });
+
+  it('turns the shares into whole percents', () => {
+    expect(sellerRingsOf(summary())).toEqual({
+      satisfaction: 92,
+      asDescribed: 95,
+      onTime: 98,
+      count: 24,
+    });
+  });
+
+  it('shows no rings below the Market minimum or when a share is off', () => {
+    expect(sellerRingsOf(summary({ meetsMinimum: false, satisfiedBps: null }))).toBeNull();
+    expect(sellerRingsOf(summary({ arrivedOkBps: null }))).toBeNull();
+    expect(sellerRingsOf(summary({ asDescribedBps: 12000 }))).toBeNull();
+    expect(sellerRingsOf('nope')).toBeNull();
   });
 });
