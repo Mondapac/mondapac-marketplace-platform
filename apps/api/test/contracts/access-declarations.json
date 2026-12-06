@@ -950,6 +950,11 @@
     "whenSellerNotApproved": "allow"
   },
   {
+    "name": "reviews.add-review-photo",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
+  {
     "name": "reviews.cast-helpful-vote",
     "rule": "own-resources",
     "whenSellerNotApproved": "deny"
@@ -972,9 +977,20 @@
   { "name": "reviews.list-recently-helpful", "rule": "system" },
   { "name": "reviews.list-to-review", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   { "name": "reviews.rate-seller-order", "rule": "own-resources", "whenSellerNotApproved": "deny" },
+  {
+    "name": "reviews.read-own-review-photo",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
+  { "name": "reviews.read-public-review-photo", "rule": "anonymous" },
   { "name": "reviews.rebuild-rating-summaries", "rule": "system" },
   {
     "name": "reviews.remove-helpful-vote",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
+  {
+    "name": "reviews.remove-own-review-photo",
     "rule": "own-resources",
     "whenSellerNotApproved": "deny"
   },
@@ -989,6 +1005,7 @@
     "rule": "own-resources",
     "whenSellerNotApproved": "deny"
   },
+  { "name": "reviews.sweep-review-photo-files", "rule": "system" },
   { "name": "reviews.view-card-ratings", "rule": "anonymous" },
   { "name": "reviews.view-product-summary", "rule": "anonymous" },
   { "name": "reviews.view-seller-order-review-state", "rule": "system" },

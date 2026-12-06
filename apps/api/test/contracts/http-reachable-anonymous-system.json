@@ -295,6 +295,11 @@
     "reason": "The product page lists a product's published reviews for a visitor with no session: published reviews only, the author shown as a short name or Verified buyer, never an account id, email or order id; reviews are off in a Market until an admin switches them on."
   },
   {
+    "name": "reviews.read-public-review-photo",
+    "rule": "anonymous",
+    "reason": "The product page shows a published review's photos to a visitor with no session: only an active photo of a published review in a Market where photos are on, as the JPEG the API wrote again without location or camera details; the id is a random photo id, never an account, order or review id, and nothing changes."
+  },
+  {
     "name": "reviews.view-card-ratings",
     "rule": "anonymous",
     "reason": "Product cards show a product's star average and review count to a visitor with no session: counts and averages only, no author or text; products without a published review are left out."
