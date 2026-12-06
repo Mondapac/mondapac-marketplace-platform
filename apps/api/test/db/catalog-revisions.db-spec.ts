@@ -823,4 +823,50 @@ describe.each(TEST_MARKETS)('catalog revisions in market %s (database integratio
       ),
     ).toBeNull();
   });
+
+  it('keeps AI writer fingerprints insert-only, checked and bound to a product of the Market (3.25)', async () => {
+    const p = await product();
+    const row = (overrides: Record<string, unknown> = {}) =>
+      insertState('ai_listing_suggestions', {
+        id: uuid7(),
+        ...base(),
+        product_id: p,
+        field_id: 'description',
+        suggestion_sha256: Buffer.alloc(32, 1),
+        sentence_sha256: [Buffer.alloc(32, 2), Buffer.alloc(32, 3)],
+        prompt_version: 'description-writer-1',
+        created_at: T0,
+        ...overrides,
+      });
+    const id = uuid7();
+    expect(await row({ id })).toBeNull();
+    expect(await row({ sentence_sha256: [] })).toBeNull();
+    expect(await row({ field_id: 'name' })).toBe('23514');
+    expect(await row({ suggestion_sha256: Buffer.alloc(31) })).toBe('23514');
+    expect(await row({ sentence_sha256: null })).toBe('23514');
+    expect(await row({ sentence_sha256: [Buffer.alloc(32), null] })).toBe('23514');
+    expect(
+      await row({ sentence_sha256: Array.from({ length: 101 }, () => Buffer.alloc(32)) }),
+    ).toBe('23514');
+    expect(await row({ prompt_version: '' })).toBe('23514');
+    expect(await row({ tenant_id: 'X' })).toBe('23514');
+    // A product of another Market (or none) is refused by the composite foreign key.
+    expect(await row({ ...base(other.marketId, other.tenantId) })).toBe('23503');
+    expect(await row({ product_id: uuid7() })).toBe('23503');
+    // Insert-only for the application.
+    expect(
+      await sqlState(
+        sql,
+        `UPDATE catalog.ai_listing_suggestions SET prompt_version = 'x' WHERE id = $1`,
+        [id],
+      ),
+    ).toBe('42501');
+    expect(
+      await sqlState(sql, `DELETE FROM catalog.ai_listing_suggestions WHERE id = $1`, [id]),
+    ).toBe('42501');
+    const index = await sql.query(
+      `SELECT 1 FROM pg_indexes WHERE schemaname = 'catalog' AND indexname = 'ai_listing_suggestions_market_id_product_id_created_at_idx'`,
+    );
+    expect(index.rowCount).toBe(1);
+  });
 });

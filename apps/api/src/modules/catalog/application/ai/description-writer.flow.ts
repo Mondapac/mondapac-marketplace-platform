@@ -1,6 +1,6 @@
 import { Logger } from '@nestjs/common';
-import { err, ok } from '@mondapac/shared-kernel';
-import type { CallContext, Clock, Id, Result } from '@mondapac/shared-kernel';
+import { err, ok, parseId } from '@mondapac/shared-kernel';
+import type { CallContext, Clock, Id, IdGenerator, Result } from '@mondapac/shared-kernel';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import { isActingAsSession } from '../acting-as';
 import {
@@ -19,6 +19,7 @@ import {
 import {
   parseWriterRequest,
   type WriterFieldIssue,
+  type WriterRequest,
 } from '../../domain/description-writer/writer-request';
 import {
   ADMIN_AI_DRAFT_LIMITS,
@@ -27,7 +28,10 @@ import {
   rateVerdict,
   type RateLimit,
 } from '../../domain/rate-limits';
+import type { AiListingSuggestionRepository } from '../ports/ai-listing-suggestion.repository';
 import type { ClaimTextMatcher } from '../ports/claim-text-matcher';
+import type { ProductRepository } from '../ports/product.repository';
+import { fingerprintOf } from './suggestion-fingerprint';
 import { MAX_MATCH_TEXTS } from '../ports/claim-text-matcher';
 import type {
   DescriptionWriterModel,
@@ -46,6 +50,11 @@ export interface DescriptionWriterDependencies {
   readonly model: DescriptionWriterModel;
   readonly switches: DescriptionWriterSwitches;
   readonly calendar: MarketDayCalendar;
+  /** Who may write for the product (the seller's own, or a platform product for an admin). */
+  readonly products: Pick<ProductRepository, 'findById'>;
+  /** Where the draft's fingerprints are kept for the review provenance (13.1 R6). */
+  readonly aiSuggestions: Pick<AiListingSuggestionRepository, 'add'>;
+  readonly ids: IdGenerator;
 }
 
 /** Who asks: a seller's account for its own product, or an admin for a platform product. */
@@ -76,6 +85,8 @@ export type WriterFailure =
   | { readonly code: 'access.acting-as-refused' }
   | { readonly code: 'access.unavailable' }
   | { readonly code: 'validation.failed'; readonly fields: readonly WriterFieldIssue[] }
+  /** Not a product the caller may write for: another seller's, a seller's for an admin, unknown. */
+  | { readonly code: 'product.not-found' }
   /** The writer is off for the Market or the seller, or no model is set: the button is hidden. */
   | { readonly code: 'ai.writer-off' }
   /** Today's drafts are used up; they come back at the Market's next midnight. */
@@ -207,9 +218,10 @@ async function reserveDraft(
 
 /**
  * One draft (AIS-03; catalog design 13.1 as changed for the modal). Order: who (population, not
- * acting-as), the body, both switches and the model, the limit, then the model call outside any
- * unit of work, then the guard and the Market's claim vocabulary on every kept sentence. Nothing
- * is stored and no domain record changes (R4): the panel puts the text into the field only on
+ * acting-as), the body, both switches and the model, the product (the caller's own), the limit,
+ * then the model call outside any unit of work, then the guard and the Market's claim vocabulary on
+ * every kept sentence, then the draft's fingerprints stored with the product (13.1 R6; hashes only,
+ * never the text). No domain record changes (R4): the panel puts the text into the field only on
  * "Use text", and it is saved only with the form, through the same server claim refusal as typed
  * text. The log carries codes and counts only, never a text.
  */
@@ -241,10 +253,13 @@ async function draft(
   const caller = writerCallerOf(context, kind);
   if (caller === null) return err({ code: 'access.denied' });
   if (isActingAsSession(context.actor)) return err({ code: 'access.acting-as-refused' });
-  const request = parseWriterRequest(body);
-  if (!request.ok) return err({ code: 'validation.failed', fields: request.error });
+  const parsed = parseDraftBody(body);
+  if (!parsed.ok) return err({ code: 'validation.failed', fields: parsed.error });
+  const { productId, request } = parsed.value;
 
   if (!(await writerOn(deps, context, caller))) return err({ code: 'ai.writer-off' });
+  const target = await mayWriteFor(deps, context, caller, productId);
+  if (target !== null) return err(target);
   const refused = await reserveDraft(deps, context, caller);
   if (refused !== null) return err(refused);
 
@@ -252,8 +267,8 @@ async function draft(
     context,
     caller,
     {
-      system: writerInstructions(request.value.tone, request.value.length),
-      input: writerInput(request.value),
+      system: writerInstructions(request.tone, request.length),
+      input: writerInput(request),
       maxOutputTokens: WRITER_MAX_OUTPUT_TOKENS,
     },
     WRITER_TIMEOUT_MS,
@@ -266,7 +281,7 @@ async function draft(
     );
   }
 
-  const guarded = guardDraft(answer.text, writerFacts(request.value));
+  const guarded = guardDraft(answer.text, writerFacts(request));
   // The Market's claim vocabulary on each kept sentence (CAT-41 terms of every type and locale).
   // A matcher that cannot answer, or answers in another shape, means no draft (fail closed).
   const kept: DraftSentence[] = [];
@@ -294,5 +309,84 @@ async function draft(
   }
   const leftOut = { certification, other: guarded.leftOut.other };
   if (kept.length === 0) return err({ code: 'ai.draft-withheld', leftOut });
-  return ok({ text: draftText(kept), leftOut, promptVersion: WRITER_PROMPT_VERSION });
+  const text = draftText(kept);
+  // The fingerprints are kept before the text is handed out (13.1 R6): a draft whose record
+  // cannot be written is not given, so no AI text can reach a submit unlabelled (fail closed).
+  try {
+    const stored = await deps.unitOfWork.run(context.market, async () => {
+      await deps.aiSuggestions.add(context.market, {
+        id: deps.ids.next<'AiListingSuggestion'>(),
+        productId,
+        field: 'description',
+        fingerprint: fingerprintOf(text),
+        promptVersion: WRITER_PROMPT_VERSION,
+        createdAt: deps.clock.now(),
+      });
+      return ok(null);
+    });
+    if (!stored.ok) return err({ code: 'ai.writer-failed' });
+  } catch {
+    return err({ code: 'ai.writer-failed' });
+  }
+  return ok({ text, leftOut, promptVersion: WRITER_PROMPT_VERSION });
+}
+
+/**
+ * The body: `productId` (required; never reaches the model) and the writer's own closed request.
+ * Issues of both are answered together.
+ */
+function parseDraftBody(
+  body: unknown,
+): Result<
+  { readonly productId: Id<'Product'>; readonly request: WriterRequest },
+  readonly WriterFieldIssue[]
+> {
+  if (typeof body !== 'object' || body === null || Array.isArray(body)) {
+    return err([{ path: '', code: 'type' }]);
+  }
+  const { productId: rawId, ...rest } = body as Record<string, unknown>;
+  const issues: WriterFieldIssue[] = [];
+  let productId: Id<'Product'> | null = null;
+  if (rawId === undefined || rawId === null) issues.push({ path: 'productId', code: 'required' });
+  else if (typeof rawId !== 'string') issues.push({ path: 'productId', code: 'type' });
+  else {
+    const id = parseId<'Product'>(rawId);
+    if (id.ok) productId = id.value;
+    else issues.push({ path: 'productId', code: 'format' });
+  }
+  const request = parseWriterRequest(rest);
+  if (!request.ok) issues.push(...request.error);
+  if (issues.length > 0 || productId === null || !request.ok) return err(issues);
+  return ok({ productId, request: request.value });
+}
+
+/**
+ * A seller writes only for their own SELLER product, an admin only for a PLATFORM product (CAT-43);
+ * anything else, unknown ids included, is one byte-identical `product.not-found`. Checked before
+ * the limit is counted and before any model call.
+ */
+async function mayWriteFor(
+  deps: DescriptionWriterDependencies,
+  context: CallContext,
+  caller: WriterCaller,
+  productId: Id<'Product'>,
+): Promise<WriterFailure | null> {
+  try {
+    const found = await deps.unitOfWork.run(
+      context.market,
+      async () => ok(await deps.products.findById(context.market, productId)),
+      { readOnly: true },
+    );
+    if (!found.ok) return { code: 'access.unavailable' };
+    const product = found.value;
+    if (product === null) return { code: 'product.not-found' };
+    const { scope, ownerSellerId } = product.state;
+    const allowed =
+      caller.kind === 'admin'
+        ? scope === 'PLATFORM'
+        : scope === 'SELLER' && ownerSellerId === caller.sellerId;
+    return allowed ? null : { code: 'product.not-found' };
+  } catch {
+    return { code: 'access.unavailable' };
+  }
 }

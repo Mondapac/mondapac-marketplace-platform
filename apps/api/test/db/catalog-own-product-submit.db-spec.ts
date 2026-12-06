@@ -21,6 +21,8 @@ import type { CertificationFacade } from '../../src/modules/certification';
 import { PrismaProductRepository } from '../../src/modules/catalog/infrastructure/prisma-product.repository';
 import { PrismaProductRevisionRepository } from '../../src/modules/catalog/infrastructure/prisma-product-revision.repository';
 import { PrismaWorkingCopyRepository } from '../../src/modules/catalog/infrastructure/prisma-working-copy.repository';
+import { PrismaAiListingSuggestionRepository } from '../../src/modules/catalog/infrastructure/prisma-ai-listing-suggestion.repository';
+import { fingerprintOf } from '../../src/modules/catalog/application/ai/suggestion-fingerprint';
 import { TEST_MARKETS } from '../support/test-config';
 import { PrismaOfferRepository } from '../../src/modules/catalog/infrastructure/prisma-offer.repository';
 import { PrismaTagReevaluationRequests } from '../../src/modules/catalog/infrastructure/prisma-tag-reevaluation-requests';
@@ -48,6 +50,7 @@ describe.each(TEST_MARKETS)(
     let products: PrismaProductRepository;
     let copies: PrismaWorkingCopyRepository;
     let revisions: PrismaProductRevisionRepository;
+    let aiSuggestions: PrismaAiListingSuggestionRepository;
     let appended: string[];
     let submit: SubmitProduct;
     let familyRevisionId: string;
@@ -98,6 +101,7 @@ describe.each(TEST_MARKETS)(
       products = new PrismaProductRepository(persistence.service);
       copies = new PrismaWorkingCopyRepository(persistence.service);
       revisions = new PrismaProductRevisionRepository(persistence.service);
+      aiSuggestions = new PrismaAiListingSuggestionRepository(persistence.service);
 
       const familyId = uuid7();
       familyRevisionId = uuid7();
@@ -203,6 +207,7 @@ describe.each(TEST_MARKETS)(
           next: <K extends string>() => uuid7() as Id<K>,
         }),
         requests: new PrismaTagReevaluationRequests(persistence.service),
+        aiSuggestions,
       });
     });
     beforeEach(() => {
@@ -359,6 +364,95 @@ describe.each(TEST_MARKETS)(
       expect(!result.ok && result.error.code).toBe('claim-text.refused');
       expect(await rowCount('product_revisions', product.state.id)).toBe(0);
       expect(appended).toEqual([]);
+    });
+
+    describe('AI writer provenance (catalog design 13.1 R6)', () => {
+      const DRAFT =
+        'Medjool dates from the Jordan valley, soft and rich.\n\nGood with coffee after dinner.';
+
+      async function withDescription(product: Product, description: string): Promise<void> {
+        await inUnit(() =>
+          copies.save(market, {
+            productId: product.state.id,
+            content: {
+              texts: { en: { name: 'Dates', description } },
+              categoryIds: [categoryId],
+              taxCategoryCode: 't1',
+            },
+            contentSchemaVersion: 1,
+            baseRevisionId: null,
+            lastSavedAt: T0,
+            lastSavedByAccountId: uuid7() as Id<'Account'>,
+          }),
+        );
+      }
+      const issue = (productId: Id<'Product'>, text: string) =>
+        inUnit(() =>
+          aiSuggestions.add(market, {
+            id: uuid7() as Id<'AiListingSuggestion'>,
+            productId,
+            field: 'description',
+            fingerprint: fingerprintOf(text),
+            promptVersion: 'description-writer-1',
+            createdAt: T0,
+          }),
+        );
+      async function submitted(product: Product) {
+        const result = await submit.execute(sellerContext(), {
+          productId: product.state.id,
+          replacePending: false,
+        });
+        if (!result.ok) throw new Error(result.error.code);
+        return inUnit(() => revisions.find(market, product.state.id, result.value.revisionId));
+      }
+
+      it('labels the suggestion used as it was, and stores no text with it', async () => {
+        const product = await draftedProduct();
+        await issue(product.state.id, DRAFT);
+        await withDescription(product, DRAFT);
+        const revision = await submitted(product);
+        expect(revision?.fieldProvenance).toEqual({ 'description.en': 'ai-unchanged' });
+        const { rows } = await app.query(
+          `SELECT field_provenance, (SELECT row_to_json(s)::text FROM catalog.ai_listing_suggestions s
+             WHERE s.product_id = r.product_id LIMIT 1) AS kept
+           FROM catalog.product_revisions r WHERE r.id = $1`,
+          [revision?.id],
+        );
+        const row = rows[0] as { field_provenance: unknown; kept: string };
+        expect(row.field_provenance).toEqual({ 'description.en': 'ai-unchanged' });
+        expect(row.kept).not.toContain('Medjool');
+      });
+
+      it('labels an edited suggestion', async () => {
+        const product = await draftedProduct();
+        await issue(product.state.id, DRAFT);
+        await withDescription(product, DRAFT.replace('after dinner', 'or tea'));
+        expect((await submitted(product))?.fieldProvenance).toEqual({
+          'description.en': 'ai-edited',
+        });
+      });
+
+      it('labels typed text when the product had a suggestion it did not use', async () => {
+        const product = await draftedProduct();
+        await issue(product.state.id, DRAFT);
+        await withDescription(product, 'Our own dates, picked and packed on the farm.');
+        expect((await submitted(product))?.fieldProvenance).toEqual({
+          'description.en': 'typed',
+        });
+      });
+
+      it("stores none for a product without a suggestion; another product's never counts", async () => {
+        const other = await draftedProduct();
+        await issue(other.state.id, DRAFT);
+        const product = await draftedProduct();
+        await withDescription(product, DRAFT);
+        expect((await submitted(product))?.fieldProvenance ?? null).toBeNull();
+        const { rows } = await app.query(
+          `SELECT field_provenance FROM catalog.product_revisions WHERE product_id = $1`,
+          [product.state.id],
+        );
+        expect((rows[0] as { field_provenance: unknown }).field_provenance).toBeNull();
+      });
     });
   },
 );

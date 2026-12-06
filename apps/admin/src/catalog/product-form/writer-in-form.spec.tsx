@@ -141,6 +141,7 @@ describe('the platform product form: Write with AI', () => {
     const post = mocks.call.mock.calls.find((c) => c[0] === 'POST');
     expect(post?.[1]).toBe(`${WRITER}/drafts`);
     expect(post?.[2]).toMatchObject({
+      productId: expect.any(String) as unknown,
       title: 'Sella rice',
       category: 'Pantry › Rice',
       details: [{ name: 'Country of origin', value: 'India' }],

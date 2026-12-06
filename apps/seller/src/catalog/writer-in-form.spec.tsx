@@ -136,6 +136,7 @@ describe('the seller product form: Write with AI', () => {
     expect(screen.getByText('1 sentence was left out: it named a certification.')).toBeTruthy();
     const post = call.mock.calls.find((c) => c[0] === 'POST');
     expect(post?.[2]).toMatchObject({
+      productId: expect.any(String) as unknown,
       title: 'Sella rice',
       category: 'Pantry › Rice',
       details: [{ name: 'Origin', value: 'India' }],

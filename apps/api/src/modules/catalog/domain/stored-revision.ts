@@ -1,6 +1,7 @@
 import type { Temporal } from '@mondapac/shared-kernel';
 import type { ContentHash, Id } from '@mondapac/shared-kernel';
 import type { SensitiveReason } from './product-revision-policy';
+import type { FieldProvenance } from './field-provenance';
 import type { RevisionContent } from './revision-content';
 
 /** `submission`, `revert`, `tax-override` or `category-override` (C5a) (data design 3.7; D 4.2 rows 1 and 6, D 4.3). */
@@ -34,5 +35,10 @@ export interface StoredRevision {
   /** Acting-as (IMP-06): the admin behind a seller-authored revision. */
   readonly actingAdminAccountId: Id<'Account'> | null;
   readonly submittedAt: Temporal.Instant;
+  /**
+   * Where the descriptions came from (catalog design 13.1 R6), server-built at submit; null or
+   * absent when the product had no AI suggestion, and for revisions that are not a submit.
+   */
+  readonly fieldProvenance?: FieldProvenance | null;
   readonly content: RevisionContent;
 }

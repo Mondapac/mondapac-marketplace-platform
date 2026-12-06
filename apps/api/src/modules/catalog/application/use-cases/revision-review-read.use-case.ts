@@ -3,6 +3,7 @@ import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import { CATALOG_PRODUCT_VIEW } from '../../contracts/permissions';
+import type { FieldProvenance } from '../../domain/field-provenance';
 import type { ProductState, ProductStatus } from '../../domain/product';
 import type { RevisionKind, StoredRevision } from '../../domain/stored-revision';
 import { parseAdminImageIds } from '../images/admin-image-input';
@@ -67,6 +68,12 @@ export interface AdminRevisionContentView {
   readonly attributeValues: Readonly<Record<string, unknown>>;
   readonly variants: readonly AdminRevisionVariantView[];
   readonly imageIds: readonly string[];
+  /**
+   * Where each description came from (catalog design 13.1 R6; ux `review.provenance.*`): field key
+   * `description.<locale>` to `typed`, `ai-unchanged` or `ai-edited`, server-built at submit. Null
+   * when the product had no AI suggestion, and for revisions stored before provenance existed.
+   */
+  readonly fieldProvenance: FieldProvenance | null;
 }
 
 /** One entry of the product's review history, newest first. Codes and instants only. */
@@ -182,6 +189,7 @@ function contentView(revision: StoredRevision): AdminRevisionContentView {
       imageIds: variant.imageIds,
     })),
     imageIds: content.imageIds,
+    fieldProvenance: revision.fieldProvenance ?? null,
   };
 }
 

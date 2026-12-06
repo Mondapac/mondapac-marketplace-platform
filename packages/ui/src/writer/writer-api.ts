@@ -87,8 +87,11 @@ export async function requestDraft(
   csrfToken: string,
   request: WriterRequest,
   signal: AbortSignal,
+  /** The product the description is for; the server keeps the draft's fingerprints with it. */
+  productId: string,
 ): Promise<WriterOutcome> {
   const body = {
+    productId,
     title: request.title,
     category: request.category,
     ...(request.details.length > 0 ? { details: request.details } : {}),

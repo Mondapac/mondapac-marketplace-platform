@@ -119,6 +119,7 @@ model CatalogProduct {
   categoryMoveItems    CatalogCategoryProductMoveItem[]
   variantRequests      CatalogVariantRequest[]           @relation("ProductVariantRequests")
   topicSuggestions     CatalogTopicSuggestion[]          @relation("ProductTopicSuggestions")
+  aiListingSuggestions CatalogAiListingSuggestion[]
   reviewCredits        CatalogSellerReviewCredit[]
   postReviews          CatalogOfferPostReview[]
 
@@ -673,6 +674,34 @@ model CatalogProductWorkingCopy {
   /// The prune job's range (A22).
   @@index([marketId, lastSavedAt, productId], map: "product_working_copies_market_id_last_saved_at_idx")
   @@map("product_working_copies")
+  @@schema("catalog")
+}
+
+/// A text the AI description writer issued for a product (AIS-03; catalog design 13.1 R6, data
+/// design 3.25): only its fingerprints, never the text. At submit the server compares each
+/// description of the frozen content with these to build the revision's `field_provenance`.
+/// Insert-only; deleted with the product's working copy (the product's cascade). The CHECKs and
+/// the grant are hand-written in the migration.
+model CatalogAiListingSuggestion {
+  id               String         @db.Uuid
+  marketId         String         @map("market_id") @db.VarChar(8)
+  tenantId         String         @map("tenant_id")
+  productId        String         @map("product_id") @db.Uuid
+  /// The field the text was written for: `description` (the writer's only field today).
+  fieldId          String         @map("field_id")
+  /// SHA-256 of the whole text, white space folded (32 bytes).
+  suggestionSha256 Bytes          @map("suggestion_sha256")
+  /// SHA-256 of each sentence of 20 or more characters, lower-cased and white space folded
+  /// (32 bytes each, 1 to 100): what tells an edited suggestion from typed text.
+  sentenceSha256   Bytes[]        @map("sentence_sha256")
+  promptVersion    String         @map("prompt_version")
+  createdAt        DateTime       @map("created_at") @db.Timestamptz(6)
+  product          CatalogProduct @relation(fields: [marketId, productId], references: [marketId, id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@id([marketId, id])
+  /// The submit's read: a product's suggestions, newest first.
+  @@index([marketId, productId, createdAt(sort: Desc)], map: "ai_listing_suggestions_market_id_product_id_created_at_idx")
+  @@map("ai_listing_suggestions")
   @@schema("catalog")
 }
 

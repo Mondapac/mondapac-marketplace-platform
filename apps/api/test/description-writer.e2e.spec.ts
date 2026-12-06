@@ -40,7 +40,12 @@ const fakes = new IdentityFakes();
 const tokens = new RandomSessionTokens();
 const OWN = '/catalog/own/description-writer';
 const ADMIN_ROUTE = '/catalog/admin/description-writer';
-const BODY = { title: 'Sella basmati rice', category: 'Basmati rice', keywords: ['biryani'] };
+const BODY = {
+  productId: '01990000-0000-7000-8000-0000000000d1',
+  title: 'Sella basmati rice',
+  category: 'Basmati rice',
+  keywords: ['biryani'],
+};
 const DRAFT = {
   text: 'Firm grains for biryani.',
   leftOut: { certification: 1, other: 0 },
@@ -52,6 +57,7 @@ it('maps every refusal code of the writer routes to its exact status', () => {
     'validation.failed': 400,
     'access.denied': 403,
     'access.acting-as-refused': 403,
+    'product.not-found': 404,
     'ai.writer-off': 409,
     'ai.draft-withheld': 422,
     'ai.limit-reached': 429,
@@ -260,6 +266,7 @@ describe.each(TEST_MARKETS)('description writer over HTTP in market %s', (code) 
   it.each([
     ['validation.failed', { fields: [{ path: 'note', code: 'too-long' }] }, 400],
     ['access.acting-as-refused', {}, 403],
+    ['product.not-found', {}, 404],
     ['ai.writer-off', {}, 409],
     ['ai.draft-withheld', { leftOut: { certification: 2, other: 1 } }, 422],
     ['request.throttled', { retryAfterSeconds: 30 }, 429],
