@@ -15,8 +15,8 @@ import { isSessionPathAllowed } from '../src/storefront/session-relay.ts';
 import { loadAccount } from '../src/storefront/source.ts';
 
 // Store credit on the account home ("You" hub PR 3): the wallet read through the relay, the Credit
-// quick button (only with credit to spend while the wallet is active), the Store credit tile of
-// the "Your account" grid and the Store credit page.
+// quick button (with its amount while the wallet is active, the plain word while credit is held)
+// and the Store credit page.
 
 vi.mock('next/navigation', () => ({
   usePathname: () => '/account',
@@ -135,45 +135,50 @@ describe('reading the wallet', () => {
 });
 
 describe('the account home', () => {
-  it('active with credit: Credit with its amount among the buttons and on the Store credit tile', async () => {
+  it('active with credit: Credit with its amount among the buttons', async () => {
     answers['GET wallet/me'] = wallet();
     await draw(<AccountOverview />);
     const quick = await screen.findByRole('navigation', { name: 'Shortcuts' });
     const credit = await within(quick).findByRole('link', { name: /Credit/ });
     expect(credit.querySelector('b')?.textContent).toBe('Credit A$12.50');
     expect(credit.getAttribute('href')).toBe('/account/credit');
-    // Credit sits before Help, so the row is six buttons.
-    expect(within(quick).getAllByRole('link')).toHaveLength(6);
-    const grid = screen.getByRole('region', { name: 'Your account' });
-    const tile = within(grid).getByRole('link', { name: /Store credit/ });
-    expect(tile.getAttribute('href')).toBe('/account/credit');
-    expect(tile.textContent).toContain('A$12.50 to spend');
-    // One read serves the button and the tile.
+    // Credit takes the second place (where Buy again was): five buttons, Credit after Your orders.
+    const names = within(quick)
+      .getAllByRole('link')
+      .map((a) => a.querySelector('b')?.textContent);
+    expect(names).toEqual(['Your orders', 'Credit A$12.50', 'Saved lists', 'My stores', 'Help']);
+    expect(within(quick).queryByRole('link', { name: /Buy again/ })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Your account' })).toBeNull();
     expect(walletReads()).toBe(1);
   });
 
-  it.each([
-    ['no credit', { available: '0' }, 'No credit yet'],
-    ['a paused wallet', { marketStatus: 'paused' }, "Can't be used right now"],
-    ['a frozen wallet', { marketStatus: 'frozen' }, "Can't be used right now"],
-  ])('%s: no Credit button, the tile stays', async (_name, over, note) => {
-    answers['GET wallet/me'] = wallet(over);
+  it('no credit to spend: the plain Store credit button (the page says why)', async () => {
+    answers['GET wallet/me'] = wallet({ available: '0' });
     await draw(<AccountOverview />);
-    const grid = await screen.findByRole('region', { name: 'Your account' });
-    const tile = await within(grid).findByRole('link', { name: /Store credit/ });
-    expect(tile.textContent).toContain(note);
-    const quick = screen.getByRole('navigation', { name: 'Shortcuts' });
-    expect(within(quick).queryByRole('link', { name: /Credit/ })).toBeNull();
+    const quick = await screen.findByRole('navigation', { name: 'Shortcuts' });
+    const credit = await within(quick).findByRole('link', { name: 'Store credit' });
+    expect(credit.getAttribute('href')).toBe('/account/credit');
   });
 
-  it('wallet off (404 wallet.disabled) or a failed read: neither the button nor the tile', async () => {
+  it.each([
+    ['a paused wallet', { marketStatus: 'paused' }],
+    ['a frozen wallet', { marketStatus: 'frozen' }],
+  ])(
+    '%s with credit: the plain Store credit button keeps the page one tap away',
+    async (_n, over) => {
+      answers['GET wallet/me'] = wallet(over);
+      await draw(<AccountOverview />);
+      const quick = await screen.findByRole('navigation', { name: 'Shortcuts' });
+      const credit = await within(quick).findByRole('link', { name: 'Store credit' });
+      expect(credit.getAttribute('href')).toBe('/account/credit');
+    },
+  );
+
+  it('wallet off (404 wallet.disabled) or a failed read: no Credit button', async () => {
     answers['GET wallet/me'] = { status: 404, body: { code: 'wallet.disabled' } };
     await draw(<AccountOverview />);
     await vi.waitFor(() => expect(walletReads()).toBe(1));
-    const grid = await screen.findByRole('region', { name: 'Your account' });
-    expect(within(grid).getAllByRole('link')).toHaveLength(5);
-    expect(within(grid).queryByRole('link', { name: /Store credit/ })).toBeNull();
-    expect(screen.queryByRole('link', { name: /^Credit/ })).toBeNull();
+    expect(screen.queryByRole('link', { name: /credit/i })).toBeNull();
   });
 });
 

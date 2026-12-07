@@ -63,7 +63,7 @@ export function Shelf({
   };
 
   return (
-    <section className="you-shelf" aria-labelledby={id}>
+    <section className="you-shelf" aria-labelledby={id} aria-roledescription="carousel">
       <div className="you-head">
         <h2 id={id}>{title}</h2>
         <div className="you-head-acts">
