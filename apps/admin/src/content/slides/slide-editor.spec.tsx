@@ -255,6 +255,18 @@ describe('new slide', () => {
 });
 
 describe('existing slide', () => {
+  it('warns of a blocked word in the draft and names the field', () => {
+    mount({ slide: detail({ blockedFields: ['content.title', 'content.image.alt'] }) });
+    expect(screen.getByText('A word that is not allowed')).toBeTruthy();
+    expect(screen.getByText('Title')).toBeTruthy();
+    expect(screen.getByText('Image description')).toBeTruthy();
+  });
+
+  it('shows no warning for a clean draft', () => {
+    mount({ slide: detail() });
+    expect(screen.queryByText('A word that is not allowed')).toBeNull();
+  });
+
   it('shows the draft: header badges for the live and the draft version, filled fields', () => {
     mount({ slide: detail() });
     expect(screen.getByRole('heading', { level: 1, name: 'Diwali sweets week' })).toBeTruthy();

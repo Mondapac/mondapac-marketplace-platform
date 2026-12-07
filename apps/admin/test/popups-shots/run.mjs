@@ -34,6 +34,7 @@ const shots = [
   ['list', '#list', (p) => p.getByText('Eid specials').first().waitFor()],
   ['editor-new', '#new', (p) => p.getByRole('textbox').first().waitFor()],
   ['editor-draft', '#draft', (p) => p.getByRole('textbox').first().waitFor()],
+  ['editor-blocked', '#blocked', (p) => p.getByText('A word that is not allowed').waitFor()],
   ['editor-pending', '#pending', (p) => p.getByRole('textbox').first().waitFor()],
   ['editor-review', '#review', (p) => p.getByRole('dialog').waitFor()],
 ];

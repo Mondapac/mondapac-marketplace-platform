@@ -59,6 +59,12 @@ export class SlideVersionBody {
 export class SlideDetailBody extends SlideSummaryBody {
   @ApiProperty({ type: SlideVersionBody, nullable: true }) draft!: SlideVersionBody | null;
   @ApiProperty({ type: SlideVersionBody, nullable: true }) live!: SlideVersionBody | null;
+  @ApiProperty({
+    type: [String],
+    description:
+      'Fields of the draft with a blocked word (a warning; the draft is saved all the same).',
+  })
+  blockedFields!: string[];
   @ApiProperty({ description: 'The draft was sent for approval.' }) pending!: boolean;
   @ApiProperty({
     type: [Object],
@@ -203,6 +209,7 @@ export function slideDetailBody(view: SlideDetailView): SlideDetailBody {
     ...slideSummaryBody(view),
     draft: view.draft === null ? null : versionBody(view.draft),
     live: view.live === null ? null : versionBody(view.live),
+    blockedFields: [...view.blockedFields],
     pending: view.pending,
     versions: view.versions.map((v) => ({
       id: v.id,

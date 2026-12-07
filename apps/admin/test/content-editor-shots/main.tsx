@@ -85,6 +85,7 @@ const landing: PageDetail = {
     },
   },
   published: null,
+  blockedFields: [],
   versions: [
     {
       id: 'v1',

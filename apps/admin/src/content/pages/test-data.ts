@@ -81,6 +81,7 @@ export function page(over: Partial<PageDetail> = {}): PageDetail {
       },
     },
     published: null,
+    blockedFields: [],
     versions: [],
     ...over,
   };

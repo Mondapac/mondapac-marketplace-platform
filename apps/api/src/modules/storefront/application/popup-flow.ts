@@ -26,6 +26,7 @@ import {
 import { adminOf } from './page-flow';
 import { libraryImageOf } from './slide-images/slide-image';
 import type { PopupRecord, PopupStamp, PopupVersionRecord } from './ports/popup.repository';
+import { blockedPaths } from './blocked-fields';
 import type { StorefrontDependencies } from './storefront-dependencies';
 
 // The admin side of the promotion popups: popups of one Market, each with insert-only versions. An
@@ -89,6 +90,11 @@ export interface PopupSummaryView {
 export interface PopupDetailView extends PopupSummaryView {
   readonly draft: PopupVersionView | null;
   readonly live: PopupVersionView | null;
+  /**
+   * The fields of the draft with a blocked word (unified blocked words, phase 5): a warning, the
+   * draft is saved all the same (owner decision Q2). Field paths only, never a text or a word.
+   */
+  readonly blockedFields: readonly string[];
   /** The draft was sent for approval. */
   readonly pending: boolean;
   /** Newest first, at most {@link MAX_POPUP_VERSIONS_SHOWN}. */
@@ -158,10 +164,25 @@ export async function detailOf(
     popup.liveVersionId === null
       ? null
       : await deps.popups.findVersion(market, popup.id, popup.liveVersionId);
+  const draft = draftRow === null ? null : versionView(draftRow);
   return {
     ...summaryOf(popup, deps.clock.now()),
-    draft: draftRow === null ? null : versionView(draftRow),
+    draft,
     live: liveRow === null ? null : versionView(liveRow),
+    blockedFields:
+      draft?.content == null
+        ? []
+        : blockedPaths(
+            {
+              'content.eyebrow': draft.content.eyebrow,
+              'content.headline': draft.content.headline,
+              'content.body': draft.content.body,
+              'content.ctaLabel': draft.content.ctaLabel,
+              'content.dismissLabel': draft.content.dismissLabel,
+              'content.image.alt': draft.content.image?.alt,
+            },
+            deps.blockedWords.termsFor(market),
+          ),
     pending: popup.draftVersionId !== null && popup.draftVersionId === popup.submittedVersionId,
     versions: versions.map((v) => ({
       id: v.id,

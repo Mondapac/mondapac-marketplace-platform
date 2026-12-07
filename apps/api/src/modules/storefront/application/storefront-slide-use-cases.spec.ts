@@ -131,7 +131,9 @@ describe.each([
   let pageIds: Map<string, { archivedAt: Temporal.Instant | null }>;
   let audit: RecordingAudit;
   let deps: StorefrontDependencies;
+  let blockedTerms: readonly string[];
   beforeEach(() => {
+    blockedTerms = [];
     clock.set(T0);
     slides = new MemorySlides();
     audit = new RecordingAudit();
@@ -149,6 +151,7 @@ describe.each([
       popups: undefined as never,
       offers: undefined as never,
       terms: undefined as never,
+      blockedWords: { termsFor: () => blockedTerms },
       // Only `findPage` is read by the slide flow: a page of this Market, archived or not.
       pages: {
         findPage: (m: MarketContext, pageId: string) =>
@@ -199,6 +202,31 @@ describe.each([
     run(CreateStorefrontSlide, context, { kind, ...body(extra) });
   const made = (context: CallContext = editor, kind = 'announcement', extra = {}) =>
     value<SlideDetailView>(create(context, kind, extra));
+
+  describe('blocked words', () => {
+    it('warns of a blocked word in the draft, names the field, and saves all the same', async () => {
+      blockedTerms = ['badword'];
+      expect((await made()).blockedFields).toEqual([]);
+      const dirty = await made(editor, 'announcement', {
+        content: {
+          title: 'Eid badword',
+          body: 'A b@dw0rd body',
+          textPosition: 'center',
+        },
+      });
+      expect(dirty.draft?.content?.title).toBe('Eid badword');
+      expect(dirty.blockedFields).toEqual(['content.title', 'content.body']);
+      const viewed = await value<SlideDetailView>(
+        run(ViewStorefrontSlide, reader, { slide: dirty.id }),
+      );
+      expect(viewed.blockedFields).toEqual(['content.title', 'content.body']);
+      blockedTerms = [];
+      expect(
+        (await value<SlideDetailView>(run(ViewStorefrontSlide, reader, { slide: dirty.id })))
+          .blockedFields,
+      ).toEqual([]);
+    });
+  });
 
   describe('library images', () => {
     const IMAGE = id<'SlideImage'>(0x1a9).toString();
