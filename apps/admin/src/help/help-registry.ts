@@ -95,6 +95,7 @@ export const HELP_REGISTRY: HelpRegistry = {
     { route: '/settings/tax', slug: 'settings-tax' },
     { route: '/settings/wallet', slug: 'settings-wallet' },
     { route: '/settings/refund-limits', slug: 'settings-refund-limits' },
+    { route: '/settings/membership-plans', slug: 'settings-membership-plans' },
     { route: '/settings/promotions', slug: 'settings-promotions' },
     { route: '/settings/review-policy', slug: 'settings-review-policy' },
     { route: '/settings/admins', slug: 'settings-admins' },

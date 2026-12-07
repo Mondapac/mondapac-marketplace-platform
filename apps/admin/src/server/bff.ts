@@ -104,6 +104,10 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'tax/admin/strategies',
     // The caps on seller refunds (ordering): the Market default, and one seller's (query: `sellerId`).
     'ordering/admin/refund-limits',
+    // Seller membership plans (memberships, M1): the plans with what they give and the open
+    // overrides, read again after a stale save. One seller's membership is read by its id below.
+    'memberships/admin/plans',
+    'memberships/admin/overrides',
     // The Market's ship-to retention (ordering): whether and when delivery addresses are deleted.
     'ordering/admin/ship-to-retention',
     // The admin credit requests (wallet; the Credit requests super list), read-only list (query:
@@ -434,6 +438,13 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'settings/admin/content/blocked-words/remove',
     'settings/admin/content/blocked-words/move',
     'settings/admin/content/blocked-words/categories',
+    // What one seller plan gives for the assistant (memberships, M1; protected key
+    // memberships.plan.manage, every change asks a fresh two-step code). The plans are a fixed
+    // code list, so each path is spelled out. An override for one seller, with the same code.
+    'memberships/admin/plans/starter/entitlements/assistant.seller',
+    'memberships/admin/plans/pro/entitlements/assistant.seller',
+    'memberships/admin/plans/business/entitlements/assistant.seller',
+    'memberships/admin/overrides',
     // A restore of an earlier AI Gateway setting (settings; protected key
     // settings.ai-gateway.manage; every restore asks a fresh two-step code).
     'settings/admin/ai-gateway/revert',
@@ -575,6 +586,10 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
  */
 const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
   POST: [
+    // A seller put on a plan (two-step code) and an override ended early (no code; it takes
+    // access away) (memberships, M1; protected key memberships.plan.manage).
+    'memberships/admin/sellers/:id/plan',
+    'memberships/admin/overrides/:id/end',
     // Acknowledge or resolve a security alert (security); the body carries the version seen.
     'security/admin/alerts/:id/acknowledge',
     'security/admin/alerts/:id/resolve',
@@ -971,6 +986,9 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
   ],
   // The seller's commission rate and ledger, read from the seller review page.
   GET: [
+    // One seller's membership: plan, what it gets now and its open overrides (memberships, M1),
+    // read again by the seller page card after a change.
+    'memberships/admin/sellers/:id',
     // One AI evaluation run of the Market, with its capabilities and samples (settings).
     'settings/admin/ai-models/evaluations/:id',
     // One held edit of a live Offer with its live values, a seller's review standing and flags

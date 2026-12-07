@@ -1192,6 +1192,41 @@ describe('relay allowlist for seller decisions', () => {
     expect((await send('POST', path)).status).toBe(404);
   });
 
+  it('relays the membership routes on their exact methods and plans only', async () => {
+    const fetcher = vi.fn<typeof fetch>(() => Promise.resolve(new Response('{}', { status: 200 })));
+    const send = (method: string, path: string) =>
+      relay(
+        config,
+        new Request(`http://admin.localhost:3002/api/${path}`, {
+          method,
+          headers: sameOrigin,
+        }),
+        path.split('?')[0]!.split('/'),
+        fetcher,
+      );
+    const base = 'memberships/admin';
+    expect((await send('GET', `${base}/plans`)).status).toBe(200);
+    expect((await send('GET', `${base}/overrides`)).status).toBe(200);
+    expect((await send('GET', `${base}/sellers/${ID}`)).status).toBe(200);
+    for (const plan of ['starter', 'pro', 'business']) {
+      expect(
+        (await send('POST', `${base}/plans/${plan}/entitlements/assistant.seller`)).status,
+      ).toBe(200);
+    }
+    expect((await send('POST', `${base}/overrides`)).status).toBe(200);
+    expect((await send('POST', `${base}/sellers/${ID}/plan`)).status).toBe(200);
+    expect((await send('POST', `${base}/overrides/${ID}/end`)).status).toBe(200);
+    const calls = fetcher.mock.calls.length;
+    expect((await send('POST', `${base}/plans/gold/entitlements/assistant.seller`)).status).toBe(
+      404,
+    );
+    expect((await send('POST', `${base}/plans/pro/entitlements/other.key`)).status).toBe(404);
+    expect((await send('POST', `${base}/sellers/not-a-uuid/plan`)).status).toBe(404);
+    expect((await send('DELETE', `${base}/overrides/${ID}`)).status).toBe(404);
+    expect((await send('PUT', `${base}/plans`)).status).toBe(404);
+    expect(fetcher.mock.calls.length).toBe(calls);
+  });
+
   it('relays the refund caps on their exact methods, with only the seller id and version in a query', async () => {
     const caps = 'ordering/admin/refund-limits';
     const fetcher = vi.fn<typeof fetch>(() => Promise.resolve(new Response('{}', { status: 200 })));
