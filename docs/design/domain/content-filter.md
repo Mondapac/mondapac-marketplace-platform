@@ -63,3 +63,12 @@ Owner decision Q2: the texts an admin writes for the site (pages, popups, slides
 - **Where:** the admin detail answers carry `blockedFields`, read from the saved draft only (a page's template defaults are code texts): a popup's and a slide's field paths (`content.headline`, `content.ctaLabel`, `content.image.alt`, ...), and for a page `{ slot, placementId, module, path }` for every module text (strings of the module settings, not addresses or references: `blocked-fields.ts`). The warning is therefore on every answer that returns the detail: view, create, update and each command. The text and the word are never in the answer, a log or an audit row.
 - **Admin:** a yellow banner "A word that is not allowed" in the popup, slide and page editors lists the fields; saving stays enabled (`apps/admin/src/content/blocked-words-warning.tsx`).
 - **Not covered (kept as warnings only):** SEO fields of a page and the navigation labels; a later phase may add them if the owner asks.
+
+## The assistant (unified blocked words, phase 5, 7 Dec 2026)
+
+Design sections 2-1 and 4; owner decision Q3 (a fixed polite reply) and Q5 (hold refuses where there is no review queue).
+
+- **List:** the words of every category whose assistant action is not `off` (`LiveBlockedWords.terms(market, 'assistant')`, read through the assistant's port `AssistantBlockedWords`), any language, the same matcher as everywhere.
+- **Buyer message:** checked after the message limits and before the model. A hit never reaches the model: the buyer gets the fixed notice `blocked-word` (the storefront's own polite text, `assistant.notice-blocked-word`), no card and no sentence. Nothing is stored (no conversation row, no turn, no text) and nothing is spent. The message counted against the limits, so it cannot be repeated without bound. The text and the word are never logged.
+- **Model reply:** `guardReply(text, terms)` drops every sentence with a word, without a notice (the buyer is not told why), and drops the whole reply when a word only shows once the sentences are joined.
+- **Not covered:** the lines the model passes to a tool (basket lines) must already be the buyer's own words (a buyer message with a word never gets that far).

@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { Logger } from '@nestjs/common';
-import { err, ok } from '@mondapac/shared-kernel';
+import { err, holdsBlockedTerm, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Id, MarketContext, Result, Temporal } from '@mondapac/shared-kernel';
 import type { ModelBlock, ModelMessage } from '../../../platform/ai/model-provider';
 import { DEFAULT_ASSISTANT_SETTINGS, inRollout } from '../domain/assistant-settings';
@@ -419,12 +419,26 @@ export async function sendMessage(
   const throttled = await checkLimits(deps, subjects, limit);
   if (throttled !== null) return err(throttled);
 
+  // A buyer message with a word the Market blocks for the assistant never reaches the model (owner
+  // decision Q3): the fixed polite reply, nothing stored and no spend. It has counted against the
+  // message limits above, so it cannot be repeated without bound. The text is never logged.
+  const blockedTerms = deps.blockedWords.termsFor(market);
+  if (blockedTerms.length > 0 && holdsBlockedTerm(text.value, blockedTerms)) {
+    return ok({
+      conversationId,
+      cards: [],
+      sentences: [],
+      notices: ['blocked-word'],
+      guestToken: issuedToken,
+    });
+  }
+
   const masked = maskPersonalData(text.value);
   // A random id per buyer message (design section 5): the gateway allows the capability's
   // rounds per turn id.
   const turnId = randomUUID();
   const turn = await runModel(deps, context, settings, history, masked, turnId);
-  const guarded = guardReply(turn.text);
+  const guarded = guardReply(turn.text, blockedTerms);
   for (const notice of guarded.notices) turn.notices.add(notice);
   const replyText = guarded.sentences.join(' ');
 

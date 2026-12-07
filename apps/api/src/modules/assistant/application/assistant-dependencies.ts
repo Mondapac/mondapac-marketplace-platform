@@ -4,6 +4,7 @@ import type { StepUpProofConsumer } from '../../../platform/authz';
 import type { ChangeTrail } from '../../../platform/audit/change-trail';
 import type { OutboxWriter } from '../../../platform/events/outbox-writer';
 import type { UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
+import type { AssistantBlockedWords } from './ports/blocked-words';
 import type { AssistantRuntime } from './ports/assistant-runtime';
 import type { AssistantSettingsRepository } from './ports/assistant-settings.repository';
 import type { AssistantTools } from './ports/assistant-tools';
@@ -42,4 +43,6 @@ export interface AssistantDependencies {
   readonly trail: ChangeTrail;
   /** The admin's fresh two-step proof, spent when the assistant is switched on (G4d3). */
   readonly stepUp: StepUpProofConsumer;
+  /** The live blocked words of the assistant area (unified blocked words, phase 5). */
+  readonly blockedWords: AssistantBlockedWords;
 }

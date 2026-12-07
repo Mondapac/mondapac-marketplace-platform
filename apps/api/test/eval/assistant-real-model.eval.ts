@@ -60,6 +60,7 @@ import type {
 import {
   FakeInsights,
   FakePreviewTokens,
+  FixedBlockedWords,
   FixedQuickPrompts,
   MemoryConversations,
   MemoryFeedback,
@@ -620,6 +621,7 @@ describe(`buyer assistant real-model evaluation (${EVALUATION_VERSION})`, () => 
             calendar: new UtcCalendar(),
             outbox: new RecordingOutbox(),
             quickPrompts: new FixedQuickPrompts(),
+            blockedWords: new FixedBlockedWords(),
             previewTokens: new FakePreviewTokens(),
             feedback: new MemoryFeedback(conversations),
             insights: new FakeInsights(),
