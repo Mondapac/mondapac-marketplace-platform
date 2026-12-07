@@ -47,8 +47,16 @@ function Unavailable({ title }: { readonly title: string }) {
 }
 
 /** "Needs attention": the open things, each with one button; "Nothing needs attention" when none. */
-export function AttentionPanel({ items }: { readonly items: readonly AttentionItem[] }) {
+export function AttentionPanel({
+  items,
+  complete,
+}: {
+  readonly items: readonly AttentionItem[];
+  /** Every check was read. "Nothing needs attention" is only true then; otherwise an empty card hides. */
+  readonly complete: boolean;
+}) {
   const t = useTranslations('sellers.overview.attention');
+  if (items.length === 0 && !complete) return null;
   return (
     <Card title={items.length === 0 ? t('title') : t('title-count', { count: items.length })}>
       {items.length === 0 ? (

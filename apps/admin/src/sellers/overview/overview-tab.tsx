@@ -100,7 +100,10 @@ export function OverviewTab({
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_290px]">
       <div className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-6">
         <div className="order-1">
-          <AttentionPanel items={attention} />
+          <AttentionPanel
+            items={attention}
+            complete={data.health !== null && data.activeHolds !== null && progress !== null}
+          />
         </div>
         {keys.includes(SELLER_VIEW_PERMISSION) ? (
           <div className="order-3">

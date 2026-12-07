@@ -145,6 +145,21 @@ describe('OverviewTab', () => {
     mount({ ...empty, plan: 'basic' }, [], quiet);
     expect(screen.queryByText('Seller health')).toBeNull();
     expect(screen.queryByText('Sales to date')).toBeNull();
+    // A role that could not read health or holds is not told that nothing needs attention.
+    expect(screen.queryByText('Nothing needs attention.')).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Needs attention' })).toBeNull();
+  });
+
+  it('says nothing needs attention only when every check was read and found nothing', () => {
+    mount(
+      {
+        ...full,
+        activeHolds: 0,
+        health: { ...health, current: { ...health.current!, band: 'healthy', score: 90 } },
+      },
+      ['sellers.seller.view'],
+      quiet,
+    );
     expect(screen.getByText('Nothing needs attention.')).toBeTruthy();
   });
 
