@@ -7,7 +7,7 @@ Owner decision, 6 Nov 2026: free text that the public reads or hears must be cle
 - **Behaviour:** a field with a blocked term is refused with a validation error naming the field (code `blocked-term`; the text is never echoed or logged). Reviews keep their own check (`reviews.autoChecks`), which holds a review for a human instead.
 - **Wired (package 1, catalog):** brand name, summary and logo alt text; product draft texts (a changed text keeps its last saved value and is listed in `refusedFields` as `text.blocked-term`; an import row fails with `text.blocked-term`); category names, short descriptions, keywords and search-result fields.
 - **Wired (package 2):** seller About text (`about.<locale>`, `blocked-term`, in both the About save and the whole-profile save); business-activity names and description; blog posts: the submit and approval checks add the blocking finding `blocked-term` for every reader-visible text (title, excerpt, SEO fields, body, image alt text and captions, cover alt, event fields). A blog draft can still be saved with such a word; it cannot be submitted or approved.
-- **Not yet:** panel messages for the new codes (frontend).
+- **Panel messages:** see phase 4 below.
 - **Existing data:** not changed. A later edit is checked; a read-only report of old values is a follow-up.
 
 ## One matcher (unified blocked words, phase 1, 6 Dec 2026)
@@ -29,3 +29,16 @@ Design: project file `design/content/blocked-words/blocked-words-design-fa.html`
 - **Reading:** each server holds a snapshot per Market in `platform/content-filter/live-blocked-words.ts` (`LiveBlockedWords`), published by settings' `CachedBlockedWords`: it reads the one-row list version every 15 s and the whole list only when the version moved; a change on this server is followed at once. `settings.blocked-words-changed.v1` (payload: the kind of change only) is written with every version, but an event reaches one consumer, not every server, so the version is what servers follow. A failed read keeps the last snapshot; before the first one, or while a Market is not seeded, the Market file's list counts too. No form fails because the list could not be read.
 - **Who reads what:** the content filter (catalogue, sellers, blog) takes the words whose catalogue action is not `off`; reviews and seller replies (now on the live list too) take those whose reviews action is not `off`; the assistant's list is ready for phase 5. A compiled matcher is kept per snapshot version (the same array until the list changes); the shared kernel's own cache keys a new array by a hash of its words, confirmed word by word (not a JSON copy of the list).
 - **Next phases:** 3, the admin super list page (Settings › Content › Blocked words; it adds the category UPDATE grants); 4, new coverage and the `blocked-term` field messages; 5, site content warning and the assistant; 6, scan existing content.
+
+## New coverage (unified blocked words, phase 4, 7 Dec 2026)
+
+Design section 4. Every refusal names the field, code `blocked-term`; the text and the word are never echoed, logged or evented.
+
+- **Offer description** (`catalog/application/offer-content.ts`, `blockedDescriptionFields`): create on a platform product, create with a new seller product and edit; path `description.<locale>`. An edit checks only a text that changed, so an old description never stops an unrelated edit. A seller import row with one fails as `text.blocked-term`, like a product text.
+- **Store name and business name** (`sellers` `my-file.save-general`): paths `storeName` and `businessName`.
+- **Buyer name** (`identity` `change-display-name` for a customer, and the admin's `admin-rename-customer`): path `displayName`. A team member's own name is not checked (future item `FE-20261207-blocked-words-other-names`). A short name saved before its word was listed is left out of `reviewerShortNames`, so the review shows "Verified buyer".
+- **Seller reply:** a blocked word now answers `body` / `blocked-term` (the other checks keep `not-allowed`); the list is the live reviews list since phase 2.
+- **Review flag with its category:** a held review keeps, beside `profanity`, one signal `bwc-<category id>` per category whose words it holds (the snapshot in `LiveBlockedWords` now carries each word's category and the categories' names: `categoriesIn`, `categoryName`). The moderation list, its export and the review page answer them as `blockedWordCategories` (English names; a category no longer known is left out), never inside `signalCodes`. The admin flag reads "Blocked word · Political".
+- **Panel messages:** the admin and seller forms show "This text has a word that is not allowed. Change the wording." beside the field for `blocked-term` (second PR of phase 4).
+- **Lists used:** the catalogue and shop texts list (the content filter) for the Offer description and the names; the reviews list for reviews and replies.
+

@@ -454,6 +454,7 @@ describe.each(FIXTURES)(
         save: () => Promise.reject(new Error('unused')),
       };
       const create = new OwnProductCreate(gate, {
+        contentFilter: { isBlocked: () => false },
         unitOfWork,
         products: createProducts,
         offers,

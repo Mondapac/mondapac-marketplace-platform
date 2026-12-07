@@ -74,6 +74,7 @@ describe.each(TEST_MARKETS)('AdminRenameCustomer in market %s', (code) => {
   }
   const useCase = () =>
     new AdminRenameCustomer(gate, {
+      contentFilter: { isBlocked: (_m, text) => /\bscumbag\b/i.test(text) },
       unitOfWork: fakes.unitOfWork,
       accounts: fakes.accountRepository,
       outbox: fakes.outbox,
@@ -104,6 +105,19 @@ describe.each(TEST_MARKETS)('AdminRenameCustomer in market %s', (code) => {
       'identity.account.renamed-by-admin',
     ]);
     expect(JSON.stringify([fakes.audits, events()])).not.toContain('Amina');
+  });
+
+  it('refuses a name with a blocked word and writes nothing (blocked words phase 4)', async () => {
+    seed(CUSTOMER_ID, 'customer');
+    await expect(
+      useCase().execute(admin(), { accountId: CUSTOMER_ID, displayName: 'Scumbag R.' }),
+    ).resolves.toEqual({
+      ok: false,
+      error: { code: 'validation.failed', fields: [{ path: 'displayName', code: 'blocked-term' }] },
+    });
+    expect(fakes.accounts.get(CUSTOMER_ID)).toMatchObject({ displayName: 'Amina Rahman' });
+    expect(events()).toEqual([]);
+    expect(fakes.audits).toEqual([]);
   });
 
   it('writes nothing for the same name', async () => {
@@ -174,6 +188,7 @@ describe.each(TEST_MARKETS)('AdminRenameCustomer in market %s', (code) => {
       save: () => Promise.reject(new StaleAggregateError('account', CUSTOMER_ID)),
     };
     const stale = new AdminRenameCustomer(gate, {
+      contentFilter: { isBlocked: () => false },
       unitOfWork: fakes.unitOfWork,
       accounts,
       outbox: fakes.outbox,

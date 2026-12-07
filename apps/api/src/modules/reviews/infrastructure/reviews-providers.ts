@@ -1,3 +1,9 @@
+import { LiveBlockedWords } from '../../../platform/content-filter/live-blocked-words';
+import {
+  BLOCKED_WORD_CATEGORIES,
+  type BlockedWordCategories,
+} from '../application/ports/blocked-word-categories';
+import { LiveBlockedWordCategories } from './live-blocked-word-categories';
 import type { FactoryProvider } from '@nestjs/common';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import { PrismaService } from '../../../platform/persistence/prisma.service';
@@ -84,6 +90,13 @@ export const reviewsProviders: readonly FactoryProvider[] = [
     inject: [SETTINGS_FACADE],
     useFactory: (settings: SettingsFacade): ReviewsSettingsSource =>
       new FacadeReviewsSettingsSource(settings),
+  },
+  // The live blocked words' categories (unified blocked words phase 4): a held review names them.
+  {
+    provide: BLOCKED_WORD_CATEGORIES,
+    inject: [LiveBlockedWords],
+    useFactory: (live: LiveBlockedWords): BlockedWordCategories =>
+      new LiveBlockedWordCategories(live),
   },
   // Team accounts (`internal` status): members of the customer group `reviews-team-group` names.
   {

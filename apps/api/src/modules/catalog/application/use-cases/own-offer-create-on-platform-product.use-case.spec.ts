@@ -1,3 +1,5 @@
+import { ContentFilter } from '../../../../platform/content-filter/content-filter';
+import { LiveBlockedWords } from '../../../../platform/content-filter/live-blocked-words';
 import { Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, MarketContext, MarketId, Result } from '@mondapac/shared-kernel';
 import {
@@ -29,6 +31,18 @@ import { OwnOfferCreateOnPlatformProduct } from './own-offer-create-on-platform-
 
 const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
 const realPolicy = new ConfigCatalogMarketPolicy(markets);
+// The live list of both Markets holds one word (unified blocked words phase 4).
+const liveWords = new LiveBlockedWords(markets);
+for (const id of TEST_MARKET_IDS) {
+  liveWords.publish(testMarketContext(id, 'default'), {
+    version: 'v1',
+    seeded: true,
+    words: [
+      { word: 'scumbag', actions: { catalogue: 'refuse', reviews: 'hold', assistant: 'refuse' } },
+    ],
+  });
+}
+const contentFilter = new ContentFilter(markets, liveWords);
 const admitAll: AuthorisationCheck = { check: () => Promise.resolve({ allowed: true }) };
 const gate = createUseCaseGate(markets, admitAll);
 const T0 = Temporal.Instant.from('2026-10-09T00:00:00Z');
@@ -131,6 +145,7 @@ describe.each(['AU', 'ZZ'] as const)(
       };
       const reserved: number[] = [];
       const useCase = new OwnOfferCreateOnPlatformProduct(gate, {
+        contentFilter,
         unitOfWork,
         products: {
           findManyByIds: () => Promise.resolve([]),
@@ -269,6 +284,24 @@ describe.each(['AU', 'ZZ'] as const)(
       );
       expect(outcome).toMatchObject({ ok: false, error: { code: 'validation.failed' } });
       expect(r.stored).toHaveLength(0);
+    });
+
+    it('refuses a description with a blocked word, naming the locale, before the claim check', async () => {
+      const r = rig();
+      const outcome = await r.useCase.execute(
+        contextOf('seller'),
+        request(r.state!.id, { description: { [locale]: 'Fresh, no SCUMBAG prices' } }),
+      );
+      expect(outcome).toEqual({
+        ok: false,
+        error: {
+          code: 'validation.failed',
+          fields: [{ path: `description.${locale}`, code: 'blocked-term' }],
+        },
+      });
+      expect(r.stored).toHaveLength(0);
+      expect(r.checked).toEqual([]);
+      expect(r.reserved).toEqual([]);
     });
 
     it('refuses the whole create when a text carries a claim, and stores nothing', async () => {

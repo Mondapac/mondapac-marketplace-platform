@@ -2,6 +2,7 @@ import { err, ok } from '@mondapac/shared-kernel';
 import type { MarketContext, Result } from '@mondapac/shared-kernel';
 import { MAX_DESCRIPTION_CHARS, MAX_DESCRIPTION_LOCALES } from '../domain/offer';
 import type { CatalogMarketPolicy } from './ports/catalog-market-policy';
+import { BLOCKED_TERM_CODE } from '../../../platform/content-filter/content-filter';
 
 /** The content fields of an Offer as a seller sends them (create and edit; catalog design 4.4). */
 export interface OfferContentInput {
@@ -62,4 +63,20 @@ export function parseOfferContent(
     conditionCode: input.conditionCode,
     description: { ...(description as Record<string, string>) },
   });
+}
+
+/**
+ * The locales of an Offer description whose text holds a blocked word (unified blocked words
+ * phase 4; design section 4): `description.<locale>`, `blocked-term`. Only a text that differs
+ * from the stored one is checked, so an old description is never the reason an unrelated edit
+ * fails; nothing of the text or the word leaves here.
+ */
+export function blockedDescriptionFields(
+  description: Readonly<Record<string, string>>,
+  isBlocked: (text: string) => boolean,
+  stored: Readonly<Record<string, string>> = {},
+): readonly { readonly path: string; readonly code: string }[] {
+  return Object.entries(description)
+    .filter(([locale, text]) => text !== '' && stored[locale] !== text && isBlocked(text))
+    .map(([locale]) => ({ path: `description.${locale}`, code: BLOCKED_TERM_CODE }));
 }

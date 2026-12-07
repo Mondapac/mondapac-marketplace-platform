@@ -93,4 +93,35 @@ describe.each([['AU'], ['ZZ']] as const)('the live blocked words of market %s', 
     const other = testMarketContext(code === 'AU' ? 'ZZ' : 'AU', 'default');
     expect(live.terms(other, 'catalogue')).not.toContain('swear');
   });
+
+  it('names the categories of the words a text holds (phase 4)', () => {
+    const live = new LiveBlockedWords(markets);
+    const political = '11111111-1111-4111-8111-111111111111';
+    const profanity = '22222222-2222-4222-8222-222222222222';
+    expect(live.categoriesIn(market, 'reviews', 'a party here')).toEqual([]);
+    live.publish(market, {
+      version: 'v1',
+      seeded: true,
+      categories: [
+        { id: political, names: { en: 'Political', fa: 'سیاسی' } },
+        { id: profanity, names: { en: 'Profanity' } },
+      ],
+      words: [
+        { ...entry('party', 'refuse', 'hold', 'hold'), categoryId: political },
+        { ...entry('swear', 'refuse', 'hold', 'refuse'), categoryId: profanity },
+        { ...entry('quiet', 'off', 'off', 'off'), categoryId: political },
+      ],
+    });
+    expect(live.categoriesIn(market, 'reviews', 'a party here')).toEqual([political]);
+    expect(live.categoriesIn(market, 'reviews', 'Swear at the PARTY')).toEqual([
+      political,
+      profanity,
+    ]);
+    // A word whose category is off in the area names nothing there.
+    expect(live.categoriesIn(market, 'reviews', 'be quiet')).toEqual([]);
+    expect(live.categoriesIn(market, 'reviews', '')).toEqual([]);
+    expect(live.categoryName(market, political, 'fa')).toBe('سیاسی');
+    expect(live.categoryName(market, profanity, 'fa')).toBe('Profanity');
+    expect(live.categoryName(market, '33333333-3333-4333-8333-333333333333', 'en')).toBeNull();
+  });
 });

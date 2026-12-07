@@ -1,3 +1,4 @@
+import type { ContentFilter } from '../../../../platform/content-filter/content-filter';
 import { err, ok, parseId } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
@@ -21,6 +22,11 @@ export type ReviewerShortNamesFailure = {
 export interface ReviewerShortNamesDependencies {
   readonly unitOfWork: UnitOfWork;
   readonly accounts: AccountRepository;
+  /**
+   * The Market's content filter: a short name with a blocked word (one saved before the word was
+   * listed) is left out, so the review shows "Verified buyer" (unified blocked words phase 4).
+   */
+  readonly contentFilter: Pick<ContentFilter, 'isBlocked'>;
 }
 
 /**
@@ -71,7 +77,9 @@ export class ReviewerShortNames extends UseCase<
         const names: CustomerShortNameView[] = [];
         for (const row of rows) {
           const shortName = shortDisplayName(row.displayName);
-          if (shortName !== null) names.push({ accountId: row.id, shortName });
+          if (shortName !== null && !this.deps.contentFilter.isBlocked(context.market, shortName)) {
+            names.push({ accountId: row.id, shortName });
+          }
         }
         return ok(names);
       },

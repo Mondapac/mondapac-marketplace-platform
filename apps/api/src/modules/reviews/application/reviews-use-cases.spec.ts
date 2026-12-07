@@ -1582,6 +1582,35 @@ describe.each([['AU'], ['ZZ']] as const)('reviews core in market %s', (code) => 
       });
     });
 
+    it('names the blocked word category of a held review, never as a signal code (phase 4)', async () => {
+      const political = '11111111-1111-4111-8111-111111111111';
+      const archived = '22222222-2222-4222-8222-222222222222';
+      deps = {
+        ...deps,
+        blockedWordCategories: {
+          categoriesIn: (_context, text) =>
+            text.toLowerCase().includes(blocked.toLowerCase()) ? [political, archived] : [],
+          categoryName: (_market, categoryId) => (categoryId === political ? 'Political' : null),
+        },
+      };
+      const a = await held(1);
+      expect(reviews.signals.filter((s) => s.subjectId === a).map((s) => s.code)).toEqual([
+        'profanity',
+        `bwc-${political}`,
+        `bwc-${archived}`,
+      ]);
+      const listed = await queue({ tab: 'held' });
+      expect(listed.ok && listed.value.items[0]).toMatchObject({
+        signalCodes: ['profanity'],
+        blockedWordCategories: ['Political'],
+      });
+      const one = await view(a);
+      expect(one.ok && one.value).toMatchObject({
+        signalCodes: ['profanity'],
+        blockedWordCategories: ['Political'],
+      });
+    });
+
     it('is for admins with the permission only, and refuses a bad tab, cursor or limit', async () => {
       expect(await queue({}, customerCtx())).toEqual(err({ code: 'access.denied' }));
       expect(await queue({}, actingAs(adminCtx()))).toEqual(err({ code: 'access.denied' }));

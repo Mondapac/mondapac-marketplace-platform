@@ -69,6 +69,7 @@ describe.each(TEST_MARKETS)(
         loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS),
       );
       useCase = new OwnOfferCreateOnPlatformProduct(createUseCaseGate(markets, admitAll), {
+        contentFilter: { isBlocked: () => false },
         unitOfWork: persistence.unitOfWork,
         products,
         offers: new PrismaOfferRepository(persistence.service, ids),

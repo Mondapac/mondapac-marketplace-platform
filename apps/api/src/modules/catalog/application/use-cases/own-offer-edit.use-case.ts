@@ -16,6 +16,7 @@ import { sameDescription, type Offer, type OfferRefusal } from '../../domain/off
 import { sellerReviewReasonsOf, type SellerReviewReason } from '../../domain/offer-review-policy';
 import { isWatched, type OfferEditReview, type WatchedChange } from '../offer-edit-review';
 import { clearanceFromPolicy } from '../offer-review-clearance';
+import type { ContentFilter } from '../../../../platform/content-filter/content-filter';
 import type { OutboxWriter } from '../../../../platform/events/outbox-writer';
 import type { ClaimEvaluator } from '../ports/claim-evaluator';
 import type { ClaimQueryBuilder } from '../tags/claim-query-builder';
@@ -31,7 +32,7 @@ import {
   sellerTagActor,
 } from '../tags/offer-claims';
 import type { CheckClaimText } from '../claim-text/check-claim-text.service';
-import { parseOfferContent } from '../offer-content';
+import { blockedDescriptionFields, parseOfferContent } from '../offer-content';
 import type { CatalogMarketPolicy } from '../ports/catalog-market-policy';
 import type { OfferRepository } from '../ports/offer.repository';
 import type { SellerEligibilityReader } from '../ports/seller-eligibility.reader';
@@ -94,6 +95,8 @@ export interface OwnOfferEditDependencies {
   /** Spends the account's save budget (design 8.4: an Offer edit shares the draft-save limits). */
   readonly save: Pick<SaveWorkingCopy, 'reserveSaves'>;
   readonly policy: CatalogMarketPolicy;
+  /** The Market's content filter: an Offer description with a blocked word is refused. */
+  readonly contentFilter: Pick<ContentFilter, 'isBlocked'>;
   /** The claim facts and queries of the kept tags (design 5.1). */
   readonly claims: ClaimQueryBuilder;
   readonly evaluator: ClaimEvaluator;
@@ -261,6 +264,14 @@ export class OwnOfferEdit extends UseCase<
     const { offer: seen, prepared } = guard.value;
     if (prepared === 'unavailable') return err({ code: 'claim.check-unavailable' });
     const stored = seen.state.description;
+    // A changed text with a blocked word is refused (unified blocked words phase 4); a text kept
+    // as stored is not checked again.
+    const blocked = blockedDescriptionFields(
+      description,
+      (text) => deps.contentFilter.isBlocked(market, text),
+      stored,
+    );
+    if (blocked.length > 0) return err({ code: 'validation.failed', fields: blocked });
     const guardVersion = seen.state.version;
     // The watched part of this edit (slice 2c): a changed description of a live Offer.
     const live = seen.state.status === 'published';

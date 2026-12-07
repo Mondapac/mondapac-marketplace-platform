@@ -1,3 +1,7 @@
+import {
+  BLOCKED_TERM_CODE,
+  type ContentFilter,
+} from '../../../../platform/content-filter/content-filter';
 import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Clock, Id, Result } from '@mondapac/shared-kernel';
 import type { AuditWriter } from '../../../../platform/audit/audit-writer';
@@ -39,6 +43,8 @@ export type AdminRenameCustomerFailure =
     };
 
 export interface AdminRenameCustomerDependencies {
+  /** The Market's content filter: a name with a blocked word is refused (blocked words phase 4). */
+  readonly contentFilter: Pick<ContentFilter, 'isBlocked'>;
   readonly unitOfWork: UnitOfWork;
   readonly accounts: AccountRepository;
   readonly outbox: OutboxWriter;
@@ -95,6 +101,12 @@ export class AdminRenameCustomer extends UseCase<
       return err({
         code: 'validation.failed',
         fields: [{ path: 'displayName', code: name.error.rule }],
+      });
+    }
+    if (this.deps.contentFilter.isBlocked(market, name.value)) {
+      return err({
+        code: 'validation.failed',
+        fields: [{ path: 'displayName', code: BLOCKED_TERM_CODE }],
       });
     }
     try {
