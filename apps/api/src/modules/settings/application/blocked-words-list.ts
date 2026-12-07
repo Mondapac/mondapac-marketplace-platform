@@ -151,8 +151,11 @@ export async function loadBlockedWordsSnapshot(
       return ok({
         version: snapshotVersion(list),
         seeded,
+        // The categories with their names, so a flag can name a word's category (phase 4).
+        categories: categories.map((category) => ({ id: category.id, names: category.names })),
         words: words.map((row) => ({
           word: row.word,
+          categoryId: row.categoryId,
           // A word always has a category (foreign key); a missing one reads as the strictest.
           actions: byId.get(row.categoryId)?.actions ?? {
             catalogue: 'refuse' as const,

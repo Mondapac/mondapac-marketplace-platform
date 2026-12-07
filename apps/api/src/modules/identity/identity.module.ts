@@ -1,3 +1,4 @@
+import { ContentFilter } from '../../platform/content-filter/content-filter';
 import { Module, type FactoryProvider, type InjectionToken, type Provider } from '@nestjs/common';
 import { err, ok } from '@mondapac/shared-kernel';
 import type { Clock } from '@mondapac/shared-kernel';
@@ -340,6 +341,7 @@ import { identityMailSubscriptions } from './presentation/subscribers/mail.subsc
  */
 const PORT = {
   unitOfWork: UNIT_OF_WORK,
+  contentFilter: ContentFilter,
   accounts: ACCOUNT_REPOSITORY,
   adminAccounts: ADMIN_ACCOUNT_READER,
   sellerAccounts: SELLER_ACCOUNT_READER,
@@ -1255,7 +1257,7 @@ function useCaseProvider<D, U>(
       grants: true,
       effectiveKeys: true,
     }),
-    useCaseProvider(ReviewerShortNames, { unitOfWork: true, accounts: true }),
+    useCaseProvider(ReviewerShortNames, { unitOfWork: true, accounts: true, contentFilter: true }),
     useCaseProvider(MembershipOf, { unitOfWork: true, memberships: true, assignments: true }),
     useCaseProvider(TeamMembershipOf, { unitOfWork: true, memberships: true, assignments: true }),
     useCaseProvider(TeamMemberLabels, {
@@ -1353,6 +1355,7 @@ function useCaseProvider<D, U>(
       clock: true,
     }),
     useCaseProvider(ChangeDisplayName, {
+      contentFilter: true,
       unitOfWork: true,
       accounts: true,
       outbox: true,
@@ -1416,6 +1419,7 @@ function useCaseProvider<D, U>(
       clock: true,
     }),
     useCaseProvider(AdminRenameCustomer, {
+      contentFilter: true,
       unitOfWork: true,
       accounts: true,
       outbox: true,

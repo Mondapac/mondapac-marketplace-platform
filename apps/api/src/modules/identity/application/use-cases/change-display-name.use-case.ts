@@ -1,3 +1,7 @@
+import {
+  BLOCKED_TERM_CODE,
+  type ContentFilter,
+} from '../../../../platform/content-filter/content-filter';
 import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Clock, Result } from '@mondapac/shared-kernel';
 import type { OutboxWriter } from '../../../../platform/events/outbox-writer';
@@ -25,6 +29,11 @@ export type ChangeDisplayNameFailure =
   | { readonly code: 'access.unavailable' };
 
 export interface ChangeDisplayNameDependencies {
+  /**
+   * The Market's content filter: a customer's name with a blocked word is refused, since its short
+   * form is shown beside the customer's reviews (unified blocked words phase 4).
+   */
+  readonly contentFilter: Pick<ContentFilter, 'isBlocked'>;
   readonly unitOfWork: UnitOfWork;
   readonly accounts: AccountRepository;
   readonly outbox: OutboxWriter;
@@ -74,6 +83,12 @@ export class ChangeDisplayName extends UseCase<
       return err({
         code: 'validation.failed',
         fields: [{ path: 'displayName', code: name.error.rule }],
+      });
+    }
+    if (actor.population === 'customer' && this.deps.contentFilter.isBlocked(market, name.value)) {
+      return err({
+        code: 'validation.failed',
+        fields: [{ path: 'displayName', code: BLOCKED_TERM_CODE }],
       });
     }
     try {

@@ -160,6 +160,8 @@ describe.each(['AU', 'ZZ'] as const)('own-offer.edit in market %s', (code) => {
       },
     } as unknown as CheckClaimText;
     const useCase = new OwnOfferEdit(gate, {
+      // A stand-in list of one word (unified blocked words phase 4).
+      contentFilter: { isBlocked: (_m, text) => /\bscumbag\b/i.test(text) },
       // No preview mark in these tests (slice 7b): never read past isOpen.
       counterWindows: { isOpen: () => Promise.resolve(false) },
       counterKeys: { keyOf: () => new Uint8Array(32) },
@@ -250,6 +252,30 @@ describe.each(['AU', 'ZZ'] as const)('own-offer.edit in market %s', (code) => {
       form(rig().state!.id, { description: { [locale]: '' } }),
     );
     expect(empty.ok).toBe(true);
+  });
+
+  it('refuses a changed text with a blocked word, but never an old text kept as it was', async () => {
+    const r = rig();
+    const outcome = await r.useCase.execute(
+      contextOf('seller'),
+      form(r.state!.id, { description: { [locale]: 'No scumbag prices' } }),
+    );
+    expect(outcome).toEqual({
+      ok: false,
+      error: {
+        code: 'validation.failed',
+        fields: [{ path: `description.${locale}`, code: 'blocked-term' }],
+      },
+    });
+    expect(r.saved).toHaveLength(0);
+    expect(r.checked).toEqual([]);
+    // An old description saved before the word was listed does not stop an unrelated edit.
+    const kept = rig({ offer: offerState({ description: { [locale]: 'old scumbag text' } }) });
+    const edited = await kept.useCase.execute(
+      contextOf('seller'),
+      form(kept.state!.id, { description: { [locale]: 'old scumbag text' } }),
+    );
+    expect(edited.ok).toBe(true);
   });
 
   it('refuses the whole edit when a changed text holds a claim, and stores nothing', async () => {

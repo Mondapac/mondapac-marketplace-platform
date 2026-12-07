@@ -37,6 +37,7 @@ import {
 import { withdrawPendingOnEdit } from '../draft/withdraw-on-edit';
 import type { BusinessFileRevisionRepository } from '../ports/business-file-revision.repository';
 import type { OutboxWriter } from '../../../../platform/events/outbox-writer';
+import type { ContentFilter } from '../../../../platform/content-filter/content-filter';
 import type { RateCounterKeys } from '../ports/rate-counter-keys';
 import type { RateCounterRepository } from '../ports/rate-counter.repository';
 import type { SellerFileCipher } from '../ports/seller-file-cipher';
@@ -65,6 +66,8 @@ export type MyFileSaveGeneralFailure =
   | DraftConflict;
 
 export interface MyFileSaveGeneralDependencies {
+  /** The Market's content filter: a store name or business name with a blocked word is refused. */
+  readonly contentFilter: Pick<ContentFilter, 'problems'>;
   readonly unitOfWork: UnitOfWork;
   readonly files: SellerFileRepository;
   readonly policy: SellerMarketPolicy;
@@ -174,6 +177,13 @@ export class MyFileSaveGeneral extends UseCase<
 
     const parsed = parseGeneral(input ?? {});
     if (!parsed.ok) return parsed;
+    // The names the public reads (unified blocked words phase 4): `storeName` and `businessName`,
+    // `blocked-term`; the name itself is never echoed or logged.
+    const blocked = this.deps.contentFilter.problems(market, {
+      storeName: parsed.value.storeName?.name,
+      businessName: parsed.value.businessName,
+    });
+    if (blocked.length > 0) return err({ code: 'validation.failed', fields: blocked });
     const requirements = draftRequirementsOf(policy, market);
     if (requirements === null) return err({ code: 'sellers.unavailable' });
 

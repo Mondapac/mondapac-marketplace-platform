@@ -20,7 +20,7 @@ import { isEditableStatus, isWithinEditWindow, type ReviewStatus } from '../doma
 import { adminAccountId, buyerAccountId } from './caller';
 import type { FieldIssue } from './failures';
 import { activeSettings } from './market-switch';
-import { detailView, photosOf, type ModerationDetailView } from './moderation-flow';
+import { categoryNamer, detailView, photosOf, type ModerationDetailView } from './moderation-flow';
 import type {
   PreparedReviewPhotoRendition,
   ReviewPhotoFiles,
@@ -461,7 +461,13 @@ export async function removePhotoAsModerator(
         },
       }),
     );
-    return ok(detailView(detail, await photosOf(deps, context, detail.review.id)));
+    return ok(
+      detailView(
+        detail,
+        await photosOf(deps, context, detail.review.id),
+        categoryNamer(deps, context.market),
+      ),
+    );
   });
 }
 

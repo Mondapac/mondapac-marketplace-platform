@@ -6,6 +6,7 @@ import type { UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
 import type { CatalogFacade } from '../../catalog';
 import type { OrderingFacade } from '../../ordering';
 import type { ReviewsSettingsSource, TeamAccounts } from './ports/reviews-settings-source';
+import type { BlockedWordCategories } from './ports/blocked-word-categories';
 import type { ReviewRepository } from './ports/review.repository';
 import type { ReviewPhotoRepository } from './ports/review-photo.repository';
 import type { ReviewerNames } from './ports/reviewer-names';
@@ -39,4 +40,9 @@ export interface ReviewsDependencies {
   readonly stepUp: StepUpProofConsumer;
   readonly ids: IdGenerator;
   readonly clock: Clock;
+  /**
+   * The categories of the live blocked words (unified blocked words phase 4): a held review names
+   * them. Absent (tests), a hold carries the `profanity` signal alone.
+   */
+  readonly blockedWordCategories?: BlockedWordCategories;
 }
