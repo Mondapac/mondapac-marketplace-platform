@@ -10,6 +10,7 @@ import {
 import { NAVIGATION_KEY, SYSTEM_PAGES, templateOf } from '../domain/templates';
 import type { PageRecord } from './ports/page.repository';
 import type { StorefrontDependencies } from './storefront-dependencies';
+import { slotsInLanguage } from './page-translation-flow';
 
 // What a buyer with no session reads (content-management analysis 8): the published layout of a
 // system page, of a live dynamic page, or of the approved navigation. Only published or approved
@@ -34,6 +35,11 @@ export interface PublishedPageView {
   readonly versionNo: number | null;
   readonly publishedAt: Temporal.Instant | null;
   readonly slots: readonly ServedSlot[];
+  /**
+   * The language the slots' texts are in when an information page is read in a Published
+   * language that has translations of it; null: the texts as the admin wrote them.
+   */
+  readonly language?: string | null;
 }
 
 export type PublishedAnswer =
@@ -125,21 +131,30 @@ export async function servedPlacementIds(
 export async function viewPublishedSystemPage(
   deps: StorefrontDependencies,
   context: CallContext,
-  input: { readonly key: unknown },
+  input: { readonly key: unknown; readonly language?: unknown },
   navigation = false,
 ): Promise<Result<PublishedAnswer, PublicFailure>> {
   const key = navigation ? NAVIGATION_KEY : input?.key;
   if (typeof key !== 'string' || !SYSTEM_PAGES.has(key)) return notFound();
   if (!navigation && key === NAVIGATION_KEY) return notFound();
-  return deps.unitOfWork.run<PublishedAnswer, PublicFailure>(
+  const read = await deps.unitOfWork.run<PublishedPageView, PublicFailure>(
     context.market,
     async () => {
       const page = await deps.pages.findSystemPage(context.market, key);
       const view = page === null ? null : await publishedView(deps, context, page);
-      return ok({ kind: 'page', page: view ?? defaultView(key) });
+      return ok(view ?? defaultView(key));
     },
     { readOnly: true },
   );
+  if (!read.ok) return read;
+  // After the unit: the translations are languages' own read (units do not nest).
+  const translated = navigation
+    ? { slots: read.value.slots, language: null }
+    : await slotsInLanguage(deps, context, read.value, input?.language);
+  return ok({
+    kind: 'page',
+    page: { ...read.value, slots: translated.slots, language: translated.language },
+  });
 }
 
 /** The published layout of a live dynamic page at `/l/<slug>`, or where an old slug now goes. */

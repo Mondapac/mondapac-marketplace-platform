@@ -9,6 +9,9 @@ import type { ModuleConfig, ModuleKey } from './modules';
 // navigation (the left-rail items and the Browse drawer's category lists) is the system page
 // `navigation`, edited as a draft and live only after a platform admin approves it.
 
+/** The template of the information pages: their published words are translated (PR 3). */
+export const INFO_TEMPLATE_KEY = 'system.info';
+
 export type SlotKind = 'modules' | 'fixed';
 export type SlotWidth = 'full' | 'column';
 export type LinkedType = 'category' | 'product' | 'seller';
@@ -222,7 +225,7 @@ const TEMPLATE_LIST: readonly TemplateDefinition[] = [
   {
     // The footer's information pages (help, about, legal): admin-written text, drawn by the buyer
     // app at a fixed route. Never published, the route shows "coming soon".
-    key: 'system.info',
+    key: INFO_TEMPLATE_KEY,
     scope: 'system',
     linkable: [],
     slots: [

@@ -48,12 +48,14 @@ const text = {
       {
         type: 'paragraph',
         spans: [
-          { text: 'Read our ' },
+          // Parts arrive trimmed, as the API keeps them.
+          { text: 'Read our' },
           { text: 'privacy policy', href: '/privacy' },
-          { text: ' or ' },
+          { text: 'or' },
           { text: 'the OAIC', href: 'https://oaic.gov.au' },
-          { text: ' bad', href: 'javascript:alert(1)' },
-          { text: ' worse', href: '//evil.example' },
+          { text: 'bad', href: 'javascript:alert(1)' },
+          { text: 'worse', href: '//evil.example' },
+          { text: '.' },
         ],
       },
       { type: 'list', items: [[{ text: 'Food' }], [{ text: 'Drinks' }]] },
@@ -87,12 +89,13 @@ describe('reading an information page', () => {
     const paragraph = section.blocks[1]!;
     if (paragraph.type !== 'paragraph') return;
     expect(paragraph.spans).toEqual([
-      { text: 'Read our ' },
+      { text: 'Read our' },
       { text: 'privacy policy', href: '/privacy' },
-      { text: ' or ' },
+      { text: 'or' },
       { text: 'the OAIC', href: 'https://oaic.gov.au' },
-      { text: ' bad' },
-      { text: ' worse' },
+      { text: 'bad' },
+      { text: 'worse' },
+      { text: '.' },
     ]);
     expect(page!.faq?.items).toHaveLength(1);
   });
@@ -158,22 +161,24 @@ describe('reading an information page', () => {
 
   it('tells "never published" from a read that failed', async () => {
     const answer = (value: unknown) => () => Promise.resolve(value as never);
-    expect(await loadInfoPage('terms', answer({ kind: 'off' }))).toEqual({ kind: 'none' });
+    expect(await loadInfoPage('terms', 'en', answer({ kind: 'off' }))).toEqual({ kind: 'none' });
     expect(
       await loadInfoPage(
         'terms',
+        'en',
         answer({ kind: 'failed', status: 404, code: 'storefront.page-not-found' }),
       ),
     ).toEqual({ kind: 'none' });
-    expect(await loadInfoPage('terms', answer({ kind: 'failed', status: 503 }))).toEqual({
+    expect(await loadInfoPage('terms', 'en', answer({ kind: 'failed', status: 503 }))).toEqual({
       kind: 'failed',
     });
     expect(
-      await loadInfoPage('terms', answer({ kind: 'ok', body: published([body([text])]) })),
+      await loadInfoPage('terms', 'en', answer({ kind: 'ok', body: published([body([text])]) })),
     ).toMatchObject({ kind: 'page', page: { versionNo: 3 } });
     expect(
       await loadInfoPage(
         'terms',
+        'en',
         answer({ kind: 'ok', body: published([body([text])], { versionNo: null }) }),
       ),
     ).toEqual({ kind: 'none' });
@@ -181,12 +186,20 @@ describe('reading an information page', () => {
 
   it('reads the page under its own key, through the short shared cache', async () => {
     const paths: string[] = [];
-    await loadInfoPage('seller-terms', (path, options) => {
+    const record = (path: string, options?: { share?: unknown }) => {
       paths.push(path);
       expect(options?.share).toBe(keepInfoAnswer);
-      return Promise.resolve({ kind: 'off' });
-    });
-    expect(paths).toEqual(['storefront/pages/seller-terms']);
+      return Promise.resolve({ kind: 'off' as const });
+    };
+    await loadInfoPage('seller-terms', 'en', record);
+    // Another language asks for the page's translations; a malformed one is never sent.
+    await loadInfoPage('seller-terms', 'fa', record);
+    await loadInfoPage('seller-terms', 'fa"x', record);
+    expect(paths).toEqual([
+      'storefront/pages/seller-terms',
+      'storefront/pages/seller-terms?language=fa',
+      'storefront/pages/seller-terms',
+    ]);
     expect(keepInfoAnswer({ kind: 'failed', status: 503 })).toBe(false);
     expect(keepInfoAnswer({ kind: 'failed', status: 404 })).toBe(false);
   });
@@ -202,6 +215,10 @@ describe('the information page', () => {
     expect(screen.getByRole('heading', { level: 2, name: '1. Who we are' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'privacy policy' }).getAttribute('href')).toBe(
       '/privacy',
+    );
+    // A space between parts, none before closing punctuation.
+    expect(screen.getByRole('link', { name: 'privacy policy' }).parentElement?.textContent).toBe(
+      'Read our privacy policy or the OAIC bad worse.',
     );
     const outside = screen.getByRole('link', { name: 'the OAIC' });
     expect(outside.getAttribute('rel')).toBe('noopener noreferrer');

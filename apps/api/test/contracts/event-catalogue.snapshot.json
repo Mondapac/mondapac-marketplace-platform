@@ -1374,6 +1374,13 @@
     }
   },
   {
+    "type": "storefront.info-page-published.v1",
+    "aggregateType": "page",
+    "fields": {
+      "versionNo": "integer"
+    }
+  },
+  {
     "type": "storefront.seo-indexing-changed.v1",
     "aggregateType": "seo-settings",
     "fields": {

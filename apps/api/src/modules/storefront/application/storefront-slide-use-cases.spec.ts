@@ -149,6 +149,8 @@ describe.each([
     deps = {
       unitOfWork: new FakeUnitOfWork(),
       stepUp: undefined as never,
+      outbox: undefined as never,
+      pageTranslations: undefined as never,
       popups: undefined as never,
       offers: undefined as never,
       terms: undefined as never,

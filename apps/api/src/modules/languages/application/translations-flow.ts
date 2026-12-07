@@ -1,12 +1,17 @@
 import { Logger } from '@nestjs/common';
 import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel';
-import { areaOf, KEY_PATTERN } from '@mondapac/translation-kit';
+import { areaOf, fingerprintOf, KEY_PATTERN } from '@mondapac/translation-kit';
 import { TranslationApproved, TranslationSaved } from '../domain/audit';
 import { supportedLanguage, type SupportedLanguageCode } from '../domain/supported-languages';
 import {
   judgeSave,
+  MAX_PAGE_TEXT_LENGTH,
+  MAX_PAGE_TEXTS,
+  PAGE_KEY,
+  PAGE_KEY_PREFIX,
   planKeySync,
+  planPageSync,
   TRANSLATION_LIST_STATUSES,
   type SaveProblem,
   type TranslationListStatus,
@@ -84,7 +89,7 @@ export interface SaveTranslationInput extends TargetInput {
 
 export interface TranslationRowView {
   readonly key: string;
-  readonly kind: 'site' | 'email';
+  readonly kind: 'site' | 'email' | 'page';
   readonly area: string;
   readonly english: string;
   /** `missing` when no translation exists yet. */
@@ -634,6 +639,149 @@ export async function syncTranslationKeys(
     });
   }
   return result;
+}
+
+// ---- page texts ----------------------------------------------------------------------------
+
+export interface PageTextsInput {
+  /** `page.<page>.` or, for a legal page, `legal.<page>.` (its texts need a second person). */
+  readonly prefix: unknown;
+  /** Every text the page shows now: its key under the prefix and its English. */
+  readonly texts: unknown;
+}
+
+export interface PageSyncReport {
+  readonly inserted: number;
+  readonly changed: number;
+  readonly revived: number;
+  readonly obsolete: number;
+}
+
+/** The page texts of a sync request, or the fields that are wrong. */
+function readPageTexts(
+  input: PageTextsInput,
+): Result<{ prefix: string; texts: { key: string; english: string }[] }, FieldIssue[]> {
+  const fields: FieldIssue[] = [];
+  const prefix = input?.prefix;
+  if (typeof prefix !== 'string' || !PAGE_KEY_PREFIX.test(prefix)) {
+    fields.push({ path: 'prefix', code: 'format' });
+  }
+  const raw = input?.texts;
+  if (!Array.isArray(raw) || raw.length > MAX_PAGE_TEXTS) {
+    fields.push({ path: 'texts', code: 'format' });
+  }
+  if (fields.length > 0) return err(fields);
+  const seen = new Set<string>();
+  const texts: { key: string; english: string }[] = [];
+  (raw as unknown[]).forEach((entry, index) => {
+    const key = (entry as { key?: unknown } | null)?.key;
+    const english = (entry as { english?: unknown } | null)?.english;
+    if (
+      typeof key !== 'string' ||
+      !PAGE_KEY.test(key) ||
+      !key.startsWith(prefix as string) ||
+      seen.has(key)
+    ) {
+      fields.push({ path: `texts.${index}.key`, code: 'format' });
+      return;
+    }
+    if (
+      typeof english !== 'string' ||
+      english.trim() === '' ||
+      english.length > MAX_PAGE_TEXT_LENGTH
+    ) {
+      fields.push({ path: `texts.${index}.english`, code: 'format' });
+      return;
+    }
+    seen.add(key);
+    texts.push({ key, english });
+  });
+  return fields.length > 0 ? err(fields) : ok({ prefix: prefix as string, texts });
+}
+
+/**
+ * A page sync (storefront, when an information page is published): the page's key set becomes
+ * exactly `texts`. New texts are Missing in every language; a text whose English moved makes its
+ * translations Changed; a text gone from the page makes them Obsolete. Nothing is deleted, no code
+ * key is touched, and the same texts again change nothing, so a repeated delivery is harmless. Runs
+ * under the Market's key-sync lock, like a release sync. Rule `system`.
+ */
+export async function syncPageTexts(
+  deps: TranslationsDependencies,
+  context: CallContext,
+  input: PageTextsInput,
+): Promise<Result<PageSyncReport, TranslationsFailure>> {
+  if (context.actor.kind !== 'system') return err({ code: 'access.denied' });
+  const parsed = readPageTexts(input);
+  if (!parsed.ok) return err({ code: 'validation.failed', fields: parsed.error });
+  const { prefix, texts } = parsed.value;
+  const now = deps.clock.now();
+  const result = await deps.unitOfWork.run<PageSyncReport, TranslationsFailure>(
+    context.market,
+    async () => {
+      await deps.translations.lockKeySync(context.market);
+      const existing = await deps.translations.keysWithPrefix(context.market, prefix);
+      const plan = planPageSync(
+        prefix,
+        texts.map((text) => ({ ...text, fingerprint: fingerprintOf(text.english) })),
+        existing,
+      );
+      if (
+        plan.insert.length + plan.changed.length + plan.revived.length + plan.obsolete.length >
+        0
+      ) {
+        await deps.translations.applyPageSync(context.market, plan, now);
+      }
+      return ok({
+        inserted: plan.insert.length,
+        changed: plan.changed.length,
+        revived: plan.revived.length,
+        obsolete: plan.obsolete.length,
+      });
+    },
+  );
+  if (result.ok) {
+    // Counts and the page prefix only: never a text.
+    logger.log({
+      msg: 'languages.page-texts-synced',
+      prefix,
+      ...result.value,
+      marketId: context.market.marketId,
+      correlationId: context.correlationId,
+    });
+  }
+  return result;
+}
+
+export interface PageTextsView {
+  readonly language: string;
+  /** Reviewed texts by key; a key with no entry shows its English. */
+  readonly texts: Readonly<Record<string, string>>;
+}
+
+/**
+ * The Reviewed texts of one page in a Published language, or null for the default language, a
+ * language that is not Published, or a prefix that is not a page's: the buyer then reads the
+ * page's English. Rule `anonymous`: published texts are no secret.
+ */
+export async function readPageTextsOf(
+  deps: TranslationsDependencies,
+  context: CallContext,
+  input: { readonly language?: unknown; readonly prefix?: unknown },
+): Promise<PageTextsView | null> {
+  const prefix = input?.prefix;
+  if (typeof prefix !== 'string' || !PAGE_KEY_PREFIX.test(prefix)) return null;
+  const unit = await deps.unitOfWork.run<PageTextsView | null, never>(
+    context.market,
+    async () => {
+      const language = await publishedLanguage(deps, context, input?.language);
+      if (language === null) return ok(null);
+      const texts = await deps.translations.pageTexts(context.market, language, prefix);
+      return ok({ language, texts: Object.fromEntries(texts) });
+    },
+    { readOnly: true },
+  );
+  return unit.ok ? unit.value : null;
 }
 
 // ---- catalogue reads -----------------------------------------------------------------------

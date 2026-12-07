@@ -16,22 +16,27 @@ import type {
 // English until page translations land; `dir="auto"` keeps each line reading the right way round.
 
 /** A span is text, or a link when it has a safe href (checked in info-page-source.ts). */
+/** Punctuation that sits against the word before it. */
+const CLOSING = /^[.,;:!?…)\]»،؛؟]/u;
+
 function Spans({ spans }: { readonly spans: readonly InfoSpan[] }) {
   return (
     <>
-      {spans.map((span, i) =>
-        span.href === undefined ? (
-          <Fragment key={i}>{span.text}</Fragment>
-        ) : span.href.startsWith('/') ? (
-          <Link key={i} href={span.href}>
-            {span.text}
-          </Link>
-        ) : (
-          <a key={i} href={span.href} rel="noopener noreferrer">
-            {span.text}
-          </a>
-        ),
-      )}
+      {spans.map((span, i) => (
+        <Fragment key={i}>
+          {/* Parts are saved trimmed: a space between them, none before closing punctuation. */}
+          {i > 0 && !CLOSING.test(span.text) ? ' ' : null}
+          {span.href === undefined ? (
+            span.text
+          ) : span.href.startsWith('/') ? (
+            <Link href={span.href}>{span.text}</Link>
+          ) : (
+            <a href={span.href} rel="noopener noreferrer">
+              {span.text}
+            </a>
+          )}
+        </Fragment>
+      ))}
     </>
   );
 }

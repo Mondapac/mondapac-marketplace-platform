@@ -1,6 +1,7 @@
 import { Module, type FactoryProvider, type InjectionToken } from '@nestjs/common';
 import { CatalogModule } from '../catalog';
 import { changeTrailProvider, IdentityModule } from '../identity';
+import { LanguagesModule } from '../languages';
 import { ListsModule, registerLists } from '../lists';
 import { SellersModule } from '../sellers';
 import { STOREFRONT_LISTS } from './application/saved-filters/list-definitions';
@@ -46,6 +47,7 @@ import { ViewStorefrontSlideImage } from './application/use-cases/view-slide-ima
 import { AdminSlideImageController } from './presentation/admin-slide-image.controller';
 import { PAGE_REPOSITORY } from './application/ports/page.repository';
 import { LINK_TARGETS } from './application/ports/link-targets';
+import { PAGE_TRANSLATIONS } from './application/ports/page-translations';
 import { SLIDE_REPOSITORY } from './application/ports/slide.repository';
 import { POPUP_OFFERS } from './application/ports/popup-offers';
 import { SITE_BLOCKED_WORDS } from './application/ports/site-blocked-words';
@@ -75,6 +77,9 @@ import { ViewPublishedLandingPage } from './application/use-cases/view-published
 import { ViewPublishedStorefrontNavigation } from './application/use-cases/view-published-navigation.use-case';
 import { ViewPublishedStorefrontSlides } from './application/use-cases/view-published-slides.use-case';
 import { ViewPublishedStorefrontPage } from './application/use-cases/view-published-page.use-case';
+import { SyncInfoPageTexts } from './application/use-cases/sync-info-page-texts.use-case';
+import { infoPageTextsSubscriptions } from './presentation/subscribers/info-page-texts.subscriptions';
+import { registerSubscriptionsFrom } from '../../platform/events/event-subscriptions';
 import { ApproveStorefrontSlide } from './application/use-cases/approve-slide.use-case';
 import { PauseStorefrontSlide } from './application/use-cases/pause-slide.use-case';
 import { ReorderStorefrontSlides } from './application/use-cases/reorder-slides.use-case';
@@ -130,6 +135,8 @@ const PORTS: readonly [keyof StorefrontDependencies, InjectionToken][] = [
   ['objectStore', OBJECT_STORE],
   ['audit', AUDIT_WRITER],
   ['stepUp', STEP_UP_CONSUMER],
+  ['outbox', OUTBOX_WRITER],
+  ['pageTranslations', PAGE_TRANSLATIONS],
   ['ids', ID_GENERATOR],
   ['clock', CLOCK],
 ];
@@ -201,7 +208,7 @@ const exportPopupsProvider: FactoryProvider<ExportStorefrontPopups> = {
  * their own modules' routes.
  */
 @Module({
-  imports: [CatalogModule, SellersModule, IdentityModule, ListsModule],
+  imports: [CatalogModule, SellersModule, IdentityModule, ListsModule, LanguagesModule],
   controllers: [
     AdminStorefrontController,
     AdminNavigationController,
@@ -255,6 +262,7 @@ const exportPopupsProvider: FactoryProvider<ExportStorefrontPopups> = {
       ViewPublishedLandingPage,
       ViewPublishedStorefrontNavigation,
       ViewPublishedStorefrontPage,
+      SyncInfoPageTexts,
       ViewPublishedStorefrontSlides,
       ArchiveStorefrontSlide,
       CreateStorefrontSlide,
@@ -284,6 +292,9 @@ const exportPopupsProvider: FactoryProvider<ExportStorefrontPopups> = {
       ViewStorefrontPopup,
       ViewPublishedStorefrontPopup,
     ].map((type) => useCaseProvider(type as UseCaseClass<unknown>)),
+    registerSubscriptionsFrom('storefront', [SyncInfoPageTexts], (sync: SyncInfoPageTexts) =>
+      infoPageTextsSubscriptions(sync),
+    ),
     exportPopupsProvider,
     ...[
       ViewStorefrontSeoSettings,

@@ -36,6 +36,7 @@ import {
   type Placements,
 } from '../domain/placements';
 import {
+  INFO_TEMPLATE_KEY,
   isLegalPage,
   NAVIGATION_KEY,
   SYSTEM_PAGE_LIST,
@@ -51,6 +52,7 @@ import { blockedPaths, textsOf } from './blocked-fields';
 import type { StorefrontDependencies } from './storefront-dependencies';
 import { STOREFRONT_LEGAL_PAGE_PUBLISH_STEP_UP } from '../contracts/step-up';
 import { isActingAs } from './seo-flow';
+import { StorefrontInfoPagePublishedEvent } from '../domain/events';
 
 // The admin side of the storefront (content-management analysis 5 to 7): the page list, a page's
 // settings, its draft (modules added, changed, switched on or off, removed and reordered inside
@@ -1024,6 +1026,17 @@ export async function publishPage(
         },
       }),
     );
+    // An information page's words go to translation once they are what buyers read.
+    if (page.templateKey === INFO_TEMPLATE_KEY) {
+      await deps.outbox.append(context, [
+        StorefrontInfoPagePublishedEvent.record({
+          aggregateId: page.id,
+          aggregateVersion: draft.versionNo,
+          occurredAt: stamp.at,
+          payload: { versionNo: draft.versionNo },
+        }),
+      ]);
+    }
     return ok((await detailOf(deps, context, { kind: 'id', id: page.id }))!);
   });
 }

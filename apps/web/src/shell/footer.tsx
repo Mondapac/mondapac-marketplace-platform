@@ -40,6 +40,7 @@ const COLUMNS = [
       ['become', '/sell'],
       ['sign-in', '/sell/sign-in'],
       ['guidelines', '/sell/guidelines'],
+      ['seller-terms', '/sell/terms'],
       ['labels', '/help/certificates'],
     ],
   },

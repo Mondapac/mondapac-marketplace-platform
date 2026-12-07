@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261207-storefront-info-page-seo-translation",
+  "area": "storefront",
+  "title": "ترجمهٔ توضیح جست‌وجو و متن جایگزین تصویر صفحه‌های اطلاعاتی",
+  "desc": "متن صفحه‌های فوتر (Help، About، Terms و ...) از PR 3 فاز ۰ ترجمه می‌شود، ولی توضیح SEO صفحه (description) و متن جایگزین تصویرها هنوز فقط انگلیسی است.",
+  "src": "footer pages phase 0 PR 3 (docs/modules/storefront/storefront.md)",
+  "date": "2026-12-07",
+  "trig": "وقتی زبان دوم برای خریداران منتشر شود",
+  "prio": "پایین",
+  "status": "موکول"
+}

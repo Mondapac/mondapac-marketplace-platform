@@ -170,6 +170,8 @@ describe.each([
       unitOfWork: new FakeUnitOfWork(),
       popups,
       stepUp: undefined as never,
+      outbox: undefined as never,
+      pageTranslations: undefined as never,
       pages: {
         findPage: (m: MarketContext, pageId: string) =>
           Promise.resolve(m.marketId === market.marketId ? (pageIds.get(pageId) ?? null) : null),

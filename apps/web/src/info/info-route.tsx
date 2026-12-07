@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { getTranslations } from 'next-intl/server';
+import { getLocale, getTranslations } from 'next-intl/server';
 import { pageMetadata, seoDescription } from '../seo/metadata.ts';
 import { ComingSoon, comingSoonMetadata, type ComingSoonPage } from '../shell/coming-soon.tsx';
 import {
@@ -32,7 +32,7 @@ export const INFO_PAGE_NAMES: Readonly<Record<InfoPageKey, ComingSoonPage>> = {
 const NO_HELP_BOX: ReadonlySet<InfoPageKey> = new Set(['help', 'help-contact']);
 
 export async function infoMetadata(key: InfoPageKey): Promise<Metadata> {
-  const read = await loadInfoPage(key);
+  const read = await loadInfoPage(key, await getLocale());
   if (read.kind !== 'page') return comingSoonMetadata(INFO_PAGE_NAMES[key]);
   const t = await getTranslations('coming-soon');
   const name = t(`pages.${INFO_PAGE_NAMES[key]}`);
@@ -44,7 +44,7 @@ export async function infoMetadata(key: InfoPageKey): Promise<Metadata> {
 }
 
 export async function InfoRoute({ page: key }: { readonly page: InfoPageKey }) {
-  const read = await loadInfoPage(key);
+  const read = await loadInfoPage(key, await getLocale());
   if (read.kind === 'none') return <ComingSoon page={INFO_PAGE_NAMES[key]} />;
   const t = await getTranslations('coming-soon');
   const name = t(`pages.${INFO_PAGE_NAMES[key]}`);

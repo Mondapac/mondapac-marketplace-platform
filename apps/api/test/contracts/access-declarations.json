@@ -687,8 +687,10 @@
   { "name": "languages.read-language-preview", "rule": "anonymous" },
   { "name": "languages.read-mail-catalogue", "rule": "system" },
   { "name": "languages.read-market-languages", "rule": "anonymous" },
+  { "name": "languages.read-page-texts", "rule": "anonymous" },
   { "name": "languages.read-translation-catalogue", "rule": "anonymous" },
   { "name": "languages.redeem-language-preview", "rule": "anonymous" },
+  { "name": "languages.sync-page-texts", "rule": "system" },
   { "name": "languages.sync-translation-keys", "rule": "system" },
   { "name": "legal.marketing-email-consent-of", "rule": "system" },
   {
@@ -1217,6 +1219,7 @@
   { "name": "shipping.receive-fake-test-webhook", "rule": "anonymous" },
   { "name": "shipping.receive-uber-webhook", "rule": "anonymous" },
   { "name": "shipping.record-fleet-fee", "rule": "system" },
+  { "name": "storefront.sync-info-page-texts", "rule": "system" },
   { "name": "storefront.view-public-seo", "rule": "anonymous" },
   { "name": "storefront.view-published-landing-page", "rule": "anonymous" },
   { "name": "storefront.view-published-navigation", "rule": "anonymous" },

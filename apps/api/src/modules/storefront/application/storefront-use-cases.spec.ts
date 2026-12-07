@@ -1,3 +1,5 @@
+import { RecordingOutbox } from '../../../../test/support/catalog-tag-fakes';
+import { SyncInfoPageTexts } from './use-cases/sync-info-page-texts.use-case';
 import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { AuditEntry, CallContext, Id, MarketContext } from '@mondapac/shared-kernel';
 import {
@@ -319,7 +321,14 @@ describe.each([['AU'], ['ZZ']] as const)('storefront pages and navigation in mar
   /** The step-up actions spent, and whether the next one has no fresh code. */
   let spent: string[];
   let proofMissing: boolean;
+  let outbox: RecordingOutbox;
+  /** The page syncs asked, and the translations languages answers, by language. */
+  let synced: { prefix: string; texts: readonly { key: string; english: string }[] }[];
+  let translations: Record<string, Record<string, string>>;
   beforeEach(() => {
+    outbox = new RecordingOutbox();
+    synced = [];
+    translations = {};
     blockedTerms = [];
     spent = [];
     proofMissing = false;
@@ -346,6 +355,20 @@ describe.each([['AU'], ['ZZ']] as const)('storefront pages and navigation in mar
             proofMissing
               ? err({ code: 'second-factor.required' as const, actionKey })
               : ok({ sessionId: id<'Session'>(0x61), verifiedAt: T0 } as never),
+          );
+        },
+      },
+      outbox,
+      pageTranslations: {
+        sync: (_context, prefix, texts) => {
+          synced.push({ prefix, texts });
+          return Promise.resolve({ ok: true });
+        },
+        texts: (_context, language, prefix) => {
+          const all = translations[language];
+          if (all === undefined) return Promise.resolve(null);
+          return Promise.resolve(
+            Object.fromEntries(Object.entries(all).filter(([key]) => key.startsWith(prefix))),
           );
         },
       },
@@ -524,6 +547,128 @@ describe.each([['AU'], ['ZZ']] as const)('storefront pages and navigation in mar
     expect(help.published?.versionNo).toBe(1);
     // Only the legal publishes asked for a code.
     expect(spent).toEqual(['storefront.legal-page.publish', 'storefront.legal-page.publish']);
+  });
+
+  it('hands a published information page to translation and serves its Reviewed translations', async () => {
+    const system = testCallContext(market, 'system');
+    const text = {
+      module: 'text-block',
+      config: {
+        blocks: [
+          { type: 'heading', level: 2, text: "Who's {we}" },
+          {
+            type: 'paragraph',
+            spans: [
+              { text: 'Read our' },
+              { text: 'returns policy', href: '/help/returns' },
+              { text: 'first' },
+              { text: '.' },
+            ],
+          },
+          { type: 'list', items: [[{ text: 'Fresh' }], [{ text: 'Local' }]] },
+        ],
+      },
+    };
+    const faq = {
+      module: 'faq',
+      config: { items: [{ question: 'Can I return food?', answer: [{ text: 'If faulty.' }] }] },
+    };
+    await value(run(AddStorefrontModule, editor, { page: 'help', slot: 'body', body: text }));
+    await value(run(AddStorefrontModule, editor, { page: 'help', slot: 'faq', body: faq }));
+    // A home page publish is not an information page: no event.
+    await value(run(AddStorefrontModule, editor, { page: 'home', slot: 'main', body: shelf }));
+    await value(publish(admin, 'home'));
+    expect(outbox.types).toEqual([]);
+    const done = await value<PageDetailView>(publish(admin, 'help'));
+    expect(outbox.types).toEqual(['storefront.info-page-published.v1']);
+    const event = outbox.appended[0]!;
+    expect(event.aggregateId).toBe(done.id);
+    expect(event.payload).toEqual({ versionNo: 1 });
+
+    // Only the system actor syncs; the buyer and an admin are refused.
+    expect(await errorOf(run(SyncInfoPageTexts, admin, { pageId: done.id }))).toEqual({
+      code: 'access.denied',
+    });
+    expect(await value(run(SyncInfoPageTexts, system, { pageId: done.id }))).toEqual({
+      code: 'storefront.page-texts-synced',
+      texts: 6,
+    });
+    const [{ prefix, texts }] = synced as [(typeof synced)[number]];
+    expect(prefix).toBe('page.help.');
+    const body = done.published!.placements.body![0]!.id;
+    const ask = done.published!.placements.faq![0]!.id;
+    expect(texts).toEqual([
+      { key: `page.help.${body}.b0`, english: "Who''s '{'we'}'" },
+      { key: `page.help.${body}.b1`, english: 'Read our <l1>returns policy</l1> first.' },
+      { key: `page.help.${body}.b2.0`, english: 'Fresh' },
+      { key: `page.help.${body}.b2.1`, english: 'Local' },
+      { key: `page.help.${ask}.q0`, english: 'Can I return food?' },
+      // The FAQ has no title, so it has no title text.
+      { key: `page.help.${ask}.a0`, english: 'If faulty.' },
+    ]);
+    // A page that is not an information page, or an unknown id, is skipped.
+    const home = await value<PageDetailView>(run(ViewStorefrontPage, admin, { page: 'home' }));
+    expect(await value(run(SyncInfoPageTexts, system, { pageId: home.id }))).toEqual({
+      code: 'storefront.page-texts-skipped',
+    });
+    expect(await value(run(SyncInfoPageTexts, system, { pageId: 'nope' }))).toEqual({
+      code: 'storefront.page-texts-skipped',
+    });
+
+    // A buyer reading in Farsi gets the Reviewed texts; links keep their English address.
+    translations = {
+      fa: {
+        [`page.help.${body}.b0`]: 'ما که هستیم',
+        [`page.help.${body}.b1`]: 'پیش از هر چیز <l1>سیاست بازگشت</l1> را بخوانید.',
+        // A text that names a link the English lacks keeps the English.
+        [`page.help.${body}.b2.0`]: '<l7>تازه</l7>',
+        [`page.help.${ask}.q0`]: 'آیا غذا را می‌توان پس داد؟',
+      },
+    };
+    const read = (language?: string) =>
+      value<{ page: { language: string | null; slots: { modules: { config: unknown }[] }[] } }>(
+        run(ViewPublishedStorefrontPage, buyer, { key: 'help', language }),
+      );
+    const fa = await read('fa');
+    expect(fa.page.language).toBe('fa');
+    expect(fa.page.slots[0]!.modules[0]!.config).toEqual({
+      blocks: [
+        { type: 'heading', level: 2, text: 'ما که هستیم' },
+        {
+          type: 'paragraph',
+          spans: [
+            { text: 'پیش از هر چیز' },
+            { text: 'سیاست بازگشت', href: '/help/returns' },
+            { text: 'را بخوانید.' },
+          ],
+        },
+        { type: 'list', items: [[{ text: 'Fresh' }], [{ text: 'Local' }]] },
+      ],
+    });
+    expect(fa.page.slots[1]!.modules[0]!.config).toMatchObject({
+      items: [{ question: 'آیا غذا را می‌توان پس داد؟', answer: [{ text: 'If faulty.' }] }],
+    });
+    // No language, a language with no translations or a malformed one: the English.
+    for (const language of [undefined, 'ar', 'FA!']) {
+      const english = await read(language);
+      expect(english.page.language).toBeNull();
+      expect(english.page.slots[0]!.modules[0]!.config).toEqual(text.config);
+    }
+  });
+
+  it('uses the legal prefix for a legal page, so every translation needs a second person', async () => {
+    const system = testCallContext(market, 'system');
+    const text = {
+      module: 'text-block',
+      config: { blocks: [{ type: 'paragraph', spans: [{ text: 'We keep your data safe.' }] }] },
+    };
+    await value(run(AddStorefrontModule, editor, { page: 'terms', slot: 'body', body: text }));
+    const done = await value<PageDetailView>(publish(admin, 'terms'));
+    await value(run(SyncInfoPageTexts, system, { pageId: done.id }));
+    expect(synced.map((entry) => entry.prefix)).toEqual(['legal.terms.']);
+    expect(synced[0]!.texts.map((entry) => entry.key)).toEqual([
+      `legal.terms.${done.published!.placements.body![0]!.id}.b0`,
+    ]);
   });
 
   it('edits, switches off, reorders and removes modules; a switched-off module is not served', async () => {
