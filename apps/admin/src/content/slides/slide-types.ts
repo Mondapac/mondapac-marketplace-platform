@@ -176,6 +176,8 @@ export interface SlideVersion {
 export interface SlideDetail extends SlideSummary {
   readonly draft: SlideVersion | null;
   readonly live: SlideVersion | null;
+  /** Fields of the draft with a blocked word: a warning, the draft is saved all the same. */
+  readonly blockedFields: readonly string[];
   readonly pending: boolean;
   readonly versions: readonly {
     readonly id: string;

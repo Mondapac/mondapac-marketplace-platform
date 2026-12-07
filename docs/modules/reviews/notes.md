@@ -607,3 +607,40 @@ Design section 4.2 (owner decision 5 Dec 2026: photos in phase 6, after phase 3)
   update only `status` and `deleting_at`.
 - Later: FE-20261206-reviews-photo-removed-author-notice, -photo-orphan-file-sweep,
   -photo-modern-formats, -photos-in-seller-panel.
+
+## Reviews v2 phase 7, PR 1 (7 Dec 2026): the seller's Reviews page numbers and saved reply texts
+
+Design section 4.5 (owner decision 5 Dec 2026: phase 7 after photos).
+
+- Statistics: `GET reviews/seller/stats` (use case `reviews.view-seller-review-stats`, key
+  `reviews.seller.view`, closed query, `no-store`). Counts and averages only, never a text or a buyer.
+  `windows`: average rating (hundredths) and review count for 30 and 90 days of the shop's published
+  reviews. `answers` (90 days): reviews, answered, share in basis points, mean seconds from publishing
+  to the first published reply. `arrival` (90 days): the share of seller ratings that said "arrived in
+  good order" and the reasons given. The arrival share and reasons are returned only from the Market's
+  `sellerRatingMinCount` answers (AU 10); below it `shown` is false and the rest is empty, so a shop
+  cannot read one buyer's "no" out of the numbers (owner decision 2 Nov 2026, delivery-problem notice).
+  The repository returns facts (`listSellerStatsReviews`, at most 20,000 reviews of the window, and
+  `groupSellerArrivalSince`); `domain/seller-stats.ts` does the arithmetic. No migration for it.
+- Saved reply texts: table `reviews.reply_templates` (migration `20261207040000_reviews_reply_templates`):
+  name 1 to 60 and text 1 to 2000 characters (CHECK), one shop's own rows. Routes under
+  `reviews/seller/reply-templates` (GET list with `max`, POST 201, PATCH `:templateId`, DELETE), all
+  behind `reviews.seller.reply`; writes are refused in an acting-as session and when the Market has the
+  seller reply switched off. A text is checked like a reply when it is saved (contact details, links,
+  markup, blocked words: a field problem `not-allowed`, never echoed) and again when it is sent as a
+  reply. At most 20 a shop (`reviews.template-limit`, 409; a soft limit: parallel requests of one shop
+  can overshoot by the number in flight). Another shop's text is `reviews.not-found`.
+- Seller panel: the Reviews page has a strip of four tiles under the title, a "Saved replies" header
+  button (only with the reply key) and, in the reply dialog, a "Use a saved reply" picker (puts the
+  text in the box, after any text already typed). The page reads `?view=` (all, unanswered, answered,
+  low), so the dashboard task "Reviews to answer" opens on Unanswered (FE-124 done). The strip is left
+  out when the numbers cannot be read; the list still opens.
+- Screenshots: `design/reviews-ratings/phase7-shots/seller-*`, harness `apps/seller/test/reviews-stats-shots`.
+- Later: FE-20261207-reviews-reply-template-limit-setting, -reply-template-variables,
+  -seller-stats-by-product, -seller-stats-arrival-minimum-setting.
+
+- Arrival numbers are coarse (owner decision 7 Dec 2026, Hassan's finding): the "arrived in good order"
+  share moves in steps of 5 points, the answer count and each reason count in steps of 5 (a reason that
+  happened never shows under 5), so a daily difference never shows one buyer's answer. Closed calendar
+  windows were the other option and were not chosen.
+

@@ -1,5 +1,8 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { SELLER_RATING_REASONS } from '../domain/rules';
 import { SELLER_REPORT_REASONS } from '../domain/seller-reply';
+import type { ReplyTemplateView } from '../application/use-cases/list-reply-templates.use-case';
+import type { SellerStats } from '../domain/seller-stats';
 import type { SellerReviewListPage } from '../application/use-cases/query-seller-reviews.use-case';
 import type {
   SellerReplyView,
@@ -106,4 +109,78 @@ export const sellerReviewListBody = (page: SellerReviewListPage): SellerReviewLi
   pageSize: page.pageSize,
   paging: page.paging,
   hasNext: page.hasNext,
+});
+
+export class SellerStatsWindowBody {
+  @ApiProperty() days!: number;
+  @ApiProperty() reviews!: number;
+  @ApiProperty({ nullable: true, type: Number, description: 'Hundredths of a star.' })
+  averageHundredths!: number | null;
+}
+
+export class SellerStatsAnswersBody {
+  @ApiProperty() days!: number;
+  @ApiProperty() reviews!: number;
+  @ApiProperty() answered!: number;
+  @ApiProperty({ nullable: true, type: Number }) answeredBasisPoints!: number | null;
+  @ApiProperty({ nullable: true, type: Number }) averageReplySeconds!: number | null;
+}
+
+export class SellerStatsReasonBody {
+  @ApiProperty({ enum: [...SELLER_RATING_REASONS] }) code!: string;
+  @ApiProperty() count!: number;
+}
+
+export class SellerStatsArrivalBody {
+  @ApiProperty() days!: number;
+  @ApiProperty() answers!: number;
+  @ApiProperty() minimumAnswers!: number;
+  @ApiProperty({
+    description: 'False below the Market minimum: the share and reasons are then empty.',
+  })
+  shown!: boolean;
+  @ApiProperty({ nullable: true, type: Number }) okBasisPoints!: number | null;
+  @ApiProperty({ type: [SellerStatsReasonBody] }) reasons!: SellerStatsReasonBody[];
+}
+
+export class SellerStatsBody {
+  @ApiProperty({ type: [SellerStatsWindowBody] }) windows!: SellerStatsWindowBody[];
+  @ApiProperty({ type: SellerStatsAnswersBody }) answers!: SellerStatsAnswersBody;
+  @ApiProperty({ type: SellerStatsArrivalBody }) arrival!: SellerStatsArrivalBody;
+}
+
+export const sellerStatsBody = (stats: SellerStats): SellerStatsBody => ({
+  windows: stats.windows.map((w) => ({ ...w })),
+  answers: { ...stats.answers },
+  arrival: { ...stats.arrival, reasons: stats.arrival.reasons.map((r) => ({ ...r })) },
+});
+
+export class ReplyTemplateRequest {
+  @ApiProperty({ description: 'A short name, at most 60 characters.' }) name!: string;
+  @ApiProperty({ description: 'Plain text, at most the Market reply length.' }) body!: string;
+}
+
+export class ReplyTemplateBody {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty() name!: string;
+  @ApiProperty() body!: string;
+  @ApiProperty({ format: 'date-time' }) createdAt!: string;
+  @ApiProperty({ format: 'date-time' }) updatedAt!: string;
+}
+
+export class ReplyTemplatesBody {
+  @ApiProperty({ type: [ReplyTemplateBody] }) items!: ReplyTemplateBody[];
+  @ApiProperty({ description: 'How many saved texts a shop may keep.' }) max!: number;
+}
+
+export class DeletedBody {
+  @ApiProperty({ enum: [true] }) deleted!: true;
+}
+
+export const replyTemplateBody = (view: ReplyTemplateView): ReplyTemplateBody => ({
+  id: view.id,
+  name: view.name,
+  body: view.body,
+  createdAt: view.createdAt.toString(),
+  updatedAt: view.updatedAt.toString(),
 });

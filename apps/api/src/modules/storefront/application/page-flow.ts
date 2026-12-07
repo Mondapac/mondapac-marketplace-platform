@@ -46,6 +46,7 @@ import {
   type TemplateDefinition,
 } from '../domain/templates';
 import type { PageRecord, Stamp, VersionRecord } from './ports/page.repository';
+import { blockedPaths, textsOf } from './blocked-fields';
 import type { StorefrontDependencies } from './storefront-dependencies';
 
 // The admin side of the storefront (content-management analysis 5 to 7): the page list, a page's
@@ -99,6 +100,33 @@ export interface VersionView {
   readonly publishedAt: Temporal.Instant | null;
 }
 
+/** A module text of a draft that holds a blocked word: where it is, never what it says. */
+export interface BlockedPageField {
+  readonly slot: string;
+  readonly placementId: string;
+  readonly module: string;
+  /** The setting's path inside the module, such as `title` or `items.0.question`. */
+  readonly path: string;
+}
+
+/** The draft's module texts with a blocked word (a warning only; owner decision Q2). */
+export function blockedPageFields(
+  placements: Placements,
+  terms: readonly string[],
+): readonly BlockedPageField[] {
+  if (terms.length === 0) return [];
+  return Object.entries(placements).flatMap(([slot, list]) =>
+    list.flatMap((entry) =>
+      blockedPaths(textsOf(entry.config), terms).map((path) => ({
+        slot,
+        placementId: entry.id,
+        module: entry.module,
+        path,
+      })),
+    ),
+  );
+}
+
 export interface PageDetailView extends PageSummaryView {
   readonly seo: Seo;
   readonly linked: Linked | null;
@@ -118,6 +146,8 @@ export interface PageDetailView extends PageSummaryView {
     readonly updatedAt: Temporal.Instant | null;
   };
   readonly published: { readonly versionNo: number; readonly placements: Placements } | null;
+  /** The draft's module texts with a blocked word: a warning, the draft is saved all the same. */
+  readonly blockedFields: readonly BlockedPageField[];
   /** Newest first, at most {@link MAX_VERSIONS_SHOWN}. */
   readonly versions: readonly VersionView[];
 }
@@ -323,6 +353,7 @@ async function detailOf(
         updatedAt: null,
       },
       published: null,
+      blockedFields: [],
       versions: [],
     };
   }
@@ -336,6 +367,8 @@ async function detailOf(
   let n = 0;
   const base =
     published !== null ? readPlacements(template, published.placements).placements : null;
+  const draftPlacements =
+    draft !== null ? readPlacements(template, draft.placements).placements : null;
   return {
     ...summaryOf(
       page,
@@ -370,6 +403,11 @@ async function detailOf(
       published !== null && base !== null
         ? { versionNo: published.versionNo, placements: base }
         : null,
+    // Only a saved draft is warned about; the template's own defaults are code texts.
+    blockedFields:
+      draftPlacements === null
+        ? []
+        : blockedPageFields(draftPlacements, deps.blockedWords.termsFor(market)),
     versions: versions.map(versionView),
   };
 }

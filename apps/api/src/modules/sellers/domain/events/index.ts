@@ -72,6 +72,18 @@ export const StoreProfilePublished = defineEvent({
 });
 
 /**
+ * An admin switched AI on for a seller (SEL-25; Hassan L4 on PR 860). Raised only when the switch
+ * turns ON, never on off or on a repeat. Ids only: no address, no name. The aggregate id is derived
+ * from the seller id and its version is the version of the seller's admin settings row. Consumer:
+ * sellers (`sellers.ai-access-notice`, the mail that tells the seller).
+ */
+export const SellerAiAccessEnabled = defineEvent({
+  type: 'sellers.ai-access-enabled.v1',
+  aggregateType: 'seller-ai-access',
+  payload: { sellerId: eventField.id() },
+});
+
+/**
  * An admin switched a seller's blog access on or off (blog package 1). `unpublishLive` asks the
  * blog to take the seller's live posts off the site (only with `enabled: false`). Ids and flags
  * only. The aggregate id is derived from the seller id and its version is the version of the
@@ -141,6 +153,7 @@ export const SELLERS_EVENTS: readonly EventDefinition[] = [
   BusinessFileWithdrawn,
   StoreProfilePublished,
   SellerBlogAccessChanged,
+  SellerAiAccessEnabled,
   SellerCategoryProposalsGranted,
   SellerCategoryProposalsRevoked,
   SellerCultureStatusChanged,

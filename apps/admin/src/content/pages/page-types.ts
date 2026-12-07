@@ -138,6 +138,13 @@ export interface PageDetail extends PageSummary {
     readonly updatedAt: string | null;
   };
   readonly published: { readonly versionNo: number; readonly placements: Placements } | null;
+  /** Module texts of the draft with a blocked word: a warning, the draft is saved all the same. */
+  readonly blockedFields: readonly {
+    readonly slot: string;
+    readonly placementId: string;
+    readonly module: string;
+    readonly path: string;
+  }[];
   readonly versions: readonly PageVersion[];
 }
 

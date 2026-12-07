@@ -24,6 +24,7 @@ import { POSITION_KEYS } from '../domain/slide-positions';
 import { adminOf } from './page-flow';
 import { libraryImageOf } from './slide-images/slide-image';
 import type { SlideRecord, SlideStamp, SlideVersionRecord } from './ports/slide.repository';
+import { blockedPaths } from './blocked-fields';
 import type { StorefrontDependencies } from './storefront-dependencies';
 
 // The admin side of the slide library: slides of one Market, each with insert-only versions. An
@@ -92,6 +93,11 @@ export interface SlideDetailView extends SlideSummaryView {
   readonly draft: SlideVersionView | null;
   readonly live: SlideVersionView | null;
   /** The draft was sent for approval. */
+  /**
+   * The fields of the draft with a blocked word (unified blocked words, phase 5): a warning, the
+   * draft is saved all the same (owner decision Q2). Field paths only, never a text or a word.
+   */
+  readonly blockedFields: readonly string[];
   readonly pending: boolean;
   /** Newest first, at most {@link MAX_SLIDE_VERSIONS_SHOWN}. */
   readonly versions: readonly {
@@ -176,6 +182,18 @@ export async function detailOf(
     ...summaryOf(slide, draft ?? live, deps.clock.now()),
     draft,
     live,
+    blockedFields:
+      draft?.content == null
+        ? []
+        : blockedPaths(
+            {
+              'content.title': draft.content.title,
+              'content.body': draft.content.body,
+              'content.ctaLabel': draft.content.ctaLabel,
+              'content.image.alt': draft.content.image?.alt,
+            },
+            deps.blockedWords.termsFor(market),
+          ),
     pending: slide.draftVersionId !== null && slide.draftVersionId === slide.submittedVersionId,
     versions: versions.map((v) => ({
       id: v.id,

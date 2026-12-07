@@ -1,4 +1,4 @@
-import { hasClaimWord, hasLookAlikeScripts } from '@mondapac/shared-kernel';
+import { hasClaimWord, hasLookAlikeScripts, holdsBlockedTerm } from '@mondapac/shared-kernel';
 import { MASKED, maskPersonalData } from './personal-data';
 
 /**
@@ -79,15 +79,19 @@ function inert(text: string): string {
  * so any sentence that does is dropped whole and replaced by a notice that sends the buyer to the
  * card or the badge. The rest is made inert: markup, links, addresses and invisible characters
  * are removed, so the storefront shows plain text only. Deterministic; fails closed (a sentence
- * that matches is dropped even when the claim might be harmless).
+ * that matches is dropped even when the claim might be harmless). A sentence with a word of the
+ * Market's blocked words that acts in the assistant (`blockedTerms`, unified blocked words phase
+ * 5, design section 4) is dropped too, without a notice: nothing says why, and the word is never
+ * echoed.
  */
-export function guardReply(text: string): GuardedReply {
+export function guardReply(text: string, blockedTerms: readonly string[] = []): GuardedReply {
   const sentences: string[] = [];
   const notices = new Set<GuardNotice>();
   let length = 0;
   for (const part of inert(text).split(SENTENCE_BREAK)) {
     const sentence = part.replace(/\s+/gu, ' ').trim();
     if (sentence.length === 0 || !/[\p{L}\p{N}]/u.test(sentence)) continue;
+    if (blockedTerms.length > 0 && holdsBlockedTerm(sentence, blockedTerms)) continue;
     if (hasClaimWord(sentence) || hasLookAlikeScripts(sentence)) {
       notices.add('see-certification');
       continue;
@@ -103,6 +107,14 @@ export function guardReply(text: string): GuardedReply {
   // A word split across sentences ("h. a. l. a. l.") is read again over the whole kept reply.
   if (sentences.length > 0 && hasClaimWord(sentences.join(' '))) {
     return { sentences: [], notices: ['see-certification'] };
+  }
+  // The same for a blocked word split across sentences.
+  if (
+    sentences.length > 0 &&
+    blockedTerms.length > 0 &&
+    holdsBlockedTerm(sentences.join(' '), blockedTerms)
+  ) {
+    return { sentences: [], notices: [...notices] };
   }
   return { sentences, notices: [...notices] };
 }

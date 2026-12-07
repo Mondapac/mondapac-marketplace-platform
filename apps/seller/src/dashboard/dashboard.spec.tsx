@@ -254,7 +254,7 @@ describe('seller dashboard', () => {
       "Couldn't load",
     );
     expect(card.getByRole('link', { name: 'Reviews to answer' }).getAttribute('href')).toBe(
-      '/reviews',
+      '/reviews?view=unanswered',
     );
     // A task the panel does not know yet is left out; an empty one is summed up.
     expect(card.queryByText(/out of stock/)).toBeNull();

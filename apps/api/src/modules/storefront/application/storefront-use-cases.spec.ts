@@ -300,7 +300,9 @@ describe.each([['AU'], ['ZZ']] as const)('storefront pages and navigation in mar
   let pages: MemoryPages;
   let audit: RecordingAudit;
   let deps: StorefrontDependencies;
+  let blockedTerms: readonly string[];
   beforeEach(() => {
+    blockedTerms = [];
     pages = new MemoryPages();
     audit = new RecordingAudit();
     deps = {
@@ -310,6 +312,7 @@ describe.each([['AU'], ['ZZ']] as const)('storefront pages and navigation in mar
       popups: undefined as never,
       offers: undefined as never,
       terms: undefined as never,
+      blockedWords: { termsFor: () => blockedTerms },
       targets: new MemoryTargets(),
       links: undefined as never,
       slideImages: new MemorySlideImageStore(),
@@ -464,6 +467,30 @@ describe.each([['AU'], ['ZZ']] as const)('storefront pages and navigation in mar
     expect(
       await errorOf(run(AddStorefrontModule, editor, { page: 'home', slot: 'nope', body: shelf })),
     ).toEqual({ code: 'storefront.slot-not-found' });
+  });
+
+  it('warns of a blocked word in a draft module text, names the place, and saves all the same', async () => {
+    blockedTerms = ['badword'];
+    const added = await value<PageDetailView>(
+      run(AddStorefrontModule, editor, {
+        page: 'home',
+        slot: 'main',
+        body: {
+          module: 'product-shelf',
+          config: { title: 'A b.a.d.w.o.r.d shelf', source: { kind: 'bestsellers' }, limit: 6 },
+        },
+      }),
+    );
+    const placement = added.draft.placements.main!.find((p) => p.config.title !== undefined)!;
+    expect(added.blockedFields).toEqual([
+      { slot: 'main', placementId: placement.id, module: 'product-shelf', path: 'title' },
+    ]);
+    // An address or a source of the settings is never read as a text.
+    expect(added.blockedFields.map((f) => f.path)).not.toContain('source.kind');
+    blockedTerms = [];
+    const again = await value<PageDetailView>(run(ViewStorefrontPage, editor, { page: 'home' }));
+    expect(again.blockedFields).toEqual([]);
+    expect(again.draft.placements.main!.some((p) => p.id === placement.id)).toBe(true);
   });
 
   it('refuses every change of a locked page, and publishing with nothing new', async () => {

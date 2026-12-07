@@ -52,6 +52,23 @@ const slot = (name: string) => screen.getByRole('region', { name });
 const dialog = () => screen.getByRole('dialog', { hidden: true });
 
 describe('the Content tab', () => {
+  it('warns of a blocked word in the draft, naming the module and field, never the text', () => {
+    mount({
+      ...page(),
+      blockedFields: [
+        { slot: 'main', placementId: SHELF_A, module: 'product-shelf', path: 'title' },
+      ],
+    });
+    const warning = screen.getByText('A word that is not allowed').parentElement!;
+    expect(warning.textContent).toContain('Main · title');
+    expect(warning.textContent).toContain('You can still save');
+  });
+
+  it('shows no warning when no field holds a blocked word', () => {
+    mount();
+    expect(screen.queryByText('A word that is not allowed')).toBeNull();
+  });
+
   it('shows the slots of the template in order with their size and what each module holds', () => {
     mount();
     const names = screen

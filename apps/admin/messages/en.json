@@ -3354,6 +3354,19 @@
       "action": "Back to home"
     },
     "unavailable": "Storefront content could not be loaded.",
+    "blocked-words-warning": {
+      "title": "A word that is not allowed",
+      "body": "These texts have a word from the Blocked words list. You can still save, but change the wording before this goes live:",
+      "field": {
+        "eyebrow": "Eyebrow",
+        "headline": "Headline",
+        "title": "Title",
+        "body": "Text",
+        "ctaLabel": "Button text",
+        "dismissLabel": "Dismiss text",
+        "image-alt": "Image description"
+      }
+    },
     "slides": {
       "title": "Slides",
       "new": "New slide",

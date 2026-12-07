@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261207-reviews-reply-template-variables",
+  "area": "storefront",
+  "title": "Placeholders in saved reply texts",
+  "desc": "Saved reply texts are fixed words. Let a shop put placeholders such as the product name or the store name that are filled in when it picks the text, with the checks run on the filled text.",
+  "src": "Reviews v2 phase 7 (seller Reviews page, design section 4.5)",
+  "date": "2026-12-07",
+  "trig": "after sellers ask for it",
+  "prio": "پایین",
+  "status": "موکول"
+}

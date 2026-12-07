@@ -16,6 +16,8 @@ import { SLIDE_TARGETS, type SlideTargets } from '../application/ports/slide-tar
 import { FacadeLinkTargets } from './facade-link-targets';
 import { FacadeSlideTargets } from './facade-slide-targets';
 import { POPUP_OFFERS } from '../application/ports/popup-offers';
+import { SITE_BLOCKED_WORDS, type SiteBlockedWords } from '../application/ports/site-blocked-words';
+import { ContentFilter } from '../../../platform/content-filter/content-filter';
 import { POPUP_TERMS, type PopupTerms } from '../application/ports/popup-terms';
 import { IntlPopupTerms } from './intl-popup-terms';
 import { OffersRegistry } from './popup-offers-registry';
@@ -95,6 +97,13 @@ export const storefrontProviders: readonly FactoryProvider[] = [
     provide: POPUP_TERMS,
     inject: [MarketRegistry],
     useFactory: (markets: MarketRegistry): PopupTerms => new IntlPopupTerms(markets),
+  },
+  {
+    provide: SITE_BLOCKED_WORDS,
+    inject: [ContentFilter],
+    useFactory: (filter: ContentFilter): SiteBlockedWords => ({
+      termsFor: (market) => filter.termsOf(market),
+    }),
   },
   {
     provide: LINK_TARGETS,

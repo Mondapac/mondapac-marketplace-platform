@@ -1725,6 +1725,40 @@ describe('relay allowlist for the seller reviews', () => {
     expect(bad.mock.calls[0]?.[0]).toBe('http://api.test/reviews/seller');
   });
 
+  it('relays the statistics and the saved reply texts (reviews v2 phase 7)', async () => {
+    const TEMPLATE = '0190a000-0000-7000-8000-0000000000b2';
+    for (const [method, path, parts] of [
+      ['GET', 'reviews/seller/stats', ['reviews', 'seller', 'stats']],
+      ['GET', 'reviews/seller/reply-templates', ['reviews', 'seller', 'reply-templates']],
+      ['POST', 'reviews/seller/reply-templates', ['reviews', 'seller', 'reply-templates']],
+      [
+        'PATCH',
+        `reviews/seller/reply-templates/${TEMPLATE}`,
+        ['reviews', 'seller', 'reply-templates', TEMPLATE],
+      ],
+      [
+        'DELETE',
+        `reviews/seller/reply-templates/${TEMPLATE}`,
+        ['reviews', 'seller', 'reply-templates', TEMPLATE],
+      ],
+    ] as const) {
+      const upstream = upstreamOk();
+      const response = await relay(config, send(method, path), [...parts], upstream);
+      expect(response.status).toBe(200);
+      expect(upstream.mock.calls[0]?.[0]).toBe(`http://api.test/${path}`);
+    }
+    // A made-up path under the same prefix is still refused.
+    const refused = upstreamOk();
+    const other = await relay(
+      config,
+      send('GET', 'reviews/seller/reply-templates/extra/path'),
+      ['reviews', 'seller', 'reply-templates', 'extra', 'path'],
+      refused,
+    );
+    expect(other.status).toBeGreaterThanOrEqual(400);
+    expect(refused).not.toHaveBeenCalled();
+  });
+
   it('relays the super list and its export with their own query keys only', async () => {
     const upstream = upstreamOk();
     await relay(

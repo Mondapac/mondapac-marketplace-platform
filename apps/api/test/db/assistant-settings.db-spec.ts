@@ -16,6 +16,7 @@ import {
   RecordingOutbox,
   SequenceGuestTokens,
   FakePreviewTokens,
+  FixedBlockedWords,
   FixedQuickPrompts,
 } from '../../src/modules/assistant/application/testing/assistant-fakes';
 import { SetAssistantSettings } from '../../src/modules/assistant/application/use-cases/set-assistant-settings.use-case';
@@ -120,6 +121,7 @@ describe.each(TEST_MARKETS)('assistant settings store in market %s (database)', 
     calendar: new RegistryMarketCalendar(markets),
     outbox: new RecordingOutbox(),
     quickPrompts: new FixedQuickPrompts(),
+    blockedWords: new FixedBlockedWords(),
     previewTokens: new FakePreviewTokens(),
     trail: dbChangeTrail('assistant', catalogue, db.unitOfWork, actors),
     stepUp: new FakeStepUp(),

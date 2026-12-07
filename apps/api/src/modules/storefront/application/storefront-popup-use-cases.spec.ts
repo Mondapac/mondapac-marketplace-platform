@@ -155,7 +155,9 @@ describe.each([
   let slideImages: MemorySlideImageStore;
   let audit: RecordingAudit;
   let deps: StorefrontDependencies;
+  let blockedTerms: readonly string[];
   beforeEach(() => {
+    blockedTerms = [];
     clock.set(T0);
     popups = new MemoryPopups();
     audit = new RecordingAudit();
@@ -174,6 +176,7 @@ describe.each([
       targets,
       offers,
       terms: new IntlPopupTerms(markets),
+      blockedWords: { termsFor: () => blockedTerms },
       slides: undefined as never,
       links: {
         categories: () =>
@@ -363,6 +366,32 @@ describe.each([
   });
 
   describe('access', () => {
+    it('warns of a blocked word in the draft, names the field, and saves all the same', async () => {
+      blockedTerms = ['badword'];
+      const clean = await made();
+      expect(clean.blockedFields).toEqual([]);
+      const dirty = await made(editor, {
+        content: {
+          headline: 'A b.a.d.w.o.r.d headline',
+          body: 'Fine text.',
+          ctaLabel: 'See badword',
+          ctaPath: '/offers',
+        },
+      });
+      expect(dirty.draft?.content?.headline).toBe('A b.a.d.w.o.r.d headline');
+      expect(dirty.blockedFields).toEqual(['content.headline', 'content.ctaLabel']);
+      // The view carries the same warning, and a list that is switched off warns of nothing.
+      const viewed = await value<PopupDetailView>(
+        run(ViewStorefrontPopup, reader, { popup: dirty.id }),
+      );
+      expect(viewed.blockedFields).toEqual(['content.headline', 'content.ctaLabel']);
+      blockedTerms = [];
+      expect(
+        (await value<PopupDetailView>(run(ViewStorefrontPopup, reader, { popup: dirty.id })))
+          .blockedFields,
+      ).toEqual([]);
+    });
+
     it('lets a reader read and nothing more', async () => {
       const popup = await made();
       expect((await value<PopupListPage>(run(ListStorefrontPopups, reader, {}))).items.length).toBe(

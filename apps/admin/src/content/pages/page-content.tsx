@@ -4,6 +4,7 @@ import { ActionMenu, Banner, Button, Dialog } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
+import { BlockedWordsWarning } from '../blocked-words-warning.tsx';
 import { ModuleEditDialog } from './module-edit-dialog.tsx';
 import { ModuleRow } from './module-row.tsx';
 import { PageActions } from './page-actions.tsx';
@@ -162,6 +163,14 @@ export function PageContent({
           ) : null}
         </Banner>
       ) : null}
+      <BlockedWordsWarning
+        places={page.blockedFields.map(
+          (field) =>
+            `${moduleName(field.module)} · ${
+              slotNames.has(field.slot) ? slotNames(field.slot) : field.slot
+            } · ${field.path}`,
+        )}
+      />
       <p role="status" className="sr-only" aria-live="polite">
         {saved ? t('saved') : ''}
       </p>

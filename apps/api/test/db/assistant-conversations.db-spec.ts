@@ -12,6 +12,7 @@ import {
   MemoryLimits,
   SequenceGuestTokens,
   FakePreviewTokens,
+  FixedBlockedWords,
   FixedQuickPrompts,
 } from '../../src/modules/assistant/application/testing/assistant-fakes';
 import { SendGuestMessage } from '../../src/modules/assistant/application/use-cases/send-guest-message.use-case';
@@ -659,6 +660,7 @@ describe.each(TEST_MARKETS)('assistant conversations store in market %s (databas
         outbox: outboxWriter(),
         previewTokens: new FakePreviewTokens(),
         quickPrompts: new FixedQuickPrompts(),
+        blockedWords: new FixedBlockedWords(),
         trail: unusedChangeTrail,
         stepUp: new FakeStepUp(),
       },
@@ -720,6 +722,7 @@ describe.each(TEST_MARKETS)('assistant conversations store in market %s (databas
         calendar: new RegistryMarketCalendar(markets),
         outbox: outboxWriter(),
         quickPrompts: new FixedQuickPrompts(),
+        blockedWords: new FixedBlockedWords(),
         previewTokens: new FakePreviewTokens(),
         trail: unusedChangeTrail,
         stepUp: new FakeStepUp(),

@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261207-reviews-seller-stats-by-product",
+  "area": "storefront",
+  "title": "Seller review statistics by product and a trend over time",
+  "desc": "The Reviews page strip shows shop-wide averages over 30 and 90 days, the share answered with its reply time, and the arrival share with reasons. Add a per-product breakdown, a trend chart and the choice of period.",
+  "src": "Reviews v2 phase 7 (seller Reviews page, design section 4.5)",
+  "date": "2026-12-07",
+  "trig": "after the numbers have been used for a month",
+  "prio": "پایین",
+  "status": "موکول"
+}

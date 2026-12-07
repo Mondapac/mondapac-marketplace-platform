@@ -245,6 +245,13 @@ import {
 } from '../application/ports/team-member-labels';
 import { IDENTITY_FACADE, type IdentityFacade } from '../../identity';
 import { IdentityReviewerNotifier } from './identity-reviewer-notifier';
+import { ConfigSellerMailPolicy, IdentitySellerOwnerContact } from './ai-access-notice-adapters';
+import {
+  SELLER_MAIL_POLICY,
+  SELLER_OWNER_CONTACT,
+  type SellerMailPolicy,
+  type SellerOwnerContact,
+} from '../application/ports/ai-access-notice.ports';
 import { SubjectKeyRevisionContentSealer } from './subject-key-revision-content-sealer';
 
 /** One adapter serves both Market-format ports; a token of its own lets them share it. */
@@ -433,6 +440,18 @@ export const sellerProviders: readonly FactoryProvider[] = [
     inject: [SELLER_ACCESS_CONTRACT],
     useFactory: (identity: SellerAccessContract): SellerAccountDirectory =>
       new IdentitySellerAccountDirectory(identity),
+  },
+  {
+    // Hassan L4: the Seller Owner's address and the Market's mail sender, for the AI switch-on mail.
+    provide: SELLER_OWNER_CONTACT,
+    inject: [IDENTITY_FACADE],
+    useFactory: (identity: IdentityFacade): SellerOwnerContact =>
+      new IdentitySellerOwnerContact(identity),
+  },
+  {
+    provide: SELLER_MAIL_POLICY,
+    inject: [MarketRegistry],
+    useFactory: (markets: MarketRegistry): SellerMailPolicy => new ConfigSellerMailPolicy(markets),
   },
   {
     provide: REVIEWER_NOTIFIER,

@@ -30,6 +30,7 @@ import type { GuestTokens } from '../ports/guest-tokens';
 import type { MarketCalendar } from '../ports/market-calendar';
 import type { MessageLimits } from '../ports/message-limits';
 import type { PreviewTokens } from '../ports/preview-tokens';
+import type { AssistantBlockedWords } from '../ports/blocked-words';
 import type { QuickPrompts } from '../ports/quick-prompts';
 import type { SpendRepository, SpendTotals } from '../ports/spend.repository';
 
@@ -488,6 +489,14 @@ export class FixedQuickPrompts implements QuickPrompts {
     return market.marketId === 'ZZ' || lang?.startsWith('ja')
       ? FixedQuickPrompts.JA
       : FixedQuickPrompts.EN;
+  }
+}
+
+/** The assistant's blocked words: a list the test sets (empty by default). */
+export class FixedBlockedWords implements AssistantBlockedWords {
+  terms: readonly string[] = [];
+  termsFor() {
+    return this.terms;
   }
 }
 

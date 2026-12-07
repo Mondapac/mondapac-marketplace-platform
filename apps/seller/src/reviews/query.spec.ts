@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { cleanColumns, DEFAULT_COLUMNS } from './columns.ts';
-import { DEFAULT_QUERY, filtersOf, queryString, selectorParams } from './query.ts';
+import {
+  DEFAULT_QUERY,
+  filtersOf,
+  firstPagePath,
+  queryString,
+  selectorParams,
+  viewFromAddress,
+} from './query.ts';
 import { payloadOf, queryOf } from './saved.ts';
 
 const NOW = Date.parse('2026-11-18T10:00:00.000Z');
@@ -66,5 +73,20 @@ describe('review list query', () => {
   it('cleans a saved column choice', () => {
     expect(cleanColumns(undefined)).toEqual(DEFAULT_COLUMNS);
     expect(cleanColumns(['order', 'order', 'zzz', 'published'])).toEqual(['order', 'published']);
+  });
+});
+
+describe('viewFromAddress', () => {
+  it('takes a known tab from the address and falls back to every review', () => {
+    expect(viewFromAddress('unanswered')).toBe('unanswered');
+    expect(viewFromAddress('low')).toBe('low');
+    expect(viewFromAddress('nonsense')).toBe('all');
+    expect(viewFromAddress(['unanswered', 'low'])).toBe('all');
+    expect(viewFromAddress(undefined)).toBe('all');
+  });
+
+  it('reads the first page of the asked tab on the server', () => {
+    expect(firstPagePath('prev-next', 'unanswered')).toContain('view=unanswered');
+    expect(firstPagePath('pages')).toContain('view=all');
   });
 });

@@ -11,6 +11,7 @@ import {
 import { noRunOnce } from '../../../../../test/support/fake-run-once';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../../test/support/test-config';
 import type { AuditWriter } from '../../../../platform/audit/audit-writer';
+import type { OutboxWriter } from '../../../../platform/events/outbox-writer';
 import type { AuthorisationCheck } from '../../../../platform/authz';
 import { createUseCaseGate } from '../../../../platform/authz/use-case-gate';
 import { loadMarketConfigs } from '../../../../platform/market-config/market-config';
@@ -72,6 +73,13 @@ function setUp() {
   const clock = new FixedClock(START);
   const ids = new SequenceIdGenerator(clock);
   const rows = new Rows();
+  const events: { type: string; payload: unknown }[] = [];
+  const outbox: OutboxWriter = {
+    append: (_context, records) => {
+      for (const record of records) events.push(record);
+      return Promise.resolve();
+    },
+  };
   const audits: AuditEntry[] = [];
   const audit: AuditWriter = {
     record: (_context, entry) => {
@@ -109,6 +117,7 @@ function setUp() {
     ids,
     rows,
     audits,
+    events,
     checked,
     withhold: () => void (held = false),
     failRead: (how: 'throw' | 'unit-err' = 'throw') => void (readFails = how),
@@ -119,6 +128,7 @@ function setUp() {
       unitOfWork,
       aiAccessSetting: rows,
       audit,
+      outbox,
       clock,
     }),
   };
@@ -182,6 +192,22 @@ describe.each([['AU'], ['ZZ']])('AI switch (SEL-25) in %s', (code) => {
     expect(t.rows.rows.get(`${code}|${sellerId}`)?.by).toBe(
       (context.actor as { accountId: string }).accountId,
     );
+  });
+
+  it('appends the enabled event only when the switch turns ON', async () => {
+    const t = setUp();
+    const sellerId = t.ids.next<'Seller'>();
+    t.rows.seed(market, sellerId);
+    const context = adminOf(t, code);
+    await t.set.execute(context, { sellerId, body: { enabled: true } });
+    expect(t.events).toHaveLength(1);
+    expect(t.events[0]).toMatchObject({
+      type: 'sellers.ai-access-enabled.v1',
+      payload: { sellerId },
+    });
+    await t.set.execute(context, { sellerId, body: { enabled: true } });
+    await t.set.execute(context, { sellerId, body: { enabled: false } });
+    expect(t.events).toHaveLength(1);
   });
 
   it('asks the gate for sellers.seller-settings.edit', async () => {

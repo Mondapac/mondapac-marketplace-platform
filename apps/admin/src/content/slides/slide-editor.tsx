@@ -5,6 +5,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { FormSaveBar, useEditorLeaveGuard } from '../../shared/form-save-bar.tsx';
+import { BlockedWordsWarning, fieldKeyOf } from '../blocked-words-warning.tsx';
 import { callApi } from '../../api/client.ts';
 import { shortInstantInZone } from '../../shared/format.ts';
 import {
@@ -102,6 +103,7 @@ export function SlideEditor({
   readonly zone: string;
 }) {
   const t = useTranslations('content.slides.editor');
+  const tblocked = useTranslations('content.blocked-words-warning.field');
   const locale = useLocale();
   const router = useRouter();
   const positionLabel = usePositionLabel();
@@ -261,6 +263,9 @@ export function SlideEditor({
           startReview,
           onChange: setDetail,
         }}
+      />
+      <BlockedWordsWarning
+        places={(detail?.blockedFields ?? []).map((path) => tblocked(fieldKeyOf(path)))}
       />
       {!canEdit ? <Banner tone="info">{t('read-only')}</Banner> : null}
       {canEdit && archived ? <Banner tone="info">{t('archived')}</Banner> : null}

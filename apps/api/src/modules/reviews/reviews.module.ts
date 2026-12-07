@@ -89,6 +89,12 @@ import {
   type SellerReviewListDependencies,
 } from './application/seller-review-list-flow';
 import { ListSellerReviews } from './application/use-cases/list-seller-reviews.use-case';
+import { ListReplyTemplates } from './application/use-cases/list-reply-templates.use-case';
+import { CreateReplyTemplate } from './application/use-cases/create-reply-template.use-case';
+import { EditReplyTemplate } from './application/use-cases/edit-reply-template.use-case';
+import { DeleteReplyTemplate } from './application/use-cases/delete-reply-template.use-case';
+import { REPLY_TEMPLATE_REPOSITORY } from './application/ports/reply-template.repository';
+import { ViewSellerReviewStats } from './application/use-cases/view-seller-review-stats.use-case';
 import { ReplyToReview } from './application/use-cases/reply-to-review.use-case';
 import { ReportReview } from './application/use-cases/report-review.use-case';
 import { ListToReview } from './application/use-cases/list-to-review.use-case';
@@ -138,6 +144,7 @@ const PORTS: readonly [keyof ReviewsDependencies, InjectionToken][] = [
   ['unitOfWork', UNIT_OF_WORK],
   ['reviews', REVIEW_REPOSITORY],
   ['photos', REVIEW_PHOTO_REPOSITORY],
+  ['templates', REPLY_TEMPLATE_REPOSITORY],
   ['settings', REVIEWS_SETTINGS_SOURCE],
   ['team', TEAM_ACCOUNTS],
   ['policy', REVIEWS_POLICY],
@@ -382,6 +389,11 @@ function moderationListUseCaseProvider<U>(type: ModerationListUseCaseClass<U>): 
       ReportReviewAsBuyer,
       ListProductRatingTotals,
       ListSellerReviews,
+      ViewSellerReviewStats,
+      ListReplyTemplates,
+      CreateReplyTemplate,
+      EditReplyTemplate,
+      DeleteReplyTemplate,
       ReplyToReview,
       EditReviewReply,
       ReportReview,

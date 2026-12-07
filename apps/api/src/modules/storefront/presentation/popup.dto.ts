@@ -83,6 +83,12 @@ export class PopupVersionBody {
 export class PopupDetailBody extends PopupSummaryBody {
   @ApiProperty({ type: PopupVersionBody, nullable: true }) draft!: PopupVersionBody | null;
   @ApiProperty({ type: PopupVersionBody, nullable: true }) live!: PopupVersionBody | null;
+  @ApiProperty({
+    type: [String],
+    description:
+      'Fields of the draft with a blocked word (a warning; the draft is saved all the same).',
+  })
+  blockedFields!: string[];
   @ApiProperty({ description: 'The draft was sent for approval.' }) pending!: boolean;
   @ApiProperty({
     type: [Object],
@@ -159,6 +165,7 @@ export function popupDetailBody(view: PopupDetailView): PopupDetailBody {
     ...popupSummaryBody(view),
     draft: view.draft === null ? null : popupVersionBody(view.draft),
     live: view.live === null ? null : popupVersionBody(view.live),
+    blockedFields: [...view.blockedFields],
     pending: view.pending,
     versions: view.versions.map((v) => ({
       id: v.id,

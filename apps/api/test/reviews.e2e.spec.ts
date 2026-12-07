@@ -6,6 +6,11 @@ import request from 'supertest';
 import { DeleteProductReview } from '../src/modules/reviews/application/use-cases/delete-product-review.use-case';
 import { EditProductReview } from '../src/modules/reviews/application/use-cases/edit-product-review.use-case';
 import { SeedRoles } from '../src/modules/identity/application/use-cases/seed-roles.use-case';
+import { ViewSellerReviewStats } from '../src/modules/reviews/application/use-cases/view-seller-review-stats.use-case';
+import { ListReplyTemplates } from '../src/modules/reviews/application/use-cases/list-reply-templates.use-case';
+import { CreateReplyTemplate } from '../src/modules/reviews/application/use-cases/create-reply-template.use-case';
+import { EditReplyTemplate } from '../src/modules/reviews/application/use-cases/edit-reply-template.use-case';
+import { DeleteReplyTemplate } from '../src/modules/reviews/application/use-cases/delete-reply-template.use-case';
 import { EditReviewReply } from '../src/modules/reviews/application/use-cases/edit-review-reply.use-case';
 import { ListSellerReviews } from '../src/modules/reviews/application/use-cases/list-seller-reviews.use-case';
 import { ReplyToReview } from '../src/modules/reviews/application/use-cases/reply-to-review.use-case';
@@ -74,6 +79,7 @@ it('maps every refusal code of the reviews routes to its exact status', () => {
     'reviews.not-moderatable': 409,
     'reviews.photos-disabled': 404,
     'reviews.photo-limit': 409,
+    'reviews.template-limit': 409,
     'reviews.rate-limited': 429,
     'reviews.unavailable': 503,
     'file.too-large': 413,
@@ -128,6 +134,11 @@ describe.each(TEST_MARKETS)('reviews over HTTP in market %s', (code) => {
           ['seller-reply', ReplyToReview],
           ['seller-edit-reply', EditReviewReply],
           ['seller-report', ReportReview],
+          ['seller-stats', ViewSellerReviewStats],
+          ['template-list', ListReplyTemplates],
+          ['template-create', CreateReplyTemplate],
+          ['template-edit', EditReplyTemplate],
+          ['template-delete', DeleteReplyTemplate],
           ['buyer-report', ReportReviewAsBuyer],
           ['add-photo', AddReviewPhoto],
           ['remove-own-photo', RemoveOwnReviewPhoto],
@@ -872,7 +883,7 @@ describe.each(TEST_MARKETS)('reviews over HTTP in market %s', (code) => {
       reply: null,
     };
     const asSeller = (
-      method: 'get' | 'post' | 'patch',
+      method: 'get' | 'post' | 'patch' | 'delete',
       path: string,
       headers: Record<string, string>,
       payload?: unknown,
@@ -917,6 +928,102 @@ describe.each(TEST_MARKETS)('reviews over HTTP in market %s', (code) => {
         { name: 'seller-edit-reply', input: { body: 'Sorry again', reviewId: REVIEW } },
         { name: 'seller-report', input: { reasonCode: 'abusive', reviewId: REVIEW } },
       ]);
+    });
+
+    it('reads the statistics with a closed query and no-store', async () => {
+      await boot();
+      const stats = {
+        windows: [{ days: 30, reviews: 0, averageHundredths: null }],
+        answers: {
+          days: 90,
+          reviews: 0,
+          answered: 0,
+          answeredBasisPoints: null,
+          averageReplySeconds: null,
+        },
+        arrival: {
+          days: 90,
+          answers: 0,
+          minimumAnswers: 10,
+          shown: false,
+          okBasisPoints: null,
+          reasons: [],
+        },
+      };
+      next = ok(stats);
+      const read = await asSeller('get', '/reviews/seller/stats', seller());
+      expect(read.status).toBe(200);
+      expect(read.headers['cache-control']).toBe('no-store');
+      expect(read.body).toEqual(stats);
+      expect((await asSeller('get', '/reviews/seller/stats?sellerId=x', seller())).status).toBe(
+        400,
+      );
+      expect(calls.map((c) => c.name)).toEqual(['seller-stats']);
+    });
+
+    it('saves, lists, changes and deletes reply texts through the path id and a closed body', async () => {
+      await boot();
+      const session = seller();
+      const TEMPLATE = id<'ReplyTemplate'>(0xe0b1);
+      const saved = {
+        id: TEMPLATE,
+        name: 'Thanks',
+        body: 'Thank you!',
+        createdAt: START,
+        updatedAt: START,
+      };
+      next = ok([saved]);
+      const listed = await asSeller('get', '/reviews/seller/reply-templates', session);
+      expect(listed.status).toBe(200);
+      expect(listed.body).toMatchObject({ items: [{ id: TEMPLATE, name: 'Thanks' }], max: 20 });
+      next = ok(saved);
+      const created = await asSeller('post', '/reviews/seller/reply-templates', session, {
+        name: 'Thanks',
+        body: 'Thank you!',
+      });
+      expect(created.status).toBe(201);
+      const edited = await asSeller(
+        'patch',
+        `/reviews/seller/reply-templates/${TEMPLATE}`,
+        session,
+        {
+          name: 'Thanks',
+          body: 'Thank you!',
+        },
+      );
+      expect(edited.status).toBe(200);
+      next = ok({ deleted: true });
+      const deleted = await asSeller(
+        'delete',
+        `/reviews/seller/reply-templates/${TEMPLATE}`,
+        session,
+      );
+      expect(deleted.status).toBe(200);
+      expect(deleted.body).toEqual({ deleted: true });
+      const stray = await asSeller('post', '/reviews/seller/reply-templates', session, {
+        name: 'x',
+        body: 'y',
+        sellerId: id<'Seller'>(0xbad),
+      });
+      expect(stray.status).toBe(400);
+      next = err({ code: 'reviews.template-limit' });
+      const full = await asSeller('post', '/reviews/seller/reply-templates', session, {
+        name: 'x',
+        body: 'secret words',
+      });
+      expect(full.status).toBe(409);
+      expect(JSON.stringify(full.body)).not.toContain('secret words');
+      expect(calls.map((c) => c.name)).toEqual([
+        'template-list',
+        'template-create',
+        'template-edit',
+        'template-delete',
+        'template-create',
+      ]);
+      expect(calls[2]).toEqual({
+        name: 'template-edit',
+        input: { name: 'Thanks', body: 'Thank you!', templateId: TEMPLATE },
+      });
     });
 
     it('cannot be told the seller or the review state: a stray field, no CSRF, a buyer or an admin session', async () => {

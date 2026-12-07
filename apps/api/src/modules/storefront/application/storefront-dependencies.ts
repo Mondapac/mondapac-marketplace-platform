@@ -12,6 +12,7 @@ import type { SlideImageStore } from './ports/slide-image.store';
 import type { PopupOffers } from './ports/popup-offers';
 import type { PopupTerms } from './ports/popup-terms';
 import type { PopupRepository } from './ports/popup.repository';
+import type { SiteBlockedWords } from './ports/site-blocked-words';
 import type { SlideRepository } from './ports/slide.repository';
 import type { SlideTargets } from './ports/slide-targets';
 import type { SeoEnvironment, SeoManageProbe } from './ports/seo-environment';
@@ -34,6 +35,8 @@ export interface StorefrontDependencies {
   readonly objectStore: ObjectStore;
   /** Site paths of link targets (the category tree, the store address of a seller). */
   readonly links: LinkTargets;
+  /** The blocked words of catalogue and shop texts: the editors warn on them (phase 5). */
+  readonly blockedWords: SiteBlockedWords;
   readonly audit: AuditWriter;
   readonly ids: IdGenerator;
   readonly clock: Clock;

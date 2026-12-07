@@ -69,7 +69,13 @@ const savedFailure = { ok: false as const, failure: { status: 503, code: 'access
 
 function serve(make: (url: string) => ReviewListPage, savedBody: unknown = savedFailure) {
   call.mockImplementation(((_method: string, path: string) =>
-    Promise.resolve(path.startsWith(SAVED_PATH) ? savedBody : ok(make(path)))) as never);
+    Promise.resolve(
+      path.startsWith(SAVED_PATH)
+        ? savedBody
+        : path.startsWith('reviews/seller/reply-templates')
+          ? ok({ items: [], max: 20 })
+          : ok(make(path)),
+    )) as never);
 }
 const lastUrl = (): string => {
   const calls = call.mock.calls.filter(
@@ -215,6 +221,40 @@ describe('row actions', () => {
     );
     await waitFor(() => expect(expectToast).toBeDefined());
     await waitFor(() => expect(screen.getByText(/Sorry about that/)).toBeTruthy());
+  });
+
+  it('puts a saved reply into the reply box, after any text already typed', async () => {
+    mount();
+    call.mockImplementation((_method: string, path: string) =>
+      Promise.resolve(
+        path.startsWith('reviews/seller/reply-templates')
+          ? ok({
+              items: [
+                {
+                  id: ID2,
+                  name: 'Thanks',
+                  body: 'Thank you for your review!',
+                  createdAt: '2026-12-01T00:00:00.000Z',
+                  updatedAt: '2026-12-01T00:00:00.000Z',
+                },
+              ],
+              max: 20,
+            })
+          : ok(pageOf([row()])),
+      ),
+    );
+    openMenu(/Actions for Not great/);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Reply…' }));
+    const dialog = screen.getByRole('dialog');
+    const picker = await waitFor(() =>
+      within(dialog).getByRole('combobox', { name: 'Use a saved reply' }),
+    );
+    fireEvent.change(picker, { target: { value: ID2 } });
+    const box = within(dialog).getByRole<HTMLTextAreaElement>('textbox');
+    expect(box.value).toBe('Thank you for your review!');
+    fireEvent.change(box, { target: { value: 'Hello,' } });
+    fireEvent.change(picker, { target: { value: ID2 } });
+    expect(box.value).toBe('Hello,\n\nThank you for your review!');
   });
 
   it('keeps the dialog open and says why when the text is refused', async () => {

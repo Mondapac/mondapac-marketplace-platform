@@ -166,6 +166,8 @@ export interface CartCard {
  * - `unavailable`: the model could not answer; the storefront offers its normal search.
  * - `refused`: the model declined; the support card follows.
  * - `tool-failed`: a store read failed; nothing was guessed.
+ * - `blocked-word`: the buyer's message held a blocked word; it was not sent to the model, and the
+ *   fixed polite reply is shown (unified blocked words, phase 5).
  */
 export type AssistantNotice =
   | 'see-cards'
@@ -175,7 +177,8 @@ export type AssistantNotice =
   | 'cart-sign-in'
   | 'unavailable'
   | 'refused'
-  | 'tool-failed';
+  | 'tool-failed'
+  | 'blocked-word';
 
 /**
  * The kind of every card in a reply, as stored with it (ids only, no text). A cart-action card is

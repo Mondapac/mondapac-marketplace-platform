@@ -186,6 +186,7 @@ describe('the request', () => {
       updatedAt: '2026-10-24T00:00:00Z',
       draft: version,
       live: null,
+      blockedFields: [],
       pending: false,
       versions: [],
     };

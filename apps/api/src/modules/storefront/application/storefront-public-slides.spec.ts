@@ -160,6 +160,7 @@ describe.each([
       popups: undefined as never,
       offers: undefined as never,
       terms: undefined as never,
+      blockedWords: { termsFor: () => [] },
       slides,
       targets,
       links: setLinks,

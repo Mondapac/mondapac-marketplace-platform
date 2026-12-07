@@ -120,5 +120,11 @@ export function queryString(query: Query, paging: ListPaging, now?: number): str
 }
 
 /** The path of the first page the server reads for the list: every review, newest first. */
-export const firstPagePath = (paging: ListPaging): string =>
-  `reviews/seller/list?${queryString(DEFAULT_QUERY, paging)}`;
+export const firstPagePath = (paging: ListPaging, view: View = 'all'): string =>
+  `reviews/seller/list?${queryString({ ...DEFAULT_QUERY, tab: view }, paging)}`;
+
+/** The tab the address asks for (`?view=unanswered`); anything else opens on every review. */
+export function viewFromAddress(value: string | readonly string[] | undefined): View {
+  const one = typeof value === 'string' ? value : undefined;
+  return (VIEWS as readonly string[]).includes(one ?? '') ? (one as View) : 'all';
+}
