@@ -228,7 +228,11 @@ function card(rows: WorkQueueRow[], extra: Partial<Parameters<typeof WorkQueueCa
       labels={labels}
       locale="en-AU"
       now={NOW}
-      open={{ href: '/work-queue', label: 'Open work queue (4 queues)' }}
+      open={{
+        href: '/work-queue',
+        label: 'Open work queue (4 queues)',
+        shortLabel: 'Open all (4)',
+      }}
       levelHref={(level) => `/work-queue?view=${level}`}
       {...extra}
     />,
@@ -331,5 +335,7 @@ describe('WorkQueueCard', () => {
     expect(screen.getByText('All clear: nothing needs action.')).toBeTruthy();
     expect(screen.getAllByText('0 items · all clear')).toHaveLength(3);
     expect(screen.queryByText('Most urgent')).toBeNull();
+    // Said once: the footer does not repeat it as "2 queues are all clear".
+    expect(screen.queryByText('2 queues are all clear')).toBeNull();
   });
 });

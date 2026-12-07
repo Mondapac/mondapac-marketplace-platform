@@ -49,7 +49,12 @@ export interface WorkQueueCardProps {
   /** The instant the ages are measured from (the answer's `generatedAt`, or now). */
   readonly now: number;
   /** "Open work queue (5 queues)": the full page; the "+N more" line links there too. */
-  readonly open?: { readonly href: string; readonly label: string };
+  readonly open?: {
+    readonly href: string;
+    readonly label: string;
+    /** The same link on a phone, short enough for the title to stay on its row. */
+    readonly shortLabel: string;
+  };
   /** The full page opened on one level (the tiles); without it the tiles do not link. */
   readonly levelHref?: (level: WorkQueueLevel) => string;
 }
@@ -109,7 +114,7 @@ function Tile({
       <span className="text-xs">{small}</span>
     </>
   );
-  const className = `flex min-h-12 min-w-0 flex-col gap-0.5 rounded-lg border p-3 ${TILE[tone]}`;
+  const className = `flex min-h-12 min-w-0 flex-col gap-0.5 rounded-lg border p-3 focus-visible:outline-2 focus-visible:outline-focus ${TILE[tone]}`;
   return href === undefined || tile.queues === 0 ? (
     <div className={className}>{body}</div>
   ) : (
@@ -186,7 +191,28 @@ export function WorkQueueCard({
   const more = summary.more + (summary.urgent.length - shown.length);
   const time = new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' }).format(now);
   return (
-    <DashboardCard id={id} title={labels.title} {...(open === undefined ? {} : { action: open })}>
+    <DashboardCard
+      id={id}
+      title={labels.title}
+      {...(open === undefined
+        ? {}
+        : {
+            headerRight: (
+              <a
+                className="inline-flex min-h-11 items-center whitespace-nowrap text-sm font-medium text-link underline focus-visible:outline-2 focus-visible:outline-focus lg:min-h-0"
+                href={open.href}
+                aria-label={open.label}
+              >
+                <span aria-hidden="true" className="sm:hidden">
+                  {open.shortLabel}
+                </span>
+                <span aria-hidden="true" className="hidden sm:inline">
+                  {open.label}
+                </span>
+              </a>
+            ),
+          })}
+    >
       <div className="flex flex-col gap-4">
         <div className="grid grid-cols-3 gap-2">
           {summary.tiles.map((tile) => (
@@ -229,7 +255,7 @@ export function WorkQueueCard({
           </div>
         )}
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-          {summary.clear === 0 ? (
+          {summary.clear === 0 || summary.open === 0 ? (
             <span />
           ) : (
             <Line>

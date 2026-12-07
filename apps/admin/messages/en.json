@@ -600,7 +600,8 @@
   },
   "work-queue": {
     "title": "Needs action",
-    "open": "Open work queue ({count, plural, one {# queue} other {# queues}})",
+    "open": "Open work queue{count, plural, =0 {} one { (# queue)} other { (# queues)}}",
+    "open-short": "Open all{count, plural, =0 {} other { ({count, number})}}",
     "tile": {
       "queues": "items · {queues, plural, one {# queue} other {# queues}}",
       "clear": "0 items · all clear",

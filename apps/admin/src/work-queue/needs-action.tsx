@@ -39,6 +39,7 @@ function Card({ widget }: { readonly widget: Widget<WorkQueueAnswer> }) {
       open={{
         href: WORK_QUEUE_PAGE,
         label: t('open', { count: rows.filter(needsAction).length }),
+        shortLabel: t('open-short', { count: rows.filter(needsAction).length }),
       }}
       levelHref={(level) => `${WORK_QUEUE_PAGE}?view=${level}`}
     />
