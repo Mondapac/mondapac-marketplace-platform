@@ -40,6 +40,8 @@ const steps = {
   add: ['list', 'Add words', 'Add English words'],
   categories: ['list', 'Categories', 'Edit'],
   test: ['list', 'Test a text', 'Test a text'],
+  import: ['list', 'More actions', 'Import English words'],
+  edit: ['list', 'Categories', 'English name'],
 };
 for (const scheme of ['light', 'dark']) {
   for (const width of [1280, 375]) {
@@ -61,6 +63,9 @@ for (const scheme of ['light', 'dark']) {
         .waitFor();
       if (button !== null) {
         await page.getByRole('button', { name: button, exact: true }).first().click();
+        if (name === 'import') await page.getByRole('menuitem', { name: 'Import XLSX…' }).click();
+        if (name === 'edit')
+          await page.getByRole('button', { name: 'Edit', exact: true }).first().click();
         await page.getByText(waitFor, { exact: false }).first().waitFor();
         await page.waitForTimeout(300);
         if (name === 'test') {

@@ -37,7 +37,7 @@ const categories: BlockedWordCategory[] = [
     actions: { catalogue: 'hold', reviews: 'hold', assistant: 'off' },
   }),
   cat('c5', 'cultural', 'Cultural and religious', 'فرهنگی و دینی', 0, {
-    actions: { catalogue: 'hold', reviews: 'hold', assistant: 'hold' },
+    actions: { catalogue: 'hold', reviews: 'hold', assistant: 'off' },
   }),
   cat('c6', 'other', 'Other', 'سایر', 0),
 ];
@@ -73,12 +73,14 @@ const json = (body: unknown) =>
 window.fetch = (input: RequestInfo | URL) => {
   const url = input instanceof Request ? input.url : input instanceof URL ? input.href : input;
   if (url.includes('blocked-words/counts'))
-    return json({ counts: { live: 5, removed: 1, all: 6 } });
+    return json({
+      counts: state === 'empty' ? { live: 0, removed: 0, all: 0 } : { live: 5, removed: 1, all: 6 },
+    });
   if (url.includes('blocked-words/categories')) return json({ categories });
   if (url.includes('saved-filters')) return json({ filters: [] });
   if (url.includes('blocked-words/test')) {
     return json({
-      outcome: { catalogue: 'refuse', reviews: 'hold', assistant: 'clear' },
+      outcome: { catalogue: 'refuse', reviews: 'hold', assistant: 'refuse' },
       hits: [{ id: 'w5', language: 'en', word: 'shitty', categoryId: 'c1' }],
     });
   }
@@ -92,7 +94,7 @@ window.fetch = (input: RequestInfo | URL) => {
       paging: 'pages',
       hasNext: false,
       counts: {},
-      live: 16,
+      live: state === 'empty' ? 0 : 5,
       limit: 500,
       languages: [{ code: 'en', englishName: 'English', live: 16 }],
     });
