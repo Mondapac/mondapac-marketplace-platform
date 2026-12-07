@@ -136,6 +136,17 @@ describe('holdsBlockedTerm', () => {
     expect(holdsBlockedTerm('clean', [...TERMS])).toBe(false);
   });
 
+  it('never answers from another list kept before, many lists in a row', () => {
+    for (let index = 0; index < 40; index += 1) {
+      const list = [`word${index}`, 'shared phrase'];
+      expect(holdsBlockedTerm(`a word${index}`, [...list])).toBe(true);
+      expect(holdsBlockedTerm(`a word${index + 1}`, [...list])).toBe(false);
+      expect(holdsBlockedTerm('a shared phrase', [...list])).toBe(true);
+    }
+    // A list that only reorders the words is another list, with the same answers.
+    expect(holdsBlockedTerm('shit', [...TERMS].reverse())).toBe(true);
+  });
+
   it('stays fast on long runs of disguise characters', () => {
     const long = Array.from({ length: 40 }, (_, index) => `wordnumber${index}`);
     const text = `w${'*'.repeat(5_000)}${'.'.repeat(5_000)}${'-*'.repeat(5_000)}`;

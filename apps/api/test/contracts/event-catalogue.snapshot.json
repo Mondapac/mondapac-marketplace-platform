@@ -1391,5 +1391,12 @@
       "stage": "enumOf(percent|default)",
       "reason": "enumOf(errors|guard)"
     }
+  },
+  {
+    "type": "settings.blocked-words-changed.v1",
+    "aggregateType": "blocked-word-list",
+    "fields": {
+      "change": "enumOf(words-added|word-removed|seeded)"
+    }
   }
 ]

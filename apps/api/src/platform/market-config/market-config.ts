@@ -2033,10 +2033,33 @@ const marketSchema = z
      * and Arabic letter variants unified) that a description or the alt text of an image may not
      * hold. A field that holds one is refused with a validation error naming the field. Without
      * this section nothing is refused. Reviews keep `reviews.autoChecks`.
+     *
+     * Unified blocked words (phase 2, 6 Dec 2026): `blockedTerms` is now the Market's STARTER list.
+     * `settings` seeds it once into the live list (`settings.blocked_words`, source `base`), which
+     * admins then manage; the server reads the live list and uses this one only until the seed has
+     * run. `termLanguages`: the language of a term that is not in the Market's default language
+     * (ISO 639 code); `termCategories`: the starter category code of a term that is not in the
+     * default category (`profanity`). Both only name terms of `blockedTerms`.
      */
     contentFilter: z
       .strictObject({
         blockedTerms: z.array(z.string().trim().min(2).max(64)).max(2000),
+        termLanguages: z.record(z.string(), z.string().regex(/^[a-z]{2,3}$/)).optional(),
+        termCategories: z.record(z.string(), z.string().regex(/^[a-z][a-z-]{1,31}$/)).optional(),
+      })
+      .superRefine((filter, context) => {
+        const listed = new Set(filter.blockedTerms);
+        for (const key of ['termLanguages', 'termCategories'] as const) {
+          for (const term of Object.keys(filter[key] ?? {})) {
+            if (!listed.has(term)) {
+              context.addIssue({
+                code: 'custom',
+                path: [key],
+                message: 'names a term that is not in blockedTerms',
+              });
+            }
+          }
+        }
       })
       .optional(),
     /**

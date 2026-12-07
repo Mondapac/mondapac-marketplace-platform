@@ -84,9 +84,18 @@ import { ViewReviewsBlockedWords } from './use-cases/view-reviews-blocked-words.
 import { ReadReviewsBlockedWords } from './use-cases/read-reviews-blocked-words.use-case';
 import type { BlockedWordsDependencies } from './reviews-blocked-words';
 import type {
-  ReviewsBlockedWordRecord,
-  ReviewsBlockedWordRepository,
-} from './ports/reviews-blocked-word.repository';
+  BlockedWordCategoryRecord,
+  BlockedWordListVersion,
+  BlockedWordRecord,
+  BlockedWordRepository,
+  NewStarterCategory,
+} from './ports/blocked-word.repository';
+import type { OutboxWriter } from '../../../platform/events/outbox-writer';
+import { LiveBlockedWords } from '../../../platform/content-filter/live-blocked-words';
+import { ContentFilter } from '../../../platform/content-filter/content-filter';
+import { CachedBlockedWords } from '../infrastructure/cached-blocked-words';
+import { SeedBlockedWords } from './use-cases/seed-blocked-words.use-case';
+import type { SeedBlockedWordsDependencies } from './blocked-words-list';
 
 // The settings store in memory on both Market fixtures: the default in force before any change,
 // a change with its version, history and one audit row, a stale version, a repeat that changes
@@ -187,11 +196,13 @@ class MemorySettings implements MarketSettingRepository {
   }
 }
 
-/** The blocked words table in memory: live rows per Market, a removed row leaves the list. */
-class MemoryBlockedWords implements ReviewsBlockedWordRepository {
-  readonly rows: { market: string; record: ReviewsBlockedWordRecord; removed: boolean }[] = [];
+/** The blocked words tables in memory: live rows per Market, a removed row leaves the list. */
+class MemoryBlockedWords implements BlockedWordRepository {
+  readonly rows: { market: string; record: BlockedWordRecord; removed: boolean }[] = [];
+  readonly categoryRows: { market: string; record: BlockedWordCategoryRecord }[] = [];
+  readonly versions = new Map<string, BlockedWordListVersion>();
   failReads = false;
-  listLive(market: MarketContext): Promise<readonly ReviewsBlockedWordRecord[]> {
+  listLive(market: MarketContext): Promise<readonly BlockedWordRecord[]> {
     if (this.failReads) return Promise.reject(new Error('store down'));
     return Promise.resolve(
       this.rows
@@ -203,7 +214,7 @@ class MemoryBlockedWords implements ReviewsBlockedWordRepository {
   countLive(market: MarketContext, language: string): Promise<number> {
     return this.listLive(market).then((rows) => rows.filter((r) => r.language === language).length);
   }
-  addIfAbsent(market: MarketContext, record: ReviewsBlockedWordRecord): Promise<boolean> {
+  addIfAbsent(market: MarketContext, record: BlockedWordRecord): Promise<boolean> {
     const live = this.rows.some(
       (row) =>
         row.market === market.marketId &&
@@ -220,6 +231,71 @@ class MemoryBlockedWords implements ReviewsBlockedWordRepository {
     );
     if (row) row.removed = true;
     return Promise.resolve(row !== undefined);
+  }
+  hasBaseWords(market: MarketContext): Promise<boolean> {
+    if (this.failReads) return Promise.reject(new Error('store down'));
+    return Promise.resolve(
+      this.rows.some((row) => row.market === market.marketId && row.record.source === 'base'),
+    );
+  }
+  categories(market: MarketContext): Promise<readonly BlockedWordCategoryRecord[]> {
+    if (this.failReads) return Promise.reject(new Error('store down'));
+    return Promise.resolve(
+      this.categoryRows.filter((row) => row.market === market.marketId).map((row) => row.record),
+    );
+  }
+  addStarterCategories(
+    market: MarketContext,
+    categories: readonly NewStarterCategory[],
+  ): Promise<number> {
+    let added = 0;
+    for (const category of categories) {
+      const taken = this.categoryRows.some(
+        (row) => row.market === market.marketId && row.record.code === category.code,
+      );
+      if (taken) continue;
+      this.categoryRows.push({
+        market: market.marketId,
+        record: {
+          id: category.id,
+          code: category.code,
+          names: category.names,
+          actions: category.actions,
+          archived: false,
+        },
+      });
+      added += 1;
+    }
+    return Promise.resolve(added);
+  }
+  listVersion(market: MarketContext): Promise<BlockedWordListVersion | null> {
+    if (this.failReads) return Promise.reject(new Error('store down'));
+    return Promise.resolve(this.versions.get(market.marketId) ?? null);
+  }
+  bumpListVersion(
+    market: MarketContext,
+    _at: Temporal.Instant,
+    firstId: Id<'BlockedWordList'>,
+  ): Promise<BlockedWordListVersion> {
+    const known = this.versions.get(market.marketId);
+    const next = { id: known?.id ?? firstId, version: (known?.version ?? 0) + 1 };
+    this.versions.set(market.marketId, next);
+    return Promise.resolve(next);
+  }
+}
+
+/** The outbox in memory: the events appended, in order. */
+class RecordingOutbox implements OutboxWriter {
+  readonly events: { type: string; aggregateVersion: number; payload: unknown }[] = [];
+  append(_context: CallContext, events: Parameters<OutboxWriter['append']>[1]): Promise<void> {
+    for (const event of events) {
+      this.events.push({
+        type: event.type,
+        aggregateVersion: event.aggregateVersion,
+        payload: event.payload,
+      });
+    }
+    return Promise.resolve();
   }
 }
 
@@ -3410,18 +3486,52 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
 
     describe('blocked words', () => {
       let words: MemoryBlockedWords;
+      let outbox: RecordingOutbox;
+      let live: LiveBlockedWords;
+      let cached: CachedBlockedWords;
       let wordDeps: BlockedWordsDependencies;
+      let seedDeps: SeedBlockedWordsDependencies;
+      const config = markets.get(market.marketId);
+      const starter = config.contentFilter!.blockedTerms;
+      const reviewsFallback = [
+        ...new Set([...starter, ...(config.reviews?.autoChecks.blockedTerms ?? [])]),
+      ];
+      const system = testCallContext(market, 'system', 'settings-sys-words');
       beforeEach(() => {
         words = new MemoryBlockedWords();
+        outbox = new RecordingOutbox();
+        live = new LiveBlockedWords(markets);
+        cached = new CachedBlockedWords({ unitOfWork: deps.unitOfWork, words }, live, {
+          all: () => [market],
+        });
         const clock = new FixedClock(T0);
+        const ids = new SequenceIdGenerator(clock);
         wordDeps = {
           unitOfWork: deps.unitOfWork,
           words,
           settings: store,
           audit,
           stepUp,
-          ids: new SequenceIdGenerator(clock),
+          outbox,
+          ids,
           clock,
+          listChanged: (target) => cached.refresh(target),
+        };
+        seedDeps = {
+          unitOfWork: deps.unitOfWork,
+          words,
+          settings: store,
+          audit,
+          outbox,
+          ids,
+          clock,
+          starterWords: () => ({
+            defaultLanguage: config.defaultLocale,
+            terms: starter,
+            termLanguages: config.contentFilter!.termLanguages ?? {},
+            termCategories: config.contentFilter!.termCategories ?? {},
+          }),
+          listChanged: (target) => cached.refresh(target),
         };
       });
       const add = (input: Record<string, unknown>, context = adminCtx()) =>
@@ -3430,6 +3540,7 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
         new RemoveReviewsBlockedWord(gate, wordDeps).execute(context, input);
       const list = (context = adminCtx()) =>
         new ViewReviewsBlockedWords(gate, wordDeps).execute(context, {});
+      const seed = (context = system) => new SeedBlockedWords(gate, seedDeps).execute(context, {});
       const wordsFacade = () =>
         new SettingsFacadeImplementation(
           new ReadAiDescriptionWriter(gate, deps),
@@ -3441,8 +3552,12 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
           undefined,
           undefined,
           undefined,
-          new ReadReviewsBlockedWords(gate, wordDeps),
+          new ReadReviewsBlockedWords(gate, cached),
         );
+      const categoryOf = (word: string) => {
+        const row = words.rows.find((r) => r.record.word === word && !r.removed)!;
+        return words.categoryRows.find((c) => c.record.id === row.record.categoryId)!.record.code;
+      };
 
       it('adds folded words once per language, audited by row id, under the page lock', async () => {
         const added = await add({
@@ -3459,8 +3574,9 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
         );
         const again = await add({ language: 'en', words: ['crap'] });
         expect(again.ok && again.value).toEqual({ added: [], alreadyListed: 1 });
-        // Nothing new: no second proof spent.
+        // Nothing new: no second proof spent, no version moved.
         expect(spentProofs).toHaveLength(1);
+        expect(outbox.events).toHaveLength(1);
         expect((await add({ language: 'fa', words: ['crap'] })).ok).toBe(true);
         const shown = await list();
         expect(shown.ok && shown.value.map((row) => [row.language, row.word])).toEqual([
@@ -3468,7 +3584,36 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
           ['en', 'crap'],
           ['fa', 'crap'],
         ]);
-        expect(await wordsFacade().reviewsBlockedWords(anonymous)).toEqual(['bad word', 'crap']);
+        // The Market was never seeded: the Market file's list still counts beside the admins' words.
+        expect(await wordsFacade().reviewsBlockedWords(anonymous)).toEqual([
+          ...reviewsFallback,
+          'bad word',
+          'crap',
+        ]);
+      });
+
+      it('puts a Reviews page word in the starter category Profanity, made if missing, and moves the list version', async () => {
+        const added = await add({ language: 'en', words: ['bad'] });
+        expect(added.ok).toBe(true);
+        expect(words.categoryRows.map((row) => row.record.code)).toEqual([
+          'profanity',
+          'sexual',
+          'hate',
+          'political',
+          'cultural-religious',
+          'other',
+        ]);
+        expect(categoryOf('bad')).toBe('profanity');
+        expect(words.rows[0]!.record).toMatchObject({ source: 'admin', note: null });
+        expect(outbox.events).toEqual([
+          {
+            type: 'settings.blocked-words-changed.v1',
+            aggregateVersion: 1,
+            payload: { change: 'words-added' },
+          },
+        ]);
+        // This server's snapshot followed at once: the content filter refuses the word now.
+        expect(new ContentFilter(markets, live).isBlocked(market, 'so bad')).toBe(true);
       });
 
       it('refuses a bad language, a bad word, an empty or long list and too many words', async () => {
@@ -3504,6 +3649,7 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
           error: { code: 'second-factor.required', actionKey: 'settings.reviews.change' },
         });
         expect(words.rows).toHaveLength(0);
+        expect(outbox.events).toHaveLength(0);
         proofLeft = true;
         const added = await add({ language: 'en', words: ['bad'] }, actingAs(adminCtx()));
         expect(added.ok).toBe(false);
@@ -3521,18 +3667,85 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
           'settings.reviews-blocked-word.added',
           'settings.reviews-blocked-word.removed',
         ]);
-        expect(await wordsFacade().reviewsBlockedWords(anonymous)).toEqual([]);
+        expect(outbox.events.map((event) => [event.aggregateVersion, event.payload])).toEqual([
+          [1, { change: 'words-added' }],
+          [2, { change: 'word-removed' }],
+        ]);
+        expect(await wordsFacade().reviewsBlockedWords(anonymous)).toEqual(reviewsFallback);
         expect((await remove({ id: 'not-an-id' })).ok).toBe(false);
       });
 
-      it('answers null to reviews when the words cannot be read, and is reached by the right keys', async () => {
+      it("seeds the starter categories and the Market file's words once, each word audited", async () => {
+        const seeded = await seed();
+        expect(seeded).toEqual({
+          ok: true,
+          value: { categoriesAdded: 6, wordsAdded: starter.length },
+        });
+        expect(words.rows.every((row) => row.record.source === 'base')).toBe(true);
+        expect(words.rows.every((row) => row.record.addedBy === null)).toBe(true);
+        expect(audit.entries).toHaveLength(starter.length);
+        expect(outbox.events).toEqual([
+          {
+            type: 'settings.blocked-words-changed.v1',
+            aggregateVersion: 1,
+            payload: { change: 'seeded' },
+          },
+        ]);
+        // Languages and categories as the Market file places them; the rest default.
+        const languages = config.contentFilter!.termLanguages ?? {};
+        for (const row of words.rows) {
+          const term = starter.find((t) => t.toLowerCase() === row.record.word)!;
+          expect(row.record.language).toBe(languages[term] ?? config.defaultLocale);
+          expect(categoryOf(row.record.word)).toBe(
+            config.contentFilter!.termCategories?.[term] ?? 'profanity',
+          );
+        }
+        // A second run adds nothing.
+        expect(await seed()).toEqual({ ok: true, value: { categoriesAdded: 0, wordsAdded: 0 } });
+        expect(outbox.events).toHaveLength(1);
+        // Only the system actor seeds.
+        expect((await seed(adminCtx())).ok).toBe(false);
+      });
+
+      it('lets an admin remove a starter word for good (owner decision Q1)', async () => {
+        await seed();
+        const [first] = starter;
+        const row = words.rows.find((r) => r.record.word === first!.toLowerCase())!;
+        expect(await wordsFacade().reviewsBlockedWords(anonymous)).toContain(row.record.word);
+        expect((await remove({ id: row.record.id })).ok).toBe(true);
+        // Seeded: the Market file's list no longer stands in, so the word is gone everywhere.
+        expect(await wordsFacade().reviewsBlockedWords(anonymous)).not.toContain(row.record.word);
+        expect(new ContentFilter(markets, live).isBlocked(market, row.record.word)).toBe(false);
+        // And the seed does not bring it back.
+        expect(await seed()).toEqual({ ok: true, value: { categoriesAdded: 0, wordsAdded: 0 } });
+        expect(words.rows.filter((r) => r.record.word === row.record.word && !r.removed)).toEqual(
+          [],
+        );
+      });
+
+      it("keeps the last snapshot, or the Market file's list, when the store cannot be read", async () => {
+        const added = await add({ language: 'en', words: ['bad'] });
+        expect(added.ok).toBe(true);
         words.failReads = true;
         const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
         try {
-          expect(await wordsFacade().reviewsBlockedWords(anonymous)).toBeNull();
+          expect(await wordsFacade().reviewsBlockedWords(anonymous)).toEqual([
+            ...reviewsFallback,
+            'bad',
+          ]);
+          // A server that never read the list answers the Market file's list.
+          const fresh = new CachedBlockedWords(
+            { unitOfWork: deps.unitOfWork, words },
+            new LiveBlockedWords(markets),
+            { all: () => [market] },
+          );
+          expect(await fresh.termsFor(market, 'reviews')).toEqual(reviewsFallback);
         } finally {
           warn.mockRestore();
         }
+      });
+
+      it('is reached by the right keys', () => {
         expect(ViewReviewsBlockedWords.access.rule).toEqual({
           kind: 'permissions',
           allOf: ['settings.reviews.view'],
@@ -3546,6 +3759,7 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
           allOf: ['settings.reviews.manage'],
         });
         expect(ReadReviewsBlockedWords.access.rule).toEqual({ kind: 'anonymous' });
+        expect(SeedBlockedWords.access.rule).toEqual({ kind: 'system' });
       });
     });
   });

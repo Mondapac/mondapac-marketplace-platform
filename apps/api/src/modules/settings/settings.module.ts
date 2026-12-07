@@ -89,8 +89,15 @@ import { ViewReviewsBlockedWords } from './application/use-cases/view-reviews-bl
 import { AddReviewsBlockedWords } from './application/use-cases/add-reviews-blocked-words.use-case';
 import { RemoveReviewsBlockedWord } from './application/use-cases/remove-reviews-blocked-word.use-case';
 import { ReadReviewsBlockedWords } from './application/use-cases/read-reviews-blocked-words.use-case';
-import { REVIEWS_BLOCKED_WORD_REPOSITORY } from './application/ports/reviews-blocked-word.repository';
+import { BLOCKED_WORD_REPOSITORY } from './application/ports/blocked-word.repository';
+import { BLOCKED_WORD_TERMS, type BlockedWordTerms } from './application/ports/blocked-word-terms';
 import type { BlockedWordsDependencies } from './application/reviews-blocked-words';
+import { SeedBlockedWords } from './application/use-cases/seed-blocked-words.use-case';
+import { seedBlockedWordsJob } from './presentation/jobs/seed-blocked-words.job';
+import { CachedBlockedWords } from './infrastructure/cached-blocked-words';
+import { LiveBlockedWords } from '../../platform/content-filter/live-blocked-words';
+import { HostedMarketContexts } from '../../platform/languages/hosted-market-contexts';
+import { registerJobsFrom } from '../../platform/scheduler/job-registry';
 import { ID_GENERATOR } from '../../platform/ids/ids.module';
 import { settingsProviders } from './infrastructure/settings-providers';
 import {
@@ -192,23 +199,81 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
           reviewsDefaultOf(markets.get(context.market.marketId).reviews),
         ),
     })),
-    // The reviews blocked words (reviews v2 phase 0, PR 1b): their own table and repository.
-    ...[
-      ViewReviewsBlockedWords,
-      AddReviewsBlockedWords,
-      RemoveReviewsBlockedWord,
-      ReadReviewsBlockedWords,
-    ].map((type): FactoryProvider => ({
-      provide: type,
+    // The Market's one blocked words list (reviews v2 phase 0, PR 1b; unified blocked words phase
+    // 2): its own tables and repository; the Reviews page still adds and removes its words.
+    ...[ViewReviewsBlockedWords, AddReviewsBlockedWords, RemoveReviewsBlockedWord].map(
+      (type): FactoryProvider => ({
+        provide: type,
+        inject: [
+          USE_CASE_GATE,
+          UNIT_OF_WORK,
+          BLOCKED_WORD_REPOSITORY,
+          MARKET_SETTING_REPOSITORY,
+          AUDIT_WRITER,
+          STEP_UP_CONSUMER,
+          OUTBOX_WRITER,
+          ID_GENERATOR,
+          CLOCK,
+          BLOCKED_WORD_TERMS,
+        ],
+        useFactory: (
+          gate: UseCaseGate,
+          unitOfWork: BlockedWordsDependencies['unitOfWork'],
+          words: BlockedWordsDependencies['words'],
+          settings: BlockedWordsDependencies['settings'],
+          audit: BlockedWordsDependencies['audit'],
+          stepUp: BlockedWordsDependencies['stepUp'],
+          outbox: BlockedWordsDependencies['outbox'],
+          ids: BlockedWordsDependencies['ids'],
+          clock: BlockedWordsDependencies['clock'],
+          terms: BlockedWordTerms,
+        ) =>
+          new type(gate, {
+            unitOfWork,
+            words,
+            settings,
+            audit,
+            stepUp,
+            outbox,
+            ids,
+            clock,
+            listChanged: (market) => terms.refresh(market),
+          }),
+      }),
+    ),
+    // Each server's snapshot of the list, published into the platform's LiveBlockedWords (the
+    // content filter reads it there); reviews reads it through the facade.
+    HostedMarketContexts,
+    {
+      provide: BLOCKED_WORD_TERMS,
+      inject: [UNIT_OF_WORK, BLOCKED_WORD_REPOSITORY, LiveBlockedWords, HostedMarketContexts],
+      useFactory: (
+        unitOfWork: BlockedWordsDependencies['unitOfWork'],
+        words: BlockedWordsDependencies['words'],
+        live: LiveBlockedWords,
+        hosted: HostedMarketContexts,
+      ) => new CachedBlockedWords({ unitOfWork, words }, live, hosted),
+    },
+    {
+      provide: ReadReviewsBlockedWords,
+      inject: [USE_CASE_GATE, BLOCKED_WORD_TERMS],
+      useFactory: (gate: UseCaseGate, terms: BlockedWordTerms) =>
+        new ReadReviewsBlockedWords(gate, terms),
+    },
+    // The starter categories and the Market file's starter words, seeded by a worker job.
+    {
+      provide: SeedBlockedWords,
       inject: [
         USE_CASE_GATE,
         UNIT_OF_WORK,
-        REVIEWS_BLOCKED_WORD_REPOSITORY,
+        BLOCKED_WORD_REPOSITORY,
         MARKET_SETTING_REPOSITORY,
         AUDIT_WRITER,
-        STEP_UP_CONSUMER,
+        OUTBOX_WRITER,
         ID_GENERATOR,
         CLOCK,
+        MarketRegistry,
+        BLOCKED_WORD_TERMS,
       ],
       useFactory: (
         gate: UseCaseGate,
@@ -216,11 +281,37 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         words: BlockedWordsDependencies['words'],
         settings: BlockedWordsDependencies['settings'],
         audit: BlockedWordsDependencies['audit'],
-        stepUp: BlockedWordsDependencies['stepUp'],
+        outbox: BlockedWordsDependencies['outbox'],
         ids: BlockedWordsDependencies['ids'],
         clock: BlockedWordsDependencies['clock'],
-      ) => new type(gate, { unitOfWork, words, settings, audit, stepUp, ids, clock }),
-    })),
+        markets: MarketRegistry,
+        terms: BlockedWordTerms,
+      ) =>
+        new SeedBlockedWords(gate, {
+          unitOfWork,
+          words,
+          settings,
+          audit,
+          outbox,
+          ids,
+          clock,
+          starterWords: (market) => {
+            const config = markets.get(market.marketId);
+            const filter = config.contentFilter;
+            if (filter === undefined) return null;
+            return {
+              defaultLanguage: config.defaultLocale.split('-')[0]!.toLowerCase(),
+              terms: filter.blockedTerms,
+              termLanguages: filter.termLanguages ?? {},
+              termCategories: filter.termCategories ?? {},
+            };
+          },
+          listChanged: (market) => terms.refresh(market),
+        }),
+    },
+    registerJobsFrom('settings', [SeedBlockedWords], (seed: SeedBlockedWords) => [
+      seedBlockedWordsJob(seed),
+    ]),
     // The External models tab (G4b) checks lists against platform/ai's catalogue; AiModule is
     // global, so its AiModelChoices reaches this module without an import (and without a cycle).
     {

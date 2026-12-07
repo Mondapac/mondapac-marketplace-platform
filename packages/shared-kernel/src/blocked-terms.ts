@@ -160,24 +160,49 @@ export function compileBlockedTerms(terms: readonly string[]): BlockedTermMatche
   };
 }
 
-// Compiled lists kept for holdsBlockedTerm: by array (a Market config list is the same array on
-// every call) and by words (a live list is a new array per request), a few lists at most.
+// Compiled lists kept for holdsBlockedTerm: by array (a Market config list or a live list snapshot
+// is the same array on every call) and, for a new array with the same words, by a hash of the words
+// (Mohammad, PR 1733: never a JSON copy of the whole list as the key). A hash hit is confirmed word
+// by word, so two lists that share a hash never share a matcher. A few lists at most.
 const BY_LIST = new WeakMap<readonly string[], BlockedTermMatcher>();
-const BY_WORDS = new Map<string, BlockedTermMatcher>();
-const MAX_LISTS_BY_WORDS = 16;
+const BY_HASH = new Map<
+  number,
+  { readonly terms: readonly string[]; readonly matcher: BlockedTermMatcher }[]
+>();
+const MAX_LISTS_BY_HASH = 16;
+let listsByHash = 0;
+
+/** FNV-1a (32 bits) over the words, each closed by a separator no term holds. */
+function hashOfTerms(terms: readonly string[]): number {
+  let hash = 0x811c9dc5;
+  for (const term of terms) {
+    for (let index = 0; index < term.length; index += 1) {
+      hash = Math.imul(hash ^ term.charCodeAt(index), 0x01000193);
+    }
+    hash = Math.imul(hash ^ 0xffff, 0x01000193);
+  }
+  return hash >>> 0;
+}
+
+const sameTerms = (a: readonly string[], b: readonly string[]): boolean =>
+  a.length === b.length && a.every((term, index) => term === b[index]);
 
 function matcherOf(terms: readonly string[]): BlockedTermMatcher {
   const known = BY_LIST.get(terms);
   if (known !== undefined) return known;
-  const key = JSON.stringify(terms);
-  let matcher = BY_WORDS.get(key);
+  const hash = hashOfTerms(terms);
+  const bucket = BY_HASH.get(hash) ?? [];
+  let matcher = bucket.find((entry) => sameTerms(entry.terms, terms))?.matcher;
   if (matcher === undefined) {
     matcher = compileBlockedTerms(terms);
-    if (BY_WORDS.size >= MAX_LISTS_BY_WORDS) {
-      // The oldest list first (a Map keeps insertion order).
-      BY_WORDS.delete(BY_WORDS.keys().next().value!);
+    if (listsByHash >= MAX_LISTS_BY_HASH) {
+      // The oldest hash first (a Map keeps insertion order).
+      const [oldest, entries] = BY_HASH.entries().next().value!;
+      BY_HASH.delete(oldest);
+      listsByHash -= entries.length;
     }
-    BY_WORDS.set(key, matcher);
+    BY_HASH.set(hash, [...(BY_HASH.get(hash) ?? []), { terms: [...terms], matcher }]);
+    listsByHash += 1;
   }
   BY_LIST.set(terms, matcher);
   return matcher;
