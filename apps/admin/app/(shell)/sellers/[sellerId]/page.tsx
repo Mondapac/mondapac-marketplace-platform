@@ -16,12 +16,11 @@ import {
   SETTINGS_EDIT_PERMISSION,
   type ReviewRead,
 } from '../../../../src/sellers/review-types.ts';
-import { SellerHealthCard } from '../../../../src/sellers/health-card.tsx';
+import { OverviewTab } from '../../../../src/sellers/overview/overview-tab.tsx';
+import { loadOverview } from '../../../../src/sellers/overview/overview-load.ts';
 import {
   HEALTH_RECALCULATE_PERMISSION,
   SELLER_VIEW_PERMISSION,
-  healthPath,
-  type SellerHealthRead,
 } from '../../../../src/sellers/health-types.ts';
 import { AiAccessCard } from '../../../../src/sellers/ai-access-card.tsx';
 import {
@@ -144,14 +143,6 @@ async function loadMembership(
   return membership.kind === 'ok' && plans.kind === 'ok'
     ? { membership: membership.body, limits: plans.body.assistantLimits }
     : null;
-}
-
-/** The seller's stored health, or null when the role cannot see it or it cannot be read. */
-async function loadHealth(sellerId: string, canView: boolean): Promise<SellerHealthRead | null> {
-  if (!canView) return null;
-  const read = await serverGet<SellerHealthRead>(healthPath(sellerId));
-  if (read.kind === 'signed-out') redirect('/session-ended');
-  return read.kind === 'ok' ? read.body : null;
 }
 
 /** The seller's Offer review flags, or null when the role cannot see them or they cannot be read. */
@@ -309,11 +300,10 @@ export default async function SellerReviewPage({
       canCheck: permissionKeys.includes(CHECK_PERMISSION),
       csrfToken,
     };
-    // "View store" needs the shop's slug, which only the progress read carries.
-    const slug =
-      (panelConfig().storefrontOrigin ?? null) === null
-        ? null
-        : ((await loadProgress(sellerId, permissionKeys))?.slug ?? null);
+    // One read of where the seller stands (masked owner, area, joined date, the shop's slug for
+    // "View store") serves the header and the Overview.
+    const progress = await loadProgress(sellerId, permissionKeys);
+    const slug = progress?.slug ?? null;
     const access = known(result.body.access, ACCESS);
     const header = (
       <SellerHeader
@@ -345,28 +335,17 @@ export default async function SellerReviewPage({
     // Each tab reads only its own data.
     let panel: React.ReactNode;
     if (tab === 'overview') {
-      const health = await loadHealth(sellerId, permissionKeys.includes(SELLER_VIEW_PERMISSION));
+      const overview = await loadOverview(sellerId, permissionKeys);
       panel = (
         <>
-          {permissionKeys.includes('customers.customers.view') ? (
-            // The seller's Customers tab (customers management phase 3): its own page.
-            <nav aria-label={t('customers.seller-tab.nav')}>
-              <a
-                href={`/sellers/${sellerId}/customers`}
-                className="font-medium text-link underline focus-visible:outline-2 focus-visible:outline-focus"
-              >
-                {t('customers.seller-tab.link')}
-              </a>
-            </nav>
-          ) : null}
-          {health === null ? null : <SellerHealthCard initial={health} />}
-          {health === null && !permissionKeys.includes('customers.customers.view') ? (
-            <EmptyState
-              icon="store"
-              title={t('sellers.tabs.empty.title')}
-              body={t('sellers.tabs.empty.body')}
-            />
-          ) : null}
+          <OverviewTab
+            sellerId={sellerId}
+            access={result.body.access}
+            progress={progress}
+            data={overview}
+            keys={permissionKeys}
+            storeUrl={storeUrlOf(panelConfig().storefrontOrigin ?? null, slug)}
+          />
         </>
       );
     } else if (tab === 'business') {

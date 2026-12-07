@@ -4,7 +4,7 @@ import messages from '../../messages/en.json';
 import '../../app/globals.css';
 import { Tabs } from '@mondapac/ui';
 import { CommissionRateCard } from '../../src/commission/rate-card.tsx';
-import { SellerHealthCard } from '../../src/sellers/health-card.tsx';
+import { OverviewTab } from '../../src/sellers/overview/overview-tab.tsx';
 import { SellerEditForm } from '../../src/sellers/seller-edit-form.tsx';
 import { SellerHeader } from '../../src/sellers/seller-header.tsx';
 
@@ -37,6 +37,39 @@ const health = {
     ],
   },
 };
+const overviewData = {
+  health,
+  money: { currency: 'AUD', sales: '1842000', commission: '147400' },
+  terms: {
+    sellerId: SELLER,
+    source: 'market' as const,
+    effective: {
+      weekdays: ['MON', 'THU'],
+      localTime: '10:00',
+      holdDaysCarrier: 7,
+      holdDaysSellerClick: 14,
+      minimumMinor: '1000',
+      approvalMode: 'AUTO',
+      firstPayoutManual: false,
+    },
+    override: null,
+    version: null,
+  },
+  activeHolds: 1,
+  rate: { sellerId: SELLER, rateBps: 800, source: 'seller' as const, marketRateBps: 1000 },
+  rating: {
+    sellerId: SELLER,
+    count: 31,
+    minimumCount: 10,
+    meetsMinimum: true,
+    averageTimes100: 460,
+  },
+  ordersTotal: 128,
+  plan: 'Basic',
+  trusted: true,
+  aiOn: false,
+  blogOn: true,
+};
 window.fetch = () => Promise.resolve(new Response('{}', { status: 200 }));
 createRoot(document.getElementById('root')!).render(
   <NextIntlClientProvider locale="en-AU" messages={messages}>
@@ -65,7 +98,63 @@ createRoot(document.getElementById('root')!).render(
           ['plan', 'Plan & features'],
         ].map(([id, label]) => ({ id: id!, label: label!, href: `/sellers/${SELLER}?tab=${id}` }))}
       />
-      {tab === 'overview' ? <SellerHealthCard initial={health} /> : null}
+      {tab === 'overview' ? (
+        <OverviewTab
+          sellerId={SELLER}
+          access="approved"
+          progress={{
+            sellerId: SELLER,
+            status: 'approved',
+            storeName: 'Cedar Lane Halal Meats',
+            slug: 'cedar-lane',
+            origin: 'self',
+            owner: { displayName: 'Sara Khan', email: 's***@g***.com' },
+            serviceAreaCode: 'bne',
+            serviceAreaName: 'Greater Brisbane',
+            outsideServiceArea: false,
+            timezone: 'Australia/Brisbane',
+            missing: [],
+            steps: [],
+            submitted: scenario !== 'tab-overview-limited',
+            createdAt: '2026-11-28T00:00:00Z',
+            lastChangedAt: '2026-12-01T00:00:00Z',
+          }}
+          data={
+            scenario === 'tab-overview-limited'
+              ? {
+                  ...overviewData,
+                  health: null,
+                  money: null,
+                  terms: null,
+                  activeHolds: null,
+                  rate: null,
+                }
+              : scenario === 'tab-overview-new'
+                ? {
+                    ...overviewData,
+                    health: {
+                      sellerId: SELLER,
+                      trend: [],
+                      current: {
+                        ...health.current,
+                        kind: 'new',
+                        band: null,
+                        score: null,
+                        metrics: [],
+                      },
+                    },
+                  }
+                : overviewData
+          }
+          keys={[
+            'sellers.seller.view',
+            'ordering.order.view',
+            'customers.customers.view',
+            'commission-payouts.dispute.view',
+          ]}
+          storeUrl="https://shop.example.test/s/cedar-lane"
+        />
+      ) : null}
       {tab === 'money' ? (
         <SellerEditForm order={['commission-rate']} page="Seller">
           <CommissionRateCard

@@ -59,7 +59,22 @@ vi.mock('../../../../src/sellers/category-proposals-card.tsx', () => ({
     <section data-can-see-queue={String(canSeeQueue)}>category proposals card</section>
   ),
 }));
-vi.mock('../../../../src/sellers/health-card.tsx', () => ({ SellerHealthCard: () => <div /> }));
+// The Overview tab is its own tested part: here it only shows what the page hands it.
+vi.mock('../../../../src/sellers/overview/overview-load.ts', () => ({
+  loadOverview: (_sellerId: string, keys: readonly string[]) =>
+    Promise.resolve({ readWith: keys.length }),
+}));
+vi.mock('../../../../src/sellers/overview/overview-tab.tsx', () => ({
+  OverviewTab: (props: { access: string; storeUrl: string | null; progress: unknown }) => (
+    <section
+      data-access={props.access}
+      data-store-url={String(props.storeUrl)}
+      data-progress={props.progress === null ? 'none' : 'read'}
+    >
+      overview tab
+    </section>
+  ),
+}));
 vi.mock('../../../../src/sellers/ai-access-card.tsx', async (importOriginal) => ({
   ...(await importOriginal<typeof AiAccessModule>()),
   AiAccessCard: ({
@@ -536,13 +551,27 @@ describe('admin seller page: tabs', () => {
     );
   });
 
-  it('tells a role with nothing on Overview so, instead of an empty page', async () => {
+  it('hands the Overview the access state, the masked progress read and the store address', async () => {
+    mocks.session.mockResolvedValue({
+      kind: 'ok',
+      session: session(['sellers.business-details.view', 'sellers.seller.view']),
+    });
+    await show();
+    const overview = screen.getByText('overview tab');
+    expect(overview.getAttribute('data-access')).toBe('approved');
+    expect(overview.getAttribute('data-progress')).toBe('read');
+    expect(overview.getAttribute('data-store-url')).toBe('https://shop.example.test/s/cedar-lane');
+    expect(mocks.get).toHaveBeenCalledWith(`sellers/admin/${SELLER}/progress`);
+  });
+
+  it('reads no progress for a role without the list key, and the Overview then has none', async () => {
     mocks.session.mockResolvedValue({
       kind: 'ok',
       session: session(['sellers.business-details.view']),
     });
     await show();
-    expect(screen.getByText('Nothing to show here yet')).toBeTruthy();
+    expect(screen.getByText('overview tab').getAttribute('data-progress')).toBe('none');
+    expect(mocks.get).not.toHaveBeenCalledWith(`sellers/admin/${SELLER}/progress`);
   });
 
   it('opens Business details for a seller whose application waits for a decision', async () => {

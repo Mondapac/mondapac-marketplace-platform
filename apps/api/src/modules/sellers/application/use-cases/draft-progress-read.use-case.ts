@@ -4,6 +4,7 @@ import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel'
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import { SELLERS_SELLER_VIEW } from '../../contracts/permissions';
+import { maskOwnerEmail } from '../../domain/owner-email-mask';
 import type { DraftPart, SellerFileOrigin } from '../../domain/seller-file';
 import {
   onboardingStepsOf,
@@ -32,8 +33,8 @@ export interface DraftProgressReadInput {
  * Sellers list already shows for the row, plus which parts of the draft are still missing and the
  * seller's own steps card. No business detail is opened: the missing parts are read from which
  * sealed fields are set, never from their values, so the read needs the list's key only and writes
- * no `business-details.viewed` row. The owner's name and address are personal data for the admin
- * who asked (as on the list): never logged.
+ * no `business-details.viewed` row. The owner's name is personal data for the admin who asked, and the
+ * address is masked: never logged.
  */
 export interface DraftProgressView {
   readonly sellerId: string;
@@ -41,6 +42,7 @@ export interface DraftProgressView {
   readonly storeName: string | null;
   readonly slug: string | null;
   readonly origin: SellerFileOrigin;
+  /** The owner's name and sign-in address MASKED (`s***@g***.com`), never in clear. */
   readonly owner: { readonly displayName: string | null; readonly email: string } | null;
   readonly serviceAreaCode: string | null;
   readonly serviceAreaName: string | null;
@@ -183,7 +185,15 @@ export class DraftProgressRead extends UseCase<
         storeName: draft.storeName?.name ?? null,
         slug: draft.slug,
         origin: file.state.origin,
-        owner: account.owner,
+        // The sign-in address is masked here (seller page v2, phase 3): this read serves the
+        // Overview of every seller, and the admin who needs the address has the Owner tab.
+        owner:
+          account.owner === null
+            ? null
+            : {
+                displayName: account.owner.displayName,
+                email: maskOwnerEmail(account.owner.email),
+              },
         serviceAreaCode: draft.serviceAreaCode,
         serviceAreaName: areaName,
         outsideServiceArea,

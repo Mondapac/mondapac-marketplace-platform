@@ -5,7 +5,8 @@ import { OnboardingStepBody } from './my-file.dto';
 
 class DraftProgressOwnerBody {
   @ApiProperty({ type: String, nullable: true }) displayName!: string | null;
-  @ApiProperty() email!: string;
+  @ApiProperty({ description: 'The sign-in address masked (s***@g***.com), never in clear.' })
+  email!: string;
 }
 
 /** Where a seller with no submission stands (admin seller page). No business detail in clear. */
