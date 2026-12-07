@@ -28,7 +28,13 @@ export const AiInHouseRolledBack = defineEvent({
 });
 
 /** What moved the blocked words list (codes only; never a word). */
-export const BLOCKED_WORDS_CHANGES = ['words-added', 'word-removed', 'seeded'] as const;
+export const BLOCKED_WORDS_CHANGES = [
+  'words-added',
+  'word-removed',
+  'seeded',
+  'words-moved',
+  'category-changed',
+] as const;
 
 /**
  * The Market's blocked words list changed (unified blocked words, phase 2; design section 3): words

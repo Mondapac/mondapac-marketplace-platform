@@ -2,13 +2,19 @@ import { Temporal } from '@mondapac/shared-kernel';
 import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
 import type {
+  BlockedWordRow,
+  NewCategory,
   BlockedWordCategoryRecord,
   BlockedWordListVersion,
   BlockedWordRecord,
   BlockedWordRepository,
   NewStarterCategory,
 } from '../application/ports/blocked-word.repository';
-import type { BlockedWordAction, BlockedWordSource } from '../domain/blocked-words';
+import type {
+  BlockedWordAction,
+  BlockedWordArea,
+  BlockedWordSource,
+} from '../domain/blocked-words';
 
 const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMilliseconds);
 
@@ -93,6 +99,113 @@ export class PrismaBlockedWordRepository implements BlockedWordRepository {
     return updated.count === 1;
   }
 
+  async listAll(market: MarketContext): Promise<readonly BlockedWordRow[]> {
+    const rows = await this.prisma.tx(market).settingsBlockedWord.findMany({
+      where: { marketId: market.marketId },
+      orderBy: [{ language: 'asc' }, { word: 'asc' }, { addedAt: 'desc' }],
+    });
+    return rows.map((row) => ({
+      id: row.id as Id<'ReviewsBlockedWord'>,
+      language: row.language,
+      word: row.word,
+      categoryId: row.categoryId as Id<'BlockedWordCategory'>,
+      source: (row.source === 'base' ? 'base' : 'admin') satisfies BlockedWordSource,
+      note: row.note,
+      addedAt: Temporal.Instant.fromEpochMilliseconds(row.addedAt.getTime()),
+      addedBy: row.addedByAccountId as Id<'Account'> | null,
+      removedAt:
+        row.removedAt === null
+          ? null
+          : Temporal.Instant.fromEpochMilliseconds(row.removedAt.getTime()),
+    }));
+  }
+
+  async removeMany(
+    market: MarketContext,
+    ids: readonly Id<'ReviewsBlockedWord'>[],
+    at: Temporal.Instant,
+    by: Id<'Account'>,
+  ): Promise<readonly Id<'ReviewsBlockedWord'>[]> {
+    const tx = this.prisma.tx(market);
+    const live = await tx.settingsBlockedWord.findMany({
+      where: { marketId: market.marketId, id: { in: [...ids] }, removedAt: null },
+      select: { id: true },
+    });
+    if (live.length === 0) return [];
+    await tx.settingsBlockedWord.updateMany({
+      where: { marketId: market.marketId, id: { in: live.map((row) => row.id) }, removedAt: null },
+      data: { removedAt: toDate(at), removedByAccountId: by },
+    });
+    return live.map((row) => row.id as Id<'ReviewsBlockedWord'>);
+  }
+
+  async moveMany(
+    market: MarketContext,
+    ids: readonly Id<'ReviewsBlockedWord'>[],
+    categoryId: Id<'BlockedWordCategory'>,
+  ): Promise<readonly Id<'ReviewsBlockedWord'>[]> {
+    const tx = this.prisma.tx(market);
+    const live = await tx.settingsBlockedWord.findMany({
+      where: { marketId: market.marketId, id: { in: [...ids] }, removedAt: null },
+      select: { id: true },
+    });
+    if (live.length === 0) return [];
+    await tx.settingsBlockedWord.updateMany({
+      where: { marketId: market.marketId, id: { in: live.map((row) => row.id) }, removedAt: null },
+      data: { categoryId },
+    });
+    return live.map((row) => row.id as Id<'ReviewsBlockedWord'>);
+  }
+
+  async addCategory(market: MarketContext, category: NewCategory): Promise<void> {
+    await this.prisma.tx(market).settingsBlockedWordCategory.createMany({
+      data: [
+        {
+          marketId: market.marketId,
+          tenantId: market.tenantId,
+          id: category.id,
+          code: null,
+          names: { ...category.names },
+          catalogueAction: category.actions.catalogue,
+          reviewsAction: category.actions.reviews,
+          assistantAction: category.actions.assistant,
+          version: 1,
+          createdAt: toDate(category.at),
+          createdByAccountId: category.by,
+          updatedAt: toDate(category.at),
+        },
+      ],
+    });
+  }
+
+  async changeCategory(
+    market: MarketContext,
+    id: Id<'BlockedWordCategory'>,
+    expectedVersion: number,
+    change: {
+      readonly names: Readonly<Record<string, string>>;
+      readonly actions: Readonly<Record<BlockedWordArea, BlockedWordAction>>;
+      readonly archived: boolean;
+    },
+    at: Temporal.Instant,
+    by: Id<'Account'>,
+  ): Promise<boolean> {
+    const updated = await this.prisma.tx(market).settingsBlockedWordCategory.updateMany({
+      where: { marketId: market.marketId, id, version: expectedVersion },
+      data: {
+        names: { ...change.names },
+        catalogueAction: change.actions.catalogue,
+        reviewsAction: change.actions.reviews,
+        assistantAction: change.actions.assistant,
+        version: expectedVersion + 1,
+        updatedAt: toDate(at),
+        archivedAt: change.archived ? toDate(at) : null,
+        archivedByAccountId: change.archived ? by : null,
+      },
+    });
+    return updated.count === 1;
+  }
+
   async hasBaseWords(market: MarketContext): Promise<boolean> {
     const row = await this.prisma.tx(market).settingsBlockedWord.findFirst({
       where: { marketId: market.marketId, source: 'base' },
@@ -116,6 +229,7 @@ export class PrismaBlockedWordRepository implements BlockedWordRepository {
         assistant: action(row.assistantAction),
       },
       archived: row.archivedAt !== null,
+      version: row.version,
     }));
   }
 

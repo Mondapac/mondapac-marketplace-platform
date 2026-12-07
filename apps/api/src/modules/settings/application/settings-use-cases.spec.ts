@@ -30,6 +30,20 @@ import type {
 import type { SettingsDependencies } from './settings-dependencies';
 import { REVIEWS_CODES, SETTING_DEFINITIONS } from '../domain/definitions';
 import { readSettingValue, SETTING_SUBJECT_KIND } from './settings-flow';
+import type { ContentWordsDependencies } from './content-blocked-words';
+import { AddContentBlockedWords } from './use-cases/add-content-blocked-words.use-case';
+import { ChangeBlockedWordCategory } from './use-cases/change-blocked-word-category.use-case';
+import { CountContentBlockedWords } from './use-cases/count-content-blocked-words.use-case';
+import { ExportContentBlockedWords } from './use-cases/export-content-blocked-words.use-case';
+import { ImportContentBlockedWords } from './use-cases/import-content-blocked-words.use-case';
+import { ListContentBlockedWords } from './use-cases/list-content-blocked-words.use-case';
+import { MakeBlockedWordCategory } from './use-cases/make-blocked-word-category.use-case';
+import { MoveContentBlockedWords } from './use-cases/move-content-blocked-words.use-case';
+import { RemoveContentBlockedWords } from './use-cases/remove-content-blocked-words.use-case';
+import { TestBlockedText } from './use-cases/test-blocked-text.use-case';
+import { ViewBlockedWordCategories } from './use-cases/view-blocked-word-categories.use-case';
+import { ensureStarterCategories } from './blocked-words-list';
+import { MemoryBlockedWords } from './testing/memory-blocked-words';
 import { SettingsReverter } from './settings-reverter';
 import { SettingsFacadeImplementation } from '../presentation/settings.facade';
 import { ChangeAiSetting } from './use-cases/change-ai-setting.use-case';
@@ -83,13 +97,6 @@ import { RemoveReviewsBlockedWord } from './use-cases/remove-reviews-blocked-wor
 import { ViewReviewsBlockedWords } from './use-cases/view-reviews-blocked-words.use-case';
 import { ReadReviewsBlockedWords } from './use-cases/read-reviews-blocked-words.use-case';
 import type { BlockedWordsDependencies } from './reviews-blocked-words';
-import type {
-  BlockedWordCategoryRecord,
-  BlockedWordListVersion,
-  BlockedWordRecord,
-  BlockedWordRepository,
-  NewStarterCategory,
-} from './ports/blocked-word.repository';
 import type { OutboxWriter } from '../../../platform/events/outbox-writer';
 import { LiveBlockedWords } from '../../../platform/content-filter/live-blocked-words';
 import { ContentFilter } from '../../../platform/content-filter/content-filter';
@@ -193,94 +200,6 @@ class MemorySettings implements MarketSettingRepository {
     return Promise.resolve(
       this.historyRows(market, code).find((row) => row.version === version) ?? null,
     );
-  }
-}
-
-/** The blocked words tables in memory: live rows per Market, a removed row leaves the list. */
-class MemoryBlockedWords implements BlockedWordRepository {
-  readonly rows: { market: string; record: BlockedWordRecord; removed: boolean }[] = [];
-  readonly categoryRows: { market: string; record: BlockedWordCategoryRecord }[] = [];
-  readonly versions = new Map<string, BlockedWordListVersion>();
-  failReads = false;
-  listLive(market: MarketContext): Promise<readonly BlockedWordRecord[]> {
-    if (this.failReads) return Promise.reject(new Error('store down'));
-    return Promise.resolve(
-      this.rows
-        .filter((row) => row.market === market.marketId && !row.removed)
-        .map((row) => row.record)
-        .sort((a, b) => a.language.localeCompare(b.language) || a.word.localeCompare(b.word)),
-    );
-  }
-  countLive(market: MarketContext, language: string): Promise<number> {
-    return this.listLive(market).then((rows) => rows.filter((r) => r.language === language).length);
-  }
-  addIfAbsent(market: MarketContext, record: BlockedWordRecord): Promise<boolean> {
-    const live = this.rows.some(
-      (row) =>
-        row.market === market.marketId &&
-        !row.removed &&
-        row.record.language === record.language &&
-        row.record.word === record.word,
-    );
-    if (!live) this.rows.push({ market: market.marketId, record, removed: false });
-    return Promise.resolve(!live);
-  }
-  remove(market: MarketContext, wordId: Id<'ReviewsBlockedWord'>): Promise<boolean> {
-    const row = this.rows.find(
-      (r) => r.market === market.marketId && r.record.id === wordId && !r.removed,
-    );
-    if (row) row.removed = true;
-    return Promise.resolve(row !== undefined);
-  }
-  hasBaseWords(market: MarketContext): Promise<boolean> {
-    if (this.failReads) return Promise.reject(new Error('store down'));
-    return Promise.resolve(
-      this.rows.some((row) => row.market === market.marketId && row.record.source === 'base'),
-    );
-  }
-  categories(market: MarketContext): Promise<readonly BlockedWordCategoryRecord[]> {
-    if (this.failReads) return Promise.reject(new Error('store down'));
-    return Promise.resolve(
-      this.categoryRows.filter((row) => row.market === market.marketId).map((row) => row.record),
-    );
-  }
-  addStarterCategories(
-    market: MarketContext,
-    categories: readonly NewStarterCategory[],
-  ): Promise<number> {
-    let added = 0;
-    for (const category of categories) {
-      const taken = this.categoryRows.some(
-        (row) => row.market === market.marketId && row.record.code === category.code,
-      );
-      if (taken) continue;
-      this.categoryRows.push({
-        market: market.marketId,
-        record: {
-          id: category.id,
-          code: category.code,
-          names: category.names,
-          actions: category.actions,
-          archived: false,
-        },
-      });
-      added += 1;
-    }
-    return Promise.resolve(added);
-  }
-  listVersion(market: MarketContext): Promise<BlockedWordListVersion | null> {
-    if (this.failReads) return Promise.reject(new Error('store down'));
-    return Promise.resolve(this.versions.get(market.marketId) ?? null);
-  }
-  bumpListVersion(
-    market: MarketContext,
-    _at: Temporal.Instant,
-    firstId: Id<'BlockedWordList'>,
-  ): Promise<BlockedWordListVersion> {
-    const known = this.versions.get(market.marketId);
-    const next = { id: known?.id ?? firstId, version: (known?.version ?? 0) + 1 };
-    this.versions.set(market.marketId, next);
-    return Promise.resolve(next);
   }
 }
 
@@ -3760,6 +3679,440 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
         });
         expect(ReadReviewsBlockedWords.access.rule).toEqual({ kind: 'anonymous' });
         expect(SeedBlockedWords.access.rule).toEqual({ kind: 'system' });
+      });
+
+      describe('content page (phase 3)', () => {
+        let contentDeps: ContentWordsDependencies;
+        beforeEach(async () => {
+          // The seed job has made the starter categories (no starter words: the tests count words).
+          await ensureStarterCategories(wordDeps, market, T0);
+          audit.entries.length = 0;
+          outbox.events.length = 0;
+          contentDeps = {
+            ...wordDeps,
+            sheetWriter: { xlsx: () => (async function* () {})() },
+            fileParser: {
+              format: 'xlsx',
+              sniff: () => false,
+              parse: () => Promise.reject(new Error('unused')),
+            },
+          };
+        });
+        const run = <T>(
+          useCase: new (
+            g: typeof gate,
+            d: ContentWordsDependencies,
+          ) => { execute: (c: CallContext, i: never) => Promise<T> },
+          input: Record<string, unknown>,
+          context = adminCtx(),
+        ) => new useCase(gate, contentDeps).execute(context, input as never);
+        const categories = async () => {
+          const shown = await run(ViewBlockedWordCategories, {});
+          if (!shown.ok) throw new Error(shown.error.code);
+          return shown.value;
+        };
+
+        it('lists one language with views, filters, sort, counts and the language menu', async () => {
+          const profanity = (await categories()).find((c) => c.code === 'profanity')!;
+          await run(AddContentBlockedWords, {
+            language: 'en',
+            categoryId: profanity.id,
+            words: ['x1'],
+          });
+          const hate = (await categories()).find((c) => c.code === 'hate')!;
+          await run(AddContentBlockedWords, {
+            language: 'en',
+            categoryId: hate.id,
+            words: ['bravo', 'alpha'],
+            note: 'seen',
+          });
+          await run(AddContentBlockedWords, {
+            language: 'fa',
+            categoryId: profanity.id,
+            words: ['کلمه'],
+          });
+          const all = await run(ListContentBlockedWords, { language: 'en' });
+          if (!all.ok) throw new Error(all.error.code);
+          expect(all.value.items.map((row) => row.word)).toEqual(['alpha', 'bravo', 'x1']);
+          expect(all.value.counts).toEqual({ live: 3, removed: 0, all: 3 });
+          expect(all.value.limit).toBe(500);
+          expect(all.value.languages.map((l) => [l.code, l.englishName, l.live])).toEqual([
+            ['en', 'English', 3],
+            ['fa', 'Persian', 1],
+          ]);
+          const filtered = await run(ListContentBlockedWords, {
+            language: 'en',
+            category: hate.id,
+            q: 'ALP',
+          });
+          expect(filtered.ok && filtered.value.items.map((row) => row.word)).toEqual(['alpha']);
+          const note = await run(ListContentBlockedWords, {
+            language: 'en',
+            q: 'seen',
+            sort: 'added',
+            direction: 'desc',
+          });
+          expect(note.ok && note.value.items).toHaveLength(2);
+          const bad = await run(ListContentBlockedWords, { language: 'en', view: 'nope' });
+          expect(bad).toMatchObject({ ok: false, error: { code: 'validation.failed' } });
+          expect(await run(ListContentBlockedWords, { language: 'EN!' })).toMatchObject({
+            ok: false,
+          });
+          expect(await run(ListContentBlockedWords, { language: 'en', stray: '1' })).toMatchObject({
+            ok: false,
+          });
+        });
+
+        it('adds in a chosen category with a note, spends one proof, and refuses an archived or unknown category', async () => {
+          const hate = (await categories()).find((c) => c.code === 'hate')!;
+          spentProofs.length = 0;
+          const added = await run(AddContentBlockedWords, {
+            language: 'en',
+            categoryId: hate.id,
+            words: ['one', 'two'],
+            note: ' n ',
+          });
+          if (!added.ok) throw new Error(added.error.code);
+          expect(added.value.added).toHaveLength(2);
+          expect(spentProofs).toEqual(['settings.content.change']);
+          expect(words.rows[0]!.record).toMatchObject({
+            categoryId: hate.id,
+            note: 'n',
+            source: 'admin',
+          });
+          const unknown = await run(AddContentBlockedWords, {
+            language: 'en',
+            categoryId: hate.id.replace(/.$/, 'f'),
+            words: ['z1'],
+          });
+          expect(unknown).toMatchObject({
+            ok: false,
+            error: { code: 'blocked-words.category-not-found' },
+          });
+          expect(
+            await run(AddContentBlockedWords, { language: 'en', categoryId: 'x', words: ['z1'] }),
+          ).toMatchObject({ ok: false });
+        });
+
+        it('removes and moves words in bulk, audited by row id, and skips what is gone or already there', async () => {
+          const [profanity, hate] = [
+            (await categories()).find((c) => c.code === 'profanity')!,
+            (await categories()).find((c) => c.code === 'hate')!,
+          ];
+          const added = await run(AddContentBlockedWords, {
+            language: 'en',
+            categoryId: profanity.id,
+            words: ['aa', 'bb', 'cc'],
+          });
+          if (!added.ok) throw new Error(added.error.code);
+          const [a, b, c] = added.value.added.map((row) => row.id);
+          spentProofs.length = 0;
+          audit.entries.length = 0;
+          // An id that is no live word (here a category's) is skipped.
+          const movedOk = await run(MoveContentBlockedWords, {
+            ids: [a, b, profanity.id],
+            categoryId: hate.id,
+          });
+          expect(movedOk.ok && movedOk.value.moved).toBe(2);
+          expect(audit.entries.map((entry) => [entry.action, entry.targetId])).toEqual([
+            ['settings.blocked-word.category-changed', a],
+            ['settings.blocked-word.category-changed', b],
+          ]);
+          // Moving again changes nothing: no proof spent.
+          spentProofs.length = 0;
+          const again = await run(MoveContentBlockedWords, { ids: [a, b], categoryId: hate.id });
+          expect(again.ok && again.value.moved).toBe(0);
+          expect(spentProofs).toEqual([]);
+          const removed = await run(RemoveContentBlockedWords, { ids: [a, c] });
+          expect(removed.ok && removed.value.removed).toBe(2);
+          expect(spentProofs).toEqual(['settings.content.change']);
+          spentProofs.length = 0;
+          const gone = await run(RemoveContentBlockedWords, { ids: [a] });
+          expect(gone.ok && gone.value.removed).toBe(0);
+          expect(spentProofs).toEqual([]);
+          const view = await run(ListContentBlockedWords, { language: 'en', view: 'removed' });
+          expect(view.ok && view.value.items.map((row) => row.word)).toEqual(['aa', 'cc']);
+          expect(view.ok && view.value.counts).toEqual({ live: 1, removed: 2, all: 3 });
+          expect(await run(RemoveContentBlockedWords, { ids: [] })).toMatchObject({ ok: false });
+        });
+
+        it('makes, changes, archives and restores categories; archive needs an empty one; versions guard changes', async () => {
+          const made = await run(MakeBlockedWordCategory, {
+            names: { en: 'Spam', fa: 'هرزنامه' },
+            actions: { catalogue: 'refuse', reviews: 'hold', assistant: 'off' },
+          });
+          if (!made.ok) throw new Error(made.error.code);
+          expect(made.value).toMatchObject({ version: 1, code: null, archived: false });
+          const dupe = await run(MakeBlockedWordCategory, {
+            names: { en: 'spam' },
+            actions: { catalogue: 'refuse', reviews: 'hold', assistant: 'off' },
+          });
+          expect(dupe).toMatchObject({
+            ok: false,
+            error: { fields: [{ path: 'names', code: 'duplicate' }] },
+          });
+          const badActions = await run(MakeBlockedWordCategory, {
+            names: { en: 'X1' },
+            actions: { catalogue: 'nope' },
+          });
+          expect(badActions).toMatchObject({ ok: false, error: { code: 'validation.failed' } });
+          const id = made.value.id;
+          const base = {
+            id,
+            expectedVersion: 1,
+            names: { en: 'Spam' },
+            actions: { catalogue: 'hold', reviews: 'hold', assistant: 'off' },
+            archived: false,
+          };
+          const changed = await run(ChangeBlockedWordCategory, base);
+          expect(changed.ok && changed.value.version).toBe(2);
+          expect(audit.entries.at(-1)).toMatchObject({
+            action: 'settings.blocked-word-category.edited',
+            targetId: id,
+            after: { version: 2 },
+          });
+          expect(await run(ChangeBlockedWordCategory, base)).toMatchObject({
+            ok: false,
+            error: { code: 'settings.conflict' },
+          });
+          // A word in the category blocks the archive until it moves or goes.
+          const addedWord = await run(AddContentBlockedWords, {
+            language: 'en',
+            categoryId: id,
+            words: ['spamword'],
+          });
+          if (!addedWord.ok) throw new Error(addedWord.error.code);
+          const archive = { ...base, expectedVersion: 2, archived: true };
+          expect(await run(ChangeBlockedWordCategory, archive)).toMatchObject({
+            ok: false,
+            error: { code: 'blocked-words.category-not-empty' },
+          });
+          await run(RemoveContentBlockedWords, { ids: [addedWord.value.added[0]!.id] });
+          const archived = await run(ChangeBlockedWordCategory, archive);
+          expect(archived.ok && archived.value.archived).toBe(true);
+          expect(audit.entries.at(-1)).toMatchObject({
+            action: 'settings.blocked-word-category.archived',
+            targetId: id,
+          });
+          const refusedWord = await run(AddContentBlockedWords, {
+            language: 'en',
+            categoryId: id,
+            words: ['late'],
+          });
+          expect(refusedWord).toMatchObject({
+            ok: false,
+            error: { fields: [{ path: 'categoryId', code: 'archived' }] },
+          });
+          const restored = await run(ChangeBlockedWordCategory, { ...base, expectedVersion: 3 });
+          expect(restored.ok && restored.value.archived).toBe(false);
+          expect(audit.entries.at(-1)).toMatchObject({
+            action: 'settings.blocked-word-category.restored',
+          });
+          // No audit row, event or error carries a category name.
+          expect(JSON.stringify(audit.entries)).not.toContain('Spam');
+          expect(JSON.stringify(outbox.events)).not.toContain('Spam');
+        });
+
+        it('tests a text against the live words and the strictest action per area', async () => {
+          const list = await categories();
+          const hate = list.find((c) => c.code === 'hate')!;
+          const cultural = list.find((c) => c.code === 'cultural-religious')!;
+          await run(AddContentBlockedWords, {
+            language: 'en',
+            categoryId: hate.id,
+            words: ['badone'],
+          });
+          await run(AddContentBlockedWords, {
+            language: 'en',
+            categoryId: cultural.id,
+            words: ['touchy'],
+          });
+          const clear = await run(TestBlockedText, { text: 'a nice sentence' });
+          expect(clear.ok && clear.value.hits).toEqual([]);
+          expect(clear.ok && clear.value.outcome).toEqual({
+            catalogue: 'clear',
+            reviews: 'clear',
+            assistant: 'clear',
+          });
+          const touchy = await run(TestBlockedText, { text: 'This is Touchy.' });
+          expect(touchy.ok && touchy.value.outcome).toEqual({
+            catalogue: 'hold',
+            reviews: 'hold',
+            assistant: 'clear',
+          });
+          const both = await run(TestBlockedText, { text: 'touchy and b@done' });
+          expect(both.ok && both.value.outcome).toEqual({
+            catalogue: 'refuse',
+            reviews: 'hold',
+            assistant: 'refuse',
+          });
+          expect(both.ok && both.value.hits.map((hit) => hit.word).sort()).toEqual([
+            'badone',
+            'touchy',
+          ]);
+          expect(await run(TestBlockedText, { text: '   ' })).toMatchObject({ ok: false });
+          // Read only: no proof, no audit row, no version move.
+          expect(audit.entries.some((entry) => String(entry.action).includes('test'))).toBe(false);
+        });
+
+        it('exports one language as an importable sheet and all languages in one', async () => {
+          const profanity = (await categories()).find((c) => c.code === 'profanity')!;
+          await run(AddContentBlockedWords, {
+            language: 'en',
+            categoryId: profanity.id,
+            words: ['=cmd', 'plain'],
+          });
+          await run(AddContentBlockedWords, {
+            language: 'fa',
+            categoryId: profanity.id,
+            words: ['کلمه'],
+          });
+          const read = async (input: Record<string, unknown>) => {
+            const written: string[][] = [];
+            contentDeps = {
+              ...contentDeps,
+              sheetWriter: {
+                xlsx: (name, rows) =>
+                  (async function* () {
+                    written.push([`sheet:${name}`]);
+                    for await (const row of rows) written.push([...row]);
+                    yield new Uint8Array();
+                  })(),
+              },
+            };
+            const file = await run(ExportContentBlockedWords, input);
+            if (!file.ok) throw new Error(file.error.code);
+            for await (const chunk of file.value.chunks) void chunk;
+            return { written, file: file.value };
+          };
+          const en = await read({ language: 'en', format: 'xlsx', columns: 'note,source' });
+          expect(en.written).toEqual([
+            ['sheet:English'],
+            ['Word', 'Category', 'Note', 'Source'],
+            ['=cmd', 'Profanity', '', 'admin'],
+            ['plain', 'Profanity', '', 'admin'],
+          ]);
+          const all = await read({ language: 'all', format: 'xlsx' });
+          expect(all.written[0]).toEqual(['sheet:All languages']);
+          expect(all.written[1]).toEqual(['Language', 'Word', 'Category']);
+          expect(all.written).toHaveLength(5);
+          const picked = await read({
+            language: 'en',
+            format: 'xlsx',
+            ids: words.rows[1]!.record.id,
+          });
+          expect(picked.written).toHaveLength(3);
+          expect(
+            await run(ExportContentBlockedWords, { language: 'en', format: 'pdf' }),
+          ).toMatchObject({ ok: false });
+        });
+
+        it('imports the language sheet: dry run spends nothing, repeated and unknown rows are refused', async () => {
+          const profanity = (await categories()).find((c) => c.code === 'profanity')!;
+          await run(AddContentBlockedWords, {
+            language: 'en',
+            categoryId: profanity.id,
+            words: ['listed'],
+          });
+          const table = {
+            format: 'xlsx' as const,
+            header: ['Word', 'Category', 'Note'],
+            rowCount: 6,
+            rows: [
+              ['New One', 'hate', 'n1'],
+              ['listed', '', ''],
+              ['new one', '', ''],
+              ['x', '', ''],
+              ['fine', 'No such', ''],
+              ['شی', 'Sexual', ''],
+            ].map((cells, index) => ({ rowNumber: index + 2, cells })),
+          };
+          contentDeps = {
+            ...contentDeps,
+            fileParser: {
+              format: 'xlsx',
+              sniff: () => true,
+              parse: () => Promise.resolve({ ok: true, value: table }),
+            },
+          };
+          const data = Buffer.from('PK-stub').toString('base64');
+          spentProofs.length = 0;
+          const check = await run(ImportContentBlockedWords, {
+            language: 'en',
+            data,
+            dryRun: true,
+          });
+          if (!check.ok) throw new Error(check.error.code);
+          expect(check.value).toMatchObject({
+            dryRun: true,
+            rowsRead: 6,
+            toAdd: 2,
+            added: 0,
+            alreadyListed: 1,
+            refused: 3,
+          });
+          expect(check.value.refusedRows.map((row) => [row.row, row.reason])).toEqual([
+            [4, 'repeated-in-file'],
+            [5, 'word'],
+            [6, 'category'],
+          ]);
+          expect(spentProofs).toEqual([]);
+          const done = await run(ImportContentBlockedWords, { language: 'en', data });
+          expect(done.ok && done.value.added).toBe(2);
+          expect(spentProofs).toEqual(['settings.content.change']);
+          expect(
+            words.rows.filter((row) => row.record.language === 'en').map((row) => row.record.word),
+          ).toEqual(['listed', 'new one', 'شی']);
+          expect(JSON.stringify(done)).not.toContain('new one');
+          expect(
+            await run(ImportContentBlockedWords, { language: 'en', data: '###' }),
+          ).toMatchObject({ ok: false });
+        });
+
+        it('refuses an import file over 45,000 bytes before reading it', async () => {
+          const huge = 'A'.repeat(60_004);
+          expect(
+            await run(ImportContentBlockedWords, { language: 'en', data: huge }),
+          ).toMatchObject({ ok: false, error: { code: 'file.too-large', maxBytes: 45_000 } });
+        });
+
+        it('is reached by the content keys and refuses an acting-as or seller caller', async () => {
+          const view = { kind: 'permissions', allOf: ['settings.content.view'] };
+          const manage = { kind: 'permissions', allOf: ['settings.content.manage'] };
+          for (const type of [
+            ListContentBlockedWords,
+            CountContentBlockedWords,
+            ExportContentBlockedWords,
+            ViewBlockedWordCategories,
+            TestBlockedText,
+          ]) {
+            expect(type.access.rule).toEqual(view);
+          }
+          for (const type of [
+            AddContentBlockedWords,
+            ImportContentBlockedWords,
+            RemoveContentBlockedWords,
+            MoveContentBlockedWords,
+            MakeBlockedWordCategory,
+            ChangeBlockedWordCategory,
+          ]) {
+            expect(type.access.rule).toEqual(manage);
+          }
+          const noProof = await (async () => {
+            proofLeft = false;
+            try {
+              return await run(AddContentBlockedWords, {
+                language: 'en',
+                categoryId: (await categories()).find((c) => c.code === 'hate')!.id,
+                words: ['q1'],
+              });
+            } finally {
+              proofLeft = true;
+            }
+          })();
+          expect(noProof).toMatchObject({ ok: false, error: { code: 'second-factor.required' } });
+          expect(words.rows).toHaveLength(0);
+        });
       });
     });
   });

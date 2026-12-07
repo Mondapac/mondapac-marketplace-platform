@@ -368,12 +368,20 @@ describe.each(TEST_MARKETS)('settings in market %s (database)', (code) => {
           ),
         ),
       ).toBe(NO_PRIVILEGE);
-      // Phase 2 grants no category change yet (the admin page, phase 3, does).
+      // The admin page (phase 3) may move a word to another category: that column only.
       expect(
         await code_(
           sql.query(
             `UPDATE settings.blocked_words SET category_id = $3 WHERE market_id = $1 AND id = $2`,
             [market.marketId, id, categoryId],
+          ),
+        ),
+      ).toBe('allowed');
+      expect(
+        await code_(
+          sql.query(
+            `UPDATE settings.blocked_words SET source = 'admin' WHERE market_id = $1 AND id = $2`,
+            [market.marketId, id],
           ),
         ),
       ).toBe(NO_PRIVILEGE);
@@ -424,10 +432,19 @@ describe.each(TEST_MARKETS)('settings in market %s (database)', (code) => {
       expect(await code_(category({ archived_at: new Date() }))).toBe(CHECK);
       expect(await code_(category({ code: 'political' }))).toBe('allowed');
       expect(await code_(category({ code: 'political' }))).toBe(UNIQUE);
+      // The admin page (phase 3) edits names, actions, version and archive state; never the code.
       expect(
         await code_(
           sql.query(
-            `UPDATE settings.blocked_word_categories SET reviews_action = 'off' WHERE market_id = $1`,
+            `UPDATE settings.blocked_word_categories SET reviews_action = 'off' WHERE market_id = $1 AND code = 'political'`,
+            [market.marketId],
+          ),
+        ),
+      ).toBe('allowed');
+      expect(
+        await code_(
+          sql.query(
+            `UPDATE settings.blocked_word_categories SET code = 'renamed' WHERE market_id = $1 AND code = 'political'`,
             [market.marketId],
           ),
         ),

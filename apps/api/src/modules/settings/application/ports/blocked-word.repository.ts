@@ -21,6 +21,11 @@ export interface BlockedWordRecord {
   readonly addedBy: Id<'Account'> | null;
 }
 
+/** A word of the page's list: live, or removed (kept on its row for the Removed view). */
+export interface BlockedWordRow extends BlockedWordRecord {
+  readonly removedAt: Temporal.Instant | null;
+}
+
 /** One category of the Market's blocked words, archived or not. */
 export interface BlockedWordCategoryRecord {
   readonly id: Id<'BlockedWordCategory'>;
@@ -29,6 +34,17 @@ export interface BlockedWordCategoryRecord {
   readonly names: Readonly<Record<string, string>>;
   readonly actions: Readonly<Record<BlockedWordArea, BlockedWordAction>>;
   readonly archived: boolean;
+  /** 1 when made, +1 for each change (the page sends it back to change the category). */
+  readonly version: number;
+}
+
+/** A category an admin makes. */
+export interface NewCategory {
+  readonly id: Id<'BlockedWordCategory'>;
+  readonly names: Readonly<Record<string, string>>;
+  readonly actions: Readonly<Record<BlockedWordArea, BlockedWordAction>>;
+  readonly at: Temporal.Instant;
+  readonly by: Id<'Account'>;
 }
 
 /** A starter category to add (the seed); added only when the Market has no category of its code. */
@@ -73,6 +89,39 @@ export interface BlockedWordRepository {
     market: MarketContext,
     categories: readonly NewStarterCategory[],
   ): Promise<number>;
+  /** Every word of the Market, removed ones too, by language then word (the page's list). */
+  listAll(market: MarketContext): Promise<readonly BlockedWordRow[]>;
+  /** Removes the live words among `ids`; answers the ids it removed. */
+  removeMany(
+    market: MarketContext,
+    ids: readonly Id<'ReviewsBlockedWord'>[],
+    at: Temporal.Instant,
+    by: Id<'Account'>,
+  ): Promise<readonly Id<'ReviewsBlockedWord'>[]>;
+  /** Moves the live words among `ids` to a category; answers the ids it moved. */
+  moveMany(
+    market: MarketContext,
+    ids: readonly Id<'ReviewsBlockedWord'>[],
+    categoryId: Id<'BlockedWordCategory'>,
+  ): Promise<readonly Id<'ReviewsBlockedWord'>[]>;
+  /** Makes a category an admin chose to add. */
+  addCategory(market: MarketContext, category: NewCategory): Promise<void>;
+  /**
+   * Changes a category when its version is `expectedVersion` (names and actions, and archived on or
+   * off); false when the version moved on or the Market has no such category.
+   */
+  changeCategory(
+    market: MarketContext,
+    id: Id<'BlockedWordCategory'>,
+    expectedVersion: number,
+    change: {
+      readonly names: Readonly<Record<string, string>>;
+      readonly actions: Readonly<Record<BlockedWordArea, BlockedWordAction>>;
+      readonly archived: boolean;
+    },
+    at: Temporal.Instant,
+    by: Id<'Account'>,
+  ): Promise<boolean>;
   /** The list version, or null before the first change. */
   listVersion(market: MarketContext): Promise<BlockedWordListVersion | null>;
   /** Moves the list version on by one (the first change makes it 1 with the given id). */

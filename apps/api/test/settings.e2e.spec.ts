@@ -87,6 +87,21 @@ it('maps every refusal code of the settings routes to its exact status', () => {
     'second-factor.enrolment-required': 403,
     'ai.evaluation-not-found': 404,
     'ai.playground-limit-reached': 429,
+    'blocked-words.category-not-found': 404,
+    'blocked-words.category-not-empty': 409,
+    'file.too-large': 413,
+    'file.unpacked-too-large': 413,
+    'file.unsupported-type': 415,
+    'file.empty': 422,
+    'file.unreadable': 422,
+    'file.too-many-columns': 422,
+    'file.cell-too-long': 422,
+    'file.too-many-rows': 422,
+    'file.formula-cell': 422,
+    'file.no-rows': 422,
+    'file.too-complex': 422,
+    'file.sheet-not-found': 422,
+    'file.busy': 503,
   });
 });
 
