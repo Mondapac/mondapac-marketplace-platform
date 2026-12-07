@@ -49,9 +49,11 @@ import {
 } from '../../../../src/offer-review/standing.ts';
 import { CategoryProposalsCard } from '../../../../src/sellers/category-proposals-card.tsx';
 import { DECIDE_PERMISSION as PROPOSAL_DECIDE_PERMISSION } from '../../../../src/categories/proposals/types.ts';
-import { OwnerSecondFactorCard } from '../../../../src/sellers/owner-second-factor-card.tsx';
-import { SellerAccessCard } from '../../../../src/sellers/seller-access-card.tsx';
 import { BackToSellers, ReviewView } from '../../../../src/sellers/review-view.tsx';
+import { ACCESS, ACCESS_TONE } from '../../../../src/sellers/access-tone.ts';
+import { SellerHeader, storeUrlOf } from '../../../../src/sellers/seller-header.tsx';
+import { known } from '../../../../src/sellers/format.ts';
+import { VIEW_PERMISSION as ORDERS_VIEW_PERMISSION } from '../../../../src/orders/types.ts';
 import { ProgressView } from '../../../../src/sellers/progress-view.tsx';
 import { progressPath, type SellerProgress } from '../../../../src/sellers/progress-types.ts';
 import { LIST_PERMISSION } from '../../../../src/sellers/types.ts';
@@ -330,6 +332,27 @@ export default async function SellerReviewPage({
       ),
       loadMembership(sellerId, permissionKeys.includes(MEMBERSHIPS_VIEW_PERMISSION)),
     ]);
+    // "View store" needs the shop's slug, which only the progress read carries.
+    const slug =
+      (panelConfig().storefrontOrigin ?? null) === null
+        ? null
+        : ((await loadProgress(sellerId, permissionKeys))?.slug ?? null);
+    const access = known(result.body.access, ACCESS);
+    const header = (
+      <SellerHeader
+        sellerId={sellerId}
+        storeName={result.body.current.content.storeName}
+        accessLabel={t(`sellers.review.access.${access}`)}
+        accessTone={ACCESS_TONE[access] ?? 'neutral'}
+        access={result.body.access}
+        storeUrl={storeUrlOf(panelConfig().storefrontOrigin ?? null, slug)}
+        canSeeOrders={permissionKeys.includes(ORDERS_VIEW_PERMISSION)}
+        canSuspend={permissionKeys.includes(SUSPEND_PERMISSION)}
+        canResetOwner={permissionKeys.includes(OWNER_RESET_PERMISSION)}
+        canRecalculate={permissionKeys.includes(HEALTH_RECALCULATE_PERMISSION)}
+        csrfToken={csrfToken}
+      />
+    );
     const canViewHolds = permissionKeys.includes(HOLD_VIEW_PERMISSION);
     // List paging (settings): page numbers only when the Market says so; a value that cannot be
     // read (or may not be read) means Previous and next. Read only for the lists that need it.
@@ -346,12 +369,7 @@ export default async function SellerReviewPage({
     const zone = localZone(gate.session.timezone, gate.session.marketTimezone);
     return shell(
       <div className="flex flex-col gap-6">
-        <ReviewView review={result.body} decide={decide} />
-        {/* Suspend or lift: only for a holder of the key, in a state where it applies (SEL-07). */}
-        {permissionKeys.includes(SUSPEND_PERMISSION) &&
-        (result.body.access === 'approved' || result.body.access === 'suspended') ? (
-          <SellerAccessCard sellerId={sellerId} access={result.body.access} csrfToken={csrfToken} />
-        ) : null}
+        <ReviewView review={result.body} decide={decide} header={header} />
         {permissionKeys.includes('customers.customers.view') ? (
           // The seller's Customers tab (customers management phase 3): its own page.
           <nav aria-label={t('customers.seller-tab.nav')}>
@@ -363,14 +381,7 @@ export default async function SellerReviewPage({
             </a>
           </nav>
         ) : null}
-        {health === null ? null : (
-          <SellerHealthCard
-            sellerId={sellerId}
-            initial={health}
-            canRecalculate={permissionKeys.includes(HEALTH_RECALCULATE_PERMISSION)}
-            csrfToken={csrfToken}
-          />
-        )}
+        {health === null ? null : <SellerHealthCard initial={health} />}
         {reviewFlags === null && reviewStanding === null ? null : (
           <OfferReviewCard
             sellerId={sellerId}
@@ -511,10 +522,6 @@ export default async function SellerReviewPage({
             message={t('commission.ledger.unavailable')}
             retryLabel={t('load.retry')}
           />
-        ) : null}
-        {/* The action shows only to an actor who holds its key; the server checks it again. */}
-        {permissionKeys.includes(OWNER_RESET_PERMISSION) ? (
-          <OwnerSecondFactorCard sellerId={sellerId} csrfToken={csrfToken} />
         ) : null}
       </div>,
     );

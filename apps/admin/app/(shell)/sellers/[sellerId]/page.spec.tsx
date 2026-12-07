@@ -25,7 +25,7 @@ vi.mock('next/navigation', () => ({
 vi.mock('../../../../src/server/server-fetch.ts', () => ({ serverGet: mocks.get }));
 vi.mock('../../../../src/server/session.ts', () => ({ requireSession: mocks.session }));
 vi.mock('../../../../src/sellers/review-view.tsx', () => ({
-  ReviewView: () => <div />,
+  ReviewView: ({ header }: { header?: ReactNode }) => <div>{header}</div>,
   BackToSellers: ({ label }: { label: string }) => <a href="/sellers">{label}</a>,
 }));
 vi.mock('../../../../src/sellers/progress-view.tsx', () => ({
@@ -33,8 +33,28 @@ vi.mock('../../../../src/sellers/progress-view.tsx', () => ({
     <section data-status={progress.status}>progress view</section>
   ),
 }));
-vi.mock('../../../../src/sellers/owner-second-factor-card.tsx', () => ({
-  OwnerSecondFactorCard: () => <section>owner reset card</section>,
+// The header is a client part (menu, dialogs): here it only shows what the page hands it.
+vi.mock('../../../../src/sellers/seller-header.tsx', () => ({
+  SellerHeader: (props: {
+    storeName: string;
+    storeUrl: string | null;
+    canResetOwner: boolean;
+    canSuspend: boolean;
+    canSeeOrders: boolean;
+    canRecalculate: boolean;
+  }) => (
+    <header
+      data-store-url={String(props.storeUrl)}
+      data-can-reset={String(props.canResetOwner)}
+      data-can-suspend={String(props.canSuspend)}
+      data-can-orders={String(props.canSeeOrders)}
+      data-can-recalculate={String(props.canRecalculate)}
+    >
+      {props.storeName}
+    </header>
+  ),
+  storeUrlOf: (origin: string | null, slug: string | null) =>
+    origin === null || slug === null ? null : `${origin}/s/${slug}`,
 }));
 vi.mock('../../../../src/sellers/category-proposals-card.tsx', () => ({
   CategoryProposalsCard: ({ canSeeQueue }: { canSeeQueue: boolean }) => (
@@ -102,7 +122,9 @@ vi.mock('../../../../src/commission/ledger-card.tsx', () => ({
 vi.mock('next/headers', () => ({
   headers: () => Promise.resolve(new Headers({ host: 'admin.localhost:3002' })),
 }));
-vi.mock('../../../../src/server/config.ts', () => ({ panelConfig: () => ({}) }));
+vi.mock('../../../../src/server/config.ts', () => ({
+  panelConfig: () => ({ storefrontOrigin: 'https://shop.example.test' }),
+}));
 vi.mock('../../../../src/server/bff.ts', () => ({ panelHostFor: () => ({ marketId: 'AU' }) }));
 vi.mock('../../../../src/payouts/terms-card.tsx', () => ({
   PayoutTermsCard: ({ currency, canEdit }: { currency: string | null; canEdit: boolean }) => (
@@ -131,6 +153,12 @@ vi.mock('../../../../src/server/admin-shell.tsx', () => ({
 }));
 
 const SELLER = '0190a000-0000-7000-8000-0000000000a1';
+/** What every read answers: the review read needs a store name and an access state. */
+const READ = {
+  access: 'approved',
+  slug: 'cedar-lane',
+  current: { content: { storeName: 'Cedar Lane Halal Meats' } },
+};
 const session = (permissionKeys: string[]): AdminSession => ({
   accountId: 'a',
   roleId: 'r',
@@ -147,37 +175,49 @@ const session = (permissionKeys: string[]): AdminSession => ({
 const show = async () =>
   render(await SellerReviewPage({ params: Promise.resolve({ sellerId: SELLER }) }));
 
-describe('admin seller page: the owner two-step reset card', () => {
+describe('admin seller page: the header', () => {
   beforeEach(() => {
     mocks.get.mockReset();
-    mocks.get.mockResolvedValue({ kind: 'ok', body: {} });
+    mocks.get.mockResolvedValue({ kind: 'ok', body: READ });
   });
   afterEach(cleanup);
 
-  it('shows the card only to an actor who holds the reset key', async () => {
+  it('hands the header what the role may do, and the store address', async () => {
     mocks.session.mockResolvedValue({
       kind: 'ok',
-      session: session(['sellers.business-details.view']),
+      session: session(['sellers.business-details.view', 'sellers.seller.view']),
     });
     await show();
-    expect(screen.queryByText('owner reset card')).toBeNull();
+    const header = screen.getByRole('banner');
+    expect(header.textContent).toBe('Cedar Lane Halal Meats');
+    expect(header.getAttribute('data-can-reset')).toBe('false');
+    expect(header.getAttribute('data-can-suspend')).toBe('false');
+    expect(header.getAttribute('data-can-orders')).toBe('false');
+    expect(header.getAttribute('data-store-url')).toBe('https://shop.example.test/s/cedar-lane');
     cleanup();
     mocks.session.mockResolvedValue({
       kind: 'ok',
       session: session([
         'sellers.business-details.view',
         'identity.seller-account.reset-second-factor',
+        'identity.seller-access.suspend',
+        'ordering.order.view',
       ]),
     });
     await show();
-    expect(screen.getByText('owner reset card')).toBeTruthy();
+    const full = screen.getByRole('banner');
+    expect(full.getAttribute('data-can-reset')).toBe('true');
+    expect(full.getAttribute('data-can-suspend')).toBe('true');
+    expect(full.getAttribute('data-can-orders')).toBe('true');
+    // Without the list key the slug cannot be read: no store button.
+    expect(full.getAttribute('data-store-url')).toBe('null');
   });
 });
 
 describe('admin seller page: May propose categories', () => {
   beforeEach(() => {
     mocks.get.mockReset();
-    mocks.get.mockResolvedValue({ kind: 'ok', body: {} });
+    mocks.get.mockResolvedValue({ kind: 'ok', body: READ });
   });
   afterEach(cleanup);
 
@@ -223,7 +263,7 @@ describe('admin seller page: AI writing help card', () => {
         body:
           path.endsWith('/ai-access') || path.endsWith('/blog-access')
             ? { enabled: true, changedAt: null }
-            : {},
+            : READ,
       }),
     );
   });
@@ -265,7 +305,7 @@ describe('admin seller page: blog switch card', () => {
     mocks.get.mockImplementation((path: string) =>
       Promise.resolve({
         kind: 'ok',
-        body: path.endsWith('/blog-access') ? { enabled: true, changedAt: null } : {},
+        body: path.endsWith('/blog-access') ? { enabled: true, changedAt: null } : READ,
       }),
     );
   });
@@ -311,7 +351,7 @@ describe('admin seller page: payout terms and holds', () => {
           ? { listPaging: 'pages' }
           : path.endsWith('/ledger?limit=1')
             ? { currency: 'AUD', entries: [], totals: {}, nextCursor: null }
-            : {},
+            : READ,
       }),
     );
   });
@@ -389,7 +429,7 @@ describe('admin seller page: payout terms and holds', () => {
               kind: 'ok',
               body: path.endsWith('/ledger?limit=1')
                 ? { currency: 'AUD', entries: [], totals: {}, nextCursor: null }
-                : {},
+                : READ,
             },
       ),
     );
