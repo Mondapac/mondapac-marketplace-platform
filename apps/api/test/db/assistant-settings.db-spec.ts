@@ -18,6 +18,7 @@ import {
   FakePreviewTokens,
   FixedBlockedWords,
   FixedQuickPrompts,
+  noSellerAssistant,
 } from '../../src/modules/assistant/application/testing/assistant-fakes';
 import { SetAssistantSettings } from '../../src/modules/assistant/application/use-cases/set-assistant-settings.use-case';
 import { ViewAssistantSettings } from '../../src/modules/assistant/application/use-cases/view-assistant-settings.use-case';
@@ -125,6 +126,7 @@ describe.each(TEST_MARKETS)('assistant settings store in market %s (database)', 
     previewTokens: new FakePreviewTokens(),
     trail: dbChangeTrail('assistant', catalogue, db.unitOfWork, actors),
     stepUp: new FakeStepUp(),
+    ...noSellerAssistant(),
   });
   const auditRows = async (target: MarketContext) =>
     (

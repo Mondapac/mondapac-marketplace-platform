@@ -135,6 +135,7 @@
       "become": "Become a seller",
       "sign-in": "Seller sign in",
       "guidelines": "Seller guidelines",
+      "seller-terms": "Seller terms",
       "labels": "Certificate labels"
     },
     "company": "Mondapac",
@@ -2055,8 +2056,20 @@
       "about": "About us",
       "terms": "Terms of use",
       "privacy": "Privacy policy",
-      "sell-guidelines": "Seller guidelines"
+      "sell-guidelines": "Seller guidelines",
+      "sell-terms": "Seller terms"
     }
+  },
+  "info-page": {
+    "updated": "Last updated {date}",
+    "version": "Version {version}",
+    "faq": "Questions and answers",
+    "help-title": "Still need help?",
+    "help-link": "Help centre",
+    "contact-link": "Contact support",
+    "failed": "This page didn't load. Try again in a moment.",
+    "try-again": "Try again",
+    "home": "Go to the home page"
   },
   "seo": {
     "descriptions": {
@@ -2086,6 +2099,7 @@
       "account-delete": "Delete your {store} account: what is removed, what stays and how to cancel.",
       "personalization": "Choose the colours and text size of {store} on this device.",
       "coming-soon": "{name}: coming soon to {store}.",
+      "info-page": "{name} on {store}.",
       "offers": "Products on special right now from local sellers on {store}. Every price includes GST.",
       "cookies": "The cookies {store} uses and the optional ones you can switch on or off.",
       "review-policy": "How reviews work on {store}: who can write one, how they are checked, and what we never do.",

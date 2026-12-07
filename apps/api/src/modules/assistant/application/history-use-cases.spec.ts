@@ -38,6 +38,7 @@ import {
   RecordingOutbox,
   SequenceGuestTokens,
   UtcCalendar,
+  noSellerAssistant,
 } from './testing/assistant-fakes';
 import { DeleteConversation } from './use-cases/delete-conversation.use-case';
 import { ListConversations } from './use-cases/list-conversations.use-case';
@@ -167,6 +168,7 @@ describe.each(TEST_MARKET_IDS)('assistant conversation history in market %s', (c
       outbox: new RecordingOutbox(),
       trail: unusedChangeTrail,
       stepUp: new FakeStepUp(),
+      ...noSellerAssistant(),
     };
   });
 
@@ -566,7 +568,12 @@ describe.each(TEST_MARKET_IDS)('assistant conversation history in market %s', (c
       );
       const token = guestReply.ok ? guestReply.value.guestToken : null;
       later(24 * 400);
-      await conversations.purgeExpired(market, clock.now(), { customer: 365, guest: 30 }, 100);
+      await conversations.purgeExpired(
+        market,
+        clock.now(),
+        { customer: 365, guest: 30, seller: 30 },
+        100,
+      );
       const calls = runtime.requests.length;
 
       expect(await send('Again', conversationId(1))).toEqual({

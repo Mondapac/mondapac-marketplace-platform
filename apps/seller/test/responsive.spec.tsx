@@ -338,8 +338,9 @@ describe('two-step reset pages', () => {
       expect(text, file).not.toMatch(/\bw-\[\d+px\]|\bmin-w-\[\d+px\]|width:\s*\d+px/);
     }
     const card = readFileSync(join(__dirname, files[0] as string), 'utf8');
-    expect(card).toContain('<ActionRow>');
+    // The admin part is a dialog of the seller page header now: no card and no action row of its own.
     expect(card).toContain('<Dialog');
+    expect(card).not.toContain('<Card');
     const confirm = readFileSync(join(__dirname, files[1] as string), 'utf8');
     // The sign-in link is a 48px touch target; the button fills the auth column.
     expect(confirm).toContain('min-h-12');

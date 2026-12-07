@@ -426,7 +426,8 @@ export class AdminStorefrontController {
     ...ERROR,
     description:
       'storefront.nothing-to-publish, storefront.draft-changed, storefront.slug-taken, ' +
-      'storefront.page-locked or storefront.page-archived',
+      'storefront.page-locked, storefront.page-archived or storefront.page-own-draft (a legal ' +
+      'page is published by an admin who did not change its draft)',
   })
   async publishDraft(
     @Call() context: CallContext,

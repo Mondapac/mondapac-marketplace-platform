@@ -702,6 +702,8 @@ describe.each(TEST_MARKETS)('settings in market %s (database)', (code) => {
           'assistant.buyer-chat': true,
           'catalog.description-writer.seller': true,
           'catalog.description-writer.admin': true,
+          'assistant.seller-chat': true,
+          'assistant.seller-extract': true,
         },
         // No row: every in-house stage off, the rollback limits at their defaults (G6c).
         inHouse: {
@@ -799,6 +801,8 @@ describe.each(TEST_MARKETS)('settings in market %s (database)', (code) => {
         'assistant.buyer-chat': false,
         'catalog.description-writer.seller': true,
         'catalog.description-writer.admin': true,
+        'assistant.seller-chat': true,
+        'assistant.seller-extract': true,
       });
       const names = { namesOf: () => Promise.resolve(new Map<string, string>()) };
       const history = new ViewAiGatewayHistory(gate, { settings: deps, names });

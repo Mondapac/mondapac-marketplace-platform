@@ -1,6 +1,9 @@
 import type { FactoryProvider } from '@nestjs/common';
 import { PrismaService } from '../../../platform/persistence/prisma.service';
 import { LINK_TARGETS, type LinkTargets } from '../application/ports/link-targets';
+import { PAGE_TRANSLATIONS, type PageTranslations } from '../application/ports/page-translations';
+import { LANGUAGES_FACADE, type LanguagesFacade } from '../../languages';
+import { FacadePageTranslations } from './facade-page-translations';
 import { POPUP_REPOSITORY, type PopupRepository } from '../application/ports/popup.repository';
 import { PAGE_REPOSITORY, type PageRepository } from '../application/ports/page.repository';
 import { SLIDE_REPOSITORY, type SlideRepository } from '../application/ports/slide.repository';
@@ -110,5 +113,11 @@ export const storefrontProviders: readonly FactoryProvider[] = [
     inject: [CATALOG_ASSISTANT_FACADE, SELLERS_FACADE],
     useFactory: (tree: CatalogAssistantFacade, sellers: SellersFacade): LinkTargets =>
       new FacadeLinkTargets(tree, sellers),
+  },
+  {
+    provide: PAGE_TRANSLATIONS,
+    inject: [LANGUAGES_FACADE],
+    useFactory: (languages: LanguagesFacade): PageTranslations =>
+      new FacadePageTranslations(languages),
   },
 ];

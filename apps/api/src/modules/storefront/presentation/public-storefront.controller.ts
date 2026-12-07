@@ -68,21 +68,26 @@ export class PublicStorefrontController {
     summary: 'The published layout of a system page (public)',
     description:
       'No session needed. key is a system page (home, offers, express, category, search, product, ' +
-      'sellers, seller, cart, ...). A page never published answers its template defaults (versionNo null).',
+      'sellers, seller, cart, ...). A page never published answers its template defaults (versionNo null). ' +
+      'An information page (help, about, terms, ...) read with a Published language answers its ' +
+      'Reviewed translations in place of the English, text by text (language names it); any other ' +
+      'language, or none, answers the texts as written.',
   })
   @ApiParam({ name: 'key' })
+  @ApiQuery({ name: 'language', required: false, description: 'A language code, e.g. fa.' })
   @ApiOkResponse({ type: PublishedBody })
   @ApiNotFoundResponse({ ...ERROR, description: 'storefront.page-not-found' })
   async systemPage(
     @Call() context: CallContext,
     @Param('key') key: string,
+    @Query('language') language: string | undefined,
     @Res({ passthrough: true }) response: Response,
   ) {
     response.setHeader('Cache-Control', 'no-store');
     return this.answer(
       'storefront.view-published-page-route',
       context,
-      await this.page.execute(context, { key }),
+      await this.page.execute(context, { key, language }),
     );
   }
 

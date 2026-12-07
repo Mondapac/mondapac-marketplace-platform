@@ -32,6 +32,22 @@ export const TRANSLATION_LIST_STATUSES: readonly TranslationListStatus[] = [
 export type KeyState = 'active' | 'obsolete';
 
 /**
+ * What a key translates: `site` and `email` texts come from the code (the release manifest);
+ * `page` texts are the published words of a storefront information page (help, about, the legal
+ * pages), synced by storefront when the page is published. A release sync never touches a `page`
+ * key, and a page sync never touches a code key.
+ */
+export type KeyKind = 'site' | 'email' | 'page';
+
+/** The key prefixes a page text may use: `page.<page>.` and, for a legal page, `legal.<page>.`. */
+export const PAGE_KEY_PREFIX = /^(?:page|legal)\.[a-z][a-z0-9-]{0,39}\.$/u;
+/** One page text key: the page prefix, then a placement id and a short path. */
+export const PAGE_KEY = /^(?:page|legal)\.[a-z][a-z0-9-]{0,39}\.[A-Za-z0-9][A-Za-z0-9._-]{0,150}$/u;
+/** The most texts one page may sync, and the longest English of one text. */
+export const MAX_PAGE_TEXTS = 2_000;
+export const MAX_PAGE_TEXT_LENGTH = 25_000;
+
+/**
  * Keys that belong to a legal page (terms, privacy, cookies policy) are always sensitive: a second
  * person approves every translation of them. The legal pages are still "coming soon"; when they
  * arrive their texts live under this prefix.
@@ -93,22 +109,35 @@ export function judgeSave(input: SaveInput): Result<SaveJudgement, readonly Save
 /** A key as the catalogue holds it, for planning a sync. */
 export interface ExistingKey {
   readonly key: string;
+  /** Left out: a code key. */
+  readonly kind?: KeyKind;
   readonly fingerprint: string;
   readonly state: KeyState;
 }
 
+/** A key as a sync writes it: a manifest key, or a page text. */
+export interface SyncKey {
+  readonly key: string;
+  readonly kind: KeyKind;
+  readonly english: string;
+  readonly fingerprint: string;
+}
+
 export interface KeySyncPlan {
   /** In the manifest, not yet in the catalogue. */
-  readonly insert: readonly ManifestKey[];
+  readonly insert: readonly SyncKey[];
   /** Active in the catalogue with other English: its translations become Changed. */
-  readonly changed: readonly ManifestKey[];
+  readonly changed: readonly SyncKey[];
   /** Obsolete in the catalogue, back in the manifest: translations become Changed (re-check). */
-  readonly revived: readonly ManifestKey[];
+  readonly revived: readonly SyncKey[];
   /** Active in the catalogue, gone from the manifest: translations become Obsolete. */
   readonly obsolete: readonly string[];
 }
 
-/** What a sync of `manifest` onto the catalogue changes. Never deletes anything. */
+/**
+ * What a sync of `manifest` onto the catalogue changes. Never deletes anything. Page keys are not
+ * the release's: they are left as they are, and a code key that has a page key's name is skipped.
+ */
 export function planKeySync(manifest: Manifest, existing: readonly ExistingKey[]): KeySyncPlan {
   const have = new Map(existing.map((entry) => [entry.key, entry]));
   const inManifest = new Set(manifest.keys.map((entry) => entry.key));
@@ -117,15 +146,56 @@ export function planKeySync(manifest: Manifest, existing: readonly ExistingKey[]
   const revived: ManifestKey[] = [];
   for (const wanted of manifest.keys) {
     const current = have.get(wanted.key);
+    if (current?.kind === 'page') continue;
     if (current === undefined) insert.push(wanted);
     else if (current.state === 'obsolete') revived.push(wanted);
     else if (current.fingerprint !== wanted.fingerprint) changed.push(wanted);
   }
   const obsolete = existing
-    .filter((entry) => entry.state === 'active' && !inManifest.has(entry.key))
+    .filter(
+      (entry) => entry.kind !== 'page' && entry.state === 'active' && !inManifest.has(entry.key),
+    )
     .map((entry) => entry.key);
   return { insert, changed, revived, obsolete };
 }
 
 export const planIsEmpty = (plan: KeySyncPlan): boolean =>
   plan.insert.length + plan.changed.length + plan.revived.length + plan.obsolete.length === 0;
+
+/** One text of a published page: its key (under the page's prefix) and its English. */
+export interface PageText {
+  readonly key: string;
+  readonly english: string;
+  readonly fingerprint: string;
+}
+
+/**
+ * What a sync of one page's texts changes, in the same shape as a release sync: new texts
+ * inserted, texts whose English moved Changed, texts back on the page revived, texts gone from the
+ * page Obsolete. Only page keys under `prefix` are touched; a code key of the same name is kept.
+ */
+export function planPageSync(
+  prefix: string,
+  texts: readonly PageText[],
+  existing: readonly ExistingKey[],
+): KeySyncPlan {
+  const codeKeys = new Set(existing.filter((e) => e.kind !== 'page').map((e) => e.key));
+  const ofPage = existing.filter((entry) => entry.kind === 'page' && entry.key.startsWith(prefix));
+  const have = new Map(ofPage.map((entry) => [entry.key, entry]));
+  const wantedKeys = new Set(texts.map((entry) => entry.key));
+  const insert: SyncKey[] = [];
+  const changed: SyncKey[] = [];
+  const revived: SyncKey[] = [];
+  for (const text of texts) {
+    const wanted: SyncKey = { ...text, kind: 'page' };
+    if (codeKeys.has(text.key)) continue;
+    const current = have.get(text.key);
+    if (current === undefined) insert.push(wanted);
+    else if (current.state === 'obsolete') revived.push(wanted);
+    else if (current.fingerprint !== text.fingerprint) changed.push(wanted);
+  }
+  const obsolete = ofPage
+    .filter((entry) => entry.state === 'active' && !wantedKeys.has(entry.key))
+    .map((entry) => entry.key);
+  return { insert, changed, revived, obsolete };
+}

@@ -4,7 +4,7 @@ import type { KeySyncPlan, KeyState, TranslationStatus } from '../../domain/tran
 /** One translatable key of the Market's catalogue, with the English of the release that synced it. */
 export interface TranslationKeyRecord {
   readonly key: string;
-  readonly kind: 'site' | 'email';
+  readonly kind: 'site' | 'email' | 'page';
   readonly english: string;
   readonly fingerprint: string;
   readonly state: KeyState;
@@ -82,6 +82,17 @@ export interface TranslationRepository {
     release: RecordedRelease,
     at: Temporal.Instant,
   ): Promise<readonly string[]>;
+  /** The keys whose name starts with `prefix`, of every kind and state (a page sync's view). */
+  keysWithPrefix(market: MarketContext, prefix: string): Promise<readonly TranslationKeyRecord[]>;
+  /**
+   * Applies a page sync plan like {@link applySync} (inserted keys are `page` keys) without touching
+   * the recorded release. Answers the languages whose Reviewed texts were taken away.
+   */
+  applyPageSync(
+    market: MarketContext,
+    plan: KeySyncPlan,
+    at: Temporal.Instant,
+  ): Promise<readonly string[]>;
   findKey(market: MarketContext, key: string): Promise<TranslationKeyRecord | null>;
   find(market: MarketContext, language: string, key: string): Promise<TranslationRecord | null>;
   /** Every translation of a language, whatever its status. */
@@ -98,11 +109,23 @@ export interface TranslationRepository {
     change: TranslationChange,
     revision: TranslationRevision,
   ): Promise<boolean>;
-  /** The text of every Reviewed translation of a language, by key: what a buyer site shows. */
+  /**
+   * The Reviewed texts of a language for the active page keys under `prefix`, by key: what a buyer
+   * reads on that page. A text not yet Reviewed has no entry (the page shows its English).
+   */
+  pageTexts(
+    market: MarketContext,
+    language: string,
+    prefix: string,
+  ): Promise<ReadonlyMap<string, string>>;
+  /**
+   * The text of every Reviewed translation of a language, by key, page texts left out: what a
+   * buyer site's catalogue holds.
+   */
   reviewedTexts(market: MarketContext, language: string): Promise<ReadonlyMap<string, string>>;
   /**
    * The text of every saved translation of a language that is not Obsolete (Draft, Reviewed, Needs
-   * approval, Changed), by key: what a staff preview shows (ADR-0057 decision 10). Never a buyer's.
+   * approval, Changed), by key, page texts left out: what a staff preview shows (ADR-0057 decision 10). Never a buyer's.
    */
   previewTexts(market: MarketContext, language: string): Promise<ReadonlyMap<string, string>>;
   /**

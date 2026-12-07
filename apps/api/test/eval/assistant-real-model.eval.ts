@@ -70,6 +70,7 @@ import {
   RecordingOutbox,
   SequenceGuestTokens,
   UtcCalendar,
+  noSellerAssistant,
 } from '../../src/modules/assistant/application/testing/assistant-fakes';
 import { SendMessage } from '../../src/modules/assistant/application/use-cases/send-message.use-case';
 import {
@@ -662,6 +663,7 @@ describe(`buyer assistant real-model evaluation (${EVALUATION_VERSION})`, () => 
             insights: new FakeInsights(),
             trail: unusedChangeTrail,
             stepUp: new FakeStepUp(),
+            ...noSellerAssistant(),
           };
           const conversationId = `0199eeee-0000-7000-8000-${(index + 1).toString(16).padStart(12, '0')}`;
           const errorRow = (error: string): CaseResult => ({

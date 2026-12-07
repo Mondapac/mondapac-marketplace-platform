@@ -84,7 +84,25 @@ export class PrismaTranslationRepository implements TranslationRepository {
     });
     return rows.map((row) => ({
       key: row.key,
-      kind: row.kind as 'site' | 'email',
+      kind: row.kind as 'site' | 'email' | 'page',
+      english: row.english,
+      fingerprint: row.fingerprint,
+      state: row.state as KeyState,
+    }));
+  }
+
+  async keysWithPrefix(
+    market: MarketContext,
+    prefix: string,
+  ): Promise<readonly TranslationKeyRecord[]> {
+    const rows = await this.prisma.tx(market).languagesTranslationKey.findMany({
+      where: { marketId: market.marketId, key: { startsWith: prefix } },
+      select: { key: true, kind: true, english: true, fingerprint: true, state: true },
+      orderBy: { key: 'asc' },
+    });
+    return rows.map((row) => ({
+      key: row.key,
+      kind: row.kind as 'site' | 'email' | 'page',
       english: row.english,
       fingerprint: row.fingerprint,
       state: row.state as KeyState,
@@ -99,6 +117,43 @@ export class PrismaTranslationRepository implements TranslationRepository {
   ): Promise<readonly string[]> {
     const db = this.prisma.tx(market);
     const when = toDate(at);
+    const taken = await this.applyPlan(market, plan, release.release, when);
+    const recorded = await db.languagesTranslationRelease.updateMany({
+      where: { marketId: market.marketId },
+      data: { release: BigInt(release.release), manifestHash: release.hash, syncedAt: when },
+    });
+    if (recorded.count === 0) {
+      await db.languagesTranslationRelease.create({
+        data: {
+          marketId: market.marketId,
+          tenantId: market.tenantId,
+          release: BigInt(release.release),
+          manifestHash: release.hash,
+          syncedAt: when,
+        },
+      });
+    }
+    return taken;
+  }
+
+  async applyPageSync(
+    market: MarketContext,
+    plan: KeySyncPlan,
+    at: Temporal.Instant,
+  ): Promise<readonly string[]> {
+    // A page has no release: the sync's own time, in seconds, marks the keys it touched.
+    return this.applyPlan(market, plan, Math.floor(at.epochMilliseconds / 1000), toDate(at));
+  }
+
+  /** Writes a plan's key and translation changes; answers the languages that lost a Reviewed text. */
+  private async applyPlan(
+    market: MarketContext,
+    plan: KeySyncPlan,
+    ordinal: number,
+    when: Date,
+  ): Promise<readonly string[]> {
+    const db = this.prisma.tx(market);
+    const release = { release: ordinal };
     const taken = new Set<string>();
 
     for (const part of chunks(plan.insert)) {
@@ -186,21 +241,6 @@ export class PrismaTranslationRepository implements TranslationRepository {
       });
     }
 
-    const recorded = await db.languagesTranslationRelease.updateMany({
-      where: { marketId: market.marketId },
-      data: { release: BigInt(release.release), manifestHash: release.hash, syncedAt: when },
-    });
-    if (recorded.count === 0) {
-      await db.languagesTranslationRelease.create({
-        data: {
-          marketId: market.marketId,
-          tenantId: market.tenantId,
-          release: BigInt(release.release),
-          manifestHash: release.hash,
-          syncedAt: when,
-        },
-      });
-    }
     return [...taken].sort();
   }
 
@@ -213,7 +253,7 @@ export class PrismaTranslationRepository implements TranslationRepository {
       ? null
       : {
           key: row.key,
-          kind: row.kind as 'site' | 'email',
+          kind: row.kind as 'site' | 'email' | 'page',
           english: row.english,
           fingerprint: row.fingerprint,
           state: row.state as KeyState,
@@ -301,7 +341,13 @@ export class PrismaTranslationRepository implements TranslationRepository {
     language: string,
   ): Promise<ReadonlyMap<string, string>> {
     const rows = await this.prisma.tx(market).languagesTranslation.findMany({
-      where: { marketId: market.marketId, language, status: 'reviewed' },
+      // Page texts are served with their page, never in the site's catalogue.
+      where: {
+        marketId: market.marketId,
+        language,
+        status: 'reviewed',
+        translationKey: { kind: { not: 'page' } },
+      },
       select: { key: true, text: true },
       orderBy: { key: 'asc' },
     });
@@ -313,7 +359,31 @@ export class PrismaTranslationRepository implements TranslationRepository {
     language: string,
   ): Promise<ReadonlyMap<string, string>> {
     const rows = await this.prisma.tx(market).languagesTranslation.findMany({
-      where: { marketId: market.marketId, language, status: { not: 'obsolete' } },
+      where: {
+        marketId: market.marketId,
+        language,
+        status: { not: 'obsolete' },
+        translationKey: { kind: { not: 'page' } },
+      },
+      select: { key: true, text: true },
+      orderBy: { key: 'asc' },
+    });
+    return new Map(rows.map((row) => [row.key, row.text]));
+  }
+
+  async pageTexts(
+    market: MarketContext,
+    language: string,
+    prefix: string,
+  ): Promise<ReadonlyMap<string, string>> {
+    const rows = await this.prisma.tx(market).languagesTranslation.findMany({
+      where: {
+        marketId: market.marketId,
+        language,
+        status: 'reviewed',
+        key: { startsWith: prefix },
+        translationKey: { kind: 'page', state: 'active' },
+      },
       select: { key: true, text: true },
       orderBy: { key: 'asc' },
     });

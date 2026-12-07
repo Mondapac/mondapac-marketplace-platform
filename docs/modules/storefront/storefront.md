@@ -388,3 +388,66 @@ returns `{ popup }` (always 200, `no-store`; any failure is no popup).
   bubble hides while a popup is open.
 - Not here (registered in `docs/future-enhancements`): popups on seller and CMS pages, delivery-area
   targeting, top bar without the one-time page shift, mobile picture sizes, signed-in memory, analytics (PR 4).
+
+## Footer information pages (footer pages phase 0, PR 1, 7 Dec 2026)
+
+- Ten system pages with the template `system.info` (slots `body`: text-block / image-text, 1-10;
+  `faq`: one faq, optional), edit level `full`: `help` (/help), `help-delivery`, `help-returns`,
+  `help-contact`, `help-certificates`, `about`, `terms`, `privacy`, `seller-guidelines`
+  (/sell/guidelines) and the new `seller-terms` (/sell/terms). No migration: system pages are code;
+  a row is made on the first edit.
+- They are edited and published in Content › Pages like any system page, and read by the buyer
+  site from `GET storefront/pages/<key>` (apps/web/src/storefront/info-page-source.ts). Never
+  published (versionNo null) the route stays "coming soon" (noindex); published, it shows the
+  text, "Last updated" (and "Version N" on terms, privacy and seller terms), the questions as
+  `<details>` (no JavaScript) and "Still need help?". A failed read says "This page didn't load".
+- Text stays text: spans are plain text, links are site paths or https only, images only the buyer
+  app's ready-made pictures. The text is the admin's English until page translations land.
+- Next in phase 0: second-person approval for publishing the legal pages, then translation of
+  page text into the Market's languages.
+- Deferred (register `docs/future-enhancements`): accepted-version record per account and
+  re-acceptance after a material change; Help centre search; live chat or phone support; Express
+  and Certified products pages; Unfair Trading Practices readiness before 1 July 2027.
+
+## Legal pages need a second person (footer pages phase 0, PR 2, 7 Dec 2026)
+
+- `terms`, `privacy` and `seller-terms` carry `legal: true` (SystemPageDefinition; also in the
+  catalogue, the page list and the detail). john's Q5: legal pages are edited in the admin panel and
+  a second person publishes them.
+- `page_versions.edited_by` (uuid[], migration 20261207120000) lists every admin who changed a
+  version while it was a draft, each once (CHECK: no NULL, at most 200). Drafts saved before it
+  remember their creator and last editor. The publisher's own rewrite of the checked draft adds no
+  editor.
+- Publishing a legal page is refused with `storefront.page-own-draft` (409) when the publisher is
+  the draft's creator, last editor or in `edited_by`. Other pages are unchanged (the protected
+  `storefront.page.publish` key is still the only rule). The detail's `draft.editedByYou` lets the
+  admin panel keep Publish off with the reason.
+- The second admin also spends a fresh two-step code (step-up action `storefront.legal-page.publish`,
+  admin, locked on; Hassan, PR 1753) in the unit of the publish; refused in an acting-as session.
+  The admin panel's page commands go through the guarded call, so the code dialog opens and the
+  publish repeats.
+
+## Information pages in the buyer's language (footer pages phase 0, PR 3, 7 Dec 2026)
+
+- Publishing a version of an information page (template `system.info`) appends
+  `storefront.info-page-published.v1` (aggregate: the page; payload: the version number, no text).
+  Storefront's own subscriber `storefront.sync-info-page-texts` (no inbox) re-reads the page's
+  current published version and hands every text to languages (`LanguagesFacade.syncPageTexts`),
+  so a late or repeated delivery converges.
+- One text per heading, paragraph, list item, FAQ title, question and answer, and image-text
+  heading, body and button label, keyed `page.<page>.<placement id>.<path>`; a legal page (terms,
+  privacy, seller-terms) uses `legal.<page>.`, so every translation needs a second person
+  (languages' legal key rule) and Terms and Privacy count in a language's publish gate (lawyer
+  sign-off). Keys are of the new kind `page`: a release sync never touches them, a page sync
+  never touches a code key, and they are not in the site catalogue.
+- The English is an ICU message with `'`, `{`, `}`, `<`, `>` quoted. A paragraph's links become
+  numbered tags (`Read our <l1>returns policy</l1>.`): a translator may move them, the checks
+  refuse a missing or added one, and the address always stays the English one.
+- `GET storefront/pages/:key?language=fa` answers an information page with each Reviewed
+  translation in place of its English (`language` names it); a missing or unreadable text, the
+  default language, or a language not Published answers the English. The buyer site passes its
+  locale.
+- Spans are stored trimmed; the buyer site now puts a space between them (none before closing
+  punctuation), and the English message joins them the same way.
+- Deferred: the page's SEO description and image alt text stay English
+  (FE-20261207-storefront-info-page-seo-translation).

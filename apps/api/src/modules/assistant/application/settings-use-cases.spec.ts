@@ -43,6 +43,7 @@ import {
   UtcCalendar,
   FakeInsights,
   MemoryFeedback,
+  noSellerAssistant,
 } from './testing/assistant-fakes';
 import type {
   AssistantSettingsRecord,
@@ -314,6 +315,7 @@ describe.each(TEST_MARKET_IDS)('assistant settings use cases in market %s', (cod
       previewTokens: new FakePreviewTokens(),
       trail: changeTrailOf(unitOfWork, audit, actors),
       stepUp,
+      ...noSellerAssistant(),
     };
   });
 

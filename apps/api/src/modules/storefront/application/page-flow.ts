@@ -36,6 +36,8 @@ import {
   type Placements,
 } from '../domain/placements';
 import {
+  INFO_TEMPLATE_KEY,
+  isLegalPage,
   NAVIGATION_KEY,
   SYSTEM_PAGE_LIST,
   SYSTEM_PAGES,
@@ -48,6 +50,9 @@ import {
 import type { PageRecord, Stamp, VersionRecord } from './ports/page.repository';
 import { blockedPaths, textsOf } from './blocked-fields';
 import type { StorefrontDependencies } from './storefront-dependencies';
+import { STOREFRONT_LEGAL_PAGE_PUBLISH_STEP_UP } from '../contracts/step-up';
+import { isActingAs } from './seo-flow';
+import { StorefrontInfoPagePublishedEvent } from '../domain/events';
 
 // The admin side of the storefront (content-management analysis 5 to 7): the page list, a page's
 // settings, its draft (modules added, changed, switched on or off, removed and reordered inside
@@ -70,7 +75,13 @@ export type PageFailure =
   /** Publish with no draft: there is nothing new to publish. */
   | { readonly code: 'storefront.nothing-to-publish' }
   /** Publish of a draft that changed after the version and time the publisher reviewed. */
-  | { readonly code: 'storefront.draft-changed' };
+  | { readonly code: 'storefront.draft-changed' }
+  /** A legal page's draft is published by a second admin, never one who changed it. */
+  | { readonly code: 'storefront.page-own-draft' }
+  /** A legal page's publish spends a fresh two-step code of the publisher. */
+  | { readonly code: 'second-factor.required'; readonly actionKey: string }
+  | { readonly code: 'second-factor.enrolment-required'; readonly actionKey: string }
+  | { readonly code: 'access.unavailable' };
 
 export type PageStatus = 'default' | 'draft' | 'scheduled' | 'published' | 'ended' | 'archived';
 
@@ -85,6 +96,8 @@ export interface PageSummaryView {
   readonly templateKey: string;
   readonly title: string;
   readonly editLevel: EditLevel;
+  /** A legal page (terms, privacy, seller terms): a second admin publishes it. */
+  readonly legal: boolean;
   readonly status: PageStatus;
   readonly hasDraft: boolean;
   readonly publishedVersionNo: number | null;
@@ -144,6 +157,8 @@ export interface PageDetailView extends PageSummaryView {
     readonly placements: Placements;
     readonly settings: PendingSettings | null;
     readonly updatedAt: Temporal.Instant | null;
+    /** Whether the reader changed this draft (on a legal page they may then not publish it). */
+    readonly editedByYou: boolean;
   };
   readonly published: { readonly versionNo: number; readonly placements: Placements } | null;
   /** The draft's module texts with a blocked word: a warning, the draft is saved all the same. */
@@ -165,6 +180,7 @@ export interface CatalogueView {
     readonly templateKey: string;
     readonly editLevel: EditLevel;
     readonly path: string;
+    readonly legal: boolean;
   }[];
 }
 
@@ -182,6 +198,14 @@ const invalid = (path: string, code = 'format'): PageFailure => ({
   code: 'validation.failed',
   fields: [{ path, code }],
 });
+
+/**
+ * Every admin who changed a draft: its editors list, and its creator and last editor (a draft saved
+ * before the list existed knows only those two).
+ */
+export const editorsOf = (draft: VersionRecord): readonly Id<'Account'>[] => [
+  ...new Set([draft.createdBy, draft.updatedBy, ...draft.editedBy]),
+];
 
 /** A page reference of the admin routes: a page id, or the key of a system page. */
 export type PageRef =
@@ -232,6 +256,7 @@ function virtualSystemPage(key: string): Omit<PageSummaryView, 'status' | 'hasDr
     templateKey: definition.templateKey,
     title: key,
     editLevel: definition.editLevel,
+    legal: definition.legal,
     publishedVersionNo: null,
     publishedAt: null,
     updatedAt: null,
@@ -256,6 +281,7 @@ function summaryOf(
     templateKey: page.templateKey,
     title: page.title,
     editLevel: editLevelOf(page),
+    legal: isLegalPage(page),
     status: statusOf(page, summary.publishedVersionNo, now),
     hasDraft: summary.draftVersionNo !== null,
     publishedVersionNo: summary.publishedVersionNo,
@@ -328,6 +354,7 @@ async function detailOf(
 ): Promise<PageDetailView | null> {
   const market = context.market;
   const now = deps.clock.now();
+  const reader = adminOf(context)?.accountId ?? null;
   const page =
     ref.kind === 'id'
       ? await deps.pages.findPage(market, ref.id)
@@ -351,6 +378,7 @@ async function detailOf(
         placements: defaultPlacements(template, { title: ref.key }, () => `default-${(n += 1)}`),
         settings: null,
         updatedAt: null,
+        editedByYou: false,
       },
       published: null,
       blockedFields: [],
@@ -392,12 +420,14 @@ async function detailOf(
             placements: readPlacements(template, draft.placements).placements,
             settings: parseStoredSettings(draft.settings, page),
             updatedAt: draft.updatedAt,
+            editedByYou: reader !== null && editorsOf(draft).includes(reader),
           }
         : {
             versionNo: null,
             placements: base ?? defaultPlacements(template, page, () => `default-${(n += 1)}`),
             settings: null,
             updatedAt: null,
+            editedByYou: false,
           },
     published:
       published !== null && base !== null
@@ -539,7 +569,10 @@ async function draftOf(
       placements: stored,
       settings: null,
       createdAt: stamp.at,
+      createdBy: stamp.by,
       updatedAt: stamp.at,
+      updatedBy: stamp.by,
+      editedBy: [stamp.by],
       publishedAt: null,
     },
     placements,
@@ -941,6 +974,26 @@ export async function publishPage(
     if (draft.versionNo !== reviewed.versionNo || !draft.updatedAt.equals(reviewed.updatedAt)) {
       return err({ code: 'storefront.draft-changed' } as const);
     }
+    // Two people for a legal page (john's Q5): the publisher changed none of this draft.
+    if (isLegalPage(page)) {
+      if (editorsOf(draft).includes(admin.accountId)) {
+        return err({ code: 'storefront.page-own-draft' } as const);
+      }
+      // Not in an acting-as session, and only with a fresh two-step code, spent in this unit.
+      if (isActingAs(context)) return err({ code: 'access.denied' } as const);
+      const spent = await deps.stepUp.consume(context, STOREFRONT_LEGAL_PAGE_PUBLISH_STEP_UP);
+      if (!spent.ok) {
+        const refusal = spent.error;
+        return err(
+          refusal.code === 'second-factor.required' ||
+            refusal.code === 'second-factor.enrolment-required'
+            ? { code: refusal.code, actionKey: refusal.actionKey }
+            : refusal.code === 'access.unavailable'
+              ? ({ code: 'access.unavailable' } as const)
+              : ({ code: 'access.denied' } as const),
+        );
+      }
+    }
     const pending = parseStoredSettings(draft.settings, page);
     const linked = pending?.kind === 'dynamic' ? pending.linked : page.linked;
     const template = templateOf(page.templateKey);
@@ -955,7 +1008,13 @@ export async function publishPage(
       await deps.pages.updatePage(context.market, page.id, {}, stamp);
     }
     // The stored draft is rewritten as checked now, so what is published is what was checked.
-    await deps.pages.updateDraft(context.market, draft.id, storedPlacements(placements), stamp);
+    await deps.pages.updateDraft(
+      context.market,
+      draft.id,
+      storedPlacements(placements),
+      stamp,
+      false,
+    );
     await deps.pages.publishDraft(context.market, page.id, draft.id, stamp);
     await deps.audit.record(
       context,
@@ -967,6 +1026,17 @@ export async function publishPage(
         },
       }),
     );
+    // An information page's words go to translation once they are what buyers read.
+    if (page.templateKey === INFO_TEMPLATE_KEY) {
+      await deps.outbox.append(context, [
+        StorefrontInfoPagePublishedEvent.record({
+          aggregateId: page.id,
+          aggregateVersion: draft.versionNo,
+          occurredAt: stamp.at,
+          payload: { versionNo: draft.versionNo },
+        }),
+      ]);
+    }
     return ok((await detailOf(deps, context, { kind: 'id', id: page.id }))!);
   });
 }

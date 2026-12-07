@@ -264,7 +264,9 @@ const PINNED: readonly (readonly [string, string])[] = [
   // Seller accept flow phase 2: the Order acceptance settings, `settings.order-acceptance.view`.
   ['platform:viewer@40', 'cb1557f06c429c2c6b9695297e11debdc891181400339dc2581c413dae276046'],
   // Language module phase 3 (ADR-0057): the Market's buyer languages, `languages.language.view`.
-  ['platform:viewer@41', '61aca5e023d3b385dfa8a6d3f90ba2beeacf157259bb71b333f1e3e06e19dd61'],
+  ['platform:viewer@41', '61aca5e023d3b385dfa8a6d3f90ba2beeacf157259bb71b333f1e3e06e19dd61'], // Seller assistant phase 0: `assistant.seller-assistant.use` for Store Manager and Catalogue & Stock.
+  ['seller:store-manager@7', 'b2715dca8b849567c73a6c6b017c132fe719d352c378ecc608fd16e97568ab98'],
+  ['seller:catalogue-stock@5', 'be8ac975ce13364689c1b298d53a78c841d8daa8601c0e83ec10f76d86c7d56b'],
 ];
 
 const ENTRY = /^(platform|seller):([a-z][a-z0-9-]*)@([1-9][0-9]*)$/;

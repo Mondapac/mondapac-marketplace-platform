@@ -167,7 +167,7 @@ async function groupsOf(
 export interface TranslationGroupRowView {
   readonly id: string;
   readonly keys: readonly { readonly key: string; readonly version: number }[];
-  readonly kind: 'site' | 'email';
+  readonly kind: 'site' | 'email' | 'page';
   readonly areas: readonly string[];
   readonly english: string;
   readonly status: TranslationListStatus;

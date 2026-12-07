@@ -1,16 +1,12 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import messages from '../../messages/en.json';
 
-vi.mock('../api/client.ts', () => ({ callApi: vi.fn() }));
-
-import { callApi } from '../api/client.ts';
 import { SellerHealthCard } from './health-card.tsx';
 import type { SellerHealthRead } from './health-types.ts';
 
-const call = vi.mocked(callApi);
 const SELLER = '0190a000-0000-7000-8000-0000000000a1';
 const scored: SellerHealthRead = {
   sellerId: SELLER,
@@ -35,15 +31,10 @@ const scored: SellerHealthRead = {
     { day: '2026-11-10', kind: 'scored', score: 58 },
   ],
 };
-const mount = (initial: SellerHealthRead, canRecalculate = true) =>
+const mount = (initial: SellerHealthRead) =>
   render(
     <NextIntlClientProvider locale="en-AU" messages={messages}>
-      <SellerHealthCard
-        sellerId={SELLER}
-        initial={initial}
-        canRecalculate={canRecalculate}
-        csrfToken="csrf"
-      />
+      <SellerHealthCard initial={initial} />
     </NextIntlClientProvider>,
   );
 
@@ -64,36 +55,5 @@ describe('SellerHealthCard', () => {
   it('says so when no night has measured the seller', () => {
     mount({ sellerId: SELLER, current: null, trend: [] });
     expect(screen.getByText('No night has measured this seller yet.')).toBeTruthy();
-  });
-
-  it('queues a recount and says it takes about two minutes', async () => {
-    call.mockResolvedValue({ ok: true, status: 202, body: { status: 'queued' } });
-    mount(scored);
-    fireEvent.click(screen.getByRole('button', { name: 'Recalculate now' }));
-    await waitFor(() => expect(screen.getByText(/within about two minutes/)).toBeTruthy());
-    expect(call).toHaveBeenCalledWith(
-      'POST',
-      `sellers/admin/${SELLER}/health/recalculate`,
-      {},
-      'csrf',
-    );
-  });
-
-  it('tells when a recount already waits and when queueing fails', async () => {
-    call.mockResolvedValueOnce({ ok: true, status: 202, body: { status: 'already-queued' } });
-    mount(scored);
-    fireEvent.click(screen.getByRole('button', { name: 'Recalculate now' }));
-    await waitFor(() => expect(screen.getByText(/already waiting/)).toBeTruthy());
-    call.mockResolvedValueOnce({
-      ok: false,
-      failure: { status: 503, code: 'sellers.unavailable' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Recalculate now' }));
-    await waitFor(() => expect(screen.getByText(/could not be queued/)).toBeTruthy());
-  });
-
-  it('offers no button without the recalculate key', () => {
-    mount(scored, false);
-    expect(screen.queryByRole('button', { name: 'Recalculate now' })).toBeNull();
   });
 });

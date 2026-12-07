@@ -1352,6 +1352,8 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
       'assistant.buyer-chat': true,
       'catalog.description-writer.seller': true,
       'catalog.description-writer.admin': true,
+      'assistant.seller-chat': true,
+      'assistant.seller-extract': true,
     };
 
     it('shows the stop off and every cap none by default (the evaluation budget 0, G4c; the buyer chat its own defaults, G4d2); the gateway reads no other cap and no stop', async () => {
@@ -1371,6 +1373,8 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
         ['ai-capability-assistant-buyer-chat', 'on', 0],
         ['ai-capability-catalog-description-writer-seller', 'on', 0],
         ['ai-capability-catalog-description-writer-admin', 'on', 0],
+        ['ai-capability-assistant-seller-chat', 'on', 0],
+        ['ai-capability-assistant-seller-extract', 'on', 0],
       ]);
       expect(await controls()).toEqual({
         stopped: false,
@@ -2088,6 +2092,8 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
         'assistant.buyer-chat': false,
         'catalog.description-writer.seller': true,
         'catalog.description-writer.admin': true,
+        'assistant.seller-chat': true,
+        'assistant.seller-extract': true,
       });
     });
 

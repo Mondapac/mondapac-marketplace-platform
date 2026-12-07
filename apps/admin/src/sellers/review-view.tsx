@@ -1,25 +1,19 @@
-import { BackLink, Badge, Banner, Card, DataList, type BadgeTone, PageHeader } from '@mondapac/ui';
+import { BackLink, Badge, Banner, Card, DataList, PageHeader } from '@mondapac/ui';
 import { getLocale, getTranslations } from 'next-intl/server';
+import type { ReactNode } from 'react';
 import { formatInstant } from '../shared/format.ts';
+import { ACCESS, ACCESS_TONE } from './access-tone.ts';
 import { addressLines, areaName, known } from './format.ts';
 import { DecisionPanel } from './decision-panel.tsx';
 import type { ReviewContent, ReviewRead, ReviewRevision } from './review-types.ts';
 
 type Translate = Awaited<ReturnType<typeof getTranslations>>;
 
-const ACCESS = ['pending', 'approved', 'rejected', 'suspended'];
 const KINDS = ['onboarding', 'identity-change'];
 const REVISION_STATUSES = ['pending', 'approved', 'rejected', 'superseded', 'withdrawn'];
 const REGISTER_STATES = ['not-performed', 'active', 'negative', 'unavailable', 'stale'];
 const SNAPSHOT_OUTCOMES = ['not-performed', 'active', 'not-found', 'cancelled', 'unavailable'];
 const MISMATCHES = ['business-name', 'indirect-tax-registration', 'postcode'];
-
-const ACCESS_TONE: Record<string, BadgeTone> = {
-  approved: 'success',
-  pending: 'attention',
-  rejected: 'critical',
-  suspended: 'critical',
-};
 
 interface Row {
   readonly label: string;
@@ -185,12 +179,21 @@ function RegisterPanel({
   );
 }
 
+/** The first card's heading by the revision's state: "Under review" only while it is pending. */
+function revisionHeading(review: ReviewRead): string {
+  if (review.current.status !== 'pending') return 'sellers.review.current';
+  return review.previous === null ? 'sellers.review.under-review' : 'sellers.review.proposed';
+}
+
 /** One seller application for a reviewer, read only: access state, the revision, the register. */
 export async function ReviewView({
   review,
   decide,
+  header,
 }: {
   readonly review: ReviewRead;
+  /** The page's own title row (the seller page header); without it the view draws a plain one. */
+  readonly header?: ReactNode;
   /** What the session may do about a pending application; absent for a read-only page. */
   readonly decide?: {
     readonly canDecide: boolean;
@@ -203,22 +206,21 @@ export async function ReviewView({
   const access = known(review.access, ACCESS);
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col items-start gap-2">
-        <BackToSellers label={t('sellers.review.back')} />
-        <div className="flex flex-wrap items-center gap-3">
-          <PageHeader title={review.current.content.storeName} />
-          <Badge tone={ACCESS_TONE[access] ?? 'neutral'}>
-            {t(`sellers.review.access.${access}`)}
-          </Badge>
+      {header ?? (
+        <div className="flex flex-col items-start gap-2">
+          <BackToSellers label={t('sellers.review.back')} />
+          <div className="flex flex-wrap items-center gap-3">
+            <PageHeader title={review.current.content.storeName} />
+            <Badge tone={ACCESS_TONE[access] ?? 'neutral'}>
+              {t(`sellers.review.access.${access}`)}
+            </Badge>
+          </div>
         </div>
-      </div>
-      <p className="text-sm text-fg-muted">{t('sellers.review.read-only')}</p>
+      )}
       <Revision
         t={t}
         locale={locale}
-        heading={t(
-          review.previous === null ? 'sellers.review.under-review' : 'sellers.review.proposed',
-        )}
+        heading={t(revisionHeading(review))}
         revision={review.current}
         against={review.previous}
       />

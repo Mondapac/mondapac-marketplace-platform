@@ -140,10 +140,16 @@ const ownerOf = (caller: ChatCaller, guestHash: string | null): ConversationOwne
     ? { kind: 'account', accountId: caller.accountId }
     : { kind: 'guest', tokenHash: guestHash! };
 
-const sameOwner = (a: ConversationOwner, b: ConversationOwner): boolean =>
-  a.kind === 'account'
-    ? b.kind === 'account' && a.accountId === b.accountId
-    : b.kind === 'guest' && a.tokenHash === b.tokenHash;
+export const sameOwner = (a: ConversationOwner, b: ConversationOwner): boolean => {
+  switch (a.kind) {
+    case 'account':
+      return b.kind === 'account' && a.accountId === b.accountId;
+    case 'guest':
+      return b.kind === 'guest' && a.tokenHash === b.tokenHash;
+    case 'seller-user':
+      return b.kind === 'seller-user' && a.accountId === b.accountId && a.sellerId === b.sellerId;
+  }
+};
 
 /**
  * The message limits of plan section 8: per guest token and per origin, or per account. null

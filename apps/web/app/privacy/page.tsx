@@ -1,7 +1,7 @@
-import { ComingSoon, comingSoonMetadata } from '../../src/shell/coming-soon.tsx';
+import { InfoRoute, infoMetadata } from '../../src/info/info-route.tsx';
 
-export const generateMetadata = () => comingSoonMetadata('privacy');
+export const generateMetadata = () => infoMetadata('privacy');
 
 export default function PrivacyPage() {
-  return <ComingSoon page="privacy" />;
+  return <InfoRoute page="privacy" />;
 }
