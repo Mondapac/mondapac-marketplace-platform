@@ -37,6 +37,7 @@ import { INSIGHTS_REPOSITORY } from './application/ports/insights.repository';
 import { GUEST_TOKENS } from './application/ports/guest-tokens';
 import { IssuePreviewToken } from './application/use-cases/issue-preview-token.use-case';
 import { MARKET_CALENDAR } from './application/ports/market-calendar';
+import { ASSISTANT_BLOCKED_WORDS } from './application/ports/blocked-words';
 import { MESSAGE_LIMITS } from './application/ports/message-limits';
 import { PREVIEW_TOKENS } from './application/ports/preview-tokens';
 import { QUICK_PROMPTS } from './application/ports/quick-prompts';
@@ -89,6 +90,7 @@ const PORTS: readonly [keyof AssistantDependencies, InjectionToken][] = [
   ['previewTokens', PREVIEW_TOKENS],
   ['trail', CHANGE_TRAIL],
   ['stepUp', STEP_UP_CONSUMER],
+  ['blockedWords', ASSISTANT_BLOCKED_WORDS],
 ];
 
 /** Every assistant use case shares one dependency object, built from the same ports. */

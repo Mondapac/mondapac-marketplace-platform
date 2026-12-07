@@ -159,6 +159,16 @@ describe('assistant stream', () => {
     });
   });
 
+  it('knows the blocked-word notice and has its fixed polite text', () => {
+    const reply = replyOf(
+      frame('conversation', { id: '0192f000-0000-7000-8000-000000000001' }) +
+        frame('notice', { code: 'blocked-word' }) +
+        frame('done', {}),
+    );
+    expect(reply?.notices).toEqual(['blocked-word']);
+    expect(messages.assistant['notice-blocked-word']).toMatch(/rephrase/u);
+  });
+
   it('drops cards whose ids are not UUIDs, so no id can bend a link', () => {
     const bent = replyOf(
       frame('conversation', { id: 'c' }) +

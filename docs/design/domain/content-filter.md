@@ -54,3 +54,12 @@ Design section 4. Every refusal names the field, code `blocked-term`; the text a
 - **Panel messages:** the admin and seller forms show "This text has a word that is not allowed. Change the wording." beside the field for `blocked-term` (second PR of phase 4).
 - **Lists used:** the catalogue and shop texts list (the content filter) for the Offer description and the names; the reviews list for reviews and replies.
 
+
+## The assistant (unified blocked words, phase 5, 7 Dec 2026)
+
+Design sections 2-1 and 4; owner decision Q3 (a fixed polite reply) and Q5 (hold refuses where there is no review queue).
+
+- **List:** the words of every category whose assistant action is not `off` (`LiveBlockedWords.terms(market, 'assistant')`, read through the assistant's port `AssistantBlockedWords`), any language, the same matcher as everywhere.
+- **Buyer message:** checked after the message limits and before the model. A hit never reaches the model: the buyer gets the fixed notice `blocked-word` (the storefront's own polite text, `assistant.notice-blocked-word`), no card and no sentence. Nothing is stored (no conversation row, no turn, no text) and nothing is spent. The message counted against the limits, so it cannot be repeated without bound. The text and the word are never logged.
+- **Model reply:** `guardReply(text, terms)` drops every sentence with a word, without a notice (the buyer is not told why), and drops the whole reply when a word only shows once the sentences are joined.
+- **Not covered:** the lines the model passes to a tool (basket lines) must already be the buyer's own words (a buyer message with a word never gets that far).

@@ -389,3 +389,21 @@ describe('claim spellings the guard must not let through', () => {
     expect(isClaimFree(reply)).toBe(false);
   });
 });
+
+describe('blocked words in a reply (unified blocked words, phase 5)', () => {
+  const terms = ['badword', 'کیر'];
+
+  it('drops the sentence with a word, in any language and disguise, with no notice', () => {
+    const guarded = guardReply('Lamb is nice. A b.a.d.w.o.r.d here. این کیر است. Enjoy.', terms);
+    expect(guarded).toEqual({ sentences: ['Lamb is nice.', 'Enjoy.'], notices: [] });
+  });
+
+  it('keeps a whole-word lookalike and ignores an empty list', () => {
+    expect(guardReply('A badwordless day.', terms).sentences).toEqual(['A badwordless day.']);
+    expect(guardReply('A badword day.').sentences).toEqual(['A badword day.']);
+  });
+
+  it('drops the whole reply when a word is split across sentences', () => {
+    expect(guardReply('Hello bad\nword.', ['bad word']).sentences).toEqual([]);
+  });
+});

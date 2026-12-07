@@ -1922,6 +1922,7 @@
     "notice-unavailable": "I could not answer that just now. You can search the site instead.",
     "notice-refused": "I cannot help with that here. Our support team can.",
     "notice-tool-failed": "I could not read the store just now, so I did not guess. Please try again.",
+    "notice-blocked-word": "I cannot answer messages with that kind of wording. Please rephrase your question and I will be glad to help.",
     "cart-this-product": "this product",
     "cart-action-add": "Add {name} to your cart?",
     "cart-action-set-quantity": "Change the quantity of {name}?",
