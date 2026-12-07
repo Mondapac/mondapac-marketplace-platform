@@ -600,36 +600,32 @@
   },
   "work-queue": {
     "title": "Needs action",
-    "scope": "Most urgent first · counts can be up to a minute old",
-    "open": "Open work queue ({count, number})",
+    "open": "Open work queue ({count, plural, one {# queue} other {# queues}})",
+    "tile": {
+      "queues": "items · {queues, plural, one {# queue} other {# queues}}",
+      "clear": "0 items · all clear",
+      "failed": "Some couldn't load"
+    },
+    "most-urgent": "Most urgent",
+    "more": "+{queues, number} more {queues, plural, one {queue} other {queues}}",
+    "counted": "Counted {time}",
     "level": {
       "critical": "Critical",
       "today": "Today",
       "review": "Review"
     },
-    "group": {
-      "critical": "Critical · {count, plural, one {# queue} other {# queues}}",
-      "today": "Today · {count, plural, one {# queue} other {# queues}}",
-      "today-top": "Today · top {shown, number} of {total, plural, one {# queue} other {# queues}}",
-      "review": "Review queues"
-    },
-    "count": "{count, number}",
-    "count-overdue": "{count, number} · {overdue, number} overdue",
     "status": {
       "error": "Couldn't load",
       "incident": "Incident",
       "fix": "Needs a fix",
       "overdue": "Overdue",
       "overdue-by": "Overdue by {age}",
+      "overdue-some": "{count, number} overdue",
       "due-in": "Due in {age}",
       "oldest": "Oldest {age}"
     },
-    "today-more": "{count, plural, one {# more queue} other {# more queues}}",
-    "review-line": "{first} and {second}",
-    "review-line-more": "{first}, {second} and {more, number} more",
     "clear": "{count, plural, one {# queue is} other {# queues are}} all clear",
     "all-clear": "All clear: nothing needs action right now.",
-    "some-failed": "Some couldn't load",
     "queue": {
       "catalog": {
         "claims-without-certificate": "Certified listings without a valid certificate",

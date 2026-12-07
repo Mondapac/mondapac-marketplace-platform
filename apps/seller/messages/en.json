@@ -409,30 +409,31 @@
   },
   "tasks": {
     "title": "Today's tasks",
-    "scope": "Your store's work, most urgent first · counts can be up to a minute old",
-    "group": {
+    "tile": {
+      "queues": "items · {tasks, plural, one {# task} other {# tasks}}",
+      "clear": "0 items · all clear",
+      "failed": "Some couldn't load"
+    },
+    "level": {
       "critical": "Urgent",
       "today": "Today",
-      "today-top": "Today · top {shown, number} of {total, number}",
       "review": "When you have time"
     },
-    "count": "{count, number}",
-    "count-overdue": "{count, number} · {overdue, number} overdue",
+    "most-urgent": "Most urgent",
+    "more": "+{tasks, number} more {tasks, plural, one {task} other {tasks}}",
+    "counted": "Counted {time}",
     "status": {
       "error": "Couldn't load",
       "incident": "Incident",
       "fix": "Fix payout details",
       "overdue": "Overdue",
       "overdue-by": "Overdue by {age}",
+      "overdue-some": "{count, number} overdue",
       "due-in": "Due in {age}",
       "oldest": "Oldest {age}"
     },
-    "today-more": "{count, plural, one {# more task} other {# more tasks}}",
-    "review-line": "{first} and {second}",
-    "review-line-more": "{first}, {second} and {more, number} more",
     "clear": "{count, plural, one {# task is} other {# tasks are}} all clear",
     "all-clear": "All clear: nothing needs you right now.",
-    "some-failed": "Some couldn't load",
     "queue": {
       "ordering": {
         "late-orders": "Orders past their delivery promise",

@@ -39,6 +39,9 @@ const views = [
   ['admin-dashboard-partial', 'partial', [1280]],
   ['admin-dashboard-sparse', 'sparse', [1280]],
   ['admin-dashboard-empty', 'empty', [1280]],
+  // Needs action v2: busy (more than six queues, one failed) and all clear.
+  ['admin-needs-action-busy', 'na-busy', [1280, 375]],
+  ['admin-needs-action-clear', 'na-clear', [1280, 375]],
   ['admin-dashboard-custom', 'custom', [1280, 375]],
   ['admin-dashboard-custom-refused', 'custom-bad', [1280, 375]],
   // Dashboards v2 phase 2 cards: full (above), every card short of data, every card failed.
@@ -95,10 +98,17 @@ for (const scheme of ['light', 'dark']) {
       console.log(name, width, scheme, 'horizontal overflow:', over);
       // A pointer state is taken in the viewport: a full-page capture resizes it and drops hover.
       const pointer = action === 'drill-hover' || action === 'drill-tap';
-      await page.screenshot({
-        path: join(out, `${name}-${width}-${scheme}.png`),
-        fullPage: !pointer,
-      });
+      // SHOTS_ELEMENT: a selector; only that element is captured (a card, not the whole page).
+      if (process.env.SHOTS_ELEMENT) {
+        await page
+          .locator(process.env.SHOTS_ELEMENT)
+          .screenshot({ path: join(out, `${name}-${width}-${scheme}.png`) });
+      } else {
+        await page.screenshot({
+          path: join(out, `${name}-${width}-${scheme}.png`),
+          fullPage: !pointer,
+        });
+      }
       await ctx.close();
     }
   }

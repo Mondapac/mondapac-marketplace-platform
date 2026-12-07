@@ -25,9 +25,7 @@ function Card({ widget }: { readonly widget: Widget<WorkQueueAnswer> }) {
   const labels = useCardLabels();
   const define = useQueueDefinitions();
   if (widget.kind === 'error') {
-    return (
-      <DashboardCard id={ID} title={labels.title} scope={labels.scope} error={td('error.card')} />
-    );
+    return <DashboardCard id={ID} title={labels.title} error={td('error.card')} />;
   }
   const rows = workQueueRows(widget.value, define);
   const generated = Date.parse(widget.value.generatedAt);
@@ -70,7 +68,6 @@ export function NeedsAction({
         <ChartCardSkeleton
           id={ID}
           title={t('title')}
-          scope={t('scope')}
           height={160}
           slowLabel={tr('route.slow')}
           stalledLabel={tr('dashboard.error.card')}
