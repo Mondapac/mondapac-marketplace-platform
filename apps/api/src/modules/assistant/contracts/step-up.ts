@@ -8,8 +8,10 @@ import type { StepUpActionDeclaration } from '../../../platform/authz';
 export const ASSISTANT_RESUME_STEP_UP = 'assistant.settings.resume';
 
 /**
- * Any change of the Market's seller assistant settings (`PUT assistant/admin/seller-settings`;
- * seller assistant design section 13: "only a senior admin, with TOTP"), switching it off included.
+ * A change of the Market's seller assistant settings (`PUT assistant/admin/seller-settings`;
+ * seller assistant design section 13: "only a senior admin, with TOTP"). A change that only
+ * switches the assistant off needs no code (it takes a reason instead), as stopping AI never waits
+ * on a second factor; any other change, switching on included, spends one.
  */
 export const ASSISTANT_SELLER_SETTINGS_STEP_UP = 'assistant.seller-settings.change';
 
