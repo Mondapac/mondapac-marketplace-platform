@@ -789,11 +789,23 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     // and later removed (stamped), never deleted or changed otherwise (triggers refuse the rest).
     'settings.blocked_words': {
       table: ['INSERT', 'SELECT'],
-      columnUpdate: ['removed_at', 'removed_by_account_id'],
+      columnUpdate: ['category_id', 'removed_at', 'removed_by_account_id'],
     },
-    // Unified blocked words phase 2: the starter categories are seeded (the admin page of phase 3
-    // adds its UPDATE grant); never deleted (trigger).
-    'settings.blocked_word_categories': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // Unified blocked words phase 2 and 3: the starter categories are seeded, an admin adds more and
+    // changes a category (names, actions, archived on or off, version); never deleted (trigger).
+    'settings.blocked_word_categories': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: [
+        'archived_at',
+        'archived_by_account_id',
+        'assistant_action',
+        'catalogue_action',
+        'names',
+        'reviews_action',
+        'updated_at',
+        'version',
+      ],
+    },
     // Unified blocked words phase 2: the list version only grows (trigger); never deleted.
     'settings.blocked_word_lists': {
       table: ['INSERT', 'SELECT'],

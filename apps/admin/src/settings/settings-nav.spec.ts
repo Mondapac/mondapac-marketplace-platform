@@ -23,7 +23,15 @@ describe('settings map', () => {
         ],
         ['orders', ['/settings/order-acceptance']],
         ['delivery', ['/settings/delivery', '/settings/fleets']],
-        ['catalogue', ['/settings/offer-review', '/settings/emergency-stop', '/settings/reviews']],
+        [
+          'catalogue',
+          [
+            '/settings/offer-review',
+            '/settings/emergency-stop',
+            '/settings/reviews',
+            '/settings/blocked-words',
+          ],
+        ],
         ['money', ['/settings/tax', '/settings/wallet', '/settings/refund-limits']],
         ['marketing', ['/settings/promotions']],
         [
@@ -114,7 +122,8 @@ describe('settings map', () => {
       'settings.offer-review.emergency-stop',
     ]);
     expect(keys('reviews')).toEqual(['settings.reviews.view']);
-    expect(settingsViewKeys).toHaveLength(24);
+    expect(keys('blocked-words')).toEqual(['settings.content.view']);
+    expect(settingsViewKeys).toHaveLength(25);
   });
 
   it('finds a link with its group, and nothing for an unknown id', () => {
@@ -132,7 +141,7 @@ describe('visibleSettings', () => {
       ['general', ['support', 'service-areas', 'languages', 'lists']],
       ['orders', ['order-acceptance']],
       ['delivery', ['delivery', 'fleets']],
-      ['catalogue', ['offer-review', 'emergency-stop', 'reviews']],
+      ['catalogue', ['offer-review', 'emergency-stop', 'reviews', 'blocked-words']],
       ['money', ['tax', 'wallet', 'refund-limits']],
       ['marketing', ['promotions']],
       ['ai', ['assistant', 'ai', 'ai-gateway', 'ai-models']],

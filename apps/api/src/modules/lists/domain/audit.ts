@@ -55,6 +55,7 @@ export const LISTS_AUDIT_LIST_KEYS = [
   'admin.security.alerts',
   'admin.pricing.price-holds',
   'admin.languages.translations',
+  'admin.settings.blocked-words',
 ] as const;
 export type ListsAuditListKey = (typeof LISTS_AUDIT_LIST_KEYS)[number];
 

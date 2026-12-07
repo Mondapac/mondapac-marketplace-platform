@@ -50,6 +50,11 @@ import {
   REVIEWS_SETTINGS_MANAGE_PERMISSION,
   REVIEWS_SETTINGS_VIEW_PERMISSION,
 } from '../reviews-settings/types.ts';
+import {
+  BLOCKED_WORDS_HREF,
+  CONTENT_MANAGE_PERMISSION,
+  CONTENT_VIEW_PERMISSION,
+} from '../blocked-words/types.ts';
 import { SUPPORT_MANAGE_PERMISSION, SUPPORT_VIEW_PERMISSION } from './types.ts';
 
 // The one map of the admin Settings pages (settings UX design, hub and roles sections). The hub,
@@ -196,6 +201,15 @@ export const settingsGroups: readonly SettingsGroup[] = [
         href: REVIEWS_SETTINGS_HREF,
         view: [REVIEWS_SETTINGS_VIEW_PERMISSION],
         manage: [REVIEWS_SETTINGS_MANAGE_PERMISSION],
+      },
+      {
+        id: 'blocked-words',
+        labelKey: 'settings.hub.link.blocked-words',
+        descriptionKey: 'settings.hub.about.blocked-words',
+        keywordsKey: 'settings.hub.words.blocked-words',
+        href: BLOCKED_WORDS_HREF,
+        view: [CONTENT_VIEW_PERMISSION],
+        manage: [CONTENT_MANAGE_PERMISSION],
       },
     ],
   },

@@ -15,6 +15,8 @@ import {
 } from '../../platform/authz';
 import { SETTINGS_STEP_UP_ACTIONS } from './contracts/step-up';
 import { CLOCK } from '../../platform/clock/clock.module';
+import { ListsModule, registerLists } from '../lists';
+import { SETTINGS_LISTS } from './application/content-list-definitions';
 import { PersistenceModule } from '../../platform/persistence/persistence.module';
 import { UNIT_OF_WORK } from '../../platform/unit-of-work/unit-of-work';
 import { MARKET_SETTING_REPOSITORY } from './application/ports/market-setting.repository';
@@ -92,6 +94,21 @@ import { ReadReviewsBlockedWords } from './application/use-cases/read-reviews-bl
 import { BLOCKED_WORD_REPOSITORY } from './application/ports/blocked-word.repository';
 import { BLOCKED_WORD_TERMS, type BlockedWordTerms } from './application/ports/blocked-word-terms';
 import type { BlockedWordsDependencies } from './application/reviews-blocked-words';
+import { AddContentBlockedWords } from './application/use-cases/add-content-blocked-words.use-case';
+import { ChangeBlockedWordCategory } from './application/use-cases/change-blocked-word-category.use-case';
+import { CountContentBlockedWords } from './application/use-cases/count-content-blocked-words.use-case';
+import { ExportContentBlockedWords } from './application/use-cases/export-content-blocked-words.use-case';
+import { ImportContentBlockedWords } from './application/use-cases/import-content-blocked-words.use-case';
+import { ListContentBlockedWords } from './application/use-cases/list-content-blocked-words.use-case';
+import { MakeBlockedWordCategory } from './application/use-cases/make-blocked-word-category.use-case';
+import { MoveContentBlockedWords } from './application/use-cases/move-content-blocked-words.use-case';
+import { RemoveContentBlockedWords } from './application/use-cases/remove-content-blocked-words.use-case';
+import { TestBlockedText } from './application/use-cases/test-blocked-text.use-case';
+import { ViewBlockedWordCategories } from './application/use-cases/view-blocked-word-categories.use-case';
+import type { ContentWordsDependencies } from './application/content-blocked-words';
+import { AdminBlockedWordsController } from './presentation/content-blocked-words.controller';
+import { ExceljsSheetWriter, SHEET_WRITER, type SheetWriter } from '../../platform/list-export';
+import { xlsxParser } from '../../platform/xlsx-import/isolated-xlsx-parser';
 import { SeedBlockedWords } from './application/use-cases/seed-blocked-words.use-case';
 import { seedBlockedWordsJob } from './presentation/jobs/seed-blocked-words.job';
 import { CachedBlockedWords } from './infrastructure/cached-blocked-words';
@@ -144,13 +161,14 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
  * and a rejected or withdrawn one is restored by the registered reverter.
  */
 @Module({
-  imports: [IdentityModule],
-  controllers: [AdminSettingsController, SellerSettingsController],
+  imports: [IdentityModule, ListsModule],
+  controllers: [AdminSettingsController, AdminBlockedWordsController, SellerSettingsController],
   providers: [
     PersistenceModule.auditWriterFor('settings'),
     registerAuditActions('settings', SETTINGS_AUDIT_ACTIONS),
     registerPermissions('settings', SETTINGS_PERMISSIONS),
     registerStepUpActions('settings', SETTINGS_STEP_UP_ACTIONS),
+    registerLists('settings', SETTINGS_LISTS),
     ...settingsProviders,
     ...[
       ViewListPagingSetting,
@@ -241,6 +259,64 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
           }),
       }),
     ),
+    // The Market's blocked words page (unified blocked words phase 3): the same list, its
+    // categories, import and export.
+    { provide: SHEET_WRITER, useFactory: (): SheetWriter => new ExceljsSheetWriter() },
+    ...[
+      ListContentBlockedWords,
+      CountContentBlockedWords,
+      ExportContentBlockedWords,
+      ViewBlockedWordCategories,
+      TestBlockedText,
+      AddContentBlockedWords,
+      ImportContentBlockedWords,
+      RemoveContentBlockedWords,
+      MoveContentBlockedWords,
+      MakeBlockedWordCategory,
+      ChangeBlockedWordCategory,
+    ].map((type): FactoryProvider => ({
+      provide: type,
+      inject: [
+        USE_CASE_GATE,
+        UNIT_OF_WORK,
+        BLOCKED_WORD_REPOSITORY,
+        MARKET_SETTING_REPOSITORY,
+        AUDIT_WRITER,
+        STEP_UP_CONSUMER,
+        OUTBOX_WRITER,
+        ID_GENERATOR,
+        CLOCK,
+        BLOCKED_WORD_TERMS,
+        SHEET_WRITER,
+      ],
+      useFactory: (
+        gate: UseCaseGate,
+        unitOfWork: ContentWordsDependencies['unitOfWork'],
+        words: ContentWordsDependencies['words'],
+        settings: ContentWordsDependencies['settings'],
+        audit: ContentWordsDependencies['audit'],
+        stepUp: ContentWordsDependencies['stepUp'],
+        outbox: ContentWordsDependencies['outbox'],
+        ids: ContentWordsDependencies['ids'],
+        clock: ContentWordsDependencies['clock'],
+        terms: BlockedWordTerms,
+        sheetWriter: SheetWriter,
+      ) =>
+        new type(gate, {
+          unitOfWork,
+          words,
+          settings,
+          audit,
+          stepUp,
+          outbox,
+          ids,
+          clock,
+          listChanged: (market) => terms.refresh(market),
+          sheetWriter,
+          // The shared XLSX reader: zip limits, no macro or formula, an isolated worker.
+          fileParser: xlsxParser,
+        }),
+    })),
     // Each server's snapshot of the list, published into the platform's LiveBlockedWords (the
     // content filter reads it there); reviews reads it through the facade.
     HostedMarketContexts,
