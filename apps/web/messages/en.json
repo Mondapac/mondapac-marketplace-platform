@@ -615,7 +615,8 @@
       "joined-store-fallback": "a store that is not public now",
       "language-withdrawn": "{language} is no longer available, so the site is in English.",
       "language-withdrawn-close": "Close this notice",
-      "language-withdrawn-failed": "We could not close this notice. Try again in a moment."
+      "language-withdrawn-failed": "We could not close this notice. Try again in a moment.",
+      "name-blocked-term": "Your name has a word that is not allowed. Change it."
     },
     "delete": {
       "title": "Delete account",

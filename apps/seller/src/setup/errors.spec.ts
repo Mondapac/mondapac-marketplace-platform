@@ -30,6 +30,23 @@ describe('problemOf', () => {
     expect(problemOf({ status: 422, code }).fields).toEqual({ [field]: key });
   });
 
+  it('names a store name or business name with a word that is not allowed', () => {
+    const problem = problemOf({
+      status: 400,
+      code: 'validation.failed',
+      details: {
+        fields: [
+          { path: 'storeName', code: 'blocked-term' },
+          { path: 'businessName', code: 'blocked-term' },
+        ],
+      },
+    });
+    expect(problem.fields).toEqual({
+      storeName: 'sellers.validation.blocked-term',
+      businessName: 'sellers.validation.blocked-term',
+    });
+  });
+
   it('gives a problem on a path no input owns a form message', () => {
     const problem = problemOf({
       status: 400,

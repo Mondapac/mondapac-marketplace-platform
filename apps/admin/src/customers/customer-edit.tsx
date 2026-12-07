@@ -81,7 +81,14 @@ export function CustomerEditDialog({
     }
     switch (result.failure.code) {
       case 'validation.failed':
-        setFieldError(t('error.invalid'));
+        // A name with a word that is not allowed says so (unified blocked words phase 4).
+        setFieldError(
+          t(
+            (result.failure.details?.fields ?? []).some((field) => field.code === 'blocked-term')
+              ? 'error.blocked-term'
+              : 'error.invalid',
+          ),
+        );
         return;
       case 'customers.customer-not-eligible':
         setError(t('error.not-eligible'));

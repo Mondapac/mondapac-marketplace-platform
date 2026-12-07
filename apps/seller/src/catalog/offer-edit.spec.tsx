@@ -189,6 +189,14 @@ describe('offer edit helpers', () => {
     expect(offerEditProblemOf({ status: 422, code: 'claim-text.refused' }).fields).toEqual({
       description: 'catalog.offer-edit.error.claim-text',
     });
+    // A description with a word that is not allowed, by locale (unified blocked words phase 4).
+    expect(
+      offerEditProblemOf({
+        status: 400,
+        code: 'validation.failed',
+        details: { fields: [{ path: 'description.en', code: 'blocked-term' }] },
+      }).fields,
+    ).toEqual({ 'description.en': 'catalog.create.validation.blocked-term' });
     expect(offerEditProblemOf({ status: 429, code: 'request.throttled' }).form).toBe(
       'catalog.create.error.throttled',
     );

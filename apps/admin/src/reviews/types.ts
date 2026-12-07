@@ -62,6 +62,8 @@ export interface ReviewRow {
   readonly editedAt: string | null;
   readonly openReports: number;
   readonly signalCodes: readonly string[];
+  /** The categories of the blocked words that held it (English names; blocked words phase 4). */
+  readonly blockedWordCategories?: readonly string[];
 }
 
 export interface HistoryRow {

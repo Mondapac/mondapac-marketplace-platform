@@ -77,7 +77,9 @@ export function BrandFormDialog({
         })
       : await call.run<BrandWrap>('POST', API_BRANDS, body);
     if (!answer.ok) {
-      if (answer.problem !== null) setErrors(fieldsOf(answer.problem.fields));
+      if (answer.problem !== null) {
+        setErrors(fieldsOf(answer.problem.fields, answer.problem.blockedFields));
+      }
       return;
     }
     onSaved(answer.body.brand);

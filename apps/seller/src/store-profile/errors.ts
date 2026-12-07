@@ -11,7 +11,7 @@ export interface AboutProblem {
   readonly retryAfterSeconds?: number;
 }
 
-const RULES = new Set(['length', 'characters', 'url', 'claim-term']);
+const RULES = new Set(['length', 'characters', 'url', 'claim-term', 'blocked-term']);
 const FIELD = /^about\.(.+)$/;
 
 export function aboutProblemOf(failure: ApiFailure): AboutProblem {

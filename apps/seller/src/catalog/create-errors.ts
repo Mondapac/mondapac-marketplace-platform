@@ -7,7 +7,7 @@ export interface CreateProblem {
   readonly fields: Readonly<Record<string, string>>;
 }
 
-const FIELD_CODES = new Set(['required', 'length', 'characters']);
+const FIELD_CODES = new Set(['required', 'length', 'characters', 'blocked-term']);
 
 const BY_CODE: Readonly<Record<string, string>> = {
   'type.not-allowed': 'type-not-allowed',
