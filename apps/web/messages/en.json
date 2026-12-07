@@ -128,7 +128,7 @@
       "track": "Track my order",
       "returns": "Returns and refunds",
       "contact": "Contact support",
-      "faq": "FAQs"
+      "faq": "Help centre"
     },
     "sell": "Sell with us",
     "sell-links": {
@@ -146,7 +146,8 @@
       "cookies": "Cookie settings",
       "review-policy": "Review policy"
     },
-    "copyright": "© 2026 Mondapac. ABN 00 000 000 000",
+    "copyright": "© 2026 Mondapac",
+    "copyright-abn": "© 2026 Mondapac. ABN {abn}",
     "terms": "Terms",
     "privacy": "Privacy",
     "cookies": "Cookies",

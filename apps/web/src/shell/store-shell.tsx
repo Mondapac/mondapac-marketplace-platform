@@ -101,7 +101,7 @@ export function StoreShell({
               {children}
             </main>
           </div>
-          <Footer area={content.delivery.label} />
+          <Footer area={content.delivery.label} details={content.footer} />
           <Dock>
             <ConsentBar initial={consent} analyticsAvailable={analyticsAvailable} />
             <TabBar />

@@ -5,6 +5,8 @@ import Link from 'next/link';
 import { useEffect, useState, type ReactNode } from 'react';
 import { sealArt } from '../certification/certification-seal.tsx';
 import { deliverToLabel } from '../delivery/deliver-to.ts';
+import { abnShown } from '../storefront/footer-details.ts';
+import type { FooterDetails, FooterNetwork } from '../storefront/types.ts';
 import { Icon } from '../icons/icon.tsx';
 import type { IconName } from '../icons/icon-paths.tsx';
 import { Logo } from './logo.tsx';
@@ -97,7 +99,14 @@ function Column({
   );
 }
 
-export function Footer({ area }: { readonly area: string }) {
+export function Footer({
+  area,
+  details = { social: [], abn: null },
+}: {
+  readonly area: string;
+  /** The social links and ABN from the admin's settings. */
+  readonly details?: FooterDetails;
+}) {
   const t = useTranslations('footer');
   const name = useTranslations('store')('name');
   const desktop = useDesktop();
@@ -144,9 +153,11 @@ export function Footer({ area }: { readonly area: string }) {
                 : t('delivering', { area: shown })}
             </Link>
           </div>
-          <div className="fsoc" role="group" aria-label={t('social')}>
-            <SocialLinks />
-          </div>
+          {details.social.length === 0 ? null : (
+            <div className="fsoc" role="group" aria-label={t('social')}>
+              <SocialLinks links={details.social} />
+            </div>
+          )}
         </div>
         {COLUMNS.map((column) => (
           <Column key={column.title} title={t(column.title)} desktop={desktop}>
@@ -160,7 +171,11 @@ export function Footer({ area }: { readonly area: string }) {
       </div>
       <div className="fbase">
         <div className="fl">
-          <span>{t('copyright')}</span>
+          <span>
+            {details.abn === null
+              ? t('copyright')
+              : t('copyright-abn', { abn: abnShown(details.abn) })}
+          </span>
           <Link href="/terms">{t('terms')}</Link>
           <Link href="/privacy">{t('privacy')}</Link>
           <Link href="/cookies">{t('cookies')}</Link>
@@ -179,10 +194,23 @@ export function Footer({ area }: { readonly area: string }) {
   );
 }
 
-function SocialLinks() {
-  return (
-    <>
-      <a href="https://www.instagram.com/" aria-label="Instagram" rel="noopener noreferrer">
+const SOCIAL_NAMES: Readonly<Record<FooterNetwork, string>> = {
+  instagram: 'Instagram',
+  facebook: 'Facebook',
+  tiktok: 'TikTok',
+  youtube: 'YouTube',
+  x: 'X',
+  linkedin: 'LinkedIn',
+  pinterest: 'Pinterest',
+  whatsapp: 'WhatsApp',
+  telegram: 'Telegram',
+};
+
+/** One network's icon, drawn on a 24 px grid in the current text colour. */
+function SocialIcon({ network }: { readonly network: FooterNetwork }) {
+  switch (network) {
+    case 'instagram':
+      return (
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <rect
             x="3.5"
@@ -197,31 +225,113 @@ function SocialLinks() {
           <circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" strokeWidth="2" />
           <circle cx="17.2" cy="6.8" r="1.2" fill="currentColor" />
         </svg>
-      </a>
-      <a href="https://www.facebook.com/" aria-label="Facebook" rel="noopener noreferrer">
+      );
+    case 'facebook':
+      return (
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path
             fill="currentColor"
             d="M13.5 21v-8h2.7l.4-3.2h-3.1V7.8c0-.9.3-1.5 1.6-1.5h1.7V3.4c-.3 0-1.3-.1-2.4-.1-2.4 0-4 1.5-4 4.1v2.4H7.7V13h2.7v8z"
           />
         </svg>
-      </a>
-      <a href="https://www.tiktok.com/" aria-label="TikTok" rel="noopener noreferrer">
+      );
+    case 'tiktok':
+      return (
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path
             fill="currentColor"
             d="M16.6 3c.3 2.3 1.6 3.7 3.9 3.9v3c-1.4.1-2.6-.3-3.9-1.1v5.4c0 6.9-7.5 8.9-10.2 4-1.7-3.1-.1-8 5.5-8.2v3.2c-.4.1-.9.2-1.3.4-1.2.5-1.8 1.7-1.5 2.9.6 2.4 4.7 2.7 4.7-1.2V3z"
           />
         </svg>
-      </a>
-      <a href="https://www.youtube.com/" aria-label="YouTube" rel="noopener noreferrer">
+      );
+    case 'youtube':
+      return (
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path
             fill="currentColor"
             d="M21.6 7.2a2.5 2.5 0 00-1.7-1.8C18.4 5 12 5 12 5s-6.4 0-7.9.4A2.5 2.5 0 002.4 7.2C2 8.7 2 12 2 12s0 3.3.4 4.8a2.5 2.5 0 001.7 1.8C5.6 19 12 19 12 19s6.4 0 7.9-.4a2.5 2.5 0 001.7-1.8C22 15.3 22 12 22 12s0-3.3-.4-4.8zM10 15V9l5.2 3z"
           />
         </svg>
-      </a>
+      );
+    case 'x':
+      return (
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path
+            d="M4.5 4.5l15 15M19.5 4.5l-15 15"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.4"
+            strokeLinecap="round"
+          />
+        </svg>
+      );
+    case 'linkedin':
+      return (
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="6.5" cy="6.6" r="1.7" fill="currentColor" />
+          <rect x="5" y="9.5" width="3" height="9" fill="currentColor" />
+          <path
+            fill="currentColor"
+            d="M10.5 9.5h2.8v1.3c.5-.9 1.6-1.5 3-1.5 2.6 0 3.2 1.7 3.2 4v5.2h-3v-4.4c0-1.1-.1-2.1-1.4-2.1s-1.6 1-1.6 2.1v4.4h-3z"
+          />
+        </svg>
+      );
+    case 'pinterest':
+      return (
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" strokeWidth="2" />
+          <path
+            d="M10.4 18.5l1.6-6.6m-.4-3c1.9-.6 3.4.5 3.2 2.3-.2 1.9-1.600 3-2.800 2.800-.9-.1-1.500-.8-1.300-1.800"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+          />
+        </svg>
+      );
+    case 'whatsapp':
+      return (
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path
+            d="M12 3.5a8.5 8.5 0 00-7.3 12.800L3.500 20.500l4.300-1.100A8.500 8.500 0 1012 3.500z"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinejoin="round"
+          />
+          <path
+            fill="currentColor"
+            d="M9.200 8.200c.3-.3.700-.2.900.2l.600 1.300c.1.300 0 .5-.2.700l-.4.500c.7 1.300 1.700 2.300 3.100 3l.6-.6c.2-.2.500-.2.700-.1l1.300.7c.4.200.4.600.2.900-.5.800-1.300 1.100-2.200.9-3.100-.8-5.200-2.900-5.800-5.600-.1-.8.100-1.500.6-1.900z"
+          />
+        </svg>
+      );
+    case 'telegram':
+      return (
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path
+            fill="currentColor"
+            d="M20.800 4.300L3.600 11c-.7.300-.7.700-.1.900l4.400 1.400 1.700 5.200c.2.600.4.700.9.400l2.500-2.100 4.400 3.200c.8.400 1.400.2 1.600-.8l2.900-13.800c.3-1.200-.4-1.700-1.100-1.100zM9 13.200l8.300-5.200c.4-.2.700-.1.400.2l-6.800 6.200-.3 3z"
+          />
+        </svg>
+      );
+  }
+}
+
+/** The networks the admin switched on with a link: new tab, no referrer, no opener. */
+function SocialLinks({ links }: { readonly links: FooterDetails['social'] }) {
+  return (
+    <>
+      {links.map(({ network, url }) => (
+        <a
+          key={network}
+          href={url}
+          aria-label={SOCIAL_NAMES[network]}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          <SocialIcon network={network} />
+        </a>
+      ))}
     </>
   );
 }

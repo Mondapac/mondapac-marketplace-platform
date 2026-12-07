@@ -56,6 +56,10 @@ import {
   CONTENT_VIEW_PERMISSION,
 } from '../blocked-words/types.ts';
 import {
+  SOCIAL_MEDIA_MANAGE_PERMISSION,
+  SOCIAL_MEDIA_VIEW_PERMISSION,
+} from '../social-media/types.ts';
+import {
   MEMBERSHIP_PLANS_HREF,
   MEMBERSHIPS_MANAGE_PERMISSION,
   MEMBERSHIPS_VIEW_PERMISSION,
@@ -133,6 +137,15 @@ export const settingsGroups: readonly SettingsGroup[] = [
         href: '/settings/lists',
         view: [LISTS_VIEW_PERMISSION],
         manage: [LISTS_MANAGE_PERMISSION],
+      },
+      {
+        id: 'social-media',
+        labelKey: 'settings.hub.link.social-media',
+        descriptionKey: 'settings.hub.about.social-media',
+        keywordsKey: 'settings.hub.words.social-media',
+        href: '/settings/social-media',
+        view: [SOCIAL_MEDIA_VIEW_PERMISSION],
+        manage: [SOCIAL_MEDIA_MANAGE_PERMISSION],
       },
     ],
   },

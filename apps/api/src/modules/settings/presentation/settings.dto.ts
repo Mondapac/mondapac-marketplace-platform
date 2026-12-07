@@ -796,3 +796,22 @@ export const reviewsBlockedWordBody = (view: {
   word: view.word,
   addedAt: view.addedAt.toString(),
 });
+
+export class FooterSocialLinkBody {
+  @ApiProperty({ example: 'instagram' }) network!: string;
+  @ApiProperty({ example: 'https://www.instagram.com/mondapac' }) url!: string;
+}
+
+export class FooterDetailsBody {
+  @ApiProperty({ type: [FooterSocialLinkBody] }) social!: FooterSocialLinkBody[];
+  @ApiProperty({ type: String, nullable: true, description: 'Eleven digits, or null.' })
+  abn!: string | null;
+}
+
+export const footerDetailsBody = (details: {
+  readonly social: readonly { readonly network: string; readonly url: string }[];
+  readonly abn: string | null;
+}): FooterDetailsBody => ({
+  social: details.social.map(({ network, url }) => ({ network, url })),
+  abn: details.abn,
+});

@@ -375,6 +375,11 @@
     "reason": "The buyer site's store page for a visitor with no session: one held slug's allow-listed public fields, only while the seller may sell; an unknown, retired or not-selling slug answers the same not-found."
   },
   {
+    "name": "settings.read-public-footer-details",
+    "rule": "anonymous",
+    "reason": "The buyer site's footer reads the social links the admin switched on and the company ABN on every page, signed in or not: both are public by nature (the same links and number are printed in the footer). No input is taken; the answer holds only networks that are on AND have an https link on that network's own host, and an unreadable store answers none."
+  },
+  {
     "name": "shipping.delivery-area",
     "rule": "anonymous",
     "reason": "The buyer site asks whether the Market delivers to a postcode before sign-in (cart, checkout, Deliver to): the answer is the public ServiceArea configuration; nothing about a person is read or stored."

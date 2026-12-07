@@ -1,6 +1,7 @@
 import 'server-only';
 import type { ApiRead } from './api.ts';
 import { readOnce, topCategories, treeOf } from './category-tree.ts';
+import { footerDetailsOf, NO_FOOTER_DETAILS } from './footer-details.ts';
 import { navigationOf } from './navigation.ts';
 import { SAMPLE_CONTENT } from './sample-home.ts';
 import type { StorefrontContent } from './types.ts';
@@ -17,6 +18,8 @@ import type { StorefrontContent } from './types.ts';
 export interface ShellReads {
   readonly tree: ApiRead<unknown>;
   readonly navigation: ApiRead<unknown>;
+  /** `GET settings/public/footer`; absent or failed shows no social links and no ABN. */
+  readonly footer?: ApiRead<unknown>;
 }
 
 /** The shell content from the API's answers (see the rules above). */
@@ -34,7 +37,9 @@ export function shellFrom(
   const categories = nav !== null && nav.categories.length > 0 ? nav.categories : top;
   const popularSearches = nav !== null && nav.popular.length > 0 ? nav.popular : [];
   // Only the delivery area is the sample's; no sample sellers or home sections leak.
-  return { delivery: sample.delivery, popularSearches, categories, sellers: [], home: [] };
+  const footer =
+    reads.footer?.kind === 'ok' ? footerDetailsOf(reads.footer.body) : NO_FOOTER_DETAILS;
+  return { delivery: sample.delivery, popularSearches, categories, sellers: [], home: [], footer };
 }
 
 /** A read of one public route, as `apiGet` answers it. */
@@ -46,12 +51,13 @@ const log = (line: Readonly<Record<string, unknown>>): void => {
 
 /** The shell's content: from the API when API_BASE_URL is set, else the sample. */
 export async function loadShellContent(read: ShellReader = readOnce): Promise<StorefrontContent> {
-  const [tree, navigation] = await Promise.all([
+  const [tree, navigation, footer] = await Promise.all([
     read('catalog/categories'),
     read('storefront/navigation'),
+    read('settings/public/footer'),
   ]);
   if (tree.kind === 'off' && navigation.kind === 'off') return SAMPLE_CONTENT;
-  const content = shellFrom({ tree, navigation });
+  const content = shellFrom({ tree, navigation, footer });
   // `apiGet` logs a refused or unreachable read; this line says the shell showed less.
   const rows = tree.kind === 'ok' ? treeOf(tree.body) : null;
   if (rows === null) log({ msg: 'storefront.shell-categories-unusable' });
