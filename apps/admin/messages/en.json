@@ -1407,13 +1407,13 @@
       }
     },
     "review": {
-      "title": "Seller application",
+      "title": "Seller",
       "back": "Back to sellers",
-      "read-only": "Business details are shown in clear for review. Each view is recorded in the audit log.",
       "claim-words": {
         "title": "The store name holds a claim word",
         "body": "Found: {words}. A halal, certified or similar claim is allowed only through an approved certificate. Check the seller's certificates before you approve this name."
       },
+      "current": "Business details",
       "under-review": "Under review",
       "proposed": "Proposed changes",
       "approved-revision": "Approved details",
@@ -1688,6 +1688,18 @@
         },
         "submit": "Send invitation"
       }
+    },
+    "header": {
+      "breadcrumb": "Breadcrumb",
+      "breadcrumb-root": "Sellers",
+      "view-store": "View store",
+      "orders": "Orders",
+      "more": "More actions",
+      "reset-owner": "Reset owner two-step…",
+      "recalculate": "Recalculate health",
+      "copy-id": "Copy seller ID",
+      "copied": "Seller ID copied.",
+      "copy-failed": "The seller ID could not be copied."
     },
     "owner-reset": {
       "title": "Store owner's two-step sign-in",
@@ -18976,9 +18988,10 @@
         ]
       },
       "sellers-sellerId": {
-        "title": "Seller application",
+        "title": "Seller",
         "about": "One seller's file: business details, documents, activities and history. Approve, ask for changes or refuse from here.",
         "good": [
+          "Business details are shown in clear for review. Each view is recorded in the audit log.",
           "A new seller cannot sell until an admin approves the application.",
           "Dates and times are in your time zone ({zone}). Change it in My profile."
         ],

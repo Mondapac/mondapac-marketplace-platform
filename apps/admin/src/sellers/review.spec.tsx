@@ -83,7 +83,6 @@ describe('admin seller review page', () => {
     expect(screen.getByText('ABN 51 824 753 556')).toBeTruthy();
     // The address shows as postal lines, not as field names.
     expect(screen.getByText(/1 Cedar Lane\s+4000/)).toBeTruthy();
-    expect(screen.getByText(/Each view is recorded in the audit log/)).toBeTruthy();
     expect(screen.queryByRole('button')).toBeNull();
   });
 

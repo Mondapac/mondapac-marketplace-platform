@@ -1,13 +1,10 @@
 'use client';
 
-import { Badge, Banner, Button, Card, type BadgeTone } from '@mondapac/ui';
+import { Badge, Card, type BadgeTone } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
-import { useRef, useState } from 'react';
-import { callApi } from '../api/client.ts';
 import { formatInstant } from '../shared/format.ts';
 import {
   HEALTH_METRICS,
-  recalculatePath,
   type HealthBand,
   type HealthTrendPoint,
   type SellerHealthRead,
@@ -58,51 +55,13 @@ function Trend({ points }: { readonly points: readonly HealthTrendPoint[] }) {
 
 /**
  * A seller's health on the admin review page (seller health package 5): the stored score, the five
- * measures, the trend, and "Recalculate now" for a role that holds the key. Health only informs:
+ * measures, the trend; "Recalculate health" lives in the header menu. Health only informs:
  * nothing here acts on the seller. The job measures within about two minutes.
  */
-export function SellerHealthCard({
-  sellerId,
-  initial,
-  canRecalculate,
-  csrfToken,
-}: {
-  readonly sellerId: string;
-  readonly initial: SellerHealthRead;
-  readonly canRecalculate: boolean;
-  readonly csrfToken: string;
-}) {
+export function SellerHealthCard({ initial }: { readonly initial: SellerHealthRead }) {
   const t = useTranslations('sellers.health');
   const locale = useLocale();
   const card = initial.current;
-  const [pending, setPending] = useState(false);
-  const [outcome, setOutcome] = useState<'queued' | 'already-queued' | 'failed' | null>(null);
-  const busy = useRef(false);
-
-  async function recalculate() {
-    if (busy.current) return;
-    busy.current = true;
-    setPending(true);
-    setOutcome(null);
-    const result = await callApi<{ status: 'queued' | 'already-queued' }>(
-      'POST',
-      recalculatePath(sellerId),
-      {},
-      csrfToken,
-    );
-    busy.current = false;
-    setPending(false);
-    if (result.ok) {
-      setOutcome(result.body.status);
-      return;
-    }
-    if (result.failure.status === 401) {
-      window.location.assign('/session-ended');
-      return;
-    }
-    setOutcome('failed');
-  }
-
   const lowest = card?.lowestMetric == null ? null : known(card.lowestMetric);
   return (
     <Card title={t('title')}>
@@ -146,17 +105,6 @@ export function SellerHealthCard({
           <Trend points={initial.trend} />
         </div>
       )}
-      {outcome === 'queued' || outcome === 'already-queued' ? (
-        <Banner tone="success">{t(`outcome.${outcome}`)}</Banner>
-      ) : null}
-      {outcome === 'failed' ? <Banner tone="critical">{t('outcome.failed')}</Banner> : null}
-      {canRecalculate ? (
-        <div>
-          <Button variant="secondary" loading={pending} onClick={() => void recalculate()}>
-            {t('recalculate')}
-          </Button>
-        </div>
-      ) : null}
       <p className="text-sm text-fg-muted">{t('informs')}</p>
     </Card>
   );

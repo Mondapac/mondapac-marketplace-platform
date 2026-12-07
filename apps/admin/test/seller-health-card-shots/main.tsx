@@ -64,7 +64,7 @@ const read = reads[['queued', 'already', 'failed'].includes(scenario) ? 'at-risk
 createRoot(document.getElementById('root')!).render(
   <NextIntlClientProvider locale="en-AU" messages={messages} timeZone="UTC">
     <main className="mx-auto max-w-3xl p-4 md:p-6">
-      <SellerHealthCard sellerId={SELLER} initial={read} canRecalculate csrfToken="tok" />
+      <SellerHealthCard initial={read} />
     </main>
   </NextIntlClientProvider>,
 );

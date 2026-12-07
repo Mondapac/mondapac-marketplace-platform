@@ -7,19 +7,19 @@ import messages from '../../messages/en.json';
 vi.mock('../api/client.ts', () => ({ callApi: vi.fn() }));
 
 import { callApi } from '../api/client.ts';
-import { OwnerSecondFactorCard, ownerResetProblemOf } from './owner-second-factor-card.tsx';
-import { expectNoToast } from '../../test/toast-spy.ts';
+import { OwnerResetDialog, ownerResetProblemOf } from './owner-second-factor-card.tsx';
+import { expectToast } from '../../test/toast-spy.ts';
 
 const call = vi.mocked(callApi);
 const SELLER = '0190a000-0000-7000-8000-0000000000a1';
+const close = vi.fn();
 const mount = () =>
   render(
     <NextIntlClientProvider locale="en-AU" messages={messages}>
-      <OwnerSecondFactorCard sellerId={SELLER} csrfToken="csrf" />
+      <OwnerResetDialog sellerId={SELLER} csrfToken="csrf" open onClose={close} />
     </NextIntlClientProvider>,
   );
 const start = async () => {
-  fireEvent.click(screen.getByRole('button', { name: 'Start two-step reset' }));
   expect(screen.getByText('Start a two-step reset?')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Send link' }));
   await waitFor(() => expect(call).toHaveBeenCalled());
@@ -36,7 +36,7 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-describe('OwnerSecondFactorCard', () => {
+describe('OwnerResetDialog', () => {
   it('starts the reset only after confirmation and says nothing changes until the owner confirms', async () => {
     call.mockResolvedValue({
       ok: true,
@@ -52,18 +52,15 @@ describe('OwnerSecondFactorCard', () => {
       {},
       'csrf',
     );
-    // The receipt stays in the page while the link is out; no toast repeats it.
-    expect(await screen.findByText('Link sent to the store owner')).toBeTruthy();
-    expect(screen.getByText(/Nothing changes until the owner confirms/)).toBeTruthy();
-    expectNoToast();
-    expect(screen.getByRole('button', { name: 'Send a new link' })).toBeTruthy();
+    // The dialog closes and a toast says the link is out.
+    await waitFor(() => expect(close).toHaveBeenCalledOnce());
+    await expectToast('Link sent to the store owner');
   });
 
   it('cancels without a call', () => {
     mount();
-    fireEvent.click(screen.getByRole('button', { name: 'Start two-step reset' }));
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    expect(screen.queryByText('Start a two-step reset?')).toBeNull();
+    expect(close).toHaveBeenCalledOnce();
     expect(call).not.toHaveBeenCalled();
   });
 
@@ -82,7 +79,7 @@ describe('OwnerSecondFactorCard', () => {
     mount();
     await start();
     expect(await screen.findByText('Too many requests. Try again in 1 second.')).toBeTruthy();
-    const button = screen.getByRole<HTMLButtonElement>('button', { name: 'Start two-step reset' });
+    const button = screen.getByRole<HTMLButtonElement>('button', { name: 'Send link' });
     expect(button.disabled).toBe(true);
     await waitFor(() => expect(button.disabled).toBe(false), { timeout: 3000 });
   });
@@ -95,7 +92,7 @@ describe('OwnerSecondFactorCard', () => {
   });
 });
 
-describe('OwnerSecondFactorCard refusals', () => {
+describe('OwnerResetDialog refusals', () => {
   it('shows a refused start as an alert', async () => {
     call.mockResolvedValue({ ok: false, failure: { status: 403, code: 'access.denied' } });
     mount();
