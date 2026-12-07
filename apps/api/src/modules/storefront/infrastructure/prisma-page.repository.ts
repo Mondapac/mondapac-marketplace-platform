@@ -66,7 +66,10 @@ const toVersion = (row: {
   readonly placements: unknown;
   readonly settings: unknown;
   readonly createdAt: Date;
+  readonly createdBy: string;
   readonly updatedAt: Date;
+  readonly updatedBy: string;
+  readonly editedBy: readonly string[];
   readonly publishedAt: Date | null;
 }): VersionRecord => ({
   id: row.id as Id<'StorefrontPageVersion'>,
@@ -76,7 +79,10 @@ const toVersion = (row: {
   placements: row.placements,
   settings: row.settings,
   createdAt: toInstant(row.createdAt),
+  createdBy: row.createdBy as Id<'Account'>,
   updatedAt: toInstant(row.updatedAt),
+  updatedBy: row.updatedBy as Id<'Account'>,
+  editedBy: row.editedBy.map((id) => id as Id<'Account'>),
   publishedAt: maybeInstant(row.publishedAt),
 });
 
@@ -287,8 +293,26 @@ export class PrismaPageRepository implements PageRepository {
         createdBy: stamp.by,
         updatedAt: toDate(stamp.at),
         updatedBy: stamp.by,
+        editedBy: [stamp.by],
       },
     });
+  }
+
+  /**
+   * The draft's editors with `by` added once. The caller holds the page's lock (every change of a
+   * page's versions locks the page first), so reading then writing the list cannot lose an editor.
+   */
+  private async editorsWith(
+    market: MarketContext,
+    id: Id<'StorefrontPageVersion'>,
+    by: Id<'Account'>,
+  ): Promise<string[]> {
+    const row = await this.prisma.tx(market).storefrontPageVersion.findFirst({
+      where: { marketId: market.marketId, id, state: 'draft' },
+      select: { editedBy: true },
+    });
+    const editors = row?.editedBy ?? [];
+    return editors.includes(by) ? [...editors] : [...editors, by];
   }
 
   async updateDraft(
@@ -296,10 +320,16 @@ export class PrismaPageRepository implements PageRepository {
     id: Id<'StorefrontPageVersion'>,
     placements: Record<string, unknown>,
     stamp: Stamp,
+    editor = true,
   ): Promise<void> {
     await this.prisma.tx(market).storefrontPageVersion.updateMany({
       where: { marketId: market.marketId, id, state: 'draft' },
-      data: { placements: placements as object, updatedAt: toDate(stamp.at), updatedBy: stamp.by },
+      data: {
+        placements: placements as object,
+        updatedAt: toDate(stamp.at),
+        updatedBy: stamp.by,
+        ...(editor ? { editedBy: await this.editorsWith(market, id, stamp.by) } : {}),
+      },
     });
   }
 
@@ -311,7 +341,12 @@ export class PrismaPageRepository implements PageRepository {
   ): Promise<void> {
     await this.prisma.tx(market).storefrontPageVersion.updateMany({
       where: { marketId: market.marketId, id, state: 'draft' },
-      data: { settings: settings as object, updatedAt: toDate(stamp.at), updatedBy: stamp.by },
+      data: {
+        settings: settings as object,
+        updatedAt: toDate(stamp.at),
+        updatedBy: stamp.by,
+        editedBy: await this.editorsWith(market, id, stamp.by),
+      },
     });
   }
 

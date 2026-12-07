@@ -19,6 +19,7 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: () => undefined, replace: () => undefined }),
 }));
 vi.mock('next-intl/server', () => ({
+  getLocale: () => Promise.resolve('en'),
   getTranslations: (namespace: string) =>
     Promise.resolve(createTranslator({ locale: 'en', messages, namespace: namespace as 'store' })),
 }));

@@ -19,6 +19,8 @@ import { ReadCatalogueVersion } from '../../src/modules/languages/application/us
 import { ReadTranslationCatalogue } from '../../src/modules/languages/application/use-cases/read-translation-catalogue.use-case';
 import { SaveTranslation } from '../../src/modules/languages/application/use-cases/save-translation.use-case';
 import { SyncTranslationKeys } from '../../src/modules/languages/application/use-cases/sync-translation-keys.use-case';
+import { SyncPageTexts } from '../../src/modules/languages/application/use-cases/sync-page-texts.use-case';
+import { ReadPageTexts } from '../../src/modules/languages/application/use-cases/read-page-texts.use-case';
 import { createUseCaseGate } from '../../src/platform/authz/use-case-gate';
 import { UuidV7IdGenerator } from '../../src/platform/ids/uuid-v7-id-generator';
 import { loadMarketConfigs } from '../../src/platform/market-config/market-config';
@@ -190,6 +192,58 @@ describe.each(TEST_MARKETS)('translation store in market %s (database)', (code) 
       [market.marketId],
     );
     expect(rows.rows[0]).toEqual({ n: 1 });
+  });
+
+  it('keeps page texts as page keys, read with their page and never in the catalogue', async () => {
+    const system = testCallContext(market, 'system');
+    const syncPage = (texts: { key: string; english: string }[]) =>
+      new SyncPageTexts(gate, deps).execute(system, { prefix: 'page.about.', texts });
+    expect(
+      await syncPage([
+        { key: 'page.about.p1.b0', english: 'Who we are' },
+        { key: 'page.about.p1.b1', english: 'Since <l0>2026</l0>.' },
+      ]),
+    ).toEqual({ ok: true, value: { inserted: 2, changed: 0, revived: 0, obsolete: 0 } });
+    const kinds = await sql.query(
+      `SELECT key, kind, state FROM languages.translation_keys
+        WHERE market_id = $1 AND key LIKE 'page.about.%' ORDER BY key`,
+      [market.marketId],
+    );
+    expect(kinds.rows).toEqual([
+      { key: 'page.about.p1.b0', kind: 'page', state: 'active' },
+      { key: 'page.about.p1.b1', kind: 'page', state: 'active' },
+    ]);
+    expect(
+      await save({ language: 'fa', key: 'page.about.p1.b0', text: 'ما', expectedVersion: 0 }),
+    ).toMatchObject({ ok: true, value: { row: { status: 'reviewed' } } });
+    const read = () =>
+      new ReadPageTexts(gate, deps).execute(testCallContext(market, 'anonymous'), {
+        language: 'fa',
+        prefix: 'page.about.',
+      });
+    expect(await read()).toEqual({
+      ok: true,
+      value: { language: 'fa', texts: { 'page.about.p1.b0': 'ما' } },
+    });
+    const body = await new ReadTranslationCatalogue(gate, deps).execute(
+      testCallContext(market, 'anonymous'),
+      { language: 'fa' },
+    );
+    expect(body.ok ? Object.keys(body.value?.messages ?? {}) : null).toEqual(['header.search']);
+    // A page sync without a text makes it Obsolete, and its translation is no longer served.
+    expect(await syncPage([{ key: 'page.about.p1.b1', english: 'Since <l0>2026</l0>.' }])).toEqual({
+      ok: true,
+      value: { inserted: 0, changed: 0, revived: 0, obsolete: 1 },
+    });
+    expect(await read()).toEqual({ ok: true, value: { language: 'fa', texts: {} } });
+    // The application role cannot turn a page key into a code key, or back.
+    await expect(
+      sql.query(
+        `UPDATE languages.translation_keys SET kind = 'other'
+          WHERE market_id = $1 AND key = 'page.about.p1.b1'`,
+        [market.marketId],
+      ),
+    ).rejects.toMatchObject({ code: DENIED });
   });
 
   it('lets exactly one of two concurrent first saves win', async () => {

@@ -61,7 +61,9 @@ export function PageActions({
   const showPublish = canPublish && page.status !== 'archived';
   const showArchive = canArchive && canArchivePage(page);
   if (!showPublish && !showArchive) return null;
-  const publishable = canPublishPage(page);
+  // A legal page needs a second person (john's Q5): not an admin who changed its draft.
+  const ownLegalDraft = page.legal === true && page.draft.editedByYou === true;
+  const publishable = canPublishPage(page) && !ownLegalDraft;
   const ref = detailRef(page);
   const redirectBad = redirectProblem(redirect.trim());
 
@@ -125,7 +127,7 @@ export function PageActions({
         ) : null}
         {showPublish && !publishable ? (
           <p id={hintId} className="basis-full text-sm text-fg-muted">
-            {t('nothing-to-publish')}
+            {ownLegalDraft ? t('legal-own-draft') : t('nothing-to-publish')}
           </p>
         ) : null}
       </div>
@@ -175,6 +177,9 @@ export function PageActions({
               <>
                 <p>{t('publish-body', { path: page.path })}</p>
                 <p className="text-sm text-fg-muted">{t('publish-keeps')}</p>
+                {page.legal === true ? (
+                  <p className="text-sm text-fg-muted">{t('legal-note')}</p>
+                ) : null}
               </>
             ) : (
               <>
@@ -204,6 +209,7 @@ function publishProblemText(
 ): string {
   if (problem.code === 'storefront.nothing-to-publish') return t('error-nothing');
   if (problem.code === 'storefront.draft-changed') return t('error-changed');
+  if (problem.code === 'storefront.page-own-draft') return t('error-own-draft');
   if (problem.status === 403) return t('error-denied');
   if (problem.fields.some((field) => field.code === 'too-few-modules')) return t('error-too-few');
   return fallback(problem);

@@ -13,4 +13,19 @@ export const StorefrontSeoIndexingChangedEvent = defineEvent({
   payload: { version: eventField.integer() },
 });
 
-export const STOREFRONT_EVENTS: readonly EventDefinition[] = [StorefrontSeoIndexingChangedEvent];
+/**
+ * A platform admin published a version of an information page (help, about, the legal pages; the
+ * `system.info` template). The aggregate is the page; its version is the published version number.
+ * No text: storefront's own subscriber re-reads the page's current published version and hands its
+ * words to translation (footer pages phase 0, PR 3), so a late or repeated delivery converges.
+ */
+export const StorefrontInfoPagePublishedEvent = defineEvent({
+  type: 'storefront.info-page-published.v1',
+  aggregateType: 'page',
+  payload: { versionNo: eventField.integer() },
+});
+
+export const STOREFRONT_EVENTS: readonly EventDefinition[] = [
+  StorefrontSeoIndexingChangedEvent,
+  StorefrontInfoPagePublishedEvent,
+];

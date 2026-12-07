@@ -17,6 +17,8 @@ import { MarketRegistry } from '../../../platform/market-config/market-registry'
 import { LANGUAGES_AUDIT_ACTIONS } from '../domain/audit';
 import { parseReason } from '../domain/market-language';
 import { ConfigMarketDefaultLanguage } from '../infrastructure/config-market-default-language';
+import type { ReadPageTexts } from './use-cases/read-page-texts.use-case';
+import type { SyncPageTexts } from './use-cases/sync-page-texts.use-case';
 import { LanguagesFacadeImplementation } from '../presentation/languages.facade';
 import type { LanguagesDependencies } from './languages-dependencies';
 import type { PublishGateAnswer } from './ports/publish-gate';
@@ -140,6 +142,10 @@ describe.each([['AU'], ['ZZ']] as const)('buyer languages of market %s', (code) 
       new ConfigMarketDefaultLanguage(markets),
       { execute: () => Promise.resolve(ok(null)) } as unknown as ReadTranslationCatalogue,
       { execute: () => Promise.resolve(ok(null)) } as unknown as ReadMailCatalogue,
+      {
+        sync: { execute: () => Promise.resolve(ok({})) } as unknown as SyncPageTexts,
+        read: { execute: () => Promise.resolve(ok(null)) } as unknown as ReadPageTexts,
+      },
     );
 
   it('starts with the default language alone, always Published, and the registry to add', async () => {

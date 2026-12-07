@@ -13,7 +13,7 @@ const iso = (instant: Temporal.Instant | null): string | null =>
 
 export class TranslationRowBody {
   @ApiProperty({ example: 'header.cart' }) key!: string;
-  @ApiProperty({ enum: ['site', 'email'] }) kind!: string;
+  @ApiProperty({ enum: ['site', 'email', 'page'] }) kind!: string;
   @ApiProperty({
     example: 'header',
     description: 'The first segment of the key; mail keys are `emails`',

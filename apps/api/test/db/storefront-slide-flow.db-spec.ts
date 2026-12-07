@@ -75,6 +75,9 @@ describe.each(TEST_MARKETS)('storefront slide flows in market %s (database)', (c
     deps = {
       unitOfWork: db.unitOfWork,
       pages: undefined as never,
+      stepUp: undefined as never,
+      outbox: undefined as never,
+      pageTranslations: undefined as never,
       popups: undefined as never,
       offers: undefined as never,
       terms: undefined as never,

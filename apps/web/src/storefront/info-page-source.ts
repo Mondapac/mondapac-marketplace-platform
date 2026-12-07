@@ -1,4 +1,5 @@
 import 'server-only';
+import { DEFAULT_LOCALE } from '../i18n/locale.ts';
 import { apiGet, type ApiRead, type ReadOptions } from './api.ts';
 import { isObject, safeHref, textOf } from './home-source.ts';
 import type { KeepRule } from './page-read-cache.ts';
@@ -213,8 +214,18 @@ export type InfoReader = (path: string, options?: ReadOptions) => Promise<ApiRea
  * The published information page behind a footer route. The metadata and the page read the same
  * answer through the short page-read cache, so one request costs one API read.
  */
-export async function loadInfoPage(key: InfoPageKey, read: InfoReader = apiGet): Promise<InfoRead> {
-  const answer = await read(`storefront/pages/${encodeURIComponent(key)}`, {
+export async function loadInfoPage(
+  key: InfoPageKey,
+  language: string = DEFAULT_LOCALE,
+  read: InfoReader = apiGet,
+): Promise<InfoRead> {
+  // Another language asks for the page's Reviewed translations; the API answers the English text
+  // by text where a translation is missing, and for a language the Market has not published.
+  const query =
+    language !== DEFAULT_LOCALE && /^[a-z]{2,3}$/u.test(language)
+      ? `?language=${encodeURIComponent(language)}`
+      : '';
+  const answer = await read(`storefront/pages/${encodeURIComponent(key)}${query}`, {
     share: keepInfoAnswer,
   });
   if (answer.kind === 'off') return { kind: 'none' };

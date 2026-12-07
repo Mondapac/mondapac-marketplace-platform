@@ -14,7 +14,9 @@
 // Usage: node scripts/lint.mjs [extra eslint args, e.g. --fix]. Through pnpm, extra args reach
 // the whole `pnpm lint` line (and so prettier), so pass ESLint flags by calling this script
 // directly.
-// Knobs: LINT_HEAP_MB (heap per shard, default 6144), LINT_MODULE_SHARDS (API module shards, default 4).
+// Knobs: LINT_HEAP_MB (heap per shard, default 6144), LINT_MODULE_SHARDS (API module shards, default 4),
+// LINT_PART=i/n (run only every n-th shard, starting at the i-th; CI runs parts 1/3, 2/3 and 3/3 as
+// parallel jobs, which together lint exactly the shards of one full run; unset = all shards).
 import { spawnSync } from 'node:child_process';
 import { readdirSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -83,8 +85,22 @@ const named = shards.flatMap((shard) => shard.paths);
 // Last shard: the rest of apps/api, and any other file of the repository.
 shards.push({ name: 'everything else', paths: ['.'], ignore: named });
 
+// LINT_PART=i/n picks shards i, i+n, i+2n ... (1-based); every shard belongs to exactly one part.
+let selected = shards;
+const part = process.env.LINT_PART;
+if (part !== undefined && part !== '') {
+  const match = /^(\d+)\/(\d+)$/.exec(part);
+  const index = match ? Number(match[1]) : 0;
+  const count = match ? Number(match[2]) : 0;
+  if (!match || index < 1 || count < 1 || index > count) {
+    console.error(`LINT_PART must look like 2/3 (part/parts), got "${part}".`);
+    process.exit(2);
+  }
+  selected = shards.filter((_, position) => position % count === index - 1);
+}
+
 let failed = 0;
-for (const shard of shards) {
+for (const shard of selected) {
   const args = [
     `--max-old-space-size=${HEAP_MB}`,
     './node_modules/eslint/bin/eslint.js',
@@ -108,6 +124,6 @@ for (const shard of shards) {
   }
 }
 if (failed > 0) {
-  console.error(`\nESLint failed in ${failed} of ${shards.length} shards.`);
+  console.error(`\nESLint failed in ${failed} of ${selected.length} shards.`);
   process.exit(1);
 }

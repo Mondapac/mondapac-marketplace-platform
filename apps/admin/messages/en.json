@@ -4616,7 +4616,10 @@
         "error-nothing": "The draft has no changes to publish.",
         "error-changed": "The draft changed after you opened this page. Reload it and review the change.",
         "error-denied": "You don’t have permission to do this.",
-        "error-too-few": "A part of the page has fewer switched-on modules than it needs. Add or show modules in the Content tab."
+        "error-too-few": "A part of the page has fewer switched-on modules than it needs. Add or show modules in the Content tab.",
+        "legal-own-draft": "This is a legal page. You changed this draft, so another admin must publish it.",
+        "legal-note": "This is a legal page: it needs a second person. Only an admin who did not change this draft can publish it.",
+        "error-own-draft": "You changed this draft, so you cannot publish this legal page. Ask another admin to review and publish it."
       },
       "versions": {
         "page-title": "Page versions",
@@ -10663,6 +10666,9 @@
         }
       },
       "storefront": {
+        "legal-page": {
+          "publish": "publish a legal page"
+        },
         "seo": {
           "change-protected": "change protected SEO settings"
         }
