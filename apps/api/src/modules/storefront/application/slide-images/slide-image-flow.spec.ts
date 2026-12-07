@@ -80,6 +80,8 @@ describe.each([
       unitOfWork: new FakeUnitOfWork(),
       pages: undefined as never,
       stepUp: undefined as never,
+      outbox: undefined as never,
+      pageTranslations: undefined as never,
       popups: undefined as never,
       offers: undefined as never,
       terms: undefined as never,

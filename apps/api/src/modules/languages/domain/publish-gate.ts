@@ -30,7 +30,7 @@ export type GateCheckId = (typeof GATE_CHECKS)[number];
 
 export interface GateKey {
   readonly key: string;
-  readonly kind: 'site' | 'email';
+  readonly kind: 'site' | 'email' | 'page';
 }
 
 /** One fixed list counted for the language (the platform port's shape, kept here so the domain stays pure). */

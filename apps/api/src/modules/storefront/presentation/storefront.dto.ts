@@ -102,7 +102,7 @@ export class PublishedBody {
     type: Object,
     required: false,
     description:
-      'kind page: { kind, key, slug, templateKey, title, seo, linked, versionNo (null: defaults), publishedAt, slots: [{ key, kind, width, modules: [{ id, module, config }] }] }',
+      'kind page: { kind, key, slug, templateKey, title, seo, linked, versionNo (null: defaults), publishedAt, slots: [{ key, kind, width, modules: [{ id, module, config }] }], language (system pages: the language the texts are in when translated, null: as written) }',
   })
   page?: object;
   @ApiProperty({ required: false, description: 'kind redirect: the site path to go to.' })

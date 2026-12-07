@@ -426,3 +426,28 @@ returns `{ popup }` (always 200, `no-store`; any failure is no popup).
   admin, locked on; Hassan, PR 1753) in the unit of the publish; refused in an acting-as session.
   The admin panel's page commands go through the guarded call, so the code dialog opens and the
   publish repeats.
+
+## Information pages in the buyer's language (footer pages phase 0, PR 3, 7 Dec 2026)
+
+- Publishing a version of an information page (template `system.info`) appends
+  `storefront.info-page-published.v1` (aggregate: the page; payload: the version number, no text).
+  Storefront's own subscriber `storefront.sync-info-page-texts` (no inbox) re-reads the page's
+  current published version and hands every text to languages (`LanguagesFacade.syncPageTexts`),
+  so a late or repeated delivery converges.
+- One text per heading, paragraph, list item, FAQ title, question and answer, and image-text
+  heading, body and button label, keyed `page.<page>.<placement id>.<path>`; a legal page (terms,
+  privacy, seller-terms) uses `legal.<page>.`, so every translation needs a second person
+  (languages' legal key rule) and Terms and Privacy count in a language's publish gate (lawyer
+  sign-off). Keys are of the new kind `page`: a release sync never touches them, a page sync
+  never touches a code key, and they are not in the site catalogue.
+- The English is an ICU message with `'`, `{`, `}`, `<`, `>` quoted. A paragraph's links become
+  numbered tags (`Read our <l1>returns policy</l1>.`): a translator may move them, the checks
+  refuse a missing or added one, and the address always stays the English one.
+- `GET storefront/pages/:key?language=fa` answers an information page with each Reviewed
+  translation in place of its English (`language` names it); a missing or unreadable text, the
+  default language, or a language not Published answers the English. The buyer site passes its
+  locale.
+- Spans are stored trimmed; the buyer site now puts a space between them (none before closing
+  punctuation), and the English message joins them the same way.
+- Deferred: the page's SEO description and image alt text stay English
+  (FE-20261207-storefront-info-page-seo-translation).

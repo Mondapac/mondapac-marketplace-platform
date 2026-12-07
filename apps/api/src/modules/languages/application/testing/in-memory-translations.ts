@@ -52,12 +52,34 @@ export class InMemoryTranslations implements TranslationRepository {
     );
   }
 
+  keysWithPrefix(market: MarketContext, prefix: string): Promise<readonly TranslationKeyRecord[]> {
+    return Promise.resolve(
+      [...this.keysOf(market).values()]
+        .filter((entry) => entry.key.startsWith(prefix))
+        .sort((a, b) => (a.key < b.key ? -1 : 1)),
+    );
+  }
+
   applySync(
     market: MarketContext,
     plan: KeySyncPlan,
     release: RecordedRelease,
     at: Temporal.Instant,
   ): Promise<readonly string[]> {
+    const taken = this.applyPlan(market, plan, at);
+    this.releases.set(market.marketId, release);
+    return Promise.resolve(taken);
+  }
+
+  applyPageSync(
+    market: MarketContext,
+    plan: KeySyncPlan,
+    at: Temporal.Instant,
+  ): Promise<readonly string[]> {
+    return Promise.resolve(this.applyPlan(market, plan, at));
+  }
+
+  private applyPlan(market: MarketContext, plan: KeySyncPlan, at: Temporal.Instant): string[] {
     const keys = this.keysOf(market);
     const rows = this.rowsOf(market);
     const taken = new Set<string>();
@@ -85,11 +107,11 @@ export class InMemoryTranslations implements TranslationRepository {
       });
     }
     for (const entry of plan.changed) {
-      keys.set(entry.key, { ...entry, state: 'active' });
+      keys.set(entry.key, { ...(keys.get(entry.key) ?? entry), ...entry, state: 'active' });
       move(entry.key, ['draft', 'reviewed', 'needs-approval'], 'changed', entry.fingerprint);
     }
     for (const entry of plan.revived) {
-      keys.set(entry.key, { ...entry, state: 'active' });
+      keys.set(entry.key, { ...(keys.get(entry.key) ?? entry), ...entry, state: 'active' });
       move(entry.key, ['obsolete'], 'changed');
     }
     for (const key of plan.obsolete) {
@@ -97,8 +119,7 @@ export class InMemoryTranslations implements TranslationRepository {
       if (current !== undefined) keys.set(key, { ...current, state: 'obsolete' });
       move(key, ['draft', 'reviewed', 'needs-approval', 'changed'], 'obsolete');
     }
-    this.releases.set(market.marketId, release);
-    return Promise.resolve([...taken].sort());
+    return [...taken].sort();
   }
 
   findKey(market: MarketContext, key: string): Promise<TranslationKeyRecord | null> {
@@ -153,11 +174,18 @@ export class InMemoryTranslations implements TranslationRepository {
     return Promise.resolve(false);
   }
 
+  private isPage(market: MarketContext, key: string): boolean {
+    return this.keysOf(market).get(key)?.kind === 'page';
+  }
+
   reviewedTexts(market: MarketContext, language: string): Promise<ReadonlyMap<string, string>> {
     return Promise.resolve(
       new Map(
         [...this.rowsOf(market).values()]
-          .filter((r) => r.language === language && r.status === 'reviewed')
+          .filter(
+            (r) =>
+              r.language === language && r.status === 'reviewed' && !this.isPage(market, r.key),
+          )
           .map((r) => [r.key, r.text]),
       ),
     );
@@ -167,7 +195,34 @@ export class InMemoryTranslations implements TranslationRepository {
     return Promise.resolve(
       new Map(
         [...this.rowsOf(market).values()]
-          .filter((r) => r.language === language && r.status !== 'obsolete')
+          .filter(
+            (r) =>
+              r.language === language && r.status !== 'obsolete' && !this.isPage(market, r.key),
+          )
+          .map((r) => [r.key, r.text]),
+      ),
+    );
+  }
+
+  pageTexts(
+    market: MarketContext,
+    language: string,
+    prefix: string,
+  ): Promise<ReadonlyMap<string, string>> {
+    const keys = this.keysOf(market);
+    return Promise.resolve(
+      new Map(
+        [...this.rowsOf(market).values()]
+          .filter((r) => {
+            const key = keys.get(r.key);
+            return (
+              r.language === language &&
+              r.status === 'reviewed' &&
+              r.key.startsWith(prefix) &&
+              key?.kind === 'page' &&
+              key.state === 'active'
+            );
+          })
           .map((r) => [r.key, r.text]),
       ),
     );

@@ -7,6 +7,7 @@ import type { ObjectStore } from '../../../platform/storage/object-store';
 import type { UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
 import type { PageRepository } from './ports/page.repository';
 import type { LinkTargets } from './ports/link-targets';
+import type { PageTranslations } from './ports/page-translations';
 import type { SlideImageProcessor } from './ports/slide-image-processor';
 import type { SlideImageStore } from './ports/slide-image.store';
 import type { PopupOffers } from './ports/popup-offers';
@@ -40,6 +41,10 @@ export interface StorefrontDependencies {
   readonly audit: AuditWriter;
   /** Spends the admin proof of `storefront.legal-page.publish` in the unit of a legal publish. */
   readonly stepUp: StepUpProofConsumer;
+  /** The page published events (a published information page's texts go to translation). */
+  readonly outbox: OutboxWriter;
+  /** The translations of the information pages' texts (languages' facade). */
+  readonly pageTranslations: PageTranslations;
   readonly ids: IdGenerator;
   readonly clock: Clock;
 }

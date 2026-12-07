@@ -43,7 +43,7 @@ export interface TranslationKey {
 export interface TranslationRow {
   readonly id: string;
   readonly keys: readonly TranslationKey[];
-  readonly kind: 'site' | 'email';
+  readonly kind: 'site' | 'email' | 'page';
   readonly areas: readonly string[];
   readonly english: string;
   readonly status: TranslationStatus;
