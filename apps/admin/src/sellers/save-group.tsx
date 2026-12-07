@@ -11,7 +11,7 @@ export function SaveGroup({
   hint,
   children,
 }: {
-  readonly kind: 'now' | 'save';
+  readonly kind: 'now' | 'save' | 'own';
   readonly title: string;
   readonly hint: string;
   readonly children: ReactNode;

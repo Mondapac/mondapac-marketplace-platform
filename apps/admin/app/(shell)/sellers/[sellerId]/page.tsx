@@ -295,7 +295,7 @@ export default async function SellerReviewPage({
   if (result.kind === 'signed-out') redirect('/session-ended');
   if (result.kind === 'ok') {
     const { permissionKeys, csrfToken } = gate.session;
-    const groupText = (kind: 'now' | 'save') => ({
+    const groupText = (kind: 'now' | 'save' | 'own') => ({
       title: t(`sellers.groups.${kind}.title`),
       hint: t(`sellers.groups.${kind}.hint`),
     });
@@ -494,6 +494,19 @@ export default async function SellerReviewPage({
       const zone = localZone(gate.session.timezone, gate.session.marketTimezone);
       panel = (
         <>
+          {canViewHolds ? (
+            <SaveGroup kind="now" {...groupText('now')}>
+              <PayoutHoldsCard
+                sellerId={sellerId}
+                paging={paging}
+                accountId={gate.session.accountId}
+                marketId={marketId}
+                zone={zone}
+                canPlace={permissionKeys.includes(HOLD_PLACE_PERMISSION)}
+                csrfToken={csrfToken}
+              />
+            </SaveGroup>
+          ) : null}
           {commission.kind !== 'ok' ? null : (
             <SaveGroup kind="save" {...groupText('save')}>
               <SellerEditForm order={['commission-rate']} page={t('sellers.review.title')}>
@@ -505,29 +518,15 @@ export default async function SellerReviewPage({
               </SellerEditForm>
             </SaveGroup>
           )}
-          {terms === null && !canViewHolds ? null : (
-            // Stacked, not side by side: the holds table needs the full width to stay unscrolled.
-            <SaveGroup kind="now" {...groupText('now')}>
-              {terms === null ? null : (
-                <PayoutTermsCard
-                  initial={terms}
-                  // The terms answer carries minor units only; the Market currency is the ledger's.
-                  currency={commission.kind === 'ok' ? commission.ledger.currency : null}
-                  canEdit={permissionKeys.includes(TERMS_EDIT_PERMISSION)}
-                  csrfToken={csrfToken}
-                />
-              )}
-              {canViewHolds ? (
-                <PayoutHoldsCard
-                  sellerId={sellerId}
-                  paging={paging}
-                  accountId={gate.session.accountId}
-                  marketId={marketId}
-                  zone={zone}
-                  canPlace={permissionKeys.includes(HOLD_PLACE_PERMISSION)}
-                  csrfToken={csrfToken}
-                />
-              ) : null}
+          {terms === null ? null : (
+            <SaveGroup kind="own" {...groupText('own')}>
+              <PayoutTermsCard
+                initial={terms}
+                // The terms answer carries minor units only; the Market currency is the ledger's.
+                currency={commission.kind === 'ok' ? commission.ledger.currency : null}
+                canEdit={permissionKeys.includes(TERMS_EDIT_PERMISSION)}
+                csrfToken={csrfToken}
+              />
             </SaveGroup>
           )}
           {commission.kind === 'ok' ? (

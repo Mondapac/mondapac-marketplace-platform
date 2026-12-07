@@ -5,7 +5,7 @@ import { SaveGroup } from './save-group.tsx';
 
 afterEach(cleanup);
 const text = {
-  now: { title: 'Takes effect now', hint: 'Each change here applies as soon as you confirm it.' },
+  now: { title: 'Takes effect now', hint: 'A switch applies as soon as you flip it; an action applies when you confirm it.' },
   save: { title: 'Saved with Save', hint: 'Changes here wait until you press Save.' },
 };
 const mount = (kind: 'now' | 'save', body: React.ReactNode) =>
@@ -19,7 +19,7 @@ describe('SaveGroup', () => {
   it('names the group and says when its changes apply', () => {
     mount('now', <p>card</p>);
     expect(screen.getByRole('heading', { name: 'Takes effect now' })).toBeTruthy();
-    expect(screen.getByText('Each change here applies as soon as you confirm it.')).toBeTruthy();
+    expect(screen.getByText('A switch applies as soon as you flip it; an action applies when you confirm it.')).toBeTruthy();
   });
   it('labels the save group', () => {
     mount('save', <p>card</p>);
