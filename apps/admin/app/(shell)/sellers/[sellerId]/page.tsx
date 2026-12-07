@@ -52,6 +52,7 @@ import { BackToSellers, ReviewView } from '../../../../src/sellers/review-view.t
 import { ACCESS, ACCESS_TONE } from '../../../../src/sellers/access-tone.ts';
 import { storeUrlOf } from '../../../../src/sellers/header-links.ts';
 import { SELLER_TABS, resolveTab, tabVisible } from '../../../../src/sellers/seller-tabs.ts';
+import { SaveGroup } from '../../../../src/sellers/save-group.tsx';
 import { SellerHeader } from '../../../../src/sellers/seller-header.tsx';
 import { known } from '../../../../src/sellers/format.ts';
 import { VIEW_PERMISSION as ORDERS_VIEW_PERMISSION } from '../../../../src/orders/types.ts';
@@ -294,6 +295,10 @@ export default async function SellerReviewPage({
   if (result.kind === 'signed-out') redirect('/session-ended');
   if (result.kind === 'ok') {
     const { permissionKeys, csrfToken } = gate.session;
+    const groupText = (kind: 'now' | 'save') => ({
+      title: t(`sellers.groups.${kind}.title`),
+      hint: t(`sellers.groups.${kind}.hint`),
+    });
     const tab = resolveTab((await searchParams)?.tab, permissionKeys, result.body.access);
     const decide = {
       canDecide: permissionKeys.includes(DECIDE_PERMISSION),
@@ -364,65 +369,69 @@ export default async function SellerReviewPage({
       const zone = localZone(gate.session.timezone, gate.session.marketTimezone);
       panel = (
         <>
-          {reviewFlags === null && reviewStanding === null ? null : (
-            <OfferReviewCard
-              sellerId={sellerId}
-              csrfToken={csrfToken}
-              standing={reviewStanding}
-              initial={reviewFlags}
-              can={{
-                trusted: permissionKeys.includes(FLAG_PERMISSIONS.trusted),
-                'full-review': permissionKeys.includes(FLAG_PERMISSIONS['full-review']),
-                stop: permissionKeys.includes(FLAG_PERMISSIONS.stop),
-              }}
-              zone={zone}
-            />
-          )}
-          {permissionKeys.includes(SETTINGS_EDIT_PERMISSION) ? (
-            <CategoryProposalsCard
-              sellerId={sellerId}
-              csrfToken={csrfToken}
-              canSeeQueue={permissionKeys.includes(PROPOSAL_DECIDE_PERMISSION)}
-            />
-          ) : null}
-          {refundLimits === null ? null : (
-            <RefundLimitCard
-              sellerId={sellerId}
-              initial={refundLimits}
-              canManage={permissionKeys.includes(REFUND_LIMITS_MANAGE_PERMISSION)}
-              csrfToken={csrfToken}
-              zone={displayZone(gate.session.timezone)}
-            />
-          )}
-          {/* One save bar for the editable parts; each saves through its own API, in turn. */}
-          <SellerEditForm
-            order={['activities', 'delivery-methods']}
-            page={t('sellers.review.title')}
-          >
-            {activities === null ? null : (
-              <SellerActivitiesCard
+          <SaveGroup kind="now" {...groupText('now')}>
+            {reviewFlags === null && reviewStanding === null ? null : (
+              <OfferReviewCard
                 sellerId={sellerId}
-                initial={activities.seller}
-                activities={activities.options}
-                canEdit={
-                  permissionKeys.includes(ACTIVITIES_MANAGE_PERMISSION) &&
-                  activities.options.length > 0
-                }
-                editNote={
-                  permissionKeys.includes(ACTIVITIES_MANAGE_PERMISSION) &&
-                  activities.options.length === 0
-                }
                 csrfToken={csrfToken}
+                standing={reviewStanding}
+                initial={reviewFlags}
+                can={{
+                  trusted: permissionKeys.includes(FLAG_PERMISSIONS.trusted),
+                  'full-review': permissionKeys.includes(FLAG_PERMISSIONS['full-review']),
+                  stop: permissionKeys.includes(FLAG_PERMISSIONS.stop),
+                }}
+                zone={zone}
               />
             )}
-            {methods === null ? null : (
-              <SellerMethodsCard
-                initial={methods}
-                canManage={permissionKeys.includes(DELIVERY_MANAGE_PERMISSION)}
+            {permissionKeys.includes(SETTINGS_EDIT_PERMISSION) ? (
+              <CategoryProposalsCard
+                sellerId={sellerId}
                 csrfToken={csrfToken}
+                canSeeQueue={permissionKeys.includes(PROPOSAL_DECIDE_PERMISSION)}
+              />
+            ) : null}
+            {refundLimits === null ? null : (
+              <RefundLimitCard
+                sellerId={sellerId}
+                initial={refundLimits}
+                canManage={permissionKeys.includes(REFUND_LIMITS_MANAGE_PERMISSION)}
+                csrfToken={csrfToken}
+                zone={displayZone(gate.session.timezone)}
               />
             )}
-          </SellerEditForm>
+          </SaveGroup>
+          {/* One save bar for the editable parts; each saves through its own API, in turn. */}
+          <SaveGroup kind="save" {...groupText('save')}>
+            <SellerEditForm
+              order={['activities', 'delivery-methods']}
+              page={t('sellers.review.title')}
+            >
+              {activities === null ? null : (
+                <SellerActivitiesCard
+                  sellerId={sellerId}
+                  initial={activities.seller}
+                  activities={activities.options}
+                  canEdit={
+                    permissionKeys.includes(ACTIVITIES_MANAGE_PERMISSION) &&
+                    activities.options.length > 0
+                  }
+                  editNote={
+                    permissionKeys.includes(ACTIVITIES_MANAGE_PERMISSION) &&
+                    activities.options.length === 0
+                  }
+                  csrfToken={csrfToken}
+                />
+              )}
+              {methods === null ? null : (
+                <SellerMethodsCard
+                  initial={methods}
+                  canManage={permissionKeys.includes(DELIVERY_MANAGE_PERMISSION)}
+                  csrfToken={csrfToken}
+                />
+              )}
+            </SellerEditForm>
+          </SaveGroup>
         </>
       );
     } else if (tab === 'plan') {
@@ -432,7 +441,7 @@ export default async function SellerReviewPage({
         loadMembership(sellerId, permissionKeys.includes(MEMBERSHIPS_VIEW_PERMISSION)),
       ]);
       panel = (
-        <>
+        <SaveGroup kind="now" {...groupText('now')}>
           {membership === null ? null : (
             <MembershipCard
               sellerId={sellerId}
@@ -461,7 +470,7 @@ export default async function SellerReviewPage({
               canEdit={permissionKeys.includes(BLOG_ACCESS_PERMISSION)}
             />
           ) : null}
-        </>
+        </SaveGroup>
       );
     } else {
       const [commission, terms] = await Promise.all([
@@ -486,17 +495,19 @@ export default async function SellerReviewPage({
       panel = (
         <>
           {commission.kind !== 'ok' ? null : (
-            <SellerEditForm order={['commission-rate']} page={t('sellers.review.title')}>
-              <CommissionRateCard
-                initial={commission.rate}
-                canEdit={permissionKeys.includes(RATE_EDIT_PERMISSION)}
-                csrfToken={csrfToken}
-              />
-            </SellerEditForm>
+            <SaveGroup kind="save" {...groupText('save')}>
+              <SellerEditForm order={['commission-rate']} page={t('sellers.review.title')}>
+                <CommissionRateCard
+                  initial={commission.rate}
+                  canEdit={permissionKeys.includes(RATE_EDIT_PERMISSION)}
+                  csrfToken={csrfToken}
+                />
+              </SellerEditForm>
+            </SaveGroup>
           )}
           {terms === null && !canViewHolds ? null : (
             // Stacked, not side by side: the holds table needs the full width to stay unscrolled.
-            <div className="flex flex-col gap-6">
+            <SaveGroup kind="now" {...groupText('now')}>
               {terms === null ? null : (
                 <PayoutTermsCard
                   initial={terms}
@@ -517,7 +528,7 @@ export default async function SellerReviewPage({
                   csrfToken={csrfToken}
                 />
               ) : null}
-            </div>
+            </SaveGroup>
           )}
           {commission.kind === 'ok' ? (
             <LedgerCard

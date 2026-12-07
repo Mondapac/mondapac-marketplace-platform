@@ -1781,6 +1781,16 @@
         "body": "Your role has no summary for this seller. Open another tab."
       }
     },
+    "groups": {
+      "now": {
+        "title": "Takes effect now",
+        "hint": "Each change here applies as soon as you confirm it."
+      },
+      "save": {
+        "title": "Saved with Save",
+        "hint": "Changes here wait until you press Save."
+      }
+    },
     "header": {
       "breadcrumb": "Breadcrumb",
       "breadcrumb-root": "Sellers",

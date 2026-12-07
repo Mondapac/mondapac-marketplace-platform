@@ -239,6 +239,16 @@ describe('admin seller page: May propose categories', () => {
   });
   afterEach(cleanup);
 
+  it('groups the Selling cards by when a change applies', async () => {
+    mocks.session.mockResolvedValue({
+      kind: 'ok',
+      session: session(['sellers.business-details.view', 'sellers.seller-settings.edit']),
+    });
+    await show('selling');
+    expect(screen.getByRole('heading', { name: 'Takes effect now' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Saved with Save' })).toBeTruthy();
+  });
+
   it('shows the switch only to a holder of the seller settings key, and the shelves link by the decide key', async () => {
     mocks.session.mockResolvedValue({
       kind: 'ok',
