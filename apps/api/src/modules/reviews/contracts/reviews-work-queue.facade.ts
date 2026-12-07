@@ -16,6 +16,18 @@ export interface ReviewsWorkQueueFacade {
     context: CallContext,
     query: WorkQueueCountQuery,
   ): Promise<Result<WorkQueueCount, AccessDenied>>;
+
+  /** Reviews held for a moderator (`reviews.moderation.queue`, platform admins). */
+  moderationHeld(
+    context: CallContext,
+    query: WorkQueueCountQuery,
+  ): Promise<Result<WorkQueueCount, AccessDenied>>;
+
+  /** Reviews with an open report (`reviews.moderation.queue`, platform admins). */
+  moderationReported(
+    context: CallContext,
+    query: WorkQueueCountQuery,
+  ): Promise<Result<WorkQueueCount, AccessDenied>>;
 }
 
 /** Nest token of the {@link ReviewsWorkQueueFacade}, provided and exported by `ReviewsModule`. */

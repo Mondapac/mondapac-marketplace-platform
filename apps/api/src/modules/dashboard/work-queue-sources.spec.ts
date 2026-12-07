@@ -23,7 +23,7 @@ import {
   PAYMENTS_PAYOUT_ACCOUNT_VIEW,
 } from '../payments';
 import { PRICING_PRICE_HOLD_VIEW } from '../pricing';
-import { REVIEWS_SELLER_VIEW } from '../reviews';
+import { REVIEWS_MODERATION_QUEUE, REVIEWS_SELLER_VIEW } from '../reviews';
 import { SECURITY_VIEW } from '../security';
 import { SELLERS_SELLER_VIEW } from '../sellers';
 import { checkWorkQueueSources } from './application/work-queue-source';
@@ -90,7 +90,11 @@ describe('the bound work-queue sources', () => {
       // A dashboard number of the KPI answer, not a work queue.
       disputesOpened: () => Promise.reject(new Error('not a queue')),
     },
-    reviews: { sellerUnanswered: record('reviews.sellerUnanswered') },
+    reviews: {
+      sellerUnanswered: record('reviews.sellerUnanswered'),
+      moderationHeld: record('reviews.moderationHeld'),
+      moderationReported: record('reviews.moderationReported'),
+    },
   };
   const sources = workQueueSources(owners);
 
@@ -232,6 +236,20 @@ describe('the bound work-queue sources', () => {
         live: false,
       },
       {
+        key: 'reviews.held',
+        panel: 'admin',
+        level: 'today',
+        requires: [REVIEWS_MODERATION_QUEUE.key],
+        live: false,
+      },
+      {
+        key: 'reviews.reported',
+        panel: 'admin',
+        level: 'today',
+        requires: [REVIEWS_MODERATION_QUEUE.key],
+        live: false,
+      },
+      {
         key: 'sellers.health-queue',
         panel: 'admin',
         level: 'today',
@@ -348,6 +366,8 @@ describe('the bound work-queue sources', () => {
       'pricing.priceHolds',
       'payments.restrictedAccounts',
       'commissionPayouts.payoutHolds',
+      'reviews.moderationHeld',
+      'reviews.moderationReported',
       'sellers.unhealthySellers',
       'catalog.brandMerges',
       'catalog.categoryProposals',
