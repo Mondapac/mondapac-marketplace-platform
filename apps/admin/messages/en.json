@@ -15541,7 +15541,7 @@
     },
     "overrides": {
       "section": "Open overrides",
-      "intro": "Sellers who get more (or less) than their plan until a date, such as pilot sellers of the assistant. Newest first, up to 200.",
+      "intro": "Sellers who get more (or less) than their plan until a date, such as pilot sellers of the assistant. The soonest to end first, up to 200.",
       "empty": "No seller has an open override.",
       "unavailable": "The open overrides could not be loaded. Try again later.",
       "col": {
