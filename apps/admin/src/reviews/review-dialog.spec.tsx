@@ -118,6 +118,58 @@ describe('the review dialog', () => {
     expect(await screen.findByText(/Confirm it is you/)).toBeTruthy();
   });
 
+  it('shows the photos large on click and takes one off with a reason behind the two-step code', async () => {
+    const PHOTO_A = '0190a000-0000-7000-8000-0000000000e1';
+    const PHOTO_B = '0190a000-0000-7000-8000-0000000000e2';
+    call.mockResolvedValueOnce(
+      detail({
+        photos: [
+          { id: PHOTO_A, width: 1280, height: 960 },
+          { id: PHOTO_B, width: 960, height: 1280 },
+        ],
+        signalCodes: ['has-photo'],
+      }),
+    );
+    mount();
+    await screen.findByText('Not what I ordered');
+    expect(screen.getByText('Has a photo')).toBeTruthy();
+    const first = screen.getByRole('img', { name: 'Photo 1 the buyer added' });
+    expect(first.getAttribute('src')).toBe(`/api/reviews/admin/moderation/photos/${PHOTO_A}/thumb`);
+    expect(screen.getByRole('link', { name: 'Open photo 2 full size' }).getAttribute('href')).toBe(
+      `/api/reviews/admin/moderation/photos/${PHOTO_B}/large`,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Take photo 1 off this review' }));
+    const confirm = screen.getByRole('button', { name: 'Take photo off' });
+    expect(confirm.hasAttribute('disabled')).toBe(true);
+    fireEvent.change(screen.getByLabelText('Why'), { target: { value: 'offensive' } });
+    call.mockResolvedValueOnce(
+      detail({ photos: [{ id: PHOTO_B, width: 960, height: 1280 }], signalCodes: ['has-photo'] }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Take photo off' }));
+    await waitFor(() =>
+      expect(call).toHaveBeenCalledWith(
+        'POST',
+        `reviews/admin/moderation/${REVIEW}/photos/${PHOTO_A}/remove`,
+        { reasonCode: 'offensive' },
+        'csrf-1',
+      ),
+    );
+    expect(await screen.findByText('Photo taken off.')).toBeTruthy();
+    expect(screen.queryByRole('img', { name: 'Photo 2 the buyer added' })).toBeNull();
+    expect(screen.getAllByRole('img', { name: /the buyer added/ })).toHaveLength(1);
+    expect(changed).toHaveBeenCalled();
+  });
+
+  it('shows photos without the Take off button to a moderator without the key', async () => {
+    call.mockResolvedValueOnce(
+      detail({ photos: [{ id: '0190a000-0000-7000-8000-0000000000e1', width: 10, height: 10 }] }),
+    );
+    mount(false, false);
+    await screen.findByText('Not what I ordered');
+    expect(screen.getByRole('img', { name: 'Photo 1 the buyer added' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Take photo/ })).toBeNull();
+  });
+
   it('applies an action that needs no code and shows the review as it is now', async () => {
     call.mockResolvedValueOnce(detail());
     mount();

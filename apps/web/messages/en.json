@@ -861,6 +861,35 @@
       "damaged": "Damaged",
       "not-fresh": "Not fresh"
     },
+    "photos": {
+      "list": "{count, plural, one {One photo} other {# photos}}",
+      "open": "Open photo {n} of {count}",
+      "viewer-title": "Photo {n} of {count}",
+      "viewer-alt": "Buyer's photo {n} of {count}",
+      "previous": "Previous",
+      "next": "Next",
+      "close": "Close",
+      "strip-title": "Buyers' photos",
+      "filter": "With photos",
+      "filter-label": "Show only reviews with photos ({count})",
+      "legend": "Photos (optional)",
+      "hint": "Add up to {max, plural, one {one photo} other {# photos}} of what you received. Location and camera details are removed.",
+      "add": "Add photos",
+      "preparing": "Getting photos ready…",
+      "remove": "Remove",
+      "keep": "Keep",
+      "yours": "Your photo {n}",
+      "new": "New photo {n}",
+      "full": "You've added {max, plural, one {the one photo} other {all # photos}} a review can have.",
+      "check-note": "A review with a photo is checked by our team before it shows.",
+      "refused": {
+        "type": "Choose a JPEG, PNG or WebP photo.",
+        "too-large": "That file is too large. Choose a photo under 25 MB.",
+        "too-small": "That photo is too small. Choose one at least 320 pixels wide or tall.",
+        "unreadable": "That photo couldn't be opened. Try another one.",
+        "too-many": "Only {max, plural, one {one photo} other {# photos}} can be added to a review."
+      }
+    },
     "bought-from": "Bought from {seller}",
     "edited": "Edited {date}",
     "status": {
@@ -926,7 +955,8 @@
       "cancel": "Cancel",
       "done-published": "Thank you. Your review is now on the product page.",
       "done-held": "Thank you. Your review is being checked and will show on the product page once it passes.",
-      "done-recorded": "You have already reviewed this product, so your review stays as it is. We noted your latest purchase."
+      "done-recorded": "You have already reviewed this product, so your review stays as it is. We noted your latest purchase.",
+      "photos-failed": "{count, plural, one {One photo couldn't be saved. Open the review again to try once more.} other {# photos couldn't be saved. Open the review again to try once more.}}"
     },
     "delete": {
       "button": "Delete review",
@@ -981,7 +1011,8 @@
       "deleted": "Your review was deleted.",
       "rating": "Thank you. Your rating was saved.",
       "order": "Thank you. Your reviews were saved and are now on the product pages.",
-      "order-held": "Thank you. Your reviews were saved. Some are being checked and will show once they pass."
+      "order-held": "Thank you. Your reviews were saved. Some are being checked and will show once they pass.",
+      "order-photos-failed": "Thank you. Your reviews were saved, but some photos could not be added. You can add them again under Your reviews."
     },
     "order-form": {
       "title": "Review your order from {seller}",

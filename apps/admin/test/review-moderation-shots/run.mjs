@@ -20,8 +20,23 @@ const dist = join(here, 'dist');
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
 const json = (res, body) =>
   res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(body));
-const server = createServer((req, res) => {
+// Phase 6 photos: a made-up JPEG per photo (SHARP_PATH set), else the photos stay empty.
+const sharp = process.env.SHARP_PATH
+  ? createRequire(import.meta.url)(process.env.SHARP_PATH)
+  : null;
+const photo = async (id) => {
+  const [a, b] = id.endsWith('1') ? ['#27ae60', '#d5f5e3'] : ['#d68910', '#fdebd0'];
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="320"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><rect width="100%" height="100%" fill="url(#g)"/></svg>`;
+  return sharp(Buffer.from(svg)).jpeg().toBuffer();
+};
+const server = createServer(async (req, res) => {
   const p = new URL(req.url, 'http://x').pathname;
+  const photoPath =
+    /^\/api\/reviews\/admin\/moderation\/photos\/([0-9a-f-]{36})\/(thumb|large)$/.exec(p);
+  if (photoPath) {
+    if (sharp === null) return res.writeHead(404).end();
+    return res.writeHead(200, { 'content-type': 'image/jpeg' }).end(await photo(photoPath[1]));
+  }
   if (p === '/api/reviews/admin/moderation/list') return json(res, list);
   if (p.startsWith('/api/lists/admin/saved-filters')) return json(res, saved);
   if (p.startsWith('/api/reviews/admin/moderation/')) return json(res, detail);
@@ -39,7 +54,7 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const browser = await chromium.launch();
 for (const scheme of ['light', 'dark']) {
   for (const width of [1280, 768, 375]) {
-    for (const name of ['list', 'menu', 'remove']) {
+    for (const name of ['list', 'menu', 'remove', 'photo-remove']) {
       const ctx = await browser.newContext({
         viewport: { width, height: 900 },
         colorScheme: scheme,
@@ -58,13 +73,20 @@ for (const scheme of ['light', 'dark']) {
           .getByRole('button', { name: /^Actions for the 1-star review Awful/ })
           .first()
           .click();
-        if (name === 'remove') {
+        if (name === 'remove' || name === 'photo-remove') {
           await page.getByRole('menuitem', { name: 'Remove…' }).click();
           await page
             .getByRole('dialog', { name: 'Remove review' })
             .getByText('Not what I ordered', { exact: false })
             .waitFor();
-          await page.getByLabel('Reason').selectOption('illegal');
+          if (name === 'remove') await page.getByLabel('Reason').selectOption('illegal');
+          else {
+            await page.getByRole('button', { name: 'Take photo 1 off this review' }).click();
+            await page.getByLabel('Why').selectOption('offensive');
+            await page
+              .getByRole('img', { name: 'Photo 1 the buyer added' })
+              .scrollIntoViewIfNeeded();
+          }
         }
         await page.waitForTimeout(300);
       }

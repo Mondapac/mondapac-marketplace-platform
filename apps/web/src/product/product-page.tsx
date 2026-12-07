@@ -156,6 +156,7 @@ export function ProductPage({
               productId={product.id}
               summary={reviews.summary}
               initial={reviews.page}
+              photoBase={reviews.photoBase}
               sellers={Object.fromEntries(
                 (product.variants?.flatMap((v) => v.offers) ?? product.offers).map((o) => [
                   o.seller.id.toLowerCase(),

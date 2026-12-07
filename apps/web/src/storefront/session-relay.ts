@@ -115,6 +115,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'promotions/stores/:id/follow-gift',
     // One of the signed-in buyer's own assistant conversations, with its messages (history).
     'assistant/conversations/:id',
+    // One rendition of the buyer's own review photo (reviews v2 phase 6), a JPEG the API wrote.
+    'reviews/me/photos/:id/:size',
     // One of the buyer's own orders: the confirmation page reads it until Stripe's signed event
     // confirms the payment (BUG-044). The API answers 404 for another customer's order.
     'orders/:id',
@@ -128,6 +130,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'reviews/seller-orders/:id/rating',
     // The buyer reports a published review to the moderators (by the id the public list shows).
     'reviews/products/:id/report',
+    // One photo onto the buyer's own review (reviews v2 phase 6): the larger photo body.
+    'reviews/products/:id/photos',
     // A new pickup code for one ready pickup part of the buyer's own order (order id, seller id;
     // the API answers only the order's own customer). BUG-050.
     'orders/:id/pickup/:id/regenerate',
@@ -156,6 +160,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'reviews/products/:id',
     // The buyer takes a helpful vote back.
     'reviews/products/:id/helpful',
+    // The buyer takes one photo off their own review (review id, photo id).
+    'reviews/products/:id/photos/:id',
     // The buyer deletes one of their own assistant conversations.
     'assistant/conversations/:id',
   ],
@@ -180,6 +186,9 @@ const CODE_TARGETS: ReadonlySet<string> = new Set([
 /** A message position of an assistant conversation (1 to 60): 1 to 60, no leading zero. */
 const MESSAGE_POSITION = /^([1-9]|[1-5][0-9]|60)$/;
 
+/** A rendition of a review photo: the two sizes the API writes. */
+const PHOTO_SIZE = /^(large|thumb)$/;
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function matches(template: string, path: readonly string[]): boolean {
@@ -191,7 +200,9 @@ function matches(template: string, path: readonly string[]): boolean {
         ? UUID.test(path[index] ?? '')
         : part === ':pos'
           ? MESSAGE_POSITION.test(path[index] ?? '')
-          : part === path[index],
+          : part === ':size'
+            ? PHOTO_SIZE.test(path[index] ?? '')
+            : part === path[index],
     )
   );
 }
@@ -294,6 +305,22 @@ export function noticesQuery(url: string): string {
 
 /** The largest request body the relay passes on. */
 const MAX_BODY_BYTES = 16 * 1024;
+/**
+ * The body of a review photo upload (reviews v2 phase 6): the browser shrinks the photo to a JPEG
+ * of at most 1600 px first (well under 1 MB), sent as base64. 3 MiB leaves room for a large one;
+ * the API checks the photo itself (4 MiB, scanned, written again).
+ */
+export const MAX_PHOTO_BODY_BYTES = 3 * 1024 * 1024;
+/** The photo is scanned and decoded before the API answers: it may take longer than a write. */
+export const PHOTO_TIMEOUT_MS = 20_000;
+/** Whether a request is the review photo upload (the only path with the larger body). */
+export const isReviewPhotoUpload = (method: string, path: readonly string[]): boolean =>
+  method === 'POST' &&
+  path.length === 4 &&
+  path[0] === 'reviews' &&
+  path[1] === 'products' &&
+  UUID.test(path[2] ?? '') &&
+  path[3] === 'photos';
 /** How long the API may take to answer before the relay gives up. */
 export const RELAY_TIMEOUT_MS = 5000;
 /**
@@ -658,12 +685,14 @@ export async function relaySession(
       return jsonError(403, 'request.csrf');
     if (request.headers.get('origin') !== host.origin) return jsonError(403, 'request.csrf');
   }
+  const photoUpload = isReviewPhotoUpload(request.method, path);
+  const bodyCap = photoUpload ? MAX_PHOTO_BODY_BYTES : MAX_BODY_BYTES;
   const declared = Number(request.headers.get('content-length') ?? 0);
-  if (declared > MAX_BODY_BYTES) return jsonError(413, 'request.too-large');
+  if (declared > bodyCap) return jsonError(413, 'request.too-large');
   let body: string | undefined;
   if (request.method !== 'GET') {
     // Read the stream with a hard cap, so a chunked body without Content-Length is refused too.
-    const read = await readCapped(request, MAX_BODY_BYTES);
+    const read = await readCapped(request, bodyCap);
     if (read === null) return jsonError(413, 'request.too-large');
     body = read;
   }
@@ -700,7 +729,9 @@ export async function relaySession(
           ? ASSISTANT_TIMEOUT_MS
           : PAYMENT_TARGETS.has(target)
             ? PAYMENT_TIMEOUT_MS
-            : RELAY_TIMEOUT_MS,
+            : photoUpload
+              ? PHOTO_TIMEOUT_MS
+              : RELAY_TIMEOUT_MS,
       ),
     });
   } catch {

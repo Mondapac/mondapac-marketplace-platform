@@ -109,7 +109,7 @@ function draw({
         <ProductPage
           product={{ ...sample, id: PRODUCT }}
           category={undefined}
-          reviews={reviews ? { summary: summary as never, page } : null}
+          reviews={reviews ? { summary: summary as never, page, photoBase: null } : null}
         />
       </StoreProvider>,
     ),

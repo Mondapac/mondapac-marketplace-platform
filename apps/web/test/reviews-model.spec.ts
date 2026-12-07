@@ -3,6 +3,7 @@ import {
   averageOf,
   myReviewsOf,
   productSummaryOf,
+  reviewsPageBody,
   reviewsPageOf,
   sellerRingsOf,
   shareOf,
@@ -44,7 +45,42 @@ describe('product summary', () => {
       shown: true,
       reportReasons: [],
       tagCounts: [],
+      photos: { uploads: 0, reviewsWithPhotos: 0, strip: [] },
     });
+  });
+  it('keeps the photo counts and the strip, dropping a photo that is not one (phase 6)', () => {
+    const P1 = '0190a000-0000-7000-8000-0000000000f1';
+    const P2 = '0190a000-0000-7000-8000-0000000000f2';
+    const summary = productSummaryOf({
+      count: 2,
+      averageTimes100: 450,
+      histogram: [0, 0, 0, 1, 1],
+      shown: true,
+      photos: {
+        uploads: 5,
+        reviewsWithPhotos: 2,
+        strip: [
+          { id: P1, reviewId: ID, width: 1280, height: 960 },
+          { id: 'not-an-id', reviewId: ID, width: 10, height: 10 },
+          { id: P2, reviewId: ID, width: 0, height: 10 },
+          { id: P1, reviewId: ID, width: 1280, height: 960 },
+          { id: P2.toUpperCase(), reviewId: 'x', width: 10, height: 10 },
+        ],
+      },
+    });
+    expect(summary?.photos).toEqual({
+      uploads: 3,
+      reviewsWithPhotos: 2,
+      strip: [{ id: P1, reviewId: ID, width: 1280, height: 960 }],
+    });
+    expect(
+      productSummaryOf({
+        count: 0,
+        histogram: [0, 0, 0, 0, 0],
+        shown: false,
+        photos: { uploads: -1 },
+      })?.photos,
+    ).toEqual({ uploads: 0, reviewsWithPhotos: 0, strip: [] });
   });
   it('keeps the tag counts this site knows, in the list order, and drops a bad count', () => {
     expect(
@@ -114,6 +150,33 @@ describe('published reviews page', () => {
     });
     expect(page?.reviews[0]?.author).toEqual({ kind: 'verified-buyer' });
   });
+  it('reads at most three valid photos of a review, and none when the API sends none', () => {
+    const P = (n: number) => `0190a000-0000-7000-8000-00000000000${n}`;
+    const page = reviewsPageOf({
+      reviews: [
+        review({
+          photos: [
+            { id: P(1), width: 1280, height: 960 },
+            { id: 'nope', width: 1, height: 1 },
+            { id: P(2), width: 960, height: 1280 },
+            { id: P(3), width: 100, height: 100 },
+            { id: P(4), width: 100, height: 100 },
+          ],
+        }),
+        review({ id: OFFER }),
+      ],
+      nextCursor: null,
+    });
+    expect(page?.reviews[0]?.photos.map((p) => p.id)).toEqual([P(1), P(2), P(3)]);
+    expect(page?.reviews[1]?.photos).toEqual([]);
+  });
+  it('writes a page back in the API shape, so the site route round-trips it', () => {
+    const page = reviewsPageOf({
+      reviews: [review({ tags: ['fresh'], photos: [{ id: OFFER, width: 9, height: 9 }] })],
+      nextCursor: SELLER,
+    })!;
+    expect(reviewsPageOf(JSON.parse(JSON.stringify(reviewsPageBody(page))))).toEqual(page);
+  });
   it('refuses a review with a rating outside 1 to 5 or a bad id', () => {
     expect(reviewsPageOf({ reviews: [review({ rating: 6 })], nextCursor: null })).toBeNull();
     expect(reviewsPageOf({ reviews: [review({ id: 'x' })], nextCursor: null })).toBeNull();
@@ -150,6 +213,9 @@ describe("the buyer's own reads", () => {
       toReviewOf({ products: [], sellerOrders: [], quickTags: { offered: ['fresh'], max: 0 } })
         ?.quickTags,
     ).toEqual({ offered: [], max: 0 });
+    expect(answer?.photosMax).toBe(0);
+    expect(toReviewOf({ products: [], sellerOrders: [], photos: { max: 3 } })?.photosMax).toBe(3);
+    expect(toReviewOf({ products: [], sellerOrders: [], photos: { max: 9 } })?.photosMax).toBe(3);
     expect(toReviewOf({ products: [{}], sellerOrders: [] })).toBeNull();
   });
   it('keeps only published seller ratings', () => {
@@ -173,6 +239,7 @@ describe("the buyer's own reads", () => {
       ],
     });
     expect(mine?.reviews[0]?.status).toBe('held');
+    expect(mine?.reviews[0]?.photos).toEqual([]);
     expect(mine?.sellerRatings).toHaveLength(1);
   });
 });

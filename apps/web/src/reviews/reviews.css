@@ -277,8 +277,15 @@
 
 .rv-tools {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: flex-end;
+  gap: 12px;
   margin-block-end: 12px;
+}
+/* The "With photos" filter stands at the start of the row, the order at its end. */
+.rv-tools .rv-tagbtn {
+  margin-inline-end: auto;
 }
 .rv-sort {
   display: inline-flex;
@@ -721,4 +728,148 @@
 }
 .rv-invite p {
   margin: 0;
+}
+
+/* Reviews v2 phase 6: photos on reviews (thumbnails, the strip, the large viewer, the form). */
+.rv-photos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rv-thumb {
+  display: block;
+  inline-size: 72px;
+  block-size: 72px;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--sf-line);
+  border-radius: var(--sf-radius-tile);
+  background: var(--sf-mist);
+  cursor: zoom-in;
+}
+.rv-thumb img,
+.rv-photo-pick img {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+.rv-thumb:focus-visible {
+  outline: 2px solid var(--sf-teal);
+  outline-offset: 2px;
+}
+.rv-strip {
+  display: grid;
+  gap: 8px;
+  margin-block: 0 16px;
+}
+.rv-strip-title {
+  margin: 0;
+  color: var(--sf-slate);
+  font-size: calc(14px * var(--fs));
+  font-weight: 700;
+}
+.rv-strip-list {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  padding-block-end: 4px;
+  scroll-snap-type: x proximity;
+}
+.rv-strip-list li {
+  flex: none;
+  scroll-snap-align: start;
+}
+.rv-strip-list .rv-thumb {
+  inline-size: 96px;
+  block-size: 96px;
+}
+.rv-viewer {
+  inline-size: min(960px, 100vw - 32px);
+  max-block-size: calc(100dvh - 32px);
+  padding: 0;
+  border: 0;
+  border-radius: var(--sf-radius-card);
+  background: var(--sf-white);
+  color: var(--sf-ink);
+}
+.rv-viewer::backdrop {
+  background: var(--sf-scrim);
+}
+.rv-viewer-box {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+}
+.rv-viewer-title {
+  margin: 0;
+  font-weight: 700;
+}
+.rv-viewer img {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+  max-block-size: calc(100dvh - 180px);
+  object-fit: contain;
+  border-radius: var(--sf-radius-tile);
+  background: var(--sf-mist);
+}
+.rv-viewer-acts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.rv-photo-pick {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.rv-photo-pick legend {
+  padding: 0;
+  font-weight: 700;
+}
+.rv-photo-pick .rv-photos li {
+  display: grid;
+  gap: 4px;
+  inline-size: 96px;
+}
+.rv-photo-pick img {
+  block-size: 96px;
+  border: 1px solid var(--sf-line);
+  border-radius: var(--sf-radius-tile);
+}
+.rv-photo-off img {
+  opacity: 0.35;
+}
+.rv-photo-x {
+  min-block-size: 44px;
+  border: 1.5px solid var(--sf-line);
+  border-radius: var(--sf-radius-pill);
+  background: var(--sf-white);
+  color: var(--sf-ink);
+  font: inherit;
+  cursor: pointer;
+}
+.rv-photo-x[aria-pressed='true'] {
+  border-color: var(--sf-teal);
+}
+.rv-photo-add {
+  position: relative;
+  justify-self: start;
+}
+.rv-photo-add input {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.rv-photo-add:focus-within {
+  outline: 2px solid var(--sf-teal);
+  outline-offset: 2px;
 }

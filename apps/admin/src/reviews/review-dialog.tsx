@@ -8,6 +8,7 @@ import { labelOr } from './label.ts';
 import { formatInstant, formatInstantInZone } from '../shared/format.ts';
 import { shortId } from '../shared/short-id.ts';
 import { isStepUpCancelled, useGuardedCall } from '../step-up/step-up.tsx';
+import { ReviewPhotos } from './review-photos.tsx';
 import { Stars } from './stars.tsx';
 import { StatusBadge } from './status-badge.tsx';
 import { REASONS, type Action, type ReviewDetail } from './types.ts';
@@ -252,6 +253,15 @@ export function ReviewDialog({
                     .join(', ')}
             </dd>
           </dl>
+          <ReviewPhotos
+            detail={detail}
+            canModerate={canModerate}
+            csrfToken={csrfToken}
+            onChanged={(next) => {
+              setDetail(next);
+              onChanged();
+            }}
+          />
           <section aria-labelledby="review-history">
             <h3 id="review-history" className="mb-1 text-sm font-medium">
               {t('history')}

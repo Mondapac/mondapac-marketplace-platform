@@ -94,6 +94,33 @@ export function editReview(id: string, input: ReviewInput): Promise<ApiResult<Ow
   );
 }
 
+/**
+ * `POST reviews/products/:id/photos`: one photo onto the buyer's own review (reviews v2 phase 6),
+ * as standard base64 of the JPEG the browser made. The answer is the review, now held for a
+ * moderator.
+ */
+export function addReviewPhoto(reviewId: string, data: string): Promise<ApiResult<OwnReview>> {
+  return call(
+    'POST',
+    `reviews/products/${encodeURIComponent(reviewId)}/photos`,
+    { data },
+    (json) => ownReviewOf(json) ?? undefined,
+  );
+}
+
+/** `DELETE reviews/products/:id/photos/:photoId`: the author takes one photo off. */
+export function removeReviewPhoto(
+  reviewId: string,
+  photoId: string,
+): Promise<ApiResult<OwnReview>> {
+  return call(
+    'DELETE',
+    `reviews/products/${encodeURIComponent(reviewId)}/photos/${encodeURIComponent(photoId)}`,
+    undefined,
+    (json) => ownReviewOf(json) ?? undefined,
+  );
+}
+
 /** `DELETE reviews/products/:id`: the author deletes their review. */
 export function deleteReview(id: string): Promise<ApiResult<true>> {
   return call('DELETE', `reviews/products/${encodeURIComponent(id)}`, undefined, (json) =>
@@ -185,6 +212,8 @@ export async function readReviewsPage(
     readonly cursor?: string;
     readonly sort?: ReviewSort;
     readonly tag?: QuickTag;
+    /** Only reviews with a photo (reviews v2 phase 6). */
+    readonly withPhotos?: boolean;
   },
 ): Promise<ReviewsPage | null> {
   const query = new URLSearchParams();
@@ -192,6 +221,7 @@ export async function readReviewsPage(
   if (options.cursor !== undefined) query.set('cursor', options.cursor);
   if (options.sort === 'helpful') query.set('sort', 'helpful');
   if (options.tag !== undefined) query.set('tag', options.tag);
+  if (options.withPhotos === true) query.set('photos', 'with');
   const suffix = query.size === 0 ? '' : `?${query.toString()}`;
   try {
     const response = await fetch(`/api/product-reviews/${encodeURIComponent(productId)}${suffix}`, {

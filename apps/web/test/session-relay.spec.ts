@@ -2,8 +2,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { parseStorefrontApiConfig, type StorefrontApiConfig } from '../src/storefront/config.ts';
 import { sessionGetWith } from '../src/storefront/session.ts';
 import {
+  isReviewPhotoUpload,
   isSessionPathAllowed,
+  MAX_PHOTO_BODY_BYTES,
   noticesQuery,
+  PHOTO_TIMEOUT_MS,
   PAYMENT_TIMEOUT_MS,
   RELAY_TIMEOUT_MS,
   relaySession,
@@ -294,6 +297,30 @@ describe('storefront session relay: what may cross', () => {
     expect(isSessionPathAllowed('PATCH', ['reviews', 'products', 'not-a-uuid'])).toBe(false);
     expect(isSessionPathAllowed('PUT', ['reviews', 'products', ID])).toBe(false);
     expect(isSessionPathAllowed('POST', ['reviews', 'products', ID])).toBe(false);
+  });
+
+  it("allows only the buyer's own review photo routes (reviews v2 phase 6)", () => {
+    const ID = '3f2504e0-4f89-41d3-9a0c-0305e82c3301';
+    const PHOTO = '0190a000-0000-7000-8000-0000000000f1';
+    expect(isSessionPathAllowed('POST', ['reviews', 'products', ID, 'photos'])).toBe(true);
+    expect(isSessionPathAllowed('DELETE', ['reviews', 'products', ID, 'photos', PHOTO])).toBe(true);
+    expect(isSessionPathAllowed('GET', ['reviews', 'me', 'photos', PHOTO, 'thumb'])).toBe(true);
+    expect(isSessionPathAllowed('GET', ['reviews', 'me', 'photos', PHOTO, 'large'])).toBe(true);
+    // Another size, a bad id, the admin and public photo routes and other methods do not cross.
+    expect(isSessionPathAllowed('GET', ['reviews', 'me', 'photos', PHOTO, 'medium'])).toBe(false);
+    expect(isSessionPathAllowed('GET', ['reviews', 'me', 'photos', 'x', 'thumb'])).toBe(false);
+    expect(isSessionPathAllowed('GET', ['reviews', 'products', ID, 'photos'])).toBe(false);
+    expect(isSessionPathAllowed('PUT', ['reviews', 'products', ID, 'photos'])).toBe(false);
+    expect(isSessionPathAllowed('POST', ['reviews', 'products', ID, 'photos', PHOTO])).toBe(false);
+    expect(
+      isSessionPathAllowed('GET', ['reviews', 'admin', 'moderation', 'photos', PHOTO, 'large']),
+    ).toBe(false);
+    expect(isSessionPathAllowed('GET', ['reviews', 'public-photos', 'AU', PHOTO, 'large'])).toBe(
+      false,
+    );
+    expect(isReviewPhotoUpload('POST', ['reviews', 'products', ID, 'photos'])).toBe(true);
+    expect(isReviewPhotoUpload('PATCH', ['reviews', 'products', ID])).toBe(false);
+    expect(isReviewPhotoUpload('POST', ['reviews', 'products', 'x', 'photos'])).toBe(false);
   });
 
   it("allows only the buyer's own notices routes, each with its own method (reviews v2 phase 5)", () => {
@@ -656,6 +683,48 @@ describe('storefront session relay: a Pay whose answer is lost (BUG-041)', () =>
     ) as unknown as typeof fetch;
     const response = await relaySession(CONFIG, pay(), ['orders', 'pay'], fetchImpl, silent);
     expect(response.status).toBe(504);
+  });
+
+  it('takes a photo body up to 3 MiB on the photo route only, and waits 20 s for it', async () => {
+    const ID = '3f2504e0-4f89-41d3-9a0c-0305e82c3301';
+    const photoPath = ['reviews', 'products', ID, 'photos'];
+    const data = JSON.stringify({ data: 'A'.repeat(2 * 1024 * 1024) });
+    const timeout = vi.spyOn(AbortSignal, 'timeout');
+    const { calls, fetchImpl } = api({
+      [`POST reviews/products/${ID}/photos`]: () => Response.json({ id: ID }, { status: 201 }),
+    });
+    const sent = await relaySession(
+      CONFIG,
+      browser(MARKETS[0], 'POST', photoPath.join('/'), {
+        headers: { 'x-csrf-token': 'csrf-1' },
+        body: data,
+      }),
+      photoPath,
+      fetchImpl,
+      silent,
+    );
+    expect(sent.status).toBe(201);
+    expect((calls[0] as Call).body).toBe(data);
+    expect(timeout.mock.calls.at(-1)?.[0]).toBe(PHOTO_TIMEOUT_MS);
+    const over = 'x'.repeat(MAX_PHOTO_BODY_BYTES + 1);
+    const tooBig = await relaySession(
+      CONFIG,
+      browser(MARKETS[0], 'POST', photoPath.join('/'), { body: over }),
+      photoPath,
+      fetchImpl,
+      silent,
+    );
+    expect(tooBig.status).toBe(413);
+    // The same 2 MB on any other write is refused before the API is called.
+    const elsewhere = await relaySession(
+      CONFIG,
+      browser(MARKETS[0], 'POST', `reviews/products/${ID}/report`, { body: data }),
+      ['reviews', 'products', ID, 'report'],
+      fetchImpl,
+      silent,
+    );
+    expect(elsewhere.status).toBe(413);
+    expect(calls).toHaveLength(1);
   });
 
   it('waits a minute for Pay and 5 s for the other routes, the summary included', async () => {

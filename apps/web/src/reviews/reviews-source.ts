@@ -1,5 +1,7 @@
 import 'server-only';
 import { apiGet } from '../storefront/api.ts';
+import { photoBase } from '../storefront/photo-source.ts';
+import type { PhotoBase } from './review-photos.ts';
 import {
   cardRatingsOf,
   productSummaryOf,
@@ -20,6 +22,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 export interface ProductReviews {
   readonly summary: ProductSummary;
   readonly page: ReviewsPage;
+  /** Where the review photos load from (reviews v2 phase 6); null: no photos are shown. */
+  readonly photoBase: PhotoBase | null;
 }
 
 export type PageRead =
@@ -38,6 +42,8 @@ export async function loadReviewsPage(
     readonly sort?: 'recent' | 'helpful';
     /** Only reviews carrying this quick tag (reviews v2 phase 3). */
     readonly tag?: string;
+    /** Only reviews with a photo (reviews v2 phase 6). */
+    readonly withPhotos?: boolean;
   } = {},
 ): Promise<PageRead> {
   if (!UUID.test(productId)) return { kind: 'off' };
@@ -46,6 +52,7 @@ export async function loadReviewsPage(
   if (options.cursor !== undefined) query.set('cursor', options.cursor);
   if (options.sort === 'helpful') query.set('sort', 'helpful');
   if (options.tag !== undefined) query.set('tag', options.tag);
+  if (options.withPhotos === true) query.set('photos', 'with');
   const suffix = query.size === 0 ? '' : `?${query.toString()}`;
   const read = await apiGet<unknown>(
     `reviews/products/${encodeURIComponent(productId.toLowerCase())}${suffix}`,
@@ -68,14 +75,15 @@ export async function loadReviewsPage(
  */
 export async function loadProductReviews(productId: string): Promise<ProductReviews | null> {
   if (!UUID.test(productId)) return null;
-  const [summaryRead, page] = await Promise.all([
+  const [summaryRead, page, base] = await Promise.all([
     apiGet<unknown>(`reviews/products/${encodeURIComponent(productId.toLowerCase())}/summary`),
     loadReviewsPage(productId),
+    photoBase(),
   ]);
   if (summaryRead.kind !== 'ok' || page.kind !== 'ok') return null;
   const summary = productSummaryOf(summaryRead.body);
   if (summary === null || (!summary.shown && summary.count !== 0)) return null;
-  return { summary, page: page.page };
+  return { summary, page: page.page, photoBase: base };
 }
 
 export type RatingsRead =

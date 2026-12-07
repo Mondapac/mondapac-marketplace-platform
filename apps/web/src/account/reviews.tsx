@@ -13,6 +13,8 @@ import {
   type PendingOrder,
   type QuickTagChoice,
 } from '../reviews/reviews-model.ts';
+import { PhotoThumbs, PhotoViewer } from '../reviews/review-photo-ui.tsx';
+import { ownReviewPhotoUrl } from '../reviews/review-photos.ts';
 import { Stars } from '../reviews/stars.tsx';
 import { TagList } from '../reviews/tag-list.tsx';
 import { useReviews } from '../reviews/use-reviews.ts';
@@ -115,11 +117,13 @@ export function AccountReviews() {
   };
   const orderDone = (outcome: OrderReviewOutcome) =>
     done(
-      outcome.held > 0
-        ? 'order-held'
-        : outcome.published + outcome.recorded > 0
-          ? 'order'
-          : 'rating',
+      outcome.photoProblems > 0
+        ? 'order-photos-failed'
+        : outcome.held > 0
+          ? 'order-held'
+          : outcome.published + outcome.recorded > 0
+            ? 'order'
+            : 'rating',
     );
   return (
     <AccountFrame title={t('account.title')}>
@@ -197,6 +201,7 @@ export function AccountReviews() {
                           sellerName={seller}
                           productName={(product) => productOf(product.offerId)}
                           quickTags={toReview.quickTags}
+                          photosMax={toReview.photosMax}
                           startWith={
                             fromLink?.productId != null && fromLink.stars !== null
                               ? { productId: fromLink.productId, stars: fromLink.stars }
@@ -231,6 +236,7 @@ export function AccountReviews() {
                   name={productOf(review.offerId)}
                   knownName={names.products.get(review.offerId.toLowerCase())}
                   quickTags={toReview.quickTags}
+                  photosMax={toReview.photosMax}
                   editing={open === `r-${review.id}`}
                   onEdit={() => setOpen(open === `r-${review.id}` ? null : `r-${review.id}`)}
                   onChanged={(kind) => done(kind)}
@@ -249,6 +255,7 @@ function OwnReviewRow({
   name,
   knownName,
   quickTags,
+  photosMax,
   editing,
   onEdit,
   onChanged,
@@ -258,6 +265,7 @@ function OwnReviewRow({
   /** The product's real name, when the account holds it; not the "a product" stand-in. */
   readonly knownName?: string | undefined;
   readonly quickTags: QuickTagChoice;
+  readonly photosMax: number;
   readonly editing: boolean;
   readonly onEdit: () => void;
   readonly onChanged: (kind: 'saved' | 'deleted') => void;
@@ -265,6 +273,7 @@ function OwnReviewRow({
   const t = useTranslations('reviews');
   const day = useDay();
   const editable = Date.parse(review.editableUntil) > Date.now();
+  const [viewing, setViewing] = useState<number | null>(null);
   return (
     <div className="rv-own">
       <div className="rv-todo-row">
@@ -291,12 +300,24 @@ function OwnReviewRow({
         </p>
       ) : null}
       {review.tags.length === 0 ? null : <TagList tags={review.tags} />}
+      {review.photos.length === 0 || editing ? null : (
+        <>
+          <PhotoThumbs photos={review.photos} url={ownReviewPhotoUrl} onOpen={setViewing} />
+          <PhotoViewer
+            photos={review.photos}
+            url={ownReviewPhotoUrl}
+            start={viewing}
+            onClose={() => setViewing(null)}
+          />
+        </>
+      )}
       {editing ? (
         <ReviewForm
           productId={review.productId}
           productName={name}
           existing={review}
           quickTags={quickTags}
+          photosMax={photosMax}
           onSaved={() => onChanged('saved')}
           onCancel={onEdit}
         />

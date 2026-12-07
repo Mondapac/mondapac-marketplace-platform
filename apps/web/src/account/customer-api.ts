@@ -208,7 +208,10 @@ async function callOnce<T>(
       PICKUP_REGENERATE.test(path) ||
       // A part the seller made ready meanwhile, or that is already cancelled, is a refusal to word.
       PART_CANCEL.test(path)
-        ? [400, 403, 404, 409, 422]
+        ? // A review photo the API refused (too large, not a picture) is a 413 or 415 to word too.
+          path.startsWith('reviews/')
+          ? [400, 403, 404, 409, 413, 415, 422]
+          : [400, 403, 404, 409, 422]
         : // Checkout and Pay: 409 says what changed (price, delivery quote, stock), 402 a declined card.
           PAYMENT_PATHS.has(path)
           ? [400, 402, 403, 404, 409, 422]
