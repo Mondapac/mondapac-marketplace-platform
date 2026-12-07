@@ -49,6 +49,8 @@ import {
 import type { PageRecord, Stamp, VersionRecord } from './ports/page.repository';
 import { blockedPaths, textsOf } from './blocked-fields';
 import type { StorefrontDependencies } from './storefront-dependencies';
+import { STOREFRONT_LEGAL_PAGE_PUBLISH_STEP_UP } from '../contracts/step-up';
+import { isActingAs } from './seo-flow';
 
 // The admin side of the storefront (content-management analysis 5 to 7): the page list, a page's
 // settings, its draft (modules added, changed, switched on or off, removed and reordered inside
@@ -73,7 +75,11 @@ export type PageFailure =
   /** Publish of a draft that changed after the version and time the publisher reviewed. */
   | { readonly code: 'storefront.draft-changed' }
   /** A legal page's draft is published by a second admin, never one who changed it. */
-  | { readonly code: 'storefront.page-own-draft' };
+  | { readonly code: 'storefront.page-own-draft' }
+  /** A legal page's publish spends a fresh two-step code of the publisher. */
+  | { readonly code: 'second-factor.required'; readonly actionKey: string }
+  | { readonly code: 'second-factor.enrolment-required'; readonly actionKey: string }
+  | { readonly code: 'access.unavailable' };
 
 export type PageStatus = 'default' | 'draft' | 'scheduled' | 'published' | 'ended' | 'archived';
 
@@ -967,8 +973,24 @@ export async function publishPage(
       return err({ code: 'storefront.draft-changed' } as const);
     }
     // Two people for a legal page (john's Q5): the publisher changed none of this draft.
-    if (isLegalPage(page) && editorsOf(draft).includes(admin.accountId)) {
-      return err({ code: 'storefront.page-own-draft' } as const);
+    if (isLegalPage(page)) {
+      if (editorsOf(draft).includes(admin.accountId)) {
+        return err({ code: 'storefront.page-own-draft' } as const);
+      }
+      // Not in an acting-as session, and only with a fresh two-step code, spent in this unit.
+      if (isActingAs(context)) return err({ code: 'access.denied' } as const);
+      const spent = await deps.stepUp.consume(context, STOREFRONT_LEGAL_PAGE_PUBLISH_STEP_UP);
+      if (!spent.ok) {
+        const refusal = spent.error;
+        return err(
+          refusal.code === 'second-factor.required' ||
+            refusal.code === 'second-factor.enrolment-required'
+            ? { code: refusal.code, actionKey: refusal.actionKey }
+            : refusal.code === 'access.unavailable'
+              ? ({ code: 'access.unavailable' } as const)
+              : ({ code: 'access.denied' } as const),
+        );
+      }
     }
     const pending = parseStoredSettings(draft.settings, page);
     const linked = pending?.kind === 'dynamic' ? pending.linked : page.linked;

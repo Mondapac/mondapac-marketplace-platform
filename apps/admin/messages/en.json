@@ -10670,6 +10670,9 @@
         }
       },
       "storefront": {
+        "legal-page": {
+          "publish": "publish a legal page"
+        },
         "seo": {
           "change-protected": "change protected SEO settings"
         }

@@ -129,6 +129,7 @@ const PORTS: readonly [keyof StorefrontDependencies, InjectionToken][] = [
   ['imageProcessor', SLIDE_IMAGE_PROCESSOR],
   ['objectStore', OBJECT_STORE],
   ['audit', AUDIT_WRITER],
+  ['stepUp', STEP_UP_CONSUMER],
   ['ids', ID_GENERATOR],
   ['clock', CLOCK],
 ];

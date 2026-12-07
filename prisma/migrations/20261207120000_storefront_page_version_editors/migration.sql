@@ -1,6 +1,8 @@
 -- Footer pages phase 0, PR 2 (7 Dec 2026): a legal page (terms, privacy, seller terms) is
 -- published only by an admin who did not change its draft. A version remembers every admin who
 -- changed it while it was a draft, each once.
+SET lock_timeout = '5s';
+
 ALTER TABLE "storefront"."page_versions"
   ADD COLUMN "edited_by" UUID[] NOT NULL DEFAULT '{}';
 

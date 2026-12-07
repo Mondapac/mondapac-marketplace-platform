@@ -1,4 +1,4 @@
-import { parseId, Temporal } from '@mondapac/shared-kernel';
+import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { AuditEntry, CallContext, Id, MarketContext } from '@mondapac/shared-kernel';
 import {
   FixedClock,
@@ -316,8 +316,13 @@ describe.each([['AU'], ['ZZ']] as const)('storefront pages and navigation in mar
   let audit: RecordingAudit;
   let deps: StorefrontDependencies;
   let blockedTerms: readonly string[];
+  /** The step-up actions spent, and whether the next one has no fresh code. */
+  let spent: string[];
+  let proofMissing: boolean;
   beforeEach(() => {
     blockedTerms = [];
+    spent = [];
+    proofMissing = false;
     pages = new MemoryPages();
     audit = new RecordingAudit();
     deps = {
@@ -334,6 +339,16 @@ describe.each([['AU'], ['ZZ']] as const)('storefront pages and navigation in mar
       imageProcessor: undefined as never,
       objectStore: undefined as never,
       audit,
+      stepUp: {
+        consume: (context: CallContext, actionKey: string) => {
+          spent.push(actionKey);
+          return Promise.resolve(
+            proofMissing
+              ? err({ code: 'second-factor.required' as const, actionKey })
+              : ok({ sessionId: id<'Session'>(0x61), verifiedAt: T0 } as never),
+          );
+        },
+      },
       ids: new SequenceIdGenerator(clock),
       clock,
     };
@@ -489,6 +504,15 @@ describe.each([['AU'], ['ZZ']] as const)('storefront pages and navigation in mar
       run(ViewStorefrontPage, adminTwo, { page: 'privacy' }),
     );
     expect(seen.draft.editedByYou).toBe(false);
+    expect(spent).toEqual([]);
+    // The second admin needs a fresh two-step code: without one nothing is published.
+    proofMissing = true;
+    expect(await errorOf(publish(adminTwo, 'privacy'))).toEqual({
+      code: 'second-factor.required',
+      actionKey: 'storefront.legal-page.publish',
+    });
+    expect((await published('privacy')).page.versionNo).toBeNull();
+    proofMissing = false;
     const done = await value<PageDetailView>(publish(adminTwo, 'privacy'));
     expect(done.published?.versionNo).toBe(1);
     expect((await published('privacy')).page.versionNo).toBe(1);
@@ -498,6 +522,8 @@ describe.each([['AU'], ['ZZ']] as const)('storefront pages and navigation in mar
     const help = await value<PageDetailView>(publish(admin, 'help'));
     expect(help.legal).toBe(false);
     expect(help.published?.versionNo).toBe(1);
+    // Only the legal publishes asked for a code.
+    expect(spent).toEqual(['storefront.legal-page.publish', 'storefront.legal-page.publish']);
   });
 
   it('edits, switches off, reorders and removes modules; a switched-off module is not served', async () => {

@@ -422,3 +422,7 @@ returns `{ popup }` (always 200, `no-store`; any failure is no popup).
   the draft's creator, last editor or in `edited_by`. Other pages are unchanged (the protected
   `storefront.page.publish` key is still the only rule). The detail's `draft.editedByYou` lets the
   admin panel keep Publish off with the reason.
+- The second admin also spends a fresh two-step code (step-up action `storefront.legal-page.publish`,
+  admin, locked on; Hassan, PR 1753) in the unit of the publish; refused in an acting-as session.
+  The admin panel's page commands go through the guarded call, so the code dialog opens and the
+  publish repeats.
