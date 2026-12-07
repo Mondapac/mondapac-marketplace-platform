@@ -21,6 +21,7 @@ import {
   issuerNotAcceptedMail,
   revokedMail,
 } from '../src/modules/certification/domain/decision-mail';
+import { aiAccessEnabledMail } from '../src/modules/sellers/domain/ai-access-mail';
 import { suggestionNoticeMail } from '../src/modules/catalog/domain/attribute-suggestion-notice';
 import { categoryMoveNoticeMail } from '../src/modules/catalog/domain/category-move-notice';
 import { certificateExpiryNoticeMail } from '../src/modules/catalog/domain/certificate-expiry-notice';
@@ -228,6 +229,7 @@ function sellerNoticeSamples(): Sample[] {
         productsPage: 'https://seller.au.mondapac.test/products',
       }),
     ),
+    account('sellers-ai-access-enabled', aiAccessEnabledMail()),
     account('certification-approved', approvedMail({ typeCode: 'halal' })),
     account(
       'certification-changes-requested',
