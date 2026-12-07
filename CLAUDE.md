@@ -30,7 +30,7 @@ Phase 3 frontend: ADR-0033 (panel UI base: Next.js, Tailwind on the exported tok
 ADR-0034 (panel apps: `apps/seller`, `apps/admin`, `packages/ui`; the panel server is the BFF).
 AI Gateway: ADR-0052 (AI providers, routes and regions; "ADR 3" of ADR-0019) and ADR-0053 (AI model
 choice in the admin panel, superseding ADR-0026 decision 9 and ADR-0042 decision 7 for AI models
-only); design `docs/design/domain/platform-ai.md`.
+only) and ADR-0058 (a test-only AI route outside production); design `docs/design/domain/platform-ai.md`.
 Follow them; change one only through a new superseding ADR.
 - docs/features/09-internationalization.md (INTL-* feature IDs, supersedes deprecated AU-*)
 for the full reasoning and the extension-point interfaces (ProductTypeHandler,
@@ -119,6 +119,9 @@ strategy implementation, not in core logic.
   catalogue (ADR-0053); routes, regions, prices and keys are code and secrets, never panel.
   Data goes to an external AI service only under a no-retention, no-training contract,
   within the Market's data-residency requirement, in categories the owner approved.
+  The one exception is ADR-0058: on a development or test stack only (`AI_TEST_ROUTES`, refused
+  at boot otherwise), with synthetic or operational-test data, a test-only route skips the
+  contract and residency conditions; a pass measured there never opens a route in production.
 - R8 Every capability can be switched off per Market and per seller (the seller setting is
   owned by sellers, SEL-25; platform/ai evaluates; an error means off). Off, failing or
   out of budget, the host flow completes without AI. An operator can switch AI off
