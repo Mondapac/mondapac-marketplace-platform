@@ -26,6 +26,8 @@ export type WorkQueueItem =
       readonly count: number;
       readonly overdue: number;
       readonly oldestAt: Temporal.Instant | null;
+      /** The age after which an item of this queue is overdue (its own limit or its level's). */
+      readonly limitMinutes: number;
       readonly countedAt: Temporal.Instant;
     }
   | { readonly key: string; readonly level: WorkQueueLevel; readonly status: 'error' };
@@ -177,6 +179,7 @@ function okItem(
     count: count.count,
     overdue: count.overdue,
     oldestAt: count.oldestAt,
+    limitMinutes: source.staleAfterMinutes ?? STALE_AFTER_MINUTES[source.level],
     countedAt,
   };
 }

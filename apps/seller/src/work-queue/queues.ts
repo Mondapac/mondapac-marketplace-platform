@@ -32,7 +32,7 @@ export const SELLER_QUEUES: readonly SellerQueue[] = [
     key: 'ordering.late-orders',
     requires: ORDER_VIEW_PERMISSION,
     href: '/orders',
-    signal: 'age',
+    signal: 'deadline',
     showsAge: true,
   },
   {

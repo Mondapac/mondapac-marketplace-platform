@@ -423,7 +423,6 @@
       "incident": "Incident",
       "fix": "Fix payout details",
       "overdue": "Overdue",
-      "overdue-age": "Overdue {age}",
       "overdue-by": "Overdue by {age}",
       "due-in": "Due in {age}",
       "oldest": "Oldest {age}"
