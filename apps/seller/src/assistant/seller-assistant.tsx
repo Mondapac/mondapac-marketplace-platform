@@ -1,7 +1,7 @@
 'use client';
 
 import { Button, Icon, TopbarIconButton, useHelpOptional } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useFormatter, useTranslations } from 'next-intl';
 import { usePathname } from 'next/navigation';
 import {
   createContext,
@@ -276,7 +276,7 @@ export function SellerAssistantPanel({
       aria-modal="false"
       aria-labelledby={titleId}
       tabIndex={-1}
-      className="fixed inset-x-0 bottom-0 z-40 flex h-[60vh] flex-col border-t border-line bg-surface text-fg shadow-(--mp-shadow-elevation-floating) focus:outline-none sm:inset-x-auto sm:end-0 sm:h-auto sm:w-90 sm:border-s sm:border-t-0 md:inset-y-0 md:top-(--mp-size-topbar) md:z-20"
+      className="fixed inset-x-0 bottom-0 z-40 flex h-[60dvh] flex-col border-t border-line bg-surface text-fg shadow-(--mp-shadow-elevation-floating) focus:outline-none sm:inset-x-auto sm:inset-y-0 sm:end-0 sm:h-auto sm:w-90 sm:border-s sm:border-t-0 md:top-(--mp-size-topbar) md:z-20"
     >
       <div className="flex items-center gap-2 border-b border-line px-4 py-3">
         <Icon name="sparkles" />
@@ -402,6 +402,15 @@ function StateBody({
   readonly sending: boolean;
 }) {
   const t = useTranslations('assistant');
+  const format = useFormatter();
+  // The reset day is a calendar date: shown as written, never moved by a time zone.
+  const resetsOn =
+    status.usage === null
+      ? ''
+      : format.dateTime(new Date(`${status.usage.resetsOn}T00:00:00Z`), {
+          dateStyle: 'long',
+          timeZone: 'UTC',
+        });
   const contact =
     supportEmail === null ? null : (
       <a
@@ -456,7 +465,7 @@ function StateBody({
           {conversation}
           <StateNote
             title={t('state.limit-reached.title')}
-            text={t('state.limit-reached.text', { date: status.usage?.resetsOn ?? '' })}
+            text={t('state.limit-reached.text', { date: resetsOn })}
           >
             {contact}
           </StateNote>

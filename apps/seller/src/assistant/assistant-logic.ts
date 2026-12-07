@@ -56,6 +56,19 @@ export function offersAssistant(accessState: string, permissionKeys: readonly st
   return accessState === 'approved' && permissionKeys.includes(ASSISTANT_PERMISSION);
 }
 
+/** The menu items whose pages can carry the assistant (the shell asks the API only there). */
+export const ASSISTANT_MENU_IDS: readonly string[] = ['s_products', 's_offers'];
+
+/**
+ * Whether the server's answer shows the button: never while the assistant is off (the Market's
+ * switch, the seller's AI switch, no model, Login as Seller), so a member never meets a button
+ * that only says "off" (Hadi, review of PR 1757). Not in plan, paused and the month used up still
+ * show it, with their own message.
+ */
+export function showsAssistantButton(status: { readonly state: string } | null): boolean {
+  return status !== null && status.state !== 'off';
+}
+
 /** Messages left this month for the whole team, never below zero. */
 export function messagesLeft(usage: AssistantUsage): number {
   return Math.max(0, usage.messagesPerMonth - usage.messagesUsed);

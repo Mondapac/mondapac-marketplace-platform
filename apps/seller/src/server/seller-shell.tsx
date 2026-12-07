@@ -23,7 +23,13 @@ import {
 import { getTranslations } from 'next-intl/server';
 import { cookies, headers } from 'next/headers';
 import type { ReactNode } from 'react';
-import { offersAssistant } from '../assistant/assistant-logic.ts';
+import {
+  ASSISTANT_MENU_IDS,
+  ASSISTANT_PATH,
+  offersAssistant,
+  showsAssistantButton,
+  type AssistantStatus,
+} from '../assistant/assistant-logic.ts';
 import {
   SellerAssistantButton,
   SellerAssistantPanel,
@@ -40,6 +46,7 @@ import { StepUpProvider } from '../step-up/step-up.tsx';
 import { PanelNavigationProgress } from '../shared/navigation-progress.tsx';
 import { panelHostFor } from './bff.ts';
 import { panelConfig } from './config.ts';
+import { serverGet } from './server-fetch.ts';
 import type { SellerSession } from './session.ts';
 
 /**
@@ -98,7 +105,13 @@ export async function SellerShell({
         active: item.id === activeId,
       }))
     : undefined;
-  const assistant = offersAssistant(session.sellerAccessState, session.permissionKeys);
+  // The assistant's button shows only where it can be used and only when it is not off: one
+  // short read of its state on the Products and Offers pages, none elsewhere. A slow or failed
+  // read leaves the button out; the page works as usual.
+  const assistant =
+    offersAssistant(session.sellerAccessState, session.permissionKeys) &&
+    ASSISTANT_MENU_IDS.includes(activeId) &&
+    (await assistantShown());
   const marketId = panelHostFor(panelConfig(), (await headers()).get('host'))?.marketId ?? '';
   const entries = sellerPaletteEntries(session.sellerAccessState, session.permissionKeys, (key) =>
     t(key),
@@ -181,4 +194,9 @@ export async function SellerShell({
       </SellerHelpProvider>
     </PanelTools>
   );
+}
+
+async function assistantShown(): Promise<boolean> {
+  const read = await serverGet<AssistantStatus>(ASSISTANT_PATH, { timeoutMs: 1500 });
+  return showsAssistantButton(read.kind === 'ok' ? read.body : null);
 }

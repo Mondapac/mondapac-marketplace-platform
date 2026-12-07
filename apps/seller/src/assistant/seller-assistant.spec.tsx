@@ -17,6 +17,7 @@ import {
   newConversationId,
   noticeKey,
   offersAssistant,
+  showsAssistantButton,
   sendable,
   stateAfterFailure,
 } from './assistant-logic.ts';
@@ -76,6 +77,14 @@ describe('the seller assistant logic', () => {
     expect(offersAssistant('approved', ['assistant.seller-assistant.use'])).toBe(true);
     expect(offersAssistant('approved', ['catalog.own-product.view'])).toBe(false);
     expect(offersAssistant('submitted', ['assistant.seller-assistant.use'])).toBe(false);
+  });
+
+  it('shows no button while the assistant is off or its state cannot be read (Hadi)', () => {
+    expect(showsAssistantButton(null)).toBe(false);
+    expect(showsAssistantButton({ state: 'off' })).toBe(false);
+    for (const state of ['available', 'not-in-plan', 'paused', 'limit-reached']) {
+      expect(showsAssistantButton({ state })).toBe(true);
+    }
   });
 
   it('counts what is left, takes a sendable message and maps refusals to states', () => {
