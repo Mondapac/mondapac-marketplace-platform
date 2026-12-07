@@ -1,0 +1,17 @@
+import type { Clock, IdGenerator } from '@mondapac/shared-kernel';
+import type { AuditWriter } from '../../../platform/audit/audit-writer';
+import type { StepUpProofConsumer } from '../../../platform/authz';
+import type { UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
+import type { MembershipsRepository } from './ports/memberships.repository';
+import type { SellerDirectory } from './ports/seller-directory';
+
+/** What every memberships use case may need; one object built from the same ports. */
+export interface MembershipsDependencies {
+  readonly unitOfWork: UnitOfWork;
+  readonly memberships: MembershipsRepository;
+  readonly sellers: SellerDirectory;
+  readonly audit: AuditWriter;
+  readonly stepUp: StepUpProofConsumer;
+  readonly ids: IdGenerator;
+  readonly clock: Clock;
+}

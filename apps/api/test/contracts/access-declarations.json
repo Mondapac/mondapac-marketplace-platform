@@ -767,6 +767,12 @@
     "whenSellerNotApproved": "allow"
   },
   {
+    "name": "memberships.read-own-entitlements",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "allow"
+  },
+  { "name": "memberships.read-seller-entitlements", "rule": "system" },
+  {
     "name": "notifications.count-own-unread-notices",
     "rule": "own-resources",
     "whenSellerNotApproved": "deny"

@@ -1,0 +1,78 @@
+// The memberships module's tables (membership plan M1, small and without payments; seller assistant
+// build phase M): what each seller plan of a Market is entitled to, which plan a seller is on, and
+// the admin overrides that give one seller an entitlement for a while (the assistant's pilot
+// sellers). The plans themselves are a registry in code (Starter, Pro, Business); a seller with
+// no row is on the default plan (Starter). Every model is named Memberships<Name> and mapped to its
+// table with @@map. The CHECKs, the trigger and the grants are hand-written in the migration.
+
+/// What one plan of the Market gives for one entitlement key (today only `assistant.seller`). No
+/// row: the plan has no such entitlement (off). The value's shape belongs to the key and is checked
+/// in code; the database checks it is a JSON object.
+model MembershipsPlanEntitlement {
+  /// UUIDv7; the audit target id.
+  id                 String   @id @db.Uuid
+  marketId           String   @map("market_id") @db.VarChar(8)
+  tenantId           String   @map("tenant_id")
+  /// A code of the plan registry (`starter`, `pro`, `business`); CHECK on the pattern only.
+  planCode           String   @map("plan_code") @db.VarChar(32)
+  /// `<module>.<audience>`, for example `assistant.seller`; CHECK on the pattern only.
+  entitlementKey     String   @map("entitlement_key") @db.VarChar(64)
+  value              Json     @db.JsonB
+  /// 1 when first set, +1 for each change. A stale change is refused.
+  version            Int
+  updatedAt          DateTime @map("updated_at") @db.Timestamptz(6)
+  updatedByAccountId String   @map("updated_by_account_id") @db.Uuid
+
+  @@unique([marketId, planCode, entitlementKey])
+  @@map("plan_entitlements")
+  @@schema("memberships")
+}
+
+/// The plan an admin put a seller on. No row: the default plan of the registry. M3 (seller plans
+/// with payments) will change it from billing as well.
+model MembershipsSellerPlan {
+  /// UUIDv7.
+  id                 String   @id @db.Uuid
+  marketId           String   @map("market_id") @db.VarChar(8)
+  tenantId           String   @map("tenant_id")
+  sellerId           String   @map("seller_id") @db.Uuid
+  planCode           String   @map("plan_code") @db.VarChar(32)
+  /// 1 when first set, +1 for each change.
+  version            Int
+  /// The admin's reason of the last change, 1 to 500 trimmed characters (CHECK).
+  reason             String
+  changedAt          DateTime @map("changed_at") @db.Timestamptz(6)
+  changedByAccountId String   @map("changed_by_account_id") @db.Uuid
+
+  @@unique([marketId, sellerId])
+  @@map("seller_plans")
+  @@schema("memberships")
+}
+
+/// An admin gives one seller an entitlement value until `ends_at`, whatever its plan (the pilot
+/// sellers of the seller assistant, assisted onboarding). It wins over the plan while it is open:
+/// not ended and `ends_at` still ahead. An admin may end it early; a row is never deleted.
+model MembershipsOverride {
+  /// UUIDv7; the audit target id.
+  id                 String    @id @db.Uuid
+  marketId           String    @map("market_id") @db.VarChar(8)
+  tenantId           String    @map("tenant_id")
+  sellerId           String    @map("seller_id") @db.Uuid
+  entitlementKey     String    @map("entitlement_key") @db.VarChar(64)
+  value              Json      @db.JsonB
+  /// The admin's reason, 1 to 500 trimmed characters (CHECK).
+  reason             String
+  grantedAt          DateTime  @map("granted_at") @db.Timestamptz(6)
+  grantedByAccountId String    @map("granted_by_account_id") @db.Uuid
+  /// After `granted_at` (CHECK).
+  endsAt             DateTime  @map("ends_at") @db.Timestamptz(6)
+  /// Set when an admin ended it early; never cleared (trigger).
+  endedAt            DateTime? @map("ended_at") @db.Timestamptz(6)
+  endedByAccountId   String?   @map("ended_by_account_id") @db.Uuid
+  /// 1 when granted, 2 once ended early.
+  version            Int
+
+  @@index([marketId, sellerId, entitlementKey, grantedAt(sort: Desc)])
+  @@map("overrides")
+  @@schema("memberships")
+}
