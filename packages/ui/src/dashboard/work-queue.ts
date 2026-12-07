@@ -9,7 +9,7 @@ export const WORK_QUEUE_LEVELS: readonly WorkQueueLevel[] = ['critical', 'today'
 
 /**
  * How a row says where it stands, besides its colour (Reza, UI/UX):
- * - `age`: "Overdue" when items are past their age limit, else "Oldest 3h".
+ * - `age`: "Overdue by 2d" (time past the limit) when items are past their age limit, else "Oldest 3h".
  * - `deadline`: `oldestAt` is the nearest deadline (disputes): "Due in 6h", or "Overdue".
  * - `incident`: any item is an incident (halal listings without a valid certificate): "Incident".
  * - `fix`: a state the viewer must fix (the seller's payouts are paused): the queue's own words.
@@ -24,6 +24,8 @@ export type WorkQueueState =
       readonly overdue: number;
       /** When the item that has waited longest came in (`deadline`: the nearest deadline). */
       readonly oldestAt: string | null;
+      /** Minutes after which an item is overdue; null when the API did not say. */
+      readonly limitMinutes: number | null;
     }
   /** The queue failed or was late: "Couldn't load", never 0. */
   | { readonly kind: 'error' };
@@ -52,6 +54,7 @@ export interface WorkQueueItem {
   readonly count?: number;
   readonly overdue?: number;
   readonly oldestAt?: string | null;
+  readonly limitMinutes?: number;
   readonly countedAt?: string;
 }
 
@@ -95,6 +98,8 @@ export function workQueueRows(
           count: item.count,
           overdue: item.overdue,
           oldestAt: typeof item.oldestAt === 'string' ? item.oldestAt : null,
+          limitMinutes:
+            isCount(item.limitMinutes) && item.limitMinutes > 0 ? item.limitMinutes : null,
         }
       : { kind: 'error' };
     return [{ key: item.key, level: item.level, ...definition, state }];
@@ -146,8 +151,8 @@ export type WorkQueueStatus =
   | { readonly kind: 'incident' }
   | { readonly kind: 'fix' }
   /**
-   * Items are past their limit. `minutes`: the age of the oldest item, or for a deadline how long
-   * ago it passed (null when unknown). `all`: every item is overdue. `deadline`: a passed deadline.
+   * Items are past their limit. `minutes`: how long the oldest item is past its limit (the age
+   * minus the limit), or for a deadline how long ago it passed (null when unknown). `all`: every item is overdue. `deadline`: a passed deadline.
    */
   | {
       readonly kind: 'overdue';
@@ -182,7 +187,10 @@ export function workQueueStatus(row: WorkQueueRow, now: number): WorkQueueStatus
       : { kind: 'waiting' };
   }
   const age = known ? Math.max(0, Math.floor((now - at) / MINUTE_MS)) : null;
-  if (state.overdue > 0) return { kind: 'overdue', minutes: age, all, deadline: false };
+  if (state.overdue > 0) {
+    const past = age === null ? null : Math.max(0, age - (state.limitMinutes ?? 0));
+    return { kind: 'overdue', minutes: past, all, deadline: false };
+  }
   return age === null ? { kind: 'waiting' } : { kind: 'oldest', minutes: age };
 }
 

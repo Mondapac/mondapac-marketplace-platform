@@ -36,6 +36,12 @@ export class WorkQueueItemBody {
   oldestAt?: string | null;
   @ApiProperty({
     required: false,
+    description:
+      'Minutes after which an item of this queue is overdue. Only when status is ok; the panel shows "Overdue by" the time past it.',
+  })
+  limitMinutes?: number;
+  @ApiProperty({
+    required: false,
     format: 'date-time',
     description: 'When this count was made (a count may be up to 60 s old; live queues never are).',
   })
@@ -67,6 +73,7 @@ export function workQueueBody(answer: WorkQueueAnswer): WorkQueueBody {
             count: item.count,
             overdue: item.overdue,
             oldestAt: item.oldestAt === null ? null : item.oldestAt.toString(),
+            limitMinutes: item.limitMinutes,
             countedAt: item.countedAt.toString(),
           }
         : { key: item.key, level: item.level, status: item.status },

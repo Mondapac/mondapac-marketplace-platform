@@ -43,8 +43,7 @@ function useLabels(): WorkQueueCardLabels {
         // The count already says how many are overdue when only some are: the status then
         // gives the age, in the critical tone.
         if (age === null || sellerQueue(row.key)?.showsAge === false) return t('status.overdue');
-        if (value.deadline) return t('status.overdue-by', { age });
-        return value.all ? t('status.overdue-age', { age }) : t('status.oldest', { age });
+        return t('status.overdue-by', { age });
       case 'due-in':
         return t('status.due-in', { age: age ?? '' });
       case 'oldest':

@@ -34,8 +34,7 @@ export function useStatusText(): (status: WorkQueueStatus, age: string | null) =
         // The count already says how many are overdue when only some are (Reza): the status
         // then gives the age, in the critical tone.
         if (age === null) return t('overdue');
-        if (status.deadline) return t('overdue-by', { age });
-        return status.all ? t('overdue-age', { age }) : t('oldest', { age });
+        return t('overdue-by', { age });
       case 'due-in':
         return t('due-in', { age: age ?? '' });
       case 'oldest':

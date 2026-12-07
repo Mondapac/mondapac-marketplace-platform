@@ -48,7 +48,7 @@ export const ADMIN_QUEUES: readonly AdminQueue[] = [
     key: 'ordering.late-deliveries',
     requires: 'ordering.order.view',
     href: '/shipments',
-    signal: 'age',
+    signal: 'deadline',
   },
   {
     key: 'ordering.awaiting-acceptance',

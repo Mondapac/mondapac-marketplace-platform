@@ -44,6 +44,7 @@ const ok = (
   count: number,
   overdue = 0,
   oldestAt: string | null = null,
+  limitMinutes?: number,
 ): WorkQueueItem => ({
   key,
   level,
@@ -51,6 +52,7 @@ const ok = (
   count,
   overdue,
   oldestAt,
+  ...(limitMinutes === undefined ? {} : { limitMinutes }),
   countedAt: ago(0),
 });
 const rowsOf = (queues: WorkQueueItem[]) =>
@@ -151,6 +153,14 @@ describe('status', () => {
       all: false,
       deadline: true,
     });
+    // Past the limit, not the age: 8 days old with a 48 hour limit is overdue by 6 days.
+    expect(workQueueStatus(one(ok('q.a', 'today', 3, 1, ago(8 * 1440), 48 * 60)), NOW)).toEqual({
+      kind: 'overdue',
+      minutes: 6 * 1440,
+      all: false,
+      deadline: false,
+    });
+    // Without a limit from the API the age is all there is.
     expect(workQueueStatus(one(ok('q.a', 'today', 3, 1, ago(120))), NOW)).toEqual({
       kind: 'overdue',
       minutes: 120,

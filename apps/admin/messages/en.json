@@ -620,7 +620,6 @@
       "incident": "Incident",
       "fix": "Needs a fix",
       "overdue": "Overdue",
-      "overdue-age": "Overdue {age}",
       "overdue-by": "Overdue by {age}",
       "due-in": "Due in {age}",
       "oldest": "Oldest {age}"

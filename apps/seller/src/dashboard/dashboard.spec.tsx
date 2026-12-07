@@ -331,7 +331,7 @@ describe('seller dashboard', () => {
     expect(
       card.getByRole('link', { name: 'Orders past their delivery promise' }).closest('li')
         ?.textContent,
-    ).toContain('Overdue 1h');
+    ).toContain('Overdue by 1h');
     expect(
       card.getByRole('link', { name: 'Disputes waiting for your reply' }).closest('li')
         ?.textContent,

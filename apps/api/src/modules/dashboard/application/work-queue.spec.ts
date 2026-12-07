@@ -143,6 +143,8 @@ describe.each(TEST_MARKETS)('the work queue in market %s', (code) => {
           count: 11,
           overdue: 4,
           oldestAt: START.subtract({ hours: 48 }),
+          // The `today` default: the panel shows "Overdue by" the time past it.
+          limitMinutes: 48 * 60,
           countedAt: START,
         },
       ],

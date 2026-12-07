@@ -89,12 +89,13 @@ describe('the work-queue query', () => {
     expect(keys({ sort: 'age' })).toEqual([
       'catalog.brand-merges',
       'sellers.applications',
-      'ordering.late-deliveries',
       'pricing.price-holds',
       'payments.failed-webhooks',
       'security.open-alerts',
+      // A promise is a deadline, not an age: it has none to sort by.
+      'ordering.late-deliveries',
     ]);
-    expect(keys({ sort: 'age', direction: 'desc' }).at(-1)).toBe('security.open-alerts');
+    expect(keys({ sort: 'age', direction: 'desc' }).at(-1)).toBe('ordering.late-deliveries');
   });
 
   it("does not take a dispute's deadline for an age", () => {
@@ -204,7 +205,7 @@ describe('WorkQueueList', () => {
     expect(applications.getAttribute('href')).toBe('/sellers?tab=awaiting-review');
     const row = applications.closest('tr') as HTMLElement;
     expect(row.textContent).toContain('17');
-    expect(row.textContent).toContain('Oldest 3d');
+    expect(row.textContent).toContain('Overdue by 3d');
     // A queue without a list says so instead of linking.
     expect(table.getByText('Payment events not applied').closest('tr')?.textContent).toContain(
       'No list for these items yet',
