@@ -6693,7 +6693,7 @@ svg {
    below the banner at every width. */
 .shop-id {
   position: relative;
-  z-index: 6;
+  z-index: 2;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   grid-template-areas:
