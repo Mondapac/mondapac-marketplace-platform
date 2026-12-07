@@ -28,4 +28,3 @@ export class DeleteReplyTemplate extends UseCase<
     return deleteReplyTemplate(this.deps, context, input);
   }
 }
-
