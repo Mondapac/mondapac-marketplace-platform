@@ -4830,6 +4830,7 @@
         "wallet": "Customer wallet",
         "tax": "Tax",
         "refund-limits": "Seller refund limits",
+        "membership-plans": "Membership plans",
         "admins": "Admins",
         "roles": "Roles & permissions",
         "lists": "List paging",
@@ -4849,6 +4850,7 @@
         "assistant": "Smart assistant,chat,buyer assistant",
         "ship-to-retention": "Delivery address retention,privacy,personal data",
         "refund-limits": "Seller refund caps,refund cap",
+        "membership-plans": "Seller plans,membership,tier,assistant quota,pilot sellers,override",
         "lists": "Lists,pagination,page numbers",
         "ai": "AI,AI writing,product descriptions",
         "ai-gateway": "AI,gateway,emergency stop,spending cap,budget,capability,kill switch,revert",
@@ -4871,6 +4873,7 @@
         "tax": "How the tax of an order line is worked out",
         "wallet": "Store credit for customers, on or off",
         "refund-limits": "How much a seller may refund in 24 hours",
+        "membership-plans": "What each seller plan gives for the seller assistant",
         "promotions": "Discount switch, first-order discount and free delivery",
         "assistant": "On or off, who sees it, what it answers and spends",
         "ai": "AI drafts of product descriptions, on or off",
@@ -15498,6 +15501,136 @@
       }
     }
   },
+  "memberships": {
+    "title": "Membership plans",
+    "permission-view": "Membership plans: view",
+    "unavailable": "The membership plans could not be loaded. Try again later.",
+    "read-only": "You can see the plans but not change them.",
+    "read-only-seller": "You can see this seller's plan but not change it.",
+    "unnamed-seller": "Unnamed seller",
+    "cancel": "Cancel",
+    "col": {
+      "actions": "Actions"
+    },
+    "plan-name": {
+      "starter": "Starter",
+      "pro": "Pro",
+      "business": "Business"
+    },
+    "plans": {
+      "section": "Plans",
+      "intro": "What each plan gives for the seller assistant. A seller no one has put on a plan is on the default plan. Put a seller on a plan, or give a pilot seller more, on the seller's page.",
+      "default": "Default",
+      "edit": "Edit",
+      "edit-label": "Edit the {plan} plan",
+      "col": {
+        "plan": "Plan",
+        "assistant": "Assistant",
+        "messages": "Messages a month",
+        "files": "Files a month",
+        "rows": "Rows a file",
+        "cap": "Daily spend cap",
+        "features": "Features"
+      }
+    },
+    "plan": {
+      "edit-title": "Edit the {plan} plan",
+      "edit-intro": "These limits are for the whole seller team. Saving asks for your two-step code. The change applies to every seller on this plan on their next request.",
+      "save": "Save plan",
+      "saved": "Plan saved."
+    },
+    "overrides": {
+      "section": "Open overrides",
+      "intro": "Sellers who get more (or less) than their plan until a date, such as pilot sellers of the assistant. The soonest to end first, up to 200.",
+      "empty": "No seller has an open override.",
+      "unavailable": "The open overrides could not be loaded. Try again later.",
+      "col": {
+        "seller": "Seller",
+        "assistant": "Assistant",
+        "gives": "Gives",
+        "ends": "Ends",
+        "reason": "Reason"
+      }
+    },
+    "override": {
+      "end": "End now",
+      "end-label": "End the override of {seller} now",
+      "end-title": "End this override now?",
+      "end-body": "{seller} goes back to what its plan gives on its next request. No two-step code is needed.",
+      "end-yes": "End override",
+      "ended": "Override ended.",
+      "grant-title": "Give this seller an override",
+      "grant-intro": "Until the end date this replaces what the seller's plan gives. Saving asks for your two-step code.",
+      "grant-save": "Give override",
+      "granted": "Override given."
+    },
+    "seller": {
+      "title": "Membership",
+      "plan": "Plan",
+      "assistant": "Seller assistant",
+      "gives": "Gives now",
+      "from-override": "Override until {when}",
+      "plan-changed": "Plan changed",
+      "plan-changed-value": "{when}: {reason}",
+      "override-open": "An override is open until {when}. Reason: {reason}",
+      "change-plan": "Change plan",
+      "change-plan-title": "Change this seller's plan",
+      "change-plan-yes": "Change plan",
+      "plan-saved": "Plan changed.",
+      "grant": "Give override"
+    },
+    "field": {
+      "enabled": "Seller assistant on",
+      "messagesPerMonth": "Messages a month",
+      "messagesPerMonth-help": "For the whole seller team, 0 to {max}.",
+      "filesPerMonth": "Files a month",
+      "filesPerMonth-help": "Price lists uploaded, 0 to {max}.",
+      "rowsPerFile": "Rows a file",
+      "rowsPerFile-help": "The most rows read from one file, 0 to {max}.",
+      "dailySpendCapUsd": "Daily spend cap (USD)",
+      "dailySpendCapUsd-help": "The most the assistant may spend on AI for this seller in a day, 0.00 to {max}.",
+      "features": "Features",
+      "reason": "Reason",
+      "reason-help": "Kept with the change and shown in the audit log. Up to {max} characters.",
+      "ends-on": "Ends on",
+      "ends-on-help": "The override ends at 23:59 on this day, on your clock. At least 1 hour and at most 366 days ahead."
+    },
+    "feature": {
+      "price-list": "Price list import",
+      "bulk-edit": "Bulk edits",
+      "today": "Today card",
+      "photo-pdf": "Photo and PDF price lists"
+    },
+    "value": {
+      "on": "On",
+      "off": "Off",
+      "none": "No assistant",
+      "no-features": "No features",
+      "usd": "US${amount}",
+      "summary": "{messages} messages and {files} files a month, {rows} rows a file, US${cap} a day; {features}"
+    },
+    "error": {
+      "stale": "Someone changed this while you were editing. The latest values are shown; check them and save again.",
+      "not-found": "This was not found. It may have been removed.",
+      "override-open": "This seller already has an open override. End it first.",
+      "override-ended": "This override has already ended.",
+      "same-plan": "The seller is already on this plan.",
+      "unavailable": "Memberships are not available right now. Try again later.",
+      "invalid": "Some values were refused. Check them and try again.",
+      "throttled": "Too many tries. Wait a minute and try again.",
+      "csrf": "Your session needs a refresh. Reload the page and try again.",
+      "denied": "You do not have permission to do this.",
+      "unknown": "Something went wrong. Try again.",
+      "field": {
+        "messagesPerMonth": "Enter a whole number from 0 to {max}.",
+        "filesPerMonth": "Enter a whole number from 0 to {max}.",
+        "rowsPerFile": "Enter a whole number from 0 to {max}.",
+        "dailySpendCapUsd": "Enter an amount from 0.00 to {max}, with at most 2 decimals.",
+        "reason": "Enter a reason of 1 to {max} characters.",
+        "ends-on": "Choose the day the override ends."
+      }
+    }
+  },
   "tax": {
     "title": "Tax",
     "permission-view": "Tax: view strategies",
@@ -20003,6 +20136,12 @@
             "href": "/wallet/credit-requests"
           }
         ]
+      },
+      "settings-membership-plans": {
+        "title": "Membership plans",
+        "about": "What each seller plan gives for the seller assistant: on or off, the monthly quota of the seller team, the features and a daily spend cap. A seller's own plan and overrides for pilot sellers are set on the seller's page. The assistant stays off for every seller until AI is switched on for the Market.",
+        "good": [],
+        "related": []
       },
       "settings-refund-limits": {
         "title": "Seller refund limits",

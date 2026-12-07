@@ -82,6 +82,16 @@ import {
   type ActivityOption,
   type SellerActivities,
 } from '../../../../src/sellers/activities-types.ts';
+import { MembershipCard } from '../../../../src/memberships/seller-card.tsx';
+import {
+  MEMBERSHIPS_MANAGE_PERMISSION,
+  MEMBERSHIPS_VIEW_PERMISSION,
+  PLANS_PATH,
+  sellerMembershipPath,
+  type AssistantLimits,
+  type Plans,
+  type SellerMembership,
+} from '../../../../src/memberships/types.ts';
 import { RefundLimitCard } from '../../../../src/refund-limits/seller-card.tsx';
 import {
   REFUND_LIMITS_MANAGE_PERMISSION,
@@ -111,6 +121,25 @@ async function loadRefundLimits(sellerId: string, canView: boolean): Promise<Ref
   const read = await serverGet<RefundLimits>(sellerReadPath(sellerId));
   if (read.kind === 'signed-out') redirect('/session-ended');
   return read.kind === 'ok' ? read.body : null;
+}
+
+/**
+ * The seller's membership and the assistant limits of the Market (from the plans), or null when the
+ * role cannot see them or either cannot be read.
+ */
+async function loadMembership(
+  sellerId: string,
+  canView: boolean,
+): Promise<{ membership: SellerMembership; limits: AssistantLimits } | null> {
+  if (!canView) return null;
+  const [membership, plans] = await Promise.all([
+    serverGet<SellerMembership>(sellerMembershipPath(sellerId)),
+    serverGet<Plans>(PLANS_PATH),
+  ]);
+  if (membership.kind === 'signed-out' || plans.kind === 'signed-out') redirect('/session-ended');
+  return membership.kind === 'ok' && plans.kind === 'ok'
+    ? { membership: membership.body, limits: plans.body.assistantLimits }
+    : null;
 }
 
 /** The seller's stored health, or null when the role cannot see it or it cannot be read. */
@@ -284,6 +313,7 @@ export default async function SellerReviewPage({
       refundLimits,
       reviewFlags,
       reviewStanding,
+      membership,
     ] = await Promise.all([
       loadCommission(sellerId, permissionKeys.includes(SETTLEMENT_VIEW_PERMISSION)),
       loadMethods(sellerId, permissionKeys.includes(DELIVERY_VIEW_PERMISSION)),
@@ -298,6 +328,7 @@ export default async function SellerReviewPage({
         sellerId,
         STANDING_VIEW_PERMISSIONS.every((key) => permissionKeys.includes(key)),
       ),
+      loadMembership(sellerId, permissionKeys.includes(MEMBERSHIPS_VIEW_PERMISSION)),
     ]);
     const canViewHolds = permissionKeys.includes(HOLD_VIEW_PERMISSION);
     // List paging (settings): page numbers only when the Market says so; a value that cannot be
@@ -384,6 +415,16 @@ export default async function SellerReviewPage({
             sellerId={sellerId}
             initial={refundLimits}
             canManage={permissionKeys.includes(REFUND_LIMITS_MANAGE_PERMISSION)}
+            csrfToken={csrfToken}
+            zone={displayZone(gate.session.timezone)}
+          />
+        )}
+        {membership === null ? null : (
+          <MembershipCard
+            sellerId={sellerId}
+            initial={membership.membership}
+            limits={membership.limits}
+            canManage={permissionKeys.includes(MEMBERSHIPS_MANAGE_PERMISSION)}
             csrfToken={csrfToken}
             zone={displayZone(gate.session.timezone)}
           />
