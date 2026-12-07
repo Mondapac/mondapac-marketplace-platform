@@ -278,7 +278,11 @@ describe('shell content', () => {
       return Promise.resolve(path === 'catalog/categories' ? ok(TREE) : FAILED);
     };
     const shell = await loadShellContent(read);
-    expect(paths.sort()).toEqual(['catalog/categories', 'storefront/navigation']);
+    expect(paths.sort()).toEqual([
+      'catalog/categories',
+      'settings/public/footer',
+      'storefront/navigation',
+    ]);
     expect(shell.categories.map((c) => c.code)).toEqual(['meat', 'bakery']);
     expect(log).toHaveBeenCalledWith(
       JSON.stringify({ msg: 'storefront.shell-navigation-unusable' }),

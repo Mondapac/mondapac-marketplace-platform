@@ -657,11 +657,119 @@ export interface SettingDefinition {
   readonly pattern?: RegExp;
   /** Set for a whole number setting: the value is a decimal text within these bounds. */
   readonly integer?: IntegerBounds;
+  /** An extra check a value that matches `pattern` must pass too (the ABN check digits). */
+  readonly valid?: (value: string) => boolean;
   /** In force while the Market has no row. */
   readonly defaultValue: string;
   /** Used when the store cannot be read: restrictive and cheap, never a Market choice. */
   readonly safeValue: string;
 }
+
+/**
+ * The storefront footer's social media links and the company ABN (footer pages, phase 4). Each
+ * network has two settings: `social-<network>-enabled` (off by default) and `social-<network>-url`
+ * (`none` until an admin enters one). The footer shows a network only when it is on AND has a
+ * link; the link must be `https` on that network's own host. The public route
+ * `GET settings/public/footer` answers exactly those links and the ABN to the buyer site.
+ */
+export const SOCIAL_NETWORKS = [
+  'instagram',
+  'facebook',
+  'tiktok',
+  'youtube',
+  'x',
+  'linkedin',
+  'pinterest',
+  'whatsapp',
+  'telegram',
+] as const;
+export type SocialNetwork = (typeof SOCIAL_NETWORKS)[number];
+
+/** The hosts each network's links may use (the host itself or any sub-domain of it). */
+export const SOCIAL_HOSTS: Readonly<Record<SocialNetwork, readonly string[]>> = {
+  instagram: ['instagram.com'],
+  facebook: ['facebook.com', 'fb.com'],
+  tiktok: ['tiktok.com'],
+  youtube: ['youtube.com', 'youtu.be'],
+  x: ['x.com', 'twitter.com'],
+  linkedin: ['linkedin.com'],
+  pinterest: ['pinterest.com', 'pinterest.com.au'],
+  whatsapp: ['wa.me', 'whatsapp.com'],
+  telegram: ['t.me', 'telegram.me'],
+};
+
+/** What an unset link is stored as (the value is never empty). */
+export const SOCIAL_NONE = 'none';
+/** The longest link kept (the settings value limit is 400 characters). */
+export const SOCIAL_URL_MAX = 300;
+
+export const socialEnabledCode = (network: SocialNetwork): string => `social-${network}-enabled`;
+export const socialUrlCode = (network: SocialNetwork): string => `social-${network}-url`;
+
+/**
+ * A link: `https://` plus the network's host in lower case, then nothing or a path, query or
+ * fragment without white space or markup characters. A user name, a port or a look-alike host
+ * (`instagram.com.evil.example`, `instagram.com@evil.example`) never matches.
+ */
+function socialUrlPattern(network: SocialNetwork): RegExp {
+  const hosts = SOCIAL_HOSTS[network].map((host) => host.replaceAll('.', '\\.')).join('|');
+  return new RegExp(
+    `^(?=.{1,${SOCIAL_URL_MAX}}$)https://(?:[a-z0-9-]+\\.)*(?:${hosts})(?:[/?#][^\\s<>"'\\\\]*)?$`,
+  );
+}
+
+export const COMPANY_ABN_CODE = 'company-abn';
+/** The ABN as eleven digits; its check digits are verified (the ATO weighting rule). */
+const ABN_VALUE = /^[0-9]{11}$/;
+const ABN_WEIGHTS = [10, 1, 3, 5, 7, 9, 11, 13, 15, 17, 19];
+export function isValidAbn(value: string): boolean {
+  if (!ABN_VALUE.test(value)) return false;
+  const digits = [...value].map(Number);
+  digits[0] = digits[0]! - 1;
+  const sum = digits.reduce((total, digit, index) => total + digit * ABN_WEIGHTS[index]!, 0);
+  return sum % 89 === 0;
+}
+
+/** Every code of the Social media page (the switches, the links and the ABN), as it shows and saves them. */
+export const SOCIAL_CODES: readonly string[] = Object.freeze([
+  ...SOCIAL_NETWORKS.flatMap((network) => [socialEnabledCode(network), socialUrlCode(network)]),
+  COMPANY_ABN_CODE,
+]);
+/** The codes whose value is a link or the ABN: audited as set or not set, never as text. */
+export const SOCIAL_TEXT_CODES: readonly string[] = Object.freeze([
+  ...SOCIAL_NETWORKS.map(socialUrlCode),
+  COMPANY_ABN_CODE,
+]);
+
+const SOCIAL_DEFINITIONS: readonly SettingDefinition[] = SOCIAL_NETWORKS.flatMap(
+  (network): SettingDefinition[] => [
+    {
+      code: socialEnabledCode(network),
+      label: `Footer: show ${network}`,
+      values: ['off', 'on'],
+      defaultValue: 'off',
+      safeValue: 'off',
+    },
+    {
+      code: socialUrlCode(network),
+      label: `Footer: ${network} link`,
+      values: [SOCIAL_NONE],
+      pattern: socialUrlPattern(network),
+      defaultValue: SOCIAL_NONE,
+      safeValue: SOCIAL_NONE,
+    },
+  ],
+).concat([
+  {
+    code: COMPANY_ABN_CODE,
+    label: 'Footer: company ABN',
+    values: [SOCIAL_NONE],
+    pattern: ABN_VALUE,
+    valid: isValidAbn,
+    defaultValue: SOCIAL_NONE,
+    safeValue: SOCIAL_NONE,
+  },
+]);
 
 export const SETTING_DEFINITIONS: readonly SettingDefinition[] = Object.freeze([
   {
@@ -1359,6 +1467,7 @@ export const SETTING_DEFINITIONS: readonly SettingDefinition[] = Object.freeze([
     // An unreadable store is never read as a target; the dashboard section answers `error`.
     safeValue: MONTHLY_REVENUE_TARGET_NONE,
   },
+  ...SOCIAL_DEFINITIONS,
 ]);
 
 export const SETTING_CODES: readonly string[] = SETTING_DEFINITIONS.map((d) => d.code);
@@ -1377,7 +1486,8 @@ const DECIMAL = /^(0|[1-9][0-9]{0,8})$/;
 export function acceptedValue(definition: SettingDefinition, value: unknown): string | null {
   if (definition.integer === undefined) {
     if (typeof value !== 'string') return null;
-    return definition.values.includes(value) || (definition.pattern?.test(value) ?? false)
+    if (definition.values.includes(value)) return value;
+    return (definition.pattern?.test(value) ?? false) && (definition.valid?.(value) ?? true)
       ? value
       : null;
   }

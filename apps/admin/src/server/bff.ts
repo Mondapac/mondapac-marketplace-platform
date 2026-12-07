@@ -329,6 +329,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'settings/admin/offer-review',
     // The Order acceptance settings (settings; keys settings.order-acceptance.view / .manage).
     'settings/admin/order-acceptance',
+    // The footer Social media settings (settings; keys settings.social-media.view / .manage).
+    'settings/admin/social-media',
     // Whether the Offer review emergency stop is on (settings; any admin, the banner).
     'settings/admin/offer-review/emergency-stop',
     // The buyer reviews settings page (settings; key settings.reviews.view, protected): every
@@ -404,6 +406,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // all or nothing; protected key settings.order-acceptance.manage, every change asks a fresh
     // two-step code.
     'settings/admin/order-acceptance',
+    // The footer Social media settings (settings): every changed setting with its
+    // `expectedVersion`, all or nothing; protected key settings.social-media.manage.
+    'settings/admin/social-media',
     // The Offer review emergency stop (settings): value, `expectedVersion` and a required note;
     // protected key `settings.offer-review.emergency-stop`, so it may ask a fresh two-step code.
     'settings/admin/offer-review/emergency-stop',

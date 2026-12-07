@@ -80,6 +80,9 @@ import { ViewOrderAcceptanceSettings } from './application/use-cases/view-order-
 import { ChangeOrderAcceptanceSettings } from './application/use-cases/change-order-acceptance-settings.use-case';
 import { ReadOrderAcceptance } from './application/use-cases/read-order-acceptance.use-case';
 import { ReadPublicOrderAcceptance } from './application/use-cases/read-public-order-acceptance.use-case';
+import { ViewSocialMediaSettings } from './application/use-cases/view-social-media-settings.use-case';
+import { ChangeSocialMediaSettings } from './application/use-cases/change-social-media-settings.use-case';
+import { ReadPublicFooterDetails } from './application/use-cases/read-public-footer-details.use-case';
 import { ViewReviewsSettings } from './application/use-cases/view-reviews-settings.use-case';
 import { ChangeReviewsSettings } from './application/use-cases/change-reviews-settings.use-case';
 import { ChangeReviewsEmergencyStop } from './application/use-cases/change-reviews-emergency-stop.use-case';
@@ -122,6 +125,7 @@ import { ID_GENERATOR } from '../../platform/ids/ids.module';
 import { settingsProviders } from './infrastructure/settings-providers';
 import {
   AdminSettingsController,
+  PublicSettingsController,
   SellerSettingsController,
 } from './presentation/settings.controller';
 
@@ -165,7 +169,12 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
  */
 @Module({
   imports: [IdentityModule, ListsModule],
-  controllers: [AdminSettingsController, AdminBlockedWordsController, SellerSettingsController],
+  controllers: [
+    AdminSettingsController,
+    AdminBlockedWordsController,
+    SellerSettingsController,
+    PublicSettingsController,
+  ],
   providers: [
     PersistenceModule.auditWriterFor('settings'),
     registerAuditActions('settings', SETTINGS_AUDIT_ACTIONS),
@@ -197,6 +206,9 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       ChangeOrderAcceptanceSettings,
       ReadOrderAcceptance,
       ReadPublicOrderAcceptance,
+      ViewSocialMediaSettings,
+      ChangeSocialMediaSettings,
+      ReadPublicFooterDetails,
       ViewMonthlyRevenueTargetSetting,
       ReadMonthlyRevenueTarget,
       ChangeReviewsEmergencyStop,

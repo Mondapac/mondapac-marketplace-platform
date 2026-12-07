@@ -198,12 +198,35 @@ export interface DeliveryArea {
   readonly label: string;
 }
 
+/** A social network of the footer (the set the API allows). */
+export const FOOTER_NETWORKS = [
+  'instagram',
+  'facebook',
+  'tiktok',
+  'youtube',
+  'x',
+  'linkedin',
+  'pinterest',
+  'whatsapp',
+  'telegram',
+] as const;
+export type FooterNetwork = (typeof FOOTER_NETWORKS)[number];
+
+/** What the footer shows from the admin's settings: the networks that are on with a link, and the ABN. */
+export interface FooterDetails {
+  readonly social: readonly { readonly network: FooterNetwork; readonly url: string }[];
+  /** The company ABN as eleven digits; null shows none. */
+  readonly abn: string | null;
+}
+
 export interface StorefrontContent {
   readonly delivery: DeliveryArea;
   readonly popularSearches: readonly string[];
   readonly categories: readonly Category[];
   readonly sellers: readonly SellerSummary[];
   readonly home: readonly HomeSection[];
+  /** Footer links and ABN from the admin's settings; absent shows none. */
+  readonly footer?: FooterDetails;
 }
 
 /** The optional promotion banner above a product listing (an admin-managed content slot). */

@@ -37,6 +37,9 @@ import {
   ReadsSession,
   RoutePopulation,
 } from '../../../platform/call-context/route-population.decorator';
+import { ChangeSocialMediaSettings } from '../application/use-cases/change-social-media-settings.use-case';
+import { ViewSocialMediaSettings } from '../application/use-cases/view-social-media-settings.use-case';
+import { ReadPublicFooterDetails } from '../application/use-cases/read-public-footer-details.use-case';
 import { ChangeAiGatewayEmergencyStop } from '../application/use-cases/change-ai-gateway-emergency-stop.use-case';
 import { ChangeAiGatewayLimits } from '../application/use-cases/change-ai-gateway-limits.use-case';
 import { ChangeAiSetting } from '../application/use-cases/change-ai-setting.use-case';
@@ -138,6 +141,8 @@ import {
   ReviewsBlockedWordsAddedBody,
   ReviewsBlockedWordsBody,
   reviewsBlockedWordBody,
+  FooterDetailsBody,
+  footerDetailsBody,
 } from './settings.dto';
 
 const CSRF = { name: CSRF_HEADER, required: true, description: 'The CSRF token of the session' };
@@ -220,6 +225,8 @@ export class AdminSettingsController {
     private readonly viewBlockedWords: ViewReviewsBlockedWords,
     private readonly addBlockedWords: AddReviewsBlockedWords,
     private readonly removeBlockedWord: RemoveReviewsBlockedWord,
+    private readonly viewSocialMedia: ViewSocialMediaSettings,
+    private readonly changeSocialMedia: ChangeSocialMediaSettings,
   ) {}
 
   // The reviews blocked words (reviews v2 phase 0, PR 1b): their own list, per language.
@@ -1516,6 +1523,76 @@ export class AdminSettingsController {
     return settingsChangeListBody(result.value);
   }
 
+  @Get('social-media')
+  @ApiOperation({
+    summary: 'The footer social media settings of the Market (admin)',
+    description:
+      'Needs settings.social-media.view (footer pages, phase 4). For each network (instagram, ' +
+      'facebook, tiktok, youtube, x, linkedin, pinterest, whatsapp, telegram) ' +
+      'social-<network>-enabled (off or on, off by default) and social-<network>-url (none, or an ' +
+      'https link on the network own host), and company-abn (none, or eleven digits), each with ' +
+      'its version (0 while the default is in force).',
+  })
+  @ApiOkResponse({ type: SettingsListBody })
+  @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })
+  @ApiForbiddenResponse({ ...ERROR, description: 'access.denied' })
+  async socialMediaSettings(
+    @Call() context: CallContext,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    const result = await this.viewSocialMedia.execute(context, {});
+    logRoute(
+      this.#logger,
+      'settings.view-social-media-settings-route',
+      context,
+      result.ok ? 'read' : result.error.code,
+    );
+    if (!result.ok) throw refusal(result.error, context, this.#logger);
+    return settingsListBody(result.value);
+  }
+
+  @Put('social-media')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Change the footer social media settings of the Market (admin)',
+    description:
+      'Needs settings.social-media.manage (protected); refused in an acting-as session. `changes` ' +
+      'lists each changed setting once with the version the admin saw. All or nothing: a stale ' +
+      'version of any of them is 409 settings.conflict and nothing is saved. A link outside its ' +
+      'network host, a link that is not https or an ABN with wrong check digits is ' +
+      'validation.failed. Each change is audited (set or not set) and, where reviewed, opens its ' +
+      'own review request. ' +
+      REVIEWED,
+  })
+  @ApiHeader(CSRF)
+  @ApiBody({ type: ChangeOfferReviewRequest })
+  @ApiOkResponse({ type: SettingsChangeListBody })
+  @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })
+  @ApiForbiddenResponse({ ...ERROR, description: 'access.denied or request.csrf' })
+  @ApiConflictResponse({ ...ERROR, description: 'settings.conflict' })
+  async putSocialMedia(
+    @Call() context: CallContext,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Body() requestBody: unknown,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    const invalid = closedBody(request, requestBody, ['changes', 'note']);
+    if (invalid !== null) throw invalid;
+    const { changes, note } = requestBody as { changes?: unknown; note?: unknown };
+    const result = await this.changeSocialMedia.execute(context, { changes, note });
+    logRoute(
+      this.#logger,
+      'settings.change-social-media-settings-route',
+      context,
+      result.ok ? 'set' : result.error.code,
+    );
+    if (!result.ok) throw refusal(result.error, context, this.#logger);
+    return settingsChangeListBody(result.value);
+  }
+
   @Get('ai')
   @ApiOperation({
     summary: 'The AI settings of the Market (admin)',
@@ -1757,5 +1834,31 @@ export class SellerSettingsController {
     const result = await this.listPaging.execute(context, {});
     if (!result.ok) throw refusal(result.error, context, this.#logger);
     return listPagingBody(result.value);
+  }
+}
+
+/** What the buyer site's footer shows from settings; no session is read. */
+@ApiTags('settings')
+@RoutePopulation('customer')
+@Controller('settings/public')
+export class PublicSettingsController {
+  constructor(private readonly footer: ReadPublicFooterDetails) {}
+
+  @Get('footer')
+  @ApiOperation({
+    summary: 'The footer social links and ABN (public)',
+    description:
+      'No session needed. Only the networks switched on AND with a link, in a fixed order, and the ' +
+      'ABN as eleven digits (null when none). An unreadable store answers no links and no ABN.',
+  })
+  @ApiOkResponse({ type: FooterDetailsBody })
+  async footerDetails(
+    @Call() context: CallContext,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    const result = await this.footer.execute(context, {});
+    // The use case never fails (its error type is never).
+    return footerDetailsBody(result.ok ? result.value : { social: [], abn: null });
   }
 }

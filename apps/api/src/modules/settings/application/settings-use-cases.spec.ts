@@ -20,6 +20,7 @@ import {
   NUMBER_SETTING_TARGET_IDS,
   SETTING_TARGET_IDS,
   SETTINGS_AUDIT_ACTIONS,
+  TEXT_SETTING_TARGET_IDS,
 } from '../domain/audit';
 import type {
   MarketSettingChange,
@@ -28,7 +29,7 @@ import type {
   MarketSettingRepository,
 } from './ports/market-setting.repository';
 import type { SettingsDependencies } from './settings-dependencies';
-import { REVIEWS_CODES, SETTING_DEFINITIONS } from '../domain/definitions';
+import { REVIEWS_CODES, SETTING_DEFINITIONS, SOCIAL_CODES } from '../domain/definitions';
 import { readSettingValue, SETTING_SUBJECT_KIND } from './settings-flow';
 import type { ContentWordsDependencies } from './content-blocked-words';
 import { AddContentBlockedWords } from './use-cases/add-content-blocked-words.use-case';
@@ -84,6 +85,9 @@ import { ViewAiModels } from './use-cases/view-ai-models.use-case';
 import { ChangeOrderAcceptanceSettings } from './use-cases/change-order-acceptance-settings.use-case';
 import { ReadOrderAcceptance } from './use-cases/read-order-acceptance.use-case';
 import { ReadPublicOrderAcceptance } from './use-cases/read-public-order-acceptance.use-case';
+import { ChangeSocialMediaSettings } from './use-cases/change-social-media-settings.use-case';
+import { ViewSocialMediaSettings } from './use-cases/view-social-media-settings.use-case';
+import { ReadPublicFooterDetails } from './use-cases/read-public-footer-details.use-case';
 import { ViewOrderAcceptanceSettings } from './use-cases/view-order-acceptance-settings.use-case';
 import { ViewReviewsSettings } from './use-cases/view-reviews-settings.use-case';
 import { ChangeReviewsSettings } from './use-cases/change-reviews-settings.use-case';
@@ -3132,6 +3136,186 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
     });
   });
 
+  describe('Social media and ABN (footer pages, phase 4)', () => {
+    const saveSocial = (input: Record<string, unknown>, context = adminCtx()) =>
+      new ChangeSocialMediaSettings(gate, deps).execute(context, input);
+    const footer = () => new ReadPublicFooterDetails(gate, deps).execute(anonymous, {});
+    // A published example ABN with valid check digits.
+    const ABN = '51824753556';
+
+    it('shows every network off with no link and no ABN, version 0, before any change', async () => {
+      const view = await new ViewSocialMediaSettings(gate, deps).execute(adminCtx(), {});
+      expect(view.ok && view.value).toHaveLength(19);
+      expect(view.ok && view.value.every((row) => row.version === 0)).toBe(true);
+      expect(view.ok && view.value.find((row) => row.code === 'social-x-enabled')?.value).toBe(
+        'off',
+      );
+      expect(view.ok && view.value.find((row) => row.code === 'social-x-url')?.value).toBe('none');
+      expect(await footer()).toEqual({ ok: true, value: { social: [], abn: null } });
+      expect(ReadPublicFooterDetails.access.rule).toEqual({ kind: 'anonymous' });
+    });
+
+    it('shows a network only when it is on AND has a link', async () => {
+      const saved = await saveSocial({
+        changes: [
+          { code: 'social-instagram-enabled', value: 'on', expectedVersion: 0 },
+          {
+            code: 'social-instagram-url',
+            value: 'https://www.instagram.com/mondapac',
+            expectedVersion: 0,
+          },
+          // On without a link: hidden.
+          { code: 'social-facebook-enabled', value: 'on', expectedVersion: 0 },
+          // A link while off: hidden.
+          {
+            code: 'social-tiktok-url',
+            value: 'https://www.tiktok.com/@mondapac',
+            expectedVersion: 0,
+          },
+          { code: 'company-abn', value: ABN, expectedVersion: 0 },
+        ],
+      });
+      expect(saved.ok).toBe(true);
+      expect(await footer()).toEqual({
+        ok: true,
+        value: {
+          social: [{ network: 'instagram', url: 'https://www.instagram.com/mondapac' }],
+          abn: ABN,
+        },
+      });
+      // Audited as set or not set, never as the text.
+      expect(
+        audit.entries.map(({ action, targetId, before, after }) => [
+          action,
+          targetId,
+          before,
+          after,
+        ]),
+      ).toEqual([
+        [
+          'settings.market-setting.changed',
+          'social-instagram-enabled',
+          { value: 'off' },
+          { value: 'on', version: 1 },
+        ],
+        [
+          'settings.market-text-setting.changed',
+          'social-instagram-url',
+          { set: false },
+          { set: true, version: 1 },
+        ],
+        [
+          'settings.market-setting.changed',
+          'social-facebook-enabled',
+          { value: 'off' },
+          { value: 'on', version: 1 },
+        ],
+        [
+          'settings.market-text-setting.changed',
+          'social-tiktok-url',
+          { set: false },
+          { set: true, version: 1 },
+        ],
+        [
+          'settings.market-text-setting.changed',
+          'company-abn',
+          { set: false },
+          { set: true, version: 1 },
+        ],
+      ]);
+      expect(JSON.stringify(audit.entries)).not.toContain('instagram.com');
+    });
+
+    it('clears a link with none and hides the network again', async () => {
+      await saveSocial({
+        changes: [
+          { code: 'social-youtube-enabled', value: 'on', expectedVersion: 0 },
+          { code: 'social-youtube-url', value: 'https://youtu.be/abc', expectedVersion: 0 },
+        ],
+      });
+      const cleared = await saveSocial({
+        changes: [{ code: 'social-youtube-url', value: 'none', expectedVersion: 1 }],
+      });
+      expect(cleared.ok).toBe(true);
+      expect(await footer()).toEqual({ ok: true, value: { social: [], abn: null } });
+    });
+
+    it.each([
+      ['http instead of https', 'social-instagram-url', 'http://www.instagram.com/mondapac'],
+      ['another network host', 'social-instagram-url', 'https://www.facebook.com/mondapac'],
+      ['a look-alike host', 'social-instagram-url', 'https://instagram.com.evil.example/mondapac'],
+      ['a user name in the link', 'social-instagram-url', 'https://instagram.com@evil.example/'],
+      ['a suffix host', 'social-instagram-url', 'https://notinstagram.com/mondapac'],
+      ['white space', 'social-instagram-url', 'https://instagram.com/a b'],
+      ['markup', 'social-instagram-url', 'https://instagram.com/<script>'],
+      ['a port', 'social-instagram-url', 'https://instagram.com:8443/mondapac'],
+      [
+        'a link over 300 characters',
+        'social-instagram-url',
+        `https://instagram.com/${'a'.repeat(300)}`,
+      ],
+      ['an empty text', 'social-instagram-url', ''],
+      ['an ABN with wrong check digits', 'company-abn', '51824753557'],
+      ['an ABN with spaces', 'company-abn', '51 824 753 556'],
+      ['a switch that is not on or off', 'social-instagram-enabled', 'yes'],
+    ])('refuses %s', async (_name, code, value) => {
+      const result = await saveSocial({ changes: [{ code, value, expectedVersion: 0 }] });
+      expect(result).toMatchObject({ ok: false, error: { code: 'validation.failed' } });
+      expect(store.written).toHaveLength(0);
+    });
+
+    it.each([
+      ['instagram', 'https://www.instagram.com/mondapac'],
+      ['facebook', 'https://fb.com/mondapac'],
+      ['tiktok', 'https://www.tiktok.com/@mondapac'],
+      ['youtube', 'https://www.youtube.com/@mondapac'],
+      ['x', 'https://x.com/mondapac'],
+      ['linkedin', 'https://www.linkedin.com/company/mondapac'],
+      ['pinterest', 'https://au.pinterest.com/mondapac/'],
+      ['whatsapp', 'https://wa.me/61400000000'],
+      ['telegram', 'https://t.me/mondapac'],
+    ])('accepts a %s link', async (network, url) => {
+      const result = await saveSocial({
+        changes: [{ code: `social-${network}-url`, value: url, expectedVersion: 0 }],
+      });
+      expect(result.ok).toBe(true);
+    });
+
+    it('refuses a stale version and a code of another page', async () => {
+      await saveSocial({
+        changes: [{ code: 'social-x-enabled', value: 'on', expectedVersion: 0 }],
+      });
+      expect(
+        await saveSocial({
+          changes: [{ code: 'social-x-enabled', value: 'off', expectedVersion: 0 }],
+        }),
+      ).toMatchObject({ ok: false, error: { code: 'settings.conflict' } });
+      expect(
+        await saveSocial({
+          changes: [{ code: 'cart-mode', value: 'single-store', expectedVersion: 0 }],
+        }),
+      ).toMatchObject({ ok: false, error: { code: 'validation.failed' } });
+    });
+
+    it('refuses an acting-as session and a seller', async () => {
+      const changes = [{ code: 'social-x-enabled', value: 'on', expectedVersion: 0 }];
+      expect(await saveSocial({ changes }, actingAs(adminCtx()))).toMatchObject({ ok: false });
+      expect(await saveSocial({ changes }, sellerCtx())).toMatchObject({ ok: false });
+      expect(store.written).toHaveLength(0);
+    });
+
+    it('answers no links and no ABN when the store cannot be read', async () => {
+      await saveSocial({
+        changes: [
+          { code: 'social-x-enabled', value: 'on', expectedVersion: 0 },
+          { code: 'social-x-url', value: 'https://x.com/mondapac', expectedVersion: 0 },
+        ],
+      });
+      store.failReads = true;
+      expect(await footer()).toEqual({ ok: true, value: { social: [], abn: null } });
+    });
+  });
+
   describe('buyer reviews (reviews v2 phase 0)', () => {
     const config = markets.get(market.marketId).reviews;
     const defaultOf = () => reviewsDefaultOf(config);
@@ -4115,6 +4299,19 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
         });
       });
     });
+  });
+});
+
+describe('social media settings audit targets', () => {
+  it('lists every switch among the choice targets and every link and the ABN among the text targets', () => {
+    const social = SETTING_DEFINITIONS.filter((d) => SOCIAL_CODES.includes(d.code));
+    expect(social).toHaveLength(19);
+    const switches = social.filter((d) => d.code.endsWith('-enabled')).map((d) => d.code);
+    const texts = social.filter((d) => !d.code.endsWith('-enabled')).map((d) => d.code);
+    expect(
+      switches.filter((code) => !(SETTING_TARGET_IDS as readonly string[]).includes(code)),
+    ).toEqual([]);
+    expect([...texts].sort()).toEqual([...TEXT_SETTING_TARGET_IDS].sort());
   });
 });
 

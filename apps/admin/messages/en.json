@@ -4843,7 +4843,8 @@
         "emergency-stop": "Emergency stop",
         "reviews": "Buyer reviews",
         "languages": "Languages",
-        "blocked-words": "Blocked words"
+        "blocked-words": "Blocked words",
+        "social-media": "Social media"
       },
       "words": {
         "assistant": "Smart assistant,chat,buyer assistant",
@@ -4860,7 +4861,8 @@
         "emergency-stop": "Emergency,stop,freeze,incident,fraud,offers,review,R0",
         "reviews": "Reviews,ratings,stars,buyer reviews,moderation,publish,seller reply,emergency stop",
         "languages": "Languages,translation,Persian,Arabic,fa,ar,right-to-left,RTL,locale,buyer language",
-        "blocked-words": "Profanity,bad language,swear words,banned words,moderation,filter,political,religious"
+        "blocked-words": "Profanity,bad language,swear words,banned words,moderation,filter,political,religious",
+        "social-media": "Instagram,Facebook,TikTok,YouTube,X,Twitter,LinkedIn,Pinterest,WhatsApp,Telegram,footer,links,ABN,social links"
       },
       "about": {
         "support": "The help address customers and sellers see",
@@ -4886,7 +4888,8 @@
         "emergency-stop": "Send every new offer to review at once, for a fraud wave or an incident",
         "reviews": "Whether buyers review products and rate sellers, how reviews are checked, and what sellers may do",
         "languages": "The languages buyers can choose, and their state",
-        "blocked-words": "Words the catalogue, reviews and assistant refuse or hold, by language and category"
+        "blocked-words": "Words the catalogue, reviews and assistant refuse or hold, by language and category",
+        "social-media": "The social networks shown in the storefront footer, their links and the company ABN"
       }
     },
     "sub": {
@@ -20253,6 +20256,16 @@
           "A Draft that was never published can be removed."
         ],
         "related": []
+      },
+      "settings-social-media": {
+        "title": "Social media",
+        "about": "Which social networks the storefront footer shows, their links, and the company ABN in the footer copyright line.",
+        "good": [
+          "A network shows only when it is switched on and has a link.",
+          "Links must be https and on the network's own address.",
+          "Each change is kept in the history and the audit log."
+        ],
+        "related": []
       }
     },
     "tabbed": {
@@ -22615,6 +22628,61 @@
       "file": "The file could not be read. Use an .xlsx file made from the export.",
       "batch": "Too many words at once. Choose up to 200.",
       "generic": "Something went wrong. Try again."
+    }
+  },
+  "social-media-settings": {
+    "title": "Social media",
+    "permission-view": "Social media: view",
+    "load-failed": "Couldn't load the social media settings.",
+    "read-only": "You can view these settings but not change them.",
+    "intro": "The footer of the buyer site shows a network only when it is switched on and has a link. With none, the row of icons is hidden.",
+    "version-defaults": "Not changed yet. No network is shown in the footer.",
+    "changed-before": "Changed by an admin. Each change is in the audit log.",
+    "saved": "Saved.",
+    "review-section": "Review",
+    "not-set": "Not set",
+    "network": {
+      "instagram": "Instagram",
+      "facebook": "Facebook",
+      "tiktok": "TikTok",
+      "youtube": "YouTube",
+      "x": "X",
+      "linkedin": "LinkedIn",
+      "pinterest": "Pinterest",
+      "whatsapp": "WhatsApp",
+      "telegram": "Telegram"
+    },
+    "enabled": {
+      "label": "Show {network} in the footer",
+      "help": "Off by default.",
+      "needs-link": "On, but no link yet: the footer hides it until you add one.",
+      "on": "On",
+      "off": "Off"
+    },
+    "url": {
+      "label": "{network} link",
+      "help": "Start with https:// and use the network's own address.",
+      "placeholder": "https://"
+    },
+    "section": {
+      "abn": "Company ABN"
+    },
+    "abn": {
+      "label": "ABN",
+      "intro": "Shown in the footer copyright line. Leave it empty to show no ABN.",
+      "help": "Eleven digits, with or without spaces. The check digits are verified."
+    },
+    "error": {
+      "invalid": "One of these values isn't allowed.",
+      "conflict": "Someone changed these settings. Reload the page and try again.",
+      "denied": "You don't have permission to change these settings.",
+      "acting-as": "You can't change settings while acting as someone else.",
+      "csrf": "Your session expired. Reload the page.",
+      "throttled": "Too many attempts. Wait a moment and try again.",
+      "unavailable": "The service isn't available right now. Try again.",
+      "unknown": "Something went wrong. Try again.",
+      "url": "Enter a full https:// link on {network}'s own address, with no spaces.",
+      "abn": "Enter a valid 11-digit ABN."
     }
   }
 }

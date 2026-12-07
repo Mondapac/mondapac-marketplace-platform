@@ -19,6 +19,7 @@ describe('settings map', () => {
             '/settings/service-areas',
             '/settings/languages',
             '/settings/lists',
+            '/settings/social-media',
           ],
         ],
         ['orders', ['/settings/order-acceptance']],
@@ -123,7 +124,8 @@ describe('settings map', () => {
     ]);
     expect(keys('reviews')).toEqual(['settings.reviews.view']);
     expect(keys('blocked-words')).toEqual(['settings.content.view']);
-    expect(settingsViewKeys).toHaveLength(25);
+    expect(keys('social-media')).toEqual(['settings.social-media.view']);
+    expect(settingsViewKeys).toHaveLength(26);
   });
 
   it('finds a link with its group, and nothing for an unknown id', () => {
@@ -138,7 +140,7 @@ describe('visibleSettings', () => {
       group.links.flatMap((link) => [...link.view, ...link.manage]),
     );
     expect(shape(all)).toEqual([
-      ['general', ['support', 'service-areas', 'languages', 'lists']],
+      ['general', ['support', 'service-areas', 'languages', 'lists', 'social-media']],
       ['orders', ['order-acceptance']],
       ['delivery', ['delivery', 'fleets']],
       ['catalogue', ['offer-review', 'emergency-stop', 'reviews', 'blocked-words']],
