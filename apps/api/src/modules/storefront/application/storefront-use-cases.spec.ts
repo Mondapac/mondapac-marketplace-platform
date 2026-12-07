@@ -420,6 +420,43 @@ describe.each([['AU'], ['ZZ']] as const)('storefront pages and navigation in mar
     ]);
   });
 
+  it('serves a footer information page only once published, with its body text and FAQ', async () => {
+    const before = await published('terms');
+    expect(before.page.versionNo).toBeNull();
+    expect(before.page.slots.flatMap((s) => s.modules)).toEqual([]);
+    const text = {
+      module: 'text-block',
+      config: {
+        blocks: [
+          { type: 'heading', level: 2, text: 'Who we are' },
+          { type: 'paragraph', spans: [{ text: 'Mondapac runs this site.' }] },
+        ],
+      },
+    };
+    const faq = {
+      module: 'faq',
+      config: {
+        items: [{ question: 'Can I return food?', answer: [{ text: 'If it is faulty, yes.' }] }],
+      },
+    };
+    await value(run(AddStorefrontModule, editor, { page: 'terms', slot: 'body', body: text }));
+    await value(run(AddStorefrontModule, editor, { page: 'terms', slot: 'faq', body: faq }));
+    expect((await published('terms')).page.versionNo).toBeNull();
+    // A banner or a product shelf has no place on an information page.
+    expect(
+      await errorOf(run(AddStorefrontModule, editor, { page: 'terms', slot: 'body', body: shelf })),
+    ).toMatchObject({ code: 'validation.failed' });
+    await value(publish(admin, 'terms'));
+    const after = await published('terms');
+    expect(after.page.versionNo).toBe(1);
+    expect(after.page.slots.map((s) => [s.key, s.modules.map((m) => m.module)])).toEqual([
+      ['body', ['text-block']],
+      ['faq', ['faq']],
+    ]);
+    // Other footer pages are still unpublished.
+    expect((await published('privacy')).page.versionNo).toBeNull();
+  });
+
   it('edits, switches off, reorders and removes modules; a switched-off module is not served', async () => {
     const start = await value<PageDetailView>(run(ViewStorefrontPage, editor, { page: 'home' }));
     expect(start.draft.versionNo).toBeNull();

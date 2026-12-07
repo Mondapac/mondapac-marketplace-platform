@@ -2527,6 +2527,61 @@ svg {
   width: min(100%, 360px);
 }
 
+/* Footer information pages (help, about, legal), written in the admin panel */
+.info-page {
+  max-width: 72ch;
+  gap: 16px;
+}
+.info-page h2 {
+  margin-top: 8px;
+  font-size: calc(20px * var(--fs));
+  line-height: calc(26px * var(--fs));
+  font-weight: 800;
+}
+.info-page h3 {
+  font-size: calc(17px * var(--fs));
+  line-height: calc(24px * var(--fs));
+  font-weight: 700;
+}
+.info-page section {
+  display: grid;
+  gap: 10px;
+  width: 100%;
+}
+.info-page ul {
+  display: grid;
+  gap: 6px;
+  padding-inline-start: 20px;
+  list-style: disc;
+  color: var(--sf-slate);
+}
+.info-page a:not(.btn) {
+  color: var(--sf-teal);
+  text-decoration: underline;
+}
+.info-media {
+  align-items: start;
+}
+.info-media img {
+  width: 100%;
+  max-width: 320px;
+  border-radius: var(--sf-radius-tile);
+}
+@media (min-width: 700px) {
+  .info-media:has(img) {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    gap: 20px;
+  }
+  .info-media.end img {
+    order: 2;
+  }
+}
+.info-help {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--sf-line);
+}
+
 /* Personalization */
 .prefs {
   gap: 16px;

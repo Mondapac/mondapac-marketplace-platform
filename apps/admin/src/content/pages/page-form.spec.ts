@@ -48,7 +48,7 @@ describe('validate', () => {
     expect(validate({ ...ok, slug: 'Eid Hours' }).slug).toBe('format');
     expect(validate({ ...ok, slug: 'a--b' }).slug).toBe('format');
     expect(validate({ ...ok, slug: 'a'.repeat(81) }).slug).toBe('format');
-    for (const word of ['cart', 'home', 'navigation', 'l', 'new']) {
+    for (const word of ['cart', 'home', 'navigation', 'l', 'new', 'terms', 'help-returns']) {
       expect(RESERVED_SLUGS.has(word)).toBe(true);
       expect(validate({ ...ok, slug: word }).slug).toBe('reserved');
     }

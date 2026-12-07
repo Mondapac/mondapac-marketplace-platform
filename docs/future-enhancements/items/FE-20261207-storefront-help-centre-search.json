@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261207-storefront-help-centre-search",
+  "area": "storefront",
+  "title": "جست‌وجو در مرکز کمک",
+  "desc": "جعبهٔ جست‌وجو در صفحهٔ Help centre که در متن همهٔ صفحه‌های کمک (Delivery، Returns، Contact، Certificate labels) جست‌وجو کند.",
+  "src": "design/storefront/footer-pages/footer-pages-draft-fa.html بخش ۹",
+  "date": "2026-12-07",
+  "trig": "وقتی صفحه‌های کمک زیاد شوند یا درخواست پشتیبانی تکراری بالا برود",
+  "prio": "پایین",
+  "status": "موکول"
+}

@@ -41,6 +41,14 @@ interface RouteModule {
   readonly generateMetadata: () => Promise<Metadata>;
 }
 
+type AsyncElement = ReactElement<object, (props: object) => Promise<ReactNode>>;
+const isAsyncElement = (node: ReactNode): node is AsyncElement =>
+  typeof node === 'object' &&
+  node !== null &&
+  'type' in node &&
+  typeof node.type === 'function' &&
+  node.type.constructor.name === 'AsyncFunction';
+
 const PAGES = import.meta.glob<RouteModule>('../app/**/page.tsx');
 
 /** Every page or route handler under app/, as path segments with route groups dropped. */
@@ -83,12 +91,10 @@ describe('coming soon pages', () => {
       // (test/seo-metadata.spec.ts).
       expect(metadata.robots).toEqual({ index: false, follow: false });
 
-      // The page returns an async server component; jsdom renders only what it resolves to.
-      const element = module.default() as ReactElement<
-        { page: string },
-        (props: object) => Promise<ReactNode>
-      >;
-      const body = await element.type(element.props);
+      // The page returns an async server component (a footer information page wraps the coming
+      // soon one while nothing is published); jsdom renders only what they resolve to.
+      let body: ReactNode = module.default();
+      while (isAsyncElement(body)) body = await body.type(body.props);
       render(
         <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
           <StoreShell

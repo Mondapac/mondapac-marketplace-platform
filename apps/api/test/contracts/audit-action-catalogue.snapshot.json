@@ -4406,7 +4406,7 @@
     "before": null,
     "after": {
       "linkedType": "optional(enumOf(category|product|seller))",
-      "template": "enumOf(campaign-landing|brand-page|product-spotlight|info-page|system.home|system.offers|system.express|system.category|system.search|system.product|system.sellers|system.seller|system.cart|system.locked|system.navigation)"
+      "template": "enumOf(campaign-landing|brand-page|product-spotlight|info-page|system.home|system.offers|system.express|system.category|system.search|system.product|system.sellers|system.seller|system.cart|system.info|system.locked|system.navigation)"
     }
   },
   {

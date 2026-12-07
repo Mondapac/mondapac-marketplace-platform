@@ -388,3 +388,23 @@ returns `{ popup }` (always 200, `no-store`; any failure is no popup).
   bubble hides while a popup is open.
 - Not here (registered in `docs/future-enhancements`): popups on seller and CMS pages, delivery-area
   targeting, top bar without the one-time page shift, mobile picture sizes, signed-in memory, analytics (PR 4).
+
+## Footer information pages (footer pages phase 0, PR 1, 7 Dec 2026)
+
+- Ten system pages with the template `system.info` (slots `body`: text-block / image-text, 1-10;
+  `faq`: one faq, optional), edit level `full`: `help` (/help), `help-delivery`, `help-returns`,
+  `help-contact`, `help-certificates`, `about`, `terms`, `privacy`, `seller-guidelines`
+  (/sell/guidelines) and the new `seller-terms` (/sell/terms). No migration: system pages are code;
+  a row is made on the first edit.
+- They are edited and published in Content › Pages like any system page, and read by the buyer
+  site from `GET storefront/pages/<key>` (apps/web/src/storefront/info-page-source.ts). Never
+  published (versionNo null) the route stays "coming soon" (noindex); published, it shows the
+  text, "Last updated" (and "Version N" on terms, privacy and seller terms), the questions as
+  `<details>` (no JavaScript) and "Still need help?". A failed read says "This page didn't load".
+- Text stays text: spans are plain text, links are site paths or https only, images only the buyer
+  app's ready-made pictures. The text is the admin's English until page translations land.
+- Next in phase 0: second-person approval for publishing the legal pages, then translation of
+  page text into the Market's languages.
+- Deferred (register `docs/future-enhancements`): accepted-version record per account and
+  re-acceptance after a material change; Help centre search; live chat or phone support; Express
+  and Certified products pages; Unfair Trading Practices readiness before 1 July 2027.

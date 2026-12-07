@@ -85,10 +85,16 @@ const limitOf = (value: unknown, fallback: number, max: number): number =>
     ? Math.min(value, max)
     : fallback;
 
-/** A site path (`/offers`, never `//host`) or an https link; anything else is dropped. */
+/**
+ * A site path (`/offers`, never `//host`) or an https link; anything else is dropped. A site path
+ * holds no white space or control character: a browser drops a tab or line break from a URL, so
+ * `/<tab>/host` would become `//host` (Hassan, PR 1752).
+ */
 export function safeHref(value: unknown): string | undefined {
   if (typeof value !== 'string' || value.length > 2048) return undefined;
-  if (/^\/(?![/\\])/u.test(value)) return value;
+  // eslint-disable-next-line no-control-regex
+  if (/^\/(?![/\\])[^\s\u0000-\u001f\u007f]*$/u.test(value)) return value;
+  if (value.startsWith('/')) return undefined;
   try {
     return new URL(value).protocol === 'https:' ? value : undefined;
   } catch {
