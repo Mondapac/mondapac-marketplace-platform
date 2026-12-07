@@ -9,6 +9,7 @@ import type {
   Result,
 } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
+import type { ContentFilter } from '../../../../platform/content-filter/content-filter';
 import type { OutboxWriter } from '../../../../platform/events/outbox-writer';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import { CATALOG_OWN_PRODUCT_EDIT } from '../../contracts/permissions';
@@ -19,7 +20,7 @@ import type { CatalogMarketPolicy } from '../ports/catalog-market-policy';
 import type { OfferRepository } from '../ports/offer.repository';
 import type { ProductRepository } from '../ports/product.repository';
 import type { SellerEligibilityReader } from '../ports/seller-eligibility.reader';
-import { parseOfferContent } from '../offer-content';
+import { blockedDescriptionFields, parseOfferContent } from '../offer-content';
 import { refusalOf, type RefusedField } from '../working-copy/save-draft.service';
 import type { SaveWorkingCopy } from '../working-copy/save-working-copy.service';
 
@@ -62,6 +63,8 @@ export interface OwnOfferCreateOnPlatformProductDependencies {
   /** Spends the account's save budget (design 8.4: creating an Offer shares the draft-save limits). */
   readonly save: Pick<SaveWorkingCopy, 'reserveSaves'>;
   readonly policy: CatalogMarketPolicy;
+  /** The Market's content filter: an Offer description with a blocked word is refused. */
+  readonly contentFilter: Pick<ContentFilter, 'isBlocked'>;
   readonly outbox: OutboxWriter;
   readonly clock: Clock;
   readonly ids: IdGenerator;
@@ -152,6 +155,10 @@ export class OwnOfferCreateOnPlatformProduct extends UseCase<
     const parsed = this.#parse(market, input);
     if (!parsed.ok) return parsed;
     const { productId, sellerSku, conditionCode, description } = parsed.value;
+    const blocked = blockedDescriptionFields(description, (text) =>
+      deps.contentFilter.isBlocked(market, text),
+    );
+    if (blocked.length > 0) return err({ code: 'validation.failed', fields: blocked });
 
     // Spent before any read or the claim matcher, so a loop of creates is bounded (Hassan 7a-2 M-1).
     const throttled = await deps.save.reserveSaves(context);

@@ -265,6 +265,14 @@ note: docs/design/domain/platform-ai.md (Built in G4d3).
   (`settings.reviews-blocked-word.added|removed`, no free text). At most 50 words an add and 500
   live words a language. Facade `reviewsBlockedWords` (use case
   `settings.read-reviews-blocked-words`, anonymous, facade only) gives reviews every live word.
+- Unified blocked words, phase 2 (6 Dec 2026): the table is now `settings.blocked_words`, the
+  Market's one live list (see docs/design/domain/content-filter.md, "One live list"). Each word has
+  a category (`settings.blocked_word_categories`), a source (`base` from the Market file, `admin`)
+  and a note; `settings.blocked_word_lists` holds the list version, moved with every change together
+  with `settings.blocked-words-changed.v1`. A Reviews page word goes to the starter category
+  Profanity. Job `settings.seed-blocked-words` seeds the starter categories and the Market file's
+  words. New protected keys `settings.content.view` and `.manage` (for the phase 3 page), given by
+  the migration to every role holding the matching reviews key.
 - Admin page (PR 1b rows): General gains the Team group picker (by group name; by id without the
   customer groups key), Who can review, and the title and text rows; Moderation the Blocked words
   list (saved at once, not with Save); Sellers the rating questions and reasons.

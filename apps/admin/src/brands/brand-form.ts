@@ -81,11 +81,14 @@ export function bodyOf(form: BrandFormState, slugEditable: boolean): Record<stri
   };
 }
 
-/** The API's refused paths as form fields; an unknown path is dropped. */
-export function fieldsOf(paths: readonly string[]): FieldErrors {
+/**
+ * The API's refused paths as form fields; an unknown path is dropped. A path refused for a word
+ * that is not allowed says so (`blocked-term`, unified blocked words phase 4).
+ */
+export function fieldsOf(paths: readonly string[], blocked: readonly string[] = []): FieldErrors {
   const out: Record<string, string> = {};
   for (const path of paths) {
-    if (path in EMPTY_FORM) out[path] = 'refused';
+    if (path in EMPTY_FORM) out[path] = blocked.includes(path) ? 'blocked-term' : 'refused';
   }
   return out;
 }

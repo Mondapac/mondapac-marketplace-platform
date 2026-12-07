@@ -69,9 +69,11 @@ export interface SettingsFacade {
   reviewsSettings(context: CallContext): Promise<ReviewsStoredSettings | null>;
 
   /**
-   * Every live reviews blocked word of the Market, any language, folded (reviews v2 phase 0, PR
-   * 1b), for the profanity check of a buyer's review; never to be shown. Null when the store cannot
-   * be read, or on a refusal or throw: reviews then fails closed as unavailable.
+   * The Market's live blocked words that act in reviews and seller replies (unified blocked words
+   * phase 2: every word whose category's reviews action is not `off`), any language, folded, for
+   * the profanity check of a buyer's review and of a seller's reply; never to be shown. Since
+   * phase 2 a store that cannot be read answers this server's last snapshot, or the Market file's
+   * list. Null only on a refusal or throw: reviews then fails closed as unavailable.
    */
   reviewsBlockedWords(context: CallContext): Promise<readonly string[] | null>;
 }

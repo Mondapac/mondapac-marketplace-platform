@@ -192,7 +192,7 @@ function setUp(code: 'AU' | 'ZZ', register: 'configured' | 'none' = 'configured'
     extraReserved,
     areaState,
     unitOfWork,
-    saveGeneral: new MyFileSaveGeneral(gate, { ...shared }),
+    saveGeneral: new MyFileSaveGeneral(gate, { ...shared, contentFilter: { problems: () => [] } }),
     saveAddress: new MyFileSaveAddress(gate, {
       ...shared,
       addressFormats: formats,

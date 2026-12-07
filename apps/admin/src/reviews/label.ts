@@ -8,3 +8,25 @@ export function labelOr(
 ): string {
   return t.has(key) ? t(key) : fallback;
 }
+
+/**
+ * The signals of a review, one label each. A blocked word names its categories (unified blocked
+ * words phase 4): "Blocked word · Political". `t` reads the `signal.<code>` keys.
+ */
+export function signalLabels(
+  t: ReturnType<typeof useTranslations>,
+  review: {
+    readonly signalCodes: readonly string[];
+    readonly blockedWordCategories?: readonly string[];
+  },
+): string {
+  const categories = review.blockedWordCategories ?? [];
+  return review.signalCodes
+    .map((code) => {
+      const label = labelOr(t, `signal.${code}`, code);
+      return code === 'profanity' && categories.length > 0
+        ? `${label} · ${categories.join(', ')}`
+        : label;
+    })
+    .join(', ');
+}

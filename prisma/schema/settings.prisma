@@ -39,10 +39,12 @@ model SettingsMarketSettingHistory {
   @@schema("settings")
 }
 
-/// One blocked word of the Market's buyer reviews, in one language (reviews v2 phase 0, PR 1b). The
-/// profanity check holds a review whose title or text has a live word of any language. Removed, never
-/// deleted (trigger); one live row of a word per language (partial unique index in the migration).
-model SettingsReviewsBlockedWord {
+/// One blocked word of the Market, in one language (reviews v2 phase 0, PR 1b; unified blocked words
+/// phase 2 renamed `reviews_blocked_words` and gave each word a category, a source and a note). Every
+/// live word of every language is matched on every text; its category says where it acts and how.
+/// Removed, never deleted (trigger); one live row of a word per language (partial unique index in the
+/// migration).
+model SettingsBlockedWord {
   marketId           String    @map("market_id") @db.VarChar(8)
   tenantId           String    @map("tenant_id")
   id                 String    @db.Uuid
@@ -50,14 +52,74 @@ model SettingsReviewsBlockedWord {
   language           String    @db.VarChar(3)
   /// Folded (NFKC, lower case, trimmed, inner spaces single), 2 to 64 characters (CHECK).
   word               String
+  /// The word's category in the same Market (composite foreign key in the migration).
+  categoryId         String    @map("category_id") @db.Uuid
+  /// `base`: seeded from the Market file's starter list (no admin); `admin`: added by an admin.
+  source             String    @db.VarChar(8)
+  /// The admin's note, 1 to 500 trimmed characters (CHECK); never matched, never shown outside admin.
+  note               String?
   addedAt            DateTime  @map("added_at") @db.Timestamptz(6)
-  addedByAccountId   String    @map("added_by_account_id") @db.Uuid
+  /// Null exactly for a `base` word (CHECK).
+  addedByAccountId   String?   @map("added_by_account_id") @db.Uuid
   /// Set once with `removedByAccountId` (pair CHECK); never cleared (trigger).
   removedAt          DateTime? @map("removed_at") @db.Timestamptz(6)
   removedByAccountId String?   @map("removed_by_account_id") @db.Uuid
 
+  category SettingsBlockedWordCategory @relation(fields: [marketId, categoryId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict, map: "blocked_words_category_fkey")
+
   @@id([marketId, id])
-  @@map("reviews_blocked_words")
+  @@index([marketId, categoryId])
+  @@map("blocked_words")
+  @@schema("settings")
+}
+
+/// A category of the Market's blocked words (unified blocked words phase 2; design section 2-1): its
+/// name per language and, for each area, what its words do there. Archived, never deleted (trigger).
+model SettingsBlockedWordCategory {
+  marketId            String    @map("market_id") @db.VarChar(8)
+  tenantId            String    @map("tenant_id")
+  id                  String    @db.Uuid
+  /// A starter category's code (`profanity`, `sexual`, ...), unique in the Market (partial unique
+  /// index in the migration); null for a category an admin made.
+  code                String?   @db.VarChar(32)
+  /// `{ "<language>": "<name>" }`, at least one name (CHECK).
+  names               Json      @db.JsonB
+  /// `refuse`, `hold` or `off` (CHECK), in catalogue and shop texts.
+  catalogueAction     String    @map("catalogue_action") @db.VarChar(8)
+  /// The same, in buyer reviews and seller replies.
+  reviewsAction       String    @map("reviews_action") @db.VarChar(8)
+  /// The same, in the shopping assistant.
+  assistantAction     String    @map("assistant_action") @db.VarChar(8)
+  /// 1 when made, +1 for each later change.
+  version             Int
+  createdAt           DateTime  @map("created_at") @db.Timestamptz(6)
+  /// Null for a starter category seeded by the platform.
+  createdByAccountId  String?   @map("created_by_account_id") @db.Uuid
+  updatedAt           DateTime  @map("updated_at") @db.Timestamptz(6)
+  /// Set once with `archivedByAccountId` (pair CHECK).
+  archivedAt          DateTime? @map("archived_at") @db.Timestamptz(6)
+  archivedByAccountId String?   @map("archived_by_account_id") @db.Uuid
+
+  words SettingsBlockedWord[]
+
+  @@id([marketId, id])
+  @@map("blocked_word_categories")
+  @@schema("settings")
+}
+
+/// The version of the Market's blocked words list (unified blocked words phase 2): +1 with every
+/// change of a word or a category, in the change's unit. Each server compares it with the snapshot
+/// it holds and reads the list again when it moved; it is also the aggregate of the
+/// `settings.blocked-words-changed.v1` event.
+model SettingsBlockedWordList {
+  marketId  String   @id @map("market_id") @db.VarChar(8)
+  tenantId  String   @map("tenant_id")
+  /// The list's aggregate id (UUID), fixed when the row is made.
+  id        String   @db.Uuid
+  version   Int
+  changedAt DateTime @map("changed_at") @db.Timestamptz(6)
+
+  @@map("blocked_word_lists")
   @@schema("settings")
 }
 

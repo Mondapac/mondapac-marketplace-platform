@@ -4,7 +4,7 @@ import { Banner, Button, Dialog, LoadError, Select, SkeletonRows, TextField } fr
 import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
-import { labelOr } from './label.ts';
+import { labelOr, signalLabels } from './label.ts';
 import { formatInstant, formatInstantInZone } from '../shared/format.ts';
 import { shortId } from '../shared/short-id.ts';
 import { isStepUpCancelled, useGuardedCall } from '../step-up/step-up.tsx';
@@ -236,11 +236,7 @@ export function ReviewDialog({
             <dt className="text-fg-muted">{t('seller')}</dt>
             <dd>{shortId(detail.sellerId)}</dd>
             <dt className="text-fg-muted">{t('signals')}</dt>
-            <dd>
-              {detail.signalCodes.length === 0
-                ? t('none')
-                : detail.signalCodes.map((code) => labelOr(t, `signal.${code}`, code)).join(', ')}
-            </dd>
+            <dd>{detail.signalCodes.length === 0 ? t('none') : signalLabels(t, detail)}</dd>
             <dt className="text-fg-muted">{t('reports')}</dt>
             <dd>
               {detail.reportReasons.length === 0

@@ -52,6 +52,8 @@ const reviews = [
   editedAt: i === 2 ? '2026-11-15T03:00:00.000Z' : null,
   openReports,
   signalCodes,
+  // Unified blocked words phase 4: the flag names the category of the word.
+  blockedWordCategories: signalCodes.includes('profanity') ? ['Political'] : [],
   actions,
 }));
 export const list = {

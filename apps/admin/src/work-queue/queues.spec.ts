@@ -18,7 +18,7 @@ describe('the admin queues against the API', () => {
       .filter((match) => match[2] === 'admin')
       .map((match) => `${match[1]}:${match[3]}`);
     expect(bound.length).toBeGreaterThan(0);
-    const levelOf = (index: number) => (index < 6 ? 'critical' : index < 18 ? 'today' : 'review');
+    const levelOf = (index: number) => (index < 6 ? 'critical' : index < 20 ? 'today' : 'review');
     expect(ADMIN_QUEUES.map((queue, index) => `${queue.key}:${levelOf(index)}`)).toEqual(bound);
   });
 
@@ -32,5 +32,11 @@ describe('the admin queues against the API', () => {
   it('opens failed payments on the cancelled orders (drill-down, a status the list knows)', () => {
     const failed = ADMIN_QUEUES.find((queue) => queue.key === 'ordering.failed-payments');
     expect(failed?.href).toBe('/orders?status=cancelled');
+  });
+
+  it('opens the held and reported review queues on their moderation tabs', () => {
+    const href = (key: string) => ADMIN_QUEUES.find((queue) => queue.key === key)?.href;
+    expect(href('reviews.held')).toBe('/reviews/moderation?view=held');
+    expect(href('reviews.reported')).toBe('/reviews/moderation?view=reported');
   });
 });

@@ -184,6 +184,17 @@ describe('Review moderation list: page numbers and views', () => {
     expect(screen.queryByRole('button', { name: 'Manage filters' })).toBeNull();
   });
 
+  it('names the category of a blocked word beside its flag (unified blocked words phase 4)', async () => {
+    serve(() =>
+      pageOf([
+        row({ signalCodes: ['profanity', 'web-address'], blockedWordCategories: ['Political'] }),
+      ]),
+    );
+    mount();
+    await findRow();
+    expect(screen.getByText('Blocked word · Political, Web address')).toBeTruthy();
+  });
+
   it('shows the view counts and sends the view, back on page 1', async () => {
     serve(() => pageOf([row()], { total: 80 }));
     mount();

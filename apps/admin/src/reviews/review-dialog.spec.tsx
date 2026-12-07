@@ -91,6 +91,7 @@ describe('the review dialog', () => {
     mount();
     expect(await screen.findByText('Not what I ordered')).toBeTruthy();
     expect(screen.getByText('Abusive (2)')).toBeTruthy();
+    expect(screen.getByText('Blocked word')).toBeTruthy();
     expect(screen.getByText(/Held for review by the system or the buyer/)).toBeTruthy();
     fireEvent.change(screen.getByLabelText('Action'), { target: { value: 'hide' } });
     const reasons = within(screen.getByLabelText('Reason')).getAllByRole('option');

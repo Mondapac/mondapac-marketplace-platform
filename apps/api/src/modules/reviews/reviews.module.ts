@@ -1,3 +1,4 @@
+import { BLOCKED_WORD_CATEGORIES } from './application/ports/blocked-word-categories';
 import { Temporal } from '@mondapac/shared-kernel';
 import { Module, type FactoryProvider, type InjectionToken } from '@nestjs/common';
 import { registerAuditActions } from '../../platform/audit/audit-action-catalogue';
@@ -117,6 +118,8 @@ import {
   REVIEWS_WORK_QUEUE_COUNT_READER,
   type ReviewsWorkQueueCountReader,
 } from './application/ports/work-queue-count.reader';
+import { CountModerationHeldReviews } from './application/use-cases/count-moderation-held-reviews.use-case';
+import { CountModerationReportedReviews } from './application/use-cases/count-moderation-reported-reviews.use-case';
 import { CountSellerUnansweredReviews } from './application/use-cases/count-seller-unanswered-reviews.use-case';
 import { REVIEWS_WORK_QUEUE_FACADE } from './contracts/reviews-work-queue.facade';
 import { ReviewsWorkQueueFacadeImplementation } from './presentation/reviews-work-queue.facade';
@@ -155,6 +158,7 @@ const PORTS: readonly [keyof ReviewsDependencies, InjectionToken][] = [
   ['stepUp', STEP_UP_CONSUMER],
   ['ids', ID_GENERATOR],
   ['clock', CLOCK],
+  ['blockedWordCategories', BLOCKED_WORD_CATEGORIES],
 ];
 
 type CustomerReadClass<U> = new (gate: UseCaseGate, deps: AdminCustomerReviewsDependencies) => U;
@@ -271,6 +275,7 @@ function moderationListUseCaseProvider<U>(type: ModerationListUseCaseClass<U>): 
       ModerationRemoveProbe,
       SHEET_WRITER,
       CLOCK,
+      BLOCKED_WORD_CATEGORIES,
     ],
     useFactory: (
       gate: UseCaseGate,
@@ -280,6 +285,7 @@ function moderationListUseCaseProvider<U>(type: ModerationListUseCaseClass<U>): 
       remove: ModerationRemoveProbe,
       sheetWriter: ModerationListDependencies['sheetWriter'],
       clock: ModerationListDependencies['clock'],
+      blockedWordCategories: ModerationListDependencies['blockedWordCategories'],
     ) => {
       const [moderateKey, removeKey] = MODERATION_ROW_KEYS;
       return new type(gate, {
@@ -288,6 +294,7 @@ function moderationListUseCaseProvider<U>(type: ModerationListUseCaseClass<U>): 
         probes: { [moderateKey]: moderate, [removeKey]: remove },
         sheetWriter,
         clock,
+        blockedWordCategories,
       });
     },
   };
@@ -330,20 +337,31 @@ function moderationListUseCaseProvider<U>(type: ModerationListUseCaseClass<U>): 
     // The seller Reviews list's saved filters, through the generic routes of `lists` (rule 14).
     registerLists('reviews', [...REVIEWS_LISTS, ...REVIEWS_MODERATION_LISTS]),
     ...reviewsProviders,
-    {
-      provide: CountSellerUnansweredReviews,
+    ...[
+      CountSellerUnansweredReviews,
+      CountModerationHeldReviews,
+      CountModerationReportedReviews,
+    ].map((useCase) => ({
+      provide: useCase,
       inject: [USE_CASE_GATE, UNIT_OF_WORK, REVIEWS_WORK_QUEUE_COUNT_READER],
       useFactory: (
         gate: UseCaseGate,
         unitOfWork: UnitOfWork,
         counts: ReviewsWorkQueueCountReader,
-      ) => new CountSellerUnansweredReviews(gate, { unitOfWork, counts }),
-    },
+      ) => new useCase(gate, { unitOfWork, counts }),
+    })),
     {
       provide: REVIEWS_WORK_QUEUE_FACADE,
-      inject: [CountSellerUnansweredReviews],
-      useFactory: (unanswered: CountSellerUnansweredReviews) =>
-        new ReviewsWorkQueueFacadeImplementation(unanswered),
+      inject: [
+        CountSellerUnansweredReviews,
+        CountModerationHeldReviews,
+        CountModerationReportedReviews,
+      ],
+      useFactory: (
+        unanswered: CountSellerUnansweredReviews,
+        held: CountModerationHeldReviews,
+        reported: CountModerationReportedReviews,
+      ) => new ReviewsWorkQueueFacadeImplementation(unanswered, held, reported),
     },
     ...[
       SubmitProductReview,

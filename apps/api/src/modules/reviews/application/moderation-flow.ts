@@ -1,5 +1,6 @@
 import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
-import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
+import type { CallContext, Id, MarketContext, Result } from '@mondapac/shared-kernel';
+import { categoryOfSignal } from '../domain/blocked-word-flag';
 import type { ConsumedStepUp } from '../../../platform/authz';
 import { ReviewModerated } from '../domain/audit';
 import {
@@ -72,7 +73,13 @@ export interface ModerationReviewView {
   readonly createdAt: Temporal.Instant;
   readonly editedAt: Temporal.Instant | null;
   readonly openReports: number;
+  /** The review's signals; a blocked word's category is not one of them but its own list below. */
   readonly signalCodes: readonly string[];
+  /**
+   * The names of the categories of the blocked words that held it (unified blocked words phase 4:
+   * "Blocked word · Political"); a category no longer known is left out.
+   */
+  readonly blockedWordCategories: readonly string[];
 }
 
 export interface ModerationDetailView extends ModerationReviewView {
@@ -84,10 +91,38 @@ export interface ModerationDetailView extends ModerationReviewView {
   readonly allowedActions: readonly ModeratorAction[];
 }
 
+/** Names a blocked word category by its id; null when it is not known. */
+export type CategoryNamer = (categoryId: string) => string | null;
+
+/** The namer of the Market's blocked word categories, from the server's snapshot. */
+export const categoryNamer =
+  (
+    deps: Pick<ReviewsDependencies, 'blockedWordCategories'>,
+    market: MarketContext,
+  ): CategoryNamer =>
+  (categoryId) =>
+    deps.blockedWordCategories?.categoryName(market, categoryId) ?? null;
+
 export const reviewView = (
   review: ProductReviewRecord,
   openReports: number,
+  codes: readonly string[],
+  nameOf: CategoryNamer = () => null,
+): ModerationReviewView => {
+  const signalCodes = codes.filter((code) => categoryOfSignal(code) === null);
+  const categories = codes
+    .map(categoryOfSignal)
+    .filter((id): id is string => id !== null)
+    .map(nameOf)
+    .filter((name): name is string => name !== null);
+  return reviewViewOf(review, openReports, signalCodes, [...new Set(categories)]);
+};
+
+const reviewViewOf = (
+  review: ProductReviewRecord,
+  openReports: number,
   signalCodes: readonly string[],
+  blockedWordCategories: readonly string[],
 ): ModerationReviewView => ({
   id: review.id,
   productId: review.productId,
@@ -102,6 +137,7 @@ export const reviewView = (
   editedAt: review.editedAt,
   openReports,
   signalCodes,
+  blockedWordCategories,
 });
 
 const allowedFor = (detail: ModerationDetailRecord): readonly ModeratorAction[] => {
@@ -117,11 +153,13 @@ const allowedFor = (detail: ModerationDetailRecord): readonly ModeratorAction[] 
 export const detailView = (
   detail: ModerationDetailRecord,
   photos: readonly ReviewPhotoRecord[] = [],
+  nameOf: CategoryNamer = () => null,
 ): ModerationDetailView => ({
   ...reviewView(
     detail.review,
     detail.openReports.reduce((sum, r) => sum + r.count, 0),
     detail.signalCodes,
+    nameOf,
   ),
   reportReasons: detail.openReports,
   photos: photos.map(reviewPhotoView),
@@ -200,7 +238,14 @@ export async function listModerationQueue(
       const page = rows.slice(0, limit);
       return ok({
         tab,
-        items: page.map((row) => reviewView(row.review, row.openReports, row.signalCodes)),
+        items: page.map((row) =>
+          reviewView(
+            row.review,
+            row.openReports,
+            row.signalCodes,
+            categoryNamer(deps, context.market),
+          ),
+        ),
         nextCursor: rows.length > limit ? encodeCursor(page[page.length - 1]!) : null,
         counts,
       });
@@ -222,7 +267,13 @@ export async function viewModerationReview(
     async () => {
       const detail = await deps.reviews.findForModeration(context.market, id.value);
       if (detail === null) return err({ code: 'reviews.not-found' } as const);
-      return ok(detailView(detail, await photosOf(deps, context, detail.review.id)));
+      return ok(
+        detailView(
+          detail,
+          await photosOf(deps, context, detail.review.id),
+          categoryNamer(deps, context.market),
+        ),
+      );
     },
     { readOnly: true },
   );
@@ -362,7 +413,13 @@ export async function moderateReview(
     );
     const after = await deps.reviews.findForModeration(context.market, review.id);
     if (after === null) return err({ code: 'reviews.not-found' } as const);
-    return ok(detailView(after, await photosOf(deps, context, review.id)));
+    return ok(
+      detailView(
+        after,
+        await photosOf(deps, context, review.id),
+        categoryNamer(deps, context.market),
+      ),
+    );
   });
 }
 

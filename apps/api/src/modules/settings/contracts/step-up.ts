@@ -51,6 +51,13 @@ export const SETTINGS_ORDER_ACCEPTANCE_STEP_UP = 'settings.order-acceptance.chan
 export const SETTINGS_REVIEWS_STEP_UP = 'settings.reviews.change';
 
 /**
+ * Any change of the Market's blocked words list or its categories (Settings > Content > Blocked
+ * words, unified blocked words phase 3): add, import, remove, move, and a category's names and
+ * actions. One change can let a word through every form of the Market.
+ */
+export const SETTINGS_CONTENT_STEP_UP = 'settings.content.change';
+
+/**
  * The step-up actions settings owns (Hassan, PR 2b). Both are admin actions: a platform admin
  * presents a fresh two-step code (`POST identity/admin/step-up/verify`) before the change, and the
  * proof is spent in the change's own unit (ADR-0018). One change can send every new Offer of the
@@ -100,4 +107,6 @@ export const SETTINGS_STEP_UP_ACTIONS: readonly StepUpActionDeclaration[] = [
   },
   // Buyer reviews (reviews v2 phase 0): every change, the emergency stop included.
   { key: SETTINGS_REVIEWS_STEP_UP, defaultRequired: true, locked: true, audience: 'admin' },
+  // Blocked words and their categories (unified blocked words phase 3): every change.
+  { key: SETTINGS_CONTENT_STEP_UP, defaultRequired: true, locked: true, audience: 'admin' },
 ];

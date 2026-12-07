@@ -8,6 +8,7 @@ import {
 } from '../domain/seller-reply';
 import { computeSellerStats, STATS_LOOKBACK_DAYS, type SellerStats } from '../domain/seller-stats';
 import { checkText } from '../domain/text-checks';
+import { textRulesWithWords } from './write-flow';
 import { isActingAs } from './caller';
 import type { ReviewsFailure } from './failures';
 import { activeSettings } from './market-switch';
@@ -224,10 +225,17 @@ export async function writeReply(
   const content = validateReplyInput(input, { bodyMaxLength: settings.replyMaxLength });
   if (!content.ok) return err({ code: 'validation.failed', fields: content.error });
   // A store's reply is refused, not held, so every check runs on it whatever the Market switched
-  // off for buyers' reviews (reviews v2 phase 0: the switches are the review moderation's).
-  const replyRules = { ...settings.textRules, checks: undefined };
-  if (checkText({ title: null, body: content.value }, replyRules).length > 0) {
-    return err({ code: 'validation.failed', fields: [{ path: 'body', code: 'not-allowed' }] });
+  // off for buyers' reviews (reviews v2 phase 0: the switches are the review moderation's). Its
+  // blocked words are the live list's reviews words (unified blocked words phase 2).
+  const withWords = await textRulesWithWords(deps, context, settings);
+  if (withWords === null) return err({ code: 'reviews.unavailable' } as const);
+  const replyRules = { ...withWords, checks: undefined };
+  const signals = checkText({ title: null, body: content.value }, replyRules);
+  if (signals.length > 0) {
+    // A blocked word is named as such (unified blocked words phase 4), so the reply form can say
+    // which rule; every other check keeps `not-allowed`. Never the word itself.
+    const code = signals.includes('profanity') ? 'blocked-term' : 'not-allowed';
+    return err({ code: 'validation.failed', fields: [{ path: 'body', code }] });
   }
   const now = deps.clock.now();
   return deps.unitOfWork.run<SellerReviewView, ReviewsFailure>(context.market, async () => {

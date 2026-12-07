@@ -2,13 +2,14 @@ import { Logger } from '@nestjs/common';
 import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Clock, Id, IdGenerator, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
+import type { ContentFilter } from '../../../../platform/content-filter/content-filter';
 import type { OutboxWriter } from '../../../../platform/events/outbox-writer';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import { CATALOG_OWN_PRODUCT_EDIT } from '../../contracts/permissions';
 import { Offer, type OfferRefusal } from '../../domain/offer';
 import { Product, type ProductRefusal } from '../../domain/product';
 import type { CheckClaimText } from '../claim-text/check-claim-text.service';
-import { parseOfferContent } from '../offer-content';
+import { blockedDescriptionFields, parseOfferContent } from '../offer-content';
 import type { OfferRepository } from '../ports/offer.repository';
 import { refusalOf, type RefusedField } from '../working-copy/save-draft.service';
 import type { AllowedProductTypesReader } from '../ports/allowed-product-types.reader';
@@ -67,6 +68,8 @@ export interface OwnProductCreateDependencies {
   readonly allowedTypes: AllowedProductTypesReader;
   readonly save: Pick<SaveWorkingCopy, 'reserveSaves'>;
   readonly policy: CatalogMarketPolicy;
+  /** The Market's content filter: an Offer description with a blocked word is refused. */
+  readonly contentFilter: Pick<ContentFilter, 'isBlocked'>;
   readonly productTypes: ProductTypeLookup;
   readonly outbox: OutboxWriter;
   readonly clock: Clock;
@@ -173,6 +176,10 @@ export class OwnProductCreate extends UseCase<
     const content = parseOfferContent(deps.policy, market, input);
     if (!content.ok) return content;
     const { sellerSku, conditionCode, description } = content.value;
+    const blocked = blockedDescriptionFields(description, (text) =>
+      deps.contentFilter.isBlocked(market, text),
+    );
+    if (blocked.length > 0) return err({ code: 'validation.failed', fields: blocked });
     const allowed = await deps.allowedTypes.allowedFor(context, sellerId);
     if (allowed === null) return err({ code: 'access.unavailable' });
     if (allowed !== 'all' && !allowed.has(typeCode)) return err({ code: 'type.not-allowed' });

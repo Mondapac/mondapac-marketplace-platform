@@ -520,10 +520,21 @@ describe.each([['AU'], ['ZZ']] as const)('reviews core in market %s', (code) => 
       expect(persian.review.status).toBe('held');
     });
 
-    it("Market config's own list still counts beside the live words", async () => {
+    it("Market config's own list still counts beside the live words until the Market is seeded", async () => {
       bought(1);
       setting.words = ['zzbadword'];
       const held = await submitted(1, { body: `so ${blocked} really` });
+      expect(held.review.status).toBe('held');
+    });
+
+    it('once seeded, the live list alone counts: a starter word an admin removed holds nothing (Q1)', async () => {
+      bought(1);
+      bought(2);
+      setting.seeded = true;
+      setting.words = ['zzbadword'];
+      const clean = await submitted(1, { body: `so ${blocked} really` });
+      expect(clean.review.status).not.toBe('held');
+      const held = await submitted(2, { body: 'so zzbadword really' });
       expect(held.review.status).toBe('held');
     });
 
@@ -1570,6 +1581,35 @@ describe.each([['AU'], ['ZZ']] as const)('reviews core in market %s', (code) => 
       expect(await queue({ tab: 'reported' })).toMatchObject({
         ok: true,
         value: { items: [{ id: c, openReports: 1 }] },
+      });
+    });
+
+    it('names the blocked word category of a held review, never as a signal code (phase 4)', async () => {
+      const political = '11111111-1111-4111-8111-111111111111';
+      const archived = '22222222-2222-4222-8222-222222222222';
+      deps = {
+        ...deps,
+        blockedWordCategories: {
+          categoriesIn: (_context, text) =>
+            text.toLowerCase().includes(blocked.toLowerCase()) ? [political, archived] : [],
+          categoryName: (_market, categoryId) => (categoryId === political ? 'Political' : null),
+        },
+      };
+      const a = await held(1);
+      expect(reviews.signals.filter((s) => s.subjectId === a).map((s) => s.code)).toEqual([
+        'profanity',
+        `bwc-${political}`,
+        `bwc-${archived}`,
+      ]);
+      const listed = await queue({ tab: 'held' });
+      expect(listed.ok && listed.value.items[0]).toMatchObject({
+        signalCodes: ['profanity'],
+        blockedWordCategories: ['Political'],
+      });
+      const one = await view(a);
+      expect(one.ok && one.value).toMatchObject({
+        signalCodes: ['profanity'],
+        blockedWordCategories: ['Political'],
       });
     });
 

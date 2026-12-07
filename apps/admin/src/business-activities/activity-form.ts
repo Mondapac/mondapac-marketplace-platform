@@ -133,7 +133,8 @@ export function fieldsOf(fields: readonly ActivityField[]): FieldErrors {
   const names: Record<string, string> = {};
   let rest: { code?: string; description?: string; categoryIds?: string } = {};
   for (const field of fields) {
-    const why = field.code === 'claim-word' ? 'claim-word' : 'refused';
+    const why =
+      field.code === 'claim-word' || field.code === 'blocked-term' ? field.code : 'refused';
     if (field.path.startsWith('names.')) names[field.path.slice('names.'.length)] = why;
     else if (field.path === 'code')
       rest = { ...rest, code: field.code === 'taken' ? 'code-taken' : why };

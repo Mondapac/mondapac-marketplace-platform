@@ -354,6 +354,49 @@ export const ReviewsBlockedWordRemoved = defineAuditAction({
 });
 
 /**
+ * Unified blocked words phase 3: an admin moved a word to another category (the word's row id), or
+ * made, changed, archived or restored a category (the category's id). Ids only: no word and no
+ * category name is in an audit row (ADR-0009).
+ */
+export const BlockedWordCategoryChanged = defineAuditAction({
+  action: 'settings.blocked-word.category-changed',
+  targetType: REVIEWS_BLOCKED_WORD_TARGET,
+  targetId: auditField.id(),
+  actors: ['authenticated'],
+});
+
+export const BLOCKED_WORD_CATEGORY_TARGET = 'settings.blocked-word-category';
+
+export const BlockedWordCategoryMade = defineAuditAction({
+  action: 'settings.blocked-word-category.made',
+  targetType: BLOCKED_WORD_CATEGORY_TARGET,
+  targetId: auditField.id(),
+  actors: ['authenticated'],
+});
+
+export const BlockedWordCategoryEdited = defineAuditAction({
+  action: 'settings.blocked-word-category.edited',
+  targetType: BLOCKED_WORD_CATEGORY_TARGET,
+  targetId: auditField.id(),
+  after: { version: auditField.integer() },
+  actors: ['authenticated'],
+});
+
+export const BlockedWordCategoryArchived = defineAuditAction({
+  action: 'settings.blocked-word-category.archived',
+  targetType: BLOCKED_WORD_CATEGORY_TARGET,
+  targetId: auditField.id(),
+  actors: ['authenticated'],
+});
+
+export const BlockedWordCategoryRestored = defineAuditAction({
+  action: 'settings.blocked-word-category.restored',
+  targetType: BLOCKED_WORD_CATEGORY_TARGET,
+  targetId: auditField.id(),
+  actors: ['authenticated'],
+});
+
+/**
  * An admin changed the Order acceptance business days: the ISO weekdays (1 Monday to 7 Sunday)
  * before and after, and the new version. A list of numbers, not the stored text (no free text).
  */
@@ -393,5 +436,10 @@ export const SETTINGS_AUDIT_ACTIONS = [
   OrderAcceptanceHoursChanged,
   ReviewsBlockedWordAdded,
   ReviewsBlockedWordRemoved,
+  BlockedWordCategoryChanged,
+  BlockedWordCategoryMade,
+  BlockedWordCategoryEdited,
+  BlockedWordCategoryArchived,
+  BlockedWordCategoryRestored,
   ReviewsTeamGroupChanged,
 ] as const;

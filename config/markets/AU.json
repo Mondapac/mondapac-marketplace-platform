@@ -115,7 +115,32 @@
       "كسمك",
       "عرص",
       "ابن الشرموطة"
-    ]
+    ],
+    "termLanguages": {
+      "جنده": "fa",
+      "جاکش": "fa",
+      "کصکش": "fa",
+      "کسکش": "fa",
+      "کونی": "fa",
+      "کوسکش": "fa",
+      "حرامزاده": "fa",
+      "مادرجنده": "fa",
+      "کیر": "fa",
+      "کیرخر": "fa",
+      "شرموطة": "ar",
+      "منيوك": "ar",
+      "كسمك": "ar",
+      "عرص": "ar",
+      "ابن الشرموطة": "ar"
+    },
+    "termCategories": {
+      "whore": "sexual",
+      "slut": "sexual",
+      "nigger": "hate",
+      "faggot": "hate",
+      "جنده": "sexual",
+      "کیر": "sexual"
+    }
   },
   "promotions": {
     "lineDiscountCapBps": 8000,

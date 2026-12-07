@@ -170,6 +170,13 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'languages/admin/translation-list/languages',
     'languages/admin/translation-list/counts',
     'languages/admin/translation-list/export',
+    // The blocked words super list of one language (settings, build phase 3; query: `language`,
+    // `view`, `q`, `category`, `source`, `sort`, `direction`, `paging`, `page`, `pageSize`), the
+    // counts of its views, the categories and the export as a file.
+    'settings/admin/content/blocked-words',
+    'settings/admin/content/blocked-words/counts',
+    'settings/admin/content/blocked-words/categories',
+    'settings/admin/content/blocked-words/export',
     // The product form's certificates card (certification): what the form's dialog offers (types
     // with their issuers). The certificates of one product and one certificate are read by id below.
     'certification/admin/product-certificates/options',
@@ -416,6 +423,15 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // Words added to the reviews blocked words (settings; protected key settings.reviews.manage):
     // a closed body, language and words; each add asks a fresh two-step code.
     'settings/admin/reviews/blocked-words',
+    // The blocked words page (settings, build phase 3): add, check or run an XLSX import, remove,
+    // move to a category, test a text, make a category. Keys and step-up are judged by the API.
+    'settings/admin/content/blocked-words',
+    'settings/admin/content/blocked-words/test',
+    'settings/admin/content/blocked-words/import/check',
+    'settings/admin/content/blocked-words/import',
+    'settings/admin/content/blocked-words/remove',
+    'settings/admin/content/blocked-words/move',
+    'settings/admin/content/blocked-words/categories',
     // A restore of an earlier AI Gateway setting (settings; protected key
     // settings.ai-gateway.manage; every restore asks a fresh two-step code).
     'settings/admin/ai-gateway/revert',
@@ -605,6 +621,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     // One reviews blocked word removed (settings; protected key settings.reviews.manage; asks a
     // fresh two-step code).
     'settings/admin/reviews/blocked-words/:id/remove',
+    // One blocked words category edited, archived or restored (settings; step-up).
+    'settings/admin/content/blocked-words/categories/:id',
     'customers/admin/groups/:id/members/add',
     'customers/admin/groups/:id/members/remove',
     'customers/admin/customers/:id/notes',
@@ -1554,6 +1572,31 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
     'paging',
     'page',
     'pageSize',
+  ],
+  'settings/admin/content/blocked-words': [
+    'language',
+    'view',
+    'q',
+    'category',
+    'source',
+    'sort',
+    'direction',
+    'paging',
+    'page',
+    'pageSize',
+  ],
+  'settings/admin/content/blocked-words/counts': ['language', 'q', 'category', 'source'],
+  'settings/admin/content/blocked-words/export': [
+    'language',
+    'format',
+    'columns',
+    'ids',
+    'view',
+    'q',
+    'category',
+    'source',
+    'sort',
+    'direction',
   ],
   'languages/admin/translation-list/counts': [
     'language',
@@ -2617,6 +2660,37 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     page: /^[1-9][0-9]{0,4}$/,
     pageSize: /^([1-9][0-9]?|100)$/,
   },
+  'settings/admin/content/blocked-words': {
+    language: /^[a-z]{2,3}$/,
+    view: /^(live|removed|all)$/,
+    q: /^.{1,200}$/s,
+    category: /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/,
+    source: /^(base|admin)$/,
+    sort: /^(word|added|category)$/,
+    direction: /^(asc|desc)$/,
+    paging: /^(pages|prev-next)$/,
+    page: /^[1-9][0-9]{0,4}$/,
+    pageSize: /^([1-9][0-9]?|100)$/,
+  },
+  'settings/admin/content/blocked-words/counts': {
+    language: /^[a-z]{2,3}$/,
+    q: /^.{1,200}$/s,
+    category: /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/,
+    source: /^(base|admin)$/,
+  },
+  'settings/admin/content/blocked-words/export': {
+    language: /^([a-z]{2,3}|all)$/,
+    format: /^(csv|xlsx)$/,
+    columns: /^(note|source|added|removed)(,(note|source|added|removed)){0,3}$/,
+    // At most 200 word ids (UUIDs).
+    ids: /^[0-9a-f-]{36}(,[0-9a-f-]{36}){0,199}$/,
+    view: /^(live|removed|all)$/,
+    q: /^.{1,200}$/s,
+    category: /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/,
+    source: /^(base|admin)$/,
+    sort: /^(word|added|category)$/,
+    direction: /^(asc|desc)$/,
+  },
   'languages/admin/translation-list/counts': {
     language: /^[a-z]{2,3}$/,
     q: /^.{1,200}$/s,
@@ -3328,6 +3402,7 @@ const QUERY_VALUE_MAX_FOR: Readonly<Record<string, number>> = {
   'system-requests/admin/requests/export:ids': 3700,
   'pricing/admin/price-holds/export:ids': 7400,
   'languages/admin/translation-list/export:ids': 7400,
+  'settings/admin/content/blocked-words/export:ids': 7400,
   'sellers/admin/health-queue/export:ids': 7400,
   'certification/admin/issuer-requests/export:ids': 7400,
   'certification/admin/seller-certificates/export:ids': 7400,
@@ -3393,6 +3468,7 @@ const STRICT_QUERY_TARGETS: ReadonlySet<string> = new Set([
   'reviews/admin/moderation/export',
   // The Translations export: a bad `ids` or filter refuses, never widens the file.
   'languages/admin/translation-list/export',
+  'settings/admin/content/blocked-words/export',
   // Super list phase 4 exports (Hassan S1): a bad `ids` or filter refuses, never widens the file.
   'commission-payouts/admin/payouts/export',
   'commission-payouts/admin/disputes/export',
@@ -3595,6 +3671,9 @@ export type RelayLog = (line: Record<string, string | number>) => void;
 const stdoutLog: RelayLog = (line) => console.log(JSON.stringify(line));
 
 const MAX_BODY_BYTES = 16 * 1024;
+/** The blocked words XLSX import: a file of at most 45,000 bytes as base64 plus the closed body. */
+const BLOCKED_WORDS_IMPORT_PATH = /^settings\/admin\/content\/blocked-words\/import(\/check)?$/;
+const MAX_BLOCKED_WORDS_IMPORT_BODY_BYTES = 62 * 1024;
 /**
  * The import upload carries a file of at most 10 MiB as base64 (about 14 MB). The API accepts
  * 14500 kB for this one path and checks the real size itself; every other path keeps 16 KB.
@@ -3657,6 +3736,9 @@ function bodyCapOf(method: string, target: string): number {
   if (method === 'POST' && PRODUCT_IMAGE_PATH.test(target)) return MAX_IMAGE_BODY_BYTES;
   if (method === 'POST' && target === BLOG_MEDIA_PATH) return MAX_IMAGE_BODY_BYTES;
   if (method === 'POST' && LEGAL_SIGN_OFF_PATH.test(target)) return MAX_SIGN_OFF_BODY_BYTES;
+  if (method === 'POST' && BLOCKED_WORDS_IMPORT_PATH.test(target)) {
+    return MAX_BLOCKED_WORDS_IMPORT_BODY_BYTES;
+  }
   return MAX_BODY_BYTES;
 }
 

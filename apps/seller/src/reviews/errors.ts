@@ -15,10 +15,11 @@ const BY_CODE: Readonly<Record<string, string>> = {
 /** The message key (under `reviews.error`) for a failed reply, edit or report. */
 export function reviewProblemOf(failure: ApiFailure): string {
   if (failure.code === 'validation.failed') {
-    // A text with contact details, a link or a blocked word is refused, not held.
-    return failure.details?.fields?.some((field) => field.code === 'not-allowed')
-      ? 'not-allowed'
-      : 'invalid';
+    // A text with contact details or a link is refused, not held; a blocked word says so
+    // (unified blocked words phase 4).
+    const codes = (failure.details?.fields ?? []).map((field) => field.code);
+    if (codes.includes('blocked-term')) return 'blocked-term';
+    return codes.includes('not-allowed') ? 'not-allowed' : 'invalid';
   }
   const named = BY_CODE[failure.code];
   if (named !== undefined) return named;

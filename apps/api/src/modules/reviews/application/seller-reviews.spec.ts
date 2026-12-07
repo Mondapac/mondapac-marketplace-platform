@@ -290,6 +290,17 @@ describe.each([['AU'], ['ZZ']] as const)('seller reviews in market %s', (code) =
         expect(JSON.stringify(result.error)).not.toContain(body);
       }
       expect(reviews.replies.size).toBe(0);
+      // A blocked word says so (unified blocked words phase 4); the other checks stay not-allowed.
+      const blocked = await reply(review.id, `you are a ${rules.autoChecks.blockedTerms[0]!}`);
+      expect(blocked).toEqual({
+        ok: false,
+        error: { code: 'validation.failed', fields: [{ path: 'body', code: 'blocked-term' }] },
+      });
+      const link = await reply(review.id, 'see https://example.com/deal');
+      expect(link).toEqual({
+        ok: false,
+        error: { code: 'validation.failed', fields: [{ path: 'body', code: 'not-allowed' }] },
+      });
     });
 
     it('refuses an empty or too long reply', async () => {

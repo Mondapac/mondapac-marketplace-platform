@@ -27,12 +27,21 @@ describe.each(TEST_MARKETS)('reviews seller task statements in market %s', (code
           calls.push({ op: 'aggregate', args });
           return Promise.resolve({
             _count: { _all: total },
-            _min: { publishedAt: total === 0 ? null : OLDEST },
+            _min: {
+              publishedAt: total === 0 ? null : OLDEST,
+              createdAt: total === 0 ? null : OLDEST,
+            },
           });
         },
         count: (args: Record<string, unknown>) => {
           calls.push({ op: 'count', args });
           return Promise.resolve(total === 0 ? 0 : 1);
+        },
+      },
+      reviewsReport: {
+        aggregate: (args: Record<string, unknown>) => {
+          calls.push({ op: 'report-aggregate', args });
+          return Promise.resolve({ _min: { createdAt: total === 0 ? null : OLDEST } });
         },
       },
     }),
@@ -71,6 +80,55 @@ describe.each(TEST_MARKETS)('reviews seller task statements in market %s', (code
       count: 0,
       overdue: 0,
       oldestAt: null,
+    });
+  });
+
+  it('counts the held reviews of the Market, overdue by their creation', async () => {
+    expect(await reader.moderationHeld(market, STALE)).toEqual({
+      count: 3,
+      overdue: 1,
+      oldestAt: Temporal.Instant.from(OLDEST.toISOString()),
+    });
+    const where = { marketId: market.marketId, status: 'held' };
+    expect(calls).toEqual([
+      { op: 'aggregate', args: { where, _count: { _all: true }, _min: { createdAt: true } } },
+      {
+        op: 'count',
+        args: { where: { ...where, createdAt: { lt: new Date(STALE.epochMilliseconds) } } },
+      },
+    ]);
+  });
+});
+
+describe.each(TEST_MARKETS)('reviews reported task statements in market %s', (code) => {
+  const market = testMarketContext(code, PLATFORM_TENANT_ID);
+  it('counts reviews once, on the Reported tab condition, overdue by the oldest open report', async () => {
+    const calls: Record<string, unknown>[] = [];
+    const prisma = {
+      tx: () => ({
+        reviewsProductReview: {
+          count: (args: Record<string, unknown>) => {
+            calls.push(args);
+            return Promise.resolve(calls.length === 1 ? 4 : 2);
+          },
+        },
+        reviewsReport: {
+          aggregate: () => Promise.resolve({ _min: { createdAt: OLDEST } }),
+        },
+      }),
+    } as unknown as PrismaService;
+    const reader = new PrismaReviewsWorkQueueCountReader(prisma);
+    expect(await reader.moderationReported(market, STALE)).toEqual({
+      count: 4,
+      overdue: 2,
+      oldestAt: Temporal.Instant.from(OLDEST.toISOString()),
+    });
+    expect(calls[0]).toEqual({
+      where: {
+        marketId: market.marketId,
+        status: { in: ['published', 'held', 'hidden'] },
+        reports: { some: { status: 'open' } },
+      },
     });
   });
 });

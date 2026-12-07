@@ -451,13 +451,14 @@ describe('admin business activities', () => {
     expect(
       fieldsOf([
         { path: 'names.ar', code: 'claim-word' },
+        { path: 'names.fa', code: 'blocked-term' },
         { path: 'description', code: 'too-long' },
         { path: 'categoryIds', code: 'level' },
         { path: 'code', code: 'taken' },
         { path: 'zzz', code: 'x' },
       ]),
     ).toEqual({
-      names: { ar: 'claim-word' },
+      names: { ar: 'claim-word', fa: 'blocked-term' },
       description: 'refused',
       categoryIds: 'categories-refused',
       code: 'code-taken',

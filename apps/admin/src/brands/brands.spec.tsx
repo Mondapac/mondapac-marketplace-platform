@@ -9,7 +9,7 @@ vi.mock('../api/client.ts', () => ({ callApi: vi.fn() }));
 import { callApi, type ApiResult } from '../api/client.ts';
 import { expectToast } from '../../test/toast-spy.ts';
 import { brandProblemOf } from './brand-errors.ts';
-import { bodyOf, checkForm, EMPTY_FORM, parseAliases } from './brand-form.ts';
+import { bodyOf, checkForm, EMPTY_FORM, fieldsOf, parseAliases } from './brand-form.ts';
 import { BrandsView } from './brands-view.tsx';
 import { defaultTarget } from './merge-queue.tsx';
 import type { BrandRow, QueueBody, QueueBrand } from './types.ts';
@@ -729,6 +729,13 @@ describe('admin brands', () => {
         details: { fields: [{ path: 'name', code: 'required' }] },
       }).fields,
     ).toEqual(['name']);
+    // A word that is not allowed says so on its field (unified blocked words phase 4).
+    const blocked = brandProblemOf({
+      status: 400,
+      code: 'validation.failed',
+      details: { fields: [{ path: 'summary', code: 'blocked-term' }] },
+    });
+    expect(fieldsOf(blocked.fields, blocked.blockedFields)).toEqual({ summary: 'blocked-term' });
   });
 
   it('checks the form and builds the body', () => {

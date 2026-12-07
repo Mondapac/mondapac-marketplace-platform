@@ -1,15 +1,17 @@
-import { err, ok } from '@mondapac/shared-kernel';
+import { ok } from '@mondapac/shared-kernel';
 import type { CallContext, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
-import { readBlockedWords, type BlockedWordsDependencies } from '../reviews-blocked-words';
+import type { BlockedWordTerms } from '../ports/blocked-word-terms';
 import type { Unavailable } from './read-reviews-settings.use-case';
 
 /**
- * `settings.read-reviews-blocked-words` (reviews v2 phase 0, PR 1b): every live reviews blocked
- * word of the Market, any language, for `reviews`' profanity check of a buyer's review. Reached
- * only through the settings facade, never by a route: reviews uses the words to hold a review and
- * never returns them. The gate reads it as an anonymous actor, like the reviews settings read. An
- * unreadable store is `settings.unavailable`: reviews then fails closed.
+ * `settings.read-reviews-blocked-words` (reviews v2 phase 0, PR 1b; unified blocked words phase 2):
+ * the Market's live blocked words that act in reviews and seller replies (their category's reviews
+ * action is not `off`), any language, for `reviews`' profanity check. Reached only through the
+ * settings facade, never by a route: reviews uses the words to hold a review or refuse a reply and
+ * never returns them. The gate reads it as an anonymous actor, like the reviews settings read.
+ * Never unavailable since phase 2: an unreadable store answers the last snapshot, or the Market
+ * file's list (design section 3: no form fails because the list could not be read).
  */
 export class ReadReviewsBlockedWords extends UseCase<
   Record<string, never>,
@@ -23,13 +25,12 @@ export class ReadReviewsBlockedWords extends UseCase<
 
   constructor(
     gate: UseCaseGate,
-    private readonly deps: Pick<BlockedWordsDependencies, 'unitOfWork' | 'words'>,
+    private readonly terms: Pick<BlockedWordTerms, 'termsFor'>,
   ) {
     super(gate);
   }
 
   protected async handle(context: CallContext): Promise<Result<readonly string[], Unavailable>> {
-    const words = await readBlockedWords(this.deps, context);
-    return words === null ? err({ code: 'settings.unavailable' }) : ok(words);
+    return ok(await this.terms.termsFor(context.market, 'reviews'));
   }
 }

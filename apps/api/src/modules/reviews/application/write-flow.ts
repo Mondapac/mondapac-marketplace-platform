@@ -1,3 +1,4 @@
+import { blockedWordCategorySignal } from '../domain/blocked-word-flag';
 import { err, ok, parseId } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel';
 import { evaluateEligibility } from '../domain/eligibility';
@@ -74,6 +75,26 @@ export const heldByPublishMode = (
   content: { readonly title: string | null; readonly body: string | null },
 ): boolean =>
   mode === 'hold-all' || (mode === 'hold-text' && (content.title ?? content.body) !== null);
+
+/**
+ * The text signals with, beside `profanity`, one signal per category of the blocked words the text
+ * holds (unified blocked words phase 4), so the moderator's flag names the category.
+ */
+export function withBlockedWordCategories(
+  deps: Pick<ReviewsDependencies, 'blockedWordCategories'>,
+  context: CallContext,
+  content: { readonly title: string | null; readonly body: string | null },
+  signals: readonly string[],
+): readonly string[] {
+  const categories = deps.blockedWordCategories;
+  if (categories === undefined || !signals.includes('profanity')) return signals;
+  const text = [content.title, content.body].filter((part): part is string => part !== null);
+  const codes = categories
+    .categoriesIn(context, text.join('\n'))
+    .map(blockedWordCategorySignal)
+    .filter((code): code is string => code !== null);
+  return [...signals, ...codes];
+}
 
 export function signalsOf(
   deps: ReviewsDependencies,
@@ -162,22 +183,21 @@ export async function overDailyLimit(
 }
 
 /**
- * The Market's text rules with its live blocked words (reviews v2 phase 0, PR 1b) added to Market
- * config's list: a word of any language counts, since a review may mix languages. Read through the
- * settings facade, so before the unit opens; unreadable words fail closed (unavailable).
+ * The Market's text rules with its live blocked words (reviews v2 phase 0, PR 1b; unified blocked
+ * words phase 2): the words of every category that acts in reviews, any language, since a review may
+ * mix languages. The live list is the whole list: the Market file's starter words are in it once
+ * seeded (and settings answers the Market file's list until then), so an admin can remove one (owner
+ * decision Q1). Read through the settings facade, so before the unit opens; unreadable words fail
+ * closed (unavailable).
  */
-async function textRulesWithWords(
-  deps: ReviewsDependencies,
+export async function textRulesWithWords(
+  deps: Pick<ReviewsDependencies, 'settings'>,
   context: CallContext,
   settings: ReviewsSettings,
 ): Promise<TextRules | null> {
   const words = await deps.settings.blockedWords(context);
   if (words === null) return null;
-  if (words.length === 0) return settings.textRules;
-  return {
-    ...settings.textRules,
-    blockedTerms: [...new Set([...settings.textRules.blockedTerms, ...words])],
-  };
+  return { ...settings.textRules, blockedTerms: words };
 }
 
 function resolveLocale(
@@ -276,7 +296,7 @@ export async function submitProductReview(
   // A text hit or an overlap with the seller holds the review for a human (design section 6: it
   // is not in the average until looked at). An overlap never refuses the review.
   const baseSignals = [
-    ...checkText(content.value, textRules),
+    ...withBlockedWordCategories(deps, context, content.value, checkText(content.value, textRules)),
     ...(await overlapCodes(deps, context, accountId, purchase)),
     ...fastDeliverySignals(purchase.paidAt, purchase.deliveredAt),
   ];
@@ -524,7 +544,12 @@ export async function editProductReview(
     const content = validateProductReviewInput(merged, settings, sent);
     if (!content.ok) return invalid(content.error);
 
-    const signals = checkText(content.value, textRules);
+    const signals = withBlockedWordCategories(
+      deps,
+      context,
+      content.value,
+      checkText(content.value, textRules),
+    );
     // A clean edit leaves a held review held (a human releases it); a flagged edit holds it.
     const status: ReviewStatus =
       signals.length > 0 ||

@@ -1007,7 +1007,8 @@
       "region": "Choose one of the options.",
       "not-active": "This choice is no longer available. Choose another.",
       "invalid": "Check this detail and try again.",
-      "summary": "Check the details below and try again."
+      "summary": "Check the details below and try again.",
+      "blocked-term": "This text has a word that is not allowed. Change the wording."
     },
     "error": {
       "phone": {
@@ -1751,7 +1752,8 @@
         "invalid": "This value is not valid.",
         "required": "This field is required.",
         "length": "This value is too short or too long.",
-        "characters": "This value has characters that are not allowed."
+        "characters": "This value has characters that are not allowed.",
+        "blocked-term": "This text has a word that is not allowed. Change the wording."
       },
       "error": {
         "type-not-allowed": "You can't sell this product type yet.",
@@ -1770,7 +1772,8 @@
         "name-help": "In English. It is translated when a new buyer language is published.",
         "shortDescription": "Short description",
         "description": "Description",
-        "name-claim": "Product text can't include certification words like \"halal\". Badges come from seller offers."
+        "name-claim": "Product text can't include certification words like \"halal\". Badges come from seller offers.",
+        "blocked-term": "This text has a word that is not allowed. Change the wording."
       },
       "save": "Save draft",
       "submit": "Submit for review",
@@ -4512,13 +4515,14 @@
       "already-replied": "This review already has a reply. Reload the page.",
       "edit-window-closed": "This reply can no longer be edited.",
       "not-found": "This review is no longer available.",
-      "not-allowed": "The text has contact details, a link or a word that is not allowed. Remove it and try again.",
+      "not-allowed": "The text has contact details or a link. Remove it and try again.",
       "invalid": "Check the text. It cannot be empty or too long.",
       "throttled": "Too many requests. Wait a moment and try again.",
       "csrf": "Your session changed. Reload the page and try again.",
       "denied": "You do not have permission to do this.",
       "unavailable": "Reviews could not be loaded. Try again in a moment.",
-      "unknown": "Something went wrong. Try again."
+      "unknown": "Something went wrong. Try again.",
+      "blocked-term": "This text has a word that is not allowed. Change the wording."
     },
     "list": {
       "tabs": "Review views",
@@ -4924,7 +4928,8 @@
         "characters": "This text has characters that are not allowed.",
         "url": "Remove web addresses and links, or add a space after a full stop. Buyers contact you through the platform.",
         "claim-term": "This text claims a certification. Remove that wording.",
-        "invalid": "This text is not valid."
+        "invalid": "This text is not valid.",
+        "blocked-term": "This text has a word that is not allowed. Change the wording."
       },
       "description": "A few words about your store, in each language you sell in."
     },

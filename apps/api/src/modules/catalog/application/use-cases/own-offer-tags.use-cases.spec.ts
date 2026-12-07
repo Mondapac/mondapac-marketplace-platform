@@ -669,6 +669,7 @@ describe.each([
       // 2. The seller edits it: back to draft.
       const policy = new ConfigCatalogMarketPolicy(markets);
       const edit = new OwnOfferEdit(gate, {
+        contentFilter: { isBlocked: () => false },
         // No preview mark in these tests (slice 7b): never read past isOpen.
         counterWindows: { isOpen: () => Promise.resolve(false) },
         counterKeys: { keyOf: () => new Uint8Array(32) },

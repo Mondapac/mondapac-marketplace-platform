@@ -641,7 +641,9 @@ export function EditForm({
       ? undefined
       : item.code.startsWith('claim-text')
         ? t('field.name-claim')
-        : t('refused-field');
+        : item.code === 'text.blocked-term'
+          ? t('field.blocked-term')
+          : t('refused-field');
 
   function submit(event: FormEvent) {
     event.preventDefault();

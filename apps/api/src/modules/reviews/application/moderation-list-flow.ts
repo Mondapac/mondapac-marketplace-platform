@@ -41,7 +41,7 @@ import {
   type ModerationViewCounts,
 } from '../domain/moderation-list';
 import { adminAccountId } from './caller';
-import { reviewView, type ModerationReviewView } from './moderation-flow';
+import { categoryNamer, reviewView, type ModerationReviewView } from './moderation-flow';
 import type { QueueRow } from './ports/review.repository';
 import type { ReviewsDependencies } from './reviews-dependencies';
 
@@ -58,7 +58,7 @@ export const MODERATION_ROW_KEYS = [
 
 export interface ModerationListDependencies extends Pick<
   ReviewsDependencies,
-  'unitOfWork' | 'reviews'
+  'unitOfWork' | 'reviews' | 'blockedWordCategories'
 > {
   /** One probe per key of {@link MODERATION_ROW_KEYS}. */
   readonly probes: Readonly<Record<(typeof MODERATION_ROW_KEYS)[number], PermissionProbe>>;
@@ -286,7 +286,12 @@ export async function listModerationRows(
   return ok({
     ...page,
     items: page.items.map((row) => {
-      const view = reviewView(row.review, row.openReports, row.signalCodes);
+      const view = reviewView(
+        row.review,
+        row.openReports,
+        row.signalCodes,
+        categoryNamer(deps, context.market),
+      );
       return {
         ...view,
         actions: rowActions(
@@ -332,7 +337,13 @@ function cellsOf(column: ModerationExportColumn, view: ModerationReviewView): Ex
     case 'edited':
       return [view.editedAt?.toString() ?? ''];
     case 'signals':
-      return [view.signalCodes.join(' ')];
+      // A blocked word's category follows its signal (phase 4): `profanity:Political`.
+      return [
+        [
+          ...view.signalCodes,
+          ...view.blockedWordCategories.map((name) => `profanity:${name}`),
+        ].join(' '),
+      ];
   }
 }
 
@@ -409,7 +420,8 @@ export async function exportModerationRows(
     rows = picked.value.rows;
   }
 
-  const views = rows.map((row) => reviewView(row.review, row.openReports, row.signalCodes));
+  const nameOf = categoryNamer(deps, context.market);
+  const views = rows.map((row) => reviewView(row.review, row.openReports, row.signalCodes, nameOf));
   return ok(
     buildExportFile({
       format: format.value,

@@ -130,6 +130,11 @@ export function BlockedWords({
 
   return (
     <div className="flex flex-col gap-4 px-5 py-4">
+      <p className="text-sm">
+        <a className="font-medium text-link underline" href="/settings/blocked-words">
+          {t('full-list')}
+        </a>
+      </p>
       {problem === null ? null : <Banner tone="critical">{t(`problem.${problem}`)}</Banner>}
       {failed ? (
         <Banner tone="critical">{t('load-failed')}</Banner>

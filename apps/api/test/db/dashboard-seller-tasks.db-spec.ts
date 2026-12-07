@@ -495,4 +495,69 @@ describe.each(TEST_MARKETS)('dashboard seller tasks in market %s (database)', (c
       oldestAt: oldest,
     });
   });
+
+  it('counts the held and reported reviews of the Market, each review once', async () => {
+    const tx = () => db.service.tx(market);
+    const stale = NOW.subtract({ hours: 48 });
+    const before = {
+      held: await read(() => reviews.moderationHeld(market, stale)),
+      reported: await read(() => reviews.moderationReported(market, stale)),
+    };
+    const review = async (
+      status: string,
+      at: Temporal.Instant,
+      reports: readonly ('open' | 'dismissed')[] = [],
+    ) => {
+      const reviewId = ids.next<'ProductReview'>();
+      await write(async () => {
+        await tx().reviewsProductReview.create({
+          data: {
+            id: reviewId,
+            marketId: market.marketId,
+            tenantId: market.tenantId,
+            accountId: null,
+            productId: ids.next<'Product'>(),
+            offerId: ids.next<'Offer'>(),
+            sellerId: ids.next<'Seller'>(),
+            rating: 2,
+            locale: 'en',
+            anonymous: false,
+            status,
+            createdAt: date(at),
+            publishedAt: status === 'published' ? date(at) : null,
+            lastPurchaseAt: date(at),
+          },
+        });
+        for (const reportStatus of reports) {
+          await tx().reviewsReport.create({
+            data: {
+              id: ids.next<'Report'>(),
+              marketId: market.marketId,
+              tenantId: market.tenantId,
+              reviewId,
+              reporterAccountId: ids.next<'Account'>(),
+              reasonCode: 'spam',
+              status: reportStatus,
+              createdAt: date(at),
+            },
+          });
+        }
+      });
+    };
+    await review('held', stale.subtract({ hours: 1 })); // overdue
+    await review('held', NOW.subtract({ hours: 1 })); // fresh
+    await review('removed', stale.subtract({ hours: 5 })); // not held
+    await review('published', stale.subtract({ hours: 2 }), ['open', 'open']); // overdue, once
+    await review('published', NOW.subtract({ hours: 1 }), ['open']); // fresh
+    await review('published', stale.subtract({ hours: 9 }), ['dismissed']); // no open report
+    await review('removed', stale.subtract({ hours: 9 }), ['open']); // already actioned
+
+    const held = await read(() => reviews.moderationHeld(market, stale));
+    expect([held.count - before.held.count, held.overdue - before.held.overdue]).toEqual([2, 1]);
+    const reported = await read(() => reviews.moderationReported(market, stale));
+    expect([
+      reported.count - before.reported.count,
+      reported.overdue - before.reported.overdue,
+    ]).toEqual([2, 1]);
+  });
 });

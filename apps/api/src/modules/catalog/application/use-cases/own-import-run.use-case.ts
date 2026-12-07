@@ -676,6 +676,11 @@ function failureOf(code: string, detail?: unknown): GroupOutcome {
     return { kind: 'ineligible' };
   }
   if (code === 'access.unauthenticated') return { kind: 'stop', reason: 'access-lost' };
+  // An Offer description with a blocked word (unified blocked words phase 4): the row's reason is
+  // the import's own code, as for a product text.
+  if (code === 'validation.failed' && holdsBlockedTermField(detail)) {
+    return { kind: 'failed', code: 'text.blocked-term' };
+  }
   const action = failureActionOf(code, detail);
   switch (action.kind) {
     case 'wait':
@@ -688,4 +693,12 @@ function failureOf(code: string, detail?: unknown): GroupOutcome {
     case 'failed':
       return { kind: 'failed', code: action.code };
   }
+}
+
+function holdsBlockedTermField(detail: unknown): boolean {
+  const fields = (detail as { readonly fields?: unknown } | undefined)?.fields;
+  return (
+    Array.isArray(fields) &&
+    fields.some((field) => (field as { readonly code?: unknown } | null)?.code === 'blocked-term')
+  );
 }

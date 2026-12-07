@@ -663,6 +663,10 @@
         "applications": "Seller applications",
         "health-queue": "Sellers needing a look"
       },
+      "reviews": {
+        "held": "Reviews held for a moderator",
+        "reported": "Reviews with an open report"
+      },
       "pricing": {
         "price-holds": "Held prices to decide"
       },
@@ -4825,7 +4829,8 @@
         "order-acceptance": "Order acceptance",
         "emergency-stop": "Emergency stop",
         "reviews": "Buyer reviews",
-        "languages": "Languages"
+        "languages": "Languages",
+        "blocked-words": "Blocked words"
       },
       "words": {
         "assistant": "Smart assistant,chat,buyer assistant",
@@ -4841,7 +4846,8 @@
         "order-acceptance": "accept orders,automatic acceptance,manual acceptance,business hours,acceptance time,not ready",
         "emergency-stop": "Emergency,stop,freeze,incident,fraud,offers,review,R0",
         "reviews": "Reviews,ratings,stars,buyer reviews,moderation,publish,seller reply,emergency stop",
-        "languages": "Languages,translation,Persian,Arabic,fa,ar,right-to-left,RTL,locale,buyer language"
+        "languages": "Languages,translation,Persian,Arabic,fa,ar,right-to-left,RTL,locale,buyer language",
+        "blocked-words": "Profanity,bad language,swear words,banned words,moderation,filter,political,religious"
       },
       "about": {
         "support": "The help address customers and sellers see",
@@ -4866,7 +4872,8 @@
         "order-acceptance": "Whether sellers accept each order by hand, and how long they have",
         "emergency-stop": "Send every new offer to review at once, for a fraud wave or an incident",
         "reviews": "Whether buyers review products and rate sellers, how reviews are checked, and what sellers may do",
-        "languages": "The languages buyers can choose, and their state"
+        "languages": "The languages buyers can choose, and their state",
+        "blocked-words": "Words the catalogue, reviews and assistant refuse or hold, by language and category"
       }
     },
     "sub": {
@@ -6010,7 +6017,8 @@
         "tax": "Tax category",
         "tax-help": "Required. Separate from the product category: it decides GST on every seller's offer.",
         "tax-placeholder": "Choose a tax category",
-        "name-claim": "Product text can't include certification words like \"halal\". Badges come from seller offers."
+        "name-claim": "Product text can't include certification words like \"halal\". Badges come from seller offers.",
+        "blocked-term": "This text has a word that is not allowed. Change the wording."
       },
       "categories-field": {
         "legend": "Product categories",
@@ -8834,7 +8842,8 @@
         "not-found": "This customer no longer exists.",
         "throttled": "Too many changes. Try again in a few minutes.",
         "denied": "You don’t have access to edit customers.",
-        "unavailable": "The name could not be saved. Try again."
+        "unavailable": "The name could not be saved. Try again.",
+        "blocked-term": "This name has a word that is not allowed. Change it."
       },
       "email": "Email",
       "email-help": "Use Edit email… in the More menu to change the email.",
@@ -10532,6 +10541,9 @@
         },
         "reviews": {
           "change": "change the buyer reviews settings"
+        },
+        "content": {
+          "change": "change the blocked words list"
         }
       },
       "assistant": {
@@ -12118,7 +12130,8 @@
         "slug-taken": "This URL name is used or was used by another category.",
         "unchanged": "This is the current URL name.",
         "type": "Check this value.",
-        "unknown": "Check this value."
+        "unknown": "Check this value.",
+        "blocked-term": "This text has a word that is not allowed. Change the wording."
       }
     },
     "confirm": {
@@ -12819,7 +12832,8 @@
         "alt-required": "Describe the logo.",
         "alt-without-logo": "Remove the description or add the logo image ID.",
         "alt-long": "The description is too long (200 characters at most).",
-        "refused": "The server did not accept this value."
+        "refused": "The server did not accept this value.",
+        "blocked-term": "This text has a word that is not allowed. Change the wording."
       }
     },
     "confirm": {
@@ -13333,7 +13347,8 @@
         "categories-refused": "One of these categories cannot be used. Pick level 1 or 2 categories.",
         "claim-word": "Names cannot claim a certification such as halal.",
         "code-taken": "This code is already used.",
-        "refused": "This value was not accepted."
+        "refused": "This value was not accepted.",
+        "blocked-term": "This text has a word that is not allowed. Change the wording."
       }
     },
     "deactivate": {
@@ -13802,7 +13817,8 @@
           "claims-unverifiable": "Certification wording could not be checked. Try again.",
           "certification-claim": "This text makes a certification claim. Use a certified product card instead.",
           "price-in-text": "A price is typed into the text. Prices come from product cards.",
-          "health-wording": "This wording may be a health claim."
+          "health-wording": "This wording may be a health claim.",
+          "blocked-term": "This text has a word that is not allowed. Change the wording."
         }
       },
       "error": {
@@ -20186,6 +20202,22 @@
           }
         ]
       },
+      "settings-blocked-words": {
+        "title": "Blocked words",
+        "about": "The one list of words and phrases the platform refuses or holds, by language and category. Each category says what the catalogue and shop texts, reviews and replies, and the assistant do with its words.",
+        "good": [
+          "Every change asks for a fresh two-step code and is kept in the audit log by record, never with the word.",
+          "A removed word stays in the Removed view. Import checks a file first and saves nothing until you confirm.",
+          "Use Test a text to see what each area would do with a text, and which listed words it hit.",
+          "Buyers and sellers never see a word on this list, only that a text was refused or held."
+        ],
+        "related": [
+          {
+            "label": "Buyer reviews settings",
+            "href": "/settings/reviews"
+          }
+        ]
+      },
       "settings-languages": {
         "title": "Languages",
         "about": "The languages buyers can choose for this Market. Only English is published until a language passes its checks.",
@@ -21980,10 +22012,11 @@
       "help": "Offered when a buyer reports a review."
     },
     "blocked-words": {
-      "intro": "The \"Bad language\" check flags a review that has any of these words, in any language, together with the Market's built-in list. Each add and remove is saved at once after a fresh two-step code.",
+      "intro": "The \"Bad language\" check flags a review that has any of these words, in any language, together with the Market's built-in list. Each add and remove is saved at once after a fresh two-step code. A word added here is also refused in the catalogue, the shop texts and the blog.",
       "loading": "Loading…",
       "load-failed": "Couldn't load the blocked words. Try again.",
       "empty": "No blocked words yet.",
+      "full-list": "Open the full blocked words list: categories, import and export",
       "language-list": "Language: {language}",
       "language": "Language code",
       "language-help": "2 or 3 letters, for example en, ar or fa.",
@@ -22259,6 +22292,282 @@
       },
       "no-access": "You can't see translations.",
       "title": "Translations"
+    }
+  },
+  "blocked-words": {
+    "title": "Blocked words",
+    "permission-view": "View blocked words",
+    "load-failed": "Couldn't load the blocked words. Try again.",
+    "language": {
+      "label": "Language"
+    },
+    "summary": {
+      "words": "{live} of {limit} words"
+    },
+    "buttons": {
+      "add": "Add words",
+      "test": "Test a text",
+      "categories": "Categories",
+      "more": "More actions",
+      "import": "Import XLSX…",
+      "export-all": "Export all languages"
+    },
+    "export-all": {
+      "pending": "Preparing the file",
+      "done": "File downloaded",
+      "unavailable": "The file could not be made. Try again in a moment."
+    },
+    "list": {
+      "tabs": "Blocked word views",
+      "tab": {
+        "live": "Live",
+        "removed": "Removed",
+        "all": "All"
+      },
+      "search": {
+        "label": "Search blocked words",
+        "placeholder": "Word or note"
+      },
+      "filter": {
+        "title": "Filter blocked words",
+        "name": {
+          "category": "Category",
+          "source": "Source"
+        },
+        "archived": "archived"
+      },
+      "sort": {
+        "by": "Sort by",
+        "order": "Order",
+        "field": {
+          "word": "Word",
+          "added": "Date added",
+          "category": "Category"
+        },
+        "az": {
+          "first": "A to Z",
+          "second": "Z to A"
+        },
+        "date": {
+          "first": "Newest first",
+          "second": "Oldest first"
+        }
+      },
+      "sorted": "Sorted by {field}, {order}",
+      "col": {
+        "word": "Word",
+        "category": "Category",
+        "source": "Source",
+        "note": "Note",
+        "added": "Added",
+        "removed": "Removed"
+      },
+      "chip-search": "Search: {text}",
+      "source": {
+        "base": "Built in",
+        "admin": "Added by an admin"
+      },
+      "category-gone": "Unknown category",
+      "loading": "Loading blocked words",
+      "match": "{count, plural, one {# word matches} other {# words match}}",
+      "range": "{from}–{to} of {total}",
+      "too-many": "More than {limit} words match. Add a search to see the rest.",
+      "row-name": "{name}",
+      "error": {
+        "unavailable": "The blocked words could not be loaded. Check your connection and try again.",
+        "refused": "The search cannot be used. Change it and try again."
+      },
+      "empty": {
+        "title": "No blocked words here",
+        "body": "This view has no words. Add words, or open another view.",
+        "no-match": "No words match",
+        "no-match-help": "Change the search or the filters, or clear them."
+      },
+      "select": {
+        "page": "Select all words on this page",
+        "page-short": "Select all on this page",
+        "row": "Select {name}"
+      },
+      "selection": {
+        "selected": "{count, plural, one {# word selected} other {# words selected}}",
+        "all": "{count, plural, one {The # matching word is selected} other {All # matching words are selected}}",
+        "all-open": "All matching words are selected",
+        "select-all": "Select all {count, number} matching",
+        "select-all-open": "Select all matching",
+        "clear": "Clear selection"
+      },
+      "actions": {
+        "header": "Actions",
+        "for": "Actions for {name}",
+        "move": "Change category…",
+        "remove": "Remove…"
+      },
+      "bulk": {
+        "button": "Bulk action",
+        "selected": "{count, plural, one {# word selected} other {# words selected}}",
+        "all-open": "All matching words selected",
+        "export": "Export…",
+        "move": "Change category…",
+        "remove": "Remove…"
+      },
+      "export": {
+        "title": "Export blocked words",
+        "body": "The file holds every word the current view, search and filters match, in the list’s order. It imports back into this page.",
+        "legend": "File format",
+        "csv": "CSV",
+        "csv-help": "Plain text. Opens in any spreadsheet or tool.",
+        "xlsx": "XLSX",
+        "xlsx-help": "An Excel workbook. Every cell is plain text, so nothing runs as a formula.",
+        "confirm": "Export",
+        "cancel": "Cancel",
+        "pending": "Preparing the file",
+        "done": "File downloaded",
+        "too-large": "More than {max} words match. Narrow the filter and export again.",
+        "unavailable": "The file could not be made. Try again in a moment."
+      },
+      "no-access": "You can't see the blocked words.",
+      "title": "Blocked words"
+    },
+    "add": {
+      "title": "Add {language} words",
+      "words": "Words or phrases",
+      "words-help": "One per line or separated by commas. Up to {max} at a time.",
+      "words-error": "Enter 1 to {max} words of 2 to 64 characters each.",
+      "category": "Category",
+      "note": "Note",
+      "optional": "optional",
+      "note-help": "Why the word is listed. Admins see it; buyers and sellers never do.",
+      "everywhere": "A listed word is checked wherever its category says: the catalogue and shop texts, reviews and replies, and the assistant.",
+      "cancel": "Cancel",
+      "confirm": "Add words",
+      "working": "Adding…",
+      "done": "{added, plural, one {# word added} other {# words added}}{listed, plural, =0 {} other {, # already listed}}."
+    },
+    "import": {
+      "title": "Import {language} words",
+      "body": "Choose an XLSX file with a sheet named {sheet}. Column A is Word; optional columns are Category and Note. The file may be up to {max} KB. Nothing is saved until you confirm.",
+      "category": "Category for rows without one",
+      "category-help": "Used when a row has no category, or a name this list does not know.",
+      "choose": "Choose a file",
+      "choose-another": "Choose another file",
+      "check-again": "Check again",
+      "checking": "Checking the file…",
+      "report": "{rows, plural, one {# row read} other {# rows read}}: {add} to add, {listed} already listed, {refused} refused.",
+      "refused-row": "Row {row}: {reason}",
+      "reason": {
+        "word": "not a usable word",
+        "repeated-in-file": "repeated in the file",
+        "category": "category not found",
+        "note": "note not usable",
+        "limit": "the language is full"
+      },
+      "cancel": "Cancel",
+      "confirm": "{count, plural, one {Import # word} other {Import # words}}",
+      "working": "Importing…",
+      "done": "{added, plural, one {# word imported} other {# words imported}}."
+    },
+    "test": {
+      "title": "Test a text",
+      "body": "Paste a text to see what each area would do with it. Nothing is saved or sent.",
+      "text": "Text to test",
+      "confirm": "Test",
+      "working": "Testing…",
+      "close": "Close",
+      "result": "What each area does with the text",
+      "area": {
+        "catalogue": "Catalogue and shop texts",
+        "reviews": "Reviews and replies",
+        "assistant": "Assistant"
+      },
+      "outcome": {
+        "clear": "Passes",
+        "hold": "Held for a person",
+        "refuse": "Refused"
+      },
+      "no-hits": "No listed word is in this text."
+    },
+    "move": {
+      "title": "{count, plural, one {Change category of # word} other {Change category of # words}}",
+      "category": "New category",
+      "none": "There are no live words in the selection.",
+      "cancel": "Cancel",
+      "confirm": "{count, plural, one {Move # word} other {Move # words}}",
+      "working": "Moving…",
+      "done": "{count, plural, one {# word moved} other {# words moved}}."
+    },
+    "remove": {
+      "title": "{count, plural, one {Remove # word?} other {Remove # words?}}",
+      "body": "{count, plural, one {This word stops being checked. It stays in the Removed view.} other {These words stop being checked. They stay in the Removed view.}}",
+      "none": "There are no live words in the selection.",
+      "more": "and {count} more",
+      "cancel": "Cancel",
+      "confirm": "{count, plural, one {Remove # word} other {Remove # words}}",
+      "working": "Removing…",
+      "done": "{count, plural, one {# word removed} other {# words removed}}."
+    },
+    "categories": {
+      "title": "Categories",
+      "new-title": "New category",
+      "edit-title": "Edit {name}",
+      "body": "Each category says what every area does with its words: refuse a text, hold it for a person, or leave it alone. Archive a category only when it has no live words.",
+      "col": {
+        "name": "Category",
+        "words": "Live words",
+        "edit": "Edit"
+      },
+      "area": {
+        "catalogue": "Catalogue and shop texts",
+        "reviews": "Reviews and replies",
+        "assistant": "Assistant"
+      },
+      "area-help": {
+        "catalogue": "Product, offer and store texts, the blog and site content.",
+        "reviews": "Buyer reviews and seller replies.",
+        "assistant": "What buyers write to the assistant."
+      },
+      "action": {
+        "refuse": "Refuse",
+        "hold": "Hold for a person",
+        "off": "Do nothing"
+      },
+      "archived": "Archived",
+      "names": "Names",
+      "name": {
+        "en": "English name",
+        "fa": "Persian name",
+        "ar": "Arabic name"
+      },
+      "optional": "optional",
+      "name-error": "Enter an English name that no other category uses.",
+      "actions": "What each area does",
+      "new": "New category",
+      "edit": "Edit",
+      "back": "Back",
+      "close": "Close",
+      "save": "Save",
+      "archive": "Archive",
+      "restore": "Restore",
+      "working": "Saving…",
+      "live-words": "{count, plural, one {# live word} other {# live words}} in all languages",
+      "archive-blocked": "{count, plural, one {# live word is still in this category.} other {# live words are still in this category.}} Move or remove them first.",
+      "made": "Category made.",
+      "saved": "Category saved.",
+      "archived-done": "Category archived.",
+      "restored": "Category restored."
+    },
+    "problem": {
+      "invalid": "One of these values isn’t allowed.",
+      "limit": "The language would hold more words than the list allows.",
+      "duplicate": "A category or word with that name already exists.",
+      "conflict": "The list changed meanwhile. Check it and try again.",
+      "forbidden": "You don't have permission to do that.",
+      "not-empty": "This category still has live words. Move or remove them first.",
+      "category-gone": "That category no longer exists. Reload the page.",
+      "too-large": "The file is too large. Use a file of up to 45 KB.",
+      "sheet-missing": "The file has no sheet with the language’s English name.",
+      "file": "The file could not be read. Use an .xlsx file made from the export.",
+      "batch": "Too many words at once. Choose up to 200.",
+      "generic": "Something went wrong. Try again."
     }
   }
 }

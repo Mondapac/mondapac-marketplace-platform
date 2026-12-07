@@ -496,8 +496,11 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
   'settings.outbox_market_id_event_id_unpublished_idx':
     'CREATE INDEX outbox_market_id_event_id_unpublished_idx ON settings.outbox USING btree (market_id, event_id) WHERE (published_at IS NULL)',
   // Reviews v2 phase 0 PR 1b: one live row of a blocked word per Market, language and word.
-  'settings.reviews_blocked_words_live_key':
-    'CREATE UNIQUE INDEX reviews_blocked_words_live_key ON settings.reviews_blocked_words USING btree (market_id, language, word) WHERE (removed_at IS NULL)',
+  'settings.blocked_words_live_key':
+    'CREATE UNIQUE INDEX blocked_words_live_key ON settings.blocked_words USING btree (market_id, language, word) WHERE (removed_at IS NULL)',
+  // Unified blocked words phase 2: one starter category of a code per Market.
+  'settings.blocked_word_categories_code_key':
+    'CREATE UNIQUE INDEX blocked_word_categories_code_key ON settings.blocked_word_categories USING btree (market_id, code) WHERE (code IS NOT NULL)',
   // Shipping (package 5e): the status poll's order, never-asked first, over the open bookings.
   // Rebook (Fulfilment phase 6): one live booking per seller order; the closed ones stay as history.
   'shipping.carrier_bookings_live_seller_order_key':

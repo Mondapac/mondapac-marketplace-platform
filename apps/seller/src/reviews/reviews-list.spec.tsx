@@ -471,6 +471,14 @@ describe('reviewProblemOf', () => {
         details: { fields: [{ path: 'body', code: 'not-allowed' }] },
       }),
     ).toBe('not-allowed');
+    // A blocked word says so (unified blocked words phase 4).
+    expect(
+      reviewProblemOf({
+        status: 400,
+        code: 'validation.failed',
+        details: { fields: [{ path: 'body', code: 'blocked-term' }] },
+      }),
+    ).toBe('blocked-term');
     expect(reviewProblemOf({ status: 409, code: 'reviews.edit-window-closed' })).toBe(
       'edit-window-closed',
     );

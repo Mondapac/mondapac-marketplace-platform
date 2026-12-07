@@ -644,6 +644,7 @@ const REVIEW_DECISION_PORTS = {
       clock: true,
     }),
     useCaseProvider(MyFileSaveGeneral, {
+      contentFilter: true,
       unitOfWork: true,
       files: true,
       revisions: true,
