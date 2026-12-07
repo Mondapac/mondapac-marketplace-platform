@@ -360,6 +360,13 @@ export default async function SellerReviewPage({
             </nav>
           ) : null}
           {health === null ? null : <SellerHealthCard initial={health} />}
+          {health === null && !permissionKeys.includes('customers.customers.view') ? (
+            <EmptyState
+              icon="store"
+              title={t('sellers.tabs.empty.title')}
+              body={t('sellers.tabs.empty.body')}
+            />
+          ) : null}
         </>
       );
     } else if (tab === 'business') {

@@ -1695,7 +1695,11 @@
       "business": "Business details",
       "selling": "Selling & delivery",
       "money": "Money",
-      "plan": "Plan & features"
+      "plan": "Plan & features",
+      "empty": {
+        "title": "Nothing to show here yet",
+        "body": "Your role has no summary for this seller. Open another tab."
+      }
     },
     "header": {
       "breadcrumb": "Breadcrumb",

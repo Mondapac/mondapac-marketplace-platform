@@ -536,6 +536,15 @@ describe('admin seller page: tabs', () => {
     );
   });
 
+  it('tells a role with nothing on Overview so, instead of an empty page', async () => {
+    mocks.session.mockResolvedValue({
+      kind: 'ok',
+      session: session(['sellers.business-details.view']),
+    });
+    await show();
+    expect(screen.getByText('Nothing to show here yet')).toBeTruthy();
+  });
+
   it('opens Business details for a seller whose application waits for a decision', async () => {
     mocks.get.mockResolvedValue({ kind: 'ok', body: { ...READ, access: 'pending' } });
     mocks.session.mockResolvedValue({ kind: 'ok', session: session(keys) });

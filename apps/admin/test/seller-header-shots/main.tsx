@@ -3,11 +3,40 @@ import { createRoot } from 'react-dom/client';
 import messages from '../../messages/en.json';
 import '../../app/globals.css';
 import { Tabs } from '@mondapac/ui';
+import { CommissionRateCard } from '../../src/commission/rate-card.tsx';
+import { SellerHealthCard } from '../../src/sellers/health-card.tsx';
+import { SellerEditForm } from '../../src/sellers/seller-edit-form.tsx';
 import { SellerHeader } from '../../src/sellers/seller-header.tsx';
 
 const scenario = new URLSearchParams(window.location.search).get('s') ?? 'approved';
 const SELLER = '0190a000-0000-7000-8000-000000000001';
 const suspended = scenario === 'suspended';
+const pending = scenario === 'pending';
+// scenario `tab-<name>`: that tab open with a card of it; `tab-money` is also the one with the save bar.
+const tab = scenario.startsWith('tab-') ? scenario.slice(4) : pending ? 'business' : 'selling';
+const days = [82, 80, 78, 75, 74, 70, 66, 62, 60, 58].map((score, i) => ({
+  day: `2026-10-${String(12 + i).padStart(2, '0')}`,
+  kind: 'scored' as const,
+  score,
+}));
+const health = {
+  sellerId: SELLER,
+  trend: days,
+  current: {
+    day: '2026-11-10',
+    kind: 'scored' as const,
+    band: 'at-risk' as const,
+    score: 58,
+    lowestMetric: 'late-ready',
+    formulaVersion: '1',
+    computedAt: '2026-11-11T02:00:00Z',
+    orders: 40,
+    metrics: [
+      { metric: 'late-ready', kind: 'scored' as const, band: 'at-risk' as const, score: 58 },
+      { metric: 'customer-rating', kind: 'scored' as const, band: 'healthy' as const, score: 92 },
+    ],
+  },
+};
 window.fetch = () => Promise.resolve(new Response('{}', { status: 200 }));
 createRoot(document.getElementById('root')!).render(
   <NextIntlClientProvider locale="en-AU" messages={messages}>
@@ -15,9 +44,9 @@ createRoot(document.getElementById('root')!).render(
       <SellerHeader
         sellerId={SELLER}
         storeName="Cedar Lane Halal Meats"
-        accessLabel={suspended ? 'Suspended' : 'Approved'}
-        accessTone={suspended ? 'critical' : 'success'}
-        access={suspended ? 'suspended' : 'approved'}
+        accessLabel={suspended ? 'Suspended' : pending ? 'Under review' : 'Approved'}
+        accessTone={suspended ? 'critical' : pending ? 'attention' : 'success'}
+        access={suspended ? 'suspended' : pending ? 'pending' : 'approved'}
         storeUrl="https://shop.example.test/s/cedar-lane"
         canSeeOrders
         canSuspend
@@ -27,7 +56,7 @@ createRoot(document.getElementById('root')!).render(
       />
       <Tabs
         label="Seller sections"
-        activeId="selling"
+        activeId={tab}
         items={[
           ['overview', 'Overview'],
           ['business', 'Business details'],
@@ -36,6 +65,16 @@ createRoot(document.getElementById('root')!).render(
           ['plan', 'Plan & features'],
         ].map(([id, label]) => ({ id: id!, label: label!, href: `/sellers/${SELLER}?tab=${id}` }))}
       />
+      {tab === 'overview' ? <SellerHealthCard initial={health} /> : null}
+      {tab === 'money' ? (
+        <SellerEditForm order={['commission-rate']} page="Seller">
+          <CommissionRateCard
+            initial={{ sellerId: SELLER, rateBps: 800, source: 'seller', marketRateBps: 1000 }}
+            canEdit
+            csrfToken="csrf"
+          />
+        </SellerEditForm>
+      ) : null}
     </main>
   </NextIntlClientProvider>,
 );

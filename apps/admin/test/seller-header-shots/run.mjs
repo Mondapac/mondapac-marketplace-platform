@@ -38,12 +38,16 @@ const views = [
   ['admin-seller-header-approved', 'approved', null],
   ['admin-seller-header-approved-menu', 'approved', 'menu'],
   ['admin-seller-header-suspended', 'suspended', null],
+  ['admin-seller-header-pending', 'pending', null],
+  ['admin-seller-tab-overview', 'tab-overview', null],
+  ['admin-seller-tab-money', 'tab-money', null],
+  ['admin-seller-tab-money-leave', 'tab-money', 'leave'],
 ];
 for (const scheme of ['light', 'dark']) {
   for (const width of [1280, 375]) {
     for (const [name, scenario, step] of views) {
       const ctx = await browser.newContext({
-        viewport: { width, height: 360 },
+        viewport: { width, height: scenario.startsWith('tab-') ? 900 : 360 },
         colorScheme: scheme,
         deviceScaleFactor: 1,
       });
@@ -57,6 +61,11 @@ for (const scheme of ['light', 'dark']) {
       if (step === 'menu') {
         await page.getByRole('button', { name: 'More actions' }).click();
         await page.getByRole('menu').waitFor();
+      }
+      if (step === 'leave') {
+        await page.getByRole('textbox').first().fill('9.5');
+        await page.getByRole('link', { name: 'Overview' }).click();
+        await page.getByRole('dialog').waitFor();
       }
       await page.waitForTimeout(300);
       const over = await page.evaluate(
