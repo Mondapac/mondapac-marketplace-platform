@@ -251,7 +251,7 @@ export function FirstPublicationsList({
       defaultColumns: ['seller', 'reasons', 'waiting'],
       columnDefs,
       rowActions,
-      rowLink: { open: onOpen },
+      rowLink: { open: (row) => () => onOpen(row), primaryHasLink: true },
       ...(canDecide
         ? {
             bulk: (['approve', 'request-changes'] as const).map((action) => ({
@@ -449,7 +449,7 @@ export function EditsList({
       defaultColumns: ['seller', 'reasons', 'fields', 'waiting'],
       columnDefs,
       rowActions,
-      rowLink: { open: onOpen },
+      rowLink: { open: (row) => () => onOpen(row), primaryHasLink: true },
       icon: 'package',
       savedKey: 'admin.catalog.offer-changes',
     }),

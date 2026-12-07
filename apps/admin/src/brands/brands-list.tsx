@@ -262,9 +262,8 @@ export function BrandsList({
       columnDefs,
       rowActions,
       rowLink: {
-        open: (row) => {
-          if (row.actions.includes('edit')) onOpen({ kind: 'form', brand: row });
-        },
+        open: (row) =>
+          row.actions.includes('edit') ? () => onOpen({ kind: 'form', brand: row }) : null,
       },
       icon: 'package',
       savedKey: 'admin.catalog.brands',

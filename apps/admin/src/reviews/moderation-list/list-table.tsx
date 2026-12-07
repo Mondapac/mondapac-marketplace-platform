@@ -138,7 +138,7 @@ export function ModerationTable({
         return t('row-name', { rating: row.rating, text: text === '' ? tm('no-text') : text });
       }}
       columns={defs}
-      rowLink={{ open: onOpen, primaryHasLink: true }}
+      rowLink={{ open: (row) => () => onOpen(row), primaryHasLink: true }}
       selection={{
         state: selection,
         labels: {

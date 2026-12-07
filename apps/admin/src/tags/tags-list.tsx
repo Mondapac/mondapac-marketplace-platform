@@ -179,9 +179,8 @@ export function TagsList({
       columnDefs,
       rowActions,
       rowLink: {
-        open: (row) => {
-          if (row.actions.includes('edit')) onOpen({ kind: 'form', topic: row });
-        },
+        open: (row) =>
+          row.actions.includes('edit') ? () => onOpen({ kind: 'form', topic: row }) : null,
       },
       icon: 'package',
       savedKey: 'admin.catalog.tags',

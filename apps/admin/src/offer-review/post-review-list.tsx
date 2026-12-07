@@ -185,7 +185,7 @@ export function AfterPublicationList({
       defaultColumns: ['seller', 'reasons', 'status', 'opened'],
       columnDefs,
       rowActions,
-      rowLink: { open: onOpen },
+      rowLink: { open: (row) => () => onOpen(row), primaryHasLink: true },
       ...(canDecide
         ? {
             bulk: [

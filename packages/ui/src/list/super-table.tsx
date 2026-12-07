@@ -38,10 +38,11 @@ export interface SuperTableRowLink<Row> {
   /** The page the row opens (its detail or edit page); null for a row that opens none. */
   readonly href?: (row: Row) => string | null;
   /**
-   * A row that opens a dialog or a drawer, not a page: called by a click on the row's space (the
-   * list's own name button, if it has one, calls the same function).
+   * A row that opens a dialog or a drawer, not a page: gives the function that opens it (null for
+   * a row that opens nothing). A click on the row's space calls it, and the primary cell becomes a
+   * button that calls it too (unless `primaryHasLink`: the cell then has its own button).
    */
-  readonly open?: (row: Row) => void;
+  readonly open?: (row: Row) => (() => void) | null;
   /**
    * The primary cell already holds the link to that page (for example an order reference); the
    * table then adds none and a click on the row follows that link. Otherwise the table wraps the
@@ -238,12 +239,13 @@ export function SuperTable<Row>({
             const items = actions?.items(row) ?? [];
             const more = expanded?.(row) ?? null;
             const href = rowLink?.href?.(row) ?? null;
-            const opens = href !== null || rowLink?.open !== undefined;
+            const opener = rowLink?.open?.(row) ?? null;
+            const opens = href !== null || opener !== null;
             const open = (event: MouseEvent<HTMLTableRowElement>) => {
               if (ownClick(event.target)) return;
               if (window.getSelection()?.toString() !== '') return;
               if (href === null) {
-                rowLink?.open?.(row);
+                opener?.();
                 return;
               }
               if (event.ctrlKey || event.metaKey || event.shiftKey) {
@@ -263,7 +265,7 @@ export function SuperTable<Row>({
             return (
               <Fragment key={id}>
                 <tr
-                  className={`${CARD_TABLE.row} max-lg:relative ${isOn(row) ? 'bg-selected' : ''} ${opens ? 'cursor-pointer hover:bg-muted' : ''}`}
+                  className={`${CARD_TABLE.row} max-lg:relative ${isOn(row) ? 'bg-selected' : ''} ${opens ? 'group cursor-pointer' : ''}`}
                   {...(!opens
                     ? {}
                     : {
@@ -296,11 +298,22 @@ export function SuperTable<Row>({
                         : {})}
                     >
                       {column.primary === true &&
-                      href !== null &&
+                      href === null &&
+                      opener !== null &&
                       rowLink?.primaryHasLink !== true ? (
+                        <button
+                          type="button"
+                          onClick={opener}
+                          className="block w-full rounded-sm text-start text-inherit group-hover:underline focus-visible:underline"
+                        >
+                          {column.cell(row)}
+                        </button>
+                      ) : column.primary === true &&
+                        href !== null &&
+                        rowLink?.primaryHasLink !== true ? (
                         <a
                           href={href}
-                          className="block rounded-sm text-inherit no-underline hover:underline focus-visible:underline"
+                          className="block rounded-sm text-inherit no-underline group-hover:underline focus-visible:underline"
                         >
                           {column.cell(row)}
                         </a>

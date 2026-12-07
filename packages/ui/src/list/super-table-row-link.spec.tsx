@@ -62,6 +62,25 @@ describe('SuperTable rowLink', () => {
     open.mockRestore();
   });
 
+  it('opens a new tab on Shift+click and on middle click of the row space, not on a text selection', () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    render(<Table rowLink={{ href: (row) => `/things/${row.id}` }} />);
+    fireEvent.click(screen.getByText('Glassware'), { shiftKey: true });
+    expect(open).toHaveBeenCalledTimes(1);
+    fireEvent(
+      screen.getByText('Glassware'),
+      new MouseEvent('auxclick', { bubbles: true, button: 1 }),
+    );
+    expect(open).toHaveBeenCalledTimes(2);
+    const selection = vi
+      .spyOn(window, 'getSelection')
+      .mockReturnValue({ toString: () => 'Glass' } as Selection);
+    fireEvent.click(screen.getByText('Glassware'), { ctrlKey: true });
+    expect(open).toHaveBeenCalledTimes(2);
+    selection.mockRestore();
+    open.mockRestore();
+  });
+
   it('follows the name link on a plain click of the row space', () => {
     render(<Table rowLink={{ href: (row) => `/things/${row.id}` }} />);
     const link = screen.getByRole('link', { name: 'Tea glasses' });
@@ -81,12 +100,15 @@ describe('SuperTable rowLink', () => {
     open.mockRestore();
   });
 
-  it('calls open for a row that opens a dialog, and adds no link', () => {
-    const opened = vi.fn();
-    render(<Table rowLink={{ open: opened }} />);
+  it('calls open for a row that opens a dialog: a name button, and no link', () => {
+    const opened = vi.fn<(row: Row) => void>();
+    render(<Table rowLink={{ open: (row) => () => opened(row) }} />);
     expect(screen.queryByRole('link')).toBeNull();
     fireEvent.click(screen.getByText('Glassware'));
     expect(opened).toHaveBeenCalledWith(ROWS[0]);
+    opened.mockClear();
+    fireEvent.click(screen.getByRole('button', { name: 'Tea glasses' }));
+    expect(opened).toHaveBeenCalledTimes(1);
   });
 
   it('adds no link when the row has no page', () => {

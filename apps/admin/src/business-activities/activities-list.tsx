@@ -169,9 +169,8 @@ export function ActivitiesList({
       columnDefs,
       rowActions,
       rowLink: {
-        open: (row) => {
-          if (row.actions.includes('edit')) onOpen({ kind: 'form', activity: row });
-        },
+        open: (row) =>
+          row.actions.includes('edit') ? () => onOpen({ kind: 'form', activity: row }) : null,
       },
       icon: 'package',
       savedKey: 'admin.catalog.business-activities',
