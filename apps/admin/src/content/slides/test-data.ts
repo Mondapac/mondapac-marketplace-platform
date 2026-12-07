@@ -54,6 +54,7 @@ export const detail = (patch: Partial<SlideDetail> = {}): SlideDetail => ({
   hasDraft: true,
   draft: version({ versionNo: 3 }),
   live: version({ versionNo: 2, approvedAt: '2026-10-24T01:00:00Z' }),
+  blockedFields: [],
   pending: false,
   versions: [],
   ...patch,

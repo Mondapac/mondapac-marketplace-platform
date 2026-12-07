@@ -67,6 +67,7 @@ const detail = (status: PopupDetail['status']): PopupDetail => ({
   ...row(3, 'Eid specials', status),
   draft: version(),
   live: null,
+  blockedFields: [],
   pending: status === 'pending',
   versions: [{ id: 'v1', versionNo: 2, createdAt: '2026-12-03T00:00:00Z', approvedAt: null }],
 });
@@ -113,7 +114,13 @@ createRoot(document.getElementById('root')!).render(
         />
       ) : (
         <PopupEditor
-          popup={view === 'new' ? null : detail(view === 'draft' ? 'draft' : 'pending')}
+          popup={
+            view === 'new'
+              ? null
+              : view === 'blocked'
+                ? { ...detail('draft'), blockedFields: ['content.headline', 'content.ctaLabel'] }
+                : detail(view === 'draft' ? 'draft' : 'pending')
+          }
           gates={gates}
           csrfToken="tok"
           zone="Australia/Brisbane"

@@ -55,6 +55,15 @@ Design section 4. Every refusal names the field, code `blocked-term`; the text a
 - **Lists used:** the catalogue and shop texts list (the content filter) for the Offer description and the names; the reviews list for reviews and replies.
 
 
+## Site content warning (unified blocked words, phase 5, part 2, 7 Dec 2026)
+
+Owner decision Q2: the texts an admin writes for the site (pages, popups, slides) are warned about, never refused; the admin can save.
+
+- **List:** the catalogue and shop texts list (`ContentFilter.termsOf`), through the storefront port `SiteBlockedWords`.
+- **Where:** the admin detail answers carry `blockedFields`, read from the saved draft only (a page's template defaults are code texts): a popup's and a slide's field paths (`content.headline`, `content.ctaLabel`, `content.image.alt`, ...), and for a page `{ slot, placementId, module, path }` for every module text (strings of the module settings, not addresses or references: `blocked-fields.ts`). The warning is therefore on every answer that returns the detail: view, create, update and each command. The text and the word are never in the answer, a log or an audit row.
+- **Admin:** a yellow banner "A word that is not allowed" in the popup, slide and page editors lists the fields; saving stays enabled (`apps/admin/src/content/blocked-words-warning.tsx`).
+- **Not covered (kept as warnings only):** SEO fields of a page and the navigation labels; a later phase may add them if the owner asks.
+
 ## The assistant (unified blocked words, phase 5, 7 Dec 2026)
 
 Design sections 2-1 and 4; owner decision Q3 (a fixed polite reply) and Q5 (hold refuses where there is no review queue).

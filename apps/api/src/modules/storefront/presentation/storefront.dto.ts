@@ -71,6 +71,12 @@ export class PageDetailBody extends PageSummaryBody {
   published!: object | null;
   @ApiProperty({
     type: [Object],
+    description:
+      'Module texts of the draft with a blocked word: { slot, placementId, module, path }. A warning only; the draft is saved all the same.',
+  })
+  blockedFields!: object[];
+  @ApiProperty({
+    type: [Object],
     description: '{ id, versionNo, state, createdAt, publishedAt }, newest first.',
   })
   versions!: object[];
@@ -228,6 +234,7 @@ export const detailBody = (view: PageDetailView): PageDetailBody => ({
           versionNo: view.published.versionNo,
           placements: placementsBody(view.published.placements),
         },
+  blockedFields: view.blockedFields.map((field) => ({ ...field })),
   versions: view.versions.map((version) => ({
     id: version.id,
     versionNo: version.versionNo,

@@ -48,6 +48,7 @@ import { PAGE_REPOSITORY } from './application/ports/page.repository';
 import { LINK_TARGETS } from './application/ports/link-targets';
 import { SLIDE_REPOSITORY } from './application/ports/slide.repository';
 import { POPUP_OFFERS } from './application/ports/popup-offers';
+import { SITE_BLOCKED_WORDS } from './application/ports/site-blocked-words';
 import { POPUP_TERMS } from './application/ports/popup-terms';
 import { SLIDE_TARGETS } from './application/ports/slide-targets';
 import type {
@@ -123,6 +124,7 @@ const PORTS: readonly [keyof StorefrontDependencies, InjectionToken][] = [
   ['offers', POPUP_OFFERS],
   ['terms', POPUP_TERMS],
   ['links', LINK_TARGETS],
+  ['blockedWords', SITE_BLOCKED_WORDS],
   ['slideImages', SLIDE_IMAGE_STORE],
   ['imageProcessor', SLIDE_IMAGE_PROCESSOR],
   ['objectStore', OBJECT_STORE],

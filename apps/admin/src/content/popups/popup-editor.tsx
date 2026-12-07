@@ -15,6 +15,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { callApi } from '../../api/client.ts';
+import { BlockedWordsWarning, fieldKeyOf } from '../blocked-words-warning.tsx';
 import { FormSaveBar, useEditorLeaveGuard } from '../../shared/form-save-bar.tsx';
 import { shortInstantInZone } from '../../shared/format.ts';
 import { localToInstant } from '../slides/zone-time.ts';
@@ -142,6 +143,7 @@ export function PopupEditor({
 }) {
   const t = useTranslations('content.popups.editor');
   const tstatus = useTranslations('content.popups.status');
+  const tblocked = useTranslations('content.blocked-words-warning.field');
   const tformat = useTranslations('content.popups.format');
   const locale = useLocale();
   const router = useRouter();
@@ -366,6 +368,9 @@ export function PopupEditor({
           {t('pending-body')}
         </Banner>
       ) : null}
+      <BlockedWordsWarning
+        places={(detail?.blockedFields ?? []).map((path) => tblocked(fieldKeyOf(path)))}
+      />
       {!gates.edit ? <Banner tone="info">{t('read-only')}</Banner> : null}
       {gates.edit && archived ? <Banner tone="info">{t('archived')}</Banner> : null}
       <a href="#popup-preview" className="text-sm text-link underline xl:hidden">

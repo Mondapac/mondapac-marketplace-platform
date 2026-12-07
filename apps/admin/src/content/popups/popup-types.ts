@@ -168,6 +168,8 @@ export interface PopupVersion {
 export interface PopupDetail extends PopupSummary {
   readonly draft: PopupVersion | null;
   readonly live: PopupVersion | null;
+  /** Fields of the draft with a blocked word: a warning, the draft is saved all the same. */
+  readonly blockedFields: readonly string[];
   readonly pending: boolean;
   readonly versions: readonly {
     readonly id: string;
