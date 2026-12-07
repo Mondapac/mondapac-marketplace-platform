@@ -92,6 +92,7 @@ const limitOf = (value: unknown, fallback: number, max: number): number =>
  */
 export function safeHref(value: unknown): string | undefined {
   if (typeof value !== 'string' || value.length > 2048) return undefined;
+  // eslint-disable-next-line no-control-regex
   if (/^\/(?![/\\])[^\s\u0000-\u001f\u007f]*$/u.test(value)) return value;
   if (value.startsWith('/')) return undefined;
   try {
