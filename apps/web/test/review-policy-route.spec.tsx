@@ -3,6 +3,7 @@ import { cleanup, render, screen } from '@testing-library/react';
 import { createTranslator } from 'next-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import messages from '../messages/en.json';
+import type * as infoPageSource from '../src/storefront/info-page-source.ts';
 import type { InfoRead } from '../src/storefront/info-page-source.ts';
 
 // The /review-policy route: the page an admin published in Content › Pages when there is one,
@@ -16,7 +17,7 @@ vi.mock('next-intl/server', () => ({
 
 const read = vi.fn<() => Promise<InfoRead>>();
 vi.mock('../src/storefront/info-page-source.ts', async (original) => ({
-  ...(await original<typeof import('../src/storefront/info-page-source.ts')>()),
+  ...(await original<typeof infoPageSource>()),
   loadInfoPage: (key: string) => {
     expect(key).toBe('review-policy');
     return read();

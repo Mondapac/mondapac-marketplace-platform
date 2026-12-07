@@ -52,7 +52,7 @@ export default async function ReviewPolicyPage() {
                 {t.rich(`${key}.${block}`, links)}
               </p>
             ) : (
-              <ul key={i}>
+              <ul key={i} dir="auto">
                 {block.map((item) => (
                   <li key={item} dir="auto">
                     {t(`${key}.${item}`)}
