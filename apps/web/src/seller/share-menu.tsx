@@ -24,6 +24,7 @@ export function ShareMenu({ name, path }: { readonly name: string; readonly path
   const [copied, setCopied] = useState(false);
   const [origin, setOrigin] = useState('');
   const [canShare, setCanShare] = useState(false);
+  const [mounted, setMounted] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
   const pill = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
@@ -33,6 +34,7 @@ export function ShareMenu({ name, path }: { readonly name: string; readonly path
   // The page's own address and the share sheet exist only in the browser.
   useEffect(() => {
     setOrigin(window.location.origin);
+    setMounted(true);
     setCanShare(typeof navigator.share === 'function');
   }, []);
 
@@ -147,58 +149,60 @@ export function ShareMenu({ name, path }: { readonly name: string; readonly path
         <Icon name="share" />
         <span className="shop-share-label">{t('share')}</span>
       </button>
-      {createPortal(
-        <div
-          className="shop-share-menu"
-          style={place}
-          id={menuId}
-          role="menu"
-          aria-label={t('share-menu')}
-          ref={menu}
-          hidden={!open}
-          onKeyDown={move}
-        >
-          {origin === '' ? null : (
-            <div className="shop-share-qr" role="none">
-              <ShareQr text={url} label={t('qr-label', { name })} />
-              <span>{t('qr-caption')}</span>
-            </div>
-          )}
-          <button type="button" role="menuitem" onClick={download}>
-            <Icon name="download" />
-            {t('download-qr')}
-          </button>
-          <button type="button" role="menuitem" onClick={copy}>
-            <Icon name={copied ? 'check' : 'copy'} />
-            {copied ? t('link-copied') : t('copy-link')}
-          </button>
-          <a
-            role="menuitem"
-            href={`https://wa.me/?text=${encodeURIComponent(text)}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={close}
-          >
-            <Icon name="chat" />
-            {t('whatsapp')}
-          </a>
-          <a
-            role="menuitem"
-            href={`mailto:?subject=${encodeURIComponent(t('share-subject', { name }))}&body=${encodeURIComponent(text)}`}
-            onClick={close}
-          >
-            <Icon name="mail" />
-            {t('email')}
-          </a>
-          {canShare ? (
-            <button type="button" role="menuitem" onClick={more}>
-              <Icon name="share" />
-              {t('more-options')}
-            </button>
-          ) : null}
-        </div>,
-        document.body,
-      )}
+      {mounted
+        ? createPortal(
+            <div
+              className="shop-share-menu"
+              style={place}
+              id={menuId}
+              role="menu"
+              aria-label={t('share-menu')}
+              ref={menu}
+              hidden={!open}
+              onKeyDown={move}
+            >
+              {origin === '' ? null : (
+                <div className="shop-share-qr" role="none">
+                  <ShareQr text={url} label={t('qr-label', { name })} />
+                  <span>{t('qr-caption')}</span>
+                </div>
+              )}
+              <button type="button" role="menuitem" onClick={download}>
+                <Icon name="download" />
+                {t('download-qr')}
+              </button>
+              <button type="button" role="menuitem" onClick={copy}>
+                <Icon name={copied ? 'check' : 'copy'} />
+                {copied ? t('link-copied') : t('copy-link')}
+              </button>
+              <a
+                role="menuitem"
+                href={`https://wa.me/?text=${encodeURIComponent(text)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={close}
+              >
+                <Icon name="chat" />
+                {t('whatsapp')}
+              </a>
+              <a
+                role="menuitem"
+                href={`mailto:?subject=${encodeURIComponent(t('share-subject', { name }))}&body=${encodeURIComponent(text)}`}
+                onClick={close}
+              >
+                <Icon name="mail" />
+                {t('email')}
+              </a>
+              {canShare ? (
+                <button type="button" role="menuitem" onClick={more}>
+                  <Icon name="share" />
+                  {t('more-options')}
+                </button>
+              ) : null}
+            </div>,
+            document.body,
+          )
+        : null}
       <span className="sr-only" role="status">
         {copied ? t('link-copied') : ''}
       </span>
