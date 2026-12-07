@@ -1,6 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { MarketId } from '@mondapac/shared-kernel';
-import type { AppConfig } from '../config/app-config';
+import type { AiTestRouteKind, AppConfig } from '../config/app-config';
 import { APP_CONFIG } from '../config/config.module';
 import type { ModelTokenPrice, RouteKind, RouteRow } from './catalogue/route-catalogue';
 import {
@@ -12,6 +12,13 @@ import {
 } from './model-provider';
 
 export type { ModelTokenPrice };
+
+/**
+ * Compile-time check: every test-only route name the config accepts (`AI_TEST_ROUTE_KINDS`,
+ * ADR-0058) is a route of the catalogue. A name outside `RouteKind` fails the typecheck here.
+ */
+export type TestRoutesAreRoutes = AiTestRouteKind extends RouteKind ? true : never;
+export const TEST_ROUTES_ARE_ROUTES: TestRoutesAreRoutes = true;
 
 /**
  * How one call on one route ended. `rate-limited`, `unavailable` (a server error or no answer)
@@ -59,6 +66,14 @@ export class ModelGateway {
     if (this.#killed) {
       this.#logger.warn({ msg: 'ai.kill-switch.set', detail: 'every AI capability is off' });
     }
+    if ((this.#config.testRoutes ?? []).length > 0) {
+      this.#logger.warn({
+        msg: 'ai.config.test-routes',
+        routes: this.#config.testRoutes,
+        detail:
+          'test-only routes: no data-terms check and no residency region; synthetic data only (ADR-0058)',
+      });
+    }
     // A retired variable still set is ignored, not a boot failure: an AI setting never stops the
     // host from booting (R8). Only its name is logged.
     if (this.#config.removedVariables.length > 0) {
@@ -69,6 +84,16 @@ export class ModelGateway {
           'removed in AI Gateway G4d1 and ignored: a task type uses the Market list in settings',
       });
     }
+  }
+
+  /**
+   * Whether the route kind is a test-only route of this stack (`AI_TEST_ROUTES`, ADR-0058): its
+   * rows skip the data-terms check and the Market's residency regions, never the key, the
+   * retirement day or the evaluation gate. Always false in production (the variable is refused
+   * there at boot).
+   */
+  testRoute(route: RouteKind): boolean {
+    return (this.#config.testRoutes ?? []).some((kind) => kind === route);
   }
 
   /** `AI_KILL_SWITCH` is set: every Market answers not configured and nothing is called. */

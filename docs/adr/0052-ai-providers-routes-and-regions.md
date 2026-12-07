@@ -7,6 +7,7 @@ approved with «ساخت» on 2026-11-25). Drafted by Mohammad (software-archite
 (security-tester) review the G0 PR. This is "ADR 3" of ADR-0019 decisions 3 and 12.
 **Amends:** ADR-0019 decision 12 (closes the "ADR 3" item: provider, model, region, residency
 value, data categories, contract and cost cap are decided here or by the mechanism recorded here)
+**Amended by:** ADR-0058 (2026-12-06: a test-only route outside production, decision 3)
 **Relates to:** ADR-0019 R7, R8 and decisions 3 and 9; ADR-0002 decision 1 and INTL-53
 (`Market.data_residency_requirement`); ADR-0003 decision 5; ADR-0053 (model choice in the admin
 panel); `docs/design/domain/platform-ai.md` sections 6, 8 and 9
@@ -46,7 +47,9 @@ contract and region before it is used, and the panel must not be able to bypass 
    - not past its retirement date.
    One exception breaks the loop with the evaluation: an evaluation or playground run may use a row
    that meets every other condition (no retention, region, key, not retired), with synthetic samples
-   only. Nothing else may use it.
+   only. Nothing else may use it. *(Amended by ADR-0058, 2026-12-06: on a development or test
+   stack only, a test-only route skips the recorded check and the residency condition; a pass
+   measured on it counts only on such a stack.)*
    When a provider reports the processing region in its answer, the gateway compares it with the
    row; a mismatch is a failed call, sets the route aside (circuit breaker) and sends a security
    alert to Kazem and Hassan.

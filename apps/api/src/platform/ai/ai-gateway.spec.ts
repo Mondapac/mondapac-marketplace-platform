@@ -877,6 +877,7 @@ describe('AiGateway (platform-ai.md sections 4 and 5; ADR-0019 decision 7, R3, R
         passes?: EvaluationResults;
         markets?: MarketRegistry;
         bedrockKey?: boolean;
+        testRoutes?: readonly string[];
       } = {},
     ) => {
       const registry = new CapabilityRegistry();
@@ -897,6 +898,7 @@ describe('AiGateway (platform-ai.md sections 4 and 5; ADR-0019 decision 7, R3, R
             setup.bedrockKey === false
               ? {}
               : { AU: 'bedrock-test-canary-key-0001', ZZ: 'bedrock-test-canary-key-0002' },
+          testRoutes: setup.testRoutes ?? [],
         },
       } as unknown as AppConfig;
       const catalogue = setup.catalogue ?? testRouteCatalogue();
@@ -1058,6 +1060,163 @@ describe('AiGateway (platform-ai.md sections 4 and 5; ADR-0019 decision 7, R3, R
         costMicroUsd: 0,
       });
       expect(routed.routes).toEqual([]);
+    });
+
+    describe('a test-only route (AI_TEST_ROUTES, ADR-0058)', () => {
+      // Anthropic's own API as it stands in the checked-in catalogue: no recorded check, no region.
+      const unchecked = () =>
+        new RouteCatalogue([
+          testRoute('model-fast', 'anthropic-api', { dataTerms: null, region: null }),
+          testRoute('model-fast', 'bedrock-mantle', { dataTerms: null }),
+        ]);
+
+      it.each(['AU', 'ZZ'] as const)(
+        'uses the test route without a check or a region of the Market, and no other (%s)',
+        async (code) => {
+          const market = code === 'AU' ? AU : ZZ;
+          const gateway = routedGateway({ catalogue: unchecked(), testRoutes: ['anthropic-api'] });
+          const run = await gateway.run('alpha.admin-writer', adminContext(market), REQUEST, {});
+          expect(run).toMatchObject({ ok: true });
+          expect(routed.routes).toEqual(['anthropic-api']);
+        },
+      );
+
+      it('still needs the evaluation pass', async () => {
+        const gateway = routedGateway({
+          catalogue: unchecked(),
+          testRoutes: ['anthropic-api'],
+          passes: new EvaluationResults([]),
+        });
+        expect(await gateway.status('alpha.admin-writer', adminContext(), {})).toEqual({
+          on: false,
+          reason: 'no-route',
+        });
+        expect(routed.routes).toEqual([]);
+      });
+
+      it("still needs the route's key in the Market", async () => {
+        const gateway = routedGateway({
+          catalogue: new RouteCatalogue([
+            testRoute('model-fast', 'bedrock-mantle', { dataTerms: null, region: null }),
+          ]),
+          testRoutes: ['anthropic-api'],
+          bedrockKey: false,
+        });
+        expect(await gateway.status('alpha.admin-writer', adminContext(), {})).toEqual({
+          on: false,
+          reason: 'no-route',
+        });
+      });
+
+      it('still respects the retirement day of the test route', async () => {
+        const gateway = routedGateway({
+          catalogue: new RouteCatalogue([
+            testRoute('model-fast', 'anthropic-api', {
+              dataTerms: null,
+              region: null,
+              retiresOn: '2026-11-24',
+            }),
+          ]),
+          testRoutes: ['anthropic-api'],
+        });
+        expect(await gateway.status('alpha.admin-writer', adminContext(), {})).toEqual({
+          on: false,
+          reason: 'no-route',
+        });
+      });
+
+      it('gives an evaluation run the test route, and none without the setting', () => {
+        const spec = ROUTED.find((entry) => entry.id === 'alpha.admin-writer')!;
+        routedGateway({ catalogue: unchecked(), testRoutes: ['anthropic-api'] });
+        expect(
+          router
+            .evaluationPlan(AU.marketId, spec, 'anthropic', 'model-fast')
+            .map(({ row }) => row.route),
+        ).toEqual(['anthropic-api']);
+        routedGateway({ catalogue: unchecked() });
+        expect(router.evaluationPlan(AU.marketId, spec, 'anthropic', 'model-fast')).toEqual([]);
+        expect(router.evaluationProblem(AU.marketId, spec, 'anthropic', 'model-fast')).toBe(
+          'not-checked',
+        );
+      });
+
+      it('leaves a checked Bedrock row as it was', async () => {
+        const gateway = routedGateway({
+          catalogue: new RouteCatalogue([testRoute('model-fast', 'bedrock-mantle')]),
+          testRoutes: ['anthropic-api'],
+        });
+        expect(await gateway.run('alpha.admin-writer', adminContext(), REQUEST, {})).toMatchObject({
+          ok: true,
+          route: { route: 'bedrock-mantle' },
+        });
+      });
+
+      describe('the route a pass was measured on (ADR-0058 decision 4)', () => {
+        // Production shape: Anthropic's API unchecked, the Bedrock route checked.
+        const mixed = () =>
+          new RouteCatalogue([
+            testRoute('model-fast', 'anthropic-api', { dataTerms: null, region: null }),
+            testRoute('model-fast', 'bedrock-mantle'),
+          ]);
+        const measuredOn = (route: 'anthropic-api' | 'bedrock-mantle') =>
+          new EvaluationResults(
+            ROUTED.map((spec) => ({
+              capability: spec.id,
+              provider: 'anthropic',
+              family: 'model-fast',
+              promptVersion: spec.promptVersion,
+              measuredOn: route,
+              passedOn: '2026-12-06',
+              reference: 'test fixture',
+            })),
+          );
+
+        it('does not let a pass measured on the unchecked route open the checked route', async () => {
+          const gateway = routedGateway({
+            catalogue: mixed(),
+            passes: measuredOn('anthropic-api'),
+          });
+          expect(await gateway.status('alpha.admin-writer', adminContext(), {})).toEqual({
+            on: false,
+            reason: 'no-route',
+          });
+          expect(routed.routes).toEqual([]);
+        });
+
+        it('counts that pass only where the route is test-only', async () => {
+          const gateway = routedGateway({
+            catalogue: mixed(),
+            passes: measuredOn('anthropic-api'),
+            testRoutes: ['anthropic-api'],
+          });
+          expect(
+            await gateway.run('alpha.admin-writer', adminContext(), REQUEST, {}),
+          ).toMatchObject({ ok: true, route: { route: 'anthropic-api' } });
+        });
+
+        it('lets a pass measured on the checked route open it', async () => {
+          const gateway = routedGateway({
+            catalogue: mixed(),
+            passes: measuredOn('bedrock-mantle'),
+          });
+          expect(
+            await gateway.run('alpha.admin-writer', adminContext(), REQUEST, {}),
+          ).toMatchObject({
+            ok: true,
+            route: { route: 'bedrock-mantle' },
+          });
+          expect(routed.routes).toEqual(['bedrock-mantle']);
+        });
+      });
+
+      it('leaves the unchecked route unusable without the setting', async () => {
+        const gateway = routedGateway({ catalogue: unchecked() });
+        expect(await gateway.status('alpha.admin-writer', adminContext(), {})).toEqual({
+          on: false,
+          reason: 'no-route',
+        });
+        expect(routed.routes).toEqual([]);
+      });
     });
 
     it('is usable on its retirement day', async () => {

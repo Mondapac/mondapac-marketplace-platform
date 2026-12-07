@@ -56,6 +56,7 @@ describe('loadAppConfig', () => {
         bedrockApiKeys: {},
         inHouseApiKeys: {},
         removedVariables: [],
+        testRoutes: [],
       },
       googleSignIn: null,
       mondapacDrive: { apiKeys: {}, webhookSecrets: {} },
@@ -223,6 +224,45 @@ describe('loadAppConfig', () => {
             FAKE_TEST_FLEET_WEBHOOK_SECRET: value,
           }),
         ).toThrow(/FAKE_TEST_FLEET_WEBHOOK_SECRET/);
+      }
+    });
+  });
+
+  describe('the test-only AI routes (AI_TEST_ROUTES, ADR-0058)', () => {
+    it("is empty when unset and names Anthropic's own API in development and test", () => {
+      expect(loadAppConfig({ HOSTED_MARKETS: 'AU' }).assistantModels.testRoutes).toEqual([]);
+      for (const NODE_ENV of ['development', 'test']) {
+        expect(
+          loadAppConfig({ HOSTED_MARKETS: 'AU', NODE_ENV, AI_TEST_ROUTES: ' anthropic-api ' })
+            .assistantModels.testRoutes,
+        ).toEqual(['anthropic-api']);
+      }
+    });
+
+    it('fails boot in production and when NODE_ENV is not set explicitly', () => {
+      expect(() =>
+        loadAppConfig({
+          HOSTED_MARKETS: 'AU',
+          NODE_ENV: 'production',
+          CLAMD_HOST: 'clamav',
+          AI_TEST_ROUTES: 'anthropic-api',
+        }),
+      ).toThrow(/AI_TEST_ROUTES: refused unless NODE_ENV/);
+      expect(() =>
+        loadAppConfig({ HOSTED_MARKETS: 'AU', AI_TEST_ROUTES: 'anthropic-api' }),
+      ).toThrow(/AI_TEST_ROUTES: refused unless NODE_ENV/);
+    });
+
+    it('fails boot on any other route kind and on a repeated name', () => {
+      for (const value of [
+        'bedrock-mantle',
+        'in-house-http',
+        'anthropic-api,anthropic-api',
+        'anthropic-api,',
+      ]) {
+        expect(() =>
+          loadAppConfig({ HOSTED_MARKETS: 'AU', NODE_ENV: 'test', AI_TEST_ROUTES: value }),
+        ).toThrow(/AI_TEST_ROUTES: must be distinct names among anthropic-api/);
       }
     });
   });
@@ -639,6 +679,7 @@ describe('loadAppConfig', () => {
         bedrockApiKeys: { AU: bedrockKey },
         inHouseApiKeys: {},
         removedVariables: [],
+        testRoutes: [],
       });
     });
 
@@ -663,6 +704,7 @@ describe('loadAppConfig', () => {
         bedrockApiKeys: {},
         inHouseApiKeys: {},
         removedVariables: ['ASSISTANT_MODEL_FAST', 'ASSISTANT_MODEL_BALANCED'],
+        testRoutes: [],
       });
       expect(JSON.stringify(config.assistantModels)).not.toContain('provider-model-fast-1');
       expect(

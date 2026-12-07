@@ -126,8 +126,11 @@ rotating means a new key, the secret updated, the API restarted, then the old ke
    log. Merge with john's phrase.
 3. Kazem sets `AI_BEDROCK_API_KEY` and restarts the API (keys are read at boot).
 4. The `Assistant real-model evaluation` workflow runs on main with the model family (for example
-   `claude-haiku-5-5`, tier `fast`). On a pass, a PR adds the entry to
-   `apps/api/src/platform/ai/evaluations/results.ts` with the run link. Merge with john's phrase.
+   `claude-haiku-5-5`) and route `bedrock-mantle`. On a pass, a PR adds the entry
+   (`measuredOn: 'bedrock-mantle'`) to `apps/api/src/platform/ai/evaluations/results.ts` with the
+   run link. Merge with john's phrase. This run is needed even when a pass measured on
+   `anthropic-api` is already recorded: that pass counts only on test stacks (ADR-0058 decision 4). The reviewer of that PR checks that `measuredOn` matches the `route` in the
+   run's report.
 5. Before the first capability is on: the AU caps (day, month, guest pool) are set in the panel
    (AI Gateway, Limits). AU has no cap in Market config, so without this nothing is enforced.
 6. john switches the capability on in the admin panel. The catalog description writer has no

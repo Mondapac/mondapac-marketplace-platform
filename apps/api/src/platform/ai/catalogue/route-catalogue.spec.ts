@@ -117,11 +117,29 @@ describe('the AI route catalogue (ADR-0052 decision 2)', () => {
             provider: 'anthropic',
             family: 'm',
             promptVersion: 'p',
+            measuredOn: 'anthropic-api' as const,
             passedOn: '2026-11-25',
             reference: '',
           },
         ]),
     ).toThrow(/needs a day and a reference/);
+  });
+
+  it('refuses an evaluation pass without the route it was measured on (ADR-0058)', () => {
+    expect(
+      () =>
+        new EvaluationResults([
+          {
+            capability: 'a.b',
+            provider: 'anthropic',
+            family: 'm',
+            promptVersion: 'p',
+            measuredOn: 'somewhere' as 'anthropic-api',
+            passedOn: '2026-11-25',
+            reference: 'run 1',
+          },
+        ]),
+    ).toThrow(/needs the route it was measured on/);
   });
 
   describe('the in-house model rows (ADR-0052 decision 6, G6a)', () => {

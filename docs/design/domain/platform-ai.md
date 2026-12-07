@@ -182,8 +182,8 @@ number so the partner team can work in parallel (G6).
   the Anthropic API rows have no region recorded, so no route is usable and every capability is off
   until Hassan records a row. Evaluation passes live in `evaluations/results.ts` (empty), bound to
   capability, provider, family and prompt version; a pass of a family holds on each of its routes.
-  The one exception (an evaluation run may use a row without a pass) is a router subclass under
-  `test/` only, so the API cannot build it.
+  The one exception (an evaluation run may use a row without a pass) is the router's
+  `evaluationPlan`, which only the evaluation gateway calls; `plan` never takes a row without a pass.
 - Region pinning (Hassan, G3 review): a Bedrock row's model id is the in-region id (`anthropic.…`)
   or Australia's profile (`au.anthropic.…`), never a cross-region profile (`global.`, `apac.` …).
   A checked-in Anthropic API row records no region until the adapter sends a region control. The
@@ -212,6 +212,15 @@ number so the partner team can work in parallel (G6).
   as a bearer token (`AI_BEDROCK_API_KEY`). The provider-reported region check is deferred
   (FE-20261125-ai-gateway-region-check); Bedrock prices are first-party list prices until Kazem
   records Bedrock's (FE-20261125-ai-gateway-bedrock-price).
+
+### Test-only route (ADR-0058, 6 Dec 2026)
+`AI_TEST_ROUTES=anthropic-api` (development and test stacks only; refused at boot otherwise) makes
+the `anthropic-api` rows skip the recorded data-terms check and the Market's residency region. The
+key, the retirement day and the evaluation gate still apply. Synthetic or operational-test data
+only. The evaluation workflow takes a required `route` input and sets it only for `anthropic-api`.
+Each recorded pass names the route it was measured on (`measuredOn`); a pass measured on a route
+without a recorded check counts only on a stack where that route is test-only, so production needs
+the run again on the Bedrock route before the Market goes live.
 
 ## 7. Cost and limits
 
