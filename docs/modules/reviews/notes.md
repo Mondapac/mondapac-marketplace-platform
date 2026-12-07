@@ -412,6 +412,13 @@ unreadable.
   linked from the product reviews section and the footer. The v2 design called for an editor page;
   that is recorded in the future-enhancements register (reviews-policy-page-in-editor). The words
   need john's approval before real buyers see the switch on.
+- Review policy text approved by john on 7 Dec 2026 (13 sections, no fixed day numbers: the
+  windows are live settings and the buyer sees the dates on the order). The page is now the
+  Content › Pages system page `review-policy` (template `system.info`, not legal): a published
+  version is shown and translated like the footer pages (`page.review-policy.*`); until then the
+  route shows the approved text from the catalogue (`src/reviews/policy-sections.ts` lists its
+  keys), never "coming soon". A failed read shows "didn't load". Lawyer review before real buyers:
+  FE-20261207-reviews-policy-lawyer-review.
 
 ## Reviews v2 phase 2 (seller rings, Top rated)
 

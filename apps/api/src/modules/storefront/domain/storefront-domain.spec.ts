@@ -203,6 +203,7 @@ describe('templates and system pages', () => {
       ['privacy', '/privacy'],
       ['seller-guidelines', '/sell/guidelines'],
       ['seller-terms', '/sell/terms'],
+      ['review-policy', '/review-policy'],
     ]);
     expect(info.every((p) => p.editLevel === 'full')).toBe(true);
     expect(SYSTEM_PAGE_LIST.filter((p) => p.legal).map((p) => p.key)).toEqual([

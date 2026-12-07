@@ -751,30 +751,91 @@
   },
   "review-policy": {
     "title": "Review policy",
-    "intro": "Reviews help buyers choose. This page explains how reviews work on Mondapac so you can trust what you read.",
+    "intro": "Reviews help you choose. On Mondapac, every review comes from a buyer who really received the order. This page explains who can write a review, how we check reviews, when we take one down, and what sellers can and cannot do.",
     "who": {
       "title": "Who can write a review",
-      "body": "Only a buyer who received an order can review the products in it and rate the seller, and only for a limited time after delivery. Every review is marked Verified purchase. A seller cannot review its own products, and a member of a seller's team cannot mark reviews helpful for that seller."
+      "p1": "Only a signed-in buyer whose order was delivered or collected can review the products in it and rate the seller of that order. Every review is marked Verified purchase.",
+      "p2": "You can write a review for a limited time after delivery. Your order and your Reviews page show the last day.",
+      "p3": "You can review each product once. If you buy it again, your review stays and its label shows your latest purchase.",
+      "p4": "A refunded order can still be reviewed, because an honest account of a bad experience helps other buyers.",
+      "p5": "Sellers, their staff and anyone linked to a seller's account cannot review that seller's products or rate that seller."
+    },
+    "what": {
+      "title": "What a review shows",
+      "p1": "A product review has 1 to 5 stars and, if you like, a title, a few words, quick tags such as Fresh or Well packed, and photos.",
+      "p2": "Your review shows your first name and the first letter of your last name, or only Verified buyer if you choose. It also shows the store you bought from and the day you posted it (and the day you last edited it), never the exact time.",
+      "p3": "A product's stars bring together the reviews from every store that sells it. Each review says which store it was bought from.",
+      "p4": "You can also rate the seller of each order: how happy you were, whether the items matched their description, and whether the order arrived in good order. Seller ratings appear only as totals on the seller's page, and only once the seller has enough rated orders. Your own seller rating is never shown with your name."
     },
     "honest": {
       "title": "We do not hide honest reviews",
-      "body": "A review is published as the buyer wrote it, good or bad. We never hide or remove a review because it is negative, and a seller cannot ask us to. Sellers cannot hide or change a review."
+      "p1": "We publish reviews as buyers write them, good or bad. We never change the words of a review.",
+      "p2": "We never hide or remove a review because it is negative, and a seller cannot ask us to. Sellers cannot hide, change or delete a review.",
+      "p3": "The number of stars never decides whether a review is published or checked."
     },
     "incentives": {
       "title": "No rewards for reviews",
-      "body": "We do not give credit, discounts or other rewards for writing a review, and sellers must not offer them. A review that was paid for or rewarded is removed."
+      "p1": "We do not give credit, discounts or other rewards, such as gifts, for writing a review or for a good rating, and sellers must not offer them.",
+      "p2": "We ask every buyer with a delivered order in the same way, by email and in their account, whatever their experience was. We do not ask only happy buyers.",
+      "p3": "A review written for a reward, or one that demands something in return for a better rating, is taken down. A seller who offers rewards for reviews breaks our seller rules."
     },
-    "moderation": {
+    "checks": {
       "title": "How reviews are checked",
-      "body": "Automatic checks look for contact details, links, abusive words and repeated text. A review that is flagged waits for a person to look at it. A person may hide a review only for a clear reason: it shares personal information, it is abusive, it is not about the product, it is not from a real purchase, it is spam, it was paid for, or it is illegal or defamatory. If a review of yours is hidden, your account shows the reason."
+      "p1": "Automatic checks look at every review for phone numbers, email and web addresses, street addresses, links or code, abusive words, repeated text, and signs of fake activity, such as many new accounts reviewing one seller at the same time.",
+      "p2": "A review with no problems is published straight away. A review that a check flags is not rejected: it waits until a person on our team looks at it. A review with photos always waits for a person.",
+      "p3": "At busy times we may check every review by hand before it is published. When we do, it applies to all reviews alike, good or bad.",
+      "p4": "To stop misuse, one account can write only a limited number of reviews each day."
+    },
+    "takedown": {
+      "title": "When we take a review down",
+      "p1": "A person on our team may take a review down only for one of these reasons:",
+      "item1": "It shares personal information, such as a name, phone number or address.",
+      "item2": "It is abusive, offensive or discriminatory.",
+      "item3": "It is not about the product or the order.",
+      "item4": "It does not come from a real purchase.",
+      "item5": "It was written for a reward, or it demands something in return for a better rating.",
+      "item6": "It is spam or copied text.",
+      "item7": "It breaks the law or makes false claims about a person or business.",
+      "p2": "Most reviews we take down are hidden and can be restored if we got it wrong. A review that breaks the law, makes false claims or shares private information may be removed for good.",
+      "p3": "If we take your review down, you get a notice in your account with the reason. If you think we made a mistake, <contact>contact us</contact> and a person will look at it again."
+    },
+    "photos": {
+      "title": "Photos",
+      "p1": "You can add up to three photos of the product you received. Only add photos you took yourself.",
+      "p2": "Do not show people's faces, delivery labels, addresses or other personal details.",
+      "p3": "We remove the location and other hidden details from every photo. A person checks each photo before anyone else sees it, and we may remove a single photo that breaks these rules."
     },
     "sellers": {
       "title": "What sellers can do",
-      "body": "A seller can write one public reply under a review, shown with the date. A seller can also report a review that breaks these rules. A report does not hide the review: a person checks it first."
+      "p1": "A seller can post one public reply under a review, shown with its date. Replies are checked for contact details, links and abusive words, like reviews.",
+      "p2": "A seller can report a review that breaks these rules. A report does not hide the review: a person checks it first.",
+      "p3": "Sellers do not see your email address, phone number or delivery address through reviews."
+    },
+    "report": {
+      "title": "Reporting a review",
+      "p1": "If you are signed in, you can report a review that you think breaks this policy: for example, it shares personal information, it is abusive, it is not about the product, or it seems fake.",
+      "p2": "The review stays up while we look. Our team checks reported reviews against this policy and acts only when a rule is broken."
+    },
+    "helpful": {
+      "title": "Helpful votes and the order of reviews",
+      "p1": "Signed-in buyers can mark a review as helpful. You cannot mark your own review, and a seller's team cannot mark reviews of their own store.",
+      "p2": "Reviews are shown newest first. You can also sort by Most helpful, or filter by stars, tags or photos. We do not move good reviews up or bad reviews down."
     },
     "yours": {
       "title": "Your reviews",
-      "body": "You can edit your review for a limited time and delete it at any time. You can choose to show only Verified buyer instead of your first name. If you delete your account, your reviews stay as Former customer."
+      "p1": "You can edit your review for a limited time after you first post it. An edited review goes through the same checks again.",
+      "p2": "You can delete your review at any time. Its words, tags and photos are deleted with it.",
+      "p3": "We tell you in your account when your review is published, held for a check, taken down or restored, and when the seller replies.",
+      "p4": "If you delete your account, your reviews stay as Former customer, with no link to you, and your photos are deleted.",
+      "p5": "How we handle your personal information is explained in our <privacy>Privacy policy</privacy>."
+    },
+    "certificates": {
+      "title": "Reviews and certificates",
+      "p1": "A review is the buyer's own opinion. It does not change a product's details or its certificates. Certificates shown on Mondapac are reviewed by the platform, not by buyers."
+    },
+    "contact": {
+      "title": "Questions",
+      "p1": "If you have a question about a review, or think we got a decision wrong, use the <contact>Contact us</contact> page under Help."
     },
     "home": "Back to the shop"
   },

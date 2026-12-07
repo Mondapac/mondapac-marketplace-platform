@@ -28,6 +28,7 @@ export const RESERVED_SLUGS: ReadonlySet<string> = new Set([
   'privacy',
   'seller-guidelines',
   'seller-terms',
+  'review-policy',
   'admin',
   'api',
   'c',

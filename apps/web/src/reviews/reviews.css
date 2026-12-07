@@ -452,6 +452,19 @@
 .state.policy p {
   margin: 0;
 }
+/* The built-in text's list and links read like a published information page (globals.css). */
+.state.policy ul {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-inline-start: 20px;
+  list-style: disc;
+  color: var(--sf-slate);
+}
+.state.policy a:not(.btn) {
+  color: var(--sf-teal);
+  text-decoration: underline;
+}
 
 /* Reviews v2 phase 3: quick tags on the product page (counts that filter), on each review and on
    the review form. */
