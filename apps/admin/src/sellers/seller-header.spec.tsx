@@ -9,7 +9,8 @@ vi.mock('next/navigation', () => ({ useRouter: () => router }));
 vi.mock('../api/client.ts', () => ({ callApi: vi.fn() }));
 
 import { callApi } from '../api/client.ts';
-import { SellerHeader, sellerOrdersHref, storeUrlOf } from './seller-header.tsx';
+import { sellerOrdersHref, storeUrlOf } from './header-links.ts';
+import { SellerHeader } from './seller-header.tsx';
 import { expectToast } from '../../test/toast-spy.ts';
 
 const call = vi.mocked(callApi);

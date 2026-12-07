@@ -5,17 +5,10 @@ import { useTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
 import { PageHeader } from '@mondapac/ui';
 import { callApi } from '../api/client.ts';
+import { sellerOrdersHref } from './header-links.ts';
 import { recalculatePath } from './health-types.ts';
 import { OwnerResetDialog } from './owner-second-factor-card.tsx';
 import { SellerAccessAction } from './seller-access-card.tsx';
-
-/** `/orders?sellerId=`: the Orders list for one seller. */
-export const sellerOrdersHref = (sellerId: string): string => `/orders?sellerId=${sellerId}`;
-
-/** The storefront page of a shop, or null when the panel has no storefront origin or the seller no slug. */
-export function storeUrlOf(origin: string | null, slug: string | null): string | null {
-  return origin === null || slug === null || slug === '' ? null : `${origin}/s/${slug}`;
-}
 
 /**
  * The title row of the admin seller page (seller page v2, phase 1): the store name with the access

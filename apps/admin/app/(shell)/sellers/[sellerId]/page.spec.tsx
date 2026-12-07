@@ -53,8 +53,6 @@ vi.mock('../../../../src/sellers/seller-header.tsx', () => ({
       {props.storeName}
     </header>
   ),
-  storeUrlOf: (origin: string | null, slug: string | null) =>
-    origin === null || slug === null ? null : `${origin}/s/${slug}`,
 }));
 vi.mock('../../../../src/sellers/category-proposals-card.tsx', () => ({
   CategoryProposalsCard: ({ canSeeQueue }: { canSeeQueue: boolean }) => (

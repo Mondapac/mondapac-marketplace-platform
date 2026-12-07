@@ -51,7 +51,8 @@ import { CategoryProposalsCard } from '../../../../src/sellers/category-proposal
 import { DECIDE_PERMISSION as PROPOSAL_DECIDE_PERMISSION } from '../../../../src/categories/proposals/types.ts';
 import { BackToSellers, ReviewView } from '../../../../src/sellers/review-view.tsx';
 import { ACCESS, ACCESS_TONE } from '../../../../src/sellers/access-tone.ts';
-import { SellerHeader, storeUrlOf } from '../../../../src/sellers/seller-header.tsx';
+import { storeUrlOf } from '../../../../src/sellers/header-links.ts';
+import { SellerHeader } from '../../../../src/sellers/seller-header.tsx';
 import { known } from '../../../../src/sellers/format.ts';
 import { VIEW_PERMISSION as ORDERS_VIEW_PERMISSION } from '../../../../src/orders/types.ts';
 import { ProgressView } from '../../../../src/sellers/progress-view.tsx';
