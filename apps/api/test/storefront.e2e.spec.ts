@@ -66,6 +66,7 @@ it('maps every refusal code of the storefront routes to its exact status', () =>
     'storefront.slug-taken': 409,
     'storefront.nothing-to-publish': 409,
     'storefront.draft-changed': 409,
+    'storefront.page-own-draft': 409,
     'storefront.conflict': 409,
     'storefront.seo-version-not-found': 404,
     'second-factor.required': 403,

@@ -152,6 +152,32 @@ describe.each(TEST_MARKETS)('storefront page store in market %s (database)', (co
     });
   });
 
+  it('remembers every admin who changed a draft, once each, but not the publisher', async () => {
+    const page = dynamicPage();
+    await insert(page);
+    const v1 = await draft(page.id, 1);
+    const second = { at: T0.add({ minutes: 5 }), by: ids.next<'Account'>() };
+    const third = { at: T0.add({ minutes: 6 }), by: ids.next<'Account'>() };
+    await value(market, () => pages.updateDraft(market, v1, { main: [] }, second));
+    await value(market, () =>
+      pages.updateDraftSettings(market, v1, { title: 'x', seo: {} }, second),
+    );
+    await value(market, () => pages.updateDraft(market, v1, { main: [] }, third, false));
+    const read = await value(market, () => pages.findDraft(market, page.id));
+    expect(read?.editedBy).toEqual([stamp(1).by, second.by]);
+    expect(read?.createdBy).toBe(stamp(1).by);
+    expect(read?.updatedBy).toBe(third.by);
+    // At most 200 editors and no NULL entry, at the database.
+    expect(
+      await code_(
+        sql.query(
+          `UPDATE storefront.page_versions SET edited_by = array_append(edited_by, NULL) WHERE id = $1`,
+          [v1],
+        ),
+      ),
+    ).toBe(CHECK);
+  });
+
   it('keeps slugs, system keys and old slugs unique per Market', async () => {
     const page = dynamicPage();
     await insert(page);

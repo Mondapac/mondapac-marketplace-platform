@@ -268,6 +268,11 @@ export interface SystemPageDefinition {
   readonly editLevel: EditLevel;
   /** The page's path in the buyer site; a `:name` part is filled by the app. */
   readonly path: string;
+  /**
+   * A legal page (terms, privacy, seller terms; john's Q5, 7 Dec 2026): a second person publishes
+   * it, never an admin who changed its draft.
+   */
+  readonly legal: boolean;
 }
 
 const system = (
@@ -275,7 +280,8 @@ const system = (
   templateKey: string,
   editLevel: EditLevel,
   path: string,
-): SystemPageDefinition => ({ key, templateKey, editLevel, path });
+  legal = false,
+): SystemPageDefinition => ({ key, templateKey, editLevel, path, legal });
 
 export const SYSTEM_PAGE_LIST: readonly SystemPageDefinition[] = [
   system('home', 'system.home', 'full', '/'),
@@ -298,15 +304,19 @@ export const SYSTEM_PAGE_LIST: readonly SystemPageDefinition[] = [
   system('help-contact', 'system.info', 'full', '/help/contact'),
   system('help-certificates', 'system.info', 'full', '/help/certificates'),
   system('about', 'system.info', 'full', '/about'),
-  system('terms', 'system.info', 'full', '/terms'),
-  system('privacy', 'system.info', 'full', '/privacy'),
+  system('terms', 'system.info', 'full', '/terms', true),
+  system('privacy', 'system.info', 'full', '/privacy', true),
   system('seller-guidelines', 'system.info', 'full', '/sell/guidelines'),
-  system('seller-terms', 'system.info', 'full', '/sell/terms'),
+  system('seller-terms', 'system.info', 'full', '/sell/terms', true),
 ];
 
 export const SYSTEM_PAGES: ReadonlyMap<string, SystemPageDefinition> = new Map(
   SYSTEM_PAGE_LIST.map((page) => [page.key, page]),
 );
+
+/** Whether a page is a legal system page, which a second person must publish. */
+export const isLegalPage = (page: { readonly systemKey: string | null }): boolean =>
+  page.systemKey !== null && SYSTEM_PAGES.get(page.systemKey)?.legal === true;
 
 /** The system page that holds the navigation; edited and approved through its own use cases. */
 export const NAVIGATION_KEY = 'navigation';

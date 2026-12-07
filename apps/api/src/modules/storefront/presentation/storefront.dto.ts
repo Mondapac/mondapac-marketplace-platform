@@ -33,6 +33,11 @@ export class PageSummaryBody {
   @ApiProperty() templateKey!: string;
   @ApiProperty() title!: string;
   @ApiProperty({ enum: ['full', 'limited', 'locked', 'navigation'] }) editLevel!: string;
+  @ApiProperty({
+    description:
+      'A legal page (terms, privacy, seller terms): an admin who changed its draft may not publish it.',
+  })
+  legal!: boolean;
   @ApiProperty({ enum: ['default', 'draft', 'scheduled', 'published', 'ended', 'archived'] })
   status!: string;
   @ApiProperty() hasDraft!: boolean;
@@ -64,7 +69,7 @@ export class PageDetailBody extends PageSummaryBody {
   @ApiProperty({ type: [Object], description: SLOT_DESCRIPTION }) slots!: object[];
   @ApiProperty({
     type: Object,
-    description: `{ versionNo (null: not created yet; what a new draft starts from), placements, settings (what publishing puts on the page; null: unchanged), updatedAt }. ${PLACEMENTS_DESCRIPTION}`,
+    description: `{ versionNo (null: not created yet; what a new draft starts from), placements, settings (what publishing puts on the page; null: unchanged), updatedAt, editedByYou (the reader changed this draft) }. ${PLACEMENTS_DESCRIPTION}`,
   })
   draft!: object;
   @ApiProperty({ type: Object, nullable: true, description: '{ versionNo, placements }' })
@@ -87,7 +92,7 @@ export class CatalogueBody {
   templates!: object[];
   @ApiProperty({ type: [Object], description: '{ key, fields }: the closed module catalogue.' })
   modules!: object[];
-  @ApiProperty({ type: [Object], description: '{ key, templateKey, editLevel, path }' })
+  @ApiProperty({ type: [Object], description: '{ key, templateKey, editLevel, path, legal }' })
   systemPages!: object[];
 }
 
@@ -193,6 +198,7 @@ export const summaryBody = (view: PageSummaryView): PageSummaryBody => ({
   templateKey: view.templateKey,
   title: view.title,
   editLevel: view.editLevel,
+  legal: view.legal,
   status: view.status,
   hasDraft: view.hasDraft,
   publishedVersionNo: view.publishedVersionNo,
@@ -226,6 +232,7 @@ export const detailBody = (view: PageDetailView): PageDetailBody => ({
     placements: placementsBody(view.draft.placements),
     settings: settingsBody(view.draft.settings),
     updatedAt: instant(view.draft.updatedAt),
+    editedByYou: view.draft.editedByYou,
   },
   published:
     view.published === null

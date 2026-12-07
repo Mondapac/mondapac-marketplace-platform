@@ -80,6 +80,37 @@ describe('who sees what', () => {
   });
 });
 
+describe('a legal page (second person)', () => {
+  const legal = (editedByYou: boolean) => {
+    const base = page({
+      kind: 'system',
+      id: null,
+      systemKey: 'terms',
+      path: '/terms',
+      legal: true,
+    });
+    return { ...base, draft: { ...base.draft, editedByYou } };
+  };
+
+  it('keeps Publish off for the admin who changed the draft, and says why', () => {
+    mount(legal(true));
+    expect(screen.getByRole('button', { name: 'Publish' }).matches(':disabled')).toBe(true);
+    const hint = screen.getByText(/You changed this draft, so another admin must publish it/);
+    expect(screen.getByRole('button', { name: 'Publish' }).getAttribute('aria-describedby')).toBe(
+      hint.id,
+    );
+  });
+
+  it('lets another admin publish, says it needs a second person, and words the refusal', async () => {
+    call.mockResolvedValue(refused('storefront.page-own-draft'));
+    mount(legal(false));
+    press('Publish');
+    expect(screen.getByText(/This is a legal page: it needs a second person/)).toBeTruthy();
+    inDialog('Publish');
+    await screen.findByText(/you cannot publish this legal page/);
+  });
+});
+
 describe('publish', () => {
   it('asks first, then sends the draft version and time it reviewed and reads the page again', async () => {
     call.mockResolvedValue(ok);

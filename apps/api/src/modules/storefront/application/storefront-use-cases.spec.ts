@@ -64,6 +64,8 @@ const id = <T extends string>(n: number): Id<T> => {
 };
 const EDITOR = id<'Account'>(0xed);
 const ADMIN = id<'Account'>(0xad);
+/** A second platform admin, for the two-person publish of a legal page. */
+const ADMIN_TWO = id<'Account'>(0xae);
 const ACTIONS = new Set<string>(STOREFRONT_AUDIT_ACTIONS.map((a) => a.action));
 const EDITOR_KEYS = [
   STOREFRONT_PAGE_READ.key,
@@ -202,7 +204,10 @@ class MemoryPages implements PageRepository {
       state: 'draft',
       settings: null,
       createdAt: stamp.at,
+      createdBy: stamp.by,
       updatedAt: stamp.at,
+      updatedBy: stamp.by,
+      editedBy: [stamp.by],
       publishedAt: null,
     });
   }
@@ -211,6 +216,7 @@ class MemoryPages implements PageRepository {
     versionId: Id<'StorefrontPageVersion'>,
     placements: Record<string, unknown>,
     stamp: Stamp,
+    editor = true,
   ) {
     const row = this.versionRows.get(versionId)!;
     if (row.state === 'draft') {
@@ -218,6 +224,9 @@ class MemoryPages implements PageRepository {
         ...row,
         placements: structuredClone(placements),
         updatedAt: stamp.at,
+        updatedBy: stamp.by,
+        editedBy:
+          editor && !row.editedBy.includes(stamp.by) ? [...row.editedBy, stamp.by] : row.editedBy,
       });
     }
     return Promise.resolve();
@@ -234,6 +243,8 @@ class MemoryPages implements PageRepository {
         ...row,
         settings: structuredClone(settings),
         updatedAt: stamp.at,
+        updatedBy: stamp.by,
+        editedBy: row.editedBy.includes(stamp.by) ? row.editedBy : [...row.editedBy, stamp.by],
       });
     }
     return Promise.resolve();
@@ -274,7 +285,10 @@ describe.each([['AU'], ['ZZ']] as const)('storefront pages and navigation in mar
     check: (context: CallContext, declaration: AccessDeclaration) => {
       const actor = context.actor;
       const held =
-        actor.kind === 'authenticated' && actor.accountId === ADMIN ? ADMIN_KEYS : EDITOR_KEYS;
+        actor.kind === 'authenticated' &&
+        (actor.accountId === ADMIN || actor.accountId === ADMIN_TWO)
+          ? ADMIN_KEYS
+          : EDITOR_KEYS;
       const rule = declaration.rule;
       const allowed = rule.kind !== 'permissions' || rule.allOf.every((key) => held.includes(key));
       return Promise.resolve(
@@ -295,6 +309,7 @@ describe.each([['AU'], ['ZZ']] as const)('storefront pages and navigation in mar
     );
   const editor = actor(EDITOR);
   const admin = actor(ADMIN);
+  const adminTwo = actor(ADMIN_TWO);
   const buyer = testCallContext(market, 'anonymous');
 
   let pages: MemoryPages;
@@ -455,6 +470,34 @@ describe.each([['AU'], ['ZZ']] as const)('storefront pages and navigation in mar
     ]);
     // Other footer pages are still unpublished.
     expect((await published('privacy')).page.versionNo).toBeNull();
+  });
+
+  it('has a second admin publish a legal page: never one who changed its draft', async () => {
+    const text = {
+      module: 'text-block',
+      config: { blocks: [{ type: 'paragraph', spans: [{ text: 'We keep your data safe.' }] }] },
+    };
+    const first = await value<PageDetailView>(
+      run(AddStorefrontModule, admin, { page: 'privacy', slot: 'body', body: text }),
+    );
+    expect(first.legal).toBe(true);
+    expect(first.draft.editedByYou).toBe(true);
+    // The editor then changes the same draft: the admin still changed it earlier.
+    await value(run(AddStorefrontModule, editor, { page: 'privacy', slot: 'body', body: text }));
+    expect(await errorOf(publish(admin, 'privacy'))).toEqual({ code: 'storefront.page-own-draft' });
+    const seen = await value<PageDetailView>(
+      run(ViewStorefrontPage, adminTwo, { page: 'privacy' }),
+    );
+    expect(seen.draft.editedByYou).toBe(false);
+    const done = await value<PageDetailView>(publish(adminTwo, 'privacy'));
+    expect(done.published?.versionNo).toBe(1);
+    expect((await published('privacy')).page.versionNo).toBe(1);
+
+    // A page that is not legal: the admin who changed it may publish it.
+    await value(run(AddStorefrontModule, admin, { page: 'help', slot: 'body', body: text }));
+    const help = await value<PageDetailView>(publish(admin, 'help'));
+    expect(help.legal).toBe(false);
+    expect(help.published?.versionNo).toBe(1);
   });
 
   it('edits, switches off, reorders and removes modules; a switched-off module is not served', async () => {

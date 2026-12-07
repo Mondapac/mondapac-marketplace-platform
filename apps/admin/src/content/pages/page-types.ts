@@ -58,6 +58,8 @@ export interface PageSummary {
   readonly templateKey: string;
   readonly title: string;
   readonly editLevel: string;
+  /** A legal page (terms, privacy, seller terms): an admin who changed its draft may not publish it. */
+  readonly legal?: boolean;
   readonly status: string;
   readonly hasDraft: boolean;
   readonly publishedVersionNo: number | null;
@@ -136,6 +138,8 @@ export interface PageDetail extends PageSummary {
     /** What publishing puts on the page; null: the page's own settings stay. */
     readonly settings: PendingSettings | null;
     readonly updatedAt: string | null;
+    /** The reader changed this draft (a legal page then needs another admin to publish it). */
+    readonly editedByYou?: boolean;
   };
   readonly published: { readonly versionNo: number; readonly placements: Placements } | null;
   /** Module texts of the draft with a blocked word: a warning, the draft is saved all the same. */

@@ -65,6 +65,9 @@ model StorefrontPageVersion {
   createdBy   String         @map("created_by") @db.Uuid
   updatedAt   DateTime       @map("updated_at") @db.Timestamptz(6)
   updatedBy   String         @map("updated_by") @db.Uuid
+  /// Every admin who changed the version while it was a draft, each once (a legal page is
+  /// published only by someone else; footer pages phase 0).
+  editedBy    String[]       @default([]) @map("edited_by") @db.Uuid
   publishedAt DateTime?      @map("published_at") @db.Timestamptz(6)
   publishedBy String?        @map("published_by") @db.Uuid
   page        StorefrontPage @relation(fields: [marketId, pageId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
