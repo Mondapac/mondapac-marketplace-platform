@@ -331,8 +331,8 @@ describe.each(TEST_MARKETS)('seller reviews in market %s (database)', (code) => 
     });
     expect(result.value.arrival).toMatchObject({
       shown: true,
-      answers: minimum,
-      reasons: [{ code: 'damaged', count: 1 }],
+      answers: Math.max(5, Math.round(minimum / 5) * 5), // rounded to steps of 5
+      reasons: [{ code: 'damaged', count: 5 }],
     });
     expect(JSON.stringify(result.value)).not.toContain(buyer);
   });
