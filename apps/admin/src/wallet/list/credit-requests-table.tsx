@@ -158,6 +158,10 @@ export function CreditRequestsTable({
         })
       }
       columns={defs}
+      rowLink={{
+        href: (row) => `/wallet/credits?customer=${encodeURIComponent(row.customerAccountId)}`,
+        primaryHasLink: true,
+      }}
       selection={{
         state: selection,
         labels: {

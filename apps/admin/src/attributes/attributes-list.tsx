@@ -237,6 +237,7 @@ export function AttributesList({
       defaultColumns: ['type', 'status', 'products', 'feature-sets', 'languages'],
       columnDefs,
       rowActions,
+      rowLink: { href: (row) => attributePath(row.id), primaryHasLink: true },
       icon: 'package',
       savedKey: 'admin.catalog.attributes',
     }),

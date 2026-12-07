@@ -50,11 +50,20 @@ export function useSuperListQuery<Q extends { readonly page: number }>({
   defaultQuery,
   forView,
   withView,
-  searchOf,
+  searchOf: rawSearchOf,
   withSearch,
   searchDelayMs = 300,
   searchAccepts,
 }: SuperListQueryOptions<Q>): SuperListQuery<Q> {
+  // A saved filter or a server answer can hold no search text (null or missing); the search box
+  // then shows nothing. It must never show the word "null".
+  const searchOf = useCallback(
+    (query: Q): string => {
+      const text: unknown = rawSearchOf(query);
+      return typeof text === 'string' ? text : '';
+    },
+    [rawSearchOf],
+  );
   const [query, setQuery] = useState<Q>(defaultQuery);
   const [draft, setDraft] = useState(searchOf(defaultQuery));
   const [savedId, setSavedId] = useState<string | null>(null);

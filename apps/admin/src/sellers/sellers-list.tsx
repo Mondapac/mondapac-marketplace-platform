@@ -527,6 +527,10 @@ export function SellersList({
           rowId={(row) => row.sellerId}
           rowName={(row) => row.storeName ?? unnamed}
           columns={tableColumns}
+          rowLink={{
+            href: (row) => `/sellers/${encodeURIComponent(row.sellerId)}`,
+            primaryHasLink: true,
+          }}
           selection={{
             state: selection,
             labels: {

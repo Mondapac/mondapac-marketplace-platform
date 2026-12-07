@@ -168,10 +168,15 @@ export function ActivitiesList({
       defaultColumns: ['code', 'description', 'categories', 'status'],
       columnDefs,
       rowActions,
+      rowLink: {
+        open: (row) => {
+          if (row.actions.includes('edit')) onOpen({ kind: 'form', activity: row });
+        },
+      },
       icon: 'package',
       savedKey: 'admin.catalog.business-activities',
     }),
-    [tl, columnDefs, rowActions, nameOf],
+    [tl, columnDefs, rowActions, nameOf, onOpen],
   );
   const created = useDateFilter({
     id: 'created',

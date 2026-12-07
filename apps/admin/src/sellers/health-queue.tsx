@@ -457,6 +457,10 @@ export function HealthQueue({
           rowId={(row) => row.sellerId}
           rowName={(row) => rowName(row, unnamed)}
           columns={tableColumns}
+          rowLink={{
+            href: (row) => `/sellers/${encodeURIComponent(row.sellerId)}`,
+            primaryHasLink: true,
+          }}
           selection={{
             state: selection,
             labels: {

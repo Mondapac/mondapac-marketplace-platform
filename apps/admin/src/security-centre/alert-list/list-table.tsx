@@ -128,6 +128,10 @@ export function AlertTable({
       rowId={(row) => row.id}
       rowName={(row) => row.title}
       columns={defs}
+      rowLink={{
+        href: (row) => `/security/alerts/${encodeURIComponent(row.id)}`,
+        primaryHasLink: true,
+      }}
       selection={{
         state: selection,
         labels: {

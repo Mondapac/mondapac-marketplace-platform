@@ -142,6 +142,10 @@ export function PayoutsTable({
       rowId={(row) => row.payoutId}
       rowName={(row) => tl('row-name', { id: shortId(row.payoutId), store: store(row) })}
       columns={defs}
+      rowLink={{
+        href: (row) => `/payouts/${encodeURIComponent(row.payoutId)}`,
+        primaryHasLink: true,
+      }}
       selection={{
         state: selection,
         labels: {

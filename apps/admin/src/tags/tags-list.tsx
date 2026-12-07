@@ -178,10 +178,15 @@ export function TagsList({
       defaultColumns: ['group', 'synonyms', 'status'],
       columnDefs,
       rowActions,
+      rowLink: {
+        open: (row) => {
+          if (row.actions.includes('edit')) onOpen({ kind: 'form', topic: row });
+        },
+      },
       icon: 'package',
       savedKey: 'admin.catalog.tags',
     }),
-    [tl, columnDefs, rowActions, nameOf],
+    [tl, columnDefs, rowActions, nameOf, onOpen],
   );
   const created = useDateFilter({
     id: 'created',

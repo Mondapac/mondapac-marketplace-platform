@@ -185,6 +185,7 @@ export function AfterPublicationList({
       defaultColumns: ['seller', 'reasons', 'status', 'opened'],
       columnDefs,
       rowActions,
+      rowLink: { open: onOpen },
       ...(canDecide
         ? {
             bulk: [
@@ -202,7 +203,7 @@ export function AfterPublicationList({
       icon: 'package' as const,
       savedKey: 'admin.catalog.offer-post-reviews',
     }),
-    [t, columnDefs, rowActions, canDecide],
+    [t, columnDefs, rowActions, canDecide, onOpen],
   );
   const sellers = useSellerOptions(t('seller-unnamed'));
   const categories = useCategoryOptions();
