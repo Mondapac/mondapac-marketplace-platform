@@ -31,6 +31,12 @@ import {
 } from '../application/ports/conversation.repository';
 import { GUEST_TOKENS, type GuestTokens } from '../application/ports/guest-tokens';
 import { MARKET_CALENDAR, type MarketCalendar } from '../application/ports/market-calendar';
+import {
+  ASSISTANT_BLOCKED_WORDS,
+  type AssistantBlockedWords,
+} from '../application/ports/blocked-words';
+import { LiveBlockedWords } from '../../../platform/content-filter/live-blocked-words';
+import { LiveAssistantBlockedWords } from './live-assistant-blocked-words';
 import { MESSAGE_LIMITS, type MessageLimits } from '../application/ports/message-limits';
 import { PREVIEW_TOKENS, type PreviewTokens } from '../application/ports/preview-tokens';
 import { QUICK_PROMPTS, type QuickPrompts } from '../application/ports/quick-prompts';
@@ -158,6 +164,12 @@ export const assistantProviders: readonly FactoryProvider[] = [
     inject: [APP_CONFIG],
     useFactory: (config: AppConfig): PreviewTokens =>
       new HmacPreviewTokens(config.assistantPreviewTokenKey),
+  },
+  {
+    provide: ASSISTANT_BLOCKED_WORDS,
+    inject: [LiveBlockedWords],
+    useFactory: (live: LiveBlockedWords): AssistantBlockedWords =>
+      new LiveAssistantBlockedWords(live),
   },
   {
     provide: QUICK_PROMPTS,

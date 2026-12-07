@@ -208,7 +208,8 @@ export type AssistantNotice =
   | 'cart-sign-in'
   | 'unavailable'
   | 'refused'
-  | 'tool-failed';
+  | 'tool-failed'
+  | 'blocked-word';
 
 const NOTICES: readonly AssistantNotice[] = [
   'see-cards',
@@ -219,6 +220,7 @@ const NOTICES: readonly AssistantNotice[] = [
   'unavailable',
   'refused',
   'tool-failed',
+  'blocked-word',
 ];
 
 const PAGES: readonly SitePage[] = [

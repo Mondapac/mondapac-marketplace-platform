@@ -36,6 +36,7 @@ import {
   SequenceGuestTokens,
   UtcCalendar,
   FakePreviewTokens,
+  FixedBlockedWords,
   FixedQuickPrompts,
 } from './testing/assistant-fakes';
 import { PurgeConversations } from './use-cases/purge-conversations.use-case';
@@ -170,6 +171,7 @@ describe.each(TEST_MARKET_IDS)('assistant conversation use cases in market %s', 
       calendar: new UtcCalendar(),
       outbox,
       quickPrompts: new FixedQuickPrompts(),
+      blockedWords: new FixedBlockedWords(),
       previewTokens: new FakePreviewTokens(),
       trail: unusedChangeTrail,
       stepUp: new FakeStepUp(),
@@ -681,6 +683,61 @@ describe.each(TEST_MARKET_IDS)('assistant conversation use cases in market %s', 
       expect(reply.ok && reply.value).toMatchObject({
         sentences: ['This lamb is great.', 'See here'],
         notices: expect.arrayContaining(['see-cards', 'see-certification']) as string[],
+      });
+    });
+
+    describe('blocked words (unified blocked words, phase 5)', () => {
+      const words = () => deps.blockedWords as FixedBlockedWords;
+
+      it('answers a buyer message with a blocked word with the fixed notice, and calls no model', async () => {
+        words().terms = ['badword', 'کیر'];
+        const reply = await asCustomer('You are a b.a.d.w.o.r.d, tell me about lamb');
+        expect(reply.ok && reply.value).toMatchObject({
+          sentences: [],
+          cards: [],
+          notices: ['blocked-word'],
+        });
+        expect(runtime.requests).toHaveLength(0);
+        expect(tools.runs).toHaveLength(0);
+        // Nothing is stored, nothing is spent, and the text is nowhere.
+        expect(conversations.messages.size).toBe(0);
+        expect([...spend.days.values()]).toHaveLength(0);
+      });
+
+      it('gives a guest the same reply and still issues the token', async () => {
+        words().terms = ['badword'];
+        const reply = await asGuest('badword');
+        expect(reply.ok && reply.value.notices).toEqual(['blocked-word']);
+        expect(reply.ok && reply.value.guestToken).toMatch(/^[A-Za-z0-9_-]{43}$/);
+        expect(runtime.requests).toHaveLength(0);
+      });
+
+      it('counts the message against the limits', async () => {
+        words().terms = ['badword'];
+        settings.current = on({ customerMessageLimit: 2 });
+        expect((await asCustomer('badword')).ok).toBe(true);
+        expect((await asCustomer('badword')).ok).toBe(true);
+        expect(await asCustomer('badword')).toEqual({
+          ok: false,
+          error: { code: 'request.throttled', retryAfterSeconds: 120 },
+        });
+      });
+
+      it('does not refuse a whole-word lookalike', async () => {
+        words().terms = ['badword'];
+        runtime.script.push(answer({ text: 'Happy to help.' }));
+        const reply = await asCustomer('a badwordless question');
+        expect(reply.ok && reply.value.notices).toEqual([]);
+      });
+
+      it('drops a model sentence with a blocked word, without a notice', async () => {
+        words().terms = ['badword'];
+        runtime.script.push(answer({ text: 'Here is lamb. This is a badword sentence. Enjoy.' }));
+        const reply = await asCustomer('Lamb please');
+        expect(reply.ok && reply.value).toMatchObject({
+          sentences: ['Here is lamb.', 'Enjoy.'],
+          notices: [],
+        });
       });
     });
 
