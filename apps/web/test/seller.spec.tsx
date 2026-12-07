@@ -124,6 +124,13 @@ describe('seller page header', () => {
 });
 
 describe('share menu', () => {
+  it('is drawn on <body>, outside the page layout, so no card button can cover it', async () => {
+    await renderPage();
+    fireEvent.click(screen.getByRole('button', { name: 'Share' }));
+    const menu = screen.getByRole('menu', { name: 'Share this shop' });
+    expect(menu.parentElement).toBe(document.body);
+  });
+
   it('opens on the pill, offers the channels with the /s/ link, and Esc returns focus', async () => {
     await renderPage();
     const pill = screen.getByRole('button', { name: 'Share' });

@@ -1,7 +1,16 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent,
+} from 'react';
+import { createPortal } from 'react-dom';
 import { Icon } from '../icons/icon.tsx';
 import { qrPng, ShareQr } from './share-qr.tsx';
 
@@ -19,12 +28,36 @@ export function ShareMenu({ name, path }: { readonly name: string; readonly path
   const pill = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
   const menuId = useId();
+  const [place, setPlace] = useState<CSSProperties>({});
 
   // The page's own address and the share sheet exist only in the browser.
   useEffect(() => {
     setOrigin(window.location.origin);
     setCanShare(typeof navigator.share === 'function');
   }, []);
+
+  // The menu is drawn in a portal on <body> (position: fixed) so no stacking context of the page, such as the product cards' add buttons, can
+  // cover it; its place follows the pill on scroll and resize.
+  useLayoutEffect(() => {
+    if (!open) return;
+    const put = () => {
+      const box = pill.current?.getBoundingClientRect();
+      if (box === undefined) return;
+      const rtl = getComputedStyle(pill.current as HTMLElement).direction === 'rtl';
+      setPlace(
+        rtl
+          ? { top: box.bottom + 8, left: Math.max(8, box.left) }
+          : { top: box.bottom + 8, right: Math.max(8, window.innerWidth - box.right) },
+      );
+    };
+    put();
+    window.addEventListener('scroll', put, true);
+    window.addEventListener('resize', put);
+    return () => {
+      window.removeEventListener('scroll', put, true);
+      window.removeEventListener('resize', put);
+    };
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -33,7 +66,8 @@ export function ShareMenu({ name, path }: { readonly name: string; readonly path
       if (event.key === 'Escape') close();
     };
     const onClick = (event: MouseEvent) => {
-      if (!wrap.current?.contains(event.target as Node)) setOpen(false);
+      const target = event.target as Node;
+      if (!wrap.current?.contains(target) && !menu.current?.contains(target)) setOpen(false);
     };
     document.addEventListener('keydown', onKey);
     document.addEventListener('click', onClick);
@@ -113,54 +147,58 @@ export function ShareMenu({ name, path }: { readonly name: string; readonly path
         <Icon name="share" />
         <span className="shop-share-label">{t('share')}</span>
       </button>
-      <div
-        className="shop-share-menu"
-        id={menuId}
-        role="menu"
-        aria-label={t('share-menu')}
-        ref={menu}
-        hidden={!open}
-        onKeyDown={move}
-      >
-        {origin === '' ? null : (
-          <div className="shop-share-qr" role="none">
-            <ShareQr text={url} label={t('qr-label', { name })} />
-            <span>{t('qr-caption')}</span>
-          </div>
-        )}
-        <button type="button" role="menuitem" onClick={download}>
-          <Icon name="download" />
-          {t('download-qr')}
-        </button>
-        <button type="button" role="menuitem" onClick={copy}>
-          <Icon name={copied ? 'check' : 'copy'} />
-          {copied ? t('link-copied') : t('copy-link')}
-        </button>
-        <a
-          role="menuitem"
-          href={`https://wa.me/?text=${encodeURIComponent(text)}`}
-          target="_blank"
-          rel="noopener noreferrer"
-          onClick={close}
+      {createPortal(
+        <div
+          className="shop-share-menu"
+          style={place}
+          id={menuId}
+          role="menu"
+          aria-label={t('share-menu')}
+          ref={menu}
+          hidden={!open}
+          onKeyDown={move}
         >
-          <Icon name="chat" />
-          {t('whatsapp')}
-        </a>
-        <a
-          role="menuitem"
-          href={`mailto:?subject=${encodeURIComponent(t('share-subject', { name }))}&body=${encodeURIComponent(text)}`}
-          onClick={close}
-        >
-          <Icon name="mail" />
-          {t('email')}
-        </a>
-        {canShare ? (
-          <button type="button" role="menuitem" onClick={more}>
-            <Icon name="share" />
-            {t('more-options')}
+          {origin === '' ? null : (
+            <div className="shop-share-qr" role="none">
+              <ShareQr text={url} label={t('qr-label', { name })} />
+              <span>{t('qr-caption')}</span>
+            </div>
+          )}
+          <button type="button" role="menuitem" onClick={download}>
+            <Icon name="download" />
+            {t('download-qr')}
           </button>
-        ) : null}
-      </div>
+          <button type="button" role="menuitem" onClick={copy}>
+            <Icon name={copied ? 'check' : 'copy'} />
+            {copied ? t('link-copied') : t('copy-link')}
+          </button>
+          <a
+            role="menuitem"
+            href={`https://wa.me/?text=${encodeURIComponent(text)}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={close}
+          >
+            <Icon name="chat" />
+            {t('whatsapp')}
+          </a>
+          <a
+            role="menuitem"
+            href={`mailto:?subject=${encodeURIComponent(t('share-subject', { name }))}&body=${encodeURIComponent(text)}`}
+            onClick={close}
+          >
+            <Icon name="mail" />
+            {t('email')}
+          </a>
+          {canShare ? (
+            <button type="button" role="menuitem" onClick={more}>
+              <Icon name="share" />
+              {t('more-options')}
+            </button>
+          ) : null}
+        </div>,
+        document.body,
+      )}
       <span className="sr-only" role="status">
         {copied ? t('link-copied') : ''}
       </span>
