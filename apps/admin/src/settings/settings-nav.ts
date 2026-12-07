@@ -290,6 +290,15 @@ export const settingsGroups: readonly SettingsGroup[] = [
         manage: [ASSISTANT_MANAGE_PERMISSION],
       },
       {
+        id: 'seller-assistant',
+        labelKey: 'settings.hub.link.seller-assistant',
+        descriptionKey: 'settings.hub.about.seller-assistant',
+        keywordsKey: 'settings.hub.words.seller-assistant',
+        href: '/settings/seller-assistant',
+        view: [ASSISTANT_VIEW_PERMISSION],
+        manage: [ASSISTANT_MANAGE_PERMISSION],
+      },
+      {
         id: 'ai',
         labelKey: 'settings.hub.link.ai',
         descriptionKey: 'settings.hub.about.ai',

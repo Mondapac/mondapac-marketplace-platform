@@ -32,6 +32,8 @@ export const CAPABILITY_CODES = [
   'ai-capability-assistant-buyer-chat',
   'ai-capability-catalog-description-writer-seller',
   'ai-capability-catalog-description-writer-admin',
+  'ai-capability-assistant-seller-chat',
+  'ai-capability-assistant-seller-extract',
 ] as const;
 
 /** The settings whose history the page can show and restore. */

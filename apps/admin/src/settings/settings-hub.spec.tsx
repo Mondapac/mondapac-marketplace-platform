@@ -63,6 +63,7 @@ describe('SettingsHub', () => {
       ['Customer wallet', '/settings/wallet'],
       ['Promotion rules', '/settings/promotions'],
       ['Shopping assistant', '/settings/assistant'],
+      ['Seller assistant', '/settings/seller-assistant'],
       ['Account deletion', '/settings/account-deletion'],
       ['Admins', '/settings/admins'],
       ['Roles & permissions', '/settings/roles'],

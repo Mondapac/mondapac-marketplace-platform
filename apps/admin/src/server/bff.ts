@@ -66,6 +66,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'ordering/admin/documents/export',
     // The Market's buyer assistant settings, read again after another admin saved first.
     'assistant/admin/settings',
+    // The Market's seller assistant settings, read again after another admin saved first.
+    'assistant/admin/seller-settings',
     // How the buyer assistant is doing (assistant, Insights tab), read-only (query: `from`, `to`,
     // `page`, `pageSize`; see QUERY_KEYS).
     'assistant/admin/insights',
@@ -216,6 +218,7 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // "View history" of a settings page (query: `after`, `limit`): when, who by display name and
     // which fields changed, from the audit log.
     'assistant/admin/settings/history',
+    'assistant/admin/seller-settings/history',
     'notifications/admin/support-contact/history',
     'shipping/admin/delivery-settings/history',
     'shipping/admin/fleet-selection/history',
@@ -366,6 +369,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'identity/admin/profile/preferences',
     // The Market's buyer assistant settings (assistant): every field with `expectedVersion`.
     'assistant/admin/settings',
+    // The Market's seller assistant settings: every field with `expectedVersion`, and a reason
+    // when the change switches it off (seller assistant phase 0).
+    'assistant/admin/seller-settings',
     // Fleet selection (shipping): the whole page in one batch (the active model per delivery
     // method and the reliability per fleet), with `expectedVersion`.
     'shipping/admin/fleet-selection',
