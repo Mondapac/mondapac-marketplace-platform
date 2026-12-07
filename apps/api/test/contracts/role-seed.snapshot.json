@@ -1847,5 +1847,30 @@
       "shipping.fleet-selection.view",
       "storefront.seo.view"
     ]
+  },
+  {
+    "entry": "seller:store-manager@7",
+    "kind": "default",
+    "permissionKeys": [
+      "assistant.seller-assistant.use",
+      "catalog.own-category.propose",
+      "catalog.own-import.run",
+      "catalog.own-product.edit",
+      "catalog.own-product.view",
+      "certification.own-certificate.manage",
+      "certification.own-certificate.view",
+      "identity.seller-role.view",
+      "identity.team-member.view"
+    ]
+  },
+  {
+    "entry": "seller:catalogue-stock@5",
+    "kind": "default",
+    "permissionKeys": [
+      "assistant.seller-assistant.use",
+      "catalog.own-product.edit",
+      "catalog.own-product.view",
+      "certification.own-certificate.view"
+    ]
   }
 ]

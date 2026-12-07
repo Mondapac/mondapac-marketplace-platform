@@ -1,7 +1,8 @@
-import type { CallContext, MarketId } from '@mondapac/shared-kernel';
+import type { CallContext, Id, MarketId } from '@mondapac/shared-kernel';
 import type { AiGateway } from '../../../platform/ai/ai-gateway';
 import type { ModelRequest } from '../../../platform/ai/model-provider';
-import { BUYER_CHAT } from '../contracts/ai-capabilities';
+import { BUYER_CHAT, SELLER_CHAT } from '../contracts/ai-capabilities';
+import type { SellerAssistantRuntime } from '../application/ports/seller-assistant';
 import type {
   AssistantRuntime,
   ModelAnswer,
@@ -37,6 +38,43 @@ export class GatewayAssistantRuntime implements AssistantRuntime {
     const run = await this.gateway.run(BUYER_CHAT, context, request, { timeoutMs, turnId });
     if (run.ok) return { ok: true, turn: run.turn, costMicroUsd: run.costMicroUsd };
     // A full AI budget cap (or the gateway's round or input cap) ends the turn as unavailable.
+    const failure =
+      run.reason === 'off'
+        ? 'not-configured'
+        : run.reason === 'timeout'
+          ? 'timeout'
+          : 'unavailable';
+    return { ok: false, failure, costMicroUsd: run.costMicroUsd };
+  }
+}
+
+/**
+ * {@link SellerAssistantRuntime} on the same gateway, as the `assistant.seller-chat` capability
+ * (seller-scoped: the gateway evaluates the seller's own AI switch, SEL-25, the acting-as state and
+ * counts the seller's day). The seller comes from the session, never from the model.
+ */
+export class GatewaySellerAssistantRuntime implements SellerAssistantRuntime {
+  constructor(private readonly gateway: AiGateway) {}
+
+  async availability(context: CallContext, sellerId: Id<'Seller'>): Promise<RuntimeAvailability> {
+    const status = await this.gateway.status(SELLER_CHAT, context, { sellerId });
+    if (status.on) return 'on';
+    return status.reason === 'over-budget' ? 'over-budget' : 'off';
+  }
+
+  async complete(
+    context: CallContext,
+    sellerId: Id<'Seller'>,
+    request: ModelRequest,
+    timeoutMs: number,
+    turnId: string,
+  ): Promise<ModelAnswer> {
+    const run = await this.gateway.run(SELLER_CHAT, context, request, {
+      sellerId,
+      timeoutMs,
+      turnId,
+    });
+    if (run.ok) return { ok: true, turn: run.turn, costMicroUsd: run.costMicroUsd };
     const failure =
       run.reason === 'off'
         ? 'not-configured'

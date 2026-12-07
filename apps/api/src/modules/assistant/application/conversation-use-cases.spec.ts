@@ -38,6 +38,7 @@ import {
   FakePreviewTokens,
   FixedBlockedWords,
   FixedQuickPrompts,
+  noSellerAssistant,
 } from './testing/assistant-fakes';
 import { PurgeConversations } from './use-cases/purge-conversations.use-case';
 import { SendGuestMessage } from './use-cases/send-guest-message.use-case';
@@ -175,6 +176,7 @@ describe.each(TEST_MARKET_IDS)('assistant conversation use cases in market %s', 
       previewTokens: new FakePreviewTokens(),
       trail: unusedChangeTrail,
       stepUp: new FakeStepUp(),
+      ...noSellerAssistant(),
     };
   });
 

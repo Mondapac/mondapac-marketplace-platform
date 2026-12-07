@@ -1,0 +1,104 @@
+import { LastChangedDto } from '../../../platform/audit/change-trail.dto';
+import { ApiProperty } from '@nestjs/swagger';
+import {
+  SELLER_ASSISTANT_FEATURES,
+  SELLER_BOUNDS,
+  SELLER_RETENTIONS,
+} from '../domain/seller-assistant-settings';
+
+// The HTTP shapes of the seller assistant (phase 0), for OpenAPI only: each body is checked closed
+// by the controller and validated by the use case.
+
+export class SellerAssistantUsageBody {
+  @ApiProperty({ description: "Messages the seller's team sent this month (Market calendar)." })
+  messagesUsed!: number;
+  @ApiProperty({ description: "The plan's messages per month for the whole team." })
+  messagesPerMonth!: number;
+  @ApiProperty({ description: 'ISO date: the first day of the next month, when the count resets.' })
+  resetsOn!: string;
+}
+
+export class SellerAssistantBody {
+  @ApiProperty({
+    enum: ['available', 'limit-reached', 'paused', 'not-in-plan', 'off'],
+    description:
+      'available: the panel takes messages. limit-reached: the month is used up (link Compare ' +
+      "plans). paused: today's spend cap or an AI budget cap is full. not-in-plan: the button " +
+      'reads "Available on Pro". off: no button (the Market\'s switch, the seller\'s AI switch, or a ' +
+      'Login-as-Seller session).',
+  })
+  state!: string;
+  @ApiProperty({ type: SellerAssistantUsageBody, nullable: true })
+  usage!: SellerAssistantUsageBody | null;
+  @ApiProperty({ enum: SELLER_ASSISTANT_FEATURES, isArray: true })
+  features!: string[];
+  @ApiProperty({ nullable: true, description: 'Days a new conversation keeps its text: 0 or 30.' })
+  retentionDays!: number | null;
+}
+
+export class SellerMessageRequest {
+  @ApiProperty({ description: 'A UUID v7 the panel makes for a new conversation, then reuses.' })
+  conversationId!: string;
+  @ApiProperty({ description: '1 to 1000 characters, no hidden or control characters.' })
+  text!: string;
+}
+
+export class SellerAssistantReplyBody {
+  @ApiProperty() conversationId!: string;
+  @ApiProperty({
+    type: String,
+    isArray: true,
+    description: 'The checked sentences of the answer, plain text (no links or markup).',
+  })
+  sentences!: string[];
+  @ApiProperty({
+    type: String,
+    isArray: true,
+    description: 'Fixed notice codes (unavailable, refused, see-cards, blocked-word, ...).',
+  })
+  notices!: string[];
+  @ApiProperty({ type: SellerAssistantUsageBody })
+  usage!: SellerAssistantUsageBody;
+}
+
+export class SellerAssistantSettingsFields {
+  @ApiProperty({ description: "The Market's switch. Default false." })
+  enabled!: boolean;
+  @ApiProperty({ ...SELLER_BOUNDS.userMessagesPer10Minutes, description: 'Default 10.' })
+  userMessagesPer10Minutes!: number;
+  @ApiProperty({ ...SELLER_BOUNDS.sellerFilesPerHour, description: 'Phase 1. Default 10.' })
+  sellerFilesPerHour!: number;
+  @ApiProperty({ ...SELLER_BOUNDS.liveChangeSetsPerSeller, description: 'Phase 1. Default 20.' })
+  liveChangeSetsPerSeller!: number;
+  @ApiProperty({ ...SELLER_BOUNDS.maxRowsPerFile, description: 'Phase 1. Default 2000.' })
+  maxRowsPerFile!: number;
+  @ApiProperty({
+    enum: SELLER_ASSISTANT_FEATURES,
+    isArray: true,
+    description: 'Default price-list, bulk-edit, today.',
+  })
+  features!: string[];
+  @ApiProperty({ enum: SELLER_RETENTIONS, description: 'Default 30-days.' })
+  retention!: string;
+}
+
+export class SellerAssistantSettingsBody {
+  @ApiProperty({ description: '0 while the built-in defaults are in force.' })
+  version!: number;
+  @ApiProperty({ type: SellerAssistantSettingsFields })
+  settings!: SellerAssistantSettingsFields;
+  @ApiProperty({ type: LastChangedDto, nullable: true })
+  lastChanged!: LastChangedDto | null;
+}
+
+export class SetSellerAssistantSettingsRequest {
+  @ApiProperty({ description: 'The version the caller last read (0 for the defaults).' })
+  expectedVersion!: number;
+  @ApiProperty({ type: SellerAssistantSettingsFields })
+  settings!: SellerAssistantSettingsFields;
+  @ApiProperty({
+    required: false,
+    description: 'Required when switching the assistant off: 1 to 500 characters.',
+  })
+  reason?: string;
+}

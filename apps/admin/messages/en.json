@@ -10570,6 +10570,9 @@
       "assistant": {
         "settings": {
           "resume": "switch the shopping assistant on"
+        },
+        "seller-settings": {
+          "change": "change the seller assistant settings"
         }
       },
       "commission-payouts": {

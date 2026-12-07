@@ -378,6 +378,7 @@ export const AUDITED_SECURITY_ACTIONS: ReadonlyMap<string, SecuritySeverity> = n
   ['tax.strategy.deactivate', 's2'],
   ['assistant.settings.changed', 's3'],
   ['assistant.preview-token.issued', 's3'],
+  ['assistant.seller-settings.changed', 's3'],
   ['payments.payout-change.recorded', 's2'],
   ['payments.payout-schedule.paused', 's2'],
   ['payments.payout-schedule.resumed', 's2'],

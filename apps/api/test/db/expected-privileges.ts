@@ -1486,6 +1486,14 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     // G7: the daily conversation count that moved out of spend_days; counted up, never deleted.
     'assistant.conversation_days': { table: ['INSERT', 'SELECT', 'UPDATE'], columnUpdate: [] },
     'assistant.outbox': { table: ['INSERT', 'SELECT'], columnUpdate: ['published_at'] },
+    // Seller assistant phase 0: the Market's seller settings are insert-only versions; a seller
+    // team's monthly messages and daily spend are counted up and never deleted.
+    'assistant.seller_settings': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'assistant.seller_usage_months': { table: ['INSERT', 'SELECT'], columnUpdate: ['messages'] },
+    'assistant.seller_spend_days': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['spend_micro_usd'],
+    },
     // Notifications (support contact): a change is a new version row; none is updated or deleted.
     'notifications.support_contacts': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // In-app notifications package 1: a notice is written once and deleted by retention (90 days,

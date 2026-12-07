@@ -49,7 +49,38 @@ export const AssistantPreviewTokenIssued = defineAuditAction({
   after: { expiresAt: auditField.instant() },
 });
 
+/** The audit target type of the seller assistant settings (seller assistant phase 0). */
+export const ASSISTANT_SELLER_SETTINGS_TARGET = 'assistant.seller-settings';
+
+const SELLER_SNAPSHOT = {
+  version: auditField.integer(),
+  enabled: auditField.boolean(),
+  userMessagesPer10Minutes: auditField.integer(),
+  sellerFilesPerHour: auditField.integer(),
+  liveChangeSetsPerSeller: auditField.integer(),
+  maxRowsPerFile: auditField.integer(),
+  /** The features the Market offers, as a count; the list is on the settings row. */
+  features: auditField.integer(),
+  /** 0 (no text kept) or 30. */
+  retentionDays: auditField.integer(),
+};
+
+/**
+ * A senior admin changed the Market's seller assistant settings (design section 13). Every value
+ * before and after, and the reason given for switching it off, are on the insert-only
+ * `assistant.seller_settings` rows (part of the audit evidence; never UPDATE or DELETE).
+ */
+export const AssistantSellerSettingsChanged = defineAuditAction({
+  action: 'assistant.seller-settings.changed',
+  targetType: ASSISTANT_SELLER_SETTINGS_TARGET,
+  targetId: auditField.enumOf(['seller-assistant-settings'] as const),
+  actors: ['authenticated'],
+  before: SELLER_SNAPSHOT,
+  after: SELLER_SNAPSHOT,
+});
+
 export const ASSISTANT_AUDIT_ACTIONS = [
   AssistantSettingsChanged,
   AssistantPreviewTokenIssued,
+  AssistantSellerSettingsChanged,
 ] as const;

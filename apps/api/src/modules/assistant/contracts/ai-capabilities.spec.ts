@@ -13,7 +13,12 @@ describe('assistant AI capabilities: declared data categories (G6c)', () => {
         spec.dataCategories,
         spec.maxToolRounds > 0,
       ]),
-    ).toEqual([['assistant.buyer-chat', ['customer-message'], true]]);
+    ).toEqual([
+      ['assistant.buyer-chat', ['customer-message'], true],
+      // Seller assistant phase 0: the seller's own text; the chat's read tools come with PR 2.
+      ['assistant.seller-chat', ['seller-text'], true],
+      ['assistant.seller-extract', ['seller-text'], false],
+    ]);
     expect(TOOL_DECLARATIONS.map((tool) => tool.name)).toEqual([
       'search_products',
       'list_bestsellers',

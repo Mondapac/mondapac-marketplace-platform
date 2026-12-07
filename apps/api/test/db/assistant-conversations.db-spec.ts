@@ -14,6 +14,7 @@ import {
   FakePreviewTokens,
   FixedBlockedWords,
   FixedQuickPrompts,
+  noSellerAssistant,
 } from '../../src/modules/assistant/application/testing/assistant-fakes';
 import { SendGuestMessage } from '../../src/modules/assistant/application/use-cases/send-guest-message.use-case';
 import {
@@ -405,6 +406,65 @@ describe.each(TEST_MARKETS)('assistant conversations store in market %s (databas
     await expect(again(other)).resolves.toBe(false);
   });
 
+  it("keeps a seller user's conversation apart from the buyer's, and purges it by the seller retention", async () => {
+    const accountId = ids.next<'Account'>();
+    const sellerId = ids.next<'Seller'>();
+    const conversationId: string = ids.next<'Conversation'>();
+    const owner = { kind: 'seller-user' as const, accountId, sellerId };
+    await inUnit(market, async () => {
+      expect(
+        await conversations.create(market, {
+          id: conversationId,
+          owner,
+          turns: 0,
+          retentionDays: 30,
+          startedAt: T0,
+        }),
+      ).toBe(true);
+      expect(await conversations.countTurn(market, conversationId, 0, T0)).toBe(true);
+      await conversations.append(market, conversationId, {
+        role: 'seller',
+        text: 'how many offers are waiting?',
+        cards: [],
+        at: T0,
+      });
+      await conversations.append(market, conversationId, {
+        role: 'seller-assistant',
+        text: 'Open Offers to see them.',
+        cards: [],
+        at: T0,
+        notices: [],
+      });
+    });
+    await expect(read(market, () => conversations.find(market, conversationId))).resolves.toEqual({
+      id: conversationId,
+      owner,
+      turns: 1,
+      retentionDays: 30,
+      startedAt: T0,
+      lastMessageAt: T0,
+    });
+    // The model sees the seller's side as the user's and the replies as its own.
+    await expect(
+      read(market, () => conversations.history(market, conversationId, 12)),
+    ).resolves.toEqual([
+      { role: 'buyer', text: 'how many offers are waiting?' },
+      { role: 'assistant', text: 'Open Offers to see them.' },
+    ]);
+    // The buyer account views never list it, even for the same account id.
+    await expect(read(market, () => conversations.countOfAccount(market, accountId))).resolves.toBe(
+      0,
+    );
+    // The stored 30 days win over a longer current setting.
+    const now = T0.add({ hours: 31 * DAY });
+    await inUnit(market, () =>
+      conversations.purgeExpired(market, now, { customer: 365, guest: 365, seller: 60 }, 1000),
+    );
+    await expect(
+      read(market, () => conversations.find(market, conversationId)),
+    ).resolves.toBeNull();
+  });
+
   it('purges expired conversations with their messages and destroys their keys', async () => {
     const now = T0.add({ hours: 40 * DAY });
     const expired = await guestConversation(30, T0);
@@ -415,7 +475,7 @@ describe.each(TEST_MARKETS)('assistant conversations store in market %s (databas
     );
 
     const purged = await inUnit(market, () =>
-      conversations.purgeExpired(market, now, { customer: 365, guest: 30 }, 1000),
+      conversations.purgeExpired(market, now, { customer: 365, guest: 30, seller: 30 }, 1000),
     );
 
     expect(purged).toBeGreaterThanOrEqual(1);
@@ -442,14 +502,14 @@ describe.each(TEST_MARKETS)('assistant conversations store in market %s (databas
     const now = T0.add({ hours: 10 * DAY });
     const kept = await guestConversation(30, T0);
     await inUnit(market, () =>
-      conversations.purgeExpired(market, now, { customer: 365, guest: 30 }, 1000),
+      conversations.purgeExpired(market, now, { customer: 365, guest: 30, seller: 30 }, 1000),
     );
     await expect(
       read(market, () => conversations.find(market, kept.conversationId)),
     ).resolves.not.toBeNull();
     // The admin now keeps nothing: a day is the floor, so this one goes.
     await inUnit(market, () =>
-      conversations.purgeExpired(market, now, { customer: 0, guest: 0 }, 1000),
+      conversations.purgeExpired(market, now, { customer: 0, guest: 0, seller: 30 }, 1000),
     );
     await expect(
       read(market, () => conversations.find(market, kept.conversationId)),
@@ -663,6 +723,7 @@ describe.each(TEST_MARKETS)('assistant conversations store in market %s (databas
         blockedWords: new FixedBlockedWords(),
         trail: unusedChangeTrail,
         stepUp: new FakeStepUp(),
+        ...noSellerAssistant(),
       },
     );
     const context = testCallContext(market, 'anonymous', 'assistant-db-cap-01');
@@ -726,6 +787,7 @@ describe.each(TEST_MARKETS)('assistant conversations store in market %s (databas
         previewTokens: new FakePreviewTokens(),
         trail: unusedChangeTrail,
         stepUp: new FakeStepUp(),
+        ...noSellerAssistant(),
       },
     );
     const conversationId: string = ids.next<'Conversation'>();

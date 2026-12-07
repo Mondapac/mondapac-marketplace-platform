@@ -31,7 +31,9 @@ export const SELLER_ROLES_SEED: readonly SeededRole[] = [
     // unprotected, since every row still needs `catalog.own-product.edit`, which this role holds).
     // Version 6 adds `catalog.own-category.propose` (categories C9: propose a shelf and cancel a
     // waiting proposal; unprotected, and the command also asks the sellers switch SEL-26).
-    seedVersion: 6,
+    // Version 7 adds `assistant.seller-assistant.use` (seller assistant phase 0; unprotected: the
+    // seller's plan and the Market's switch still decide, and the assistant writes nothing).
+    seedVersion: 7,
     nameKey: 'identity.role.store-manager',
     permissionKeys: [
       'identity.team-member.view',
@@ -42,6 +44,7 @@ export const SELLER_ROLES_SEED: readonly SeededRole[] = [
       'catalog.own-category.propose',
       'certification.own-certificate.view',
       'certification.own-certificate.manage',
+      'assistant.seller-assistant.use',
     ],
   },
   {
@@ -70,12 +73,14 @@ export const SELLER_ROLES_SEED: readonly SeededRole[] = [
     seedCode: 'catalogue-stock',
     // Version 3 adds `catalog.own-product.edit` (catalog design 8.1).
     // Version 4 adds `certification.own-certificate.view` (certification design 7.1).
-    seedVersion: 4,
+    // Version 5 adds `assistant.seller-assistant.use` (seller assistant phase 0).
+    seedVersion: 5,
     nameKey: 'identity.role.catalogue-stock',
     permissionKeys: [
       'catalog.own-product.view',
       'catalog.own-product.edit',
       'certification.own-certificate.view',
+      'assistant.seller-assistant.use',
     ],
   },
   {

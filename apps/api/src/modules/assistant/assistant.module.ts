@@ -27,6 +27,7 @@ import { SellersModule } from '../sellers';
 import { NotificationsModule } from '../notifications';
 import { SearchModule } from '../search';
 import { SettingsModule } from '../settings';
+import { MembershipsModule } from '../memberships';
 import type { AssistantDependencies } from './application/assistant-dependencies';
 import { ASSISTANT_RUNTIME } from './application/ports/assistant-runtime';
 import { ASSISTANT_SETTINGS_REPOSITORY } from './application/ports/assistant-settings.repository';
@@ -42,6 +43,12 @@ import { MESSAGE_LIMITS } from './application/ports/message-limits';
 import { PREVIEW_TOKENS } from './application/ports/preview-tokens';
 import { QUICK_PROMPTS } from './application/ports/quick-prompts';
 import { SPEND_REPOSITORY } from './application/ports/spend.repository';
+import {
+  SELLER_ASSISTANT_ENTITLEMENTS,
+  SELLER_ASSISTANT_RUNTIME,
+  SELLER_SETTINGS_REPOSITORY,
+  SELLER_USAGE_REPOSITORY,
+} from './application/ports/seller-assistant';
 import { DeleteConversation } from './application/use-cases/delete-conversation.use-case';
 import { ListConversations } from './application/use-cases/list-conversations.use-case';
 import { PurgeConversations } from './application/use-cases/purge-conversations.use-case';
@@ -68,6 +75,13 @@ import { AdminPreviewTokenController } from './presentation/admin-preview-token.
 import { ConversationController } from './presentation/conversation.controller';
 import { purgeConversationsJob } from './presentation/jobs/purge-conversations.job';
 import { StorefrontAssistantController } from './presentation/storefront-assistant.controller';
+import { SellerAssistantController } from './presentation/seller-assistant.controller';
+import { AdminSellerAssistantSettingsController } from './presentation/admin-seller-assistant-settings.controller';
+import { SendSellerMessage } from './application/use-cases/send-seller-message.use-case';
+import { SetSellerAssistantSettings } from './application/use-cases/set-seller-assistant-settings.use-case';
+import { ViewSellerAssistant } from './application/use-cases/view-seller-assistant.use-case';
+import { ViewSellerAssistantSettings } from './application/use-cases/view-seller-assistant-settings.use-case';
+import { ViewSellerAssistantSettingsHistory } from './application/use-cases/view-seller-assistant-settings-history.use-case';
 
 type UseCaseClass<U> = new (gate: UseCaseGate, deps: AssistantDependencies) => U;
 
@@ -91,6 +105,10 @@ const PORTS: readonly [keyof AssistantDependencies, InjectionToken][] = [
   ['trail', CHANGE_TRAIL],
   ['stepUp', STEP_UP_CONSUMER],
   ['blockedWords', ASSISTANT_BLOCKED_WORDS],
+  ['sellerSettings', SELLER_SETTINGS_REPOSITORY],
+  ['sellerUsage', SELLER_USAGE_REPOSITORY],
+  ['sellerEntitlements', SELLER_ASSISTANT_ENTITLEMENTS],
+  ['sellerRuntime', SELLER_ASSISTANT_RUNTIME],
 ];
 
 /** Every assistant use case shares one dependency object, built from the same ports. */
@@ -129,6 +147,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     CartModule,
     SettingsModule,
     ListsModule,
+    // The seller assistant reads the seller's `assistant.seller` entitlement (phase 0).
+    MembershipsModule,
   ],
   controllers: [
     AdminAssistantSettingsController,
@@ -136,6 +156,9 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     AdminPreviewTokenController,
     StorefrontAssistantController,
     ConversationController,
+    // The seller assistant (build phase 0).
+    SellerAssistantController,
+    AdminSellerAssistantSettingsController,
   ],
   providers: [
     PersistenceModule.auditWriterFor('assistant'),
@@ -168,6 +191,12 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       PurgeConversations,
       // Customers management phase 2b: the admin's read of a customer's conversation dates.
       AdminCustomerConversations,
+      // The seller assistant (build phase 0): the panel's status and messages, the Market card.
+      ViewSellerAssistant,
+      SendSellerMessage,
+      ViewSellerAssistantSettings,
+      SetSellerAssistantSettings,
+      ViewSellerAssistantSettingsHistory,
     ].map((type) => useCaseProvider(type as UseCaseClass<unknown>)),
     {
       provide: CUSTOMER_CONVERSATIONS_FACADE,
