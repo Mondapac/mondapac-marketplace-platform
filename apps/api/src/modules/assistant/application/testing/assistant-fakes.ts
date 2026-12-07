@@ -27,10 +27,13 @@ import type {
   SellerAssistantEntitlements,
   SellerAssistantGrant,
   SellerAssistantRuntime,
+  SellerAssistantTools,
   SellerSettingsRecord,
   SellerSettingsRepository,
+  SellerToolOutcome,
   SellerUsageRepository,
 } from '../ports/seller-assistant';
+import type { SellerToolRequest } from '../../domain/seller-tools';
 import {
   DEFAULT_SELLER_ASSISTANT_SETTINGS,
   type SellerAssistantSettings,
@@ -703,6 +706,21 @@ export class FakeSellerRuntime implements SellerAssistantRuntime {
   }
 }
 
+/** Seller tools that answer from a script and record each run with its context. */
+export class FakeSellerTools implements SellerAssistantTools {
+  readonly runs: { context: CallContext; request: SellerToolRequest }[] = [];
+  answer: SellerToolOutcome = { forModel: '{"offers":[]}', isError: false };
+  unitOfWork?: { readonly open: number };
+
+  run(context: CallContext, request: SellerToolRequest): Promise<SellerToolOutcome> {
+    if ((this.unitOfWork?.open ?? 0) > 0) {
+      return Promise.reject(new Error('run() called inside a unit of work'));
+    }
+    this.runs.push({ context, request });
+    return Promise.resolve(this.answer);
+  }
+}
+
 /**
  * The seller assistant's ports for a spec of the buyer assistant: settings at their defaults (off),
  * no usage, no plan, no model. Spread into the dependencies.
@@ -713,5 +731,6 @@ export function noSellerAssistant() {
     sellerUsage: new MemorySellerUsage(),
     sellerEntitlements: new FixedSellerEntitlements(),
     sellerRuntime: new FakeSellerRuntime(),
+    sellerTools: new FakeSellerTools(),
   };
 }

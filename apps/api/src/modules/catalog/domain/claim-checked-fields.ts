@@ -776,6 +776,15 @@ export const CONTENT_TYPE_CLASSIFICATION: Readonly<
       'id, code, status and required type of a culture, and its names already claim-checked when written; read in process by sellers only',
   },
   CatalogAssistantFacade: { noCustomerText: 'interface of methods' },
+  CatalogSellerAssistantFacade: { noCustomerText: 'interface of methods' },
+  SellerAssistantOfferRow: {
+    noCustomerText:
+      "ids, codes and the seller's own SKU, with a read copy of the product name already claim-checked when written; read in process by the seller assistant for that seller only",
+  },
+  SellerAssistantOffer: {
+    noCustomerText: 'a SellerAssistantOfferRow with status and reason codes only',
+  },
+  SellerAssistantOffers: { noCustomerText: 'SellerAssistantOfferRow rows and counts' },
   ProductState: { noCustomerText: 'ids, codes, status and times; the texts are revision content' },
   ProductTypeHandler: { noCustomerText: 'interface of methods' },
   RateReservation: { noCustomerText: 'numbers and times' },

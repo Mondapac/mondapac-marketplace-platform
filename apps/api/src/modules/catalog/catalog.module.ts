@@ -311,6 +311,7 @@ import { OfferSellUnitsSystemQuery } from './application/use-cases/offer-sell-un
 import { OfferSellUnitsQuery } from './application/use-cases/offer-sell-units.use-case';
 import { SeedCategoryTree } from './application/use-cases/seed-category-tree.use-case';
 import { CATALOG_ASSISTANT_FACADE } from './contracts/catalog-assistant.facade';
+import { CATALOG_SELLER_ASSISTANT_FACADE } from './contracts/catalog-seller-assistant.facade';
 import { CATALOG_FACADE } from './contracts/catalog.facade';
 import { CATALOG_ACTIVITIES_FACADE } from './contracts/catalog-activities.facade';
 import { CATALOG_CULTURES_FACADE } from './contracts/catalog-cultures.facade';
@@ -329,6 +330,7 @@ import {
 import { CatalogActivitiesFacadeImplementation } from './presentation/catalog-activities.facade';
 import { BusinessActivitiesActiveQuery } from './application/use-cases/business-activities-active.use-case';
 import { CatalogAssistantFacadeImplementation } from './presentation/catalog-assistant.facade';
+import { CatalogSellerAssistantFacadeImplementation } from './presentation/catalog-seller-assistant.facade';
 import { CATALOG_INDEX_FACADE } from './contracts/catalog-index.facade';
 import { CATALOG_EVENTS } from './domain/events';
 import {
@@ -3853,12 +3855,19 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       inject: [CategoryTreeQuery],
       useFactory: (tree: CategoryTreeQuery) => new CatalogAssistantFacadeImplementation(tree),
     },
+    {
+      provide: CATALOG_SELLER_ASSISTANT_FACADE,
+      inject: [OwnOffersList, OwnOfferRead],
+      useFactory: (list: OwnOffersList, read: OwnOfferRead) =>
+        new CatalogSellerAssistantFacadeImplementation(list, read),
+    },
   ],
   exports: [
     CATALOG_WORK_QUEUE_FACADE,
     CATALOG_FACADE,
     CATALOG_INDEX_FACADE,
     CATALOG_ASSISTANT_FACADE,
+    CATALOG_SELLER_ASSISTANT_FACADE,
     CATALOG_FILTERS_FACADE,
     CATALOG_ACTIVITIES_FACADE,
     CATALOG_CULTURES_FACADE,

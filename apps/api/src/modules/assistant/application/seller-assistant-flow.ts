@@ -3,17 +3,20 @@ import { err, holdsBlockedTerm, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Id, MarketContext, Result, Temporal } from '@mondapac/shared-kernel';
 import { isPlatformAdminActor, type StepUpRefusal } from '../../../platform/authz';
 import type { ChangeScope, LastChanged } from '../../../platform/audit/change-trail';
-import type { ModelMessage } from '../../../platform/ai/model-provider';
+import type { ModelBlock, ModelMessage } from '../../../platform/ai/model-provider';
 import { ASSISTANT_SELLER_SETTINGS_STEP_UP } from '../contracts/step-up';
 import { AssistantSellerSettingsChanged } from '../domain/audit';
 import type { AssistantNotice } from '../domain/cards';
 import {
   HISTORY_MESSAGES,
+  MAX_MODEL_ROUNDS,
   MAX_OUTPUT_TOKENS,
+  MAX_TOOL_CALLS_PER_ROUND,
   MAX_TURNS,
   MODEL_TIMEOUT_MS,
   parseConversationId,
   parseMessageText,
+  TURN_BUDGET_MS,
   type FieldError,
 } from '../domain/conversation';
 import { maskPersonalData } from '../domain/personal-data';
@@ -28,6 +31,7 @@ import {
   type SellerFieldError,
 } from '../domain/seller-assistant-settings';
 import { SELLER_INSTRUCTIONS } from '../domain/seller-instructions';
+import { parseSellerToolCall, SELLER_TOOL_DECLARATIONS } from '../domain/seller-tools';
 import type { AssistantDependencies } from './assistant-dependencies';
 import { sameOwner } from './conversation-flow';
 import type {
@@ -41,7 +45,8 @@ import type { SellerAssistantGrant } from './ports/seller-assistant';
 // the panel offers it to this seller user now and how much of the month is left, one message and
 // its checked answer, and the Market's settings for a senior admin. "The assistant fills, the
 // seller saves": nothing here changes a product, an Offer or a price, and the model has no tool
-// that could (its read tools come with PR 2). Access is checked on every request on the server, in
+// that could (its tools only read the seller's own Offers, PR 2b). Access is checked on every
+// request on the server, in
 // this order: the seller session and the permission (the use case's gate), no acting-as session
 // (R3), the Market's switch, the seller's plan (`assistant.seller`, through memberships), the
 // gateway (the seller's own AI switch, the capability switch, the route and the budget caps), the
@@ -235,9 +240,12 @@ interface SellerTurn {
 }
 
 /**
- * The model call of one seller message, outside any unit of work: one round, no tools (phase 0
- * PR 1; the read tools come with PR 2). A failed or slow provider ends the turn with the
- * `unavailable` notice, a refusal with `refused`.
+ * The model loop of one seller message, outside any unit of work (phase 0 PR 2b): the model
+ * answers or asks for the seller's READ tools, which the server runs with the seller's own
+ * `CallContext` (ADR-0019 R3, R4); the results go back to the model as data. At most
+ * `MAX_MODEL_ROUNDS` rounds of one turn id, `MAX_TOOL_CALLS_PER_ROUND` calls a round and
+ * `TURN_BUDGET_MS` in all. A failed or slow provider ends the turn with the `unavailable` notice,
+ * a refusal with `refused`.
  */
 async function runSellerModel(
   deps: AssistantDependencies,
@@ -255,25 +263,65 @@ async function runSellerModel(
     { role: 'user', blocks: [{ type: 'text', text }] },
   ];
   // A random id per seller message, made here: the gateway allows the capability's rounds per turn.
-  const answer = await deps.sellerRuntime.complete(
-    context,
-    sellerId,
-    { system: SELLER_INSTRUCTIONS, messages, tools: [], maxOutputTokens: MAX_OUTPUT_TOKENS },
-    MODEL_TIMEOUT_MS,
-    randomUUID(),
-  );
-  turn.costMicroUsd = answer.costMicroUsd;
-  if (!answer.ok) {
-    turn.notices.add('unavailable');
-    return turn;
+  const turnId = randomUUID();
+  const started = deps.clock.now();
+  for (let round = 0; round < MAX_MODEL_ROUNDS; round++) {
+    const left = TURN_BUDGET_MS - started.until(deps.clock.now()).total({ unit: 'milliseconds' });
+    if (left <= 0) {
+      turn.text = '';
+      turn.notices.add('unavailable');
+      return turn;
+    }
+    const answer = await deps.sellerRuntime.complete(
+      context,
+      sellerId,
+      {
+        system: SELLER_INSTRUCTIONS,
+        messages,
+        tools: SELLER_TOOL_DECLARATIONS,
+        maxOutputTokens: MAX_OUTPUT_TOKENS,
+      },
+      Math.min(MODEL_TIMEOUT_MS, left),
+      turnId,
+    );
+    turn.costMicroUsd += answer.costMicroUsd;
+    if (!answer.ok) {
+      turn.text = '';
+      turn.notices.add('unavailable');
+      return turn;
+    }
+    if (answer.turn.stop === 'refusal') {
+      turn.text = '';
+      turn.notices.add('refused');
+      return turn;
+    }
+    turn.text = answer.turn.blocks
+      .flatMap((block) => (block.type === 'text' ? [block.text] : []))
+      .join('\n');
+    const calls = answer.turn.blocks.filter(
+      (block): block is Extract<ModelBlock, { type: 'tool-call' }> => block.type === 'tool-call',
+    );
+    if (answer.turn.stop !== 'tool-use' || calls.length === 0) return turn;
+    // The last round may not end on a tool call: its text, if any, is the answer.
+    if (round === MAX_MODEL_ROUNDS - 1) return turn;
+    const results: ModelBlock[] = [];
+    for (const [index, call] of calls.entries()) {
+      const request =
+        index < MAX_TOOL_CALLS_PER_ROUND ? parseSellerToolCall(call.name, call.input) : null;
+      const outcome =
+        request === null
+          ? { forModel: '{"error":"refused"}', isError: true }
+          : await deps.sellerTools.run(context, request);
+      results.push({
+        type: 'tool-result',
+        callId: call.id,
+        content: outcome.forModel,
+        isError: outcome.isError,
+      });
+    }
+    messages.push({ role: 'assistant', blocks: answer.turn.blocks });
+    messages.push({ role: 'user', blocks: results });
   }
-  if (answer.turn.stop === 'refusal') {
-    turn.notices.add('refused');
-    return turn;
-  }
-  turn.text = answer.turn.blocks
-    .flatMap((block) => (block.type === 'text' ? [block.text] : []))
-    .join('\n');
   return turn;
 }
 

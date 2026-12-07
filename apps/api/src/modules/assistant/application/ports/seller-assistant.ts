@@ -1,5 +1,6 @@
 import type { CallContext, Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
 import type { SellerAssistantSettings } from '../../domain/seller-assistant-settings';
+import type { SellerToolRequest } from '../../domain/seller-tools';
 import type { ModelAnswer, RuntimeAvailability } from './assistant-runtime';
 import type { ModelRequest } from '../../../../platform/ai/model-provider';
 
@@ -102,3 +103,20 @@ export interface SellerAssistantRuntime {
 }
 
 export const SELLER_ASSISTANT_RUNTIME = Symbol('SELLER_ASSISTANT_RUNTIME');
+
+/** A seller tool run: the JSON the model reads (data, never instructions). */
+export interface SellerToolOutcome {
+  readonly forModel: string;
+  readonly isError: boolean;
+}
+
+/**
+ * The seller assistant's READ tools (phase 0 PR 2b), each through catalog's seller-assistant
+ * facade with the seller's own `CallContext` unchanged (ADR-0019 R3): the model sees only what the
+ * seller's own Offers list and Offer page show, as codes and names, never a price, cost or stock.
+ */
+export interface SellerAssistantTools {
+  run(context: CallContext, request: SellerToolRequest): Promise<SellerToolOutcome>;
+}
+
+export const SELLER_ASSISTANT_TOOLS = Symbol('SELLER_ASSISTANT_TOOLS');

@@ -29,6 +29,7 @@ import {
   FakePreviewTokens,
   FakeRuntime,
   FakeSellerRuntime,
+  FakeSellerTools,
   FakeTools,
   FixedBlockedWords,
   FixedQuickPrompts,
@@ -95,6 +96,7 @@ describe.each(TEST_MARKET_IDS)('seller assistant use cases in market %s', (code)
   let usage: MemorySellerUsage;
   let entitlements: FixedSellerEntitlements;
   let model: FakeSellerRuntime;
+  let sellerTools: FakeSellerTools;
   let conversations: MemoryConversations;
   let limits: MemoryLimits;
   let blocked: FixedBlockedWords;
@@ -150,6 +152,8 @@ describe.each(TEST_MARKET_IDS)('seller assistant use cases in market %s', (code)
     entitlements.grant = PRO;
     model = new FakeSellerRuntime();
     model.unitOfWork = unitOfWork;
+    sellerTools = new FakeSellerTools();
+    sellerTools.unitOfWork = unitOfWork;
     conversations = new MemoryConversations();
     limits = new MemoryLimits();
     blocked = new FixedBlockedWords();
@@ -180,6 +184,7 @@ describe.each(TEST_MARKET_IDS)('seller assistant use cases in market %s', (code)
       sellerUsage: usage,
       sellerEntitlements: entitlements,
       sellerRuntime: model,
+      sellerTools,
     };
   });
 
@@ -260,11 +265,14 @@ describe.each(TEST_MARKET_IDS)('seller assistant use cases in market %s', (code)
           usage: { messagesUsed: 1, messagesPerMonth: 3, resetsOn: '2027-01-01' },
         },
       });
-      // The seller comes from the session; the fixed instructions; no tool is ever offered.
+      // The seller comes from the session; the fixed instructions; only the two READ tools.
       expect(model.requests).toHaveLength(1);
       expect(model.requests[0]!.sellerId).toBe(SELLER);
       expect(model.requests[0]!.request.system).toBe(SELLER_INSTRUCTIONS);
-      expect(model.requests[0]!.request.tools).toEqual([]);
+      expect(model.requests[0]!.request.tools.map((tool) => tool.name)).toEqual([
+        'list_my_offers',
+        'get_offer',
+      ]);
       expect(model.requests[0]!.turnId).toMatch(/^[0-9a-f-]{36}$/);
       // Stored as a seller conversation, with the seller's roles (never a buyer's).
       expect(conversations.rows.get(CONVERSATION)?.owner).toEqual({
@@ -408,6 +416,89 @@ describe.each(TEST_MARKET_IDS)('seller assistant use cases in market %s', (code)
       });
       // A timeout may still be billed, and a refusal is: both count against the seller's day.
       expect(usage.days.get(`${code}|${SELLER}|${today.toString()}`)).toBe(120);
+    });
+
+    it("runs the seller's READ tools with the seller's own context, then answers", async () => {
+      const OFFER = '0190a000-0000-7000-8000-0000000000f1';
+      sellerTools.answer = {
+        forModel: '{"status":{"code":"changes-needed","meaning":"Sent back"}}',
+        isError: false,
+      };
+      model.script.push(
+        answer({
+          calls: [
+            { id: 'c1', name: 'list_my_offers', input: { text: 'lamb', status: 'changes-needed' } },
+            { id: 'c2', name: 'get_offer', input: { offer_id: OFFER } },
+          ],
+        }),
+        answer({ text: 'Your lamb offer was sent back; change it and submit it again.' }),
+      );
+      const context = sellerUser();
+      const reply = await send('Why is my lamb offer not live?', CONVERSATION, context);
+      expect(reply).toMatchObject({
+        ok: true,
+        value: { sentences: ['Your lamb offer was sent back; change it and submit it again.'] },
+      });
+      expect(sellerTools.runs.map((run) => run.request)).toEqual([
+        { tool: 'list_my_offers', text: 'lamb', status: 'changes-needed' },
+        { tool: 'get_offer', offerId: OFFER },
+      ]);
+      // The caller's own context, unchanged (R3): never a system or service actor.
+      expect(sellerTools.runs.every((run) => run.context === context)).toBe(true);
+      // Both rounds are one turn for the gateway; the tool results go back as data.
+      expect(model.requests).toHaveLength(2);
+      expect(model.requests[1]!.turnId).toBe(model.requests[0]!.turnId);
+      const last = model.requests[1]!.request.messages.at(-1)!;
+      expect(last.role).toBe('user');
+      expect(last.blocks.map((block) => block.type)).toEqual(['tool-result', 'tool-result']);
+      // Every round is spent against the seller's day: two answers of 100.
+      expect(usage.days.get(`${code}|${SELLER}|${today.toString()}`)).toBe(200);
+    });
+
+    it('refuses a malformed or unknown tool call, and more than three calls a round', async () => {
+      model.script.push(
+        answer({
+          calls: [
+            { id: 'a', name: 'get_offer', input: { offer_id: 'not-an-id' } },
+            { id: 'b', name: 'set_price', input: { price: 1 } },
+            { id: 'c', name: 'list_my_offers', input: { status: 'deleted' } },
+            { id: 'd', name: 'list_my_offers', input: {} },
+          ],
+        }),
+        answer({ text: 'I cannot tell.' }),
+      );
+      await send('Change my prices');
+      expect(sellerTools.runs).toHaveLength(0);
+      const results = model.requests[1]!.request.messages.at(-1)!.blocks;
+      expect(results).toHaveLength(4);
+      expect(results.every((block) => block.type === 'tool-result' && block.isError)).toBe(true);
+    });
+
+    it('stops after the last round even if the model still asks for a tool', async () => {
+      for (let round = 0; round < 6; round++) {
+        model.script.push(
+          answer({
+            text: 'Looking.',
+            calls: [{ id: `r${round}`, name: 'list_my_offers', input: {} }],
+          }),
+        );
+      }
+      const reply = await send('List my offers');
+      expect(model.requests).toHaveLength(4);
+      expect(sellerTools.runs).toHaveLength(3);
+      expect(reply).toMatchObject({ ok: true, value: { sentences: ['Looking.'] } });
+    });
+
+    it('ends without AI when the model fails after a tool round', async () => {
+      model.script.push(answer({ calls: [{ id: 'x', name: 'list_my_offers', input: {} }] }), {
+        ok: false,
+        failure: 'timeout',
+        costMicroUsd: 0,
+      });
+      expect(await send('Hi')).toMatchObject({
+        ok: true,
+        value: { sentences: [], notices: ['unavailable'] },
+      });
     });
 
     it('never sends a blocked word to the model', async () => {

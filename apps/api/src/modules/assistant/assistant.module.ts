@@ -46,6 +46,7 @@ import { SPEND_REPOSITORY } from './application/ports/spend.repository';
 import {
   SELLER_ASSISTANT_ENTITLEMENTS,
   SELLER_ASSISTANT_RUNTIME,
+  SELLER_ASSISTANT_TOOLS,
   SELLER_SETTINGS_REPOSITORY,
   SELLER_USAGE_REPOSITORY,
 } from './application/ports/seller-assistant';
@@ -109,6 +110,7 @@ const PORTS: readonly [keyof AssistantDependencies, InjectionToken][] = [
   ['sellerUsage', SELLER_USAGE_REPOSITORY],
   ['sellerEntitlements', SELLER_ASSISTANT_ENTITLEMENTS],
   ['sellerRuntime', SELLER_ASSISTANT_RUNTIME],
+  ['sellerTools', SELLER_ASSISTANT_TOOLS],
 ];
 
 /** Every assistant use case shares one dependency object, built from the same ports. */
