@@ -33,7 +33,15 @@ describe('settings map', () => {
             '/settings/blocked-words',
           ],
         ],
-        ['money', ['/settings/tax', '/settings/wallet', '/settings/refund-limits']],
+        [
+          'money',
+          [
+            '/settings/tax',
+            '/settings/wallet',
+            '/settings/refund-limits',
+            '/settings/membership-plans',
+          ],
+        ],
         ['marketing', ['/settings/promotions']],
         [
           'ai',
@@ -125,7 +133,8 @@ describe('settings map', () => {
     expect(keys('reviews')).toEqual(['settings.reviews.view']);
     expect(keys('blocked-words')).toEqual(['settings.content.view']);
     expect(keys('social-media')).toEqual(['settings.social-media.view']);
-    expect(settingsViewKeys).toHaveLength(26);
+    expect(keys('membership-plans')).toEqual(['memberships.plan.view']);
+    expect(settingsViewKeys).toHaveLength(27);
   });
 
   it('finds a link with its group, and nothing for an unknown id', () => {
@@ -144,7 +153,7 @@ describe('visibleSettings', () => {
       ['orders', ['order-acceptance']],
       ['delivery', ['delivery', 'fleets']],
       ['catalogue', ['offer-review', 'emergency-stop', 'reviews', 'blocked-words']],
-      ['money', ['tax', 'wallet', 'refund-limits']],
+      ['money', ['tax', 'wallet', 'refund-limits', 'membership-plans']],
       ['marketing', ['promotions']],
       ['ai', ['assistant', 'ai', 'ai-gateway', 'ai-models']],
       ['privacy', ['account-deletion', 'ship-to-retention']],

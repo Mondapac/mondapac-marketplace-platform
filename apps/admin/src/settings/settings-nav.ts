@@ -59,6 +59,11 @@ import {
   SOCIAL_MEDIA_MANAGE_PERMISSION,
   SOCIAL_MEDIA_VIEW_PERMISSION,
 } from '../social-media/types.ts';
+import {
+  MEMBERSHIP_PLANS_HREF,
+  MEMBERSHIPS_MANAGE_PERMISSION,
+  MEMBERSHIPS_VIEW_PERMISSION,
+} from '../memberships/types.ts';
 import { SUPPORT_MANAGE_PERMISSION, SUPPORT_VIEW_PERMISSION } from './types.ts';
 
 // The one map of the admin Settings pages (settings UX design, hub and roles sections). The hub,
@@ -255,6 +260,15 @@ export const settingsGroups: readonly SettingsGroup[] = [
         href: '/settings/refund-limits',
         view: [REFUND_LIMITS_VIEW_PERMISSION],
         manage: [REFUND_LIMITS_MANAGE_PERMISSION],
+      },
+      {
+        id: 'membership-plans',
+        labelKey: 'settings.hub.link.membership-plans',
+        descriptionKey: 'settings.hub.about.membership-plans',
+        keywordsKey: 'settings.hub.words.membership-plans',
+        href: MEMBERSHIP_PLANS_HREF,
+        view: [MEMBERSHIPS_VIEW_PERMISSION],
+        manage: [MEMBERSHIPS_MANAGE_PERMISSION],
       },
     ],
   },
