@@ -1,7 +1,7 @@
-import { ComingSoon, comingSoonMetadata } from '../../src/shell/coming-soon.tsx';
+import { InfoRoute, infoMetadata } from '../../src/info/info-route.tsx';
 
-export const generateMetadata = () => comingSoonMetadata('about');
+export const generateMetadata = () => infoMetadata('about');
 
 export default function AboutPage() {
-  return <ComingSoon page="about" />;
+  return <InfoRoute page="about" />;
 }

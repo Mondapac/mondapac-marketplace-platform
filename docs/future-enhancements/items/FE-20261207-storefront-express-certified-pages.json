@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261207-storefront-express-certified-pages",
+  "area": "storefront",
+  "title": "صفحه‌های Express و Certified products",
+  "desc": "دو مسیر /express و /certified هنوز Coming soon هستند و در طرح صفحه‌های footer ساخته نمی‌شوند.",
+  "src": "design/storefront/footer-pages/footer-pages-draft-fa.html بخش ۹",
+  "date": "2026-12-07",
+  "trig": "وقتی تحویل همان‌روز و فیلتر گواهی در فهرست محصولات آماده باشند",
+  "prio": "متوسط",
+  "status": "موکول"
+}

@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261207-legal-accepted-version-per-account",
+  "area": "users",
+  "title": "ثبت پذیرش نسخهٔ Terms و Privacy برای هر حساب",
+  "desc": "هر حساب خریدار و فروشنده باید ثبت کند کدام نسخهٔ Terms، Privacy و Seller terms را پذیرفته است، و پس از تغییر مهم، پذیرش دوباره خواسته شود. صفحه‌های قانونی از فاز ۰ صفحات footer شمارهٔ نسخه دارند؛ ثبت پذیرش کار ماژول legal است.",
+  "src": "design/storefront/footer-pages/footer-pages-draft-fa.html بخش ۹؛ docs/modules/storefront/storefront.md",
+  "date": "2026-12-07",
+  "trig": "پیش از راه‌اندازی عمومی، پس از تأیید متن صفحه‌های قانونی توسط وکیل",
+  "prio": "بالا",
+  "status": "موکول"
+}

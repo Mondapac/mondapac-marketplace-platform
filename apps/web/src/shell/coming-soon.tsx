@@ -7,7 +7,8 @@ import { pageMetadata, seoDescription } from '../seo/metadata.ts';
 /**
  * Shell links whose pages are not built yet (SEO plan, package 2). Each route answers 200 with a
  * short "coming soon" page that search engines are told not to index; its links are still followed.
- * Remove a route here and its page.tsx when the real page lands.
+ * Remove a route here and its page.tsx when the real page lands. The footer's information pages
+ * (src/info/info-route.tsx) stay listed: they fall back to this page until an admin publishes them.
  */
 export const COMING_SOON = {
   '/browse': 'browse',
@@ -27,6 +28,7 @@ export const COMING_SOON = {
   '/terms': 'terms',
   '/privacy': 'privacy',
   '/sell/guidelines': 'sell-guidelines',
+  '/sell/terms': 'sell-terms',
 } as const;
 
 export type ComingSoonPage = (typeof COMING_SOON)[keyof typeof COMING_SOON];

@@ -220,6 +220,18 @@ const TEMPLATE_LIST: readonly TemplateDefinition[] = [
     defaults: () => ({}),
   },
   {
+    // The footer's information pages (help, about, legal): admin-written text, drawn by the buyer
+    // app at a fixed route. Never published, the route shows "coming soon".
+    key: 'system.info',
+    scope: 'system',
+    linkable: [],
+    slots: [
+      slot('body', ['text-block', 'image-text'], 1, 10, 'column'),
+      slot('faq', ['faq'], 0, 1, 'column'),
+    ],
+    defaults: () => ({}),
+  },
+  {
     key: 'system.locked',
     scope: 'system',
     linkable: [],
@@ -279,6 +291,17 @@ export const SYSTEM_PAGE_LIST: readonly SystemPageDefinition[] = [
   system('order-confirmation', 'system.locked', 'locked', '/orders/:order'),
   system('account', 'system.locked', 'locked', '/account'),
   system('navigation', 'system.navigation', 'navigation', '/'),
+  // The footer's information pages (footer pages design v3, phase 0).
+  system('help', 'system.info', 'full', '/help'),
+  system('help-delivery', 'system.info', 'full', '/help/delivery'),
+  system('help-returns', 'system.info', 'full', '/help/returns'),
+  system('help-contact', 'system.info', 'full', '/help/contact'),
+  system('help-certificates', 'system.info', 'full', '/help/certificates'),
+  system('about', 'system.info', 'full', '/about'),
+  system('terms', 'system.info', 'full', '/terms'),
+  system('privacy', 'system.info', 'full', '/privacy'),
+  system('seller-guidelines', 'system.info', 'full', '/sell/guidelines'),
+  system('seller-terms', 'system.info', 'full', '/sell/terms'),
 ];
 
 export const SYSTEM_PAGES: ReadonlyMap<string, SystemPageDefinition> = new Map(

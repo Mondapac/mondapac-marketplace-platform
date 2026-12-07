@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261207-storefront-live-chat-phone-support",
+  "area": "storefront",
+  "title": "گفت‌وگوی زنده یا تلفن پشتیبانی",
+  "desc": "راه تماس فوری با پشتیبانی (گفت‌وگوی زنده یا تلفن) در کنار فرم تماس؛ امروز فقط فرم و ایمیل پشتیبانی هست.",
+  "src": "design/storefront/footer-pages/footer-pages-draft-fa.html بخش ۹",
+  "date": "2026-12-07",
+  "trig": "وقتی تیم پشتیبانی ساعت کاری ثابت داشته باشد",
+  "prio": "پایین",
+  "status": "موکول"
+}

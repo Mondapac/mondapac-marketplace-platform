@@ -51,6 +51,7 @@ export const DESCRIPTION_KEYS = {
   'account-delete': 'account-delete',
   personalization: 'personalization',
   'coming-soon': 'coming-soon',
+  'info-page': 'info-page',
   cookies: 'cookies',
   'review-policy': 'review-policy',
   sell: 'sell',
