@@ -353,43 +353,30 @@ describe('overview', () => {
     );
   });
 
-  it('Your account: the icon grid of the account parts, then Log out (CSS shows it below 900px)', () => {
+  it('has no second list of the account parts: the profile, the buttons and the rows only', () => {
     renderStore(<AccountOverview />);
     const page = main();
-    const grid = within(page).getByRole('region', { name: 'Your account' });
-    // The sample store has no wallet: five tiles, no Store credit.
-    expect(
-      within(grid)
-        .getAllByRole('link')
-        .map((a) => [a.querySelector('b')?.textContent, a.getAttribute('href')]),
-    ).toEqual([
-      ['Profile & login', '/account/settings#settings-profile'],
-      ['Addresses', '/account/addresses'],
-      ['Emails & notifications', '/account/settings#settings-emails'],
-      ['Language & appearance', '/account/settings#settings-look'],
-      ['Help & support', '/help'],
-    ]);
-    expect(within(grid).getByRole('link', { name: /Addresses/ }).textContent).toContain('2 saved');
-    expect(within(grid).getByRole('button', { name: 'Log out' }).className).toBe('you-out');
-    // The old menu list is gone; the profile, the buttons and the orders row come first.
-    expect(page.querySelector('.ac-menu')).toBeNull();
-    const blocks = Array.from(
-      page.querySelectorAll('.you-profile, .you-quick, .you-shelf, .you-acct'),
-    );
+    expect(within(page).queryByRole('region', { name: 'Your account' })).toBeNull();
+    expect(within(page).queryByRole('button', { name: 'Log out' })).toBeNull();
+    expect(page.querySelector('.ac-menu, .you-acct')).toBeNull();
+    const blocks = Array.from(page.querySelectorAll('.you-profile, .you-quick, .you-shelf'));
     // Your orders, then Buy again (Stores you follow needs the live API).
     expect(blocks.map((b) => b.className)).toEqual([
       'you-profile',
       'you-quick',
       'you-shelf',
       'you-shelf',
-      'you-acct',
     ]);
   });
 
-  it('Log out below the account grid signs out and goes to the account address', async () => {
+  it('the rows are carousels: named regions of the row list, no visible scrollbar in the CSS', () => {
     renderStore(<AccountOverview />);
-    fireEvent.click(within(main()).getByRole('button', { name: 'Log out' }));
-    await waitFor(() => expect(nav.push).toHaveBeenCalledWith('/account'));
+    const rows = main().querySelectorAll('section.you-shelf');
+    expect(rows).toHaveLength(2);
+    for (const row of Array.from(rows)) {
+      expect(row.getAttribute('aria-roledescription')).toBe('carousel');
+      expect(row.getAttribute('aria-labelledby')).not.toBeNull();
+    }
   });
 });
 

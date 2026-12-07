@@ -73,10 +73,14 @@ export function YouQuickButtons() {
   const locale = useLocale();
   const { orders } = useAccount();
   const { state: wallet } = useWallet();
-  const credit =
-    wallet.kind === 'ok' && wallet.wallet.status === 'active' && wallet.wallet.available.amount > 0
-      ? ltr(formatMoney(wallet.wallet.available, locale), locale)
-      : null;
+  // Credit the buyer can spend says its amount; credit held while the wallet is paused or frozen
+  // shows the plain word, so the Store credit page (which explains why) stays one tap away now that
+  // the "Your account" grid is gone.
+  const spendable =
+    wallet.kind === 'ok' && wallet.wallet.status === 'active' && wallet.wallet.available.amount > 0;
+  const held =
+    wallet.kind === 'ok' && wallet.wallet.status !== 'active' && wallet.wallet.available.amount > 0;
+  const credit = spendable ? ltr(formatMoney(wallet.wallet.available, locale), locale) : null;
   // The badge counts the cards of the Your orders row that are on their way (one per store of an
   // order), so the number matches the row below it (Reza, PR 1 review).
   const going = orders.reduce(
@@ -88,7 +92,9 @@ export function YouQuickButtons() {
     { key: 'buy-again', href: '/account/orders?status=delivered', icon: 'repeat' },
     { key: 'lists', href: '/account/lists', icon: 'heart' },
     { key: 'stores', href: '/account/stores', icon: 'store' },
-    ...(credit === null ? [] : [{ key: 'credit', href: '/account/credit', icon: 'card' } as const]),
+    ...(credit === null && !held
+      ? []
+      : [{ key: 'credit', href: '/account/credit', icon: 'card' } as const]),
     { key: 'help', href: '/help', icon: 'chat' },
   ];
   return (
@@ -106,8 +112,10 @@ export function YouQuickButtons() {
                 ) : null}
               </span>
               <b>
-                {q.key === 'credit' && credit !== null
-                  ? t('buttons.credit', { amount: credit })
+                {q.key === 'credit'
+                  ? credit === null
+                    ? t('buttons.credit-plain')
+                    : t('buttons.credit', { amount: credit })
                   : t(`buttons.${q.key}`)}
               </b>
               {q.key === 'orders' && going > 0 ? (
