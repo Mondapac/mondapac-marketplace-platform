@@ -112,8 +112,11 @@ jobs:
       # package-tests (every other workspace package) and db-tests (three parts). Together they
       # are `pnpm verify`, the command developers run locally. One job running all of it took
       # 20-30 minutes (owner decisions 2026-10-29 and 2026-11-06: split the tests).
+      # Lint (ESLint and Prettier) runs in the parallel "Lint" jobs below; it took about ten of
+      # this job's seventeen minutes when it ran here. `pnpm verify:static` is the same checks
+      # in one command for developers.
       - name: Verify (static checks)
-        run: pnpm verify:static
+        run: pnpm verify:static:no-lint
         env:
           MIGRATION_DATABASE_URL: postgresql://mondapac_migrator:mondapac_migrator@localhost:5432/mondapac
 
@@ -312,6 +315,48 @@ jobs:
         run: |
           echo "--- api.log (last 150 lines)"; tail -n 150 api.log || true
           echo "--- worker.log (last 150 lines)"; tail -n 150 worker.log || true
+
+  # ESLint (typed rules, shard by shard: see scripts/lint.mjs) and Prettier, split into three
+  # parallel parts so lint no longer sits on the critical path of the Verify job. Together the
+  # parts lint exactly what `pnpm lint` lints. Lint results do not depend on the Node version, so
+  # one Node (.nvmrc) runs it on pull requests and on main; typecheck, build and tests still
+  # run on the minimum Node on main (Verify and the test jobs).
+  lint:
+    name: Lint (part ${{ matrix.part }}/3)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
+
+    env:
+      LINT_PART: ${{ matrix.part }}/3
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Generate the database client (typed lint rules read it)
+        run: pnpm db:generate
+
+      - name: ESLint (part ${{ matrix.part }} of 3)
+        run: node scripts/lint.mjs
+
+      # Prettier checks every file in one process; it rides with part 2, the lightest.
+      - name: Prettier
+        if: matrix.part == 2
+        run: pnpm exec prettier --check .
 
   # The API's unit and e2e tests (`pnpm test:api`, the API part of `pnpm test`), split by spec
   # file into three parts that run in parallel (Jest --shard). Every spec file runs in exactly one
