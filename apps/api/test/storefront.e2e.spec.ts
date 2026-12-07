@@ -241,6 +241,7 @@ describe.each(TEST_MARKETS)('storefront routes over HTTP in market %s', (code) =
     slots: [],
     draft: { versionNo: 1, placements: { main: [] }, settings: null, updatedAt: START },
     published: null,
+    blockedFields: [],
     versions: [{ id: id(0xe1), versionNo: 1, state: 'draft', createdAt: START, publishedAt: null }],
   };
   const layout = {
@@ -382,6 +383,7 @@ describe.each(TEST_MARKETS)('storefront routes over HTTP in market %s', (code) =
       updatedAt: START,
       draft: null,
       live: null,
+      blockedFields: [],
       pending: false,
       versions: [],
     };
