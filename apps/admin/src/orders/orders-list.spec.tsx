@@ -1063,18 +1063,27 @@ describe('order list page past the end', () => {
   it('steps back one page at a time in Previous and next mode', async () => {
     serve((url) => {
       const page = Number(paramsOf(url)['page']);
-      return pageOf(page >= 3 ? [] : [row()], { page, hasNext: page === 1 || page === 2 });
+      const reference = page === 1 ? 'MP-7K3D-9QXA' : 'MP-2B4C-6DEF';
+      return pageOf(page >= 3 ? [] : [row({ reference })], {
+        page,
+        hasNext: page === 1 || page === 2,
+      });
     });
     mount();
     await screen.findByRole('table');
-    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
-    await waitFor(() => expect(paramsOf(lastUrl())['page']).toBe('2'));
-    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
-    await waitFor(() => expect(paramsOf(lastUrl())['page']).toBe('2'));
-    const asked = call.mock.calls
-      .filter(([, path]) => path.startsWith('ordering/admin/orders'))
-      .map(([, path]) => paramsOf(String(path))['page']);
-    expect(asked).toEqual(['1', '2', '3', '2']);
+    const askedPages = () =>
+      call.mock.calls
+        .filter(([, path]) => path.startsWith('ordering/admin/orders'))
+        .map(([, path]) => paramsOf(String(path))['page']);
+    fireEvent.click(await screen.findByRole('button', { name: 'Next' }, { timeout: 5000 }));
+    // Wait until page 2 is on screen (its row, not just its request): while it loads the pager is
+    // held back, and a click on the old page's Next would race the answer.
+    await screen.findByRole('link', { name: 'Order MP-2B4C-6DEF' }, { timeout: 5000 });
+    expect(askedPages()).toEqual(['1', '2']);
+    fireEvent.click(await screen.findByRole('button', { name: 'Next' }, { timeout: 5000 }));
+    // Page 3 is empty, so the list steps back to page 2: wait for the whole sequence, not for
+    // "the last page asked is 2", which was already true before page 3 was requested.
+    await waitFor(() => expect(askedPages()).toEqual(['1', '2', '3', '2']), { timeout: 5000 });
     expect(await screen.findByRole('table')).toBeTruthy();
   });
 
