@@ -120,10 +120,13 @@ export function SellerHeader({
                 {t('orders')}
               </LinkButton>
             ) : null}
-            {canAct ? (
-              <SellerAccessAction sellerId={sellerId} access={access} csrfToken={csrfToken} />
-            ) : null}
-            <Menu label={t('more')} items={items} />
+            {/* Kept together so the "⋯" never falls alone onto a second row on a phone. */}
+            <span className="inline-flex items-center gap-2">
+              {canAct ? (
+                <SellerAccessAction sellerId={sellerId} access={access} csrfToken={csrfToken} />
+              ) : null}
+              <Menu label={t('more')} items={items} />
+            </span>
           </>
         }
       />

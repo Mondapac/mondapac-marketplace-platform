@@ -124,6 +124,8 @@ export function SellerAccessAction({
     <>
       <Button
         variant={verb === 'suspend' ? 'destructive' : 'primary'}
+        // The outline of Suspend is the full red, not the faint border token (it vanished in light mode).
+        {...(verb === 'suspend' ? { className: 'border-critical-fg!' } : {})}
         onClick={() => {
           setProblem(null);
           setOpen(true);

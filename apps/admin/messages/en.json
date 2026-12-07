@@ -1689,6 +1689,14 @@
         "submit": "Send invitation"
       }
     },
+    "tabs": {
+      "label": "Seller sections",
+      "overview": "Overview",
+      "business": "Business details",
+      "selling": "Selling & delivery",
+      "money": "Money",
+      "plan": "Plan & features"
+    },
     "header": {
       "breadcrumb": "Breadcrumb",
       "breadcrumb-root": "Sellers",

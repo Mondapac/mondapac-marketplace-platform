@@ -2,6 +2,7 @@ import { NextIntlClientProvider } from 'next-intl';
 import { createRoot } from 'react-dom/client';
 import messages from '../../messages/en.json';
 import '../../app/globals.css';
+import { Tabs } from '@mondapac/ui';
 import { SellerHeader } from '../../src/sellers/seller-header.tsx';
 
 const scenario = new URLSearchParams(window.location.search).get('s') ?? 'approved';
@@ -10,7 +11,7 @@ const suspended = scenario === 'suspended';
 window.fetch = () => Promise.resolve(new Response('{}', { status: 200 }));
 createRoot(document.getElementById('root')!).render(
   <NextIntlClientProvider locale="en-AU" messages={messages}>
-    <main className="bg-canvas p-4 text-fg sm:p-8">
+    <main className="flex flex-col gap-6 bg-canvas p-4 text-fg sm:p-8">
       <SellerHeader
         sellerId={SELLER}
         storeName="Cedar Lane Halal Meats"
@@ -23,6 +24,17 @@ createRoot(document.getElementById('root')!).render(
         canResetOwner
         canRecalculate
         csrfToken="csrf"
+      />
+      <Tabs
+        label="Seller sections"
+        activeId="selling"
+        items={[
+          ['overview', 'Overview'],
+          ['business', 'Business details'],
+          ['selling', 'Selling & delivery'],
+          ['money', 'Money'],
+          ['plan', 'Plan & features'],
+        ].map(([id, label]) => ({ id: id!, label: label!, href: `/sellers/${SELLER}?tab=${id}` }))}
       />
     </main>
   </NextIntlClientProvider>,
