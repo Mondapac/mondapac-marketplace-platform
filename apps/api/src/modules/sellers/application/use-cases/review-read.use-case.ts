@@ -54,6 +54,11 @@ import type { SellerFileRepository } from '../ports/seller-file.repository';
 /** The seller whose file is reviewed: from the path of the admin route. */
 export interface ReviewReadInput {
   readonly sellerId?: unknown;
+  /**
+   * An explicit request to see the details in clear (seller page v2, phase 4). Without it the
+   * details of a seller whose application is no longer pending are masked on the server.
+   */
+  readonly reveal?: unknown;
 }
 
 /**
@@ -121,6 +126,11 @@ export interface ReviewView {
   readonly sellerId: string;
   /** `identity`'s state, read live. */
   readonly access: AccessState;
+  /**
+   * The business details are masked (phone, email, address, business name and number show a
+   * few characters only) and no audit row was written. A reveal request answers `false`.
+   */
+  readonly masked: boolean;
   /** The revision under review: the pending one, else the latest. */
   readonly current: ReviewRevisionView;
   /** The approved revision shown beside a pending identity change; null otherwise. */
@@ -258,6 +268,22 @@ export class ReviewRead extends UseCase<ReviewReadInput, ReviewView, ReviewReadF
         return err({ code: 'sellers.unavailable' });
       }
 
+      // Pending applications stay in clear for the reviewer; any other state is masked until an
+      // explicit reveal (seller page v2, phase 4). A masked answer opens nothing the admin sees in
+      // clear, so only a clear read writes the audit row.
+      const masked = access !== 'pending' && input.reveal !== true;
+      if (masked) {
+        return ok({
+          sellerId,
+          access,
+          masked: true,
+          current: maskRevision(current),
+          previous: previous === null ? null : maskRevision(previous),
+          register: this.registerOf(market, data),
+          decisionInProgress: data.decisionInProgress,
+        });
+      }
+
       // The audit row, in the unit of the read: refused, nothing is returned (design 9).
       const written = await unitOfWork.run(market, async () => {
         await this.deps.audit.record(
@@ -277,6 +303,7 @@ export class ReviewRead extends UseCase<ReviewReadInput, ReviewView, ReviewReadF
       return ok({
         sellerId,
         access,
+        masked: false,
         current,
         previous,
         register: this.registerOf(market, data),
@@ -450,5 +477,44 @@ function contentView(
                 : content.identifier.value,
           },
     registeredForIndirectTax: content.registeredForIndirectTax,
+  };
+}
+
+const DOTS = '••••';
+const tail = (value: string, keep: number): string => {
+  const kept = value.replace(/\s+/g, '').slice(-keep);
+  return `${DOTS}${value.replace(/\s+/g, '').length > keep ? kept : ''}`;
+};
+
+/**
+ * The details of a revision with every personal value cut down to a few characters (server-side:
+ * the clear value never leaves the API in a masked answer). The store name is public and stays.
+ */
+export function maskRevision(revision: ReviewRevisionView): ReviewRevisionView {
+  const { content } = revision;
+  const maskAddress = (address: Readonly<Record<string, string>>) =>
+    Object.fromEntries(Object.keys(address).map((key) => [key, DOTS]));
+  const email = content.contactEmail;
+  return {
+    ...revision,
+    content: {
+      storeName: content.storeName,
+      businessName: `${content.businessName.slice(0, 1)}${DOTS}`,
+      phone: tail(content.phone, 3),
+      contactEmail:
+        email === null ? null : `${email.slice(0, 1)}${DOTS}${email.slice(email.indexOf('@'))}`,
+      address: maskAddress(content.address),
+      registeredAddress:
+        content.registeredAddress === null ? null : maskAddress(content.registeredAddress),
+      identifier:
+        content.identifier === null
+          ? null
+          : {
+              scheme: content.identifier.scheme,
+              value: tail(content.identifier.value, 3),
+              display: tail(content.identifier.value, 3),
+            },
+      registeredForIndirectTax: content.registeredForIndirectTax,
+    },
   };
 }

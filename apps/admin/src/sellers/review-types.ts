@@ -58,6 +58,8 @@ export interface ReviewRegister {
 export interface ReviewRead {
   readonly sellerId: string;
   readonly access: string;
+  /** The details are masked by the API: a few characters of each personal value (phase 4). */
+  readonly masked: boolean;
   readonly current: ReviewRevision;
   readonly previous: ReviewRevision | null;
   readonly register: ReviewRegister;

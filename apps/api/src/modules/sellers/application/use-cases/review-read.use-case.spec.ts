@@ -271,10 +271,11 @@ describe.each(['AU', 'ZZ'] as const)('review.read in Market %s', (code) => {
     const second = await addRevision('identity-change', 2, { ...CONTENT, storeName: 'Al Noor 2' });
     access.set(sellerId, 'approved');
 
-    const result = await useCase().execute(admin(), { sellerId });
+    const result = await useCase().execute(admin(), { sellerId, reveal: true });
 
     expect(result.ok).toBe(true);
     if (!result.ok) return;
+    expect(result.value.masked).toBe(false);
     expect(result.value.current.id).toBe(second.id);
     expect(result.value.current.content.storeName).toBe('Al Noor 2');
     expect(result.value.previous?.id).toBe(first.id);
@@ -283,11 +284,47 @@ describe.each(['AU', 'ZZ'] as const)('review.read in Market %s', (code) => {
     });
   });
 
+  it('masks the details of an approved seller on the server and writes no audit row until a reveal', async () => {
+    await addRevision('onboarding', 1, CONTENT, { status: 'approved', decidedAt: START });
+    access.set(sellerId, 'approved');
+
+    const masked = await useCase().execute(admin(), { sellerId });
+
+    expect(masked.ok).toBe(true);
+    if (!masked.ok) return;
+    expect(masked.value.masked).toBe(true);
+    expect(masked.value.current.content.storeName).toBe('Al Noor Grocer');
+    const shown = JSON.stringify(masked.value);
+    for (const secret of ['Pty Ltd', '3000 0000', 'shop@', '51824753556', 'George', '"Brisbane"']) {
+      expect(shown).not.toContain(secret);
+    }
+    expect(masked.value.current.content.phone).toBe('••••000');
+    expect(masked.value.current.content.contactEmail).toBe('s••••@example.com');
+    expect(audit.rows).toEqual([]);
+
+    const revealed = await useCase().execute(admin(), { sellerId, reveal: true });
+    expect(revealed.ok && revealed.value.masked).toBe(false);
+    expect(revealed.ok && revealed.value.current.content.phone).toBe('+61 7 3000 0000');
+    expect(audit.rows).toHaveLength(1);
+  });
+
+  it('masks a suspended seller too, and keeps a pending application in clear without a reveal', async () => {
+    await addRevision('onboarding', 1);
+    const pending = await useCase().execute(admin(), { sellerId });
+    expect(pending.ok && pending.value.masked).toBe(false);
+    expect(audit.rows).toHaveLength(1);
+
+    access.set(sellerId, 'suspended');
+    const suspended = await useCase().execute(admin(), { sellerId });
+    expect(suspended.ok && suspended.value.masked).toBe(true);
+    expect(audit.rows).toHaveLength(1);
+  });
+
   it('reads the latest revision when none is pending', async () => {
     const rejected = await addRevision('onboarding', 1, CONTENT, { status: 'rejected' });
     access.set(sellerId, 'rejected');
 
-    const result = await useCase().execute(admin(), { sellerId });
+    const result = await useCase().execute(admin(), { sellerId, reveal: true });
 
     expect(result.ok && result.value.current.id).toBe(rejected.id);
   });
