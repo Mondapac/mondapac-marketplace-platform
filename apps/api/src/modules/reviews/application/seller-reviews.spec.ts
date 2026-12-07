@@ -19,6 +19,7 @@ import {
   FakeStepUp,
   MemoryReviews,
   MemoryReviewPhotos,
+  MemoryReplyTemplates,
   MemoryReviewsSetting,
 } from '../../../../test/support/reviews-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
@@ -27,13 +28,18 @@ import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
 import { loadMarketConfigs } from '../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import { ConfigReviewsPolicy } from '../infrastructure/config-reviews-policy';
-import type { ProductReviewRecord } from './ports/review.repository';
+import type { ProductReviewRecord, SellerRatingRecord } from './ports/review.repository';
 import type { ReviewsDependencies } from './reviews-dependencies';
 import { EditReviewReply } from './use-cases/edit-review-reply.use-case';
 import { ListProductReviews } from './use-cases/list-product-reviews.use-case';
 import { ListSellerReviews } from './use-cases/list-seller-reviews.use-case';
 import { DeleteProductReview } from './use-cases/delete-product-review.use-case';
 import { SubmitProductReview } from './use-cases/submit-product-review.use-case';
+import { ViewSellerReviewStats } from './use-cases/view-seller-review-stats.use-case';
+import { ListReplyTemplates } from './use-cases/list-reply-templates.use-case';
+import { CreateReplyTemplate } from './use-cases/create-reply-template.use-case';
+import { EditReplyTemplate } from './use-cases/edit-reply-template.use-case';
+import { DeleteReplyTemplate } from './use-cases/delete-reply-template.use-case';
 import { ReplyToReview } from './use-cases/reply-to-review.use-case';
 import { ReportReview } from './use-cases/report-review.use-case';
 
@@ -145,6 +151,7 @@ describe.each([['AU'], ['ZZ']] as const)('seller reviews in market %s', (code) =
       unitOfWork: new FakeUnitOfWork(),
       reviews,
       photos: new MemoryReviewPhotos(reviews),
+      templates: new MemoryReplyTemplates(),
       settings: setting,
       team: NO_TEAM_ACCOUNTS,
       policy: new ConfigReviewsPolicy(markets),
@@ -475,6 +482,148 @@ describe.each([['AU'], ['ZZ']] as const)('seller reviews in market %s', (code) =
       const result = await report(foreign.id);
       expect(result.ok ? null : result.error.code).toBe('reviews.not-found');
       expect(reviews.sellerReports).toHaveLength(0);
+    });
+  });
+
+  describe('statistics (reviews v2 phase 7)', () => {
+    const stats = (ctx = sellerCtx()) => new ViewSellerReviewStats(gate, deps).execute(ctx);
+    const rate = (n2: number, extra: Partial<SellerRatingRecord> = {}) => {
+      const record: SellerRatingRecord = {
+        id: id<'SellerRating'>(0x9000 + n2),
+        accountId: BUYER,
+        sellerOrderId: id<'SellerOrder'>(0x9100 + n2),
+        sellerId: SELLER,
+        satisfaction: 4,
+        asDescribed: true,
+        arrivedOk: true,
+        reasonCode: null,
+        status: 'published',
+        createdAt: clock.now().subtract({ hours: 24 }),
+        ...extra,
+      };
+      reviews.sellerRatings.set(record.id, record);
+    };
+
+    it("counts only this shop's published reviews and replies, and never names a buyer", async () => {
+      const first = addReview({ rating: 5, publishedAt: T0.subtract({ hours: 48 }) });
+      addReview({ rating: 3, publishedAt: T0.subtract({ hours: 24 * 40 }) });
+      addReview({ sellerId: OTHER_SELLER, rating: 1, publishedAt: T0.subtract({ hours: 5 }) });
+      addReview({ status: 'held', rating: 1, publishedAt: T0.subtract({ hours: 5 }) });
+      clock.set(T0.subtract({ hours: 46 }));
+      expect((await reply(first.id)).ok).toBe(true);
+      clock.set(T0);
+      const result = await stats();
+      expect(result.ok).toBe(true);
+      if (!result.ok) return;
+      expect(result.value.windows).toEqual([
+        { days: 30, reviews: 1, averageHundredths: 500 },
+        { days: 90, reviews: 2, averageHundredths: 400 },
+      ]);
+      expect(result.value.answers).toMatchObject({
+        reviews: 2,
+        answered: 1,
+        answeredBasisPoints: 5000,
+        averageReplySeconds: 2 * 3600,
+      });
+      expect(JSON.stringify(result.value)).not.toContain(BUYER);
+    });
+
+    it('keeps the arrival share back until the Market minimum of answers', async () => {
+      for (let i = 0; i < rules.sellerRatingMinCount - 1; i += 1) rate(i);
+      const early = await stats();
+      expect(early.ok && early.value.arrival).toMatchObject({
+        shown: false,
+        okBasisPoints: null,
+        reasons: [],
+        answers: rules.sellerRatingMinCount - 1,
+      });
+      rate(99, { arrivedOk: false, reasonCode: 'damaged' });
+      rate(98, { status: 'hidden', arrivedOk: false, reasonCode: 'other' });
+      rate(97, { sellerId: OTHER_SELLER });
+      const enough = await stats();
+      expect(enough.ok && enough.value.arrival).toMatchObject({
+        shown: true,
+        // Rounded to steps of 5 (owner decision 7 Dec 2026): never the exact count.
+        answers: Math.max(5, Math.round(rules.sellerRatingMinCount / 5) * 5),
+        reasons: [{ code: 'damaged', count: 5 }],
+      });
+    });
+
+    it('refuses a buyer session and is disabled while reviews are off', async () => {
+      const denied = await stats(customerCtx());
+      expect(denied.ok ? null : denied.error.code).toBe('access.denied');
+      deps = { ...deps, settings: new MemoryReviewsSetting() };
+      const off = await stats();
+      expect(off.ok ? null : off.error.code).toBe('reviews.disabled');
+    });
+  });
+
+  describe('saved reply texts (reviews v2 phase 7)', () => {
+    const create = (name: string, body: string, ctx = sellerCtx()) =>
+      new CreateReplyTemplate(gate, deps).execute(ctx, { name, body });
+    const edit = (templateId: string, name: string, body: string, ctx = sellerCtx()) =>
+      new EditReplyTemplate(gate, deps).execute(ctx, { templateId, name, body });
+    const remove = (templateId: string, ctx = sellerCtx()) =>
+      new DeleteReplyTemplate(gate, deps).execute(ctx, { templateId });
+    const names = async (ctx = sellerCtx()) => {
+      const result = await new ListReplyTemplates(gate, deps).execute(ctx);
+      return result.ok ? result.value.map((t) => t.name) : result.error.code;
+    };
+
+    it('saves, lists oldest first, edits and deletes a text of the shop', async () => {
+      const first = await create('Thanks', 'Thank you for your review!');
+      clock.set(T0.add({ minutes: 1 }));
+      expect((await create('Sorry', 'We are sorry about that.')).ok).toBe(true);
+      expect(await names()).toEqual(['Thanks', 'Sorry']);
+      if (!first.ok) throw new Error(first.error.code);
+      const changed = await edit(first.value.id, 'Thanks!', 'Thanks a lot.');
+      expect(changed.ok && changed.value).toMatchObject({ name: 'Thanks!', body: 'Thanks a lot.' });
+      expect((await remove(first.value.id)).ok).toBe(true);
+      expect(await names()).toEqual(['Sorry']);
+    });
+
+    it("never shows or changes another shop's text: it is not found", async () => {
+      const mine = await create('Thanks', 'Thank you!');
+      if (!mine.ok) throw new Error(mine.error.code);
+      const other = sellerCtx(OTHER_SELLER);
+      expect(await names(other)).toEqual([]);
+      const edited = await edit(mine.value.id, 'x', 'y', other);
+      expect(edited.ok ? null : edited.error.code).toBe('reviews.not-found');
+      const removed = await remove(mine.value.id, other);
+      expect(removed.ok ? null : removed.error.code).toBe('reviews.not-found');
+      expect(await names()).toEqual(['Thanks']);
+    });
+
+    it('refuses a text a reply would refuse, naming the field and never the text', async () => {
+      const result = await create('Call me', 'Call me on 0412 345 678 or see https://shop.example');
+      expect(result.ok).toBe(false);
+      if (result.ok) return;
+      expect(result.error).toEqual({
+        code: 'validation.failed',
+        fields: [{ path: 'body', code: 'not-allowed' }],
+      });
+      expect(JSON.stringify(result.error)).not.toContain('0412');
+      const empty = await create('', '');
+      expect(empty.ok ? null : empty.error.code).toBe('validation.failed');
+    });
+
+    it('keeps at most 20 texts a shop', async () => {
+      for (let i = 0; i < 20; i += 1)
+        expect((await create(`Text ${i}`, 'Thank you!')).ok).toBe(true);
+      const over = await create('One more', 'Thank you!');
+      expect(over.ok ? null : over.error.code).toBe('reviews.template-limit');
+      expect((await create('Other shop', 'Thank you!', sellerCtx(OTHER_SELLER))).ok).toBe(true);
+    });
+
+    it('is refused for a buyer, in an acting-as session and while replies are switched off', async () => {
+      const buyer = await create('Hi', 'Hello', customerCtx());
+      expect(buyer.ok ? null : buyer.error.code).toBe('access.denied');
+      const acting = await create('Hi', 'Hello', actingAs(sellerCtx()));
+      expect(acting.ok ? null : acting.error.code).toBe('access.denied');
+      const setting = new MemoryReviewsSetting().status('on').set('reviews-seller-reply', 'off');
+      deps = { ...deps, settings: setting };
+      const off = await create('Hi', 'Hello');
+      expect(off.ok ? null : off.error.code).toBe('reviews.disabled');
     });
   });
 });

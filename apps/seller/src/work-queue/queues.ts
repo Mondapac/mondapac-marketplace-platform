@@ -83,10 +83,10 @@ export const SELLER_QUEUES: readonly SellerQueue[] = [
   },
   // Review.
   {
-    // The Reviews page opens on every review: it does not read a view from the address (FE-124).
+    // The Reviews page reads the tab from the address (reviews v2 phase 7, FE-124).
     key: 'reviews.unanswered',
     requires: REVIEWS_VIEW_PERMISSION,
-    href: '/reviews',
+    href: '/reviews?view=unanswered',
     signal: 'age',
     showsAge: true,
   },

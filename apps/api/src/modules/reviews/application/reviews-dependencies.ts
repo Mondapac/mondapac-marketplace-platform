@@ -8,6 +8,7 @@ import type { OrderingFacade } from '../../ordering';
 import type { ReviewsSettingsSource, TeamAccounts } from './ports/reviews-settings-source';
 import type { BlockedWordCategories } from './ports/blocked-word-categories';
 import type { ReviewRepository } from './ports/review.repository';
+import type { ReplyTemplateRepository } from './ports/reply-template.repository';
 import type { ReviewPhotoRepository } from './ports/review-photo.repository';
 import type { ReviewerNames } from './ports/reviewer-names';
 import type { ReviewsPolicy } from './ports/reviews-policy';
@@ -20,6 +21,8 @@ export interface ReviewsDependencies {
   readonly reviews: ReviewRepository;
   /** The photos of reviews (reviews v2 phase 6): rows only; the files are the photo flow's. */
   readonly photos: ReviewPhotoRepository;
+  /** The shops' saved reply texts (reviews v2 phase 7). */
+  readonly templates: ReplyTemplateRepository;
   /** The Market's live review settings (the settings module's, through its facade). */
   readonly settings: ReviewsSettingsSource;
   /** Team accounts, for the `internal` status. */

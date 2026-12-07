@@ -26,6 +26,8 @@ export const REVIEWS_STATUS: Readonly<Record<string, number>> = Object.freeze({
   // Reviews v2 phase 6: photos.
   'reviews.photos-disabled': 404,
   'reviews.photo-limit': 409,
+  // Reviews v2 phase 7: saved reply texts.
+  'reviews.template-limit': 409,
   'file.too-large': 413,
   'file.unsupported-type': 415,
   'file.too-small': 422,

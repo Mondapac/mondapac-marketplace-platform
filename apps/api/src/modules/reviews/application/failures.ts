@@ -32,7 +32,9 @@ export type ReviewsFailure =
   /** The review already has the shop's one public reply. */
   | { readonly code: 'reviews.already-replied' }
   /** The account is tied to the seller (a member of its team): nobody reviews their own shop. */
-  | { readonly code: 'reviews.own-store' };
+  | { readonly code: 'reviews.own-store' }
+  /** The shop already keeps the most saved reply texts it may. */
+  | { readonly code: 'reviews.template-limit' };
 
 /** What the summary reads can refuse (these match the public facade's failure codes). */
 export type SummaryFailure = Extract<

@@ -931,6 +931,65 @@ export class PrismaReviewRepository implements ReviewRepository {
     return rows.map((row) => ({ review: toReview(row), reply: toReply(row.replies[0] ?? null) }));
   }
 
+  async listSellerStatsReviews(
+    market: MarketContext,
+    sellerId: Id<'Seller'>,
+    since: Temporal.Instant,
+    limit: number,
+  ) {
+    const rows = await this.prisma.tx(market).reviewsProductReview.findMany({
+      where: {
+        marketId: market.marketId,
+        sellerId,
+        status: 'published',
+        publishedAt: { gte: toDate(since) },
+      },
+      select: {
+        rating: true,
+        publishedAt: true,
+        replies: { where: { sellerId, status: 'published' }, select: { createdAt: true }, take: 1 },
+      },
+      orderBy: [{ publishedAt: 'desc' }, { id: 'desc' }],
+      take: limit,
+    });
+    return rows.flatMap((row) =>
+      row.publishedAt === null
+        ? []
+        : [
+            {
+              rating: row.rating,
+              publishedAt: Temporal.Instant.fromEpochMilliseconds(row.publishedAt.getTime()),
+              repliedAt:
+                row.replies[0] === undefined
+                  ? null
+                  : Temporal.Instant.fromEpochMilliseconds(row.replies[0].createdAt.getTime()),
+            },
+          ],
+    );
+  }
+
+  async groupSellerArrivalSince(
+    market: MarketContext,
+    sellerId: Id<'Seller'>,
+    since: Temporal.Instant,
+  ) {
+    const rows = await this.prisma.tx(market).reviewsSellerRating.groupBy({
+      by: ['arrivedOk', 'reasonCode'],
+      where: {
+        marketId: market.marketId,
+        sellerId,
+        status: 'published',
+        createdAt: { gte: toDate(since) },
+      },
+      _count: { _all: true },
+    });
+    return rows.map((row) => ({
+      arrivedOk: row.arrivedOk,
+      reasonCode: row.reasonCode as SellerRatingReason | null,
+      count: row._count._all,
+    }));
+  }
+
   async querySellerReviews(
     market: MarketContext,
     sellerId: Id<'Seller'>,

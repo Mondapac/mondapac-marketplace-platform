@@ -6,6 +6,7 @@ import type {
 } from '../../domain/moderation-list';
 import type { RecentlyHelpfulReview } from '../../contracts/reviews.facade';
 import type { QueueTab } from '../../domain/moderation';
+import type { StatsArrivalGroup, StatsReviewFact } from '../../domain/seller-stats';
 import type { ReviewStatus, SellerRatingReason, SellerRatingStatus } from '../../domain/rules';
 import type { SellerSummary, StarSummary } from '../../domain/summary';
 import type {
@@ -450,6 +451,25 @@ export interface ReviewRepository {
     market: MarketContext,
     sellerId: Id<'Seller'>,
   ): Promise<SellerReviewViewCounts>;
+
+  /**
+   * The facts behind the seller's statistics (reviews v2 phase 7): the shop's published reviews
+   * published at or after `since`, newest first, at most `limit`, each with the time of the
+   * shop's published reply (null when none).
+   */
+  listSellerStatsReviews(
+    market: MarketContext,
+    sellerId: Id<'Seller'>,
+    since: Temporal.Instant,
+    limit: number,
+  ): Promise<readonly StatsReviewFact[]>;
+
+  /** The shop's published seller ratings created at or after `since`, grouped by answer and reason. */
+  groupSellerArrivalSince(
+    market: MarketContext,
+    sellerId: Id<'Seller'>,
+    since: Temporal.Instant,
+  ): Promise<readonly StatsArrivalGroup[]>;
 
   /** The shop's published reviews among `reviewIds` (others are left out), with their replies. */
   findSellerReviewsByIds(

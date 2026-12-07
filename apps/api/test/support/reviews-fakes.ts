@@ -57,7 +57,11 @@ import {
   type ModerationSort,
   type ModerationSubject,
 } from '../../src/modules/reviews/domain/moderation-list';
-import { isPublic } from '../../src/modules/reviews/domain/rules';
+import type {
+  ReplyTemplateRecord,
+  ReplyTemplateRepository,
+} from '../../src/modules/reviews/application/ports/reply-template.repository';
+import { isPublic, type SellerRatingReason } from '../../src/modules/reviews/domain/rules';
 import {
   compareSellerReviews,
   EMPTY_SELLER_REVIEW_FILTER,
@@ -414,6 +418,54 @@ export class MemoryReviews implements ReviewRepository {
           },
         };
       });
+  }
+  listSellerStatsReviews(
+    _m: MarketContext,
+    sellerId: Id<'Seller'>,
+    since: Temporal.Instant,
+    limit: number,
+  ) {
+    return Promise.resolve(
+      [...this.productReviews.values()]
+        .filter(
+          (r) =>
+            r.sellerId === sellerId &&
+            r.status === 'published' &&
+            r.publishedAt !== null &&
+            Temporal.Instant.compare(r.publishedAt, since) >= 0,
+        )
+        .sort((a, b) => b.publishedAt!.epochMilliseconds - a.publishedAt!.epochMilliseconds)
+        .slice(0, limit)
+        .map((r) => ({
+          rating: r.rating,
+          publishedAt: r.publishedAt!,
+          repliedAt:
+            [...this.replies.values()].find(
+              (x) => x.reviewId === r.id && x.sellerId === sellerId && x.status === 'published',
+            )?.createdAt ?? null,
+        })),
+    );
+  }
+  groupSellerArrivalSince(_m: MarketContext, sellerId: Id<'Seller'>, since: Temporal.Instant) {
+    const groups = new Map<
+      string,
+      { arrivedOk: boolean | null; reasonCode: SellerRatingReason | null; count: number }
+    >();
+    for (const r of this.sellerRatings.values()) {
+      if (
+        r.sellerId !== sellerId ||
+        r.status !== 'published' ||
+        Temporal.Instant.compare(r.createdAt, since) < 0
+      ) {
+        continue;
+      }
+      const key = `${String(r.arrivedOk)}|${String(r.reasonCode)}`;
+      const found = groups.get(key);
+      if (found === undefined) {
+        groups.set(key, { arrivedOk: r.arrivedOk, reasonCode: r.reasonCode, count: 1 });
+      } else found.count += 1;
+    }
+    return Promise.resolve([...groups.values()]);
   }
   querySellerReviews(
     _m: MarketContext,
@@ -1285,5 +1337,43 @@ export class MemoryReviewPhotoFiles implements ReviewPhotoFiles {
     if (this.failRemove.has(key)) return Promise.reject(new Error('store down'));
     this.files.delete(key);
     return Promise.resolve();
+  }
+}
+
+/** The shops' saved reply texts in memory (reviews v2 phase 7). */
+export class MemoryReplyTemplates implements ReplyTemplateRepository {
+  readonly rows = new Map<string, ReplyTemplateRecord>();
+
+  list(_m: MarketContext, sellerId: Id<'Seller'>) {
+    return Promise.resolve(
+      [...this.rows.values()]
+        .filter((r) => r.sellerId === sellerId)
+        .sort((a, b) => a.createdAt.epochMilliseconds - b.createdAt.epochMilliseconds),
+    );
+  }
+  count(_m: MarketContext, sellerId: Id<'Seller'>) {
+    return Promise.resolve([...this.rows.values()].filter((r) => r.sellerId === sellerId).length);
+  }
+  insert(_m: MarketContext, record: ReplyTemplateRecord) {
+    this.rows.set(record.id, record);
+    return Promise.resolve();
+  }
+  update(
+    _m: MarketContext,
+    sellerId: Id<'Seller'>,
+    id: Id<'ReplyTemplate'>,
+    change: { readonly name: string; readonly body: string; readonly updatedAt: Temporal.Instant },
+  ) {
+    const found = this.rows.get(id);
+    if (found === undefined || found.sellerId !== sellerId) return Promise.resolve(null);
+    const next = { ...found, ...change };
+    this.rows.set(id, next);
+    return Promise.resolve(next);
+  }
+  remove(_m: MarketContext, sellerId: Id<'Seller'>, id: Id<'ReplyTemplate'>) {
+    const found = this.rows.get(id);
+    if (found === undefined || found.sellerId !== sellerId) return Promise.resolve(false);
+    this.rows.delete(id);
+    return Promise.resolve(true);
   }
 }

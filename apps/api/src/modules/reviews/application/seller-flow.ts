@@ -6,6 +6,7 @@ import {
   validateReplyInput,
   validateReportReason,
 } from '../domain/seller-reply';
+import { computeSellerStats, STATS_LOOKBACK_DAYS, type SellerStats } from '../domain/seller-stats';
 import { checkText } from '../domain/text-checks';
 import { textRulesWithWords } from './write-flow';
 import { isActingAs } from './caller';
@@ -146,6 +147,48 @@ export async function listSellerReviews(
             ? encodeCursor({ publishedAt: last.review.publishedAt, id: last.review.id })
             : null,
       });
+    },
+    { readOnly: true },
+  );
+}
+
+// ---- statistics (reviews v2 phase 7) ---------------------------------------------------------
+
+/** At most this many reviews of the look-back window are read for the averages. */
+const STATS_MAX_REVIEWS = 20000;
+
+/**
+ * The numbers on top of the shop's Reviews page: averages over 30 and 90 days, the share of
+ * reviews answered and the average time to a reply, and the "arrived in good order" share with its
+ * reasons (only from the Market's minimum of answers). Counts and averages only: no review text
+ * and no buyer. A read in one read-only unit.
+ */
+export async function sellerStats(
+  deps: ReviewsDependencies,
+  context: CallContext,
+): Promise<Result<SellerStats, ReviewsFailure>> {
+  const sellerId = sellerOf(context);
+  if (sellerId === null) return denied;
+  const switched = await activeSettings(deps, context);
+  if (!switched.ok) return switched;
+  const settings = switched.value;
+  const now = deps.clock.now();
+  const since = now.subtract({ hours: STATS_LOOKBACK_DAYS * 24 });
+  return deps.unitOfWork.run<SellerStats, ReviewsFailure>(
+    context.market,
+    async () => {
+      const [reviews, arrival] = await Promise.all([
+        deps.reviews.listSellerStatsReviews(context.market, sellerId, since, STATS_MAX_REVIEWS),
+        deps.reviews.groupSellerArrivalSince(context.market, sellerId, since),
+      ]);
+      return ok(
+        computeSellerStats({
+          now,
+          reviews,
+          arrival,
+          minimumAnswers: settings.sellerRatingMinCount,
+        }),
+      );
     },
     { readOnly: true },
   );
