@@ -203,6 +203,7 @@ import { PrismaAdminFlagRepository } from './prisma-admin-flag.repository';
 import { MarketConfigMinimumOrderPolicy } from './market-config-minimum-order-policy';
 import { PrismaSellingFactsRepository } from './prisma-selling-facts.repository';
 import { PrismaStoreProfileRepository } from './prisma-store-profile.repository';
+import { prismaStoreNameScanSourceProvider } from './prisma-blocked-content-scan';
 import { PrismaAdminStoreNamesReader } from './prisma-admin-store-names.reader';
 import { IdentitySellerAccessDecider } from './identity-seller-access-decider';
 import { FAKE_REGISTER_ADAPTER, FakeRegisterLookup } from './register-lookups/fake';
@@ -610,4 +611,6 @@ export const sellerProviders: readonly FactoryProvider[] = [
     provide: SELLER_HEALTH_SIGNALS,
     useFactory: (): SellerHealthSignals => new LateBoundSellerHealthSignals(),
   },
+  // "Scan existing content" (blocked words phase 6): this module's source.
+  prismaStoreNameScanSourceProvider,
 ];

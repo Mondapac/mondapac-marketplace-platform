@@ -1,6 +1,7 @@
 import { Global, Module } from '@nestjs/common';
 import type { AppConfig } from '../config/app-config';
 import { APP_CONFIG } from '../config/config.module';
+import { BlockedContentScanSources } from '../content-filter/blocked-content-scan';
 import { ContentFilter } from '../content-filter/content-filter';
 import { LiveBlockedWords } from '../content-filter/live-blocked-words';
 import { loadMarketConfigs } from './market-config';
@@ -24,6 +25,8 @@ import { ServiceAreaDirectory } from './service-area-directory';
       inject: [MarketRegistry],
       useFactory: (markets: MarketRegistry) => new LiveBlockedWords(markets),
     },
+    // The sources of "Scan existing content" (phase 6): modules register theirs when built.
+    { provide: BlockedContentScanSources, useFactory: () => new BlockedContentScanSources() },
     {
       provide: ContentFilter,
       inject: [MarketRegistry, LiveBlockedWords],
@@ -41,6 +44,12 @@ import { ServiceAreaDirectory } from './service-area-directory';
         ),
     },
   ],
-  exports: [MarketRegistry, ServiceAreaDirectory, ContentFilter, LiveBlockedWords],
+  exports: [
+    MarketRegistry,
+    ServiceAreaDirectory,
+    ContentFilter,
+    LiveBlockedWords,
+    BlockedContentScanSources,
+  ],
 })
 export class MarketConfigModule {}

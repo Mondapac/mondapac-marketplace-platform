@@ -2,6 +2,7 @@ import type { Provider } from '@nestjs/common';
 import { PrismaCatalogWorkQueueCountReader } from './prisma-work-queue-count.reader';
 import { CATALOG_FIXED_LISTS } from '../contracts/catalog-fixed-lists';
 import type { FixedListCoverageSource } from '../../../platform/languages/fixed-list-coverage';
+import { prismaOfferDescriptionScanSourceProvider } from './prisma-blocked-content-scan';
 import { PrismaCatalogFixedLists } from './prisma-catalog-fixed-lists';
 import {
   CATALOG_WORK_QUEUE_COUNT_READER,
@@ -1197,4 +1198,6 @@ export const catalogProviders: readonly Provider[] = [
       return { maxPending: (market) => policy.maxPendingCategoryProposals(market) };
     },
   },
+  // "Scan existing content" (blocked words phase 6): this module's source.
+  prismaOfferDescriptionScanSourceProvider,
 ];

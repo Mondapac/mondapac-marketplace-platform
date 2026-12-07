@@ -103,6 +103,9 @@ import { ListContentBlockedWords } from './application/use-cases/list-content-bl
 import { MakeBlockedWordCategory } from './application/use-cases/make-blocked-word-category.use-case';
 import { MoveContentBlockedWords } from './application/use-cases/move-content-blocked-words.use-case';
 import { RemoveContentBlockedWords } from './application/use-cases/remove-content-blocked-words.use-case';
+import { ScanBlockedContent } from './application/use-cases/scan-blocked-content.use-case';
+import { BlockedContentScanSources } from '../../platform/content-filter/blocked-content-scan';
+import { ContentFilter } from '../../platform/content-filter/content-filter';
 import { TestBlockedText } from './application/use-cases/test-blocked-text.use-case';
 import { ViewBlockedWordCategories } from './application/use-cases/view-blocked-word-categories.use-case';
 import type { ContentWordsDependencies } from './application/content-blocked-words';
@@ -317,6 +320,24 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
           fileParser: xlsxParser,
         }),
     })),
+    // "Scan existing content" (blocked words phase 6): reads the modules' registered sources.
+    {
+      provide: ScanBlockedContent,
+      inject: [
+        USE_CASE_GATE,
+        UNIT_OF_WORK,
+        BlockedContentScanSources,
+        ContentFilter,
+        LiveBlockedWords,
+      ],
+      useFactory: (
+        gate: UseCaseGate,
+        unitOfWork: BlockedWordsDependencies['unitOfWork'],
+        sources: BlockedContentScanSources,
+        filter: ContentFilter,
+        live: LiveBlockedWords,
+      ) => new ScanBlockedContent(gate, { unitOfWork, sources, filter, live }),
+    },
     // Each server's snapshot of the list, published into the platform's LiveBlockedWords (the
     // content filter reads it there); reviews reads it through the facade.
     HostedMarketContexts,

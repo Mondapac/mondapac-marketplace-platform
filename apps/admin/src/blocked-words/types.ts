@@ -131,3 +131,29 @@ export async function fileAsBase64(file: File): Promise<string> {
   }
   return btoa(binary);
 }
+
+/** One page of "Scan existing content" (the API's answer; never a text or a word). */
+export interface ScanAnswer {
+  readonly sources: readonly { readonly kind: string; readonly label: string }[];
+  readonly page: {
+    readonly source: string;
+    readonly scanned: number;
+    readonly hits: readonly ScanHit[];
+    readonly next: string | null;
+  } | null;
+}
+
+export interface ScanHit {
+  readonly kind: string;
+  readonly recordId: string;
+  readonly sellerId: string | null;
+  readonly field: string;
+  readonly categories: readonly { readonly id: string; readonly name: string }[];
+}
+
+/** The admin page that shows a scanned record: the seller's page for a store name or an Offer. */
+export function scanHitHref(hit: ScanHit): string | null {
+  if (hit.kind === 'customer-name') return `/customers/${hit.recordId}`;
+  const seller = hit.sellerId ?? (hit.kind === 'store-name' ? hit.recordId : null);
+  return seller === null ? null : `/sellers/${seller}`;
+}

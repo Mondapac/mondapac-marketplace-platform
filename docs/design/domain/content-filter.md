@@ -8,7 +8,7 @@ Owner decision, 6 Nov 2026: free text that the public reads or hears must be cle
 - **Wired (package 1, catalog):** brand name, summary and logo alt text; product draft texts (a changed text keeps its last saved value and is listed in `refusedFields` as `text.blocked-term`; an import row fails with `text.blocked-term`); category names, short descriptions, keywords and search-result fields.
 - **Wired (package 2):** seller About text (`about.<locale>`, `blocked-term`, in both the About save and the whole-profile save); business-activity names and description; blog posts: the submit and approval checks add the blocking finding `blocked-term` for every reader-visible text (title, excerpt, SEO fields, body, image alt text and captions, cover alt, event fields). A blog draft can still be saved with such a word; it cannot be submitted or approved.
 - **Panel messages:** see phase 4 below.
-- **Existing data:** not changed. A later edit is checked; a read-only report of old values is a follow-up.
+- **Existing data:** not changed. A later edit is checked; the read-only report of old values is "Scan existing content" (phase 6, below).
 
 ## One matcher (unified blocked words, phase 1, 6 Dec 2026)
 
@@ -40,7 +40,7 @@ Design: project file `design/content/blocked-words/blocked-words-design-fa.html`
 - **Import:** a hardened XLSX read (`platform-import`, isolated parser), sheet named by the language's English name, columns Word, optional Category and Note. A row is refused for a bad word, a repeat in the file, an unknown category, a bad note or the 500-word limit of a language; the report holds counts and row numbers with a reason, never a word. The file may be at most 45,000 bytes (60,000 base64 characters) so the body fits the API's default JSON limit; a bigger file is a future item (`FE-20261207-blocked-words-large-import`). The panel relay allows 62 KiB for these two routes only.
 - **Page:** a super list (views Live, Removed and All with counts, search over word and note, Category and Source filters, sort, column picker, saved personal and shared filters under the list key `admin.settings.blocked-words`, bulk Remove and Change category, CSV and XLSX export, the Market's list paging, phone cards); a language menu by native name with the language in the address and in a cookie (the language is not in a saved filter); header buttons Add words, Test a text, Categories and More (Import, Export all languages).
 - **Carried from the phase 2 review:** the Market files' reviews-only words are a subset of `contentFilter.blockedTerms` (a test keeps it so, `starter-words-coverage.spec.ts`), so the seed loses none; a Market with no `contentFilter` section has an empty list until its first snapshot is read, which is the intended fail-open of the content filter.
-- **Next phases:** 4, the new coverage and the `blocked-term` field messages; 5, site content warning and the assistant; 6, scan existing content.
+- **Next phases:** 4, the new coverage and the `blocked-term` field messages; 5, site content warning and the assistant; 6, scan existing content (built, see below).
 
 ## New coverage (unified blocked words, phase 4, 7 Dec 2026)
 
@@ -54,6 +54,16 @@ Design section 4. Every refusal names the field, code `blocked-term`; the text a
 - **Panel messages:** the admin and seller forms show "This text has a word that is not allowed. Change the wording." beside the field for `blocked-term` (second PR of phase 4).
 - **Lists used:** the catalogue and shop texts list (the content filter) for the Offer description and the names; the reviews list for reviews and replies.
 
+
+## Scan existing content (unified blocked words, phase 6, 7 Dec 2026)
+
+Design section 7. A read-only look at the records saved before a word was listed. Nothing is changed or stored; a hit names the record, the field and the categories, never a text or a word.
+
+- **Registry:** `platform/content-filter/blocked-content-scan.ts`: a module registers one `BlockedContentScanSource` (`kind`, `label`, `scan(market, check, after, limit)` returning `scanned`, `hits` and `next`) in `BlockedContentScanSources` with a provider that injects the registry (like `prisma-blocked-content-scan.ts` of sellers, catalog and identity). Each source reads only its own module's tables, in pages by id, and is called inside one read-only unit per page.
+- **Sources now:** sellers `store-name` (`storeName` of the draft and `publicStoreName` of the approved file), catalog `offer-description` (`description.<locale>` of every Offer not deleted) and identity `customer-name` (`displayName` of customer accounts). Others are future items `FE-20261207-blocked-words-scan-more-sources` (brands, categories, product drafts, blog, business activities, site content, review and reply texts; the seller's About text and business name are sealed under the seller's key) and `FE-20261207-blocked-words-scan-export-fix` (export, nightly run, fix from the list).
+- **Match:** the words that act in catalogue and shop texts (the same list the forms refuse with, `ContentFilter.isBlocked`), the category names from `LiveBlockedWords`. A word whose catalogue action is `off` is not a hit.
+- **API:** `POST settings/admin/content/blocked-words/scan` (`settings.content.view`, closed body `source`, `after`): no `source` answers the sources; with one it reads 200 records and answers `hits` and `next` (null at the end). The admin page calls it page by page.
+- **Admin:** a button Scan existing content on the Blocked words page opens a dialog (start, stop, progress per source, table with source, field, category and an Open link to the seller or buyer page; at most 500 hits shown, the rest counted). After words are added or imported a banner offers the scan.
 
 ## Site content warning (unified blocked words, phase 5, part 2, 7 Dec 2026)
 

@@ -216,6 +216,23 @@ describe('Blocked words page', () => {
     ]);
   });
 
+  it('offers the scan of existing content after words are added, and opens it', async () => {
+    mount([CONTENT_VIEW_PERMISSION, CONTENT_MANAGE_PERMISSION]);
+    await screen.findAllByText('alpha');
+    expect(screen.queryByText(/Words were added\. Scan existing content/)).toBeNull();
+    click(screen.getByRole('button', { name: 'Add words' }));
+    const dialog = await screen.findByRole('dialog');
+    type(within(dialog).getByRole('textbox', { name: /Words or phrases/ }), 'one');
+    click(within(dialog).getByRole('button', { name: 'Add words' }));
+    expect(await screen.findByText(/Words were added\. Scan existing content/)).toBeTruthy();
+    const offer = screen
+      .getAllByRole('button', { name: 'Scan existing content' })
+      .find((button) => button.closest('[role=status]') !== null);
+    click(offer!);
+    expect(await screen.findByRole('button', { name: 'Start scan' })).toBeTruthy();
+    expect(screen.queryByText(/Words were added\. Scan existing content/)).toBeNull();
+  });
+
   it('refuses an empty add without calling the API', async () => {
     mount([CONTENT_VIEW_PERMISSION, CONTENT_MANAGE_PERMISSION]);
     await screen.findAllByText('alpha');
