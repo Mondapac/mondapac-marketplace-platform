@@ -141,6 +141,7 @@ describe('settings map', () => {
     expect(keys('blocked-words')).toEqual(['settings.content.view']);
     expect(keys('social-media')).toEqual(['settings.social-media.view']);
     expect(keys('membership-plans')).toEqual(['memberships.plan.view']);
+    // One view key per link, repeats included: update this total with every new Settings page.
     expect(settingsViewKeys).toHaveLength(28);
   });
 
