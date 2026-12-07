@@ -28,7 +28,10 @@ export async function generateMetadata() {
 export default async function ReviewModerationPage({
   searchParams,
 }: {
-  readonly searchParams?: Promise<{ readonly sellerId?: string | readonly string[] }>;
+  readonly searchParams?: Promise<{
+    readonly sellerId?: string | readonly string[];
+    readonly view?: string | readonly string[];
+  }>;
 }) {
   const gate = await requireSession();
   const t = await getTranslations();
@@ -67,7 +70,10 @@ export default async function ReviewModerationPage({
   const paging = mode.kind === 'ok' && mode.body.listPaging === 'pages' ? 'pages' : 'prev-next';
   const marketId = panelHostFor(panelConfig(), (await headers()).get('host'))?.marketId ?? '';
   // A link may name one seller; anything that is not an id is ignored.
-  const sellerId = (await searchParams)?.sellerId;
+  const params = await searchParams;
+  const sellerId = params?.sellerId;
+  // A link from the work queue opens one tab; anything else opens All.
+  const view = params?.view === 'held' || params?.view === 'reported' ? params.view : 'all';
   const seller = typeof sellerId === 'string' ? toId(sellerId) : null;
   return shell(
     <ModerationList
@@ -79,6 +85,7 @@ export default async function ReviewModerationPage({
       canModerate={keys.includes(MODERATE_PERMISSION)}
       canRemove={keys.includes(REMOVE_PERMISSION)}
       sellerId={seller}
+      initialView={view}
     />,
   );
 }

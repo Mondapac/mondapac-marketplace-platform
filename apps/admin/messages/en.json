@@ -663,6 +663,10 @@
         "applications": "Seller applications",
         "health-queue": "Sellers needing a look"
       },
+      "reviews": {
+        "held": "Reviews held for a moderator",
+        "reported": "Reviews with an open report"
+      },
       "pricing": {
         "price-holds": "Held prices to decide"
       },

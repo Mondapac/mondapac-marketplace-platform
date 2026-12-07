@@ -111,6 +111,8 @@ import {
   REVIEWS_WORK_QUEUE_COUNT_READER,
   type ReviewsWorkQueueCountReader,
 } from './application/ports/work-queue-count.reader';
+import { CountModerationHeldReviews } from './application/use-cases/count-moderation-held-reviews.use-case';
+import { CountModerationReportedReviews } from './application/use-cases/count-moderation-reported-reviews.use-case';
 import { CountSellerUnansweredReviews } from './application/use-cases/count-seller-unanswered-reviews.use-case';
 import { REVIEWS_WORK_QUEUE_FACADE } from './contracts/reviews-work-queue.facade';
 import { ReviewsWorkQueueFacadeImplementation } from './presentation/reviews-work-queue.facade';
@@ -323,20 +325,31 @@ function moderationListUseCaseProvider<U>(type: ModerationListUseCaseClass<U>): 
     // The seller Reviews list's saved filters, through the generic routes of `lists` (rule 14).
     registerLists('reviews', [...REVIEWS_LISTS, ...REVIEWS_MODERATION_LISTS]),
     ...reviewsProviders,
-    {
-      provide: CountSellerUnansweredReviews,
+    ...[
+      CountSellerUnansweredReviews,
+      CountModerationHeldReviews,
+      CountModerationReportedReviews,
+    ].map((useCase) => ({
+      provide: useCase,
       inject: [USE_CASE_GATE, UNIT_OF_WORK, REVIEWS_WORK_QUEUE_COUNT_READER],
       useFactory: (
         gate: UseCaseGate,
         unitOfWork: UnitOfWork,
         counts: ReviewsWorkQueueCountReader,
-      ) => new CountSellerUnansweredReviews(gate, { unitOfWork, counts }),
-    },
+      ) => new useCase(gate, { unitOfWork, counts }),
+    })),
     {
       provide: REVIEWS_WORK_QUEUE_FACADE,
-      inject: [CountSellerUnansweredReviews],
-      useFactory: (unanswered: CountSellerUnansweredReviews) =>
-        new ReviewsWorkQueueFacadeImplementation(unanswered),
+      inject: [
+        CountSellerUnansweredReviews,
+        CountModerationHeldReviews,
+        CountModerationReportedReviews,
+      ],
+      useFactory: (
+        unanswered: CountSellerUnansweredReviews,
+        held: CountModerationHeldReviews,
+        reported: CountModerationReportedReviews,
+      ) => new ReviewsWorkQueueFacadeImplementation(unanswered, held, reported),
     },
     ...[
       SubmitProductReview,

@@ -132,6 +132,18 @@ export const ADMIN_QUEUES: readonly AdminQueue[] = [
     signal: 'age',
   },
   {
+    key: 'reviews.held',
+    requires: 'reviews.moderation.queue',
+    href: '/reviews/moderation?view=held',
+    signal: 'age',
+  },
+  {
+    key: 'reviews.reported',
+    requires: 'reviews.moderation.queue',
+    href: '/reviews/moderation?view=reported',
+    signal: 'age',
+  },
+  {
     key: 'sellers.health-queue',
     requires: 'sellers.seller.view',
     href: '/sellers/needs-a-look',

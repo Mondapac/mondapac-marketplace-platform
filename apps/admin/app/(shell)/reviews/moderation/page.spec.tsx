@@ -28,6 +28,7 @@ vi.mock('../../../../src/reviews/moderation-list/moderation-list.tsx', () => ({
     canRemove: boolean;
     paging: string;
     sellerId: string | null;
+    initialView: string;
     marketId: string;
   }) => (
     <p
@@ -35,6 +36,7 @@ vi.mock('../../../../src/reviews/moderation-list/moderation-list.tsx', () => ({
       data-remove={String(props.canRemove)}
       data-paging={props.paging}
       data-seller={props.sellerId ?? 'none'}
+      data-view={props.initialView}
       data-market={props.marketId}
     >
       the list
@@ -103,5 +105,24 @@ describe('review moderation page', () => {
     mocks.session.mockResolvedValue({ kind: 'unavailable' });
     render(await ReviewModerationRoute(search()));
     expect(screen.getByRole('heading', { name: 'Reviews' })).toBeTruthy();
+  });
+
+  it('opens the Held or Reported tab a work-queue link names, and All for anything else', async () => {
+    mocks.session.mockResolvedValue({
+      kind: 'ok',
+      session: session(['reviews.moderation.queue']),
+    });
+    for (const [view, expected] of [
+      ['held', 'held'],
+      ['reported', 'reported'],
+      ['actioned', 'all'],
+      ['nonsense', 'all'],
+    ] as const) {
+      const { unmount } = render(await ReviewModerationRoute(search({ view })));
+      expect(screen.getByText('the list').getAttribute('data-view')).toBe(expected);
+      unmount();
+    }
+    render(await ReviewModerationRoute(search()));
+    expect(screen.getByText('the list').getAttribute('data-view')).toBe('all');
   });
 });

@@ -42,4 +42,54 @@ export class PrismaReviewsWorkQueueCountReader implements ReviewsWorkQueueCountR
           : Temporal.Instant.fromEpochMilliseconds(oldest.getTime()),
     };
   }
+
+  async moderationHeld(
+    market: MarketContext,
+    staleBefore: Temporal.Instant,
+  ): Promise<WorkQueueCount> {
+    const reviews = this.prisma.tx(market).reviewsProductReview;
+    const where = { marketId: market.marketId, status: 'held' };
+    const [all, overdue] = await Promise.all([
+      reviews.aggregate({ where, _count: { _all: true }, _min: { createdAt: true } }),
+      reviews.count({ where: { ...where, createdAt: { lt: toDate(staleBefore) } } }),
+    ]);
+    return answer(all._count._all, all._min.createdAt, overdue);
+  }
+
+  async moderationReported(
+    market: MarketContext,
+    staleBefore: Temporal.Instant,
+  ): Promise<WorkQueueCount> {
+    const tx = this.prisma.tx(market);
+    // The Reported tab's own condition (`tabWhere('reported')`): a live review with an open report.
+    const where = {
+      marketId: market.marketId,
+      status: { in: ['published', 'held', 'hidden'] },
+      reports: { some: { status: 'open' } },
+    };
+    const [count, oldest, overdue] = await Promise.all([
+      tx.reviewsProductReview.count({ where }),
+      tx.reviewsReport.aggregate({
+        where: { marketId: market.marketId, status: 'open' },
+        _min: { createdAt: true },
+      }),
+      tx.reviewsProductReview.count({
+        where: {
+          ...where,
+          // Every open report of the review is older than the limit: its oldest one is.
+          reports: { some: { status: 'open', createdAt: { lt: toDate(staleBefore) } } },
+        },
+      }),
+    ]);
+    return answer(count, oldest._min.createdAt, overdue);
+  }
 }
+
+const answer = (count: number, oldest: Date | null, overdue: number): WorkQueueCount => ({
+  count,
+  overdue,
+  oldestAt:
+    count === 0 || oldest === null
+      ? null
+      : Temporal.Instant.fromEpochMilliseconds(oldest.getTime()),
+});

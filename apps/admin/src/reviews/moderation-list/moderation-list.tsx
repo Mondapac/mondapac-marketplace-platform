@@ -100,6 +100,7 @@ export function ModerationList({
   canModerate,
   canRemove,
   sellerId = null,
+  initialView = 'all',
   csrfToken = '',
 }: {
   /** The Market's "List paging" setting, Previous and next when it could not be read. */
@@ -112,6 +113,8 @@ export function ModerationList({
   readonly canRemove: boolean;
   /** One seller's reviews, from a link; shown as a chip that can be removed. */
   readonly sellerId?: string | null;
+  /** The view a link opens on (`?view=held`, from the work queue); All when absent. */
+  readonly initialView?: View;
   readonly csrfToken?: string;
 }) {
   const t = useTranslations('reviews-moderation.list');
@@ -130,7 +133,7 @@ export function ModerationList({
     forgetSaved,
     reset,
   } = useSuperListQuery<Query>({
-    defaultQuery: { ...DEFAULT_QUERY, sellerId },
+    defaultQuery: { ...DEFAULT_QUERY, sellerId, view: initialView },
     forView,
     withView,
     searchOf,

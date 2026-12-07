@@ -51,6 +51,7 @@ import {
   type PricingWorkQueueFacade,
 } from '../pricing';
 import {
+  REVIEWS_MODERATION_QUEUE,
   REVIEWS_SELLER_VIEW,
   REVIEWS_WORK_QUEUE_FACADE,
   ReviewsModule,
@@ -261,6 +262,22 @@ export function workQueueSources(owners: WorkQueueOwners): readonly WorkQueueSou
       requires: [COMMISSION_PAYOUTS_SETTLEMENT_VIEW.key],
       live: false,
       count: (context, query) => commissionPayouts.payoutHolds(context, query),
+    },
+    {
+      key: 'reviews.held',
+      panel: 'admin',
+      level: 'today',
+      requires: [REVIEWS_MODERATION_QUEUE.key],
+      live: false,
+      count: (context, query) => reviews.moderationHeld(context, query),
+    },
+    {
+      key: 'reviews.reported',
+      panel: 'admin',
+      level: 'today',
+      requires: [REVIEWS_MODERATION_QUEUE.key],
+      live: false,
+      count: (context, query) => reviews.moderationReported(context, query),
     },
     {
       key: 'sellers.health-queue',
