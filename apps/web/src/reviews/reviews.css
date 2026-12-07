@@ -452,6 +452,12 @@
 .state.policy p {
   margin: 0;
 }
+.state.policy ul {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-inline-start: 20px;
+}
 
 /* Reviews v2 phase 3: quick tags on the product page (counts that filter), on each review and on
    the review form. */

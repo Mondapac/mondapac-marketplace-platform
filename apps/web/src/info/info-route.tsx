@@ -14,8 +14,14 @@ import { InfoFailed, InfoPage } from './info-page.tsx';
 // for it in Content › Pages; until then it is the "coming soon" page, kept out of the index. The
 // page's name is the footer's own label, in the buyer's language.
 
+/**
+ * The footer pages that fall back to "coming soon". The Review policy is an information page too,
+ * but it has its own route with the approved built-in text as the fallback.
+ */
+export type FooterInfoKey = Exclude<InfoPageKey, 'review-policy'>;
+
 /** The "coming soon" entry (and so the page's name) of each information page. */
-export const INFO_PAGE_NAMES: Readonly<Record<InfoPageKey, ComingSoonPage>> = {
+export const INFO_PAGE_NAMES: Readonly<Record<FooterInfoKey, ComingSoonPage>> = {
   help: 'help',
   'help-delivery': 'help-delivery',
   'help-returns': 'help-returns',
@@ -29,9 +35,9 @@ export const INFO_PAGE_NAMES: Readonly<Record<InfoPageKey, ComingSoonPage>> = {
 };
 
 /** Pages that do not end with "Still need help?": the Help centre and the contact page. */
-const NO_HELP_BOX: ReadonlySet<InfoPageKey> = new Set(['help', 'help-contact']);
+const NO_HELP_BOX: ReadonlySet<FooterInfoKey> = new Set(['help', 'help-contact']);
 
-export async function infoMetadata(key: InfoPageKey): Promise<Metadata> {
+export async function infoMetadata(key: FooterInfoKey): Promise<Metadata> {
   const read = await loadInfoPage(key, await getLocale());
   if (read.kind !== 'page') return comingSoonMetadata(INFO_PAGE_NAMES[key]);
   const t = await getTranslations('coming-soon');
@@ -43,7 +49,7 @@ export async function infoMetadata(key: InfoPageKey): Promise<Metadata> {
   });
 }
 
-export async function InfoRoute({ page: key }: { readonly page: InfoPageKey }) {
+export async function InfoRoute({ page: key }: { readonly page: FooterInfoKey }) {
   const read = await loadInfoPage(key, await getLocale());
   if (read.kind === 'none') return <ComingSoon page={INFO_PAGE_NAMES[key]} />;
   const t = await getTranslations('coming-soon');

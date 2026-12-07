@@ -25,6 +25,9 @@ export const INFO_PAGES = {
   privacy: '/privacy',
   'seller-guidelines': '/sell/guidelines',
   'seller-terms': '/sell/terms',
+  // Not a footer "coming soon" page: until an admin publishes it, the route shows the approved
+  // text kept in the message catalogue (app/review-policy/page.tsx).
+  'review-policy': '/review-policy',
 } as const;
 
 export type InfoPageKey = keyof typeof INFO_PAGES;
