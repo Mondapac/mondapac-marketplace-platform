@@ -6978,5 +6978,66 @@
       "unavailable": "The setting is unavailable right now. Try again later.",
       "unknown": "Something went wrong. Try again."
     }
+  },
+  "assistant": {
+    "button": "Assistant",
+    "title": "Assistant",
+    "close": "Close assistant",
+    "new-chat": "New chat",
+    "loading": "Loading…",
+    "usage": "{left} of {total} messages left this month",
+    "empty": "Ask about your offers, prices or this page. The assistant explains; it never changes anything.",
+    "suggestions": "Suggested questions",
+    "prompt": {
+      "why-not-live": "Why isn't my offer live yet?",
+      "you-receive": "How is \"You receive\" worked out?",
+      "add-badge": "Can I add a certification badge?"
+    },
+    "conversation": "Conversation",
+    "you": "You",
+    "thinking": "Thinking…",
+    "input-label": "Message to the assistant",
+    "placeholder": "Ask a question",
+    "send": "Send",
+    "sending": "Sending",
+    "contact-us": "Contact us about your plan",
+    "footer": "AI suggestions. Nothing saves until you press Save.",
+    "notice": {
+      "unavailable": "Assistant is unavailable. Your tables still work as usual.",
+      "refused": "The assistant can't help with that. Try asking another way.",
+      "blocked-word": "That message can't be sent. Please rephrase it.",
+      "see-cards": "Check the details on the page itself.",
+      "see-certification": "Check the certification on your Certificates page.",
+      "tool-failed": "Some details couldn't be read. Nothing was guessed.",
+      "other": "The assistant couldn't finish this answer."
+    },
+    "error": {
+      "conversation-full": "This chat is full. Your next message starts a new one.",
+      "throttled": "You're sending messages quickly. Wait a minute and try again.",
+      "general": "The message wasn't sent. Try again."
+    },
+    "state": {
+      "off": {
+        "title": "Assistant is off",
+        "text": "The assistant isn't available right now. Your tables still work as usual."
+      },
+      "not-in-plan": {
+        "title": "Available on higher plans",
+        "text": "The assistant comes with higher seller plans."
+      },
+      "paused": {
+        "title": "You've reached today's limit",
+        "text": "The assistant is paused until tomorrow. Your tables still work as usual."
+      },
+      "limit-reached": {
+        "title": "This month's messages are used",
+        "text": "Your team can send messages again from {date}."
+      },
+      "failed": {
+        "title": "Assistant didn't load",
+        "text": "Check your connection and try again.",
+        "retry": "Try again"
+      }
+    }
   }
 }

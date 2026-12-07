@@ -23,6 +23,12 @@ import {
 import { getTranslations } from 'next-intl/server';
 import { cookies, headers } from 'next/headers';
 import type { ReactNode } from 'react';
+import { offersAssistant } from '../assistant/assistant-logic.ts';
+import {
+  SellerAssistantButton,
+  SellerAssistantPanel,
+  SellerAssistantProvider,
+} from '../assistant/seller-assistant.tsx';
 import { UserMenu } from '../auth/user-menu.tsx';
 import { SellerHelpButton, SellerHelpPanel, SellerHelpProvider } from '../help/seller-help.tsx';
 import { sellerNav, sellerNavItems } from '../nav.ts';
@@ -92,6 +98,7 @@ export async function SellerShell({
         active: item.id === activeId,
       }))
     : undefined;
+  const assistant = offersAssistant(session.sellerAccessState, session.permissionKeys);
   const marketId = panelHostFor(panelConfig(), (await headers()).get('host'))?.marketId ?? '';
   const entries = sellerPaletteEntries(session.sellerAccessState, session.permissionKeys, (key) =>
     t(key),
@@ -107,61 +114,70 @@ export async function SellerShell({
     >
       <PanelNavigationProgress />
       <SellerHelpProvider>
-        <AppShell
-          bottomTabs={bottomTabs}
-          moreActive={bottomTabs?.every((tab) => !tab.active)}
-          labels={{
-            menu: t('nav.menu'),
-            close: t('nav.close'),
-            more: t('nav.more'),
-            main: t('nav.main'),
-            collapse: t('nav.collapse'),
-            expand: t('nav.expand'),
-            toasts: { region: t('toast.region'), close: t('toast.close') },
-          }}
-          collapsed={collapsed}
-          sidebar={
-            <Sidebar
-              panelName={t('panel.name')}
-              items={items}
-              groups={sellerNav.groups}
-              activeId={activeId}
-              label={(key) => t(key)}
-              openGroups={openGroups}
-              settings={settings}
-            />
-          }
-          topbar={
-            <Topbar
-              pageTitle={title}
-              trail={trail ?? navTrail(items, activeId, title, (key) => t(key), sellerNav.groups)}
-              trailLabel={t('nav.breadcrumb')}
-              phoneTitle={<PageTitle fallback={title} />}
-              titleAction={<PinButton />}
-              actions={
-                <>
-                  <span className="hidden md:inline-flex">
-                    <PinButton />
-                  </span>
-                  <SellerHelpButton />
-                  <ShortcutsButton />
-                  <PaletteSearchButton />
-                  {bell ? <SellerNotifications csrfToken={session.csrfToken} /> : null}
-                  <UserMenu
-                    name={session.displayName}
-                    email={session.email}
-                    theme={themeChoice(jar.get(THEME_COOKIE)?.value)}
-                    approved={session.sellerAccessState === 'approved'}
-                    csrfToken={session.csrfToken}
-                  />
-                </>
-              }
-            />
-          }
-        >
-          <StepUpProvider>{children}</StepUpProvider>
-          <SellerHelpPanel />
-        </AppShell>
+        <SellerAssistantProvider enabled={assistant}>
+          <AppShell
+            bottomTabs={bottomTabs}
+            moreActive={bottomTabs?.every((tab) => !tab.active)}
+            labels={{
+              menu: t('nav.menu'),
+              close: t('nav.close'),
+              more: t('nav.more'),
+              main: t('nav.main'),
+              collapse: t('nav.collapse'),
+              expand: t('nav.expand'),
+              toasts: { region: t('toast.region'), close: t('toast.close') },
+            }}
+            collapsed={collapsed}
+            sidebar={
+              <Sidebar
+                panelName={t('panel.name')}
+                items={items}
+                groups={sellerNav.groups}
+                activeId={activeId}
+                label={(key) => t(key)}
+                openGroups={openGroups}
+                settings={settings}
+              />
+            }
+            topbar={
+              <Topbar
+                pageTitle={title}
+                trail={trail ?? navTrail(items, activeId, title, (key) => t(key), sellerNav.groups)}
+                trailLabel={t('nav.breadcrumb')}
+                phoneTitle={<PageTitle fallback={title} />}
+                titleAction={<PinButton />}
+                actions={
+                  <>
+                    <span className="hidden md:inline-flex">
+                      <PinButton />
+                    </span>
+                    <SellerHelpButton />
+                    <SellerAssistantButton />
+                    <ShortcutsButton />
+                    <PaletteSearchButton />
+                    {bell ? <SellerNotifications csrfToken={session.csrfToken} /> : null}
+                    <UserMenu
+                      name={session.displayName}
+                      email={session.email}
+                      theme={themeChoice(jar.get(THEME_COOKIE)?.value)}
+                      approved={session.sellerAccessState === 'approved'}
+                      csrfToken={session.csrfToken}
+                    />
+                  </>
+                }
+              />
+            }
+          >
+            <StepUpProvider>{children}</StepUpProvider>
+            <SellerHelpPanel />
+            {assistant ? (
+              <SellerAssistantPanel
+                csrfToken={session.csrfToken}
+                supportEmail={panelConfig().supportEmail}
+              />
+            ) : null}
+          </AppShell>
+        </SellerAssistantProvider>
       </SellerHelpProvider>
     </PanelTools>
   );
