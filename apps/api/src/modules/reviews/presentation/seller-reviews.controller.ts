@@ -1,4 +1,16 @@
-import { Body, Controller, Get, Logger, Param, Patch, Post, Query, Req, Res } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Logger,
+  Param,
+  Patch,
+  Post,
+  Query,
+  Req,
+  Res,
+} from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiBody,
@@ -33,6 +45,12 @@ import {
   SELLER_REVIEW_VIEWS,
 } from '../domain/seller-review-list';
 import { EditReviewReply } from '../application/use-cases/edit-review-reply.use-case';
+import { ListReplyTemplates } from '../application/use-cases/list-reply-templates.use-case';
+import { CreateReplyTemplate } from '../application/use-cases/create-reply-template.use-case';
+import { EditReplyTemplate } from '../application/use-cases/edit-reply-template.use-case';
+import { DeleteReplyTemplate } from '../application/use-cases/delete-reply-template.use-case';
+import { REPLY_TEMPLATE_MAX_PER_SELLER } from '../domain/reply-templates';
+import { ViewSellerReviewStats } from '../application/use-cases/view-seller-review-stats.use-case';
 import { ListSellerReviews } from '../application/use-cases/list-seller-reviews.use-case';
 import { ReplyToReview } from '../application/use-cases/reply-to-review.use-case';
 import { ReportReview } from '../application/use-cases/report-review.use-case';
@@ -47,6 +65,13 @@ import {
   sellerReviewListBody,
   SellerReviewsBody,
   sellerReviewsBody,
+  SellerStatsBody,
+  sellerStatsBody,
+  DeletedBody,
+  ReplyTemplateBody,
+  replyTemplateBody,
+  ReplyTemplateRequest,
+  ReplyTemplatesBody,
 } from './seller-reviews.dto';
 
 const CSRF = { name: CSRF_HEADER, required: true, description: 'The CSRF token of the session' };
@@ -71,6 +96,11 @@ export class SellerReviewsController {
     private readonly reportReview: ReportReview,
     private readonly query: QuerySellerReviews,
     private readonly exportReviews: ExportSellerReviews,
+    private readonly stats: ViewSellerReviewStats,
+    private readonly listTemplates: ListReplyTemplates,
+    private readonly createTemplate: CreateReplyTemplate,
+    private readonly editTemplate: EditReplyTemplate,
+    private readonly deleteTemplate: DeleteReplyTemplate,
   ) {}
 
   private log(msg: string, context: CallContext, outcome: string): void {
@@ -156,6 +186,38 @@ export class SellerReviewsController {
     return sellerReviewListBody(result.value);
   }
 
+  @Get('stats')
+  @ApiOperation({
+    summary: "The numbers on top of the shop's Reviews page",
+    description:
+      'Needs reviews.seller.view. Average rating over 30 and 90 days, the share of reviews ' +
+      'answered and the mean time to a reply (90 days), and the share that arrived in good order ' +
+      'with the reasons given (90 days; hidden below the Market minimum of answers). Counts and ' +
+      'averages only: never a review text or a buyer.',
+  })
+  @ApiOkResponse({ type: SellerStatsBody })
+  @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })
+  @ApiForbiddenResponse({ ...ERROR, description: 'access.denied' })
+  @ApiNotFoundResponse({ ...ERROR, description: 'reviews.disabled' })
+  @ApiServiceUnavailableResponse({ ...ERROR, description: 'reviews.unavailable' })
+  async viewStats(
+    @Call() context: CallContext,
+    @Query() query: Record<string, unknown>,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    const invalid = closedQuery(query, []);
+    if (invalid !== null) throw invalid;
+    const result = await this.stats.execute(context);
+    this.log(
+      'reviews.view-seller-review-stats-route',
+      context,
+      result.ok ? 'read' : result.error.code,
+    );
+    if (!result.ok) throw this.refuse(result.error, context);
+    return sellerStatsBody(result.value);
+  }
+
   @Get('export')
   @ApiOperation({
     summary: "Export the shop's reviews of the list as a file",
@@ -225,6 +287,131 @@ export class SellerReviewsController {
 
   private refuse(error: { readonly code: string }, context: CallContext) {
     return refusal({ ...error }, context, this.#logger);
+  }
+
+  @Get('reply-templates')
+  @ApiOperation({
+    summary: "The shop's saved reply texts",
+    description: 'Needs reviews.seller.reply. Oldest first; a shop sees its own texts only.',
+  })
+  @ApiOkResponse({ type: ReplyTemplatesBody })
+  @ApiForbiddenResponse({ ...ERROR, description: 'access.denied' })
+  @ApiNotFoundResponse({ ...ERROR, description: 'reviews.disabled' })
+  @ApiServiceUnavailableResponse({ ...ERROR, description: 'reviews.unavailable' })
+  async templates(
+    @Call() context: CallContext,
+    @Query() query: Record<string, unknown>,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    const invalid = closedQuery(query, []);
+    if (invalid !== null) throw invalid;
+    const result = await this.listTemplates.execute(context);
+    this.log('reviews.list-reply-templates-route', context, result.ok ? 'read' : result.error.code);
+    if (!result.ok) throw this.refuse(result.error, context);
+    return { items: result.value.map(replyTemplateBody), max: REPLY_TEMPLATE_MAX_PER_SELLER };
+  }
+
+  @Post('reply-templates')
+  @ApiOperation({
+    summary: 'Save a reply text',
+    description:
+      'Needs reviews.seller.reply. A name and plain text of at most the Market reply length; ' +
+      'contact details, links and blocked words are refused as in a reply. At most 20 a shop ' +
+      '(reviews.template-limit).',
+  })
+  @ApiHeader(CSRF)
+  @ApiBody({ type: ReplyTemplateRequest })
+  @ApiCreatedResponse({ type: ReplyTemplateBody })
+  @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (details.fields)' })
+  @ApiForbiddenResponse({ ...ERROR, description: 'access.denied or request.csrf' })
+  @ApiNotFoundResponse({ ...ERROR, description: 'reviews.disabled' })
+  @ApiConflictResponse({ ...ERROR, description: 'reviews.template-limit' })
+  @ApiServiceUnavailableResponse({ ...ERROR, description: 'reviews.unavailable' })
+  async createReplyTemplate(
+    @Call() context: CallContext,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Body() requestBody: unknown,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    const invalid = closedBody(request, requestBody, ['name', 'body']);
+    if (invalid !== null) throw invalid;
+    const result = await this.createTemplate.execute(
+      context,
+      requestBody as Record<string, unknown>,
+    );
+    this.log(
+      'reviews.create-reply-template-route',
+      context,
+      result.ok ? 'created' : result.error.code,
+    );
+    if (!result.ok) throw this.refuse(result.error, context);
+    response.status(201);
+    return replyTemplateBody(result.value);
+  }
+
+  @Patch('reply-templates/:templateId')
+  @ApiOperation({
+    summary: 'Change a saved reply text',
+    description: 'Needs reviews.seller.reply. The shop changes its own text only.',
+  })
+  @ApiHeader(CSRF)
+  @ApiParam({ name: 'templateId', format: 'uuid' })
+  @ApiBody({ type: ReplyTemplateRequest })
+  @ApiOkResponse({ type: ReplyTemplateBody })
+  @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (details.fields)' })
+  @ApiForbiddenResponse({ ...ERROR, description: 'access.denied or request.csrf' })
+  @ApiNotFoundResponse({ ...ERROR, description: 'reviews.disabled or reviews.not-found' })
+  @ApiServiceUnavailableResponse({ ...ERROR, description: 'reviews.unavailable' })
+  async editReplyTemplate(
+    @Call() context: CallContext,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Param('templateId') templateId: string,
+    @Body() requestBody: unknown,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    const invalid = closedBody(request, requestBody, ['name', 'body']);
+    if (invalid !== null) throw invalid;
+    const result = await this.editTemplate.execute(context, {
+      ...(requestBody as Record<string, unknown>),
+      templateId,
+    });
+    this.log(
+      'reviews.edit-reply-template-route',
+      context,
+      result.ok ? 'edited' : result.error.code,
+    );
+    if (!result.ok) throw this.refuse(result.error, context);
+    return replyTemplateBody(result.value);
+  }
+
+  @Delete('reply-templates/:templateId')
+  @ApiOperation({
+    summary: 'Delete a saved reply text',
+    description: 'Needs reviews.seller.reply. The shop deletes its own text only.',
+  })
+  @ApiHeader(CSRF)
+  @ApiParam({ name: 'templateId', format: 'uuid' })
+  @ApiOkResponse({ type: DeletedBody })
+  @ApiForbiddenResponse({ ...ERROR, description: 'access.denied or request.csrf' })
+  @ApiNotFoundResponse({ ...ERROR, description: 'reviews.disabled or reviews.not-found' })
+  @ApiServiceUnavailableResponse({ ...ERROR, description: 'reviews.unavailable' })
+  async deleteReplyTemplate(
+    @Call() context: CallContext,
+    @Res({ passthrough: true }) response: Response,
+    @Param('templateId') templateId: string,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    const result = await this.deleteTemplate.execute(context, { templateId });
+    this.log(
+      'reviews.delete-reply-template-route',
+      context,
+      result.ok ? 'deleted' : result.error.code,
+    );
+    if (!result.ok) throw this.refuse(result.error, context);
+    return { deleted: true };
   }
 
   @Post(':reviewId/reply')

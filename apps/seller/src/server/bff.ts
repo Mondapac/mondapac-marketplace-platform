@@ -40,6 +40,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // export as a file (the chosen ids or the list's own query).
     'reviews/seller/list',
     'reviews/seller/export',
+    // The numbers on top of the Reviews page (reviews v2 phase 7) and the shop's saved reply texts.
+    'reviews/seller/stats',
+    'reviews/seller/reply-templates',
     // The saved filters of the seller lists that use the generic routes (lists; query: `listKey`).
     'lists/seller/saved-filters',
     'payments/seller/payout-account',
@@ -140,6 +143,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
   ]),
   DELETE: new Set(['sellers/store-profile/logo', 'sellers/store-profile/banner']),
   POST: new Set([
+    // Save a reply text (reviews v2 phase 7).
+    'reviews/seller/reply-templates',
     // A draft Offer on a platform product ("Sell this"): product, SKU, condition and description.
     'catalog/seller/offers',
     // The Customers list (a JSON body: view, search, filters, sort, page) and its export as a file
@@ -290,8 +295,14 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'certification/seller/certificates/:id/withdraw',
     'certification/seller/certificates/:id/documents',
   ],
-  PATCH: ['reviews/seller/:id/reply', 'promotions/seller/promotions/:id'],
+  PATCH: [
+    'reviews/seller/:id/reply',
+    'reviews/seller/reply-templates/:id',
+    'promotions/seller/promotions/:id',
+  ],
   DELETE: [
+    // A saved reply text of the shop (reviews v2 phase 7).
+    'reviews/seller/reply-templates/:id',
     // A saved filter of a generic seller list (lists); the list key is in the query.
     'lists/seller/saved-filters/:id',
     'catalog/seller/offers/:id',

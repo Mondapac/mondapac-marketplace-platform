@@ -240,8 +240,8 @@ number of days of the previous month, cut at its end).
   five, so "top N of M" and "N more tasks" stay in the messages only for a task added later.
 - A member who may view the payout account but not manage it still reads "Fix payout details";
   the page then says who can change it. Accepted for now (Reza, UI/UX).
-- The review task opens the Reviews page on every review: the page does not read a view from the
-  address yet (FE-124).
+- The review task opens the Reviews page on every review: the page did not read a view from the
+  address (FE-124). Since reviews v2 phase 7 it does: the task links to `/reviews?view=unanswered`.
 - `queues.spec.ts` reads the API's bindings as text and checks every seller task's key, level,
   order and permission, as the admin panel does.
 - The "Needs attention" figures stay until the seller KPI strip (phase 6) replaces them.

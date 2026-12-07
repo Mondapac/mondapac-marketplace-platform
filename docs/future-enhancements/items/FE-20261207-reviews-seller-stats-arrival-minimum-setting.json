@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261207-reviews-seller-stats-arrival-minimum-setting",
+  "area": "storefront",
+  "title": "Own minimum of answers for the arrival share",
+  "desc": "The arrival share on the seller Reviews page is shown from the Market's seller rating minimum (AU 10 answers) so a shop cannot read one buyer's answer. A separate Market setting may be wanted if that number should differ.",
+  "src": "Reviews v2 phase 7 (seller Reviews page, design section 4.5)",
+  "date": "2026-12-07",
+  "trig": "when the owner wants a different privacy floor",
+  "prio": "پایین",
+  "status": "موکول"
+}

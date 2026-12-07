@@ -802,6 +802,11 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: ['deleting_at', 'status'],
     },
+    // Saved reply texts (reviews v2 phase 7): a shop adds, renames and deletes its own.
+    'reviews.reply_templates': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: ['body', 'name', 'updated_at'],
+    },
     // Blog (blog package 1): a post changes its slug, status, pointers, schedule and stamps (never
     // its kind, owner or seller); a version's content and review stamps change while it is a draft
     // or is decided (a trigger refuses the rest); links and tags are rewritten with the draft; an

@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261207-reviews-reply-template-limit-setting",
+  "area": "storefront",
+  "title": "Make the saved reply limit and name length live settings",
+  "desc": "A shop keeps at most 20 saved reply texts with names up to 60 characters; both are constants (REPLY_TEMPLATE_MAX_PER_SELLER, REPLY_TEMPLATE_NAME_MAX). Make them Market settings with the other review settings.",
+  "src": "Reviews v2 phase 7 (seller Reviews page, design section 4.5)",
+  "date": "2026-12-07",
+  "trig": "when a Market asks for another limit",
+  "prio": "پایین",
+  "status": "موکول"
+}

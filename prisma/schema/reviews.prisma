@@ -322,3 +322,23 @@ model ReviewsReviewPhoto {
   @@map("review_photos")
   @@schema("reviews")
 }
+
+/// A shop's saved reply text (reviews v2 phase 7): a name and a ready answer the shop picks from
+/// when it replies. Plain text, at most the reply length; the reply use case checks it again when
+/// it is sent. One shop sees its own texts only.
+model ReviewsReplyTemplate {
+  id        String   @id @db.Uuid
+  marketId  String   @map("market_id") @db.VarChar(8)
+  tenantId  String   @map("tenant_id")
+  sellerId  String   @map("seller_id") @db.Uuid
+  /// 1 to 60 characters (CHECK).
+  name      String
+  /// 1 to 2000 characters (CHECK, the reply table's own limit).
+  body      String
+  createdAt DateTime @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @map("updated_at") @db.Timestamptz(6)
+
+  @@index([marketId, sellerId, createdAt])
+  @@map("reply_templates")
+  @@schema("reviews")
+}

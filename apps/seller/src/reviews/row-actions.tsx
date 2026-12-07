@@ -14,6 +14,7 @@ import { useRouter } from 'next/navigation';
 import { useRef, useState, type ReactNode } from 'react';
 import { callApi } from '../api/client.ts';
 import { reviewProblemOf } from './errors.ts';
+import { SavedReplyPicker, useReplyTemplates } from './saved-replies.tsx';
 import {
   REPORT_REASONS,
   type ReportReason,
@@ -53,6 +54,9 @@ export function useReviewRowActions(
   const [running, setRunning] = useState(false);
   const [reported, setReported] = useState<ReadonlySet<string>>(new Set());
   const busy = useRef(false);
+  const templates = useReplyTemplates(
+    pending !== null && (pending.step === 'reply' || pending.step === 'edit'),
+  );
 
   function open(step: Step, row: SellerReviewRow) {
     setProblem(null);
@@ -182,6 +186,15 @@ export function useReviewRowActions(
       >
         <div className="flex flex-col gap-3">
           <p className="text-sm text-fg-muted">{t('reply.about', { name })}</p>
+          <SavedReplyPicker
+            templates={templates?.items ?? []}
+            disabled={running}
+            onPick={(body) =>
+              setText((current) =>
+                current.trim() === '' ? body : `${current.trimEnd()}\n\n${body}`,
+              )
+            }
+          />
           <TextAreaField
             label={t(pending?.step === 'edit' ? 'reply.edit-label' : 'reply.label')}
             help={t('reply.help')}

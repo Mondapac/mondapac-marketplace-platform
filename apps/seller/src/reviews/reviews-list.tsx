@@ -77,6 +77,7 @@ const countOf = (counts: ReviewListCounts, tab: View): number => counts[tab];
  */
 export function ReviewsList({
   initial,
+  initialView = 'all',
   paging,
   accountId,
   marketId,
@@ -84,6 +85,8 @@ export function ReviewsList({
   timeZone,
 }: {
   readonly initial: ReviewListPage;
+  /** The tab the page opens on (the Reviews task of the dashboard opens it on Unanswered). */
+  readonly initialView?: View;
   readonly paging: ListPaging;
   readonly accountId: string;
   readonly marketId: string;
@@ -91,6 +94,7 @@ export function ReviewsList({
   /** The seller's own zone, or null when none was chosen. */
   readonly timeZone: string | null;
 }) {
+  const startQuery = useMemo<Query>(() => ({ ...DEFAULT_QUERY, tab: initialView }), [initialView]);
   const t = useTranslations('reviews');
   const ts = useTranslations('reviews.list');
   const tl = useTranslations('load');
@@ -108,7 +112,7 @@ export function ReviewsList({
     forgetSaved,
     reset,
   } = useSuperListQuery<Query>({
-    defaultQuery: DEFAULT_QUERY,
+    defaultQuery: startQuery,
     forView,
     withView,
     searchOf,

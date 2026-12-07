@@ -43,6 +43,11 @@ import {
 import { REVIEW_PHOTO_FILES, type ReviewPhotoFiles } from '../application/ports/review-photo-files';
 import { MALWARE_SCANNER, type MalwareScanner } from '../../../platform/malware/malware-scanner';
 import { OBJECT_STORE, type ObjectStore } from '../../../platform/storage/object-store';
+import {
+  REPLY_TEMPLATE_REPOSITORY,
+  type ReplyTemplateRepository,
+} from '../application/ports/reply-template.repository';
+import { PrismaReplyTemplateRepository } from './prisma-reply-template.repository';
 import { PrismaReviewPhotoRepository } from './prisma-review-photo.repository';
 import { ScanningReviewPhotoFiles } from './scanning-review-photo-files';
 
@@ -58,6 +63,13 @@ export const reviewsProviders: readonly FactoryProvider[] = [
     provide: REVIEW_REPOSITORY,
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): ReviewRepository => new PrismaReviewRepository(prisma),
+  },
+  // Reviews v2 phase 7: the shops' saved reply texts.
+  {
+    provide: REPLY_TEMPLATE_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): ReplyTemplateRepository =>
+      new PrismaReplyTemplateRepository(prisma),
   },
   // Reviews v2 phase 6: the photos' rows, and their files (scanned, written again, stored).
   {

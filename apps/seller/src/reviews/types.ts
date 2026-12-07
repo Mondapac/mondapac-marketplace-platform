@@ -66,3 +66,50 @@ export interface ReviewListPage {
   readonly paging: 'pages' | 'prev-next';
   readonly hasNext: boolean;
 }
+
+/** The reasons a buyer gives when a rated order did not arrive in good order. */
+export type ArrivalReason = 'damaged' | 'missing-items' | 'temperature' | 'other';
+
+/**
+ * The answer of GET reviews/seller/stats (reviews v2 phase 7): the numbers on top of the page.
+ * Counts and averages only. The arrival share is hidden (`shown` false) below the Market minimum
+ * of answers, so the shop cannot read one buyer's answer.
+ */
+export interface ReviewStats {
+  readonly windows: readonly {
+    readonly days: number;
+    readonly reviews: number;
+    /** Hundredths of a star; null with no review. */
+    readonly averageHundredths: number | null;
+  }[];
+  readonly answers: {
+    readonly days: number;
+    readonly reviews: number;
+    readonly answered: number;
+    readonly answeredBasisPoints: number | null;
+    readonly averageReplySeconds: number | null;
+  };
+  readonly arrival: {
+    readonly days: number;
+    readonly answers: number;
+    readonly minimumAnswers: number;
+    readonly shown: boolean;
+    readonly okBasisPoints: number | null;
+    readonly reasons: readonly { readonly code: ArrivalReason; readonly count: number }[];
+  };
+}
+
+/** One saved reply text of the shop. */
+export interface ReplyTemplate {
+  readonly id: string;
+  readonly name: string;
+  readonly body: string;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+}
+
+export interface ReplyTemplatesAnswer {
+  readonly items: readonly ReplyTemplate[];
+  /** How many texts a shop may keep. */
+  readonly max: number;
+}

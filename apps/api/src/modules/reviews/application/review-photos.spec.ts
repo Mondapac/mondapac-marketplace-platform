@@ -18,6 +18,7 @@ import {
   FakeStepUp,
   MemoryReviewPhotoFiles,
   MemoryReviewPhotos,
+  MemoryReplyTemplates,
   MemoryReviews,
   MemoryReviewsSetting,
 } from '../../../../test/support/reviews-fakes';
@@ -143,6 +144,7 @@ describe.each([['AU'], ['ZZ']] as const)('review photos in market %s', (code) =>
       unitOfWork: new FakeUnitOfWork(),
       reviews,
       photos,
+      templates: new MemoryReplyTemplates(),
       photoFiles: files,
       settings: setting,
       team: { isTeam: () => Promise.resolve(false) },

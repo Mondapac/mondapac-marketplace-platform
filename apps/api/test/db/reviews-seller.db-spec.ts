@@ -7,6 +7,11 @@ import {
 } from '@mondapac/shared-kernel/testing';
 import { Client } from 'pg';
 import type { ReviewsDependencies } from '../../src/modules/reviews/application/reviews-dependencies';
+import { ViewSellerReviewStats } from '../../src/modules/reviews/application/use-cases/view-seller-review-stats.use-case';
+import { ListReplyTemplates } from '../../src/modules/reviews/application/use-cases/list-reply-templates.use-case';
+import { CreateReplyTemplate } from '../../src/modules/reviews/application/use-cases/create-reply-template.use-case';
+import { EditReplyTemplate } from '../../src/modules/reviews/application/use-cases/edit-reply-template.use-case';
+import { DeleteReplyTemplate } from '../../src/modules/reviews/application/use-cases/delete-reply-template.use-case';
 import { EditReviewReply } from '../../src/modules/reviews/application/use-cases/edit-review-reply.use-case';
 import { ListSellerReviews } from '../../src/modules/reviews/application/use-cases/list-seller-reviews.use-case';
 import { ReplyToReview } from '../../src/modules/reviews/application/use-cases/reply-to-review.use-case';
@@ -14,6 +19,7 @@ import { ReportReview } from '../../src/modules/reviews/application/use-cases/re
 import { ConfigReviewsPolicy } from '../../src/modules/reviews/infrastructure/config-reviews-policy';
 import { NO_TEAM_ACCOUNTS } from '../../src/modules/reviews/application/ports/reviews-settings-source';
 import { PrismaReviewRepository } from '../../src/modules/reviews/infrastructure/prisma-review.repository';
+import { PrismaReplyTemplateRepository } from '../../src/modules/reviews/infrastructure/prisma-reply-template.repository';
 import { PrismaReviewPhotoRepository } from '../../src/modules/reviews/infrastructure/prisma-review-photo.repository';
 import { createUseCaseGate } from '../../src/platform/authz/use-case-gate';
 import { UuidV7IdGenerator } from '../../src/platform/ids/uuid-v7-id-generator';
@@ -96,6 +102,7 @@ describe.each(TEST_MARKETS)('seller reviews in market %s (database)', (code) => 
       unitOfWork: db.unitOfWork,
       reviews: new PrismaReviewRepository(db.service),
       photos: new PrismaReviewPhotoRepository(db.service),
+      templates: new PrismaReplyTemplateRepository(db.service),
       // The live settings are the settings module's (reviews v2 phase 0): reviews is on.
       settings: new MemoryReviewsSetting().status('on'),
       team: NO_TEAM_ACCOUNTS,
@@ -275,5 +282,107 @@ describe.each(TEST_MARKETS)('seller reviews in market %s (database)', (code) => 
       body: 'Too late',
     });
     expect(late.ok ? null : late.error.code).toBe('reviews.not-found');
+  });
+
+  it("reads the shop's statistics from the real tables, for this shop only", async () => {
+    const statsSeller = ids.next<'Seller'>();
+    const ctx = testCallContext(
+      market,
+      testAuthenticatedActor(market, {
+        population: 'seller',
+        accountId: member,
+        sessionId: ids.next<'Session'>(),
+        sellerId: statsSeller,
+      }),
+      'reviews-seller-db-2',
+    );
+    const first = await insertReview(statsSeller);
+    await insertReview(statsSeller);
+    await insertReview(statsSeller, 'held');
+    await insertReview(otherSeller);
+    await new ReplyToReview(gate, deps).execute(ctx, { reviewId: first, body: 'Thanks' });
+    const minimum = markets.get(market.marketId).reviews!.sellerRatingMinCount;
+    for (let i = 0; i < minimum; i += 1) {
+      await owner.query(
+        `INSERT INTO reviews.seller_ratings
+           (id, market_id, tenant_id, account_id, seller_order_id, seller_id, satisfaction,
+            as_described, arrived_ok, reason_code, status, created_at)
+         VALUES ($1, $2, $3, $4, $5, $6, 4, true, $7, $8, 'published', now())`,
+        [
+          ids.next<'SellerRating'>(),
+          market.marketId,
+          market.tenantId,
+          buyer,
+          ids.next<'SellerOrder'>(),
+          statsSeller,
+          i !== 0,
+          i === 0 ? 'damaged' : null,
+        ],
+      );
+    }
+    const result = await new ViewSellerReviewStats(gate, deps).execute(ctx);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value.windows[0]).toMatchObject({ days: 30, reviews: 2, averageHundredths: 200 });
+    expect(result.value.answers).toMatchObject({
+      reviews: 2,
+      answered: 1,
+      answeredBasisPoints: 5000,
+    });
+    expect(result.value.arrival).toMatchObject({
+      shown: true,
+      answers: minimum,
+      reasons: [{ code: 'damaged', count: 1 }],
+    });
+    expect(JSON.stringify(result.value)).not.toContain(buyer);
+  });
+
+  it("keeps a shop's saved reply texts apart from another shop's, within the table limits", async () => {
+    const other = testCallContext(
+      market,
+      testAuthenticatedActor(market, {
+        population: 'seller',
+        accountId: member,
+        sessionId: ids.next<'Session'>(),
+        sellerId: otherSeller,
+      }),
+      'reviews-seller-db-3',
+    );
+    const mine = await new CreateReplyTemplate(gate, deps).execute(sellerCtx, {
+      name: 'Thanks',
+      body: 'Thank you!',
+    });
+    expect(mine.ok).toBe(true);
+    if (!mine.ok) return;
+    const foreign = await new EditReplyTemplate(gate, deps).execute(other, {
+      templateId: mine.value.id,
+      name: 'Mine now',
+      body: 'x',
+    });
+    expect(foreign.ok ? null : foreign.error.code).toBe('reviews.not-found');
+    const gone = await new DeleteReplyTemplate(gate, deps).execute(other, {
+      templateId: mine.value.id,
+    });
+    expect(gone.ok ? null : gone.error.code).toBe('reviews.not-found');
+    const edited = await new EditReplyTemplate(gate, deps).execute(sellerCtx, {
+      templateId: mine.value.id,
+      name: 'Thanks!',
+      body: 'Thanks a lot',
+    });
+    expect(edited.ok && edited.value.name).toBe('Thanks!');
+    const listed = await new ListReplyTemplates(gate, deps).execute(other);
+    expect(listed.ok && listed.value).toEqual([]);
+    expect(
+      (await new DeleteReplyTemplate(gate, deps).execute(sellerCtx, { templateId: mine.value.id }))
+        .ok,
+    ).toBe(true);
+    // The table refuses an empty name even past the application.
+    await expect(
+      owner.query(
+        `INSERT INTO reviews.reply_templates (id, market_id, tenant_id, seller_id, name, body, created_at, updated_at)
+         VALUES ($1, $2, $3, $4, '', 'x', now(), now())`,
+        [ids.next<'ReplyTemplate'>(), market.marketId, market.tenantId, seller],
+      ),
+    ).rejects.toThrow(/reply_templates_name_check/);
   });
 });
