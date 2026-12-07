@@ -495,14 +495,26 @@ export function maskRevision(revision: ReviewRevisionView): ReviewRevisionView {
   const maskAddress = (address: Readonly<Record<string, string>>) =>
     Object.fromEntries(Object.keys(address).map((key) => [key, DOTS]));
   const email = content.contactEmail;
+  const at = email === null ? -1 : email.indexOf('@');
+  // An allow-list: only the fields named here leave a masked answer, so a field added to the
+  // view later is hidden until someone decides to show it.
   return {
-    ...revision,
+    id: revision.id,
+    kind: revision.kind,
+    revisionNo: revision.revisionNo,
+    status: revision.status,
+    createdAt: revision.createdAt,
+    serviceAreaCode: revision.serviceAreaCode,
+    serviceAreaName: revision.serviceAreaName,
+    operatingTimezone: revision.operatingTimezone,
+    registerAtSubmission: revision.registerAtSubmission,
+    storeNameClaimWords: revision.storeNameClaimWords,
     content: {
       storeName: content.storeName,
       businessName: `${content.businessName.slice(0, 1)}${DOTS}`,
       phone: tail(content.phone, 3),
       contactEmail:
-        email === null ? null : `${email.slice(0, 1)}${DOTS}${email.slice(email.indexOf('@'))}`,
+        email === null ? null : at < 0 ? DOTS : `${email.slice(0, 1)}${DOTS}${email.slice(at)}`,
       address: maskAddress(content.address),
       registeredAddress:
         content.registeredAddress === null ? null : maskAddress(content.registeredAddress),

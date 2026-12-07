@@ -231,11 +231,19 @@ export async function ReviewView({
           tone={review.masked ? 'info' : 'attention'}
           title={t(review.masked ? 'sellers.review.mask.title' : 'sellers.review.mask.shown-title')}
         >
-          <p>{t(review.masked ? 'sellers.review.mask.body' : 'sellers.review.mask.shown-body')}</p>
+          <p>
+            {t(
+              review.masked
+                ? review.current.status === 'pending'
+                  ? 'sellers.review.mask.show-to-review'
+                  : 'sellers.review.mask.body'
+                : 'sellers.review.mask.shown-body',
+            )}
+          </p>
           <p>
             <a
               href={review.masked ? reveal.showHref : reveal.hideHref}
-              className="font-medium text-link underline focus-visible:outline-2 focus-visible:outline-focus"
+              className="inline-flex min-h-11 items-center font-medium text-link underline focus-visible:outline-2 focus-visible:outline-focus"
             >
               {t(review.masked ? 'sellers.review.mask.show' : 'sellers.review.mask.hide')}
             </a>

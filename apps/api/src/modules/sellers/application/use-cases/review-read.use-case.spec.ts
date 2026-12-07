@@ -298,6 +298,23 @@ describe.each(['AU', 'ZZ'] as const)('review.read in Market %s', (code) => {
     for (const secret of ['Pty Ltd', '3000 0000', 'shop@', '51824753556', 'George', '"Brisbane"']) {
       expect(shown).not.toContain(secret);
     }
+    // Allow-list: exactly these keys leave a masked revision, and every content value is masked
+    // except the public store name and the tax flag.
+    expect(Object.keys(masked.value.current).sort()).toEqual(
+      [
+        'id',
+        'kind',
+        'revisionNo',
+        'status',
+        'createdAt',
+        'serviceAreaCode',
+        'serviceAreaName',
+        'operatingTimezone',
+        'registerAtSubmission',
+        'storeNameClaimWords',
+        'content',
+      ].sort(),
+    );
     expect(masked.value.current.content.phone).toBe('••••000');
     expect(masked.value.current.content.contactEmail).toBe('s••••@example.com');
     expect(audit.rows).toEqual([]);
@@ -306,6 +323,13 @@ describe.each(['AU', 'ZZ'] as const)('review.read in Market %s', (code) => {
     expect(revealed.ok && revealed.value.masked).toBe(false);
     expect(revealed.ok && revealed.value.current.content.phone).toBe('+61 7 3000 0000');
     expect(audit.rows).toHaveLength(1);
+  });
+
+  it('masks an email without an at sign completely', async () => {
+    await addRevision('onboarding', 1, { ...CONTENT, contactEmail: 'nobody' });
+    access.set(sellerId, 'approved');
+    const result = await useCase().execute(admin(), { sellerId });
+    expect(result.ok && result.value.current.content.contactEmail).toBe('••••');
   });
 
   it('masks a suspended seller too, and keeps a pending application in clear without a reveal', async () => {

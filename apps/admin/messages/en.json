@@ -1417,8 +1417,9 @@
         "body": "Phone, email, addresses, business name and business number show a few characters only. Showing them is recorded in the audit log.",
         "show": "Show details",
         "shown-title": "Details shown for this visit",
-        "shown-body": "This view was recorded in the audit log. The details are hidden again when you leave or reload the page.",
-        "hide": "Hide details"
+        "shown-body": "This view was recorded in the audit log. Each time you show them, it is recorded again. They are hidden when you open the page from the tabs or the list.",
+        "hide": "Hide details",
+        "show-to-review": "Show details to review the change you are about to decide on. Showing them is recorded in the audit log."
       },
       "current": "Business details",
       "under-review": "Under review",
