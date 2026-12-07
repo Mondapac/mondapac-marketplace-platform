@@ -277,7 +277,9 @@ function ProfileCard() {
             if (result.ok) return setSaved(true);
             const code = result.fields.find((f) => f.path === 'displayName')?.code;
             setProblem(
-              code === 'length' || code === 'characters' ? t(`name-${code}`) : t('save-failed'),
+              code === 'length' || code === 'characters' || code === 'blocked-term'
+                ? t(`name-${code}`)
+                : t('save-failed'),
             );
           });
         }}

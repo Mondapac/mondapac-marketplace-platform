@@ -482,7 +482,9 @@ export function EditForm({
       ? undefined
       : item.code.startsWith('claim-text')
         ? t('catalog.edit.field.name-claim')
-        : t('catalog.edit.refused-field');
+        : item.code === 'text.blocked-term'
+          ? t('catalog.edit.field.blocked-term')
+          : t('catalog.edit.refused-field');
 
   return (
     <form

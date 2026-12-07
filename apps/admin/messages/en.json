@@ -6010,7 +6010,8 @@
         "tax": "Tax category",
         "tax-help": "Required. Separate from the product category: it decides GST on every seller's offer.",
         "tax-placeholder": "Choose a tax category",
-        "name-claim": "Product text can't include certification words like \"halal\". Badges come from seller offers."
+        "name-claim": "Product text can't include certification words like \"halal\". Badges come from seller offers.",
+        "blocked-term": "This text has a word that is not allowed. Change the wording."
       },
       "categories-field": {
         "legend": "Product categories",
@@ -8834,7 +8835,8 @@
         "not-found": "This customer no longer exists.",
         "throttled": "Too many changes. Try again in a few minutes.",
         "denied": "You don’t have access to edit customers.",
-        "unavailable": "The name could not be saved. Try again."
+        "unavailable": "The name could not be saved. Try again.",
+        "blocked-term": "This name has a word that is not allowed. Change it."
       },
       "email": "Email",
       "email-help": "Use Edit email… in the More menu to change the email.",
@@ -12118,7 +12120,8 @@
         "slug-taken": "This URL name is used or was used by another category.",
         "unchanged": "This is the current URL name.",
         "type": "Check this value.",
-        "unknown": "Check this value."
+        "unknown": "Check this value.",
+        "blocked-term": "This text has a word that is not allowed. Change the wording."
       }
     },
     "confirm": {
@@ -12819,7 +12822,8 @@
         "alt-required": "Describe the logo.",
         "alt-without-logo": "Remove the description or add the logo image ID.",
         "alt-long": "The description is too long (200 characters at most).",
-        "refused": "The server did not accept this value."
+        "refused": "The server did not accept this value.",
+        "blocked-term": "This text has a word that is not allowed. Change the wording."
       }
     },
     "confirm": {
@@ -13333,7 +13337,8 @@
         "categories-refused": "One of these categories cannot be used. Pick level 1 or 2 categories.",
         "claim-word": "Names cannot claim a certification such as halal.",
         "code-taken": "This code is already used.",
-        "refused": "This value was not accepted."
+        "refused": "This value was not accepted.",
+        "blocked-term": "This text has a word that is not allowed. Change the wording."
       }
     },
     "deactivate": {
@@ -13802,7 +13807,8 @@
           "claims-unverifiable": "Certification wording could not be checked. Try again.",
           "certification-claim": "This text makes a certification claim. Use a certified product card instead.",
           "price-in-text": "A price is typed into the text. Prices come from product cards.",
-          "health-wording": "This wording may be a health claim."
+          "health-wording": "This wording may be a health claim.",
+          "blocked-term": "This text has a word that is not allowed. Change the wording."
         }
       },
       "error": {

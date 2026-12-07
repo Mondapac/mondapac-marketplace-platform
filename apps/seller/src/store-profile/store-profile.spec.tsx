@@ -600,6 +600,13 @@ describe('problem mapping', () => {
       aboutProblemOf({
         status: 400,
         code: 'validation.failed',
+        details: { fields: [{ path: 'about.fa', code: 'blocked-term' }] },
+      }).fields,
+    ).toEqual({ fa: 'blocked-term' });
+    expect(
+      aboutProblemOf({
+        status: 400,
+        code: 'validation.failed',
         details: {
           fields: [
             { path: 'about.ja-JP', code: 'url' },

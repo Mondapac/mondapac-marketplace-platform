@@ -32,6 +32,8 @@ export interface BrandProblem {
   readonly similar: readonly string[];
   /** Paths of the fields the API refused (`validation.failed`). */
   readonly fields: readonly string[];
+  /** Of those, the paths refused for a word that is not allowed (`blocked-term`). */
+  readonly blockedFields: readonly string[];
 }
 
 function namesOf(failure: ApiFailure): readonly string[] {
@@ -51,5 +53,8 @@ export function brandProblemOf(failure: ApiFailure): BrandProblem {
     reload: key === 'gone' || key === 'stale',
     similar: namesOf(failure),
     fields: (failure.details?.fields ?? []).map((field) => field.path),
+    blockedFields: (failure.details?.fields ?? [])
+      .filter((field) => field.code === 'blocked-term')
+      .map((field) => field.path),
   };
 }

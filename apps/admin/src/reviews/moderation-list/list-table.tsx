@@ -4,7 +4,7 @@ import { SuperTable, type MenuItem, type RowSelectionState, type SuperColumn } f
 import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 import { EmptyWord, ShortIdCell, TimeCell } from '../../sales/cells.tsx';
-import { labelOr } from '../label.ts';
+import { signalLabels } from '../label.ts';
 import { Stars } from '../stars.tsx';
 import { StatusBadge } from '../status-badge.tsx';
 import type { OptionalColumn } from './list-columns.ts';
@@ -75,7 +75,7 @@ export function ModerationTable({
         return row.signalCodes.length === 0 ? (
           <EmptyWord>{t('none')}</EmptyWord>
         ) : (
-          row.signalCodes.map((code) => labelOr(tm, `signal.${code}`, code)).join(', ')
+          signalLabels(tm, row)
         );
     }
   };
