@@ -21,7 +21,7 @@ const SLUG_MAX = 80;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 
 /** Cards under the header: the short list that ends with "See all N". */
-export const BRAND_PREVIEW_SIZE = 8;
+export const BRAND_PREVIEW_SIZE = 12;
 /** Cards per page of the full list. */
 export const BRAND_PAGE_SIZE = 24;
 /** The API refuses a page beyond this (search `MAX_PAGE`). */

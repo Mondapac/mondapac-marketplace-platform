@@ -107,7 +107,12 @@ export interface ListingFacets {
   readonly prices: readonly (FacetOption & { readonly band: PriceBand })[];
 }
 
-export const LISTING_PAGE_SIZE = 12;
+/**
+ * Cards per page of a category or search listing. The product grid has 2, 3, 4, 6 and 8 columns
+ * by width (`.grid` in globals.css), so the page size is a multiple of all of them (24): a page
+ * ends on a full row at every breakpoint and a short list fits without a second page.
+ */
+export const LISTING_PAGE_SIZE = 24;
 
 /** True while the listing reads the API; false while API_BASE_URL is empty (sample data). */
 export function listingIsLive(): boolean {
