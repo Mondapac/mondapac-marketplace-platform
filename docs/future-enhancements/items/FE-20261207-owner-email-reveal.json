@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261207-owner-email-reveal",
+  "area": "admin",
+  "title": "Admin: reveal the full owner email with an audited Show",
+  "desc": "The seller page shows the owner's sign-in address masked everywhere (Overview, not-submitted page). An admin who needs the full address (for example to contact a seller who never submitted) has no path yet. Add an explicit Show on the Owner and security tab (phase 7), server-side, audited in the same unit as the read, not sticky, no-store.",
+  "src": "Admin seller page v2 phase 3 review (QA question), john Q2 mask decision",
+  "date": "2026-12-07",
+  "trig": "Phase 7 Owner and security tab build",
+  "prio": "متوسط",
+  "status": "موکول"
+}
