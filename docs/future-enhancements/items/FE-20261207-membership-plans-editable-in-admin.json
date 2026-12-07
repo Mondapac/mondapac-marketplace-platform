@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261207-membership-plans-editable-in-admin",
+  "area": "users",
+  "title": "Membership plans created and renamed in the admin panel",
+  "desc": "M1 keeps the seller plans as a registry in code (Starter as default, Pro, Business); only what each plan gives is set in the admin panel. Let a senior admin add, rename, reorder and retire plans per Market, with prices when M3 brings billing.",
+  "src": "Seller assistant build phase M (membership M1, 7 Dec 2026)",
+  "date": "2026-12-07",
+  "trig": "membership M3 (seller plans with payments) or the buyer club (M4)",
+  "prio": "پایین",
+  "status": "موکول"
+}

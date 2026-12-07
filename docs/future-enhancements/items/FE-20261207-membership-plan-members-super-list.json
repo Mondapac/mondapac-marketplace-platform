@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261207-membership-plan-members-super-list",
+  "area": "users",
+  "title": "Sellers on each membership plan as a super list",
+  "desc": "Membership M1 shows and changes one seller's plan at a time (by seller id) and has no list of the sellers on a plan. With paid seller plans the list grows past 50 rows: add a super list of sellers with their plan, source (admin or billing) and change date on Settings › Membership plans, and show the plan on the admin seller page.",
+  "src": "Seller assistant build phase M (membership M1, 7 Dec 2026)",
+  "date": "2026-12-07",
+  "trig": "membership M3 (seller plans with payments), or the first time more than a handful of sellers are put on Pro or Business by hand",
+  "prio": "متوسط",
+  "status": "موکول"
+}

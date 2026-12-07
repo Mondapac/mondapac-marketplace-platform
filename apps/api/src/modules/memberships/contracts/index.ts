@@ -1,0 +1,30 @@
+// Public contracts of the memberships module (membership M1; ADR-0008): the facade and its token,
+// the permission catalogue, the step-up action, the audit actions, the plan registry and the
+// entitlement shapes. Other modules may import only what this file exports, through ../index.ts.
+export {
+  MEMBERSHIPS_FACADE,
+  type EntitlementGrant,
+  type EntitlementSource,
+  type MembershipsFacade,
+  type SellerEntitlements,
+} from './memberships.facade';
+export {
+  MEMBERSHIPS_PERMISSIONS,
+  MEMBERSHIPS_PLAN_MANAGE,
+  MEMBERSHIPS_PLAN_VIEW,
+} from './permissions';
+export { MEMBERSHIPS_CHANGE_STEP_UP, MEMBERSHIPS_STEP_UP_ACTIONS } from './step-up';
+export { MEMBERSHIPS_AUDIT_ACTIONS } from '../domain/audit';
+export {
+  ASSISTANT_FEATURES,
+  ENTITLEMENT_KEYS,
+  type AssistantFeature,
+  type AssistantSellerEntitlement,
+  type EntitlementKey,
+} from '../domain/entitlements';
+export {
+  DEFAULT_SELLER_PLAN,
+  SELLER_PLAN_CODES,
+  SELLER_PLANS,
+  type SellerPlanCode,
+} from '../domain/plans';

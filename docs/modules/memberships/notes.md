@@ -1,0 +1,42 @@
+# memberships: seller plans and entitlements (membership M1, small, no payments)
+
+Speed mode (CLAUDE.md): no G1/G2 or design document. Source: the membership plan design
+(`membership-plan-fa.html`, section 9 row M1) and the seller assistant design v5 section 13 (owner
+decision Q4 of 25 Nov 2026: the assistant only for higher seller plans, set in the admin panel,
+pilot sellers by admin override). The owner said «ساخت» for the seller assistant on 7 Dec 2026;
+this module is its build phase M, the prerequisite of assistant PR 1.
+
+## What the code does
+
+- The seller plans are a registry in code (`SELLER_PLANS`): Starter (the default), Pro, Business.
+  Names and order are the same in every Market. Prices, billing and commission by plan are M3.
+- `memberships.plan_entitlements`: what a plan gives per entitlement key in a Market (today only
+  `assistant.seller`). No row: the plan has no such entitlement (off). The value is a JSON object
+  checked in code (`parseAssistantSeller`): `enabled`, messages per month for the whole seller team,
+  price-list files per month, rows per file (at most 2,000), the assistant features and the daily
+  AI spend cap in micro US dollars (the AI gateway's unit).
+- `memberships.seller_plans`: the plan an admin put a seller on, with a reason. No row: the default
+  plan. M3 will also change it from billing.
+- `memberships.overrides`: an admin gives one seller an entitlement value until an end date (1 hour
+  to 366 days ahead), with a reason: the assistant's pilot sellers and assisted onboarding. An open
+  override (not ended, end date ahead) wins over the plan. One open override per seller and key; an
+  admin may end it early; a trigger keeps an ended override from changing; no row is ever deleted.
+- The single answer "what is this seller entitled to" is `MEMBERSHIPS_FACADE`:
+  `ownEntitlements(context)` for the seller's own session (`own-resources`, also before approval)
+  and `sellerEntitlements(context, sellerId)` for the system actor. It is read on each call (no
+  cache) and fails closed: any error is the default plan with no entitlement. A value that no longer
+  parses, or `enabled: false`, is no entitlement. Callers never look at a plan code to decide.
+- Admin routes `memberships/admin/...`: the plans, one seller's membership, the open overrides,
+  and the changes. Keys: `memberships.plan.view` and `memberships.plan.manage`, both protected (senior admin
+  only; the Viewer role does not get the view key). Every
+  change but ending an override spends a fresh two-step code (step-up action
+  `memberships.plan.change`), checks the version the admin saw and writes one audit row. Refused in
+  an acting-as session.
+- memberships imports sellers only (store names and whether a seller exists). It publishes no
+  events yet: nothing consumes a plan change in M1.
+
+## Deferred
+
+- FE-20261207-membership-plan-members-super-list: the sellers on each plan as a super list.
+- FE-20261207-membership-plans-editable-in-admin: plans created and renamed in the admin panel.
+- FE-20261207-membership-override-ending-reminder: a reminder before an override ends.

@@ -10521,6 +10521,11 @@
           "publish": "publish a buyer language"
         }
       },
+      "memberships": {
+        "plan": {
+          "change": "change a membership plan, a seller's plan or a seller's override"
+        }
+      },
       "settings": {
         "ai-capability": {
           "resume": "switch AI on"

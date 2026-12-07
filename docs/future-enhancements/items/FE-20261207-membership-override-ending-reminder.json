@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261207-membership-override-ending-reminder",
+  "area": "users",
+  "title": "Reminder before a seller's membership override ends",
+  "desc": "An admin override (pilot seller of the assistant, assisted onboarding) simply stops at its end date. Add an admin bell notice (and the seller panel notice) 7 days and 1 day before an override ends, so the team can extend it or move the seller to a plan.",
+  "src": "Seller assistant build phase M (membership M1, 7 Dec 2026)",
+  "date": "2026-12-07",
+  "trig": "before the assistant pilot is switched on for 5 to 10 sellers (phases 0 and 1)",
+  "prio": "متوسط",
+  "status": "موکول"
+}

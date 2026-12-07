@@ -34,6 +34,7 @@ import { WalletModule } from './wallet';
 import { ReviewsModule } from './reviews';
 import { SettingsModule } from './settings';
 import { ListsModule } from './lists';
+import { MembershipsModule } from './memberships';
 import { PromotionsModule } from './promotions';
 import { ReportingModule } from './reporting';
 import { SecurityModule } from './security';
@@ -68,6 +69,7 @@ export const CORE_MODULES = [
   PromotionsModule,
   SettingsModule,
   ListsModule,
+  MembershipsModule,
   SecurityModule,
   SystemRequestsModule,
   DashboardModule,

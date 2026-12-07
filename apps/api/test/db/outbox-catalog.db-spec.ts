@@ -341,6 +341,9 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
   'ordering.seller_orders_unrecorded_shipments_idx':
     "CREATE INDEX seller_orders_unrecorded_shipments_idx ON ordering.seller_orders USING btree (market_id, shipped_at) WHERE ((inventory_recorded_at IS NULL) AND (fulfilment <> 'to-ship'::text))",
   // Personalization 1d-2: the bought-together rebuild pages confirmed orders by time.
+  // Memberships M1: the open overrides of a Market, by when they end.
+  'memberships.overrides_market_id_ends_at_open_idx':
+    'CREATE INDEX overrides_market_id_ends_at_open_idx ON memberships.overrides USING btree (market_id, ends_at) WHERE (ended_at IS NULL)',
   // Notifications (offer queue backlog alert): at most one open alert per Market.
   'notifications.offer_queue_backlog_alerts_one_open_idx':
     'CREATE UNIQUE INDEX offer_queue_backlog_alerts_one_open_idx ON notifications.offer_queue_backlog_alerts USING btree (market_id) WHERE (cleared_at IS NULL)',

@@ -42,6 +42,7 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     wallet: ['USAGE'],
     reviews: ['USAGE'],
     lists: ['USAGE'],
+    memberships: ['USAGE'],
     settings: ['USAGE'],
     promotions: ['USAGE'],
     reporting: ['USAGE'],
@@ -1330,6 +1331,20 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     // reviewer's sign-off are insert-only.
     'languages.legal_sign_offs': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'languages.native_reviews': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // Memberships M1 (seller assistant build phase M): a plan's entitlement and a seller's plan
+    // change in place and are never deleted; an override is only ended early, never deleted.
+    'memberships.plan_entitlements': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['updated_at', 'updated_by_account_id', 'value', 'version'],
+    },
+    'memberships.seller_plans': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['changed_at', 'changed_by_account_id', 'plan_code', 'reason', 'version'],
+    },
+    'memberships.overrides': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['ended_at', 'ended_by_account_id', 'version'],
+    },
     // Legal (personalization 1b): the current marketing consent changes (granted, source, time)
     // and is never removed by the API; its history is append-only.
     'legal.marketing_consents': {

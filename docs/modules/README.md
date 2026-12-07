@@ -55,6 +55,7 @@
 | dashboard (داشبورد پنل‌ها: شمارش صف کارها، ترکیب از facadeها) | C | ارتقای داشبورد، فاز ۱ | [`dashboard/notes.md`](dashboard/notes.md) | بدون G1 (speed mode؛ انتخاب گزینهٔ ب مالک 2026-11-22، ADR-0050) | بدون G2 (speed mode) |
 | reporting (واقعیت‌ها و تجمیع روزانهٔ داشبوردها) | B | ارتقای داشبورد، گزینهٔ ب، فاز ۳ | [`reporting/notes.md`](reporting/notes.md) | بدون G1 (speed mode؛ انتخاب گزینهٔ ب مالک 2026-11-22) | بدون G2 (speed mode) |
 | languages (زبان‌های خریدار هر بازار، ماژول زبان) | A | ساخت ماژول زبان، فاز ۳ | [`languages/notes.md`](languages/notes.md) | بدون G1 (speed mode؛ «ساخت» مالک 2026-12-05 و ADR-0057) | بدون G2 (speed mode) |
+| memberships (طرح‌های عضویت فروشنده و حق‌ها، M1 کوچک بدون پرداخت) | A | ساخت دستیار فروشنده، فاز M | [`memberships/notes.md`](memberships/notes.md) | بدون G1 (speed mode؛ «ساخت» مالک 2026-12-07 برای دستیار فروشنده، تصمیم Q4 طرح دستیار) | بدون G2 (speed mode) |
 | tax | A | ۵ | [`tax/brief.md`](tax/brief.md) | تأیید (2026-10-08) | — |
 | shipping | B | ۵ (فقط SHP-01) و ۶ | [`shipping/brief.md`](shipping/brief.md) | دروازهٔ ترکیبی، بخش دامنه: تأیید محصولی برای SHP-01 (2026-10-08)؛ بقیهٔ ماژول فاز ۶ | بخش طراحی: در انتظار |
 | notifications | B | ۶ | — | — | — |
