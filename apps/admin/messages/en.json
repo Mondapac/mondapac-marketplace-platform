@@ -4837,6 +4837,7 @@
         "support": "Support contact",
         "service-areas": "Service areas",
         "assistant": "Shopping assistant",
+        "seller-assistant": "Seller assistant",
         "account-deletion": "Account deletion",
         "ship-to-retention": "Order address retention",
         "delivery": "Delivery rules",
@@ -4863,6 +4864,7 @@
       },
       "words": {
         "assistant": "Smart assistant,chat,buyer assistant",
+        "seller-assistant": "seller assistant,AI,chat,price list,quota",
         "ship-to-retention": "Delivery address retention,privacy,personal data",
         "refund-limits": "Seller refund caps,refund cap",
         "membership-plans": "Seller plans,membership,tier,assistant quota,pilot sellers,override",
@@ -4892,6 +4894,7 @@
         "membership-plans": "What each seller plan gives for the seller assistant",
         "promotions": "Discount switch, first-order discount and free delivery",
         "assistant": "On or off, who sees it, what it answers and spends",
+        "seller-assistant": "On or off for sellers, limits, features and how long chats are kept",
         "ai": "AI drafts of product descriptions, on or off",
         "ai-gateway": "AI emergency stop, capability switches and spending caps",
         "ai-models": "Which models each AI task may use, in order, and the saver model",
@@ -5049,6 +5052,80 @@
         "insights": "Insights"
       },
       "insights-title": "Shopping assistant insights"
+    },
+    "seller-assistant": {
+      "title": "Seller assistant",
+      "intro": "The assistant in the seller panel. It explains and suggests; sellers save every change themselves.",
+      "plans-note": "Which plans include the assistant, and how many messages, files and rows each plan gets, are set on the Membership plans page.",
+      "read-only": "You can view these settings. Changing them needs the assistant settings manage permission.",
+      "version": "Version {version}",
+      "version-defaults": "Defaults",
+      "saved": "Seller assistant settings saved.",
+      "status": {
+        "on": "On",
+        "off": "Off"
+      },
+      "summary": {
+        "title": "Current settings"
+      },
+      "section": {
+        "switch": "Switch",
+        "features": "Features",
+        "limits": "Limits",
+        "data": "Data"
+      },
+      "enabled": {
+        "label": "Seller assistant",
+        "help": "Off by default. Sellers also need a plan that includes it, and the AI capability must be on. Switching on asks for your two-step code."
+      },
+      "reason": {
+        "label": "Reason for switching off",
+        "help": "Required. {min} to {max} characters. Kept with the change; no personal data."
+      },
+      "features": {
+        "label": "Features",
+        "help": "What the assistant may do for sellers. A seller's plan can narrow this further.",
+        "none": "None",
+        "price-list": "Price list to drafts",
+        "bulk-edit": "Bulk edits",
+        "today": "Today card",
+        "photo-pdf": "Photo and PDF lists"
+      },
+      "user-rate": {
+        "label": "Messages per member, per 10 minutes",
+        "help": "{min} to {max}. Stops one member from using the team's month in minutes."
+      },
+      "files-per-hour": {
+        "label": "Files per seller, per hour",
+        "help": "{min} to {max}. Used from phase 1 (price lists)."
+      },
+      "change-sets": {
+        "label": "Open suggestion sets per seller",
+        "help": "{min} to {max}. Used from phase 1."
+      },
+      "rows-per-file": {
+        "label": "Rows per file",
+        "help": "{min} to {max}. Used from phase 1. A plan's own row limit applies if lower."
+      },
+      "retention": {
+        "label": "Keep chat text",
+        "help": "How long sellers' chats keep their text. Counts are kept either way.",
+        "none": "Don't keep",
+        "30-days": "30 days"
+      },
+      "invalid": {
+        "userMessagesPer10Minutes": "Enter a whole number from {min} to {max}.",
+        "sellerFilesPerHour": "Enter a whole number from {min} to {max}.",
+        "liveChangeSetsPerSeller": "Enter a whole number from {min} to {max}.",
+        "maxRowsPerFile": "Enter a whole number from {min} to {max}.",
+        "reason": "Write a reason of {min} to {max} characters."
+      },
+      "error": {
+        "conflict": "Someone else saved these settings. Reload the page to see their version.",
+        "denied": "You can't change these settings.",
+        "unavailable": "The settings couldn't be saved. Try again in a moment.",
+        "unknown": "The settings couldn't be saved."
+      }
     },
     "view-only": {
       "title": "View only",
@@ -15972,7 +16049,9 @@
       "ai-cap-evaluation-month": "Evaluations, per month",
       "ai-capability-assistant-buyer-chat": "Buyer assistant chat",
       "ai-capability-catalog-description-writer-seller": "Description writer for sellers",
-      "ai-capability-catalog-description-writer-admin": "Description writer for admins"
+      "ai-capability-catalog-description-writer-admin": "Description writer for admins",
+      "ai-capability-assistant-seller-chat": "Seller assistant chat",
+      "ai-capability-assistant-seller-extract": "Seller assistant price lists"
     },
     "note": {
       "section": "Note",
@@ -16003,7 +16082,9 @@
       "help": {
         "ai-capability-assistant-buyer-chat": "The chat window for buyers.",
         "ai-capability-catalog-description-writer-seller": "Draft product descriptions for sellers.",
-        "ai-capability-catalog-description-writer-admin": "Draft product descriptions in this panel."
+        "ai-capability-catalog-description-writer-admin": "Draft product descriptions in this panel.",
+        "ai-capability-assistant-seller-chat": "The assistant panel in the seller panel: questions and answers.",
+        "ai-capability-assistant-seller-extract": "Reading sellers' price lists into draft Offers (later phase)."
       }
     },
     "limits": {
@@ -20281,6 +20362,16 @@
             "href": "/settings/ai-gateway"
           }
         ]
+      },
+      "settings-seller-assistant": {
+        "title": "Seller assistant",
+        "about": "Switch the seller panel's assistant on or off for this Market and set its limits, features and how long chats keep their text.",
+        "good": [
+          "Sellers see the assistant only when it is on here, their plan includes it (Membership plans page) and the AI capability is on.",
+          "Switching on or any other change asks for your two-step code. Switching off needs only a reason.",
+          "The assistant never saves anything for a seller: it suggests, and the seller saves."
+        ],
+        "related": []
       },
       "settings-ai": {
         "title": "Write with AI",

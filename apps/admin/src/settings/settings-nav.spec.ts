@@ -45,7 +45,13 @@ describe('settings map', () => {
         ['marketing', ['/settings/promotions']],
         [
           'ai',
-          ['/settings/assistant', '/settings/ai', '/settings/ai-gateway', '/settings/ai-models'],
+          [
+            '/settings/assistant',
+            '/settings/seller-assistant',
+            '/settings/ai',
+            '/settings/ai-gateway',
+            '/settings/ai-models',
+          ],
         ],
         ['privacy', ['/settings/account-deletion', '/settings/ship-to-retention']],
         ['people', ['/settings/admins', '/settings/roles', '/settings/review-policy']],
@@ -108,6 +114,7 @@ describe('settings map', () => {
     expect(keys('support')).toEqual(['notifications.support-contact.view']);
     expect(keys('service-areas')).toEqual(['sellers.seller.view']);
     expect(keys('assistant')).toEqual(['assistant.settings.view']);
+    expect(keys('seller-assistant')).toEqual(['assistant.settings.view']);
     expect(keys('delivery')).toEqual(['shipping.delivery-settings.view']);
     expect(keys('fleets')).toEqual(['shipping.fleet-selection.view']);
     expect(keys('account-deletion')).toEqual(['customers.account-deletion-settings.view']);
@@ -155,7 +162,7 @@ describe('visibleSettings', () => {
       ['catalogue', ['offer-review', 'emergency-stop', 'reviews', 'blocked-words']],
       ['money', ['tax', 'wallet', 'refund-limits', 'membership-plans']],
       ['marketing', ['promotions']],
-      ['ai', ['assistant', 'ai', 'ai-gateway', 'ai-models']],
+      ['ai', ['assistant', 'seller-assistant', 'ai', 'ai-gateway', 'ai-models']],
       ['privacy', ['account-deletion', 'ship-to-retention']],
       ['people', ['admins', 'roles', 'review-policy']],
     ]);
@@ -187,7 +194,7 @@ describe('visibleSettings', () => {
       ]),
     ).toEqual([
       ['general', ['support:view-only']],
-      ['ai', ['assistant']],
+      ['ai', ['assistant', 'seller-assistant']],
     ]);
   });
 
