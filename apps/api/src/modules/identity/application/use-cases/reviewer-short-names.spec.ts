@@ -28,6 +28,7 @@ const MARYAM = id(1);
 const NAMELESS = id(2);
 const ABROAD = id(3);
 const SELLER_PERSON = id(4);
+const UNCLEAN = id(5);
 
 describe.each(TEST_MARKETS)('ReviewerShortNames in market %s', (code) => {
   const market = testMarketContext(code, PLATFORM_TENANT_ID);
@@ -55,11 +56,14 @@ describe.each(TEST_MARKETS)('ReviewerShortNames in market %s', (code) => {
     });
   seed(MARYAM, 'customer', 'Maryam Rahimi');
   seed(NAMELESS, 'customer', null);
+  // Saved before its first word was listed (unified blocked words phase 4).
+  seed(UNCLEAN, 'customer', 'Scumbag Smith');
   seed(ABROAD, 'customer', 'Ali Abroad', other);
   seed(SELLER_PERSON, 'seller', 'Seller Person');
 
   const admitsAll: AuthorisationCheck = { check: () => Promise.resolve({ allowed: true }) };
   const read = new ReviewerShortNames(createUseCaseGate(markets, admitsAll), {
+    contentFilter: { isBlocked: (_m, text) => /\bscumbag\b/i.test(text) },
     unitOfWork: fakes.unitOfWork,
     accounts: fakes.accountRepository,
   });
@@ -75,6 +79,11 @@ describe.each(TEST_MARKETS)('ReviewerShortNames in market %s', (code) => {
       accountIds: [NAMELESS, ABROAD, SELLER_PERSON, 'not-an-id'],
     });
     expect(result).toEqual({ ok: true, value: [] });
+  });
+
+  it('leaves out a short name with a blocked word, so the review shows Verified buyer', async () => {
+    const result = await read.execute(anonymous, { accountIds: [UNCLEAN, MARYAM] });
+    expect(result).toEqual({ ok: true, value: [{ accountId: MARYAM, shortName: 'Maryam R.' }] });
   });
 
   it('refuses more than 100 ids', async () => {

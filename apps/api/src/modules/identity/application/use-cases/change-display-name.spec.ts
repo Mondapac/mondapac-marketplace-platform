@@ -70,6 +70,8 @@ describe.each(TEST_MARKETS)('ChangeDisplayName in market %s', (code) => {
   }
   const useCase = () =>
     new ChangeDisplayName(gate, {
+      // A stand-in list of one word (unified blocked words phase 4).
+      contentFilter: { isBlocked: (_m, text) => /\bscumbag\b/i.test(text) },
       unitOfWork: fakes.unitOfWork,
       accounts: fakes.accountRepository,
       outbox: fakes.outbox,
@@ -113,6 +115,25 @@ describe.each(TEST_MARKETS)('ChangeDisplayName in market %s', (code) => {
       expect(JSON.stringify(events())).not.toContain('Amina');
     },
   );
+
+  it("refuses a customer's name with a blocked word (its short form is shown with reviews)", async () => {
+    seed(CUSTOMER_ID, 'customer');
+
+    await expect(
+      useCase().execute(contextOf('customer', CUSTOMER_ID), { displayName: 'Scumbag Smith' }),
+    ).resolves.toEqual({
+      ok: false,
+      error: { code: 'validation.failed', fields: [{ path: 'displayName', code: 'blocked-term' }] },
+    });
+    expect(fakes.accounts.get(CUSTOMER_ID)).toMatchObject({ displayName: null, version: 3 });
+    expect(events()).toEqual([]);
+    // A team member's name is not a buyer's public name: not checked here.
+    seed(ADMIN_ID, 'admin');
+    const admin = await useCase().execute(contextOf('admin', ADMIN_ID), {
+      displayName: 'Scumbag Smith',
+    });
+    expect(admin.ok).toBe(true);
+  });
 
   it('changes nothing and records nothing for the same name', async () => {
     seed(ADMIN_ID, 'admin');

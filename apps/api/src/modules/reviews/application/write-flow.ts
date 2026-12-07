@@ -1,3 +1,4 @@
+import { blockedWordCategorySignal } from '../domain/blocked-word-flag';
 import { err, ok, parseId } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel';
 import { evaluateEligibility } from '../domain/eligibility';
@@ -74,6 +75,26 @@ export const heldByPublishMode = (
   content: { readonly title: string | null; readonly body: string | null },
 ): boolean =>
   mode === 'hold-all' || (mode === 'hold-text' && (content.title ?? content.body) !== null);
+
+/**
+ * The text signals with, beside `profanity`, one signal per category of the blocked words the text
+ * holds (unified blocked words phase 4), so the moderator's flag names the category.
+ */
+export function withBlockedWordCategories(
+  deps: Pick<ReviewsDependencies, 'blockedWordCategories'>,
+  context: CallContext,
+  content: { readonly title: string | null; readonly body: string | null },
+  signals: readonly string[],
+): readonly string[] {
+  const categories = deps.blockedWordCategories;
+  if (categories === undefined || !signals.includes('profanity')) return signals;
+  const text = [content.title, content.body].filter((part): part is string => part !== null);
+  const codes = categories
+    .categoriesIn(context, text.join('\n'))
+    .map(blockedWordCategorySignal)
+    .filter((code): code is string => code !== null);
+  return [...signals, ...codes];
+}
 
 export function signalsOf(
   deps: ReviewsDependencies,
@@ -275,7 +296,7 @@ export async function submitProductReview(
   // A text hit or an overlap with the seller holds the review for a human (design section 6: it
   // is not in the average until looked at). An overlap never refuses the review.
   const baseSignals = [
-    ...checkText(content.value, textRules),
+    ...withBlockedWordCategories(deps, context, content.value, checkText(content.value, textRules)),
     ...(await overlapCodes(deps, context, accountId, purchase)),
     ...fastDeliverySignals(purchase.paidAt, purchase.deliveredAt),
   ];
@@ -523,7 +544,12 @@ export async function editProductReview(
     const content = validateProductReviewInput(merged, settings, sent);
     if (!content.ok) return invalid(content.error);
 
-    const signals = checkText(content.value, textRules);
+    const signals = withBlockedWordCategories(
+      deps,
+      context,
+      content.value,
+      checkText(content.value, textRules),
+    );
     // A clean edit leaves a held review held (a human releases it); a flagged edit holds it.
     const status: ReviewStatus =
       signals.length > 0 ||

@@ -187,8 +187,12 @@ export async function writeReply(
   const withWords = await textRulesWithWords(deps, context, settings);
   if (withWords === null) return err({ code: 'reviews.unavailable' } as const);
   const replyRules = { ...withWords, checks: undefined };
-  if (checkText({ title: null, body: content.value }, replyRules).length > 0) {
-    return err({ code: 'validation.failed', fields: [{ path: 'body', code: 'not-allowed' }] });
+  const signals = checkText({ title: null, body: content.value }, replyRules);
+  if (signals.length > 0) {
+    // A blocked word is named as such (unified blocked words phase 4), so the reply form can say
+    // which rule; every other check keeps `not-allowed`. Never the word itself.
+    const code = signals.includes('profanity') ? 'blocked-term' : 'not-allowed';
+    return err({ code: 'validation.failed', fields: [{ path: 'body', code }] });
   }
   const now = deps.clock.now();
   return deps.unitOfWork.run<SellerReviewView, ReviewsFailure>(context.market, async () => {

@@ -505,6 +505,12 @@ export class ModerationReviewBody {
   @ApiProperty({ minimum: 0 }) openReports!: number;
   @ApiProperty({ type: [String], description: 'Automatic-check and abuse signal codes.' })
   signalCodes!: string[];
+  @ApiProperty({
+    type: [String],
+    description:
+      'The English names of the blocked word categories that held the review (with signal profanity).',
+  })
+  blockedWordCategories!: string[];
 }
 
 export class ModerationReportReasonBody {
@@ -568,6 +574,7 @@ export const moderationReviewBody = (view: ModerationReviewView): ModerationRevi
   editedAt: isoOrNull(view.editedAt),
   openReports: view.openReports,
   signalCodes: [...view.signalCodes],
+  blockedWordCategories: [...view.blockedWordCategories],
 });
 
 export const moderationQueueBody = (page: ModerationQueuePage): ModerationQueueBody => ({

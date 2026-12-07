@@ -1,3 +1,4 @@
+import { ContentFilter } from '../../../../platform/content-filter/content-filter';
 import { Logger } from '@nestjs/common';
 import { err, ok, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, MarketContext, Result } from '@mondapac/shared-kernel';
@@ -296,7 +297,13 @@ function setUp() {
       registerPolicy,
       clock,
     }),
-    saveGeneral: new MyFileSaveGeneral(gate, { ...common, files, policy, cipher }),
+    saveGeneral: new MyFileSaveGeneral(gate, {
+      ...common,
+      files,
+      policy,
+      cipher,
+      contentFilter: new ContentFilter(markets),
+    }),
     saveAddress: new MyFileSaveAddress(gate, {
       ...common,
       files,
@@ -447,6 +454,30 @@ describe.each(['AU', 'ZZ'] as const)('the seller draft in %s', (code) => {
       expect(read.ok && read.value.address).toBeNull();
       expect(read.ok && read.value.outsideServiceArea).toBeNull();
       expect(t.readOnly).toContain(true);
+    });
+
+    it('refuses a store name and a business name with a blocked word (blocked words phase 4)', async () => {
+      const t = setUp();
+      const { sellerId, context } = seller(t, code);
+      const word = code === 'AU' ? 'Bastard' : 'Zzbad';
+      const refused = await t.saveGeneral.execute(context, {
+        ...GENERAL,
+        storeName: `${word} Grocer`,
+        businessName: `${word} Pty Ltd`,
+      });
+      expect(refused).toEqual({
+        ok: false,
+        error: {
+          code: 'validation.failed',
+          fields: [
+            { path: 'storeName', code: 'blocked-term' },
+            { path: 'businessName', code: 'blocked-term' },
+          ],
+        },
+      });
+      expect(JSON.stringify(refused)).not.toContain(word);
+      expect(t.files.stored.get(`${code}|${sellerId}`)!.version).toBe(1);
+      expect(t.cipher.sealed).toBe(0);
     });
 
     it('refuses a first save without a phone, and invalid fields by path and code only', async () => {

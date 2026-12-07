@@ -1,3 +1,4 @@
+import { BLOCKED_WORD_CATEGORIES } from './application/ports/blocked-word-categories';
 import { Temporal } from '@mondapac/shared-kernel';
 import { Module, type FactoryProvider, type InjectionToken } from '@nestjs/common';
 import { registerAuditActions } from '../../platform/audit/audit-action-catalogue';
@@ -148,6 +149,7 @@ const PORTS: readonly [keyof ReviewsDependencies, InjectionToken][] = [
   ['stepUp', STEP_UP_CONSUMER],
   ['ids', ID_GENERATOR],
   ['clock', CLOCK],
+  ['blockedWordCategories', BLOCKED_WORD_CATEGORIES],
 ];
 
 type CustomerReadClass<U> = new (gate: UseCaseGate, deps: AdminCustomerReviewsDependencies) => U;
@@ -264,6 +266,7 @@ function moderationListUseCaseProvider<U>(type: ModerationListUseCaseClass<U>): 
       ModerationRemoveProbe,
       SHEET_WRITER,
       CLOCK,
+      BLOCKED_WORD_CATEGORIES,
     ],
     useFactory: (
       gate: UseCaseGate,
@@ -273,6 +276,7 @@ function moderationListUseCaseProvider<U>(type: ModerationListUseCaseClass<U>): 
       remove: ModerationRemoveProbe,
       sheetWriter: ModerationListDependencies['sheetWriter'],
       clock: ModerationListDependencies['clock'],
+      blockedWordCategories: ModerationListDependencies['blockedWordCategories'],
     ) => {
       const [moderateKey, removeKey] = MODERATION_ROW_KEYS;
       return new type(gate, {
@@ -281,6 +285,7 @@ function moderationListUseCaseProvider<U>(type: ModerationListUseCaseClass<U>): 
         probes: { [moderateKey]: moderate, [removeKey]: remove },
         sheetWriter,
         clock,
+        blockedWordCategories,
       });
     },
   };

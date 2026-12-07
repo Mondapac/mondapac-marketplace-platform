@@ -298,6 +298,7 @@ describe.each([
     const reject = new AdminOfferChangeReject(gate, decisionDeps);
     return {
       edit: new OwnOfferEdit(gate, {
+        contentFilter: { isBlocked: () => false },
         // No preview mark in these tests (slice 7b): never read past isOpen.
         counterWindows: { isOpen: () => Promise.resolve(false) },
         counterKeys: { keyOf: () => new Uint8Array(32) },

@@ -127,6 +127,7 @@ describe.each(['AU', 'ZZ'] as const)('seller import Offer rows in market %s', (c
       const state = productState();
       const stored: Offer[] = [];
       const inner = new OwnOfferCreateOnPlatformProduct(gate, {
+        contentFilter: { isBlocked: () => false },
         unitOfWork,
         products: {
           lockAtVersion: () => Promise.resolve(true),
@@ -262,6 +263,7 @@ describe.each(['AU', 'ZZ'] as const)('seller import Offer rows in market %s', (c
           counterWindows: { isOpen: () => Promise.resolve(false) },
           counterKeys: { keyOf: () => new Uint8Array(32) },
           postReviews: {} as never,
+          contentFilter: { isBlocked: () => false },
           ids: {
             next: () => {
               throw new Error('ids: not reached');
