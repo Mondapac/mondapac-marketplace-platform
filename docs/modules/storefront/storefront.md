@@ -408,3 +408,21 @@ returns `{ popup }` (always 200, `no-store`; any failure is no popup).
 - Deferred (register `docs/future-enhancements`): accepted-version record per account and
   re-acceptance after a material change; Help centre search; live chat or phone support; Express
   and Certified products pages; Unfair Trading Practices readiness before 1 July 2027.
+
+## Legal pages need a second person (footer pages phase 0, PR 2, 7 Dec 2026)
+
+- `terms`, `privacy` and `seller-terms` carry `legal: true` (SystemPageDefinition; also in the
+  catalogue, the page list and the detail). john's Q5: legal pages are edited in the admin panel and
+  a second person publishes them.
+- `page_versions.edited_by` (uuid[], migration 20261207120000) lists every admin who changed a
+  version while it was a draft, each once (CHECK: no NULL, at most 200). Drafts saved before it
+  remember their creator and last editor. The publisher's own rewrite of the checked draft adds no
+  editor.
+- Publishing a legal page is refused with `storefront.page-own-draft` (409) when the publisher is
+  the draft's creator, last editor or in `edited_by`. Other pages are unchanged (the protected
+  `storefront.page.publish` key is still the only rule). The detail's `draft.editedByYou` lets the
+  admin panel keep Publish off with the reason.
+- The second admin also spends a fresh two-step code (step-up action `storefront.legal-page.publish`,
+  admin, locked on; Hassan, PR 1753) in the unit of the publish; refused in an acting-as session.
+  The admin panel's page commands go through the guarded call, so the code dialog opens and the
+  publish repeats.

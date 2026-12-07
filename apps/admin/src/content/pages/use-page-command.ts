@@ -3,7 +3,7 @@
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useCallback, useRef, useState } from 'react';
-import { callApi } from '../../api/client.ts';
+import { isStepUpCancelled, useGuardedCall } from '../../step-up/step-up.tsx';
 import type { PageDetail } from './page-types.ts';
 
 export type CommandResult =
@@ -32,6 +32,8 @@ export const STALE_CODES: ReadonlySet<string> = new Set([
  */
 export function usePageCommand(csrfToken: string) {
   const router = useRouter();
+  // A legal page's publish asks for a fresh two-step code: the dialog opens and the call repeats.
+  const callApi = useGuardedCall();
   const inFlight = useRef(false);
   const [pending, setPending] = useState(false);
   const [problem, setProblem] = useState<PageProblem | null>(null);
@@ -49,6 +51,8 @@ export function usePageCommand(csrfToken: string) {
       try {
         const result = await callApi<PageDetail>(method, path, body, csrfToken);
         if (result.ok) return { ok: true, page: result.body };
+        // The admin closed the code dialog: nothing changed, no message.
+        if (isStepUpCancelled(result)) return null;
         if (result.failure.status === 401) {
           router.replace('/session-ended');
           return null;
@@ -65,7 +69,7 @@ export function usePageCommand(csrfToken: string) {
         setPending(false);
       }
     },
-    [csrfToken, router],
+    [callApi, csrfToken, router],
   );
 
   const reset = useCallback(() => setProblem(null), []);

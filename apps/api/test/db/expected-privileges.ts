@@ -1134,6 +1134,7 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     'storefront.page_versions': {
       table: ['INSERT', 'SELECT'],
       columnUpdate: [
+        'edited_by',
         'placements',
         'published_at',
         'published_by',

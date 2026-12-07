@@ -38,6 +38,8 @@ export interface StorefrontDependencies {
   /** The blocked words of catalogue and shop texts: the editors warn on them (phase 5). */
   readonly blockedWords: SiteBlockedWords;
   readonly audit: AuditWriter;
+  /** Spends the admin proof of `storefront.legal-page.publish` in the unit of a legal publish. */
+  readonly stepUp: StepUpProofConsumer;
   readonly ids: IdGenerator;
   readonly clock: Clock;
 }

@@ -205,6 +205,11 @@ describe('templates and system pages', () => {
       ['seller-terms', '/sell/terms'],
     ]);
     expect(info.every((p) => p.editLevel === 'full')).toBe(true);
+    expect(SYSTEM_PAGE_LIST.filter((p) => p.legal).map((p) => p.key)).toEqual([
+      'terms',
+      'privacy',
+      'seller-terms',
+    ]);
     // Body text only: no product shelf or banner on a help or legal page.
     expect(templateOf('system.info').slots.map((s) => [s.key, s.modules])).toEqual([
       ['body', ['text-block', 'image-text']],

@@ -34,7 +34,14 @@ export interface VersionRecord {
    */
   readonly settings: unknown;
   readonly createdAt: Temporal.Instant;
+  readonly createdBy: Id<'Account'>;
   readonly updatedAt: Temporal.Instant;
+  readonly updatedBy: Id<'Account'>;
+  /**
+   * Every admin who changed this version while it was a draft (its creator included), each once.
+   * A legal page is published only by an admin not in this list.
+   */
+  readonly editedBy: readonly Id<'Account'>[];
   readonly publishedAt: Temporal.Instant | null;
 }
 
@@ -122,12 +129,18 @@ export interface PageRepository {
     },
     stamp: Stamp,
   ): Promise<void>;
+  /**
+   * Rewrites a draft's placements and adds `stamp.by` to its editors, unless `editor` is false
+   * (the publisher's rewrite of the checked draft is no edit).
+   */
   updateDraft(
     market: MarketContext,
     id: Id<'StorefrontPageVersion'>,
     placements: Record<string, unknown>,
     stamp: Stamp,
+    editor?: boolean,
   ): Promise<void>;
+  /** Rewrites a draft's pending settings and adds `stamp.by` to its editors. */
   updateDraftSettings(
     market: MarketContext,
     id: Id<'StorefrontPageVersion'>,
