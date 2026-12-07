@@ -142,18 +142,22 @@ describe('the account home', () => {
     const credit = await within(quick).findByRole('link', { name: /Credit/ });
     expect(credit.querySelector('b')?.textContent).toBe('Credit A$12.50');
     expect(credit.getAttribute('href')).toBe('/account/credit');
-    // Credit sits before Help, so the row is six buttons; the page has no "Your account" grid.
-    expect(within(quick).getAllByRole('link')).toHaveLength(6);
+    // Credit takes the second place (where Buy again was): five buttons, Credit after Your orders.
+    const names = within(quick)
+      .getAllByRole('link')
+      .map((a) => a.querySelector('b')?.textContent);
+    expect(names).toEqual(['Your orders', 'Credit A$12.50', 'Saved lists', 'My stores', 'Help']);
+    expect(within(quick).queryByRole('link', { name: /Buy again/ })).toBeNull();
     expect(screen.queryByRole('region', { name: 'Your account' })).toBeNull();
     expect(walletReads()).toBe(1);
   });
 
-  it('no credit: no Credit button', async () => {
+  it('no credit to spend: the plain Store credit button (the page says why)', async () => {
     answers['GET wallet/me'] = wallet({ available: '0' });
     await draw(<AccountOverview />);
-    await vi.waitFor(() => expect(walletReads()).toBe(1));
-    const quick = screen.getByRole('navigation', { name: 'Shortcuts' });
-    expect(within(quick).queryByRole('link', { name: /credit/i })).toBeNull();
+    const quick = await screen.findByRole('navigation', { name: 'Shortcuts' });
+    const credit = await within(quick).findByRole('link', { name: 'Store credit' });
+    expect(credit.getAttribute('href')).toBe('/account/credit');
   });
 
   it.each([

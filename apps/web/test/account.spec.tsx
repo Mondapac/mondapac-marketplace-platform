@@ -267,11 +267,12 @@ describe('overview', () => {
       .map((a) => [a.querySelector('b')?.textContent, a.getAttribute('href')]);
     expect(links).toEqual([
       ['Your orders', '/account/orders'],
-      ['Buy again', '/account/orders?status=delivered'],
       ['Saved lists', '/account/lists'],
       ['My stores', '/account/stores'],
       ['Help', '/help'],
     ]);
+    // Buy again is a row below, not a button.
+    expect(within(quick).queryByRole('link', { name: /Buy again/ })).toBeNull();
     const orders = within(quick).getByRole('link', { name: /Your orders/ });
     // The badge counts what the Your orders row shows on its way (one card per store of an
     // order): four parts of three orders.

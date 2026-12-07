@@ -56,17 +56,17 @@ export function YouProfile() {
 }
 
 interface Quick {
-  readonly key: 'orders' | 'buy-again' | 'lists' | 'stores' | 'credit' | 'help';
+  readonly key: 'orders' | 'lists' | 'stores' | 'credit' | 'help';
   readonly href: string;
   readonly icon: IconName;
 }
 
 /**
  * Six round-icon buttons below the profile, each with its label always written (3 by 2 on a
- * phone): Your orders with the count of deliveries and pickups in progress, Buy again (the
- * delivered orders), Saved lists, My stores, Credit and Help. Credit shows only while the
- * Market's wallet is active and the buyer has credit to spend, and always says the amount with the
- * word ("Credit A$12.50", never the amount alone); otherwise the row has five buttons.
+ * phone): Your orders with the count of deliveries and pickups in progress, Store credit, Saved
+ * lists, My stores and Help. Store credit shows while the Market's wallet is on: with the amount
+ * and the word ("Credit A$12.50", never the amount alone) when the buyer can spend it, else the
+ * plain words "Store credit"; with the wallet off the row has four buttons.
  */
 export function YouQuickButtons() {
   const t = useTranslations('account.you');
@@ -78,8 +78,8 @@ export function YouQuickButtons() {
   // the "Your account" grid is gone.
   const spendable =
     wallet.kind === 'ok' && wallet.wallet.status === 'active' && wallet.wallet.available.amount > 0;
-  const held =
-    wallet.kind === 'ok' && wallet.wallet.status !== 'active' && wallet.wallet.available.amount > 0;
+  // The button shows whenever the Market's wallet is on, with or without credit.
+  const shown = wallet.kind === 'ok';
   const credit = spendable ? ltr(formatMoney(wallet.wallet.available, locale), locale) : null;
   // The badge counts the cards of the Your orders row that are on their way (one per store of an
   // order), so the number matches the row below it (Reza, PR 1 review).
@@ -89,12 +89,10 @@ export function YouQuickButtons() {
   );
   const quick: readonly Quick[] = [
     { key: 'orders', href: '/account/orders', icon: 'receipt' },
-    { key: 'buy-again', href: '/account/orders?status=delivered', icon: 'repeat' },
+    // Store credit takes the place Buy again had (john, 7 Dec); Buy again stays the row below.
+    ...(shown ? [{ key: 'credit', href: '/account/credit', icon: 'card' } as const] : []),
     { key: 'lists', href: '/account/lists', icon: 'heart' },
     { key: 'stores', href: '/account/stores', icon: 'store' },
-    ...(credit === null && !held
-      ? []
-      : [{ key: 'credit', href: '/account/credit', icon: 'card' } as const]),
     { key: 'help', href: '/help', icon: 'chat' },
   ];
   return (
