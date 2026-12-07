@@ -543,8 +543,9 @@ describe.each([['AU'], ['ZZ']] as const)('seller reviews in market %s', (code) =
       const enough = await stats();
       expect(enough.ok && enough.value.arrival).toMatchObject({
         shown: true,
-        answers: rules.sellerRatingMinCount,
-        reasons: [{ code: 'damaged', count: 1 }],
+        // Rounded to steps of 5 (owner decision 7 Dec 2026): never the exact count.
+        answers: Math.max(5, Math.round(rules.sellerRatingMinCount / 5) * 5),
+        reasons: [{ code: 'damaged', count: 5 }],
       });
     });
 

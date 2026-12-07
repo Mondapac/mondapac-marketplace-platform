@@ -86,9 +86,27 @@ describe('computeSellerStats', () => {
       shown: true,
       okBasisPoints: 8000,
       reasons: [
-        { code: 'damaged', count: 1 },
-        { code: 'temperature', count: 2 },
+        { code: 'damaged', count: 5 },
+        { code: 'temperature', count: 5 },
       ],
     });
+  });
+
+  it('moves in steps of 5, so one more answer never changes what the shop reads', () => {
+    const at = (ok: number, bad: number) =>
+      computeSellerStats({
+        now: NOW,
+        reviews: [],
+        arrival: [
+          { arrivedOk: true, reasonCode: null, count: ok },
+          { arrivedOk: false, reasonCode: 'damaged', count: bad },
+        ],
+        minimumAnswers: 10,
+      }).arrival;
+    // 40 answers, 36 fine (90%): one more "fine" or one more "problem" keeps the shown numbers.
+    expect(at(36, 4)).toMatchObject({ answers: 40, okBasisPoints: 9000 });
+    expect(at(37, 4)).toMatchObject({ answers: 40, okBasisPoints: 9000 });
+    expect(at(36, 5)).toMatchObject({ answers: 40, okBasisPoints: 9000 });
+    expect(at(36, 4).reasons).toEqual([{ code: 'damaged', count: 5 }]);
   });
 });

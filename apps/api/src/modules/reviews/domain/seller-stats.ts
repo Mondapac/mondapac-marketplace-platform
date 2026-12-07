@@ -49,7 +49,7 @@ export interface SellerStats {
    * The "arrived in good order" answers of the window. Shown only from the Market's minimum of
    * answers, so a shop cannot read one buyer's "no" out of the numbers (owner decision 2 Nov 2026:
    * the shop never ties a delivery problem to one buyer); below it `shown` is false and the rest is
-   * empty.
+   * empty. The share and the counts are rounded to steps of 5.
    */
   readonly arrival: {
     readonly days: number;
@@ -62,6 +62,15 @@ export interface SellerStats {
 }
 
 const roundDiv = (a: number, b: number): number => Math.round(a / b);
+
+/**
+ * The arrival numbers are coarse on purpose (owner decision 7 Dec 2026): a daily difference of the
+ * exact share or count would show one buyer's answer once the minimum is reached. The share moves in
+ * steps of 5 points; the answer count and each reason count in steps of 5 (a reason that happened
+ * never shows less than 5).
+ */
+const ARRIVAL_STEP = 5;
+const roundToStep = (n: number): number => Math.round(n / ARRIVAL_STEP) * ARRIVAL_STEP;
 
 /** Builds the page's numbers from the facts at `now`. */
 export function computeSellerStats(input: {
@@ -114,14 +123,14 @@ export function computeSellerStats(input: {
     },
     arrival: {
       days: STATS_LOOKBACK_DAYS,
-      answers,
+      answers: shown ? Math.max(ARRIVAL_STEP, roundToStep(answers)) : answers,
       minimumAnswers: input.minimumAnswers,
       shown,
-      okBasisPoints: shown ? roundDiv(ok * 10000, answers) : null,
+      okBasisPoints: shown ? roundDiv(ok * 100, answers * ARRIVAL_STEP) * ARRIVAL_STEP * 100 : null,
       reasons: shown
         ? SELLER_RATING_REASONS.filter((code) => (reasonCounts.get(code) ?? 0) > 0).map((code) => ({
             code,
-            count: reasonCounts.get(code)!,
+            count: Math.max(ARRIVAL_STEP, roundToStep(reasonCounts.get(code)!)),
           }))
         : [],
     },

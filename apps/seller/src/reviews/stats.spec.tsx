@@ -58,7 +58,7 @@ describe('reviews statistics', () => {
     expect(answered.getByText(/20 of 31 reviews · average reply time 5 hours/)).toBeTruthy();
     const arrival = tile(/Arrived in good order, last 90 days/);
     expect(arrival.getByText('92%')).toBeTruthy();
-    expect(arrival.getByText(/24 answers · Damaged 1 · Temperature 1/)).toBeTruthy();
+    expect(arrival.getByText(/About 24 answers · Damaged 1 · Temperature 1/)).toBeTruthy();
   });
 
   it('says there is no data instead of a zero when nothing has been rated or answered', () => {

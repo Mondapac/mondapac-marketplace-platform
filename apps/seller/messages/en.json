@@ -4721,8 +4721,8 @@
       },
       "arrival": {
         "label": "Arrived in good order, last {days} days",
-        "answers": "{count, plural, one {1 answer} other {# answers}}",
-        "no-reasons": "{count, plural, one {1 answer} other {# answers}}, none with a problem",
+        "answers": "About {count, number} answers",
+        "no-reasons": "About {count, number} answers, none with a problem",
         "waiting": "Shown from {need} answers ({have} so far). This keeps one customer's answer private.",
         "reason": {
           "damaged": "Damaged",

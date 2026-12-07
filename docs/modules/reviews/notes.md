@@ -638,3 +638,9 @@ Design section 4.5 (owner decision 5 Dec 2026: phase 7 after photos).
 - Screenshots: `design/reviews-ratings/phase7-shots/seller-*`, harness `apps/seller/test/reviews-stats-shots`.
 - Later: FE-20261207-reviews-reply-template-limit-setting, -reply-template-variables,
   -seller-stats-by-product, -seller-stats-arrival-minimum-setting.
+
+- Arrival numbers are coarse (owner decision 7 Dec 2026, Hassan's finding): the "arrived in good order"
+  share moves in steps of 5 points, the answer count and each reason count in steps of 5 (a reason that
+  happened never shows under 5), so a daily difference never shows one buyer's answer. Closed calendar
+  windows were the other option and were not chosen.
+
