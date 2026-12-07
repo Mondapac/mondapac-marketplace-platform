@@ -627,7 +627,11 @@ describe('RequestDetail comments', () => {
       }),
     );
     fireEvent.click(screen.getByRole('button', { name: 'Comment' }));
-    expect(await screen.findByText('Looks fine')).toBeTruthy();
+    // The textarea itself matches findByText('Looks fine') while it still holds the typed text
+    // (React mirrors the value into the element's text), so wait for what only the finished
+    // post renders: the announcement, set in the same render that clears the box.
+    expect(await screen.findByText('Comment added')).toBeTruthy();
+    expect(screen.getByText('Looks fine', { selector: 'li p' })).toBeTruthy();
     expect(call).toHaveBeenCalledWith(
       'POST',
       `system-requests/admin/requests/${ID}/comments`,
