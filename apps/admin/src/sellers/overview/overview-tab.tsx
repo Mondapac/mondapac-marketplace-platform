@@ -95,16 +95,32 @@ export function OverviewTab({
     progress === null && data.health === null && data.money === null && links.length === 0;
   if (nothing) return <EmptyState icon="store" title={t('title')} body={t('body')} />;
   return (
+    // On a phone both columns dissolve into one list: attention first, then who the seller is,
+    // then health and money, then rating and links. From `lg` they are the two columns.
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_290px]">
-      <div className="order-2 flex min-w-0 flex-col gap-6 lg:order-1">
-        <AttentionPanel items={attention} />
-        {keys.includes(SELLER_VIEW_PERMISSION) ? <HealthPanel health={data.health} /> : null}
-        <MoneyTiles data={data} sellerId={sellerId} />
+      <div className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-6">
+        <div className="order-1">
+          <AttentionPanel items={attention} />
+        </div>
+        {keys.includes(SELLER_VIEW_PERMISSION) ? (
+          <div className="order-3">
+            <HealthPanel health={data.health} />
+          </div>
+        ) : null}
+        <div className="order-4 empty:hidden">
+          <MoneyTiles data={data} sellerId={sellerId} />
+        </div>
       </div>
-      <div className="order-1 flex min-w-0 flex-col gap-6 lg:order-2">
-        <IdentityCard progress={progress} data={data} storeUrl={storeUrl} />
-        <RatingCard data={data} />
-        <GoToList links={links} />
+      <div className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-6">
+        <div className="order-2">
+          <IdentityCard progress={progress} data={data} storeUrl={storeUrl} />
+        </div>
+        <div className="order-5 empty:hidden">
+          <RatingCard data={data} />
+        </div>
+        <div className="order-6 empty:hidden">
+          <GoToList links={links} />
+        </div>
       </div>
     </div>
   );

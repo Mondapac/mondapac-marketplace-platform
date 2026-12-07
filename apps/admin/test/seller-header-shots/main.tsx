@@ -13,7 +13,13 @@ const SELLER = '0190a000-0000-7000-8000-000000000001';
 const suspended = scenario === 'suspended';
 const pending = scenario === 'pending';
 // scenario `tab-<name>`: that tab open with a card of it; `tab-money` is also the one with the save bar.
-const tab = scenario.startsWith('tab-') ? scenario.slice(4) : pending ? 'business' : 'selling';
+const tab = scenario.startsWith('tab-overview')
+  ? 'overview'
+  : scenario.startsWith('tab-')
+    ? scenario.slice(4)
+    : pending
+      ? 'business'
+      : 'selling';
 const days = [82, 80, 78, 75, 74, 70, 66, 62, 60, 58].map((score, i) => ({
   day: `2026-10-${String(12 + i).padStart(2, '0')}`,
   kind: 'scored' as const,
