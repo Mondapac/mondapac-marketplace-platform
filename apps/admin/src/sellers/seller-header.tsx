@@ -110,7 +110,7 @@ export function SellerHeader({
         badges={<Badge tone={accessTone}>{accessLabel}</Badge>}
         actions={
           <>
-            {storeUrl === null ? null : (
+            {storeUrl === null || access !== 'approved' ? null : (
               <LinkButton variant="secondary" href={storeUrl} target="_blank" rel="noopener">
                 {t('view-store')}
               </LinkButton>

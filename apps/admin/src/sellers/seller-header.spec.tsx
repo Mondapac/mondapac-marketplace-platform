@@ -71,6 +71,11 @@ describe('SellerHeader', () => {
     expect(screen.queryByRole('button', { name: 'Suspend…' })).toBeNull();
   });
 
+  it.each(['pending', 'rejected', 'suspended'])('shows no View store for a %s seller', (access) => {
+    mount({ access });
+    expect(screen.queryByRole('link', { name: 'View store' })).toBeNull();
+  });
+
   it('leaves out what the role or the state does not allow', () => {
     mount({ storeUrl: null, canSeeOrders: false, canSuspend: false, access: 'pending' });
     expect(screen.queryByRole('link', { name: 'View store' })).toBeNull();
