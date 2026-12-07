@@ -1,8 +1,10 @@
 # ADR-0058: A Test-Only AI Route Outside Production
 
-**Status:** Proposed — 2026-12-06, on the project owner's decision of 6 Dec 2026 (thread "switch on
-every AI assistant with Claude": "for testing use Anthropic's API for now; at operational launch
-run on Claude through Bedrock Sydney"). Reviewers: Hassan (security-tester), Ali (cto), Mohammad
+**Status:** Accepted — 2026-12-07 (the project owner accepted the text on 7 Dec 2026; Hassan
+(security-tester) approved on 6 Dec 2026, Ali (cto) approved with wording changes, applied), on the
+project owner's decision of 6 Dec 2026 (thread "switch on every AI assistant with Claude": "for
+testing use Anthropic's API for now; at operational launch run on Claude through Bedrock Sydney").
+Reviewers: Hassan (security-tester), Ali (cto), Mohammad
 (software-architect).
 **Amends:** ADR-0052 decision 3 (adds a second, narrow exception to the usable-route conditions);
 ADR-0019 decision 3 and R7 (a test-only exception to "data goes to an external AI service only
