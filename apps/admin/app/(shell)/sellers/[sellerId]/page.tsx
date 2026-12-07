@@ -1,4 +1,4 @@
-import { EmptyState, LoadError, PageHeader } from '@mondapac/ui';
+import { EmptyState, LoadError, PageHeader, Tabs } from '@mondapac/ui';
 import { headers } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
@@ -52,6 +52,7 @@ import { DECIDE_PERMISSION as PROPOSAL_DECIDE_PERMISSION } from '../../../../src
 import { BackToSellers, ReviewView } from '../../../../src/sellers/review-view.tsx';
 import { ACCESS, ACCESS_TONE } from '../../../../src/sellers/access-tone.ts';
 import { storeUrlOf } from '../../../../src/sellers/header-links.ts';
+import { SELLER_TABS, resolveTab, tabVisible } from '../../../../src/sellers/seller-tabs.ts';
 import { SellerHeader } from '../../../../src/sellers/seller-header.tsx';
 import { known } from '../../../../src/sellers/format.ts';
 import { VIEW_PERMISSION as ORDERS_VIEW_PERMISSION } from '../../../../src/orders/types.ts';
@@ -252,8 +253,10 @@ export async function generateMetadata() {
 
 export default async function SellerReviewPage({
   params,
+  searchParams,
 }: {
   readonly params: Promise<{ readonly sellerId: string }>;
+  readonly searchParams?: Promise<{ readonly tab?: string | string[] }>;
 }) {
   const { sellerId } = await params;
   if (!UUID.test(sellerId)) notFound();
@@ -300,39 +303,12 @@ export default async function SellerReviewPage({
   if (result.kind === 'signed-out') redirect('/session-ended');
   if (result.kind === 'ok') {
     const { permissionKeys, csrfToken } = gate.session;
+    const tab = resolveTab((await searchParams)?.tab, permissionKeys, result.body.access);
     const decide = {
       canDecide: permissionKeys.includes(DECIDE_PERMISSION),
       canCheck: permissionKeys.includes(CHECK_PERMISSION),
       csrfToken,
     };
-    const [
-      commission,
-      methods,
-      terms,
-      health,
-      activities,
-      aiAccess,
-      blogAccess,
-      refundLimits,
-      reviewFlags,
-      reviewStanding,
-      membership,
-    ] = await Promise.all([
-      loadCommission(sellerId, permissionKeys.includes(SETTLEMENT_VIEW_PERMISSION)),
-      loadMethods(sellerId, permissionKeys.includes(DELIVERY_VIEW_PERMISSION)),
-      loadTerms(sellerId, permissionKeys.includes(TERMS_VIEW_PERMISSION)),
-      loadHealth(sellerId, permissionKeys.includes(SELLER_VIEW_PERMISSION)),
-      loadActivities(sellerId, permissionKeys),
-      loadAiAccess(sellerId, permissionKeys.includes(SELLER_VIEW_PERMISSION)),
-      loadBlogAccess(sellerId, permissionKeys.includes(SELLER_VIEW_PERMISSION)),
-      loadRefundLimits(sellerId, permissionKeys.includes(REFUND_LIMITS_VIEW_PERMISSION)),
-      loadReviewFlags(sellerId, permissionKeys.includes(SELLER_VIEW_PERMISSION)),
-      loadStanding(
-        sellerId,
-        STANDING_VIEW_PERMISSIONS.every((key) => permissionKeys.includes(key)),
-      ),
-      loadMembership(sellerId, permissionKeys.includes(MEMBERSHIPS_VIEW_PERMISSION)),
-    ]);
     // "View store" needs the shop's slug, which only the progress read carries.
     const slug =
       (panelConfig().storefrontOrigin ?? null) === null
@@ -354,176 +330,242 @@ export default async function SellerReviewPage({
         csrfToken={csrfToken}
       />
     );
-    const canViewHolds = permissionKeys.includes(HOLD_VIEW_PERMISSION);
-    // List paging (settings): page numbers only when the Market says so; a value that cannot be
-    // read (or may not be read) means Previous and next. Read only for the lists that need it.
-    const [mode, host] =
-      commission.kind === 'ok' || canViewHolds
-        ? await Promise.all([
-            serverGet<{ readonly listPaging: string }>('settings/admin/list-paging'),
-            headers(),
-          ])
-        : [null, null];
-    const paging = mode?.kind === 'ok' && mode.body.listPaging === 'pages' ? 'pages' : 'prev-next';
-    const marketId =
-      host === null ? '' : (panelHostFor(panelConfig(), host.get('host'))?.marketId ?? '');
-    const zone = localZone(gate.session.timezone, gate.session.marketTimezone);
-    return shell(
-      <div className="flex flex-col gap-6">
-        <ReviewView review={result.body} decide={decide} header={header} />
-        {permissionKeys.includes('customers.customers.view') ? (
-          // The seller's Customers tab (customers management phase 3): its own page.
-          <nav aria-label={t('customers.seller-tab.nav')}>
-            <a
-              href={`/sellers/${sellerId}/customers`}
-              className="font-medium text-link underline focus-visible:outline-2 focus-visible:outline-focus"
-            >
-              {t('customers.seller-tab.link')}
-            </a>
-          </nav>
-        ) : null}
-        {health === null ? null : <SellerHealthCard initial={health} />}
-        {reviewFlags === null && reviewStanding === null ? null : (
-          <OfferReviewCard
-            sellerId={sellerId}
-            csrfToken={csrfToken}
-            standing={reviewStanding}
-            initial={reviewFlags}
-            can={{
-              trusted: permissionKeys.includes(FLAG_PERMISSIONS.trusted),
-              'full-review': permissionKeys.includes(FLAG_PERMISSIONS['full-review']),
-              stop: permissionKeys.includes(FLAG_PERMISSIONS.stop),
-            }}
-            zone={zone}
-          />
-        )}
-        {permissionKeys.includes(SETTINGS_EDIT_PERMISSION) ? (
-          <CategoryProposalsCard
-            sellerId={sellerId}
-            csrfToken={csrfToken}
-            canSeeQueue={permissionKeys.includes(PROPOSAL_DECIDE_PERMISSION)}
-          />
-        ) : null}
-        {permissionKeys.includes(SETTINGS_EDIT_PERMISSION) ? (
-          <AiAccessCard
-            sellerId={sellerId}
-            csrfToken={csrfToken}
-            initial={aiAccess}
-            canView={permissionKeys.includes(SELLER_VIEW_PERMISSION)}
-          />
-        ) : null}
-        {permissionKeys.includes(BLOG_ACCESS_PERMISSION) ||
-        permissionKeys.includes(SELLER_VIEW_PERMISSION) ? (
-          <BlogAccessCard
-            sellerId={sellerId}
-            csrfToken={csrfToken}
-            initial={blogAccess}
-            canView={permissionKeys.includes(SELLER_VIEW_PERMISSION)}
-            canEdit={permissionKeys.includes(BLOG_ACCESS_PERMISSION)}
-          />
-        ) : null}
-        {refundLimits === null ? null : (
-          <RefundLimitCard
-            sellerId={sellerId}
-            initial={refundLimits}
-            canManage={permissionKeys.includes(REFUND_LIMITS_MANAGE_PERMISSION)}
-            csrfToken={csrfToken}
-            zone={displayZone(gate.session.timezone)}
-          />
-        )}
-        {membership === null ? null : (
-          <MembershipCard
-            sellerId={sellerId}
-            initial={membership.membership}
-            limits={membership.limits}
-            canManage={permissionKeys.includes(MEMBERSHIPS_MANAGE_PERMISSION)}
-            csrfToken={csrfToken}
-            zone={displayZone(gate.session.timezone)}
-          />
-        )}
-        {/* One save bar for the editable parts; each saves through its own API, in turn. */}
-        <SellerEditForm
-          order={['activities', 'delivery-methods', 'commission-rate']}
-          page={t('sellers.review.title')}
-        >
-          {activities === null ? null : (
-            <SellerActivitiesCard
+    // Tabs are links (one page address each), so the unsaved-changes guard covers a tab switch.
+    const tabs = (
+      <Tabs
+        label={t('sellers.tabs.label')}
+        activeId={tab}
+        items={SELLER_TABS.filter((id) => tabVisible(id, permissionKeys)).map((id) => ({
+          id,
+          label: t(`sellers.tabs.${id}`),
+          href: `/sellers/${sellerId}?tab=${id}`,
+        }))}
+      />
+    );
+    // Each tab reads only its own data.
+    let panel: React.ReactNode;
+    if (tab === 'overview') {
+      const health = await loadHealth(sellerId, permissionKeys.includes(SELLER_VIEW_PERMISSION));
+      panel = (
+        <>
+          {permissionKeys.includes('customers.customers.view') ? (
+            // The seller's Customers tab (customers management phase 3): its own page.
+            <nav aria-label={t('customers.seller-tab.nav')}>
+              <a
+                href={`/sellers/${sellerId}/customers`}
+                className="font-medium text-link underline focus-visible:outline-2 focus-visible:outline-focus"
+              >
+                {t('customers.seller-tab.link')}
+              </a>
+            </nav>
+          ) : null}
+          {health === null ? null : <SellerHealthCard initial={health} />}
+          {health === null && !permissionKeys.includes('customers.customers.view') ? (
+            <EmptyState
+              icon="store"
+              title={t('sellers.tabs.empty.title')}
+              body={t('sellers.tabs.empty.body')}
+            />
+          ) : null}
+        </>
+      );
+    } else if (tab === 'business') {
+      panel = <ReviewView review={result.body} decide={decide} header={null} />;
+    } else if (tab === 'selling') {
+      const [methods, activities, refundLimits, reviewFlags, reviewStanding] = await Promise.all([
+        loadMethods(sellerId, permissionKeys.includes(DELIVERY_VIEW_PERMISSION)),
+        loadActivities(sellerId, permissionKeys),
+        loadRefundLimits(sellerId, permissionKeys.includes(REFUND_LIMITS_VIEW_PERMISSION)),
+        loadReviewFlags(sellerId, permissionKeys.includes(SELLER_VIEW_PERMISSION)),
+        loadStanding(
+          sellerId,
+          STANDING_VIEW_PERMISSIONS.every((key) => permissionKeys.includes(key)),
+        ),
+      ]);
+      const zone = localZone(gate.session.timezone, gate.session.marketTimezone);
+      panel = (
+        <>
+          {reviewFlags === null && reviewStanding === null ? null : (
+            <OfferReviewCard
               sellerId={sellerId}
-              initial={activities.seller}
-              activities={activities.options}
-              canEdit={
-                permissionKeys.includes(ACTIVITIES_MANAGE_PERMISSION) &&
-                activities.options.length > 0
-              }
-              editNote={
-                permissionKeys.includes(ACTIVITIES_MANAGE_PERMISSION) &&
-                activities.options.length === 0
-              }
               csrfToken={csrfToken}
+              standing={reviewStanding}
+              initial={reviewFlags}
+              can={{
+                trusted: permissionKeys.includes(FLAG_PERMISSIONS.trusted),
+                'full-review': permissionKeys.includes(FLAG_PERMISSIONS['full-review']),
+                stop: permissionKeys.includes(FLAG_PERMISSIONS.stop),
+              }}
+              zone={zone}
             />
           )}
-          {commission.kind === 'hidden' && methods === null ? null : (
-            <div className="grid gap-6 lg:grid-cols-2">
-              {methods === null ? null : (
-                <SellerMethodsCard
-                  initial={methods}
-                  canManage={permissionKeys.includes(DELIVERY_MANAGE_PERMISSION)}
+          {permissionKeys.includes(SETTINGS_EDIT_PERMISSION) ? (
+            <CategoryProposalsCard
+              sellerId={sellerId}
+              csrfToken={csrfToken}
+              canSeeQueue={permissionKeys.includes(PROPOSAL_DECIDE_PERMISSION)}
+            />
+          ) : null}
+          {refundLimits === null ? null : (
+            <RefundLimitCard
+              sellerId={sellerId}
+              initial={refundLimits}
+              canManage={permissionKeys.includes(REFUND_LIMITS_MANAGE_PERMISSION)}
+              csrfToken={csrfToken}
+              zone={displayZone(gate.session.timezone)}
+            />
+          )}
+          {/* One save bar for the editable parts; each saves through its own API, in turn. */}
+          <SellerEditForm
+            order={['activities', 'delivery-methods']}
+            page={t('sellers.review.title')}
+          >
+            {activities === null ? null : (
+              <SellerActivitiesCard
+                sellerId={sellerId}
+                initial={activities.seller}
+                activities={activities.options}
+                canEdit={
+                  permissionKeys.includes(ACTIVITIES_MANAGE_PERMISSION) &&
+                  activities.options.length > 0
+                }
+                editNote={
+                  permissionKeys.includes(ACTIVITIES_MANAGE_PERMISSION) &&
+                  activities.options.length === 0
+                }
+                csrfToken={csrfToken}
+              />
+            )}
+            {methods === null ? null : (
+              <SellerMethodsCard
+                initial={methods}
+                canManage={permissionKeys.includes(DELIVERY_MANAGE_PERMISSION)}
+                csrfToken={csrfToken}
+              />
+            )}
+          </SellerEditForm>
+        </>
+      );
+    } else if (tab === 'plan') {
+      const [aiAccess, blogAccess, membership] = await Promise.all([
+        loadAiAccess(sellerId, permissionKeys.includes(SELLER_VIEW_PERMISSION)),
+        loadBlogAccess(sellerId, permissionKeys.includes(SELLER_VIEW_PERMISSION)),
+        loadMembership(sellerId, permissionKeys.includes(MEMBERSHIPS_VIEW_PERMISSION)),
+      ]);
+      panel = (
+        <>
+          {membership === null ? null : (
+            <MembershipCard
+              sellerId={sellerId}
+              initial={membership.membership}
+              limits={membership.limits}
+              canManage={permissionKeys.includes(MEMBERSHIPS_MANAGE_PERMISSION)}
+              csrfToken={csrfToken}
+              zone={displayZone(gate.session.timezone)}
+            />
+          )}
+          {permissionKeys.includes(SETTINGS_EDIT_PERMISSION) ? (
+            <AiAccessCard
+              sellerId={sellerId}
+              csrfToken={csrfToken}
+              initial={aiAccess}
+              canView={permissionKeys.includes(SELLER_VIEW_PERMISSION)}
+            />
+          ) : null}
+          {permissionKeys.includes(BLOG_ACCESS_PERMISSION) ||
+          permissionKeys.includes(SELLER_VIEW_PERMISSION) ? (
+            <BlogAccessCard
+              sellerId={sellerId}
+              csrfToken={csrfToken}
+              initial={blogAccess}
+              canView={permissionKeys.includes(SELLER_VIEW_PERMISSION)}
+              canEdit={permissionKeys.includes(BLOG_ACCESS_PERMISSION)}
+            />
+          ) : null}
+        </>
+      );
+    } else {
+      const [commission, terms] = await Promise.all([
+        loadCommission(sellerId, permissionKeys.includes(SETTLEMENT_VIEW_PERMISSION)),
+        loadTerms(sellerId, permissionKeys.includes(TERMS_VIEW_PERMISSION)),
+      ]);
+      const canViewHolds = permissionKeys.includes(HOLD_VIEW_PERMISSION);
+      // List paging (settings): page numbers only when the Market says so; a value that cannot be
+      // read (or may not be read) means Previous and next. Read only for the lists that need it.
+      const [mode, host] =
+        commission.kind === 'ok' || canViewHolds
+          ? await Promise.all([
+              serverGet<{ readonly listPaging: string }>('settings/admin/list-paging'),
+              headers(),
+            ])
+          : [null, null];
+      const paging =
+        mode?.kind === 'ok' && mode.body.listPaging === 'pages' ? 'pages' : 'prev-next';
+      const marketId =
+        host === null ? '' : (panelHostFor(panelConfig(), host.get('host'))?.marketId ?? '');
+      const zone = localZone(gate.session.timezone, gate.session.marketTimezone);
+      panel = (
+        <>
+          {commission.kind !== 'ok' ? null : (
+            <SellerEditForm order={['commission-rate']} page={t('sellers.review.title')}>
+              <CommissionRateCard
+                initial={commission.rate}
+                canEdit={permissionKeys.includes(RATE_EDIT_PERMISSION)}
+                csrfToken={csrfToken}
+              />
+            </SellerEditForm>
+          )}
+          {terms === null && !canViewHolds ? null : (
+            // Stacked, not side by side: the holds table needs the full width to stay unscrolled.
+            <div className="flex flex-col gap-6">
+              {terms === null ? null : (
+                <PayoutTermsCard
+                  initial={terms}
+                  // The terms answer carries minor units only; the Market currency is the ledger's.
+                  currency={commission.kind === 'ok' ? commission.ledger.currency : null}
+                  canEdit={permissionKeys.includes(TERMS_EDIT_PERMISSION)}
                   csrfToken={csrfToken}
                 />
               )}
-              {commission.kind === 'ok' ? (
-                <CommissionRateCard
-                  initial={commission.rate}
-                  canEdit={permissionKeys.includes(RATE_EDIT_PERMISSION)}
+              {canViewHolds ? (
+                <PayoutHoldsCard
+                  sellerId={sellerId}
+                  paging={paging}
+                  accountId={gate.session.accountId}
+                  marketId={marketId}
+                  zone={zone}
+                  canPlace={permissionKeys.includes(HOLD_PLACE_PERMISSION)}
                   csrfToken={csrfToken}
                 />
               ) : null}
             </div>
           )}
-        </SellerEditForm>
-        {terms === null && !canViewHolds ? null : (
-          // Stacked, not side by side: the holds table needs the full width to stay unscrolled.
-          <div className="flex flex-col gap-6">
-            {terms === null ? null : (
-              <PayoutTermsCard
-                initial={terms}
-                // The terms answer carries minor units only; the Market currency is the ledger's.
-                currency={commission.kind === 'ok' ? commission.ledger.currency : null}
-                canEdit={permissionKeys.includes(TERMS_EDIT_PERMISSION)}
-                csrfToken={csrfToken}
-              />
-            )}
-            {canViewHolds ? (
-              <PayoutHoldsCard
-                sellerId={sellerId}
-                paging={paging}
-                accountId={gate.session.accountId}
-                marketId={marketId}
-                zone={zone}
-                canPlace={permissionKeys.includes(HOLD_PLACE_PERMISSION)}
-                csrfToken={csrfToken}
-              />
-            ) : null}
-          </div>
-        )}
-        {commission.kind === 'ok' ? (
-          <LedgerCard
-            sellerId={sellerId}
-            currency={commission.ledger.currency}
-            initialTotals={commission.ledger.totals}
-            paging={paging}
-            accountId={gate.session.accountId}
-            marketId={marketId}
-            zone={zone}
-          />
-        ) : null}
-        {commission.kind === 'unavailable' ? (
-          <LoadError
-            className="flex flex-col items-start gap-3 rounded-lg border border-line p-5"
-            message={t('commission.ledger.unavailable')}
-            retryLabel={t('load.retry')}
-          />
-        ) : null}
+          {commission.kind === 'ok' ? (
+            <LedgerCard
+              sellerId={sellerId}
+              currency={commission.ledger.currency}
+              initialTotals={commission.ledger.totals}
+              paging={paging}
+              accountId={gate.session.accountId}
+              marketId={marketId}
+              zone={zone}
+            />
+          ) : null}
+          {commission.kind === 'unavailable' ? (
+            <LoadError
+              className="flex flex-col items-start gap-3 rounded-lg border border-line p-5"
+              message={t('commission.ledger.unavailable')}
+              retryLabel={t('load.retry')}
+            />
+          ) : null}
+        </>
+      );
+    }
+    return shell(
+      <div className="flex flex-col gap-6">
+        {header}
+        {tabs}
+        {panel}
       </div>,
     );
   }

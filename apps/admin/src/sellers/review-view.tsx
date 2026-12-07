@@ -194,6 +194,7 @@ export async function ReviewView({
   readonly review: ReviewRead;
   /** The page's own title row (the seller page header); without it the view draws a plain one. */
   readonly header?: ReactNode;
+  /* `null` draws no title row at all: the page shows its header above its tabs. */
   /** What the session may do about a pending application; absent for a read-only page. */
   readonly decide?: {
     readonly canDecide: boolean;
@@ -206,7 +207,9 @@ export async function ReviewView({
   const access = known(review.access, ACCESS);
   return (
     <div className="flex flex-col gap-6">
-      {header ?? (
+      {header !== undefined ? (
+        header
+      ) : (
         <div className="flex flex-col items-start gap-2">
           <BackToSellers label={t('sellers.review.back')} />
           <div className="flex flex-wrap items-center gap-3">
