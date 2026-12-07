@@ -1,0 +1,493 @@
+'use client';
+
+import { Button, Icon, TopbarIconButton, useHelpOptional } from '@mondapac/ui';
+import { useFormatter, useTranslations } from 'next-intl';
+import { usePathname } from 'next/navigation';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+  type RefObject,
+} from 'react';
+import { callApi } from '../api/client.ts';
+import {
+  ASSISTANT_MESSAGES_PATH,
+  ASSISTANT_PATH,
+  MESSAGE_MAX,
+  assistantOnPage,
+  messagesLeft,
+  newConversationId,
+  noticeKey,
+  sendable,
+  stateAfterFailure,
+  type AssistantReply,
+  type AssistantState,
+  type AssistantStatus,
+  type AssistantUsage,
+  type ChatLine,
+} from './assistant-logic.ts';
+
+// The seller assistant panel (seller assistant design 4 and 8, phase 0 PR 2): a round icon-only
+// "Assistant" button beside Help on the Products, Offers, Add offer and Offer pages, and a side
+// panel with questions and answers. The assistant only explains: it changes nothing, and every
+// answer is plain text the server has checked. Help and the assistant never stay open together.
+
+interface AssistantPanelState {
+  readonly open: boolean;
+  readonly setOpen: (open: boolean) => void;
+  /** Closes the panel and gives focus back to the button. */
+  readonly close: () => void;
+  readonly trigger: RefObject<HTMLButtonElement | null>;
+  readonly panelId: string;
+  /** False on a page the assistant is not on: no button, no panel. */
+  readonly onPage: boolean;
+}
+
+const AssistantContext = createContext<AssistantPanelState | null>(null);
+
+function useAssistantPanel(): AssistantPanelState {
+  const state = useContext(AssistantContext);
+  if (state === null) throw new Error('Assistant components need a SellerAssistantProvider.');
+  return state;
+}
+
+/** Ctrl+J (Cmd+J on a Mac) opens and closes the panel; Escape closes it. */
+export function isToggleKey(
+  event: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'altKey' | 'shiftKey'>,
+) {
+  return (
+    (event.key === 'j' || event.key === 'J') &&
+    (event.ctrlKey || event.metaKey) &&
+    !event.altKey &&
+    !event.shiftKey
+  );
+}
+
+/**
+ * Holds whether the panel is open. Put it inside the Help provider: opening the assistant closes
+ * Help, and Help opening closes the assistant.
+ */
+export function SellerAssistantProvider({
+  children,
+  enabled,
+}: {
+  readonly children: ReactNode;
+  /** The member may use the assistant (approved seller, permission held). */
+  readonly enabled: boolean;
+}) {
+  const pathname = usePathname();
+  const onPage = enabled && assistantOnPage(pathname);
+  const [open, setOpenState] = useState(false);
+  const trigger = useRef<HTMLButtonElement | null>(null);
+  const help = useHelpOptional();
+  const helpOpen = help?.open ?? false;
+  const setHelpOpen = help?.setOpen;
+  const panelId = 'seller-assistant-panel';
+
+  const setOpen = useCallback(
+    (next: boolean) => {
+      if (next) setHelpOpen?.(false);
+      setOpenState(next);
+    },
+    [setHelpOpen],
+  );
+  const close = useCallback(() => {
+    setOpenState(false);
+    trigger.current?.focus();
+  }, []);
+
+  useEffect(() => {
+    if (helpOpen) setOpenState(false);
+  }, [helpOpen]);
+  useEffect(() => {
+    if (!onPage) setOpenState(false);
+  }, [onPage]);
+
+  useEffect(() => {
+    if (!onPage) return undefined;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.defaultPrevented) return;
+      if (isToggleKey(event)) {
+        event.preventDefault();
+        if (open) close();
+        else setOpen(true);
+        return;
+      }
+      if (event.key === 'Escape' && open) {
+        if (event.target instanceof Element && event.target.closest('dialog') !== null) return;
+        close();
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [onPage, open, close, setOpen]);
+
+  const value = useMemo(
+    () => ({ open, setOpen, close, trigger, panelId, onPage }),
+    [open, setOpen, close, onPage],
+  );
+  return <AssistantContext.Provider value={value}>{children}</AssistantContext.Provider>;
+}
+
+/** The round "Assistant" button in the top bar, beside Help. */
+export function SellerAssistantButton() {
+  const t = useTranslations('assistant');
+  const { open, setOpen, trigger, panelId, onPage } = useAssistantPanel();
+  if (!onPage) return null;
+  return (
+    <TopbarIconButton
+      ref={trigger}
+      label={t('button')}
+      aria-expanded={open}
+      aria-pressed={open}
+      aria-controls={open ? panelId : undefined}
+      aria-keyshortcuts="Control+J"
+      onClick={() => setOpen(!open)}
+    >
+      <Icon name="sparkles" />
+    </TopbarIconButton>
+  );
+}
+
+type Load =
+  | { readonly kind: 'loading' }
+  | { readonly kind: 'failed' }
+  | { readonly kind: 'ready'; readonly status: AssistantStatus };
+
+/** The side panel: the state the server reports, the conversation and the message box. */
+export function SellerAssistantPanel({
+  csrfToken,
+  supportEmail,
+}: {
+  readonly csrfToken: string;
+  readonly supportEmail: string | null;
+}) {
+  const { open, close, panelId, onPage } = useAssistantPanel();
+  const t = useTranslations('assistant');
+  const titleId = useId();
+  const inputId = useId();
+  const panel = useRef<HTMLElement>(null);
+  const input = useRef<HTMLTextAreaElement>(null);
+  const [load, setLoad] = useState<Load>({ kind: 'loading' });
+  const [lines, setLines] = useState<readonly ChatLine[]>([]);
+  const [draft, setDraft] = useState('');
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const conversation = useRef<string>('');
+
+  const refresh = useCallback(async () => {
+    setLoad({ kind: 'loading' });
+    const answer = await callApi<AssistantStatus>('GET', ASSISTANT_PATH);
+    if (answer.ok) setLoad({ kind: 'ready', status: answer.body });
+    else {
+      const next = stateAfterFailure(answer.failure.code);
+      setLoad(
+        next === null
+          ? { kind: 'failed' }
+          : {
+              kind: 'ready',
+              status: { state: next, usage: null, features: [], retentionDays: null },
+            },
+      );
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    if (conversation.current === '') conversation.current = newConversationId();
+    void refresh();
+    panel.current?.focus();
+  }, [open, refresh]);
+
+  const setState = (state: AssistantState, usage?: AssistantUsage) =>
+    setLoad((current) =>
+      current.kind !== 'ready'
+        ? current
+        : {
+            kind: 'ready',
+            status: { ...current.status, state, usage: usage ?? current.status.usage },
+          },
+    );
+
+  const send = async (text: string) => {
+    const message = sendable(text);
+    if (message === null || sending) return;
+    setSending(true);
+    setError(null);
+    setLines((current) => [...current, { role: 'seller', text: message }]);
+    setDraft('');
+    const answer = await callApi<AssistantReply>(
+      'POST',
+      ASSISTANT_MESSAGES_PATH,
+      { conversationId: conversation.current, text: message },
+      csrfToken,
+    );
+    setSending(false);
+    if (answer.ok) {
+      const reply = answer.body;
+      setLines((current) => [
+        ...current,
+        { role: 'assistant', sentences: reply.sentences, notices: reply.notices },
+      ]);
+      setState(messagesLeft(reply.usage) === 0 ? 'limit-reached' : 'available', reply.usage);
+      input.current?.focus();
+      return;
+    }
+    const code = answer.failure.code;
+    const next = stateAfterFailure(code);
+    if (next !== null) setState(next);
+    else if (code === 'assistant.conversation-full') {
+      conversation.current = newConversationId();
+      setError(t('error.conversation-full'));
+    } else if (code === 'request.throttled') setError(t('error.throttled'));
+    else setError(t('error.general'));
+  };
+
+  const startOver = () => {
+    conversation.current = newConversationId();
+    setLines([]);
+    setError(null);
+    input.current?.focus();
+  };
+
+  if (!onPage || !open) return null;
+
+  const status = load.kind === 'ready' ? load.status : null;
+  const usage = status?.usage ?? null;
+  const takesMessages = status?.state === 'available';
+
+  const onSubmit = (event: FormEvent) => {
+    event.preventDefault();
+    void send(draft);
+  };
+
+  return (
+    <aside
+      ref={panel}
+      id={panelId}
+      role="dialog"
+      aria-modal="false"
+      aria-labelledby={titleId}
+      tabIndex={-1}
+      className="fixed inset-x-0 bottom-0 z-40 flex h-[60dvh] flex-col border-t border-line bg-surface text-fg shadow-(--mp-shadow-elevation-floating) focus:outline-none sm:inset-x-auto sm:inset-y-0 sm:end-0 sm:h-auto sm:w-90 sm:border-s sm:border-t-0 md:top-(--mp-size-topbar) md:z-20"
+    >
+      <div className="flex items-center gap-2 border-b border-line px-4 py-3">
+        <Icon name="sparkles" />
+        <h2 id={titleId} className="min-w-0 flex-1 text-lg font-semibold">
+          {t('title')}
+        </h2>
+        {lines.length === 0 ? null : (
+          <Button variant="quiet" size="sm" onClick={startOver}>
+            {t('new-chat')}
+          </Button>
+        )}
+        <button
+          type="button"
+          aria-label={t('close')}
+          onClick={close}
+          className="flex size-11 shrink-0 items-center justify-center rounded-md text-fg-secondary hover:bg-muted hover:text-fg focus-visible:outline-2 focus-visible:outline-focus"
+        >
+          <Icon name="x" />
+        </button>
+      </div>
+
+      {usage === null || status?.state === 'not-in-plan' ? null : (
+        <p className="border-b border-line px-4 py-2 text-sm text-fg-secondary">
+          {t('usage', { left: messagesLeft(usage), total: usage.messagesPerMonth })}
+        </p>
+      )}
+
+      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain px-4 py-4">
+        {load.kind === 'loading' ? (
+          <p className="text-sm text-fg-secondary">{t('loading')}</p>
+        ) : load.kind === 'failed' ? (
+          <StateNote title={t('state.failed.title')} text={t('state.failed.text')}>
+            <Button variant="secondary" size="sm" onClick={() => void refresh()}>
+              {t('state.failed.retry')}
+            </Button>
+          </StateNote>
+        ) : (
+          <StateBody
+            status={load.status}
+            supportEmail={supportEmail}
+            lines={lines}
+            onPrompt={(text) => void send(text)}
+            sending={sending}
+          />
+        )}
+        {error === null ? null : (
+          <p role="alert" className="text-sm text-danger">
+            {error}
+          </p>
+        )}
+      </div>
+
+      {takesMessages ? (
+        <form onSubmit={onSubmit} className="flex flex-col gap-2 border-t border-line px-4 py-3">
+          <label htmlFor={inputId} className="sr-only">
+            {t('input-label')}
+          </label>
+          <textarea
+            ref={input}
+            id={inputId}
+            value={draft}
+            rows={2}
+            maxLength={MESSAGE_MAX}
+            placeholder={t('placeholder')}
+            onChange={(event) => setDraft(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+                event.preventDefault();
+                void send(draft);
+              }
+            }}
+            className="w-full resize-none rounded-md border border-line bg-surface px-3 py-2 text-sm text-fg focus-visible:outline-2 focus-visible:outline-focus"
+          />
+          <div className="flex justify-end">
+            <Button
+              type="submit"
+              size="sm"
+              loading={sending}
+              loadingLabel={t('sending')}
+              softDisabled={sendable(draft) === null}
+            >
+              {t('send')}
+            </Button>
+          </div>
+        </form>
+      ) : null}
+      <p className="border-t border-line px-4 py-2 text-xs text-fg-secondary">{t('footer')}</p>
+    </aside>
+  );
+}
+
+function StateNote({
+  title,
+  text,
+  children,
+}: {
+  readonly title: string;
+  readonly text: string;
+  readonly children?: ReactNode;
+}) {
+  return (
+    <div className="flex flex-col gap-2 rounded-md border border-line p-3">
+      <p className="text-sm font-semibold">{title}</p>
+      <p className="text-sm text-fg-secondary">{text}</p>
+      {children}
+    </div>
+  );
+}
+
+const QUICK_PROMPTS = ['why-not-live', 'you-receive', 'add-badge'] as const;
+
+function StateBody({
+  status,
+  supportEmail,
+  lines,
+  onPrompt,
+  sending,
+}: {
+  readonly status: AssistantStatus;
+  readonly supportEmail: string | null;
+  readonly lines: readonly ChatLine[];
+  readonly onPrompt: (text: string) => void;
+  readonly sending: boolean;
+}) {
+  const t = useTranslations('assistant');
+  const format = useFormatter();
+  // The reset day is a calendar date: shown as written, never moved by a time zone.
+  const resetsOn =
+    status.usage === null
+      ? ''
+      : format.dateTime(new Date(`${status.usage.resetsOn}T00:00:00Z`), {
+          dateStyle: 'long',
+          timeZone: 'UTC',
+        });
+  const contact =
+    supportEmail === null ? null : (
+      <a
+        href={`mailto:${supportEmail}`}
+        className="text-sm text-link underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-focus"
+      >
+        {t('contact-us')}
+      </a>
+    );
+  const conversation = (
+    <ol aria-live="polite" aria-label={t('conversation')} className="flex flex-col gap-3">
+      {lines.map((line, index) =>
+        line.role === 'seller' ? (
+          <li key={index} className="self-end rounded-md bg-muted px-3 py-2 text-sm">
+            <span className="sr-only">{t('you')}: </span>
+            {line.text}
+          </li>
+        ) : (
+          <li key={index} className="flex flex-col gap-1 text-sm">
+            <span className="sr-only">{t('title')}: </span>
+            {line.sentences.length === 0 ? null : <p>{line.sentences.join(' ')}</p>}
+            {line.notices.map((notice) => (
+              <p key={notice} className="text-fg-secondary">
+                {t(`notice.${noticeKey(notice)}`)}
+              </p>
+            ))}
+          </li>
+        ),
+      )}
+      {sending ? <li className="text-sm text-fg-secondary">{t('thinking')}</li> : null}
+    </ol>
+  );
+  switch (status.state) {
+    case 'off':
+      return <StateNote title={t('state.off.title')} text={t('state.off.text')} />;
+    case 'not-in-plan':
+      return (
+        <StateNote title={t('state.not-in-plan.title')} text={t('state.not-in-plan.text')}>
+          {contact}
+        </StateNote>
+      );
+    case 'paused':
+      return (
+        <>
+          {conversation}
+          <StateNote title={t('state.paused.title')} text={t('state.paused.text')} />
+        </>
+      );
+    case 'limit-reached':
+      return (
+        <>
+          {conversation}
+          <StateNote
+            title={t('state.limit-reached.title')}
+            text={t('state.limit-reached.text', { date: resetsOn })}
+          >
+            {contact}
+          </StateNote>
+        </>
+      );
+    case 'available':
+      return lines.length > 0 ? (
+        conversation
+      ) : (
+        <div className="flex flex-col gap-3">
+          <p className="text-sm text-fg-secondary">{t('empty')}</p>
+          <ul className="flex flex-wrap gap-2" aria-label={t('suggestions')}>
+            {QUICK_PROMPTS.map((key) => (
+              <li key={key}>
+                <Button variant="secondary" size="sm" onClick={() => onPrompt(t(`prompt.${key}`))}>
+                  {t(`prompt.${key}`)}
+                </Button>
+              </li>
+            ))}
+          </ul>
+          {conversation}
+        </div>
+      );
+  }
+}

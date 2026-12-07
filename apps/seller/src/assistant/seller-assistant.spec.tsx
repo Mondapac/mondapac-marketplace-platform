@@ -1,0 +1,209 @@
+// @vitest-environment jsdom
+import { HelpButton, HelpProvider } from '@mondapac/ui';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { NextIntlClientProvider } from 'next-intl';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import messages from '../../messages/en.json';
+import type { ApiResult } from '../api/client.ts';
+
+let path = '/offers';
+vi.mock('next/navigation', () => ({ usePathname: () => path }));
+const callApi = vi.fn<(...args: unknown[]) => Promise<ApiResult<unknown>>>();
+vi.mock('../api/client.ts', () => ({ callApi: (...args: unknown[]) => callApi(...args) }));
+
+import {
+  assistantOnPage,
+  messagesLeft,
+  newConversationId,
+  noticeKey,
+  offersAssistant,
+  showsAssistantButton,
+  sendable,
+  stateAfterFailure,
+} from './assistant-logic.ts';
+import {
+  SellerAssistantButton,
+  SellerAssistantPanel,
+  SellerAssistantProvider,
+  isToggleKey,
+} from './seller-assistant.tsx';
+
+const USAGE = { messagesUsed: 180, messagesPerMonth: 300, resetsOn: '2027-01-01' };
+const ok = <T,>(body: T): ApiResult<T> => ({ ok: true, status: 200, body });
+const fail = (status: number, code: string): ApiResult<never> => ({
+  ok: false,
+  failure: { status, code },
+});
+const status = (state: string, usage: typeof USAGE | null = USAGE) =>
+  ok({ state, usage, features: ['price-list'], retentionDays: 30 });
+
+function mount(enabled = true) {
+  return render(
+    <NextIntlClientProvider locale="en-AU" messages={messages} timeZone="Australia/Brisbane">
+      <HelpProvider>
+        <SellerAssistantProvider enabled={enabled}>
+          <HelpButton label="Help" />
+          <SellerAssistantButton />
+          <SellerAssistantPanel csrfToken="csrf-1" supportEmail="support@example.com" />
+        </SellerAssistantProvider>
+      </HelpProvider>
+    </NextIntlClientProvider>,
+  );
+}
+const openPanel = async () => {
+  fireEvent.click(screen.getByRole('button', { name: 'Assistant' }));
+  await waitFor(() => expect(screen.queryByText('Loading…')).toBeNull());
+  return screen.getByRole('dialog', { name: 'Assistant' });
+};
+
+beforeEach(() => {
+  path = '/offers';
+  callApi.mockReset();
+});
+afterEach(() => cleanup());
+
+describe('the seller assistant logic', () => {
+  it('is on the Products, Offers, Add offer and Offer pages only', () => {
+    expect(assistantOnPage('/products')).toBe(true);
+    expect(assistantOnPage('/offers/')).toBe(true);
+    expect(assistantOnPage('/offers/new')).toBe(true);
+    expect(assistantOnPage('/offers/0190a000-0000-7000-8000-000000000001/prices')).toBe(true);
+    expect(assistantOnPage('/products/new')).toBe(false);
+    expect(assistantOnPage('/orders')).toBe(false);
+    expect(assistantOnPage('/')).toBe(false);
+  });
+
+  it('is offered to an approved seller member holding the permission only', () => {
+    expect(offersAssistant('approved', ['assistant.seller-assistant.use'])).toBe(true);
+    expect(offersAssistant('approved', ['catalog.own-product.view'])).toBe(false);
+    expect(offersAssistant('submitted', ['assistant.seller-assistant.use'])).toBe(false);
+  });
+
+  it('shows no button while the assistant is off or its state cannot be read (Hadi)', () => {
+    expect(showsAssistantButton(null)).toBe(false);
+    expect(showsAssistantButton({ state: 'off' })).toBe(false);
+    for (const state of ['available', 'not-in-plan', 'paused', 'limit-reached']) {
+      expect(showsAssistantButton({ state })).toBe(true);
+    }
+  });
+
+  it('counts what is left, takes a sendable message and maps refusals to states', () => {
+    expect(messagesLeft(USAGE)).toBe(120);
+    expect(messagesLeft({ ...USAGE, messagesUsed: 400 })).toBe(0);
+    expect(sendable('  hi ')).toBe('hi');
+    expect(sendable('   ')).toBeNull();
+    expect(sendable('x'.repeat(1001))).toBeNull();
+    expect(stateAfterFailure('assistant.limit-reached')).toBe('limit-reached');
+    expect(stateAfterFailure('assistant.not-in-plan')).toBe('not-in-plan');
+    expect(stateAfterFailure('access.acting-as-refused')).toBe('off');
+    expect(stateAfterFailure('request.throttled')).toBeNull();
+    expect(noticeKey('unavailable')).toBe('unavailable');
+    expect(noticeKey('cart-sign-in')).toBe('other');
+    expect(newConversationId(0)).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+    );
+    expect(
+      isToggleKey({ key: 'j', ctrlKey: true, metaKey: false, altKey: false, shiftKey: false }),
+    ).toBe(true);
+    expect(
+      isToggleKey({ key: 'j', ctrlKey: false, metaKey: false, altKey: false, shiftKey: false }),
+    ).toBe(false);
+  });
+});
+
+describe('the seller assistant panel', () => {
+  it('shows no button off its pages or without the permission', () => {
+    path = '/orders';
+    mount();
+    expect(screen.queryByRole('button', { name: 'Assistant' })).toBeNull();
+    cleanup();
+    path = '/offers';
+    mount(false);
+    expect(screen.queryByRole('button', { name: 'Assistant' })).toBeNull();
+  });
+
+  it('opens with the month usage and suggested questions, and closes with Escape', async () => {
+    callApi.mockResolvedValueOnce(status('available'));
+    mount();
+    const panel = await openPanel();
+    expect(callApi).toHaveBeenCalledWith('GET', 'assistant/own/seller-assistant');
+    expect(panel.textContent).toContain('120 of 300 messages left this month');
+    expect(panel.textContent).toContain('Nothing saves until you press Save.');
+    expect(screen.getByRole('button', { name: "Why isn't my offer live yet?" })).toBeTruthy();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('sends a message with the CSRF token and shows the checked answer and notices', async () => {
+    callApi.mockResolvedValueOnce(status('available'));
+    mount();
+    await openPanel();
+    callApi.mockResolvedValueOnce(
+      ok({
+        conversationId: 'c',
+        sentences: ['Open the Offer to see why.', 'It waits for review.'],
+        notices: ['see-cards'],
+        usage: { ...USAGE, messagesUsed: 181 },
+      }),
+    );
+    fireEvent.change(screen.getByLabelText('Message to the assistant'), {
+      target: { value: '  where is my offer? ' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    await screen.findByText('Open the Offer to see why. It waits for review.');
+    const [method, url, body, csrf] = callApi.mock.calls[1]!;
+    expect([method, url, csrf]).toEqual([
+      'POST',
+      'assistant/own/seller-assistant/messages',
+      'csrf-1',
+    ]);
+    expect((body as { text: string }).text).toBe('where is my offer?');
+    expect(screen.getByText('Check the details on the page itself.')).toBeTruthy();
+    expect(screen.getByText('119 of 300 messages left this month')).toBeTruthy();
+  });
+
+  it('keeps the conversation but takes no message once the month is used up', async () => {
+    callApi.mockResolvedValueOnce(status('available'));
+    mount();
+    await openPanel();
+    callApi.mockResolvedValueOnce(fail(429, 'assistant.limit-reached'));
+    fireEvent.click(screen.getByRole('button', { name: "Why isn't my offer live yet?" }));
+    await screen.findByText("This month's messages are used");
+    expect(screen.getByText("Why isn't my offer live yet?")).toBeTruthy();
+    expect(screen.queryByLabelText('Message to the assistant')).toBeNull();
+    expect(
+      screen.getByRole('link', { name: 'Contact us about your plan' }).getAttribute('href'),
+    ).toBe('mailto:support@example.com');
+  });
+
+  it('says a plan without the assistant, and an off assistant, without a message box', async () => {
+    callApi.mockResolvedValueOnce(status('not-in-plan', null));
+    mount();
+    const panel = await openPanel();
+    expect(panel.textContent).toContain('Available on higher plans');
+    expect(screen.queryByLabelText('Message to the assistant')).toBeNull();
+    cleanup();
+    callApi.mockResolvedValueOnce(fail(403, 'access.denied'));
+    mount();
+    expect((await openPanel()).textContent).toContain('Assistant is off');
+  });
+
+  it('never stays open with Help, and toggles with Ctrl+J', async () => {
+    callApi.mockResolvedValue(status('available'));
+    mount();
+    await openPanel();
+    fireEvent.click(screen.getByRole('button', { name: 'Help' }));
+    expect(screen.queryByRole('dialog', { name: 'Assistant' })).toBeNull();
+    act(() => {
+      fireEvent.keyDown(document, { key: 'j', ctrlKey: true });
+    });
+    expect(screen.getByRole('dialog', { name: 'Assistant' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Help' }).getAttribute('aria-expanded')).toBe(
+      'false',
+    );
+    act(() => {
+      fireEvent.keyDown(document, { key: 'j', ctrlKey: true });
+    });
+    expect(screen.queryByRole('dialog', { name: 'Assistant' })).toBeNull();
+  });
+});

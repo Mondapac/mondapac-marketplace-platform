@@ -401,7 +401,13 @@ export {
   type ActionMenuProps,
 } from './overlay/action-menu.tsx';
 export { LinkMenu, type LinkMenuItem, type LinkMenuProps } from './overlay/link-menu.tsx';
-export { HelpProvider, HelpTab, useHelp, type HelpProviderProps } from './help/help-context.tsx';
+export {
+  HelpProvider,
+  HelpTab,
+  useHelp,
+  useHelpOptional,
+  type HelpProviderProps,
+} from './help/help-context.tsx';
 export {
   bestRoute,
   resolveHelp,
