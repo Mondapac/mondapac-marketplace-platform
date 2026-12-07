@@ -101,6 +101,31 @@ export class ChangeBlockedWordCategoryRequest extends MakeBlockedWordCategoryReq
   @ApiProperty() archived!: boolean;
 }
 
+export class ScanBlockedContentRequest {
+  @ApiProperty({ required: false, description: 'A source kind; left out, the sources are listed.' })
+  source?: string;
+  @ApiProperty({ required: false, description: 'The cursor `next` of the previous page.' })
+  after?: string;
+}
+
+export class ScanBlockedContentBody {
+  @ApiProperty({ type: 'array', items: { type: 'object' } })
+  sources!: { kind: string; label: string }[];
+  @ApiProperty({ type: 'object', nullable: true, additionalProperties: true })
+  page!: {
+    source: string;
+    scanned: number;
+    hits: {
+      kind: string;
+      recordId: string;
+      sellerId: string | null;
+      field: string;
+      categories: { id: string; name: string }[];
+    }[];
+    next: string | null;
+  } | null;
+}
+
 export class TestBlockedTextRequest {
   @ApiProperty({ description: 'The text to test, at most 5,000 characters.' }) text!: string;
 }

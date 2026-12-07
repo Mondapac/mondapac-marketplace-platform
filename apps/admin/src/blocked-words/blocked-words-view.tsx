@@ -1,12 +1,13 @@
 'use client';
 
-import { Button, Menu, saveFile, toast } from '@mondapac/ui';
+import { Banner, Button, Menu, saveFile, toast } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useCallback, useMemo, useState } from 'react';
 import { callApi } from '../api/client.ts';
 import type { ListPagingMode } from '../shared/paged-list/types.ts';
 import { BlockedWordsList, type BlockedWordDialog } from './blocked-words-list.tsx';
 import { CategoriesDialog } from './categories-dialog.tsx';
+import { ScanDialog } from './scan-dialog.tsx';
 import {
   AddWordsDialog,
   ImportDialog,
@@ -33,6 +34,7 @@ type Dialog =
   | { readonly kind: 'add' }
   | { readonly kind: 'import' }
   | { readonly kind: 'test' }
+  | { readonly kind: 'scan' }
   | { readonly kind: 'categories' };
 
 /**
@@ -64,12 +66,15 @@ export function BlockedWordsView({
   readonly zone: string;
 }) {
   const t = useTranslations('blocked-words');
+  const ts = useTranslations('blocked-words.suggest-scan');
   const canManage = permissionKeys.includes(CONTENT_MANAGE_PERMISSION);
   const [languages, setLanguages] = useState(initialLanguages);
   const [code, setCode] = useState(initialLanguage);
   const [categories, setCategories] = useState(initialCategories);
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [refresh, setRefresh] = useState(0);
+  // After words are added or imported: offer the scan of existing content (design section 4).
+  const [suggestScan, setSuggestScan] = useState(false);
   const [summary, setSummary] = useState<{ readonly live: number; readonly limit: number } | null>(
     null,
   );
@@ -113,6 +118,11 @@ export function BlockedWordsView({
     setRefresh((value) => value + 1);
     void readCategories();
   }, [readCategories]);
+
+  const added = useCallback(() => {
+    changed();
+    setSuggestScan(true);
+  }, [changed]);
 
   const onAnswer = useCallback((answer: BlockedWordAnswer) => {
     if (typeof answer.live === 'number' && typeof answer.limit === 'number') {
@@ -184,6 +194,9 @@ export function BlockedWordsView({
       <Button variant="secondary" onClick={() => setDialog({ kind: 'categories' })}>
         {t('buttons.categories')}
       </Button>
+      <Button variant="secondary" onClick={() => setDialog({ kind: 'scan' })}>
+        {t('buttons.scan')}
+      </Button>
       <Menu
         label={t('buttons.more')}
         items={[
@@ -203,6 +216,27 @@ export function BlockedWordsView({
           },
         ]}
       />
+      {suggestScan ? (
+        <div className="w-full">
+          <Banner tone="info">
+            <div className="flex flex-wrap items-center gap-3">
+              <span>{ts('body')}</span>
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setSuggestScan(false);
+                  setDialog({ kind: 'scan' });
+                }}
+              >
+                {ts('action')}
+              </Button>
+              <Button variant="secondary" onClick={() => setSuggestScan(false)}>
+                {ts('dismiss')}
+              </Button>
+            </div>
+          </Banner>
+        </div>
+      ) : null}
     </div>
   );
 
@@ -214,7 +248,7 @@ export function BlockedWordsView({
         categories={categories}
         csrfToken={csrfToken}
         onClose={close}
-        onChanged={changed}
+        onChanged={added}
       />
     ) : dialog.kind === 'import' ? (
       <ImportDialog
@@ -222,10 +256,12 @@ export function BlockedWordsView({
         categories={categories}
         csrfToken={csrfToken}
         onClose={close}
-        onChanged={changed}
+        onChanged={added}
       />
     ) : dialog.kind === 'test' ? (
       <TestDialog categories={categories} csrfToken={csrfToken} onClose={close} />
+    ) : dialog.kind === 'scan' ? (
+      <ScanDialog csrfToken={csrfToken} onClose={close} />
     ) : dialog.kind === 'categories' ? (
       <CategoriesDialog
         categories={categories}

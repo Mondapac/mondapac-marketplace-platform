@@ -290,6 +290,7 @@ import { linkProviders } from './infrastructure/links/link-providers';
 import { MarketConfigIdentityPolicy } from './infrastructure/market-config-identity-policy';
 import { Argon2idPasswordHasher } from './infrastructure/passwords/argon2id-password-hasher';
 import { CheckedInCommonPasswords } from './infrastructure/passwords/checked-in-common-passwords';
+import { prismaCustomerNameScanSourceProvider } from './infrastructure/prisma-blocked-content-scan';
 import { reviewerProviders } from './infrastructure/reviewers/reviewer-providers';
 import { roleProviders } from './infrastructure/roles/role-providers';
 import { secondFactorProviders } from './infrastructure/second-factor/second-factor-providers';
@@ -660,6 +661,8 @@ function useCaseProvider<D, U>(
     AdminSellersController,
   ],
   providers: [
+    // "Scan existing content" (blocked words phase 6): this module's source.
+    prismaCustomerNameScanSourceProvider,
     PersistenceModule.outboxWriterFor('identity'),
     registerEvents('identity', IDENTITY_EVENTS),
     PersistenceModule.auditWriterFor('identity'),

@@ -42,6 +42,7 @@ import { ListContentBlockedWords } from '../application/use-cases/list-content-b
 import { MakeBlockedWordCategory } from '../application/use-cases/make-blocked-word-category.use-case';
 import { MoveContentBlockedWords } from '../application/use-cases/move-content-blocked-words.use-case';
 import { RemoveContentBlockedWords } from '../application/use-cases/remove-content-blocked-words.use-case';
+import { ScanBlockedContent } from '../application/use-cases/scan-blocked-content.use-case';
 import { TestBlockedText } from '../application/use-cases/test-blocked-text.use-case';
 import { ViewBlockedWordCategories } from '../application/use-cases/view-blocked-word-categories.use-case';
 import {
@@ -64,6 +65,8 @@ import {
   ImportContentBlockedWordsReportBody,
   ImportContentBlockedWordsRequest,
   MakeBlockedWordCategoryRequest,
+  ScanBlockedContentBody,
+  ScanBlockedContentRequest,
   TestBlockedTextBody,
   TestBlockedTextRequest,
 } from './content-blocked-words.dto';
@@ -111,6 +114,7 @@ export class AdminBlockedWordsController {
     private readonly exportFile: ExportContentBlockedWords,
     private readonly categories: ViewBlockedWordCategories,
     private readonly testText: TestBlockedText,
+    private readonly scanContent: ScanBlockedContent,
     private readonly addWords: AddContentBlockedWords,
     private readonly importWords: ImportContentBlockedWords,
     private readonly removeWords: RemoveContentBlockedWords,
@@ -295,6 +299,53 @@ export class AdminBlockedWordsController {
       });
       response.destroy();
     }
+  }
+
+  @Post('scan')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Scan existing content for words of the live list (admin)',
+    description:
+      'Needs settings.content.view. Reads only: nothing is changed, saved or logged. Without a ' +
+      '`source` it answers the sources; with one it reads one page of 200 records and answers ' +
+      'the hits (record, field, categories; never a text or a word) and `next`, the cursor of ' +
+      'the next page (null at the end).',
+  })
+  @ApiHeader(CSRF)
+  @ApiBody({ type: ScanBlockedContentRequest })
+  @ApiOkResponse({ type: ScanBlockedContentBody })
+  @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse(UNAUTHENTICATED)
+  @ApiForbiddenResponse({ ...ERROR, description: 'access.denied or request.csrf' })
+  async scan(
+    @Call() context: CallContext,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Body() body: unknown,
+  ): Promise<ScanBlockedContentBody> {
+    response.setHeader('Cache-Control', 'no-store');
+    const invalid = closedBody(request, body, ['source', 'after']);
+    if (invalid !== null) throw invalid;
+    const result = await this.scanContent.execute(context, jsonOf(body) as Record<string, unknown>);
+    this.log(
+      'settings.scan-blocked-content-route',
+      context,
+      result.ok ? 'read' : result.error.code,
+    );
+    if (!result.ok) throw refusal(result.error, context, this.#logger);
+    return {
+      sources: result.value.sources.map((source) => ({ ...source })),
+      page:
+        result.value.page === null
+          ? null
+          : {
+              ...result.value.page,
+              hits: result.value.page.hits.map((hit) => ({
+                ...hit,
+                categories: hit.categories.map((category) => ({ ...category })),
+              })),
+            },
+    };
   }
 
   @Post('test')

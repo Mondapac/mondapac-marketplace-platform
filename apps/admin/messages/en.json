@@ -22310,7 +22310,36 @@
       "categories": "Categories",
       "more": "More actions",
       "import": "Import XLSX…",
-      "export-all": "Export all languages"
+      "export-all": "Export all languages",
+      "scan": "Scan existing content"
+    },
+    "suggest-scan": {
+      "body": "Words were added. Scan existing content to see which records already hold them. Nothing is changed.",
+      "action": "Scan existing content",
+      "dismiss": "Dismiss"
+    },
+    "scan": {
+      "title": "Scan existing content",
+      "body": "Reads the store names, Offer descriptions and buyer names saved so far and lists the records that hold a word of the live list, as the catalogue and shop texts would refuse it today. Nothing is changed or saved. Open a record to correct it.",
+      "start": "Start scan",
+      "again": "Scan again",
+      "stop": "Stop",
+      "close": "Close",
+      "running": "Scanning {source}: {count, number} records read",
+      "done": "Scan finished: {count, number} records read, {hits, plural, =0 {no record holds a listed word} one {1 record holds a listed word} other {# records hold a listed word}}.",
+      "stopped": "Scan stopped after {count, number} records.",
+      "clean": "No record holds a word of the live list.",
+      "failed": "The scan could not finish. Try again.",
+      "result": "Records that hold a listed word",
+      "col": {
+        "source": "Type",
+        "field": "Field",
+        "categories": "Category",
+        "open": "Record"
+      },
+      "open": "Open",
+      "no-category": "No category",
+      "more": "{count, number} more records are not shown. Fix the ones above and scan again."
     },
     "export-all": {
       "pending": "Preparing the file",

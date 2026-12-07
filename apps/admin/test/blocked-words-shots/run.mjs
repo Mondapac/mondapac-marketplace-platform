@@ -40,6 +40,7 @@ const steps = {
   add: ['list', 'Add words', 'Add English words'],
   categories: ['list', 'Categories', 'Edit'],
   test: ['list', 'Test a text', 'Test a text'],
+  scan: ['list', 'Scan existing content', 'Start scan'],
   import: ['list', 'More actions', 'Import English words'],
   edit: ['list', 'Categories', 'English name'],
 };
@@ -68,6 +69,10 @@ for (const scheme of ['light', 'dark']) {
           await page.getByRole('button', { name: 'Edit', exact: true }).first().click();
         await page.getByText(waitFor, { exact: false }).first().waitFor();
         await page.waitForTimeout(300);
+        if (name === 'scan') {
+          await page.getByRole('button', { name: 'Start scan', exact: true }).click();
+          await page.getByText('Scan finished', { exact: false }).waitFor();
+        }
         if (name === 'test') {
           await page.getByRole('textbox').first().fill('This is a shitty product');
           await page.getByRole('button', { name: 'Test', exact: true }).click();

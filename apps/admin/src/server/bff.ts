@@ -427,6 +427,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // move to a category, test a text, make a category. Keys and step-up are judged by the API.
     'settings/admin/content/blocked-words',
     'settings/admin/content/blocked-words/test',
+    // Scan existing content (phase 6): reads only, one page of one source per call.
+    'settings/admin/content/blocked-words/scan',
     'settings/admin/content/blocked-words/import/check',
     'settings/admin/content/blocked-words/import',
     'settings/admin/content/blocked-words/remove',

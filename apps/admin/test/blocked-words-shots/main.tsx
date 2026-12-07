@@ -63,6 +63,7 @@ const rows: BlockedWordRow[] = [
 
 const q = new URLSearchParams(location.search);
 const state = q.get('state') ?? 'list';
+let scanCalls = 0;
 const json = (body: unknown) =>
   Promise.resolve(
     new Response(JSON.stringify(body), {
@@ -78,6 +79,51 @@ window.fetch = (input: RequestInfo | URL) => {
     });
   if (url.includes('blocked-words/categories')) return json({ categories });
   if (url.includes('saved-filters')) return json({ filters: [] });
+  if (url.includes('blocked-words/scan')) {
+    // Scan existing content: the sources, then one page each (the body is not read here).
+    scanCalls += 1;
+    if (scanCalls === 1) {
+      return json({
+        sources: [
+          { kind: 'store-name', label: 'Store names' },
+          { kind: 'offer-description', label: 'Offer descriptions' },
+          { kind: 'customer-name', label: 'Buyer names' },
+        ],
+        page: null,
+      });
+    }
+    const hit = (kind: string, id: string, field: string, cats: string[]) => ({
+      kind,
+      recordId: id,
+      sellerId: kind === 'customer-name' ? null : id,
+      field,
+      categories: cats.map((name) => ({ id: name, name })),
+    });
+    const pages: Record<number, unknown> = {
+      2: {
+        source: 'store-name',
+        scanned: 412,
+        hits: [hit('store-name', 's1', 'storeName', ['Profanity'])],
+        next: null,
+      },
+      3: {
+        source: 'offer-description',
+        scanned: 3180,
+        hits: [
+          hit('offer-description', 'o1', 'description.en', ['Profanity', 'Sexual']),
+          hit('offer-description', 'o2', 'description.fa', ['Hate and discrimination']),
+        ],
+        next: null,
+      },
+      4: {
+        source: 'customer-name',
+        scanned: 5240,
+        hits: [hit('customer-name', 'b1', 'displayName', [])],
+        next: null,
+      },
+    };
+    return json({ sources: [], page: pages[scanCalls] ?? null });
+  }
   if (url.includes('blocked-words/test')) {
     return json({
       outcome: { catalogue: 'refuse', reviews: 'hold', assistant: 'refuse' },
