@@ -51,8 +51,12 @@ model AssistantConversation {
   id             String             @id @db.Uuid
   marketId       String             @map("market_id") @db.VarChar(8)
   tenantId       String             @map("tenant_id")
-  /// The customer's account id (a plain id, no foreign key); null for a guest's.
+  /// The customer's or seller user's account id (a plain id, no foreign key); null for a guest's.
   accountId      String?            @map("account_id") @db.Uuid
+  /// The seller of a seller assistant conversation (seller assistant phase 0; a plain id, no
+  /// foreign key), with the seller user's account; null for a buyer's. A seller conversation's
+  /// messages have the roles seller and seller-assistant, so no buyer read or insight sees them.
+  sellerId       String?            @map("seller_id") @db.Uuid
   /// SHA-256 of the assistant guest token (32 bytes); null for an account's. Never the token.
   guestTokenHash Bytes?             @map("guest_token_hash")
   turns          Int                @db.SmallInt
@@ -186,5 +190,63 @@ model AssistantOutbox {
   /// No two events of one aggregate share a version (I7); led by market_id (data design C7).
   @@unique([marketId, aggregateId, aggregateVersion])
   @@map("outbox")
+  @@schema("assistant")
+}
+
+/// One version of a Market's seller assistant settings (seller assistant phase 0, design section
+/// 13). Insert-only like `settings`: the row with the highest version is in force, the rows before
+/// it are the history. Who may use the assistant and how much is the memberships module's
+/// `assistant.seller` entitlement, not a column here.
+model AssistantSellerSettings {
+  marketId                 String   @map("market_id") @db.VarChar(8)
+  /// 1 for the first admin change, +1 for each later one (the key refuses a concurrent save).
+  version                  Int
+  tenantId                 String   @map("tenant_id")
+  enabled                  Boolean
+  userMessagesPer10Minutes Int      @map("user_messages_per_10_minutes") @db.SmallInt
+  sellerFilesPerHour       Int      @map("seller_files_per_hour") @db.SmallInt
+  liveChangeSetsPerSeller  Int      @map("live_change_sets_per_seller") @db.SmallInt
+  maxRowsPerFile           Int      @map("max_rows_per_file") @db.SmallInt
+  /// price-list | bulk-edit | today | photo-pdf, distinct.
+  features                 String[] @db.VarChar(16)
+  /// none | 30-days
+  retention                String   @db.VarChar(16)
+  /// Why the admin switched the assistant off; set exactly on a row that switches it off.
+  offReason                String?  @map("off_reason") @db.VarChar(500)
+  changedAt                DateTime @map("changed_at") @db.Timestamptz(6)
+  /// The admin account that made the change (a plain id, no foreign key).
+  changedBy                String   @map("changed_by") @db.Uuid
+
+  @@id([marketId, version])
+  @@map("seller_settings")
+  @@schema("assistant")
+}
+
+/// A seller team's use of the seller assistant in one month of the Market's calendar (first day of
+/// the month): the messages counted against the plan's `messagesPerMonth`. Counted up only while
+/// below the plan's number, in one statement, so two requests never pass the cap together.
+model AssistantSellerUsageMonth {
+  marketId String   @map("market_id") @db.VarChar(8)
+  sellerId String   @map("seller_id") @db.Uuid
+  month    DateTime @db.Date
+  tenantId String   @map("tenant_id")
+  messages Int
+
+  @@id([marketId, sellerId, month])
+  @@map("seller_usage_months")
+  @@schema("assistant")
+}
+
+/// What the seller assistant cost one seller on one day of the Market's calendar (micro US dollars,
+/// the gateway's settled cost), read against the plan's `dailySpendCapMicroUsd`.
+model AssistantSellerSpendDay {
+  marketId      String   @map("market_id") @db.VarChar(8)
+  sellerId      String   @map("seller_id") @db.Uuid
+  day           DateTime @db.Date
+  tenantId      String   @map("tenant_id")
+  spendMicroUsd BigInt   @map("spend_micro_usd")
+
+  @@id([marketId, sellerId, day])
+  @@map("seller_spend_days")
   @@schema("assistant")
 }

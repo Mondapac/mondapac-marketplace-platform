@@ -20,8 +20,21 @@ import type {
   ConversationRepository,
   ConversationSummary,
   StoredMessage,
+  StoredRole,
   TranscriptMessage,
 } from '../ports/conversation.repository';
+import type {
+  SellerAssistantEntitlements,
+  SellerAssistantGrant,
+  SellerAssistantRuntime,
+  SellerSettingsRecord,
+  SellerSettingsRepository,
+  SellerUsageRepository,
+} from '../ports/seller-assistant';
+import {
+  DEFAULT_SELLER_ASSISTANT_SETTINGS,
+  type SellerAssistantSettings,
+} from '../../domain/seller-assistant-settings';
 import type { Feedback } from '../../domain/feedback';
 import type { UnansweredCandidate } from '../../domain/insights';
 import type { FeedbackRepository } from '../ports/feedback.repository';
@@ -36,6 +49,10 @@ import type { SpendRepository, SpendTotals } from '../ports/spend.repository';
 
 // In-memory ports of the assistant for the use-case specs: the fake model answers from a script
 // and records every request it was sent, so a spec can check what would reach a provider.
+
+/** A stored role as a history or a transcript gives it: the user's side or the assistant's. */
+const userOrAssistant = (role: StoredRole): 'buyer' | 'assistant' =>
+  role === 'assistant' || role === 'seller-assistant' ? 'assistant' : 'buyer';
 
 /** A model that answers from a script; an exhausted script answers a plain text. */
 export class FakeRuntime implements AssistantRuntime {
@@ -155,7 +172,8 @@ export class MemoryConversations implements ConversationRepository {
   >();
   readonly messages = new Map<
     string,
-    (StoredMessage & {
+    (Omit<StoredMessage, 'role'> & {
+      role: StoredRole;
       cards: readonly string[];
       notices: readonly string[];
       emptySearch: boolean;
@@ -224,7 +242,7 @@ export class MemoryConversations implements ConversationRepository {
     return Promise.resolve(
       (this.messages.get(id) ?? []).map((message, index) => ({
         position: index + 1,
-        role: message.role,
+        role: userOrAssistant(message.role),
         text: message.text,
         cards: message.cards,
         at: this.timeOf(id, index, row?.lastAt),
@@ -270,7 +288,9 @@ export class MemoryConversations implements ConversationRepository {
   }
   history(_market: MarketContext, id: string, limit: number) {
     return Promise.resolve(
-      (this.messages.get(id) ?? []).slice(-limit).map(({ role, text }) => ({ role, text })),
+      (this.messages.get(id) ?? [])
+        .slice(-limit)
+        .map(({ role, text }): StoredMessage => ({ role: userOrAssistant(role), text })),
     );
   }
   countTurn(_market: MarketContext, id: string, expectedTurns: number, at: Temporal.Instant) {
@@ -330,13 +350,18 @@ export class MemoryConversations implements ConversationRepository {
   purgeExpired(
     market: MarketContext,
     now: Temporal.Instant,
-    currentDays: { customer: number; guest: number },
+    currentDays: { customer: number; guest: number; seller: number },
     limit: number,
   ) {
     let purged = 0;
     for (const [id, row] of this.rows) {
       if (purged >= limit || row.market !== market.marketId) continue;
-      const kind = row.owner.kind === 'account' ? 'customer' : 'guest';
+      const kind =
+        row.owner.kind === 'account'
+          ? 'customer'
+          : row.owner.kind === 'seller-user'
+            ? 'seller'
+            : 'guest';
       const days = Math.max(1, Math.min(row.retentionDays, currentDays[kind]));
       if (Temporal.Instant.compare(row.lastAt.add({ hours: 24 * days }), now) < 0) {
         this.rows.delete(id);
@@ -577,4 +602,116 @@ export class FakeInsights implements InsightsRepository {
     this.asked.push({ from, to, limit });
     return Promise.resolve(this.candidates.slice(0, limit));
   }
+}
+
+// ---------------------------------------------------------------------------------------------
+// The seller assistant's ports (phase 0).
+
+/** The Market's seller settings in memory: insert-only versions. */
+export class MemorySellerSettings implements SellerSettingsRepository {
+  readonly rows: (SellerSettingsRecord & { market: string; offReason: string | null })[] = [];
+
+  latest(market: MarketContext): Promise<SellerSettingsRecord | null> {
+    const rows = this.rows.filter((row) => row.market === market.marketId);
+    return Promise.resolve(rows.length === 0 ? null : rows[rows.length - 1]!);
+  }
+  append(
+    market: MarketContext,
+    record: Parameters<SellerSettingsRepository['append']>[1],
+  ): Promise<boolean> {
+    if (this.rows.some((row) => row.market === market.marketId && row.version === record.version)) {
+      return Promise.resolve(false);
+    }
+    this.rows.push({ ...record, market: market.marketId });
+    return Promise.resolve(true);
+  }
+  /** Puts settings in force as the next version (a spec's set-up). */
+  put(market: MarketContext, settings: Partial<SellerAssistantSettings>): void {
+    const version = this.rows.filter((row) => row.market === market.marketId).length + 1;
+    this.rows.push({
+      market: market.marketId,
+      version,
+      settings: { ...DEFAULT_SELLER_ASSISTANT_SETTINGS, ...settings },
+      changedAt: Temporal.Instant.from('2026-12-01T00:00:00Z'),
+      offReason: null,
+    });
+  }
+}
+
+/** A seller team's monthly messages and daily spend in memory. */
+export class MemorySellerUsage implements SellerUsageRepository {
+  readonly months = new Map<string, number>();
+  readonly days = new Map<string, number>();
+
+  messagesIn(market: MarketContext, sellerId: string, month: Temporal.PlainDate) {
+    return Promise.resolve(
+      this.months.get(`${market.marketId}|${sellerId}|${month.toString()}`) ?? 0,
+    );
+  }
+  takeMessage(market: MarketContext, sellerId: string, month: Temporal.PlainDate, limit: number) {
+    const key = `${market.marketId}|${sellerId}|${month.toString()}`;
+    const used = this.months.get(key) ?? 0;
+    if (used >= limit) return Promise.resolve(false);
+    this.months.set(key, used + 1);
+    return Promise.resolve(true);
+  }
+  spendOn(market: MarketContext, sellerId: string, day: Temporal.PlainDate) {
+    return Promise.resolve(this.days.get(`${market.marketId}|${sellerId}|${day.toString()}`) ?? 0);
+  }
+  addSpend(market: MarketContext, sellerId: string, day: Temporal.PlainDate, microUsd: number) {
+    const key = `${market.marketId}|${sellerId}|${day.toString()}`;
+    if (microUsd > 0) this.days.set(key, (this.days.get(key) ?? 0) + microUsd);
+    return Promise.resolve();
+  }
+}
+
+/** The plan's answer: one grant for every seller, or none. */
+export class FixedSellerEntitlements implements SellerAssistantEntitlements {
+  grant: SellerAssistantGrant | null = null;
+  readonly asked: CallContext[] = [];
+  own(context: CallContext) {
+    this.asked.push(context);
+    return Promise.resolve(this.grant);
+  }
+}
+
+/** A seller model that answers from a script and records each request and seller. */
+export class FakeSellerRuntime implements SellerAssistantRuntime {
+  state: RuntimeAvailability = 'on';
+  readonly requests: { sellerId: string; request: ModelRequest; turnId: string }[] = [];
+  readonly script: ModelAnswer[] = [];
+  unitOfWork?: { readonly open: number };
+
+  availability(): Promise<RuntimeAvailability> {
+    if ((this.unitOfWork?.open ?? 0) > 0) {
+      return Promise.reject(new Error('availability() called inside a unit of work'));
+    }
+    return Promise.resolve(this.state);
+  }
+  complete(
+    _context: CallContext,
+    sellerId: Id<'Seller'>,
+    request: ModelRequest,
+    _timeoutMs: number,
+    turnId: string,
+  ): Promise<ModelAnswer> {
+    if ((this.unitOfWork?.open ?? 0) > 0) {
+      return Promise.reject(new Error('complete() called inside a unit of work'));
+    }
+    this.requests.push({ sellerId, request: structuredClone(request), turnId });
+    return Promise.resolve(this.script.shift() ?? answer({ text: 'How can I help?' }));
+  }
+}
+
+/**
+ * The seller assistant's ports for a spec of the buyer assistant: settings at their defaults (off),
+ * no usage, no plan, no model. Spread into the dependencies.
+ */
+export function noSellerAssistant() {
+  return {
+    sellerSettings: new MemorySellerSettings(),
+    sellerUsage: new MemorySellerUsage(),
+    sellerEntitlements: new FixedSellerEntitlements(),
+    sellerRuntime: new FakeSellerRuntime(),
+  };
 }

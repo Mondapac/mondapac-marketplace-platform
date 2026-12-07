@@ -41,7 +41,21 @@ export const ASSISTANT_INSIGHTS_SAVED_FILTER_SHARE = definePermission('assistant
   protected: true,
 });
 
+/**
+ * Use the seller assistant in the seller panel (seller assistant design sections 12 and 13). A plain
+ * seller key the Seller Owner gives to team members; the seller's plan (`assistant.seller`
+ * entitlement) and the Market's "Seller assistant" switch are checked on every request as well.
+ * The seller-side settings of the Market are `assistant.settings.view` and
+ * `assistant.settings.manage`, like the buyer assistant's.
+ */
+export const ASSISTANT_SELLER_USE = definePermission('assistant', {
+  key: 'assistant.seller-assistant.use',
+  scope: 'seller',
+  protected: false,
+});
+
 export const ASSISTANT_PERMISSIONS = declarePermissions('assistant', [
+  ASSISTANT_SELLER_USE,
   ASSISTANT_INSIGHTS_SAVED_FILTER_SHARE,
   ASSISTANT_CUSTOMER_CONVERSATION_VIEW,
   ASSISTANT_SETTINGS_MANAGE,

@@ -3,6 +3,10 @@ import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import { DEFAULT_ASSISTANT_SETTINGS } from '../../domain/assistant-settings';
+import {
+  DEFAULT_SELLER_ASSISTANT_SETTINGS,
+  sellerRetentionDays,
+} from '../../domain/seller-assistant-settings';
 import { retentionDaysOf } from '../../domain/conversation';
 import type { AssistantDependencies } from '../assistant-dependencies';
 
@@ -49,13 +53,20 @@ export class PurgeConversations extends UseCase<
     try {
       const latest = await unitOfWork.run(
         market,
-        async () => ok((await settings.latest(market))?.settings ?? DEFAULT_ASSISTANT_SETTINGS),
+        async () =>
+          ok({
+            buyer: (await settings.latest(market))?.settings ?? DEFAULT_ASSISTANT_SETTINGS,
+            seller:
+              (await this.deps.sellerSettings.latest(market))?.settings ??
+              DEFAULT_SELLER_ASSISTANT_SETTINGS,
+          }),
         { readOnly: true },
       );
       if (!latest.ok) throw new Error('settings unreadable');
       const currentDays = {
-        customer: retentionDaysOf(latest.value.retention, 'customer'),
-        guest: retentionDaysOf(latest.value.retention, 'guest'),
+        customer: retentionDaysOf(latest.value.buyer.retention, 'customer'),
+        guest: retentionDaysOf(latest.value.buyer.retention, 'guest'),
+        seller: sellerRetentionDays(latest.value.seller.retention),
       };
       const now = clock.now();
       for (let batch = 0; batch < MAX_PURGE_BATCHES_PER_RUN; batch += 1) {

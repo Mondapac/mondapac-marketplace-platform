@@ -55,7 +55,26 @@ import { HmacPreviewTokens } from './hmac-preview-tokens';
 import { BasketAssistantTools } from './basket-assistant-tools';
 import { FacadeAssistantTools } from './facade-assistant-tools';
 import { FacadeBasketSources } from './facade-basket-sources';
-import { GatewayAssistantRuntime } from './gateway-assistant-runtime';
+import {
+  GatewayAssistantRuntime,
+  GatewaySellerAssistantRuntime,
+} from './gateway-assistant-runtime';
+import { MembershipsSellerEntitlements } from './memberships-seller-entitlements';
+import {
+  PrismaSellerSettingsRepository,
+  PrismaSellerUsageRepository,
+} from './prisma-seller-assistant.repositories';
+import { MEMBERSHIPS_FACADE, type MembershipsFacade } from '../../memberships';
+import {
+  SELLER_ASSISTANT_ENTITLEMENTS,
+  SELLER_ASSISTANT_RUNTIME,
+  SELLER_SETTINGS_REPOSITORY,
+  SELLER_USAGE_REPOSITORY,
+  type SellerAssistantEntitlements,
+  type SellerAssistantRuntime,
+  type SellerSettingsRepository,
+  type SellerUsageRepository,
+} from '../application/ports/seller-assistant';
 import { PrismaAssistantSettingsRepository } from './prisma-assistant-settings.repository';
 import { PrismaConversationRepository } from './prisma-conversation.repository';
 import { PrismaFeedbackRepository } from './prisma-feedback.repository';
@@ -76,6 +95,32 @@ export const assistantProviders: readonly FactoryProvider[] = [
     provide: ASSISTANT_RUNTIME,
     inject: [AiGateway],
     useFactory: (gateway: AiGateway): AssistantRuntime => new GatewayAssistantRuntime(gateway),
+  },
+  // The seller assistant (phase 0): its Market settings, a seller team's use, the seller's plan
+  // through memberships' single entitlement function, and the gateway's seller chat.
+  {
+    provide: SELLER_SETTINGS_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): SellerSettingsRepository =>
+      new PrismaSellerSettingsRepository(prisma),
+  },
+  {
+    provide: SELLER_USAGE_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): SellerUsageRepository =>
+      new PrismaSellerUsageRepository(prisma),
+  },
+  {
+    provide: SELLER_ASSISTANT_ENTITLEMENTS,
+    inject: [MEMBERSHIPS_FACADE],
+    useFactory: (memberships: MembershipsFacade): SellerAssistantEntitlements =>
+      new MembershipsSellerEntitlements(memberships),
+  },
+  {
+    provide: SELLER_ASSISTANT_RUNTIME,
+    inject: [AiGateway],
+    useFactory: (gateway: AiGateway): SellerAssistantRuntime =>
+      new GatewaySellerAssistantRuntime(gateway),
   },
   {
     provide: CONVERSATION_REPOSITORY,

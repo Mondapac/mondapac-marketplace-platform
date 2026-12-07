@@ -306,9 +306,9 @@ describe('the checked-in role seed (identity design 5.6)', () => {
       ['platform', 'default', 'viewer', 40],
       ['platform', 'default', 'certification-reviewer', 8],
       ['seller', 'system', 'seller-owner', 0],
-      ['seller', 'default', 'store-manager', 8],
+      ['seller', 'default', 'store-manager', 9],
       ['seller', 'default', 'order-fulfilment', 5],
-      ['seller', 'default', 'catalogue-stock', 3],
+      ['seller', 'default', 'catalogue-stock', 4],
       ['seller', 'default', 'customer-service', 1],
       ['seller', 'default', 'bookkeeper', 2],
     ]);
@@ -434,6 +434,7 @@ describe('the checked-in role seed (identity design 5.6)', () => {
       'sellers.seller.view',
     ]);
     expect(keysOf('store-manager')).toEqual([
+      'assistant.seller-assistant.use',
       'catalog.own-category.propose',
       'catalog.own-import.run',
       'catalog.own-product.edit',
@@ -444,6 +445,7 @@ describe('the checked-in role seed (identity design 5.6)', () => {
       'identity.team-member.view',
     ]);
     expect(keysOf('catalogue-stock')).toEqual([
+      'assistant.seller-assistant.use',
       'catalog.own-product.edit',
       'catalog.own-product.view',
       'certification.own-certificate.view',

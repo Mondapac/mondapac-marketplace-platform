@@ -33,6 +33,7 @@ import {
   MemorySpend,
   SequenceGuestTokens,
   UtcCalendar,
+  noSellerAssistant,
 } from './testing/assistant-fakes';
 import { SubmitFeedback } from './use-cases/submit-feedback.use-case';
 import { SubmitGuestFeedback } from './use-cases/submit-guest-feedback.use-case';
@@ -152,6 +153,7 @@ describe.each(TEST_MARKET_IDS)('assistant feedback and insights in market %s', (
       outbox: new RecordingOutbox(),
       trail: unusedChangeTrail,
       stepUp: new FakeStepUp(),
+      ...noSellerAssistant(),
     };
   });
 
