@@ -343,6 +343,11 @@ describe('home source: checks on each answer', () => {
     expect(safeHref('//evil.test')).toBeUndefined();
     expect(safeHref('/\\evil.test')).toBeUndefined();
     expect(safeHref('javascript:alert(1)')).toBeUndefined();
+    // A browser drops tabs and line breaks from a URL: `/<tab>/host` would become `//host`.
+    expect(safeHref('/\t/evil.test')).toBeUndefined();
+    expect(safeHref('/\n/evil.test')).toBeUndefined();
+    expect(safeHref('/ /evil.test')).toBeUndefined();
+    expect(safeHref('/c/meat?x=1')).toBe('/c/meat?x=1');
     expect(safeHref('http://example.com')).toBeUndefined();
   });
 

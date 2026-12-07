@@ -125,6 +125,37 @@ describe('reading an information page', () => {
     expect(section.kind === 'image-text' && section.image).toBeFalsy();
   });
 
+  it('caps sections, questions and spans, and drops a link with a tab in it', () => {
+    const many = Array.from({ length: 14 }, (_, i) => ({ ...text, id: `t${i}` }));
+    const questions = Array.from({ length: 25 }, (_, i) => ({
+      question: `Question ${i}?`,
+      answer: [{ text: 'Answer.' }],
+    }));
+    const page = infoPageOf(
+      published([body(many), faqSlot([{ id: 'f', module: 'faq', config: { items: questions } }])]),
+    );
+    expect(page!.sections).toHaveLength(10);
+    expect(page!.faq!.items).toHaveLength(20);
+    const spans = Array.from({ length: 30 }, (_, i) => ({ text: `s${i}`, href: '/\t/evil.test' }));
+    const capped = infoPageOf(
+      published([
+        body([
+          {
+            id: 'p',
+            module: 'text-block',
+            config: { blocks: [{ type: 'paragraph', spans }] },
+          },
+        ]),
+      ]),
+    );
+    const section = capped!.sections[0]!;
+    if (section.kind !== 'text') throw new Error('text section expected');
+    const paragraph = section.blocks[0]!;
+    if (paragraph.type !== 'paragraph') throw new Error('paragraph expected');
+    expect(paragraph.spans).toHaveLength(20);
+    expect(paragraph.spans.every((span) => span.href === undefined)).toBe(true);
+  });
+
   it('tells "never published" from a read that failed', async () => {
     const answer = (value: unknown) => () => Promise.resolve(value as never);
     expect(await loadInfoPage('terms', answer({ kind: 'off' }))).toEqual({ kind: 'none' });
