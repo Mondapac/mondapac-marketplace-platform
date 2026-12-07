@@ -141,7 +141,7 @@ describe('settings map', () => {
     expect(keys('blocked-words')).toEqual(['settings.content.view']);
     expect(keys('social-media')).toEqual(['settings.social-media.view']);
     expect(keys('membership-plans')).toEqual(['memberships.plan.view']);
-    expect(settingsViewKeys).toHaveLength(27);
+    expect(settingsViewKeys).toHaveLength(28);
   });
 
   it('finds a link with its group, and nothing for an unknown id', () => {
