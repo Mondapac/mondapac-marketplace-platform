@@ -1,44 +1,44 @@
 'use client';
 
 import type { ReactNode } from 'react';
+import { Badge, type BadgeTone } from '../form/badge.tsx';
 import { Icon } from '../icon/icon.tsx';
-import { useDesktop } from '../list/use-desktop.ts';
+import { WIDE_QUERY, useMediaQuery } from '../list/use-desktop.ts';
 import { DashboardCard } from './dashboard.tsx';
 import {
-  foldRows,
-  groupWorkQueue,
+  summarizeWorkQueue,
   shortAge,
   workQueueStatus,
   workQueueTone,
   type WorkQueueLevel,
   type WorkQueueRow,
   type WorkQueueStatus,
-  type WorkQueueTone,
+  type WorkQueueTile,
 } from './work-queue.ts';
 
 /** The words of the card; the panel owns them (English, LTR) and the card only places them. */
 export interface WorkQueueCardLabels {
   readonly title: string;
-  /** One line under the title on what the card shows and how fresh it is. */
-  readonly scope: string;
-  /** "Critical · 4 queues", "Today · top 5 of 9 queues", "Review queues". */
-  readonly group: (level: WorkQueueLevel, shown: number, total: number) => string;
-  /** "17", "17 · 5 overdue". */
-  readonly count: (count: number, overdue: number) => string;
+  /** The tile's name: "Critical", "Today", "Review" (seller: "Urgent", "Today", "When you have time"). */
+  readonly level: (level: WorkQueueLevel) => string;
+  /** The small line of a tile with work: "items · 2 queues". */
+  readonly tileQueues: (queues: number) => string;
+  /** The small line of an empty tile: "0 items · all clear". */
+  readonly tileClear: string;
+  /** The small line of a tile with a queue that could not be read. */
+  readonly tileFailed: string;
+  /** "Most urgent". */
+  readonly mostUrgent: string;
   /** The status words of a row; `age` is already short ("3h"). */
   readonly status: (status: WorkQueueStatus, age: string | null, row: WorkQueueRow) => string;
-  /** The folded line of the other today queues: "4 more queues". */
-  readonly todayMore: (queues: number) => string;
-  /** The folded review line: "Reports, certificates and 6 more". */
-  readonly reviewLine: (names: readonly string[], more: number) => string;
-  /** "Oldest 6d" on a folded line. */
-  readonly oldest: (age: string) => string;
-  /** "3 queues all clear". */
+  /** "+4 more queues" (links to the full page when there is one). */
+  readonly more: (queues: number) => string;
+  /** "19 queues are all clear". */
   readonly clear: (queues: number) => string;
+  /** "Counted 18:16". */
+  readonly counted: (time: string) => string;
   /** Nothing anywhere needs action. */
   readonly allClear: string;
-  /** A folded line holds a queue that could not be read. */
-  readonly someFailed: string;
 }
 
 export interface WorkQueueCardProps {
@@ -48,67 +48,83 @@ export interface WorkQueueCardProps {
   readonly locale: string;
   /** The instant the ages are measured from (the answer's `generatedAt`, or now). */
   readonly now: number;
-  /** "Open work queue (38)": the full page of every queue; the folded lines link there too. */
-  readonly open?: { readonly href: string; readonly label: string };
-  /** The full page opened on one level (the folded lines); without it they do not link. */
+  /** "Open work queue (5 queues)": the full page; the "+N more" line links there too. */
+  readonly open?: {
+    readonly href: string;
+    readonly label: string;
+    /** The same link on a phone, short enough for the title to stay on its row. */
+    readonly shortLabel: string;
+  };
+  /** The full page opened on one level (the tiles); without it the tiles do not link. */
   readonly levelHref?: (level: WorkQueueLevel) => string;
-  /** How many today queues show before the rest fold (design section 2: 5). */
-  readonly todayLimit?: number;
 }
 
-const DOT: Record<WorkQueueTone, string> = {
-  critical: 'bg-critical-fg',
-  attention: 'bg-attention-fg',
-  neutral: 'bg-fg-muted',
+/** How many urgent queues a phone shows (a wider screen shows six). */
+const PHONE_ROWS = 4;
+
+/** Red only for the critical level, amber for overdue today work, neutral for review (Jafar). */
+function tileTone(tile: WorkQueueTile): BadgeTone | 'success' {
+  if (tile.queues === 0) return 'success';
+  if (tile.level === 'critical') return 'critical';
+  if (tile.level === 'today' && (tile.overdue > 0 || tile.failed)) return 'attention';
+  return 'neutral';
+}
+
+const TILE: Record<BadgeTone, string> = {
+  critical: 'border-critical-border bg-critical-bg text-critical-fg',
+  attention: 'border-attention-border bg-attention-bg text-attention-fg',
+  success: 'border-success-bg bg-success-bg text-success-fg',
+  info: 'border-line bg-surface text-fg',
+  neutral: 'border-line bg-surface text-fg',
 };
 
-const TEXT: Record<WorkQueueTone, string> = {
-  critical: 'text-critical-fg',
-  attention: 'text-attention-fg',
-  neutral: 'text-fg-muted',
-};
-
-function Label({ href, children }: { readonly href: string | null; readonly children: ReactNode }) {
-  return href === null ? (
-    <span className="min-w-0 break-words font-medium">{children}</span>
+function Tile({
+  tile,
+  labels,
+  locale,
+  href,
+}: {
+  readonly tile: WorkQueueTile;
+  readonly labels: WorkQueueCardLabels;
+  readonly locale: string;
+  readonly href: string | undefined;
+}) {
+  const tone = tileTone(tile);
+  const number = new Intl.NumberFormat(locale);
+  const small =
+    tile.queues === 0
+      ? labels.tileClear
+      : tile.failed
+        ? labels.tileFailed
+        : labels.tileQueues(tile.queues);
+  const body = (
+    <>
+      <span className="text-xs font-semibold uppercase tracking-wide">
+        {labels.level(tile.level)}
+      </span>
+      <span className="flex items-center gap-1 text-2xl font-semibold tabular-nums">
+        {tile.queues === 0 ? (
+          <Icon name="check" />
+        ) : tile.failed && tile.items === 0 ? (
+          '-'
+        ) : (
+          number.format(tile.items)
+        )}
+      </span>
+      <span className="text-xs">{small}</span>
+    </>
+  );
+  const className = `flex min-h-12 min-w-0 flex-col gap-0.5 rounded-lg border p-3 focus-visible:outline-2 focus-visible:outline-focus ${TILE[tone]}`;
+  return href === undefined || tile.queues === 0 ? (
+    <div className={className}>{body}</div>
   ) : (
-    <a className="min-w-0 break-words font-medium text-link underline" href={href}>
-      {children}
+    <a className={`${className} hover:underline`} href={href}>
+      {body}
     </a>
   );
 }
 
-/** One line of the card: a dot, the queue, its count and where it stands (in words, not colour). */
-function Line({
-  tone,
-  label,
-  href,
-  count,
-  status,
-}: {
-  readonly tone: WorkQueueTone;
-  readonly label: string;
-  readonly href: string | null;
-  readonly count: string | null;
-  readonly status: string;
-}) {
-  return (
-    <li className="flex items-start gap-3 py-2">
-      <span aria-hidden="true" className="flex h-6 items-center">
-        <span className={`block size-2 rounded-full ${DOT[tone]}`} />
-      </span>
-      <span className="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5">
-        <Label href={href}>{label}</Label>
-        <span className="flex flex-wrap items-baseline gap-x-3 text-sm">
-          {count === null ? null : <span className="font-semibold tabular-nums">{count}</span>}
-          {status === '' ? null : <span className={TEXT[tone]}>{status}</span>}
-        </span>
-      </span>
-    </li>
-  );
-}
-
-function RowLine({
+function Row({
   row,
   labels,
   locale,
@@ -122,99 +138,43 @@ function RowLine({
   const status = workQueueStatus(row, now);
   const minutes = 'minutes' in status ? status.minutes : null;
   const age = minutes === null ? null : shortAge(minutes, locale);
-  return (
-    <Line
-      tone={workQueueTone(status)}
-      label={row.label}
-      // A queue that could not be read is not a link to a count it does not have.
-      href={row.state.kind === 'error' ? null : row.href}
-      count={row.state.kind === 'ok' ? labels.count(row.state.count, row.state.overdue) : null}
-      status={labels.status(status, age, row)}
-    />
-  );
-}
-
-/** A folded line: several queues as one, with their sum and their oldest item. */
-function FoldedLine({
-  rows,
-  label,
-  href,
-  labels,
-  locale,
-  now,
-}: {
-  readonly rows: readonly WorkQueueRow[];
-  readonly label: string;
-  readonly href: string | null;
-  readonly labels: WorkQueueCardLabels;
-  readonly locale: string;
-  readonly now: number;
-}) {
-  const folded = foldRows(rows);
-  const at = folded.oldestAt === null ? Number.NaN : Date.parse(folded.oldestAt);
-  const status = folded.failed
-    ? labels.someFailed
-    : Number.isNaN(at)
-      ? ''
-      : labels.oldest(shortAge(Math.max(0, Math.floor((now - at) / 60_000)), locale));
-  return (
-    <Line
-      // Overdue items in a folded line keep their signal (Reza, Sajad).
-      tone={folded.failed || folded.overdue > 0 ? 'critical' : 'neutral'}
-      label={label}
-      href={href}
-      count={folded.count === null ? null : labels.count(folded.count, folded.overdue)}
-      status={status}
-    />
-  );
-}
-
-/**
- * One level of the card. On a phone only the critical group stays open; the others fold under
- * their heading (design section 2), and open with it.
- */
-function Group({
-  heading,
-  fixed = false,
-  open = true,
-  children,
-}: {
-  readonly heading: string;
-  /** Always open, without a toggle (the critical group). */
-  readonly fixed?: boolean;
-  /** Whether a foldable group starts open (desktop) or folded (phone). */
-  readonly open?: boolean;
-  readonly children: ReactNode;
-}) {
-  const list = <ul className="divide-y divide-line">{children}</ul>;
-  const title = 'text-xs font-semibold uppercase tracking-wide text-fg-secondary';
-  if (fixed) {
-    return (
-      <div className="flex flex-col gap-1">
-        <h3 className={title}>{heading}</h3>
-        {list}
-      </div>
+  const text = labels.status(status, age, row);
+  const raw = workQueueTone(status);
+  // Red is the critical level's colour alone; elsewhere a problem is amber.
+  const tone: BadgeTone =
+    raw === 'neutral' ? 'neutral' : row.level === 'critical' ? 'critical' : 'attention';
+  // A queue that could not be read is not a link to a count it does not have.
+  const href = row.state.kind === 'error' ? null : row.href;
+  const name =
+    href === null ? (
+      <span className="min-w-0 break-words font-medium">{row.label}</span>
+    ) : (
+      <a className="min-w-0 break-words font-medium text-link underline" href={href}>
+        {row.label}
+      </a>
     );
-  }
   return (
-    <details open={open} className="group flex flex-col gap-1">
-      <summary className={`flex min-h-12 cursor-pointer items-center gap-1 ${title}`}>
-        <span className="text-icon group-open:rotate-180">
-          <Icon name="chevron-down" />
-        </span>
-        <h3>{heading}</h3>
-      </summary>
-      {list}
-    </details>
+    <li className="grid min-h-12 grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-3 py-2">
+      {name}
+      <span className="text-end font-semibold tabular-nums">
+        {row.state.kind === 'ok' ? new Intl.NumberFormat(locale).format(row.state.count) : ''}
+      </span>
+      <span className="min-w-24 justify-self-end">
+        {text === '' ? null : <Badge tone={tone}>{text}</Badge>}
+      </span>
+    </li>
   );
 }
 
+function Line({ children }: { readonly children: ReactNode }) {
+  return <p className="flex items-center gap-2 text-sm text-fg-muted">{children}</p>;
+}
+
 /**
- * The work queue of a dashboard ("Needs action", the seller's "Today's tasks"; design section 2):
- * every critical queue, the five most urgent today queues and the rest folded into one line, the
- * review queues folded into one line, and the empty queues summed up as "All clear". A queue that
- * could not be read says so and is never 0. It is a list of queues, not a table, so the five-row
- * rule of dashboard tables does not apply to it (design section 6).
+ * The work queue of a dashboard ("Needs action", the seller's "Today's tasks"; design option B):
+ * one tile per level with its items and queues, then the six most urgent queues (four on a
+ * phone) in a fixed grid. No toggles: the card keeps one height. A queue that could not be read
+ * says so and is never 0.
  */
 export function WorkQueueCard({
   id,
@@ -224,83 +184,91 @@ export function WorkQueueCard({
   now,
   open,
   levelHref,
-  todayLimit = 5,
 }: WorkQueueCardProps) {
-  const desktop = useDesktop();
-  const groups = groupWorkQueue(rows, todayLimit);
-  const line = (row: WorkQueueRow) => (
-    <RowLine key={row.key} row={row} labels={labels} locale={locale} now={now} />
-  );
-  const todayTotal = groups.today.length + groups.todayMore.length;
-  const nothing = todayTotal === 0 && groups.critical.length === 0 && groups.review.length === 0;
+  const wide = useMediaQuery(WIDE_QUERY);
+  const summary = summarizeWorkQueue(rows);
+  const shown = wide ? summary.urgent : summary.urgent.slice(0, PHONE_ROWS);
+  const more = summary.more + (summary.urgent.length - shown.length);
+  const time = new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' }).format(now);
   return (
     <DashboardCard
       id={id}
       title={labels.title}
-      scope={labels.scope}
-      {...(open === undefined ? {} : { action: open })}
+      {...(open === undefined
+        ? {}
+        : {
+            headerRight: (
+              <a
+                className="inline-flex min-h-11 items-center whitespace-nowrap text-sm font-medium text-link underline focus-visible:outline-2 focus-visible:outline-focus lg:min-h-0"
+                href={open.href}
+                aria-label={open.label}
+              >
+                <span aria-hidden="true" className="sm:hidden">
+                  {open.shortLabel}
+                </span>
+                <span aria-hidden="true" className="hidden sm:inline">
+                  {open.label}
+                </span>
+              </a>
+            ),
+          })}
     >
       <div className="flex flex-col gap-4">
-        {groups.critical.length === 0 ? null : (
-          <Group
-            fixed
-            heading={labels.group('critical', groups.critical.length, groups.critical.length)}
-          >
-            {groups.critical.map(line)}
-          </Group>
-        )}
-        {todayTotal === 0 ? null : (
-          <Group open={desktop} heading={labels.group('today', groups.today.length, todayTotal)}>
-            {groups.today.map(line)}
-            {groups.todayMore.length === 0 ? null : (
-              <FoldedLine
-                rows={groups.todayMore}
-                label={labels.todayMore(groups.todayMore.length)}
-                href={levelHref?.('today') ?? null}
-                labels={labels}
-                locale={locale}
-                now={now}
-              />
-            )}
-          </Group>
-        )}
-        {groups.review.length === 0 ? null : (
-          <Group
-            open={desktop}
-            heading={labels.group('review', groups.review.length, groups.review.length)}
-          >
-            {groups.review.length === 1 ? (
-              line(groups.review[0] as WorkQueueRow)
-            ) : (
-              <FoldedLine
-                rows={groups.review}
-                label={labels.reviewLine(
-                  groups.review.slice(0, 2).map((row) => row.label),
-                  groups.review.length - 2,
-                )}
-                href={levelHref?.('review') ?? null}
-                labels={labels}
-                locale={locale}
-                now={now}
-              />
-            )}
-          </Group>
-        )}
-        {nothing ? (
-          <p className="flex items-center gap-2 text-fg-muted">
+        <div className="grid grid-cols-3 gap-2">
+          {summary.tiles.map((tile) => (
+            <Tile
+              key={tile.level}
+              tile={tile}
+              labels={labels}
+              locale={locale}
+              href={levelHref?.(tile.level)}
+            />
+          ))}
+        </div>
+        {summary.open === 0 ? (
+          <Line>
             <span className="text-success-fg">
               <Icon name="check" />
             </span>
             {labels.allClear}
-          </p>
-        ) : groups.clear.length === 0 ? null : (
-          <p className="flex items-center gap-2 text-sm text-fg-muted">
-            <span className="text-success-fg">
-              <Icon name="check" />
-            </span>
-            {labels.clear(groups.clear.length)}
-          </p>
+          </Line>
+        ) : (
+          <div className="flex flex-col gap-1">
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-fg-secondary">
+              {labels.mostUrgent}
+            </h3>
+            <ul className="divide-y divide-line">
+              {shown.map((row) => (
+                <Row key={row.key} row={row} labels={labels} locale={locale} now={now} />
+              ))}
+            </ul>
+            {more === 0 ? null : open === undefined ? (
+              <Line>{labels.more(more)}</Line>
+            ) : (
+              <a
+                className="inline-flex min-h-12 items-center text-sm font-medium text-link underline"
+                href={open.href}
+              >
+                {labels.more(more)}
+              </a>
+            )}
+          </div>
         )}
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+          {summary.clear === 0 || summary.open === 0 ? (
+            <span />
+          ) : (
+            <Line>
+              <span className="text-success-fg">
+                <Icon name="check" />
+              </span>
+              {labels.clear(summary.clear)}
+            </Line>
+          )}
+          <span className="text-xs text-fg-muted" suppressHydrationWarning>
+            {labels.counted(time)}
+          </span>
+        </div>
       </div>
     </DashboardCard>
   );

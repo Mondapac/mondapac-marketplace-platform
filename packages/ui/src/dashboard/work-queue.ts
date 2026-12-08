@@ -221,58 +221,71 @@ export function shortAge(minutes: number, locale: string): string {
   );
 }
 
-/** The rows of the card, grouped as design section 2 shows them. */
-export interface WorkQueueGroups {
-  /** Every critical queue with work in it (or that could not be read), most urgent first. */
-  readonly critical: readonly WorkQueueRow[];
-  /** The most urgent `today` queues, at most `todayLimit`. */
-  readonly today: readonly WorkQueueRow[];
-  /** The other `today` queues with work, folded into one line. */
-  readonly todayMore: readonly WorkQueueRow[];
-  /** Every review queue with work, folded into one line. */
-  readonly review: readonly WorkQueueRow[];
-  /** The queues with nothing in them ("All clear"). */
-  readonly clear: readonly WorkQueueRow[];
+/** One level's tile of the card: how many items wait in it and in how many queues. */
+export interface WorkQueueTile {
+  readonly level: WorkQueueLevel;
+  /** The items of the queues that could be read. */
+  readonly items: number;
+  /** The queues with work in them, or that could not be read. */
+  readonly queues: number;
+  /** A queue of the level could not be read: its items are not in `items`. */
+  readonly failed: boolean;
+  /** Part of `items` that is past its limit. */
+  readonly overdue: number;
 }
 
-/** The card's grouping: every critical queue, the top `todayLimit` today queues, review folded. */
-export function groupWorkQueue(rows: readonly WorkQueueRow[], todayLimit = 5): WorkQueueGroups {
-  const open = rows.filter(needsAction);
-  const of = (level: WorkQueueLevel) => byUrgency(open.filter((row) => row.level === level));
-  const today = of('today');
-  return {
-    critical: of('critical'),
-    today: today.slice(0, todayLimit),
-    todayMore: today.slice(todayLimit),
-    review: of('review'),
-    clear: rows.filter((row) => !needsAction(row)),
-  };
+/** The card of design option B: three level tiles and the most urgent queues. */
+export interface WorkQueueSummary {
+  readonly tiles: readonly WorkQueueTile[];
+  /** At most `limit` queues with work, most urgent first. */
+  readonly urgent: readonly WorkQueueRow[];
+  /** Queues with work that did not fit in `urgent`. */
+  readonly more: number;
+  /** Queues with nothing in them. */
+  readonly clear: number;
+  /** Queues with work (or unreadable), all levels: what "Open work queue (N queues)" counts. */
+  readonly open: number;
 }
+
+/** How many queues the card lists under "Most urgent". */
+export const URGENT_LIMIT = 6;
 
 /**
- * The sums and the oldest item of folded rows; `failed` when one of them could not be read, and
- * `count` null when none could (a folded line never says 0 for queues it could not count).
+ * The card's content: a tile per level, and the most urgent queues: one that could not be read
+ * first (its state is unknown), then critical before today before review, then the most overdue,
+ * then the oldest.
  */
-export function foldRows(rows: readonly WorkQueueRow[]): {
-  readonly count: number | null;
-  readonly overdue: number;
-  readonly oldestAt: string | null;
-  readonly failed: boolean;
-} {
-  let count = 0;
-  let overdue = 0;
-  let read = 0;
-  let oldest: string | null = null;
-  let failed = false;
-  for (const row of rows) {
-    if (row.state.kind === 'error') {
-      failed = true;
-      continue;
+export function summarizeWorkQueue(
+  rows: readonly WorkQueueRow[],
+  limit = URGENT_LIMIT,
+): WorkQueueSummary {
+  const open = rows.filter(needsAction);
+  const tiles = WORK_QUEUE_LEVELS.map((level): WorkQueueTile => {
+    const own = open.filter((row) => row.level === level);
+    let items = 0;
+    let overdue = 0;
+    let failed = false;
+    for (const row of own) {
+      if (row.state.kind === 'error') failed = true;
+      else {
+        items += row.state.count;
+        overdue += row.state.overdue;
+      }
     }
-    read += 1;
-    count += row.state.count;
-    overdue += row.state.overdue;
-    if (time(row.state.oldestAt) < time(oldest)) oldest = row.state.oldestAt;
-  }
-  return { count: read === 0 ? null : count, overdue, oldestAt: oldest, failed };
+    return { level, items, queues: own.length, failed, overdue };
+  });
+  const ordered = WORK_QUEUE_LEVELS.flatMap((level) =>
+    byUrgency(open.filter((row) => row.level === level)),
+  );
+  const failedFirst = [
+    ...ordered.filter((row) => row.state.kind === 'error'),
+    ...ordered.filter((row) => row.state.kind !== 'error'),
+  ];
+  return {
+    tiles,
+    urgent: failedFirst.slice(0, limit),
+    more: Math.max(0, failedFirst.length - limit),
+    clear: rows.length - open.length,
+    open: open.length,
+  };
 }

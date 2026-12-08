@@ -468,6 +468,7 @@ const kpis: KpiResult =
       }
     : { kind: 'ok', value: picked };
 
+const LIMIT: Record<string, number> = { critical: 60, today: 48 * 60, review: 7 * 24 * 60 };
 const q = (key: string, level: string, count: number, overdue: number, hours: number) => ({
   key,
   level,
@@ -475,22 +476,48 @@ const q = (key: string, level: string, count: number, overdue: number, hours: nu
   count,
   overdue,
   oldestAt: ago(hours),
+  limitMinutes: LIMIT[level],
   countedAt: NOW,
 });
+// Needs action v2 scenarios: `na-clear` (nothing waits), `na-busy` (more than six queues, one
+// that could not be read, all of them overdue).
+const busy = [
+  { key: 'security.open-alerts', level: 'critical', status: 'error' },
+  q('catalog.claims-without-certificate', 'critical', 2, 2, 5),
+  q('commission-payouts.disputes-due', 'critical', 2, 2, -6),
+  q('ordering.late-deliveries', 'critical', 38, 38, 8 * 24),
+  q('ordering.failed-payments', 'today', 2, 2, 5 * 24),
+  q('payments.failed-webhooks', 'today', 3, 3, 4 * 24),
+  q('reviews.held', 'today', 6, 2, 61),
+  q('reviews.reported', 'today', 3, 0, 20),
+  q('sellers.applications', 'review', 17, 17, 9 * 24),
+  q('ordering.pending-refunds', 'review', 4, 0, 9),
+  q('catalog.pending-offers', 'review', 128, 0, 24),
+];
+const clear = [
+  q('catalog.claims-without-certificate', 'critical', 0, 0, 0),
+  q('ordering.failed-payments', 'today', 0, 0, 0),
+  q('sellers.applications', 'review', 0, 0, 0),
+];
 const queue = {
   panel: 'admin',
   generatedAt: NOW,
-  queues: [
-    q('catalog.claims-without-certificate', 'critical', 2, 2, 5),
-    q('commission-payouts.disputes-due', 'critical', 2, 0, -6),
-    q('ordering.failed-payments', 'today', 2, 0, 3),
-    q('ordering.late-deliveries', 'today', 11, 0, 48),
-    q('reviews.held', 'today', 6, 2, 61),
-    q('reviews.reported', 'today', 3, 0, 20),
-    q('sellers.applications', 'review', 17, 0, 72),
-    q('ordering.pending-refunds', 'review', 4, 0, 9),
-    q('catalog.pending-offers', 'review', 128, 0, 24),
-  ],
+  queues:
+    scenario === 'na-busy'
+      ? busy
+      : scenario === 'na-clear'
+        ? clear
+        : [
+            q('catalog.claims-without-certificate', 'critical', 2, 2, 5),
+            q('commission-payouts.disputes-due', 'critical', 2, 0, -6),
+            q('ordering.failed-payments', 'today', 2, 0, 3),
+            q('ordering.late-deliveries', 'today', 11, 0, 48),
+            q('reviews.held', 'today', 6, 2, 61),
+            q('reviews.reported', 'today', 3, 0, 20),
+            q('sellers.applications', 'review', 17, 0, 72),
+            q('ordering.pending-refunds', 'review', 4, 0, 9),
+            q('catalog.pending-offers', 'review', 128, 0, 24),
+          ],
 } as unknown as WorkQueueAnswer;
 const data = {
   workQueue: { kind: 'ok', value: queue },

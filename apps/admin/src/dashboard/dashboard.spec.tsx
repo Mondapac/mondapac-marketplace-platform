@@ -241,8 +241,7 @@ describe('admin dashboard', () => {
     );
     const applications = card.getByRole('link', { name: 'Seller applications' });
     expect(applications.getAttribute('href')).toBe('/sellers?tab=awaiting-review');
-    expect(applications.closest('li')?.textContent).toContain('17 · 5 overdue');
-    expect(applications.closest('li')?.textContent).toContain('Overdue by 3d');
+    expect(applications.closest('li')?.textContent).toContain('5 overdue');
     expect(
       card.getByRole('link', { name: 'Held prices to decide' }).closest('li')?.textContent,
     ).toContain('Oldest 9h');
@@ -250,7 +249,8 @@ describe('admin dashboard', () => {
     expect(card.getByRole('link', { name: 'Brand merge groups' })).toBeTruthy();
     expect(card.queryByText('future.queue')).toBeNull();
     expect(card.getByText('1 queue is all clear')).toBeTruthy();
-    const open = card.getByRole('link', { name: 'Open work queue (5)' });
+    expect(card.getByText('Most urgent')).toBeTruthy();
+    const open = card.getByRole('link', { name: 'Open work queue (5 queues)' });
     expect(open.getAttribute('href')).toBe('/work-queue');
   });
 
