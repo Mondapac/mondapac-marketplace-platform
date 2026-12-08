@@ -38,3 +38,28 @@ export class SetSupportContactRequest {
   @ApiProperty({ description: 'The version the caller last read (0 for the Market default).' })
   expectedVersion!: number;
 }
+
+export class SendSupportMessageRequest {
+  @ApiProperty({ maxLength: 100 })
+  name!: string;
+  @ApiProperty({ maxLength: 254, description: 'The address the support team replies to.' })
+  email!: string;
+  @ApiProperty({
+    required: false,
+    nullable: true,
+    maxLength: 40,
+    description: 'The order number, when the message is about an order (letters, digits, -).',
+  })
+  orderReference?: string | null;
+  @ApiProperty({
+    enum: ['order-problem', 'delivery', 'refund', 'account', 'certificates', 'selling', 'other'],
+  })
+  topic!: string;
+  @ApiProperty({ minLength: 10, maxLength: 3000 })
+  message!: string;
+}
+
+export class SupportMessageAccepted {
+  @ApiProperty({ enum: [true] })
+  sent!: true;
+}

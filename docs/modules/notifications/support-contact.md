@@ -27,3 +27,20 @@ One setting so far: the Market's support email address.
 - **Not yet:** a notice
   to the other Platform Administrators on each change; a recent-second-factor rule for the manage
   key (matches the other protected keys today).
+
+## Contact form (footer pages phase 2, 8 Dec 2026)
+
+- The storefront page `/help/contact` has a "Send us a message" form (name, email, order number
+  optional, topic, message). It is a plain form posting to a server action, so it works without
+  JavaScript. Like the page's text, it shows once an admin publishes the page (until then the route
+  is "coming soon").
+- The storefront server sends it to `POST notifications/support-messages` (use case
+  `notifications.send-support-message`, rule anonymous; population `customer`, so the storefront
+  origin only; rate class `anonymous-identity`). The API checks every field again and mails the
+  message to the support address in force (the one set here, else the Market default) as an
+  `account` mail; nothing is stored and nothing typed is logged. No address: 503
+  `notifications.support-unavailable`; a mail failure: 503 `notifications.mail-unavailable`.
+- `/help?order=REF` (the order page's "Get help with this order") shows the "Help with order" box:
+  five reasons, each opening the form with the order number, its topic and the reason's words.
+- Later (docs/future-enhancements): a photo on the form, a support queue in the admin panel, and
+  filling name and email for a signed-in buyer.

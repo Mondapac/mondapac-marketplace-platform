@@ -265,6 +265,11 @@
     "reason": "The buyer site's server spends a staff-preview link (ADR-0057 decision 10). The one-time token an admin started (bound to the admin, session, Market and language, valid one hour) is the proof; one UPDATE spends it once. It answers a fresh preview-cookie secret, the language and the expiry; no account data; no-store and no-referrer."
   },
   {
+    "name": "notifications.send-support-message",
+    "rule": "anonymous",
+    "reason": "The storefront contact form (/help/contact) is for any shopper, signed in or not; it mails the support team only, stores nothing, takes the storefront origin only and is rate-limited per origin."
+  },
+  {
     "name": "notifications.unsubscribe-marketing-email",
     "rule": "anonymous",
     "reason": "One-click unsubscribe of a marketing mail (RFC 8058, Spam Act): the mail client or the reader has no session; the signed token names the account and can only withdraw consent."

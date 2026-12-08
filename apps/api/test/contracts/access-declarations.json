@@ -806,6 +806,7 @@
   { "name": "notifications.send-review-requests", "rule": "system" },
   { "name": "notifications.send-seller-new-order-mail", "rule": "system" },
   { "name": "notifications.send-seller-order-disputed-mail", "rule": "system" },
+  { "name": "notifications.send-support-message", "rule": "anonymous" },
   { "name": "notifications.unsubscribe-marketing-email", "rule": "anonymous" },
   { "name": "notifications.view-public-support-contact", "rule": "anonymous" },
   { "name": "notifications.view-unsubscribe-link", "rule": "anonymous" },
