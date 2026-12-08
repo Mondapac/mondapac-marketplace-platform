@@ -1781,6 +1781,20 @@
         "body": "Your role has no summary for this seller. Open another tab."
       }
     },
+    "groups": {
+      "now": {
+        "title": "Takes effect now",
+        "hint": "A switch applies as soon as you flip it; an action applies when you confirm it."
+      },
+      "save": {
+        "title": "Saved with Save",
+        "hint": "Changes here wait until you press Save."
+      },
+      "own": {
+        "title": "Saved on its own",
+        "hint": "Each card here has its own Save and security code. It does not wait for the page Save."
+      }
+    },
     "header": {
       "breadcrumb": "Breadcrumb",
       "breadcrumb-root": "Sellers",
