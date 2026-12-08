@@ -106,11 +106,11 @@ export function TasksList({
                 return (
                   <tr key={row.key} data-level={level} className="min-h-12">
                     <td className="py-3 pe-3 align-middle">
-                      {row.state.kind === 'error' ? (
+                      {row.state.kind === 'error' || row.href === null ? (
                         <span className="font-medium wrap-anywhere">{row.label}</span>
                       ) : (
                         <a
-                          href={row.href ?? '#'}
+                          href={row.href}
                           className="font-medium text-link wrap-anywhere underline focus-visible:outline-2 focus-visible:outline-focus"
                         >
                           {row.label}
