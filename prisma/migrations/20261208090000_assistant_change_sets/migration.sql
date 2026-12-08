@@ -104,6 +104,6 @@ ALTER TABLE "assistant"."change_set_rows"
     CHECK ("source_line" IS NULL OR "source_line" >= 1);
 
 -- Grants. A set is written once with its rows; the seller may discard it (discarded_at) and a save
--- uses a row (used_at); the daily purge deletes expired sets, and their rows go with them.
+-- uses a row (used_at); the hourly purge deletes expired sets, and their rows go with them.
 GRANT SELECT, INSERT, UPDATE ("discarded_at"), DELETE ON TABLE "assistant"."change_sets" TO "mondapac_app";
 GRANT SELECT, INSERT, UPDATE ("used_at") ON TABLE "assistant"."change_set_rows" TO "mondapac_app";

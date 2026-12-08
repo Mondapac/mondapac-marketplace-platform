@@ -1496,7 +1496,7 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       columnUpdate: ['spend_micro_usd'],
     },
     // Seller assistant phase 1 (ChangeSet engine): a set is written once with its rows; the seller
-    // discards it, a save uses a row once, and the daily purge deletes expired sets (rows cascade).
+    // discards it, a save uses a row once, and the hourly purge deletes expired sets (rows cascade).
     'assistant.change_sets': {
       table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: ['discarded_at'],

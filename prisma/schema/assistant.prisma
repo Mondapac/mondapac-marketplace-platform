@@ -255,8 +255,8 @@ model AssistantSellerSpendDay {
 /// One seller assistant change set (seller assistant design sections 3, 10 and 12; build phase 1,
 /// PR 4): suggested values for the seller's own Offers or new draft Offers, owned by one seller user
 /// in one conversation of one Market. It lives 30 minutes; each row is used at most once by a save.
-/// Nothing here is ever saved to an Offer by this module. Deleted by the daily purge after it
-/// expired (its rows cascade), and with its conversation.
+/// Nothing here is ever saved to an Offer by this module. Deleted by the hourly purge an hour
+/// after it expired (its rows cascade), and with its conversation.
 model AssistantChangeSet {
   /// 128 random bits written as a UUID (not a v4 or v7: every bit is random).
   id             String                  @db.Uuid

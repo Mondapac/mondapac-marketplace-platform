@@ -325,7 +325,7 @@ export async function changeSourceOf(
   }
 }
 
-/** The daily purge: expired sets an hour past their expiry, in batches (rows cascade). */
+/** The hourly purge: expired sets an hour past their expiry, in batches (rows cascade). */
 export const CHANGE_SET_PURGE_GRACE_MINUTES = 60;
 export const CHANGE_SET_PURGE_BATCH = 500;
 export const MAX_CHANGE_SET_PURGE_BATCHES = 20;

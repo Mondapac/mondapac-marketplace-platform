@@ -18,7 +18,11 @@ export interface ChangeSetHolder {
  * too) is never found: the holder is part of every filter, so the caller cannot tell it exists.
  */
 export interface ChangeSetRepository {
-  /** Open sets of the seller (any user): not discarded, not expired at `now`. */
+  /**
+   * Open sets of the seller (any user): not discarded, not expired at `now`. The cap it feeds is a
+   * soft cap: counted, then inserted, without a lock, so n concurrent turns can pass it by up to
+   * n - 1 (each turn is bounded by the user's message rate; a set lives 30 minutes).
+   */
   liveCount(market: MarketContext, sellerId: string, now: Temporal.Instant): Promise<number>;
   /** Writes the set and its rows. */
   insert(market: MarketContext, changeSet: ChangeSet): Promise<void>;
