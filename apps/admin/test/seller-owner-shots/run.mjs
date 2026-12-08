@@ -47,9 +47,7 @@ for (const scheme of ['light', 'dark']) {
         (s) => globalThis.document.documentElement.setAttribute('data-theme', s),
         scheme,
       );
-      await page
-        .getByText('Suspension history')
-        .waitFor();
+      await page.getByText('Suspension history').waitFor();
       await page.waitForTimeout(200);
       const over = await page.evaluate(
         () => globalThis.document.documentElement.scrollWidth > globalThis.innerWidth,

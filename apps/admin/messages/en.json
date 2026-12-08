@@ -2136,7 +2136,7 @@
         "email": "Email",
         "show-email": "Show email",
         "hide-email": "Hide email",
-        "shown-note": "Shown for this visit only. Viewing it was recorded.",
+        "shown-note": "Shown for this visit only. Each time you show it, it is recorded again.",
         "email-confirmed": "Email confirmed",
         "confirmed": "Confirmed",
         "not-confirmed": "Not confirmed",

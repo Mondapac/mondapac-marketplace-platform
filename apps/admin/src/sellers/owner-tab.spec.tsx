@@ -79,7 +79,7 @@ describe('OwnerTab', () => {
     expect(screen.getByText('s***@g***.com')).toBeTruthy();
     const show = screen.getByRole('link', { name: 'Show email' });
     expect(show.getAttribute('href')).toBe(REVEAL.showHref);
-    expect(screen.queryByText(/Viewing it was recorded/)).toBeNull();
+    expect(screen.queryByText(/recorded again/)).toBeNull();
     expect(screen.getByText('Confirmed')).toBeTruthy();
     expect(screen.getByText('On')).toBeTruthy();
     expect(screen.getByText(/7 Dec 2026/)).toBeTruthy();
@@ -91,7 +91,7 @@ describe('OwnerTab', () => {
     expect(screen.getByRole('link', { name: 'Hide email' }).getAttribute('href')).toBe(
       REVEAL.hideHref,
     );
-    expect(screen.getByText(/Viewing it was recorded/)).toBeTruthy();
+    expect(screen.getByText(/recorded again/)).toBeTruthy();
   });
 
   it('offers the two-step reset only with the key and while two-step sign-in is on', () => {
