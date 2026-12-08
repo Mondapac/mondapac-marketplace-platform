@@ -706,6 +706,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'sellers/admin/:id/health/recalculate',
     'sellers/admin/:id/review/approve',
     'sellers/admin/:id/review/reject',
+    // Approve or reject a seller's culture request (sellers, seller page v2 phase 8).
+    'sellers/admin/:id/cultures/:id/decision',
     'pricing/admin/price-holds/:id/approve',
     'pricing/admin/price-holds/:id/reject',
     'catalog/admin/offers/:id/approve',

@@ -2088,6 +2088,48 @@
       "cancel": "Cancel",
       "now-off-unpublished": "Blog access is now off for this seller, and their live posts were taken off the site."
     },
+    "cultures": {
+      "title": "Cultures",
+      "help": "The cultures this seller asked to sell under. Approving a culture that needs a certificate requires a valid, approved certificate of that type.",
+      "unreadable": "The cultures could not be read.",
+      "none": "This seller has not asked for any culture.",
+      "status": {
+        "requested": "Waiting",
+        "approved": "Approved",
+        "rejected": "Rejected"
+      },
+      "culture-not-active": "Culture not active",
+      "requested-at": "Requested {when}",
+      "decided-at": "Decided {when}",
+      "certificate": {
+        "held": "Holds a valid {type} certificate.",
+        "missing": "Needs a valid {type} certificate; the seller holds none.",
+        "unavailable": "The {type} certificate could not be checked.",
+        "not-required": "No certificate needed."
+      },
+      "reason": "Reason: {reason}",
+      "approve": "Approve",
+      "reject": "Reject",
+      "cancel": "Cancel",
+      "reject-yes": "Reject culture",
+      "reason-label": "Reason",
+      "reason-help": "Up to 300 characters. Do not include personal data.",
+      "approved": "Culture approved.",
+      "rejected": "Culture rejected.",
+      "error": {
+        "denied": "Your role can't decide this.",
+        "csrf": "Your session needs refreshing. Reload the page.",
+        "invalid": "The reason is missing or not valid.",
+        "not-found": "This seller could not be found.",
+        "membership-not-found": "This request no longer exists. Reload the page.",
+        "not-requested": "This request was already decided. Reload the page.",
+        "changed": "This request changed. Reload the page.",
+        "certificate-required": "The seller needs a valid certificate of the required type first.",
+        "certificate-unavailable": "The certificate could not be checked now. Try again.",
+        "unavailable": "This is unavailable now. Try again.",
+        "unknown": "That did not work. Try again."
+      }
+    },
     "ai-access": {
       "title": "AI writing help",
       "help": "Lets this seller draft product descriptions with AI. Off by default.",

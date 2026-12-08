@@ -76,6 +76,8 @@ import {
   TERMS_VIEW_PERMISSION,
   type PayoutTerms,
 } from '../../../../src/payouts/seller-types.ts';
+import { CulturesCard } from '../../../../src/sellers/cultures-card.tsx';
+import { culturesPath, type SellerCultures } from '../../../../src/sellers/cultures-types.ts';
 import { SellerActivitiesCard } from '../../../../src/sellers/seller-activities-card.tsx';
 import { SellerEditForm } from '../../../../src/sellers/seller-edit-form.tsx';
 import {
@@ -111,6 +113,14 @@ import {
   sellerMethodsPath,
   type SellerMethods,
 } from '../../../../src/delivery-settings/types.ts';
+/** The seller's culture requests, or null when the role cannot see them or they cannot be read. */
+async function loadCultures(sellerId: string, canView: boolean): Promise<SellerCultures | null> {
+  if (!canView) return null;
+  const read = await serverGet<SellerCultures>(culturesPath(sellerId));
+  if (read.kind === 'signed-out') redirect('/session-ended');
+  return read.kind === 'ok' ? read.body : null;
+}
+
 /** The delivery methods the seller supports, or null when the role cannot see them or they cannot be read. */
 async function loadMethods(sellerId: string, canView: boolean): Promise<SellerMethods | null> {
   if (!canView) return null;
@@ -363,16 +373,29 @@ export default async function SellerReviewPage({
         </>
       );
     } else if (tab === 'business') {
+      // Cultures follow approval: a pending or rejected application has none to decide yet.
+      const showCultures = result.body.access !== 'pending' && result.body.access !== 'rejected';
+      const cultures = showCultures ? await loadCultures(sellerId, true) : null;
       panel = (
-        <ReviewView
-          review={result.body}
-          decide={decide}
-          header={null}
-          reveal={{
-            showHref: `/sellers/${sellerId}?tab=business&reveal=1`,
-            hideHref: `/sellers/${sellerId}?tab=business`,
-          }}
-        />
+        <div className="flex flex-col gap-6">
+          <ReviewView
+            review={result.body}
+            decide={decide}
+            header={null}
+            reveal={{
+              showHref: `/sellers/${sellerId}?tab=business&reveal=1`,
+              hideHref: `/sellers/${sellerId}?tab=business`,
+            }}
+          />
+          {showCultures ? (
+            <CulturesCard
+              sellerId={sellerId}
+              cultures={cultures?.cultures ?? null}
+              canDecide={permissionKeys.includes(REVIEW_PERMISSION)}
+              csrfToken={csrfToken}
+            />
+          ) : null}
+        </div>
       );
     } else if (tab === 'selling') {
       const [methods, activities, refundLimits, reviewFlags, reviewStanding] = await Promise.all([
