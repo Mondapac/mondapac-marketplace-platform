@@ -131,11 +131,12 @@ export function WorkQueueList({
   // "Overdue after": when an item of the queue turns overdue; a promise (deadline) queue is
   // overdue when its own date passes.
   const limitText = (row: WorkQueueRow): string | null => {
-    if (row.signal === 'deadline') return t('limit.promise');
+    if (row.signal === 'deadline') return t('limit.deadline');
     if (row.state.kind !== 'ok' || row.state.limitMinutes === null) return null;
     const minutes = row.state.limitMinutes;
+    // Hours up to a week (48 hours stays 48 hours), whole days beyond.
+    if (minutes % 60 === 0 && minutes < 10080) return t('limit.hours', { count: minutes / 60 });
     if (minutes % 1440 === 0) return t('limit.days', { count: minutes / 1440 });
-    if (minutes % 60 === 0) return t('limit.hours', { count: minutes / 60 });
     return t('limit.minutes', { count: minutes });
   };
   const columnName = (id: OptionalColumn) => t(`col.${id}`);

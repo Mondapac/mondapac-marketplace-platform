@@ -178,7 +178,7 @@ describe('WorkQueueList', () => {
       ),
     );
 
-  it('shows when each queue turns overdue: its limit, or "At the promise" for a deadline', () => {
+  it('shows when each queue turns overdue: its limit, or "At its deadline" for a deadline', () => {
     render(
       wrap(
         <WorkQueueList
@@ -201,10 +201,10 @@ describe('WorkQueueList', () => {
     const table = within(screen.getByRole('table', { name: 'Work queue' }));
     expect(table.getByRole('columnheader', { name: 'Overdue after' })).toBeTruthy();
     const cell = (key: string) => table.getByText(label(key)).closest('tr')?.textContent;
-    expect(cell('ordering.failed-payments')).toContain('2 days');
+    expect(cell('ordering.failed-payments')).toContain('48 hours');
     expect(cell('security.open-alerts')).toContain('1 hour');
     expect(cell('catalog.brand-merges')).toContain('7 days');
-    expect(cell('commission-payouts.disputes-due')).toContain('At the promise');
+    expect(cell('commission-payouts.disputes-due')).toContain('At its deadline');
   });
 
   it('links failed payments to the cancelled orders (drill-down), a focusable link', () => {

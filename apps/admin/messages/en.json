@@ -750,7 +750,7 @@
         "due": "Due"
       },
       "limit": {
-        "promise": "At the promise",
+        "deadline": "At its deadline",
         "minutes": "{count, plural, one {# minute} other {# minutes}}",
         "hours": "{count, plural, one {# hour} other {# hours}}",
         "days": "{count, plural, one {# day} other {# days}}"
