@@ -3,7 +3,8 @@
 // post-publication Offer review list gives its own `totalOpen`. System requests keep their own
 // badge (system-requests/nav-badge.tsx).
 
-import type { WorkQueueAnswer } from '@mondapac/ui';
+import { needsAction, workQueueRows, type WorkQueueAnswer } from '@mondapac/ui';
+import { adminQueue } from '../work-queue/queues.ts';
 
 /** The work queue's read, relayed by the panel server. */
 export const WORK_QUEUE_BADGE_PATH = 'dashboard/admin/work-queue';
@@ -45,6 +46,7 @@ export const INBOX_QUEUE_KEYS = [
 
 /** The `badgeSource` of each Inbox menu item that has a counter (nav.ts). */
 export const INBOX_BADGE_SOURCES = [
+  'work-queue',
   'inbox-seller-requests',
   'inbox-certificates',
   'inbox-review-queue',
@@ -156,4 +158,19 @@ export function shipmentsBadge(body: {
   const count = waiting + problems;
   // A part with no courier found or a failed delivery is an incident: every one is overdue.
   return count > 0 ? { count, overdue: problems } : null;
+}
+
+/**
+ * The Work queue item's badge: how many queues need action (a queue with items, or one that could
+ * not be read), the same rows the dashboard card counts. Overdue marks it critical when any queue
+ * holds an overdue item. None when every queue is clear.
+ */
+export function workQueueBadge(answer: WorkQueueAnswer): InboxBadge | null {
+  const rows = workQueueRows(answer, (key) =>
+    adminQueue(key) === null ? null : { label: key, href: null, signal: 'age' },
+  );
+  const open = rows.filter(needsAction);
+  if (open.length === 0) return null;
+  const overdue = open.some((row) => row.state.kind === 'error' || row.state.overdue > 0);
+  return { count: open.length, overdue: overdue ? 1 : 0 };
 }

@@ -128,6 +128,16 @@ export function WorkQueueList({
   const oldestOf = (row: WorkQueueRow): string | null =>
     row.state.kind === 'ok' ? row.state.oldestAt : null;
 
+  // "Overdue after": when an item of the queue turns overdue; a promise (deadline) queue is
+  // overdue when its own date passes.
+  const limitText = (row: WorkQueueRow): string | null => {
+    if (row.signal === 'deadline') return t('limit.promise');
+    if (row.state.kind !== 'ok' || row.state.limitMinutes === null) return null;
+    const minutes = row.state.limitMinutes;
+    if (minutes % 1440 === 0) return t('limit.days', { count: minutes / 1440 });
+    if (minutes % 60 === 0) return t('limit.hours', { count: minutes / 60 });
+    return t('limit.minutes', { count: minutes });
+  };
   const columnName = (id: OptionalColumn) => t(`col.${id}`);
   const optionalColumn = (id: OptionalColumn): SuperColumn<WorkQueueRow> => {
     switch (id) {
@@ -167,6 +177,15 @@ export function WorkQueueList({
                 {row.signal === 'deadline' ? t('due', { time: when }) : when}
               </time>
             );
+          },
+        };
+      case 'limit':
+        return {
+          id,
+          header: columnName(id),
+          cell: (row) => {
+            const text = limitText(row);
+            return text === null ? '-' : text;
           },
         };
       case 'status':
@@ -255,6 +274,7 @@ export function WorkQueueList({
         t('col.overdue'),
         t('col.oldest'),
         t('col.due'),
+        t('col.limit'),
         t('col.status'),
       ];
       const lines: Cell[][] = shown.map((row) => {
@@ -267,6 +287,7 @@ export function WorkQueueList({
           row.state.kind === 'ok' ? row.state.overdue : '',
           deadline ? '' : (oldestOf(row) ?? ''),
           deadline ? (oldestOf(row) ?? '') : '',
+          limitText(row) ?? '',
           statusOf(row) ||
             (status === 'clear' ? t('state.clear') : status === 'waiting' ? t('no-status') : ''),
         ];
@@ -306,6 +327,7 @@ export function WorkQueueList({
   return (
     <SuperList
       heading={{
+        title: t('title'),
         actions: (
           <Button variant="secondary" disabled={shown.length === 0} onClick={() => setDialog(true)}>
             {t('export.button')}

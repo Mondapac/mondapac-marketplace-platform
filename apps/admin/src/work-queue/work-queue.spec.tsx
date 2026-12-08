@@ -178,6 +178,35 @@ describe('WorkQueueList', () => {
       ),
     );
 
+  it('shows when each queue turns overdue: its limit, or "At the promise" for a deadline', () => {
+    render(
+      wrap(
+        <WorkQueueList
+          zone="Australia/Brisbane"
+          answer={{
+            ...answer,
+            queues: [
+              { ...ok('ordering.failed-payments', 'today', 3, 0, 5), limitMinutes: 2880 },
+              { ...ok('security.open-alerts', 'critical', 1, 0, 2), limitMinutes: 60 },
+              { ...ok('catalog.brand-merges', 'review', 1, 0, 2), limitMinutes: 10080 },
+              ok('commission-payouts.disputes-due', 'critical', 1, 0, -2),
+            ],
+          }}
+          initialView="needs-action"
+          accountId="a"
+          marketId="AU"
+        />,
+      ),
+    );
+    const table = within(screen.getByRole('table', { name: 'Work queue' }));
+    expect(table.getByRole('columnheader', { name: 'Overdue after' })).toBeTruthy();
+    const cell = (key: string) => table.getByText(label(key)).closest('tr')?.textContent;
+    expect(cell('ordering.failed-payments')).toContain('2 days');
+    expect(cell('security.open-alerts')).toContain('1 hour');
+    expect(cell('catalog.brand-merges')).toContain('7 days');
+    expect(cell('commission-payouts.disputes-due')).toContain('At the promise');
+  });
+
   it('links failed payments to the cancelled orders (drill-down), a focusable link', () => {
     render(
       wrap(
@@ -262,9 +291,9 @@ describe('WorkQueueList', () => {
     fireEvent.click(dialog.getByRole('button', { name: 'Export' }));
     const [blob] = mocks.save.mock.calls[0] as [Blob, string];
     const text = await blob.text();
-    expect(text).toContain("Security alerts open,Critical,,,,,Couldn't load");
+    expect(text).toContain("Security alerts open,Critical,,,,,,Couldn't load");
     expect(text).toContain(
-      'Certified listings without a valid certificate,Critical,0,0,,,All clear',
+      'Certified listings without a valid certificate,Critical,0,0,,,,All clear',
     );
   });
 
@@ -277,7 +306,7 @@ describe('WorkQueueList', () => {
     const [blob, filename] = mocks.save.mock.calls[0] as [Blob, string];
     expect(filename).toBe('work-queue-2026-11-22.csv');
     const text = await blob.text();
-    expect(text).toContain('Queue,Level,Items,Overdue,Waiting since,Due,Status');
-    expect(text).toContain(`Brand merge groups,Review,3,0,${hoursAgo(200)},,Oldest 8d`);
+    expect(text).toContain('Queue,Level,Items,Overdue,Waiting since,Due,Overdue after,Status');
+    expect(text).toContain(`Brand merge groups,Review,3,0,${hoursAgo(200)},,,Oldest 8d`);
   });
 });

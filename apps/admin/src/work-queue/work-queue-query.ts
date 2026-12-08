@@ -23,7 +23,7 @@ export const STATES = ['overdue', 'waiting', 'clear', 'error'] as const;
 export type QueueState = (typeof STATES)[number];
 export type Filters = Partial<Record<FilterField, QueueState>>;
 
-export const OPTIONAL_COLUMNS = ['level', 'count', 'overdue', 'oldest', 'status'] as const;
+export const OPTIONAL_COLUMNS = ['level', 'count', 'overdue', 'limit', 'oldest', 'status'] as const;
 export type OptionalColumn = (typeof OPTIONAL_COLUMNS)[number];
 export const DEFAULT_COLUMNS: readonly OptionalColumn[] = OPTIONAL_COLUMNS;
 
