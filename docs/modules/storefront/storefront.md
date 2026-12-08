@@ -475,3 +475,6 @@ returns `{ popup }` (always 200, `no-store`; any failure is no popup).
   Content › Pages, save any change once (that stores the text as the draft), then Publish. Returns
   repeats Terms section 8 word for word (no change-of-mind returns for food unless the seller's
   product page allows them), and a test keeps the two in step.
+- Publish the four help pages only once the contact form and the "Help with order" box (PR #1783)
+  are live: their text sends buyers to "Get help with this order" and to the contact form. Help
+  centre also links `/help/certificates`, which stays "coming soon" until phase 3.
