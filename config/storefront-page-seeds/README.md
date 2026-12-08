@@ -10,4 +10,7 @@ The text is only the first draft an admin opens: buyers see a page only once a v
 published. Write each gap a person must fill as `{{Name of the gap}}`; a page cannot be published
 while a switched-on module still holds one. A Market with no file starts every page empty.
 
+AU also holds the help pages (`help`, `help-delivery`, `help-returns`, `help-contact`), which have no
+gap and one admin publishes.
+
 See docs/modules/storefront/storefront.md, "Starting texts of the legal pages".

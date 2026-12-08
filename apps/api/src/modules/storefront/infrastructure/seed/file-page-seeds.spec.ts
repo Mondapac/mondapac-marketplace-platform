@@ -64,29 +64,56 @@ describe('loadFilePageSeeds', () => {
 describe('the checked-in starting texts', () => {
   const seeds = loadFilePageSeeds();
 
-  it('hold only legal pages, each passing its template, with gaps for the company details', () => {
+  const placementsOf = (key: string, slots: Parameters<typeof placementsFrom>[1]) => {
+    let n = 0;
+    return placementsFrom(
+      templateOf(SYSTEM_PAGES.get(key)!.templateKey),
+      slots,
+      () => `s-${(n += 1)}`,
+    );
+  };
+
+  it('keeps the legal pages unpublishable (gaps) and the help pages ready to publish', () => {
     for (const [marketId, pages] of Object.entries(seeds)) {
       for (const [key, slots] of Object.entries(pages)) {
-        expect(SYSTEM_PAGES.get(key)?.legal).toBe(true);
-        const template = templateOf(SYSTEM_PAGES.get(key)!.templateKey);
-        let n = 0;
-        const placements = placementsFrom(template, slots, () => `s-${(n += 1)}`);
-        // Never publishable as written: a person fills the gaps after the lawyer's review.
-        expect({ marketId, key, gaps: placeholderProblems(placements).length > 0 }).toEqual({
+        const legal = SYSTEM_PAGES.get(key)!.legal;
+        expect(SYSTEM_PAGES.get(key)?.templateKey).toBe('system.info');
+        // A legal page waits for the lawyer and the company details; a help page has no gap.
+        expect({
           marketId,
           key,
-          gaps: true,
-        });
+          gaps: placeholderProblems(placementsOf(key, slots)).length > 0,
+        }).toEqual({ marketId, key, gaps: legal });
       }
     }
   });
 
   it('has the AU Terms, Privacy policy (with automated decisions) and Seller terms drafts', () => {
-    expect(Object.keys(seeds.AU ?? {}).sort()).toEqual(['privacy', 'seller-terms', 'terms']);
+    const legal = Object.keys(seeds.AU ?? {}).filter((key) => SYSTEM_PAGES.get(key)?.legal);
+    expect(legal.sort()).toEqual(['privacy', 'seller-terms', 'terms']);
     const words = Object.values(textsOf(seeds.AU!.privacy)).join(' ');
     expect(words).toContain('Decisions made by our systems');
     expect(words).toContain('Decisions our systems make on their own');
     expect(words).toContain('Decisions where our systems play a large part');
+  });
+
+  it('has the AU help pages: Help centre (with questions), Delivery, Returns and Contact', () => {
+    const help = Object.keys(seeds.AU ?? {}).filter((key) => !SYSTEM_PAGES.get(key)?.legal);
+    expect(help.sort()).toEqual(['help', 'help-contact', 'help-delivery', 'help-returns']);
+    expect(seeds.AU!.help!.faq?.[0]?.module).toBe('faq');
+  });
+
+  it('says on Returns what Terms section 8 says: no change-of-mind returns for food', () => {
+    const terms = Object.values(textsOf(seeds.AU!.terms)).join(' ');
+    const returns = Object.values(textsOf(seeds.AU!['help-returns'])).join(' ');
+    const rule =
+      "Food can't be returned because you changed your mind, unless the seller's product page says it accepts such returns";
+    expect(terms).toContain(rule);
+    expect(returns).toContain(rule);
+    expect(returns).toContain(
+      'guarantees that cannot be excluded under the Australian Consumer Law',
+    );
+    expect(returns).toContain('only if you ask for it');
   });
 
   it('never uses the word halal (certificates are reviewed by the platform)', () => {
