@@ -138,6 +138,32 @@ describe('the transforms', () => {
     expect(applyPriceTransform(1850n, { ...plus5, round: { step: 100, mode: 'up' } })).toBe(2000n);
   });
 
+  it('rounds the exact product once, so up and down never round twice', () => {
+    const tiny = { op: 'multiply', factor: 10_004n } as const;
+    expect(applyPriceTransform(1000n, { ...tiny, round: { step: 5, mode: 'up' } })).toBe(1005n);
+    // 1000 x 1.0046 = 1004.6: down to 5 is 1000, not 1005.
+    expect(
+      applyPriceTransform(1000n, {
+        op: 'multiply',
+        factor: 10_046n,
+        round: { step: 5, mode: 'down' },
+      }),
+    ).toBe(1000n);
+    expect(
+      applyPriceTransform(1000n, {
+        op: 'multiply',
+        factor: 10_046n,
+        round: { step: 5, mode: 'nearest' },
+      }),
+    ).toBe(1005n);
+  });
+
+  it('refuses a negative value now', () => {
+    expect(
+      buildChangeSet(input({ rows: [{ ...priceRow(1, null, 100n), before: money(-5n, 'AUD') }] })),
+    ).toMatchObject({ ok: false, error: { reason: 'price' } });
+  });
+
   it('drops a price that leaves the allowed range instead of clamping it', () => {
     expect(applyPriceTransform(100n, { op: 'add', amount: -100n, round: null })).toBeNull();
     expect(applyPriceTransform(1n, { op: 'set', amount: 2_000_000_000n, round: null })).toBeNull();

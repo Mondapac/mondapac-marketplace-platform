@@ -312,8 +312,8 @@ function divideRounded(value: bigint, divisor: bigint, mode: RoundingMode): bigi
 }
 
 /**
- * The new price for `before` (minor units). Multiply rounds half up to the minor unit first, then
- * to the step; null when the result leaves the allowed range (the row is dropped, not clamped).
+ * The new price for `before` (minor units). Multiply rounds the exact product once: half up to
+ * the minor unit, or by the given mode to the step; null when the result leaves the allowed range (the row is dropped, not clamped).
  */
 export function applyPriceTransform(before: bigint, transform: PriceTransform): bigint | null {
   let after: bigint;
@@ -325,11 +325,11 @@ export function applyPriceTransform(before: bigint, transform: PriceTransform): 
       after = before + transform.amount;
       break;
     case 'multiply': {
-      after = divideRounded(before * transform.factor, 10_000n, 'nearest');
-      if (transform.round !== null) {
-        const step = BigInt(transform.round.step);
-        after = divideRounded(after, step, transform.round.mode) * step;
-      }
+      // One exact division of the exact product, so up and down never round twice (Hassan,
+      // review of #1785): 1000 x 1.0004 up to 5 is 1005, 1004.6 down to 5 is 1000.
+      const step = transform.round === null ? 1n : BigInt(transform.round.step);
+      const mode = transform.round === null ? 'nearest' : transform.round.mode;
+      after = divideRounded(before * transform.factor, 10_000n * step, mode) * step;
       break;
     }
   }
@@ -399,7 +399,7 @@ function priceOf(
 ): { ok: true; amount: bigint | null } | { ok: false } {
   if (value === null) return { ok: true, amount: null };
   if (typeof value === 'number') return { ok: false };
-  if (value.currency !== currency) return { ok: false };
+  if (value.currency !== currency || value.amount < 0n) return { ok: false };
   return { ok: true, amount: value.amount };
 }
 
