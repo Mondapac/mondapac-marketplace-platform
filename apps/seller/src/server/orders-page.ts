@@ -14,6 +14,7 @@ import { loadOwnDisputes } from './own-disputes.ts';
 import { serverGet } from './server-fetch.ts';
 import { requireSession, type SellerSession } from './session.ts';
 import { firstPagePath, type ListPaging } from '../orders/orders-query.ts';
+import type { FulfilmentFilter } from '../orders/types.ts';
 
 export type OrdersPage =
   | {
@@ -25,8 +26,8 @@ export type OrdersPage =
   | { readonly kind: 'no-access'; readonly session: SellerSession }
   | { readonly kind: 'unavailable' };
 
-/** The session and the first page of paid orders. */
-export async function loadOrdersPage(): Promise<OrdersPage> {
+/** The session and the first page of paid orders, on the tab the address asked for. */
+export async function loadOrdersPage(tab?: FulfilmentFilter): Promise<OrdersPage> {
   const gate = await requireSession();
   if (gate.kind === 'unavailable') return { kind: 'unavailable' };
   const { session } = gate;
@@ -39,7 +40,7 @@ export async function loadOrdersPage(): Promise<OrdersPage> {
   const mode = await serverGet<{ readonly listPaging: string }>('settings/seller/list-paging');
   const paging: ListPaging =
     mode.kind === 'ok' && mode.body.listPaging === 'pages' ? 'pages' : 'prev-next';
-  const orders = await serverGet<SellerOrderPage>(firstPagePath(paging));
+  const orders = await serverGet<SellerOrderPage>(firstPagePath(paging, tab));
   if (orders.kind === 'signed-out') redirect('/session-ended');
   if (orders.kind !== 'ok') return { kind: 'unavailable' };
   return { kind: 'ok', session, page: orders.body, paging };
