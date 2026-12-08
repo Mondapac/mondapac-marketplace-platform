@@ -137,7 +137,7 @@
                 "type": "paragraph",
                 "spans": [
                   {
-                    "text": "Products come with guarantees under the Australian Consumer Law that cannot be excluded. Nothing in these terms limits those rights. For a major problem you can choose a refund or a replacement. See "
+                    "text": "Products come with guarantees under the Australian Consumer Law that cannot be excluded. Nothing in these terms limits those rights. For a major problem you can choose a refund or a replacement. Food can't be returned because you changed your mind, unless the seller's product page says it accepts such returns. See "
                   },
                   {
                     "text": "Returns and refunds",
@@ -472,7 +472,7 @@
                   ],
                   [
                     {
-                      "text": "Sign-in protection: repeated failed attempts pause sign-in for a short time."
+                      "text": "Sign-in and request protection: repeated failed sign-in attempts, or too many requests from one device or network, are paused for a short time."
                     }
                   ]
                 ]
@@ -494,7 +494,25 @@
                     {
                       "text": "For sellers: risk checks can send a product, a large price change or text with blocked words to our team for approval, and a product loses its certificate label when the certificate expires."
                     }
+                  ],
+                  [
+                    {
+                      "text": "For sellers: payouts are held automatically while a refund or a payment dispute is open, or after a change of bank details, and while an account is suspended."
+                    }
                   ]
+                ]
+              },
+              {
+                "type": "heading",
+                "level": 3,
+                "text": "Suggestions"
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "If you allow personalisation, our systems suggest products from what you and other shoppers viewed and bought. Suggestions don't change prices, what you can buy or how we treat you."
+                  }
                 ]
               },
               {
