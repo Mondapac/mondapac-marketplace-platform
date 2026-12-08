@@ -1,5 +1,6 @@
 import 'server-only';
 import {
+  NavBadgeProvider,
   AppShell,
   PageTitle,
   PaletteSearchButton,
@@ -42,6 +43,8 @@ import { sellerGoShortcuts, sellerPaletteEntries } from '../palette.ts';
 import { settingEntries, visibleSettings } from '../settings/settings-nav.ts';
 import { SellerNotifications } from '../notifications/seller-notifications.tsx';
 import { showsNoticeBell } from '../notifications/types.ts';
+import { TasksNavBadge } from '../work-queue/tasks-badge.tsx';
+import { mayHaveTasks } from '../work-queue/queues.ts';
 import { StepUpProvider } from '../step-up/step-up.tsx';
 import { PanelNavigationProgress } from '../shared/navigation-progress.tsx';
 import { panelHostFor } from './bff.ts';
@@ -126,72 +129,79 @@ export async function SellerShell({
       labels={panelToolsLabels((key) => t.raw(key) as string)}
     >
       <PanelNavigationProgress />
-      <SellerHelpProvider>
-        <SellerAssistantProvider enabled={assistant}>
-          <AppShell
-            bottomTabs={bottomTabs}
-            moreActive={bottomTabs?.every((tab) => !tab.active)}
-            labels={{
-              menu: t('nav.menu'),
-              close: t('nav.close'),
-              more: t('nav.more'),
-              main: t('nav.main'),
-              collapse: t('nav.collapse'),
-              expand: t('nav.expand'),
-              toasts: { region: t('toast.region'), close: t('toast.close') },
-            }}
-            collapsed={collapsed}
-            sidebar={
-              <Sidebar
-                panelName={t('panel.name')}
-                items={items}
-                groups={sellerNav.groups}
-                activeId={activeId}
-                label={(key) => t(key)}
-                openGroups={openGroups}
-                settings={settings}
-              />
-            }
-            topbar={
-              <Topbar
-                pageTitle={title}
-                trail={trail ?? navTrail(items, activeId, title, (key) => t(key), sellerNav.groups)}
-                trailLabel={t('nav.breadcrumb')}
-                phoneTitle={<PageTitle fallback={title} />}
-                titleAction={<PinButton />}
-                actions={
-                  <>
-                    <span className="hidden md:inline-flex">
-                      <PinButton />
-                    </span>
-                    <SellerHelpButton />
-                    <SellerAssistantButton />
-                    <ShortcutsButton />
-                    <PaletteSearchButton />
-                    {bell ? <SellerNotifications csrfToken={session.csrfToken} /> : null}
-                    <UserMenu
-                      name={session.displayName}
-                      email={session.email}
-                      theme={themeChoice(jar.get(THEME_COOKIE)?.value)}
-                      approved={session.sellerAccessState === 'approved'}
-                      csrfToken={session.csrfToken}
-                    />
-                  </>
-                }
-              />
-            }
-          >
-            <StepUpProvider>{children}</StepUpProvider>
-            <SellerHelpPanel />
-            {assistant ? (
-              <SellerAssistantPanel
-                csrfToken={session.csrfToken}
-                supportEmail={panelConfig().supportEmail}
-              />
-            ) : null}
-          </AppShell>
-        </SellerAssistantProvider>
-      </SellerHelpProvider>
+      <NavBadgeProvider>
+        <TasksNavBadge
+          enabled={session.sellerAccessState === 'approved' && mayHaveTasks(session.permissionKeys)}
+        />
+        <SellerHelpProvider>
+          <SellerAssistantProvider enabled={assistant}>
+            <AppShell
+              bottomTabs={bottomTabs}
+              moreActive={bottomTabs?.every((tab) => !tab.active)}
+              labels={{
+                menu: t('nav.menu'),
+                close: t('nav.close'),
+                more: t('nav.more'),
+                main: t('nav.main'),
+                collapse: t('nav.collapse'),
+                expand: t('nav.expand'),
+                toasts: { region: t('toast.region'), close: t('toast.close') },
+              }}
+              collapsed={collapsed}
+              sidebar={
+                <Sidebar
+                  panelName={t('panel.name')}
+                  items={items}
+                  groups={sellerNav.groups}
+                  activeId={activeId}
+                  label={(key) => t(key)}
+                  openGroups={openGroups}
+                  settings={settings}
+                />
+              }
+              topbar={
+                <Topbar
+                  pageTitle={title}
+                  trail={
+                    trail ?? navTrail(items, activeId, title, (key) => t(key), sellerNav.groups)
+                  }
+                  trailLabel={t('nav.breadcrumb')}
+                  phoneTitle={<PageTitle fallback={title} />}
+                  titleAction={<PinButton />}
+                  actions={
+                    <>
+                      <span className="hidden md:inline-flex">
+                        <PinButton />
+                      </span>
+                      <SellerHelpButton />
+                      <SellerAssistantButton />
+                      <ShortcutsButton />
+                      <PaletteSearchButton />
+                      {bell ? <SellerNotifications csrfToken={session.csrfToken} /> : null}
+                      <UserMenu
+                        name={session.displayName}
+                        email={session.email}
+                        theme={themeChoice(jar.get(THEME_COOKIE)?.value)}
+                        approved={session.sellerAccessState === 'approved'}
+                        csrfToken={session.csrfToken}
+                      />
+                    </>
+                  }
+                />
+              }
+            >
+              <StepUpProvider>{children}</StepUpProvider>
+              <SellerHelpPanel />
+              {assistant ? (
+                <SellerAssistantPanel
+                  csrfToken={session.csrfToken}
+                  supportEmail={panelConfig().supportEmail}
+                />
+              ) : null}
+            </AppShell>
+          </SellerAssistantProvider>
+        </SellerHelpProvider>
+      </NavBadgeProvider>
     </PanelTools>
   );
 }
