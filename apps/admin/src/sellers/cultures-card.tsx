@@ -52,7 +52,7 @@ export function CulturesCard({
   const [rejecting, setRejecting] = useState<string | null>(null);
   const [reason, setReason] = useState('');
   const [running, setRunning] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{ readonly id: string; readonly key: string } | null>(null);
   const busy = useRef(false);
 
   async function decide(culture: SellerCulture, decision: 'approve' | 'reject') {
@@ -80,10 +80,12 @@ export function CulturesCard({
       return;
     }
     const code = result.failure.code;
-    setError(
-      ERRORS[code] ??
+    setError({
+      id: culture.cultureId,
+      key:
+        ERRORS[code] ??
         (result.failure.status === 503 || result.failure.status === 0 ? 'unavailable' : 'unknown'),
-    );
+    });
     if (code === 'culture.changed' || code === 'culture.not-requested') router.refresh();
   }
 
@@ -98,11 +100,6 @@ export function CulturesCard({
     <Card title={t('title')}>
       <div className="flex flex-col gap-4">
         <p className="max-w-prose text-fg-muted">{t('help')}</p>
-        {error === null ? null : (
-          <div role="alert">
-            <Banner tone="critical">{t(`error.${error}`)}</Banner>
-          </div>
-        )}
         {cultures.length === 0 ? (
           <p className="text-fg-muted">{t('none')}</p>
         ) : (
@@ -111,7 +108,8 @@ export function CulturesCard({
               const status = (STATUSES as readonly string[]).includes(culture.status)
                 ? (culture.status as (typeof STATUSES)[number])
                 : 'requested';
-              const missing = culture.certificate === 'missing';
+              const missing =
+                culture.certificate === 'missing' || culture.cultureStatus !== 'active';
               const waiting = status === 'requested';
               return (
                 <li key={culture.cultureId} className="flex flex-col gap-2 py-3 first:pt-0">
@@ -140,6 +138,11 @@ export function CulturesCard({
                       {t('reason', { reason: culture.reason })}
                     </p>
                   )}
+                  {error?.id === culture.cultureId ? (
+                    <div role="alert">
+                      <Banner tone="critical">{t(`error.${error.key}`)}</Banner>
+                    </div>
+                  ) : null}
                   {canDecide && waiting ? (
                     rejecting === culture.cultureId ? (
                       <form
@@ -152,6 +155,7 @@ export function CulturesCard({
                       >
                         <TextField
                           name="reason"
+                          autoFocus
                           label={t('reason-label')}
                           help={t('reason-help')}
                           value={reason}

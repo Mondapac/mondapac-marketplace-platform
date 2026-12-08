@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261208-seller-culture-decision-notice",
+  "area": "admin",
+  "title": "Tell the seller when a culture request is approved or rejected",
+  "desc": "The decision and its reason show in the seller panel, but no mail or notice is sent when an admin decides a culture request (seller page v2 phase 8).",
+  "src": "Seller page v2 phase 8 review (Hadi), PR 1775",
+  "date": "2026-12-08",
+  "trig": "When sellers ask about culture decisions or the notification centre covers seller events",
+  "prio": "پایین",
+  "status": "موکول"
+}

@@ -2090,7 +2090,7 @@
     },
     "cultures": {
       "title": "Cultures",
-      "help": "The cultures this seller asked to sell under. Approving a culture that needs a certificate requires a valid, approved certificate of that type.",
+      "help": "The cultures this seller asked to sell under. Approving needs an active culture and, where the culture requires one, a valid certificate.",
       "unreadable": "The cultures could not be read.",
       "none": "This seller has not asked for any culture.",
       "status": {
