@@ -1,0 +1,775 @@
+{
+  "market": "AU",
+  "note": "Starting texts of the AU legal pages (footer pages phase 1, 8 Dec 2026). An admin's first draft of each page starts with this text; buyers never see it until a second admin publishes the page, and publishing is refused while a {{...}} gap is left. Drafts only: a lawyer must approve each text first.",
+  "pages": {
+    "terms": {
+      "body": [
+        {
+          "module": "text-block",
+          "config": {
+            "blocks": [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "DRAFT for legal review. Every gap in double curly brackets must be filled, and a lawyer must approve this text, before it is published."
+                  }
+                ]
+              },
+              {
+                "type": "heading",
+                "level": 2,
+                "text": "1. About these terms"
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "These terms apply when you use the Mondapac website and app, create an account or place an order. Please read them with our "
+                  },
+                  {
+                    "text": "Privacy policy",
+                    "href": "/privacy"
+                  },
+                  {
+                    "text": ", "
+                  },
+                  {
+                    "text": "Returns and refunds",
+                    "href": "/help/returns"
+                  },
+                  {
+                    "text": " and "
+                  },
+                  {
+                    "text": "Review policy",
+                    "href": "/review-policy"
+                  },
+                  {
+                    "text": "."
+                  }
+                ]
+              },
+              {
+                "type": "heading",
+                "level": 2,
+                "text": "2. Who we are"
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Mondapac is operated by {{Legal entity name}}, ABN {{ABN}}, of {{Registered address}} (\"Mondapac\", \"we\"). Mondapac is a marketplace: independent local sellers list and sell their products, and we run the website, take payment and handle support."
+                  }
+                ]
+              },
+              {
+                "type": "heading",
+                "level": 2,
+                "text": "3. Your account"
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "You must be {{Minimum age}} or older to create an account. Keep your sign-in details safe and tell us if you think someone else has used your account."
+                  }
+                ]
+              },
+              {
+                "type": "heading",
+                "level": 2,
+                "text": "4. How orders work"
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "When you place an order, you make an offer to buy from each seller in it. A seller's part becomes a contract when that seller accepts it. If a seller declines or doesn't accept in time, that part is cancelled and refunded in full."
+                  }
+                ]
+              },
+              {
+                "type": "heading",
+                "level": 2,
+                "text": "5. Prices, GST and delivery"
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Prices are in Australian dollars and include GST. Delivery fees and any other charges are shown before you pay. If a price is clearly wrong, we or the seller may cancel that item and refund you. Tax invoices are issued by {{Tax invoice issuer}}."
+                  }
+                ]
+              },
+              {
+                "type": "heading",
+                "level": 2,
+                "text": "6. Payment"
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Payments are processed by our payment provider, Stripe. We don't store your full card number."
+                  }
+                ]
+              },
+              {
+                "type": "heading",
+                "level": 2,
+                "text": "7. Cancellations"
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "You can cancel a seller's part of your order until the seller marks it ready."
+                  }
+                ]
+              },
+              {
+                "type": "heading",
+                "level": 2,
+                "text": "8. Your consumer rights"
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Products come with guarantees under the Australian Consumer Law that cannot be excluded. Nothing in these terms limits those rights. For a major problem you can choose a refund or a replacement. See "
+                  },
+                  {
+                    "text": "Returns and refunds",
+                    "href": "/help/returns"
+                  },
+                  {
+                    "text": "."
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "module": "text-block",
+          "config": {
+            "blocks": [
+              {
+                "type": "heading",
+                "level": 2,
+                "text": "9. Product information and certificates"
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Sellers are responsible for their product information, including ingredients and allergens. We review certificates before showing a label, but we don't issue certificates or inspect sellers."
+                  }
+                ]
+              },
+              {
+                "type": "heading",
+                "level": 2,
+                "text": "10. Store credit, promotions and cashback"
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Store credit and cashback can be used only on Mondapac, can't be exchanged for cash unless the law requires it, and may have an end date that we show in your account. Promotion rules are shown with each promotion."
+                  }
+                ]
+              },
+              {
+                "type": "heading",
+                "level": 2,
+                "text": "11. Reviews and content"
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Reviews must follow our "
+                  },
+                  {
+                    "text": "Review policy",
+                    "href": "/review-policy"
+                  },
+                  {
+                    "text": ". You keep ownership of what you post and give us permission to show it on Mondapac."
+                  }
+                ]
+              },
+              {
+                "type": "heading",
+                "level": 2,
+                "text": "12. The shopping assistant"
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Answers from our shopping assistant may be wrong. Always check the product page, especially ingredients and allergens, before you buy."
+                  }
+                ]
+              },
+              {
+                "type": "heading",
+                "level": 2,
+                "text": "13. Acceptable use"
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Don't misuse the site, for example by using bots, holding stock you don't intend to buy, or posting unlawful content. We may suspend an account that does, and we will tell you why."
+                  }
+                ]
+              },
+              {
+                "type": "heading",
+                "level": 2,
+                "text": "14. Our liability"
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "To the extent the law allows, we are not liable for loss that was not reasonably foreseeable. This does not limit your rights under the Australian Consumer Law."
+                  }
+                ]
+              },
+              {
+                "type": "heading",
+                "level": 2,
+                "text": "15. Changes to these terms"
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "We may update these terms. We will email you about important changes at least 14 days before they apply. Changes don't affect orders already placed."
+                  }
+                ]
+              },
+              {
+                "type": "heading",
+                "level": 2,
+                "text": "16. Complaints and the law"
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Please "
+                  },
+                  {
+                    "text": "Contact support",
+                    "href": "/help/contact"
+                  },
+                  {
+                    "text": " first. These terms are governed by the law of Queensland."
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "privacy": {
+      "body": [
+        {
+          "module": "text-block",
+          "config": {
+            "blocks": [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "DRAFT for legal review. Every gap in double curly brackets must be filled, and a lawyer must approve this text, before it is published."
+                  }
+                ]
+              },
+              {
+                "type": "heading",
+                "level": 2,
+                "text": "1. Who we are"
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "{{Legal entity name}}, ABN {{ABN}}, of {{Registered address}}, runs Mondapac. This policy explains how we handle personal information under the Privacy Act 1988 and the Australian Privacy Principles."
+                  }
+                ]
+              },
+              {
+                "type": "heading",
+                "level": 2,
+                "text": "2. What we collect"
+              },
+              {
+                "type": "list",
+                "items": [
+                  [
+                    {
+                      "text": "Account details: name, email and phone."
+                    }
+                  ],
+                  [
+                    {
+                      "text": "Delivery addresses and the suburb you deliver to."
+                    }
+                  ],
+                  [
+                    {
+                      "text": "Orders, cancellations and refunds."
+                    }
+                  ],
+                  [
+                    {
+                      "text": "Sign-in details from Google, if you choose to sign in with Google."
+                    }
+                  ],
+                  [
+                    {
+                      "text": "Reviews and review photos you post."
+                    }
+                  ],
+                  [
+                    {
+                      "text": "Messages you send to support."
+                    }
+                  ],
+                  [
+                    {
+                      "text": "Conversations with the shopping assistant, when it is switched on."
+                    }
+                  ],
+                  [
+                    {
+                      "text": "Device and usage information from cookies (see "
+                    },
+                    {
+                      "text": "Cookie settings",
+                      "href": "/cookies"
+                    },
+                    {
+                      "text": ")."
+                    }
+                  ],
+                  [
+                    {
+                      "text": "For sellers: business details, ABN, licences, certificates and payout details."
+                    }
+                  ]
+                ]
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "We don't store full card numbers; our payment provider Stripe does."
+                  }
+                ]
+              },
+              {
+                "type": "heading",
+                "level": 2,
+                "text": "3. How we collect it"
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "From you, when you use the site; from Google, if you sign in with Google; from sellers and couriers about your orders; and from Stripe about payments."
+                  }
+                ]
+              },
+              {
+                "type": "heading",
+                "level": 2,
+                "text": "4. Why we use it"
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "To run your account and orders, arrange delivery, take payments and give refunds; to answer support requests; to keep the site safe and stop fraud; to show reviews; to suggest products, if you allow personalisation; to send marketing emails, only if you agree; and to meet our legal duties, such as keeping tax records."
+                  }
+                ]
+              },
+              {
+                "type": "heading",
+                "level": 2,
+                "text": "5. Who we share it with"
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "The sellers in your order (your name, delivery address and phone, so they can fill it); courier partners (name, address, phone and delivery notes); Stripe (payments); Google (sign-in and, if you allow it, analytics); Mapbox (address search); our email, hosting and support providers; and authorities when the law requires it. We don't sell personal information."
+                  }
+                ]
+              },
+              {
+                "type": "heading",
+                "level": 2,
+                "text": "6. Information sent overseas"
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Some providers handle information outside Australia, including in the United States. {{Providers and countries}}"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "module": "text-block",
+          "config": {
+            "blocks": [
+              {
+                "type": "heading",
+                "level": 2,
+                "text": "7. Decisions made by our systems"
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Some decisions that can affect you are made, or largely made, by computer programs. We tell you which ones and what information they use."
+                  }
+                ]
+              },
+              {
+                "type": "heading",
+                "level": 3,
+                "text": "Decisions our systems make on their own"
+              },
+              {
+                "type": "list",
+                "items": [
+                  [
+                    {
+                      "text": "Payment checks: our payment provider can decline a payment it judges to be a fraud risk."
+                    }
+                  ],
+                  [
+                    {
+                      "text": "Order timing: an order a seller doesn't accept or prepare in time, or an order that is not paid in time, is cancelled and refunded automatically."
+                    }
+                  ],
+                  [
+                    {
+                      "text": "Stock holds: an account can hold only a limited amount of unpaid stock at once, so a new order may be refused until earlier ones are paid."
+                    }
+                  ],
+                  [
+                    {
+                      "text": "Sign-in protection: repeated failed attempts pause sign-in for a short time."
+                    }
+                  ]
+                ]
+              },
+              {
+                "type": "heading",
+                "level": 3,
+                "text": "Decisions where our systems play a large part"
+              },
+              {
+                "type": "list",
+                "items": [
+                  [
+                    {
+                      "text": "Reviews: automatic checks can hold a review for a person to look at before it is shown."
+                    }
+                  ],
+                  [
+                    {
+                      "text": "For sellers: risk checks can send a product, a large price change or text with blocked words to our team for approval, and a product loses its certificate label when the certificate expires."
+                    }
+                  ]
+                ]
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "These programs use order, payment, account, sign-in and content information. You can ask us to review any such decision through "
+                  },
+                  {
+                    "text": "Contact support",
+                    "href": "/help/contact"
+                  },
+                  {
+                    "text": "."
+                  }
+                ]
+              },
+              {
+                "type": "heading",
+                "level": 2,
+                "text": "8. How long we keep it"
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Only as long as we need it. Orders and tax records are kept for 5 years, as tax law requires. If you delete your account, your personal details are removed after {{Days}} days, and orders are no longer linked to you."
+                  }
+                ]
+              },
+              {
+                "type": "heading",
+                "level": 2,
+                "text": "9. Security"
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "We protect information with access controls, encryption in transit and two-step sign-in for staff. If a data breach is likely to cause you serious harm, we will tell you and the Office of the Australian Information Commissioner (OAIC)."
+                  }
+                ]
+              },
+              {
+                "type": "heading",
+                "level": 2,
+                "text": "10. Your choices"
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "You can see and change your details in your account, ask us for a copy or a correction, turn off personalisation and analytics in "
+                  },
+                  {
+                    "text": "Cookie settings",
+                    "href": "/cookies"
+                  },
+                  {
+                    "text": ", unsubscribe from marketing in any marketing email, and delete your account."
+                  }
+                ]
+              },
+              {
+                "type": "heading",
+                "level": 2,
+                "text": "11. Questions and complaints"
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Email {{Privacy email}}. We reply within 30 days. If you are not satisfied, you can complain to the OAIC at oaic.gov.au."
+                  }
+                ]
+              },
+              {
+                "type": "heading",
+                "level": 2,
+                "text": "12. Changes to this policy"
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "We post updates on this page and email you about important changes."
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "seller-terms": {
+      "body": [
+        {
+          "module": "text-block",
+          "config": {
+            "blocks": [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "DRAFT for legal review. This is the structure of the seller agreement; a lawyer writes the final text. It is a standard form contract with small businesses, so unfair terms are not allowed."
+                  }
+                ]
+              },
+              {
+                "type": "heading",
+                "level": 2,
+                "text": "1. Our roles"
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Mondapac, operated by {{Legal entity name}}, ABN {{ABN}}, of {{Registered address}}, runs a marketplace. You, the seller, sell your products to buyers. Each sale is between you and the buyer; we run the website, take payment on your behalf and handle support."
+                  }
+                ]
+              },
+              {
+                "type": "heading",
+                "level": 2,
+                "text": "2. Joining and your account"
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "You need an ABN and every food licence or registration your business must hold. The details you give us must be true and kept up to date. Follow our "
+                  },
+                  {
+                    "text": "Seller guidelines",
+                    "href": "/sell/guidelines"
+                  },
+                  {
+                    "text": "."
+                  }
+                ]
+              },
+              {
+                "type": "heading",
+                "level": 2,
+                "text": "3. Commission, GST and payouts"
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "We charge a commission on each sale, shown in your panel before you accept these terms. GST applies to our commission. Payouts are sent to your bank account through our payment provider, Stripe, on the schedule shown in your panel. {{Payout timing and fee details}}"
+                  }
+                ]
+              },
+              {
+                "type": "heading",
+                "level": 2,
+                "text": "4. Refunds and disputes"
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "When a buyer disputes a payment or asks for a refund, we may hold the related amount until it is settled. You bear the cost of refunds for faults in your products."
+                  }
+                ]
+              },
+              {
+                "type": "heading",
+                "level": 2,
+                "text": "5. Food safety and labels"
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "You are responsible for the safety of your food and for its labels, including ingredients, allergens, country of origin and storage needs."
+                  }
+                ]
+              },
+              {
+                "type": "heading",
+                "level": 2,
+                "text": "6. Certificates"
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Only claim a certification that our team has approved and that is in date. A product loses its certificate label when the certificate expires."
+                  }
+                ]
+              },
+              {
+                "type": "heading",
+                "level": 2,
+                "text": "7. Buyers' consumer guarantees"
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Your products come with guarantees under the Australian Consumer Law. You must give a refund or replacement for a major fault, as the law requires."
+                  }
+                ]
+              },
+              {
+                "type": "heading",
+                "level": 2,
+                "text": "8. Delivery and the cold chain"
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Keep chilled and frozen food cold until it is handed over, and pack food so it arrives safe and clean."
+                  }
+                ]
+              },
+              {
+                "type": "heading",
+                "level": 2,
+                "text": "9. Insurance"
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "You must hold public and product liability insurance of at least {{Insurance amount}}."
+                  }
+                ]
+              },
+              {
+                "type": "heading",
+                "level": 2,
+                "text": "10. Suspending or closing an account"
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "We may pause or close a seller account for a serious or repeated breach of these terms. We will tell you the reason and, except where there is a risk to safety, give you notice and a chance to fix it first."
+                  }
+                ]
+              },
+              {
+                "type": "heading",
+                "level": 2,
+                "text": "11. Changes to these terms"
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "We will give you at least 30 days notice of a change. If you do not accept it, you may close your account before it applies."
+                  }
+                ]
+              },
+              {
+                "type": "heading",
+                "level": 2,
+                "text": "12. The law"
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "These terms are governed by the law of Queensland."
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

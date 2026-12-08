@@ -451,3 +451,21 @@ returns `{ popup }` (always 200, `no-store`; any failure is no popup).
   punctuation), and the English message joins them the same way.
 - Deferred: the page's SEO description and image alt text stay English
   (FE-20261207-storefront-info-page-seo-translation).
+
+## Starting texts of the legal pages (footer pages phase 1, 8 Dec 2026)
+
+- `config/storefront-page-seeds/<MARKET>.json` holds a Market's starting text of a system page
+  (Market data, ADR-0003: the law it follows is the Market's). AU has drafts of `terms`, `privacy`
+  (with the automated-decision section APP 1.7 asks for from 10 Dec 2026) and `seller-terms`.
+  Read at start-up by `FilePageSeeds` (port `PageSeeds`); a file that names an unknown or locked
+  page, a slot the template lacks, a module the slot refuses or a setting its module refuses stops
+  the start-up.
+- Only the admin side uses it: the detail of a page never edited shows it as the draft, and the
+  first change stores it as version 1. Buyers never read it: `GET storefront/pages/:key` still
+  answers the template's empty defaults until a version is published, so the route stays
+  "coming soon".
+- Gaps a person must fill are written `{{Legal entity name}}`, `{{ABN}}`, `{{Registered address}}`,
+  `{{Privacy email}}`, `{{Minimum age}}` and so on. Publishing any page whose switched-on modules
+  still hold a `{{...}}` gap is refused with `validation.failed`, field code `placeholder` (path
+  `slots.<slot>[i]`); the admin panel says so. With the second-person rule above, a legal page goes
+  live only after a lawyer's review, the company details and a second admin.

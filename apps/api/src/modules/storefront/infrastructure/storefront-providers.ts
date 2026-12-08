@@ -4,6 +4,8 @@ import { LINK_TARGETS, type LinkTargets } from '../application/ports/link-target
 import { PAGE_TRANSLATIONS, type PageTranslations } from '../application/ports/page-translations';
 import { LANGUAGES_FACADE, type LanguagesFacade } from '../../languages';
 import { FacadePageTranslations } from './facade-page-translations';
+import { PAGE_SEEDS, type PageSeeds } from '../application/ports/page-seeds';
+import { FilePageSeeds } from './seed/file-page-seeds';
 import { POPUP_REPOSITORY, type PopupRepository } from '../application/ports/popup.repository';
 import { PAGE_REPOSITORY, type PageRepository } from '../application/ports/page.repository';
 import { SLIDE_REPOSITORY, type SlideRepository } from '../application/ports/slide.repository';
@@ -120,4 +122,5 @@ export const storefrontProviders: readonly FactoryProvider[] = [
     useFactory: (languages: LanguagesFacade): PageTranslations =>
       new FacadePageTranslations(languages),
   },
+  { provide: PAGE_SEEDS, inject: [], useFactory: (): PageSeeds => new FilePageSeeds() },
 ];

@@ -1,0 +1,13 @@
+# config/storefront-page-seeds
+
+The starting text of a Market's storefront system pages, one `<CODE>.json` per Market (footer pages
+phase 1). `pages` maps a system page key (`terms`, `privacy`, `seller-terms`, ...) to its slots, each
+a list of `{ module, config }` exactly as the admin editor stores them. The API checks every page
+against its template and every module against its settings check at start-up, and refuses to start
+on a bad file.
+
+The text is only the first draft an admin opens: buyers see a page only once a version is
+published. Write each gap a person must fill as `{{Name of the gap}}`; a page cannot be published
+while a switched-on module still holds one. A Market with no file starts every page empty.
+
+See docs/modules/storefront/storefront.md, "Starting texts of the legal pages".

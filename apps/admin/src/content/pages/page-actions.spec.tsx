@@ -109,6 +109,16 @@ describe('a legal page (second person)', () => {
     inDialog('Publish');
     await screen.findByText(/you cannot publish this legal page/);
   });
+
+  it('says which gaps of a starting text are left before it can be published', async () => {
+    call.mockResolvedValue(
+      refused('validation.failed', 422, [{ path: 'slots.body[0]', code: 'placeholder' }]),
+    );
+    mount(legal(false));
+    press('Publish');
+    inDialog('Publish');
+    await screen.findByText(/still has gaps to fill, marked with double curly brackets/);
+  });
 });
 
 describe('publish', () => {

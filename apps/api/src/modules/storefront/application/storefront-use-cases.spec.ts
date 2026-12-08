@@ -549,6 +549,73 @@ describe.each([['AU'], ['ZZ']] as const)('storefront pages and navigation in mar
     expect(spent).toEqual(['storefront.legal-page.publish', 'storefront.legal-page.publish']);
   });
 
+  it("starts a legal page's first draft from the Market's starting text, never served until published", async () => {
+    const seeded = {
+      module: 'text-block' as const,
+      config: {
+        blocks: [{ type: 'paragraph', spans: [{ text: 'Sold by {{Legal entity name}}.' }] }],
+      },
+    };
+    const asked: string[] = [];
+    deps = {
+      ...deps,
+      pageSeeds: {
+        forPage: (context, key) => {
+          asked.push(`${context.marketId}:${key}`);
+          return key === 'seller-terms' ? { body: [seeded] } : null;
+        },
+      },
+    };
+    // An admin opening the never-edited page reads the starting text as its draft.
+    const opened = await value<PageDetailView>(
+      run(ViewStorefrontPage, adminTwo, { page: 'seller-terms' }),
+    );
+    expect(opened.draft.versionNo).toBeNull();
+    expect(opened.draft.placements.body!.map((p) => p.config)).toEqual([seeded.config]);
+    expect(asked).toContain(`${market.marketId}:seller-terms`);
+    // Buyers never see it: the page is still unpublished ("coming soon").
+    const before = await published('seller-terms');
+    expect(before.page.versionNo).toBeNull();
+    expect(before.page.slots.flatMap((s) => s.modules)).toEqual([]);
+    // A page without a starting text keeps the template's empty default.
+    const terms = await value<PageDetailView>(run(ViewStorefrontPage, adminTwo, { page: 'terms' }));
+    expect(terms.draft.placements.body).toEqual([]);
+
+    // The first change makes version 1 from the starting text.
+    const faq = {
+      module: 'faq',
+      config: { items: [{ question: 'Who sells?', answer: [{ text: 'Each seller.' }] }] },
+    };
+    const draft = await value<PageDetailView>(
+      run(AddStorefrontModule, editor, { page: 'seller-terms', slot: 'faq', body: faq }),
+    );
+    expect(draft.draft.versionNo).toBe(1);
+    const [text] = draft.draft.placements.body!;
+    expect(text!.config).toEqual(seeded.config);
+
+    // A gap left in double curly brackets blocks the publish, naming the module.
+    expect(await errorOf(publish(adminTwo, 'seller-terms'))).toEqual({
+      code: 'validation.failed',
+      fields: [{ path: 'slots.body[0]', code: 'placeholder' }],
+    });
+    expect((await published('seller-terms')).page.versionNo).toBeNull();
+    await value(
+      run(UpdateStorefrontModule, editor, {
+        page: 'seller-terms',
+        slot: 'body',
+        placementId: text!.id,
+        body: {
+          config: {
+            blocks: [{ type: 'paragraph', spans: [{ text: 'Sold by Example Pty Ltd.' }] }],
+          },
+        },
+      }),
+    );
+    const done = await value<PageDetailView>(publish(adminTwo, 'seller-terms'));
+    expect(done.published?.versionNo).toBe(1);
+    expect((await published('seller-terms')).page.versionNo).toBe(1);
+  });
+
   it('hands a published information page to translation and serves its Reviewed translations', async () => {
     const system = testCallContext(market, 'system');
     const text = {

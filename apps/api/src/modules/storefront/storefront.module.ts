@@ -48,6 +48,7 @@ import { AdminSlideImageController } from './presentation/admin-slide-image.cont
 import { PAGE_REPOSITORY } from './application/ports/page.repository';
 import { LINK_TARGETS } from './application/ports/link-targets';
 import { PAGE_TRANSLATIONS } from './application/ports/page-translations';
+import { PAGE_SEEDS } from './application/ports/page-seeds';
 import { SLIDE_REPOSITORY } from './application/ports/slide.repository';
 import { POPUP_OFFERS } from './application/ports/popup-offers';
 import { SITE_BLOCKED_WORDS } from './application/ports/site-blocked-words';
@@ -137,6 +138,7 @@ const PORTS: readonly [keyof StorefrontDependencies, InjectionToken][] = [
   ['stepUp', STEP_UP_CONSUMER],
   ['outbox', OUTBOX_WRITER],
   ['pageTranslations', PAGE_TRANSLATIONS],
+  ['pageSeeds', PAGE_SEEDS],
   ['ids', ID_GENERATOR],
   ['clock', CLOCK],
 ];

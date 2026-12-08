@@ -2,6 +2,7 @@ import { at, isRecord, problem, type Problems } from './fields';
 import { isModuleKey, parseModuleConfig, type ModuleConfig, type ModuleKey } from './modules';
 import {
   MAX_MODULES_PER_SLOT,
+  type DefaultPlacement,
   type LinkedType,
   type SlotDefinition,
   type TemplateDefinition,
@@ -62,13 +63,24 @@ export function defaultPlacements(
   page: { readonly title: string },
   nextId: () => string,
 ): Placements {
-  const defaults = template.defaults(page);
+  return placementsFrom(template, template.defaults(page), nextId);
+}
+
+/**
+ * Placements built from a fixed list of modules per slot: the template's defaults, or the
+ * Market's starting text of a system page (footer pages phase 1). Both are checked files or code,
+ * so one that does not pass its own module's check is a bug.
+ */
+export function placementsFrom(
+  template: TemplateDefinition,
+  defaults: Readonly<Record<string, readonly DefaultPlacement[]>>,
+  nextId: () => string,
+): Placements {
   const out: Record<string, Placement[]> = {};
   for (const slot of template.slots) {
     if (slot.kind !== 'modules') continue;
     out[slot.key] = (defaults[slot.key] ?? []).slice(0, maxOf(slot)).map((entry) => {
       const parsed = parseModuleConfig(entry.module, entry.config);
-      // Defaults are code: one that does not pass its own module's check is a bug.
       if (!parsed.ok || !slot.modules.includes(entry.module)) {
         throw new Error(`storefront.default-invalid:${template.key}.${slot.key}`);
       }
@@ -371,3 +383,32 @@ export const servedSlots = (template: TemplateDefinition, placements: Placements
 /** Counts for the audit: modules in all slots. */
 export const placementCount = (placements: Placements): number =>
   Object.values(placements).reduce((sum, list) => sum + list.length, 0);
+
+/** The mark of a gap in a starting text that a person must fill before the page goes live. */
+const PLACEHOLDER = /\{\{[^{}]*\}\}/;
+
+/**
+ * A `placeholder` problem for every switched-on module that still holds a `{{...}}` gap
+ * (footer pages phase 1): a starting legal text names the company, ABN and address as gaps, and
+ * the page cannot be published until someone writes them in.
+ */
+export function placeholderProblems(placements: Placements): Problems {
+  const problems: Problems = [];
+  for (const [slotKey, list] of Object.entries(placements)) {
+    list.forEach((entry, index) => {
+      if (entry.enabled && holdsPlaceholder(entry.config)) {
+        problem(problems, at(at('slots', slotKey), index), 'placeholder');
+      }
+    });
+  }
+  return problems;
+}
+
+function holdsPlaceholder(value: unknown, depth = 0): boolean {
+  if (depth > 8) return false;
+  if (typeof value === 'string') return PLACEHOLDER.test(value);
+  if (Array.isArray(value)) return value.some((entry) => holdsPlaceholder(entry, depth + 1));
+  if (isRecord(value))
+    return Object.values(value).some((entry) => holdsPlaceholder(entry, depth + 1));
+  return false;
+}

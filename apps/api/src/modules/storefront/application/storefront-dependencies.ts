@@ -8,6 +8,7 @@ import type { UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
 import type { PageRepository } from './ports/page.repository';
 import type { LinkTargets } from './ports/link-targets';
 import type { PageTranslations } from './ports/page-translations';
+import type { PageSeeds } from './ports/page-seeds';
 import type { SlideImageProcessor } from './ports/slide-image-processor';
 import type { SlideImageStore } from './ports/slide-image.store';
 import type { PopupOffers } from './ports/popup-offers';
@@ -45,6 +46,8 @@ export interface StorefrontDependencies {
   readonly outbox: OutboxWriter;
   /** The translations of the information pages' texts (languages' facade). */
   readonly pageTranslations: PageTranslations;
+  /** The Market's starting texts of system pages (footer pages phase 1); absent: none. */
+  readonly pageSeeds?: PageSeeds;
   readonly ids: IdGenerator;
   readonly clock: Clock;
 }
