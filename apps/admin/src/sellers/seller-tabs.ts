@@ -1,4 +1,5 @@
 import { BLOG_ACCESS_PERMISSION } from './blog-access-types.ts';
+import { SELLER_ACTIVITY_PERMISSION } from './activity/activity-types.ts';
 import { ACTIVITIES_VIEW_PERMISSION } from './activities-types.ts';
 import { SELLER_VIEW_PERMISSION } from './health-types.ts';
 import { SETTINGS_EDIT_PERMISSION } from './review-types.ts';
@@ -11,9 +12,17 @@ import { OWNER_VIEW_PERMISSION } from './owner-types.ts';
 
 /**
  * The tabs of the admin seller page (seller page v2, phase 2). A closed list: `?tab=` with any
- * other value opens the default tab. Activity joins in its own phase.
+ * other value opens the default tab. The last tab, Activity, needs its own protected key.
  */
-export const SELLER_TABS = ['overview', 'business', 'selling', 'money', 'plan', 'owner'] as const;
+export const SELLER_TABS = [
+  'overview',
+  'business',
+  'selling',
+  'money',
+  'plan',
+  'owner',
+  'activity',
+] as const;
 export type SellerTab = (typeof SELLER_TABS)[number];
 
 /** Whether a role has something to see on a tab; a tab with nothing for the role is not offered. */
@@ -42,6 +51,8 @@ export function tabVisible(tab: SellerTab, keys: readonly string[]): boolean {
       );
     case 'owner':
       return has(OWNER_VIEW_PERMISSION);
+    case 'activity':
+      return has(SELLER_ACTIVITY_PERMISSION);
   }
 }
 

@@ -3,7 +3,12 @@ import {
   type ClosedListPayload,
   type ListDefinition,
 } from '../../../lists';
-import { SELLERS_SAVED_FILTER_SHARE, SELLERS_SELLER_VIEW } from '../../contracts/permissions';
+import {
+  SELLERS_SAVED_FILTER_SHARE,
+  SELLERS_SELLER_ACTIVITY_VIEW,
+  SELLERS_SELLER_VIEW,
+} from '../../contracts/permissions';
+import { SELLER_ACTIVITY_AREA_IDS, SELLER_ACTIVITY_VIEWS } from '../../domain/seller-activity';
 import { SELLER_HEALTH_METRICS } from '../../domain/seller-health';
 import {
   AREA_CODE,
@@ -96,4 +101,39 @@ const SELLER_LIST: ListDefinition = {
   }),
 };
 
-export const SELLERS_LISTS: readonly ListDefinition[] = [SELLER_LIST, HEALTH_QUEUE];
+/** The date presets the Activity tab's "When" filter offers (turned into instants by the panel). */
+const DATE_PRESETS = [
+  'today',
+  'yesterday',
+  'last-7-days',
+  'last-30-days',
+  'this-month',
+  'last-month',
+] as const;
+
+/**
+ * The seller page's Activity tab (seller page v2, phase 9). Guarded by the tab's protected key, so
+ * only an admin who can see the tab can keep or share a filter of it; the seller comes from the
+ * page and the search text is never saved.
+ */
+const SELLER_ACTIVITY: ListDefinition = {
+  listKey: 'admin.sellers.seller-activity',
+  population: 'admin',
+  viewKey: SELLERS_SELLER_ACTIVITY_VIEW.key,
+  shareKey: SELLERS_SAVED_FILTER_SHARE.key,
+  parsePayload: closedListPayloadParser({
+    views: SELLER_ACTIVITY_VIEWS,
+    defaultView: 'all',
+    filters: [
+      ['area', { kind: 'word', values: SELLER_ACTIVITY_AREA_IDS }],
+      ['when', { kind: 'word', values: DATE_PRESETS }],
+    ],
+    sorts: ['occurred', 'action'],
+  }),
+};
+
+export const SELLERS_LISTS: readonly ListDefinition[] = [
+  SELLER_LIST,
+  HEALTH_QUEUE,
+  SELLER_ACTIVITY,
+];

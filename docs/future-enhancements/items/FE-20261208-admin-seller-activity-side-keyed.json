@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261208-admin-seller-activity-side-keyed",
+  "area": "admin",
+  "title": "Seller Activity tab: rows where the seller is only named inside the change",
+  "desc": "Phase 9 reads audit rows whose target is the seller (access, store, money, delivery, plan, offer review, goals). Payout holds, refund limits, membership overrides, seller categories, assistant seller settings and service-area rows name the seller only inside the change, so they are not in the tab yet. Add them through an indexed subject column or a per-module subject reader, and an admin 'Who' filter and the owner's account rows (sign-in, two-step) with them.",
+  "src": "Admin seller page v2, phase 9 (Activity tab, 8 Dec 2026)",
+  "date": "2026-12-08",
+  "trig": "an admin needs these rows on the seller page, or the audit log gains a subject column",
+  "prio": "پایین",
+  "status": "موکول"
+}

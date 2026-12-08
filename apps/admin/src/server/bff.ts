@@ -1120,6 +1120,9 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'commission-payouts/admin/sellers/:id/payout-holds',
     // The seller page's payout holds list (a compact super list) as a file.
     'commission-payouts/admin/sellers/:id/payout-holds/export',
+    // The seller page's Activity tab (sellers): who changed what and when, and its file.
+    'sellers/admin/:id/activity',
+    'sellers/admin/:id/activity/export',
     // The delivery methods of a seller (shipping), read again after a conflict.
     'shipping/admin/sellers/:id/delivery-methods',
   ],
@@ -2158,6 +2161,15 @@ const HOLD_FILTER_SHAPES: Readonly<Record<string, RegExp>> = {
   from: ISO_INSTANT,
   to: ISO_INSTANT,
 };
+/** The filters of the seller page's Activity list (sellers): the selector the API reads. */
+const ACTIVITY_FILTER_SHAPES: Readonly<Record<string, RegExp>> = {
+  view: /^(all|people|system)$/,
+  area: /^(access|store|money|delivery|plan|offer-review|goals)$/,
+  // Words of an action code: letters, digits, spaces, dots and hyphens.
+  q: /^[A-Za-z0-9 .-]{1,80}$/,
+  from: ISO_INSTANT,
+  to: ISO_INSTANT,
+};
 /** The ids of an export: up to 200 UUIDs, the cap of the bulk action. */
 const EXPORT_IDS =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(,[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}){0,199}$/i;
@@ -3146,6 +3158,22 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     sort: /^(active-first|placed|released)$/,
     direction: /^(asc|desc)$/,
   },
+  'sellers/admin/:id/activity': {
+    ...ACTIVITY_FILTER_SHAPES,
+    sort: /^(occurred|action)$/,
+    direction: /^(asc|desc)$/,
+    paging: /^(pages|prev-next)$/,
+    page: /^[1-9][0-9]{0,4}$/,
+    pageSize: /^([1-9][0-9]?|100)$/,
+  },
+  'sellers/admin/:id/activity/export': {
+    format: /^(csv|xlsx)$/,
+    columns: /^(area|acting-as|row-id)(,(area|acting-as|row-id)){0,2}$/,
+    ids: UUID_LIST_200,
+    ...ACTIVITY_FILTER_SHAPES,
+    sort: /^(occurred|action)$/,
+    direction: /^(asc|desc)$/,
+  },
   'customers/admin/deletion-requests': {
     view: /^(pending|executing|cancelled|completed|all)$/,
     // The older list's name of the pending view.
@@ -3394,6 +3422,30 @@ const QUERY_KEYS_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'sort',
     'direction',
   ],
+  'sellers/admin/:id/activity': [
+    'view',
+    'area',
+    'q',
+    'from',
+    'to',
+    'sort',
+    'direction',
+    'paging',
+    'page',
+    'pageSize',
+  ],
+  'sellers/admin/:id/activity/export': [
+    'format',
+    'columns',
+    'ids',
+    'view',
+    'area',
+    'q',
+    'from',
+    'to',
+    'sort',
+    'direction',
+  ],
   'catalog/admin/platform-imports/:id/report': ['kind'],
   'catalog/admin/categories/:id/impact': ['action', 'targetId'],
   'wallet/admin/customers/:id/history': ['cursor', 'limit'],
@@ -3441,6 +3493,7 @@ const QUERY_VALUE_MAX_FOR: Readonly<Record<string, number>> = {
   'certification/admin/seller-certificates/export:ids': 7400,
   'commission-payouts/admin/sellers/:id/ledger/export:ids': 7400,
   'commission-payouts/admin/sellers/:id/payout-holds/export:ids': 7400,
+  'sellers/admin/:id/activity/export:ids': 7400,
   'payments/admin/connected-accounts/export:ids': 7400,
   'security/admin/alerts/export:ids': 7400,
   'reviews/admin/moderation/export:ids': 7400,
@@ -3510,6 +3563,7 @@ const STRICT_QUERY_TARGETS: ReadonlySet<string> = new Set([
   'blog/admin/posts/export',
   'commission-payouts/admin/sellers/:id/ledger/export',
   'commission-payouts/admin/sellers/:id/payout-holds/export',
+  'sellers/admin/:id/activity/export',
 ]);
 
 /** The first known key of a strict target whose value cannot cross, or null. */
