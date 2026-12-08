@@ -12727,3 +12727,51 @@ button.login {
   justify-content: flex-end;
   margin: 8px 0;
 }
+
+/* Help centre: the "Help with order" box and the contact form (footer pages phase 2) */
+.order-help {
+  padding: 16px;
+  border: 1px solid var(--sf-line);
+  border-radius: var(--sf-radius-tile);
+  background: var(--sf-surface);
+}
+.state.policy .order-help ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0;
+  list-style: none;
+}
+.contact-form form {
+  display: grid;
+  gap: 14px;
+  max-width: 520px;
+}
+.contact-form textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 140px;
+  padding: 10px 12px;
+  border: 1.5px solid var(--sf-line);
+  border-radius: 10px;
+  background: var(--sf-white);
+  color: var(--sf-ink);
+  font: inherit;
+  resize: vertical;
+}
+.contact-form textarea:focus-visible {
+  outline: 2px solid var(--sf-teal);
+  outline-offset: 1px;
+}
+.contact-form .ac-fld.bad :is(select, textarea) {
+  border-color: var(--sf-error);
+}
+.contact-alert {
+  color: var(--sf-error);
+}
+.contact-sent {
+  padding: 12px 16px;
+  border-radius: 10px;
+  background: var(--sf-info-soft);
+  color: var(--sf-info-ink);
+}

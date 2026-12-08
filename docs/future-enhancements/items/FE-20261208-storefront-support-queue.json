@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261208-storefront-support-queue",
+  "area": "admin",
+  "title": "Support queue for contact form messages",
+  "desc": "Contact form messages are mailed to the support address today (no queue exists). A queue in the admin panel would keep each message with its order, status and replies.",
+  "src": "Footer pages phase 2 (PR contact form), 8 Dec 2026",
+  "date": "2026-12-08",
+  "trig": "More than one person answers support, or mail volume grows",
+  "prio": "متوسط",
+  "status": "موکول"
+}

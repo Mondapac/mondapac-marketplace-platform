@@ -240,6 +240,22 @@ describe('the information page', () => {
     expect(screen.queryByRole('region', { name: 'Still need help?' })).toBeNull();
   });
 
+  it('puts built-in parts under the name and after the questions', async () => {
+    render(
+      await InfoPage({
+        name: 'Contact support',
+        content,
+        legal: false,
+        showHelp: false,
+        top: <p>Help with order box</p>,
+        bottom: <p>Contact form</p>,
+      }),
+    );
+    const text = document.body.textContent ?? '';
+    expect(text.indexOf('Help with order box')).toBeGreaterThan(text.indexOf('Contact support'));
+    expect(text.indexOf('Contact form')).toBeGreaterThan(text.indexOf('Help with order box'));
+  });
+
   it('says when the page did not load, with Try again', async () => {
     render(await InfoFailed({ name: 'Privacy policy', path: '/privacy' }));
     expect(screen.getByRole('alert').textContent).toContain("This page didn't load.");

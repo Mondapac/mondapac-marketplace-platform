@@ -50,6 +50,8 @@ import { SAMPLE_SELLER_SIGN_UP } from './sample-seller-sign-up.ts';
 import { cardSetup, storefrontApiConfig, storefrontHostFor } from './config.ts';
 import { sellerSignInUrls } from './seller-sign-in.ts';
 import { callSellerSignUp, type SellerSignUpCall } from './seller-sign-up-api.ts';
+import { callSupportMessage, type SupportMessageAnswer } from '../help/support-message-api.ts';
+import type { ContactInput } from '../help/contact-rules.ts';
 import { sampleSellers } from './sample-sellers.ts';
 import { sampleClosedStore, sampleUnavailableProduct } from './sample-unavailable.ts';
 import { loadSellerRings } from '../reviews/reviews-source.ts';
@@ -726,6 +728,26 @@ export async function resendSellerVerification(email: string): Promise<SellerSig
   const call = await sellerSignUpCall('verification-email');
   if (call === null) return { kind: 'failed' };
   return callSellerSignUp(call, 'verification-email', { email });
+}
+
+/**
+ * The contact form (notifications `POST notifications/support-messages`, footer pages phase 2):
+ * mailed to the Market's support address. Not connected or an unknown host: failed, logged
+ * without anything typed.
+ */
+export async function submitSupportMessage(input: ContactInput): Promise<SupportMessageAnswer> {
+  const off = (reason: string): SupportMessageAnswer => {
+    console.log(JSON.stringify({ msg: 'storefront.support-message.off', reason }));
+    return { kind: 'failed' };
+  };
+  const config = storefrontApiConfig();
+  if (config === null) return off('not-connected');
+  const { apiBaseUrl, clientAddressKey } = config;
+  if (clientAddressKey === null) return off('no-key');
+  const incoming = await headers();
+  const host = storefrontHostFor(config, incoming.get('host'));
+  if (host === undefined) return off('unknown-host');
+  return callSupportMessage({ apiBaseUrl, clientAddressKey, host, incoming }, input);
 }
 
 /**

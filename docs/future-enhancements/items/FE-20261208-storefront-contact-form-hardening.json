@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261208-storefront-contact-form-hardening",
+  "area": "storefront",
+  "title": "Contact form: extra spam and abuse guards",
+  "desc": "Hassan's optional points on PR 1783: a honeypot field, a separate per-Market cap on mails to the support inbox, removing Unicode direction characters (\\p{Cf}) from the name, and a Reply-To header to the shopper's address (needs MailMessage support).",
+  "src": "Review of PR 1783 (Hassan), 8 Dec 2026",
+  "date": "2026-12-08",
+  "trig": "Spam reaches the support inbox, or the support queue lands",
+  "prio": "متوسط",
+  "status": "موکول"
+}

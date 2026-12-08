@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261208-storefront-contact-form-photo",
+  "area": "storefront",
+  "title": "Contact form: add a photo",
+  "desc": "The design's contact form has an optional photo (damaged or warm food). Phase 2 ships text only; a photo needs a safe upload path (malware scan, size limit, private storage) and a link in the support mail.",
+  "src": "Footer pages phase 2 (PR contact form), 8 Dec 2026",
+  "date": "2026-12-08",
+  "trig": "Support asks for photos often, or the support queue lands",
+  "prio": "متوسط",
+  "status": "موکول"
+}

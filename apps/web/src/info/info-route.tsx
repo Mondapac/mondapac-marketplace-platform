@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import type { ReactNode } from 'react';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { pageMetadata, seoDescription } from '../seo/metadata.ts';
 import { ComingSoon, comingSoonMetadata, type ComingSoonPage } from '../shell/coming-soon.tsx';
@@ -49,7 +50,16 @@ export async function infoMetadata(key: FooterInfoKey): Promise<Metadata> {
   });
 }
 
-export async function InfoRoute({ page: key }: { readonly page: FooterInfoKey }) {
+export async function InfoRoute({
+  page: key,
+  top,
+  bottom,
+}: {
+  readonly page: FooterInfoKey;
+  /** Built-in parts around the admin's text (Help with order box, contact form), shown once it is published. */
+  readonly top?: ReactNode;
+  readonly bottom?: ReactNode;
+}) {
   const read = await loadInfoPage(key, await getLocale());
   if (read.kind === 'none') return <ComingSoon page={INFO_PAGE_NAMES[key]} />;
   const t = await getTranslations('coming-soon');
@@ -61,6 +71,8 @@ export async function InfoRoute({ page: key }: { readonly page: FooterInfoKey })
       content={read.page}
       legal={LEGAL_INFO_PAGES.has(key)}
       showHelp={!NO_HELP_BOX.has(key)}
+      top={top}
+      bottom={bottom}
     />
   );
 }

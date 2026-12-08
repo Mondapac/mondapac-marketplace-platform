@@ -11,6 +11,7 @@ export const NOTIFICATIONS_STATUS: Readonly<Record<string, number>> = Object.fre
   'validation.failed': 400,
   'notifications.conflict': 409,
   'notifications.notice-not-found': 404,
+  'notifications.support-unavailable': 503,
 });
 
 export function fail(status: number, code: string, details?: object): HttpException {

@@ -52,6 +52,7 @@ it('maps every refusal code of the notifications routes to its exact status', ()
     'validation.failed': 400,
     'notifications.conflict': 409,
     'notifications.notice-not-found': 404,
+    'notifications.support-unavailable': 503,
   });
 });
 

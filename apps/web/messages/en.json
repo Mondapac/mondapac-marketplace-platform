@@ -2270,5 +2270,48 @@
       "replied": "The seller replied to your review of {product}.",
       "helpful": "Your review of {product} was marked helpful {count, plural, one {# time} other {# times}} so far. Thank you for helping other shoppers."
     }
+  },
+  "help-contact": {
+    "form-title": "Send us a message",
+    "field-name": "Name",
+    "field-email": "Email",
+    "field-orderReference": "Order number (optional)",
+    "field-topic": "Topic",
+    "field-message": "Message",
+    "order-hint": "For example MP-7K3D-9QXA. You'll find it on your order page.",
+    "topic-choose": "Choose a topic",
+    "topic": {
+      "order-problem": "Order problem",
+      "delivery": "Delivery",
+      "refund": "Refund",
+      "account": "Account",
+      "certificates": "Certificates",
+      "selling": "Selling on Mondapac",
+      "other": "Something else"
+    },
+    "send": "Send message",
+    "sending": "Sending…",
+    "sent": "Thanks, your message is on its way. We usually reply within one business day, to the email address you gave.",
+    "failed": "Your message wasn't sent. Try again in a moment, or email support@mondapac.com.au.",
+    "throttled": "Too many messages were sent from here. Wait a minute, then try again.",
+    "order-help-title": "Help with order",
+    "order-help-question": "What went wrong?",
+    "reason": {
+      "missing-damaged": "Something is missing or damaged",
+      "wrong-item": "I received the wrong item",
+      "late": "My order is late or didn't arrive",
+      "cancel-change": "I want to cancel or change it",
+      "payment-refund": "A question about payment or a refund"
+    },
+    "error": {
+      "name-required": "Enter your name.",
+      "email-required": "Enter your email address.",
+      "email-format": "Enter an email address like name@example.com.",
+      "orderReference-format": "Check the order number, for example MP-7K3D-9QXA.",
+      "topic-required": "Choose a topic.",
+      "message-required": "Write your message.",
+      "message-length": "Your message is too short. Tell us a little more.",
+      "other": "Check this field."
+    }
   }
 }

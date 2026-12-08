@@ -1,6 +1,6 @@
 import { getLocale, getTranslations } from 'next-intl/server';
 import Link from 'next/link';
-import { Fragment } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { formatInstantDay } from '../format/instant.ts';
 import { Icon } from '../icons/icon.tsx';
 import type {
@@ -106,6 +106,8 @@ export async function InfoPage({
   content,
   legal,
   showHelp,
+  top,
+  bottom,
 }: {
   /** The page's name in the buyer's language (the footer's own label). */
   readonly name: string;
@@ -114,6 +116,10 @@ export async function InfoPage({
   readonly legal: boolean;
   /** "Still need help?" at the end; not on the Help centre itself or the contact page. */
   readonly showHelp: boolean;
+  /** Shown under the name, before the admin's text (the "Help with order" box). */
+  readonly top?: ReactNode;
+  /** Shown after the admin's text and questions (the contact form). */
+  readonly bottom?: ReactNode;
 }) {
   const [t, locale] = await Promise.all([getTranslations('info-page'), getLocale()]);
   const updated =
@@ -131,6 +137,7 @@ export async function InfoPage({
           <small>{meta}</small>
         </p>
       )}
+      {top}
       {content.sections.map((section) => (
         <Section key={section.id} section={section} />
       ))}
@@ -154,6 +161,7 @@ export async function InfoPage({
           </div>
         </section>
       )}
+      {bottom}
       {showHelp ? (
         <section className="info-help" aria-labelledby="info-help-title">
           <h2 id="info-help-title">{t('help-title')}</h2>
