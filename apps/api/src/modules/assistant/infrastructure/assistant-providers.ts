@@ -54,6 +54,11 @@ import {
   INSIGHTS_REPOSITORY,
   type InsightsRepository,
 } from '../application/ports/insights.repository';
+import {
+  CHANGE_SET_REPOSITORY,
+  type ChangeSetRepository,
+} from '../application/ports/change-set.repository';
+import { PrismaChangeSetRepository } from './prisma-change-set.repository';
 import { CatalogueQuickPrompts } from './catalogue-quick-prompts';
 import { CryptoGuestTokens } from './crypto-guest-tokens';
 import { HmacPreviewTokens } from './hmac-preview-tokens';
@@ -111,6 +116,13 @@ export const assistantProviders: readonly FactoryProvider[] = [
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): SellerSettingsRepository =>
       new PrismaSellerSettingsRepository(prisma),
+  },
+  // The ChangeSet engine's store (phase 1).
+  {
+    provide: CHANGE_SET_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): ChangeSetRepository =>
+      new PrismaChangeSetRepository(prisma),
   },
   {
     provide: SELLER_USAGE_REPOSITORY,

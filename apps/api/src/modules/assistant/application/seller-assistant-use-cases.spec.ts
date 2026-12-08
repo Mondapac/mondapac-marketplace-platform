@@ -32,6 +32,8 @@ import {
   FakeSellerTools,
   FakeTools,
   FixedBlockedWords,
+  FixedChangeSetAccess,
+  MemoryChangeSets,
   FixedQuickPrompts,
   FixedSellerEntitlements,
   MemoryConversations,
@@ -185,6 +187,8 @@ describe.each(TEST_MARKET_IDS)('seller assistant use cases in market %s', (code)
       sellerEntitlements: entitlements,
       sellerRuntime: model,
       sellerTools,
+      changeSets: new MemoryChangeSets(),
+      changeSetAccess: new FixedChangeSetAccess(),
     };
   });
 

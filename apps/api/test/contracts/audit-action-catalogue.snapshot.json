@@ -841,6 +841,22 @@
     }
   },
   {
+    "action": "assistant.change-set.created",
+    "targetType": "assistant.seller-conversation",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "draftRows": "integer",
+      "expiresAt": "instant",
+      "kind": "enumOf(price-list|bulk-edit)",
+      "priceRows": "integer",
+      "rows": "integer",
+      "stockRows": "integer",
+      "withheld": "integer"
+    }
+  },
+  {
     "action": "assistant.preview-token.issued",
     "targetType": "assistant.settings",
     "targetId": "enumOf(assistant-settings)",

@@ -34,6 +34,17 @@ import type {
   SellerUsageRepository,
 } from '../ports/seller-assistant';
 import type { SellerToolRequest } from '../../domain/seller-tools';
+import type {
+  ChangeSetAccess,
+  ChangeSetHolder,
+  ChangeSetRepository,
+} from '../ports/change-set.repository';
+import {
+  targetKey,
+  type ChangeSet,
+  type ChangeSetRight,
+  type StoredChangeSet,
+} from '../../domain/change-set';
 import {
   DEFAULT_SELLER_ASSISTANT_SETTINGS,
   type SellerAssistantSettings,
@@ -732,5 +743,100 @@ export function noSellerAssistant() {
     sellerEntitlements: new FixedSellerEntitlements(),
     sellerRuntime: new FakeSellerRuntime(),
     sellerTools: new FakeSellerTools(),
+    changeSets: new MemoryChangeSets(),
+    changeSetAccess: new FixedChangeSetAccess(),
   };
+}
+
+// ---------------------------------------------------------------------------------------------
+// The ChangeSet engine's ports (phase 1).
+
+/** Change sets in memory, with the same holder filter and single use as the table. */
+export class MemoryChangeSets implements ChangeSetRepository {
+  readonly sets: (StoredChangeSet & { market: string; discardedAt: Temporal.Instant | null })[] =
+    [];
+
+  private open(market: MarketContext, holder: ChangeSetHolder, id: string, now: Temporal.Instant) {
+    return this.sets.find(
+      (set) =>
+        set.market === market.marketId &&
+        set.id === id &&
+        set.owner.sellerId === holder.sellerId &&
+        set.owner.accountId === holder.accountId &&
+        set.discardedAt === null &&
+        Temporal.Instant.compare(set.expiresAt, now) > 0,
+    );
+  }
+  liveCount(market: MarketContext, sellerId: string, now: Temporal.Instant) {
+    return Promise.resolve(
+      this.sets.filter(
+        (set) =>
+          set.market === market.marketId &&
+          set.owner.sellerId === sellerId &&
+          set.discardedAt === null &&
+          Temporal.Instant.compare(set.expiresAt, now) > 0,
+      ).length,
+    );
+  }
+  insert(market: MarketContext, changeSet: ChangeSet) {
+    this.sets.push({
+      ...changeSet,
+      market: market.marketId,
+      discarded: false,
+      discardedAt: null,
+      usedRows: [],
+    });
+    return Promise.resolve();
+  }
+  find(market: MarketContext, holder: ChangeSetHolder, id: string) {
+    const set = this.sets.find(
+      (candidate) =>
+        candidate.market === market.marketId &&
+        candidate.id === id &&
+        candidate.owner.sellerId === holder.sellerId &&
+        candidate.owner.accountId === holder.accountId,
+    );
+    return Promise.resolve(
+      set === undefined ? null : { ...set, discarded: set.discardedAt !== null },
+    );
+  }
+  discard(market: MarketContext, holder: ChangeSetHolder, id: string, now: Temporal.Instant) {
+    const set = this.open(market, holder, id, now);
+    if (set === undefined) return Promise.resolve(false);
+    set.discardedAt = now;
+    return Promise.resolve(true);
+  }
+  useRow(
+    market: MarketContext,
+    holder: ChangeSetHolder,
+    id: string,
+    key: string,
+    now: Temporal.Instant,
+  ) {
+    const set = this.open(market, holder, id, now);
+    const row = set?.rows.find((candidate) => targetKey(candidate.target) === key);
+    if (set === undefined || row === undefined || set.usedRows.includes(row.rowNo)) {
+      return Promise.resolve(null);
+    }
+    (set as unknown as { usedRows: number[] }).usedRows = [...set.usedRows, row.rowNo];
+    return Promise.resolve(row);
+  }
+  purgeExpired(market: MarketContext, before: Temporal.Instant, limit: number) {
+    const expired = this.sets
+      .filter(
+        (set) =>
+          set.market === market.marketId && Temporal.Instant.compare(set.expiresAt, before) < 0,
+      )
+      .slice(0, limit);
+    for (const set of expired) this.sets.splice(this.sets.indexOf(set), 1);
+    return Promise.resolve(expired.length);
+  }
+}
+
+/** The caller's change-set rights: a fixed set (every right by default). */
+export class FixedChangeSetAccess implements ChangeSetAccess {
+  held = new Set<ChangeSetRight>(['price', 'stock', 'draft']);
+  rights() {
+    return Promise.resolve(this.held as ReadonlySet<ChangeSetRight>);
+  }
 }
