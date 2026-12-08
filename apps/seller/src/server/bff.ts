@@ -67,6 +67,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'reporting/seller/daily/export',
     // The saved views of the order list (ordering; query: `listKey`).
     'ordering/seller/saved-filters',
+    // The Today's tasks counts, read by the menu badge (needs-action v2 phase 2).
+    'dashboard/seller/tasks',
     'commission-payouts/seller/ledger',
     // The lower commission on the shop's exclusive customers and what it saved (no query).
     'commission-payouts/seller/exclusive-commission',

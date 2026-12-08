@@ -5,6 +5,7 @@ import {
   DashboardCard,
   DashboardSlot,
   WorkQueueCard,
+  needsAction,
   workQueueRows,
   type DashboardSource,
   type GridLayout,
@@ -16,11 +17,11 @@ import {
 } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import type { Widget } from '../dashboard/types.ts';
-import { labelKey, sellerQueue, type WorkQueueAnswer } from './queues.ts';
+import { TASKS_PAGE, labelKey, sellerQueue, type WorkQueueAnswer } from './queues.ts';
 
 const ID = 'dash-tasks';
 
-function useDefinitions(): (key: string) => WorkQueueDefinition | null {
+export function useDefinitions(): (key: string) => WorkQueueDefinition | null {
   const t = useTranslations('tasks');
   return (key) => {
     const queue = sellerQueue(key);
@@ -29,7 +30,7 @@ function useDefinitions(): (key: string) => WorkQueueDefinition | null {
   };
 }
 
-function useLabels(): WorkQueueCardLabels {
+export function useLabels(): WorkQueueCardLabels {
   const t = useTranslations('tasks');
   const status = (value: WorkQueueStatus, age: string | null, row: WorkQueueRow): string => {
     switch (value.kind) {
@@ -74,6 +75,7 @@ function useLabels(): WorkQueueCardLabels {
 }
 
 function Card({ widget }: { readonly widget: Widget<WorkQueueAnswer> }) {
+  const t = useTranslations('tasks');
   const td = useTranslations('dashboard');
   const locale = useLocale();
   const labels = useLabels();
@@ -82,13 +84,21 @@ function Card({ widget }: { readonly widget: Widget<WorkQueueAnswer> }) {
     return <DashboardCard id={ID} title={labels.title} error={td('error.card')} />;
   }
   const generated = Date.parse(widget.value.generatedAt);
+  const rows = workQueueRows(widget.value, define);
+  const waiting = rows.filter(needsAction).length;
   return (
     <WorkQueueCard
       id={ID}
-      rows={workQueueRows(widget.value, define)}
+      rows={rows}
       labels={labels}
       locale={locale}
       now={Number.isNaN(generated) ? Date.now() : generated}
+      open={{
+        href: TASKS_PAGE,
+        label: t('open', { count: waiting }),
+        shortLabel: t('open-short', { count: waiting }),
+      }}
+      levelHref={(level) => `${TASKS_PAGE}?view=${level}`}
     />
   );
 }

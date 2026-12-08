@@ -4,6 +4,7 @@ import type { HelpRegistry } from '@mondapac/ui';
 export const HELP_REGISTRY: HelpRegistry = {
   pages: [
     { route: '/', slug: 'home' },
+    { route: '/tasks', slug: 'tasks' },
     { route: '/orders', slug: 'orders' },
     { route: '/orders/[sellerOrderId]', slug: 'orders-sellerOrderId' },
     { route: '/orders/[sellerOrderId]/packing-slip', slug: 'orders-sellerOrderId-packing-slip' },

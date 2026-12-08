@@ -92,6 +92,7 @@
     "collapse": "Collapse sidebar",
     "expand": "Expand sidebar",
     "home": "Dashboard",
+    "tasks": "Today's tasks",
     "setup": "Seller account",
     "products": "Products",
     "offers": "Offers",
@@ -409,6 +410,32 @@
   },
   "tasks": {
     "title": "Today's tasks",
+    "open": "Open all tasks{count, plural, =0 {} other { ({count, number})}}",
+    "open-short": "Open all{count, plural, =0 {} other { ({count, number})}}",
+    "badge": "{count, plural, one {# task needs} other {# tasks need}} you",
+    "page": {
+      "error": "Your tasks could not be loaded. Try again. If it keeps happening, tell support.",
+      "no-access": {
+        "title": "You can't see today's tasks",
+        "body": "Your role has no access to any of them."
+      },
+      "views": "Views",
+      "view": {
+        "needs-action": "Needs you",
+        "all": "All tasks",
+        "critical": "Urgent",
+        "today": "Today",
+        "review": "When you have time"
+      },
+      "col": {
+        "task": "Task",
+        "items": "Items",
+        "status": "Status"
+      },
+      "empty": "All clear: nothing needs you right now.",
+      "no-match": "No tasks in this view.",
+      "clear": "All clear"
+    },
     "tile": {
       "queues": "items · {tasks, plural, one {# task} other {# tasks}}",
       "clear": "0 items · all clear",
@@ -6408,6 +6435,14 @@
             "href": "/earnings"
           }
         ]
+      },
+      "tasks": {
+        "title": "Today's tasks",
+        "about": "Everything in your store that needs you, most urgent first.",
+        "good": [
+          "Each task opens the page where you do it. The count and the status tell you how many items wait and how long they have waited."
+        ],
+        "related": []
       },
       "performance": {
         "title": "Performance",

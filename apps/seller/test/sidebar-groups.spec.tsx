@@ -175,6 +175,7 @@ describe('seller menu structure', () => {
   const ALL = [...sellerNav.items.flatMap((item) => item.anyOf ?? []), 'catalog.own-product.edit'];
   const WORK = [
     's_home',
+    's_tasks',
     's_orders',
     's_products',
     's_offers',
@@ -231,6 +232,7 @@ describe('seller menu structure', () => {
       ),
     ).toEqual([
       's_home',
+      's_tasks',
       's_orders',
       ['catalogue', ['s_products', 's_offers', 's_import']],
       ['requests', ['s_categories', 's_suggestions', 's_tag_suggestions']],
@@ -249,7 +251,7 @@ describe('seller menu structure', () => {
         .filter((id) => id !== 's_settings');
     expect(
       ids(['reviews.seller.view', 'ordering.seller-order.view', 'catalog.own-category.propose']),
-    ).toEqual(['s_home', 's_orders', 's_categories', 's_reviews', 's_performance']);
+    ).toEqual(['s_home', 's_tasks', 's_orders', 's_categories', 's_reviews', 's_performance']);
   });
 
   it('pins one Settings item to the footer for any settings view key', () => {

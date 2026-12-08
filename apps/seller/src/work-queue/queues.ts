@@ -11,6 +11,9 @@ import { REVIEWS_VIEW_PERMISSION } from '../reviews/types.ts';
 
 export const SELLER_TASKS_PATH = 'dashboard/seller/tasks';
 
+/** The full page of today's tasks. */
+export const TASKS_PAGE = '/tasks';
+
 export interface SellerQueue {
   readonly key: string;
   /** The key the API binds the queue to (dashboard.module.ts); the loader asks only with one. */
