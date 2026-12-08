@@ -14,7 +14,7 @@ import {
 import { useLocale, useTranslations } from 'next-intl';
 import type { Widget } from '../dashboard/types.ts';
 import { useCardLabels, useQueueDefinitions } from './labels.ts';
-import { WORK_QUEUE_PAGE } from './queues.ts';
+import { WORK_QUEUE_PAGE, queueRowHref } from './queues.ts';
 
 const ID = 'dash-needs-action';
 
@@ -27,7 +27,13 @@ function Card({ widget }: { readonly widget: Widget<WorkQueueAnswer> }) {
   if (widget.kind === 'error') {
     return <DashboardCard id={ID} title={labels.title} error={td('error.card')} />;
   }
-  const rows = workQueueRows(widget.value, define);
+  // A queue with no list yet links to its own row on the full page, not to nowhere.
+  const rows = workQueueRows(widget.value, (key) => {
+    const definition = define(key);
+    return definition === null || definition.href !== null
+      ? definition
+      : { ...definition, href: queueRowHref(key) };
+  });
   const generated = Date.parse(widget.value.generatedAt);
   return (
     <WorkQueueCard

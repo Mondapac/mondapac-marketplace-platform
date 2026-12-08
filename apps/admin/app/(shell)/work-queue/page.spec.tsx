@@ -31,9 +31,13 @@ vi.mock('next/headers', () => ({ headers: () => Promise.resolve(new Headers()) }
 vi.mock('../../../src/server/bff.ts', () => ({ panelHostFor: () => ({ marketId: 'AU' }) }));
 vi.mock('../../../src/server/config.ts', () => ({ panelConfig: () => ({}) }));
 vi.mock('../../../src/work-queue/work-queue-list.tsx', () => ({
-  WorkQueueList: ({ initialView }: { readonly initialView: string }) => (
-    <p>{`list ${initialView}`}</p>
-  ),
+  WorkQueueList: ({
+    initialView,
+    initialQueue,
+  }: {
+    readonly initialView: string;
+    readonly initialQueue?: string | null;
+  }) => <p>{`list ${initialView}${initialQueue == null ? '' : ` at ${initialQueue}`}`}</p>,
 }));
 
 const session = (permissionKeys: string[]): AdminSession => ({
@@ -74,6 +78,18 @@ describe('work-queue page', () => {
     expect(screen.getByText('list review')).toBeTruthy();
     cleanup();
     render(await WorkQueuePage(search({ view: '<b>x</b>' })));
+    expect(screen.getByText('list needs-action')).toBeTruthy();
+  });
+
+  it("points at a queue's own row from the card, on All queues unless a view is asked", async () => {
+    render(await WorkQueuePage(search({ queue: 'payments.failed-webhooks' })));
+    expect(screen.getByText('list all at payments.failed-webhooks')).toBeTruthy();
+    cleanup();
+    render(await WorkQueuePage(search({ queue: 'payments.failed-webhooks', view: 'today' })));
+    expect(screen.getByText('list today at payments.failed-webhooks')).toBeTruthy();
+    cleanup();
+    // A key the panel does not know points at nothing.
+    render(await WorkQueuePage(search({ queue: 'future.queue' })));
     expect(screen.getByText('list needs-action')).toBeTruthy();
   });
 

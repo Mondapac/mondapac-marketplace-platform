@@ -11,6 +11,13 @@ export const WORK_QUEUE_PATH = 'dashboard/admin/work-queue';
 /** The full page of every queue. */
 export const WORK_QUEUE_PAGE = '/work-queue';
 
+/**
+ * A queue's own row on the full page (`?view=all&queue=<key>`): where the dashboard card sends a
+ * queue with no list yet (FE-121), so the row is never a dead end. The page tints that row.
+ */
+export const queueRowHref = (key: string): string =>
+  `${WORK_QUEUE_PAGE}?view=all&queue=${encodeURIComponent(key)}`;
+
 export interface AdminQueue {
   readonly key: string;
   /** The keys the API binds the queue to (dashboard.module.ts); the loader asks only with one. */

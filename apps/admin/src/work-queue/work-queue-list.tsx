@@ -30,7 +30,7 @@ import {
 } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { toCsv, toXlsx, type Cell } from '../assistant-insights/export-file.ts';
 import { shortInstantInZone } from '../shared/format.ts';
 import { useLevelText, useQueueDefinitions, useStatusText } from './labels.ts';
@@ -78,12 +78,18 @@ const withSearch = (current: Query, q: string): Query => ({ ...current, q });
 export function WorkQueueList({
   answer,
   initialView,
+  initialQueue = null,
   accountId,
   marketId,
   zone,
 }: {
   readonly answer: WorkQueueAnswer;
   readonly initialView: View;
+  /**
+   * The queue a link pointed at (`?queue=<key>`, the card's row for a queue with no list yet): its
+   * row is tinted and the page moves to it once.
+   */
+  readonly initialQueue?: string | null;
   readonly accountId: string;
   readonly marketId: string;
   /** The IANA zone of the queue's times (ADR-0005). */
@@ -112,6 +118,14 @@ export function WorkQueueList({
     setColumns(cleanColumns(readIds(browserStorage(), storageKey)));
   }, [storageKey]);
   const status = useListLoading(false, true);
+  // The row a link pointed at: brought into view and focused once, on arrival.
+  const pointed = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const target = pointed.current;
+    if (target === null) return;
+    target.scrollIntoView?.({ block: 'center' });
+    target.focus({ preventScroll: true });
+  }, []);
 
   const generated = Date.parse(answer.generatedAt);
   const now = Number.isNaN(generated) ? Date.now() : generated;
@@ -215,7 +229,12 @@ export function WorkQueueList({
       headClassName: 'min-w-64',
       cell: (row) =>
         row.href === null ? (
-          <div className="flex min-w-0 flex-col">
+          <div
+            className="flex min-w-0 flex-col outline-none"
+            {...(row.key === initialQueue
+              ? { id: `queue-${row.key}`, ref: pointed, tabIndex: -1 }
+              : {})}
+          >
             <span className="font-medium wrap-anywhere">{row.label}</span>
             <span className="text-sm text-fg-muted">{t('no-list')}</span>
           </div>
@@ -475,6 +494,7 @@ export function WorkQueueList({
           rowId={(row) => row.key}
           rowName={(row) => row.label}
           columns={tableColumns}
+          highlightedId={initialQueue}
           actions={{
             header: t('col.actions'),
             label: (name) => t('row.menu', { name }),
