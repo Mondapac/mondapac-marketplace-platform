@@ -444,5 +444,54 @@ describe('admin seller list over HTTP (integration, slice 9b)', () => {
         });
       }
     });
+
+    it('answers the owner tab masked, reveals the address only on request with an audit row', async () => {
+      await boot();
+      await seeded(code);
+      const cookie = cookieOf(code, ROOT, 1);
+      const owner = (query: string) =>
+        http()
+          .get(`/identity/admin/sellers/${S_APPROVED}/owner${query}`)
+          .set({ 'x-market-id': code, ...panelHeaders(code, 'admin'), cookie });
+      fakes.audits.length = 0;
+
+      const masked = await owner('');
+      expect(masked.status).toBe(200);
+      expect(masked.headers['cache-control']).toBe('no-store');
+      expect(masked.body).toMatchObject({
+        sellerId: S_APPROVED,
+        state: 'approved',
+        owner: { email: 'o***@e***.com', emailMasked: true, secondFactor: 'off' },
+        invitation: null,
+        suspensions: { entries: [], truncated: false },
+      });
+      expect(fakes.audits).toHaveLength(0);
+
+      const clear = await owner('?reveal=true');
+      expect(clear.status).toBe(200);
+      expect(clear.headers['cache-control']).toBe('no-store');
+      expect(clear.body).toMatchObject({
+        owner: { email: 'owner-approved@Example.com', emailMasked: false },
+      });
+      expect(fakes.audits.map((row) => row.action)).toEqual([
+        'identity.seller-owner.email-revealed',
+      ]);
+      expect(JSON.stringify(logLines)).not.toContain('owner-approved@');
+
+      const noKey = await http()
+        .get(`/identity/admin/sellers/${S_APPROVED}/owner?reveal=true`)
+        .set({
+          'x-market-id': code,
+          ...panelHeaders(code, 'admin'),
+          cookie: cookieOf(code, SUPPORT_NO_KEY, 3),
+        });
+      expect(noKey.status).toBe(403);
+      expect((await owner('').set('x-market-id', code)).status).toBe(200);
+      const unknown = await http()
+        .get(`/identity/admin/sellers/not-a-seller/owner`)
+        .set({ 'x-market-id': code, ...panelHeaders(code, 'admin'), cookie });
+      expect(unknown.status).toBe(404);
+      expect(fakes.audits).toHaveLength(1);
+    });
   });
 });

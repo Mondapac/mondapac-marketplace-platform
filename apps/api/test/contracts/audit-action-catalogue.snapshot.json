@@ -2682,6 +2682,16 @@
     }
   },
   {
+    "action": "identity.seller-owner.email-revealed",
+    "targetType": "identity.account",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "sellerId": "id"
+    }
+  },
+  {
     "action": "identity.seller-second-factor-reset.confirmed",
     "targetType": "identity.second-factor",
     "targetId": "id",

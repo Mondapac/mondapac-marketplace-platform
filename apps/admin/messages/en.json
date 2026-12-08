@@ -1790,6 +1790,7 @@
       "selling": "Selling & delivery",
       "money": "Money",
       "plan": "Plan & features",
+      "owner": "Owner & security",
       "empty": {
         "title": "Nothing to show here yet",
         "body": "Your role has no summary for this seller. Open another tab."
@@ -2169,6 +2170,46 @@
       "stopped": "{saved, plural, one {# part saved} other {# parts saved}} before the code was cancelled. The rest are still unsaved.",
       "summary": "{count, plural, one {# part with unsaved changes} other {# parts with unsaved changes}}",
       "failed": "{count, plural, one {Nothing was saved. The message is on the part.} other {Nothing was saved. The messages are on each part.}}"
+    },
+    "owner-tab": {
+      "unavailable": "This could not be loaded. Reload the page to try again.",
+      "owner": {
+        "title": "Owner",
+        "none": "No owner yet",
+        "none-body": "Nobody has accepted an owner invitation for this seller.",
+        "invite": "Invite owner",
+        "name": "Name",
+        "no-name": "No name given",
+        "email": "Email",
+        "show-email": "Show email",
+        "hide-email": "Hide email",
+        "shown-note": "Shown for this visit only. Each time you show it, it is recorded again.",
+        "email-confirmed": "Email confirmed",
+        "confirmed": "Confirmed",
+        "not-confirmed": "Not confirmed",
+        "last-sign-in": "Last sign-in",
+        "no-sign-in": "No sign-in on record",
+        "two-step": "Two-step sign-in",
+        "on": "On",
+        "off": "Off",
+        "reset": "Reset two-step sign-in"
+      },
+      "invitation": {
+        "email": "Invitation sent to",
+        "sent": "Sent",
+        "expires": "Link expires",
+        "not-sent": "Not sent yet"
+      },
+      "suspensions": {
+        "title": "Suspension history",
+        "none": "This seller has never been suspended.",
+        "suspended": "Suspended",
+        "reinstated": "Reinstated",
+        "by": "by {name}",
+        "by-system": "by the system",
+        "an-admin": "an admin",
+        "truncated": "Only the latest decisions are shown."
+      }
     }
   },
   "certificates": {

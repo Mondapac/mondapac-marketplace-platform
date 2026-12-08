@@ -368,6 +368,7 @@ describe('audit action catalogue of the booted application (PA 3.2)', () => {
       'identity.seller-access.suspended',
       'identity.seller-member.added',
       'identity.seller-member.removed',
+      'identity.seller-owner.email-revealed',
       'identity.seller-second-factor-reset.confirmed',
       'identity.seller-second-factor-reset.requested',
       'identity.seller-step-up-policy.changed',

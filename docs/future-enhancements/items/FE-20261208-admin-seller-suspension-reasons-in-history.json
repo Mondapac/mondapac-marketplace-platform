@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261208-admin-seller-suspension-reasons-in-history",
+  "area": "admin",
+  "title": "Suspension reasons in the seller suspension history",
+  "desc": "The Owner & security tab lists each suspension and reinstatement with who and when, never the reason (the reason is sealed personal data with its own audit duties, identity design 8.1). Showing it needs an audited read of the reason, as the review read does, and Hassan's review.",
+  "src": "Seller page v2 build, phase 7, 8 Dec 2026",
+  "date": "2026-12-08",
+  "trig": "When admins ask to see why a seller was suspended from the seller page",
+  "prio": "پایین",
+  "status": "موکول"
+}

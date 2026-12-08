@@ -76,14 +76,14 @@ export class PrismaSignInRecordRepository implements SignInRecordRepository {
   async latestSuccessBefore(
     market: MarketContext,
     accountId: Id<'Account'>,
-    exceptSession: Id<'Session'>,
+    exceptSession: Id<'Session'> | null,
   ): Promise<Temporal.Instant | null> {
     const row = await this.prisma.tx(market).identitySignInRecord.findFirst({
       where: {
         marketId: market.marketId,
         accountId,
         outcome: 'signed-in',
-        sessionId: { not: exceptSession },
+        ...(exceptSession === null ? {} : { sessionId: { not: exceptSession } }),
       },
       orderBy: { occurredAt: 'desc' },
       select: { occurredAt: true },

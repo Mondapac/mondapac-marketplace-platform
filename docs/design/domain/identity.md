@@ -1023,6 +1023,7 @@ ADR-0022 point 6 answers for a set of seller ids in one call; `sellerAccessOf` t
 | 11 | P1 after Phase 3 | Yes: approve and reject move to the `sellers` review page (8.4); suspend, reinstate, seller invitations and the owner-confirmed reset stay `identity`'s |
 | 12 | One list of owner questions | **Accept:** 14.4 |
 | 13 | Second round (`ux.md` 7.2): more codes, lifetimes by kind, the re-apply limit, admin acceptance with the A8 code | Items 1 and 3: **accepted**, in row 1. Item 4: row 2. Item 2: **accepted** in 3.4 (HF6) |
+| 14 | Admin seller page v2, Owner & security tab (phase 7, Dec 2026) | **Built:** `GET identity/admin/sellers/:sellerId/owner` (use case `identity.admin-seller-owner-read`, key `identity.seller-access.view`, re-checked in the read; refused to system, seller and acting-as actors): owner name, address **masked server-side** (`s***@g***.com`), address confirmed, last successful sign-in, two-step on or off; the pending owner invitation (masked) while there is no owner; suspensions and reinstatements (kind, when, who; never the reason). `reveal=true` answers the address in clear and writes `identity.seller-owner.email-revealed` (seller id only) in the unit that read it; without it the read is read-only and unaudited. Not kept, `Cache-Control: no-store`. Unknown, other Market or malformed id: 404 `seller.unknown` |
 
 ### 8.7 The reviewer notice (mini-review 3; sellers request R-3)
 Designed by Mohammad; ruled by Ali (two rulings, 2026-10-08; the second replaces his C2 with

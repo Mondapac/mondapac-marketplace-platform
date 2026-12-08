@@ -818,6 +818,19 @@ export const CustomerPasswordResetSentByAdminAudit = defineAuditAction({
   after: { linkId: auditField.id() },
 });
 
+/**
+ * An admin asked to see a Seller Owner's sign-in address in clear on the admin seller page
+ * (seller page v2, phase 7, Owner & security tab). Target: the owner's account. Written in the
+ * unit that read the address, before it is answered. `sellerId` names the seller; never the
+ * address or the name.
+ */
+export const SellerOwnerEmailRevealedAudit = defineAuditAction({
+  action: 'identity.seller-owner.email-revealed',
+  targetType: 'identity.account',
+  actors: ['authenticated'],
+  after: { sellerId: auditField.id() },
+});
+
 export const IDENTITY_AUDIT_ACTIONS: readonly AuditActionDefinition[] = Object.freeze([
   RoleSeeded,
   RoleSeedApplied,
@@ -852,6 +865,7 @@ export const IDENTITY_AUDIT_ACTIONS: readonly AuditActionDefinition[] = Object.f
   SecondFactorResetAudit,
   SellerSecondFactorResetRequestedAudit,
   SellerSecondFactorResetConfirmedAudit,
+  SellerOwnerEmailRevealedAudit,
   AdminSessionOpenedAudit,
   OtherSessionsSignedOutAudit,
   AccountErasedAudit,
