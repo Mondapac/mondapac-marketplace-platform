@@ -210,10 +210,12 @@ export function SuperTable<Row>({
             const name = rowName(row);
             const items = actions?.items(row) ?? [];
             const more = expanded?.(row) ?? null;
+            // A tinted row tints its sticky Actions cell too (it has a background of its own).
+            const tinted = isOn(row) || id === highlightedId;
             return (
               <Fragment key={id}>
                 <tr
-                  className={`${CARD_TABLE.row} max-lg:relative ${isOn(row) || id === highlightedId ? 'bg-selected' : ''}`}
+                  className={`${CARD_TABLE.row} max-lg:relative ${tinted ? 'bg-selected' : ''}`}
                   {...(id === highlightedId ? { 'data-highlighted': 'true' } : {})}
                 >
                   {selection === undefined || state === undefined ? null : (
@@ -238,7 +240,13 @@ export function SuperTable<Row>({
                     </td>
                   ))}
                   {actions === undefined ? null : (
-                    <td className={CARD_TABLE.actions}>
+                    <td
+                      className={
+                        tinted
+                          ? CARD_TABLE.actions.replace('lg:bg-surface', 'lg:bg-selected')
+                          : CARD_TABLE.actions
+                      }
+                    >
                       {items.length === 0 ? null : (
                         <Menu label={actions.label(name)} items={[...items]} />
                       )}
