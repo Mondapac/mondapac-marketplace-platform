@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261208-admin-seller-owner-tab-not-submitted",
+  "area": "admin",
+  "title": "Owner & security tab for sellers that submitted nothing",
+  "desc": "Seller page v2 shows a seller that has not submitted an application as the progress view only, with no header or tabs. The design asks for Overview, Owner & security and Activity tabs there too (Invite owner in the header). The Owner & security tab and its API (identity/admin/sellers/:id/owner) already answer for such sellers.",
+  "src": "Seller page v2 build, phase 7 (PR for the Owner & security tab), 8 Dec 2026",
+  "date": "2026-12-08",
+  "trig": "When the Activity tab (phase 9) lands, or an admin needs owner facts for a seller with no submission",
+  "prio": "پایین",
+  "status": "موکول"
+}

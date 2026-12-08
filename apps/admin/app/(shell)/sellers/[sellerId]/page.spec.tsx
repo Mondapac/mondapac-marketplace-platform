@@ -161,6 +161,17 @@ vi.mock('../../../../src/payouts/holds-card.tsx', () => ({
     </section>
   ),
 }));
+vi.mock('../../../../src/sellers/owner-tab.tsx', () => ({
+  OwnerTab: (props: { read: unknown; canInvite: boolean; canResetOwner: boolean }) => (
+    <div
+      data-read={props.read === null ? 'none' : 'read'}
+      data-invite={String(props.canInvite)}
+      data-reset={String(props.canResetOwner)}
+    >
+      owner tab
+    </div>
+  ),
+}));
 vi.mock('../../../../src/server/admin-shell.tsx', () => ({
   AdminShell: ({ children }: { readonly children: ReactNode }) => <main>{children}</main>,
 }));
@@ -601,5 +612,42 @@ describe('admin seller page: tabs', () => {
     await show('plan');
     const paths = mocks.get.mock.calls.map((call) => String(call[0]));
     expect(paths.some((path) => path.includes('commission-payouts'))).toBe(false);
+  });
+
+  it('offers Owner & security to a holder of the seller access key, and reads the owner masked', async () => {
+    mocks.session.mockResolvedValue({
+      kind: 'ok',
+      session: session([...keys, 'identity.seller-access.view']),
+    });
+    await show('owner');
+    expect(
+      screen.getByRole('link', { name: 'Owner & security' }).getAttribute('aria-current'),
+    ).toBe('page');
+    expect(mocks.get).toHaveBeenCalledWith(`identity/admin/sellers/${SELLER}/owner`);
+    expect(screen.getByText('owner tab').getAttribute('data-invite')).toBe('false');
+  });
+
+  it('reads the owner address in clear only on an explicit reveal of the owner tab', async () => {
+    mocks.session.mockResolvedValue({
+      kind: 'ok',
+      session: session([...keys, 'identity.seller-access.view']),
+    });
+    render(
+      await SellerReviewPage({
+        params: Promise.resolve({ sellerId: SELLER }),
+        searchParams: Promise.resolve({ tab: 'owner', reveal: '1' }),
+      }),
+    );
+    expect(mocks.get).toHaveBeenCalledWith(`identity/admin/sellers/${SELLER}/owner?reveal=true`);
+    // The business details stay masked: a reveal is for the tab it was asked on.
+    expect(mocks.get).toHaveBeenCalledWith(`sellers/admin/${SELLER}/review`);
+  });
+
+  it('hides Owner & security without the seller access key', async () => {
+    mocks.session.mockResolvedValue({ kind: 'ok', session: session(keys) });
+    await show('owner');
+    expect(names()).not.toContain('Owner & security');
+    const paths = mocks.get.mock.calls.map((call) => String(call[0]));
+    expect(paths.some((path) => path.includes('/owner'))).toBe(false);
   });
 });

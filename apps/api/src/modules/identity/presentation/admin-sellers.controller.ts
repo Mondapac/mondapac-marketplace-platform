@@ -44,6 +44,10 @@ import type {
   SellerAccessDecided,
   SellerAccessDecisionFailure,
 } from '../application/use-cases/approve-seller-access.use-case';
+import {
+  AdminSellerOwnerRead,
+  type AdminSellerOwnerView,
+} from '../application/use-cases/admin-seller-owner-read.use-case';
 import { InviteSeller } from '../application/use-cases/invite-seller.use-case';
 import {
   ListSellerAccounts,
@@ -69,6 +73,7 @@ import {
   AdminSellerListOrphanRowView,
   AdminSellerListPageView,
   AdminSellerListSellerRowView,
+  AdminSellerOwnerReadView,
   AdminSellerReasonRequest,
   AdminSellerSecondFactorResetRequested,
 } from './admin-sellers.dto';
@@ -238,7 +243,49 @@ export class AdminSellersController {
     private readonly revokeSellerInvitation: RevokeSellerInvitation,
     private readonly listSellerAccounts: ListSellerAccounts,
     private readonly startOwnerSecondFactorReset: StartSellerOwnerSecondFactorReset,
+    private readonly sellerOwnerRead: AdminSellerOwnerRead,
   ) {}
+
+  @Get('sellers/:sellerId/owner')
+  @ReadsSession()
+  @ApiOperation({
+    summary: 'The owner and security of a seller (admin seller page, Owner & security tab)',
+    description:
+      "Needs identity.seller-access.view. The owner's name, masked address, address confirmed, " +
+      'last sign-in and two-step sign-in on or off; the pending owner invitation (masked) while ' +
+      'there is no owner; the suspensions and reinstatements (kind, when, who; never a reason). ' +
+      '`reveal=true` answers the address in clear and writes one audit row in the same unit; ' +
+      'without it nothing is audited. Never cached.',
+  })
+  @ApiParam(SELLER_PARAM)
+  @ApiQuery({
+    name: 'reveal',
+    required: false,
+    description: 'true: the owner address in clear (audited). Not kept for the next read.',
+  })
+  @ApiOkResponse({ type: AdminSellerOwnerReadView })
+  @ApiUnauthorizedResponse({ type: ApiErrorBody, description: UNAUTHORIZED })
+  @ApiForbiddenResponse({ type: ApiErrorBody, description: 'access.denied' })
+  @ApiNotFoundResponse({
+    type: ApiErrorBody,
+    description: 'seller.unknown (also another Market, unregistered or a malformed id)',
+  })
+  @ApiServiceUnavailableResponse({ type: ApiErrorBody, description: 'access.unavailable' })
+  async owner(
+    @Call() context: CallContext,
+    @Param('sellerId') sellerId: string,
+    @Query('reveal') reveal: string | undefined,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<AdminSellerOwnerReadView> {
+    // Personal data, and a reveal must never be served again from a cache.
+    response.setHeader('Cache-Control', 'no-store');
+    const result = await this.sellerOwnerRead.execute(context, {
+      sellerId,
+      reveal: reveal === 'true',
+    });
+    const outcome = result.ok ? ownerReadView(result.value) : refusal(result.error);
+    return this.settle('identity.admin-seller-owner-read', context, outcome);
+  }
 
   @Get('sellers')
   @ReadsSession()
@@ -680,6 +727,40 @@ export class AdminSellersController {
     if (outcome instanceof HttpException) throw outcome;
     return outcome;
   }
+}
+
+/** The Owner & security answer; instants as ISO strings. */
+function ownerReadView(value: AdminSellerOwnerView): AdminSellerOwnerReadView {
+  return {
+    sellerId: value.sellerId,
+    state: value.state,
+    owner:
+      value.owner === null
+        ? null
+        : { ...value.owner, lastSignInAt: value.owner.lastSignInAt?.toString() ?? null },
+    invitation:
+      value.invitation === null
+        ? null
+        : {
+            email: value.invitation.email,
+            sentAt: value.invitation.sentAt.toString(),
+            expiresAt: value.invitation.expiresAt?.toString() ?? null,
+          },
+    suspensions:
+      value.suspensions === null
+        ? null
+        : {
+            truncated: value.suspensions.truncated,
+            entries: value.suspensions.entries.map((entry) => ({
+              kind: entry.kind,
+              decidedAt: entry.decidedAt.toString(),
+              decidedBy:
+                entry.decidedBy.kind === 'admin'
+                  ? { kind: 'admin', displayName: entry.decidedBy.displayName }
+                  : { kind: 'system', displayName: null },
+            })),
+          },
+  };
 }
 
 /** The answer of an issued seller invitation: ids only. */

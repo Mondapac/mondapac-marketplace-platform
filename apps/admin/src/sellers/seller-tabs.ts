@@ -7,12 +7,13 @@ import { MEMBERSHIPS_VIEW_PERMISSION } from '../memberships/types.ts';
 import { HOLD_VIEW_PERMISSION, TERMS_VIEW_PERMISSION } from '../payouts/seller-types.ts';
 import { REFUND_LIMITS_VIEW_PERMISSION } from '../refund-limits/types.ts';
 import { SETTLEMENT_VIEW_PERMISSION } from '../commission/types.ts';
+import { OWNER_VIEW_PERMISSION } from './owner-types.ts';
 
 /**
  * The tabs of the admin seller page (seller page v2, phase 2). A closed list: `?tab=` with any
- * other value opens the default tab. Owner & security and Activity join in their own phases.
+ * other value opens the default tab. Activity joins in its own phase.
  */
-export const SELLER_TABS = ['overview', 'business', 'selling', 'money', 'plan'] as const;
+export const SELLER_TABS = ['overview', 'business', 'selling', 'money', 'plan', 'owner'] as const;
 export type SellerTab = (typeof SELLER_TABS)[number];
 
 /** Whether a role has something to see on a tab; a tab with nothing for the role is not offered. */
@@ -39,6 +40,8 @@ export function tabVisible(tab: SellerTab, keys: readonly string[]): boolean {
         SELLER_VIEW_PERMISSION,
         BLOG_ACCESS_PERMISSION,
       );
+    case 'owner':
+      return has(OWNER_VIEW_PERMISSION);
   }
 }
 

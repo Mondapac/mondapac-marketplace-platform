@@ -1621,7 +1621,7 @@ export class IdentityFakes {
             record.marketId === market.marketId &&
             record.accountId === accountId &&
             record.outcome === 'signed-in' &&
-            record.sessionId !== exceptSession,
+            (exceptSession === null || record.sessionId !== exceptSession),
         )
         .reduce<Temporal.Instant | null>(
           (best, record) =>

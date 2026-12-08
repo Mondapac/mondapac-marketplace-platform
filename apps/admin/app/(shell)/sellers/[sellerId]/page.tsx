@@ -53,6 +53,12 @@ import { ACCESS, ACCESS_TONE } from '../../../../src/sellers/access-tone.ts';
 import { storeUrlOf } from '../../../../src/sellers/header-links.ts';
 import { SELLER_TABS, resolveTab, tabVisible } from '../../../../src/sellers/seller-tabs.ts';
 import { SaveGroup } from '../../../../src/sellers/save-group.tsx';
+import { OwnerTab } from '../../../../src/sellers/owner-tab.tsx';
+import {
+  OWNER_INVITE_PERMISSION,
+  ownerPath,
+  type SellerOwnerRead,
+} from '../../../../src/sellers/owner-types.ts';
 import { SellerHeader } from '../../../../src/sellers/seller-header.tsx';
 import { known } from '../../../../src/sellers/format.ts';
 import { VIEW_PERMISSION as ORDERS_VIEW_PERMISSION } from '../../../../src/orders/types.ts';
@@ -298,6 +304,8 @@ export default async function SellerReviewPage({
   // audited request, only on the Business details tab, never kept for the next visit.
   const query = await searchParams;
   const reveal = query?.reveal === '1' && query.tab === 'business';
+  // The owner's address, likewise: only on the Owner & security tab, on an explicit request.
+  const revealOwner = query?.reveal === '1' && query.tab === 'owner';
   const result = await serverGet<ReviewRead>(
     `sellers/admin/${sellerId}/review${reveal ? '?reveal=true' : ''}`,
   );
@@ -452,6 +460,23 @@ export default async function SellerReviewPage({
             </SellerEditForm>
           </SaveGroup>
         </>
+      );
+    } else if (tab === 'owner') {
+      const read = await serverGet<SellerOwnerRead>(ownerPath(sellerId, revealOwner));
+      if (read.kind === 'signed-out') redirect('/session-ended');
+      panel = (
+        <OwnerTab
+          sellerId={sellerId}
+          read={read.kind === 'ok' ? read.body : null}
+          zone={localZone(gate.session.timezone, gate.session.marketTimezone)}
+          csrfToken={csrfToken}
+          canResetOwner={permissionKeys.includes(OWNER_RESET_PERMISSION)}
+          canInvite={permissionKeys.includes(OWNER_INVITE_PERMISSION)}
+          reveal={{
+            showHref: `/sellers/${sellerId}?tab=owner&reveal=1`,
+            hideHref: `/sellers/${sellerId}?tab=owner`,
+          }}
+        />
       );
     } else if (tab === 'plan') {
       const [aiAccess, blogAccess, membership] = await Promise.all([
