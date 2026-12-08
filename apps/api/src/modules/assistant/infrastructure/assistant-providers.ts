@@ -1,7 +1,12 @@
 import { ok } from '@mondapac/shared-kernel';
 import type { FactoryProvider } from '@nestjs/common';
 import { CART_ASSISTANT_FACADE, type CartAssistantFacade } from '../../cart';
-import { CATALOG_ASSISTANT_FACADE, type CatalogAssistantFacade } from '../../catalog';
+import {
+  CATALOG_ASSISTANT_FACADE,
+  CATALOG_SELLER_ASSISTANT_FACADE,
+  type CatalogAssistantFacade,
+  type CatalogSellerAssistantFacade,
+} from '../../catalog';
 import { SELLERS_FACADE, type SellersFacade } from '../../sellers';
 import { SUPPORT_CONTACT_FACADE, type SupportContactFacade } from '../../notifications';
 import { SEARCH_ASSISTANT_FACADE, type SearchAssistantFacade } from '../../search';
@@ -54,6 +59,7 @@ import { CryptoGuestTokens } from './crypto-guest-tokens';
 import { HmacPreviewTokens } from './hmac-preview-tokens';
 import { BasketAssistantTools } from './basket-assistant-tools';
 import { FacadeAssistantTools } from './facade-assistant-tools';
+import { FacadeSellerAssistantTools } from './facade-seller-assistant-tools';
 import { FacadeBasketSources } from './facade-basket-sources';
 import {
   GatewayAssistantRuntime,
@@ -68,10 +74,12 @@ import { MEMBERSHIPS_FACADE, type MembershipsFacade } from '../../memberships';
 import {
   SELLER_ASSISTANT_ENTITLEMENTS,
   SELLER_ASSISTANT_RUNTIME,
+  SELLER_ASSISTANT_TOOLS,
   SELLER_SETTINGS_REPOSITORY,
   SELLER_USAGE_REPOSITORY,
   type SellerAssistantEntitlements,
   type SellerAssistantRuntime,
+  type SellerAssistantTools,
   type SellerSettingsRepository,
   type SellerUsageRepository,
 } from '../application/ports/seller-assistant';
@@ -121,6 +129,12 @@ export const assistantProviders: readonly FactoryProvider[] = [
     inject: [AiGateway],
     useFactory: (gateway: AiGateway): SellerAssistantRuntime =>
       new GatewaySellerAssistantRuntime(gateway),
+  },
+  {
+    provide: SELLER_ASSISTANT_TOOLS,
+    inject: [CATALOG_SELLER_ASSISTANT_FACADE],
+    useFactory: (catalog: CatalogSellerAssistantFacade): SellerAssistantTools =>
+      new FacadeSellerAssistantTools(catalog),
   },
   {
     provide: CONVERSATION_REPOSITORY,

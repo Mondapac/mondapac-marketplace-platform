@@ -20,6 +20,7 @@ import type { SpendRepository } from './ports/spend.repository';
 import type {
   SellerAssistantEntitlements,
   SellerAssistantRuntime,
+  SellerAssistantTools,
   SellerSettingsRepository,
   SellerUsageRepository,
 } from './ports/seller-assistant';
@@ -56,4 +57,5 @@ export interface AssistantDependencies {
   readonly sellerUsage: SellerUsageRepository;
   readonly sellerEntitlements: SellerAssistantEntitlements;
   readonly sellerRuntime: SellerAssistantRuntime;
+  readonly sellerTools: SellerAssistantTools;
 }
