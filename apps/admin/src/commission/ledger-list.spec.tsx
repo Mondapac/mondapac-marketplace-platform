@@ -17,8 +17,8 @@ import { LedgerCard } from './ledger-card.tsx';
 import type { Ledger } from './types.ts';
 
 // The seller page's Commission ledger (super list 27, compact): totals over every row, the
-// order-id search, filters, sort, columns, both List paging modes, selection and Export. No views
-// and no saved filters. The seller is in the path of every call.
+// order-id search, filters, sort, columns, both List paging modes, selection and Export, and saved
+// filters as tabs next to All. The seller is in the path of every call.
 
 const call = vi.mocked(callApi);
 const BRISBANE = 'Australia/Brisbane';
@@ -79,8 +79,13 @@ const failure = (status: number, code: string, details: object = { fields: [] })
   Promise.resolve({ ok: false, failure: { status, code, details } } as never);
 const ok = (body: unknown, status = 200) => Promise.resolve({ ok: true, status, body } as never);
 
-function serve(answer: (url: string) => Answer) {
+// Until a test says otherwise the saved-filter route is not there: the controls stay hidden.
+type SavedRoute = (method: string, path: string) => Promise<never>;
+const noSavedRoute: SavedRoute = () => failure(404, 'not-found');
+
+function serve(answer: (url: string) => Answer, saved: SavedRoute = noSavedRoute) {
   call.mockImplementation((method, path) => {
+    if (path.startsWith('lists/admin/saved-filters')) return saved(method, path);
     if (method !== 'GET' || !path.startsWith(`${LIST}?`)) return failure(404, 'not-found');
     const result = answer(path);
     if (result === 'fail') return failure(503, 'commission-payouts.rate-unavailable');
@@ -117,6 +122,7 @@ function mount(
         accountId={ME}
         marketId={options.marketId ?? 'AU'}
         zone={options.zone ?? BRISBANE}
+        csrfToken="test"
       />
       <Toaster labels={{ region: messages.toast.region, close: messages.toast.close }} />
     </NextIntlClientProvider>,
@@ -865,5 +871,49 @@ describe('Ledger list: columns and Markets', () => {
     fireEvent.change(within(panel).getByLabelText('Value'), { target: { value: '100' } });
     fireEvent.click(within(panel).getByRole('button', { name: 'Apply' }));
     await waitFor(() => expect(lastParams()['minAmount']).toBe('100'));
+  });
+});
+
+describe('Ledger list: saved filters', () => {
+  const item = {
+    id: '0190a000-0000-7000-8000-0000000000e1',
+    listKey: 'admin.commission-payouts.seller-ledger',
+    name: 'Big debits',
+    visibility: 'me',
+    payload: { v: 1, view: 'all', filters: { side: 'debit', minAmount: '100' }, sort: 'amount' },
+    ownedByMe: true,
+    canManage: true,
+    createdAt: '2026-11-01T00:00:00.000Z',
+    updatedAt: '2026-11-01T00:00:00.000Z',
+  };
+  const savedWith =
+    (items: unknown[], canShare = false): SavedRoute =>
+    () =>
+      ok({ items, canShare });
+
+  it('adds a saved filter as a tab and opens it with its filters and sort', async () => {
+    serve(() => pageOf([row(1)]), savedWith([item]));
+    mount();
+    await screen.findByRole('checkbox', { name: `Select ${NAME}` });
+    fireEvent.click(await screen.findByRole('button', { name: 'Big debits' }));
+    await waitFor(() => expect(lastParams()).toMatchObject({ sort: 'amount' }));
+    expect(lastParams()['side']).toBe('debit');
+    expect(screen.getByRole('button', { name: 'Manage filters' })).toBeTruthy();
+  });
+
+  it('offers Save filter only while a filter is active', async () => {
+    serve(() => pageOf([row(1)]), savedWith([], true));
+    mount();
+    await screen.findByRole('checkbox', { name: `Select ${NAME}` });
+    expect(screen.queryByRole('button', { name: 'Save filter…' })).toBeNull();
+    await applyFilter('side', 'debit');
+    expect(await screen.findByRole('button', { name: 'Save filter…' })).toBeTruthy();
+  });
+
+  it('keeps the controls hidden while the saved-filter route cannot answer', async () => {
+    serve(() => pageOf([row(1)]));
+    mount();
+    await screen.findByRole('checkbox', { name: `Select ${NAME}` });
+    expect(screen.queryByRole('button', { name: 'Manage filters' })).toBeNull();
   });
 });

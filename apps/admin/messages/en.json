@@ -5479,6 +5479,8 @@
       "empty": "No ledger rows yet. They appear when this seller's orders are paid.",
       "unavailable": "The commission details could not be loaded.",
       "list": {
+        "views": "Views",
+        "view": { "all": "All" },
         "intro": "Every row of this seller's ledger. The totals above cover all of them.",
         "intro-filtered": "Only the rows that match are listed. The totals above still cover every row of this seller.",
         "loading": "Loading the ledger",
@@ -11844,6 +11846,8 @@
         "active": "Active",
         "list": {
           "intro": "Holds stop the money they cover from being paid out.",
+          "views": "Views",
+          "view": { "all": "All" },
           "intro-counts": "{active, plural, one {# active hold} other {# active holds}} and {released, plural, one {# released hold} other {# released holds}}. A hold stops the money it covers from being paid out.",
           "note": "A dispute, refund or bank-change hold is released by the system when it ends. A suspended seller's hold is released only by an admin.",
           "loading": "Loading the holds",

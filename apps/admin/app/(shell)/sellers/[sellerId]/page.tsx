@@ -538,6 +538,7 @@ export default async function SellerReviewPage({
               accountId={gate.session.accountId}
               marketId={marketId}
               zone={zone}
+              csrfToken={csrfToken}
             />
           ) : null}
           {commission.kind === 'unavailable' ? (

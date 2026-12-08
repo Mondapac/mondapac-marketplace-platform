@@ -234,4 +234,55 @@ describe('the commission-payouts saved-filter lists', () => {
       expect(fieldsOf(OWN_PAYOUTS.parsePayload(payload))).toContainEqual({ path, code });
     });
   });
+
+  describe('the seller page lists (seller page v2, phase 6)', () => {
+    const LEDGER = listOf('admin.commission-payouts.seller-ledger');
+    const HOLDS = listOf('admin.commission-payouts.seller-holds');
+
+    it('guards both with the settlement key and shares with the module key', () => {
+      for (const list of [LEDGER, HOLDS]) {
+        expect(list.population).toBe('admin');
+        expect(list.viewKey).toBe('commission-payouts.settlement.view');
+        expect(list.shareKey).toBe(COMMISSION_PAYOUTS_SAVED_FILTER_SHARE.key);
+      }
+    });
+
+    it('keeps a ledger and a holds document in canonical form', () => {
+      const ledger = LEDGER.parsePayload({
+        v: 1,
+        filters: { kind: 'sale', side: 'credit', recorded: 'last-7-days', minAmount: '10' },
+        sort: 'amount',
+        direction: 'asc',
+      });
+      expect(ledger.ok && ledger.value).toEqual({
+        v: 1,
+        view: 'all',
+        filters: { kind: 'sale', side: 'credit', recorded: 'last-7-days', minAmount: '10' },
+        sort: 'amount',
+        direction: 'asc',
+      });
+      const holds = HOLDS.parsePayload({
+        v: 1,
+        filters: { status: 'active', reason: 'dispute', scope: 'order' },
+        sort: 'active-first',
+      });
+      expect(holds.ok).toBe(true);
+    });
+
+    it.each([
+      [LEDGER, { v: 1, filters: { sellerId: ID } }, 'payload.filters.sellerId', 'unknown'],
+      [LEDGER, { v: 1, filters: { kind: 'tip' } }, 'payload.filters.kind', 'value'],
+      [
+        LEDGER,
+        { v: 1, filters: { minAmount: '500', maxAmount: '10' } },
+        'payload.filters.maxAmount',
+        'range',
+      ],
+      [LEDGER, { v: 1, sort: 'seller' }, 'payload.sort', 'value'],
+      [HOLDS, { v: 1, filters: { status: 'gone' } }, 'payload.filters.status', 'value'],
+      [HOLDS, { v: 1, q: 'abc' }, 'payload.q', 'unknown'],
+    ])('refuses a document the list does not accept (%#)', (list, payload, path, code) => {
+      expect(fieldsOf(list.parsePayload(payload))).toContainEqual({ path, code });
+    });
+  });
 });
