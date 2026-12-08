@@ -1,6 +1,7 @@
 import { getTranslations } from 'next-intl/server';
 import { pageMetadata, seoDescription } from '../../src/seo/metadata.ts';
 import { SellPage } from '../../src/sell/sell-page.tsx';
+import { loadInfoPage } from '../../src/storefront/info-page-source.ts';
 import { loadSellerSignUp } from '../../src/storefront/source.ts';
 
 export async function generateMetadata() {
@@ -9,5 +10,7 @@ export async function generateMetadata() {
 }
 
 export default async function SellRoute() {
-  return <SellPage setup={await loadSellerSignUp()} />;
+  // The Seller terms line under the form shows only once that legal page is published.
+  const [setup, terms] = await Promise.all([loadSellerSignUp(), loadInfoPage('seller-terms')]);
+  return <SellPage setup={setup} sellerTermsLive={terms.kind === 'page'} />;
 }

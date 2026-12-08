@@ -478,7 +478,7 @@
       "cancel-late": "A seller's part can be cancelled here only until that seller marks it ready. After that, use \"Get help with this order\".",
       "pickup": {
         "title": "Pickup code for {seller}",
-        "hint": "You collect this part in person. Show this code to the seller when you pick it up, and not before. MondaPac never asks for it.",
+        "hint": "You collect this part in person. Show this code to the seller when you pick it up, and not before. Mondapac never asks for it.",
         "tries": "The seller has {count, plural, one {# try} other {# tries}} left to enter this code.",
         "locked": "The seller entered a wrong code too many times, so this code is locked. Get a new code to collect your order.",
         "renew": "Get a new code",
@@ -1028,7 +1028,7 @@
       "answer-required": "Please answer this question.",
       "reason": "What went wrong? (optional)",
       "reason-none": "Choose a reason",
-      "reason-hint": "Only the seller and MondaPac see this.",
+      "reason-hint": "Only the seller and Mondapac see this.",
       "reasons": {
         "damaged": "Damaged",
         "missing-items": "Items missing",
@@ -1841,12 +1841,12 @@
     "still-offline": "Still offline. We will try again when your connection is back."
   },
   "sell": {
-    "title": "Sell on MondaPac",
+    "title": "Sell on Mondapac",
     "heading": "Sell your products to local shoppers",
-    "lead": "Open a seller account, add your products and reach customers in {area} who look for verified halal and local food.",
+    "lead": "Open a seller account, add your products and reach shoppers in {area} who look for local food they can trust.",
     "benefits": {
-      "halal-title": "Verified halal badge",
-      "halal-body": "Upload your halal certificate. Once our team checks it, shoppers see the verified badge on your products.",
+      "certificate-title": "Certificate labels, checked by us",
+      "certificate-body": "Upload your certificates. Once our team reviews them, shoppers see the certificate label on your products.",
       "delivery-title": "You set your own delivery",
       "delivery-body": "Choose the delivery methods you offer and your minimum order.",
       "store-title": "Your own store page",
@@ -1855,13 +1855,13 @@
     "questions": "Questions",
     "faq": {
       "start-q": "What do I need to start?",
-      "start-a": "An email address to create the account. Later you will need your {identifier}, business name and address, and a halal certificate if you want the halal badge on your products.",
+      "start-a": "An email address to create the account. Later you will need your {identifier}, business name and address, and any certificates you want shown on your products.",
       "account-q": "Can I use my shopping account?",
       "account-a": "No. Seller accounts are separate from shopping accounts and have their own email and password.",
       "review-q": "How long does the review take?",
       "review-a": "We review each seller by hand. We email you as soon as there is a result, and you can see the status when you sign in.",
-      "certificate-q": "Do I need a halal certificate to sell?",
-      "certificate-a": "No. You can sell without one. The verified halal badge is shown only when we have checked a valid certificate."
+      "certificate-q": "Do I need a certificate to sell?",
+      "certificate-a": "No. You can sell without one. A certificate label is shown only after our team has reviewed a valid certificate."
     },
     "how": "How it works",
     "steps": {
@@ -1870,7 +1870,7 @@
       "confirm-title": "Confirm your email",
       "confirm-body": "Open the link we send you.",
       "details-title": "Add your business details",
-      "details-body": "Your {identifier}, business name, address and, if you sell halal-labelled products, your halal certificate.",
+      "details-body": "Your {identifier}, business name, address and any certificates you hold.",
       "review-title": "We review, then you sell",
       "review-body": "We email you the result. Then add your products and open for orders."
     },
@@ -1883,6 +1883,7 @@
       "password": "Password",
       "password-hint": "{min} to {max} characters.",
       "privacy-notice": "We collect these details to create and protect your account. Read how we handle them in our <privacy>privacy policy</privacy>.",
+      "terms-notice": "By creating an account you agree to the <terms>Seller terms</terms> and <privacy>Privacy policy</privacy>. Read the <guidelines>Seller guidelines</guidelines> before you list products.",
       "submit": "Create account",
       "sending": "Creating your account…",
       "have-account": "Already have a seller account? <link>Sign in</link>",

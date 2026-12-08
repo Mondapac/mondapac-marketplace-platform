@@ -6,7 +6,7 @@ import { SellFaq } from './sell-faq.tsx';
 import { SellerSignUpCard } from './seller-sign-up-card.tsx';
 
 const BENEFITS: readonly { readonly key: string; readonly icon: IconName }[] = [
-  { key: 'halal', icon: 'seal' },
+  { key: 'certificate', icon: 'seal' },
   { key: 'delivery', icon: 'truck' },
   { key: 'store', icon: 'store' },
 ];
@@ -19,7 +19,14 @@ const STEPS = ['account', 'confirm', 'details', 'review'] as const;
  * Narrower: heading, form card, benefits, questions. "How it works" runs full width below. Area
  * and business identifier come from the Market. No commission or fee is stated here (not decided).
  */
-export async function SellPage({ setup }: { readonly setup: SellerSignUpSetup }) {
+export async function SellPage({
+  setup,
+  sellerTermsLive = false,
+}: {
+  readonly setup: SellerSignUpSetup;
+  /** The Seller terms page is published (footer pages phase 3). */
+  readonly sellerTermsLive?: boolean;
+}) {
   const t = await getTranslations('sell');
   const identifier = setup.businessIdentifier;
   return (
@@ -33,6 +40,7 @@ export async function SellPage({ setup }: { readonly setup: SellerSignUpSetup })
           passwordMin={setup.passwordMinLength}
           passwordMax={setup.passwordMaxLength}
           signInUrl={setup.sellerSignInUrl}
+          sellerTermsLive={sellerTermsLive}
         />
         <ul className="sg-pts">
           {BENEFITS.map(({ key, icon }) => (

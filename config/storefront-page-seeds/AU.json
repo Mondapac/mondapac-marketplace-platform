@@ -1,6 +1,6 @@
 {
   "market": "AU",
-  "note": "Starting texts of the AU storefront system pages. Legal pages (terms, privacy, seller-terms; footer pages phase 1, 8 Dec 2026): a second admin publishes them, and publishing is refused while a {{...}} gap is left; a lawyer must approve each text first. Help pages (help, help-delivery, help-returns, help-contact; phase 2): ready to publish as written; Returns follows Terms section 8.",
+  "note": "Starting texts of the AU storefront system pages. Legal pages (terms, privacy, seller-terms; footer pages phase 1, 8 Dec 2026): a second admin publishes them, and publishing is refused while a {{...}} gap is left; a lawyer must approve each text first. Help pages (help, help-delivery, help-returns, help-contact; phase 2): ready to publish as written; Returns follows Terms section 8. About, Certificate labels and Seller guidelines (help-certificates, about, seller-guidelines; phase 3): ready to publish as written, one admin.",
   "pages": {
     "terms": {
       "body": [
@@ -1307,6 +1307,375 @@
                   },
                   {
                     "text": "."
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "help-certificates": {
+      "body": [
+        {
+          "module": "text-block",
+          "config": {
+            "blocks": [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Some products show a certificate label. This page explains what the label means and how we check it."
+                  }
+                ]
+              },
+              {
+                "type": "heading",
+                "level": 2,
+                "text": "What a label means"
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "The seller holds a certificate from an independent certifying body, and our team has reviewed it. The label names the certifying body, and you can open the certificate details from the product page."
+                  }
+                ]
+              },
+              {
+                "type": "heading",
+                "level": 2,
+                "text": "How we review a certificate"
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Before a label can appear, our team checks that the certificate is from a recognised certifying body, that it is in the seller's business name, that it covers the products it is shown on, and that it is in date."
+                  }
+                ]
+              },
+              {
+                "type": "heading",
+                "level": 2,
+                "text": "When a label disappears"
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "A label shows only while the certificate is approved and has not expired. When a certificate expires or is withdrawn, the label is removed from the seller's products straight away."
+                  }
+                ]
+              },
+              {
+                "type": "heading",
+                "level": 2,
+                "text": "What we don't do"
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Mondapac does not issue certificates and does not inspect sellers' kitchens or shops. The certifying body is responsible for the certification itself. Products without a label may still meet a standard; the seller just hasn't shown us a certificate."
+                  }
+                ]
+              },
+              {
+                "type": "heading",
+                "level": 2,
+                "text": "Something doesn't look right?"
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "If you think a label is wrong, tell us through "
+                  },
+                  {
+                    "text": "Contact support",
+                    "href": "/help/contact"
+                  },
+                  {
+                    "text": ". We review every report, and we remove a label while we check it if there is a real concern."
+                  }
+                ]
+              },
+              {
+                "type": "heading",
+                "level": 2,
+                "text": "For sellers"
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Upload your certificate in the seller panel under Settings › Certificates. We email you when it is reviewed, and again before it expires. Read the "
+                  },
+                  {
+                    "text": "Seller guidelines",
+                    "href": "/sell/guidelines"
+                  },
+                  {
+                    "text": "."
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "about": {
+      "body": [
+        {
+          "module": "text-block",
+          "config": {
+            "blocks": [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Mondapac is a Brisbane marketplace for local food sellers: butchers, bakers, grocers, pantry makers and more. We started Mondapac so you can buy from the small sellers you trust, all in one place, and know exactly what you are getting."
+                  }
+                ]
+              },
+              {
+                "type": "heading",
+                "level": 2,
+                "text": "What we stand for"
+              },
+              {
+                "type": "list",
+                "items": [
+                  [
+                    {
+                      "text": "Know where your food comes from. Every product shows the seller who sells it, and sellers must give each food product's country of origin."
+                    }
+                  ],
+                  [
+                    {
+                      "text": "Certificates checked. Our team reviews each certificate before a label appears, and the label goes when the certificate expires. "
+                    },
+                    {
+                      "text": "How certificate labels work",
+                      "href": "/help/certificates"
+                    },
+                    {
+                      "text": "."
+                    }
+                  ],
+                  [
+                    {
+                      "text": "Clear prices. Prices include GST, and you see each seller's minimum order and delivery fee before you pay."
+                    }
+                  ],
+                  [
+                    {
+                      "text": "Local first. Your money goes to local businesses, and every review comes from a real purchase."
+                    }
+                  ]
+                ]
+              },
+              {
+                "type": "heading",
+                "level": 2,
+                "text": "How it works"
+              },
+              {
+                "type": "list",
+                "items": [
+                  [
+                    {
+                      "text": "Set your suburb to see sellers who deliver to you."
+                    }
+                  ],
+                  [
+                    {
+                      "text": "Fill one cart from several sellers."
+                    }
+                  ],
+                  [
+                    {
+                      "text": "Pay once. Each seller prepares its part, and you follow it on your order page."
+                    }
+                  ]
+                ]
+              },
+              {
+                "type": "heading",
+                "level": 2,
+                "text": "Sell with us"
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Run a local food business? "
+                  },
+                  {
+                    "text": "Become a seller",
+                    "href": "/sell"
+                  },
+                  {
+                    "text": "."
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "seller-guidelines": {
+      "body": [
+        {
+          "module": "text-block",
+          "config": {
+            "blocks": [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "These guidelines help shoppers trust every product on Mondapac. They sit alongside the "
+                  },
+                  {
+                    "text": "Seller terms",
+                    "href": "/sell/terms"
+                  },
+                  {
+                    "text": ". If a seller breaks them, we may hide products, pause the store or close the account."
+                  }
+                ]
+              },
+              {
+                "type": "heading",
+                "level": 2,
+                "text": "1. Who can sell"
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "You need an ABN, a food business licence or registration from your local council where required, and a food safety supervisor where your licence requires one. You must be able to show these documents if we ask."
+                  }
+                ]
+              },
+              {
+                "type": "heading",
+                "level": 2,
+                "text": "2. Listing products"
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Titles, photos and descriptions must match the product. Show the ingredients, allergens, country of origin and the storage needs on every food product. Photos must be your own or ones you have permission to use."
+                  }
+                ]
+              },
+              {
+                "type": "heading",
+                "level": 2,
+                "text": "3. Prices and offers"
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Prices include GST. A \"was\" price must be a price you really charged for a reasonable time before the offer. Don't create false urgency."
+                  }
+                ]
+              },
+              {
+                "type": "heading",
+                "level": 2,
+                "text": "4. Certificates"
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Only claim a certification that our team has approved and that is in date. Don't put certification words or logos in product titles, photos or descriptions; the label comes from the approved certificate. See "
+                  },
+                  {
+                    "text": "Certificate labels",
+                    "href": "/help/certificates"
+                  },
+                  {
+                    "text": "."
+                  }
+                ]
+              },
+              {
+                "type": "heading",
+                "level": 2,
+                "text": "5. Orders"
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Accept or decline each order within the time shown in your panel. Mark orders ready on time. Orders not accepted or not ready in time are cancelled and refunded automatically."
+                  }
+                ]
+              },
+              {
+                "type": "heading",
+                "level": 2,
+                "text": "6. Packing and delivery"
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Keep chilled and frozen food cold until it is handed over. Pack food so it arrives safe and clean. Use the delivery options you set up, and keep your delivery area and minimum order up to date."
+                  }
+                ]
+              },
+              {
+                "type": "heading",
+                "level": 2,
+                "text": "7. Customers and reviews"
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Talk to customers through Mondapac only. Don't ask for or reward reviews; see the "
+                  },
+                  {
+                    "text": "Review policy",
+                    "href": "/review-policy"
+                  },
+                  {
+                    "text": "."
+                  }
+                ]
+              },
+              {
+                "type": "heading",
+                "level": 2,
+                "text": "8. Products you can't sell"
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Alcohol, tobacco and vaping products, medicines, supplements or foods sold with health or cure claims, raw unpasteurised milk for drinking, live animals, game or seafood taken without the required licence, food made in an unregistered home kitchen, products under recall, and anything illegal to sell where you or the buyer are."
+                  }
+                ]
+              },
+              {
+                "type": "heading",
+                "level": 2,
+                "text": "9. Fees and payouts"
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Mondapac charges a commission on each sale; your rate is shown in your seller panel. Payouts are sent to your bank account through our payment provider."
                   }
                 ]
               }

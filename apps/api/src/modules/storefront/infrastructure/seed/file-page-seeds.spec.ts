@@ -73,7 +73,7 @@ describe('the checked-in starting texts', () => {
     );
   };
 
-  it('keeps the legal pages unpublishable (gaps) and the help pages ready to publish', () => {
+  it('keeps the legal pages unpublishable (gaps) and the other pages ready to publish', () => {
     for (const [marketId, pages] of Object.entries(seeds)) {
       for (const [key, slots] of Object.entries(pages)) {
         const legal = SYSTEM_PAGES.get(key)!.legal;
@@ -97,10 +97,24 @@ describe('the checked-in starting texts', () => {
     expect(words).toContain('Decisions where our systems play a large part');
   });
 
-  it('has the AU help pages: Help centre (with questions), Delivery, Returns and Contact', () => {
-    const help = Object.keys(seeds.AU ?? {}).filter((key) => !SYSTEM_PAGES.get(key)?.legal);
-    expect(help.sort()).toEqual(['help', 'help-contact', 'help-delivery', 'help-returns']);
+  it('has the AU help and company pages, ready to publish', () => {
+    const open = Object.keys(seeds.AU ?? {}).filter((key) => !SYSTEM_PAGES.get(key)?.legal);
+    expect(open.sort()).toEqual([
+      'about',
+      'help',
+      'help-certificates',
+      'help-contact',
+      'help-delivery',
+      'help-returns',
+      'seller-guidelines',
+    ]);
     expect(seeds.AU!.help!.faq?.[0]?.module).toBe('faq');
+  });
+
+  it('says on Certificate labels that the platform reviews certificates and issues none', () => {
+    const words = Object.values(textsOf(seeds.AU!['help-certificates'])).join(' ');
+    expect(words).toContain('our team has reviewed it');
+    expect(words).toContain('Mondapac does not issue certificates');
   });
 
   it('says on Returns what Terms section 8 says: no change-of-mind returns for food', () => {
