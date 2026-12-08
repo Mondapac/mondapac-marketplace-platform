@@ -212,5 +212,6 @@ function publishProblemText(
   if (problem.code === 'storefront.page-own-draft') return t('error-own-draft');
   if (problem.status === 403) return t('error-denied');
   if (problem.fields.some((field) => field.code === 'too-few-modules')) return t('error-too-few');
+  if (problem.fields.some((field) => field.code === 'placeholder')) return t('error-placeholder');
   return fallback(problem);
 }

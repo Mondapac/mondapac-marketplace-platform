@@ -23,7 +23,9 @@ import {
 import {
   addPlacement,
   defaultPlacements,
+  placeholderProblems,
   placementCount,
+  placementsFrom,
   publishProblems,
   readPlacements,
   removePlacement,
@@ -375,7 +377,13 @@ async function detailOf(
       slots: template.slots,
       draft: {
         versionNo: null,
-        placements: defaultPlacements(template, { title: ref.key }, () => `default-${(n += 1)}`),
+        placements: startingPlacements(
+          deps,
+          context,
+          template,
+          { systemKey: ref.key, title: ref.key },
+          () => `default-${(n += 1)}`,
+        ),
         settings: null,
         updatedAt: null,
         editedByYou: false,
@@ -424,7 +432,9 @@ async function detailOf(
           }
         : {
             versionNo: null,
-            placements: base ?? defaultPlacements(template, page, () => `default-${(n += 1)}`),
+            placements:
+              base ??
+              startingPlacements(deps, context, template, page, () => `default-${(n += 1)}`),
             settings: null,
             updatedAt: null,
             editedByYou: false,
@@ -531,7 +541,28 @@ async function lockForChange(
   return { ok: true, page };
 }
 
-/** The page's draft, created from the published version (or the template's defaults) if none. */
+/**
+ * A page's first draft: the Market's starting text of a system page when it has one (footer pages
+ * phase 1: the legal drafts), else the template's defaults. Only admins read it; buyers see a page
+ * only once it is published.
+ */
+function startingPlacements(
+  deps: StorefrontDependencies,
+  context: CallContext,
+  template: TemplateDefinition,
+  page: { readonly systemKey: string | null; readonly title: string },
+  nextId: () => string,
+): Placements {
+  const seed =
+    page.systemKey === null
+      ? null
+      : (deps.pageSeeds?.forPage(context.market, page.systemKey) ?? null);
+  return seed === null
+    ? defaultPlacements(template, page, nextId)
+    : placementsFrom(template, seed, nextId);
+}
+
+/** The page's draft, created from the published version (or its starting text) if none. */
 async function draftOf(
   deps: StorefrontDependencies,
   context: CallContext,
@@ -551,7 +582,9 @@ async function draftOf(
   const placements =
     published !== null
       ? readPlacements(template, published.placements).placements
-      : defaultPlacements(template, page, () => deps.ids.next<'StorefrontPlacement'>());
+      : startingPlacements(deps, context, template, page, () =>
+          deps.ids.next<'StorefrontPlacement'>(),
+        );
   const id = deps.ids.next<'StorefrontPageVersion'>();
   const versionNo = (await deps.pages.lastVersionNo(market, page.id)) + 1;
   const stored = storedPlacements(placements);
@@ -998,7 +1031,11 @@ export async function publishPage(
     const linked = pending?.kind === 'dynamic' ? pending.linked : page.linked;
     const template = templateOf(page.templateKey);
     const { placements } = readPlacements(template, draft.placements);
-    const problems = publishProblems(template, placements, linked?.type ?? null);
+    // A starting text's `{{...}}` gaps (company name, ABN) must be filled before it goes live.
+    const problems = [
+      ...publishProblems(template, placements, linked?.type ?? null),
+      ...placeholderProblems(placements),
+    ];
     if (problems.length > 0) return err({ code: 'validation.failed', fields: problems } as const);
     const wasPublished = (await deps.pages.findPublished(context.market, page.id)) !== null;
     if (pending !== null) {
