@@ -43,4 +43,5 @@ One setting so far: the Market's support email address.
 - `/help?order=REF` (the order page's "Get help with this order") shows the "Help with order" box:
   five reasons, each opening the form with the order number, its topic and the reason's words.
 - Later (docs/future-enhancements): a photo on the form, a support queue in the admin panel, and
-  filling name and email for a signed-in buyer.
+  filling name and email for a signed-in buyer; extra abuse guards (honeypot, inbox cap, direction
+  characters, Reply-To).
