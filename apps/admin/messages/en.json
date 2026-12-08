@@ -1412,6 +1412,15 @@
         "title": "The store name holds a claim word",
         "body": "Found: {words}. A halal, certified or similar claim is allowed only through an approved certificate. Check the seller's certificates before you approve this name."
       },
+      "mask": {
+        "title": "Personal details are hidden",
+        "body": "Phone, email, addresses, business name and business number show a few characters only. Showing them is recorded in the audit log.",
+        "show": "Show details",
+        "shown-title": "Details shown for this visit",
+        "shown-body": "This view was recorded in the audit log. Each time you show them, it is recorded again. They are hidden when you open the page from the tabs or the list.",
+        "hide": "Hide details",
+        "show-to-review": "Show details to review the change you are about to decide on. Showing them is recorded in the audit log."
+      },
       "current": "Business details",
       "under-review": "Under review",
       "proposed": "Proposed changes",

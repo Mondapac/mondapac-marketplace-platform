@@ -248,7 +248,10 @@ export default async function SellerReviewPage({
   searchParams,
 }: {
   readonly params: Promise<{ readonly sellerId: string }>;
-  readonly searchParams?: Promise<{ readonly tab?: string | string[] }>;
+  readonly searchParams?: Promise<{
+    readonly tab?: string | string[];
+    readonly reveal?: string | string[];
+  }>;
 }) {
   const { sellerId } = await params;
   if (!UUID.test(sellerId)) notFound();
@@ -291,7 +294,13 @@ export default async function SellerReviewPage({
     );
   // The API audits every read of business details, so a page without the permission makes no call.
   if (!gate.session.permissionKeys.includes(REVIEW_PERMISSION)) return message('no-access');
-  const result = await serverGet<ReviewRead>(`sellers/admin/${sellerId}/review`);
+  // Business details are masked by the API unless this visit asks to see them: one explicit,
+  // audited request, only on the Business details tab, never kept for the next visit.
+  const query = await searchParams;
+  const reveal = query?.reveal === '1' && query.tab === 'business';
+  const result = await serverGet<ReviewRead>(
+    `sellers/admin/${sellerId}/review${reveal ? '?reveal=true' : ''}`,
+  );
   if (result.kind === 'signed-out') redirect('/session-ended');
   if (result.kind === 'ok') {
     const { permissionKeys, csrfToken } = gate.session;
@@ -299,7 +308,7 @@ export default async function SellerReviewPage({
       title: t(`sellers.groups.${kind}.title`),
       hint: t(`sellers.groups.${kind}.hint`),
     });
-    const tab = resolveTab((await searchParams)?.tab, permissionKeys, result.body.access);
+    const tab = resolveTab(query?.tab, permissionKeys, result.body.access);
     const decide = {
       canDecide: permissionKeys.includes(DECIDE_PERMISSION),
       canCheck: permissionKeys.includes(CHECK_PERMISSION),
@@ -354,7 +363,17 @@ export default async function SellerReviewPage({
         </>
       );
     } else if (tab === 'business') {
-      panel = <ReviewView review={result.body} decide={decide} header={null} />;
+      panel = (
+        <ReviewView
+          review={result.body}
+          decide={decide}
+          header={null}
+          reveal={{
+            showHref: `/sellers/${sellerId}?tab=business&reveal=1`,
+            hideHref: `/sellers/${sellerId}?tab=business`,
+          }}
+        />
+      );
     } else if (tab === 'selling') {
       const [methods, activities, refundLimits, reviewFlags, reviewStanding] = await Promise.all([
         loadMethods(sellerId, permissionKeys.includes(DELIVERY_VIEW_PERMISSION)),

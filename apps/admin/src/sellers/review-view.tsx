@@ -190,6 +190,7 @@ export async function ReviewView({
   review,
   decide,
   header,
+  reveal,
 }: {
   readonly review: ReviewRead;
   /** The page's own title row (the seller page header); without it the view draws a plain one. */
@@ -201,6 +202,11 @@ export async function ReviewView({
     readonly canCheck: boolean;
     readonly csrfToken: string;
   };
+  /**
+   * Where "Show details" and "Hide details" lead: plain links to this page, so a reveal is one
+   * explicit request, audited by the API, and gone on the next visit.
+   */
+  readonly reveal?: { readonly showHref: string; readonly hideHref: string };
 }) {
   const t = await getTranslations();
   const locale = await getLocale();
@@ -219,6 +225,30 @@ export async function ReviewView({
             </Badge>
           </div>
         </div>
+      )}
+      {reveal === undefined || review.access === 'pending' ? null : (
+        <Banner
+          tone={review.masked ? 'info' : 'attention'}
+          title={t(review.masked ? 'sellers.review.mask.title' : 'sellers.review.mask.shown-title')}
+        >
+          <p>
+            {t(
+              review.masked
+                ? review.current.status === 'pending'
+                  ? 'sellers.review.mask.show-to-review'
+                  : 'sellers.review.mask.body'
+                : 'sellers.review.mask.shown-body',
+            )}
+          </p>
+          <p>
+            <a
+              href={review.masked ? reveal.showHref : reveal.hideHref}
+              className="inline-flex min-h-11 items-center font-medium text-link underline focus-visible:outline-2 focus-visible:outline-focus"
+            >
+              {t(review.masked ? 'sellers.review.mask.show' : 'sellers.review.mask.hide')}
+            </a>
+          </p>
+        </Banner>
       )}
       <Revision
         t={t}

@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261207-seller-page-revision-history",
+  "area": "admin",
+  "title": "Seller page: revision history of business details",
+  "desc": "List of past business-detail revisions (who, when, status) on the Business details tab; the API returns only the current and approved revision today.",
+  "src": "Seller page v2 phase 4 (7 Dec 2026)",
+  "date": "2026-12-07",
+  "trig": "After phase 9 Activity tab, or when a reviewer asks to compare older revisions",
+  "prio": "پایین",
+  "status": "موکول"
+}

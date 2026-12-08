@@ -128,6 +128,14 @@ export class ReviewReadBody {
   access!: string;
 
   @ApiProperty({
+    description:
+      'The business details are masked (a few characters of each personal value) because the ' +
+      'seller is not pending and no reveal was asked for; no audit row was written. Ask again ' +
+      'with reveal=true to read them in clear (audited).',
+  })
+  masked!: boolean;
+
+  @ApiProperty({
     type: ReviewRevisionBody,
     description: 'The revision under review: the pending one, else the latest.',
   })
