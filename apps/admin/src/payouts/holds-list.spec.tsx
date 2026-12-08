@@ -78,8 +78,13 @@ const ok = (body: unknown, status = 200) => Promise.resolve({ ok: true, status, 
 /** What a POST (place or release) answers; set by the test. */
 let post: (path: string, body: unknown) => Promise<never> = () => failure(500, 'unexpected');
 
-function serve(answer: (url: string) => Answer) {
+// Until a test says otherwise the saved-filter route is not there: the controls stay hidden.
+type SavedRoute = (method: string, path: string) => Promise<never>;
+const noSavedRoute: SavedRoute = () => failure(404, 'not-found');
+
+function serve(answer: (url: string) => Answer, saved: SavedRoute = noSavedRoute) {
   call.mockImplementation((method, path, body) => {
+    if (path.startsWith('lists/admin/saved-filters')) return saved(method, path);
     if (method === 'POST') return post(path, body);
     if (method !== 'GET' || !path.startsWith(`${LIST}?`)) return failure(404, 'not-found');
     const result = answer(path);
@@ -978,5 +983,45 @@ describe('Holds list: columns and Markets', () => {
     expect(
       screen.queryByText(/(Times|Dates)( and days)?( are shown)?( are)? in [A-Z]/u),
     ).toBeNull();
+  });
+});
+
+describe('Payout holds list: saved filters', () => {
+  const item = {
+    id: '0190a000-0000-7000-8000-0000000000e1',
+    listKey: 'admin.commission-payouts.seller-holds',
+    name: 'Open disputes',
+    visibility: 'me',
+    payload: {
+      v: 1,
+      view: 'all',
+      filters: { status: 'active', reason: 'dispute' },
+      sort: 'placed',
+    },
+    ownedByMe: true,
+    canManage: true,
+    createdAt: '2026-11-01T00:00:00.000Z',
+    updatedAt: '2026-11-01T00:00:00.000Z',
+  };
+  const savedWith =
+    (items: unknown[], canShare = false): SavedRoute =>
+    () =>
+      ok({ items, canShare });
+
+  it('adds a saved filter as a tab and opens it with its filters and sort', async () => {
+    serve(() => pageOf([row(1)]), savedWith([item]));
+    mount();
+    await firstRow();
+    fireEvent.click(await screen.findByRole('button', { name: 'Open disputes' }));
+    await waitFor(() => expect(lastParams()).toMatchObject({ status: 'active', sort: 'placed' }));
+    expect(lastParams()['reason']).toBe('dispute');
+    expect(screen.getByRole('button', { name: 'Manage filters' })).toBeTruthy();
+  });
+
+  it('keeps the controls hidden while the saved-filter route cannot answer', async () => {
+    serve(() => pageOf([row(1)]));
+    mount();
+    await firstRow();
+    expect(screen.queryByRole('button', { name: 'Manage filters' })).toBeNull();
   });
 });

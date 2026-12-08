@@ -42,6 +42,7 @@ createRoot(document.getElementById('root')!).render(
           accountId="0190a000-0000-7000-8000-0000000000a1"
           marketId="AU"
           zone="Australia/Brisbane"
+          csrfToken="shots"
         />
       </main>
     </StepUpProvider>
