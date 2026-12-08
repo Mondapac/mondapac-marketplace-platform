@@ -57,6 +57,7 @@ describe('admin nav: Inbox', () => {
       compact: true,
     });
     expect(adminNav.items.filter((item) => item.group === 'inbox').map((item) => item.id)).toEqual([
+      'work-queue',
       'seller-requests',
       'certificates',
       'review-queue',
@@ -67,8 +68,9 @@ describe('admin nav: Inbox', () => {
   });
 
   it('opens Seller requests on the review tab of the sellers list, for sellers.seller.view', () => {
-    expect(ids(['sellers.seller.view']).slice(0, 3)).toEqual([
+    expect(ids(['sellers.seller.view']).slice(0, 4)).toEqual([
       'home',
+      'work-queue',
       'seller-requests',
       'sellers',
     ]);
@@ -101,6 +103,7 @@ describe('admin nav: Catalogue', () => {
   it('shows Products for catalog.product.view, with the package icon, in the catalogue group', () => {
     expect(ids(['catalog.product.view'])).toEqual([
       'home',
+      'work-queue',
       'review-queue',
       'offer-reviews',
       'products',
@@ -147,7 +150,7 @@ describe('admin nav: Catalogue', () => {
 
 describe('admin nav: Buyer reviews', () => {
   it('shows the queue for reviews.moderation.queue, in the Customers group', () => {
-    expect(ids(['reviews.moderation.queue'])).toEqual(['home', 'review-moderation']);
+    expect(ids(['reviews.moderation.queue'])).toEqual(['home', 'work-queue', 'review-moderation']);
     expect(adminNav.items.find((entry) => entry.id === 'review-moderation')).toMatchObject({
       href: '/reviews/moderation',
       group: 'customers',
@@ -188,6 +191,7 @@ describe('admin nav: daily work only', () => {
       adminNav.items.filter((item) => item.placement !== 'footer').map((item) => item.id),
     ).toEqual([
       'home',
+      'work-queue',
       'seller-requests',
       'certificates',
       'review-queue',
@@ -285,7 +289,7 @@ describe('admin nav: Settings', () => {
 
 describe('admin nav: Disputes', () => {
   it('is there for commission-payouts.dispute.view, in Accounting after the seller accounts', () => {
-    expect(ids(['commission-payouts.dispute.view'])).toEqual(['home', 'disputes']);
+    expect(ids(['commission-payouts.dispute.view'])).toEqual(['home', 'work-queue', 'disputes']);
     const money = adminNav.items
       .filter((item) => item.group === 'accounting')
       .map((item) => item.id);
@@ -306,7 +310,7 @@ describe('admin nav: Disputes', () => {
 
 describe('admin nav: Payouts', () => {
   it('sits in Accounting right before Seller accounts, for commission-payouts.payout.view', () => {
-    expect(ids(['commission-payouts.payout.view'])).toEqual(['home', 'payouts']);
+    expect(ids(['commission-payouts.payout.view'])).toEqual(['home', 'work-queue', 'payouts']);
     expect(ids(['commission-payouts.payout.approve'])).toEqual(['home']);
     const order = adminNav.items.map((item) => item.id);
     expect(order.indexOf('payouts')).toBe(order.indexOf('payout-accounts') - 1);
@@ -328,7 +332,7 @@ describe('admin nav: Settings', () => {
 
 describe('admin nav: Brands', () => {
   it('is there for catalog.brand.read, in the Catalogue group, with the tag icon', () => {
-    expect(ids(['catalog.brand.read'])).toEqual(['home', 'brands']);
+    expect(ids(['catalog.brand.read'])).toEqual(['home', 'work-queue', 'brands']);
     expect(adminNav.items.find((item) => item.id === 'brands')).toMatchObject({
       icon: 'tag',
       href: '/catalog/brands',
@@ -348,6 +352,7 @@ describe('admin nav: Attributes', () => {
     expect(ids(['catalog.attribute.view'])).toEqual(['home', 'attributes']);
     expect(ids(['catalog.attribute.view', 'catalog.brand.read'])).toEqual([
       'home',
+      'work-queue',
       'attributes',
       'brands',
     ]);
@@ -434,7 +439,7 @@ describe('admin nav: Marketing', () => {
 
 describe('admin nav: Audit Logs > Security', () => {
   it('is the Security item under Audit Logs, for security.centre.view only', () => {
-    expect(ids(['security.centre.view'])).toEqual(['home', 'security']);
+    expect(ids(['security.centre.view'])).toEqual(['home', 'work-queue', 'security']);
     expect(ids(['security.alerts.respond'])).toEqual(['home']);
     expect(adminNav.items.find((item) => item.id === 'security')).toMatchObject({
       href: '/security/alerts',
@@ -450,6 +455,6 @@ describe('admin nav: Audit Logs > Security', () => {
     );
     expect(
       sections.map((section) => (section.kind === 'group' ? section.group.id : section.item.id)),
-    ).toEqual(['home', 'audit-logs']);
+    ).toEqual(['home', 'work-queue', 'audit-logs']);
   });
 });

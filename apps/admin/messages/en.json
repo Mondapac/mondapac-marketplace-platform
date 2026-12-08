@@ -1,6 +1,7 @@
 {
   "inbox-badges": {
-    "label": "{waiting} waiting for you{overdue, plural, =0 {} other {, # overdue}}"
+    "label": "{waiting} waiting for you{overdue, plural, =0 {} other {, # overdue}}",
+    "queues": "{count, plural, one {# queue needs} other {# queues need}} action"
   },
   "panel": {
     "name": "Admin",
@@ -115,6 +116,7 @@
     "refunds": "Refunds",
     "invoices": "Invoices",
     "price-holds": "Pricing",
+    "work-queue": "Work queue",
     "review-queue": "Catalogue requests",
     "certificates": "Certification",
     "payout-accounts": "Seller accounts",
@@ -673,7 +675,6 @@
     },
     "page": {
       "title": "Work queue",
-      "back": "Back to the dashboard",
       "note": "Counted at {time}. Counts can be up to a minute old; reload the page for new ones.",
       "error": "The work queue could not be loaded. Try again. If it keeps happening, tell support.",
       "no-access": {
@@ -743,9 +744,16 @@
         "count": "Items",
         "overdue": "Overdue",
         "oldest": "Waiting since",
+        "limit": "Overdue after",
         "status": "Status",
         "actions": "Actions",
         "due": "Due"
+      },
+      "limit": {
+        "deadline": "At its deadline",
+        "minutes": "{count, plural, one {# minute} other {# minutes}}",
+        "hours": "{count, plural, one {# hour} other {# hours}}",
+        "days": "{count, plural, one {# day} other {# days}}"
       },
       "no-status": "On time",
       "no-list": "No list for these items yet",

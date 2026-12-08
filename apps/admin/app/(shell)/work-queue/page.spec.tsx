@@ -70,7 +70,7 @@ describe('work-queue page', () => {
   it('reads the work queue and opens the view a link asks for, else Needs action', async () => {
     render(await WorkQueuePage(search({ view: 'review' })));
     expect(mocks.get).toHaveBeenCalledWith('dashboard/admin/work-queue');
-    expect(screen.getByRole('heading', { level: 1, name: 'Work queue' })).toBeTruthy();
+    // The list draws the page title and the Export button on one row (SuperList heading).
     expect(screen.getByText('list review')).toBeTruthy();
     cleanup();
     render(await WorkQueuePage(search({ view: '<b>x</b>' })));

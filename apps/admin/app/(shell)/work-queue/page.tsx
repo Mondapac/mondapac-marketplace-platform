@@ -54,11 +54,6 @@ export default async function WorkQueuePage({
     workQueueRows(answer.body, (key) =>
       adminQueue(key) === null ? null : { label: key, href: null, signal: 'age' },
     ).length > 0;
-  const back = (
-    <a className="mb-1 inline-flex min-h-12 items-center font-medium text-link underline" href="/">
-      {t('work-queue.page.back')}
-    </a>
-  );
   let body: React.ReactNode;
   if (answer.kind === 'forbidden' || (answer.kind === 'ok' && !known)) {
     body = (
@@ -78,7 +73,6 @@ export default async function WorkQueuePage({
     const marketId = panelHostFor(panelConfig(), (await headers()).get('host'))?.marketId ?? '';
     body = (
       <>
-        <PageHeader title={title} className="mb-4" />
         <WorkQueueList
           answer={answer.body}
           initialView={view}
@@ -90,8 +84,7 @@ export default async function WorkQueuePage({
     );
   }
   return (
-    <AdminShell session={gate.session} activeId="home" title={title}>
-      {back}
+    <AdminShell session={gate.session} activeId="work-queue" title={title}>
       {body}
     </AdminShell>
   );
