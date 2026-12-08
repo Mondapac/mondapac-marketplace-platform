@@ -1,6 +1,6 @@
 {
   "market": "AU",
-  "note": "Starting texts of the AU legal pages (footer pages phase 1, 8 Dec 2026). An admin's first draft of each page starts with this text; buyers never see it until a second admin publishes the page, and publishing is refused while a {{...}} gap is left. Drafts only: a lawyer must approve each text first.",
+  "note": "Starting texts of the AU storefront system pages. Legal pages (terms, privacy, seller-terms; footer pages phase 1, 8 Dec 2026): a second admin publishes them, and publishing is refused while a {{...}} gap is left; a lawyer must approve each text first. Help pages (help, help-delivery, help-returns, help-contact; phase 2): ready to publish as written; Returns follows Terms section 8.",
   "pages": {
     "terms": {
       "body": [
@@ -781,6 +781,532 @@
                 "spans": [
                   {
                     "text": "These terms are governed by the law of Queensland."
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "help": {
+      "body": [
+        {
+          "module": "text-block",
+          "config": {
+            "blocks": [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Answers to common questions about orders, delivery, refunds and your account. If you can't find what you need, our support team is here to help."
+                  }
+                ]
+              },
+              {
+                "type": "heading",
+                "level": 2,
+                "text": "Browse by topic"
+              },
+              {
+                "type": "list",
+                "items": [
+                  [
+                    {
+                      "text": "Track my order",
+                      "href": "/account/orders"
+                    }
+                  ],
+                  [
+                    {
+                      "text": "Delivery and minimum orders",
+                      "href": "/help/delivery"
+                    }
+                  ],
+                  [
+                    {
+                      "text": "Returns and refunds",
+                      "href": "/help/returns"
+                    }
+                  ],
+                  [
+                    {
+                      "text": "Certificate labels",
+                      "href": "/help/certificates"
+                    }
+                  ],
+                  [
+                    {
+                      "text": "Selling on Mondapac",
+                      "href": "/sell"
+                    }
+                  ],
+                  [
+                    {
+                      "text": "Contact support",
+                      "href": "/help/contact"
+                    }
+                  ]
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "faq": [
+        {
+          "module": "faq",
+          "config": {
+            "title": "Frequently asked questions",
+            "items": [
+              {
+                "question": "Why is my order split into parts?",
+                "answer": [
+                  {
+                    "text": "Each seller prepares and sends its own part of your order. You see one order, but each part has its own status, and may arrive or be ready at a different time."
+                  }
+                ]
+              },
+              {
+                "question": "What is a minimum order?",
+                "answer": [
+                  {
+                    "text": "Each seller sets its own minimum. Your cart shows how much more you need to add for each seller before you can check out."
+                  }
+                ]
+              },
+              {
+                "question": "When am I charged?",
+                "answer": [
+                  {
+                    "text": "You pay for the whole order at checkout. If a seller can't fill its part, or doesn't accept it in time, that part is cancelled and refunded to your card in full, delivery included."
+                  }
+                ]
+              },
+              {
+                "question": "Can I cancel my order?",
+                "answer": [
+                  {
+                    "text": "Yes, from the order page, until the seller marks your part ready. After that, choose \"Get help with this order\"."
+                  }
+                ]
+              },
+              {
+                "question": "How do pickup codes work?",
+                "answer": [
+                  {
+                    "text": "For pickup orders, your order page shows a code for each seller. Show it when you collect. If your part is not collected in time, it is cancelled and refunded, and the code stops working."
+                  }
+                ]
+              },
+              {
+                "question": "How long does a refund take?",
+                "answer": [
+                  {
+                    "text": "We send the refund straight away. Your bank usually shows it within 3 to 10 business days."
+                  }
+                ]
+              },
+              {
+                "question": "Do prices include GST?",
+                "answer": [
+                  {
+                    "text": "Yes. All prices include GST. Delivery is priced for each seller before you pay."
+                  }
+                ]
+              },
+              {
+                "question": "Can I get a tax invoice?",
+                "answer": [
+                  {
+                    "text": "Your order page lists the GST for each seller's part. If you need a tax invoice, "
+                  },
+                  {
+                    "text": "contact support",
+                    "href": "/help/contact"
+                  },
+                  {
+                    "text": " with your order number."
+                  }
+                ]
+              },
+              {
+                "question": "What does a certificate label mean?",
+                "answer": [
+                  {
+                    "text": "The seller holds a certificate that our team has reviewed. "
+                  },
+                  {
+                    "text": "Read more about certificate labels",
+                    "href": "/help/certificates"
+                  },
+                  {
+                    "text": "."
+                  }
+                ]
+              },
+              {
+                "question": "How do I change my email or delete my account?",
+                "answer": [
+                  {
+                    "text": "Go to Your account, then Settings."
+                  }
+                ]
+              },
+              {
+                "question": "How do I contact a seller?",
+                "answer": [
+                  {
+                    "text": "Orders, delivery problems and refunds are handled through Mondapac, so seller contact details are not shown. "
+                  },
+                  {
+                    "text": "Contact our support team",
+                    "href": "/help/contact"
+                  },
+                  {
+                    "text": " and we will talk to the seller for you."
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "help-delivery": {
+      "body": [
+        {
+          "module": "text-block",
+          "config": {
+            "blocks": [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Mondapac brings together local food sellers. Each seller chooses how it delivers, its delivery area and its minimum order, and you see all of it before you pay."
+                  }
+                ]
+              },
+              {
+                "type": "heading",
+                "level": 2,
+                "text": "Ways to get your order"
+              },
+              {
+                "type": "list",
+                "items": [
+                  [
+                    {
+                      "text": "Pickup: collect from the seller with your pickup code. No delivery fee."
+                    }
+                  ],
+                  [
+                    {
+                      "text": "Instant: delivered as soon as the seller has it ready, usually within a few hours."
+                    }
+                  ],
+                  [
+                    {
+                      "text": "Same day: order before the seller's cut-off time (shown at checkout) to receive it today."
+                    }
+                  ],
+                  [
+                    {
+                      "text": "Scheduled: choose a day and time window that suits you."
+                    }
+                  ]
+                ]
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Not every seller offers every option. Checkout shows only what is available at your address."
+                  }
+                ]
+              },
+              {
+                "type": "heading",
+                "level": 2,
+                "text": "Where we deliver"
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Set your suburb or postcode with \"Deliver to\" at the top of the page. We then show the sellers and delivery options for your area."
+                  }
+                ]
+              },
+              {
+                "type": "heading",
+                "level": 2,
+                "text": "Delivery fees"
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Delivery is priced for each seller at checkout, before you pay, based on your address, the delivery option and the size of the order. The fee is part of the total you see. There are no extra charges after you pay."
+                  }
+                ]
+              },
+              {
+                "type": "heading",
+                "level": 2,
+                "text": "Minimum orders"
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Each seller sets a minimum order, shown on its store page and in your cart. You can't check out with a seller until you reach its minimum."
+                  }
+                ]
+              },
+              {
+                "type": "heading",
+                "level": 2,
+                "text": "Who delivers"
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Some sellers deliver with their own drivers. Others use courier partners booked through Mondapac. Either way, you follow the delivery on your order page."
+                  }
+                ]
+              },
+              {
+                "type": "heading",
+                "level": 2,
+                "text": "Chilled and frozen food"
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Sellers pack chilled and frozen food to keep it cold on the way. Please make sure someone can receive it, and put it in the fridge or freezer straight away. If cold food arrives warm, don't eat it: tell us through \"Get help with this order\" and add a photo."
+                  }
+                ]
+              },
+              {
+                "type": "heading",
+                "level": 2,
+                "text": "Late or missing delivery"
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Your order page shows where each part is. If it is late or doesn't arrive, choose \"Get help with this order\"."
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "help-returns": {
+      "body": [
+        {
+          "module": "text-block",
+          "config": {
+            "blocks": [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "If something is wrong with your order, we will put it right. This page explains what you can expect and how to ask."
+                  }
+                ]
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Our goods come with guarantees that cannot be excluded under the Australian Consumer Law. You are entitled to a replacement or refund for a major failure and compensation for any other reasonably foreseeable loss or damage. You are also entitled to have the goods repaired or replaced if the goods fail to be of acceptable quality and the failure does not amount to a major failure."
+                  }
+                ]
+              },
+              {
+                "type": "heading",
+                "level": 2,
+                "text": "When you can get a refund or replacement"
+              },
+              {
+                "type": "list",
+                "items": [
+                  [
+                    {
+                      "text": "An item is missing from your order"
+                    }
+                  ],
+                  [
+                    {
+                      "text": "An item arrived damaged, spoiled, or not cold enough"
+                    }
+                  ],
+                  [
+                    {
+                      "text": "You received the wrong item or the wrong size"
+                    }
+                  ],
+                  [
+                    {
+                      "text": "The food is past its use-by date, or not as described"
+                    }
+                  ],
+                  [
+                    {
+                      "text": "Your order didn't arrive"
+                    }
+                  ]
+                ]
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "For a major problem you choose between a refund and a replacement."
+                  }
+                ]
+              },
+              {
+                "type": "heading",
+                "level": 2,
+                "text": "Change of mind"
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Food can't be returned because you changed your mind, unless the seller's product page says it accepts such returns (for example sealed, non-perishable products). This does not affect your rights under the Australian Consumer Law."
+                  }
+                ]
+              },
+              {
+                "type": "heading",
+                "level": 2,
+                "text": "How to ask"
+              },
+              {
+                "type": "list",
+                "items": [
+                  [
+                    {
+                      "text": "Open the order in Your account and choose \"Get help with this order\"."
+                    }
+                  ],
+                  [
+                    {
+                      "text": "Choose the items and tell us what went wrong. A photo helps us decide quickly."
+                    }
+                  ],
+                  [
+                    {
+                      "text": "Keep the item until we reply, but don't eat it. You don't need to send food back unless we ask."
+                    }
+                  ]
+                ]
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Please contact us as soon as you notice the problem, ideally within 48 hours for fresh, chilled or frozen food, so we can check it with the seller."
+                  }
+                ]
+              },
+              {
+                "type": "heading",
+                "level": 2,
+                "text": "Your refund"
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "We refund to the card you paid with. If you prefer, we can give you store credit instead, but only if you ask for it. Refunds include the delivery fee when the whole part was affected. Your bank usually shows the refund within 3 to 10 business days."
+                  }
+                ]
+              },
+              {
+                "type": "heading",
+                "level": 2,
+                "text": "Cancellations"
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "You can cancel a seller's part from your order page until the seller marks it ready, and get a full refund. If a seller declines your order, doesn't accept it in time, or doesn't get it ready in time, we cancel that part and refund you in full automatically."
+                  }
+                ]
+              },
+              {
+                "type": "heading",
+                "level": 2,
+                "text": "Who decides"
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Mondapac handles every request with the seller. Sellers can't refuse a refund that the law requires."
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "help-contact": {
+      "body": [
+        {
+          "module": "text-block",
+          "config": {
+            "blocks": [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Our team answers every message, usually within one business day. For an order, the fastest way is \"Get help with this order\" on the order page."
+                  }
+                ]
+              },
+              {
+                "type": "heading",
+                "level": 2,
+                "text": "Email"
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Write to support@mondapac.com.au. Add your order number if your message is about an order."
+                  }
+                ]
+              },
+              {
+                "type": "heading",
+                "level": 2,
+                "text": "Complaints"
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "If you are not happy with how we handled your request, reply to our answer and ask for it to be reviewed by a manager. We will reply within 10 business days. If it is still not resolved, you can contact the consumer protection agency in your state or territory (in Queensland, the Office of Fair Trading). For privacy complaints, see our "
+                  },
+                  {
+                    "text": "Privacy policy",
+                    "href": "/privacy"
+                  },
+                  {
+                    "text": "."
                   }
                 ]
               }
