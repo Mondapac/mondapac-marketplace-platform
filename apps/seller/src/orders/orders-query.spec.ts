@@ -9,6 +9,7 @@ import {
   queryString,
   routeSearch,
   sortIdOf,
+  tabFromAddress,
 } from './orders-query.ts';
 
 const NOW = new Date('2026-10-15T03:00:00.000Z');
@@ -125,5 +126,18 @@ describe('search, sort and presets', () => {
       'ordering/seller/orders?limit=20&status=delivered&from=2026-12-01T00%3A00%3A00.000Z',
     );
     expect(firstPagePath('prev-next')).toContain('paging=prev-next');
+    expect(firstPagePath('prev-next')).toContain('status=awaiting-acceptance');
+    expect(firstPagePath('pages', 'ready')).toContain('status=ready');
+    expect(firstPagePath('pages', 'all')).not.toContain('status=');
+  });
+
+  it('reads the tab of the address, and New orders for anything it does not know', () => {
+    expect(tabFromAddress('preparing')).toBe('preparing');
+    expect(tabFromAddress('ready')).toBe('ready');
+    expect(tabFromAddress('all')).toBe('all');
+    // `to-ship` has no tab of its own; a list, an empty or an unknown value opens New orders.
+    for (const value of ['to-ship', '', 'nonsense', undefined, ['ready', 'shipped']]) {
+      expect(tabFromAddress(value)).toBe(DEFAULT_QUERY.tab);
+    }
   });
 });

@@ -42,7 +42,7 @@ export const SELLER_QUEUES: readonly SellerQueue[] = [
     // Paid orders waiting for the seller to accept or reject (seller accept flow).
     key: 'ordering.awaiting-acceptance',
     requires: ORDER_VIEW_PERMISSION,
-    href: '/orders',
+    href: '/orders?tab=awaiting-acceptance',
     signal: 'age',
     showsAge: true,
   },
@@ -63,16 +63,18 @@ export const SELLER_QUEUES: readonly SellerQueue[] = [
   },
   // Today.
   {
+    // Accepted and not ready yet: the Preparing tab (the orders page reads `tab`, phase 3).
     key: 'ordering.to-ship-today',
     requires: ORDER_VIEW_PERMISSION,
-    href: '/orders',
+    href: '/orders?tab=preparing',
     signal: 'age',
     showsAge: false,
   },
   {
+    // Marked ready, not collected: the Ready tab.
     key: 'ordering.pickups-uncollected',
     requires: ORDER_VIEW_PERMISSION,
-    href: '/orders',
+    href: '/orders?tab=ready',
     signal: 'age',
     showsAge: true,
   },

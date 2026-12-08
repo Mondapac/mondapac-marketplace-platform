@@ -6,6 +6,7 @@ import { panelConfig } from '../../../src/server/config.ts';
 import { SellerShell } from '../../../src/server/seller-shell.tsx';
 import { loadOrdersPage } from '../../../src/server/orders-page.ts';
 import { SellerOrders } from '../../../src/orders/seller-orders.tsx';
+import { tabFromAddress } from '../../../src/orders/orders-query.ts';
 
 export async function generateMetadata() {
   const t = await getTranslations();
@@ -15,12 +16,14 @@ export async function generateMetadata() {
 export default async function OrdersPage({
   searchParams,
 }: {
-  searchParams: Promise<{ view?: string | string[] }>;
+  searchParams: Promise<{ view?: string | string[]; tab?: string | string[] }>;
 }) {
-  const { view } = await searchParams;
+  const { view, tab: asked } = await searchParams;
+  // A task's link (dashboard, Today's tasks) opens the list on its tab: `?tab=preparing`.
+  const tab = tabFromAddress(asked);
   const t = await getTranslations();
   const title = t('orders.title');
-  const page = await loadOrdersPage();
+  const page = await loadOrdersPage(tab);
   if (page.kind === 'unavailable') {
     return (
       <div className="p-6">
@@ -52,6 +55,7 @@ export default async function OrdersPage({
         marketId={marketId}
         csrfToken={page.session.csrfToken}
         initialView={view === 'board' ? 'board' : 'table'}
+        initialTab={tab}
       />
     </SellerShell>
   );

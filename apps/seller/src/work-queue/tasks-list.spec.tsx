@@ -57,7 +57,7 @@ describe('TasksList', () => {
     expect(table.queryByRole('link', { name: 'Payouts paused or not set up' })).toBeNull();
     expect(
       table.getByRole('link', { name: 'Orders waiting for your answer' }).getAttribute('href'),
-    ).toBe('/orders');
+    ).toBe('/orders?tab=awaiting-acceptance');
     expect(screen.getByRole('button', { name: 'Needs you (4)' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'All tasks (5)' })).toBeTruthy();
   });

@@ -245,7 +245,7 @@ describe('seller dashboard', () => {
     expect(late.closest('li')?.textContent).toContain('Overdue by 2h');
     expect(card.getByText('Due in 20h')).toBeTruthy();
     const waiting = card.getByRole('link', { name: 'Orders waiting for your answer' });
-    expect(waiting.getAttribute('href')).toBe('/orders');
+    expect(waiting.getAttribute('href')).toBe('/orders?tab=awaiting-acceptance');
     expect(waiting.closest('li')?.textContent).toContain('1 overdue');
     const payouts = card.getByRole('link', { name: 'Payouts paused or not set up' });
     expect(payouts.getAttribute('href')).toBe('/accounting/payout-account');

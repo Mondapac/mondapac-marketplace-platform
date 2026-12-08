@@ -221,6 +221,26 @@ describe('seller orders list', () => {
     expect(await screen.findByText('No orders in this state')).toBeTruthy();
   });
 
+  it("opens on the tab a task's link asks for, from the page the server read", async () => {
+    mount(pageOf([row()]), { initialTab: 'preparing' });
+    const nav = screen.getByRole('navigation', { name: 'Filter orders by fulfilment' });
+    expect(
+      within(nav)
+        .getByRole('button', { name: /^Preparing/ })
+        .getAttribute('aria-pressed'),
+    ).toBe('true');
+    expect(
+      within(nav)
+        .getByRole('button', { name: /^New orders/ })
+        .getAttribute('aria-pressed'),
+    ).toBe('false');
+    // The server's page is that tab's first answer: the list asks for nothing more.
+    expect(call.mock.calls.filter(([, p]) => p.startsWith(ORDERS_PATH))).toHaveLength(0);
+    // Paging keeps the tab.
+    fireEvent.click(within(nav).getByRole('button', { name: /^Ready/ }));
+    await waitFor(() => expect(paramsOf(lastUrl())['status']).toBe('ready'));
+  });
+
   it('pages with Previous and Next from the API hasNext, with no total', async () => {
     mount(pageOf([row()], { hasNext: true }));
     expect(screen.queryByText(/ of /)).toBeNull();
