@@ -164,8 +164,17 @@ describe('seller sign-up card', () => {
     ).toBeTruthy();
   });
 
-  it('says above the button that creating an account accepts the Seller terms', () => {
+  it('asks no one to accept the Seller terms while that page is unpublished', () => {
     renderCard();
+    expect(screen.queryByRole('link', { name: 'Seller terms' })).toBeNull();
+  });
+
+  it('says above the button that creating an account accepts the published Seller terms', () => {
+    render(
+      <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
+        <SellerSignUpCard passwordMin={15} passwordMax={128} signInUrl={SIGN_IN} sellerTermsLive />
+      </NextIntlClientProvider>,
+    );
     const href = (name: string) => screen.getByRole('link', { name }).getAttribute('href');
     expect(href('Seller terms')).toBe('/sell/terms');
     expect(href('Privacy policy')).toBe('/privacy');

@@ -484,9 +484,12 @@ returns `{ popup }` (always 200, `no-store`; any failure is no popup).
   leaves out the company details line (legal entity, ABN, address): those gaps would block the
   page, and the footer already shows the ABN from its setting. The certificate texts never name a
   certification: the platform reviews certificates, issues none and inspects no seller. Seller
-  guidelines section 8 (products you can't sell) waits for the PO's final list before publishing.
+  guidelines section 8 (products you can't sell) is state-neutral; the PO confirms the list before
+  publishing.
 - `/sell` (same phase): neutral certificate wording (benefit key `certificate`, no "halal"),
   "Mondapac" spelling, and a line above the button: creating an account accepts the Seller terms
-  and Privacy policy, with a link to the Seller guidelines.
+  and Privacy policy, with a link to the Seller guidelines. The line shows only while the
+  `seller-terms` page is published (`app/sell/page.tsx` reads it), so no seller is asked to accept
+  terms that wait for the lawyer.
   Deferred (register `docs/future-enhancements`): the same neutral wording in the other buyer
   texts that still say "halal" (cart, seller page certificate panes, assistant).

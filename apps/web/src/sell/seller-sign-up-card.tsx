@@ -38,12 +38,18 @@ export function SellerSignUpCard({
   passwordMin,
   passwordMax,
   signInUrl,
+  sellerTermsLive = false,
   submit = signUpSeller,
   resend = resendSellerEmail,
 }: {
   readonly passwordMin: number;
   readonly passwordMax: number;
   readonly signInUrl: string;
+  /**
+   * Whether the Seller terms page is published. The "you agree to the Seller terms" line shows
+   * only then: nobody is asked to accept terms they cannot read (they wait for the lawyer).
+   */
+  readonly sellerTermsLive?: boolean;
   readonly submit?: (input: SellerSignUpInput) => Promise<SellerSignUpAnswer>;
   readonly resend?: (email: string) => Promise<SellerSignUpAnswer>;
 }) {
@@ -266,7 +272,9 @@ export function SellerSignUpCard({
           error={message('password')}
         />
         <p className="sg-note">{t.rich('form.privacy-notice', { privacy: privacyLink })}</p>
-        <p className="sg-note">{t.rich('form.terms-notice', termsLinks)}</p>
+        {sellerTermsLive ? (
+          <p className="sg-note">{t.rich('form.terms-notice', termsLinks)}</p>
+        ) : null}
         <button className="btn" type="submit" disabled={pending || blocked} aria-busy={pending}>
           {pending ? t('form.sending') : t('form.submit')}
         </button>

@@ -1410,7 +1410,7 @@
                 "type": "paragraph",
                 "spans": [
                   {
-                    "text": "Upload your certificate in the seller panel under Certificates. We email you when it is reviewed, and again before it expires. Read the "
+                    "text": "Upload your certificate in the seller panel under Settings › Certificates. We email you when it is reviewed, and again before it expires. Read the "
                   },
                   {
                     "text": "Seller guidelines",
@@ -1450,7 +1450,7 @@
                 "items": [
                   [
                     {
-                      "text": "Know where your food comes from. Every product shows its seller and its origin."
+                      "text": "Know where your food comes from. Every product shows the seller who sells it, and sellers must give each food product's country of origin."
                     }
                   ],
                   [
@@ -1662,7 +1662,7 @@
                 "type": "paragraph",
                 "spans": [
                   {
-                    "text": "Alcohol, tobacco and vaping products, medicines, raw unpasteurised milk for drinking, live animals, products under recall, and anything illegal to sell in Queensland."
+                    "text": "Alcohol, tobacco and vaping products, medicines, supplements or foods sold with health or cure claims, raw unpasteurised milk for drinking, live animals, game or seafood taken without the required licence, food made in an unregistered home kitchen, products under recall, and anything illegal to sell where you or the buyer are."
                   }
                 ]
               },
@@ -1675,7 +1675,7 @@
                 "type": "paragraph",
                 "spans": [
                   {
-                    "text": "Mondapac charges a commission on each sale, shown in your panel before you accept the terms. Payouts are sent to your bank account through our payment provider."
+                    "text": "Mondapac charges a commission on each sale; your rate is shown in your seller panel. Payouts are sent to your bank account through our payment provider."
                   }
                 ]
               }
