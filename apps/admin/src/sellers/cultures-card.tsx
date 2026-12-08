@@ -103,7 +103,7 @@ export function CulturesCard({
         {cultures.length === 0 ? (
           <p className="text-fg-muted">{t('none')}</p>
         ) : (
-          <ul className="m-0 flex list-none flex-col divide-y divide-border p-0">
+          <ul className="m-0 flex list-none flex-col divide-y divide-line p-0">
             {cultures.map((culture) => {
               const status = (STATUSES as readonly string[]).includes(culture.status)
                 ? (culture.status as (typeof STATUSES)[number])
