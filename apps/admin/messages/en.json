@@ -1837,7 +1837,7 @@
       },
       "search": {
         "label": "Search",
-        "placeholder": "Search by action, such as commission rate",
+        "placeholder": "Search by action",
         "help": "Finds rows whose action contains the words you type. Letters, digits, spaces, dots and hyphens only.",
         "not-allowed": "Use letters, digits, spaces, dots and hyphens only."
       },
