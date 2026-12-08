@@ -94,12 +94,7 @@ export async function ProgressView({ progress }: { readonly progress: SellerProg
                   ) : (
                     <span className="flex flex-col items-start">
                       <span>{owner.displayName ?? t('sellers.list.owner-unnamed')}</span>
-                      <a
-                        href={`mailto:${owner.email}`}
-                        className="font-normal text-link underline focus-visible:outline-2 focus-visible:outline-focus"
-                      >
-                        {owner.email}
-                      </a>
+                      <span className="font-normal text-fg-muted">{owner.email}</span>
                     </span>
                   ),
               },

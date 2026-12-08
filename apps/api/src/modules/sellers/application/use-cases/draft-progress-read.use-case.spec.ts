@@ -121,7 +121,7 @@ describe.each(['AU', 'ZZ'] as const)('draft-progress.read in Market %s', (code) 
       storeName: null,
       slug: null,
       origin: 'self',
-      owner: { displayName: 'Ibrahim Osman', email: 'ib@example.test' },
+      owner: { displayName: 'Ibrahim Osman', email: 'i***@e***.test' },
       serviceAreaCode: null,
       serviceAreaName: null,
       outsideServiceArea: null,

@@ -33,42 +33,28 @@ const { chromium } = process.env.PLAYWRIGHT_PATH
   ? requireFrom(process.env.PLAYWRIGHT_PATH)
   : requireFrom('playwright');
 const browser = await chromium.launch();
-// name, scenario; the last three click "Recalculate now" first
-const views = [
-  ['admin-health-card-at-risk', 'at-risk'],
-  ['admin-health-card-healthy', 'healthy'],
-  ['admin-health-card-unhealthy', 'unhealthy'],
-  ['admin-health-card-new', 'new'],
-  ['admin-health-card-none', 'none'],
-  ['admin-health-card-queued', 'queued'],
-  ['admin-health-card-already-queued', 'already'],
-  ['admin-health-card-failed', 'failed'],
-];
 for (const scheme of ['light', 'dark']) {
-  for (const width of [1280, 768, 375]) {
-    for (const [name, scenario] of views) {
+  for (const width of [1280, 375]) {
+    for (const tab of ['selling', 'money', 'plan']) {
       const ctx = await browser.newContext({
-        viewport: { width, height: 900 },
+        viewport: { width, height: 700 },
         colorScheme: scheme,
-        deviceScaleFactor: 2,
       });
       const page = await ctx.newPage();
-      await page.goto(`http://localhost:${port}/?s=${scenario}`);
+      await page.goto(`http://localhost:${port}/?s=${tab}`);
       await page.evaluate(
         (s) => globalThis.document.documentElement.setAttribute('data-theme', s),
         scheme,
       );
-      await page.getByText('Seller health', { exact: true }).first().waitFor();
-      if (['queued', 'already', 'failed'].includes(scenario)) {
-        await page.getByRole('button', { name: 'Recalculate now' }).click();
-        await page.getByRole('status').or(page.getByRole('alert')).first().waitFor();
-      }
-      await page.waitForTimeout(300);
+      await page.getByRole('heading', { level: 2 }).first().waitFor();
       const over = await page.evaluate(
         () => globalThis.document.documentElement.scrollWidth > globalThis.innerWidth,
       );
-      console.log(name, width, scheme, 'horizontal overflow:', over);
-      await page.screenshot({ path: join(out, `${name}-${width}-${scheme}.png`), fullPage: true });
+      console.log(tab, width, scheme, 'horizontal overflow:', over);
+      await page.screenshot({
+        path: join(out, `seller-groups-${tab}-${width}-${scheme}.png`),
+        fullPage: true,
+      });
       await ctx.close();
     }
   }

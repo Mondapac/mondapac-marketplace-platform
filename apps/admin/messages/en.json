@@ -1697,6 +1697,87 @@
         "submit": "Send invitation"
       }
     },
+    "overview": {
+      "unavailable": "Not available right now.",
+      "attention": {
+        "title": "Needs attention",
+        "title-count": "Needs attention · {count}",
+        "none": "Nothing needs attention.",
+        "suspended": {
+          "title": "Seller is suspended",
+          "body": "The seller cannot sell until the suspension is lifted.",
+          "action": "Open"
+        },
+        "revision": {
+          "title": "Business details waiting for a decision",
+          "body": "A submitted application or change is waiting for review.",
+          "action": "Review"
+        },
+        "holds": {
+          "title": "{count, plural, one {# payout hold is open} other {# payout holds are open}}",
+          "body": "Payouts for this seller are held back.",
+          "action": "Open"
+        },
+        "health": {
+          "title": "Seller health needs a look",
+          "body": "The score is below the healthy line.",
+          "action": "View"
+        }
+      },
+      "health": {
+        "scored": "{orders, plural, one {# order scored} other {# orders scored}} · updated {when}",
+        "trend": "Last {days} days · dashed line is the healthy line",
+        "threshold": "Healthy from {score}"
+      },
+      "money": {
+        "label": "Money",
+        "sales": "Sales to date",
+        "commission": "Commission",
+        "payout-days": "Payout days",
+        "payout-time": "At {time}",
+        "holds": "Payout holds",
+        "holds-none": "None"
+      },
+      "identity": {
+        "title": "Seller",
+        "unnamed": "No store name yet",
+        "plan": "{plan} plan",
+        "trusted": "Trusted offers",
+        "not-trusted": "Offers reviewed",
+        "ai-on": "AI on",
+        "ai-off": "AI off",
+        "blog-on": "Blog on",
+        "blog-off": "Blog off",
+        "owner": "Owner",
+        "no-owner": "No owner yet",
+        "owner-unnamed": "No name given",
+        "area": "Area",
+        "joined": "Joined",
+        "commission": "Commission",
+        "commission-own": "{rate} (default {market})",
+        "commission-default": "{rate} (default)"
+      },
+      "rating": {
+        "title": "Rating",
+        "not-enough": "Not enough rated orders yet: {count} of {minimum}.",
+        "rated-orders": "{count, plural, one {# rated order} other {# rated orders}}"
+      },
+      "go-to": {
+        "title": "Go to",
+        "link": {
+          "orders": "Orders",
+          "certificates": "Certificates",
+          "customers": "Customers",
+          "reviews": "Reviews",
+          "refunds": "Refunds",
+          "disputes": "Disputes",
+          "invoices": "Invoices",
+          "shipments": "Shipments",
+          "delivery-costs": "Delivery costs",
+          "payout-account": "Payout account"
+        }
+      }
+    },
     "tabs": {
       "label": "Seller sections",
       "overview": "Overview",
@@ -1707,6 +1788,20 @@
       "empty": {
         "title": "Nothing to show here yet",
         "body": "Your role has no summary for this seller. Open another tab."
+      }
+    },
+    "groups": {
+      "now": {
+        "title": "Takes effect now",
+        "hint": "A switch applies as soon as you flip it; an action applies when you confirm it."
+      },
+      "save": {
+        "title": "Saved with Save",
+        "hint": "Changes here wait until you press Save."
+      },
+      "own": {
+        "title": "Saved on its own",
+        "hint": "Each card here has its own Save and security code. It does not wait for the page Save."
       }
     },
     "header": {

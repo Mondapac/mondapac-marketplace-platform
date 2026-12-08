@@ -311,6 +311,8 @@ export const SYSTEM_PAGE_LIST: readonly SystemPageDefinition[] = [
   system('privacy', 'system.info', 'full', '/privacy', true),
   system('seller-guidelines', 'system.info', 'full', '/sell/guidelines'),
   system('seller-terms', 'system.info', 'full', '/sell/terms', true),
+  // How buyer reviews work (reviews v2, owner approval 7 Dec 2026); not a legal page.
+  system('review-policy', 'system.info', 'full', '/review-policy'),
 ];
 
 export const SYSTEM_PAGES: ReadonlyMap<string, SystemPageDefinition> = new Map(

@@ -40,6 +40,8 @@ const views = [
   ['admin-seller-header-suspended', 'suspended', null],
   ['admin-seller-header-pending', 'pending', null],
   ['admin-seller-tab-overview', 'tab-overview', null],
+  ['admin-seller-tab-overview-new', 'tab-overview-new', null],
+  ['admin-seller-tab-overview-limited', 'tab-overview-limited', null],
   ['admin-seller-tab-money', 'tab-money', null],
   ['admin-seller-tab-money-leave', 'tab-money', 'leave'],
 ];
@@ -72,7 +74,10 @@ for (const scheme of ['light', 'dark']) {
         () => globalThis.document.documentElement.scrollWidth > globalThis.innerWidth,
       );
       console.log(name, width, scheme, 'horizontal overflow:', over);
-      await page.screenshot({ path: join(out, `${name}-${width}-${scheme}.png`) });
+      await page.screenshot({
+        path: join(out, `${name}-${width}-${scheme}.png`),
+        fullPage: scenario.startsWith('tab-overview'),
+      });
       await ctx.close();
     }
   }

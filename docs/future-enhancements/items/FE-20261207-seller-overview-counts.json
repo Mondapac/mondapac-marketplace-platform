@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261207-seller-overview-counts",
+  "area": "admin",
+  "title": "Seller Overview: counts on every Go to link and an exact next payout date",
+  "desc": "The Overview Go to list shows a count only on Orders; offers, certificates, customers, reviews, refunds, disputes, invoices and shipments need a cheap count read each (or one summary read). The payout tile shows the payout days; the exact next payout date needs the seller's zone and the hold days.",
+  "src": "Admin seller page v2 phase 3 (Overview tab)",
+  "date": "2026-12-07",
+  "trig": "Admins ask for counts on the other links, or the lists get a shared count read",
+  "prio": "پایین",
+  "status": "موکول"
+}
