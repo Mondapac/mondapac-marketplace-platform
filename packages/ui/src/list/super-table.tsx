@@ -79,6 +79,11 @@ export interface SuperTableProps<Row> {
   readonly skeletonRows?: number;
   /** Class that sets the table's minimum width from 1024 px (`lg:min-w-240`). */
   readonly minWidthClass?: string;
+  /**
+   * The id of a row a link pointed at (such as a dashboard row with no list of its own): that row
+   * is tinted like a selected one and carries `data-highlighted`. Null or absent for none.
+   */
+  readonly highlightedId?: string | null;
 }
 
 /**
@@ -100,6 +105,7 @@ export function SuperTable<Row>({
   onKeyDown,
   skeletonRows,
   minWidthClass = 'lg:min-w-160',
+  highlightedId = null,
 }: SuperTableProps<Row>) {
   const { cell, corner, labelled } = CARD_TABLE;
   const state = selection?.state;
@@ -207,7 +213,8 @@ export function SuperTable<Row>({
             return (
               <Fragment key={id}>
                 <tr
-                  className={`${CARD_TABLE.row} max-lg:relative ${isOn(row) ? 'bg-selected' : ''}`}
+                  className={`${CARD_TABLE.row} max-lg:relative ${isOn(row) || id === highlightedId ? 'bg-selected' : ''}`}
+                  {...(id === highlightedId ? { 'data-highlighted': 'true' } : {})}
                 >
                   {selection === undefined || state === undefined ? null : (
                     <td className={SELECT_CELL}>

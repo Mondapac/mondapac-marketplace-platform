@@ -5,7 +5,7 @@ import type * as Ui from '@mondapac/ui';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import messages from '../../messages/en.json';
-import { ADMIN_QUEUES, adminQueue, mayHaveWorkQueue } from './queues.ts';
+import { ADMIN_QUEUES, adminQueue, mayHaveWorkQueue, queueRowHref } from './queues.ts';
 import { DEFAULT_QUERY, applyQuery, stateOf, viewCounts, type Query } from './work-queue-query.ts';
 
 const mocks = vi.hoisted(() => ({ push: vi.fn(), save: vi.fn() }));
@@ -69,6 +69,19 @@ describe('the admin queues', () => {
     expect(new Set(ADMIN_QUEUES.map((queue) => queue.key)).size).toBe(ADMIN_QUEUES.length);
     expect(mayHaveWorkQueue(['catalog.brand.read'])).toBe(true);
     expect(mayHaveWorkQueue(['customers.customers.view'])).toBe(false);
+  });
+
+  it('sends a queue with no list to its own row on the full page', () => {
+    expect(queueRowHref('payments.failed-webhooks')).toBe(
+      '/work-queue?view=all&queue=payments.failed-webhooks',
+    );
+    // FE-121: these four have no list yet.
+    expect(ADMIN_QUEUES.filter((queue) => queue.href === null).map((queue) => queue.key)).toEqual([
+      'catalog.claims-without-certificate',
+      'payments.failed-webhooks',
+      'commission-payouts.payout-holds',
+      'certification.product-certificates',
+    ]);
   });
 });
 
@@ -245,6 +258,28 @@ describe('WorkQueueList', () => {
     expect(screen.getByRole('button', { name: 'Needs action (6)' })).toBeTruthy();
     expect(screen.getByText('Sorted by Most urgent, Most urgent first')).toBeTruthy();
     // An empty queue is all clear, not "on time"; the level badge carries no status colour.
+  });
+
+  it("tints and focuses the row of the queue a card's link points at, and only that row", () => {
+    render(
+      wrap(
+        <WorkQueueList
+          zone="Australia/Brisbane"
+          answer={answer}
+          initialView="all"
+          initialQueue="payments.failed-webhooks"
+          accountId="a"
+          marketId="AU"
+        />,
+      ),
+    );
+    const table = screen.getByRole('table', { name: 'Work queue' });
+    const row = within(table).getByText('Payment events not applied').closest('tr') as HTMLElement;
+    expect(row.getAttribute('data-highlighted')).toBe('true');
+    expect(row.className).toContain('bg-selected');
+    expect(row.textContent).toContain('No list for these items yet');
+    expect(row.contains(document.activeElement)).toBe(true);
+    expect(table.querySelectorAll('[data-highlighted]')).toHaveLength(1);
   });
 
   it('opens on the view a link asks for, and switches views with their counts', () => {
