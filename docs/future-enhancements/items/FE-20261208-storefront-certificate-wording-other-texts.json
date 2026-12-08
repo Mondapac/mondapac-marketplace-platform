@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261208-storefront-certificate-wording-other-texts",
+  "area": "storefront",
+  "title": "Neutral certificate wording in the other buyer texts",
+  "desc": "Footer pages phase 3 made /sell and the new pages neutral (certificates reviewed by the platform). Other buyer texts still say halal: cart.empty-body, the seller page certificate panes (seller.no-certificates, no-certificates-note, how-we-check-body), the assistant quick replies and product-note. Decide which stay (a real certificate type name on a label) and reword the general claims.",
+  "src": "Footer pages phase 3, 8 Dec 2026",
+  "date": "2026-12-08",
+  "trig": "Before the storefront goes live, or when the next storefront copy pass runs",
+  "prio": "متوسط",
+  "status": "موکول"
+}

@@ -477,4 +477,16 @@ returns `{ popup }` (always 200, `no-store`; any failure is no popup).
   product page allows them), and a test keeps the two in step.
 - Publish the four help pages only once the contact form and the "Help with order" box (PR #1783)
   are live: their text sends buyers to "Get help with this order" and to the contact form. Help
-  centre also links `/help/certificates`, which stays "coming soon" until phase 3.
+  centre also links `/help/certificates` (phase 3).
+- Company and seller pages (footer pages phase 3, 8 Dec 2026): AU starting texts of `about`,
+  `help-certificates` (Certificate labels) and `seller-guidelines`, from design v3 sections 4.5,
+  5.2 and 6.1. No gap, not legal: one admin publishes each, the same way as the help pages. About
+  leaves out the company details line (legal entity, ABN, address): those gaps would block the
+  page, and the footer already shows the ABN from its setting. The certificate texts never name a
+  certification: the platform reviews certificates, issues none and inspects no seller. Seller
+  guidelines section 8 (products you can't sell) waits for the PO's final list before publishing.
+- `/sell` (same phase): neutral certificate wording (benefit key `certificate`, no "halal"),
+  "Mondapac" spelling, and a line above the button: creating an account accepts the Seller terms
+  and Privacy policy, with a link to the Seller guidelines.
+  Deferred (register `docs/future-enhancements`): the same neutral wording in the other buyer
+  texts that still say "halal" (cart, seller page certificate panes, assistant).

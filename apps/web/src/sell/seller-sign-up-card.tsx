@@ -22,6 +22,11 @@ type Resend =
   | { readonly kind: 'throttled'; readonly minutes: number };
 
 const privacyLink = (chunks: ReactNode) => <Link href="/privacy">{chunks}</Link>;
+const termsLinks = {
+  terms: (chunks: ReactNode) => <Link href="/sell/terms">{chunks}</Link>,
+  privacy: privacyLink,
+  guidelines: (chunks: ReactNode) => <Link href="/sell/guidelines">{chunks}</Link>,
+};
 
 /**
  * The sell page's form card (identity `ux.md` A2, then A3 "Check your email"). Name, email and
@@ -261,6 +266,7 @@ export function SellerSignUpCard({
           error={message('password')}
         />
         <p className="sg-note">{t.rich('form.privacy-notice', { privacy: privacyLink })}</p>
+        <p className="sg-note">{t.rich('form.terms-notice', termsLinks)}</p>
         <button className="btn" type="submit" disabled={pending || blocked} aria-busy={pending}>
           {pending ? t('form.sending') : t('form.submit')}
         </button>

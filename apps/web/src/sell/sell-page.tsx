@@ -6,7 +6,7 @@ import { SellFaq } from './sell-faq.tsx';
 import { SellerSignUpCard } from './seller-sign-up-card.tsx';
 
 const BENEFITS: readonly { readonly key: string; readonly icon: IconName }[] = [
-  { key: 'halal', icon: 'seal' },
+  { key: 'certificate', icon: 'seal' },
   { key: 'delivery', icon: 'truck' },
   { key: 'store', icon: 'store' },
 ];

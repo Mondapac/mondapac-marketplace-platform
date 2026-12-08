@@ -140,6 +140,15 @@ describe('seller sign-up server actions', () => {
   });
 });
 
+describe('sell page copy', () => {
+  it('uses neutral certificate wording and spells Mondapac (no halal claim)', () => {
+    const copy = JSON.stringify(messages.sell);
+    expect(copy.toLowerCase()).not.toContain('halal');
+    expect(copy).not.toContain('MondaPac');
+    expect(messages.sell.benefits['certificate-title']).toBe('Certificate labels, checked by us');
+  });
+});
+
 describe('seller sign-up card', () => {
   it('has name, email and password only, with the password rule and the sign-in link', () => {
     const { container } = renderCard();
@@ -153,6 +162,14 @@ describe('seller sign-up card', () => {
     expect(
       screen.getByText('Seller and customer accounts are separate. Each has its own password.'),
     ).toBeTruthy();
+  });
+
+  it('says above the button that creating an account accepts the Seller terms', () => {
+    renderCard();
+    const href = (name: string) => screen.getByRole('link', { name }).getAttribute('href');
+    expect(href('Seller terms')).toBe('/sell/terms');
+    expect(href('Privacy policy')).toBe('/privacy');
+    expect(href('Seller guidelines')).toBe('/sell/guidelines');
   });
 
   it('shows the password with the eye button, whose name says what it does', () => {
