@@ -1,3 +1,4 @@
+import type { Clock } from '@mondapac/shared-kernel';
 import { Module, type FactoryProvider, type InjectionToken } from '@nestjs/common';
 import { CountSellerApplications } from './application/use-cases/count-seller-applications.use-case';
 import { CountUnhealthySellers } from './application/use-cases/count-unhealthy-sellers.use-case';
@@ -215,6 +216,16 @@ import {
   SellerOwnCulturesController,
 } from './presentation/seller-cultures.controller';
 import { SellerActivitiesController } from './presentation/seller-activities.controller';
+import { SellerActivityController } from './presentation/seller-activity.controller';
+import { ListSellerActivity } from './application/use-cases/list-seller-activity.use-case';
+import { ExportSellerActivity } from './application/use-cases/export-seller-activity.use-case';
+import {
+  SUBJECT_ACTIVITY_READER,
+  type SubjectActivityReader,
+} from '../../platform/audit/subject-activity-reader';
+import type { AuditWriter } from '../../platform/audit/audit-writer';
+import { changeActorSourceOf, IDENTITY_FACADE, type IdentityFacade } from '../identity';
+import type { SellerFileRepository } from './application/ports/seller-file.repository';
 import { AllowedProductTypesSystem } from './application/use-cases/allowed-product-types-system.use-case';
 import { AllowedProductTypes } from './application/use-cases/allowed-product-types.use-case';
 import { SellingEligibilitySystem } from './application/use-cases/selling-eligibility-system.use-case';
@@ -464,6 +475,7 @@ const REVIEW_DECISION_PORTS = {
     AiAccessSettingController,
     SellerOfferReviewFlagsController,
     SellerActivitiesController,
+    SellerActivityController,
     SellerOwnCulturesController,
     SellerCulturesAdminController,
     SellerListController,
@@ -497,7 +509,39 @@ const REVIEW_DECISION_PORTS = {
     PersistenceModule.outboxWriterFor('sellers'),
     PersistenceModule.auditWriterFor('sellers'),
     PersistenceModule.auditTrailReaderFor('sellers'),
+    PersistenceModule.subjectActivityReaderFor('sellers'),
     changeTrailProvider(),
+    // The Activity tab (seller page v2, phase 9): every module's audit rows about one seller.
+    ...[ListSellerActivity, ExportSellerActivity].map((type) => ({
+      provide: type,
+      inject: [
+        USE_CASE_GATE,
+        UNIT_OF_WORK,
+        SELLER_FILE_REPOSITORY,
+        SUBJECT_ACTIVITY_READER,
+        IDENTITY_FACADE,
+        AUDIT_WRITER,
+        CLOCK,
+      ],
+      useFactory: (
+        gate: UseCaseGate,
+        unitOfWork: UnitOfWork,
+        files: SellerFileRepository,
+        activity: SubjectActivityReader,
+        identity: IdentityFacade,
+        audit: AuditWriter,
+        clock: Clock,
+      ) =>
+        new type(gate, {
+          unitOfWork,
+          files,
+          activity,
+          actors: changeActorSourceOf(identity),
+          audit,
+          sheetWriter: new ExceljsSheetWriter(),
+          clock,
+        }),
+    })),
     registerEvents('sellers', SELLERS_EVENTS),
     registerAuditActions('sellers', SELLERS_AUDIT_ACTIONS),
     // Pushes its catalogue into the permission registry (identity slice 8a-1, PF 6.1).

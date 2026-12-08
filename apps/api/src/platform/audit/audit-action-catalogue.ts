@@ -71,6 +71,14 @@ export class AuditActionCatalogue implements OnApplicationBootstrap {
     return this.#definitions.get(action);
   }
 
+  /** Whether some registered action declares `targetType` (the subject activity reader's check). */
+  declaresTargetType(targetType: string): boolean {
+    for (const definition of this.#definitions.values()) {
+      if (definition.targetType === targetType) return true;
+    }
+    return false;
+  }
+
   /** Every action and its shape, sorted by action: what the contracts test compares. */
   snapshot(): AuditActionDescription[] {
     return [...this.#definitions.values()]

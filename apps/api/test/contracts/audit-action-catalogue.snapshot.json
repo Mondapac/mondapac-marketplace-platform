@@ -2844,7 +2844,7 @@
       "visibility": "enumOf(me|everyone)"
     },
     "after": {
-      "listKey": "enumOf(admin.catalog.products|seller.catalog.products|admin.ordering.orders|seller.ordering.orders|admin.ordering.shipments|admin.ordering.pickups|admin.ordering.delivery-costs|admin.ordering.refunds|admin.ordering.documents|admin.system-requests.requests|admin.certification.issuer-requests|admin.certification.review-queue|admin.sellers.health-queue|admin.sellers.list|seller.reviews.list|admin.commission-payouts.payouts|admin.commission-payouts.disputes|admin.commission-payouts.seller-ledger|admin.commission-payouts.seller-holds|admin.payments.connected-accounts|admin.wallet.credit-requests|admin.customers.deletion-requests|admin.blog.posts|admin.storefront.popups|admin.assistant.insights|admin.catalog.variants|admin.catalog.variant-requests|admin.catalog.attributes|admin.catalog.products-missing-details|admin.catalog.attribute-suggestions|admin.catalog.brands|admin.catalog.business-activities|admin.catalog.tags|admin.catalog.tag-suggestions|admin.catalog.category-proposals|admin.catalog.review-queue|admin.catalog.offer-changes|admin.catalog.offer-post-reviews|seller.catalog.attribute-suggestions|seller.catalog.topic-suggestions|seller.commission-payouts.payouts|admin.reviews.moderation|admin.security.alerts|admin.pricing.price-holds|admin.languages.translations|admin.settings.blocked-words)",
+      "listKey": "enumOf(admin.catalog.products|seller.catalog.products|admin.ordering.orders|seller.ordering.orders|admin.ordering.shipments|admin.ordering.pickups|admin.ordering.delivery-costs|admin.ordering.refunds|admin.ordering.documents|admin.system-requests.requests|admin.certification.issuer-requests|admin.certification.review-queue|admin.sellers.health-queue|admin.sellers.list|admin.sellers.seller-activity|seller.reviews.list|admin.commission-payouts.payouts|admin.commission-payouts.disputes|admin.commission-payouts.seller-ledger|admin.commission-payouts.seller-holds|admin.payments.connected-accounts|admin.wallet.credit-requests|admin.customers.deletion-requests|admin.blog.posts|admin.storefront.popups|admin.assistant.insights|admin.catalog.variants|admin.catalog.variant-requests|admin.catalog.attributes|admin.catalog.products-missing-details|admin.catalog.attribute-suggestions|admin.catalog.brands|admin.catalog.business-activities|admin.catalog.tags|admin.catalog.tag-suggestions|admin.catalog.category-proposals|admin.catalog.review-queue|admin.catalog.offer-changes|admin.catalog.offer-post-reviews|seller.catalog.attribute-suggestions|seller.catalog.topic-suggestions|seller.commission-payouts.payouts|admin.reviews.moderation|admin.security.alerts|admin.pricing.price-holds|admin.languages.translations|admin.settings.blocked-words)",
       "ownedByActor": "boolean",
       "renamed": "boolean",
       "visibility": "enumOf(me|everyone)"
@@ -2856,7 +2856,7 @@
     "targetId": "id",
     "actors": ["authenticated"],
     "before": {
-      "listKey": "enumOf(admin.catalog.products|seller.catalog.products|admin.ordering.orders|seller.ordering.orders|admin.ordering.shipments|admin.ordering.pickups|admin.ordering.delivery-costs|admin.ordering.refunds|admin.ordering.documents|admin.system-requests.requests|admin.certification.issuer-requests|admin.certification.review-queue|admin.sellers.health-queue|admin.sellers.list|seller.reviews.list|admin.commission-payouts.payouts|admin.commission-payouts.disputes|admin.commission-payouts.seller-ledger|admin.commission-payouts.seller-holds|admin.payments.connected-accounts|admin.wallet.credit-requests|admin.customers.deletion-requests|admin.blog.posts|admin.storefront.popups|admin.assistant.insights|admin.catalog.variants|admin.catalog.variant-requests|admin.catalog.attributes|admin.catalog.products-missing-details|admin.catalog.attribute-suggestions|admin.catalog.brands|admin.catalog.business-activities|admin.catalog.tags|admin.catalog.tag-suggestions|admin.catalog.category-proposals|admin.catalog.review-queue|admin.catalog.offer-changes|admin.catalog.offer-post-reviews|seller.catalog.attribute-suggestions|seller.catalog.topic-suggestions|seller.commission-payouts.payouts|admin.reviews.moderation|admin.security.alerts|admin.pricing.price-holds|admin.languages.translations|admin.settings.blocked-words)",
+      "listKey": "enumOf(admin.catalog.products|seller.catalog.products|admin.ordering.orders|seller.ordering.orders|admin.ordering.shipments|admin.ordering.pickups|admin.ordering.delivery-costs|admin.ordering.refunds|admin.ordering.documents|admin.system-requests.requests|admin.certification.issuer-requests|admin.certification.review-queue|admin.sellers.health-queue|admin.sellers.list|admin.sellers.seller-activity|seller.reviews.list|admin.commission-payouts.payouts|admin.commission-payouts.disputes|admin.commission-payouts.seller-ledger|admin.commission-payouts.seller-holds|admin.payments.connected-accounts|admin.wallet.credit-requests|admin.customers.deletion-requests|admin.blog.posts|admin.storefront.popups|admin.assistant.insights|admin.catalog.variants|admin.catalog.variant-requests|admin.catalog.attributes|admin.catalog.products-missing-details|admin.catalog.attribute-suggestions|admin.catalog.brands|admin.catalog.business-activities|admin.catalog.tags|admin.catalog.tag-suggestions|admin.catalog.category-proposals|admin.catalog.review-queue|admin.catalog.offer-changes|admin.catalog.offer-post-reviews|seller.catalog.attribute-suggestions|seller.catalog.topic-suggestions|seller.commission-payouts.payouts|admin.reviews.moderation|admin.security.alerts|admin.pricing.price-holds|admin.languages.translations|admin.settings.blocked-words)",
       "visibility": "enumOf(me|everyone)"
     },
     "after": {
@@ -2870,7 +2870,7 @@
     "actors": ["authenticated"],
     "before": null,
     "after": {
-      "listKey": "enumOf(admin.catalog.products|seller.catalog.products|admin.ordering.orders|seller.ordering.orders|admin.ordering.shipments|admin.ordering.pickups|admin.ordering.delivery-costs|admin.ordering.refunds|admin.ordering.documents|admin.system-requests.requests|admin.certification.issuer-requests|admin.certification.review-queue|admin.sellers.health-queue|admin.sellers.list|seller.reviews.list|admin.commission-payouts.payouts|admin.commission-payouts.disputes|admin.commission-payouts.seller-ledger|admin.commission-payouts.seller-holds|admin.payments.connected-accounts|admin.wallet.credit-requests|admin.customers.deletion-requests|admin.blog.posts|admin.storefront.popups|admin.assistant.insights|admin.catalog.variants|admin.catalog.variant-requests|admin.catalog.attributes|admin.catalog.products-missing-details|admin.catalog.attribute-suggestions|admin.catalog.brands|admin.catalog.business-activities|admin.catalog.tags|admin.catalog.tag-suggestions|admin.catalog.category-proposals|admin.catalog.review-queue|admin.catalog.offer-changes|admin.catalog.offer-post-reviews|seller.catalog.attribute-suggestions|seller.catalog.topic-suggestions|seller.commission-payouts.payouts|admin.reviews.moderation|admin.security.alerts|admin.pricing.price-holds|admin.languages.translations|admin.settings.blocked-words)",
+      "listKey": "enumOf(admin.catalog.products|seller.catalog.products|admin.ordering.orders|seller.ordering.orders|admin.ordering.shipments|admin.ordering.pickups|admin.ordering.delivery-costs|admin.ordering.refunds|admin.ordering.documents|admin.system-requests.requests|admin.certification.issuer-requests|admin.certification.review-queue|admin.sellers.health-queue|admin.sellers.list|admin.sellers.seller-activity|seller.reviews.list|admin.commission-payouts.payouts|admin.commission-payouts.disputes|admin.commission-payouts.seller-ledger|admin.commission-payouts.seller-holds|admin.payments.connected-accounts|admin.wallet.credit-requests|admin.customers.deletion-requests|admin.blog.posts|admin.storefront.popups|admin.assistant.insights|admin.catalog.variants|admin.catalog.variant-requests|admin.catalog.attributes|admin.catalog.products-missing-details|admin.catalog.attribute-suggestions|admin.catalog.brands|admin.catalog.business-activities|admin.catalog.tags|admin.catalog.tag-suggestions|admin.catalog.category-proposals|admin.catalog.review-queue|admin.catalog.offer-changes|admin.catalog.offer-post-reviews|seller.catalog.attribute-suggestions|seller.catalog.topic-suggestions|seller.commission-payouts.payouts|admin.reviews.moderation|admin.security.alerts|admin.pricing.price-holds|admin.languages.translations|admin.settings.blocked-words)",
       "visibility": "enumOf(me|everyone)"
     }
   },
@@ -4938,6 +4938,18 @@
     "after": {
       "namesRestored": "integer",
       "namesSet": "integer"
+    }
+  },
+  {
+    "action": "sellers.seller-activity.exported",
+    "targetType": "sellers.seller",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "format": "enumOf(csv|xlsx)",
+      "rowCount": "integer",
+      "selection": "enumOf(ids|matching)"
     }
   },
   {

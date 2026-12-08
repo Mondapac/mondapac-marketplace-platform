@@ -74,6 +74,7 @@ import {
   type Ledger,
 } from '../../../../src/commission/types.ts';
 import { PayoutHoldsCard } from '../../../../src/payouts/holds-card.tsx';
+import { ActivityList } from '../../../../src/sellers/activity/activity-list.tsx';
 import { PayoutTermsCard } from '../../../../src/payouts/terms-card.tsx';
 import {
   HOLD_PLACE_PERMISSION,
@@ -616,6 +617,23 @@ export default async function SellerReviewPage({
             />
           ) : null}
         </>
+      );
+    }
+    if (tab === 'activity') {
+      // List paging (settings) as the Money tab reads it: page numbers only when the Market says so.
+      const [mode, host] = await Promise.all([
+        serverGet<{ readonly listPaging: string }>('settings/admin/list-paging'),
+        headers(),
+      ]);
+      panel = (
+        <ActivityList
+          sellerId={sellerId}
+          paging={mode.kind === 'ok' && mode.body.listPaging === 'pages' ? 'pages' : 'prev-next'}
+          accountId={gate.session.accountId}
+          marketId={panelHostFor(panelConfig(), host.get('host'))?.marketId ?? ''}
+          zone={localZone(gate.session.timezone, gate.session.marketTimezone)}
+          csrfToken={csrfToken}
+        />
       );
     }
     return shell(

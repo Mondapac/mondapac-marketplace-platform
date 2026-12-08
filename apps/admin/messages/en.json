@@ -1791,9 +1791,112 @@
       "money": "Money",
       "plan": "Plan & features",
       "owner": "Owner & security",
+      "activity": "Activity",
       "empty": {
         "title": "Nothing to show here yet",
         "body": "Your role has no summary for this seller. Open another tab."
+      }
+    },
+    "activity": {
+      "title": "Activity",
+      "note": "Who changed what on this seller, and when, from every part of the platform. Field names only: values, amounts and reasons are not shown here.",
+      "no-access": "You do not have access to this seller's activity.",
+      "views": "Activity views",
+      "view": {
+        "all": "All",
+        "people": "People",
+        "system": "System"
+      },
+      "actor": {
+        "staff": "Staff",
+        "person": "Seller team or former staff",
+        "system": "System",
+        "sign-up": "Sign-up link"
+      },
+      "acting-as-note": "Acting as the seller",
+      "yes": "Yes",
+      "no": "No",
+      "no-fields": "No field named",
+      "area": {
+        "access": "Access",
+        "store": "Store",
+        "money": "Money",
+        "delivery": "Delivery",
+        "plan": "Plan",
+        "offer-review": "Offer review",
+        "goals": "Goals"
+      },
+      "col": {
+        "when": "When",
+        "who": "Who",
+        "action": "Action",
+        "fields": "Fields changed",
+        "area": "Area",
+        "acting-as": "Acting as the seller",
+        "row-id": "Row ID"
+      },
+      "search": {
+        "label": "Search",
+        "placeholder": "Search by action, such as commission rate",
+        "help": "Finds rows whose action contains the words you type. Letters, digits, spaces, dots and hyphens only.",
+        "not-allowed": "Use letters, digits, spaces, dots and hyphens only."
+      },
+      "chip-search": "Action has “{text}”",
+      "filter": {
+        "title": "Filter activity",
+        "name": {
+          "area": "Area",
+          "when": "When"
+        }
+      },
+      "sort": {
+        "by": "Sort by",
+        "order": "Order",
+        "field": {
+          "occurred": "When",
+          "action": "Action"
+        },
+        "occurred": {
+          "first": "Newest first",
+          "second": "Oldest first"
+        },
+        "action": {
+          "first": "A to Z",
+          "second": "Z to A"
+        }
+      },
+      "sorted": "Sorted by {field}: {order}",
+      "match": "{count, plural, one {# row matches} other {# rows match}}",
+      "range": "{from}-{to} of {total}",
+      "loading": "Loading activity…",
+      "error": {
+        "unavailable": "The activity couldn't be loaded. Try again.",
+        "refused": "This search can't be run. Change the search or the filters, or clear them."
+      },
+      "empty": {
+        "all": "No activity recorded for this seller yet.",
+        "people": "No one has changed this seller yet.",
+        "system": "The platform has not changed this seller on its own.",
+        "no-match": "No activity matches",
+        "no-match-help": "Try other filters or clear them."
+      },
+      "select": {
+        "page": "Select all rows on this page",
+        "page-short": "Select all on this page",
+        "row": "Select {name}"
+      },
+      "selection": {
+        "selected": "{count, plural, one {# row selected} other {# rows selected}}",
+        "all": "{count, plural, one {The # matching row is selected} other {All # matching rows are selected}}",
+        "all-open": "All matching rows are selected",
+        "select-all": "Select all {count, number} matching",
+        "select-all-open": "Select all matching",
+        "clear": "Clear selection"
+      },
+      "bulk": {
+        "button": "Bulk action",
+        "selected": "{count, plural, one {# row selected} other {# rows selected}}",
+        "all-open": "All matching rows selected"
       }
     },
     "groups": {

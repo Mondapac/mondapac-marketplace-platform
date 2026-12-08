@@ -210,6 +210,18 @@ export const SELLERS_OFFER_REVIEW_STOP_MANAGE = definePermission('sellers', {
   protected: true,
 });
 
+/**
+ * The Activity tab of the admin seller page (seller page v2, phase 9): who changed what on one
+ * seller and when, from the audit rows of every module about the seller, and its file. Field names
+ * only, never a value. Platform scope, protected: no custom role can hold it, so only the Platform
+ * Administrator system role (which holds every platform key) sees the tab.
+ */
+export const SELLERS_SELLER_ACTIVITY_VIEW = definePermission('sellers', {
+  key: 'sellers.seller-activity.view',
+  scope: 'platform',
+  protected: true,
+});
+
 export const SELLERS_PERMISSIONS = declarePermissions('sellers', [
   SELLERS_BLOG_ACCESS_EDIT,
   SELLERS_BUSINESS_ACTIVITY_MANAGE,
@@ -220,6 +232,7 @@ export const SELLERS_PERMISSIONS = declarePermissions('sellers', [
   SELLERS_OFFER_REVIEW_STOP_MANAGE,
   SELLERS_OFFER_REVIEW_TRUST_MANAGE,
   SELLERS_SAVED_FILTER_SHARE,
+  SELLERS_SELLER_ACTIVITY_VIEW,
   SELLERS_SELLER_FILE_REVIEW,
   SELLERS_SELLER_HEALTH_RECALCULATE,
   SELLERS_SELLER_SETTINGS_EDIT,
