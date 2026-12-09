@@ -1,9 +1,9 @@
 # ADR-0059: File Input For Vision Capabilities, And The `seller-file` Data Category
 
-**Status:** Proposed — 2026-12-09. The project owner chose the new data category on 9 Dec 2026
-(decision card in the thread "seller assistant: reading pictures and PDFs, phase 4"). Review by
-Hassan (security-tester), Mohammad (software-architect) and Ali (cto) is part of the pull request
-that carries this text.
+**Status:** Accepted — 2026-12-09. The project owner chose the new data category and accepted this
+ADR on 9 Dec 2026 (decision cards in the thread "seller assistant: reading pictures and PDFs,
+phase 4"). Reviewed by Hassan (security-tester), Mohammad (software-architect) and Ali (cto) on
+the pull request that carries this text.
 **Amends:** ADR-0019 decision 3 (adds one data category to the approved list; a category needs the
 owner's approval in an amending ADR); ADR-0052 decision 3 (a route serves the `vision` task type
 only when its catalogue row says so); `docs/design/domain/platform-ai.md` section 5 ("Provider
