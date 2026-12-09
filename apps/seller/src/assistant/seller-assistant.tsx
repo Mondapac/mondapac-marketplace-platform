@@ -170,6 +170,8 @@ type Load =
   | { readonly kind: 'failed' }
   | { readonly kind: 'ready'; readonly status: AssistantStatus };
 
+const TODAY_ROWS_FIRST = 3;
+
 type TodayLoad =
   | { readonly kind: 'loading' }
   | { readonly kind: 'failed' }
@@ -191,8 +193,11 @@ export function TodayCard({
 }) {
   const t = useTranslations('assistant.today');
   const titleId = useId();
+  const [all, setAll] = useState(false);
   if (!show) return null;
-  const rows = load.kind === 'ready' ? todayRows(load.body) : [];
+  const every = load.kind === 'ready' ? todayRows(load.body) : [];
+  // Three rows first: on a phone the panel is short, and a longer card would hide its own end.
+  const rows = all ? every : every.slice(0, TODAY_ROWS_FIRST);
   return (
     <section
       aria-labelledby={titleId}
@@ -212,7 +217,7 @@ export function TodayCard({
             {t('retry')}
           </Button>
         </div>
-      ) : rows.length === 0 ? (
+      ) : every.length === 0 ? (
         <p className="text-sm text-fg-secondary">{t('nothing')}</p>
       ) : (
         <ul className="flex flex-col gap-1 text-sm">
@@ -239,6 +244,11 @@ export function TodayCard({
           })}
         </ul>
       )}
+      {every.length > TODAY_ROWS_FIRST ? (
+        <Button variant="quiet" size="sm" aria-expanded={all} onClick={() => setAll(!all)}>
+          {all ? t('show-fewer') : t('show-more', { count: every.length - TODAY_ROWS_FIRST })}
+        </Button>
+      ) : null}
     </section>
   );
 }
@@ -296,7 +306,7 @@ export function SellerAssistantPanel({
   }, [open, refresh]);
 
   // The Today card is read once each time the panel opens and the plan has the feature.
-  const askToday = open && load.kind === 'ready' && showsToday(load.status);
+  const askToday = open && load.kind === 'ready' && showsToday(load.status) && lines.length === 0;
   useEffect(() => {
     if (askToday) void loadToday();
   }, [askToday, loadToday]);
@@ -441,11 +451,7 @@ export function SellerAssistantPanel({
             </Button>
           </StateNote>
         ) : (
-          <TodayCard
-            show={askToday && lines.length === 0}
-            load={today}
-            onRetry={() => void loadToday()}
-          />
+          <TodayCard show={askToday} load={today} onRetry={() => void loadToday()} />
         )}
         {load.kind !== 'ready' ? null : (
           <StateBody

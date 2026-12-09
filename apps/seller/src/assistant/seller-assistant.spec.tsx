@@ -319,12 +319,37 @@ describe('the Today card', () => {
       'href',
       expect.stringContaining('/offers'),
     );
+    // Three rows first; the rest come with the button, so a short phone panel never cuts a row.
+    expect(screen.queryByText('4 or more sizes are running low')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Show 2 more' }));
     expect(screen.getByText('12 or more sizes are out of stock')).toBeTruthy();
+    expect(screen.getByText('4 or more sizes are running low')).toBeTruthy();
     expect(screen.getByRole('link', { name: /2 offers are off sale/ })).toHaveProperty(
       'href',
       expect.stringContaining('/settings/certificates'),
     );
     expect(callApi).toHaveBeenCalledWith('GET', 'assistant/own/seller-assistant/today');
+  });
+
+  it('is not read again for a card that is hidden once a conversation has started', async () => {
+    withToday(ok(TODAY));
+    mount();
+    await openPanel();
+    await screen.findByText('5 drafts are not submitted yet');
+    const answer = ok({ conversationId: 'c', sentences: ['Hi.'], notices: [], usage: USAGE });
+    const before = callApi.getMockImplementation()!;
+    callApi.mockImplementation((method, apiPath, ...rest) =>
+      apiPath === 'assistant/own/seller-assistant/messages'
+        ? Promise.resolve(answer)
+        : before(method, apiPath, ...rest),
+    );
+    const reads = () =>
+      callApi.mock.calls.filter((call) => call[1] === 'assistant/own/seller-assistant/today')
+        .length;
+    expect(reads()).toBe(1);
+    fireEvent.click(screen.getByRole('button', { name: "Why isn't my offer live yet?" }));
+    await waitFor(() => expect(screen.queryByText('Today')).toBeNull());
+    expect(reads()).toBe(1);
   });
 
   it('says nothing needs the seller when every count is zero', async () => {

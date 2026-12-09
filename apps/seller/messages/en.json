@@ -7147,7 +7147,9 @@
         "low-stock": "{count} or more sizes are running low",
         "badge-paused": "{count} or more offers are off sale because a certification tag is paused"
       },
-      "open": "Open"
+      "open": "Open",
+      "show-more": "Show {count} more",
+      "show-fewer": "Show fewer"
     }
   },
   "price-list": {
