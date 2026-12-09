@@ -2739,13 +2739,12 @@ svg {
 .fchips {
   position: relative;
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
-  overflow-x: auto;
-  padding-bottom: 4px;
-  scrollbar-width: thin;
 }
 .fchips a {
   flex: none;
+  max-width: 100%;
   display: inline-flex;
   align-items: center;
   min-height: 40px;
@@ -2756,6 +2755,27 @@ svg {
   font-weight: 600;
   text-decoration: none;
   white-space: nowrap;
+}
+.fchips a:focus-visible {
+  outline: 2px solid var(--sf-teal);
+  outline-offset: 2px;
+}
+.fchips-wrap {
+  display: flex;
+  flex-direction: column;
+}
+.fchips-more {
+  display: none;
+}
+.fchips-back {
+  display: inline-block;
+  margin-block-start: 8px;
+  color: var(--sf-teal);
+  font-weight: 600;
+  text-decoration: none;
+}
+.fchips-back:hover {
+  text-decoration: underline;
 }
 .fchips a:hover {
   background: var(--sf-mist);
@@ -11181,6 +11201,50 @@ button.login {
   }
   .fchips a {
     min-height: 44px;
+  }
+  /* Two lines of chips, the rest behind the toggle (a closed <details> with no body). */
+  .fchips.fold {
+    max-height: calc(2 * 44px + 8px);
+    overflow: hidden;
+  }
+  .fchips-more {
+    display: block;
+    order: 2;
+    margin-block-start: 8px;
+  }
+  .fchips-more[open] ~ .fchips.fold {
+    max-height: none;
+    overflow: visible;
+  }
+  .fchips-more summary {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 16px;
+    border-radius: var(--sf-radius-pill);
+    background: var(--sf-white);
+    border: 1px solid var(--sf-line);
+    color: var(--sf-teal);
+    font-weight: 600;
+    cursor: pointer;
+    list-style: none;
+  }
+  .fchips-more summary::-webkit-details-marker {
+    display: none;
+  }
+  .fchips-more summary:focus-visible {
+    outline: 2px solid var(--sf-teal);
+    outline-offset: 2px;
+  }
+  .fchips-more .fm-less,
+  .fchips-more[open] .fm-more {
+    display: none;
+  }
+  .fchips-more[open] .fm-less {
+    display: inline;
+  }
+  .fchips-wrap > .fchips {
+    order: 1;
   }
 
   /* Load more replaces the numbered pager once the script runs; without it the pager stays. */
