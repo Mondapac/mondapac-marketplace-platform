@@ -115,6 +115,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // The seller assistant panel (seller assistant phase 0): whether it takes messages, the team's
     // month usage and the features. The API checks the permission, the plan and the switches.
     'assistant/own/seller-assistant',
+    // The Today card at the top of the panel (seller assistant phase 3): counts the API reads from
+    // the seller's own Offers and stock. No model, nothing written.
+    'assistant/own/seller-assistant/today',
     // Whether "Write with AI" is on for this seller, and the Market zone its daily limit resets in
     // (catalog, AIS-03). Never the key or the model: those are admin settings.
     'catalog/own/description-writer',

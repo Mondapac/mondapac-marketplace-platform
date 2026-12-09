@@ -29,7 +29,11 @@ import {
   newConversationId,
   noticeKey,
   sendable,
+  showsToday,
   stateAfterFailure,
+  todayRows,
+  TODAY_PATH,
+  type TodayBody,
   type AssistantReply,
   type AssistantState,
   type AssistantStatus,
@@ -166,6 +170,95 @@ type Load =
   | { readonly kind: 'failed' }
   | { readonly kind: 'ready'; readonly status: AssistantStatus };
 
+const TODAY_ROWS_FIRST = 3;
+
+type TodayLoad =
+  | { readonly kind: 'loading' }
+  | { readonly kind: 'failed' }
+  | { readonly kind: 'ready'; readonly body: TodayBody };
+
+/**
+ * The Today card at the top of the panel (design section 7): fixed counts the server read from the
+ * seller's own Offers and stock, one line each, only for what needs the seller. No model writes
+ * them and nothing here changes an Offer. A failed read leaves the panel working.
+ */
+export function TodayCard({
+  show,
+  load,
+  onRetry,
+}: {
+  readonly show: boolean;
+  readonly load: TodayLoad;
+  readonly onRetry: () => void;
+}) {
+  const t = useTranslations('assistant.today');
+  const titleId = useId();
+  const [all, setAll] = useState(false);
+  if (!show) return null;
+  const every = load.kind === 'ready' ? todayRows(load.body) : [];
+  // Three rows first: on a phone the panel is short, and a longer card would hide its own end.
+  const rows = all ? every : every.slice(0, TODAY_ROWS_FIRST);
+  return (
+    <section
+      aria-labelledby={titleId}
+      className="flex flex-col gap-2 rounded-md border border-line p-3"
+    >
+      <h3 id={titleId} className="text-sm font-semibold">
+        {t('title')}
+      </h3>
+      {load.kind === 'loading' ? (
+        <p role="status" className="text-sm text-fg-secondary">
+          {t('loading')}
+        </p>
+      ) : load.kind === 'failed' ? (
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <p className="text-fg-secondary">{t('failed')}</p>
+          <Button variant="quiet" size="sm" onClick={onRetry}>
+            {t('retry')}
+          </Button>
+        </div>
+      ) : every.length === 0 ? (
+        <p className="text-sm text-fg-secondary">{t('nothing')}</p>
+      ) : (
+        <ul className="flex flex-col gap-1 text-sm">
+          {rows.map((row) => {
+            const text = row.capped
+              ? t(`row-capped.${row.key as 'out-of-stock' | 'low-stock' | 'badge-paused'}`, {
+                  count: row.count,
+                })
+              : t(`row.${row.key}`, { count: row.count });
+            return (
+              <li key={row.key}>
+                {row.href === null ? (
+                  text
+                ) : (
+                  <Link
+                    href={row.href}
+                    className="text-link underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-focus"
+                  >
+                    {text}
+                  </Link>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {every.length > TODAY_ROWS_FIRST ? (
+        <Button
+          className="self-start"
+          variant="quiet"
+          size="sm"
+          aria-expanded={all}
+          onClick={() => setAll(!all)}
+        >
+          {all ? t('show-fewer') : t('show-more', { count: every.length - TODAY_ROWS_FIRST })}
+        </Button>
+      ) : null}
+    </section>
+  );
+}
+
 /** The side panel: the state the server reports, the conversation and the message box. */
 export function SellerAssistantPanel({
   csrfToken,
@@ -186,6 +279,13 @@ export function SellerAssistantPanel({
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const conversation = useRef<string>('');
+  const [today, setToday] = useState<TodayLoad>({ kind: 'loading' });
+
+  const loadToday = useCallback(async () => {
+    setToday({ kind: 'loading' });
+    const answer = await callApi<TodayBody>('GET', TODAY_PATH);
+    setToday(answer.ok ? { kind: 'ready', body: answer.body } : { kind: 'failed' });
+  }, []);
 
   const refresh = useCallback(async () => {
     setLoad({ kind: 'loading' });
@@ -210,6 +310,12 @@ export function SellerAssistantPanel({
     void refresh();
     panel.current?.focus();
   }, [open, refresh]);
+
+  // The Today card is read once each time the panel opens and the plan has the feature.
+  const askToday = open && load.kind === 'ready' && showsToday(load.status) && lines.length === 0;
+  useEffect(() => {
+    if (askToday) void loadToday();
+  }, [askToday, loadToday]);
 
   const setState = (state: AssistantState, usage?: AssistantUsage) =>
     setLoad((current) =>
@@ -313,7 +419,7 @@ export function SellerAssistantPanel({
       aria-modal="false"
       aria-labelledby={titleId}
       tabIndex={-1}
-      className="fixed inset-x-0 bottom-0 z-40 flex h-[60dvh] flex-col border-t border-line bg-surface text-fg shadow-(--mp-shadow-elevation-floating) focus:outline-none sm:inset-x-auto sm:inset-y-0 sm:end-0 sm:h-auto sm:w-90 sm:border-s sm:border-t-0 md:top-(--mp-size-topbar) md:z-20"
+      className="fixed inset-x-0 bottom-0 z-40 flex h-[75dvh] flex-col border-t border-line bg-surface text-fg shadow-(--mp-shadow-elevation-floating) focus:outline-none sm:inset-x-auto sm:inset-y-0 sm:end-0 sm:h-auto sm:w-90 sm:border-s sm:border-t-0 md:top-(--mp-size-topbar) md:z-20"
     >
       <div className="flex items-center gap-2 border-b border-line px-4 py-3">
         <Icon name="sparkles" />
@@ -351,6 +457,9 @@ export function SellerAssistantPanel({
             </Button>
           </StateNote>
         ) : (
+          <TodayCard show={askToday} load={today} onRetry={() => void loadToday()} />
+        )}
+        {load.kind !== 'ready' ? null : (
           <StateBody
             status={load.status}
             supportEmail={supportEmail}

@@ -20,6 +20,8 @@ import {
   showsAssistantButton,
   sendable,
   stateAfterFailure,
+  showsToday,
+  todayRows,
 } from './assistant-logic.ts';
 import {
   SellerAssistantButton,
@@ -264,5 +266,122 @@ describe('the seller assistant panel', () => {
       fireEvent.keyDown(document, { key: 'j', ctrlKey: true });
     });
     expect(screen.queryByRole('dialog', { name: 'Assistant' })).toBeNull();
+  });
+});
+
+describe('the Today card', () => {
+  const TODAY = {
+    offers: { drafts: 5, inReview: 0, changesNeeded: 1, badgePaused: 2, capped: false },
+    stock: { low: 4, out: 12, capped: true },
+    asOf: '2026-12-09T09:00:00Z',
+  };
+  const withToday = (answer: ApiResult<unknown>) =>
+    callApi.mockImplementation((_method, apiPath) =>
+      Promise.resolve(
+        apiPath === 'assistant/own/seller-assistant/today'
+          ? answer
+          : ok({
+              state: 'available',
+              usage: USAGE,
+              features: ['price-list', 'today'],
+              retentionDays: 30,
+            }),
+      ),
+    );
+
+  it('lists only the rows with something to do, in the design order', () => {
+    expect(todayRows(TODAY).map((row) => [row.key, row.count, row.capped])).toEqual([
+      ['badge-paused', 2, false],
+      ['out-of-stock', 12, true],
+      ['changes-needed', 1, false],
+      ['low-stock', 4, true],
+      ['drafts', 5, false],
+    ]);
+    expect(todayRows({ offers: null, stock: null, asOf: '' })).toEqual([]);
+  });
+
+  it('is asked for only when the plan has the feature and the panel works', () => {
+    const base = { usage: null, retentionDays: 30 };
+    expect(showsToday({ ...base, state: 'available', features: ['today'] })).toBe(true);
+    expect(showsToday({ ...base, state: 'available', features: ['price-list'] })).toBe(false);
+    expect(showsToday({ ...base, state: 'off', features: ['today'] })).toBe(false);
+    expect(showsToday({ ...base, state: 'not-in-plan', features: ['today'] })).toBe(false);
+    expect(showsToday(null)).toBe(false);
+  });
+
+  it('shows the counts at the top of the opened panel, with links where a page exists', async () => {
+    withToday(ok(TODAY));
+    mount();
+    const panel = await openPanel();
+    await waitFor(() => expect(screen.queryByText('Checking your offers…')).toBeNull());
+    expect(panel.textContent).toContain('Today');
+    // Most urgent first, three rows; the rest come with the button, so a short phone panel never
+    // cuts a row.
+    expect(screen.getByRole('link', { name: /2 offers are off sale/ })).toHaveProperty(
+      'href',
+      expect.stringContaining('/settings/certificates'),
+    );
+    expect(screen.getByText('12 or more sizes are out of stock')).toBeTruthy();
+    expect(screen.queryByText('4 or more sizes are running low')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Show 2 more' }));
+    expect(screen.getByText('4 or more sizes are running low')).toBeTruthy();
+    expect(screen.getByRole('link', { name: '5 drafts are not submitted yet' })).toHaveProperty(
+      'href',
+      expect.stringContaining('/offers'),
+    );
+    expect(callApi).toHaveBeenCalledWith('GET', 'assistant/own/seller-assistant/today');
+  });
+
+  it('is not read again for a card that is hidden once a conversation has started', async () => {
+    withToday(ok(TODAY));
+    mount();
+    await openPanel();
+    await screen.findByText('12 or more sizes are out of stock');
+    const answer = ok({ conversationId: 'c', sentences: ['Hi.'], notices: [], usage: USAGE });
+    const before = callApi.getMockImplementation()!;
+    callApi.mockImplementation((method, apiPath, ...rest) =>
+      apiPath === 'assistant/own/seller-assistant/messages'
+        ? Promise.resolve(answer)
+        : before(method, apiPath, ...rest),
+    );
+    const reads = () =>
+      callApi.mock.calls.filter((call) => call[1] === 'assistant/own/seller-assistant/today')
+        .length;
+    expect(reads()).toBe(1);
+    fireEvent.click(screen.getByRole('button', { name: "Why isn't my offer live yet?" }));
+    await waitFor(() => expect(screen.queryByText('Today')).toBeNull());
+    expect(reads()).toBe(1);
+  });
+
+  it('says nothing needs the seller when every count is zero', async () => {
+    withToday(
+      ok({
+        offers: { drafts: 0, inReview: 0, changesNeeded: 0, badgePaused: 0, capped: false },
+        stock: { low: 0, out: 0, capped: false },
+        asOf: '',
+      }),
+    );
+    mount();
+    await openPanel();
+    expect(await screen.findByText('Nothing needs you right now.')).toBeTruthy();
+  });
+
+  it('leaves the panel working when the read fails, and can try again', async () => {
+    withToday(fail(503, 'assistant.unavailable'));
+    mount();
+    await openPanel();
+    expect(await screen.findByText("Today didn't load.")).toBeTruthy();
+    expect(screen.getByRole('textbox')).toBeTruthy();
+    withToday(ok(TODAY));
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('1 offer needs changes')).toBeTruthy();
+  });
+
+  it('is not read when the plan has no today feature', async () => {
+    callApi.mockResolvedValue(status('available'));
+    mount();
+    await openPanel();
+    expect(callApi).not.toHaveBeenCalledWith('GET', 'assistant/own/seller-assistant/today');
+    expect(screen.queryByText('Today')).toBeNull();
   });
 });

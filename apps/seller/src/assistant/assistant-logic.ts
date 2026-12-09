@@ -5,6 +5,7 @@
 export const ASSISTANT_PERMISSION = 'assistant.seller-assistant.use';
 
 export const ASSISTANT_PATH = 'assistant/own/seller-assistant';
+export const TODAY_PATH = 'assistant/own/seller-assistant/today';
 export const ASSISTANT_MESSAGES_PATH = 'assistant/own/seller-assistant/messages';
 
 /** The longest message the API takes (characters). */
@@ -167,4 +168,74 @@ export function newConversationId(now: number = Date.now()): string {
   bytes[8] = (bytes[8]! & 0x3f) | 0x80;
   const hex = [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
+/** The Today card as the API answers it (seller assistant phase 3): counts only. */
+export interface TodayBody {
+  readonly offers: {
+    readonly drafts: number;
+    readonly inReview: number;
+    readonly changesNeeded: number;
+    readonly badgePaused: number;
+    /** `badgePaused` is "or more". */
+    readonly capped: boolean;
+  } | null;
+  readonly stock: { readonly low: number; readonly out: number; readonly capped: boolean } | null;
+  readonly asOf: string;
+}
+
+export const TODAY_ROWS = [
+  'drafts',
+  'in-review',
+  'changes-needed',
+  'out-of-stock',
+  'low-stock',
+  'badge-paused',
+] as const;
+export type TodayRowKey = (typeof TODAY_ROWS)[number];
+
+export interface TodayRow {
+  readonly key: TodayRowKey;
+  readonly count: number;
+  /** The count is "N or more". */
+  readonly capped: boolean;
+  /** Where the row leads, or null when the panel has no page for it. */
+  readonly href: string | null;
+}
+
+/**
+ * The rows the card shows, most urgent first: only those with something to do, so a seller
+ * with nothing waiting sees the empty line instead of zeros. Offer rows lead to the Offers list
+ * (its tabs hold the stages); the paused-badge row leads to the certificates; a stock row has no
+ * list page to lead to.
+ */
+export function todayRows(body: TodayBody): readonly TodayRow[] {
+  const rows: TodayRow[] = [];
+  const add = (key: TodayRowKey, count: number, capped: boolean, href: string | null) => {
+    if (count > 0) rows.push({ key, count, capped, href });
+  };
+  // Most urgent first: an Offer a paused tag keeps off sale, then stock that is out, then Offers sent
+  // back, low stock, Offers in review and last the drafts (Reza, review of PR 1801).
+  if (body.offers !== null) {
+    add('badge-paused', body.offers.badgePaused, body.offers.capped, '/settings/certificates');
+  }
+  if (body.stock !== null) add('out-of-stock', body.stock.out, body.stock.capped, null);
+  if (body.offers !== null) add('changes-needed', body.offers.changesNeeded, false, '/offers');
+  if (body.stock !== null) add('low-stock', body.stock.low, body.stock.capped, null);
+  if (body.offers !== null) {
+    add('in-review', body.offers.inReview, false, '/offers');
+    add('drafts', body.offers.drafts, false, '/offers');
+  }
+  return rows;
+}
+
+/** Whether the card is asked for: the plan and Market offer the `today` feature and the panel works. */
+export function showsToday(status: AssistantStatus | null): boolean {
+  return (
+    status !== null &&
+    (status.state === 'available' ||
+      status.state === 'limit-reached' ||
+      status.state === 'paused') &&
+    status.features.includes('today')
+  );
 }
