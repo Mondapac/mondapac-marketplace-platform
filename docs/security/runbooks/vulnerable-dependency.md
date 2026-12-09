@@ -43,3 +43,7 @@ Emergency steps (for example disabling a feature or a switch) write an audit eve
 ## Close-out
 
 Close the ticket with dates (found, fixed, deployed). Keep a count of findings and time to fix for Hassan's weekly review. Actions: auto-merge rules for patch updates once tests are trusted, remove unused dependencies.
+
+## Known open exposure: Next.js image optimizer
+
+The storefront (`apps/web`) closes `/_next/image` (404 in `proxy.ts`, `images.unoptimized`, E2E test; PR 1793). The admin and seller apps still serve the default optimizer, and no CDN rule blocks it on any host. Next.js image-optimizer advisories (for example the SVG remote-code-execution advisory of 14 Oct 2026, fixed in 16.4.1) reach exactly this path. Follow-up: `docs/future-enhancements/items/FE-20261209-image-optimizer-admin-seller.json` (priority high).
