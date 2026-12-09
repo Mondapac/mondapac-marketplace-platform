@@ -513,7 +513,11 @@ export class InMemoryWriteRateCounters implements WriteRateCounterRepository {
     accountId: Id<'Account'>,
     limits: readonly WriteRateLimit[],
     now: Temporal.Instant,
+    weight = 1,
   ): Promise<readonly WriteRateReservation[]> {
+    if (!Number.isSafeInteger(weight) || weight < 1) {
+      throw new TypeError('reserve: the weight is a positive integer');
+    }
     return Promise.resolve(
       limits.map((limit) => {
         const key = `${market.marketId}|${limit.kind}|${accountId}`;
@@ -522,9 +526,9 @@ export class InMemoryWriteRateCounters implements WriteRateCounterRepository {
           row === undefined ||
           row.start <= writeWindowRestartBefore(limit, now).epochMilliseconds
         ) {
-          this.rows.set(key, { start: now.epochMilliseconds, count: 1 });
+          this.rows.set(key, { start: now.epochMilliseconds, count: weight });
         } else {
-          row.count += 1;
+          row.count += weight;
         }
         const written = this.rows.get(key)!;
         return {

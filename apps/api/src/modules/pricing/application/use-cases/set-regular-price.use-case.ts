@@ -25,7 +25,7 @@ import { OfferPostReviewFlagged, POST_REVIEW_FLAG_VERSION } from '../../domain/e
 import { referenceAmountMinor } from '../../domain/reference-price';
 import { priceAmount, type PriceAmount } from '../../domain/price-amount';
 import {
-  PriceSeries,
+  type PriceSeries,
   type RegularPriceRecord,
   type SetRegularPriceOutcome,
 } from '../../domain/price-series';
@@ -43,6 +43,7 @@ import {
   type GatheredReference,
   type VariantReference,
 } from '../reference/variant-reference';
+import { decideRegularPrice } from '../regular-price-decision';
 import { recordOfferWriteRefusal } from '../refusals/offer-write-refusal';
 import { runSerializable } from '../serializable-unit';
 import {
@@ -108,7 +109,7 @@ export interface SetRegularPriceDependencies extends WriteAllowanceDependencies 
 }
 
 /** Digits only, no sign, no leading zeros, at most 16 digits (design 4.4; ADR-0007 decision 10). */
-const MINOR_UNITS = /^(?:0|[1-9][0-9]{0,15})$/;
+export const MINOR_UNITS = /^(?:0|[1-9][0-9]{0,15})$/;
 const CURRENCY = /^[A-Z]{3}$/;
 
 const NOT_FOUND = Object.freeze({ code: 'pricing.offer-not-found' as const });
@@ -352,38 +353,28 @@ export class SetRegularPrice extends UseCase<
     }
     const measured = firstPrice && r4 !== null && r4 !== 'off' ? r4 : null;
 
-    const series =
-      found ??
-      PriceSeries.create({
-        id: ids.next<'PriceSeries'>(),
-        marketId: market.marketId,
-        offerId: checked.offerId,
-        variantId: checked.variantId,
-        // Copies from catalog's answer only (design 2.3; Hassan L4).
-        productId: offer.productId,
-        sellerId: offer.sellerId,
-        currency: checked.policy.currency,
-        now,
-      });
-    const set = series.setRegularPrice({
-      recordId: ids.next<'RegularPriceRecord'>(),
+    // The one domain path, shared with the preview (`pricing.preview-regular-prices`).
+    const decided = decideRegularPrice({
+      market,
+      found,
+      offer,
+      offerId: checked.offerId,
+      variantId: checked.variantId,
       amount: checked.amount,
-      submittedBy: accountId,
+      policy: checked.policy,
+      accountId,
       taxInclusive: this.deps.policies.pricesIncludeTax(market),
       now,
-      policy: checked.policy,
-      reference:
-        measured?.kind === 'reference'
-          ? { reference: measured.reference, bandPercent: measured.bandPercent }
-          : null,
+      ids,
+      measured,
     });
-    if (!set.ok) {
-      if (set.error.code === 'pricing.policy-market-mismatch') {
+    if (!decided.ok) {
+      if (decided.error.code === 'pricing.policy-market-mismatch') {
         throw new Error('pricing.set-regular-price: the policy is of another Market');
       }
-      return err({ code: set.error.code });
+      return err({ code: decided.error.code });
     }
-    const outcome = set.value;
+    const { series, outcome } = decided.value;
     if (outcome.kind === 'unchanged' && outcome.superseded.length === 0) {
       // Nothing changed: nothing is written, no row and no event (design 9).
       if (found === null) throw new Error('pricing.set-regular-price: a first price is unchanged');

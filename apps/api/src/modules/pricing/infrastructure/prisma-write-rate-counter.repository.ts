@@ -28,7 +28,11 @@ export class PrismaWriteRateCounterRepository implements WriteRateCounterReposit
     accountId: Id<'Account'>,
     limits: readonly WriteRateLimit[],
     now: Temporal.Instant,
+    weight = 1,
   ): Promise<readonly WriteRateReservation[]> {
+    if (!Number.isSafeInteger(weight) || weight < 1) {
+      throw new TypeError('reserve: the weight is a positive integer');
+    }
     const transaction = this.prisma.tx(market);
     const reserved = new Map<WriteRateLimit, WriteRateReservation>();
     for (const limit of [...limits].sort((a, b) => (a.kind < b.kind ? -1 : 1))) {
@@ -60,9 +64,9 @@ export class PrismaWriteRateCounterRepository implements WriteRateCounterReposit
           kind,
           actorAccountId: accountId,
           windowStartedAt: toDate(now),
-          count: 1,
+          count: weight,
         },
-        update: { count: { increment: 1 } },
+        update: { count: { increment: weight } },
         select: { count: true, windowStartedAt: true },
       });
       reserved.set(limit, {
