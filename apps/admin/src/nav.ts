@@ -172,6 +172,14 @@ export const adminNav: NavConfig = {
       anyOf: ['catalog.attribute.view'],
     },
     {
+      id: 'feature-sets',
+      icon: 'layout',
+      labelKey: 'nav.feature-sets',
+      href: '/catalog/feature-sets',
+      group: 'catalogue',
+      anyOf: ['catalog.attribute.view'],
+    },
+    {
       id: 'variants',
       icon: 'columns',
       labelKey: 'nav.variants',

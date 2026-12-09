@@ -135,6 +135,7 @@ describe('admin nav: Catalogue', () => {
       'products',
       'categories',
       'attributes',
+      'feature-sets',
       'variants',
       'brands',
       'tags',
@@ -207,6 +208,7 @@ describe('admin nav: daily work only', () => {
       'products',
       'categories',
       'attributes',
+      'feature-sets',
       'variants',
       'brands',
       'tags',
@@ -349,11 +351,12 @@ describe('admin nav: Brands', () => {
 
 describe('admin nav: Attributes', () => {
   it('is there for catalog.attribute.view, in the Catalogue group before Brands', () => {
-    expect(ids(['catalog.attribute.view'])).toEqual(['home', 'attributes']);
+    expect(ids(['catalog.attribute.view'])).toEqual(['home', 'attributes', 'feature-sets']);
     expect(ids(['catalog.attribute.view', 'catalog.brand.read'])).toEqual([
       'home',
       'work-queue',
       'attributes',
+      'feature-sets',
       'brands',
     ]);
     expect(adminNav.items.find((item) => item.id === 'attributes')).toMatchObject({
@@ -362,6 +365,16 @@ describe('admin nav: Attributes', () => {
       labelKey: 'nav.attributes',
       group: 'catalogue',
     });
+  });
+
+  it('puts Feature sets right after Attributes, with the same key', () => {
+    expect(adminNav.items.find((item) => item.id === 'feature-sets')).toMatchObject({
+      href: '/catalog/feature-sets',
+      labelKey: 'nav.feature-sets',
+      group: 'catalogue',
+      anyOf: ['catalog.attribute.view'],
+    });
+    expect(ids([])).not.toContain('feature-sets');
   });
 
   it('is hidden without it, also with the protected edit key alone', () => {

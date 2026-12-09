@@ -493,10 +493,8 @@ describe.each(MARKETS)('attribute restructure in the panel ($name)', ({ locales 
           canEdit
           canRestructure
           csrfToken="csrf-1"
-          canSeeBrands={false}
           canDecide={false}
           initialTab="waiting"
-          initialId={null}
           paging="pages"
           accountId="a"
           marketId="AU"
@@ -525,10 +523,8 @@ describe.each(MARKETS)('attribute restructure in the panel ($name)', ({ locales 
           canEdit={canEdit}
           canRestructure={canRestructure}
           csrfToken="csrf-1"
-          canSeeBrands={false}
           canDecide={false}
           initialTab="waiting"
-          initialId={null}
           paging="pages"
           accountId="a"
           marketId="AU"
@@ -567,10 +563,8 @@ describe.each(MARKETS)('attribute restructure in the panel ($name)', ({ locales 
           canEdit
           canRestructure
           csrfToken="csrf-1"
-          canSeeBrands={false}
           canDecide={false}
           initialTab="waiting"
-          initialId={null}
           paging="pages"
           accountId="a"
           marketId="AU"

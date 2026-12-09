@@ -145,6 +145,7 @@
     "products": "Products",
     "payouts": "Payouts",
     "attributes": "Attributes",
+    "feature-sets": "Feature sets",
     "variants": "Variants",
     "brands": "Brands",
     "categories": "Categories",
@@ -15217,6 +15218,8 @@
       }
     },
     "feature-sets": {
+      "title": "Feature sets",
+      "no-access": "You do not have access to feature sets. Ask a Platform Administrator if you need it.",
       "list-label": "Feature sets",
       "filters": "Filter feature sets",
       "search": "Search by code",
@@ -15325,8 +15328,6 @@
     },
     "tab": {
       "attributes": "Attributes",
-      "feature-sets": "Feature sets",
-      "brands": "Brands",
       "waiting": "Waiting for you",
       "missing-details": "Missing details"
     },
@@ -19999,6 +20000,21 @@
           }
         ]
       },
+      "catalog-feature-sets": {
+        "title": "Feature sets",
+        "about": "A feature set is the group of attributes a kind of product carries, linked to categories. Each attribute is required or optional.",
+        "good": ["Open a set to change its groups, their order and which details are required."],
+        "related": [
+          {
+            "label": "Attributes",
+            "href": "/catalog/attributes"
+          },
+          {
+            "label": "Categories",
+            "href": "/catalog/categories"
+          }
+        ]
+      },
       "catalog-business-activities": {
         "title": "Business activities",
         "about": "A business activity, such as Grocery or Butcher, decides which categories and platform products a seller can reach.",
@@ -21064,18 +21080,6 @@
           {
             "label": "Attributes",
             "text": "Every attribute and its values.",
-            "points": [],
-            "related": []
-          },
-          {
-            "label": "Feature sets",
-            "text": "Groups of attributes for a kind of product, linked to categories.",
-            "points": [],
-            "related": []
-          },
-          {
-            "label": "Brands",
-            "text": "The brand field shared by all Markets.",
             "points": [],
             "related": []
           },
