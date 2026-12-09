@@ -1667,9 +1667,7 @@ svg {
   inset: 0;
   width: 100%;
   height: 100%;
-  /* The studio version is square and fills the tile; a seller's Original keeps its whole shape,
-     on the tile's own background (photo studio 1d). */
-  object-fit: contain;
+  object-fit: cover;
   border-radius: 4px 4px 0 0;
   mix-blend-mode: multiply;
 }

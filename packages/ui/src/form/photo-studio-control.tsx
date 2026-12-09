@@ -71,7 +71,7 @@ export function PhotoStudioControl({
   ] as const;
   return (
     <div className="flex flex-col gap-2">
-      <div>
+      <div className="min-w-0 [&_span]:whitespace-normal">
         <Badge tone={STATUS_TONE[state]}>{statusText}</Badge>
       </div>
       {ready ? (
@@ -107,7 +107,7 @@ export function PhotoStudioControl({
         </div>
       ) : null}
       {flags.length > 0 ? (
-        <ul className="flex flex-wrap gap-1">
+        <ul className="flex min-w-0 flex-wrap gap-1 [&_span]:whitespace-normal">
           {flags.map((flag) => (
             <li key={flag}>
               <Badge tone="attention">{labels.flags[flag] ?? flag}</Badge>

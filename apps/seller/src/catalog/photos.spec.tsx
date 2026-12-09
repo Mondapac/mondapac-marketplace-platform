@@ -224,7 +224,7 @@ describe('photos on the product form', () => {
       try {
         mount([studioPhoto('i1', 'processing')], { imageIds: ['i1'] });
         const tile = tilesOf()[0]!;
-        expect(within(tile).getByText('Studio version is being made')).toBeTruthy();
+        expect(within(tile).getByText('Studio version in progress')).toBeTruthy();
         expect(within(tile).getByAltText('Photo 1 of the product').getAttribute('src')).toBe(
           '/api/catalog/seller/products/p1/images/i1/medium',
         );
@@ -236,7 +236,7 @@ describe('photos on the product form', () => {
     it('shows the studio version with the before and after choice and its warnings', () => {
       mount([studioPhoto('i1', 'studio', 'studio', ['small', 'blurry'])], { imageIds: ['i1'] });
       const tile = tilesOf()[0]!;
-      expect(within(tile).getByText('Shop shows the studio version')).toBeTruthy();
+      expect(within(tile).getByText('Studio version shown')).toBeTruthy();
       expect(within(tile).getByAltText('Photo 1 of the product').getAttribute('src')).toBe(
         '/api/catalog/seller/products/p1/images/i1/medium?version=studio',
       );
@@ -244,14 +244,14 @@ describe('photos on the product form', () => {
         within(tile).getByRole('radio', { name: 'Studio version' }).getAttribute('aria-checked'),
       ).toBe('true');
       expect(within(tile).getByText('Looks blurry')).toBeTruthy();
-      expect(within(tile).getByText(/^Small photo/)).toBeTruthy();
+      expect(within(tile).getByText(/^Small:/)).toBeTruthy();
     });
 
     it('saves the Original as the shop version and then shows the original', async () => {
       call.mockResolvedValue({ ok: true, status: 200, body: { choice: 'original' } });
       mount([studioPhoto('i1', 'studio')], { imageIds: ['i1'] });
       fireEvent.click(screen.getByRole('radio', { name: 'Original' }));
-      await waitFor(() => expect(screen.getByText('Shop shows your original')).toBeTruthy());
+      await waitFor(() => expect(screen.getByText('Original shown')).toBeTruthy());
       expect(call).toHaveBeenCalledWith(
         'PUT',
         'catalog/seller/products/p1/images/i1/studio-choice',
@@ -270,7 +270,7 @@ describe('photos on the product form', () => {
       expect(
         await screen.findByText('Photos are unavailable right now. Try again later.'),
       ).toBeTruthy();
-      expect(screen.getByText('Shop shows the studio version')).toBeTruthy();
+      expect(screen.getByText('Studio version shown')).toBeTruthy();
     });
 
     it('asks again while a version is being made and shows it when it is ready', async () => {
@@ -286,7 +286,7 @@ describe('photos on the product form', () => {
           await vi.advanceTimersByTimeAsync(5100);
         });
         expect(call).toHaveBeenCalledWith('GET', 'catalog/seller/products/p1/images');
-        expect(screen.getByText('Shop shows the studio version')).toBeTruthy();
+        expect(screen.getByText('Studio version shown')).toBeTruthy();
       } finally {
         vi.useRealTimers();
       }

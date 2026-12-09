@@ -1949,20 +1949,20 @@
         "delete-yes": "Yes, delete",
         "cancel": "Cancel",
         "studio": {
-          "processing": "Studio version is being made",
-          "studio": "Shop shows the studio version",
-          "original-used": "Shop shows your original",
-          "unavailable": "Studio version unavailable, your original is shown",
+          "processing": "Studio version in progress",
+          "studio": "Studio version shown",
+          "original-used": "Original shown",
+          "unavailable": "No studio version, original shown",
           "group": "Version the shop shows",
           "original": "Original",
           "version": "Studio version",
           "flag": {
-            "small": "Small photo: use 1000 pixels or more",
+            "small": "Small: under 1000 px",
             "blurry": "Looks blurry",
             "dark": "Too dark",
             "bright": "Too bright",
-            "cut-off": "Product is cut off at the edge",
-            "duplicate": "Same picture as another photo"
+            "cut-off": "Cut off at the edge",
+            "duplicate": "Same as another photo"
           }
         },
         "error": {
