@@ -1,0 +1,519 @@
+import { randomUUID } from 'node:crypto';
+import { Temporal, uuidV7 } from '@mondapac/shared-kernel';
+import type { Id } from '@mondapac/shared-kernel';
+import {
+  FixedClock,
+  testAuthenticatedActor,
+  testCallContext,
+} from '@mondapac/shared-kernel/testing';
+import { Client } from 'pg';
+import sharp from 'sharp';
+import type { AuthorisationCheck } from '../../src/platform/authz';
+import { createUseCaseGate } from '../../src/platform/authz/use-case-gate';
+import { loadMarketConfigs } from '../../src/platform/market-config/market-config';
+import { MarketRegistry } from '../../src/platform/market-config/market-registry';
+import { MemoryObjectStore } from '../../src/platform/storage/disk-object-store';
+import type { ImageProcessor } from '../../src/modules/catalog/application/ports/image-processor';
+import {
+  STUDIO_ENGINE_VERSION,
+  type PhotoStudioRepository,
+  type StudioSettings,
+} from '../../src/modules/catalog/application/ports/photo-studio.repository';
+import { OwnProductImageDelete } from '../../src/modules/catalog/application/use-cases/own-product-image-delete.use-case';
+import { OwnProductImageUpload } from '../../src/modules/catalog/application/use-cases/own-product-image-upload.use-case';
+import { ProductImageTakeDown } from '../../src/modules/catalog/application/use-cases/product-image-take-down.use-case';
+import { SweepOrphanImageFiles } from '../../src/modules/catalog/application/use-cases/sweep-orphan-image-files.use-case';
+import type { SaveWorkingCopy } from '../../src/modules/catalog/application/working-copy/save-working-copy.service';
+import { Product } from '../../src/modules/catalog/domain/product';
+import { simpleProductType } from '../../src/modules/catalog/domain/product-types/simple';
+import { PrismaPhotoStudioRepository } from '../../src/modules/catalog/infrastructure/prisma-photo-studio.repository';
+import { PrismaProductImageRepository } from '../../src/modules/catalog/infrastructure/prisma-product-image.repository';
+import { PrismaProductRepository } from '../../src/modules/catalog/infrastructure/prisma-product.repository';
+import { SharpImageProcessor } from '../../src/modules/catalog/infrastructure/sharp-image-processor';
+import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS, TEST_MARKETS } from '../support/test-config';
+import { createPersistence, marketOf, type Persistence } from './persistence-support';
+import { testDatabaseUrl } from './test-database';
+
+// Photo studio phase 1a on PostgreSQL, for both Market fixtures: the private master of a photo, the
+// versioned settings and the job queue. The settings rows this file writes are all `enabled = false`
+// (a row is never removed), so no other spec's upload ever gets a master; the studio is switched on
+// for these uploads by a wrapper that answers a settings version this file owns.
+
+const T0 = Temporal.Instant.from('2026-12-09T00:00:00Z');
+const clock = new FixedClock(T0);
+let sequence = 0;
+const SELLER = '01990000-0000-7000-8000-00000000d001' as Id<'Seller'>;
+const uuid7 = (): string =>
+  uuidV7(Date.now() + sequence++, crypto.getRandomValues(new Uint8Array(10)));
+
+const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
+const admitAll: AuthorisationCheck = { check: () => Promise.resolve({ allowed: true }) };
+const gate = createUseCaseGate(markets, admitAll);
+
+const photo = async (width = 900, height = 600): Promise<string> =>
+  (
+    await sharp({ create: { width, height, channels: 3, background: '#336699' } })
+      .withExif({ IFD0: { Copyright: 'secret-owner' } })
+      .jpeg()
+      .toBuffer()
+  ).toString('base64');
+
+describe.each(TEST_MARKETS)('photo studio base in market %s (database integration)', (code) => {
+  const market = marketOf(code);
+  const base = { market_id: market.marketId, tenant_id: market.tenantId };
+  // A version no other row of this Market has; every row this file writes is switched off.
+  const OWN_VERSION = 1_000_000 + Math.floor(Math.random() * 1_000_000);
+  let persistence: Persistence;
+  let app: Client;
+  let products: PrismaProductRepository;
+  let images: PrismaProductImageRepository;
+  let studio: PrismaPhotoStudioRepository;
+  let store: MemoryObjectStore;
+  let studioOn: boolean;
+  let upload: OwnProductImageUpload;
+  let importUpload: OwnProductImageUpload;
+  let remove: OwnProductImageDelete;
+  let takeDown: ProductImageTakeDown;
+  let sweepFiles: SweepOrphanImageFiles;
+
+  const inUnit = <T>(work: () => Promise<T>): Promise<T> =>
+    persistence.unitOfWork
+      .run(market, async () => ({ ok: true as const, value: await work() }))
+      .then((result) => {
+        if (!result.ok) throw new Error('unit failed');
+        return result.value;
+      });
+
+  const sellerContext = () =>
+    testCallContext(
+      market,
+      testAuthenticatedActor(market, {
+        population: 'seller',
+        accountId: uuid7() as Id<'Account'>,
+        sessionId: uuid7() as Id<'Session'>,
+        sellerId: SELLER,
+      }),
+    );
+
+  async function newProduct(): Promise<Product> {
+    const created = Product.create({
+      id: uuid7() as Id<'Product'>,
+      marketId: market.marketId,
+      scope: 'SELLER',
+      sellerId: SELLER,
+      handler: simpleProductType,
+      familyCode: 'default',
+      productCode: `X${randomUUID().replaceAll('-', '').slice(0, 12).toUpperCase()}`,
+      variantId: uuid7() as Id<'Variant'>,
+      now: T0,
+    });
+    if (!created.ok) throw new Error(created.error.code);
+    await inUnit(() => products.add(market, created.value));
+    return created.value;
+  }
+
+  const uploaded = async (productId: Id<'Product'>, via = upload) => {
+    const result = await via.execute(sellerContext(), { productId, data: await photo() });
+    if (!result.ok) throw new Error(result.error.code);
+    return result.value;
+  };
+
+  const jobsOf = async (imageId: string): Promise<Record<string, unknown>[]> =>
+    (
+      await app.query<Record<string, unknown>>(
+        'SELECT status, priority, attempts, settings_version, engine_version, steps FROM catalog.photo_studio_jobs WHERE market_id = $1 AND image_id = $2',
+        [market.marketId, imageId],
+      )
+    ).rows;
+  const masterRows = async (imageId: string): Promise<Record<string, unknown>[]> =>
+    (
+      await app.query<Record<string, unknown>>(
+        'SELECT object_key, pixel_width, pixel_height, byte_size FROM catalog.product_image_masters WHERE market_id = $1 AND image_id = $2',
+        [market.marketId, imageId],
+      )
+    ).rows;
+
+  beforeAll(async () => {
+    persistence = createPersistence();
+    app = new Client({ connectionString: testDatabaseUrl() });
+    await app.connect();
+    products = new PrismaProductRepository(persistence.service);
+    images = new PrismaProductImageRepository(persistence.service);
+    studio = new PrismaPhotoStudioRepository(persistence.service);
+    store = new MemoryObjectStore();
+    await app.query(
+      `INSERT INTO catalog.photo_studio_settings
+         (market_id, tenant_id, version, enabled, background_hex, fill_percent, shadow_strength, retouch_strength, created_at)
+       VALUES ($1, $2, $3, false, '#FFFFFF', 85, 25, 50, $4)`,
+      [market.marketId, market.tenantId, OWN_VERSION, T0.toString()],
+    );
+    // Answers "on" for the version this file owns; everything else is the real repository.
+    const switchedOn: PhotoStudioRepository = {
+      currentSettings: (): Promise<StudioSettings | null> =>
+        Promise.resolve(
+          studioOn
+            ? {
+                version: OWN_VERSION,
+                enabled: true,
+                backgroundHex: '#FFFFFF',
+                fillPercent: 85,
+                shadowStrength: 25,
+                retouchStrength: 50,
+              }
+            : null,
+        ),
+      addMaster: (...args) => studio.addMaster(...args),
+      enqueue: (...args) => studio.enqueue(...args),
+    };
+    const save = { reserveSaves: () => Promise.resolve(null) } as unknown as SaveWorkingCopy;
+    const common = { unitOfWork: persistence.unitOfWork, products, images, objectStore: store };
+    const ids = { next: <K extends string>() => uuid7() as Id<K> };
+    const uploadDeps = {
+      ...common,
+      imageProcessor: new SharpImageProcessor(),
+      eligibility: { isEligible: () => Promise.resolve(true) },
+      save,
+      clock,
+      ids,
+      photoStudio: switchedOn,
+    };
+    upload = new OwnProductImageUpload(gate, uploadDeps);
+    importUpload = new OwnProductImageUpload(gate, { ...uploadDeps, studioPriority: 1 });
+    remove = new OwnProductImageDelete(gate, common);
+    takeDown = new ProductImageTakeDown(gate, {
+      unitOfWork: persistence.unitOfWork,
+      images,
+      objectStore: store,
+      outbox: { append: () => Promise.resolve() },
+      clock,
+    });
+    sweepFiles = new SweepOrphanImageFiles(gate, {
+      unitOfWork: persistence.unitOfWork,
+      images,
+      objectStore: store,
+      clock: new FixedClock(T0.add({ hours: 24 * 30 })),
+    });
+  });
+  beforeEach(() => {
+    studioOn = true;
+  });
+  afterAll(async () => {
+    await app.end();
+    await persistence.close();
+  });
+
+  it('reads the highest settings version, and none for a Market that never saved one', async () => {
+    const current = await inUnit(() => studio.currentSettings(market));
+    // Every row this file wrote is off; the highest version of the Market is read.
+    expect(current).toMatchObject({ enabled: false });
+    expect(current?.version).toBeGreaterThanOrEqual(OWN_VERSION);
+  });
+
+  it('a settings version is never changed or removed', async () => {
+    await expect(
+      app.query('UPDATE catalog.photo_studio_settings SET enabled = true WHERE version = $1', [
+        OWN_VERSION,
+      ]),
+    ).rejects.toThrow();
+    await expect(
+      app.query('DELETE FROM catalog.photo_studio_settings WHERE version = $1', [OWN_VERSION]),
+    ).rejects.toThrow();
+    await expect(
+      app.query(
+        `INSERT INTO catalog.photo_studio_settings
+           (market_id, tenant_id, version, enabled, background_hex, fill_percent, shadow_strength, retouch_strength, created_at)
+         VALUES ($1, $2, $3, false, 'white', 85, 25, 50, $4)`,
+        [market.marketId, market.tenantId, OWN_VERSION + 1, T0.toString()],
+      ),
+    ).rejects.toThrow(/background_check/);
+  });
+
+  it('keeps today’s behaviour while the studio is off: no master, no job', async () => {
+    studioOn = false;
+    const product = await newProduct();
+    const view = await uploaded(product.state.id);
+    expect(await masterRows(view.imageId)).toEqual([]);
+    expect(await jobsOf(view.imageId)).toEqual([]);
+    expect([...store.objects.keys()].some((key) => key.endsWith(`${view.imageId}/master`))).toBe(
+      false,
+    );
+  });
+
+  it('stores a private metadata-free master and queues one job in the unit of the photo', async () => {
+    const product = await newProduct();
+    const view = await uploaded(product.state.id, upload);
+    const key = `${product.state.id}/${view.imageId}/master`;
+
+    const bytes = store.objects.get(key);
+    expect(bytes).toBeDefined();
+    const meta = await sharp(bytes).metadata();
+    expect(meta.format).toBe('jpeg');
+    expect(meta.exif).toBeUndefined();
+    expect([meta.width, meta.height]).toEqual([900, 600]);
+
+    const rows = await masterRows(view.imageId);
+    expect(rows).toEqual([
+      { object_key: key, pixel_width: 900, pixel_height: 600, byte_size: bytes?.length },
+    ]);
+    expect(await jobsOf(view.imageId)).toEqual([
+      {
+        status: 'queued',
+        priority: 0,
+        attempts: 0,
+        settings_version: OWN_VERSION,
+        engine_version: STUDIO_ENGINE_VERSION,
+        steps: [],
+      },
+    ]);
+
+    // The master is not a rendition (never served) but is known to the photo.
+    const found = await inUnit(() =>
+      images.find(market, product.state.id, view.imageId as Id<'ProductImage'>),
+    );
+    expect(found?.masterObjectKey).toBe(key);
+    expect(found?.renditions.some((r) => r.objectKey === key)).toBe(false);
+  });
+
+  it('a master never grows past 4096 px', async () => {
+    const product = await newProduct();
+    const big = await sharp({
+      create: { width: 5000, height: 1000, channels: 3, background: '#aa5500' },
+    })
+      .jpeg({ quality: 40 })
+      .toBuffer();
+    const result = await upload.execute(sellerContext(), {
+      productId: product.state.id,
+      data: big.toString('base64'),
+    });
+    if (!result.ok) throw new Error(result.error.code);
+    const master = await sharp(
+      store.objects.get(`${product.state.id}/${result.value.imageId}/master`),
+    ).metadata();
+    expect(master.width).toBe(4096);
+  });
+
+  it('queues the same work once, and an import photo with the lower priority', async () => {
+    const product = await newProduct();
+    const view = await uploaded(product.state.id, importUpload);
+    expect((await jobsOf(view.imageId))[0]).toMatchObject({ priority: 1 });
+    const again = await inUnit(() =>
+      studio.enqueue(market, {
+        id: uuid7() as Id<'PhotoStudioJob'>,
+        imageId: view.imageId as Id<'ProductImage'>,
+        productId: product.state.id,
+        settingsVersion: OWN_VERSION,
+        engineVersion: STUDIO_ENGINE_VERSION,
+        priority: 0,
+        createdAt: T0,
+      }),
+    );
+    expect(again).toBe(false);
+    expect(await jobsOf(view.imageId)).toHaveLength(1);
+    // New engine, new work.
+    const other = await inUnit(() =>
+      studio.enqueue(market, {
+        id: uuid7() as Id<'PhotoStudioJob'>,
+        imageId: view.imageId as Id<'ProductImage'>,
+        productId: product.state.id,
+        settingsVersion: OWN_VERSION,
+        engineVersion: 'studio-2',
+        priority: 0,
+        createdAt: T0,
+      }),
+    );
+    expect(other).toBe(true);
+  });
+
+  it('a studio fault never fails the upload: the photo is stored without a master', async () => {
+    const failing: ImageProcessor = {
+      process: (bytes, options) => new SharpImageProcessor().process(bytes, options),
+      makeMaster: () => Promise.resolve({ ok: false as const, error: { code: 'file.unreadable' } }),
+    };
+    const product = await newProduct();
+    const via = new OwnProductImageUpload(gate, {
+      unitOfWork: persistence.unitOfWork,
+      products,
+      images,
+      objectStore: store,
+      imageProcessor: failing,
+      eligibility: { isEligible: () => Promise.resolve(true) },
+      save: { reserveSaves: () => Promise.resolve(null) },
+      clock,
+      ids: { next: <K extends string>() => uuid7() as Id<K> },
+      photoStudio: {
+        currentSettings: () =>
+          Promise.resolve({
+            version: OWN_VERSION,
+            enabled: true,
+            backgroundHex: '#FFFFFF',
+            fillPercent: 85,
+            shadowStrength: 25,
+            retouchStrength: 50,
+          }),
+        addMaster: (...args) => studio.addMaster(...args),
+        enqueue: (...args) => studio.enqueue(...args),
+      },
+    });
+    const view = await uploaded(product.state.id, via);
+    expect(await masterRows(view.imageId)).toEqual([]);
+    expect(await jobsOf(view.imageId)).toEqual([]);
+  });
+
+  it('deletes the master file, its row and the jobs with the photo', async () => {
+    const product = await newProduct();
+    const view = await uploaded(product.state.id);
+    const key = `${product.state.id}/${view.imageId}/master`;
+    expect(store.objects.has(key)).toBe(true);
+    const removed = await remove.execute(sellerContext(), {
+      productId: product.state.id,
+      imageId: view.imageId,
+    });
+    expect(removed.ok).toBe(true);
+    expect(store.objects.has(key)).toBe(false);
+    expect([...store.objects.keys()].some((k) => k.includes(view.imageId))).toBe(false);
+    expect(await masterRows(view.imageId)).toEqual([]);
+    expect(await jobsOf(view.imageId)).toEqual([]);
+  });
+
+  it('keeps the master of a taken-down photo for the dispute, and removes the public files', async () => {
+    const product = await newProduct();
+    const view = await uploaded(product.state.id);
+    const key = `${product.state.id}/${view.imageId}/master`;
+    const admin = testCallContext(
+      market,
+      testAuthenticatedActor(market, {
+        population: 'admin',
+        accountId: uuid7() as Id<'Account'>,
+        sessionId: uuid7() as Id<'Session'>,
+        sellerId: null,
+      }),
+    );
+    const down = await takeDown.execute(admin, {
+      productId: product.state.id,
+      imageId: view.imageId,
+      reasonCode: 'rights',
+    });
+    if (!down.ok) throw new Error(down.error.code);
+    expect(store.objects.has(key)).toBe(true);
+    expect(store.objects.has(`${product.state.id}/${view.imageId}/large`)).toBe(false);
+    expect(await masterRows(view.imageId)).toHaveLength(1);
+  });
+
+  it('the file sweep removes a master no row names and keeps one a row names', async () => {
+    const product = await newProduct();
+    const view = await uploaded(product.state.id);
+    const named = `${product.state.id}/${view.imageId}/master`;
+    const orphan = `${product.state.id}/${uuid7()}/master`;
+    await store.put(orphan, Buffer.from('x'));
+    const swept = await sweepFiles.execute(testCallContext(market, 'system', 'sweep-db-0001'), {});
+    if (!swept.ok) throw new Error(swept.error.code);
+    expect(store.objects.has(orphan)).toBe(false);
+    expect(store.objects.has(named)).toBe(true);
+  });
+
+  describe('the table rules', () => {
+    async function aPhoto() {
+      const product = await newProduct();
+      const view = await uploaded(product.state.id);
+      return { productId: product.state.id, imageId: view.imageId };
+    }
+    const job = (productId: string, imageId: string, extra: Record<string, unknown>) => ({
+      ...base,
+      id: uuid7(),
+      image_id: imageId,
+      product_id: productId,
+      settings_version: OWN_VERSION,
+      engine_version: `e-${randomUUID().slice(0, 8)}`,
+      status: 'queued',
+      priority: 0,
+      attempts: 0,
+      steps: '[]',
+      created_at: T0.toString(),
+      ...extra,
+    });
+    const insertJob = (row: Record<string, unknown>) => {
+      const columns = Object.keys(row);
+      return app.query(
+        `INSERT INTO catalog.photo_studio_jobs (${columns.join(', ')}) VALUES (${columns.map((_, i) => `$${i + 1}`).join(', ')})`,
+        Object.values(row),
+      );
+    };
+
+    it('refuses a master under a key that is not the photo’s own master key', async () => {
+      const { productId, imageId } = await aPhoto();
+      await expect(
+        app.query(
+          `INSERT INTO catalog.product_image_masters
+             (market_id, tenant_id, image_id, product_id, object_key, sha256, byte_size, pixel_width, pixel_height, created_at)
+           VALUES ($1, $2, $3, $4, $5, $6, 10, 10, 10, $7)`,
+          [
+            market.marketId,
+            market.tenantId,
+            uuid7(),
+            productId,
+            `${productId}/${imageId}/large`,
+            Buffer.alloc(32),
+            T0.toString(),
+          ],
+        ),
+      ).rejects.toThrow();
+    });
+
+    it('a master is written once', async () => {
+      const { imageId } = await aPhoto();
+      await expect(
+        app.query(
+          'UPDATE catalog.product_image_masters SET byte_size = 1 WHERE market_id = $1 AND image_id = $2',
+          [market.marketId, imageId],
+        ),
+      ).rejects.toThrow();
+    });
+
+    it('a running job needs a lease, a finished one a time, a failed one a code', async () => {
+      const { productId, imageId } = await aPhoto();
+      await expect(insertJob(job(productId, imageId, { status: 'running' }))).rejects.toThrow(
+        /running_check/,
+      );
+      await expect(insertJob(job(productId, imageId, { status: 'done' }))).rejects.toThrow(
+        /finished_check/,
+      );
+      await expect(
+        insertJob(job(productId, imageId, { status: 'failed', finished_at: T0.toString() })),
+      ).rejects.toThrow(/failure_check/);
+      await expect(insertJob(job(productId, imageId, { priority: 5 }))).rejects.toThrow(
+        /priority_check/,
+      );
+      await expect(insertJob(job(productId, imageId, { steps: '{}' }))).rejects.toThrow(
+        /steps_check/,
+      );
+      await expect(
+        insertJob(job(productId, imageId, { settings_version: OWN_VERSION + 7 })),
+      ).rejects.toThrow(/settings_version_fkey/);
+    });
+
+    it('the worker can move a job along but not rewrite what it is', async () => {
+      const { productId, imageId } = await aPhoto();
+      const row = job(productId, imageId, {});
+      await insertJob(row);
+      const moved = await app.query(
+        `UPDATE catalog.photo_studio_jobs
+           SET status = 'running', locked_by = 'w1', lease_expires_at = $3, attempts = 1, started_at = $3
+         WHERE market_id = $1 AND id = $2`,
+        [market.marketId, row.id, T0.add({ seconds: 60 }).toString()],
+      );
+      expect(moved.rowCount).toBe(1);
+      await expect(
+        app.query(
+          'UPDATE catalog.photo_studio_jobs SET engine_version = $3 WHERE market_id = $1 AND id = $2',
+          [market.marketId, row.id, 'other'],
+        ),
+      ).rejects.toThrow(/permission denied/);
+      await expect(
+        app.query('DELETE FROM catalog.photo_studio_jobs WHERE market_id = $1 AND id = $2', [
+          market.marketId,
+          row.id,
+        ]),
+      ).rejects.toThrow(/permission denied/);
+    });
+  });
+});

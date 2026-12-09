@@ -33,6 +33,21 @@ export interface ImageProcessor {
     bytes: Buffer,
     options?: { readonly jpegOnly?: boolean },
   ): Promise<Result<readonly ProcessedRendition[], { readonly code: ImageRefusalCode }>>;
+  /**
+   * The private master of a photo (photo studio): the upload decoded and written again, at most
+   * {@link MASTER_LONGEST_SIDE} px on its longest side, as one metadata-free JPEG of high quality.
+   * The same guarantees as {@link process}.
+   */
+  makeMaster?(bytes: Buffer): Promise<Result<ProcessedMaster, { readonly code: ImageRefusalCode }>>;
+}
+
+/** The longest side of a master, in pixels. */
+export const MASTER_LONGEST_SIDE = 4096;
+
+export interface ProcessedMaster {
+  readonly bytes: Buffer;
+  readonly width: number;
+  readonly height: number;
 }
 
 export const IMAGE_PROCESSOR = Symbol('IMAGE_PROCESSOR');

@@ -370,6 +370,10 @@ import {
 } from './application/ports/product-image.repository';
 import { IMAGE_PROCESSOR } from './application/ports/image-processor';
 import {
+  PHOTO_STUDIO_REPOSITORY,
+  STUDIO_PRIORITY,
+} from './application/ports/photo-studio.repository';
+import {
   IMPORT_FILE_PARSERS,
   type ImportFileParsers,
 } from './application/ports/import-file-parsers';
@@ -790,6 +794,8 @@ const PORT = {
   impactReader: CLAIM_TEXT_IMPACT_READER,
   images: PRODUCT_IMAGE_REPOSITORY,
   imageProcessor: IMAGE_PROCESSOR,
+  photoStudio: PHOTO_STUDIO_REPOSITORY,
+  studioPriority: STUDIO_PRIORITY,
   objectStore: OBJECT_STORE,
   requests: TAG_REEVALUATION_REQUESTS,
   tagSelection: TAG_SELECTION_READER,
@@ -3017,13 +3023,15 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
         products: true,
         images: true,
         imageProcessor: true,
+        photoStudio: true,
+        studioPriority: true,
         objectStore: true,
         eligibility: true,
         save: true,
         clock: true,
         ids: true,
       },
-      { save: NO_SAVE_BUDGET },
+      { save: NO_SAVE_BUDGET, studioPriority: 1 },
     ),
     {
       provide: OwnImportRowCreate,
@@ -3333,6 +3341,8 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       products: true,
       images: true,
       imageProcessor: true,
+      photoStudio: true,
+      studioPriority: true,
       objectStore: true,
       eligibility: true,
       save: true,
@@ -3363,6 +3373,8 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       products: true,
       images: true,
       imageProcessor: true,
+      photoStudio: true,
+      studioPriority: true,
       objectStore: true,
       save: true,
       clock: true,

@@ -5,7 +5,11 @@ import type { ObjectStore } from '../../../../platform/storage/object-store';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import { CATALOG_OWN_PRODUCT_EDIT } from '../../contracts/permissions';
 import { ownedProduct } from '../images/own-product-access';
-import type { ProductImage, ProductImageRepository } from '../ports/product-image.repository';
+import {
+  imageFileKeys,
+  type ProductImage,
+  type ProductImageRepository,
+} from '../ports/product-image.repository';
 import type { ProductRepository } from '../ports/product.repository';
 import { invalid, sellerOf, type ValidationFailure } from '../own-reads/own-reads.shared';
 
@@ -90,8 +94,8 @@ export class OwnProductImageDelete extends UseCase<
       );
     }
     await Promise.all(
-      outcome.value.renditions.map((rendition) =>
-        deps.objectStore.delete(rendition.objectKey).catch(() => undefined),
+      imageFileKeys(outcome.value).map((key) =>
+        deps.objectStore.delete(key).catch(() => undefined),
       ),
     );
     return ok({ deleted: true });

@@ -43,6 +43,8 @@ export interface ImagePipelineSpec {
    * default (a logo or a banner stays JPEG only).
    */
   readonly alternateFormats?: readonly AlternateImageFormat[];
+  /** JPEG quality of every rendition; 82 when absent. A private master asks for more. */
+  readonly jpegQuality?: number;
 }
 
 /** The formats written besides JPEG. */
@@ -107,10 +109,10 @@ async function withSlot<T>(work: () => Promise<T>): Promise<T> {
   }
 }
 
-function encode(image: sharp.Sharp, format: ImageFormat): sharp.Sharp {
+function encode(image: sharp.Sharp, format: ImageFormat, jpegQuality = JPEG_QUALITY): sharp.Sharp {
   if (format === 'webp') return image.webp({ quality: WEBP_QUALITY });
   if (format === 'avif') return image.avif({ quality: AVIF_QUALITY, effort: AVIF_EFFORT });
-  return image.jpeg({ quality: JPEG_QUALITY });
+  return image.jpeg({ quality: jpegQuality });
 }
 
 const scaled = (side: number, factor: number): number => Math.max(1, Math.round(side * factor));
@@ -209,7 +211,9 @@ async function decode(
         format,
         pipeline: flat.clone(),
       }));
-      const { data, info } = await encode(flat, 'jpeg').toBuffer({ resolveWithObject: true });
+      const { data, info } = await encode(flat, 'jpeg', spec.jpegQuality).toBuffer({
+        resolveWithObject: true,
+      });
       renditions.push({
         name: rendition.name,
         format: 'jpeg',

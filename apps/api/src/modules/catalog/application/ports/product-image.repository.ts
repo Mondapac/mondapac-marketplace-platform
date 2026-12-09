@@ -23,6 +23,19 @@ export function parseRenditionName(
   return extension === 'webp' || extension === 'avif' ? { size, format: extension } : null;
 }
 
+/** The object key of a photo's private master (photo studio): never a public rendition. */
+export function masterObjectKey(productId: string, imageId: string): string {
+  return `${productId}/${imageId}/master`;
+}
+
+/** Every file of a photo to delete with it: the renditions and the master, when there is one. */
+export function imageFileKeys(image: ProductImage): readonly string[] {
+  const keys = image.renditions.map((rendition) => rendition.objectKey);
+  return image.masterObjectKey === undefined || image.masterObjectKey === null
+    ? keys
+    : [...keys, image.masterObjectKey];
+}
+
 /** The object key of a rendition: the JPEG keeps the key it always had. */
 export function renditionObjectKey(
   productId: string,
@@ -55,6 +68,11 @@ export interface ProductImage {
   readonly uploadedBytes: number;
   readonly createdAt: Temporal.Instant;
   readonly renditions: readonly StoredRendition[];
+  /**
+   * The key of the private master file (photo studio), when the photo has one. Not a rendition:
+   * never served. Deleted with the photo's files.
+   */
+  readonly masterObjectKey?: string | null;
 }
 
 /** One photo of a revision: its place (1 is the primary photo) and what it is now. */

@@ -751,6 +751,14 @@ closed list (`thumb`, `medium`, `large`; final with ADR-0029); `object_key text 
 bytea` (32); `byte_size`, `width`, `height`; `created_at`. Whether a rendition is in the public bucket
 follows the image `state` (`public`), not a column here, so the row stays insert-only.
 
+### 3.19a `product_image_masters`, `photo_studio_settings`, `photo_studio_jobs` (photo studio phase 1a)
+
+Design: `design/catalog/product-images/product-image-studio-design-fa.html` (project files), sections 7 and 9.
+
+- `product_image_masters` (PK market, image): the server's own re-encoded copy of the upload (metadata-free JPEG, at most 4096 px, quality 92), the only input of every studio step. Key `<product id>/<image id>/master` (CHECK). Not a rendition: no public route, no CDN. Insert-only (a trigger refuses UPDATE); goes with the photo row by the cascade, and the use cases delete its file with the renditions. A taken-down photo keeps its master row and file for the dispute; the studio no longer processes it. Written only while the Market's studio is on.
+- `photo_studio_settings` (PK market, version): versioned, insert-only (triggers). The current version is the highest; a Market with no row has the studio off. Background `#RRGGBB`, fill 50 to 100 %, shadow and retouch strength 0 to 100. The admin page that writes it is phase 3.
+- `photo_studio_jobs` (PK market, id): the queue of the `photo-worker` (phase 1b). Status `queued | running | done | failed`; priority 0 (a seller's photo) or 1 (import); lease (`locked_by`, `lease_expires_at`, `heartbeat_at`); `steps` is a JSON array log. Unique (image, settings version, engine version) makes a second enqueue of the same work a no-op. A running job holds a lease, a finished one has `finished_at`, a failed one has `failure_code` (CHECKs). Partial indexes: queued by (priority, age), running by lease end. The application role may update only the columns that move. Goes with the photo (cascade). Finished rows are kept for now (retention: future-enhancements register).
+
 ### 3.20 `claim_text_rescans` (slice 18; D 6.4)
 
 `id` PK; `source_event_id uuid` unique per Market (`certification-type-revised.v1`); `type_code`;
