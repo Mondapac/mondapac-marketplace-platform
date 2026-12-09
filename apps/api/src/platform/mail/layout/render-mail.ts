@@ -209,6 +209,14 @@ function footerLineHtml(line: string, origins: readonly string[]): string {
   return e(line);
 }
 
+/** Each " · " part stays on one line, so a phone breaks between parts, never inside an address. */
+function companyLineHtml(line: string): string {
+  return line
+    .split(' · ')
+    .map((part) => `<span style="white-space:nowrap;">${e(part)}</span>`)
+    .join(' · ');
+}
+
 function footerHtml(doc: MailDocument, settings: MailLayoutSettings, base: string): string {
   const lines: string[] = [];
   if (doc.marketingFooter !== null) {
@@ -233,7 +241,7 @@ function footerHtml(doc: MailDocument, settings: MailLayoutSettings, base: strin
   const company =
     settings.companyLine === null
       ? ''
-      : `<p style="margin:6px 0 0;font-size:12px;line-height:19px;color:#B8C4D6;">${e(settings.companyLine)}</p>`;
+      : `<p style="margin:6px 0 0;font-size:12px;line-height:19px;color:#B8C4D6;">${companyLineHtml(settings.companyLine)}</p>`;
   const logo = EMAIL_LOGO.footer;
   return (
     `<tr><td style="padding:28px 0 0;"></td></tr>\n` +
