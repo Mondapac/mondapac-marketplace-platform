@@ -5108,6 +5108,20 @@
     }
   },
   {
+    "action": "catalog.product.image-studio-choice-changed",
+    "targetType": "catalog.product",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": {
+      "imageId": "id",
+      "choice": "enumOf(studio|original)"
+    },
+    "after": {
+      "imageId": "id",
+      "choice": "enumOf(studio|original)"
+    }
+  },
+  {
     "action": "catalog.platform-category.merged",
     "targetType": "catalog.platform-category",
     "targetId": "id",

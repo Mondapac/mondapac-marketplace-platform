@@ -431,4 +431,151 @@ describe.each(TEST_MARKETS)('catalog published images in market %s (database)', 
       expect(await keyOf(foreign, photo, 'medium', other)).not.toBeNull();
     });
   });
+  describe('the studio version of a photo (photo studio 1d)', () => {
+    const studioSettings = new Map<string, number>();
+    /** A studio job of the photo with its files; `status` decides whether the files may be shown. */
+    async function addStudio(
+      made: Made,
+      photo: Photo,
+      options: { status?: string; createdAt?: string; size?: number } = {},
+    ): Promise<{ jobId: string; key: (size: string, format?: string) => string }> {
+      const base = { market_id: market.marketId, tenant_id: market.tenantId };
+      let version = studioSettings.get(market.marketId);
+      if (version === undefined) {
+        version = 2_000_000 + Math.floor(Math.random() * 1_000_000);
+        studioSettings.set(market.marketId, version);
+        await insert('photo_studio_settings', {
+          ...base,
+          version,
+          enabled: false,
+          background_hex: '#FFFFFF',
+          fill_percent: 85,
+          shadow_strength: 25,
+          retouch_strength: 50,
+          created_at: T0.toString(),
+        });
+      }
+      const jobId = uuid7();
+      const status = options.status ?? 'done';
+      await insert('photo_studio_jobs', {
+        ...base,
+        id: jobId,
+        image_id: photo.id,
+        product_id: made.productId,
+        settings_version: version,
+        engine_version: `studio-${jobId.slice(-6)}`,
+        status,
+        priority: 0,
+        attempts: 1,
+        steps: '[]',
+        created_at: options.createdAt ?? T0.toString(),
+        ...(status === 'done' ? { finished_at: T0.toString() } : {}),
+        ...(status === 'failed' ? { failure_code: 'unreadable', finished_at: T0.toString() } : {}),
+        ...(status === 'running'
+          ? {
+              locked_by: 'w',
+              lease_expires_at: T0.add({ hours: 1 }).toString(),
+              heartbeat_at: T0.toString(),
+              started_at: T0.toString(),
+            }
+          : {}),
+      });
+      const key = (size: string, format = 'jpeg') =>
+        `${made.productId}/${photo.id}/studio-${jobId}/${size}${format === 'jpeg' ? '' : `-${format}`}`;
+      const side = options.size ?? 1600;
+      for (const size of ['thumb', 'medium', 'large']) {
+        for (const format of ['jpeg', 'webp']) {
+          await insert('product_image_studio_renditions', {
+            ...base,
+            image_id: photo.id,
+            product_id: made.productId,
+            job_id: jobId,
+            size_code: size,
+            format_code: format,
+            object_key: key(size, format),
+            sha256: createHash('sha256').update(key(size, format)).digest(),
+            byte_size: 80,
+            pixel_width: side,
+            pixel_height: side,
+          });
+        }
+      }
+      return { jobId, key };
+    }
+
+    it('serves the studio files and reports the square size once the job is done', async () => {
+      const made = await product(market, { revisionCount: 1, published: 1 });
+      const photo = await made.photo(900, 600);
+      await made.attach(1, photo);
+      const set = await addStudio(made, photo);
+
+      expect(await keyOf(made, photo, 'medium')).toBe(set.key('medium'));
+      expect(await keyOf(made, photo, 'large', market, made.productId, 'webp')).toBe(
+        set.key('large', 'webp'),
+      );
+      expect((await imagesOf([made.productId])).get(made.productId)).toEqual([
+        { imageId: photo.id, width: 1600, height: 1600 },
+      ]);
+    });
+
+    it('serves the Original again when the Original was chosen', async () => {
+      const made = await product(market, { revisionCount: 1, published: 1 });
+      const photo = await made.photo(900, 600);
+      await made.attach(1, photo);
+      await addStudio(made, photo);
+      await owner.query(
+        `INSERT INTO catalog.product_image_studio_choices
+           (market_id, tenant_id, image_id, product_id, choice, chosen_at, chosen_by_account_id)
+         VALUES ($1, $2, $3, $4, 'original', now(), $5)`,
+        [market.marketId, market.tenantId, photo.id, made.productId, uuid7()],
+      );
+
+      expect(await keyOf(made, photo, 'medium')).toBe(`${made.productId}/${photo.id}-medium`);
+      expect((await imagesOf([made.productId])).get(made.productId)).toEqual(shape([photo]));
+    });
+
+    it('keeps serving the Original while the job is not done, and after it failed', async () => {
+      const made = await product(market, { revisionCount: 1, published: 1 });
+      const [queued, failed] = [await made.photo(900, 600), await made.photo(900, 600)] as [
+        Photo,
+        Photo,
+      ];
+      await made.attach(1, queued, failed);
+      await addStudio(made, queued, { status: 'running' });
+      await addStudio(made, failed, { status: 'failed' });
+
+      for (const photo of [queued, failed]) {
+        expect(await keyOf(made, photo, 'medium')).toBe(`${made.productId}/${photo.id}-medium`);
+      }
+      expect((await imagesOf([made.productId])).get(made.productId)).toEqual(
+        shape([queued, failed]),
+      );
+    });
+
+    it('serves the newest finished set, and the Original for a size or format the set lacks', async () => {
+      const made = await product(market, { revisionCount: 1, published: 1 });
+      const photo = await made.photo(900, 600);
+      await made.attach(1, photo);
+      await addStudio(made, photo, { createdAt: T0.toString(), size: 1000 });
+      const newer = await addStudio(made, photo, { createdAt: T0.add({ hours: 1 }).toString() });
+
+      expect(await keyOf(made, photo, 'thumb')).toBe(newer.key('thumb'));
+      // The set has no AVIF: the Original's file answers (here there is none either).
+      expect(await keyOf(made, photo, 'thumb', market, made.productId, 'avif')).toBeNull();
+    });
+
+    it('never serves studio files of a taken-down photo or of another Market', async () => {
+      const made = await product(market, { revisionCount: 1, published: 1 });
+      const photo = await made.photo(900, 600);
+      await made.attach(1, photo);
+      await addStudio(made, photo);
+      await made.takeDown(photo);
+      expect(await keyOf(made, photo, 'medium')).toBeNull();
+
+      const foreign = await product(other, { revisionCount: 1, published: 1 });
+      const foreignPhoto = await foreign.photo();
+      await foreign.attach(1, foreignPhoto);
+      expect(await keyOf(foreign, foreignPhoto, 'medium')).toBeNull();
+    });
+  });
 });

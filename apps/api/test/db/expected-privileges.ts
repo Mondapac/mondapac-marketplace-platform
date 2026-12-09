@@ -1981,6 +1981,11 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     'catalog.photo_studio_settings': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // Photo studio phase 1c: quality control of a photo, written once with the studio job's result.
     'catalog.product_image_quality': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // Photo studio phase 1d: which version of a photo the shop shows; one row per photo, upserted.
+    'catalog.product_image_studio_choices': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['choice', 'chosen_at', 'chosen_by_account_id'],
+    },
     // Photo studio phase 1b: the studio version of a photo, inserted once, deleted when superseded.
     'catalog.product_image_studio_renditions': {
       table: ['DELETE', 'INSERT', 'SELECT'],

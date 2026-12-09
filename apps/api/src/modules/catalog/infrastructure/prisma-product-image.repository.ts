@@ -1,5 +1,8 @@
 import { Temporal, type Id, type MarketContext } from '@mondapac/shared-kernel';
 import type {
+  ImageStudio,
+  StudioChoice,
+  StudioSize,
   ProductImage,
   ProductImageRepository,
   ImageMissingFormats,
@@ -133,7 +136,13 @@ export class PrismaProductImageRepository implements ProductImageRepository {
       include: {
         renditions: true,
         masters: { select: { objectKey: true } },
-        studioRenditions: { select: { objectKey: true } },
+        studioRenditions: STUDIO_FILES_SELECT,
+        studioJobs: {
+          select: { status: true },
+          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+          take: 1,
+        },
+        studioChoices: { select: { choice: true } },
         quality: { select: { flags: true } },
       },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
@@ -152,7 +161,13 @@ export class PrismaProductImageRepository implements ProductImageRepository {
       include: {
         renditions: true,
         masters: { select: { objectKey: true } },
-        studioRenditions: { select: { objectKey: true } },
+        studioRenditions: STUDIO_FILES_SELECT,
+        studioJobs: {
+          select: { status: true },
+          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+          take: 1,
+        },
+        studioChoices: { select: { choice: true } },
         quality: { select: { flags: true } },
       },
     });
@@ -190,6 +205,36 @@ export class PrismaProductImageRepository implements ProductImageRepository {
       width: row.image.pixelWidth,
       height: row.image.pixelHeight,
     }));
+  }
+
+  async setStudioChoice(
+    market: MarketContext,
+    productId: Id<'Product'>,
+    imageId: Id<'ProductImage'>,
+    choice: StudioChoice,
+    by: { readonly accountId: Id<'Account'>; readonly at: Temporal.Instant },
+  ): Promise<boolean> {
+    const tx = this.prisma.tx(market);
+    const clean = await tx.catalogProductImage.findFirst({
+      where: { marketId: market.marketId, productId, id: imageId, state: 'clean' },
+      select: { id: true },
+    });
+    if (clean === null) return false;
+    const chosenAt = new Date(by.at.epochMilliseconds);
+    const change = { choice, chosenAt, chosenByAccountId: by.accountId };
+    const where = { marketId: market.marketId, imageId };
+    const { count } = await tx.catalogProductImageStudioChoice.updateMany({ where, data: change });
+    if (count === 0) {
+      const created = await tx.catalogProductImageStudioChoice.createMany({
+        data: [{ ...where, tenantId: market.tenantId, productId, ...change }],
+        skipDuplicates: true,
+      });
+      // A choice that landed between the two statements: this one is the later, so it wins.
+      if (created.count === 0) {
+        await tx.catalogProductImageStudioChoice.updateMany({ where, data: change });
+      }
+    }
+    return true;
   }
 
   async takeDown(
@@ -315,6 +360,67 @@ function isForeignKeyViolation(error: unknown): boolean {
   return meta?.driverAdapterError?.cause?.originalCode === '23503';
 }
 
+/** The studio files of a photo with the job each belongs to (newest finished set is picked in `studioOf`). */
+const STUDIO_FILES_SELECT = {
+  select: {
+    jobId: true,
+    sizeCode: true,
+    formatCode: true,
+    objectKey: true,
+    pixelWidth: true,
+    pixelHeight: true,
+    job: { select: { status: true, createdAt: true } },
+  },
+} as const;
+
+interface StudioFileRow {
+  jobId?: string;
+  sizeCode?: string;
+  formatCode?: string;
+  objectKey: string;
+  pixelWidth?: number;
+  pixelHeight?: number;
+  job?: { status: string; createdAt: Date };
+}
+
+function studioOf(row: {
+  studioRenditions?: readonly StudioFileRow[];
+  studioJobs?: readonly { status: string }[];
+  studioChoices?: readonly { choice: string }[];
+}): ImageStudio {
+  const finished = (row.studioRenditions ?? []).filter(
+    (file) =>
+      file.job?.status === 'done' &&
+      file.sizeCode !== undefined &&
+      file.formatCode !== undefined &&
+      file.pixelWidth !== undefined &&
+      file.pixelHeight !== undefined,
+  );
+  // The newest finished job's set: an older set only lives until the newer one has replaced it.
+  const newest = finished.reduce<number>(
+    (latest, file) => Math.max(latest, file.job?.createdAt.getTime() ?? 0),
+    0,
+  );
+  const files = finished
+    .filter((file) => (file.job?.createdAt.getTime() ?? 0) === newest)
+    .map((file) => ({
+      size: file.sizeCode as StudioSize,
+      format: file.formatCode as RenditionFormat,
+      objectKey: file.objectKey,
+      width: file.pixelWidth ?? 0,
+      height: file.pixelHeight ?? 0,
+    }));
+  const status = row.studioJobs?.[0]?.status;
+  return {
+    choice: row.studioChoices?.[0]?.choice === 'original' ? 'original' : 'studio',
+    jobStatus:
+      status === 'queued' || status === 'running' || status === 'done' || status === 'failed'
+        ? status
+        : null,
+    files,
+  };
+}
+
 function toImage(row: {
   id: string;
   productId: string;
@@ -325,7 +431,9 @@ function toImage(row: {
   byteSize: number;
   createdAt: Date;
   masters?: readonly { objectKey: string }[];
-  studioRenditions?: readonly { objectKey: string }[];
+  studioRenditions?: readonly StudioFileRow[];
+  studioJobs?: readonly { status: string }[];
+  studioChoices?: readonly { choice: string }[];
   quality?: readonly { flags: string[] }[];
   renditions: readonly {
     sizeCode: string;
@@ -349,6 +457,7 @@ function toImage(row: {
     masterObjectKey: row.masters?.[0]?.objectKey ?? null,
     studioObjectKeys: (row.studioRenditions ?? []).map((studio) => studio.objectKey),
     ...(row.quality?.[0] === undefined ? {} : { qualityFlags: row.quality[0].flags }),
+    studio: studioOf(row),
     renditions: [...row.renditions]
       .sort(
         (a, b) =>

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as Ui from '@mondapac/ui';
@@ -205,5 +205,91 @@ describe('photos on the product form', () => {
     const eight = Array.from({ length: 8 }, (_, index) => photo(`i${index}`));
     mount(eight, { imageIds: eight.map((item) => item.imageId) });
     expect(screen.getByLabelText<HTMLInputElement>('Add photos').disabled).toBe(true);
+  });
+  describe('the photo studio (1d)', () => {
+    const studioPhoto = (
+      imageId: string,
+      state: 'none' | 'processing' | 'studio' | 'original-used' | 'unavailable',
+      choice: 'studio' | 'original' = 'studio',
+      flags: string[] = [],
+    ): ProductPhoto => ({ ...photo(imageId), studio: { state, choice, flags } });
+
+    it('shows nothing extra for a photo the studio never ran for', () => {
+      mount([studioPhoto('i1', 'none')], { imageIds: ['i1'] });
+      expect(screen.queryByRole('radiogroup')).toBeNull();
+    });
+
+    it('says a studio version is being made and shows the original meanwhile', () => {
+      vi.useFakeTimers();
+      try {
+        mount([studioPhoto('i1', 'processing')], { imageIds: ['i1'] });
+        const tile = tilesOf()[0]!;
+        expect(within(tile).getByText('Studio version is being made')).toBeTruthy();
+        expect(within(tile).getByAltText('Photo 1 of the product').getAttribute('src')).toBe(
+          '/api/catalog/seller/products/p1/images/i1/medium',
+        );
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('shows the studio version with the before and after choice and its warnings', () => {
+      mount([studioPhoto('i1', 'studio', 'studio', ['small', 'blurry'])], { imageIds: ['i1'] });
+      const tile = tilesOf()[0]!;
+      expect(within(tile).getByText('Shop shows the studio version')).toBeTruthy();
+      expect(within(tile).getByAltText('Photo 1 of the product').getAttribute('src')).toBe(
+        '/api/catalog/seller/products/p1/images/i1/medium?version=studio',
+      );
+      expect(
+        within(tile).getByRole('radio', { name: 'Studio version' }).getAttribute('aria-checked'),
+      ).toBe('true');
+      expect(within(tile).getByText('Looks blurry')).toBeTruthy();
+      expect(within(tile).getByText(/^Small photo/)).toBeTruthy();
+    });
+
+    it('saves the Original as the shop version and then shows the original', async () => {
+      call.mockResolvedValue({ ok: true, status: 200, body: { choice: 'original' } });
+      mount([studioPhoto('i1', 'studio')], { imageIds: ['i1'] });
+      fireEvent.click(screen.getByRole('radio', { name: 'Original' }));
+      await waitFor(() => expect(screen.getByText('Shop shows your original')).toBeTruthy());
+      expect(call).toHaveBeenCalledWith(
+        'PUT',
+        'catalog/seller/products/p1/images/i1/studio-choice',
+        { choice: 'original' },
+        'csrf',
+      );
+      expect(screen.getByAltText('Photo 1 of the product').getAttribute('src')).toBe(
+        '/api/catalog/seller/products/p1/images/i1/medium',
+      );
+    });
+
+    it('keeps the choice and says so when saving it failed', async () => {
+      call.mockResolvedValue({ ok: false, failure: { status: 503, code: 'access.unavailable' } });
+      mount([studioPhoto('i1', 'studio')], { imageIds: ['i1'] });
+      fireEvent.click(screen.getByRole('radio', { name: 'Original' }));
+      expect(
+        await screen.findByText('Photos are unavailable right now. Try again later.'),
+      ).toBeTruthy();
+      expect(screen.getByText('Shop shows the studio version')).toBeTruthy();
+    });
+
+    it('asks again while a version is being made and shows it when it is ready', async () => {
+      vi.useFakeTimers();
+      try {
+        call.mockResolvedValue({
+          ok: true,
+          status: 200,
+          body: { images: [studioPhoto('i1', 'studio')] },
+        });
+        mount([studioPhoto('i1', 'processing')], { imageIds: ['i1'] });
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(5100);
+        });
+        expect(call).toHaveBeenCalledWith('GET', 'catalog/seller/products/p1/images');
+        expect(screen.getByText('Shop shows the studio version')).toBeTruthy();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
   });
 });

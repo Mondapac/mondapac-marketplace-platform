@@ -72,6 +72,13 @@ class MemoryImages implements ProductImageRepository {
   listForRevision() {
     return Promise.resolve([]);
   }
+  setStudioChoice(_m: unknown, _p: unknown, imageId: string, choice: 'studio' | 'original') {
+    const index = this.rows.findIndex((row) => row.id === imageId && row.state === 'clean');
+    const row = this.rows[index];
+    if (row === undefined) return Promise.resolve(false);
+    this.rows[index] = { ...row, studio: { jobStatus: null, files: [], ...row.studio, choice } };
+    return Promise.resolve(true);
+  }
   takeDown() {
     return Promise.resolve(false);
   }
