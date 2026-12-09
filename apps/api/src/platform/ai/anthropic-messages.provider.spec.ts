@@ -30,7 +30,7 @@ describe('AnthropicMessagesProvider files (seller assistant phase 4)', () => {
   it('sends a picture as an image block and a PDF as a document block', async () => {
     let body: { messages: { content: unknown[] }[] } | null = null;
     const fetchFn: Fetch = (_url, init) => {
-      body = JSON.parse(String(init.body)) as typeof body;
+      body = JSON.parse(init.body as string) as typeof body;
       return Promise.resolve(
         new Response(
           JSON.stringify({
