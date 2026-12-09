@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261209-seller-assistant-price-list-barcode-offer",
+  "area": "assistant",
+  "title": "دستیار فروشنده: یافتن Offer از روی بارکد برای ردیف Already selling",
+  "desc": "تطبیق با بارکد محصول را می‌دهد ولی شناسهٔ Offer را نه؛ پس چنین ردیفی فقط نمایش داده می‌شود و پیشنهاد قیمت و موجودی نمی‌گیرد. باید Offer فروشنده برای آن محصول از لیست Offerها پیدا شود.",
+  "src": "docs/modules/assistant/price-list.md",
+  "date": "2026-12-09",
+  "trig": "پس از PR بعدی فاز ۱",
+  "prio": "متوسط",
+  "status": "موکول"
+}

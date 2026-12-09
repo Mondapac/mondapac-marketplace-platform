@@ -45,3 +45,10 @@ export {
   PRICING_WORK_QUEUE_FACADE,
   type PricingWorkQueueFacade,
 } from './pricing-work-queue.facade';
+export {
+  PRICING_SELLER_ASSISTANT_FACADE,
+  type PricingSellerAssistantFacade,
+  type SellerAssistantOfferPrices,
+  type SellerAssistantPricesFailure,
+  type SellerAssistantVariantPrice,
+} from './pricing-seller-assistant.facade';

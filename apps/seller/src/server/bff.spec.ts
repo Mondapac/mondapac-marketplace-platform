@@ -1942,6 +1942,55 @@ describe('relay allowlist for the seller reviews', () => {
   });
 });
 
+describe('relay of the seller assistant price list routes (seller assistant phase 1, PR 6)', () => {
+  const ID = '0190a000-0000-7000-8000-0000000000c1';
+  const BASE = 'assistant/own/seller-assistant';
+  const run = async (method: string, path: string, body = '{}') => {
+    const upstream = upstreamOk();
+    const request = new Request(`http://seller.localhost:3001/api/${path}`, {
+      method,
+      headers: sameOrigin,
+      ...(method === 'GET' || method === 'HEAD' ? {} : { body }),
+    });
+    const response = await relay(config, request, path.split('/'), upstream);
+    return { response, upstream };
+  };
+
+  it.each([
+    ['POST', `${BASE}/price-lists`],
+    ['GET', `${BASE}/change-sets/${ID}`],
+    ['DELETE', `${BASE}/change-sets/${ID}`],
+  ])('relays %s %s', async (method, path) => {
+    const { response, upstream } = await run(method, path);
+    expect(response.status).toBe(200);
+    expect(upstream).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['GET', `${BASE}/price-lists`],
+    ['PUT', `${BASE}/price-lists`],
+    ['PUT', `${BASE}/change-sets/${ID}`],
+    ['POST', `${BASE}/change-sets/${ID}`],
+    ['GET', `${BASE}/change-sets`],
+    ['GET', `${BASE}/change-sets/not-a-uuid`],
+    ['DELETE', `${BASE}/change-sets/${ID}/rows`],
+  ])('refuses %s %s', async (method, path) => {
+    const { response, upstream } = await run(method, path);
+    expect(response.status).toBe(404);
+    expect(upstream).not.toHaveBeenCalled();
+  });
+
+  it('takes a price list file up to 7200 KiB and no other assistant body above 16 KB', async () => {
+    const file = JSON.stringify({ source: 'file', data: 'A'.repeat(6 * 1024 * 1024) });
+    expect((await run('POST', `${BASE}/price-lists`, file)).response.status).toBe(200);
+    const over = await run('POST', `${BASE}/price-lists`, 'A'.repeat(7200 * 1024 + 1));
+    expect(over.response.status).toBe(413);
+    expect(over.upstream).not.toHaveBeenCalled();
+    const message = await run('POST', `${BASE}/messages`, 'A'.repeat(17 * 1024));
+    expect(message.response.status).toBe(413);
+  });
+});
+
 describe('relay of the seller import routes (catalog design 14c)', () => {
   const ID = '0190a000-0000-7000-8000-0000000000b1';
   const BASE = 'catalog/seller/imports';

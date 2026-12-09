@@ -99,6 +99,8 @@ import { SPECIALS_IN_FORCE_READER } from './application/ports/specials-in-force.
 import { SpecialsInForceQuery } from './application/use-cases/specials-in-force.use-case';
 import { PRICING_SPECIALS_FACADE } from './contracts/pricing-specials.facade';
 import { PricingSpecialsFacadeImplementation } from './presentation/pricing-specials.facade';
+import { PricingSellerAssistantFacadeImplementation } from './presentation/pricing-seller-assistant.facade';
+import { PRICING_SELLER_ASSISTANT_FACADE } from './contracts/pricing-seller-assistant.facade';
 
 /**
  * The Nest token of each dependency name the use cases of pricing share: a use case's dependency
@@ -350,6 +352,11 @@ function holdListUseCaseProvider<U>(type: HoldListUseCaseClass<U>): FactoryProvi
         new PricingSpecialsFacadeImplementation(specials),
     },
     {
+      provide: PRICING_SELLER_ASSISTANT_FACADE,
+      inject: [ViewOffersPrices],
+      useFactory: (view: ViewOffersPrices) => new PricingSellerAssistantFacadeImplementation(view),
+    },
+    {
       provide: PRICING_FACADE,
       inject: [
         EffectivePricesQuery,
@@ -455,6 +462,11 @@ function holdListUseCaseProvider<U>(type: HoldListUseCaseClass<U>): FactoryProvi
       ],
     ),
   ],
-  exports: [PRICING_WORK_QUEUE_FACADE, PRICING_FACADE, PRICING_SPECIALS_FACADE],
+  exports: [
+    PRICING_WORK_QUEUE_FACADE,
+    PRICING_FACADE,
+    PRICING_SPECIALS_FACADE,
+    PRICING_SELLER_ASSISTANT_FACADE,
+  ],
 })
 export class PricingModule {}

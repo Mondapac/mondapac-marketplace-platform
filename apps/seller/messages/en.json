@@ -6296,6 +6296,20 @@
           }
         ]
       },
+      "offers-price-list": {
+        "title": "Price list",
+        "about": "Paste your supplier or shop price list, or pick a CSV or XLSX file. Each row is matched to a Mondapac product by barcode, then your own SKU, then name. Nothing on your Offers changes: suggestions for Offers you already sell wait for 30 minutes.",
+        "good": [
+          "Only a barcode or your own SKU counts as a match. A name only suggests a product, and you choose.",
+          "Cost, supplier and contact columns are never read."
+        ],
+        "related": [
+          {
+            "href": "/offers",
+            "label": "Offers"
+          }
+        ]
+      },
       "products": {
         "title": "Products",
         "about": "The products in your store. Open one to see its details and offers.",
@@ -7015,6 +7029,7 @@
     }
   },
   "assistant": {
+    "price-list-link": "Read a price list",
     "button": "Assistant",
     "title": "Assistant",
     "close": "Close assistant",
@@ -7073,6 +7088,114 @@
         "text": "Check your connection and try again.",
         "retry": "Try again"
       }
+    }
+  },
+  "price-list": {
+    "title": "Price list",
+    "paste": {
+      "label": "Paste your list",
+      "help": "Copy the rows from your spreadsheet, with the header row. Columns are found from the header (barcode, SKU, name, size, price, stock). Cost and supplier columns are never read."
+    },
+    "file": {
+      "choose": "Choose a CSV or XLSX file",
+      "remove": "Remove",
+      "too-large": "That file is over 5 MB."
+    },
+    "tax": {
+      "label": "These prices include GST",
+      "help": "Prices on Mondapac include GST. A list without GST can't be read yet."
+    },
+    "read": "Read the list",
+    "reading": "Reading…",
+    "failure": {
+      "title": "The list wasn't read",
+      "assistant-off": "The assistant is off right now.",
+      "assistant-not-in-plan": "Price lists come with higher seller plans.",
+      "assistant-feature-off": "Reading a price list isn't switched on for your shop.",
+      "assistant-unavailable": "This didn't work. Try again in a moment.",
+      "access-denied": "You don't have access to this. Ask the shop owner.",
+      "access-acting-as-refused": "The assistant isn't available while you are signed in as the seller.",
+      "request-throttled": "You have read a lot of lists. Try again in {seconds} seconds.",
+      "price-list-prices-must-include-tax": "Prices must include GST.",
+      "price-list-mapping-needs-product-column": "The list needs a barcode, SKU or name column.",
+      "price-list-mapping-needs-price-or-stock": "The list needs a price or a stock column.",
+      "price-list-mapping-invalid": "The columns couldn't be matched. Check the header row.",
+      "price-list-not-a-table": "That doesn't look like a table. Paste rows with a header from your spreadsheet.",
+      "price-list-empty": "The list has no rows.",
+      "price-list-text-too-long": "The pasted text is too long. Use a file instead.",
+      "price-list-too-many-columns": "The list has too many columns.",
+      "price-list-too-many-rows": "The list has too many rows. Split it and read it in parts.",
+      "file-too-large": "That file is over 5 MB.",
+      "file-unreadable": "That file couldn't be read. Use a CSV or XLSX file.",
+      "file-formula-cell": "The file has formulas. Save the values only and try again.",
+      "file-busy": "Another file is being read. Try again in a moment.",
+      "validation-failed": "Something in the list couldn't be used. Check it and try again.",
+      "other": "The list couldn't be read."
+    },
+    "result": {
+      "title": "Price list result",
+      "another": "Read another list",
+      "guessed-title": "Check the columns",
+      "guessed": "The columns were found from your header: {columns}.",
+      "set-title": "{count, plural, one {# suggestion is ready} other {# suggestions are ready}}",
+      "set-text": "They are kept for 30 minutes. Nothing on your Offers has changed.",
+      "set-discard": "Discard them",
+      "set-discard-failed": "They couldn't be discarded. Try again.",
+      "set-discarded": "The suggestions were discarded.",
+      "notice": {
+        "assistant-change-set-empty": "Every price and stock level in the list is already what your Offers have.",
+        "assistant-change-set-limit": "You already have the most open suggestion sets. Discard one and read the list again.",
+        "assistant-change-set-too-large": "There are too many suggestions for one set. Split the list.",
+        "other": "The suggestions couldn't be prepared."
+      },
+      "filter": "Show rows by match",
+      "all": "All · {count}",
+      "search": "Search the list by name, SKU or barcode",
+      "none": "No rows match.",
+      "pages": "Pages",
+      "previous": "Previous",
+      "next": "Next",
+      "page": "Page {page} of {pages}",
+      "skipped-title": "{count, plural, one {# row was skipped} other {# rows were skipped}}",
+      "skipped-row": "Line {line}: {reason}"
+    },
+    "skipped": {
+      "price-list-row-blank": "empty row",
+      "price-list-row-no-product": "no barcode, SKU or name",
+      "price-list-row-bad-price": "the price can't be read",
+      "price-list-row-bad-stock": "the stock can't be read"
+    },
+    "status": {
+      "matched": "Matched",
+      "likely": "Likely",
+      "pick-one": "Pick one",
+      "already-selling": "Already selling",
+      "not-on-platform": "Not on Mondapac",
+      "cant-sell": "Can't sell",
+      "not-checked": "Not checked"
+    },
+    "match": {
+      "candidates": "{count} possible products",
+      "reason": {
+        "not-your-categories": "Not one of your categories",
+        "no-activity": "Your shop has no business activity for it"
+      }
+    },
+    "column": {
+      "line": "Line",
+      "product": "Product",
+      "list": "In your list",
+      "match": "Match",
+      "now": "Your Offer now",
+      "stock": "{count} in stock"
+    },
+    "now": {
+      "no-change": "Same as your list",
+      "not-found": "Offer not found",
+      "several-variants": "Several sizes. Change them on the Offer page.",
+      "no-variant": "No size to compare",
+      "price": "Price {now} → {list}",
+      "stock": "Stock {now} → {list}"
     }
   }
 }

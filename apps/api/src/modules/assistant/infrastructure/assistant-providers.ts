@@ -70,6 +70,11 @@ import {
   GatewayAssistantRuntime,
   GatewaySellerAssistantRuntime,
 } from './gateway-assistant-runtime';
+import { PRICING_SELLER_ASSISTANT_FACADE, type PricingSellerAssistantFacade } from '../../pricing';
+import {
+  INVENTORY_SELLER_ASSISTANT_FACADE,
+  type InventorySellerAssistantFacade,
+} from '../../inventory';
 import { FacadePriceListSource } from './facade-price-list-source';
 import { PRICE_LIST_SOURCE, type PriceListSource } from '../application/ports/price-list-source';
 import { MembershipsSellerEntitlements } from './memberships-seller-entitlements';
@@ -146,9 +151,18 @@ export const assistantProviders: readonly FactoryProvider[] = [
   },
   {
     provide: PRICE_LIST_SOURCE,
-    inject: [CATALOG_SELLER_ASSISTANT_FACADE, MarketRegistry],
-    useFactory: (catalog: CatalogSellerAssistantFacade, markets: MarketRegistry): PriceListSource =>
-      new FacadePriceListSource(catalog, markets),
+    inject: [
+      CATALOG_SELLER_ASSISTANT_FACADE,
+      MarketRegistry,
+      PRICING_SELLER_ASSISTANT_FACADE,
+      INVENTORY_SELLER_ASSISTANT_FACADE,
+    ],
+    useFactory: (
+      catalog: CatalogSellerAssistantFacade,
+      markets: MarketRegistry,
+      pricing: PricingSellerAssistantFacade,
+      inventory: InventorySellerAssistantFacade,
+    ): PriceListSource => new FacadePriceListSource(catalog, markets, pricing, inventory),
   },
   {
     provide: SELLER_ASSISTANT_TOOLS,

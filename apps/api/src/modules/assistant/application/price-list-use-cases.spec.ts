@@ -15,7 +15,7 @@ import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
 import { loadMarketConfigs } from '../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import type { AssistantDependencies } from './assistant-dependencies';
-import type { PriceListProduct } from './ports/price-list-source';
+import type { OwnOfferValues, PriceListProduct } from './ports/price-list-source';
 import type { SellerAssistantGrant } from './ports/seller-assistant';
 import {
   FakeInsights,
@@ -377,5 +377,157 @@ describe.each(TEST_MARKET_IDS)('seller price list reader in market %s', (code) =
   it('writes nothing: no audit row, no stored set', async () => {
     await read({ text: TABLE });
     expect(audit.entries).toEqual([]);
+    expect((deps.changeSets as MemoryChangeSets).sets).toEqual([]);
+  });
+
+  describe('suggestions for the Offers the seller already sells', () => {
+    const CONVERSATION = '01990000-0000-7000-8000-0000000000c9';
+    const exp = minorUnitExponent(currency);
+    const minor = (whole: number) => `${whole}${'0'.repeat(exp)}`;
+    const SKU_TABLE = 'SKU\tPrice\tStock\nMY-1\t7\t9\n';
+    const offer = (patch: Partial<OwnOfferValues> = {}): OwnOfferValues => ({
+      offerId: 'offer-1',
+      priceReadable: true,
+      stockReadable: true,
+      variants: [
+        {
+          variantId: 'variant-1',
+          priceOpen: true,
+          regularMinor: minor(5),
+          seriesVersion: 3,
+          stock: [{ sourceId: 'source-1', onHand: 4, version: 2 }],
+        },
+      ],
+      ...patch,
+    });
+
+    it('shows the values now without a conversation, and makes no change set', async () => {
+      source.values.set('offer-1', offer());
+      const result = await read({ text: SKU_TABLE });
+      if (!result.ok) throw new Error('not read');
+      expect(result.value.rows[0]?.current).toEqual({
+        state: 'ready',
+        variantId: 'variant-1',
+        priceNowMinor: minor(5),
+        stockNow: 4,
+      });
+      expect(result.value.changeSet).toBeNull();
+      expect(result.value.changeSetNotice).toBeNull();
+      expect((deps.changeSets as MemoryChangeSets).sets).toEqual([]);
+    });
+
+    it('makes a change set of the price and the stock with the versions a save needs', async () => {
+      source.values.set('offer-1', offer());
+      const result = await read({ text: SKU_TABLE, conversationId: CONVERSATION });
+      if (!result.ok) throw new Error('not read');
+      expect(result.value.changeSet).toMatchObject({ kind: 'price-list', rows: 2 });
+      const stored = (deps.changeSets as MemoryChangeSets).sets[0];
+      expect(
+        stored?.rows.map((row) => [row.target.kind, row.before, row.after, row.baseVersion]),
+      ).toEqual([
+        ['offer-price', BigInt(minor(5)), BigInt(minor(7)), 3],
+        ['offer-stock', 4n, 9n, 2],
+      ]);
+      expect(stored?.owner.conversationId).toBe(CONVERSATION);
+      // The set is the only thing written: no audit of a saved Offer.
+      expect(audit.entries.map((entry) => entry.action)).toEqual(['assistant.change-set.created']);
+    });
+
+    it('leaves out a value that would not change, and says so when nothing is left', async () => {
+      source.values.set(
+        'offer-1',
+        offer({
+          variants: [
+            {
+              variantId: 'variant-1',
+              priceOpen: true,
+              regularMinor: minor(7),
+              seriesVersion: 3,
+              stock: [{ sourceId: 'source-1', onHand: 9, version: 2 }],
+            },
+          ],
+        }),
+      );
+      const result = await read({ text: SKU_TABLE, conversationId: CONVERSATION });
+      if (!result.ok) throw new Error('not read');
+      expect(result.value.changeSet).toBeNull();
+      expect(result.value.changeSetNotice).toBe('assistant.change-set-empty');
+    });
+
+    it('suggests nothing for an Offer with several Variants, a retired price or hidden values', async () => {
+      const variant = {
+        variantId: 'v',
+        priceOpen: true,
+        regularMinor: minor(5),
+        seriesVersion: 3,
+        stock: [{ sourceId: 's', onHand: 4, version: 2 }],
+      };
+      source.values.set('offer-1', offer({ variants: [variant, { ...variant, variantId: 'w' }] }));
+      const several = await read({ text: SKU_TABLE, conversationId: CONVERSATION });
+      expect(several.ok && several.value.rows[0]?.current?.state).toBe('several-variants');
+      expect(several.ok && several.value.changeSetNotice).toBe('nothing-to-change');
+
+      // A retired price and a seller who may not read stock: only what can be compared is suggested.
+      source.values.set(
+        'offer-1',
+        offer({
+          stockReadable: false,
+          variants: [{ ...variant, priceOpen: false }],
+        }),
+      );
+      const none = await read({ text: SKU_TABLE, conversationId: CONVERSATION });
+      expect(none.ok && none.value.changeSetNotice).toBe('nothing-to-change');
+    });
+
+    it("treats an Offer that is not the seller's as unknown, and refuses a bad conversation id", async () => {
+      const unknown = await read({ text: SKU_TABLE, conversationId: CONVERSATION });
+      expect(unknown.ok && unknown.value.rows[0]?.current?.state).toBe('not-found');
+      source.values.set('offer-1', offer());
+      const bad = await read({ text: SKU_TABLE, conversationId: 'not-an-id' });
+      expect(bad.ok && bad.value.changeSetNotice).toBe('validation.failed');
+      expect((deps.changeSets as MemoryChangeSets).sets).toEqual([]);
+    });
+
+    it("never puts a set in another user's or another seller's conversation", async () => {
+      source.values.set('offer-1', offer());
+      const conversations = deps.conversations as MemoryConversations;
+      const other = (accountId: string, sellerId: string) =>
+        ({ kind: 'seller-user', accountId, sellerId }) as never;
+      const taken = [
+        ['01990000-0000-7000-8000-0000000000d1', other(id<'Account'>(0xa2), SELLER)],
+        ['01990000-0000-7000-8000-0000000000d2', other(id<'Account'>(0xa1), id<'Seller'>(0x52))],
+      ] as const;
+      for (const [conversationId, owner] of taken) {
+        await conversations.create(market, {
+          id: conversationId,
+          owner,
+          turns: 0,
+          retentionDays: 30,
+          startedAt: T0,
+        });
+        const result = await read({ text: SKU_TABLE, conversationId });
+        if (!result.ok) throw new Error('not read');
+        expect(result.value.changeSet).toBeNull();
+        expect(result.value.changeSetNotice).toBe('assistant.conversation-not-found');
+      }
+      expect((deps.changeSets as MemoryChangeSets).sets).toEqual([]);
+    });
+
+    it('does not let a user without the price right get a price row', async () => {
+      source.values.set('offer-1', offer());
+      (deps.changeSetAccess as FixedChangeSetAccess).held = new Set(['stock']);
+      const result = await read({ text: SKU_TABLE, conversationId: CONVERSATION });
+      if (!result.ok) throw new Error('not read');
+      expect(result.value.changeSet).toMatchObject({ rows: 1, withheld: 1 });
+    });
+
+    it('fails closed when the own values cannot be read', async () => {
+      source.values.set('offer-1', offer());
+      source.failing = { code: 'catalog.unavailable' };
+      expect(await read({ text: SKU_TABLE })).toEqual({
+        ok: false,
+        error: { code: 'assistant.unavailable' },
+      });
+    });
   });
 });

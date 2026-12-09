@@ -15,6 +15,7 @@ export const HELP_REGISTRY: HelpRegistry = {
     { route: '/offers/[offerId]/stock', slug: 'offers-offerId-stock' },
     { route: '/offers/[offerId]/edit', slug: 'offers-offerId-edit' },
     { route: '/offers/new', slug: 'offers-new' },
+    { route: '/offers/price-list', slug: 'offers-price-list' },
     { route: '/products', slug: 'products' },
     { route: '/products/new', slug: 'products-new' },
     { route: '/products/[productId]', slug: 'products-productId' },

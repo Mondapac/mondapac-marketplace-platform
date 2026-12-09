@@ -28,6 +28,8 @@ import { NotificationsModule } from '../notifications';
 import { SearchModule } from '../search';
 import { SettingsModule } from '../settings';
 import { MembershipsModule } from '../memberships';
+import { PricingModule } from '../pricing';
+import { InventoryModule } from '../inventory';
 import type { AssistantDependencies } from './application/assistant-dependencies';
 import { ASSISTANT_RUNTIME } from './application/ports/assistant-runtime';
 import { ASSISTANT_SETTINGS_REPOSITORY } from './application/ports/assistant-settings.repository';
@@ -175,6 +177,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     ListsModule,
     // The seller assistant reads the seller's `assistant.seller` entitlement (phase 0).
     MembershipsModule,
+    PricingModule,
+    InventoryModule,
   ],
   controllers: [
     AdminAssistantSettingsController,

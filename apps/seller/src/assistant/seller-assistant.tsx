@@ -2,6 +2,7 @@
 
 import { Button, Icon, TopbarIconButton, useHelpOptional } from '@mondapac/ui';
 import { useFormatter, useTranslations } from 'next-intl';
+import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
   createContext,
@@ -328,6 +329,20 @@ export function SellerAssistantPanel({
           </p>
         )}
       </div>
+
+      {takesMessages &&
+      load.kind !== 'loading' &&
+      load.kind !== 'failed' &&
+      load.status.features.includes('price-list') ? (
+        <p className="border-t border-line px-4 py-2 text-sm">
+          <Link
+            href="/offers/price-list"
+            className="text-link underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-focus"
+          >
+            {t('price-list-link')}
+          </Link>
+        </p>
+      ) : null}
 
       {takesMessages ? (
         <form onSubmit={onSubmit} className="flex flex-col gap-2 border-t border-line px-4 py-3">

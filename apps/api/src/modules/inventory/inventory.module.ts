@@ -48,6 +48,8 @@ import { ReorderSources } from './application/use-cases/reorder-sources.use-case
 import { INVENTORY_PERMISSIONS } from './contracts/permissions';
 import { INVENTORY_FACADE } from './contracts/inventory.facade';
 import { InventoryFacadeImplementation } from './presentation/inventory.facade';
+import { InventorySellerAssistantFacadeImplementation } from './presentation/inventory-seller-assistant.facade';
+import { INVENTORY_SELLER_ASSISTANT_FACADE } from './contracts/inventory-seller-assistant.facade';
 import { AdminInventoryController } from './presentation/admin-inventory.controller';
 import { AdminOutOfStockVariants } from './application/use-cases/admin-out-of-stock-variants.use-case';
 import { VARIANT_STOCK_READER } from './application/ports/variant-stock.reader';
@@ -291,6 +293,11 @@ function useCaseProvider<D, U>(
       useFactory: (availability: AvailabilityQuery, availabilitySystem: AvailabilitySystemQuery) =>
         new InventoryFacadeImplementation({ availability, availabilitySystem }),
     },
+    {
+      provide: INVENTORY_SELLER_ASSISTANT_FACADE,
+      inject: [ViewOffersStock],
+      useFactory: (view: ViewOffersStock) => new InventorySellerAssistantFacadeImplementation(view),
+    },
     registerSubscriptionsFrom(
       'inventory',
       [EnsureSellerInventory, RetireSellUnits, RekeyMovedOffer],
@@ -301,6 +308,6 @@ function useCaseProvider<D, U>(
       ],
     ),
   ],
-  exports: [INVENTORY_FACADE, INVENTORY_ORDERING_PORT],
+  exports: [INVENTORY_FACADE, INVENTORY_ORDERING_PORT, INVENTORY_SELLER_ASSISTANT_FACADE],
 })
 export class InventoryModule {}
