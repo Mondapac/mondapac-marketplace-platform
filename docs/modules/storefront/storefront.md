@@ -464,7 +464,7 @@ returns `{ popup }` (always 200, `no-store`; any failure is no popup).
   first change stores it as version 1. Buyers never read it: `GET storefront/pages/:key` still
   answers the template's empty defaults until a version is published, so the route stays
   "coming soon".
-- Gaps a person must fill are written `{{Legal entity name}}`, `{{ABN}}`, `{{Registered address}}`,
+- The company details (MONDA PAC PTY LTD, ABN 66 703 524 752, U 10 80 Hornibrook Esp, Clontarf QLD 4019; ABR extract of 9 Dec 2026) are written into the seeds and into the AU mail layout `companyLine`. Other gaps a person must fill are written
   `{{Privacy email}}`, `{{Minimum age}}` and so on. Publishing any page whose switched-on modules
   still hold a `{{...}}` gap is refused with `validation.failed`, field code `placeholder` (path
   `slots.<slot>[i]`); the admin panel says so. With the second-person rule above, a legal page goes
