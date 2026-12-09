@@ -266,7 +266,7 @@ function ResultView({
       {rows.length === 0 ? (
         <p className="text-sm text-fg-muted">{t('result.none')}</p>
       ) : (
-        <div>
+        <div className="overflow-x-auto">
           <table className="block w-full text-start text-sm md:table">
             <thead className="hidden md:table-header-group">
               <tr className="border-b border-line text-start">
