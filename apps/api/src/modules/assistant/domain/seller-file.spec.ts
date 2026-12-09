@@ -101,6 +101,17 @@ describe('inspectSellerFile (seller assistant phase 4)', () => {
     expect(inspectSellerFile(pdf(`${page}${extra}`))).toEqual({ ok: false, error: code });
   });
 
+  it.each([
+    ['packed objects', '/Type /ObjStm /N 3'],
+    ['a cross-reference stream', '/Type /XRef /W [1 2 1]'],
+    ['an escaped name', '/S /J#61vaScript'],
+  ])('refuses a PDF whose pages cannot be counted from the bytes: %s', (_name, extra) => {
+    expect(inspectSellerFile(pdf(`${page}${extra}`))).toEqual({
+      ok: false,
+      error: 'file.unreadable',
+    });
+  });
+
   it('takes a PDF with a link or an open action, which an ordinary invoice has', () => {
     expect(
       inspectSellerFile(pdf(`${page}/OpenAction 5 0 R /S /URI /URI (https://example.com)`)),

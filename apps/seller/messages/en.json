@@ -7329,6 +7329,7 @@
       "own-done": "The file is downloaded. Prices and stock are set on each Offer after the import."
     },
     "photo": {
+      "cell-column": "Column {column}",
       "choose": "Read a photo or PDF",
       "help": "Take a photo of a price list or an invoice, or choose a PDF (up to 10 pages, 5 MB). An assistant copies the table and you check it before anything is matched.",
       "check-title": "Check the table",

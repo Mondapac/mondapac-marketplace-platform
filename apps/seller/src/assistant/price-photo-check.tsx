@@ -63,10 +63,10 @@ export function PricePhotoCheck({
       {table.hasHeader ? null : <Banner tone="info">{t('photo.no-header')}</Banner>}
       <Card>
         <div className="flex flex-col gap-4">
-          <div className="overflow-x-auto">
-            <table className="w-full text-start text-sm">
-              <thead>
-                <tr className="border-b border-line text-start">
+          <div className="md:overflow-x-auto">
+            <table className="block w-full text-start text-sm md:table">
+              <thead className="sr-only md:not-sr-only md:table-header-group">
+                <tr className="border-b border-line text-start md:table-row">
                   <th scope="col" className="py-2 pe-3 text-start">
                     {t('column.line')}
                   </th>
@@ -88,14 +88,20 @@ export function PricePhotoCheck({
                   ))}
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="block md:table-row-group">
                 {shown.map((row) => (
-                  <tr key={row.line} className="border-b border-line align-top">
-                    <th scope="row" className="py-2 pe-3 text-start font-normal text-fg-muted">
+                  <tr
+                    key={row.line}
+                    className="mb-3 block rounded border border-line p-3 align-top md:mb-0 md:table-row md:rounded-none md:border-0 md:border-b md:p-0"
+                  >
+                    <th
+                      scope="row"
+                      className="flex items-center justify-between gap-3 pb-2 text-start font-normal text-fg-muted md:table-cell md:py-2 md:pe-3"
+                    >
                       <span className="block">{row.line}</span>
                       <button
                         type="button"
-                        className="mt-1 text-sm text-fg underline"
+                        className="text-sm text-fg underline md:mt-1 md:block"
                         aria-label={t('photo.remove-row-line', { line: row.line })}
                         onClick={() =>
                           setRows((current) => current.filter((item) => item.line !== row.line))
@@ -105,7 +111,10 @@ export function PricePhotoCheck({
                       </button>
                     </th>
                     {row.cells.map((cell, column) => (
-                      <td key={column} className="py-1 pe-2">
+                      <td key={column} className="block py-1 md:table-cell md:pe-2">
+                        <span className="block text-xs text-fg-muted md:hidden">
+                          {header[column] || t('photo.cell-column', { column: column + 1 })}
+                        </span>
                         <input
                           className={CELL}
                           value={cell}

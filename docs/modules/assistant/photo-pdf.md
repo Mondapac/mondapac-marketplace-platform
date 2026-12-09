@@ -25,7 +25,7 @@ the Market's Seller assistant switch; the seller's plan (`assistant.seller`) wit
 admin turns it on); the file allowance (own counter `price-list-file:<seller>`, the Market's
 `sellerFilesPerHour`, a sixth per 10 minutes). Then the file's own checks, from its bytes
 (`domain/seller-file.ts`): the type from the magic bytes (never a name or a declared type), size,
-a picture's pixel sides (at most 8,000), a PDF's page count (at most 10; a page tree whose `/Count`
+a picture's pixel sides (at most 8,000), a PDF's page count (at most 10; a PDF with packed objects, a cross-reference stream or a `#xx`-escaped name is refused as unreadable because its pages cannot be counted from the bytes; a page tree whose `/Count`
 is higher is refused too), and a PDF with a password or with script, launch, embedded file,
 rich media, XFA, submit or import actions is refused. Links and an open action are ordinary and
 only data. Then the gateway: the capability's switch, the seller's own AI switch (SEL-25), no

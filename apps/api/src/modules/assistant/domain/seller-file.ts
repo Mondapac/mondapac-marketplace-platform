@@ -101,6 +101,14 @@ function webpSize(bytes: Uint8Array): [number, number] | null {
 const PDF_ACTIVE =
   /\/(JavaScript|JS|Launch|EmbeddedFile|EmbeddedFiles|RichMedia|XFA|SubmitForm|ImportData)(?![A-Za-z])/;
 
+/**
+ * A PDF this check cannot count honestly: objects packed in a compressed stream (`/ObjStm`) or a
+ * cross-reference stream hide page objects and active names from a scan of the raw bytes, and a
+ * name written with `#xx` escapes (`/J#61vaScript`) hides a name from the pattern above. Such a
+ * file is refused rather than guessed at, so a declared page count is never lower than the real one.
+ */
+const PDF_OPAQUE = /\/ObjStm(?![A-Za-z])|\/XRef(?![A-Za-z])|\/[^\s/<>[\]()%]*#[0-9A-Fa-f]{2}/;
+
 /** Counts the pages of a PDF without opening it: page objects, and the page tree's `/Count`. */
 function pdfPages(text: string): number {
   const pageObjects = (text.match(/\/Type\s*\/Page(?![A-Za-z])/g) ?? []).length;
@@ -133,6 +141,7 @@ export function inspectSellerFile(bytes: Uint8Array): Result<InspectedFile, Sell
     const text = Buffer.from(bytes).toString('latin1');
     if (/\/Encrypt(?![A-Za-z])/.test(text)) return err('file.password-protected');
     if (PDF_ACTIVE.test(text)) return err('file.active-content');
+    if (PDF_OPAQUE.test(text)) return err('file.unreadable');
     const pages = pdfPages(text);
     if (pages < 1) return err('file.unreadable');
     if (pages > SELLER_PDF_PAGES_MAX) return err('file.too-many-pages');

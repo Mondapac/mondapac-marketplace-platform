@@ -94,6 +94,14 @@ describe('the picture and PDF reader (seller assistant phase 4)', () => {
     expect(read.ok && read.value.rows[1]!.cells[0]).toHaveLength(200);
   });
 
+  it('strips the Arabic letter mark, line and paragraph separators and word joiners', () => {
+    const read = tableOfAnswer(
+      turn(json(['Name'], [['a\u061cb\u2028c\u2029d\u2060e\u2064f']])),
+      50,
+    );
+    expect(read.ok && read.value.rows[0]!.cells[0]).toBe('abcdef');
+  });
+
   it('leaves out empty rows and says when nothing is left', () => {
     expect(tableOfAnswer(turn(json(['A'], [[''], ['x'], ['']])), 50)).toMatchObject({
       ok: true,
