@@ -76,6 +76,8 @@ import {
   type InventorySellerAssistantFacade,
 } from '../../inventory';
 import { FacadePriceListSource } from './facade-price-list-source';
+import { FacadeSellerTodaySource } from './facade-seller-today-source';
+import { SELLER_TODAY_SOURCE, type SellerTodaySource } from '../application/ports/seller-today';
 import { PRICE_LIST_SOURCE, type PriceListSource } from '../application/ports/price-list-source';
 import { MembershipsSellerEntitlements } from './memberships-seller-entitlements';
 import {
@@ -163,6 +165,14 @@ export const assistantProviders: readonly FactoryProvider[] = [
       pricing: PricingSellerAssistantFacade,
       inventory: InventorySellerAssistantFacade,
     ): PriceListSource => new FacadePriceListSource(catalog, markets, pricing, inventory),
+  },
+  {
+    provide: SELLER_TODAY_SOURCE,
+    inject: [CATALOG_SELLER_ASSISTANT_FACADE, INVENTORY_SELLER_ASSISTANT_FACADE],
+    useFactory: (
+      catalog: CatalogSellerAssistantFacade,
+      inventory: InventorySellerAssistantFacade,
+    ): SellerTodaySource => new FacadeSellerTodaySource(catalog, inventory),
   },
   {
     provide: SELLER_ASSISTANT_TOOLS,

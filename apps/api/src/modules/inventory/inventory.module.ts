@@ -295,8 +295,9 @@ function useCaseProvider<D, U>(
     },
     {
       provide: INVENTORY_SELLER_ASSISTANT_FACADE,
-      inject: [ViewOffersStock],
-      useFactory: (view: ViewOffersStock) => new InventorySellerAssistantFacadeImplementation(view),
+      inject: [ViewOffersStock, ListLowStock],
+      useFactory: (view: ViewOffersStock, lowStock: ListLowStock) =>
+        new InventorySellerAssistantFacadeImplementation(view, lowStock),
     },
     registerSubscriptionsFrom(
       'inventory',

@@ -350,4 +350,104 @@ describe('CatalogSellerAssistantFacadeImplementation', () => {
       });
     });
   });
+
+  describe('ownTodayOffers', () => {
+    const counts = { draft: 5, pendingFirstPublish: 3, changesNeeded: 1, published: 120, all: 129 };
+    const todayList = (offSalePages: readonly (readonly string[][])[], calls: unknown[]) =>
+      ({
+        execute: (_context: CallContext, input: { page: number; listed?: boolean }) => {
+          calls.push(input);
+          if (input.listed !== false) {
+            return Promise.resolve({ ok: true, value: { items: [], counts, total: 129 } });
+          }
+          const rows = offSalePages[input.page - 1] ?? [];
+          return Promise.resolve({
+            ok: true,
+            value: {
+              items: rows.map((causes, index) => ({
+                ...view(index),
+                listed: false,
+                offSaleCauses: causes,
+              })),
+              counts,
+              total: 0,
+              hasNext: input.page < offSalePages.length,
+            },
+          });
+        },
+      }) as unknown as OwnOffersList;
+
+    it('counts the statuses and the suspended tags among published Offers that are off sale', async () => {
+      const calls: unknown[] = [];
+      const facade = new CatalogSellerAssistantFacadeImplementation(
+        todayList(
+          [[['tag-suspended'], ['product-paused'], ['tag-suspended', 'product-paused']]],
+          calls,
+        ),
+        {} as OwnOfferRead,
+        NO_SEARCH,
+        [],
+      );
+      expect(await facade.ownTodayOffers(CONTEXT)).toEqual({
+        ok: true,
+        value: {
+          drafts: 5,
+          inReview: 3,
+          changesNeeded: 1,
+          offSale: 3,
+          badgePaused: 2,
+          offSaleCapped: false,
+        },
+      });
+      expect(calls).toHaveLength(2);
+    });
+
+    it('stops after 500 off-sale Offers and says the count is "or more"', async () => {
+      const calls: unknown[] = [];
+      const page = Array.from({ length: 100 }, () => ['tag-suspended']);
+      const facade = new CatalogSellerAssistantFacadeImplementation(
+        todayList([page, page, page, page, page, page], calls),
+        {} as OwnOfferRead,
+        NO_SEARCH,
+        [],
+      );
+      const result = await facade.ownTodayOffers(CONTEXT);
+      expect(result.ok && result.value).toMatchObject({ badgePaused: 500, offSaleCapped: true });
+      expect(calls).toHaveLength(6);
+    });
+
+    it('does not scan when no Offer is published, and passes a refusal on as a code', async () => {
+      const calls: unknown[] = [];
+      const none = {
+        execute: (_c: CallContext, input: unknown) => {
+          calls.push(input);
+          return Promise.resolve({
+            ok: true,
+            value: { items: [], counts: { ...counts, published: 0 }, total: 9 },
+          });
+        },
+      } as unknown as OwnOffersList;
+      const facade = new CatalogSellerAssistantFacadeImplementation(
+        none,
+        {} as OwnOfferRead,
+        NO_SEARCH,
+        [],
+      );
+      const result = await facade.ownTodayOffers(CONTEXT);
+      expect(result.ok && result.value.offSale).toBe(0);
+      expect(calls).toHaveLength(1);
+      const refused = new CatalogSellerAssistantFacadeImplementation(
+        {
+          execute: () => Promise.resolve({ ok: false, error: { code: 'access.denied' } }),
+        } as unknown as OwnOffersList,
+        {} as OwnOfferRead,
+        NO_SEARCH,
+        [],
+      );
+      expect(await refused.ownTodayOffers(CONTEXT)).toEqual({
+        ok: false,
+        error: { code: 'access.denied' },
+      });
+    });
+  });
 });

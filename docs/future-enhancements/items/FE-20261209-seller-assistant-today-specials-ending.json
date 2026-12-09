@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261209-seller-assistant-today-specials-ending",
+  "area": "assistant",
+  "title": "دستیار فروشنده: ردیف «ویژه‌های رو به پایان» در کارت Today",
+  "desc": "ردیف «specials end tomorrow» کارت Today نیاز به خوانشی در pricing دارد که ویژه‌های Offerهای خود فروشنده را با تاریخ پایان بدهد؛ امروز فقط فهرست ویترین (همهٔ فروشنده‌ها) هست. باید آن خوانش با همان مجوز و مالکیت ساخته شود و دکمهٔ «Extend to Sunday» به‌صورت پیشنهاد (نه ذخیره) بیاید.",
+  "src": "docs/modules/assistant/today.md",
+  "date": "2026-12-09",
+  "trig": "پس از فاز ۳ دستیار فروشنده",
+  "prio": "متوسط",
+  "status": "موکول"
+}

@@ -34,6 +34,7 @@ import {
   FakeTools,
   FixedBlockedWords,
   FakePriceListSource,
+  FakeSellerTodaySource,
   FixedChangeSetAccess,
   MemoryChangeSets,
   FixedQuickPrompts,
@@ -193,6 +194,7 @@ describe.each(TEST_MARKET_IDS)('seller assistant use cases in market %s', (code)
       changeSets: new MemoryChangeSets(),
       changeSetAccess: new FixedChangeSetAccess(),
       priceLists: new FakePriceListSource(),
+      sellerToday: new FakeSellerTodaySource(),
     };
   });
 

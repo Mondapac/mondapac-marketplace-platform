@@ -36,6 +36,39 @@ export class SellerAssistantBody {
   retentionDays!: number | null;
 }
 
+export class TodayOffersBody {
+  @ApiProperty({ description: 'Drafts not submitted yet.' })
+  drafts!: number;
+  @ApiProperty({ description: 'Offers waiting for the first review.' })
+  inReview!: number;
+  @ApiProperty({ description: 'Offers sent back with changes to make.' })
+  changesNeeded!: number;
+  @ApiProperty({
+    description: 'Published Offers off sale because a certification tag is suspended.',
+  })
+  badgePaused!: number;
+  @ApiProperty({ description: 'True when badgePaused is "or more" (the scan stopped at 500).' })
+  capped!: boolean;
+}
+
+export class TodayStockBody {
+  @ApiProperty({ description: 'Sell units running low.' })
+  low!: number;
+  @ApiProperty({ description: 'Sell units out of stock.' })
+  out!: number;
+  @ApiProperty({ description: 'True when the counts are "or more" (the scan stopped at 500).' })
+  capped!: boolean;
+}
+
+export class SellerTodayBody {
+  @ApiProperty({ type: TodayOffersBody, nullable: true, description: 'Null: no Offers right.' })
+  offers!: TodayOffersBody | null;
+  @ApiProperty({ type: TodayStockBody, nullable: true, description: 'Null: no stock right.' })
+  stock!: TodayStockBody | null;
+  @ApiProperty({ description: 'When the counts were read (ISO instant).' })
+  asOf!: string;
+}
+
 export class SellerMessageRequest {
   @ApiProperty({ description: 'A UUID v7 the panel makes for a new conversation, then reuses.' })
   conversationId!: string;

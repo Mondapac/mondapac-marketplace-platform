@@ -21,6 +21,7 @@ import {
   FakeInsights,
   FakePreviewTokens,
   FakePriceListSource,
+  FakeSellerTodaySource,
   FakeRuntime,
   FakeSellerRuntime,
   FakeSellerTools,
@@ -171,6 +172,7 @@ describe.each(TEST_MARKET_IDS)('seller price list reader in market %s', (code) =
       changeSets: new MemoryChangeSets(),
       changeSetAccess: new FixedChangeSetAccess(),
       priceLists: source,
+      sellerToday: new FakeSellerTodaySource(),
     };
     source.barcodes.set('9300675024235', {
       input: '9300675024235',

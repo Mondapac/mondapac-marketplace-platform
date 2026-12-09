@@ -98,6 +98,8 @@ import { AdminPreviewTokenController } from './presentation/admin-preview-token.
 import { ConversationController } from './presentation/conversation.controller';
 import { purgeConversationsJob } from './presentation/jobs/purge-conversations.job';
 import { StorefrontAssistantController } from './presentation/storefront-assistant.controller';
+import { ViewSellerToday } from './application/use-cases/view-seller-today.use-case';
+import { SELLER_TODAY_SOURCE } from './application/ports/seller-today';
 import { ReadSellerPriceList } from './application/use-cases/read-seller-price-list.use-case';
 import { PRICE_LIST_SOURCE } from './application/ports/price-list-source';
 import { SellerAssistantController } from './presentation/seller-assistant.controller';
@@ -138,6 +140,7 @@ const PORTS: readonly [keyof AssistantDependencies, InjectionToken][] = [
   ['changeSets', CHANGE_SET_REPOSITORY],
   ['priceLists', PRICE_LIST_SOURCE],
   ['changeSetAccess', CHANGE_SET_ACCESS],
+  ['sellerToday', SELLER_TODAY_SOURCE],
 ];
 
 /** Every assistant use case shares one dependency object, built from the same ports. */
@@ -232,6 +235,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       ViewSellerAssistantSettingsHistory,
       // The price list reader (build phase 1, PR 5).
       ReadSellerPriceList,
+      ViewSellerToday,
       // The ChangeSet engine (build phase 1): the panel's read and discard, a save's row, purge.
       ViewSellerChangeSet,
       DiscardSellerChangeSet,

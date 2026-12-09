@@ -21,8 +21,12 @@ import type {
   SellerAssistantOfferRow,
   SellerAssistantOffers,
   SellerAssistantOfferSelection,
+  SellerAssistantTodayOffers,
 } from '../contracts/catalog-seller-assistant.facade';
-import { SELLER_ASSISTANT_SELECT_MAX } from '../contracts/catalog-seller-assistant.facade';
+import {
+  SELLER_ASSISTANT_SELECT_MAX,
+  SELLER_ASSISTANT_TODAY_SCAN_MAX,
+} from '../contracts/catalog-seller-assistant.facade';
 
 /** The Offers list page a selection reads at a time (its largest page size). */
 const SELECT_PAGE_SIZE = 100;
@@ -202,6 +206,51 @@ export class CatalogSellerAssistantFacadeImplementation implements CatalogSeller
       value: {
         items: page.items.slice(0, SELLER_ASSISTANT_OFFER_ROWS).map(rowOf),
         counts: { ...page.counts },
+      },
+    };
+  }
+
+  async ownTodayOffers(
+    context: CallContext,
+  ): Promise<Result<SellerAssistantTodayOffers, SellerAssistantOfferFailure>> {
+    const first = await this.list.execute(context, { page: 1, pageSize: 25, paging: 'pages' });
+    if (!first.ok) return { ok: false, error: failureOf(first.error.code) };
+    const { counts } = first.value as OwnOffersPageOutput;
+    let offSale = 0;
+    let badgePaused = 0;
+    let offSaleCapped = false;
+    // Published Offers that are not on sale: only these can carry a suspended tag.
+    for (let page = 1; counts.published > 0; page += 1) {
+      const result = await this.list.execute(context, {
+        page,
+        pageSize: SELECT_PAGE_SIZE,
+        paging: 'pages',
+        status: 'published',
+        listed: false,
+        sort: 'created',
+        direction: 'desc',
+      });
+      if (!result.ok) return { ok: false, error: failureOf(result.error.code) };
+      const read = result.value as OwnOffersPageOutput;
+      for (const item of read.items) {
+        offSale += 1;
+        if (item.offSaleCauses.includes('tag-suspended')) badgePaused += 1;
+      }
+      if (!read.hasNext || read.items.length === 0) break;
+      if (page * SELECT_PAGE_SIZE >= SELLER_ASSISTANT_TODAY_SCAN_MAX) {
+        offSaleCapped = true;
+        break;
+      }
+    }
+    return {
+      ok: true,
+      value: {
+        drafts: counts.draft,
+        inReview: counts.pendingFirstPublish,
+        changesNeeded: counts.changesNeeded,
+        offSale,
+        badgePaused,
+        offSaleCapped,
       },
     };
   }

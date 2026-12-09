@@ -32,6 +32,7 @@ import {
   FakeTools,
   FixedBlockedWords,
   FakePriceListSource,
+  FakeSellerTodaySource,
   FixedChangeSetAccess,
   FixedQuickPrompts,
   FixedSellerEntitlements,
@@ -198,6 +199,7 @@ describe.each(TEST_MARKET_IDS)('seller change sets in market %s', (code) => {
       changeSets,
       changeSetAccess: access,
       priceLists: new FakePriceListSource(),
+      sellerToday: new FakeSellerTodaySource(),
     };
     await unitOfWork.run(market, async () => {
       await conversations.create(market, {

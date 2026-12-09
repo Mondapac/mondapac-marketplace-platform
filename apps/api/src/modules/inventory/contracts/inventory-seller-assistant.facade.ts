@@ -15,6 +15,17 @@ export interface SellerAssistantOfferStock {
   readonly lines: readonly SellerAssistantStockLine[];
 }
 
+/** The most sell units the Today read looks through (5 pages of 100); more is "N or more". */
+export const SELLER_ASSISTANT_LOW_STOCK_SCAN_MAX = 500;
+
+/** The seller's sell units running low or out of stock, for the Today card: counts only. */
+export interface SellerAssistantLowStockCounts {
+  readonly low: number;
+  readonly out: number;
+  /** True when the scan stopped at {@link SELLER_ASSISTANT_LOW_STOCK_SCAN_MAX}: counts are "or more". */
+  readonly capped: boolean;
+}
+
 export type SellerAssistantStockFailure =
   { readonly code: 'access.denied' } | { readonly code: 'inventory.unavailable' };
 
@@ -25,6 +36,15 @@ export type SellerAssistantStockFailure =
  * `CallContext` unchanged. An Offer that is not the seller's is left out.
  */
 export interface InventorySellerAssistantFacade {
+  /**
+   * How many of the seller's sell units are low or out of stock now, through the seller dashboard's
+   * own use case (`inventory.list-low-stock`, permission `inventory.stock.view`) with the caller's
+   * `CallContext` unchanged. A seller with no stock locations yet has none.
+   */
+  ownLowStockCounts(
+    context: CallContext,
+  ): Promise<Result<SellerAssistantLowStockCounts, SellerAssistantStockFailure>>;
+
   /** At most 100 Offers a call; more is cut into calls of 100. */
   ownStock(
     context: CallContext,

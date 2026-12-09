@@ -56,6 +56,25 @@ export interface SellerAssistantOffers {
   readonly counts: Readonly<Record<string, number>>;
 }
 
+/** The most off-sale Offers the Today read looks through (5 pages of 100); more is "N or more". */
+export const SELLER_ASSISTANT_TODAY_SCAN_MAX = 500;
+
+/** The seller's Offers counted for the Today card (seller assistant phase 3): counts only. */
+export interface SellerAssistantTodayOffers {
+  /** Drafts the seller has not submitted. */
+  readonly drafts: number;
+  /** Offers waiting for the first review (`pending-first-publish`). */
+  readonly inReview: number;
+  /** Offers sent back with changes to make. */
+  readonly changesNeeded: number;
+  /** Published Offers that are not on sale now. */
+  readonly offSale: number;
+  /** Of those, the Offers a certification tag is suspended on (`tag-suspended`). */
+  readonly badgePaused: number;
+  /** True when the off-sale scan stopped at {@link SELLER_ASSISTANT_TODAY_SCAN_MAX}: the counts are "or more". */
+  readonly offSaleCapped: boolean;
+}
+
 export type SellerAssistantOfferFailure =
   | { readonly code: 'access.denied' }
   | { readonly code: 'offer.not-found' }
@@ -77,6 +96,15 @@ export interface CatalogSellerAssistantFacade {
     context: CallContext,
     offerId: string,
   ): Promise<Result<SellerAssistantOffer, SellerAssistantOfferFailure>>;
+
+  /**
+   * The counts the Today card shows, through the same Offers list use case (the caller's
+   * `CallContext` unchanged): the status counts and, for published Offers that are not on sale, how
+   * many have a suspended certification tag. Counts only: never a name, a price or stock.
+   */
+  ownTodayOffers(
+    context: CallContext,
+  ): Promise<Result<SellerAssistantTodayOffers, SellerAssistantOfferFailure>>;
 
   /**
    * The ids of the seller's own Offers that the Offers list shows for this search and status

@@ -26,6 +26,7 @@ import type {
 } from './ports/seller-assistant';
 import type { ChangeSetAccess, ChangeSetRepository } from './ports/change-set.repository';
 import type { PriceListSource } from './ports/price-list-source';
+import type { SellerTodaySource } from './ports/seller-today';
 
 /** What every assistant use case may need; one object built from the same ports. */
 export interface AssistantDependencies {
@@ -65,4 +66,6 @@ export interface AssistantDependencies {
   /** The price list reader's reads of catalog and the Market (phase 1, PR 5). */
   readonly priceLists: PriceListSource;
   readonly changeSetAccess: ChangeSetAccess;
+  /** The Today card's counts from catalog and inventory (phase 3). */
+  readonly sellerToday: SellerTodaySource;
 }
