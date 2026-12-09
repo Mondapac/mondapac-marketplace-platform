@@ -12,6 +12,9 @@ const config: NextConfig = {
   env: { NEXT_PUBLIC_BUILD_ID: buildId },
   transpilePackages: ['@mondapac/panel-server', '@mondapac/ui'],
   poweredByHeader: false,
+  // The API makes every photo size, so the built-in image optimizer (/_next/image) is off; the
+  // proxy also answers 404 for that path. Product image studio, phase 0.
+  images: { unoptimized: true },
   // `next dev` writes an AGENTS.md into the app folder; the repository keeps its agent rules elsewhere.
   agentRules: false,
   headers() {
