@@ -72,6 +72,11 @@ const scenarios = {
     await read(page);
     await page.getByRole('button', { name: /^Already selling/ }).click();
   },
+  // The set's 30 minutes are over: read-only fields, no save bar.
+  expired: async (page) => {
+    await read(page);
+    await page.getByText(/have expired/).waitFor();
+  },
   error: async (page) => {
     await read(page);
     await page.getByRole('alert').waitFor();
@@ -86,9 +91,12 @@ for (const scheme of ['light', 'dark']) {
         deviceScaleFactor: 1,
       });
       const page = await ctx.newPage();
-      await page.goto(`http://127.0.0.1:${port}/?s=${name === 'error' ? 'error' : 'result'}`, {
-        waitUntil: 'domcontentloaded',
-      });
+      await page.goto(
+        `http://127.0.0.1:${port}/?s=${name === 'error' || name === 'expired' ? name : 'result'}`,
+        {
+          waitUntil: 'domcontentloaded',
+        },
+      );
       await page.getByRole('button', { name: 'Read the list' }).waitFor();
       await page.evaluate(
         (s) => globalThis.document.documentElement.setAttribute('data-theme', s),

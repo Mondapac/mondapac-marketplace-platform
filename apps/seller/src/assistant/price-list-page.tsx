@@ -235,16 +235,27 @@ function ResultView({
           {t('result.guessed', { columns: result.header.join(', ') })}
         </Banner>
       )}
-      {set !== null && !discarded && staged.expired && (
-        <Banner tone="info">{t('result.set-expired')}</Banner>
+      {set !== null && !discarded && staged.savedCount > 0 && staged.staged === 0 && (
+        <Banner tone="success">{t('result.set-saved', { count: staged.savedCount })}</Banner>
       )}
       {set !== null &&
         !discarded &&
+        staged.expired &&
+        !(staged.savedCount > 0 && staged.staged === 0) && (
+          <Banner tone="info">{t('result.set-expired')}</Banner>
+        )}
+      {set !== null &&
+        !discarded &&
         !staged.expired &&
+        staged.savedCount === 0 &&
         staged.ready &&
-        staged.staged === 0 &&
-        staged.savedCount > 0 && (
-          <Banner tone="success">{t('result.set-saved', { count: staged.savedCount })}</Banner>
+        staged.staged === 0 && (
+          <Banner tone="info">
+            {t('result.set-none')}{' '}
+            <button type="button" className="underline" onClick={() => void discard()}>
+              {t('result.set-discard')}
+            </button>
+          </Banner>
         )}
       {set !== null && !discarded && !staged.expired && (!staged.ready || staged.staged > 0) && (
         <Banner

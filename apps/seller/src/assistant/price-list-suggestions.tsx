@@ -205,7 +205,17 @@ export function useStagedSuggestions({
   const total = counts.suggested + counts.edited;
   const invalidCount = plans.reduce((sum, plan) => sum + plan.invalid.length, 0);
 
+  // Where focus goes after a drop (its Undo) or an Undo (the field back), once it is drawn.
+  const [focusNext, setFocusNext] = useState<string | null>(null);
+  useEffect(() => {
+    if (focusNext === null) return;
+    const target = document.querySelector<HTMLElement>(`[data-focus-key="${focusNext}"]`);
+    target?.focus();
+    setFocusNext(null);
+  }, [focusNext, texts]);
+
   const drop = (key: string) => {
+    setFocusNext(`undo|${key}`);
     setTexts((old) => {
       const next = { ...old };
       delete next[key];
@@ -337,8 +347,10 @@ export function useStagedSuggestions({
 
   const money = (minor: string) => formatMinor(minor, currency, locale);
 
-  const undo = (item: Suggested) =>
+  const undo = (item: Suggested) => {
+    setFocusNext(`field|${item.key}`);
     setTexts((old) => ({ ...old, [item.key]: suggestedText(item, currency) }));
+  };
 
   const fields = (line: number, name: string) => {
     const own = byLine.get(line) ?? [];
@@ -374,6 +386,7 @@ export function useStagedSuggestions({
                         {' '}
                         <button
                           type="button"
+                          data-focus-key={`undo|${item.key}`}
                           className="min-h-11 px-1 text-fg underline"
                           aria-label={t(`staged.undo-${item.kind}`, { name })}
                           onClick={() => undo(item)}
@@ -406,7 +419,7 @@ export function useStagedSuggestions({
           return (
             <li
               key={item.key}
-              className={`flex flex-col gap-1 border-s-2 ps-2 ${edited ? 'border-line' : 'border-kpi-violet-bg'}`}
+              className={`flex flex-col gap-1 border-s-2 ps-2 ${edited ? 'border-neutral-fg' : 'border-kpi-violet-bg'}`}
             >
               <div className="flex flex-wrap items-center gap-2 text-xs text-fg-muted">
                 <span>
@@ -428,6 +441,7 @@ export function useStagedSuggestions({
                     name={item.key}
                     label={item.kind === 'price' ? t('staged.price') : t('staged.stock')}
                     aria-label={label}
+                    data-focus-key={`field|${item.key}`}
                     disabled={expired}
                     {...(item.kind === 'price'
                       ? { prefix: currencySign(currency, locale), framedPrefix: true }

@@ -114,7 +114,9 @@ export function callApi(method: string, path: string, body?: unknown) {
         })
       : ok(result);
   }
-  if (method === 'GET' && path.includes('/change-sets/')) return ok(set);
+  if (method === 'GET' && path.includes('/change-sets/')) {
+    return ok(scenario === 'expired' ? { ...set, expiresAt: '2000-01-01T00:00:00Z' } : set);
+  }
   if (method === 'POST' && path.endsWith('/regular-price-previews')) {
     const lines = (body as { lines: { offerId: string; variantId: string; amount: string }[] })
       .lines;
