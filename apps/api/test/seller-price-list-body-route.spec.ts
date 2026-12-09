@@ -13,6 +13,12 @@ describe('seller price list body route', () => {
     expect(isSellerPriceListRequest('POST', `${PATH}?x=1`, SELLER)).toBe(true);
   });
 
+  it('gives it to the picture and PDF read of phase 4 as well', () => {
+    expect(
+      isSellerPriceListRequest('POST', '/assistant/own/seller-assistant/price-files', SELLER),
+    ).toBe(true);
+  });
+
   it.each([
     ['no cookie and no header', {}],
     ['no CSRF header', { cookie: '__Host-session-seller-AU=abc123' }],

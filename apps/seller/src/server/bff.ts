@@ -172,6 +172,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // price and stock suggestions for the Offers already sold (seller assistant phase 1, PR 6):
     // the larger body cap of a price list file, see bodyLimitFor. Nothing is saved.
     'assistant/own/seller-assistant/price-lists',
+    // A picture or PDF of a price list read into a table the seller checks (phase 4): the same
+    // larger body cap as a price list file. Nothing is matched or saved.
+    'assistant/own/seller-assistant/price-files',
     // The seller's own Continue on a bulk edit of more than 200 Offers the assistant asked about
     // (seller assistant phase 2): the confirmation card in, a change set of suggestions out. No
     // model; nothing is saved.
@@ -747,6 +750,7 @@ const IMPORT_UPLOAD = 'catalog/seller/imports';
 /** A price list file is at most 5 MiB (7 MiB of base64 text, the API's own limit for this route). */
 const MAX_PRICE_LIST_BODY_BYTES = 7200 * 1024;
 const PRICE_LIST_UPLOAD = 'assistant/own/seller-assistant/price-lists';
+const PRICE_FILE_UPLOAD = 'assistant/own/seller-assistant/price-files';
 /** One photo of the import's photo step is a product photo: the same base64 body. */
 const IMPORT_PHOTO = 'catalog/seller/imports/:id/photos';
 /** The whole-profile save carries the text and up to two such pictures: twice the photo body. */
@@ -776,7 +780,12 @@ function bodyLimitFor(method: string, path: readonly string[]): number {
   }
   if (method === 'PUT' && STORE_IMAGE_UPLOADS.has(path.join('/'))) return MAX_PHOTO_BODY_BYTES;
   if (method === 'POST' && path.join('/') === IMPORT_UPLOAD) return MAX_IMPORT_UPLOAD_BODY_BYTES;
-  if (method === 'POST' && path.join('/') === PRICE_LIST_UPLOAD) return MAX_PRICE_LIST_BODY_BYTES;
+  if (
+    method === 'POST' &&
+    (path.join('/') === PRICE_LIST_UPLOAD || path.join('/') === PRICE_FILE_UPLOAD)
+  ) {
+    return MAX_PRICE_LIST_BODY_BYTES;
+  }
   if (
     method === 'POST' &&
     (matches(PHOTO_UPLOAD, path, null) || matches(IMPORT_PHOTO, path, null))

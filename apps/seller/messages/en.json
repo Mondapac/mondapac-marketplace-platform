@@ -7192,6 +7192,14 @@
       "file-formula-cell": "The file has formulas. Save the values only and try again.",
       "file-busy": "Another file is being read. Try again in a moment.",
       "validation-failed": "Something in the list couldn't be used. Check it and try again.",
+      "assistant-paused": "The assistant has reached its limit for today. Try again tomorrow.",
+      "price-list-photo-unreadable": "The table couldn't be read from that file. Try a clearer photo, or paste the list.",
+      "price-list-photo-empty": "No table of products was found in that file.",
+      "file-unsupported-type": "Use a PNG, JPEG or WebP picture, or a PDF.",
+      "file-too-many-pages": "That PDF has more than 10 pages. Split it and read it in parts.",
+      "file-image-too-large": "That picture is too large. Use a smaller photo.",
+      "file-password-protected": "That PDF is password protected. Save a copy without the password.",
+      "file-active-content": "That PDF has scripts or attachments in it. Save a plain copy and try again.",
       "other": "The list couldn't be read."
     },
     "result": {
@@ -7319,6 +7327,20 @@
       "own-import": "Go to Import",
       "own-failed": "The import file couldn’t be made. You may not have access to importing products.",
       "own-done": "The file is downloaded. Prices and stock are set on each Offer after the import."
+    },
+    "photo": {
+      "choose": "Read a photo or PDF",
+      "help": "Take a photo of a price list or an invoice, or choose a PDF (up to 10 pages, 5 MB). An assistant copies the table and you check it before anything is matched.",
+      "check-title": "Check the table",
+      "start-again": "Start again",
+      "read-by-ai-title": "Read by AI",
+      "read-by-ai": "{rows, plural, one {# row was} other {# rows were}} copied from your file. Check every name, barcode and price against your file, and fix or remove what is wrong. Nothing is saved yet.",
+      "no-header": "The file has no header row, so the first row is used as the header. Edit it if the columns are not what you expect.",
+      "header-cell": "Column {column} title",
+      "cell": "Row {line}, column {column}",
+      "remove-row": "Remove",
+      "remove-row-line": "Remove row {line}",
+      "match": "Match these rows"
     }
   },
   "bulk-edit": {

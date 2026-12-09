@@ -372,11 +372,13 @@ function carriesSellerSessionAndCsrf(headers: IncomingHttpHeaders): boolean {
   );
 }
 
-// The seller assistant's price list read (seller assistant phase 1, PR 5): a base64 file of at most
+// The seller assistant's price list read (seller assistant phase 1, PR 5; and the picture or PDF
+// read of phase 4 on its own route): a base64 file of at most
 // 5 MiB in a JSON body, read as bytes (the controller parses the JSON itself). Only this route, only
 // with a seller session cookie and the CSRF header; anything else gets the 64 KiB JSON parser.
 const SELLER_PRICE_LIST_BODY_LIMIT = '7200kb';
-const SELLER_PRICE_LIST_PATH = /^\/assistant\/own\/seller-assistant\/price-lists\/?(?:\?.*)?$/;
+const SELLER_PRICE_LIST_PATH =
+  /^\/assistant\/own\/seller-assistant\/price-(?:lists|files)\/?(?:\?.*)?$/;
 
 export function isSellerPriceListRequest(
   method: string | undefined,

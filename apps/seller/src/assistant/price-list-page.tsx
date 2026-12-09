@@ -15,10 +15,13 @@ import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useMemo, useState } from 'react';
 import { callApi } from '../api/client.ts';
 import { formatMinor } from '../price/money.ts';
-import { newConversationId } from './assistant-logic.ts';
+import { ASSISTANT_PATH, newConversationId, type AssistantStatus } from './assistant-logic.ts';
+import { PricePhotoCheck, type CheckedTable } from './price-photo-check.tsx';
 import {
   CHANGE_SETS_PATH,
   FILE_MAX_BYTES,
+  PHOTO_ACCEPT,
+  PRICE_FILE_PATH,
   MATCH_STATUSES,
   PRICE_LIST_PATH,
   changeSetNoticeKey,
@@ -29,7 +32,9 @@ import {
   skippedKey,
   statusTone,
   suggestionOf,
+  tableText,
   toBase64,
+  type PhotoTable,
   type PriceListResult,
   type ResultRow,
   type StatusFilter,
@@ -47,6 +52,8 @@ import { useStagedSuggestions, type StagedSuggestions } from './price-list-sugge
 type Phase =
   | { readonly kind: 'input' }
   | { readonly kind: 'reading' }
+  /** A picture or PDF was read into a table; the seller checks it before it is matched. */
+  | { readonly kind: 'checking'; readonly table: PhotoTable; readonly matching: boolean }
   | { readonly kind: 'result'; readonly result: PriceListResult };
 
 export function PriceListPage({
@@ -63,6 +70,18 @@ export function PriceListPage({
   const [includesTax, setIncludesTax] = useState(false);
   const [error, setError] = useState<{ code: string; wait?: number } | null>(null);
   const [fileProblem, setFileProblem] = useState<'too-large' | null>(null);
+
+  // The picture and PDF reading is offered only when the plan and the Market have it (photo-pdf).
+  const [photoOn, setPhotoOn] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void callApi<AssistantStatus>('GET', ASSISTANT_PATH).then((answer) => {
+      if (live) setPhotoOn(answer.ok && (answer.body?.features ?? []).includes('photo-pdf'));
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
 
   const canRead = includesTax && (file !== null || text.trim() !== '') && phase.kind !== 'reading';
 
@@ -98,6 +117,85 @@ export function PriceListPage({
     }
     setPhase({ kind: 'result', result: answer.body });
   };
+
+  /** Step 1 of a picture or PDF: the model copies its table; nothing is matched or saved. */
+  const readPhoto = async (files: FileList | null) => {
+    const picked = files?.[0] ?? null;
+    if (picked === null) return;
+    if (picked.size > maxFileBytes) {
+      setFileProblem('too-large');
+      return;
+    }
+    setFileProblem(null);
+    setError(null);
+    setPhase({ kind: 'reading' });
+    const answer = await callApi<PhotoTable>(
+      'POST',
+      PRICE_FILE_PATH,
+      { data: toBase64(new Uint8Array(await picked.arrayBuffer())) },
+      csrfToken,
+    );
+    if (!answer.ok) {
+      setError({
+        code: answer.failure.code,
+        ...(answer.failure.details?.retryAfterSeconds === undefined
+          ? {}
+          : { wait: answer.failure.details.retryAfterSeconds }),
+      });
+      setPhase({ kind: 'input' });
+      return;
+    }
+    setPhase({ kind: 'checking', table: answer.body, matching: false });
+  };
+
+  /** Step 2: the table as the seller checked it goes to the reader as pasted text. */
+  const matchChecked = async (table: PhotoTable, checked: CheckedTable) => {
+    setError(null);
+    setPhase({ kind: 'checking', table, matching: true });
+    const answer = await callApi<PriceListResult>(
+      'POST',
+      PRICE_LIST_PATH,
+      {
+        source: 'text',
+        text: tableText(checked.header, checked.rows),
+        pricesIncludeTax: true,
+        conversationId: newConversationId(),
+      },
+      csrfToken,
+    );
+    if (!answer.ok) {
+      setError({
+        code: answer.failure.code,
+        ...(answer.failure.details?.retryAfterSeconds === undefined
+          ? {}
+          : { wait: answer.failure.details.retryAfterSeconds }),
+      });
+      setPhase({ kind: 'checking', table, matching: false });
+      return;
+    }
+    setPhase({ kind: 'result', result: answer.body });
+  };
+
+  if (phase.kind === 'checking') {
+    return (
+      <>
+        {error !== null && (
+          <Banner tone="critical" title={t('failure.title')}>
+            {t(`failure.${failureKey(error.code)}`, { seconds: error.wait ?? 0 })}
+          </Banner>
+        )}
+        <PricePhotoCheck
+          table={phase.table}
+          busy={phase.matching}
+          onMatch={(checked) => void matchChecked(phase.table, checked)}
+          onCancel={() => {
+            setError(null);
+            setPhase({ kind: 'input' });
+          }}
+        />
+      </>
+    );
+  }
 
   if (phase.kind === 'result') {
     return (
@@ -152,6 +250,18 @@ export function PriceListPage({
               </span>
             )}
           </div>
+          {photoOn && (
+            <div className="flex flex-col gap-2">
+              <FileButton
+                accept={PHOTO_ACCEPT}
+                onFiles={(files) => void readPhoto(files)}
+                disabled={!includesTax || phase.kind === 'reading'}
+              >
+                {t('photo.choose')}
+              </FileButton>
+              <p className="text-sm text-fg-muted">{t('photo.help')}</p>
+            </div>
+          )}
           <CheckboxRow
             label={t('tax.label')}
             help={t('tax.help')}

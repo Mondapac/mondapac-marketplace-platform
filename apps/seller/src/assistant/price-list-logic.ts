@@ -5,6 +5,7 @@ import type { BadgeTone } from '@mondapac/ui';
 
 export const PRICE_LIST_PERMISSION = 'assistant.seller-assistant.use';
 export const PRICE_LIST_PATH = 'assistant/own/seller-assistant/price-lists';
+export const PRICE_FILE_PATH = 'assistant/own/seller-assistant/price-files';
 export const CHANGE_SETS_PATH = 'assistant/own/seller-assistant/change-sets';
 
 /** The largest file the API takes (5 MiB); a bigger one is refused here before it is sent. */
@@ -173,6 +174,7 @@ export const KNOWN_FAILURES = [
   'assistant.not-in-plan',
   'assistant.feature-off',
   'assistant.unavailable',
+  'assistant.paused',
   'access.denied',
   'access.acting-as-refused',
   'request.throttled',
@@ -189,6 +191,13 @@ export const KNOWN_FAILURES = [
   'file.too-large',
   'file.unreadable',
   'file.formula-cell',
+  'file.unsupported-type',
+  'file.too-many-pages',
+  'file.image-too-large',
+  'file.password-protected',
+  'file.active-content',
+  'price-list.photo-unreadable',
+  'price-list.photo-empty',
   'validation.failed',
 ] as const;
 
@@ -212,4 +221,28 @@ export const KNOWN_CHANGE_SET_NOTICES = [
 
 export function changeSetNoticeKey(code: string): string {
   return (KNOWN_CHANGE_SET_NOTICES as readonly string[]).includes(code) ? keyOf(code) : 'other';
+}
+
+/** The pictures and PDFs the reading takes (the API checks the bytes; this only narrows the picker). */
+export const PHOTO_ACCEPT = 'image/png,image/jpeg,image/webp,application/pdf';
+
+/** What the API answers for a picture or PDF: the table the model copied, to check. */
+export interface PhotoTable {
+  readonly header: readonly string[];
+  readonly hasHeader: boolean;
+  readonly rows: readonly { readonly line: number; readonly cells: readonly string[] }[];
+  readonly mediaType: string;
+  readonly pages: number;
+  readonly maxRows: number;
+}
+
+/** One cell of the table as text for a pasted table: no Tab or line break can split it. */
+const cellText = (cell: string): string => cell.replace(/[\t\r\n]+/g, ' ').trim();
+
+/**
+ * The checked table as the pasted Tab table the price list reader takes: the header row first (the
+ * reader tells a header from a first data row), then the rows the seller kept.
+ */
+export function tableText(header: readonly string[], rows: readonly (readonly string[])[]): string {
+  return [header, ...rows].map((cells) => cells.map(cellText).join('\t')).join('\n');
 }

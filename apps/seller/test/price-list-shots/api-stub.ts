@@ -104,8 +104,36 @@ const set = {
     },
   ],
 };
+// A picture read into a table (phase 4): a misread price the seller is to correct (19.O0), a
+// supplier code in a name cell, and an empty row left out by the server.
+const photo = {
+  header: ['Name', 'Size', 'Price', 'Stock'],
+  hasHeader: true,
+  rows: [
+    { line: 2, cells: ['Basmati rice', '5 kg', '19.90', '40'] },
+    { line: 3, cells: ['Jasmine rice', '5 kg', '19.O0', '12'] },
+    { line: 4, cells: ['Tahini', '450 g', '6.50', '30'] },
+    { line: 5, cells: ['Lamb shoulder', '1 kg', '24.00', '8'] },
+  ],
+  mediaType: 'image/png',
+  pages: 1,
+  maxRows: 50,
+};
 const ok = (body: unknown) => Promise.resolve({ ok: true, status: 200, body });
 export function callApi(method: string, path: string, body?: unknown) {
+  if (method === 'GET' && path === 'assistant/own/seller-assistant') {
+    return ok({
+      state: 'available',
+      usage: null,
+      features: ['price-list', 'photo-pdf'],
+      retentionDays: 30,
+    });
+  }
+  if (method === 'POST' && path.endsWith('/price-files')) {
+    return scenario === 'photo-refused'
+      ? Promise.resolve({ ok: false, failure: { status: 422, code: 'file.password-protected' } })
+      : ok(photo);
+  }
   if (method === 'POST' && path.endsWith('/price-lists')) {
     return scenario === 'error'
       ? Promise.resolve({

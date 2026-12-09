@@ -16363,7 +16363,8 @@
       "ai-capability-catalog-description-writer-seller": "Description writer for sellers",
       "ai-capability-catalog-description-writer-admin": "Description writer for admins",
       "ai-capability-assistant-seller-chat": "Seller assistant chat",
-      "ai-capability-assistant-seller-extract": "Seller assistant price lists"
+      "ai-capability-assistant-seller-extract": "Seller assistant price lists",
+      "ai-capability-assistant-seller-read-file": "Seller assistant pictures and PDFs"
     },
     "note": {
       "section": "Note",
@@ -16396,7 +16397,8 @@
         "ai-capability-catalog-description-writer-seller": "Draft product descriptions for sellers.",
         "ai-capability-catalog-description-writer-admin": "Draft product descriptions in this panel.",
         "ai-capability-assistant-seller-chat": "The assistant panel in the seller panel: questions and answers.",
-        "ai-capability-assistant-seller-extract": "Reading sellers' price lists into draft Offers (later phase)."
+        "ai-capability-assistant-seller-extract": "Reading sellers' price lists into draft Offers (later phase).",
+        "ai-capability-assistant-seller-read-file": "Reading a picture or PDF of a seller's price list into a table the seller checks."
       }
     },
     "limits": {

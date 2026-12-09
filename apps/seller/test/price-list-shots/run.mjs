@@ -45,7 +45,27 @@ const read = async (page) => {
   await fill(page);
   await page.getByRole('button', { name: 'Read the list' }).click();
 };
+const pickPhoto = async (page) => {
+  await page.getByLabel('These prices include GST').check();
+  await page.locator('input[type="file"][accept*="pdf"]').setInputFiles({
+    name: 'list.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from([0x89, 0x50, 0x4e, 0x47]),
+  });
+};
 const scenarios = {
+  // Phase 4: a picture or PDF read into a table the seller checks.
+  'photo-input': async (page) => {
+    await page.getByText('Read a photo or PDF').waitFor();
+  },
+  'photo-check': async (page) => {
+    await pickPhoto(page);
+    await page.getByRole('heading', { name: 'Check the table' }).waitFor();
+  },
+  'photo-refused': async (page) => {
+    await pickPhoto(page);
+    await page.getByRole('alert').waitFor();
+  },
   input: async (page) => {
     await page.getByLabel('Paste your list').waitFor();
   },
@@ -84,6 +104,7 @@ const scenarios = {
 };
 for (const scheme of ['light', 'dark']) {
   for (const [name, act] of Object.entries(scenarios)) {
+    if (process.argv[3] !== undefined && !new RegExp(process.argv[3]).test(name)) continue;
     for (const width of [1280, 360]) {
       const ctx = await browser.newContext({
         viewport: { width, height: 900 },
@@ -92,12 +113,13 @@ for (const scheme of ['light', 'dark']) {
       });
       const page = await ctx.newPage();
       await page.goto(
-        `http://127.0.0.1:${port}/?s=${name === 'error' || name === 'expired' ? name : 'result'}`,
+        `http://127.0.0.1:${port}/?s=${['error', 'expired', 'photo-refused'].includes(name) ? name : 'result'}`,
         {
           waitUntil: 'domcontentloaded',
         },
       );
       await page.getByRole('button', { name: 'Read the list' }).waitFor();
+      if (name.startsWith('photo')) await page.getByText('Read a photo or PDF').waitFor();
       await page.evaluate(
         (s) => globalThis.document.documentElement.setAttribute('data-theme', s),
         scheme,
