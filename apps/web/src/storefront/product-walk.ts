@@ -46,14 +46,22 @@ export async function walkPage(
   while (more && cards.length <= end && next <= WALK_MAX_READS) {
     const batch = Array.from(
       { length: Math.min(next === 1 ? 1 : WALK_BATCH, WALK_MAX_READS - next + 1) },
-      (_, i) => readChunk(next + i),
+      // Settled here so a surplus read that fails is never an unhandled rejection; its failure
+      // counts only if the page needs that chunk.
+      (_, i) =>
+        readChunk(next + i).then(
+          (value) => ({ value }) as const,
+          (error: unknown) => ({ error }) as const,
+        ),
     );
     next += batch.length;
     for (const read of batch) {
-      const chunk = await read;
+      const settled = await read;
+      if (!more || cards.length > end) continue;
+      if ('error' in settled) throw settled.error;
+      const chunk = settled.value;
       if (chunk === undefined) return undefined;
       first ??= chunk;
-      if (!more || cards.length > end) continue;
       for (const card of chunk.cards) {
         if (seen.has(card.id)) continue;
         seen.add(card.id);

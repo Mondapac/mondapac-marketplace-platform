@@ -244,9 +244,17 @@ export async function liveProductsFilled(
 ): Promise<LivePage | undefined> {
   let first: LivePage | undefined;
   let off = false;
+  // The walk makes several reads of one listing: the category tree is read once.
+  let tree: Promise<ApiRead<unknown>> | undefined;
+  const walkRead: Reader = (path) =>
+    path === 'catalog/categories' ? (tree ??= read(path)) : read(path);
   const walked = await walkPage(
     async (n) => {
-      const chunk = await liveProducts({ ...query, page: n, pageSize: WALK_CHUNK }, read, photo);
+      const chunk = await liveProducts(
+        { ...query, page: n, pageSize: WALK_CHUNK },
+        walkRead,
+        photo,
+      );
       if (chunk === undefined) {
         off = true;
         return undefined;

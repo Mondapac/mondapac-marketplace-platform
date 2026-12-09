@@ -78,10 +78,13 @@ describe('catalog reads with the API on', () => {
       pageSize: 12,
       sort: 'price-asc',
     });
-    // The listing is read from its first Offer in chunks of 48 (the page is cut from the list).
-    const searches = reads.paths.filter((path) => path.startsWith('search/'));
-    expect(searches[0]).toBe(`search/products?category=${MEAT}&page=1&pageSize=48`);
-    expect(searches.every((path) => path.endsWith('pageSize=48'))).toBe(true);
+    // The listing is read from its first Offer in chunks of 48: the first alone, then four at once.
+    expect(reads.paths).toEqual([
+      'catalog/categories',
+      ...[1, 2, 3, 4, 5].map(
+        (n) => `search/products?category=${MEAT}&page=${String(n)}&pageSize=48`,
+      ),
+    ]);
     expect(result).toMatchObject({ page: 1, pageSize: 12, hasMore: false });
     expect(result.total).toBeUndefined();
     expect(result.items.map((p) => p.name)).toEqual(['Lamb shoulder, 1 kg']);

@@ -125,3 +125,13 @@ describe('the read budget', () => {
     expect(early?.hasMore).toBe(true);
   });
 });
+
+describe('a surplus read that fails', () => {
+  it('does not fail a page that does not need it', async () => {
+    const { read: ok } = index(Array.from({ length: 24 }, (_, i) => i + 1));
+    const read = (path: string): Promise<ApiRead<unknown>> =>
+      path.includes('page=3&') ? Promise.reject(new Error('boom')) : ok(path);
+    const page = await liveProductsFilled({ category: 'pantry', page: 1, pageSize: 24 }, read);
+    expect(page?.items).toHaveLength(24);
+  });
+});
