@@ -45,7 +45,9 @@ existing category `seller-text`.
 ## Consequences
 - A new capability `assistant.seller-read-file` (task `vision`, seller-scoped, no tools) with its own
   gateway switch `ai-capability-assistant-seller-read-file`. It stays off until its real-model
-  evaluation is recorded and the switch-on gates of the seller assistant are met.
+  evaluation is recorded and the switch-on gates of the seller assistant are met. That evaluation
+  must include Persian and Arabic pictures and PDFs (right-to-left text, Persian and Arabic digits),
+  not only English ones.
 - A cost above text: each page is reserved at 5,000 tokens, so the seller's daily cap and the
   Market's caps hold a picture to a known price.
 - A PDF's page count is read from the raw bytes without a parser. That is only honest when the
