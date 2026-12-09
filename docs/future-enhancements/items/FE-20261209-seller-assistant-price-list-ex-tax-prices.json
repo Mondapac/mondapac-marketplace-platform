@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261209-seller-assistant-price-list-ex-tax-prices",
+  "area": "assistant",
+  "title": "دستیار فروشنده: قیمت‌های بدون GST در فهرست",
+  "desc": "فعلاً پاسخ «قیمت‌ها GST دارند» اجباری است و false رد می‌شود. تبدیل قیمت بدون GST به قیمت با GST باید برای هر Offer با دستهٔ مالیاتی خودش (TaxStrategy) انجام شود.",
+  "src": "docs/modules/assistant/price-list.md (دستیار فروشنده، فاز ۱، PR 5)",
+  "date": "2026-12-09",
+  "trig": "وقتی فروشندگان آزمایشی فهرست بدون GST دادند",
+  "prio": "متوسط",
+  "status": "موکول"
+}

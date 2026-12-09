@@ -21,10 +21,13 @@ import {
   ReadsSession,
   RoutePopulation,
 } from '../../../platform/call-context/route-population.decorator';
+import { ReadSellerPriceList } from '../application/use-cases/read-seller-price-list.use-case';
 import { SendSellerMessage } from '../application/use-cases/send-seller-message.use-case';
 import { ViewSellerAssistant } from '../application/use-cases/view-seller-assistant.use-case';
-import { closedBody, refusal } from './http-answers';
+import { closedBody, fail, refusal } from './http-answers';
 import {
+  PriceListRequest,
+  PriceListResultBody,
   SellerAssistantBody,
   SellerAssistantReplyBody,
   SellerMessageRequest,
@@ -49,6 +52,7 @@ export class SellerAssistantController {
   constructor(
     private readonly view: ViewSellerAssistant,
     private readonly send: SendSellerMessage,
+    private readonly priceList: ReadSellerPriceList,
   ) {}
 
   @Get()
@@ -129,6 +133,67 @@ export class SellerAssistantController {
     return result.value;
   }
 
+  @Post('price-lists')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Read a price list and match its rows to platform products (seller)',
+    description:
+      "Needs assistant.seller-assistant.use, and the seller's own search permission " +
+      '(catalog.own-product.edit) for the matching. The body is a pasted table (source text, up ' +
+      'to 500 rows) or the base64 of a CSV or XLSX file (source file, at most 5 MiB, at most the ' +
+      "Market's and the plan's rows). Read with code, no model: columns are guessed from the " +
+      'header (or given in mapping); the columns that are not needed (cost, supplier, contact) are ' +
+      "dropped at once. Each row is matched in order by barcode, by the seller's own SKU, then by " +
+      'name: only a barcode or SKU is "matched"; a name gives "likely" (one candidate) or ' +
+      '"pick-one" (up to 3). Checked on every call: no Login-as-Seller session, the Market\'s ' +
+      'switch, the plan and its price-list feature, the file allowance. Nothing is stored or ' +
+      'changed. Prices must include GST (pricesIncludeTax true).',
+  })
+  @ApiHeader(CSRF)
+  @ApiBody({ type: PriceListRequest })
+  @ApiOkResponse({ type: PriceListResultBody })
+  @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })
+  @ApiForbiddenResponse({
+    ...ERROR,
+    description:
+      'access.denied, access.seller-not-approved, access.acting-as-refused, request.csrf, ' +
+      'assistant.off, assistant.not-in-plan or assistant.feature-off',
+  })
+  @ApiTooManyRequestsResponse({
+    ...ERROR,
+    description: 'request.throttled (details.retryAfterSeconds) or file.busy',
+  })
+  @ApiServiceUnavailableResponse({ ...ERROR, description: 'assistant.unavailable' })
+  async readPriceList(
+    @Call() context: CallContext,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Body() body: unknown,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    const json = jsonOf(body);
+    const invalid = closedBody(request, json, [
+      'source',
+      'pricesIncludeTax',
+      'text',
+      'data',
+      'mapping',
+    ]);
+    if (invalid !== null) throw invalid;
+    const result = await this.priceList.execute(context, json as never);
+    this.log(
+      'assistant.read-seller-price-list-route',
+      context,
+      result.ok ? 'read' : result.error.code,
+    );
+    if (!result.ok) {
+      if (result.error.code === 'price-list.file') throw fileRefusal(result.error.fileCode);
+      throw refusal(result.error, context, this.#logger);
+    }
+    return result.value;
+  }
+
   private log(msg: string, context: CallContext, outcome: string): void {
     this.#logger.log({
       msg,
@@ -137,4 +202,26 @@ export class SellerAssistantController {
       correlationId: context.correlationId,
     });
   }
+}
+
+/** The upload arrives as bytes (its body parser takes the larger limit); anything else stays as it is. */
+function jsonOf(body: unknown): unknown {
+  if (!Buffer.isBuffer(body)) return body;
+  try {
+    return JSON.parse(body.toString('utf8')) as unknown;
+  } catch {
+    return undefined;
+  }
+}
+
+const FILE_STATUS: Readonly<Record<string, number>> = Object.freeze({
+  'file.too-large': 413,
+  'file.unpacked-too-large': 413,
+  'file.unsupported-type': 415,
+  'file.busy': 429,
+});
+
+/** A refused file as catalog's import answers it: its own code, 422 unless it is a size or type. */
+function fileRefusal(code: string) {
+  return fail(FILE_STATUS[code] ?? 422, /^file\.[a-z-]+$/.test(code) ? code : 'file.unreadable');
 }

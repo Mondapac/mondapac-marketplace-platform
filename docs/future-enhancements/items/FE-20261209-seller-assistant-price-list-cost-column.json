@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261209-seller-assistant-price-list-cost-column",
+  "area": "assistant",
+  "title": "دستیار فروشنده: ستون Cost فایل با مجوز pricing.cost.view",
+  "desc": "ستون Cost فایل همیشه همان لحظه دور ریخته می‌شود. خواندن آن فقط برای کاربر دارای pricing.cost.view و محاسبهٔ سود روی کارت سرور، کار بعدی است.",
+  "src": "docs/modules/assistant/price-list.md (دستیار فروشنده، فاز ۱، PR 5)",
+  "date": "2026-12-09",
+  "trig": "پس از صفحهٔ نتیجهٔ تطبیق (PR 6)",
+  "prio": "پایین",
+  "status": "موکول"
+}

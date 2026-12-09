@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261209-seller-assistant-price-list-files-per-month",
+  "area": "assistant",
+  "title": "دستیار فروشنده: سقف ماهانهٔ فایل فهرست قیمت",
+  "desc": "سقف filesPerMonth در حق‌دارایی assistant.seller هنوز شمارنده ندارد؛ فقط سقف ساعتی هر فروشنده (sellerFilesPerHour) اعمال می‌شود. شمارندهٔ ماهانهٔ تیم فروشنده و نمایش باقی‌ماندهٔ سهمیه لازم است.",
+  "src": "docs/modules/assistant/price-list.md (دستیار فروشنده، فاز ۱، PR 5)",
+  "date": "2026-12-09",
+  "trig": "پیش از روشن کردن دستیار برای فروشنده‌های آزمایشی",
+  "prio": "بالا",
+  "status": "موکول"
+}

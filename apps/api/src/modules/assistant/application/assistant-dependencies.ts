@@ -25,6 +25,7 @@ import type {
   SellerUsageRepository,
 } from './ports/seller-assistant';
 import type { ChangeSetAccess, ChangeSetRepository } from './ports/change-set.repository';
+import type { PriceListSource } from './ports/price-list-source';
 
 /** What every assistant use case may need; one object built from the same ports. */
 export interface AssistantDependencies {
@@ -61,5 +62,7 @@ export interface AssistantDependencies {
   readonly sellerTools: SellerAssistantTools;
   /** The ChangeSet engine's store and the caller's price, stock and draft rights (phase 1). */
   readonly changeSets: ChangeSetRepository;
+  /** The price list reader's reads of catalog and the Market (phase 1, PR 5). */
+  readonly priceLists: PriceListSource;
   readonly changeSetAccess: ChangeSetAccess;
 }

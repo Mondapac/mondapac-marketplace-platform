@@ -1,6 +1,7 @@
 import type { CallContext, Result } from '@mondapac/shared-kernel';
 import { OFFER_CHANGE_REASONS } from '../domain/events';
 import { OFF_SALE_CAUSES, OFFER_STATUSES } from '../domain/offer';
+import type { FileRefusal } from '../domain/platform-import/import-file';
 import { OFFER_PENDING_CHANGE_STATUSES } from '../domain/offer-pending-change';
 import { SELLER_REVIEW_REASONS } from '../domain/offer-review-policy';
 
@@ -67,6 +68,95 @@ export interface CatalogSellerAssistantFacade {
     context: CallContext,
     offerId: string,
   ): Promise<Result<SellerAssistantOffer, SellerAssistantOfferFailure>>;
+
+  /**
+   * Reads a price list file (CSV or XLSX, found from its bytes, never its name) with catalog's
+   * shared import reader: the byte and unpacked size, the zip-bomb guard, the row, column and
+   * cell limits, no formula is read. A file larger than 5 MiB or with more than `maxRows` data
+   * rows is refused. Reads nothing of the seller's; needs no session.
+   */
+  readTable(
+    bytes: Uint8Array,
+    maxRows: number,
+  ): Promise<Result<SellerAssistantTable, SellerAssistantTableFailure>>;
+
+  /**
+   * Matches barcodes and names to PLATFORM products through the seller's own "Add offer" search
+   * (`own-platform-product-search`, with the caller's `CallContext` unchanged): only the seller's
+   * categories, and each answer says if the seller already sells the product. At most 200
+   * barcodes and 100 names per call.
+   */
+  matchProducts(
+    context: CallContext,
+    query: { readonly barcodes: readonly string[]; readonly names: readonly string[] },
+  ): Promise<
+    Result<
+      {
+        readonly barcodes: readonly SellerAssistantBarcodeMatch[];
+        readonly names: readonly SellerAssistantNameMatch[];
+      },
+      SellerAssistantMatchFailure
+    >
+  >;
+
+  /**
+   * Finds the seller's own Offers by their own SKU (exact, any letter case) through the seller's
+   * Offers list. At most 100 SKUs per call; a SKU with no or several Offers is left out.
+   */
+  matchOwnSkus(
+    context: CallContext,
+    skus: readonly string[],
+  ): Promise<Result<readonly SellerAssistantSkuMatch[], SellerAssistantMatchFailure>>;
 }
+
+/** A table read from a price list file: the header cells, then the data rows by spreadsheet line. */
+export interface SellerAssistantTable {
+  readonly header: readonly string[];
+  readonly rows: readonly { readonly line: number; readonly cells: readonly string[] }[];
+}
+
+/** Why a price list file was refused (catalog's import file codes: size, type, limits, formula). */
+export type SellerAssistantTableFailure = { readonly code: FileRefusal['code'] };
+
+/** A PLATFORM product the seller may sell, as the "Add offer" search shows it (no price, no image). */
+export interface SellerAssistantProduct {
+  readonly productId: string;
+  readonly productCode: string;
+  readonly name: string | null;
+  readonly brandName: string | null;
+  readonly categoryName: string | null;
+  /** True when the seller already has a live Offer on the product. */
+  readonly alreadySelling: boolean;
+}
+
+export type SellerAssistantBarcodeStatus =
+  'found' | 'already-selling' | 'not-allowed' | 'not-found' | 'invalid';
+
+export interface SellerAssistantBarcodeMatch {
+  /** The barcode as asked (trimmed, at most 40 characters). */
+  readonly input: string;
+  readonly status: SellerAssistantBarcodeStatus;
+  readonly product: SellerAssistantProduct | null;
+}
+
+export interface SellerAssistantNameMatch {
+  /** The name as asked. */
+  readonly input: string;
+  /** At most 3 candidates, best first, inside the seller's categories. */
+  readonly candidates: readonly SellerAssistantProduct[];
+  /** How many products the search found in all. */
+  readonly total: number;
+  /** `no-activity` when the seller's business activities allow no category. */
+  readonly notice: 'no-activity' | null;
+}
+
+export interface SellerAssistantSkuMatch {
+  readonly sku: string;
+  readonly offerId: string;
+  readonly productName: string | null;
+}
+
+export type SellerAssistantMatchFailure =
+  { readonly code: 'access.denied' } | { readonly code: 'catalog.unavailable' };
 
 export const CATALOG_SELLER_ASSISTANT_FACADE = Symbol('CATALOG_SELLER_ASSISTANT_FACADE');

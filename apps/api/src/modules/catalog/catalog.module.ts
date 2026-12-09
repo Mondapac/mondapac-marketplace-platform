@@ -369,7 +369,10 @@ import {
   type ProductImageRepository,
 } from './application/ports/product-image.repository';
 import { IMAGE_PROCESSOR } from './application/ports/image-processor';
-import { IMPORT_FILE_PARSERS } from './application/ports/import-file-parsers';
+import {
+  IMPORT_FILE_PARSERS,
+  type ImportFileParsers,
+} from './application/ports/import-file-parsers';
 import { SHEET_WRITER } from '../../platform/list-export/sheet-writer';
 import { OBJECT_STORE } from '../../platform/storage/object-store';
 import { TAG_REEVALUATION_REQUESTS } from './application/ports/tag-reevaluation-requests';
@@ -3857,9 +3860,13 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
     },
     {
       provide: CATALOG_SELLER_ASSISTANT_FACADE,
-      inject: [OwnOffersList, OwnOfferRead],
-      useFactory: (list: OwnOffersList, read: OwnOfferRead) =>
-        new CatalogSellerAssistantFacadeImplementation(list, read),
+      inject: [OwnOffersList, OwnOfferRead, OwnPlatformProductSearch, IMPORT_FILE_PARSERS],
+      useFactory: (
+        list: OwnOffersList,
+        read: OwnOfferRead,
+        search: OwnPlatformProductSearch,
+        parsers: ImportFileParsers,
+      ) => new CatalogSellerAssistantFacadeImplementation(list, read, search, parsers),
     },
   ],
   exports: [

@@ -102,3 +102,109 @@ export class SetSellerAssistantSettingsRequest {
   })
   reason?: string;
 }
+
+// ---------------------------------------------------------------------------------------------
+// The price list reader (phase 1, PR 5).
+
+export class PriceListMappingBody {
+  @ApiProperty({ required: false }) barcode?: number;
+  @ApiProperty({ required: false }) sku?: number;
+  @ApiProperty({ required: false }) name?: number;
+  @ApiProperty({ required: false }) size?: number;
+  @ApiProperty({ required: false }) brand?: number;
+  @ApiProperty({ required: false }) price?: number;
+  @ApiProperty({ required: false }) stock?: number;
+}
+
+export class PriceListRequest {
+  @ApiProperty({ enum: ['text', 'file'] }) source!: string;
+  @ApiProperty({
+    required: false,
+    description: 'source text: a table pasted with Tab between cells, or a comma table (500 rows).',
+  })
+  text?: string;
+  @ApiProperty({
+    required: false,
+    description: 'source file: the base64 of a CSV or XLSX file of at most 5 MiB.',
+  })
+  data?: string;
+  @ApiProperty({
+    required: false,
+    type: PriceListMappingBody,
+    description: 'Column (0-based) per role; absent means the server guesses from the header.',
+  })
+  mapping?: PriceListMappingBody;
+  @ApiProperty({
+    enum: [true],
+    description: 'The prices include GST. false is refused: the conversion is not built yet.',
+  })
+  pricesIncludeTax!: boolean;
+}
+
+export class PriceListProductBody {
+  @ApiProperty() productId!: string;
+  @ApiProperty() productCode!: string;
+  @ApiProperty({ nullable: true }) name!: string | null;
+  @ApiProperty({ nullable: true }) brandName!: string | null;
+  @ApiProperty({ nullable: true }) categoryName!: string | null;
+  @ApiProperty() alreadySelling!: boolean;
+}
+
+export class PriceListMatchBody {
+  @ApiProperty({
+    enum: [
+      'matched',
+      'likely',
+      'pick-one',
+      'already-selling',
+      'not-on-platform',
+      'cant-sell',
+      'not-checked',
+    ],
+  })
+  status!: string;
+  @ApiProperty({ required: false, enum: ['barcode', 'sku'] }) by?: string;
+  @ApiProperty({ required: false, type: PriceListProductBody, nullable: true })
+  product?: PriceListProductBody | null;
+  @ApiProperty({ required: false, nullable: true, description: 'already-selling by SKU.' })
+  offerId?: string | null;
+  @ApiProperty({ required: false, type: PriceListProductBody, isArray: true })
+  candidates?: PriceListProductBody[];
+  @ApiProperty({ required: false }) total?: number;
+  @ApiProperty({ required: false, enum: ['not-your-categories', 'no-activity'] })
+  reason?: string;
+}
+
+export class PriceListRowBody {
+  @ApiProperty({ description: 'The line of the file or text (a spreadsheet row number).' })
+  line!: number;
+  @ApiProperty({ nullable: true }) barcode!: string | null;
+  @ApiProperty({ nullable: true }) sku!: string | null;
+  @ApiProperty({ nullable: true }) name!: string | null;
+  @ApiProperty({ nullable: true }) size!: string | null;
+  @ApiProperty({ nullable: true }) brand!: string | null;
+  @ApiProperty({ nullable: true, description: 'Minor units of the currency, as a string.' })
+  priceMinor!: string | null;
+  @ApiProperty({ nullable: true }) stock!: number | null;
+  @ApiProperty({ type: PriceListMatchBody }) match!: PriceListMatchBody;
+}
+
+export class PriceListSkippedBody {
+  @ApiProperty() line!: number;
+  @ApiProperty() reason!: string;
+}
+
+export class PriceListResultBody {
+  @ApiProperty({ type: String, isArray: true }) header!: string[];
+  @ApiProperty() hasHeader!: boolean;
+  @ApiProperty({ type: PriceListMappingBody }) mapping!: PriceListMappingBody;
+  @ApiProperty({
+    description: 'The mapping is the server guess: show it for the seller to confirm.',
+  })
+  mappingGuessed!: boolean;
+  @ApiProperty() currency!: string;
+  @ApiProperty({ type: PriceListRowBody, isArray: true }) rows!: PriceListRowBody[];
+  @ApiProperty({ type: PriceListSkippedBody, isArray: true }) skipped!: PriceListSkippedBody[];
+  @ApiProperty({ type: 'object', additionalProperties: { type: 'number' } })
+  counts!: Record<string, number>;
+}

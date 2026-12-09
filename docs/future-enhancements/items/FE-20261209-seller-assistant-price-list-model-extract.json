@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261209-seller-assistant-price-list-model-extract",
+  "area": "assistant",
+  "title": "دستیار فروشنده: متن آزاد و نگاشت ستون با مدل",
+  "desc": "خواندن متن آزاد (مثلاً «برنج سنبله ۵ کیلو ۱۸ و نیم») و پیشنهاد نگاشت ستون با assistant.seller-extract، با نشان «Read by AI»، تأیید «I checked these prices» و انتخاب «Likely» از میان نامزدهای سرور. فعلاً فقط خواندن با کد انجام می‌شود.",
+  "src": "docs/modules/assistant/price-list.md (دستیار فروشنده، فاز ۱، PR 5)",
+  "date": "2026-12-09",
+  "trig": "پس از ساخت مجموعهٔ ارزیابی فروشنده و ارزیابی ثبت‌شدهٔ مدل",
+  "prio": "متوسط",
+  "status": "موکول"
+}

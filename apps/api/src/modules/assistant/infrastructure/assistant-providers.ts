@@ -70,6 +70,8 @@ import {
   GatewayAssistantRuntime,
   GatewaySellerAssistantRuntime,
 } from './gateway-assistant-runtime';
+import { FacadePriceListSource } from './facade-price-list-source';
+import { PRICE_LIST_SOURCE, type PriceListSource } from '../application/ports/price-list-source';
 import { MembershipsSellerEntitlements } from './memberships-seller-entitlements';
 import {
   PrismaSellerSettingsRepository,
@@ -141,6 +143,12 @@ export const assistantProviders: readonly FactoryProvider[] = [
     inject: [AiGateway],
     useFactory: (gateway: AiGateway): SellerAssistantRuntime =>
       new GatewaySellerAssistantRuntime(gateway),
+  },
+  {
+    provide: PRICE_LIST_SOURCE,
+    inject: [CATALOG_SELLER_ASSISTANT_FACADE, MarketRegistry],
+    useFactory: (catalog: CatalogSellerAssistantFacade, markets: MarketRegistry): PriceListSource =>
+      new FacadePriceListSource(catalog, markets),
   },
   {
     provide: SELLER_ASSISTANT_TOOLS,

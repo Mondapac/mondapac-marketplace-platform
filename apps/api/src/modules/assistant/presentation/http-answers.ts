@@ -31,6 +31,17 @@ export const ASSISTANT_STATUS: Readonly<Record<string, number>> = Object.freeze(
   // found; the plan or the Market does not offer the kind.
   'assistant.change-set-not-found': 404,
   'assistant.feature-off': 403,
+  // The seller assistant's price list reader (phase 1, PR 5): a table that is not readable or
+  // the seller's mapping that does not fit; the file's own codes are mapped by the controller.
+  'price-list.prices-must-include-tax': 422,
+  'price-list.empty': 422,
+  'price-list.not-a-table': 422,
+  'price-list.too-many-rows': 422,
+  'price-list.too-many-columns': 422,
+  'price-list.text-too-long': 413,
+  'price-list.mapping-invalid': 422,
+  'price-list.mapping-needs-product-column': 422,
+  'price-list.mapping-needs-price-or-stock': 422,
 });
 
 export function fail(status: number, code: string, details?: object): HttpException {

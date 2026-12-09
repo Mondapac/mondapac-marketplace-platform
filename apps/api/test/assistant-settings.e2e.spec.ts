@@ -96,6 +96,17 @@ it('maps every refusal code of the assistant routes to its exact status', () => 
     // feature the seller's plan leaves out.
     'assistant.change-set-not-found': 404,
     'assistant.feature-off': 403,
+    // The price list reader (seller assistant phase 1, PR 5): a table that cannot be read, a
+    // mapping that does not fit, prices that do not include tax; a pasted text over its limit.
+    'price-list.prices-must-include-tax': 422,
+    'price-list.empty': 422,
+    'price-list.not-a-table': 422,
+    'price-list.too-many-rows': 422,
+    'price-list.too-many-columns': 422,
+    'price-list.text-too-long': 413,
+    'price-list.mapping-invalid': 422,
+    'price-list.mapping-needs-product-column': 422,
+    'price-list.mapping-needs-price-or-stock': 422,
     // Switching the assistant on without a fresh two-step code (G4d3).
     'second-factor.required': 403,
     'second-factor.enrolment-required': 403,

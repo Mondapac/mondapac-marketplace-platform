@@ -372,6 +372,25 @@ function carriesSellerSessionAndCsrf(headers: IncomingHttpHeaders): boolean {
   );
 }
 
+// The seller assistant's price list read (seller assistant phase 1, PR 5): a base64 file of at most
+// 5 MiB in a JSON body, read as bytes (the controller parses the JSON itself). Only this route, only
+// with a seller session cookie and the CSRF header; anything else gets the 64 KiB JSON parser.
+const SELLER_PRICE_LIST_BODY_LIMIT = '7200kb';
+const SELLER_PRICE_LIST_PATH = /^\/assistant\/own\/seller-assistant\/price-lists\/?(?:\?.*)?$/;
+
+export function isSellerPriceListRequest(
+  method: string | undefined,
+  url: string | undefined,
+  headers: IncomingHttpHeaders = {},
+): boolean {
+  return (
+    method === 'POST' &&
+    url !== undefined &&
+    SELLER_PRICE_LIST_PATH.test(url) &&
+    carriesSellerSessionAndCsrf(headers)
+  );
+}
+
 export function isSellerImportUploadRequest(
   method: string | undefined,
   url: string | undefined,
@@ -545,6 +564,11 @@ export function configureApp(app: NestExpressApplication): void {
   app.useBodyParser('raw', {
     type: (request) => isSellerImportUploadRequest(request.method, request.url, request.headers),
     limit: CERTIFICATE_DOCUMENT_BODY_LIMIT,
+    inflate: false,
+  });
+  app.useBodyParser('raw', {
+    type: (request) => isSellerPriceListRequest(request.method, request.url, request.headers),
+    limit: SELLER_PRICE_LIST_BODY_LIMIT,
     inflate: false,
   });
   app.useBodyParser('raw', {
