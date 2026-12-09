@@ -32,7 +32,8 @@ const server = createServer((req, res) => {
 const port = server.address().port;
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_PATH ?? 'playwright');
 const browser = await chromium.launch();
-const plan = ['opened', 'typed', 'edit'].flatMap((s) => [1280, 768, 375].map((w) => [s, w]));
+const scenarios = process.env.SHOTS_SCENARIOS?.split(',') ?? ['opened', 'typed', 'edit', 'prefill'];
+const plan = scenarios.flatMap((s) => [1280, 768, 375].map((w) => [s, w]));
 for (const scheme of ['light', 'dark']) {
   for (const [scenario, width] of plan) {
     const ctx = await browser.newContext({
@@ -41,7 +42,8 @@ for (const scheme of ['light', 'dark']) {
       deviceScaleFactor: 2,
     });
     const page = await ctx.newPage();
-    await page.goto(`http://localhost:${port}/${scenario === 'edit' ? '?view=edit' : ''}`);
+    const query = { edit: '?view=edit', prefill: '?prefill=1' }[scenario] ?? '';
+    await page.goto(`http://localhost:${port}/${query}`);
     await page.evaluate(
       (s) => globalThis.document.documentElement.setAttribute('data-theme', s),
       scheme,

@@ -86,6 +86,53 @@ const statusOf = (product: string, size: string) =>
 beforeEach(() => vi.clearAllMocks());
 afterEach(cleanup);
 
+describe('QuickEntryTable with values from a price list (seller assistant PR 8)', () => {
+  const O1 = '0190a000-0000-7000-8000-0000000000e1';
+  const O2 = '0190a000-0000-7000-8000-0000000000e2';
+  const store = (offers: Record<string, unknown>, currency = 'AUD', savedAt = Date.now()) =>
+    sessionStorage.setItem(
+      'mondapac.price-list.prefill.v1',
+      JSON.stringify({ savedAt, currency, offers }),
+    );
+  afterEach(() => sessionStorage.clear());
+
+  it('types the list price and stock into a one-size draft, marked, unsaved, once', () => {
+    store({ [O1]: { priceMinor: '1990', stock: 40 }, [O2]: { priceMinor: '500', stock: 3 } });
+    mount({
+      groups: [
+        group(O1, 'Basmati rice', [row('a1', '5 kg')]),
+        // Several sizes: the list's one value can't say which; nothing is typed.
+        group(O2, 'Beef mince', [row('b1', '250 g'), row('b2', '500 g')]),
+      ],
+    });
+    expect(priceBox('Basmati rice', '5 kg').value).toBe('19.90');
+    expect(stockBox('Basmati rice', '5 kg').value).toBe('40');
+    expect(priceBox('Beef mince', '250 g').value).toBe('');
+    expect(screen.getAllByText('✦ Price list')).toHaveLength(2);
+    expect(screen.getByText('Prices and stock from your price list are filled in')).toBeTruthy();
+    expect(sessionStorage.getItem('mondapac.price-list.prefill.v1')).toBeNull();
+    expect(call).not.toHaveBeenCalledWith(
+      'PUT',
+      expect.anything(),
+      expect.anything(),
+      expect.anything(),
+    );
+    fireEvent.change(priceBox('Basmati rice', '5 kg'), { target: { value: '18.00' } });
+    expect(screen.getAllByText('✦ Price list')).toHaveLength(1);
+  });
+
+  it('ignores an old hand-over and never replaces a saved price', () => {
+    store({ [O1]: { priceMinor: '1990', stock: 40 } }, 'AUD', Date.now() - 31 * 60 * 1000);
+    mount({ groups: [group(O1, 'Basmati rice', [row('a1', '5 kg')])] });
+    expect(priceBox('Basmati rice', '5 kg').value).toBe('');
+    cleanup();
+    store({ [O1]: { priceMinor: '1990', stock: null } });
+    mount({ groups: [group(O1, 'Basmati rice', [row('a1', '5 kg', '1500')])] });
+    expect(priceBox('Basmati rice', '5 kg').value).toBe('15.00');
+    expect(screen.queryByText('✦ Price list')).toBeNull();
+  });
+});
+
 describe('QuickEntryTable', () => {
   it('shows every size of every new draft, with the cursor on the first price', () => {
     mount();

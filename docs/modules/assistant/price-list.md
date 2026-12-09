@@ -131,10 +131,31 @@ for the architect; the review recommends a port in `platform/` that assistant im
 `STEP_UP_CONSUMER`). Until then, reading the same set again within its 30 minutes shows suggestions
 that were already saved; saving one again is refused as stale, so nothing is overwritten.
 
+## Rows that are not Offers yet (PR 8)
+
+A "Products you don't sell yet" card above the table (`price-list-new-offers.tsx`):
+
+- "Sell N products" makes a draft Offer for every Matched row and each Likely row the seller ticked
+  ("This is my product: …"), once per product, through the same create as "Add offer"
+  (`createDraftOffer`: the seller's usual condition and handling). Refusals are listed per product;
+  "too many requests" stops the loop. Then it opens the quick entry table (`afterSellPath`, first
+  20; the rest wait in Drafts).
+- The list's price and stock go along in `sessionStorage` (`mondapac.price-list.prefill.v1`, this
+  tab only, 30 minutes, read once and removed, checked as data: UUID keys, digit strings, whole
+  stock 0-1,000,000, a price only in the Market currency). The quick entry table types them into a
+  one-size draft's empty fields, marked "✦ From your price list" with a banner; nothing is saved
+  until the seller saves there through the normal writes. A draft with several sizes gets nothing.
+- "Not on Mondapac" rows (john's choice, 9 Dec 2026): "Download the import file" reads the import
+  template (`GET catalog/seller/imports/template`, mode `my-products`) and writes a CSV with the
+  template's own headers, SKU, title (name and size), brand and barcode filled in, every other column
+  (category, type, ...) left for the seller, and a link to Import. A cell that a spreadsheet would run
+  as a formula (`= + - @`, tab, return) gets a leading apostrophe. Price and stock are not import
+  columns; they are set on the Offer after the import. No new route, table or admin queue.
+
 ## Not in this PR
 
-The bulk draft Offers for "matched"/"likely" rows and the "Not on Mondapac" rows into the seller's
-own product import (next PR; john's choice of 9 Dec), an Offer found from a barcode, Offers with several
+Choosing among the "Pick one" candidates (`-pick-one`), the list's values after an own-product
+import and beyond the first 20 drafts (`-own-product-values`), an Offer found from a barcode, Offers with several
 Variants or locations, and every model step. The result list is in memory (nothing is stored), so it
 has chips, search and paging but not the full super list (views, saved filters, export). Deferred
 items are in `docs/future-enhancements` (area assistant): `seller-assistant-price-list-apply`,

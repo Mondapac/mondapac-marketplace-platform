@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261209-seller-assistant-suggested-badge-tone",
+  "area": "assistant",
+  "title": "دستیار فروشنده: رنگ و نشان «✦ Suggested» در کتابخانهٔ UI",
+  "desc": "نشان پیشنهاد اکنون یک span دست‌ساز با توکن kpi-violet است. یک tone رسمی suggested در Badge و توکن صادرشده، فیلدهای قیمت و موجودی کنار هم در دسکتاپ، و aria-describedby برای «Price now» پیشنهادهای اختیاری رضا (UI/UX) هستند.",
+  "src": "docs/modules/assistant/price-list.md",
+  "date": "2026-12-09",
+  "trig": "هنگام گسترش پیشنهادها به جدول Offerها (فاز ۲)",
+  "prio": "متوسط",
+  "status": "موکول"
+}

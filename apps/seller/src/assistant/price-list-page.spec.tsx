@@ -7,6 +7,8 @@ import type { ApiResult } from '../api/client.ts';
 
 const callApi = vi.fn<(...args: unknown[]) => Promise<ApiResult<unknown>>>();
 vi.mock('../api/client.ts', () => ({ callApi: (...args: unknown[]) => callApi(...args) }));
+const push = vi.fn();
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push, refresh: vi.fn() }) }));
 
 import {
   changeSetNoticeKey,
@@ -366,6 +368,106 @@ describe('the price list page', () => {
     expect(screen.getByLabelText<HTMLInputElement>('New price for line 2').disabled).toBe(true);
     expect(screen.queryByRole('button', { name: /^Save/ })).toBeNull();
     expect(callsOf('POST', 'regular-price-previews')).toHaveLength(0);
+  });
+
+  it('makes drafts for matched and confirmed likely rows and hands their values to quick entry', async () => {
+    const product = (id: string, name: string) => ({
+      productId: id,
+      productCode: `P-${id}`,
+      name,
+      brandName: null,
+      categoryName: null,
+      alreadySelling: false,
+    });
+    const list: PriceListResult = {
+      ...RESULT,
+      changeSet: null,
+      rows: [
+        row(3, { match: { status: 'matched', by: 'barcode', product: product('p1', 'Lamb') } }),
+        row(4, { priceMinor: '450', match: { status: 'likely', product: product('p2', 'Sumac') } }),
+        row(5, { match: { status: 'likely', product: product('p3', 'Dates') } }),
+      ],
+      counts: { matched: 1, likely: 2 },
+    };
+    const made = ['0190a000-0000-7000-8000-0000000000f1', '0190a000-0000-7000-8000-0000000000f2'];
+    let next = 0;
+    routes((method, path, body) => {
+      if (method === 'POST' && path.endsWith('/price-lists')) return ok(list);
+      if (path === 'catalog/seller/products/options') return ok({ conditions: ['new'] });
+      if (method === 'GET' && path.startsWith('catalog/seller/offers?')) return ok({ items: [] });
+      if (method === 'POST' && path === 'catalog/seller/offers') {
+        expect(body).toMatchObject({ conditionCode: 'new' });
+        return ok({ offerId: made[next++] });
+      }
+      return undefined;
+    });
+    mount();
+    await readList();
+    expect(screen.getByRole('button', { name: 'Sell 1 product' })).toBeTruthy();
+    fireEvent.click(screen.getByLabelText('This is my product: Sumac'));
+    fireEvent.click(screen.getByRole('button', { name: 'Sell 2 products' }));
+    await waitFor(() => expect(push).toHaveBeenCalledWith(`/offers/new?ids=${made.join(',')}`));
+    expect(
+      callsOf('POST', 'catalog/seller/offers').map(
+        (c) => (c[2] as { productId: string }).productId,
+      ),
+    ).toEqual(['p1', 'p2']);
+    const handed = JSON.parse(sessionStorage.getItem('mondapac.price-list.prefill.v1') ?? '{}') as {
+      currency: string;
+      offers: Record<string, unknown>;
+    };
+    expect(handed.currency).toBe('AUD');
+    expect(handed.offers).toEqual({
+      [made[0]!]: { priceMinor: '700', stock: 9 },
+      [made[1]!]: { priceMinor: '450', stock: 9 },
+    });
+    sessionStorage.clear();
+  });
+
+  it("puts the rows not on Mondapac into the seller's own product import file", async () => {
+    const created: Blob[] = [];
+    const createObjectURL = vi.fn((blob: Blob) => {
+      created.push(blob);
+      return 'blob:x';
+    });
+    Object.assign(URL, { createObjectURL, revokeObjectURL: vi.fn() });
+    const list = {
+      ...RESULT,
+      changeSet: null,
+      rows: [row(3, { sku: '=cmd', size: '1 kg' })],
+      counts: { 'not-on-platform': 1 },
+    };
+    routes((method, path) =>
+      method === 'POST' && path.endsWith('/price-lists')
+        ? ok(list)
+        : method === 'GET' && path === 'catalog/seller/imports/template'
+          ? ok({
+              modes: [
+                {
+                  mode: 'my-products',
+                  columns: [
+                    { key: 'sku', header: 'Seller SKU', required: true },
+                    { key: 'title', header: 'Title', required: true },
+                    { key: 'category', header: 'Main category', required: true },
+                  ],
+                  filename: 'f.csv',
+                  csv: '',
+                  xlsxFilename: 'f.xlsx',
+                  xlsx: '',
+                },
+              ],
+              typesOffered: [],
+              limits: { rows: 5000, fileBytes: 1 },
+            })
+          : undefined,
+    );
+    mount();
+    await readList();
+    fireEvent.click(screen.getByRole('button', { name: 'Download the import file (1 row)' }));
+    await screen.findByText(/The file is downloaded/);
+    expect(await created[0]?.text()).toBe(
+      "Seller SKU,Title,Main category\r\n'=cmd,Item 3 1 kg,\r\n",
+    );
   });
 
   it('says why the list was refused, with the wait for a throttle', async () => {
