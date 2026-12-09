@@ -113,3 +113,15 @@ describe('a store or brand page is full', () => {
     ).toEqual({ kind: 'failed', page: 2 });
   });
 });
+
+describe('the read budget', () => {
+  it('keeps a next page when the budget ends before the list does', async () => {
+    // 3,000 offers, one product each: page 70 lies beyond 32 reads of 48.
+    const { read } = index(Array.from({ length: 3000 }, (_, i) => i + 1));
+    const page = await liveProductsFilled({ category: 'pantry', page: 70, pageSize: 24 }, read);
+    expect(page?.hasMore).toBe(true);
+    const early = await liveProductsFilled({ category: 'pantry', page: 60, pageSize: 24 }, read);
+    expect(early?.items).toHaveLength(24);
+    expect(early?.hasMore).toBe(true);
+  });
+});

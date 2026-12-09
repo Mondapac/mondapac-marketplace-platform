@@ -12,6 +12,7 @@ import {
 import { departmentsOf } from './departments.ts';
 import { liveParams, type LiveFilters } from '../catalog/live-filters.ts';
 import { isObject, searchCardOf } from './home-source.ts';
+import { WALK_CHUNK, walkPage } from './product-walk.ts';
 
 export { searchCardOf };
 import type { ApiRead } from './api.ts';
@@ -232,48 +233,35 @@ export async function liveProducts(
   };
 }
 
-/** The API's largest page (search `MAX_PAGE_SIZE`): the walk below reads the index in chunks of it. */
-const WALK_CHUNK = 48;
-/** The most API reads one listing page may take (48 offers each) before it settles for what it has. */
-const WALK_MAX_READS = 30;
-
 /**
- * One page of `pageSize` cards of a listing, always full unless the list ends.
- *
- * The route pages Offers: a page holds fewer cards than `pageSize` when a hit is no longer
- * visible or when two sellers offer the same product (shown once), while `hasMore` stays true.
- * Reading page N alone therefore gave short pages and the same product on two pages. Here the
- * listing is read from its first Offer in chunks of 48 into one list of distinct products, and
- * page N is the slice `(N - 1) * pageSize` to `N * pageSize`; `hasMore` is true only when a
- * product follows it. The filters and the GTIN match come from the first read.
+ * One page of `pageSize` cards of a listing, full unless the list ends (see {@link walkPage}). The
+ * filters and the GTIN match come from the first read.
  */
 export async function liveProductsFilled(
   query: LiveQuery,
   read: Reader = readOnce,
   photo: PhotoUrl | null = null,
 ): Promise<LivePage | undefined> {
-  const { page, pageSize } = query;
-  const start = (page - 1) * pageSize;
-  const end = start + pageSize;
-  const seen = new Set<string>();
-  const cards: ShelfCard[] = [];
   let first: LivePage | undefined;
-  let more = true;
-  for (let read_ = 1; read_ <= WALK_MAX_READS && more && cards.length <= end; read_ += 1) {
-    const chunk = await liveProducts({ ...query, page: read_, pageSize: WALK_CHUNK }, read, photo);
-    if (chunk === undefined) return undefined;
-    first ??= chunk;
-    for (const card of chunk.items) {
-      if (seen.has(card.id)) continue;
-      seen.add(card.id);
-      cards.push(card);
-    }
-    more = chunk.hasMore;
-  }
-  const { exactMatch, filters } = first ?? { filters: [] as LiveFilterGroup[] };
+  let off = false;
+  const walked = await walkPage(
+    async (n) => {
+      const chunk = await liveProducts({ ...query, page: n, pageSize: WALK_CHUNK }, read, photo);
+      if (chunk === undefined) {
+        off = true;
+        return undefined;
+      }
+      if (n === 1) first = chunk;
+      return { cards: chunk.items, hasMore: chunk.hasMore };
+    },
+    query.page,
+    query.pageSize,
+  );
+  if (off || walked === undefined || first === undefined) return undefined;
+  const { exactMatch, filters } = first;
   return {
-    items: cards.slice(start, end),
-    hasMore: cards.length > end,
+    items: walked.items,
+    hasMore: walked.hasMore,
     filters,
     ...(exactMatch === undefined ? {} : { exactMatch }),
   };
