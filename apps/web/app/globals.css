@@ -11209,10 +11209,10 @@ button.login {
   }
   .fchips-more {
     display: block;
-    order: 2;
     margin-block-start: 8px;
   }
-  .fchips-more[open] ~ .fchips.fold {
+  .fchips-wrap:has(.fchips-more[open]) .fchips.fold,
+  .fchips.fold:focus-within {
     max-height: none;
     overflow: visible;
   }
@@ -11243,8 +11243,9 @@ button.login {
   .fchips-more[open] .fm-less {
     display: inline;
   }
-  .fchips-wrap > .fchips {
-    order: 1;
+  .fchips a {
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 
   /* Load more replaces the numbered pager once the script runs; without it the pager stays. */

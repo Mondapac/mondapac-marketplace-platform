@@ -141,7 +141,7 @@ describe('results page parts', () => {
     const { container, unmount } = withIntl(
       <FilterChips label="Filter X" chips={many} more="Show more" less="Show less" />,
     );
-    expect(container.querySelector('details.fchips-more')).not.toBeNull();
+    expect(container.querySelector('nav.fchips + details.fchips-more')).not.toBeNull();
     expect(screen.getAllByRole('link').map((a) => a.textContent)).toEqual(many.map((c) => c.label));
     unmount();
     const short = withIntl(

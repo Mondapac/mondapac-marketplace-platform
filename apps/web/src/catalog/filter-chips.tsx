@@ -33,16 +33,6 @@ export function FilterChips({
   const fold = more !== undefined && less !== undefined && chips.length >= FOLD_FROM;
   return (
     <div className="fchips-wrap">
-      {/* The toggle comes first in the markup so `details[open] ~ .fchips` can reach the row;
-          CSS puts the button after the chips. */}
-      {fold ? (
-        <details className="fchips-more">
-          <summary>
-            <span className="fm-more">{more}</span>
-            <span className="fm-less">{less}</span>
-          </summary>
-        </details>
-      ) : null}
       <nav className={fold ? 'fchips fold' : 'fchips'} aria-label={label}>
         {chips.map((chip) => (
           <Link
@@ -65,6 +55,14 @@ export function FilterChips({
           </Link>
         ))}
       </nav>
+      {fold ? (
+        <details className="fchips-more">
+          <summary>
+            <span className="fm-more">{more}</span>
+            <span className="fm-less">{less}</span>
+          </summary>
+        </details>
+      ) : null}
     </div>
   );
 }
