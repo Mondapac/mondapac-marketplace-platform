@@ -465,7 +465,7 @@ returns `{ popup }` (always 200, `no-store`; any failure is no popup).
   answers the template's empty defaults until a version is published, so the route stays
   "coming soon".
 - The company details (MONDA PAC PTY LTD, ABN 66 703 524 752, U 10 80 Hornibrook Esp, Clontarf QLD 4019; ABR extract of 9 Dec 2026) are written into the seeds and into the AU mail layout `companyLine`. Other gaps a person must fill are written
-  `{{Privacy email}}` and so on (minimum age is 18, john 9 Dec). Publishing any page whose switched-on modules
+  `{{Tax invoice issuer}}` and so on (minimum age is 18 and the privacy email is support@mondapac.com.au, john 9 Dec). Publishing any page whose switched-on modules
   still hold a `{{...}}` gap is refused with `validation.failed`, field code `placeholder` (path
   `slots.<slot>[i]`); the admin panel says so. With the second-person rule above, a legal page goes
   live only after a lawyer's review, the company details and a second admin.
