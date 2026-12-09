@@ -9,6 +9,10 @@ export const ATTRIBUTES_PATH = '/catalog/attributes';
 /** The page of one attribute. */
 export const attributePath = (id: string): string => `${ATTRIBUTES_PATH}/${encodeURIComponent(id)}`;
 export const BRANDS_PATH = '/catalog/brands';
+/** The Feature sets page (Catalogue menu, after Attributes). */
+export const FEATURE_SETS_PATH = '/catalog/feature-sets';
+export const featureSetsPath = (id: string | null): string =>
+  id === null ? FEATURE_SETS_PATH : `${FEATURE_SETS_PATH}?id=${encodeURIComponent(id)}`;
 export const API_ATTRIBUTES = 'catalog/admin/attributes';
 export const API_FEATURE_SETS = 'catalog/admin/feature-sets';
 export const API_MISSING_DETAILS = 'catalog/admin/reports/products-missing-details';
@@ -223,8 +227,8 @@ export interface FeatureSetDetail {
   readonly locales: MarketLocales;
 }
 
-/** The page's tabs; Brands is a link to its own page. */
-export const TABS = ['attributes', 'feature-sets', 'brands', 'waiting', 'missing-details'] as const;
+/** The page's tabs. Brands and Feature sets are pages of their own in the Catalogue menu. */
+export const TABS = ['attributes', 'waiting', 'missing-details'] as const;
 export type Tab = (typeof TABS)[number];
 
 /** The sub-tabs of one attribute (plan 16). */

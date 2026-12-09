@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261209-feature-set-bulk-requirement",
+  "area": "admin",
+  "title": "Feature sets: change the requirement of several rows at once",
+  "desc": "In the Feature sets editor, select several attributes and set Required or Optional for all of them in one step.",
+  "src": "Feature sets editor v2, phase 0 (john, 9 Dec 2026)",
+  "date": "2026-12-09",
+  "trig": "when admins ask for it or sets grow past about 30 attributes",
+  "prio": "پایین",
+  "status": "موکول"
+}

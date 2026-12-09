@@ -49,6 +49,7 @@ export const HELP_REGISTRY: HelpRegistry = {
     { route: '/catalog/products/import', slug: 'catalog-products-import' },
     { route: '/catalog/categories/import', slug: 'catalog-categories-import' },
     { route: '/catalog/business-activities', slug: 'catalog-business-activities' },
+    { route: '/catalog/feature-sets', slug: 'catalog-feature-sets' },
     { route: '/customers', slug: 'customers' },
     { route: '/customers/groups', slug: 'customers-groups' },
     { route: '/customers/groups/[groupId]', slug: 'customers-groups-groupId' },
@@ -171,13 +172,7 @@ export const HELP_REGISTRY: HelpRegistry = {
     {
       slug: 't-catalog-attributes',
       routes: ['/catalog/attributes'],
-      tabs: [
-        { label: 'Attributes' },
-        { label: 'Feature sets' },
-        { label: 'Brands' },
-        { label: 'Waiting for you' },
-        { label: 'Missing details' },
-      ],
+      tabs: [{ label: 'Attributes' }, { label: 'Waiting for you' }, { label: 'Missing details' }],
     },
     {
       slug: 't-catalog-variants',

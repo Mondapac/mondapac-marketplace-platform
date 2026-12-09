@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261209-feature-set-copy-from",
+  "area": "admin",
+  "title": "Feature sets: copy from another feature set when creating one",
+  "desc": "When an admin creates a feature set, offer to start from a copy of an existing set (groups, order and requirements).",
+  "src": "Feature sets editor v2, phase 0 (john, 9 Dec 2026)",
+  "date": "2026-12-09",
+  "trig": "when admins need to create sets that are close variants of an existing one",
+  "prio": "پایین",
+  "status": "موکول"
+}

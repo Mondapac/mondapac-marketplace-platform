@@ -46,20 +46,16 @@ vi.mock('../../../../src/server/admin-shell.tsx', () => ({
 vi.mock('../../../../src/attributes/attributes-view.tsx', () => ({
   AttributesView: (props: {
     readonly canEdit: boolean;
-    readonly canSeeBrands: boolean;
     readonly canDecide: boolean;
     readonly initialTab: string;
-    readonly initialId: string | null;
     readonly paging: string;
     readonly marketId: string;
   }) => (
     <p
       data-testid="view"
       data-can-edit={String(props.canEdit)}
-      data-brands={String(props.canSeeBrands)}
       data-decide={String(props.canDecide)}
       data-tab={props.initialTab}
-      data-id={String(props.initialId)}
       data-paging={props.paging}
       data-market={props.marketId}
     >
@@ -84,36 +80,40 @@ describe('admin attributes page', () => {
     const { container } = await open();
     expect(screen.getByRole('heading', { name: 'Attributes' })).toBeTruthy();
     expect(view().getAttribute('data-can-edit')).toBe('false');
-    expect(view().getAttribute('data-brands')).toBe('false');
     expect(view().getAttribute('data-tab')).toBe('attributes');
-    expect(view().getAttribute('data-id')).toBe('null');
     expect(view().getAttribute('data-paging')).toBe('pages');
     expect(view().getAttribute('data-market')).toBe('AU');
     expect(container.querySelector('[data-active="attributes"]')).not.toBeNull();
   });
 
-  it('tells an editor apart and shows Brands to a holder of catalog.brand.read', async () => {
+  it('tells an editor apart', async () => {
     mocks.session.mockResolvedValue({
       kind: 'ok',
       session: session(['catalog.attribute.view', 'catalog.attribute.edit', 'catalog.brand.read']),
     });
     await open();
     expect(view().getAttribute('data-can-edit')).toBe('true');
-    expect(view().getAttribute('data-brands')).toBe('true');
   });
 
-  it('opens the tab and the feature set the address names, and ignores anything else', async () => {
+  it('opens the tab the address names, and ignores anything else', async () => {
     mocks.session.mockResolvedValue({ kind: 'ok', session: session(['catalog.attribute.view']) });
-    await open({ tab: 'feature-sets', id: ID });
-    expect(view().getAttribute('data-tab')).toBe('feature-sets');
-    expect(view().getAttribute('data-id')).toBe(ID);
+    await open({ tab: 'missing-details' });
+    expect(view().getAttribute('data-tab')).toBe('missing-details');
     cleanup();
-    await open({ tab: 'brands', id: 'not-an-id' });
+    await open({ tab: 'nonsense', id: 'not-an-id' });
     expect(view().getAttribute('data-tab')).toBe('attributes');
-    expect(view().getAttribute('data-id')).toBe('null');
     cleanup();
     await open({ tab: ['waiting', 'x'] });
     expect(view().getAttribute('data-tab')).toBe('attributes');
+  });
+
+  it('sends the old Feature sets and Brands tab links to their own pages', async () => {
+    mocks.session.mockResolvedValue({ kind: 'ok', session: session(['catalog.attribute.view']) });
+    await expect(open({ tab: 'feature-sets', id: ID })).rejects.toThrow(
+      `redirect:/catalog/feature-sets?id=${ID}`,
+    );
+    await expect(open({ tab: 'feature-sets' })).rejects.toThrow('redirect:/catalog/feature-sets');
+    await expect(open({ tab: 'brands' })).rejects.toThrow('redirect:/catalog/brands');
   });
 
   it('sends an old ?id= link of the Attributes tab to the attribute page', async () => {

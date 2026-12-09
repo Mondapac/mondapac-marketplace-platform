@@ -4,7 +4,8 @@ import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { AttributesView } from '../../../../src/attributes/attributes-view.tsx';
 import {
-  BRANDS_READ_PERMISSION,
+  BRANDS_PATH,
+  featureSetsPath,
   DECIDE_PERMISSION,
   EDIT_PERMISSION,
   RESTRUCTURE_PERMISSION,
@@ -31,7 +32,7 @@ const one = (value: string | readonly string[] | undefined): string | undefined 
 
 /**
  * Catalogue > Attributes (attributes plan, packages A1 and A2): the attributes and feature sets of
- * the Market; an admin with `catalog.attribute.edit` adds and edits attributes. `?tab=` opens a tab and `?id=` a feature set (an attribute has its own page, `/catalog/attributes/<id>`). The Brands tab is the existing brands page.
+ * the Market; an admin with `catalog.attribute.edit` adds and edits attributes. `?tab=` opens a tab (an attribute has its own page, `/catalog/attributes/<id>`). The old `?tab=feature-sets` and `?tab=brands` links go to their own pages.
  */
 export default async function AttributesPage({
   searchParams,
@@ -48,12 +49,15 @@ export default async function AttributesPage({
   }
   const query = (await searchParams) ?? {};
   const rawTab = one(query.tab);
-  const tab: Tab =
-    rawTab !== undefined && (TABS as readonly string[]).includes(rawTab) && rawTab !== 'brands'
-      ? (rawTab as Tab)
-      : 'attributes';
   const rawId = one(query.id);
   const selectedId = rawId !== undefined && UUID.test(rawId) ? rawId : null;
+  // Feature sets and Brands are pages of their own now: an old tab link goes there.
+  if (rawTab === 'feature-sets') redirect(featureSetsPath(selectedId));
+  if (rawTab === 'brands') redirect(BRANDS_PATH);
+  const tab: Tab =
+    rawTab !== undefined && (TABS as readonly string[]).includes(rawTab)
+      ? (rawTab as Tab)
+      : 'attributes';
   // An attribute has its own page now: an old `?id=` link on the Attributes tab goes there.
   if (tab === 'attributes' && selectedId !== null) redirect(attributePath(selectedId));
   // List paging (settings): page numbers only when the Market says so; unreadable means Previous and next.
@@ -70,10 +74,8 @@ export default async function AttributesPage({
           canEdit={permissionKeys.includes(EDIT_PERMISSION)}
           canRestructure={permissionKeys.includes(RESTRUCTURE_PERMISSION)}
           csrfToken={csrfToken}
-          canSeeBrands={permissionKeys.includes(BRANDS_READ_PERMISSION)}
           canDecide={permissionKeys.includes(DECIDE_PERMISSION)}
           initialTab={tab}
-          initialId={selectedId}
           paging={paging}
           accountId={gate.session.accountId}
           marketId={marketId}

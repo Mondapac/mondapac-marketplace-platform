@@ -9,6 +9,7 @@ vi.mock('../api/client.ts', () => ({ callApi: vi.fn() }));
 
 import { callApi, type ApiResult } from '../api/client.ts';
 import { AttributeDetailPage } from './attribute-detail-page.tsx';
+import { FeatureSetsView } from './feature-sets-view.tsx';
 import { AttributesView } from './attributes-view.tsx';
 import { changeLineOf } from './history.ts';
 import type {
@@ -265,10 +266,21 @@ function spyOnAssign() {
   };
 }
 
+function mountSets(options: { canEdit?: boolean; initialId?: string | null } = {}) {
+  return render(
+    <NextIntlClientProvider locale="en-AU" messages={messages}>
+      <FeatureSetsView
+        canEdit={options.canEdit ?? false}
+        csrfToken="csrf-1"
+        initialId={options.initialId ?? null}
+      />
+    </NextIntlClientProvider>,
+  );
+}
+
 function mount(
   options: {
     canEdit?: boolean;
-    canSeeBrands?: boolean;
     canDecide?: boolean;
     canRestructure?: boolean;
     startEditing?: boolean;
@@ -291,11 +303,9 @@ function mount(
         <AttributesView
           canEdit={options.canEdit ?? false}
           csrfToken="csrf-1"
-          canSeeBrands={options.canSeeBrands ?? true}
           canDecide={options.canDecide ?? false}
           canRestructure={options.canRestructure ?? false}
           initialTab={options.initialTab ?? 'attributes'}
-          initialId={options.initialId ?? null}
           paging="pages"
           accountId="a"
           marketId="AU"
@@ -774,7 +784,7 @@ describe.each(MARKETS)('admin attributes ($name)', ({ locales }) => {
       'GET catalog/admin/attributes?': ok(page(locales, [row(locales, 1)])),
       [`GET catalog/admin/attributes/${id(1)}`]: ok(detail(locales, 1)),
     });
-    mount({ initialTab: 'feature-sets' });
+    mountSets();
     const list = await screen.findByRole('list', { name: 'Feature sets' });
     expect(within(list).getByText('Archived')).toBeTruthy();
     expect(within(list).getAllByText('1 group, 2 attributes')).toHaveLength(2);
@@ -790,7 +800,9 @@ describe.each(MARKETS)('admin attributes ($name)', ({ locales }) => {
     expect(within(panel).getByText('Group: taste', { selector: 'h3' })).toBeTruthy();
     expect(within(panel).getByText('gone · not found in this Market')).toBeTruthy();
     expect(within(panel).getByText('Material')).toBeTruthy();
-    expect(window.location.search).toBe(`?tab=feature-sets&id=${id(50)}`);
+    expect(`${window.location.pathname}${window.location.search}`).toBe(
+      `/catalog/feature-sets?id=${id(50)}`,
+    );
 
     // An attribute of the set opens on its own page.
     const spy = spyOnAssign();
@@ -802,14 +814,14 @@ describe.each(MARKETS)('admin attributes ($name)', ({ locales }) => {
   it('retries a failed feature-set list, and says when there is none or more than shown', async () => {
     let answer: ApiResult<unknown> = refuse(503, 'access.unavailable');
     serve({ 'GET catalog/admin/feature-sets': () => answer });
-    mount({ initialTab: 'feature-sets' });
+    mountSets();
     expect(await screen.findByText('We could not load the feature sets. Try again.')).toBeTruthy();
     answer = ok({ items: [], truncated: false });
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByText('No feature sets yet.')).toBeTruthy();
     cleanup();
     answer = ok({ items: [featureSet(50)], truncated: true });
-    mount({ initialTab: 'feature-sets' });
+    mountSets();
     expect(await screen.findByText('Only the first 500 feature sets are shown.')).toBeTruthy();
   });
 
@@ -832,18 +844,15 @@ describe.each(MARKETS)('admin attributes ($name)', ({ locales }) => {
     expect(document.activeElement).toBe(heading);
   });
 
-  it('shows the Brands tab as a link, and keeps the value suggestions out of Waiting for you without the decide key', () => {
+  it('has no Brands or Feature sets tab, and keeps the value suggestions out of Waiting for you without the decide key', () => {
     serve({ 'GET catalog/admin/attributes?': ok(page(locales, [])) });
-    mount({ canSeeBrands: true, initialTab: 'waiting' });
+    mount({ initialTab: 'waiting' });
     expect(screen.queryByRole('heading', { name: 'Value suggestions from sellers' })).toBeNull();
     expect(calls('catalog/admin/attribute-suggestions')).toEqual([]);
-    expect(screen.getByRole('link', { name: 'Brands' }).getAttribute('href')).toBe(
-      '/catalog/brands',
-    );
-    expect(window.location.search).toBe('?tab=waiting');
-    cleanup();
-    mount({ canSeeBrands: false, initialTab: 'waiting' });
     expect(screen.queryByRole('link', { name: 'Brands' })).toBeNull();
+    expect(screen.queryByRole('tab', { name: 'Brands' })).toBeNull();
+    expect(screen.queryByRole('tab', { name: 'Feature sets' })).toBeNull();
+    expect(window.location.search).toBe('?tab=waiting');
   });
 
   const writes = (method: string) =>
