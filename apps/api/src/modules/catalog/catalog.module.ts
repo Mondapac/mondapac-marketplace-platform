@@ -374,6 +374,10 @@ import {
   STUDIO_PRIORITY,
 } from './application/ports/photo-studio.repository';
 import {
+  PHOTO_STUDIO_JOB_STORE,
+  PHOTO_STUDIO_RUN_LIMITS,
+} from './application/ports/photo-studio-job.store';
+import {
   IMPORT_FILE_PARSERS,
   type ImportFileParsers,
 } from './application/ports/import-file-parsers';
@@ -427,6 +431,8 @@ import { PlatformProductImageController } from './presentation/platform-product-
 import { ProductImageTakeDown } from './application/use-cases/product-image-take-down.use-case';
 import { ProductRevisionImageList } from './application/use-cases/product-revision-image-list.use-case';
 import { ReprocessImageFormats } from './application/use-cases/reprocess-image-formats.use-case';
+import { RunPhotoStudioJob } from './application/use-cases/run-photo-studio-job.use-case';
+import { runPhotoStudioJobJob } from './presentation/jobs/run-photo-studio-job.job';
 import { SweepOrphanImageFiles } from './application/use-cases/sweep-orphan-image-files.use-case';
 import { SweepOrphanImages } from './application/use-cases/sweep-orphan-images.use-case';
 import { sweepOrphanImageFilesJob } from './presentation/jobs/sweep-orphan-image-files.job';
@@ -796,6 +802,8 @@ const PORT = {
   imageProcessor: IMAGE_PROCESSOR,
   photoStudio: PHOTO_STUDIO_REPOSITORY,
   studioPriority: STUDIO_PRIORITY,
+  studioJobs: PHOTO_STUDIO_JOB_STORE,
+  studioRunLimits: PHOTO_STUDIO_RUN_LIMITS,
   objectStore: OBJECT_STORE,
   requests: TAG_REEVALUATION_REQUESTS,
   tagSelection: TAG_SELECTION_READER,
@@ -3407,6 +3415,14 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       images: true,
       objectStore: true,
     }),
+    useCaseProvider(RunPhotoStudioJob, {
+      unitOfWork: true,
+      studioJobs: true,
+      objectStore: true,
+      clock: true,
+      ids: true,
+      studioRunLimits: true,
+    }),
     useCaseProvider(SweepOrphanImageFiles, {
       unitOfWork: true,
       images: true,
@@ -3575,6 +3591,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
         SeedCultures,
         SweepOrphanImages,
         SweepOrphanImageFiles,
+        RunPhotoStudioJob,
         ReevaluateTags,
         ReconcileTags,
         SendOfferOwnerNotices,
@@ -3595,6 +3612,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
         cultures: SeedCultures,
         sweep: SweepOrphanImages,
         sweepFiles: SweepOrphanImageFiles,
+        photoStudio: RunPhotoStudioJob,
         reevaluate: ReevaluateTags,
         reconcile: ReconcileTags,
         notices: SendOfferOwnerNotices,
@@ -3614,6 +3632,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
         seedCulturesJob(cultures),
         sweepOrphanImagesJob(sweep),
         sweepOrphanImageFilesJob(sweepFiles),
+        runPhotoStudioJobJob(photoStudio),
         reevaluateTagsJob(reevaluate),
         reconcileTagsJob(reconcile),
         sendOfferOwnerNoticesJob(notices),

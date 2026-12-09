@@ -12,6 +12,7 @@
     "postinstall": "prisma generate",
     "dev": "pnpm --filter @mondapac/shared-kernel --filter @mondapac/platform-import --filter @mondapac/translation-kit build && pnpm --filter @mondapac/api dev",
     "dev:worker": "node scripts/dev-worker.mjs",
+    "dev:photo-worker": "node scripts/dev-worker.mjs photo-worker",
     "dev:seller": "pnpm --filter @mondapac/seller dev",
     "dev:admin": "pnpm --filter @mondapac/admin dev",
     "dev:web": "pnpm --filter @mondapac/web dev",

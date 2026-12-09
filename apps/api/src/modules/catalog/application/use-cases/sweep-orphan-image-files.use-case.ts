@@ -30,9 +30,9 @@ export interface SweepOrphanImageFilesDependencies {
   readonly clock: Clock;
 }
 
-/** `<product id>/<image id>/<size>` with `-webp` or `-avif` after the size for the other formats, or `master` (the private master of the photo studio): the shape catalog gives its photo files; nothing else matches. */
+/** `<product id>/<image id>/<size>` with `-webp` or `-avif` after the size for the other formats, or `master` (the private master of the photo studio), or `studio-<job id>/<size>[-webp|-avif]` (a studio version, `card` is its extra size): the shape catalog gives its photo files; nothing else matches. */
 const PHOTO_KEY =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/((thumb|medium|large)(-webp|-avif)?|master)$/;
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/((thumb|medium|large)(-webp|-avif)?|master|studio-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/(thumb|card|medium|large)(-webp|-avif)?)$/;
 
 /**
  * `catalog.sweep-orphan-image-files` (file storage pilot F6): removes photo files that no photo

@@ -1,0 +1,130 @@
+import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
+import type { StudioSettings } from './photo-studio.repository';
+
+/** The most times a job is taken (each claim counts) before it is given up. */
+export const STUDIO_MAX_ATTEMPTS = 3;
+
+/** A job a worker holds: what to process, and the settings it was queued with. */
+export interface ClaimedStudioJob {
+  readonly id: Id<'PhotoStudioJob'>;
+  readonly imageId: Id<'ProductImage'>;
+  readonly productId: Id<'Product'>;
+  readonly engineVersion: string;
+  /** Claims so far, this one included. */
+  readonly attempts: number;
+  /** The private master to process. */
+  readonly masterObjectKey: string;
+  /** The settings at the job's settings version. */
+  readonly settings: StudioSettings;
+}
+
+/** One step of the log of a job. */
+export interface StudioJobStep {
+  readonly step: string;
+  readonly outcome: string;
+  readonly ms: number;
+}
+
+/** The studio version files of a finished job, as they were stored. */
+export interface StudioRenditionRecord {
+  readonly size: 'thumb' | 'card' | 'medium' | 'large';
+  readonly format: 'jpeg' | 'webp' | 'avif';
+  readonly objectKey: string;
+  readonly sha256: Buffer;
+  readonly byteSize: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+/** `studio.${string}`-free failure codes of a job (stored in `failure_code`). */
+export type StudioFailureCode =
+  | 'taken-down'
+  | 'master-missing'
+  | 'unreadable'
+  | 'timeout'
+  | 'storage-unavailable'
+  | 'attempts-exceeded';
+
+/** What {@link PhotoStudioJobStore.complete} did. */
+export type StudioCompletion =
+  | { readonly kind: 'done'; readonly supersededKeys: readonly string[] }
+  /** The photo was taken down meanwhile; the job is failed with `taken-down`. */
+  | { readonly kind: 'taken-down' }
+  /** This worker no longer holds the job (its lease ended and another took it). */
+  | { readonly kind: 'lost' };
+
+/**
+ * The queue of the photo worker (photo studio phase 1b). A claim is exclusive: of several workers
+ * after the same job, one wins (the update names the state it saw, so the loser's update matches
+ * no row). A job is held by a lease the worker renews with a heartbeat; a job whose lease ended is
+ * taken again, up to {@link STUDIO_MAX_ATTEMPTS} times. Every call is its own short unit; the
+ * photo is processed between them, with no unit open.
+ */
+export interface PhotoStudioJobStore {
+  /**
+   * Gives up the jobs whose lease ended after their last allowed attempt (`attempts-exceeded`).
+   * Returns how many.
+   */
+  failExhausted(market: MarketContext, now: Temporal.Instant): Promise<number>;
+  /**
+   * Takes the next job: queued ones by priority and age, then running ones whose lease ended.
+   * A job whose photo is taken down or has no master is failed on the spot and the next is tried.
+   * Null when there is none.
+   */
+  claim(
+    market: MarketContext,
+    workerId: string,
+    now: Temporal.Instant,
+    leaseUntil: Temporal.Instant,
+  ): Promise<ClaimedStudioJob | null>;
+  /** Extends the lease. False when this worker no longer holds the job. */
+  heartbeat(
+    market: MarketContext,
+    jobId: Id<'PhotoStudioJob'>,
+    workerId: string,
+    now: Temporal.Instant,
+    leaseUntil: Temporal.Instant,
+  ): Promise<boolean>;
+  /**
+   * Records the studio version and marks the job done, in one unit, clearing the lease. Older
+   * studio sets of the same photo are removed and their keys returned. Refuses (`taken-down`,
+   * `lost`) without writing rows when the photo is no longer clean or the lease is gone.
+   */
+  complete(
+    market: MarketContext,
+    job: ClaimedStudioJob,
+    workerId: string,
+    now: Temporal.Instant,
+    steps: readonly StudioJobStep[],
+    renditions: readonly StudioRenditionRecord[],
+  ): Promise<StudioCompletion>;
+  /**
+   * Ends a try that failed. `retry` puts the job back in the queue (same row, `finished_at` and
+   * `failure_code` cleared); otherwise it is failed with the code. Clears the lease either way.
+   * False when this worker no longer holds the job.
+   */
+  release(
+    market: MarketContext,
+    jobId: Id<'PhotoStudioJob'>,
+    workerId: string,
+    now: Temporal.Instant,
+    outcome:
+      | { readonly retry: true; readonly steps: readonly StudioJobStep[] }
+      | {
+          readonly retry: false;
+          readonly code: StudioFailureCode;
+          readonly steps: readonly StudioJobStep[];
+        },
+  ): Promise<boolean>;
+}
+
+export const PHOTO_STUDIO_JOB_STORE = Symbol('PHOTO_STUDIO_JOB_STORE');
+
+/** The limits the photo worker runs under (from its config). */
+export interface PhotoStudioRunLimits {
+  readonly jobTimeoutMs: number;
+}
+export const PHOTO_STUDIO_RUN_LIMITS = Symbol('PHOTO_STUDIO_RUN_LIMITS');
+
+/** Used by tests and the worker's `StudioSettings` default. */
+export type { StudioSettings };

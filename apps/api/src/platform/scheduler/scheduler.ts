@@ -164,6 +164,8 @@ export class Scheduler {
         continue;
       }
       const job = this.registry.get(name)!;
+      // The photo worker's jobs are run by its own loop, never by this scheduler.
+      if (job.unit === 'photo-worker') continue;
       const interval = intervalMsOf(job);
       const first = setTimeout(
         () => {

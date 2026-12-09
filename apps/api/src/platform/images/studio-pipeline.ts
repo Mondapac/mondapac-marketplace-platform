@@ -1,0 +1,270 @@
+import { err, ok } from '@mondapac/shared-kernel';
+import type { Result } from '@mondapac/shared-kernel';
+import sharp from 'sharp';
+
+/** The sizes of the studio version, longest side of a square, in pixels. */
+export const STUDIO_SIZES = [
+  { name: 'large', side: 1600 },
+  { name: 'medium', side: 800 },
+  { name: 'card', side: 480 },
+  { name: 'thumb', side: 240 },
+] as const;
+export type StudioSizeName = (typeof STUDIO_SIZES)[number]['name'];
+export type StudioFormat = 'jpeg' | 'webp' | 'avif';
+
+/** What the Market's settings say (the settings version the job was queued with). */
+export interface StudioParams {
+  /** `#RRGGBB`. */
+  readonly backgroundHex: string;
+  /** How much of the square the photo fills, 50 to 100. */
+  readonly fillPercent: number;
+  /** 0 = no retouch, 100 = the full (still capped) correction. */
+  readonly retouchStrength: number;
+}
+
+export interface StudioStep {
+  readonly step: string;
+  readonly outcome: string;
+  readonly ms: number;
+}
+
+export interface StudioRendition {
+  readonly size: StudioSizeName;
+  readonly format: StudioFormat;
+  readonly bytes: Buffer;
+  readonly width: number;
+  readonly height: number;
+}
+
+export interface StudioResult {
+  readonly renditions: readonly StudioRendition[];
+  readonly steps: readonly StudioStep[];
+}
+
+const WORK_SIDE = 1600;
+const FORMATS: readonly StudioFormat[] = ['jpeg', 'webp', 'avif'];
+/** A white balance gain never moves a channel by more than this factor either way (ACL honesty). */
+const MAX_WB_GAIN = 1.15;
+/** The tone curve never moves a pixel's brightness by more than this factor either way. */
+const MAX_TONE_GAIN = 1.35;
+const BORDER_FRACTION = 0.04;
+
+const luma = (r: number, g: number, b: number): number => 0.299 * r + 0.587 * g + 0.114 * b;
+const clamp = (value: number, low: number, high: number): number =>
+  Math.min(high, Math.max(low, value));
+
+/**
+ * Retouch is correction only (design section 3, step 4; ACL): a white balance read from the
+ * neutral background at the border, and a limited exposure and contrast curve applied to the
+ * brightness only (each pixel is scaled as a whole, so its saturation is never raised). Shape, size
+ * and the colour of the product itself are never changed. `strength` 0 to 100 scales how far each
+ * correction goes. Works on 8-bit RGB (3 channels) in place and returns what it did.
+ */
+export function retouchRgb(
+  pixels: Uint8Array,
+  width: number,
+  height: number,
+  strength: number,
+): readonly { readonly step: string; readonly outcome: string }[] {
+  const log: { step: string; outcome: string }[] = [];
+  const amount = clamp(strength, 0, 100) / 100;
+  if (amount === 0) return [{ step: 'retouch', outcome: 'skipped:strength-0' }];
+
+  // White balance from the border ring, only when it looks like a neutral, bright background.
+  const ring = Math.max(1, Math.floor(Math.min(width, height) * BORDER_FRACTION));
+  let sr = 0;
+  let sg = 0;
+  let sb = 0;
+  let count = 0;
+  const addPixel = (x: number, y: number): void => {
+    const i = (y * width + x) * 3;
+    sr += pixels[i]!;
+    sg += pixels[i + 1]!;
+    sb += pixels[i + 2]!;
+    count += 1;
+  };
+  for (let y = 0; y < height; y += 1) {
+    if (y < ring || y >= height - ring) {
+      for (let x = 0; x < width; x += 1) addPixel(x, y);
+    } else {
+      for (let x = 0; x < ring; x += 1) addPixel(x, y);
+      for (let x = width - ring; x < width; x += 1) addPixel(x, y);
+    }
+  }
+  const mean = count === 0 ? [0, 0, 0] : [sr / count, sg / count, sb / count];
+  const [mr, mg, mb] = mean as [number, number, number];
+  const high = Math.max(mr, mg, mb);
+  const low = Math.min(mr, mg, mb);
+  const saturation = high === 0 ? 1 : (high - low) / high;
+  let gains: [number, number, number] = [1, 1, 1];
+  if (luma(mr, mg, mb) >= 150 && saturation > 0.01 && saturation <= 0.25) {
+    const grey = luma(mr, mg, mb);
+    gains = [mr, mg, mb].map((channel) =>
+      clamp(1 + (grey / Math.max(channel, 1) - 1) * amount, 1 / MAX_WB_GAIN, MAX_WB_GAIN),
+    ) as [number, number, number];
+    log.push({
+      step: 'white-balance',
+      outcome: `applied:${gains.map((gain) => gain.toFixed(3)).join('/')}`,
+    });
+  } else {
+    log.push({
+      step: 'white-balance',
+      outcome:
+        saturation > 0.25 ? 'skipped:background-not-neutral' : 'skipped:background-not-found',
+    });
+  }
+
+  // Apply the gains, then build the histogram of brightness for the tone curve.
+  const histogram = new Uint32Array(256);
+  const total = width * height;
+  for (let p = 0; p < total; p += 1) {
+    const i = p * 3;
+    const r = Math.min(255, pixels[i]! * gains[0]);
+    const g = Math.min(255, pixels[i + 1]! * gains[1]);
+    const b = Math.min(255, pixels[i + 2]! * gains[2]);
+    pixels[i] = r;
+    pixels[i + 1] = g;
+    pixels[i + 2] = b;
+    histogram[Math.round(luma(r, g, b))]! += 1;
+  }
+  const percentile = (fraction: number): number => {
+    let seen = 0;
+    for (let level = 0; level < 256; level += 1) {
+      seen += histogram[level]!;
+      if (seen >= total * fraction) return level;
+    }
+    return 255;
+  };
+  const p1 = percentile(0.01);
+  const p99 = percentile(0.99);
+  const average = (() => {
+    let sum = 0;
+    for (let level = 0; level < 256; level += 1) sum += level * histogram[level]!;
+    return sum / total;
+  })();
+
+  // Tone: stretch the 1st to 99th percentile toward 8..247, then bring a dark or bright mean
+  // toward 128 with a gamma of at most 1.3; both scaled by the strength.
+  const lowTarget = 8 * amount + p1 * (1 - amount);
+  const highTarget = 247 * amount + p99 * (1 - amount);
+  const span = Math.max(p99 - p1, 24);
+  const gammaWanted = clamp(Math.log(0.5) / Math.log(clamp(average, 20, 235) / 255), 0.77, 1.3);
+  const gamma = 1 + (gammaWanted - 1) * amount;
+  const curve = new Float32Array(256);
+  for (let level = 0; level < 256; level += 1) {
+    const stretched = clamp((level - p1) / span, 0, 1.2) * (highTarget - lowTarget) + lowTarget;
+    const normal = clamp(stretched, 0, 255) / 255;
+    curve[level] = Math.pow(normal, 1 / gamma) * 255;
+  }
+  let changed = 0;
+  for (let p = 0; p < total; p += 1) {
+    const i = p * 3;
+    const r = pixels[i]!;
+    const g = pixels[i + 1]!;
+    const b = pixels[i + 2]!;
+    const y = luma(r, g, b);
+    if (y < 1) continue;
+    const factor = clamp(curve[Math.round(y)]! / y, 1 / MAX_TONE_GAIN, MAX_TONE_GAIN);
+    if (Math.abs(factor - 1) > 0.01) changed += 1;
+    pixels[i] = Math.min(255, r * factor);
+    pixels[i + 1] = Math.min(255, g * factor);
+    pixels[i + 2] = Math.min(255, b * factor);
+  }
+  log.push({
+    step: 'tone',
+    outcome: `applied:gamma=${gamma.toFixed(2)};range=${p1}-${p99};changed=${Math.round((changed / total) * 100)}%`,
+  });
+  return log;
+}
+
+const parseHex = (hex: string): { r: number; g: number; b: number } => ({
+  r: parseInt(hex.slice(1, 3), 16),
+  g: parseInt(hex.slice(3, 5), 16),
+  b: parseInt(hex.slice(5, 7), 16),
+});
+
+/**
+ * The studio version of a photo without the cutout (phase 1b): decode the private master, retouch
+ * it, and put it in the middle of a square of the background colour at the settings' fill, in the
+ * four sizes and three formats. Cutout and shadow are recorded as skipped (they come with the
+ * engine in phase 2); the photo keeps its own background. The input is the server's own re-encoded
+ * master, never the upload.
+ */
+export async function runStudio(
+  master: Buffer,
+  params: StudioParams,
+): Promise<Result<StudioResult, { readonly code: 'studio.unreadable' }>> {
+  const steps: StudioStep[] = [];
+  const timed = async <T>(step: string, work: () => Promise<{ value: T; outcome: string }>) => {
+    const started = performance.now();
+    const { value, outcome } = await work();
+    steps.push({ step, outcome, ms: Math.round(performance.now() - started) });
+    return value;
+  };
+  try {
+    const working = await timed('decode', async () => {
+      const { data, info } = await sharp(master, { failOn: 'error', animated: false })
+        .resize({ width: WORK_SIDE, height: WORK_SIDE, fit: 'inside', withoutEnlargement: true })
+        .flatten({ background: '#ffffff' })
+        .removeAlpha()
+        .raw()
+        .toBuffer({ resolveWithObject: true });
+      return { value: { data, width: info.width, height: info.height }, outcome: 'ok' };
+    });
+    await timed('retouch', () => {
+      const entries = retouchRgb(
+        working.data,
+        working.width,
+        working.height,
+        params.retouchStrength,
+      );
+      return Promise.resolve({
+        value: undefined,
+        outcome: entries.map((entry) => `${entry.step}=${entry.outcome}`).join(' '),
+      });
+    });
+    steps.push({ step: 'cutout', outcome: 'skipped:engine-off', ms: 0 });
+    steps.push({ step: 'shadow', outcome: 'skipped:no-mask', ms: 0 });
+
+    const background = parseHex(params.backgroundHex);
+    const renditions: StudioRendition[] = [];
+    await timed('layout', async () => {
+      const retouched = await sharp(working.data, {
+        raw: { width: working.width, height: working.height, channels: 3 },
+      })
+        .png({ compressionLevel: 0 })
+        .toBuffer();
+      for (const { name, side } of STUDIO_SIZES) {
+        const box = Math.floor((side * params.fillPercent) / 100);
+        const content = await sharp(retouched)
+          .resize({ width: box, height: box, fit: 'inside', withoutEnlargement: true })
+          .sharpen({ sigma: 0.5 + (0.5 * params.retouchStrength) / 100 })
+          .toBuffer();
+        const canvas = sharp({
+          create: { width: side, height: side, channels: 3, background },
+        }).composite([{ input: content, gravity: 'centre' }]);
+        for (const format of FORMATS) {
+          const pipeline = canvas.clone();
+          const encoded =
+            format === 'webp'
+              ? pipeline.webp({ quality: 80 })
+              : format === 'avif'
+                ? pipeline.avif({ quality: 55, effort: 2 })
+                : pipeline.jpeg({ quality: 82 });
+          const { data, info } = await encoded.toBuffer({ resolveWithObject: true });
+          renditions.push({
+            size: name,
+            format,
+            bytes: data,
+            width: info.width,
+            height: info.height,
+          });
+        }
+      }
+      return { value: undefined, outcome: `ok:${renditions.length}-files` };
+    });
+    return ok({ renditions, steps });
+  } catch {
+    return err({ code: 'studio.unreadable' });
+  }
+}

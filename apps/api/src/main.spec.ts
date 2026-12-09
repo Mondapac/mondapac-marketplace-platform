@@ -7,6 +7,7 @@ import type { StartedWorker } from './start-worker';
 jest.mock('./load-env-file', () => ({ loadEnvFile: jest.fn() }));
 jest.mock('./start-api', () => ({ startApi: jest.fn() }));
 jest.mock('./start-worker', () => ({ startWorker: jest.fn() }));
+jest.mock('./start-photo-worker', () => ({ startPhotoWorker: jest.fn() }));
 
 const BASE_ENV = {
   NODE_ENV: 'test',
@@ -23,12 +24,17 @@ interface Booted {
   readonly listeners: Map<string, () => void>;
   readonly startApi: jest.Mock;
   readonly startWorker: jest.Mock;
+  readonly startPhotoWorker: jest.Mock;
 }
 
 /** Loads a fresh copy of main.ts under `env`, the role entries resolving as given. */
 async function boot(
   env: Record<string, string>,
-  started: { api?: unknown; worker?: Partial<StartedWorker> } = {},
+  started: {
+    api?: unknown;
+    worker?: Partial<StartedWorker>;
+    photoWorker?: { stop: jest.Mock };
+  } = {},
 ): Promise<Booted> {
   const savedEnv = process.env;
   process.env = { ...env };
@@ -43,12 +49,17 @@ async function boot(
     );
   let startApi!: jest.Mock;
   let startWorker!: jest.Mock;
+  let startPhotoWorker!: jest.Mock;
   try {
     // A fresh registry per case, so main.ts runs its entry again. require, not import(): the
     // dynamic import of this ESM-enabled Jest run does not go through ts-jest's CJS output.
     jest.isolateModules(() => {
       startApi = jest.requireMock<{ startApi: jest.Mock }>('./start-api').startApi;
       startWorker = jest.requireMock<{ startWorker: jest.Mock }>('./start-worker').startWorker;
+      startPhotoWorker = jest.requireMock<{ startPhotoWorker: jest.Mock }>(
+        './start-photo-worker',
+      ).startPhotoWorker;
+      startPhotoWorker.mockResolvedValue(started.photoWorker);
       startApi.mockResolvedValue(started.api);
       startWorker.mockResolvedValue(started.worker);
       jest.requireActual('./main');
@@ -57,7 +68,7 @@ async function boot(
   } finally {
     process.env = savedEnv;
   }
-  return { exit, error, listeners, startApi, startWorker };
+  return { exit, error, listeners, startApi, startWorker, startPhotoWorker };
 }
 
 afterEach(() => jest.restoreAllMocks());
@@ -88,6 +99,34 @@ describe('the process entry, main.ts (P 8, PA7)', () => {
     expect(startWorker).not.toHaveBeenCalled();
     expect(exit).not.toHaveBeenCalled();
     expect(listeners.size).toBe(0);
+  });
+
+  it('starts the photo-worker role and only it, and exits 0 after a clean stop on SIGTERM', async () => {
+    const stop = jest.fn().mockResolvedValue(undefined);
+    const { exit, listeners, startApi, startWorker, startPhotoWorker } = await boot(
+      { ...BASE_ENV, APP_ROLE: 'photo-worker' },
+      { photoWorker: { stop } },
+    );
+    expect(startPhotoWorker).toHaveBeenCalledWith(
+      expect.objectContaining({
+        appRole: 'photo-worker',
+        photoWorker: { concurrency: 1, jobTimeoutMs: 60_000 },
+      }),
+    );
+    expect(startApi).not.toHaveBeenCalled();
+    expect(startWorker).not.toHaveBeenCalled();
+    expect([...listeners.keys()]).toEqual(['SIGTERM', 'SIGINT']);
+
+    listeners.get('SIGTERM')!();
+    await settle();
+    expect(stop).toHaveBeenCalledTimes(1);
+    expect(exit).toHaveBeenCalledWith(0);
+  });
+
+  it('exits 1 when a self-check refuses the photo worker', async () => {
+    const { exit, startApi } = await boot({ ...BASE_ENV, APP_ROLE: 'photo-worker' });
+    expect(exit).toHaveBeenCalledWith(1);
+    expect(startApi).not.toHaveBeenCalled();
   });
 
   it('exits 1 when a self-check refuses the api', async () => {

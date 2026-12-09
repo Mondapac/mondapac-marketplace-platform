@@ -1,0 +1,259 @@
+import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
+import type { PrismaService } from '../../../platform/persistence/prisma.service';
+import {
+  STUDIO_MAX_ATTEMPTS,
+  type ClaimedStudioJob,
+  type PhotoStudioJobStore,
+  type StudioCompletion,
+  type StudioFailureCode,
+  type StudioJobStep,
+  type StudioRenditionRecord,
+} from '../application/ports/photo-studio-job.store';
+
+/** The step log as plain JSON objects (an interface has no index signature, so Prisma refuses it). */
+const stepsJson = (steps: readonly StudioJobStep[]) =>
+  steps.map((entry) => ({ step: entry.step, outcome: entry.outcome, ms: entry.ms }));
+
+const at = (instant: Temporal.Instant): Date => new Date(instant.epochMilliseconds);
+/** How many candidates a claim tries before it reports an empty queue (other workers win some). */
+const CLAIM_CANDIDATES = 5;
+
+/**
+ * The photo worker's queue over `photo_studio_jobs` (photo studio phase 1b). A claim reads the
+ * next candidates and takes one with an update that names the state it saw (status and attempts),
+ * so two workers after the same job cannot both win: under READ COMMITTED the second update
+ * re-checks its condition after the first commits and matches no row. This keeps the queue in
+ * plain Prisma, with no raw SQL; at the worker counts of the plan (a few) the retries are rare.
+ */
+export class PrismaPhotoStudioJobStore implements PhotoStudioJobStore {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async failExhausted(market: MarketContext, now: Temporal.Instant): Promise<number> {
+    const { count } = await this.prisma.tx(market).catalogPhotoStudioJob.updateMany({
+      where: {
+        marketId: market.marketId,
+        status: 'running',
+        leaseExpiresAt: { lt: at(now) },
+        attempts: { gte: STUDIO_MAX_ATTEMPTS },
+      },
+      data: {
+        status: 'failed',
+        lockedBy: null,
+        leaseExpiresAt: null,
+        failureCode: 'attempts-exceeded',
+        finishedAt: at(now),
+      },
+    });
+    return count;
+  }
+
+  async claim(
+    market: MarketContext,
+    workerId: string,
+    now: Temporal.Instant,
+    leaseUntil: Temporal.Instant,
+  ): Promise<ClaimedStudioJob | null> {
+    const tx = this.prisma.tx(market);
+    const candidates = await tx.catalogPhotoStudioJob.findMany({
+      where: {
+        marketId: market.marketId,
+        OR: [
+          { status: 'queued' },
+          {
+            status: 'running',
+            leaseExpiresAt: { lt: at(now) },
+            attempts: { lt: STUDIO_MAX_ATTEMPTS },
+          },
+        ],
+      },
+      orderBy: [{ priority: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
+      take: CLAIM_CANDIDATES,
+    });
+    for (const candidate of candidates) {
+      const { count } = await tx.catalogPhotoStudioJob.updateMany({
+        where: {
+          marketId: market.marketId,
+          id: candidate.id,
+          status: candidate.status,
+          attempts: candidate.attempts,
+        },
+        data: {
+          status: 'running',
+          lockedBy: workerId,
+          leaseExpiresAt: at(leaseUntil),
+          heartbeatAt: at(now),
+          startedAt: candidate.startedAt ?? at(now),
+          attempts: candidate.attempts + 1,
+          failureCode: null,
+          finishedAt: null,
+        },
+      });
+      if (count !== 1) continue;
+      const image = await tx.catalogProductImage.findFirst({
+        where: { marketId: market.marketId, id: candidate.imageId },
+        select: { state: true, masters: { select: { objectKey: true } } },
+      });
+      const settings = await tx.catalogPhotoStudioSettings.findFirst({
+        where: { marketId: market.marketId, version: candidate.settingsVersion },
+      });
+      const masterKey = image?.masters[0]?.objectKey;
+      const fail = async (code: StudioFailureCode): Promise<void> => {
+        await tx.catalogPhotoStudioJob.updateMany({
+          where: { marketId: market.marketId, id: candidate.id, lockedBy: workerId },
+          data: {
+            status: 'failed',
+            lockedBy: null,
+            leaseExpiresAt: null,
+            failureCode: code,
+            finishedAt: at(now),
+          },
+        });
+      };
+      if (image === null || image.state !== 'clean') {
+        await fail('taken-down');
+        continue;
+      }
+      if (masterKey === undefined || settings === null) {
+        await fail('master-missing');
+        continue;
+      }
+      return {
+        id: candidate.id as Id<'PhotoStudioJob'>,
+        imageId: candidate.imageId as Id<'ProductImage'>,
+        productId: candidate.productId as Id<'Product'>,
+        engineVersion: candidate.engineVersion,
+        attempts: candidate.attempts + 1,
+        masterObjectKey: masterKey,
+        settings: {
+          version: settings.version,
+          enabled: settings.enabled,
+          backgroundHex: settings.backgroundHex,
+          fillPercent: settings.fillPercent,
+          shadowStrength: settings.shadowStrength,
+          retouchStrength: settings.retouchStrength,
+        },
+      };
+    }
+    return null;
+  }
+
+  async heartbeat(
+    market: MarketContext,
+    jobId: Id<'PhotoStudioJob'>,
+    workerId: string,
+    now: Temporal.Instant,
+    leaseUntil: Temporal.Instant,
+  ): Promise<boolean> {
+    const { count } = await this.prisma.tx(market).catalogPhotoStudioJob.updateMany({
+      where: { marketId: market.marketId, id: jobId, status: 'running', lockedBy: workerId },
+      data: { heartbeatAt: at(now), leaseExpiresAt: at(leaseUntil) },
+    });
+    return count === 1;
+  }
+
+  async complete(
+    market: MarketContext,
+    job: ClaimedStudioJob,
+    workerId: string,
+    now: Temporal.Instant,
+    steps: readonly StudioJobStep[],
+    renditions: readonly StudioRenditionRecord[],
+  ): Promise<StudioCompletion> {
+    const tx = this.prisma.tx(market);
+    const held = await tx.catalogPhotoStudioJob.findFirst({
+      where: { marketId: market.marketId, id: job.id, status: 'running', lockedBy: workerId },
+      select: { id: true },
+    });
+    if (held === null) return { kind: 'lost' };
+    const image = await tx.catalogProductImage.findFirst({
+      where: { marketId: market.marketId, id: job.imageId, state: 'clean' },
+      select: { id: true },
+    });
+    if (image === null) {
+      await tx.catalogPhotoStudioJob.updateMany({
+        where: { marketId: market.marketId, id: job.id, lockedBy: workerId },
+        data: {
+          status: 'failed',
+          lockedBy: null,
+          leaseExpiresAt: null,
+          failureCode: 'taken-down',
+          finishedAt: at(now),
+          steps: stepsJson(steps),
+        },
+      });
+      return { kind: 'taken-down' };
+    }
+    await tx.catalogProductImageStudioRendition.createMany({
+      data: renditions.map((rendition) => ({
+        marketId: market.marketId,
+        tenantId: market.tenantId,
+        imageId: job.imageId,
+        productId: job.productId,
+        jobId: job.id,
+        sizeCode: rendition.size,
+        formatCode: rendition.format,
+        objectKey: rendition.objectKey,
+        sha256: Uint8Array.from(rendition.sha256),
+        byteSize: rendition.byteSize,
+        pixelWidth: rendition.width,
+        pixelHeight: rendition.height,
+      })),
+    });
+    const older = await tx.catalogProductImageStudioRendition.findMany({
+      where: { marketId: market.marketId, imageId: job.imageId, jobId: { not: job.id } },
+      select: { objectKey: true },
+    });
+    if (older.length > 0) {
+      await tx.catalogProductImageStudioRendition.deleteMany({
+        where: { marketId: market.marketId, imageId: job.imageId, jobId: { not: job.id } },
+      });
+    }
+    await tx.catalogPhotoStudioJob.updateMany({
+      where: { marketId: market.marketId, id: job.id, lockedBy: workerId },
+      data: {
+        status: 'done',
+        lockedBy: null,
+        leaseExpiresAt: null,
+        finishedAt: at(now),
+        steps: stepsJson(steps),
+      },
+    });
+    return { kind: 'done', supersededKeys: older.map((row) => row.objectKey) };
+  }
+
+  async release(
+    market: MarketContext,
+    jobId: Id<'PhotoStudioJob'>,
+    workerId: string,
+    now: Temporal.Instant,
+    outcome:
+      | { readonly retry: true; readonly steps: readonly StudioJobStep[] }
+      | {
+          readonly retry: false;
+          readonly code: StudioFailureCode;
+          readonly steps: readonly StudioJobStep[];
+        },
+  ): Promise<boolean> {
+    const { count } = await this.prisma.tx(market).catalogPhotoStudioJob.updateMany({
+      where: { marketId: market.marketId, id: jobId, status: 'running', lockedBy: workerId },
+      data: outcome.retry
+        ? {
+            status: 'queued',
+            lockedBy: null,
+            leaseExpiresAt: null,
+            failureCode: null,
+            finishedAt: null,
+            steps: stepsJson(outcome.steps),
+          }
+        : {
+            status: 'failed',
+            lockedBy: null,
+            leaseExpiresAt: null,
+            failureCode: outcome.code,
+            finishedAt: at(now),
+            steps: stepsJson(outcome.steps),
+          },
+    });
+    return count === 1;
+  }
+}

@@ -1231,6 +1231,7 @@ model CatalogProductImage {
   /// At most one (the key of the master is the photo's); a list only because the foreign key is composite.
   masters              CatalogProductImageMaster[]
   studioJobs           CatalogPhotoStudioJob[]
+  studioRenditions     CatalogProductImageStudioRendition[]
 
   @@id([marketId, id])
   @@unique([marketId, id, productId])
@@ -1388,10 +1389,39 @@ model CatalogPhotoStudioJob {
   finishedAt      DateTime?                  @map("finished_at") @db.Timestamptz(6)
   image           CatalogProductImage        @relation(fields: [marketId, imageId, productId], references: [marketId, id, productId], onDelete: Cascade, onUpdate: Restrict)
   settings        CatalogPhotoStudioSettings @relation(fields: [marketId, settingsVersion], references: [marketId, version], onDelete: Restrict, onUpdate: Restrict)
+  renditions      CatalogProductImageStudioRendition[]
 
   @@id([marketId, id])
   @@unique([marketId, imageId, settingsVersion, engineVersion])
   @@map("photo_studio_jobs")
+  @@schema("catalog")
+}
+
+/// One size and format of the studio version of a photo (photo studio phase 1b), written by the
+/// `photo-worker` for one job: thumb, card, medium or large, as JPEG, WebP or AVIF, always square.
+/// The key is `<product id>/<image id>/studio-<job id>/<size>` (a dash and the format after the size
+/// for WebP and AVIF; CHECK). Not served until phase 1d chooses it for the shop. A newer job writes a
+/// new set; the superseded set is deleted (files by the sweep, rows by the use case).
+model CatalogProductImageStudioRendition {
+  marketId    String                @map("market_id") @db.VarChar(8)
+  tenantId    String                @map("tenant_id")
+  imageId     String                @map("image_id") @db.Uuid
+  productId   String                @map("product_id") @db.Uuid
+  jobId       String                @map("job_id") @db.Uuid
+  sizeCode    String                @map("size_code")
+  formatCode  String                @map("format_code")
+  objectKey   String                @map("object_key")
+  sha256      Bytes
+  byteSize    Int                   @map("byte_size")
+  pixelWidth  Int                   @map("pixel_width")
+  pixelHeight Int                   @map("pixel_height")
+  image       CatalogProductImage   @relation(fields: [marketId, imageId, productId], references: [marketId, id, productId], onDelete: Cascade, onUpdate: Restrict)
+  job         CatalogPhotoStudioJob @relation(fields: [marketId, jobId], references: [marketId, id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@id([marketId, jobId, sizeCode, formatCode])
+  @@unique([marketId, objectKey])
+  @@index([marketId, imageId])
+  @@map("product_image_studio_renditions")
   @@schema("catalog")
 }
 

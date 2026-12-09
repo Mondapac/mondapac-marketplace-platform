@@ -189,7 +189,14 @@ import {
   STUDIO_PRIORITY,
   type PhotoStudioRepository,
 } from '../application/ports/photo-studio.repository';
+import {
+  PHOTO_STUDIO_JOB_STORE,
+  PHOTO_STUDIO_RUN_LIMITS,
+  type PhotoStudioJobStore,
+  type PhotoStudioRunLimits,
+} from '../application/ports/photo-studio-job.store';
 import { PrismaPhotoStudioRepository } from './prisma-photo-studio.repository';
+import { PrismaPhotoStudioJobStore } from './prisma-photo-studio-job.store';
 import { SharpImageProcessor } from './sharp-image-processor';
 import { csvParser } from '../domain/platform-import/import-file';
 import {
@@ -1148,6 +1155,19 @@ export const catalogProviders: readonly Provider[] = [
       new PrismaPhotoStudioRepository(prisma),
   },
   { provide: STUDIO_PRIORITY, useValue: 0 },
+  {
+    provide: PHOTO_STUDIO_JOB_STORE,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): PhotoStudioJobStore =>
+      new PrismaPhotoStudioJobStore(prisma),
+  },
+  {
+    provide: PHOTO_STUDIO_RUN_LIMITS,
+    inject: [APP_CONFIG],
+    useFactory: (config: AppConfig): PhotoStudioRunLimits => ({
+      jobTimeoutMs: config.photoWorker.jobTimeoutMs,
+    }),
+  },
   {
     // CSV is read by the domain; XLSX by exceljs, behind the container checks (catalog 14a).
     provide: IMPORT_FILE_PARSERS,
