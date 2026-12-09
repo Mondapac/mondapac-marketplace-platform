@@ -323,3 +323,98 @@ export function previewRefusalKey(code: string): string {
       return 'other';
   }
 }
+
+/** A price change bigger than this share of the price now asks for a second look (bulk edit). */
+export const BIG_CHANGE_PERCENT = 20;
+/** Saving more values than this at once asks for a second look (bulk edit). */
+export const MANY_VALUES = 50;
+
+/** How a field differs from the value now: a percentage for a price, a count for stock. */
+export type ChangeOf =
+  | { readonly kind: 'percent'; readonly value: number }
+  | { readonly kind: 'count'; readonly value: number };
+
+/**
+ * The change a field makes, as typed now; null when it can't be told (no value now, a price now of
+ * zero, or a field that holds no valid amount). The percentage is rounded to a whole number.
+ */
+export function changeOf(item: Suggested, text: string, currency: string): ChangeOf | null {
+  if (item.before === null) return null;
+  if (item.kind === 'price') {
+    const typed = minorOf(text.trim(), currency);
+    const before = Number(item.before);
+    if (typed === null || !(before > 0)) return null;
+    return { kind: 'percent', value: Math.round(((Number(typed) - before) / before) * 100) };
+  }
+  const typed = text.trim();
+  if (!/^\d+$/.test(typed)) return null;
+  return { kind: 'count', value: Number(typed) - Number(item.before) };
+}
+
+/** Whether a field changes a price by more than {@link BIG_CHANGE_PERCENT} either way. */
+export function isBigChange(item: Suggested, text: string, currency: string): boolean {
+  if (item.kind !== 'price' || item.before === null) return false;
+  const typed = minorOf(text.trim(), currency);
+  const before = Number(item.before);
+  if (typed === null || !(before > 0)) return false;
+  // Unrounded, so 20.4% counts as over 20% even though it shows as +20% (Hassan, review of #1798).
+  return Math.abs(Number(typed) - before) * 100 > BIG_CHANGE_PERCENT * before;
+}
+
+/** What a bulk edit's save asks the seller to look at again before anything is sent. */
+export interface SecondLook {
+  /** Values that would be sent. */
+  readonly values: number;
+  /** Price fields changing by more than 20%. */
+  readonly big: number;
+  /** Stock fields that take a location with stock to 0. */
+  readonly toZero: number;
+}
+
+/**
+ * The second look of a bulk edit's save (design section 6): more than 50 values, a price changing
+ * by more than 20%, or stock taken to 0. Null when none applies and the save goes straight on.
+ */
+export function secondLookOf(
+  items: readonly Suggested[],
+  texts: SuggestionTexts,
+  currency: string,
+): SecondLook | null {
+  let values = 0;
+  let big = 0;
+  let toZero = 0;
+  for (const item of items) {
+    const text = texts[item.key];
+    if (text === undefined) continue;
+    values += 1;
+    if (isBigChange(item, text, currency)) big += 1;
+    if (
+      item.kind === 'stock' &&
+      text.trim() === '0' &&
+      item.before !== null &&
+      Number(item.before) > 0
+    )
+      toZero += 1;
+  }
+  return values > MANY_VALUES || big > 0 || toZero > 0 ? { values, big, toZero } : null;
+}
+
+/**
+ * The suggestions of a set with no source lines (a bulk edit) numbered by Offer: each Offer's
+ * values get the Offer's place in the set (from 1), so the page groups them as one line each.
+ */
+export function numberedByOffer(items: readonly Suggested[]): Suggested[] {
+  const place = new Map<string, number>();
+  return items.map((item) => {
+    if (!place.has(item.offerId)) place.set(item.offerId, place.size + 1);
+    return { ...item, line: place.get(item.offerId) ?? null };
+  });
+}
+
+/** The currency of a set's prices, from its first price value; null for a set with none. */
+export function currencyOfSet(view: ChangeSetViewBody): string | null {
+  for (const row of view.rows) {
+    if ('amount' in row.after) return row.after.currency;
+  }
+  return null;
+}

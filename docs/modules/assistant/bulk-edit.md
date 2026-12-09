@@ -1,11 +1,12 @@
-# Seller assistant: bulk edit in plain language (build phase 2, PR 9)
+# Seller assistant: bulk edit in plain language (build phase 2, PR 9 and PR 10)
 
 Source: the seller assistant design v5, section 6 (flow 2) and section 15 (phase 2, PR 7 of the
 design's numbering), and owner decision Q6 (bring the percentage bulk edit of price and stock
 forward). Core rule, unchanged: "the assistant fills, the seller saves". The model names a search
 and a closed instruction; the server selects the Offers, reads their values and computes every
-number; nothing is saved here. The Offers list stages the set as unsaved suggestions (next PR) and
-the seller's own Save runs the normal pricing and inventory routes.
+number; nothing is saved here. A review page of its own stages the set as unsaved suggestions (PR 10;
+john's choice of 9 Dec: not inline in the Offers list) and the seller's own Save runs the normal
+pricing and inventory routes.
 
 ## The tool `propose_offer_changes` (DRAFT, ADR-0019 R4)
 
@@ -58,6 +59,24 @@ every location of a size: the review page asks for it apart) and the expiry.
 Rules applied at save, not here: the price jump hold (R4) in pricing, the stock floor (orders in
 progress and held) in inventory, the If-Match row versions.
 
+## The review page `/offers/bulk-edit?changeSet=<id>` (PR 10)
+
+The panel's ✦ card links here. The page reads the set (`GET .../change-sets/:id`), shows only the
+Offers it changes (50 a page, one line per Offer, a size label when an Offer has several sizes),
+and under each the value now, the suggestion as an editable field (✦ Suggested / Changed by you),
+the change (+10% for a price, +5 / −3 for stock), ✕ with Undo, and the pricing preview badge
+("Goes live when saved", "Will be reviewed: a big change"). Names come from the seller's own
+Offers list by id (`catalog/seller/offers?offerIds=`, at most 100 ids a call, the list's own
+ownership and filters); size labels from `sell-units`. The chip "Over 20%" shows only the Offers
+with a price change over 20%.
+
+Save reuses phase 1's save loop (`useStagedSuggestions`, `sendSizeWrites`): the same pricing and
+inventory routes with the version each value was read at, so a value changed meanwhile is refused
+as stale and never overwritten, and a big price change still waits for review (R4). Before
+anything is sent, a save of more than 50 values, any price change over 20%, or stock taken to 0
+at a location shows "Look again before saving" with Save anyway / Go back. Discard all deletes
+the set. An expired, saved or discarded set says so and offers nothing to save.
+
 ## Not built in phase 2 (future enhancements register)
 
 - The port `PriceListSource` (dependency `priceLists`) now also serves the bulk edit; rename it to
@@ -68,6 +87,8 @@ progress and held) in inventory, the If-Match row versions.
 - A category filter (the Offers list has none): FE-20261209-seller-assistant-bulk-category-filter.
 - A stock count on sizes with several locations: FE-20261209-seller-assistant-bulk-several-locations.
 - The server's check of the second confirmation of a large change: FE-20261209-seller-assistant-bulk-confirm-token.
+- Undo after a save on the review page (needs the new row versions back): FE-20261209-seller-assistant-bulk-undo-saved.
+- A name search on the review page (names and size labels are read per page shown): FE-20261209-seller-assistant-bulk-review-names-all.
 
 Before the assistant is switched on, the seller evaluation set (ADR-0019 decision 9) must cover
 this tool: market-operand refusals, injection in product names, cross-seller ids.

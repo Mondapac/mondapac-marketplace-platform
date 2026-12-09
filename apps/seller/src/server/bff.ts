@@ -169,6 +169,10 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // price and stock suggestions for the Offers already sold (seller assistant phase 1, PR 6):
     // the larger body cap of a price list file, see bodyLimitFor. Nothing is saved.
     'assistant/own/seller-assistant/price-lists',
+    // The seller's own Continue on a bulk edit of more than 200 Offers the assistant asked about
+    // (seller assistant phase 2): the confirmation card in, a change set of suggestions out. No
+    // model; nothing is saved.
+    'assistant/own/seller-assistant/change-sets/bulk-edits',
     // What saving the price list's suggested prices would do (accepted, held for review, refused):
     // the pricing dry-run of PR 4a, shown beside each suggestion (PR 7). Writes no price.
     'pricing/seller/regular-price-previews',
@@ -489,6 +493,8 @@ const QUERY_KEYS: Readonly<Record<string, Readonly<Record<string, RegExp | null>
     paging: /^(pages|prev-next)$/,
     afterId: UUID,
     limit: /^[0-9]{1,2}$/,
+    // The Offers of one page of the seller assistant's bulk edit review (at most 100).
+    offerIds: OFFER_PAGE_IDS,
   },
   // At most 100 Offer ids, one list page (Offer page PR 8; see QUERY_VALUE_MAX_FOR).
   'pricing/seller/offer-prices': { offerIds: OFFER_PAGE_IDS },
@@ -613,6 +619,7 @@ const QUERY_VALUE_MAX_FOR: Readonly<Record<string, number>> = {
   'reviews/seller/export:ids': 7400,
   'ordering/seller/orders/export:ids': 3700,
   'catalog/seller/offers/export:offerIds': 3700,
+  'catalog/seller/offers:offerIds': 3700,
   'pricing/seller/offer-prices:offerIds': 3700,
   'inventory/seller/offer-stock:offerIds': 3700,
   // 20 pairs of a 36-character id, a colon and up to 13 digits, and 19 commas.

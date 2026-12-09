@@ -21,6 +21,8 @@ import { callApi } from '../api/client.ts';
 import {
   ASSISTANT_MESSAGES_PATH,
   ASSISTANT_PATH,
+  BULK_EDITS_PATH,
+  bulkEditHref,
   MESSAGE_MAX,
   assistantOnPage,
   messagesLeft,
@@ -32,6 +34,8 @@ import {
   type AssistantState,
   type AssistantStatus,
   type AssistantUsage,
+  type BulkEditCardBody,
+  type BulkEditConfirmBody,
   type ChatLine,
 } from './assistant-logic.ts';
 
@@ -235,7 +239,13 @@ export function SellerAssistantPanel({
       const reply = answer.body;
       setLines((current) => [
         ...current,
-        { role: 'assistant', sentences: reply.sentences, notices: reply.notices },
+        {
+          role: 'assistant',
+          sentences: reply.sentences,
+          notices: reply.notices,
+          changeSet: reply.changeSet ?? null,
+          confirm: reply.confirmBulkEdit ?? null,
+        },
       ]);
       setState(messagesLeft(reply.usage) === 0 ? 'limit-reached' : 'available', reply.usage);
       input.current?.focus();
@@ -249,6 +259,32 @@ export function SellerAssistantPanel({
       setError(t('error.conversation-full'));
     } else if (code === 'request.throttled') setError(t('error.throttled'));
     else setError(t('error.general'));
+  };
+
+  /** The seller's own Continue on a large bulk edit: no model, the card goes back as it came. */
+  const continueBulkEdit = async (index: number, confirm: BulkEditConfirmBody) => {
+    const answer = await callApi<BulkEditCardBody>(
+      'POST',
+      BULK_EDITS_PATH,
+      {
+        conversationId: conversation.current,
+        text: confirm.search.text,
+        status: confirm.search.status,
+        change: confirm.change,
+        offers: confirm.offers,
+      },
+      csrfToken,
+    );
+    if (!answer.ok) return answer.failure.code;
+    const card = answer.body;
+    setLines((current) =>
+      current.map((line, at) =>
+        at === index && line.role === 'assistant'
+          ? { ...line, changeSet: card, confirm: null }
+          : line,
+      ),
+    );
+    return null;
   };
 
   const startOver = () => {
@@ -320,6 +356,7 @@ export function SellerAssistantPanel({
             supportEmail={supportEmail}
             lines={lines}
             onPrompt={(text) => void send(text)}
+            onContinue={continueBulkEdit}
             sending={sending}
           />
         )}
@@ -403,17 +440,94 @@ function StateNote({
 
 const QUICK_PROMPTS = ['why-not-live', 'you-receive', 'add-badge'] as const;
 
+/** A prepared bulk edit: what it holds (counts only) and the way to its review page. */
+function BulkEditReady({ card }: { readonly card: BulkEditCardBody }) {
+  const t = useTranslations('assistant.bulk-edit');
+  const left = card.skipped + card.withheld + card.outOfRange;
+  return (
+    <div className="flex flex-col gap-2 rounded-md border border-kpi-violet-bg bg-surface px-3 py-2">
+      <p className="font-medium">
+        <span aria-hidden="true">✦ </span>
+        {t(`ready-${card.field}`, { rows: card.rows, offers: card.offers })}
+      </p>
+      {left > 0 ? <p className="text-fg-secondary">{t('left-out', { count: left })}</p> : null}
+      <p className="text-fg-secondary">{t('nothing-saved')}</p>
+      <Link
+        href={bulkEditHref(card.changeSetId)}
+        className="self-start text-link underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-focus"
+      >
+        {t('review')}
+      </Link>
+    </div>
+  );
+}
+
+/** "This changes 350 offers. Continue?": only the seller's own press prepares it. */
+function BulkEditContinue({
+  confirm,
+  onContinue,
+}: {
+  readonly confirm: BulkEditConfirmBody;
+  readonly onContinue: (confirm: BulkEditConfirmBody) => Promise<string | null>;
+}) {
+  const t = useTranslations('assistant.bulk-edit');
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
+  const press = async () => {
+    if (busy) return;
+    setBusy(true);
+    setFailed(null);
+    const code = await onContinue(confirm);
+    setBusy(false);
+    if (code !== null) setFailed(code);
+  };
+  return (
+    <div className="flex flex-col gap-2 rounded-md border border-line bg-surface px-3 py-2">
+      <p className="font-medium">{t('confirm', { offers: confirm.offers })}</p>
+      <p className="text-fg-secondary">{t('nothing-saved')}</p>
+      <Button variant="secondary" size="sm" disabled={busy} onClick={() => void press()}>
+        {busy ? t('preparing') : t('continue')}
+      </Button>
+      {failed === null ? null : (
+        <p role="alert" className="text-danger">
+          {t(`refused.${bulkEditRefusalKey(failed)}`)}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** The words a refused Continue shows; the codes the panel has no words for share one. */
+export function bulkEditRefusalKey(code: string): string {
+  switch (code) {
+    case 'assistant.bulk-edit-no-offers':
+    case 'assistant.bulk-edit-too-many-offers':
+    case 'assistant.bulk-edit-nothing-to-change':
+    case 'assistant.change-set-limit':
+    case 'assistant.change-set-empty':
+    case 'assistant.bulk-edit-offers-changed':
+    case 'request.throttled':
+    case 'access.denied':
+      return code.replace(/\./g, '-');
+    default:
+      return 'other';
+  }
+}
+
 function StateBody({
   status,
   supportEmail,
   lines,
   onPrompt,
+  onContinue,
   sending,
 }: {
   readonly status: AssistantStatus;
   readonly supportEmail: string | null;
   readonly lines: readonly ChatLine[];
   readonly onPrompt: (text: string) => void;
+  /** Continues a large bulk edit; resolves to a refusal code, or null when it was prepared. */
+  readonly onContinue: (index: number, confirm: BulkEditConfirmBody) => Promise<string | null>;
   readonly sending: boolean;
 }) {
   const t = useTranslations('assistant');
@@ -452,6 +566,13 @@ function StateBody({
                 {t(`notice.${noticeKey(notice)}`)}
               </p>
             ))}
+            {line.changeSet ? <BulkEditReady card={line.changeSet} /> : null}
+            {line.confirm ? (
+              <BulkEditContinue
+                confirm={line.confirm}
+                onContinue={(confirm) => onContinue(index, confirm)}
+              />
+            ) : null}
           </li>
         ),
       )}

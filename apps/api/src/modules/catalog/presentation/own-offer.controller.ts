@@ -287,6 +287,14 @@ export class OwnOfferController {
       'answers the total, `prev-next` reads one extra row and answers no total. `hasNext` is ' +
       'answered in both modes. Default `pages`.',
   })
+  @ApiQuery({
+    name: 'offerIds',
+    required: false,
+    description:
+      'List mode: only these Offers, comma-separated ids, at most 100 (batch.too-large past ' +
+      'it), no duplicates. The other filters still apply; an id that is not one of the seller ' +
+      'listed Offers is simply absent.',
+  })
   @ApiOkResponse({ type: OwnOfferList })
   @ApiBadRequestResponse({ type: ApiErrorBody, description: 'validation.failed (details.fields)' })
   @ApiUnauthorizedResponse({

@@ -1,6 +1,6 @@
 'use client';
 
-import { Badge, SaveBar, TextField, toast } from '@mondapac/ui';
+import { Badge, Banner, Button, SaveBar, TextField, toast } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
@@ -10,7 +10,13 @@ import { useGuardedCall } from '../step-up/step-up.tsx';
 import { CHANGE_SETS_PATH } from './price-list-logic.ts';
 import {
   PRICE_PREVIEWS_PATH,
+  changeOf,
+  currencyOfSet,
   initialTexts,
+  isBigChange,
+  MANY_VALUES,
+  numberedByOffer,
+  secondLookOf,
   isEdited,
   suggestedText,
   keyOfOutcome,
@@ -23,6 +29,7 @@ import {
   type ChangeSetViewBody,
   type PreviewAnswer,
   type PreviewOutcome,
+  type SecondLook,
   type Suggested,
   type SuggestionTexts,
 } from './suggestions-logic.ts';
@@ -57,21 +64,41 @@ export interface StagedSuggestions {
   readonly previewLinesOf: (lines: readonly number[]) => void;
   /** Every suggestion dropped (the set was discarded). */
   readonly clear: () => void;
+  /** The set's suggestions, in its order (a bulk edit: numbered by Offer). */
+  readonly items: readonly Suggested[];
+  /** The fields as typed; a dropped suggestion has none. */
+  readonly texts: SuggestionTexts;
+  /** The currency of the set's prices (the one given until the set is read). */
+  readonly currency: string;
 }
+
+/**
+ * Who uses the staged suggestions. `price-list`: lines are the list's lines, words under
+ * `price-list.staged`. `bulk-edit` (phase 2): one line per Offer, words under `bulk-edit.staged`,
+ * each field shows its change, and a save that sends more than 50 values, changes a price by more
+ * than 20% or takes stock to 0 asks for a second look first.
+ */
+export type StagedFor = 'price-list' | 'bulk-edit';
 
 export function useStagedSuggestions({
   changeSetId,
-  currency,
+  currency: currencyGiven,
   csrfToken,
   onDiscard,
+  usedFor = 'price-list',
+  sizeLabel,
 }: {
+  readonly usedFor?: StagedFor;
+  /** The size a value is for, when its Offer has several (bulk edit); null to say nothing. */
+  readonly sizeLabel?: (item: Suggested) => string | null;
   readonly changeSetId: string | null;
   readonly currency: string;
   readonly csrfToken: string;
   /** Discards the set on the server (the result page's own discard). */
   readonly onDiscard: () => void;
 }): StagedSuggestions {
-  const t = useTranslations('price-list');
+  const t = useTranslations(usedFor);
+  const bulk = usedFor === 'bulk-edit';
   const tAll = useTranslations();
   const locale = useLocale();
   const guarded = useGuardedCall();
@@ -88,6 +115,9 @@ export function useStagedSuggestions({
   const [saving, setSaving] = useState(false);
   const [expiresAt, setExpiresAt] = useState<string | null>(null);
   const [expired, setExpired] = useState(false);
+  /** The currency the set's prices are in (a bulk edit's page knows none before it loads). */
+  const [setCurrency, setSetCurrency] = useState<string | null>(null);
+  const currency = setCurrency ?? currencyGiven;
   const busy = useRef(false);
   const previewing = useRef(false);
   /** Previews wait until then after "too many requests" (epoch ms). */
@@ -115,16 +145,19 @@ export function useStagedSuggestions({
         setLoadFailed(true);
         return;
       }
-      const loaded = suggestionsOf(answer.body);
+      const listed = suggestionsOf(answer.body);
+      const loaded = bulk ? numberedByOffer(listed) : listed;
+      const priced = currencyOfSet(answer.body) ?? currencyGiven;
+      setSetCurrency(priced);
       setItems(loaded);
-      setTexts(initialTexts(loaded, currency));
+      setTexts(initialTexts(loaded, priced));
       setExpiresAt(answer.body.expiresAt);
       setReady(true);
     })();
     return () => {
       live = false;
     };
-  }, [changeSetId, csrfToken, currency]);
+  }, [bulk, changeSetId, csrfToken, currencyGiven]);
 
   // The set lives 30 minutes: after that the page stops staging and sending its values.
   useEffect(() => {
@@ -240,8 +273,19 @@ export function useStagedSuggestions({
     return message;
   };
 
-  async function save() {
+  /** The second look a bulk edit's save waits on (null: none asked). */
+  const [secondLook, setSecondLook] = useState<SecondLook | null>(null);
+
+  async function save(looked = false) {
     if (busy.current || expired) return;
+    if (bulk && !looked) {
+      const look = secondLookOf(items, texts, currency);
+      if (look !== null) {
+        setSecondLook(look);
+        return;
+      }
+    }
+    setSecondLook(null);
     const found: Record<string, string> = {};
     for (const plan of plans) {
       for (const key of plan.invalid) {
@@ -366,10 +410,11 @@ export function useStagedSuggestions({
               : item.kind === 'price'
                 ? money(item.before)
                 : item.before;
+          const size = sizeLabel?.(item) ?? null;
           const label =
             item.kind === 'price'
-              ? t('staged.price-label', { line })
-              : t('staged.stock-label', { line });
+              ? t('staged.price-label', { line, name, size: size ?? '' }).trim()
+              : t('staged.stock-label', { line, name, size: size ?? '' }).trim();
           if (text === undefined) {
             return (
               <li key={item.key} className="text-sm">
@@ -406,6 +451,8 @@ export function useStagedSuggestions({
             );
           }
           const edited = isEdited(item, text, currency);
+          const change = bulk ? changeOf(item, text, currency) : null;
+          const big = bulk && isBigChange(item, text, currency);
           const amount =
             item.kind === 'price'
               ? (plans
@@ -422,6 +469,7 @@ export function useStagedSuggestions({
               className={`flex flex-col gap-1 border-s-2 ps-2 ${edited ? 'border-neutral-fg' : 'border-kpi-violet-bg'}`}
             >
               <div className="flex flex-wrap items-center gap-2 text-xs text-fg-muted">
+                {size !== null && <span className="font-medium text-fg">{size}</span>}
                 <span>
                   {item.kind === 'price'
                     ? t('staged.price-now', { now: before })
@@ -432,6 +480,16 @@ export function useStagedSuggestions({
                 ) : (
                   <span className="rounded-full bg-kpi-violet-bg px-2 py-0.5 text-kpi-violet-fg">
                     {t('staged.suggested')}
+                  </span>
+                )}
+                {change !== null && (
+                  <span
+                    className={big ? 'font-medium text-attention-fg' : undefined}
+                    data-testid={`change|${item.key}`}
+                  >
+                    {change.kind === 'percent'
+                      ? t('staged.change-percent', { value: change.value })
+                      : t('staged.change-count', { value: change.value })}
                   </span>
                 )}
               </div>
@@ -486,33 +544,60 @@ export function useStagedSuggestions({
     .filter((part) => part !== null)
     .join(' · ');
 
+  const look =
+    secondLook === null ? null : (
+      <Banner tone="attention" title={t('staged.look.title')}>
+        <ul className="ms-4 list-disc">
+          {secondLook.values > MANY_VALUES && (
+            <li>{t('staged.look.values', { count: secondLook.values })}</li>
+          )}
+          {secondLook.big > 0 && <li>{t('staged.look.big', { count: secondLook.big })}</li>}
+          {secondLook.toZero > 0 && (
+            <li>{t('staged.look.to-zero', { count: secondLook.toZero })}</li>
+          )}
+        </ul>
+        <div className="mt-2 flex flex-wrap gap-2">
+          <Button size="sm" disabled={saving} onClick={() => void save(true)}>
+            {t('staged.look.save')}
+          </Button>
+          <Button size="sm" variant="secondary" onClick={() => setSecondLook(null)}>
+            {t('staged.look.back')}
+          </Button>
+        </div>
+      </Banner>
+    );
+
+  // The second look sits above the bar's form, not in it: the sticky bar would cover it there.
   const bar =
     ready && !expired ? (
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          void save();
-        }}
-      >
-        <SaveBar
-          count={total}
-          summary={summary}
-          errorCount={invalidCount}
-          errorsSummary={tAll('settings.bar.errors', { count: invalidCount })}
-          saving={saving}
-          labels={{
-            region: t('staged.region'),
-            discard: t('staged.discard'),
-            save: t('staged.save', { count: total }),
-            saving: t('staged.saving'),
+      <>
+        {look}
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            void save();
           }}
-          onDiscard={() => {
-            clear();
-            onDiscard();
-          }}
-          aboveBottomBar
-        />
-      </form>
+        >
+          <SaveBar
+            count={total}
+            summary={summary}
+            errorCount={invalidCount}
+            errorsSummary={tAll('settings.bar.errors', { count: invalidCount })}
+            saving={saving}
+            labels={{
+              region: t('staged.region'),
+              discard: t('staged.discard'),
+              save: t('staged.save', { count: total }),
+              saving: t('staged.saving'),
+            }}
+            onDiscard={() => {
+              clear();
+              onDiscard();
+            }}
+            aboveBottomBar
+          />
+        </form>
+      </>
     ) : null;
 
   return {
@@ -523,6 +608,9 @@ export function useStagedSuggestions({
     bar,
     previewLinesOf,
     clear,
+    items,
+    texts,
+    currency,
     staged: total,
     savedCount: Object.keys(saved).length,
     expired,

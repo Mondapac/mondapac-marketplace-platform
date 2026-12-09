@@ -6638,6 +6638,20 @@
         "about": "Check every value before you submit. Edit takes you back to that field.",
         "good": ["MondaPac reviews the certificate and emails you when there's a decision."],
         "related": []
+      },
+      "offers-bulk-edit": {
+        "title": "Review suggestions",
+        "about": "The assistant's suggested prices or stock for your offers. Each value shows what it is now, the suggestion and the change. Nothing changes until you save, and a big price change still waits for review.",
+        "good": [
+          "Saving more than 50 values, a price change over 20%, or stock set to 0 asks you to look again first.",
+          "A value that changed after the assistant read it is not overwritten."
+        ],
+        "related": [
+          {
+            "href": "/offers",
+            "label": "Offers"
+          }
+        ]
       }
     },
     "tabbed": {}
@@ -7091,6 +7105,27 @@
         "text": "Check your connection and try again.",
         "retry": "Try again"
       }
+    },
+    "bulk-edit": {
+      "ready-price": "{rows, plural, one {# new price is} other {# new prices are}} ready for {offers, plural, one {# offer} other {# offers}}.",
+      "ready-stock": "{rows, plural, one {# new stock amount is} other {# new stock amounts are}} ready for {offers, plural, one {# offer} other {# offers}}.",
+      "left-out": "{count, plural, one {# size was} other {# sizes were}} left out. The review page says why.",
+      "nothing-saved": "Nothing is saved until you save it.",
+      "review": "Review suggestions",
+      "confirm": "This changes {offers, plural, one {# offer} other {# offers}}. Continue?",
+      "continue": "Continue",
+      "preparing": "Preparing…",
+      "refused": {
+        "assistant-bulk-edit-no-offers": "No offers match this any more.",
+        "assistant-bulk-edit-too-many-offers": "Too many offers match. Narrow the ask and try again.",
+        "assistant-bulk-edit-nothing-to-change": "Nothing would change for these offers.",
+        "assistant-bulk-edit-offers-changed": "More offers match now than before. Ask again to see the new count.",
+        "assistant-change-set-limit": "You have too many suggestion sets open. Save or discard one first.",
+        "assistant-change-set-empty": "Nothing would change for these offers.",
+        "request-throttled": "Too many tries in a short time. Wait a few minutes and try again.",
+        "access-denied": "You can't change these offers.",
+        "other": "This couldn't be prepared. Try again."
+      }
     }
   },
   "price-list": {
@@ -7260,6 +7295,80 @@
       "own-import": "Go to Import",
       "own-failed": "The import file couldn’t be made. You may not have access to importing products.",
       "own-done": "The file is downloaded. Prices and stock are set on each Offer after the import."
+    }
+  },
+  "bulk-edit": {
+    "title": "Review suggestions",
+    "to-offers": "Offers",
+    "no-set": "Nothing to review. Ask the assistant for a price or stock change first.",
+    "loading": "Loading the suggestions…",
+    "gone-title": "These suggestions are no longer open",
+    "gone": "They were saved, discarded, or their 30 minutes are over. Ask the assistant again.",
+    "expired": "These suggestions were kept for 30 minutes and that time is over. Nothing more can be saved from here. Ask the assistant again.",
+    "saved": "{count, plural, one {# change saved.} other {# changes saved.}}",
+    "discarded": "Suggestions discarded. Nothing was saved.",
+    "discard": "Discard all",
+    "discard-failed": "They couldn't be discarded. Try again.",
+    "intro-title": "✦ Suggested for {offers, plural, one {# offer} other {# offers}}",
+    "intro": "The assistant prepared these values. Keep, change or drop each one. Nothing changes until you save, and they wait for 30 minutes.",
+    "filter": "Show",
+    "all": "All · {count}",
+    "big": "Over {percent}% · {count}",
+    "none": "No offers to show.",
+    "unnamed": "Offer",
+    "pages": "Pages",
+    "previous": "Previous",
+    "next": "Next",
+    "page": "Page {page} of {pages}",
+    "staged": {
+      "suggested": "✦ Suggested",
+      "edited": "Changed by you",
+      "price-now": "Price now {now}",
+      "stock-now": "Stock now {now}",
+      "none": "none",
+      "price": "New price",
+      "stock": "New stock",
+      "price-label": "New price for {name} {size}",
+      "stock-label": "New stock for {name} {size}",
+      "drop-price": "Drop the price suggestion for {name}",
+      "drop-stock": "Drop the stock suggestion for {name}",
+      "undo": "Undo",
+      "undo-price": "Undo: bring back the price suggestion for {name}",
+      "undo-stock": "Undo: bring back the stock suggestion for {name}",
+      "dropped-price": "Price suggestion dropped",
+      "dropped-stock": "Stock suggestion dropped",
+      "saved-price": "Price saved: {value}",
+      "saved-stock": "Stock saved: {value}",
+      "held-price": "Price saved: {value} · waits for review",
+      "stale": "Changed since the assistant read it. Change it on the Offer page, or ask again.",
+      "summary-suggested": "{count} suggested",
+      "summary-edited": "{count} changed by you",
+      "region": "Suggestions to save",
+      "discard": "Discard",
+      "save": "{count, plural, one {Save # change} other {Save # changes}}",
+      "saving": "Saving…",
+      "preview": {
+        "accepted": "Goes live when saved",
+        "held": "Will be reviewed: a big change",
+        "unchanged": "Same as now",
+        "refused": {
+          "pricing-offer-not-found": "Offer not found",
+          "pricing-amount-out-of-range": "Price out of range",
+          "pricing-series-retired": "This size is no longer sold",
+          "pricing-regular-not-above-special": "Must be above the running special",
+          "other": "Can't be saved as it is"
+        }
+      },
+      "change-percent": "{value, number, ::sign-always}%",
+      "change-count": "{value, number, ::sign-always}",
+      "look": {
+        "title": "Look again before saving",
+        "values": "{count, plural, one {# value} other {# values}} will be saved at once.",
+        "big": "{count, plural, one {# price changes} other {# prices change}} by more than 20%. Use \"Over 20%\" to see them.",
+        "to-zero": "{count, plural, one {# location} other {# locations}} will have no stock, so the offer can't be bought there.",
+        "save": "Save anyway",
+        "back": "Go back"
+      }
     }
   }
 }
