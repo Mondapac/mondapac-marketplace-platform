@@ -3367,7 +3367,10 @@
         "not-sold": "Not sold"
       },
       "save-first": "Save or discard your changes first, then search again.",
-      "stock-unavailable": "Stock can't be shown right now, so Status checks prices only. Reload the page to try again."
+      "stock-unavailable": "Stock can't be shown right now, so Status checks prices only. Reload the page to try again.",
+      "prefilled-title": "Prices and stock from your price list are filled in",
+      "prefilled-text": "Fields marked ✦ hold the list’s values. Nothing is saved until you save.",
+      "prefilled-field": "✦ Price list"
     },
     "probation": {
       "title": "Your first offers are being reviewed",
@@ -7144,9 +7147,9 @@
       "set-discard": "Discard them",
       "set-discard-failed": "They couldn't be discarded. Try again.",
       "set-discarded": "The suggestions were discarded.",
-      "set-expired": "The suggestions have expired (they are kept for 30 minutes). Read the list again to get new ones.",
+      "set-expired": "The suggestions have expired (they are kept for 30 minutes). Use “Read another list” to get new ones.",
       "set-saved": "{count, plural, one {# change from your list was saved.} other {# changes from your list were saved.}}",
-      "set-none": "No change from your list is kept. Undo a drop to keep one, or",
+      "set-none": "No change from your list is kept. Undo a drop to keep one, or <discard>discard them</discard>.",
       "notice": {
         "assistant-change-set-empty": "Every price and stock level in the list is already what your Offers have.",
         "assistant-change-set-limit": "You already have the most open suggestion sets. Discard one and read the list again.",
@@ -7242,6 +7245,21 @@
           "other": "Can't be saved as it is"
         }
       }
+    },
+    "new": {
+      "title": "Products you don’t sell yet",
+      "sell-text": "{likely, plural, =0 {Make a draft Offer for each matched product. You check the list’s price and stock in the quick entry table, then save and submit as usual.} other {Make a draft Offer for each matched product, and for each likely one you confirm below. You check the list’s price and stock in the quick entry table, then save and submit as usual.}}",
+      "sell": "{count, plural, =0 {Sell products} one {Sell # product} other {Sell # products}}",
+      "selling": "Making drafts…",
+      "open-made": "{count, plural, one {Open the # draft made} other {Open the # drafts made}}",
+      "confirm": "This is my product: {name}",
+      "defaults-failed": "Your usual offer settings couldn’t be read. Try again in a moment.",
+      "refused-title": "{count, plural, one {# draft couldn’t be made} other {# drafts couldn’t be made}}",
+      "own-text": "{count, plural, one {# row isn’t on Mondapac yet. You can add it as your own product: download the import file with its name, size, brand, barcode and SKU filled in, add the category and the rest, then import it.} other {# rows aren’t on Mondapac yet. You can add them as your own products: download the import file with their names, sizes, brands, barcodes and SKUs filled in, add the category and the rest, then import it.}}",
+      "own": "{count, plural, one {Download the import file (# row)} other {Download the import file (# rows)}}",
+      "own-import": "Go to Import",
+      "own-failed": "The import file couldn’t be made. You may not have access to importing products.",
+      "own-done": "The file is downloaded. Prices and stock are set on each Offer after the import."
     }
   }
 }

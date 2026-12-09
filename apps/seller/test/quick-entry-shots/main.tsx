@@ -91,7 +91,19 @@ const offer: OfferView = {
   version: 2,
 };
 
-const edit = new URL(globalThis.location.href).searchParams.get('view') === 'edit';
+const params = new URL(globalThis.location.href).searchParams;
+const edit = params.get('view') === 'edit';
+// `?prefill=1`: values a price list left for these drafts (seller assistant phase 1, PR 8).
+if (params.get('prefill') === '1') {
+  globalThis.sessionStorage.setItem(
+    'mondapac.price-list.prefill.v1',
+    JSON.stringify({
+      savedAt: Date.now(),
+      currency: 'AUD',
+      offers: { [groups[0]!.offerId]: { priceMinor: '3200', stock: 12 } },
+    }),
+  );
+}
 createRoot(document.getElementById('root')!).render(
   <NextIntlClientProvider locale="en-AU" messages={messages} timeZone="Australia/Brisbane">
     <div className="mx-auto flex max-w-[1200px] flex-col bg-page p-4 text-fg sm:p-6">

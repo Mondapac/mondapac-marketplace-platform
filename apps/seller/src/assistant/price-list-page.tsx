@@ -34,6 +34,7 @@ import {
   type ResultRow,
   type StatusFilter,
 } from './price-list-logic.ts';
+import { useNewOffers, type NewOffers } from './price-list-new-offers.tsx';
 import { useStagedSuggestions, type StagedSuggestions } from './price-list-suggestions.tsx';
 
 // The seller's price list page (seller assistant design section 5, phase 1 PR 6). The seller pastes
@@ -195,6 +196,7 @@ function ResultView({
     csrfToken,
     onDiscard: () => void discard(),
   });
+  const newOffers = useNewOffers({ rows: result.rows, currency: result.currency, csrfToken });
   const shownLines = rows.map((row) => row.line).join(',');
   const { previewLinesOf, ready } = staged;
   // The prices of the page shown are previewed, and a changed one again once typing pauses.
@@ -242,7 +244,7 @@ function ResultView({
         !discarded &&
         staged.expired &&
         !(staged.savedCount > 0 && staged.staged === 0) && (
-          <Banner tone="info">{t('result.set-expired')}</Banner>
+          <Banner tone="attention">{t('result.set-expired')}</Banner>
         )}
       {set !== null &&
         !discarded &&
@@ -251,10 +253,13 @@ function ResultView({
         staged.ready &&
         staged.staged === 0 && (
           <Banner tone="info">
-            {t('result.set-none')}{' '}
-            <button type="button" className="underline" onClick={() => void discard()}>
-              {t('result.set-discard')}
-            </button>
+            {t.rich('result.set-none', {
+              discard: (chunks) => (
+                <button type="button" className="underline" onClick={() => void discard()}>
+                  {chunks}
+                </button>
+              ),
+            })}
           </Banner>
         )}
       {set !== null && !discarded && !staged.expired && (!staged.ready || staged.staged > 0) && (
@@ -277,6 +282,7 @@ function ResultView({
             {t(`result.notice.${changeSetNoticeKey(result.changeSetNotice)}`)}
           </Banner>
         )}
+      {newOffers.panel}
       <div className="flex flex-wrap gap-2" role="group" aria-label={t('result.filter')}>
         <Chip
           active={status === 'all'}
@@ -325,7 +331,13 @@ function ResultView({
             </thead>
             <tbody className="block md:table-row-group">
               {rows.map((row) => (
-                <Row key={row.line} row={row} currency={result.currency} staged={staged} />
+                <Row
+                  key={row.line}
+                  row={row}
+                  currency={result.currency}
+                  staged={staged}
+                  newOffers={newOffers}
+                />
               ))}
             </tbody>
           </table>
@@ -391,10 +403,12 @@ function Row({
   row,
   currency,
   staged,
+  newOffers,
 }: {
   readonly row: ResultRow;
   readonly currency: string;
   readonly staged: StagedSuggestions;
+  readonly newOffers: NewOffers;
 }) {
   const t = useTranslations('price-list');
   const locale = useLocale();
@@ -433,6 +447,7 @@ function Row({
             {t('match.pick-one-help')}
           </div>
         )}
+        {newOffers.confirmBox(row)}
         {row.match.status === 'cant-sell' && row.match.reason !== undefined && (
           <div className="text-xs text-fg-muted">{t(`match.reason.${row.match.reason}`)}</div>
         )}

@@ -18,7 +18,8 @@ import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { currencySign, formatMinor } from '../price/money.ts';
+import { PREFILL_KEY, prefillDrafts, readPrefill } from './quick-entry-prefill.ts';
+import { currencySign, formatMinor, inputOf } from '../price/money.ts';
 import {
   customerPaysMinor,
   estimateFor,
@@ -116,6 +117,47 @@ export function QuickEntryTable({
   useEffect(() => {
     focusFirstPrice(tableRef.current);
   }, []);
+  // Drafts made from a price list (seller assistant, PR 8) start with the list's price and stock
+  // typed in, unsaved and marked ✦; the hand-over is used once. Nothing is saved until Save.
+  const [prefilled, setPrefilled] = useState<Readonly<Record<string, string>>>({});
+  useEffect(() => {
+    let stored: string | null;
+    try {
+      stored = sessionStorage.getItem(PREFILL_KEY);
+      if (stored !== null) sessionStorage.removeItem(PREFILL_KEY);
+    } catch {
+      return;
+    }
+    const prefill = readPrefill(stored, showPrice ? currency : null, Date.now());
+    if (prefill === null) return;
+    const source = sources.length === 1 ? (sources[0]?.id ?? null) : null;
+    const { prices, stocks } = prefillDrafts(
+      prefill,
+      groups.map((group) => ({
+        offerId: group.offerId,
+        rows: group.rows.map((row) => ({
+          variantId: row.variantId,
+          retired: row.price?.retired === true,
+          hasPrice: savedPriceText(row, currency) !== '',
+          hasStock: source !== null && savedStockText(row, source) !== '',
+        })),
+      })),
+      {
+        price: canEditPrice,
+        stockSourceId: canEditStock ? source : null,
+        priceText: (minor) => inputOf(minor, currency),
+      },
+    );
+    if (Object.keys(prices).length + Object.keys(stocks).length === 0) return;
+    setPriceDrafts((old) => ({ ...prices, ...old }));
+    setStockDrafts((old) => ({ ...stocks, ...old }));
+    setPrefilled({ ...prices, ...stocks });
+    // Once, on the table's first draw: the hand-over is gone after it.
+  }, []);
+  const prefillMark = (key: string, value: string) =>
+    prefilled[key] !== undefined && prefilled[key] === value
+      ? t('catalog.quick-entry.prefilled-field')
+      : undefined;
   // After a failed save the first invalid field takes focus, so its message is read out.
   useEffect(() => {
     if (focusTick > 0)
@@ -345,6 +387,11 @@ export function QuickEntryTable({
         }}
       >
         {notices}
+        {Object.keys(prefilled).length > 0 ? (
+          <Banner tone="info" title={t('catalog.quick-entry.prefilled-title')}>
+            <p>{t('catalog.quick-entry.prefilled-text')}</p>
+          </Banner>
+        ) : null}
         {stockUnavailable ? (
           <Banner tone="critical">
             <p>{t('catalog.quick-entry.stock-unavailable')}</p>
@@ -419,6 +466,7 @@ export function QuickEntryTable({
                     stockDrafts={stockDrafts}
                     errors={errors}
                     statusOf={statusOf}
+                    prefillMark={prefillMark}
                     onPrice={(variantId, value) =>
                       setPriceDrafts((old) => ({ ...old, [variantId]: value }))
                     }
@@ -570,6 +618,7 @@ function GroupRows({
   stockDrafts,
   errors,
   statusOf,
+  prefillMark,
   onPrice,
   onStock,
   onFocusGroup,
@@ -586,6 +635,8 @@ function GroupRows({
   readonly stockDrafts: Readonly<Record<string, string>>;
   readonly errors: Readonly<Record<string, string>>;
   readonly statusOf: (row: TableRow) => SizeStatus;
+  /** "✦ Price list" while a field still holds the list's value, else undefined. */
+  readonly prefillMark: (key: string, value: string) => string | undefined;
   readonly onPrice: (variantId: string, value: string) => void;
   readonly onStock: (key: string, value: string) => void;
   readonly onFocusGroup: () => void;
@@ -668,6 +719,7 @@ function GroupRows({
                       })}
                       inputMode="decimal"
                       value={priceDrafts[row.variantId] ?? savedPriceText(row, currency)}
+                      status={prefillMark(row.variantId, priceDrafts[row.variantId] ?? '')}
                       error={errors[row.variantId]}
                       onChange={(event) => onPrice(row.variantId, event.target.value)}
                     />
@@ -699,6 +751,7 @@ function GroupRows({
                         })}
                         inputMode="numeric"
                         value={stockDrafts[key] ?? savedStockText(row, source.id)}
+                        status={prefillMark(key, stockDrafts[key] ?? '')}
                         error={errors[key]}
                         onChange={(event) => onStock(key, event.target.value)}
                       />

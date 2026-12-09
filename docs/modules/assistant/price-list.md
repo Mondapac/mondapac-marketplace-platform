@@ -131,10 +131,37 @@ for the architect; the review recommends a port in `platform/` that assistant im
 `STEP_UP_CONSUMER`). Until then, reading the same set again within its 30 minutes shows suggestions
 that were already saved; saving one again is refused as stale, so nothing is overwritten.
 
+## Rows that are not Offers yet (PR 8)
+
+A "Products you don't sell yet" card above the table (`price-list-new-offers.tsx`):
+
+- "Sell N products" makes a draft Offer for every Matched row and each Likely row the seller ticked
+  ("This is my product: …"), once per product, through the same create as "Add offer"
+  (`createDraftOffer`: the seller's usual condition and handling). Refusals are listed per product;
+  "too many requests" stops the loop. Then it opens the quick entry table (`/offers/new?ids=`, also for one draft, first
+  20; the rest wait in Drafts). When some creates were refused it stays, lists them, and offers
+  "Open the N drafts made"; a second "Sell" adds its values to the stored hand-over.
+- The list's price and stock go along in `sessionStorage` (`mondapac.price-list.prefill.v1`, this
+  tab only, 30 minutes, read once and removed, checked as data: UUID keys, digit strings, whole
+  stock 0-1,000,000, a price only in the Market currency). The contract belongs to the quick entry
+  table (`catalog/quick-entry-prefill.ts`); the assistant only writes it. The table types the values
+  into a one-size draft's empty fields, marked "✦ Price list" with a banner; values for drafts that
+  never open in it are only dropped after 30 minutes or the next quick entry visit; nothing is saved
+  until the seller saves there through the normal writes. A draft with several sizes gets nothing.
+- "Not on Mondapac" rows (john's choice, 9 Dec 2026): "Download the import file" reads the import
+  template (`GET catalog/seller/imports/template`, mode `my-products`) and writes a CSV with the
+  template's own headers, SKU, title (name and size), brand and barcode filled in, every other column
+  (category, type, ...) left for the seller, and a link to Import. Every cell goes through the
+  platform's formula guard (`@mondapac/platform-import` `csvLine`), so a cell a spreadsheet would run
+  as a formula gets a leading apostrophe. The seller import does not take that apostrophe off again
+  (it is not a formula cell any more, so the import accepts it): a SKU or title starting with
+  `= + - @` comes back with it and the seller edits it in the file. Price and stock are not import
+  columns; they are set on the Offer after the import. No new route, table or admin queue.
+
 ## Not in this PR
 
-The bulk draft Offers for "matched"/"likely" rows and the "Not on Mondapac" rows into the seller's
-own product import (next PR; john's choice of 9 Dec), an Offer found from a barcode, Offers with several
+Choosing among the "Pick one" candidates (`-pick-one`), the list's values after an own-product
+import and beyond the first 20 drafts (`-own-product-values`), an Offer found from a barcode, Offers with several
 Variants or locations, and every model step. The result list is in memory (nothing is stored), so it
 has chips, search and paging but not the full super list (views, saved filters, export). Deferred
 items are in `docs/future-enhancements` (area assistant): `seller-assistant-price-list-apply`,
