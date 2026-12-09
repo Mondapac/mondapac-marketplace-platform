@@ -67,6 +67,14 @@ const DROPPED: readonly string[] = [
   'mobile',
   'abn',
   'contact',
+  'customer',
+  'customername',
+  'address',
+  'tel',
+  'telephone',
+  'supplierid',
+  'suppliercode',
+  'margin',
 ];
 
 const headerKey = (cell: string): string =>
@@ -213,7 +221,10 @@ export function parsePriceMinor(cell: string, exponent: number): bigint | null {
 
 /** A stock cell to a whole count (0 to a million); a decimal, a negative or text is null. */
 export function parseStock(cell: string): number | null {
-  const text = cell.replace(/[\s,]/g, '');
+  const trimmed = cell.trim();
+  // A comma is a thousands separator only between groups of three: "1,5" is not fifteen.
+  if (trimmed.includes(',') && !/^[0-9]{1,3}(,[0-9]{3})+$/.test(trimmed)) return null;
+  const text = trimmed.replace(/,/g, '');
   if (!/^[0-9]{1,7}$/.test(text)) return null;
   const count = Number(text);
   return count <= 1_000_000 ? count : null;

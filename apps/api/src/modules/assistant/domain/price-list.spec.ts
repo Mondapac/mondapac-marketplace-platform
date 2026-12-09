@@ -64,7 +64,8 @@ describe('price list reader', () => {
   it('reads whole stock counts only', () => {
     expect(parseStock('40')).toBe(40);
     expect(parseStock(' 1,200 ')).toBe(1200);
-    for (const bad of ['', '-1', '2.5', 'many', '99999999']) expect(parseStock(bad)).toBeNull();
+    for (const bad of ['', '-1', '2.5', 'many', '99999999', '1,5', '12,34'])
+      expect(parseStock(bad)).toBeNull();
   });
 
   it('names columns like a spreadsheet', () => {

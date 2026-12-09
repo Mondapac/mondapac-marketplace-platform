@@ -785,6 +785,17 @@ export const CONTENT_TYPE_CLASSIFICATION: Readonly<
     noCustomerText: 'a SellerAssistantOfferRow with status and reason codes only',
   },
   SellerAssistantOffers: { noCustomerText: 'SellerAssistantOfferRow rows and counts' },
+  SellerAssistantTable: {
+    noCustomerText: 'the cells of the seller own price list file, read and never published',
+  },
+  SellerAssistantProduct: {
+    noCustomerText: 'a published PLATFORM product name, brand and category as the search shows it',
+  },
+  SellerAssistantTableFailure: { noCustomerText: 'a file refusal code' },
+  SellerAssistantMatchFailure: { noCustomerText: 'a refusal code' },
+  SellerAssistantBarcodeMatch: { noCustomerText: 'a barcode and a SellerAssistantProduct' },
+  SellerAssistantNameMatch: { noCustomerText: 'a name and up to 3 SellerAssistantProduct rows' },
+  SellerAssistantSkuMatch: { noCustomerText: 'the seller own SKU, an offer id and a product name' },
   ProductState: { noCustomerText: 'ids, codes, status and times; the texts are revision content' },
   ProductTypeHandler: { noCustomerText: 'interface of methods' },
   RateReservation: { noCustomerText: 'numbers and times' },
