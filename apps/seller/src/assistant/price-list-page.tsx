@@ -12,7 +12,7 @@ import {
   TextAreaField,
 } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { callApi } from '../api/client.ts';
 import { formatMinor } from '../price/money.ts';
 import { newConversationId } from './assistant-logic.ts';
@@ -34,12 +34,14 @@ import {
   type ResultRow,
   type StatusFilter,
 } from './price-list-logic.ts';
+import { useStagedSuggestions, type StagedSuggestions } from './price-list-suggestions.tsx';
 
 // The seller's price list page (seller assistant design section 5, phase 1 PR 6). The seller pastes
 // a table or picks a CSV or XLSX file; the server reads it and matches each row (no model), and this
 // page shows the answer: how many rows matched, which need a choice, and, for the Offers the seller
 // already sells, the price and stock now beside the list's. Suggestions wait 30 minutes as a change
-// set. Nothing here changes an Offer.
+// set; under each line they are fields the seller keeps, changes or drops, and "Save" sends them
+// through the normal price and stock writes (PR 7). Nothing changes an Offer before that.
 
 type Phase =
   | { readonly kind: 'input' }
@@ -187,7 +189,22 @@ function ResultView({
   const rows = pageOf(shown, page);
   const set = result.changeSet;
 
-  const discard = async () => {
+  const staged = useStagedSuggestions({
+    changeSetId: set !== null && !discarded ? set.id : null,
+    currency: result.currency,
+    csrfToken,
+    onDiscard: () => void discard(),
+  });
+  const shownLines = rows.map((row) => row.line).join(',');
+  const { previewLinesOf, ready } = staged;
+  // The prices of the page shown are previewed, and a changed one again once typing pauses.
+  useEffect(() => {
+    if (!ready || shownLines === '') return;
+    const timer = setTimeout(() => previewLinesOf(shownLines.split(',').map(Number)), 400);
+    return () => clearTimeout(timer);
+  }, [ready, shownLines, previewLinesOf]);
+
+  async function discard() {
     if (set === null) return;
     const answer = await callApi<unknown>(
       'DELETE',
@@ -195,17 +212,21 @@ function ResultView({
       undefined,
       csrfToken,
     );
-    if (answer.ok) setDiscarded(true);
-    else setDiscardFailed(true);
-  };
+    if (answer.ok) {
+      setDiscarded(true);
+      staged.clear();
+    } else setDiscardFailed(true);
+  }
 
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
         title={t('result.title')}
         actions={
-          <Button variant="secondary" onClick={onAgain}>
-            {t('result.another')}
+          <Button variant="secondary" onClick={onAgain} aria-label={t('result.another')}>
+            {/* The short word keeps the button beside the title on a phone. */}
+            <span className="sm:hidden">{t('result.another-short')}</span>
+            <span className="hidden sm:inline">{t('result.another')}</span>
           </Button>
         }
       />
@@ -216,7 +237,7 @@ function ResultView({
       )}
       {set !== null && !discarded && (
         <Banner tone="success" title={t('result.set-title', { count: set.rows })}>
-          {t('result.set-text')}{' '}
+          {staged.loadFailed ? t('result.set-text-failed') : t('result.set-text')}{' '}
           <button type="button" className="underline" onClick={() => void discard()}>
             {t('result.set-discard')}
           </button>
@@ -279,7 +300,7 @@ function ResultView({
             </thead>
             <tbody className="block md:table-row-group">
               {rows.map((row) => (
-                <Row key={row.line} row={row} currency={result.currency} />
+                <Row key={row.line} row={row} currency={result.currency} staged={staged} />
               ))}
             </tbody>
           </table>
@@ -315,6 +336,7 @@ function ResultView({
           </ul>
         </Banner>
       )}
+      {staged.bar}
     </div>
   );
 }
@@ -340,7 +362,15 @@ function Chip({
   );
 }
 
-function Row({ row, currency }: { readonly row: ResultRow; readonly currency: string }) {
+function Row({
+  row,
+  currency,
+  staged,
+}: {
+  readonly row: ResultRow;
+  readonly currency: string;
+  readonly staged: StagedSuggestions;
+}) {
   const t = useTranslations('price-list');
   const locale = useLocale();
   const money = (minor: string | null) =>
@@ -374,16 +404,22 @@ function Row({ row, currency }: { readonly row: ResultRow; readonly currency: st
         <Badge tone={statusTone(row.match.status)}>{t(`status.${row.match.status}`)}</Badge>
         {row.match.status === 'pick-one' && (
           <div className="text-xs text-fg-muted">
-            {t('match.candidates', { count: row.match.candidates?.length ?? 0 })}
+            {t('match.candidates', { count: row.match.candidates?.length ?? 0 })}{' '}
+            {t('match.pick-one-help')}
           </div>
         )}
         {row.match.status === 'cant-sell' && row.match.reason !== undefined && (
           <div className="text-xs text-fg-muted">{t(`match.reason.${row.match.reason}`)}</div>
         )}
       </td>
-      <td className="block py-0.5 md:table-cell md:py-2">
+      {/* A row with no Offer has nothing to show here: on a phone the cell is left out. */}
+      <td className={`py-0.5 md:table-cell md:py-2 ${row.current === null ? 'hidden' : 'block'}`}>
         <div className="text-xs text-fg-muted md:hidden">{t('column.now')}</div>
-        <Now row={row} money={money} suggestion={suggestion} />
+        {staged.ofLine(row.line).length > 0 ? (
+          staged.fields(row.line)
+        ) : (
+          <Now row={row} money={money} suggestion={suggestion} />
+        )}
       </td>
     </tr>
   );

@@ -4,8 +4,8 @@ import { createServer } from 'node:http';
 import { readFileSync, mkdirSync, existsSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-// Screenshots of the seller price list page (seller assistant phase 1, PR 6), not part of CI: the
-// input, the result and a refused read at desktop and phone widths, light and dark. From apps/seller:
+// Screenshots of the seller price list page (seller assistant phase 1, PR 6 and 7), not part of CI:
+// the input, the result with its suggestions (kept, edited, saved) and a refused read at desktop and phone widths, light and dark. From apps/seller:
 //
 //   VITE_PATH=<vite package> PLAYWRIGHT_PATH=<playwright> CHROME_PATH=<chrome> \
 //     node test/price-list-shots/run.mjs <out-dir>
@@ -52,7 +52,21 @@ const scenarios = {
   'input-filled': fill,
   result: async (page) => {
     await read(page);
-    await page.getByText('Price $18.50 → $19.90').waitFor();
+    await page.getByText('Goes live when saved').waitFor();
+  },
+  // PR 7: the seller changes the price (a big change, previewed as held) and drops the stock.
+  'staged-edited': async (page) => {
+    await read(page);
+    await page.getByText('Goes live when saved').waitFor();
+    await page.getByLabel('New price for line 2').fill('24.90');
+    await page.getByRole('button', { name: 'Drop the suggestion for line 2' }).last().click();
+    await page.getByText('Will be reviewed: a big change').waitFor();
+  },
+  saved: async (page) => {
+    await read(page);
+    await page.getByText('Goes live when saved').waitFor();
+    await page.getByRole('button', { name: 'Save 2 changes' }).click();
+    await page.getByText('Stock saved: 40').waitFor();
   },
   'result-filtered': async (page) => {
     await read(page);

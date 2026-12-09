@@ -169,6 +169,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // price and stock suggestions for the Offers already sold (seller assistant phase 1, PR 6):
     // the larger body cap of a price list file, see bodyLimitFor. Nothing is saved.
     'assistant/own/seller-assistant/price-lists',
+    // What saving the price list's suggested prices would do (accepted, held for review, refused):
+    // the pricing dry-run of PR 4a, shown beside each suggestion (PR 7). Writes no price.
+    'pricing/seller/regular-price-previews',
     // A description draft from the "Write with AI" modal (catalog, AIS-03): the form's title,
     // product id, category label, details, keywords and note in; plain text out. Only the draft's
     // fingerprints are kept with the product (review provenance); never the text.

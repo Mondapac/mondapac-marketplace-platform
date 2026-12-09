@@ -27,6 +27,8 @@ export interface SizeWritesOutcome {
   readonly signedOut: boolean;
   /** The variant ids whose price was saved and the stock keys whose stock was saved. */
   readonly savedPrices: readonly string[];
+  /** The variant ids whose saved regular price waits for review (a big change, rule R4). */
+  readonly heldPrices: readonly string[];
   readonly savedStocks: readonly string[];
   /** The variant ids whose new special price was saved, and those that wait for review. */
   readonly savedSpecials: readonly string[];
@@ -80,6 +82,7 @@ export async function sendSizeWrites({
   const found: Record<string, string> = {};
   const seen = { ...versions };
   const savedPrices: string[] = [];
+  const heldPrices: string[] = [];
   const savedStocks: string[] = [];
   const savedSpecials: string[] = [];
   const heldSpecials: string[] = [];
@@ -95,6 +98,7 @@ export async function sendSizeWrites({
     waitSeconds,
     signedOut,
     savedPrices,
+    heldPrices,
     savedStocks,
     savedSpecials,
     heldSpecials,
@@ -215,6 +219,7 @@ export async function sendSizeWrites({
       }
       seen[key] = result.body.seriesVersion;
       savedPrices.push(write.variantId);
+      if (result.body.status === 'pending-review') heldPrices.push(write.variantId);
       done += 1;
     } else {
       const key = stockKey(write.variantId, write.sourceId);

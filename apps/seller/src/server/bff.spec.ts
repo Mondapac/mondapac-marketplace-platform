@@ -1960,6 +1960,8 @@ describe('relay of the seller assistant price list routes (seller assistant phas
     ['POST', `${BASE}/price-lists`],
     ['GET', `${BASE}/change-sets/${ID}`],
     ['DELETE', `${BASE}/change-sets/${ID}`],
+    // PR 7: the pricing dry-run of the suggested prices.
+    ['POST', 'pricing/seller/regular-price-previews'],
   ])('relays %s %s', async (method, path) => {
     const { response, upstream } = await run(method, path);
     expect(response.status).toBe(200);
@@ -1974,6 +1976,8 @@ describe('relay of the seller assistant price list routes (seller assistant phas
     ['GET', `${BASE}/change-sets`],
     ['GET', `${BASE}/change-sets/not-a-uuid`],
     ['DELETE', `${BASE}/change-sets/${ID}/rows`],
+    ['GET', 'pricing/seller/regular-price-previews'],
+    ['PUT', 'pricing/seller/regular-price-previews'],
   ])('refuses %s %s', async (method, path) => {
     const { response, upstream } = await run(method, path);
     expect(response.status).toBe(404);

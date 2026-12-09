@@ -7135,10 +7135,12 @@
     "result": {
       "title": "Price list result",
       "another": "Read another list",
+      "another-short": "New list",
       "guessed-title": "Check the columns",
       "guessed": "The columns were found from your header: {columns}.",
       "set-title": "{count, plural, one {# suggestion is ready} other {# suggestions are ready}}",
-      "set-text": "They are kept for 30 minutes. Nothing on your Offers has changed.",
+      "set-text": "They are below, under their lines, and kept for 30 minutes. Nothing on your Offers changes until you save.",
+      "set-text-failed": "They couldn't be shown. Read the list again in a moment.",
       "set-discard": "Discard them",
       "set-discard-failed": "They couldn't be discarded. Try again.",
       "set-discarded": "The suggestions were discarded.",
@@ -7175,11 +7177,12 @@
       "not-checked": "Not checked"
     },
     "match": {
-      "candidates": "{count} possible products",
+      "candidates": "{count} possible products.",
       "reason": {
         "not-your-categories": "Not one of your categories",
         "no-activity": "Your shop has no business activity for it"
-      }
+      },
+      "pick-one-help": "Choosing one of them comes soon; for now use Add offer."
     },
     "column": {
       "line": "Line",
@@ -7196,6 +7199,41 @@
       "no-variant": "No size to compare",
       "price": "Price {now} → {list}",
       "stock": "Stock {now} → {list}"
+    },
+    "staged": {
+      "suggested": "✦ Suggested",
+      "edited": "Your edit",
+      "price-now": "Price now {now}",
+      "stock-now": "Stock now {now}",
+      "none": "none",
+      "price": "New price",
+      "stock": "New stock",
+      "price-label": "New price for line {line}",
+      "stock-label": "New stock for line {line}",
+      "drop": "Drop the suggestion for line {line}",
+      "dropped-price": "Price suggestion dropped",
+      "dropped-stock": "Stock suggestion dropped",
+      "saved-price": "Price saved: {value}",
+      "saved-stock": "Stock saved: {value}",
+      "held-price": "Price saved: {value} · waits for review",
+      "stale": "Changed since the list was read. Read the list again or change it on the Offer page.",
+      "summary": "{suggested, plural, one {# suggested} other {# suggested}} · {edited, plural, one {# your edit} other {# your edits}}",
+      "region": "Suggestions to save",
+      "discard": "Discard",
+      "save": "{count, plural, one {Save # change} other {Save # changes}}",
+      "saving": "Saving…",
+      "preview": {
+        "accepted": "Goes live when saved",
+        "held": "Will be reviewed: a big change",
+        "unchanged": "Same as now",
+        "refused": {
+          "pricing-offer-not-found": "Offer not found",
+          "pricing-amount-out-of-range": "Price out of range",
+          "pricing-series-retired": "This size is no longer sold",
+          "pricing-regular-not-above-special": "Must be above the running special",
+          "other": "Can't be saved as it is"
+        }
+      }
     }
   }
 }
