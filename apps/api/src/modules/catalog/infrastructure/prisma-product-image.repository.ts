@@ -130,7 +130,7 @@ export class PrismaProductImageRepository implements ProductImageRepository {
   async list(market: MarketContext, productId: Id<'Product'>): Promise<readonly ProductImage[]> {
     const rows = await this.prisma.tx(market).catalogProductImage.findMany({
       where: { marketId: market.marketId, productId },
-      include: { renditions: true },
+      include: { renditions: true, masters: { select: { objectKey: true } } },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       take: 100,
     });
@@ -144,7 +144,7 @@ export class PrismaProductImageRepository implements ProductImageRepository {
   ): Promise<ProductImage | null> {
     const row = await this.prisma.tx(market).catalogProductImage.findFirst({
       where: { marketId: market.marketId, productId, id: imageId },
-      include: { renditions: true },
+      include: { renditions: true, masters: { select: { objectKey: true } } },
     });
     return row === null ? null : toImage(row);
   }
@@ -207,7 +207,7 @@ export class PrismaProductImageRepository implements ProductImageRepository {
     if (keys.length === 0) return [];
     const tx = this.prisma.tx(market);
     const productIds = [...new Set(keys.map((key) => key.split('/')[0] ?? ''))];
-    const [products, named] = await Promise.all([
+    const [products, named, namedMasters] = await Promise.all([
       tx.catalogProduct.findMany({
         where: { marketId: market.marketId, id: { in: productIds } },
         select: { id: true },
@@ -216,9 +216,13 @@ export class PrismaProductImageRepository implements ProductImageRepository {
         where: { marketId: market.marketId, objectKey: { in: [...keys] } },
         select: { objectKey: true },
       }),
+      tx.catalogProductImageMaster.findMany({
+        where: { marketId: market.marketId, objectKey: { in: [...keys] } },
+        select: { objectKey: true },
+      }),
     ]);
     const owned = new Set(products.map((product) => product.id));
-    const referenced = new Set(named.map((row) => row.objectKey));
+    const referenced = new Set([...named, ...namedMasters].map((row) => row.objectKey));
     return keys.filter((key) => owned.has(key.split('/')[0] ?? '') && !referenced.has(key));
   }
 
@@ -238,14 +242,22 @@ export class PrismaProductImageRepository implements ProductImageRepository {
         revisionImages: { none: {} },
         ...(query.afterId === null ? {} : { id: { gt: query.afterId } }),
       },
-      select: { id: true, productId: true, renditions: { select: { objectKey: true } } },
+      select: {
+        id: true,
+        productId: true,
+        renditions: { select: { objectKey: true } },
+        masters: { select: { objectKey: true } },
+      },
       orderBy: { id: 'asc' },
       take: query.limit,
     });
     return rows.map((row) => ({
       id: row.id as Id<'ProductImage'>,
       productId: row.productId as Id<'Product'>,
-      objectKeys: row.renditions.map((rendition) => rendition.objectKey),
+      objectKeys: [
+        ...row.renditions.map((rendition) => rendition.objectKey),
+        ...row.masters.map((master) => master.objectKey),
+      ],
     }));
   }
 
@@ -294,6 +306,7 @@ function toImage(row: {
   pixelHeight: number;
   byteSize: number;
   createdAt: Date;
+  masters?: readonly { objectKey: string }[];
   renditions: readonly {
     sizeCode: string;
     formatCode: string;
@@ -313,6 +326,7 @@ function toImage(row: {
     height: row.pixelHeight,
     uploadedBytes: row.byteSize,
     createdAt: Temporal.Instant.fromEpochMilliseconds(row.createdAt.getTime()),
+    masterObjectKey: row.masters?.[0]?.objectKey ?? null,
     renditions: [...row.renditions]
       .sort(
         (a, b) =>

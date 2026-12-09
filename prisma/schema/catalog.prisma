@@ -1228,6 +1228,9 @@ model CatalogProductImage {
   product              CatalogProduct                 @relation(fields: [marketId, productId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
   renditions           CatalogProductImageRendition[]
   revisionImages       CatalogProductRevisionImage[]
+  /// At most one (the key of the master is the photo's); a list only because the foreign key is composite.
+  masters              CatalogProductImageMaster[]
+  studioJobs           CatalogPhotoStudioJob[]
 
   @@id([marketId, id])
   @@unique([marketId, id, productId])
@@ -1302,6 +1305,93 @@ model CatalogProductImageRendition {
   @@id([marketId, imageId, sizeCode, formatCode])
   @@unique([marketId, objectKey])
   @@map("product_image_renditions")
+  @@schema("catalog")
+}
+
+/// The private master of a photo (photo studio phase 1a): the server's own re-encoded copy of the
+/// upload (metadata-free JPEG, at most 4096 px), the only input of every studio step. Its key is
+/// `<product id>/<image id>/master` (CHECK). It is never a rendition: no public route, no CDN, read
+/// only through the API with the product's access and `Cache-Control: no-store`. It goes with the
+/// photo row (cascade); after a takedown the row stays for the dispute, and the studio no longer
+/// processes it.
+model CatalogProductImageMaster {
+  marketId    String              @map("market_id") @db.VarChar(8)
+  tenantId    String              @map("tenant_id")
+  imageId     String              @map("image_id") @db.Uuid
+  productId   String              @map("product_id") @db.Uuid
+  objectKey   String              @map("object_key")
+  sha256      Bytes
+  byteSize    Int                 @map("byte_size")
+  pixelWidth  Int                 @map("pixel_width")
+  pixelHeight Int                 @map("pixel_height")
+  createdAt   DateTime            @map("created_at") @db.Timestamptz(6)
+  image       CatalogProductImage @relation(fields: [marketId, imageId, productId], references: [marketId, id, productId], onDelete: Cascade, onUpdate: Restrict)
+
+  @@id([marketId, imageId])
+  @@unique([marketId, objectKey])
+  @@map("product_image_masters")
+  @@schema("catalog")
+}
+
+/// The studio settings of a Market, versioned (photo studio phase 1a): a change is a new row, never
+/// an update, so a job names the exact settings it ran with. The current version is the highest. A
+/// Market with no row uses the built-in defaults (version 0, studio off). The admin page that
+/// writes them comes in phase 3.
+model CatalogPhotoStudioSettings {
+  marketId           String                 @map("market_id") @db.VarChar(8)
+  tenantId           String                 @map("tenant_id")
+  version            Int
+  /// Studio on for this Market: new photos get a master and a job.
+  enabled            Boolean
+  /// The background colour, `#RRGGBB` (CHECK).
+  backgroundHex      String                 @map("background_hex")
+  /// How much of the square the product fills, in percent.
+  fillPercent        Int                    @map("fill_percent") @db.SmallInt
+  /// Strength of the soft shadow and of the retouch, 0 to 100 (0 = off).
+  shadowStrength     Int                    @map("shadow_strength") @db.SmallInt
+  retouchStrength    Int                    @map("retouch_strength") @db.SmallInt
+  createdAt          DateTime               @map("created_at") @db.Timestamptz(6)
+  createdByAccountId String?               @map("created_by_account_id") @db.Uuid
+  jobs               CatalogPhotoStudioJob[]
+
+  @@id([marketId, version])
+  @@map("photo_studio_settings")
+  @@schema("catalog")
+}
+
+/// One studio run for one photo (photo studio phase 1a), the queue of the `photo-worker`: taken
+/// with `FOR UPDATE SKIP LOCKED`, held by a lease with a heartbeat (an expired lease puts the job
+/// back), and idempotent by the unique (image, settings version, engine version): a second enqueue
+/// of the same work adds nothing. `steps` is the log of the steps run. Goes with the photo (cascade).
+model CatalogPhotoStudioJob {
+  marketId        String                     @map("market_id") @db.VarChar(8)
+  tenantId        String                     @map("tenant_id")
+  id              String                     @db.Uuid
+  imageId         String                     @map("image_id") @db.Uuid
+  productId       String                     @map("product_id") @db.Uuid
+  settingsVersion Int                        @map("settings_version")
+  /// The studio engine and its steps, e.g. `studio-1`; a new engine is new work.
+  engineVersion   String                     @map("engine_version")
+  /// queued | running | done | failed (CHECK).
+  status          String
+  /// 0 = a seller's own photo, 1 = an import (lower).
+  priority        Int                        @db.SmallInt
+  attempts        Int                        @db.SmallInt
+  lockedBy        String?                    @map("locked_by")
+  leaseExpiresAt  DateTime?                  @map("lease_expires_at") @db.Timestamptz(6)
+  heartbeatAt     DateTime?                  @map("heartbeat_at") @db.Timestamptz(6)
+  /// Array of `{ step, outcome, ms }` (CHECK: an array).
+  steps           Json
+  failureCode     String?                    @map("failure_code")
+  createdAt       DateTime                   @map("created_at") @db.Timestamptz(6)
+  startedAt       DateTime?                  @map("started_at") @db.Timestamptz(6)
+  finishedAt      DateTime?                  @map("finished_at") @db.Timestamptz(6)
+  image           CatalogProductImage        @relation(fields: [marketId, imageId, productId], references: [marketId, id, productId], onDelete: Cascade, onUpdate: Restrict)
+  settings        CatalogPhotoStudioSettings @relation(fields: [marketId, settingsVersion], references: [marketId, version], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([marketId, id])
+  @@unique([marketId, imageId, settingsVersion, engineVersion])
+  @@map("photo_studio_jobs")
   @@schema("catalog")
 }
 

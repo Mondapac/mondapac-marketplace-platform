@@ -73,6 +73,11 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
   // Attributes A8: the merge pointer is looked up by target (the impact of a merge).
   'catalog.attribute_definitions_market_id_merged_into_id_idx':
     'CREATE INDEX attribute_definitions_market_id_merged_into_id_idx ON catalog.attribute_definitions USING btree (market_id, merged_into_id) WHERE (merged_into_id IS NOT NULL)',
+  // Photo studio phase 1a: the worker's queue scan reads only queued jobs and running leases.
+  'catalog.photo_studio_jobs_queued_idx':
+    "CREATE INDEX photo_studio_jobs_queued_idx ON catalog.photo_studio_jobs USING btree (market_id, priority, created_at, id) WHERE (status = 'queued'::text)",
+  'catalog.photo_studio_jobs_running_idx':
+    "CREATE INDEX photo_studio_jobs_running_idx ON catalog.photo_studio_jobs USING btree (market_id, lease_expires_at) WHERE (status = 'running'::text)",
   // Attributes A2: one open relaxation request per attribute definition (data design 3.21).
   'catalog.attribute_relaxation_requests_open_definition_key':
     "CREATE UNIQUE INDEX attribute_relaxation_requests_open_definition_key ON catalog.attribute_relaxation_requests USING btree (market_id, definition_id) WHERE (status = 'open'::text)",

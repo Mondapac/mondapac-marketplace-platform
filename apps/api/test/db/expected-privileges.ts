@@ -1975,6 +1975,24 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     },
     'catalog.product_image_renditions': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'catalog.product_revision_images': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // Photo studio phase 1a: a master and a settings version are written once; a job is inserted and
+    // then moved along by the photo worker (only the columns that move).
+    'catalog.product_image_masters': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'catalog.photo_studio_settings': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'catalog.photo_studio_jobs': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: [
+        'attempts',
+        'failure_code',
+        'finished_at',
+        'heartbeat_at',
+        'lease_expires_at',
+        'locked_by',
+        'started_at',
+        'status',
+        'steps',
+      ],
+    },
     'catalog.rate_counters': {
       table: ['DELETE', 'INSERT', 'SELECT', 'UPDATE'],
       columnUpdate: [],

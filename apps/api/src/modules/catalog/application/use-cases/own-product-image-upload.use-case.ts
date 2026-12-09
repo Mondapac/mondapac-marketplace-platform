@@ -5,6 +5,7 @@ import type { ObjectStore } from '../../../../platform/storage/object-store';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import { CATALOG_OWN_PRODUCT_EDIT } from '../../contracts/permissions';
 import { MAX_IMAGES_PER_PRODUCT } from '../images/image-limits';
+import type { PhotoStudioRepository, StudioJobPriority } from '../ports/photo-studio.repository';
 import { checkUploadData, storeProductImage } from '../images/store-product-image';
 import { ownedProduct, type ProductImageView } from '../images/own-product-access';
 import type { ImageProcessor, ImageRefusalCode } from '../ports/image-processor';
@@ -47,6 +48,9 @@ export interface OwnProductImageUploadDependencies {
   readonly save: Pick<SaveWorkingCopy, 'reserveSaves'>;
   readonly clock: Clock;
   readonly ids: IdGenerator;
+  /** The photo studio's rows (phase 1a); see `StoreProductImageDependencies`. */
+  readonly photoStudio?: PhotoStudioRepository;
+  readonly studioPriority?: StudioJobPriority;
 }
 
 /**
