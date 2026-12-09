@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261209-seller-assistant-change-set-save-source",
+  "area": "assistant",
+  "title": "دستیار فروشنده: منبع ذخیره (assistant / assistant-edited / manual) در Audit قیمت و موجودی",
+  "desc": "صفحهٔ نتیجه پیشنهادها را با همان نوشتن‌های pricing و inventory ذخیره می‌کند، ولی آن نوشتن‌ها هنوز برچسب X-Change-Set-Id را نمی‌خوانند و SELLER_CHANGE_SET_SOURCES_FACADE را صدا نمی‌زنند؛ پس Audit منبع را manual می‌بیند و سطر change set «used» نمی‌شود. ماژول assistant خودش pricing و inventory را وارد می‌کند، پس فراخوانی برعکس چرخهٔ ماژول می‌سازد پیشنهاد محمد (معمار): یک port در platform که assistant پیاده می‌کند و pricing و inventory پس از commit صدا می‌زنند (مثل STEP_UP_CONSUMER)، با پیش‌فرض manual.",
+  "src": "docs/modules/assistant/price-list.md",
+  "date": "2026-12-09",
+  "trig": "پیش از روشن شدن دستیار برای فروشنده‌های آزمایشی",
+  "prio": "بالا",
+  "status": "موکول"
+}

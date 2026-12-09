@@ -7135,13 +7135,18 @@
     "result": {
       "title": "Price list result",
       "another": "Read another list",
+      "another-short": "New list",
       "guessed-title": "Check the columns",
       "guessed": "The columns were found from your header: {columns}.",
-      "set-title": "{count, plural, one {# suggestion is ready} other {# suggestions are ready}}",
-      "set-text": "They are kept for 30 minutes. Nothing on your Offers has changed.",
+      "set-title": "{count, plural, one {# change is ready to save} other {# changes are ready to save}}",
+      "set-text": "They are below, under their lines, and kept for 30 minutes. Nothing on your Offers changes until you save.",
+      "set-text-failed": "They couldn't be shown. Read the list again in a moment.",
       "set-discard": "Discard them",
       "set-discard-failed": "They couldn't be discarded. Try again.",
       "set-discarded": "The suggestions were discarded.",
+      "set-expired": "The suggestions have expired (they are kept for 30 minutes). Read the list again to get new ones.",
+      "set-saved": "{count, plural, one {# change from your list was saved.} other {# changes from your list were saved.}}",
+      "set-none": "No change from your list is kept. Undo a drop to keep one, or",
       "notice": {
         "assistant-change-set-empty": "Every price and stock level in the list is already what your Offers have.",
         "assistant-change-set-limit": "You already have the most open suggestion sets. Discard one and read the list again.",
@@ -7175,18 +7180,19 @@
       "not-checked": "Not checked"
     },
     "match": {
-      "candidates": "{count} possible products",
+      "candidates": "{count} possible products.",
       "reason": {
         "not-your-categories": "Not one of your categories",
         "no-activity": "Your shop has no business activity for it"
-      }
+      },
+      "pick-one-help": "You can't choose here yet. Use Add offer to pick it."
     },
     "column": {
       "line": "Line",
       "product": "Product",
       "list": "In your list",
       "match": "Match",
-      "now": "Your Offer now",
+      "now": "Your Offer",
       "stock": "{count} in stock"
     },
     "now": {
@@ -7196,6 +7202,46 @@
       "no-variant": "No size to compare",
       "price": "Price {now} → {list}",
       "stock": "Stock {now} → {list}"
+    },
+    "staged": {
+      "suggested": "✦ Suggested",
+      "edited": "Changed by you",
+      "price-now": "Price now {now}",
+      "stock-now": "Stock now {now}",
+      "none": "none",
+      "price": "New price",
+      "stock": "New stock",
+      "price-label": "New price for line {line}",
+      "stock-label": "New stock for line {line}",
+      "drop-price": "Drop the price suggestion for {name}",
+      "drop-stock": "Drop the stock suggestion for {name}",
+      "undo": "Undo",
+      "undo-price": "Undo: bring back the price suggestion for {name}",
+      "undo-stock": "Undo: bring back the stock suggestion for {name}",
+      "dropped-price": "Price suggestion dropped",
+      "dropped-stock": "Stock suggestion dropped",
+      "saved-price": "Price saved: {value}",
+      "saved-stock": "Stock saved: {value}",
+      "held-price": "Price saved: {value} · waits for review",
+      "stale": "Changed since the list was read. Read the list again or change it on the Offer page.",
+      "summary-suggested": "{count} suggested",
+      "summary-edited": "{count} changed by you",
+      "region": "Suggestions to save",
+      "discard": "Discard",
+      "save": "{count, plural, one {Save # change} other {Save # changes}}",
+      "saving": "Saving…",
+      "preview": {
+        "accepted": "Goes live when saved",
+        "held": "Will be reviewed: a big change",
+        "unchanged": "Same as now",
+        "refused": {
+          "pricing-offer-not-found": "Offer not found",
+          "pricing-amount-out-of-range": "Price out of range",
+          "pricing-series-retired": "This size is no longer sold",
+          "pricing-regular-not-above-special": "Must be above the running special",
+          "other": "Can't be saved as it is"
+        }
+      }
     }
   }
 }

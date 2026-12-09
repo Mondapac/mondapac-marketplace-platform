@@ -72,16 +72,68 @@ const result = {
   },
   changeSetNotice: null,
 };
-export function callApi(method: string) {
-  if (method === 'POST') {
-    return Promise.resolve(
-      scenario === 'error'
-        ? {
-            ok: false,
-            failure: { status: 429, code: 'request.throttled', details: { retryAfterSeconds: 90 } },
-          }
-        : { ok: true, status: 200, body: result },
-    );
+const OFFER = '0190a000-0000-7000-8000-0000000000a2';
+const VARIANT = '0190a000-0000-7000-8000-0000000000b2';
+const SOURCE = '0190a000-0000-7000-8000-0000000000c2';
+// The change set of the read (PR 7): line 2's price 18.50 -> 19.90 and stock 3 -> 40.
+const set = {
+  id: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+  kind: 'price-list',
+  state: 'live',
+  createdAt: '2026-12-09T10:00:00Z',
+  // Far ahead: the page stops staging an expired set.
+  expiresAt: '2099-12-09T10:30:00Z',
+  rows: [
+    {
+      rowNo: 1,
+      target: { kind: 'offer-price', offerId: OFFER, variantId: VARIANT },
+      before: { amount: '1850', currency: 'AUD' },
+      after: { amount: '1990', currency: 'AUD' },
+      baseVersion: 3,
+      sourceLine: 2,
+      used: false,
+    },
+    {
+      rowNo: 2,
+      target: { kind: 'offer-stock', offerId: OFFER, variantId: VARIANT, sourceId: SOURCE },
+      before: { count: 3 },
+      after: { count: 40 },
+      baseVersion: 11,
+      sourceLine: 2,
+      used: false,
+    },
+  ],
+};
+const ok = (body: unknown) => Promise.resolve({ ok: true, status: 200, body });
+export function callApi(method: string, path: string, body?: unknown) {
+  if (method === 'POST' && path.endsWith('/price-lists')) {
+    return scenario === 'error'
+      ? Promise.resolve({
+          ok: false,
+          failure: { status: 429, code: 'request.throttled', details: { retryAfterSeconds: 90 } },
+        })
+      : ok(result);
   }
-  return Promise.resolve({ ok: true, status: 200, body: null });
+  if (method === 'GET' && path.includes('/change-sets/')) {
+    return ok(scenario === 'expired' ? { ...set, expiresAt: '2000-01-01T00:00:00Z' } : set);
+  }
+  if (method === 'POST' && path.endsWith('/regular-price-previews')) {
+    const lines = (body as { lines: { offerId: string; variantId: string; amount: string }[] })
+      .lines;
+    return ok({
+      lines: lines.map((line) => ({
+        offerId: line.offerId,
+        variantId: line.variantId,
+        // A price more than 20% from the one now waits for review (as rule R4 would say).
+        outcome: Number(line.amount) > 2200 ? 'held' : 'accepted',
+        code: null,
+        seriesVersion: 3,
+      })),
+    });
+  }
+  if (method === 'PUT' && path.endsWith('/regular-price')) {
+    return ok({ status: 'accepted', seriesVersion: 4, recordId: null, effectiveFrom: null });
+  }
+  if (method === 'PUT') return ok({ version: 12 });
+  return ok(null);
 }

@@ -98,10 +98,43 @@ with "Discard them" (`DELETE .../change-sets/:id`). The seller BFF allowlist has
 `GET`/`DELETE .../change-sets/:id`. The panel reaches the page from the assistant side panel
 ("Read a price list", shown when the plan has the `price-list` feature).
 
+## Saving the suggestions (PR 7)
+
+The result page reads the set (`GET .../change-sets/:id`) and turns each unused `offer-price` and
+`offer-stock` row into a field under its line (`sourceLine`): the value now, the list's value marked
+"✦ Suggested" (a seller change shows "Your edit"), and ✕ to drop it. The save bar counts
+"N suggested · M your edits"; Discard discards the set on the server. "Save N changes" sends each
+kept value through the same writes as the Offer page (`sendSizeWrites`: `PUT pricing/seller/offers/
+:id/variants/:id/regular-price` with the step-up guard, `PUT inventory/seller/offers/:id/variants/
+:id/sources/:id/stock`), with `expectedVersion` = the row's `baseVersion`. So every rule of those
+writes holds, and a value changed since the list was read is refused as stale (`conflict.stale`),
+never overwritten: the field goes and says so. A price saved but held for review (rule R4,
+`pending-review`) shows "Saved · waits for review". Before anything is sent, the price fields of the
+page shown are previewed (`POST pricing/seller/regular-price-previews`, PR 4a, at most 50 lines a
+call, each amount once): "Goes live when saved", "Will be reviewed", or the refusal. No preview is no
+badge; the save still decides. The seller BFF allowlist gains that POST. Rows for new draft Offers
+(`draft-*`) are not staged here.
+
+Dropped values can be brought back (Undo). When the set's 30 minutes are over the page stops
+staging: the fields are read-only, the save bar goes and a banner says to read the list again; a
+throttled preview waits for its `retryAfterSeconds`. After a save the banner counts what was saved.
+
+Deliberate deviation from the design (reviewed by Mohammad, 9 Dec): the design put suggestions into
+the existing Offers list or quick-entry table. For a price list they are staged on the result page,
+which keeps every row's read-time version and is not limited to the Offers of one list page. What the
+design requires holds: unsaved, marked ✦, saved only by the normal writes. Bulk edits (phase 2),
+where the seller already is in the Offers list, may stage there.
+
+The saves do not yet send `X-Change-Set-Id`, so the Audit source stays `manual` and the set's rows
+are not marked used (deferred: `seller-assistant-change-set-save-source`, a module-cycle question
+for the architect; the review recommends a port in `platform/` that assistant implements, like
+`STEP_UP_CONSUMER`). Until then, reading the same set again within its 30 minutes shows suggestions
+that were already saved; saving one again is refused as stale, so nothing is overwritten.
+
 ## Not in this PR
 
-The bulk product request for "matched"/"likely" rows, staging the suggestions into the quick-entry
-table and the bulk save with the rows' versions, an Offer found from a barcode, Offers with several
+The bulk draft Offers for "matched"/"likely" rows and the "Not on Mondapac" rows into the seller's
+own product import (next PR; john's choice of 9 Dec), an Offer found from a barcode, Offers with several
 Variants or locations, and every model step. The result list is in memory (nothing is stored), so it
 has chips, search and paging but not the full super list (views, saved filters, export). Deferred
 items are in `docs/future-enhancements` (area assistant): `seller-assistant-price-list-apply`,

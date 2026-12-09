@@ -19,6 +19,7 @@ import {
   type PriceListResult,
   type ResultRow,
 } from './price-list-logic.ts';
+import type { ChangeSetViewBody } from './suggestions-logic.ts';
 import { PriceListPage } from './price-list-page.tsx';
 
 const row = (line: number, patch: Partial<ResultRow> = {}): ResultRow => ({
@@ -74,6 +75,68 @@ const RESULT: PriceListResult = {
 };
 
 const ok = <T,>(body: T): ApiResult<T> => ({ ok: true, status: 200, body });
+
+const SET_ID = RESULT.changeSet?.id ?? '';
+const OFFER = '0190a000-0000-7000-8000-0000000000a2';
+const VARIANT = '0190a000-0000-7000-8000-0000000000b2';
+const SOURCE = '0190a000-0000-7000-8000-0000000000c2';
+/** The change set of RESULT: line 2's price 5.00 -> 7.00 and stock 4 -> 9. */
+const SET_VIEW: ChangeSetViewBody = {
+  id: SET_ID,
+  kind: 'price-list',
+  state: 'live',
+  createdAt: '2026-12-09T10:00:00Z',
+  // Far ahead: the page stops staging an expired set.
+  expiresAt: '2099-12-09T10:30:00Z',
+  rows: [
+    {
+      rowNo: 1,
+      target: { kind: 'offer-price', offerId: OFFER, variantId: VARIANT },
+      before: { amount: '500', currency: 'AUD' },
+      after: { amount: '700', currency: 'AUD' },
+      baseVersion: 3,
+      sourceLine: 2,
+      used: false,
+    },
+    {
+      rowNo: 2,
+      target: { kind: 'offer-stock', offerId: OFFER, variantId: VARIANT, sourceId: SOURCE },
+      before: { count: 4 },
+      after: { count: 9 },
+      baseVersion: 11,
+      sourceLine: 2,
+      used: false,
+    },
+  ],
+};
+
+type Route = (method: string, path: string, body: unknown) => ApiResult<unknown> | undefined;
+/** Answers each call by its route; `extra` goes first, then the read, the set and the preview. */
+function routes(extra: Route = () => undefined, preview: 'accepted' | 'held' = 'accepted') {
+  callApi.mockImplementation((...args: unknown[]) => Promise.resolve(answer(args)));
+  function answer(args: unknown[]): ApiResult<unknown> {
+    const [method, path, body] = args as [string, string, unknown];
+    const own = extra(method, path, body);
+    if (own !== undefined) return own;
+    if (method === 'POST' && path.endsWith('/price-lists')) return ok(RESULT);
+    if (method === 'GET' && path.includes('/change-sets/')) return ok(SET_VIEW);
+    if (method === 'POST' && path === 'pricing/seller/regular-price-previews') {
+      const lines = (body as { lines: { offerId: string; variantId: string }[] }).lines;
+      return ok({
+        lines: lines.map((line) => ({ ...line, outcome: preview, code: null, seriesVersion: 3 })),
+      });
+    }
+    return ok(null);
+  }
+}
+const readList = async () => {
+  paste('x');
+  fireEvent.click(screen.getByLabelText('These prices include GST'));
+  fireEvent.click(readButton());
+  await screen.findByRole('heading', { name: 'Price list result' });
+};
+const callsOf = (method: string, part: string) =>
+  callApi.mock.calls.filter(([m, p]) => m === method && String(p).includes(part));
 const mount = (maxFileBytes?: number) =>
   render(
     <NextIntlClientProvider locale="en-AU" messages={messages} timeZone="Australia/Brisbane">
@@ -135,7 +198,7 @@ describe('the price list page', () => {
   });
 
   it('sends the pasted table with a new conversation id and the CSRF token', async () => {
-    callApi.mockResolvedValue(ok(RESULT));
+    routes();
     mount();
     paste('SKU\tPrice\nA\t7');
     fireEvent.click(screen.getByLabelText('These prices include GST'));
@@ -161,12 +224,16 @@ describe('the price list page', () => {
   });
 
   it('shows the counts, the values now beside the list, and the skipped rows', async () => {
-    callApi.mockResolvedValue(ok(RESULT));
+    // The set can't be read: the line keeps its plain comparison.
+    routes((method) =>
+      method === 'GET' ? { ok: false, failure: { status: 404, code: 'x' } } : undefined,
+    );
     mount();
     paste('x');
     fireEvent.click(screen.getByLabelText('These prices include GST'));
     fireEvent.click(readButton());
-    await screen.findByText('2 suggestions are ready');
+    await screen.findByText('2 changes are ready to save');
+    await screen.findByText(/couldn't be shown/);
     expect(screen.getByText('Check the columns')).toBeTruthy();
     expect(screen.getByText('Price $5.00 → $7.00')).toBeTruthy();
     expect(screen.getByText('Stock 4 → 9')).toBeTruthy();
@@ -183,19 +250,122 @@ describe('the price list page', () => {
   });
 
   it("discards the suggestions with the seller's own call", async () => {
-    callApi.mockResolvedValueOnce(ok(RESULT)).mockResolvedValueOnce(ok(null));
+    routes();
     mount();
-    paste('x');
-    fireEvent.click(screen.getByLabelText('These prices include GST'));
-    fireEvent.click(readButton());
+    await readList();
+    await screen.findByLabelText('New price for line 2');
     fireEvent.click(await screen.findByRole('button', { name: 'Discard them' }));
     await screen.findByText('The suggestions were discarded.');
-    expect(callApi.mock.calls[1]).toEqual([
-      'DELETE',
-      `assistant/own/seller-assistant/change-sets/${RESULT.changeSet?.id}`,
-      undefined,
-      'csrf-1',
+    expect(callsOf('DELETE', '/change-sets/')).toEqual([
+      ['DELETE', `assistant/own/seller-assistant/change-sets/${SET_ID}`, undefined, 'csrf-1'],
     ]);
+    expect(screen.queryByLabelText('New price for line 2')).toBeNull();
+  });
+
+  it('puts the suggestions under their line as fields, with what saving would do', async () => {
+    routes();
+    mount();
+    await readList();
+    const price = await screen.findByLabelText<HTMLInputElement>('New price for line 2');
+    const stock = screen.getByLabelText<HTMLInputElement>('New stock for line 2');
+    expect([price.value, stock.value]).toEqual(['7.00', '9']);
+    expect(screen.getByText('Price now $5.00')).toBeTruthy();
+    expect(screen.getByText('Stock now 4')).toBeTruthy();
+    expect(screen.getAllByText('✦ Suggested')).toHaveLength(2);
+    expect(await screen.findByText('Goes live when saved')).toBeTruthy();
+    expect(callsOf('POST', 'regular-price-previews')[0]?.[2]).toEqual({
+      lines: [{ offerId: OFFER, variantId: VARIANT, amount: '700' }],
+    });
+    expect(screen.getByText('2 suggested')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Save 2 changes' })).toBeTruthy();
+  });
+
+  it("marks a changed value as the seller's edit and drops one on ✕", async () => {
+    routes();
+    mount();
+    await readList();
+    const price = await screen.findByLabelText('New price for line 2');
+    fireEvent.change(price, { target: { value: '6.50' } });
+    expect(screen.getByText('Changed by you')).toBeTruthy();
+    expect(screen.getByText('1 suggested · 1 changed by you')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Drop the stock suggestion for Item 2' }));
+    expect(screen.queryByLabelText('New stock for line 2')).toBeNull();
+    expect(screen.getByText('Stock suggestion dropped')).toBeTruthy();
+    // Focus moves to Undo, and back to the field after Undo.
+    await waitFor(() => expect(document.activeElement?.textContent).toBe('Undo'));
+    expect(screen.getByRole('button', { name: 'Save 1 change' })).toBeTruthy();
+    expect(screen.getByText('1 change is ready to save')).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Undo: bring back the stock suggestion for Item 2' }),
+    );
+    expect(screen.getByLabelText<HTMLInputElement>('New stock for line 2').value).toBe('9');
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByLabelText('New stock for line 2')),
+    );
+  });
+
+  it('saves through the normal price and stock writes at the versions the list was read at', async () => {
+    routes(undefined, 'held');
+    mount();
+    await readList();
+    await screen.findByLabelText('New price for line 2');
+    callApi.mockClear();
+    routes((method, path) => {
+      if (method !== 'PUT') return undefined;
+      return path.endsWith('/regular-price')
+        ? ok({ status: 'pending-review', seriesVersion: 4, recordId: null, effectiveFrom: null })
+        : ok({ version: 12 });
+    }, 'held');
+    fireEvent.click(screen.getByRole('button', { name: 'Save 2 changes' }));
+    await screen.findByText('Price saved: $7.00 · waits for review');
+    expect(screen.getByText('Stock saved: 9')).toBeTruthy();
+    // Nothing is staged any more: the banner says what was saved, not that changes wait.
+    expect(screen.getByText('2 changes from your list were saved.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Discard them' })).toBeNull();
+    expect(callsOf('PUT', '')).toEqual([
+      [
+        'PUT',
+        `pricing/seller/offers/${OFFER}/variants/${VARIANT}/regular-price`,
+        { amount: '700', currency: 'AUD', expectedVersion: 3 },
+        'csrf-1',
+      ],
+      [
+        'PUT',
+        `inventory/seller/offers/${OFFER}/variants/${VARIANT}/sources/${SOURCE}/stock`,
+        { onHand: 9, expectedVersion: 11 },
+        'csrf-1',
+      ],
+    ]);
+  });
+
+  it('never overwrites a value changed since the list was read', async () => {
+    routes((method, path) => {
+      if (method !== 'PUT') return undefined;
+      return path.endsWith('/regular-price')
+        ? { ok: false, failure: { status: 409, code: 'conflict.stale' } }
+        : ok({ version: 12 });
+    });
+    mount();
+    await readList();
+    await screen.findByLabelText('New price for line 2');
+    fireEvent.click(screen.getByRole('button', { name: 'Save 2 changes' }));
+    await screen.findByText(/Changed since the list was read/);
+    expect(screen.queryByLabelText('New price for line 2')).toBeNull();
+    expect(callsOf('PUT', '')).toHaveLength(2);
+  });
+
+  it('stops staging once the set has expired', async () => {
+    routes((method, path) =>
+      method === 'GET' && path.includes('/change-sets/')
+        ? ok({ ...SET_VIEW, expiresAt: '2000-01-01T00:00:00Z' })
+        : undefined,
+    );
+    mount();
+    await readList();
+    await screen.findByText(/have expired/);
+    expect(screen.getByLabelText<HTMLInputElement>('New price for line 2').disabled).toBe(true);
+    expect(screen.queryByRole('button', { name: /^Save/ })).toBeNull();
+    expect(callsOf('POST', 'regular-price-previews')).toHaveLength(0);
   });
 
   it('says why the list was refused, with the wait for a throttle', async () => {
