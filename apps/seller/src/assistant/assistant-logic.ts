@@ -31,7 +31,45 @@ export interface AssistantReply {
   readonly sentences: readonly string[];
   readonly notices: readonly string[];
   readonly usage: AssistantUsage;
+  /** The bulk edit this message prepared (phase 2): counts and the search, never a value. */
+  readonly changeSet?: BulkEditCardBody | null;
+  /** A bulk edit of more than 200 Offers the seller must continue themselves. */
+  readonly confirmBulkEdit?: BulkEditConfirmBody | null;
 }
+
+/** The seller's own Continue on a large bulk edit (no model; the server parses the card again). */
+export const BULK_EDITS_PATH = 'assistant/own/seller-assistant/change-sets/bulk-edits';
+
+export interface BulkEditSearchBody {
+  readonly text: string | null;
+  readonly status: string | null;
+}
+
+/** A prepared bulk edit as the reply (or the Continue route) answers it. */
+export interface BulkEditCardBody {
+  readonly changeSetId: string;
+  readonly field: 'price' | 'stock';
+  readonly search: BulkEditSearchBody;
+  readonly offers: number;
+  readonly rows: number;
+  readonly unchanged: number;
+  readonly withheld: number;
+  readonly outOfRange: number;
+  readonly skipped: number;
+  readonly allLocations: boolean;
+  readonly expiresAt: string;
+}
+
+export interface BulkEditConfirmBody {
+  readonly search: BulkEditSearchBody;
+  readonly offers: number;
+  /** The instruction as the server wrote it; sent back unchanged. */
+  readonly change: Readonly<Record<string, unknown>>;
+}
+
+/** The review page of a prepared bulk edit. */
+export const bulkEditHref = (changeSetId: string): string =>
+  `/offers/bulk-edit?changeSet=${encodeURIComponent(changeSetId)}`;
 
 /** One line of the conversation as the panel shows it. */
 export type ChatLine =
@@ -40,6 +78,8 @@ export type ChatLine =
       readonly role: 'assistant';
       readonly sentences: readonly string[];
       readonly notices: readonly string[];
+      readonly changeSet?: BulkEditCardBody | null;
+      readonly confirm?: BulkEditConfirmBody | null;
     };
 
 /**

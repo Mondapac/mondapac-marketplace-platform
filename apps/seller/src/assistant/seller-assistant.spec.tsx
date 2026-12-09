@@ -162,6 +162,63 @@ describe('the seller assistant panel', () => {
     expect(screen.getByText('119 of 300 messages left this month')).toBeTruthy();
   });
 
+  it("asks the seller's own Continue for a large bulk edit, then links its review page", async () => {
+    callApi.mockResolvedValueOnce(status('available'));
+    mount();
+    await openPanel();
+    const change = { field: 'price', op: 'multiply', factor: '1.1' };
+    callApi.mockResolvedValueOnce(
+      ok({
+        conversationId: 'c',
+        sentences: ['This changes 350 offers.'],
+        notices: [],
+        usage: { ...USAGE, messagesUsed: 181 },
+        changeSet: null,
+        confirmBulkEdit: { search: { text: 'rice', status: null }, offers: 350, change },
+      }),
+    );
+    fireEvent.change(screen.getByLabelText('Message to the assistant'), {
+      target: { value: 'rice 10% up' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    await screen.findByText('This changes 350 offers. Continue?');
+    callApi.mockResolvedValueOnce(fail(409, 'assistant.bulk-edit-offers-changed'));
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    await screen.findByText('More offers match now than before. Ask again to see the new count.');
+    callApi.mockResolvedValueOnce(
+      ok({
+        changeSetId: 'set-1',
+        field: 'price',
+        search: { text: 'rice', status: null },
+        offers: 350,
+        rows: 360,
+        unchanged: 0,
+        withheld: 0,
+        outOfRange: 2,
+        skipped: 1,
+        allLocations: false,
+        expiresAt: '2099-01-01T00:00:00Z',
+      }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    const link = await screen.findByRole('link', { name: 'Review suggestions' });
+    expect(link.getAttribute('href')).toBe('/offers/bulk-edit?changeSet=set-1');
+    expect(screen.getByText('360 new prices are ready for 350 offers.')).toBeTruthy();
+    expect(screen.getByText('3 sizes were left out. The review page says why.')).toBeTruthy();
+    const [method, url, body] = callApi.mock.calls.at(-1)!;
+    expect([method, url]).toEqual([
+      'POST',
+      'assistant/own/seller-assistant/change-sets/bulk-edits',
+    ]);
+    expect(body).toEqual({
+      conversationId: expect.any(String),
+      text: 'rice',
+      status: null,
+      change,
+      offers: 350,
+    });
+  });
+
   it('keeps the conversation but takes no message once the month is used up', async () => {
     callApi.mockResolvedValueOnce(status('available'));
     mount();

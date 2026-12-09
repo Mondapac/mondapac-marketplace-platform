@@ -76,8 +76,22 @@ describe('own Offer list query', () => {
         page: 1,
         pageSize: 25,
         paging: 'pages',
+        offerIds: null,
       },
     });
+  });
+
+  it('narrows to named Offers: comma-separated ids, at most 100', () => {
+    const a = '018f3a2e-7b1c-7d4e-8a9b-0c1d2e3f4a5b';
+    const b = '018f3a2e-7b1c-7d4e-8a9b-0c1d2e3f4a5c';
+    expect(parseOfferListQuery({ offerIds: `${a},${b}` })).toMatchObject({
+      ok: true,
+      value: { offerIds: [a, b] },
+    });
+    expect(parseOfferListQuery({ offerIds: 'not-an-id' }).ok).toBe(false);
+    expect(parseOfferListQuery({ offerIds: 5 })).toEqual(fields('offerIds', 'type'));
+    const many = Array.from({ length: 101 }, () => a).join(',');
+    expect(parseOfferListQuery({ offerIds: many }).ok).toBe(false);
   });
 
   it('sorts a SKU from A to Z by default and trims the search text', () => {

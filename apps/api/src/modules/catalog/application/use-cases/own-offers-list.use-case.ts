@@ -1,6 +1,7 @@
-import { err, ok } from '@mondapac/shared-kernel';
+import { err, ok, parseId } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
+import { parseExportIds } from '../../../../platform/list-export';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import { CATALOG_OWN_PRODUCT_EDIT, CATALOG_OWN_PRODUCT_VIEW } from '../../contracts/permissions';
 import {
@@ -68,7 +69,11 @@ const LIST_KEYS = new Set<string>([
   'page',
   'pageSize',
   'paging',
+  'offerIds',
 ]);
+
+/** At most this many Offers one list call may name (`offerIds`, a page of 100). */
+export const OWN_OFFER_LIST_MAX_IDS = 100;
 
 export interface OwnOffersListInput {
   /** Keyset mode (no list key given). */
@@ -86,6 +91,12 @@ export interface OwnOffersListInput {
   readonly pageSize?: unknown;
   /** The Market's "List paging" setting: `pages` (default, with a total) or `prev-next`. */
   readonly paging?: unknown;
+  /**
+   * Only these Offers (comma-separated ids, at most 100; the seller assistant's review page names
+   * the Offers of a change set): the other filters still apply, an id that is not one of the
+   * seller's listed Offers is simply absent.
+   */
+  readonly offerIds?: unknown;
 }
 
 export interface OwnOffersListOutput {
@@ -234,7 +245,7 @@ export class OwnOffersList extends UseCase<
     } catch {
       return err({ code: 'access.unavailable' });
     }
-    const filter = offerFilterOf(q, locale);
+    const filter = offerFilterOf(q, locale, q.offerIds);
     const window = pageWindow(q);
     const read = await this.deps.unitOfWork.run(
       market,
@@ -367,6 +378,7 @@ interface ParsedOfferListQuery {
   readonly page: number;
   readonly pageSize: number;
   readonly paging: ListPagingMode;
+  readonly offerIds: readonly Id<'Offer'>[] | null;
 }
 
 const absent = (value: unknown): boolean => value === undefined || value === null || value === '';
@@ -432,5 +444,23 @@ export function parseOfferListQuery(
   if ((paged.value.page - 1) * paged.value.pageSize >= MAX_OWN_OFFER_ROWS) {
     return invalid('page', 'range');
   }
-  return ok({ view, text, status, listed, ...paged.value });
+  let offerIds: readonly Id<'Offer'>[] | null = null;
+  if (!absent(record['offerIds'])) {
+    const raw = record['offerIds'];
+    if (typeof raw !== 'string') return invalid('offerIds', 'type');
+    const parsed = parseExportIds(raw, OWN_OFFER_LIST_MAX_IDS, (part) => {
+      const id = parseId<'Offer'>(part);
+      return id !== null && id.ok ? id.value : null;
+    });
+    if (!parsed.ok) {
+      return invalid(
+        'offerIds',
+        parsed.error.code === 'validation.failed'
+          ? (parsed.error.fields[0]?.code ?? 'format')
+          : 'range',
+      );
+    }
+    offerIds = parsed.value;
+  }
+  return ok({ view, text, status, listed, ...paged.value, offerIds });
 }
