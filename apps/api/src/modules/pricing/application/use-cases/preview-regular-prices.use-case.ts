@@ -6,7 +6,13 @@ import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work'
 import { PRICING_PRICE_EDIT } from '../../contracts/permissions';
 import { priceAmount } from '../../domain/price-amount';
 import type { PriceSeries } from '../../domain/price-series';
-import { PRICE_PREVIEW_LIMITS, PRICE_PREVIEW_SELLER_LIMITS } from '../../domain/write-rate-limits';
+import {
+  PRICE_PREVIEW_LIMITS,
+  PRICE_PREVIEW_REFERENCE_LIMITS,
+  PRICE_PREVIEW_REFERENCE_SELLER_LIMITS,
+  PRICE_PREVIEW_SELLER_LIMITS,
+  type WriteRateLimit,
+} from '../../domain/write-rate-limits';
 import { isActingAsSession } from '../acting-as';
 import type { OfferSellUnitsSource, PricedOfferView } from '../ports/offer-sell-units';
 import type { PriceSeriesRepository } from '../ports/price-series.repository';
@@ -20,6 +26,7 @@ import {
 import { decideRegularPrice } from '../regular-price-decision';
 import {
   reserveWriteAllowance,
+  sellerCounterKey,
   type WriteAllowanceDependencies,
   type WriteThrottled,
 } from '../write-allowance';
@@ -151,24 +158,11 @@ export class PreviewRegularPrices extends UseCase<
     const sellerId = actor.sellerId;
 
     // Every line counts, refused or not, before any Offer is read (anti-probing).
-    for (const [key, limits] of [
+    const counted = await this.reserve(context, lines.length, [
       [actor.accountId, PRICE_PREVIEW_LIMITS],
-      [sellerId as unknown as Id<'Account'>, PRICE_PREVIEW_SELLER_LIMITS],
-    ] as const) {
-      const allowed = await reserveWriteAllowance(this.deps, context, key, limits, lines.length);
-      if (!allowed.ok) {
-        this.#logger.warn({
-          msg: 'pricing.preview-regular-prices.throttled',
-          sellerId,
-          accountId: actor.accountId,
-          lines: lines.length,
-          retryAfterSeconds: allowed.error.retryAfterSeconds,
-          marketId: market.marketId,
-          correlationId: context.correlationId,
-        });
-        return allowed;
-      }
-    }
+      [sellerCounterKey(sellerId), PRICE_PREVIEW_SELLER_LIMITS],
+    ]);
+    if (!counted.ok) return counted;
 
     const offers = await this.deps.offers.sellUnitsOf(context, [
       ...new Set(lines.map((line) => line.offerId)),
@@ -198,6 +192,21 @@ export class PreviewRegularPrices extends UseCase<
       { readOnly: true },
     );
     if (!read.ok) throw new Error('pricing.preview-regular-prices: the read unit failed');
+
+    // The lines measured against the Variant's reference (a first price, R4) are the ones that
+    // leak where the band lies: counted once more, in their own tighter kinds (Hassan, PR 1786),
+    // before the reference is read.
+    const measuredLines = lines.filter((_, index) => {
+      const found = read.value[index] ?? null;
+      return owned[index] !== null && this.deps.reference !== undefined && firstPrice(found);
+    }).length;
+    if (measuredLines > 0) {
+      const measuredCounted = await this.reserve(context, measuredLines, [
+        [actor.accountId, PRICE_PREVIEW_REFERENCE_LIMITS],
+        [sellerCounterKey(sellerId), PRICE_PREVIEW_REFERENCE_SELLER_LIMITS],
+      ]);
+      if (!measuredCounted.ok) return measuredCounted;
+    }
 
     const now = this.deps.clock.now();
     const taxInclusive = this.deps.policies.pricesIncludeTax(market);
@@ -250,7 +259,7 @@ export class PreviewRegularPrices extends UseCase<
 
     let measured: VariantReference | null = null;
     const reference = this.deps.reference;
-    if ((found === null || !found.hasPrice) && reference !== undefined) {
+    if (firstPrice(found) && reference !== undefined) {
       // Read outside any unit, once per Variant of the request (as the save reads it).
       const key = `${offer.productId}|${line.variantId}`;
       let pending = references.get(key);
@@ -300,6 +309,32 @@ export class PreviewRegularPrices extends UseCase<
     };
   }
 
+  /** Counts `weight` attempts on each (key, limits) in turn; the first refusal is answered. */
+  private async reserve(
+    context: CallContext,
+    weight: number,
+    counters: readonly (readonly [Id<'Account'>, readonly WriteRateLimit[]])[],
+  ): Promise<Result<true, WriteThrottled>> {
+    for (const [key, limits] of counters) {
+      const allowed = await reserveWriteAllowance(this.deps, context, key, limits, weight);
+      if (!allowed.ok) {
+        this.#logger.warn({
+          msg: 'pricing.preview-regular-prices.throttled',
+          kinds: limits.map((limit) => limit.kind).join(','),
+          lines: weight,
+          retryAfterSeconds: allowed.error.retryAfterSeconds,
+          ...(context.actor.kind === 'authenticated'
+            ? { sellerId: context.actor.sellerId, accountId: context.actor.accountId }
+            : {}),
+          marketId: context.market.marketId,
+          correlationId: context.correlationId,
+        });
+        return allowed;
+      }
+    }
+    return ok(true);
+  }
+
   /** Ids, codes and counts only: never an amount (P 12.3). */
   private log(msg: string, context: CallContext, fields: Record<string, string | number>): void {
     const actor = context.actor;
@@ -311,6 +346,11 @@ export class PreviewRegularPrices extends UseCase<
       correlationId: context.correlationId,
     });
   }
+}
+
+/** A series with no price ever in force takes a first price, measured against the reference. */
+function firstPrice(found: PriceSeries | null): boolean {
+  return found === null || !found.hasPrice;
 }
 
 function refused(

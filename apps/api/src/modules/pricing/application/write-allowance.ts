@@ -46,3 +46,11 @@ export async function reserveWriteAllowance(
     ? ok(true)
     : err({ code: 'request.throttled', retryAfterSeconds: verdict.retryAfterSeconds });
 }
+
+/**
+ * The key of a per-SELLER counter: the counter rows keep it in the `actor_account_id` column (a
+ * plain uuid, no foreign key), and the seller kinds never meet an account id.
+ */
+export function sellerCounterKey(sellerId: Id<'Seller'>): Id<'Account'> {
+  return sellerId as unknown as Id<'Account'>;
+}

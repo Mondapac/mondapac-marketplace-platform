@@ -7,7 +7,11 @@ import {
   testCallContext,
 } from '@mondapac/shared-kernel/testing';
 import { Client } from 'pg';
-import { FakeOfferSellUnits } from '../support/pricing-fakes';
+import {
+  FakeOfferSellUnits,
+  InMemoryFirstPriceReference,
+  InMemoryPriceSeries,
+} from '../support/pricing-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS, TEST_MARKETS } from '../support/test-config';
 import { PreviewRegularPrices } from '../../src/modules/pricing/application/use-cases/preview-regular-prices.use-case';
 import { SetRegularPrice } from '../../src/modules/pricing/application/use-cases/set-regular-price.use-case';
@@ -34,7 +38,7 @@ import { testDatabaseUrl } from './test-database';
 // `pricing.preview-regular-prices` on PostgreSQL (seller assistant phase 1, PR 4a), for both
 // Market fixtures, with the real repositories: a preview writes no series, record, audit row or
 // outbox event (its series read runs in a read-only unit, which refuses a write), and its only
-// rows are the preview counters, counted per line in their own kinds.
+// rows are the preview counters, counted per line in their own kinds (first prices once more).
 
 const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
 const admitAll: AuthorisationCheck = { check: () => Promise.resolve({ allowed: true }) };
@@ -90,7 +94,12 @@ describe.each(TEST_MARKETS)(
         ids,
       };
       return {
-        preview: new PreviewRegularPrices(gate, common),
+        // R4's reads in memory (no other business sells the Variant): what matters here is
+        // that a first price is measured, so its line is counted in the reference kinds.
+        preview: new PreviewRegularPrices(gate, {
+          ...common,
+          reference: new InMemoryFirstPriceReference(new InMemoryPriceSeries()).ports,
+        }),
         save: new SetRegularPrice(gate, {
           ...common,
           throttles: new PrismaWriteRefusalThrottleRepository(persistence.service),
@@ -208,10 +217,14 @@ describe.each(TEST_MARKETS)(
       ).toBe(auditBefore);
       const { rows: counters } = await sql.query<{ kind: string; actor: string; count: number }>(
         `SELECT kind, actor_account_id AS actor, count FROM pricing.write_rate_counters
-        WHERE market_id = $1 AND actor_account_id IN ($2, $3) ORDER BY kind`,
+        WHERE market_id = $1 AND actor_account_id IN ($2, $3) ORDER BY kind COLLATE "C"`,
         [code, accountId, sellerId],
       );
       expect(counters.map((c) => [c.kind, c.actor, c.count])).toEqual([
+        // Only the first price (the line measured against the reference) counts here.
+        ['preview-reference.account.day', accountId, 1],
+        ['preview-reference.account.minute', accountId, 1],
+        ['preview-reference.seller.day', sellerId, 1],
         ['preview.account.day', accountId, 2],
         ['preview.account.minute', accountId, 2],
         ['preview.seller.day', sellerId, 2],

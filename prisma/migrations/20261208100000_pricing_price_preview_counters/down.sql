@@ -5,7 +5,7 @@
 SET lock_timeout = '5s';
 
 DELETE FROM "pricing"."write_rate_counters"
-  WHERE "kind" IN ('preview.account.day', 'preview.account.minute', 'preview.seller.day');
+  WHERE "kind" LIKE 'preview%';
 ALTER TABLE "pricing"."write_rate_counters"
   DROP CONSTRAINT "write_rate_counters_kind_check",
   ADD CONSTRAINT "write_rate_counters_kind_check" CHECK ("kind" IN

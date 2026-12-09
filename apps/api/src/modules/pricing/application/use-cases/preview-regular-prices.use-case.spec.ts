@@ -308,6 +308,39 @@ describe.each(['AU', 'ZZ'] as const)('pricing.preview-regular-prices in market %
     expect((await s.saved(fixture.base)).ok).toBe(true);
   });
 
+  it('counts first-price lines (measured against the reference) in their own tighter kinds', async () => {
+    const t = setup();
+    const s = t.seller();
+    const priced = t.seller();
+    await priced.saved(fixture.base);
+    // A line on a priced series is not measured: it never touches the reference allowance.
+    for (let n = 0; n < 60; n += 1) await linesOf(t, priced.context, [priced.line(fixture.held)]);
+    for (let n = 0; n < 50; n += 1) await linesOf(t, s.context, [s.line(fixture.base)]);
+
+    const refused = await t.preview.execute(s.context, { lines: [s.line(fixture.base)] });
+
+    expect(refused).toEqual({
+      ok: false,
+      error: { code: 'request.throttled', retryAfterSeconds: 60 },
+    });
+    const kinds = (key: string) =>
+      [...t.counters.rows.entries()]
+        .filter(([k]) => k.endsWith(`|${key}`))
+        .map(([k, row]) => [k.split('|')[1], row.count]);
+    expect(kinds(priced.accountId)).toEqual(
+      expect.not.arrayContaining([expect.arrayContaining(['preview-reference.account.day'])]),
+    );
+    expect(kinds(s.accountId)).toEqual(
+      expect.arrayContaining([
+        ['preview-reference.account.minute', 51],
+        ['preview-reference.account.day', 51],
+      ]),
+    );
+    expect(kinds(s.sellerId)).toEqual(
+      expect.arrayContaining([['preview-reference.seller.day', 50]]),
+    );
+  });
+
   it.each([
     ['not an array', { offerId: 'x' }, [{ path: 'lines', code: 'format' }]],
     ['empty', [], [{ path: 'lines', code: 'size' }]],
