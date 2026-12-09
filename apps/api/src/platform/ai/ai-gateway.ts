@@ -18,7 +18,15 @@ import {
 } from './model-call';
 import { ModelGateway } from './model-gateway';
 import { AiRouter, planPrice } from './routing/ai-router';
-import type { ModelRequest } from './model-provider';
+import {
+  countableText,
+  hasMedia,
+  mediaPagesOf,
+  MEDIA_PAGES_MAX,
+  MEDIA_TOKENS_PER_PAGE,
+  MEDIA_TYPES,
+  type ModelRequest,
+} from './model-provider';
 import type { ModelTokenPrice } from './catalogue/route-catalogue';
 import { InHouseRollback } from './own-model/in-house-rollback';
 import { InHouseRollout, livePlan } from './own-model/in-house-rollout';
@@ -98,11 +106,24 @@ const CLOSED_CONTROLS: AiMarketControls = Object.freeze({
  * {@link timeoutUsageOf}, one token a character, so a cap is never passed.
  */
 export function estimatedInputTokens(request: ModelRequest): number {
-  const characters =
-    request.system.length +
-    JSON.stringify(request.messages).length +
-    JSON.stringify(request.tools).length;
-  return Math.ceil(characters / 2);
+  return Math.ceil(countableText(request) / 2) + mediaPagesOf(request) * MEDIA_TOKENS_PER_PAGE;
+}
+
+/** Every `media` block of a request is a known type, base64 text and 1 to 10 pages in all. */
+function mediaValid(request: ModelRequest): boolean {
+  const pages = mediaPagesOf(request);
+  if (pages < 1 || pages > MEDIA_PAGES_MAX) return false;
+  return request.messages.every((message) =>
+    message.blocks.every(
+      (block) =>
+        block.type !== 'media' ||
+        ((MEDIA_TYPES as readonly string[]).includes(block.mediaType) &&
+          Number.isInteger(block.pages) &&
+          block.pages >= 1 &&
+          (block.mediaType === 'application/pdf' || block.pages === 1) &&
+          /^[A-Za-z0-9+/]+={0,2}$/.test(block.data)),
+    ),
+  );
 }
 
 /** An acting-as (Login as Seller, SEL-08) session: the reserved `actingAs` marker on the actor. */
@@ -300,6 +321,11 @@ export class AiGateway {
 
     // R9 and the spec: a capability without tool rounds is never sent tools.
     if (spec.maxToolRounds === 0 && request.tools.length > 0) return refuse('tools-refused', 'off');
+    // A file goes only to a `vision` capability, in the types and the page count the contract
+    // names (R9: a file is data; a shape the caller did not check never reaches a provider).
+    if (hasMedia(request)) {
+      if (spec.task !== 'vision' || !mediaValid(request)) return refuse('media-refused', 'off');
+    }
     const sent = maskRequest({
       ...request,
       maxOutputTokens: Math.min(request.maxOutputTokens, spec.maxOutputTokens),

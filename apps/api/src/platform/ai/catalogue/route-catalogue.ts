@@ -58,6 +58,11 @@ export interface RouteRow {
   /** The last day the model may be called, `YYYY-MM-DD`, or null when none is announced. */
   readonly retiresOn: string | null;
   /**
+   * Whether the model reads pictures and PDFs on this route (the `vision` task type). Absent is
+   * false; the in-house model never has it.
+   */
+  readonly vision?: boolean;
+  /**
    * The in-house endpoint (ADR-0052 decision 6): the base `https://` address the HTTP contract is
    * served under, set only on an `in-house-http` row and changed only by PR. External routes have
    * fixed hosts in their adapter and carry none.

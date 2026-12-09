@@ -22,6 +22,7 @@ export const ANTHROPIC_API_ROUTES: readonly RouteRow[] = [
     inputUsdPerMTok: 0.1,
     outputUsdPerMTok: 0.5,
     retiresOn: null,
+    vision: true,
   },
   {
     id: 'anthropic-api/claude-haiku-4-5',
@@ -34,6 +35,7 @@ export const ANTHROPIC_API_ROUTES: readonly RouteRow[] = [
     inputUsdPerMTok: 1,
     outputUsdPerMTok: 5,
     retiresOn: null,
+    vision: true,
   },
   {
     id: 'anthropic-api/claude-sonnet-5-5',
@@ -46,6 +48,7 @@ export const ANTHROPIC_API_ROUTES: readonly RouteRow[] = [
     inputUsdPerMTok: 2,
     outputUsdPerMTok: 10,
     retiresOn: null,
+    vision: true,
   },
   {
     id: 'anthropic-api/claude-opus-5-5',
@@ -58,5 +61,6 @@ export const ANTHROPIC_API_ROUTES: readonly RouteRow[] = [
     inputUsdPerMTok: 4,
     outputUsdPerMTok: 20,
     retiresOn: null,
+    vision: true,
   },
 ];
