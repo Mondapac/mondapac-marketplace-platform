@@ -117,6 +117,10 @@ export function RequestsTable({
       rowId={(row) => row.issuerRequestId}
       rowName={(row) => t('row-name', { id: shortId(row.issuerRequestId) })}
       columns={defs}
+      rowLink={{
+        href: (row) => `/certificates/issuer-requests/${encodeURIComponent(row.issuerRequestId)}`,
+        primaryHasLink: true,
+      }}
       selection={{
         state: selection,
         labels: {

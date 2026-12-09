@@ -261,10 +261,14 @@ export function BrandsList({
       defaultColumns: ['origin', 'status', 'updated'],
       columnDefs,
       rowActions,
+      rowLink: {
+        open: (row) =>
+          row.actions.includes('edit') ? () => onOpen({ kind: 'form', brand: row }) : null,
+      },
       icon: 'package',
       savedKey: 'admin.catalog.brands',
     }),
-    [tl, columnDefs, rowActions],
+    [tl, columnDefs, rowActions, onOpen],
   );
 
   // The Proposed tab shows how many brands wait (as before: up to 100, then "100+").

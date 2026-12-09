@@ -251,6 +251,7 @@ export function FirstPublicationsList({
       defaultColumns: ['seller', 'reasons', 'waiting'],
       columnDefs,
       rowActions,
+      rowLink: { open: (row) => () => onOpen(row), primaryHasLink: true },
       ...(canDecide
         ? {
             bulk: (['approve', 'request-changes'] as const).map((action) => ({
@@ -295,7 +296,7 @@ export function FirstPublicationsList({
       savedFits: (filters: Readonly<Record<string, string>>) =>
         filters['kind'] === 'offer-first-publication',
     }),
-    [t, tq, tr, columnDefs, rowActions, canDecide],
+    [t, tq, tr, columnDefs, rowActions, canDecide, onOpen],
   );
   const submitted = useDateFilter({
     id: 'submitted',
@@ -448,10 +449,11 @@ export function EditsList({
       defaultColumns: ['seller', 'reasons', 'fields', 'waiting'],
       columnDefs,
       rowActions,
+      rowLink: { open: (row) => () => onOpen(row), primaryHasLink: true },
       icon: 'package',
       savedKey: 'admin.catalog.offer-changes',
     }),
-    [t, columnDefs, rowActions],
+    [t, columnDefs, rowActions, onOpen],
   );
   const sellers = useSellerOptions(t('seller-unnamed'));
   const categories = useCategoryOptions();

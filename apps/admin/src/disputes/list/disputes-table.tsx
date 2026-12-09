@@ -134,6 +134,10 @@ export function DisputesTable({
       rowId={(row) => row.disputeId}
       rowName={(row) => tl('row-name', { id: shortId(row.orderId), sellers: sellers(row) })}
       columns={defs}
+      rowLink={{
+        href: (row) => `/disputes/${encodeURIComponent(row.disputeId)}`,
+        primaryHasLink: true,
+      }}
       selection={{
         state: selection,
         labels: {

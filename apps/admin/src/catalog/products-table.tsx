@@ -155,6 +155,7 @@ export function ProductsTable({
       rowId={(row) => row.productId}
       rowName={(row) => row.name ?? row.productCode}
       columns={defs}
+      rowLink={{ href: (row) => `/catalog/products/${encodeURIComponent(row.productId)}/edit` }}
       selection={{
         state: selection,
         labels: {

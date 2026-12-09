@@ -515,6 +515,7 @@ export function PagedSuperList<Row>({
           rowId={config.rowId}
           rowName={config.rowName}
           columns={defs}
+          {...(config.rowLink === undefined || failure !== null ? {} : { rowLink: config.rowLink })}
           {...(config.readOnly === true
             ? {}
             : {

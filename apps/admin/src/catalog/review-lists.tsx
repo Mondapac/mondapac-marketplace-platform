@@ -167,6 +167,7 @@ export function RevisionsList({
       defaultColumns: ['change', 'seller', 'reasons', 'checks', 'waiting'],
       columnDefs,
       rowActions,
+      rowLink: { href: revisionHref },
       bulk: (['approve', 'request-changes'] as const).map((action) => ({
         id: action,
         label: tb(`${action}.menu`),

@@ -195,6 +195,13 @@ export function VariantsList({
       defaultColumns: VARIANT_COLUMNS.optional,
       columnDefs,
       rowActions,
+      rowLink: {
+        href: (row) =>
+          row.actions.includes('open-product')
+            ? `/catalog/products/${encodeURIComponent(row.productId)}`
+            : null,
+        primaryHasLink: true,
+      },
       icon: 'columns',
       savedKey: 'admin.catalog.variants',
     }),

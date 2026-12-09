@@ -115,6 +115,7 @@ export function OrdersTable({
       rowId={(order) => order.orderId}
       rowName={(order) => t('row-name', { id: order.reference })}
       columns={defs}
+      rowLink={{ href: (row) => orderHref(row.orderId, fromCustomer), primaryHasLink: true }}
       selection={{
         state: selection,
         labels: {

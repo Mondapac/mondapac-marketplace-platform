@@ -125,6 +125,13 @@ export function RequestsTable({
       rowId={(row) => row.requestId}
       rowName={(row) => tl('row-name', { account: shortId(row.accountId) })}
       columns={defs}
+      rowLink={{
+        href: (row) =>
+          LINKED_STATUSES.includes(row.status)
+            ? `/customers/${encodeURIComponent(row.accountId)}`
+            : null,
+        primaryHasLink: true,
+      }}
       selection={{
         state: selection,
         labels: {

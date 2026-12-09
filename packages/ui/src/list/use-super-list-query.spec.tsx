@@ -38,6 +38,15 @@ describe('useSuperListQuery: a saved filter belongs to its own tab', () => {
     expect(result.current.draft).toBe('');
   });
 
+  it('shows an empty search box, never the word "null", for a saved filter with no search text', () => {
+    const { result } = renderHook(() => useSuperListQuery(options));
+    const noSearch = { ...SAVED, q: null } as unknown as Q;
+    act(() => result.current.openSaved('saved-2', noSearch));
+    expect(result.current.draft).toBe('');
+    act(() => void vi.advanceTimersByTime(600));
+    expect(result.current.draft).toBe('');
+  });
+
   it('keeps the filters when one built-in tab goes to another (no saved tab on show)', () => {
     const { result } = renderHook(() => useSuperListQuery(options));
     act(() => result.current.change({ status: 'paid' }));

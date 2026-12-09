@@ -114,6 +114,10 @@ export function QueueTable({
       rowId={(row) => row.certificateId}
       rowName={(row) => t('row-name', { store: row.storeName ?? t('seller-fallback') })}
       columns={defs}
+      rowLink={{
+        href: (row) => `/certificates/${encodeURIComponent(row.certificateId)}`,
+        primaryHasLink: true,
+      }}
       selection={{
         state: selection,
         labels: {
