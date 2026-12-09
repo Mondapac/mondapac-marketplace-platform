@@ -38,6 +38,12 @@ function imageOrigin(): string | null {
   }
 }
 
+/** True for the Next.js image optimizer endpoint (`/_next/image`, any trailing path or case). */
+export function isImageOptimizerPath(pathname: string): boolean {
+  const path = pathname.toLowerCase().replace(/\/{2,}/gu, '/');
+  return path === '/_next/image' || path.startsWith('/_next/image/');
+}
+
 /** The resolver read for this request: the API's answer for its host's Market. */
 const resolverFor =
   (request: NextRequest): ResolveRead =>
@@ -53,6 +59,11 @@ const resolverFor =
  * two-level address, a retired or merged slug, or a hidden category. Everything else goes on.
  */
 export async function proxy(request?: NextRequest): Promise<NextResponse> {
+  // Product photos are made at the right size and format by the API, so the framework's image
+  // optimizer is never used. It is closed here (404) and in next.config (`images.unoptimized`).
+  if (request && isImageOptimizerPath(request.nextUrl.pathname)) {
+    return new NextResponse(null, { status: 404, headers: { 'Cache-Control': 'no-store' } });
+  }
   if (request && request.nextUrl.pathname.startsWith('/c/')) {
     const moved = await categoryRedirect(
       request.nextUrl.pathname,
