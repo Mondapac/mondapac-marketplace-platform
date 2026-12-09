@@ -1,7 +1,4 @@
-'use client';
-
 import Link from 'next/link';
-import { useEffect, useRef } from 'react';
 
 export interface Chip {
   readonly label: string;
@@ -13,47 +10,59 @@ export interface Chip {
   readonly countLabel?: string;
 }
 
-/** The filter chips of a results page; on phones the row scrolls and starts at the chosen chip. */
+/** Past this many chips a phone folds lines 3 and on behind "Show more" (a row is 2 lines of ~2 chips). */
+const FOLD_FROM = 5;
+
+/**
+ * The filter chips of a results page. The row wraps onto more lines (no sideways scroll at any
+ * width). On phones, when `more` and `less` labels are given and the row is long, lines 3 and on
+ * sit behind a "Show more" button built with `<details>` (no script); the chips keep their order.
+ */
 export function FilterChips({
   label,
   chips,
+  more,
+  less,
 }: {
   readonly label: string;
   readonly chips: readonly Chip[];
+  readonly more?: string;
+  readonly less?: string;
 }) {
-  const row = useRef<HTMLElement>(null);
-
-  useEffect(() => {
-    const nav = row.current;
-    const chosen = nav?.querySelector<HTMLElement>('[aria-current]');
-    if (!nav || !chosen || nav.scrollWidth <= nav.clientWidth) return;
-    const offset = chosen.getBoundingClientRect().left - nav.getBoundingClientRect().left;
-    nav.scrollLeft += offset - (nav.clientWidth - chosen.offsetWidth) / 2;
-  }, [chips]);
-
   if (chips.length === 0) return null;
+  const fold = more !== undefined && less !== undefined && chips.length >= FOLD_FROM;
   return (
-    <nav className="fchips" aria-label={label} ref={row}>
-      {chips.map((chip) => (
-        <Link
-          key={chip.href}
-          href={chip.href}
-          aria-current={chip.current ? 'page' : undefined}
-          scroll={false}
-        >
-          {chip.label}
-          {chip.count === undefined ? null : (
-            <>
-              <span className="cnt num" aria-hidden="true">
-                {chip.count}
-              </span>
-              {chip.countLabel === undefined ? null : (
-                <span className="sr-only">{`, ${chip.countLabel}`}</span>
-              )}
-            </>
-          )}
-        </Link>
-      ))}
-    </nav>
+    <div className="fchips-wrap">
+      <nav className={fold ? 'fchips fold' : 'fchips'} aria-label={label}>
+        {chips.map((chip) => (
+          <Link
+            key={chip.href}
+            href={chip.href}
+            aria-current={chip.current ? 'page' : undefined}
+            scroll={false}
+          >
+            {chip.label}
+            {chip.count === undefined ? null : (
+              <>
+                <span className="cnt num" aria-hidden="true">
+                  {chip.count}
+                </span>
+                {chip.countLabel === undefined ? null : (
+                  <span className="sr-only">{`, ${chip.countLabel}`}</span>
+                )}
+              </>
+            )}
+          </Link>
+        ))}
+      </nav>
+      {fold ? (
+        <details className="fchips-more">
+          <summary>
+            <span className="fm-more">{more}</span>
+            <span className="fm-less">{less}</span>
+          </summary>
+        </details>
+      ) : null}
+    </div>
   );
 }

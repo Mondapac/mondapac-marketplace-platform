@@ -134,6 +134,9 @@ describe('category page on the live tree', () => {
   it('lists only the products directly on the category in its "Other" view, out of the index', async () => {
     const page = await html('lamb-chops', { direct: '1' });
 
+    // "All" is gone from the row; a link leads back to the plain page.
+    expect(page).toContain('class="fchips-back" href="/c/lamb-chops"');
+    expect(page).toContain('‹ See all Lamb chops');
     expect(api.paths.at(-1)).toBe(
       `search/products?category=${id(3)}&direct=true&page=1&pageSize=48`,
     );

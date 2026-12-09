@@ -179,7 +179,6 @@ export default async function CategoryPage({ params, searchParams }: Props) {
     shown.length === 0
       ? []
       : [
-          { label: t('all'), href: path, current: !direct },
           ...shown.map((child) => ({
             label: child.name,
             href: categoryHref(child.code),
@@ -243,7 +242,17 @@ export default async function CategoryPage({ params, searchParams }: Props) {
             {facts.shortDescription}
           </p>
         ) : null}
-        <FilterChips label={t('filter-subcategory', { name: current.name })} chips={chips} />
+        <FilterChips
+          label={t('filter-subcategory', { name: current.name })}
+          chips={chips}
+          more={t('show-more-subcategories')}
+          less={t('show-less-subcategories')}
+        />
+        {direct ? (
+          <Link className="fchips-back" href={path}>
+            {`‹ ${t('all-of', { name: current.name })}`}
+          </Link>
+        ) : null}
       </ResultsHead>
       {live && !(empty && !filtered) ? (
         <>

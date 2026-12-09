@@ -118,7 +118,7 @@ describe('results page parts', () => {
       <FilterChips
         label="Filter Meat"
         chips={[
-          { label: 'All', href: '/c/meat', current: false },
+          { label: 'Beef', href: '/c/meat/beef', current: false },
           { label: 'Lamb', href: '/c/meat/lamb', current: true },
         ]}
       />,
@@ -127,7 +127,27 @@ describe('results page parts', () => {
     expect(within(nav).getByRole('link', { name: 'Lamb' }).getAttribute('aria-current')).toBe(
       'page',
     );
-    expect(within(nav).getByRole('link', { name: 'All' }).hasAttribute('aria-current')).toBe(false);
+    expect(within(nav).getByRole('link', { name: 'Beef' }).hasAttribute('aria-current')).toBe(
+      false,
+    );
+  });
+
+  it('wraps the chips and folds long rows behind a no-script toggle', () => {
+    const many = ['A', 'B', 'C', 'D', 'E', 'F'].map((n) => ({
+      label: n,
+      href: `/c/x/${n}`,
+      current: false,
+    }));
+    const { container, unmount } = withIntl(
+      <FilterChips label="Filter X" chips={many} more="Show more" less="Show less" />,
+    );
+    expect(container.querySelector('nav.fchips + details.fchips-more')).not.toBeNull();
+    expect(screen.getAllByRole('link').map((a) => a.textContent)).toEqual(many.map((c) => c.label));
+    unmount();
+    const short = withIntl(
+      <FilterChips label="Filter X" chips={many.slice(0, 3)} more="Show more" less="Show less" />,
+    );
+    expect(short.container.querySelector('details')).toBeNull();
   });
 
   it('shows the cards and a pager with the previous and the next page', async () => {
