@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261209-seller-assistant-today-not-updated-90-days",
+  "area": "assistant",
+  "title": "دستیار فروشنده: ردیف «۹۰ روز به‌روزنشده» در کارت Today",
+  "desc": "ردیف یادآوری Offerهایی که ۹۰ روز قیمت و موجودی‌شان عوض نشده (تصمیم Q6 جان) به خوانشی نیاز دارد که زمان آخرین تغییر قیمت و موجودی هر Offer را بدهد؛ امروز در pricing و inventory چنین خوانشی برای فروشنده نیست. «Confirm prices» گروهی هم پس از آن می‌آید.",
+  "src": "docs/modules/assistant/today.md",
+  "date": "2026-12-09",
+  "trig": "پس از فاز ۳ دستیار فروشنده",
+  "prio": "متوسط",
+  "status": "موکول"
+}

@@ -23,11 +23,13 @@ import {
 } from '../../../platform/call-context/route-population.decorator';
 import { ReadSellerPriceList } from '../application/use-cases/read-seller-price-list.use-case';
 import { SendSellerMessage } from '../application/use-cases/send-seller-message.use-case';
+import { ViewSellerToday } from '../application/use-cases/view-seller-today.use-case';
 import { ViewSellerAssistant } from '../application/use-cases/view-seller-assistant.use-case';
 import { closedBody, fail, refusal } from './http-answers';
 import {
   PriceListRequest,
   PriceListResultBody,
+  SellerTodayBody,
   SellerAssistantBody,
   SellerAssistantReplyBody,
   SellerMessageRequest,
@@ -53,6 +55,7 @@ export class SellerAssistantController {
     private readonly view: ViewSellerAssistant,
     private readonly send: SendSellerMessage,
     private readonly priceList: ReadSellerPriceList,
+    private readonly today: ViewSellerToday,
   ) {}
 
   @Get()
@@ -75,6 +78,36 @@ export class SellerAssistantController {
       context,
       result.ok ? 'read' : result.error.code,
     );
+    if (!result.ok) throw refusal(result.error, context, this.#logger);
+    return result.value;
+  }
+
+  @Get('today')
+  @ApiOperation({
+    summary: 'The counts of the Today card (seller)',
+    description:
+      "Needs assistant.seller-assistant.use. Fixed counts read from the seller's own Offers and " +
+      "stock by each module's own use case, so a part the seller has no right to is null. No " +
+      "model is called and no message is counted. Checked: no Login-as-Seller session, the Market's " +
+      "switch, the plan's today feature, 30 reads per 10 minutes.",
+  })
+  @ApiOkResponse({ type: SellerTodayBody })
+  @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })
+  @ApiForbiddenResponse({
+    ...ERROR,
+    description:
+      'access.denied, access.seller-not-approved, access.acting-as-refused, assistant.off, ' +
+      'assistant.not-in-plan or assistant.feature-off',
+  })
+  @ApiTooManyRequestsResponse({
+    ...ERROR,
+    description: 'request.throttled (details.retryAfterSeconds)',
+  })
+  @ApiServiceUnavailableResponse({ ...ERROR, description: 'assistant.unavailable' })
+  async todayCounts(@Call() context: CallContext, @Res({ passthrough: true }) response: Response) {
+    response.setHeader('Cache-Control', 'no-store');
+    const result = await this.today.execute(context, {});
+    this.log('assistant.view-seller-today-route', context, result.ok ? 'read' : result.error.code);
     if (!result.ok) throw refusal(result.error, context, this.#logger);
     return result.value;
   }

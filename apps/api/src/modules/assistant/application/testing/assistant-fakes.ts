@@ -43,6 +43,7 @@ import type {
   PriceListSourceFailure,
   PriceListTable,
 } from '../ports/price-list-source';
+import type { SellerTodaySource } from '../ports/seller-today';
 import type {
   ChangeSetAccess,
   ChangeSetHolder,
@@ -755,11 +756,29 @@ export function noSellerAssistant() {
     changeSets: new MemoryChangeSets(),
     changeSetAccess: new FixedChangeSetAccess(),
     priceLists: new FakePriceListSource(),
+    sellerToday: new FakeSellerTodaySource(),
   };
 }
 
 // ---------------------------------------------------------------------------------------------
 // The price list reader's source (phase 1, PR 5): the table, matches and currency are set by a spec.
+
+/** The Today card's source (phase 3): the facts, or a failure, are set by a spec. */
+export class FakeSellerTodaySource implements SellerTodaySource {
+  readonly calls: CallContext[] = [];
+  result: Awaited<ReturnType<SellerTodaySource['facts']>> = {
+    ok: true,
+    value: {
+      offers: { drafts: 5, inReview: 3, changesNeeded: 1, badgePaused: 2, capped: false },
+      stock: { low: 4, out: 12, capped: false },
+    },
+  };
+
+  facts(context: CallContext): ReturnType<SellerTodaySource['facts']> {
+    this.calls.push(context);
+    return Promise.resolve(this.result);
+  }
+}
 
 export class FakePriceListSource implements PriceListSource {
   table: Result<PriceListTable, { readonly code: string }> = {
