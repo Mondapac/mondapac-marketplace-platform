@@ -3,6 +3,7 @@ import { Logger } from '@nestjs/common';
 import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Clock, IdGenerator, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
+import { assessQuality } from '../../../../platform/images/quality-checks';
 import { runStudio, type StudioStep } from '../../../../platform/images/studio-pipeline';
 import {
   ObjectAlreadyExistsError,
@@ -230,7 +231,27 @@ export class RunPhotoStudioJob extends UseCase<
       await this.#release(context, job, 'unreadable', []);
       return 'failed:unreadable';
     }
-    const { renditions, steps } = built.value;
+    const { renditions } = built.value;
+    // Quality control never fails the job: an unreadable answer only records a skipped step.
+    const started = performance.now();
+    const assessed = await assessQuality(master);
+    const steps: StudioStep[] = [
+      ...built.value.steps,
+      {
+        step: 'quality',
+        outcome: assessed.ok
+          ? `ok:${assessed.value.flags.join(',') || 'clear'}`
+          : 'skipped:unreadable',
+        ms: Math.round(performance.now() - started),
+      },
+    ];
+    const quality = assessed.ok
+      ? {
+          flags: assessed.value.flags,
+          metrics: { ...assessed.value.metrics },
+          dhash: assessed.value.dhash,
+        }
+      : undefined;
 
     const written: string[] = [];
     const records: StudioRenditionRecord[] = [];
@@ -271,6 +292,7 @@ export class RunPhotoStudioJob extends UseCase<
           deps.clock.now(),
           steps,
           records,
+          quality,
         ),
       ),
     );

@@ -1,4 +1,5 @@
 import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
+import { DUPLICATE_MAX_DISTANCE, hammingDistance } from '../../../platform/images/quality-checks';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
 import {
   STUDIO_MAX_ATTEMPTS,
@@ -7,6 +8,7 @@ import {
   type StudioCompletion,
   type StudioFailureCode,
   type StudioJobStep,
+  type StudioQualityRecord,
   type StudioRenditionRecord,
 } from '../application/ports/photo-studio-job.store';
 
@@ -158,6 +160,7 @@ export class PrismaPhotoStudioJobStore implements PhotoStudioJobStore {
     now: Temporal.Instant,
     steps: readonly StudioJobStep[],
     renditions: readonly StudioRenditionRecord[],
+    quality?: StudioQualityRecord,
   ): Promise<StudioCompletion> {
     const tx = this.prisma.tx(market);
     const held = await tx.catalogPhotoStudioJob.findFirst({
@@ -167,7 +170,7 @@ export class PrismaPhotoStudioJobStore implements PhotoStudioJobStore {
     if (held === null) return { kind: 'lost' };
     const image = await tx.catalogProductImage.findFirst({
       where: { marketId: market.marketId, id: job.imageId, state: 'clean' },
-      select: { id: true },
+      select: { id: true, createdAt: true },
     });
     if (image === null) {
       await tx.catalogPhotoStudioJob.updateMany({
@@ -183,6 +186,8 @@ export class PrismaPhotoStudioJobStore implements PhotoStudioJobStore {
       });
       return { kind: 'taken-down' };
     }
+    if (quality !== undefined)
+      await this.#recordQuality(market, job, image.createdAt, now, quality);
     // Only a set of an older job is replaced. When a newer job already recorded its set, this
     // (older, late) job records nothing and its own files are handed back to be removed.
     const newer = await tx.catalogProductImageStudioRendition.findFirst({
@@ -241,6 +246,50 @@ export class PrismaPhotoStudioJobStore implements PhotoStudioJobStore {
     // The lease was lost between the check and here: undo the rows (the unit is rolled back).
     if (finished.count !== 1) throw new Error('photo studio job lease lost while completing');
     return { kind: 'done', supersededKeys };
+  }
+
+  /** Writes the photo's quality row once; `duplicate` when an earlier photo of the product looks the same. */
+  async #recordQuality(
+    market: MarketContext,
+    job: ClaimedStudioJob,
+    imageCreatedAt: Date,
+    now: Temporal.Instant,
+    quality: StudioQualityRecord,
+  ): Promise<void> {
+    const tx = this.prisma.tx(market);
+    const earlier = await tx.catalogProductImageQuality.findMany({
+      where: {
+        marketId: market.marketId,
+        productId: job.productId,
+        imageId: { not: job.imageId },
+        image: { createdAt: { lt: imageCreatedAt }, state: 'clean' },
+      },
+      select: { imageId: true, dhash: true, checkedAt: true },
+      orderBy: { checkedAt: 'asc' },
+      take: 20,
+    });
+    const twin = earlier.find(
+      (row) => hammingDistance(row.dhash, quality.dhash) <= DUPLICATE_MAX_DISTANCE,
+    );
+    const flags =
+      twin === undefined ? [...quality.flags] : [...new Set([...quality.flags, 'duplicate'])];
+    await tx.catalogProductImageQuality.createMany({
+      data: [
+        {
+          marketId: market.marketId,
+          tenantId: market.tenantId,
+          imageId: job.imageId,
+          productId: job.productId,
+          flags,
+          metrics: { ...quality.metrics },
+          dhash: Uint8Array.from(quality.dhash),
+          duplicateOfImageId: twin?.imageId ?? null,
+          engineVersion: job.engineVersion,
+          checkedAt: at(now),
+        },
+      ],
+      skipDuplicates: true,
+    });
   }
 
   async release(

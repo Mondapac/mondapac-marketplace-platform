@@ -1,0 +1,130 @@
+import sharp from 'sharp';
+import {
+  assessQuality,
+  DUPLICATE_MAX_DISTANCE,
+  hammingDistance,
+  type QualityFlag,
+} from './quality-checks';
+
+const noise = (width: number, height: number, seed = 1): Buffer => {
+  const data = Buffer.alloc(width * height * 3);
+  let state = seed;
+  for (let i = 0; i < data.length; i += 1) {
+    state = (state * 1103515245 + 12345) & 0x7fffffff;
+    data[i] = 60 + (state % 140);
+  }
+  return data;
+};
+const jpeg = (raw: Buffer, width: number, height: number): Promise<Buffer> =>
+  sharp(raw, { raw: { width, height, channels: 3 } })
+    .jpeg({ quality: 95 })
+    .toBuffer();
+
+/** A white sheet with a dark rectangle of detailed texture at the given place. */
+async function product(
+  size: number,
+  box: { left: number; top: number; width: number; height: number },
+  background = '#ffffff',
+): Promise<Buffer> {
+  const texture = await sharp(noise(box.width, box.height), {
+    raw: { width: box.width, height: box.height, channels: 3 },
+  })
+    .png()
+    .toBuffer();
+  return sharp({ create: { width: size, height: size, channels: 3, background } })
+    .composite([{ input: texture, left: box.left, top: box.top }])
+    .jpeg({ quality: 95 })
+    .toBuffer();
+}
+const flagsOf = async (image: Buffer): Promise<readonly QualityFlag[]> => {
+  const result = await assessQuality(image);
+  if (!result.ok) throw new Error('unreadable');
+  return result.value.flags;
+};
+
+describe('assessQuality (photo studio phase 1c)', () => {
+  it('passes a sharp, well-lit product centred on white', async () => {
+    const image = await product(1200, { left: 300, top: 300, width: 600, height: 600 });
+    expect(await flagsOf(image)).toEqual([]);
+  });
+
+  it('warns about a small photo under 1000 px', async () => {
+    const image = await product(800, { left: 200, top: 200, width: 400, height: 400 });
+    expect(await flagsOf(image)).toContain('small');
+  });
+
+  it('flags a blurred photo', async () => {
+    const sharpImage = await product(1200, { left: 300, top: 300, width: 600, height: 600 });
+    const blurred = await sharp(sharpImage).blur(25).jpeg().toBuffer();
+    expect(await flagsOf(blurred)).toContain('blurry');
+  });
+
+  it('flags a dark photo', async () => {
+    const image = await sharp({
+      create: { width: 1200, height: 1200, channels: 3, background: '#101010' },
+    })
+      .composite([
+        {
+          input: await sharp(noise(500, 500), { raw: { width: 500, height: 500, channels: 3 } })
+            .modulate({ brightness: 0.3 })
+            .png()
+            .toBuffer(),
+          left: 350,
+          top: 350,
+        },
+      ])
+      .jpeg()
+      .toBuffer();
+    expect(await flagsOf(image)).toContain('dark');
+  });
+
+  it('flags a burnt-out photo but not a normal white background', async () => {
+    const burnt = await sharp({
+      create: { width: 1200, height: 1200, channels: 3, background: '#fefefe' },
+    })
+      .jpeg()
+      .toBuffer();
+    expect(await flagsOf(burnt)).toContain('bright');
+    const normal = await product(1200, { left: 300, top: 300, width: 600, height: 600 });
+    expect(await flagsOf(normal)).not.toContain('bright');
+  });
+
+  it('flags a product cut by the frame, on a plain background', async () => {
+    const cut = await product(1200, { left: 700, top: 300, width: 500, height: 600 });
+    expect(await flagsOf(cut)).toContain('cut-off');
+  });
+
+  it('does not judge the frame on a busy background', async () => {
+    const gradient = Buffer.alloc(1200 * 1200 * 3);
+    for (let y = 0; y < 1200; y += 1) {
+      for (let x = 0; x < 1200; x += 1)
+        gradient.fill(20 + ((x + y) / 2400) * 200, (y * 1200 + x) * 3, (y * 1200 + x) * 3 + 3);
+    }
+    const busy = await jpeg(gradient, 1200, 1200);
+    const result = await assessQuality(busy);
+    if (!result.ok) throw new Error('unreadable');
+    expect(result.value.flags).not.toContain('cut-off');
+    expect(result.value.metrics.edgeCheck).toBe('skipped:busy-background');
+  });
+
+  it('gives the same fingerprint to a resized copy and a different one to another picture', async () => {
+    const original = await product(1200, { left: 300, top: 300, width: 600, height: 600 });
+    const copy = await sharp(original).resize(700).jpeg({ quality: 70 }).toBuffer();
+    const other = await product(1200, { left: 100, top: 500, width: 900, height: 300 });
+    const a = await assessQuality(original);
+    const b = await assessQuality(copy);
+    const c = await assessQuality(other);
+    if (!a.ok || !b.ok || !c.ok) throw new Error('unreadable');
+    expect(hammingDistance(a.value.dhash, b.value.dhash)).toBeLessThanOrEqual(
+      DUPLICATE_MAX_DISTANCE,
+    );
+    expect(hammingDistance(a.value.dhash, c.value.dhash)).toBeGreaterThan(DUPLICATE_MAX_DISTANCE);
+  });
+
+  it('answers unreadable for bytes that are no picture', async () => {
+    expect(await assessQuality(Buffer.from('nope'))).toEqual({
+      ok: false,
+      error: { code: 'quality.unreadable' },
+    });
+  });
+});

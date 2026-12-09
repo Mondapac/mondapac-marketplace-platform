@@ -83,6 +83,11 @@ export interface ProductImage {
    * renditions: no route serves them until the storefront and panels read them (phase 1d).
    */
   readonly studioObjectKeys?: readonly string[];
+  /**
+   * The quality control warnings of the photo (photo studio 1c), when the studio has checked it:
+   * a subset of `small | blurry | dark | bright | cut-off | duplicate`. Absent: not checked.
+   */
+  readonly qualityFlags?: readonly string[];
 }
 
 /** One photo of a revision: its place (1 is the primary photo) and what it is now. */

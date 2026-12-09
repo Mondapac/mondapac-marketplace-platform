@@ -1232,6 +1232,7 @@ model CatalogProductImage {
   masters              CatalogProductImageMaster[]
   studioJobs           CatalogPhotoStudioJob[]
   studioRenditions     CatalogProductImageStudioRendition[]
+  quality              CatalogProductImageQuality[]
 
   @@id([marketId, id])
   @@unique([marketId, id, productId])
@@ -1422,6 +1423,27 @@ model CatalogProductImageStudioRendition {
   @@unique([marketId, objectKey])
   @@index([marketId, imageId])
   @@map("product_image_studio_renditions")
+  @@schema("catalog")
+}
+
+/// Quality control of a photo (photo studio phase 1c): warning flags, the numbers behind them and the 64-bit
+/// difference hash. One row per photo, written once with the studio job's result. Insert-only.
+model CatalogProductImageQuality {
+  marketId           String              @map("market_id") @db.VarChar(8)
+  tenantId           String              @map("tenant_id")
+  imageId            String              @map("image_id") @db.Uuid
+  productId          String              @map("product_id") @db.Uuid
+  flags              String[]
+  metrics            Json
+  dhash              Bytes
+  duplicateOfImageId String?             @map("duplicate_of_image_id") @db.Uuid
+  engineVersion      String              @map("engine_version")
+  checkedAt          DateTime            @map("checked_at") @db.Timestamptz(6)
+  image              CatalogProductImage @relation(fields: [marketId, imageId, productId], references: [marketId, id, productId], onDelete: Cascade, onUpdate: Restrict)
+
+  @@id([marketId, imageId])
+  @@index([marketId, productId])
+  @@map("product_image_quality")
   @@schema("catalog")
 }
 
