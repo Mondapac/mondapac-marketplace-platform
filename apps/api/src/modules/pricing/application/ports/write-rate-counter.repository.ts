@@ -10,13 +10,15 @@ export interface WriteRateCounterRepository {
    * Counts one attempt of `accountId` on each limit, in the fixed order of the kinds: per counter
    * an `updateMany` that restarts an ended window, then an `upsert` on the primary key that
    * increments, so concurrent units count every attempt exactly once. Answers each counter's
-   * count and window start, in the order given.
+   * count and window start, in the order given. `weight` (a positive integer, default 1) counts
+   * that many attempts at once: the regular-price preview counts one per line.
    */
   reserve(
     market: MarketContext,
     accountId: Id<'Account'>,
     limits: readonly WriteRateLimit[],
     now: Temporal.Instant,
+    weight?: number,
   ): Promise<readonly WriteRateReservation[]>;
 
   /**

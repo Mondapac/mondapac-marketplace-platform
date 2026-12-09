@@ -6,6 +6,12 @@ import type { Temporal } from '@mondapac/shared-kernel';
  * never wait on each other in a cycle.
  */
 export const WRITE_RATE_COUNTER_KINDS = [
+  'preview-reference.account.day',
+  'preview-reference.account.minute',
+  'preview-reference.seller.day',
+  'preview.account.day',
+  'preview.account.minute',
+  'preview.seller.day',
   'typical.account.day',
   'typical.account.minute',
   'typical.seller.day',
@@ -53,6 +59,40 @@ export const TYPICAL_PRICE_LIMITS: readonly WriteRateLimit[] = Object.freeze([
  */
 export const TYPICAL_PRICE_SELLER_LIMITS: readonly WriteRateLimit[] = Object.freeze([
   { kind: 'typical.seller.day', limit: 400, windowMinutes: DAY },
+]);
+
+/**
+ * Regular-price previews (seller assistant phase 1, PR 4a): a preview answers whether a price
+ * would be accepted or held, and for a first price "held" means "outside the band around the
+ * Variant's reference", so an unlimited preview would let a seller bisect the median of other
+ * businesses' prices (design 12, ACCC). Counted per previewed LINE, not per request, in kinds
+ * apart from the writes so previewing a page never costs the save that follows: 200 lines per
+ * minute (four pages of 50) and 2,000 per 24 hours per account.
+ */
+export const PRICE_PREVIEW_LIMITS: readonly WriteRateLimit[] = Object.freeze([
+  { kind: 'preview.account.day', limit: 2000, windowMinutes: DAY },
+  { kind: 'preview.account.minute', limit: 200, windowMinutes: 1 },
+]);
+
+/** The same lines per SELLER over all its accounts, so staff accounts do not multiply it. */
+export const PRICE_PREVIEW_SELLER_LIMITS: readonly WriteRateLimit[] = Object.freeze([
+  { kind: 'preview.seller.day', limit: 4000, windowMinutes: DAY },
+]);
+
+/**
+ * The preview lines that are measured against the Variant's reference (a first price, R4): only
+ * these leak, and bisecting a band edge takes about 30 of them, so they are also counted here, in
+ * the order of the typical-price read (Hassan, PR 1786): 200 per 24 hours per account and 400 per
+ * seller. The minute window holds one page of a change set (50), so a seller staging new Offers
+ * previews a page at once; the day windows are what bound a bisection.
+ */
+export const PRICE_PREVIEW_REFERENCE_LIMITS: readonly WriteRateLimit[] = Object.freeze([
+  { kind: 'preview-reference.account.day', limit: 200, windowMinutes: DAY },
+  { kind: 'preview-reference.account.minute', limit: 50, windowMinutes: 1 },
+]);
+
+export const PRICE_PREVIEW_REFERENCE_SELLER_LIMITS: readonly WriteRateLimit[] = Object.freeze([
+  { kind: 'preview-reference.seller.day', limit: 400, windowMinutes: DAY },
 ]);
 
 /** A counter as the reservation unit left it: this attempt is already counted. */

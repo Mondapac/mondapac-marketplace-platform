@@ -66,6 +66,8 @@ import { EffectivePricesQuery } from './application/use-cases/effective-prices.u
 import { PublishSpecialPriceBoundaries } from './application/use-cases/publish-special-price-boundaries.use-case';
 import { PurgeWriteRefusalThrottles } from './application/use-cases/purge-write-refusal-throttles.use-case';
 import { SetRegularPrice } from './application/use-cases/set-regular-price.use-case';
+import { PreviewRegularPrices } from './application/use-cases/preview-regular-prices.use-case';
+import { SellerRegularPricePreviewsController } from './presentation/seller-regular-price-previews.controller';
 import { SetSpecialPrice } from './application/use-cases/set-special-price.use-case';
 import { WithdrawSpecialPrice } from './application/use-cases/withdraw-special-price.use-case';
 import { ViewTypicalPrices } from './application/use-cases/view-typical-prices.use-case';
@@ -206,6 +208,7 @@ function holdListUseCaseProvider<U>(type: HoldListUseCaseClass<U>): FactoryProvi
   ],
   controllers: [
     SellerRegularPriceController,
+    SellerRegularPricePreviewsController,
     SellerSpecialPriceController,
     SellerOfferPricesController,
     SellerOffersPricesController,
@@ -266,6 +269,16 @@ function holdListUseCaseProvider<U>(type: HoldListUseCaseClass<U>): FactoryProvi
       policies: true,
       audit: true,
       outbox: true,
+      clock: true,
+      ids: true,
+      reference: true,
+    }),
+    useCaseProvider(PreviewRegularPrices, {
+      unitOfWork: true,
+      series: true,
+      counters: true,
+      offers: true,
+      policies: true,
       clock: true,
       ids: true,
       reference: true,
