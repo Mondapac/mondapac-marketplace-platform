@@ -97,8 +97,8 @@ export interface PhotoStudioJobStore {
    * Records the studio version and marks the job done, in one unit, clearing the lease. Older
    * studio sets of the same photo are removed and their keys returned. Refuses (`taken-down`,
    * `lost`) without writing rows when the photo is no longer clean or the lease is gone. The
-   * quality record, when given, is written once per photo, with `duplicate` added when an earlier
-   * photo of the same product has a fingerprint within {@link DUPLICATE_MAX_DISTANCE} bits.
+   * quality record, when given, is written once per photo, with `duplicate` added when another
+   * checked photo of the same product (the one that finished first) has a fingerprint within {@link DUPLICATE_MAX_DISTANCE} bits.
    */
   complete(
     market: MarketContext,

@@ -102,15 +102,19 @@ export async function storeProductImage(
   const renditions: StoredRendition[] = [];
   const stored: string[] = [];
   const studio = await studioPlan(deps, market);
+  // Q4: while the studio is on, a photo under 500 px on its longest side is refused. The large
+  // size is never enlarged, so its longest side is the upload's (up to 1600 px), whether or not
+  // a master can be made.
+  if (studio !== null) {
+    const longest = Math.max(
+      ...processed.value.flatMap((rendition) => [rendition.width, rendition.height]),
+    );
+    if (longest < REFUSE_BELOW_PX) return err({ code: 'file.too-small' });
+  }
   let master: StoredMaster | null = null;
   try {
     if (studio !== null) {
       master = await writeMaster(deps, bytes, masterObjectKey(productId, imageId), stored);
-      // Q4: while the studio is on, a photo under 500 px on its longest side is refused.
-      if (master !== null && Math.max(master.width, master.height) < REFUSE_BELOW_PX) {
-        await removeAll(deps.objectStore, stored);
-        return err({ code: 'file.too-small' });
-      }
     }
     for (const rendition of processed.value) {
       const objectKey = renditionObjectKey(productId, imageId, rendition.size, rendition.format);

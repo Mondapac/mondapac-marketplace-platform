@@ -8,7 +8,7 @@ CREATE TABLE "catalog"."product_image_quality" (
     "tenant_id" TEXT NOT NULL,
     "image_id" UUID NOT NULL,
     "product_id" UUID NOT NULL,
-    "flags" TEXT[],
+    "flags" TEXT[] NOT NULL,
     "metrics" JSONB NOT NULL,
     "dhash" BYTEA NOT NULL,
     "duplicate_of_image_id" UUID,

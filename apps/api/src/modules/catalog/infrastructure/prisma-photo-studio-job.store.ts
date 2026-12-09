@@ -170,7 +170,7 @@ export class PrismaPhotoStudioJobStore implements PhotoStudioJobStore {
     if (held === null) return { kind: 'lost' };
     const image = await tx.catalogProductImage.findFirst({
       where: { marketId: market.marketId, id: job.imageId, state: 'clean' },
-      select: { id: true, createdAt: true },
+      select: { id: true },
     });
     if (image === null) {
       await tx.catalogPhotoStudioJob.updateMany({
@@ -186,8 +186,7 @@ export class PrismaPhotoStudioJobStore implements PhotoStudioJobStore {
       });
       return { kind: 'taken-down' };
     }
-    if (quality !== undefined)
-      await this.#recordQuality(market, job, image.createdAt, now, quality);
+    if (quality !== undefined) await this.#recordQuality(market, job, now, quality);
     // Only a set of an older job is replaced. When a newer job already recorded its set, this
     // (older, late) job records nothing and its own files are handed back to be removed.
     const newer = await tx.catalogProductImageStudioRendition.findFirst({
@@ -248,11 +247,10 @@ export class PrismaPhotoStudioJobStore implements PhotoStudioJobStore {
     return { kind: 'done', supersededKeys };
   }
 
-  /** Writes the photo's quality row once; `duplicate` when an earlier photo of the product looks the same. */
+  /** Writes the photo's quality row once; `duplicate` when another checked photo of the product looks the same (whichever finishes second). */
   async #recordQuality(
     market: MarketContext,
     job: ClaimedStudioJob,
-    imageCreatedAt: Date,
     now: Temporal.Instant,
     quality: StudioQualityRecord,
   ): Promise<void> {
@@ -262,7 +260,7 @@ export class PrismaPhotoStudioJobStore implements PhotoStudioJobStore {
         marketId: market.marketId,
         productId: job.productId,
         imageId: { not: job.imageId },
-        image: { createdAt: { lt: imageCreatedAt }, state: 'clean' },
+        image: { state: 'clean' },
       },
       select: { imageId: true, dhash: true, checkedAt: true },
       orderBy: { checkedAt: 'asc' },
