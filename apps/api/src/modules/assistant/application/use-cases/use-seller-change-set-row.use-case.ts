@@ -26,6 +26,7 @@ export class UseSellerChangeSetRow extends UseCase<
   static override readonly access: AccessDeclaration = {
     name: 'assistant.use-seller-change-set-row',
     rule: { kind: 'permissions', allOf: [ASSISTANT_SELLER_USE.key] },
+    whenSellerNotApproved: 'deny',
   };
 
   constructor(

@@ -92,6 +92,10 @@ it('maps every refusal code of the assistant routes to its exact status', () => 
     'access.acting-as-refused': 403,
     'assistant.not-in-plan': 403,
     'assistant.limit-reached': 429,
+    // A seller's change set (seller assistant phase 1): gone, expired or another seller's, and a
+    // feature the seller's plan leaves out.
+    'assistant.change-set-not-found': 404,
+    'assistant.feature-off': 403,
     // Switching the assistant on without a fresh two-step code (G4d3).
     'second-factor.required': 403,
     'second-factor.enrolment-required': 403,

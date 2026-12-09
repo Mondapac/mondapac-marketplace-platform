@@ -9,6 +9,7 @@
     "rule": "own-resources",
     "whenSellerNotApproved": "deny"
   },
+  { "name": "assistant.purge-change-sets", "rule": "system" },
   { "name": "assistant.purge-conversations", "rule": "system" },
   { "name": "assistant.send-guest-message", "rule": "anonymous" },
   { "name": "assistant.send-message", "rule": "own-resources", "whenSellerNotApproved": "deny" },

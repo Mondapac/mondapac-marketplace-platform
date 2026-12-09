@@ -1,10 +1,8 @@
 import type { CallContext } from '@mondapac/shared-kernel';
 import type { ChangeSetAccess } from '../application/ports/change-set.repository';
-import type {
-  ChangeSetDraftProbe,
-  ChangeSetPriceProbe,
-  ChangeSetStockProbe,
-} from '../application/use-cases/change-set-right-probes.use-case';
+import type { ChangeSetDraftProbe } from '../application/use-cases/change-set-draft-probe.use-case';
+import type { ChangeSetPriceProbe } from '../application/use-cases/change-set-price-probe.use-case';
+import type { ChangeSetStockProbe } from '../application/use-cases/change-set-stock-probe.use-case';
 import type { ChangeSetRight } from '../domain/change-set';
 
 type Probe = Pick<ChangeSetPriceProbe | ChangeSetStockProbe | ChangeSetDraftProbe, 'execute'>;

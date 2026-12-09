@@ -54,11 +54,9 @@ import {
   CHANGE_SET_ACCESS,
   CHANGE_SET_REPOSITORY,
 } from './application/ports/change-set.repository';
-import {
-  ChangeSetDraftProbe,
-  ChangeSetPriceProbe,
-  ChangeSetStockProbe,
-} from './application/use-cases/change-set-right-probes.use-case';
+import { ChangeSetDraftProbe } from './application/use-cases/change-set-draft-probe.use-case';
+import { ChangeSetPriceProbe } from './application/use-cases/change-set-price-probe.use-case';
+import { ChangeSetStockProbe } from './application/use-cases/change-set-stock-probe.use-case';
 import { DiscardSellerChangeSet } from './application/use-cases/discard-seller-change-set.use-case';
 import { PurgeChangeSets } from './application/use-cases/purge-change-sets.use-case';
 import { UseSellerChangeSetRow } from './application/use-cases/use-seller-change-set-row.use-case';
