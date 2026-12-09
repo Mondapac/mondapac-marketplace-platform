@@ -246,6 +246,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'ordering/seller/saved-filters/:id',
     'inventory/seller/sources/:id',
     'catalog/seller/products/:id/draft',
+    // Which version of a photo the shop shows: the studio version or the Original (photo studio 1d).
+    'catalog/seller/products/:id/images/:id/studio-choice',
     'catalog/seller/offers/:id',
     // Rename a saved filter of the Products list and set who can use it.
     'catalog/seller/saved-filters/:id',
@@ -591,6 +593,8 @@ const RECEIVE_LINES =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}:[1-9][0-9]{0,12}(,[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}:[1-9][0-9]{0,12}){0,19}$/i;
 /** Per GET template with ids, the query keys passed on (same rules as {@link QUERY_KEYS}). */
 const QUERY_KEYS_WITH_ID: Readonly<Record<string, Readonly<Record<string, RegExp | null>>>> = {
+  // The studio version of an own photo, for the before and after view (photo studio 1d).
+  'catalog/seller/products/:id/images/:id/:size': { version: /^(studio|original)$/ },
   'customers/seller/customers/:code': { page: /^[0-9]{1,4}$/, pageSize: /^[0-9]{1,3}$/ },
   'catalog/seller/imports/:id/report': { kind: /^(errors|full)$/ },
   // "You receive (est.)" of the offer page (Offer page PR 4): up to 20 `variantId:priceMinor`.
@@ -708,7 +712,7 @@ const CUSTOMER_CODE = /^[0-9A-Za-z-]{1,12}$/;
 /** A certification type code in a path: the shape the API gives its types (the API checks it exists). */
 const TYPE_CODE_PART = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/;
 
-const PHOTO_SIZES: ReadonlySet<string> = new Set(['thumb', 'medium', 'large', 'small']);
+const PHOTO_SIZES: ReadonlySet<string> = new Set(['thumb', 'card', 'medium', 'large', 'small']);
 
 /**
  * True when `path` fits `template`. `marketId` is the Market of the request's panel host, which a

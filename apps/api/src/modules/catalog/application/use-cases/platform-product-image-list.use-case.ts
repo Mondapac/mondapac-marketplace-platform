@@ -6,6 +6,7 @@ import { CATALOG_PLATFORM_PRODUCT_EDIT } from '../../contracts/permissions';
 import { parseAdminImageIds } from '../images/admin-image-input';
 import type { ProductImageView } from '../images/own-product-access';
 import { editablePlatformProduct } from '../images/platform-product-access';
+import { studioViewOf } from '../images/studio-view';
 import type { ProductImageRepository } from '../ports/product-image.repository';
 import type { ProductRepository } from '../ports/product.repository';
 import type { ValidationFailure } from '../own-reads/own-reads.shared';
@@ -80,6 +81,7 @@ export class PlatformProductImageList extends UseCase<
           width: image.width,
           height: image.height,
           createdAt: image.createdAt.toString(),
+          studio: studioViewOf(image),
         })),
     );
   }

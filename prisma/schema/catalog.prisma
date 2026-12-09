@@ -1233,6 +1233,7 @@ model CatalogProductImage {
   studioJobs           CatalogPhotoStudioJob[]
   studioRenditions     CatalogProductImageStudioRendition[]
   quality              CatalogProductImageQuality[]
+  studioChoices        CatalogProductImageStudioChoice[]
 
   @@id([marketId, id])
   @@unique([marketId, id, productId])
@@ -1444,6 +1445,25 @@ model CatalogProductImageQuality {
   @@id([marketId, imageId])
   @@index([marketId, productId])
   @@map("product_image_quality")
+  @@schema("catalog")
+}
+
+/// Which version of a photo the shop shows (photo studio phase 1d): the studio version (default, no row)
+/// or the seller's Original. One row per photo, upserted when the seller or an admin chooses; a photo with
+/// no row is `studio`. Goes with the photo (cascade).
+model CatalogProductImageStudioChoice {
+  marketId           String              @map("market_id") @db.VarChar(8)
+  tenantId           String              @map("tenant_id")
+  imageId            String              @map("image_id") @db.Uuid
+  productId          String              @map("product_id") @db.Uuid
+  /// studio | original (CHECK).
+  choice             String
+  chosenAt           DateTime            @map("chosen_at") @db.Timestamptz(6)
+  chosenByAccountId  String              @map("chosen_by_account_id") @db.Uuid
+  image              CatalogProductImage @relation(fields: [marketId, imageId, productId], references: [marketId, id, productId], onDelete: Cascade, onUpdate: Restrict)
+
+  @@id([marketId, imageId])
+  @@map("product_image_studio_choices")
   @@schema("catalog")
 }
 

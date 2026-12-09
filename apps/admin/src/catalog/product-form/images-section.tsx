@@ -1,6 +1,16 @@
 'use client';
 
-import { Badge, Banner, Button, Dialog, FileButton, Icon, Menu, type MenuItem } from '@mondapac/ui';
+import {
+  Badge,
+  Banner,
+  Button,
+  Dialog,
+  FileButton,
+  Icon,
+  Menu,
+  PhotoStudioControl,
+  type MenuItem,
+} from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
 import { callApi } from '../../api/client.ts';
@@ -11,9 +21,24 @@ import { BASE, type ProductImage } from './types.ts';
 /** The most photos a product's library holds (the API refuses more). */
 export const MAX_IMAGES = 8;
 
-/** The URL of a photo's thumbnail (240 px), through this panel's relay. */
-export const imageUrl = (productId: string, imageId: string): string =>
-  `/api/catalog/admin/products/${productId}/images/${imageId}/thumb`;
+/** The URL of a photo's thumbnail (240 px), through this panel's relay; `studio` is its studio version. */
+export const imageUrl = (productId: string, imageId: string, version?: 'studio'): string =>
+  `/api/catalog/admin/products/${productId}/images/${imageId}/thumb` +
+  (version === undefined ? '' : `?version=${version}`);
+
+/** How often the form asks again while a studio version is being made, and for how long. */
+const STUDIO_POLL_MS = 5000;
+const STUDIO_POLL_MAX_ROUNDS = 60;
+
+/** The quality warnings the studio can raise (the API's `qualityFlags`). */
+const FLAGS = ['small', 'blurry', 'dark', 'bright', 'cut-off', 'duplicate'] as const;
+
+const STUDIO_TILE_TONE = {
+  processing: 'info',
+  studio: 'success',
+  'original-used': 'neutral',
+  unavailable: 'attention',
+} as const;
 
 /** `images` with `imageId` moved to `to` (0-based, clamped). */
 export function moved(images: readonly string[], imageId: string, to: number): string[] {
@@ -50,6 +75,8 @@ export function ImagesSection({
   const [problems, setProblems] = useState<string[]>([]);
   const [deleting, setDeleting] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [studioOf, setStudioOf] = useState<string | null>(null);
+  const [choosing, setChoosing] = useState(false);
   const [announcement, setAnnouncement] = useState('');
   const input = useRef<HTMLInputElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
@@ -66,6 +93,30 @@ export function ImagesSection({
       ?.querySelector<HTMLButtonElement>(`[data-image-id="${imageId}"] button[aria-haspopup]`)
       ?.focus();
   }, [imageIds]);
+
+  const waiting = photos.some((photo) => photo.studio?.state === 'processing');
+  useEffect(() => {
+    if (!waiting) return undefined;
+    let rounds = 0;
+    const timer = setInterval(() => {
+      rounds += 1;
+      if (rounds > STUDIO_POLL_MAX_ROUNDS) {
+        clearInterval(timer);
+        return;
+      }
+      void callApi<{ images: readonly ProductImage[] }>('GET', base).then((result) => {
+        if (!result.ok) return;
+        const fresh = new Map(result.body.images.map((photo) => [photo.imageId, photo.studio]));
+        setPhotos((current) =>
+          current.map((photo) => {
+            const studio = fresh.get(photo.imageId);
+            return studio === undefined ? photo : { ...photo, studio };
+          }),
+        );
+      });
+    }, STUDIO_POLL_MS);
+    return () => clearInterval(timer);
+  }, [waiting, base]);
 
   if (library === null) {
     return (
@@ -140,6 +191,41 @@ export function ImagesSection({
     }
   }
 
+  async function choose(imageId: string, choice: 'studio' | 'original') {
+    setChoosing(true);
+    setProblems([]);
+    const result = await callApi<{ choice: 'studio' | 'original' }>(
+      'PUT',
+      `${base}/${imageId}/studio-choice`,
+      { choice },
+      csrfToken,
+    );
+    setChoosing(false);
+    if (result.ok) {
+      setPhotos((current) =>
+        current.map((photo) =>
+          photo.imageId !== imageId || photo.studio === undefined
+            ? photo
+            : {
+                ...photo,
+                studio: {
+                  ...photo.studio,
+                  choice,
+                  state: choice === 'studio' ? 'studio' : 'original-used',
+                },
+              },
+        ),
+      );
+      setAnnouncement(
+        t(choice === 'studio' ? 'announce.studio-chosen' : 'announce.original-chosen'),
+      );
+    } else if (result.failure.status === 401) {
+      window.location.assign('/session-ended');
+    } else {
+      fail(imageProblemOf(result.failure));
+    }
+  }
+
   function reorder(imageId: string, to: number) {
     const next = moved(draftIds, imageId, to);
     refocus.current = imageId;
@@ -199,6 +285,13 @@ export function ImagesSection({
         },
       });
     }
+    if (photo.studio !== undefined && photo.studio.state !== 'none') {
+      items.push({
+        id: 'studio',
+        label: t('menu.studio'),
+        onSelect: () => setStudioOf(photo.imageId),
+      });
+    }
     items.push({
       id: 'delete',
       label: t('menu.delete'),
@@ -218,7 +311,11 @@ export function ImagesSection({
         className={`flex flex-col gap-1 ${main ? 'w-full sm:w-42' : 'w-20'}`}
       >
         <img
-          src={imageUrl(productId, photo.imageId)}
+          src={imageUrl(
+            productId,
+            photo.imageId,
+            photo.studio?.state === 'studio' ? 'studio' : undefined,
+          )}
           alt={t('alt', { n: index + 1, total: tiles.length })}
           width={main ? 168 : 80}
           height={main ? 168 : 80}
@@ -229,6 +326,11 @@ export function ImagesSection({
         />
         <div className={`flex items-center gap-1 ${main ? 'w-42 justify-between' : ''}`}>
           {main ? <Badge tone="success">{t('main')}</Badge> : null}
+          {photo.studio !== undefined && photo.studio.state !== 'none' ? (
+            <Badge tone={STUDIO_TILE_TONE[photo.studio.state]}>
+              {t(`studio.tile.${photo.studio.state}`)}
+            </Badge>
+          ) : null}
           <Menu label={t('menu.label', { n: index + 1 })} items={itemsOf(photo)} align="start" />
         </div>
       </li>
@@ -246,6 +348,47 @@ export function ImagesSection({
       aria-hidden="true"
       onChange={(event) => void upload(event.target.files)}
     />
+  );
+
+  const studioPhoto = photos.find((photo) => photo.imageId === studioOf);
+  const studioDialog = (
+    <Dialog
+      open={studioPhoto !== undefined}
+      title={t('studio.title')}
+      onClose={() => setStudioOf(null)}
+      actions={
+        <Button variant="secondary" onClick={() => setStudioOf(null)}>
+          {t('studio.close')}
+        </Button>
+      }
+    >
+      {studioPhoto?.studio === undefined ? null : (
+        <div className="flex flex-col gap-3">
+          <p className="text-sm text-fg-muted">{t('studio.help')}</p>
+          <PhotoStudioControl
+            state={studioPhoto.studio.state}
+            choice={studioPhoto.studio.choice}
+            flags={studioPhoto.studio.flags.filter((flag) =>
+              (FLAGS as readonly string[]).includes(flag),
+            )}
+            originalSrc={imageUrl(productId, studioPhoto.imageId)}
+            studioSrc={imageUrl(productId, studioPhoto.imageId, 'studio')}
+            busy={choosing}
+            onChoose={(choice) => void choose(studioPhoto.imageId, choice)}
+            labels={{
+              processing: t('studio.state.processing'),
+              studio: t('studio.state.studio'),
+              originalUsed: t('studio.state.original-used'),
+              unavailable: t('studio.state.unavailable'),
+              group: t('studio.group'),
+              original: t('studio.original'),
+              studioVersion: t('studio.version'),
+              flags: Object.fromEntries(FLAGS.map((flag) => [flag, t(`studio.flag.${flag}`)])),
+            }}
+          />
+        </div>
+      )}
+    </Dialog>
   );
 
   return (
@@ -280,6 +423,7 @@ export function ImagesSection({
       >
         {t('delete.message')}
       </Dialog>
+      {studioDialog}
       {problems.length > 0 ? (
         <Banner tone="critical">
           <ul className="list-disc ps-5 text-sm">

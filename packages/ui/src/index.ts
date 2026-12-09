@@ -147,6 +147,12 @@ export {
 } from './select/category-chooser-logic.ts';
 export { LoadError, type LoadErrorProps } from './form/load-error.tsx';
 export { Badge, type BadgeProps, type BadgeTone } from './form/badge.tsx';
+export {
+  PhotoStudioControl,
+  type PhotoStudioChoiceName,
+  type PhotoStudioControlProps,
+  type PhotoStudioStateName,
+} from './form/photo-studio-control.tsx';
 export { EmptyState, type EmptyStateProps, type EmptyStateSize } from './form/empty-state.tsx';
 export { SettingsPage, type SettingsPageProps } from './settings/settings-page.tsx';
 export { SettingsSection, type SettingsSectionProps } from './settings/settings-section.tsx';

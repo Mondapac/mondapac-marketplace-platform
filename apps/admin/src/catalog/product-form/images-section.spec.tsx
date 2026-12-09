@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import messages from '../../../messages/en.json';
@@ -233,5 +233,86 @@ describe('the images field', () => {
     );
     expect(screen.queryByRole('button', { name: 'Add image' })).toBeNull();
     expect(screen.getByText('Up to 8 images.')).toBeTruthy();
+  });
+  describe('the photo studio (1d)', () => {
+    const studio = (
+      image: ProductImage,
+      state: NonNullable<ProductImage['studio']>['state'],
+      choice: 'studio' | 'original' = 'studio',
+      flags: string[] = [],
+    ): ProductImage => ({ ...image, studio: { state, choice, flags } });
+
+    it('shows nothing about the studio for a photo it never ran for', () => {
+      mount([studio(A, 'none')], [A.imageId]);
+      expect(screen.queryByText('Studio')).toBeNull();
+      openMenu(1);
+      expect(screen.queryByRole('menuitem', { name: 'Photo studio' })).toBeNull();
+    });
+
+    it('marks each photo with its studio status and shows the studio version when it is chosen', () => {
+      mount([studio(A, 'studio'), studio(B, 'processing')], [A.imageId, B.imageId]);
+      expect(screen.getByText('Studio')).toBeTruthy();
+      expect(screen.getByText('Studio in progress')).toBeTruthy();
+      const images = screen.getAllByRole('img');
+      expect(images[0]!.getAttribute('src')).toBe(
+        `/api/catalog/admin/products/${PRODUCT}/images/${A.imageId}/thumb?version=studio`,
+      );
+      expect(images[1]!.getAttribute('src')).toBe(
+        `/api/catalog/admin/products/${PRODUCT}/images/${B.imageId}/thumb`,
+      );
+    });
+
+    it('opens the before and after view with the warnings, and saves the chosen version', async () => {
+      call.mockResolvedValue({ ok: true, status: 200, body: { choice: 'original' } });
+      mount([studio(A, 'studio', 'studio', ['blurry'])], [A.imageId]);
+      openMenu(1);
+      pick('Photo studio');
+      const dialog = screen.getByRole('dialog', { name: 'Photo studio' });
+      expect(within(dialog).getByText('Looks blurry')).toBeTruthy();
+      expect(
+        within(dialog).getByRole('radio', { name: 'Studio version' }).getAttribute('aria-checked'),
+      ).toBe('true');
+      fireEvent.click(within(dialog).getByRole('radio', { name: 'Original' }));
+      await waitFor(() => expect(within(dialog).getByText('Shop shows the original')).toBeTruthy());
+      expect(call).toHaveBeenCalledWith(
+        'PUT',
+        `catalog/admin/platform-products/${PRODUCT}/images/${A.imageId}/studio-choice`,
+        { choice: 'original' },
+        'csrf-1',
+      );
+      expect(live()).toBe('The shop now shows the original.');
+      // The draft is untouched: the choice is saved at once, not with the form.
+      expect(onImageIds).not.toHaveBeenCalled();
+    });
+
+    it('says so when the choice could not be saved, and keeps the version', async () => {
+      call.mockResolvedValue({ ok: false, failure: { status: 503, code: 'access.unavailable' } });
+      mount([studio(A, 'studio')], [A.imageId]);
+      openMenu(1);
+      pick('Photo studio');
+      fireEvent.click(screen.getByRole('radio', { name: 'Original' }));
+      expect(
+        await screen.findByText('Images are unavailable right now. Try again in a moment.'),
+      ).toBeTruthy();
+      expect(screen.getByText('Shop shows the studio version')).toBeTruthy();
+    });
+
+    it('asks again while a version is being made', async () => {
+      vi.useFakeTimers();
+      try {
+        call.mockResolvedValue({ ok: true, status: 200, body: { images: [studio(A, 'studio')] } });
+        mount([studio(A, 'processing')], [A.imageId]);
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(5100);
+        });
+        expect(call).toHaveBeenCalledWith(
+          'GET',
+          `catalog/admin/platform-products/${PRODUCT}/images`,
+        );
+        expect(screen.getByText('Studio')).toBeTruthy();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
   });
 });

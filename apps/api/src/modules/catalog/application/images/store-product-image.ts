@@ -173,6 +173,8 @@ export async function storeProductImage(
     width: largest.width,
     height: largest.height,
     createdAt: createdAt.toString(),
+    // Queued with the upload when the studio is on; nothing to show when it is off.
+    studio: { state: studio === null ? 'none' : 'processing', choice: 'studio', flags: [] },
   });
 }
 

@@ -9,6 +9,7 @@ import {
   Logger,
   Param,
   Post,
+  Put,
   Req,
   Res,
 } from '@nestjs/common';
@@ -41,6 +42,7 @@ import {
   RoutePopulation,
 } from '../../../platform/call-context/route-population.decorator';
 import { PlatformProductImageDelete } from '../application/use-cases/platform-product-image-delete.use-case';
+import { PlatformProductImageStudioChoice } from '../application/use-cases/platform-product-image-studio-choice.use-case';
 import { PlatformProductImageList } from '../application/use-cases/platform-product-image-list.use-case';
 import { PlatformProductImageUpload } from '../application/use-cases/platform-product-image-upload.use-case';
 import { closedBody, refusalWith, type Refusal } from './http-answers';
@@ -48,6 +50,7 @@ import { ApiErrorBody } from './platform-product.dto';
 import {
   PRODUCT_IMAGE_STATUS,
   ProductImageList,
+  ProductImageStudioChoiceRequest,
   ProductImageUploadRequest,
   ProductImageView,
 } from './product-image.controller';
@@ -96,6 +99,7 @@ export class PlatformProductImageController {
     private readonly uploadImage: PlatformProductImageUpload,
     private readonly listImages: PlatformProductImageList,
     private readonly deleteImage: PlatformProductImageDelete,
+    private readonly chooseVersion: PlatformProductImageStudioChoice,
   ) {}
 
   @Get()
@@ -123,7 +127,7 @@ export class PlatformProductImageController {
     else {
       const result = await this.listImages.execute(context, { productId });
       outcome = result.ok
-        ? ({ images: result.value } as ProductImageList)
+        ? { images: [...result.value] }
         : refusal(result.error, response, context);
     }
     return this.settle('catalog.platform-product-images-list', context, outcome);
@@ -175,6 +179,47 @@ export class PlatformProductImageController {
       }
     }
     return this.settle('catalog.platform-product-image-upload', context, outcome);
+  }
+
+  @Put(':imageId/studio-choice')
+  @ReadsSession()
+  @ApiOperation({
+    summary: 'Choose which version of a photo of a platform product the shop shows',
+    description:
+      'Needs catalog.platform-product.edit. `choice` is `studio` (the default) or `original`. Audited.',
+  })
+  @ApiParam(PRODUCT_PARAM)
+  @ApiParam(IMAGE_PARAM)
+  @ApiHeader(CSRF)
+  @ApiBody({ type: ProductImageStudioChoiceRequest })
+  @ApiOkResponse({ type: ProductImageStudioChoiceRequest })
+  @ApiBadRequestResponse({ type: ApiErrorBody, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse({ type: ApiErrorBody, description: UNAUTHORIZED })
+  @ApiForbiddenResponse({ type: ApiErrorBody, description: 'access.denied, request.csrf' })
+  @ApiNotFoundResponse({ type: ApiErrorBody, description: 'image.not-found' })
+  @ApiServiceUnavailableResponse({ type: ApiErrorBody, description: 'access.unavailable' })
+  async choose(
+    @Call() context: CallContext,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Param('productId') rawProductId: string,
+    @Param('imageId') imageId: string,
+    @Body() body: unknown,
+  ): Promise<ProductImageStudioChoiceRequest> {
+    const productId = productIdOf(rawProductId);
+    const input = closedBody(request, jsonOf(body), ['choice']);
+    let outcome: ProductImageStudioChoiceRequest | HttpException;
+    if (input instanceof HttpException) outcome = input;
+    else if (productId === null) outcome = refusal({ code: 'image.not-found' }, response, context);
+    else {
+      const result = await this.chooseVersion.execute(context, {
+        productId,
+        imageId,
+        choice: input.choice,
+      });
+      outcome = result.ok ? result.value : refusal(result.error, response, context);
+    }
+    return this.settle('catalog.platform-product-image-studio-choice', context, outcome);
   }
 
   @Delete(':imageId')

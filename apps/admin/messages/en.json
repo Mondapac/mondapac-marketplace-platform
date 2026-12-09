@@ -6890,7 +6890,36 @@
           "remove": "Remove from product",
           "add-back": "Add to product",
           "delete": "Delete",
-          "wait": "Wait for the upload to finish."
+          "wait": "Wait for the upload to finish.",
+          "studio": "Photo studio"
+        },
+        "studio": {
+          "title": "Photo studio",
+          "help": "Choose which version of this image the shop shows. The studio version is made from the same upload.",
+          "close": "Close",
+          "group": "Version the shop shows",
+          "original": "Original",
+          "version": "Studio version",
+          "tile": {
+            "processing": "Studio in progress",
+            "studio": "Studio",
+            "original-used": "Original",
+            "unavailable": "No studio version"
+          },
+          "state": {
+            "processing": "Studio version is being made",
+            "studio": "Shop shows the studio version",
+            "original-used": "Shop shows the original",
+            "unavailable": "Studio version unavailable, the original is shown"
+          },
+          "flag": {
+            "small": "Small image: use 1000 pixels or more",
+            "blurry": "Looks blurry",
+            "dark": "Too dark",
+            "bright": "Too bright",
+            "cut-off": "Product is cut off at the edge",
+            "duplicate": "Same picture as another image"
+          }
         },
         "delete": {
           "title": "Delete this image?",
@@ -6903,7 +6932,9 @@
           "moved": "Image moved to position {n} of {total}.",
           "removed": "Image removed from the product. Save to keep the change.",
           "added": "Image added to the product at position {n}.",
-          "deleted": "Image deleted."
+          "deleted": "Image deleted.",
+          "studio-chosen": "The shop now shows the studio version.",
+          "original-chosen": "The shop now shows the original."
         },
         "error": {
           "limit": "A product holds up to 8 images. Delete one to add another.",

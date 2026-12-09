@@ -329,6 +329,12 @@ export interface ProductPhoto {
   readonly width: number;
   readonly height: number;
   readonly createdAt: string;
+  /** What the photo studio did for the photo; absent in older answers. */
+  readonly studio?: {
+    readonly state: 'none' | 'processing' | 'studio' | 'original-used' | 'unavailable';
+    readonly choice: 'studio' | 'original';
+    readonly flags: readonly string[];
+  };
 }
 
 export interface PhotoList {

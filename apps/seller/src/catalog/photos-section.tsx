@@ -1,8 +1,8 @@
 'use client';
 
-import { Badge, Banner, Button, Card } from '@mondapac/ui';
+import { Badge, Banner, Button, Card, PhotoStudioControl } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
 import { photoProblemOf } from './photo-errors.ts';
 import { preparePhoto } from './photo-prepare.ts';
@@ -12,8 +12,21 @@ import type { ProductPhoto } from './types.ts';
 export const MAX_PHOTOS = 8;
 
 /** The URL of one size of a photo, through this panel's relay. */
-export const photoUrl = (productId: string, imageId: string, size: 'thumb' | 'medium'): string =>
-  `/api/catalog/seller/products/${productId}/images/${imageId}/${size}`;
+export const photoUrl = (
+  productId: string,
+  imageId: string,
+  size: 'thumb' | 'medium',
+  version?: 'studio',
+): string =>
+  `/api/catalog/seller/products/${productId}/images/${imageId}/${size}` +
+  (version === undefined ? '' : `?version=${version}`);
+
+/** How often the panel asks again while a studio version is being made, and for how long. */
+const STUDIO_POLL_MS = 5000;
+const STUDIO_POLL_MAX_ROUNDS = 60;
+
+/** The quality warnings the studio can raise (the API's `qualityFlags`). */
+const FLAGS = ['small', 'blurry', 'dark', 'bright', 'cut-off', 'duplicate'] as const;
 
 /**
  * The photos of a product: upload (shrunk in the browser first), make one the main photo, take
@@ -40,8 +53,35 @@ export function PhotosSection({
   const [uploading, setUploading] = useState(0);
   const [problems, setProblems] = useState<string[]>([]);
   const [confirming, setConfirming] = useState<string | null>(null);
+  const [choosing, setChoosing] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const base = `catalog/seller/products/${productId}/images`;
+  const waiting = photos.some((photo) => photo.studio?.state === 'processing');
+
+  // While a studio version is being made, ask again now and then; the studio part of each photo
+  // is the only thing taken from the answer, so photos added meanwhile stay as they are.
+  useEffect(() => {
+    if (!waiting) return undefined;
+    let rounds = 0;
+    const timer = setInterval(() => {
+      rounds += 1;
+      if (rounds > STUDIO_POLL_MAX_ROUNDS) {
+        clearInterval(timer);
+        return;
+      }
+      void callApi<{ images: readonly ProductPhoto[] }>('GET', base).then((result) => {
+        if (!result.ok) return;
+        const fresh = new Map(result.body.images.map((photo) => [photo.imageId, photo.studio]));
+        setPhotos((current) =>
+          current.map((photo) => {
+            const studio = fresh.get(photo.imageId);
+            return studio === undefined ? photo : { ...photo, studio };
+          }),
+        );
+      });
+    }, STUDIO_POLL_MS);
+    return () => clearInterval(timer);
+  }, [waiting, base]);
 
   if (library === null) {
     return (
@@ -85,6 +125,38 @@ export function PhotosSection({
       setUploading((count) => count - 1);
     }
     if (input.current !== null) input.current.value = '';
+  }
+
+  async function choose(imageId: string, choice: 'studio' | 'original') {
+    setChoosing(imageId);
+    setProblems([]);
+    const result = await callApi<{ choice: 'studio' | 'original' }>(
+      'PUT',
+      `${base}/${imageId}/studio-choice`,
+      { choice },
+      csrfToken,
+    );
+    setChoosing(null);
+    if (result.ok) {
+      setPhotos((current) =>
+        current.map((photo) =>
+          photo.imageId !== imageId || photo.studio === undefined
+            ? photo
+            : {
+                ...photo,
+                studio: {
+                  ...photo.studio,
+                  choice,
+                  state: choice === 'studio' ? 'studio' : 'original-used',
+                },
+              },
+        ),
+      );
+    } else if (result.failure.status === 401) {
+      window.location.assign('/session-ended');
+    } else {
+      fail(photoProblemOf(result.failure));
+    }
   }
 
   async function remove(imageId: string) {
@@ -144,7 +216,12 @@ export function PhotosSection({
                 className="flex min-w-0 flex-col gap-2 rounded-lg border border-line p-2"
               >
                 <img
-                  src={photoUrl(productId, photo.imageId, 'medium')}
+                  src={photoUrl(
+                    productId,
+                    photo.imageId,
+                    'medium',
+                    photo.studio?.state === 'studio' ? 'studio' : undefined,
+                  )}
                   alt={t('catalog.edit.photos.alt', {
                     n: position >= 0 ? position + 1 : tiles.indexOf(photo) + 1,
                   })}
@@ -153,6 +230,31 @@ export function PhotosSection({
                   loading="lazy"
                   className="aspect-square w-full rounded-md bg-muted object-contain"
                 />
+                {photo.studio === undefined ? null : (
+                  <PhotoStudioControl
+                    state={photo.studio.state}
+                    choice={photo.studio.choice}
+                    flags={photo.studio.flags.filter((flag) =>
+                      (FLAGS as readonly string[]).includes(flag),
+                    )}
+                    originalSrc={photoUrl(productId, photo.imageId, 'thumb')}
+                    studioSrc={photoUrl(productId, photo.imageId, 'thumb', 'studio')}
+                    busy={choosing === photo.imageId}
+                    onChoose={(choice) => void choose(photo.imageId, choice)}
+                    labels={{
+                      processing: t('catalog.edit.photos.studio.processing'),
+                      studio: t('catalog.edit.photos.studio.studio'),
+                      originalUsed: t('catalog.edit.photos.studio.original-used'),
+                      unavailable: t('catalog.edit.photos.studio.unavailable'),
+                      group: t('catalog.edit.photos.studio.group'),
+                      original: t('catalog.edit.photos.studio.original'),
+                      studioVersion: t('catalog.edit.photos.studio.version'),
+                      flags: Object.fromEntries(
+                        FLAGS.map((flag) => [flag, t(`catalog.edit.photos.studio.flag.${flag}`)]),
+                      ),
+                    }}
+                  />
+                )}
                 <div>
                   {main ? (
                     <Badge tone="success">{t('catalog.edit.photos.main')}</Badge>

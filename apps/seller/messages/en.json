@@ -1948,6 +1948,23 @@
         "delete": "Delete",
         "delete-yes": "Yes, delete",
         "cancel": "Cancel",
+        "studio": {
+          "processing": "Studio version in progress",
+          "studio": "Studio version shown",
+          "original-used": "Original shown",
+          "unavailable": "No studio version, original shown",
+          "group": "Version the shop shows",
+          "original": "Original",
+          "version": "Studio version",
+          "flag": {
+            "small": "Small: under 1000 px",
+            "blurry": "Looks blurry",
+            "dark": "Too dark",
+            "bright": "Too bright",
+            "cut-off": "Cut off at the edge",
+            "duplicate": "Same as another photo"
+          }
+        },
         "error": {
           "limit": "A product can have at most 8 photos.",
           "in-use": "This photo is part of a version you submitted, so it can't be deleted. Take it off the product instead.",

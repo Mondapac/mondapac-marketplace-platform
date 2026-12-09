@@ -5,13 +5,21 @@ import type { ObjectStore } from '../../../../platform/storage/object-store';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import { CATALOG_PRODUCT_VIEW } from '../../contracts/permissions';
 import { parseAdminImageIds } from '../images/admin-image-input';
-import { isRenditionSize, type ProductImageRepository } from '../ports/product-image.repository';
+import {
+  isRenditionSize,
+  isStudioSize,
+  type ProductImageRepository,
+  type StudioSize,
+} from '../ports/product-image.repository';
+import { parseVersion, studioFileOf } from '../images/studio-view';
 import { invalid, type ValidationFailure } from '../own-reads/own-reads.shared';
 
 export interface ProductImageAdminReadInput {
   readonly productId: string;
   readonly imageId: string;
   readonly size: string;
+  /** `studio` reads the studio version's file (sizes thumb, card, medium, large); default the Original. */
+  readonly version?: string;
 }
 
 export interface ProductImageAdminReadOutput {
@@ -65,10 +73,15 @@ export class ProductImageAdminRead extends UseCase<
     }
     const ids = parseAdminImageIds(input, ['productId', 'imageId']);
     if (!ids.ok) return ids;
-    if (typeof input.size !== 'string' || !isRenditionSize(input.size)) {
+    const version = parseVersion(input.version);
+    if (version === null) return invalid('version', 'unknown');
+    if (
+      typeof input.size !== 'string' ||
+      !(version === 'studio' ? isStudioSize(input.size) : isRenditionSize(input.size))
+    ) {
       return invalid('size', 'unknown');
     }
-    const size = input.size;
+    const { size } = input;
     const { deps } = this;
     const read = await deps.unitOfWork.run(
       market,
@@ -85,9 +98,11 @@ export class ProductImageAdminRead extends UseCase<
     if (!read.ok) return err({ code: 'access.unavailable' });
     const found = read.value;
     const rendition =
-      found?.state === 'clean'
-        ? found.renditions.find((r) => r.size === size && r.format === 'jpeg')
-        : undefined;
+      found?.state !== 'clean'
+        ? undefined
+        : version === 'studio'
+          ? studioFileOf(found, size as StudioSize, 'jpeg')
+          : found.renditions.find((r) => r.size === size && r.format === 'jpeg');
     if (rendition === undefined) return err({ code: 'image.not-found' });
     try {
       const bytes = await deps.objectStore.get(rendition.objectKey);
