@@ -6,10 +6,17 @@ import type { ObjectStore } from '../../../../platform/storage/object-store';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import type { ImageProcessor, ImageRefusalCode } from '../ports/image-processor';
 import {
+  masterObjectKey,
   renditionObjectKey,
   type ProductImageRepository,
   type StoredRendition,
 } from '../ports/product-image.repository';
+import {
+  STUDIO_ENGINE_VERSION,
+  type PhotoStudioRepository,
+  type StoredMaster,
+  type StudioJobPriority,
+} from '../ports/photo-studio.repository';
 import { MAX_UPLOAD_BYTES } from './image-limits';
 import type { ProductImageView } from './own-product-access';
 
@@ -49,6 +56,13 @@ export interface StoreProductImageDependencies {
   readonly objectStore: ObjectStore;
   readonly clock: Clock;
   readonly ids: IdGenerator;
+  /**
+   * The photo studio's rows (phase 1a). When present and the Market's studio is on, the photo also
+   * gets a private master and a queued studio job; nothing changes for the buyer yet.
+   */
+  readonly photoStudio?: PhotoStudioRepository;
+  /** The queue priority of the studio job: 0 for a seller's own photo (default), 1 for an import. */
+  readonly studioPriority?: StudioJobPriority;
 }
 
 /**
@@ -57,6 +71,11 @@ export interface StoreProductImageDependencies {
  * stored, the files go to the object store under keys built by the server, and one `clean` row
  * records them. When the row cannot be written, the files already stored are removed. The caller
  * has checked access, the text and the photo cap.
+ *
+ * Photo studio (phase 1a): while the Market's studio is on, the upload is also written once more as
+ * the private master (`<product>/<image>/master`, re-encoded, metadata-free, never served) and a
+ * studio job is queued in the same unit as the photo row. A studio fault never fails the upload:
+ * the photo is then stored as before, with no master and no job.
  */
 export async function storeProductImage(
   deps: StoreProductImageDependencies,
@@ -79,7 +98,12 @@ export async function storeProductImage(
   const imageId = deps.ids.next<'ProductImage'>();
   const renditions: StoredRendition[] = [];
   const stored: string[] = [];
+  const studio = await studioPlan(deps, market);
+  let master: StoredMaster | null = null;
   try {
+    if (studio !== null) {
+      master = await writeMaster(deps, bytes, masterObjectKey(productId, imageId), stored);
+    }
     for (const rendition of processed.value) {
       const objectKey = renditionObjectKey(productId, imageId, rendition.size, rendition.format);
       await deps.objectStore.put(objectKey, rendition.bytes);
@@ -113,6 +137,18 @@ export async function storeProductImage(
         createdAt,
         renditions,
       });
+      if (studio !== null && master !== null) {
+        await studio.repository.addMaster(market, imageId, productId, master, createdAt);
+        await studio.repository.enqueue(market, {
+          id: deps.ids.next<'PhotoStudioJob'>(),
+          imageId,
+          productId,
+          settingsVersion: studio.settingsVersion,
+          engineVersion: STUDIO_ENGINE_VERSION,
+          priority: deps.studioPriority ?? 0,
+          createdAt,
+        });
+      }
       return ok(true);
     })
     .catch(() => ({ ok: false as const }));
@@ -126,6 +162,56 @@ export async function storeProductImage(
     height: largest.height,
     createdAt: createdAt.toString(),
   });
+}
+
+/**
+ * The studio's part of an upload: the repository and the settings version to run with, or null when
+ * the Market's studio is off, not set up, or cannot be read (the upload then goes on as before).
+ */
+async function studioPlan(
+  deps: StoreProductImageDependencies,
+  market: MarketContext,
+): Promise<{
+  readonly repository: PhotoStudioRepository;
+  readonly settingsVersion: number;
+} | null> {
+  const { photoStudio, imageProcessor } = deps;
+  if (photoStudio === undefined || imageProcessor.makeMaster === undefined) return null;
+  try {
+    const settings = await deps.unitOfWork
+      .run(market, async () => ok(await photoStudio.currentSettings(market)), { readOnly: true })
+      .catch(() => null);
+    if (settings === null || !settings.ok || settings.value === null || !settings.value.enabled) {
+      return null;
+    }
+    return { repository: photoStudio, settingsVersion: settings.value.version };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Writes the private master under its key. A master that cannot be made is skipped (null): the
+ * photo is stored without it; a file that cannot be written is the store's fault, as for a
+ * rendition. The key goes on `stored` first, so a failure later removes it.
+ */
+async function writeMaster(
+  deps: StoreProductImageDependencies,
+  bytes: Buffer,
+  objectKey: string,
+  stored: string[],
+): Promise<StoredMaster | null> {
+  const made = await deps.imageProcessor.makeMaster?.(bytes);
+  if (made === undefined || !made.ok) return null;
+  await deps.objectStore.put(objectKey, made.value.bytes);
+  stored.push(objectKey);
+  return {
+    objectKey,
+    sha256: createHash('sha256').update(made.value.bytes).digest(),
+    byteSize: made.value.bytes.length,
+    width: made.value.width,
+    height: made.value.height,
+  };
 }
 
 async function removeAll(store: ObjectStore, keys: readonly string[]): Promise<void> {

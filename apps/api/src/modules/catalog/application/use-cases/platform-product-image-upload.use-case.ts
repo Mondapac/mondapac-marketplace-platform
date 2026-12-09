@@ -15,6 +15,7 @@ import {
   type UploadDataFailure,
 } from '../images/store-product-image';
 import type { ImageProcessor } from '../ports/image-processor';
+import type { PhotoStudioRepository, StudioJobPriority } from '../ports/photo-studio.repository';
 import type { ProductImageRepository } from '../ports/product-image.repository';
 import type { ProductRepository } from '../ports/product.repository';
 import type {
@@ -44,6 +45,9 @@ export interface PlatformProductImageUploadDependencies {
   readonly save: Pick<SaveWorkingCopy, 'reserveSaves'>;
   readonly clock: Clock;
   readonly ids: IdGenerator;
+  /** The photo studio's rows (phase 1a); see `StoreProductImageDependencies`. */
+  readonly photoStudio?: PhotoStudioRepository;
+  readonly studioPriority?: StudioJobPriority;
 }
 
 /**

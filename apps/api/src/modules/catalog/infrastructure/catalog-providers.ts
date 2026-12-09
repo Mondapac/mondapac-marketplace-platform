@@ -184,6 +184,12 @@ import {
 } from '../application/ports/product-image.repository';
 import { IMAGE_PROCESSOR, type ImageProcessor } from '../application/ports/image-processor';
 import { PrismaProductImageRepository } from './prisma-product-image.repository';
+import {
+  PHOTO_STUDIO_REPOSITORY,
+  STUDIO_PRIORITY,
+  type PhotoStudioRepository,
+} from '../application/ports/photo-studio.repository';
+import { PrismaPhotoStudioRepository } from './prisma-photo-studio.repository';
 import { SharpImageProcessor } from './sharp-image-processor';
 import { csvParser } from '../domain/platform-import/import-file';
 import {
@@ -1135,6 +1141,13 @@ export const catalogProviders: readonly Provider[] = [
     useFactory: (prisma: PrismaService): ProductImageRepository =>
       new PrismaProductImageRepository(prisma),
   },
+  {
+    provide: PHOTO_STUDIO_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): PhotoStudioRepository =>
+      new PrismaPhotoStudioRepository(prisma),
+  },
+  { provide: STUDIO_PRIORITY, useValue: 0 },
   {
     // CSV is read by the domain; XLSX by exceljs, behind the container checks (catalog 14a).
     provide: IMPORT_FILE_PARSERS,

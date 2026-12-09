@@ -8,7 +8,11 @@ import { CATALOG_PLATFORM_PRODUCT_EDIT } from '../../contracts/permissions';
 import { ProductImageDeletedAudit } from '../../domain/audit';
 import { parseAdminImageIds } from '../images/admin-image-input';
 import { editablePlatformProduct } from '../images/platform-product-access';
-import type { ProductImage, ProductImageRepository } from '../ports/product-image.repository';
+import {
+  imageFileKeys,
+  type ProductImage,
+  type ProductImageRepository,
+} from '../ports/product-image.repository';
 import type { ProductRepository } from '../ports/product.repository';
 import type { ValidationFailure } from '../own-reads/own-reads.shared';
 
@@ -100,8 +104,8 @@ export class PlatformProductImageDelete extends UseCase<
       );
     }
     await Promise.all(
-      outcome.value.renditions.map((rendition) =>
-        deps.objectStore.delete(rendition.objectKey).catch(() => undefined),
+      imageFileKeys(outcome.value).map((key) =>
+        deps.objectStore.delete(key).catch(() => undefined),
       ),
     );
     return ok({ deleted: true });
