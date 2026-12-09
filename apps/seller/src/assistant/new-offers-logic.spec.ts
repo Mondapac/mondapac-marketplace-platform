@@ -1,14 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import {
-  PREFILL_LIFETIME_MS,
-  csvCell,
-  newOfferRows,
-  notOnPlatformRows,
-  ownProductsCsv,
-  prefillDrafts,
-  prefillOf,
-  readPrefill,
-} from './new-offers-logic.ts';
+import { newOfferRows, notOnPlatformRows, ownProductsCsv, prefillOf } from './new-offers-logic.ts';
+import { PREFILL_LIFETIME_MS, prefillDrafts, readPrefill } from '../catalog/quick-entry-prefill.ts';
+import { csvCell } from '@mondapac/platform-import';
 import type { ResultRow } from './price-list-logic.ts';
 
 const product = (id: string, alreadySelling = false) => ({
@@ -139,6 +132,9 @@ describe("the seller's own product import file", () => {
     expect(csvCell('@x')).toBe("'@x");
     expect(csvCell('a,"b"')).toBe('"a,""b"""');
     expect(csvCell('Rice')).toBe('Rice');
+    // The platform's guard: a formula after leading spaces, and the fullwidth signs.
+    expect(csvCell(' =HYPERLINK("x")')).toBe(`"' =HYPERLINK(""x"")"`);
+    expect(csvCell('＝1+1')).toBe("'＝1+1");
   });
 
   it("fills the template's own columns from the rows not on Mondapac", () => {

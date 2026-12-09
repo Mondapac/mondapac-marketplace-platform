@@ -18,7 +18,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { PREFILL_KEY, prefillDrafts, readPrefill } from '../assistant/new-offers-logic.ts';
+import { PREFILL_KEY, prefillDrafts, readPrefill } from './quick-entry-prefill.ts';
 import { currencySign, formatMinor, inputOf } from '../price/money.ts';
 import {
   customerPaysMinor,

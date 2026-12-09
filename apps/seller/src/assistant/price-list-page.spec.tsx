@@ -424,6 +424,60 @@ describe('the price list page', () => {
     sessionStorage.clear();
   });
 
+  it('keeps the drafts made and their values when some creates are refused', async () => {
+    const product = (productId: string, name: string) => ({
+      productId,
+      productCode: productId.toUpperCase(),
+      name,
+      brandName: null,
+      categoryName: null,
+      alreadySelling: false,
+    });
+    const list: PriceListResult = {
+      ...RESULT,
+      changeSet: null,
+      rows: [
+        row(3, { match: { status: 'matched', by: 'barcode', product: product('p1', 'Lamb') } }),
+        row(4, {
+          priceMinor: '450',
+          match: { status: 'matched', by: 'sku', product: product('p2', 'Rice') },
+        }),
+      ],
+      counts: { matched: 2 },
+    };
+    const first = '0190a000-0000-7000-8000-0000000000f1';
+    const second = '0190a000-0000-7000-8000-0000000000f2';
+    let refuseRice = true;
+    push.mockClear();
+    routes((method, path, body) => {
+      if (method === 'POST' && path.endsWith('/price-lists')) return ok(list);
+      if (path === 'catalog/seller/products/options') return ok({ conditions: ['new'] });
+      if (method === 'GET' && path.startsWith('catalog/seller/offers?')) return ok({ items: [] });
+      if (method === 'POST' && path === 'catalog/seller/offers') {
+        const { productId } = body as { productId: string };
+        if (productId === 'p1') return ok({ offerId: first });
+        if (refuseRice) return { ok: false, failure: { status: 409, code: 'offer.duplicate' } };
+        return ok({ offerId: second });
+      }
+      return undefined;
+    });
+    mount();
+    await readList();
+    fireEvent.click(screen.getByRole('button', { name: 'Sell 2 products' }));
+    const open = await screen.findByRole('link', { name: 'Open the 1 draft made' });
+    // Even one draft opens in the quick entry table, which types in the list's values.
+    expect(open.getAttribute('href')).toBe(`/offers/new?ids=${first}`);
+    expect(push).not.toHaveBeenCalled();
+    refuseRice = false;
+    fireEvent.click(screen.getByRole('button', { name: 'Sell 1 product' }));
+    await waitFor(() => expect(push).toHaveBeenCalledWith(`/offers/new?ids=${first},${second}`));
+    const handed = JSON.parse(sessionStorage.getItem('mondapac.price-list.prefill.v1') ?? '{}') as {
+      offers: Record<string, unknown>;
+    };
+    expect(Object.keys(handed.offers).sort()).toEqual([first, second]);
+    sessionStorage.clear();
+  });
+
   it("puts the rows not on Mondapac into the seller's own product import file", async () => {
     const created: Blob[] = [];
     const createObjectURL = vi.fn((blob: Blob) => {

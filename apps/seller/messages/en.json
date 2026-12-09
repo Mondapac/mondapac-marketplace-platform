@@ -7251,6 +7251,7 @@
       "sell-text": "{likely, plural, =0 {Make a draft Offer for each matched product. You check the list’s price and stock in the quick entry table, then save and submit as usual.} other {Make a draft Offer for each matched product, and for each likely one you confirm below. You check the list’s price and stock in the quick entry table, then save and submit as usual.}}",
       "sell": "{count, plural, =0 {Sell products} one {Sell # product} other {Sell # products}}",
       "selling": "Making drafts…",
+      "open-made": "{count, plural, one {Open the # draft made} other {Open the # drafts made}}",
       "confirm": "This is my product: {name}",
       "defaults-failed": "Your usual offer settings couldn’t be read. Try again in a moment.",
       "refused-title": "{count, plural, one {# draft couldn’t be made} other {# drafts couldn’t be made}}",

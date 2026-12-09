@@ -1,6 +1,6 @@
 'use client';
 
-import { Banner, Button, Card, CheckboxRow } from '@mondapac/ui';
+import { Banner, Button, Card, CheckboxRow, LinkButton } from '@mondapac/ui';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useMemo, useRef, useState } from 'react';
@@ -8,8 +8,8 @@ import { callApi } from '../api/client.ts';
 import { afterSellPath, createErrorKey } from '../catalog/add-offer-dialog.tsx';
 import { createDraftOffer, loadOfferDefaults } from '../catalog/draft-offers.ts';
 import { IMPORT_BASE, IMPORT_ROOT, type ImportTemplate } from '../catalog/import/import-types.ts';
+import { PREFILL_KEY, readPrefill } from '../catalog/quick-entry-prefill.ts';
 import {
-  PREFILL_KEY,
   newOfferRows,
   notOnPlatformRows,
   ownProductsCsv,
@@ -24,6 +24,14 @@ import type { ResultRow } from './price-list-logic.ts';
 // quick entry table with the list's price and stock typed in, unsaved: the seller checks them and
 // saves there, through the normal writes. "Not on Mondapac" rows go into the seller's own product
 // import file (john's choice of 9 Dec 2026): the seller fills in the rest and imports it as always.
+
+/**
+ * Where the drafts open: always the quick entry table, which types in the list's values (a single
+ * draft too, which "Add offer" would open on its Offer page).
+ */
+function quickEntryPath(offerIds: readonly string[]): string {
+  return offerIds.length === 1 ? `/offers/new?ids=${offerIds[0] ?? ''}` : afterSellPath(offerIds);
+}
 
 export interface NewOffers {
   /** The confirm box of a Likely row ("This is my product"), else null. */
@@ -48,7 +56,11 @@ export function useNewOffers({
   const [made, setMade] = useState<ReadonlySet<string>>(new Set());
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const [refused, setRefused] = useState<readonly { name: string; key: string }[]>([]);
+  const [refused, setRefused] = useState<
+    readonly { productId: string; name: string; key: string }[]
+  >([]);
+  // Every draft this page made, to open them all when some creates were refused.
+  const [madeIds, setMadeIds] = useState<readonly string[]>([]);
   const [fileState, setFileState] = useState<'idle' | 'failed' | 'done'>('idle');
   const running = useRef(false);
 
@@ -77,7 +89,7 @@ export function useNewOffers({
       return;
     }
     const created: { offerId: string; row: NewOfferRow }[] = [];
-    const failed: { name: string; key: string }[] = [];
+    const failed: { productId: string; name: string; key: string }[] = [];
     for (const row of toSell) {
       const { result, handlingSignedOut } = await createDraftOffer(row, defaults, csrfToken);
       if (handlingSignedOut || (!result.ok && result.failure.status === 401)) {
@@ -86,7 +98,11 @@ export function useNewOffers({
       }
       if (result.ok) created.push({ offerId: result.body.offerId, row });
       else {
-        failed.push({ name: row.name, key: createErrorKey(result.failure.code) });
+        failed.push({
+          productId: row.productId,
+          name: row.name,
+          key: createErrorKey(result.failure.code),
+        });
         // Too many requests: the next ones would be refused the same way.
         if (result.failure.code === 'request.throttled') break;
       }
@@ -94,18 +110,23 @@ export function useNewOffers({
     running.current = false;
     setBusy(false);
     setMade((old) => new Set([...old, ...created.map((item) => item.row.productId)]));
+    const allIds = [...madeIds, ...created.map((item) => item.offerId)];
+    setMadeIds(allIds);
     if (created.length > 0) {
       try {
+        const now = Date.now();
+        // A first batch's values (when some creates failed) stay beside this batch's.
+        const earlier = readPrefill(sessionStorage.getItem(PREFILL_KEY), currency, now);
         sessionStorage.setItem(
           PREFILL_KEY,
-          JSON.stringify(prefillOf(created, currency, Date.now())),
+          JSON.stringify(prefillOf(created, currency, now, earlier)),
         );
       } catch {
         // No storage: the drafts open without the list's values, which the seller types.
       }
     }
     if (failed.length === 0 && created.length > 0) {
-      router.push(afterSellPath(created.map((item) => item.offerId)));
+      router.push(quickEntryPath(allIds));
       return;
     }
     setRefused(failed);
@@ -127,7 +148,8 @@ export function useNewOffers({
     link.href = url;
     link.download = 'my-products-from-price-list.csv';
     link.click();
-    URL.revokeObjectURL(url);
+    // Some browsers start the download after this turn: the URL is freed a little later.
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
     setFileState('done');
   }
 
@@ -162,8 +184,13 @@ export function useNewOffers({
             <div className="flex flex-col gap-2">
               <p className="text-sm">{t('sell-text', { likely: likely.length })}</p>
               <div>
-                <Button onClick={() => void sell()} disabled={busy || toSell.length === 0}>
-                  {busy ? t('selling') : t('sell', { count: toSell.length })}
+                <Button
+                  onClick={() => void sell()}
+                  loading={busy}
+                  loadingLabel={t('selling')}
+                  disabled={!busy && toSell.length === 0}
+                >
+                  {t('sell', { count: toSell.length })}
                 </Button>
               </div>
               {problem !== null && (
@@ -175,11 +202,18 @@ export function useNewOffers({
                 <Banner tone="attention" title={t('refused-title', { count: refused.length })}>
                   <ul className="list-disc ps-5">
                     {refused.map((item) => (
-                      <li key={item.name}>
+                      <li key={item.productId}>
                         {`${item.name}: ${tAdd(`create-reason.${item.key}`)}`}
                       </li>
                     ))}
                   </ul>
+                  {madeIds.length > 0 && (
+                    <div className="mt-2">
+                      <LinkButton variant="secondary" href={quickEntryPath(madeIds)}>
+                        {t('open-made', { count: madeIds.length })}
+                      </LinkButton>
+                    </div>
+                  )}
                 </Banner>
               )}
             </div>
@@ -191,16 +225,18 @@ export function useNewOffers({
                 <Button variant="secondary" onClick={() => void ownFile()}>
                   {t('own', { count: missing.length })}
                 </Button>
-                <a className="text-sm underline" href={IMPORT_ROOT}>
+                <LinkButton variant="secondary" href={IMPORT_ROOT}>
                   {t('own-import')}
-                </a>
+                </LinkButton>
               </div>
               {fileState === 'failed' && (
                 <p role="alert" className="text-sm text-critical-fg">
                   {t('own-failed')}
                 </p>
               )}
-              {fileState === 'done' && <p className="text-sm">{t('own-done')}</p>}
+              <p role="status" className="text-sm">
+                {fileState === 'done' ? t('own-done') : ''}
+              </p>
             </div>
           )}
         </div>
