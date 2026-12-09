@@ -643,7 +643,8 @@ describe('Review moderation list: saved filters', () => {
       direction: 'desc',
       page: '1',
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Held (4)' }));
+    // The built-in tabs' counts are read again once the saved tab opens: wait for them.
+    fireEvent.click(await screen.findByRole('button', { name: 'Held (4)' }));
     await waitFor(() => expect(paramsOf(lastUrl())['view']).toBe('held'));
     expect(paramsOf(lastUrl())).not.toHaveProperty('maxRating');
     expect(paramsOf(lastUrl())['sort']).toBe('submitted');
