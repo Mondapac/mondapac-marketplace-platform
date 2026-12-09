@@ -204,7 +204,7 @@ export interface TodayRow {
 }
 
 /**
- * The rows the card shows, in the design's order: only those with something to do, so a seller
+ * The rows the card shows, most urgent first: only those with something to do, so a seller
  * with nothing waiting sees the empty line instead of zeros. Offer rows lead to the Offers list
  * (its tabs hold the stages); the paused-badge row leads to the certificates; a stock row has no
  * list page to lead to.
@@ -214,17 +214,17 @@ export function todayRows(body: TodayBody): readonly TodayRow[] {
   const add = (key: TodayRowKey, count: number, capped: boolean, href: string | null) => {
     if (count > 0) rows.push({ key, count, capped, href });
   };
-  if (body.offers !== null) {
-    add('drafts', body.offers.drafts, false, '/offers');
-    add('in-review', body.offers.inReview, false, '/offers');
-    add('changes-needed', body.offers.changesNeeded, false, '/offers');
-  }
-  if (body.stock !== null) {
-    add('out-of-stock', body.stock.out, body.stock.capped, null);
-    add('low-stock', body.stock.low, body.stock.capped, null);
-  }
+  // Most urgent first: an Offer a paused tag keeps off sale, then stock that is out, then Offers sent
+  // back, low stock, Offers in review and last the drafts (Reza, review of PR 1801).
   if (body.offers !== null) {
     add('badge-paused', body.offers.badgePaused, body.offers.capped, '/settings/certificates');
+  }
+  if (body.stock !== null) add('out-of-stock', body.stock.out, body.stock.capped, null);
+  if (body.offers !== null) add('changes-needed', body.offers.changesNeeded, false, '/offers');
+  if (body.stock !== null) add('low-stock', body.stock.low, body.stock.capped, null);
+  if (body.offers !== null) {
+    add('in-review', body.offers.inReview, false, '/offers');
+    add('drafts', body.offers.drafts, false, '/offers');
   }
   return rows;
 }

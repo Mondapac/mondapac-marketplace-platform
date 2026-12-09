@@ -245,7 +245,13 @@ export function TodayCard({
         </ul>
       )}
       {every.length > TODAY_ROWS_FIRST ? (
-        <Button variant="quiet" size="sm" aria-expanded={all} onClick={() => setAll(!all)}>
+        <Button
+          className="self-start"
+          variant="quiet"
+          size="sm"
+          aria-expanded={all}
+          onClick={() => setAll(!all)}
+        >
           {all ? t('show-fewer') : t('show-more', { count: every.length - TODAY_ROWS_FIRST })}
         </Button>
       ) : null}
@@ -413,7 +419,7 @@ export function SellerAssistantPanel({
       aria-modal="false"
       aria-labelledby={titleId}
       tabIndex={-1}
-      className="fixed inset-x-0 bottom-0 z-40 flex h-[60dvh] flex-col border-t border-line bg-surface text-fg shadow-(--mp-shadow-elevation-floating) focus:outline-none sm:inset-x-auto sm:inset-y-0 sm:end-0 sm:h-auto sm:w-90 sm:border-s sm:border-t-0 md:top-(--mp-size-topbar) md:z-20"
+      className="fixed inset-x-0 bottom-0 z-40 flex h-[75dvh] flex-col border-t border-line bg-surface text-fg shadow-(--mp-shadow-elevation-floating) focus:outline-none sm:inset-x-auto sm:inset-y-0 sm:end-0 sm:h-auto sm:w-90 sm:border-s sm:border-t-0 md:top-(--mp-size-topbar) md:z-20"
     >
       <div className="flex items-center gap-2 border-b border-line px-4 py-3">
         <Icon name="sparkles" />

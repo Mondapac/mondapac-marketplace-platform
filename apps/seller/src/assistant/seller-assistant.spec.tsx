@@ -291,11 +291,11 @@ describe('the Today card', () => {
 
   it('lists only the rows with something to do, in the design order', () => {
     expect(todayRows(TODAY).map((row) => [row.key, row.count, row.capped])).toEqual([
-      ['drafts', 5, false],
-      ['changes-needed', 1, false],
-      ['out-of-stock', 12, true],
-      ['low-stock', 4, true],
       ['badge-paused', 2, false],
+      ['out-of-stock', 12, true],
+      ['changes-needed', 1, false],
+      ['low-stock', 4, true],
+      ['drafts', 5, false],
     ]);
     expect(todayRows({ offers: null, stock: null, asOf: '' })).toEqual([]);
   });
@@ -315,18 +315,19 @@ describe('the Today card', () => {
     const panel = await openPanel();
     await waitFor(() => expect(screen.queryByText('Checking your offers…')).toBeNull());
     expect(panel.textContent).toContain('Today');
-    expect(screen.getByRole('link', { name: '5 drafts are not submitted yet' })).toHaveProperty(
-      'href',
-      expect.stringContaining('/offers'),
-    );
-    // Three rows first; the rest come with the button, so a short phone panel never cuts a row.
-    expect(screen.queryByText('4 or more sizes are running low')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Show 2 more' }));
-    expect(screen.getByText('12 or more sizes are out of stock')).toBeTruthy();
-    expect(screen.getByText('4 or more sizes are running low')).toBeTruthy();
+    // Most urgent first, three rows; the rest come with the button, so a short phone panel never
+    // cuts a row.
     expect(screen.getByRole('link', { name: /2 offers are off sale/ })).toHaveProperty(
       'href',
       expect.stringContaining('/settings/certificates'),
+    );
+    expect(screen.getByText('12 or more sizes are out of stock')).toBeTruthy();
+    expect(screen.queryByText('4 or more sizes are running low')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Show 2 more' }));
+    expect(screen.getByText('4 or more sizes are running low')).toBeTruthy();
+    expect(screen.getByRole('link', { name: '5 drafts are not submitted yet' })).toHaveProperty(
+      'href',
+      expect.stringContaining('/offers'),
     );
     expect(callApi).toHaveBeenCalledWith('GET', 'assistant/own/seller-assistant/today');
   });
@@ -335,7 +336,7 @@ describe('the Today card', () => {
     withToday(ok(TODAY));
     mount();
     await openPanel();
-    await screen.findByText('5 drafts are not submitted yet');
+    await screen.findByText('12 or more sizes are out of stock');
     const answer = ok({ conversationId: 'c', sentences: ['Hi.'], notices: [], usage: USAGE });
     const before = callApi.getMockImplementation()!;
     callApi.mockImplementation((method, apiPath, ...rest) =>
