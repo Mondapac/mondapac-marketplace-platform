@@ -25,7 +25,8 @@ import { suggestOf } from './suggest-source.ts';
 import type { SuggestAnswer } from '../search/suggest-types.ts';
 import { loadSlides as readSlides, type SlideScope } from './slides-source.ts';
 import { loadShellContent } from './shell-source.ts';
-import { storeProductsOf, storeProductsPath } from './store-products.ts';
+import { STORE_PAGE_SIZE, storeProductsPath } from './store-products.ts';
+import { productsPage, WALK_CHUNK } from './product-walk.ts';
 import {
   BRAND_PAGE_SIZE,
   BRAND_PREVIEW_SIZE,
@@ -33,7 +34,6 @@ import {
   brandIndexOf,
   brandOf,
   brandPageOf,
-  brandProductsOf,
   brandProductsPath,
   isBrandSlug,
 } from './brands.ts';
@@ -475,34 +475,36 @@ export async function loadOffers(): Promise<OffersPage> {
   return offersOf(answer.body, slugs, photo);
 }
 
+/** Only for the illustration of a card without a photo; a failed tree gives plain cards. */
+async function departmentSlugs(): Promise<ReadonlyMap<string, string>> {
+  const tree = await apiGet<unknown>('catalog/categories');
+  return categoriesOf(tree.kind === 'ok' ? tree.body : null).departments;
+}
+
 /** One page of a brand's products; any failure is `failed`, never an exception. */
 async function loadBrandProducts(
   slug: string,
   page: number,
   pageSize: number,
 ): Promise<StoreProducts> {
-  const [answer, tree, photo] = await Promise.all([
-    apiGet<unknown>(brandProductsPath(slug, page, pageSize)),
-    // Only for the illustration of a card without a photo; a failed tree gives plain cards.
-    apiGet<unknown>('catalog/categories'),
+  return productsPage(
+    (n) => apiGet<unknown>(brandProductsPath(slug, n, WALK_CHUNK)),
+    page,
+    pageSize,
+    departmentSlugs(),
     photoUrls(),
-  ]);
-  if (answer.kind !== 'ok') return { kind: 'failed', page };
-  const slugs = categoriesOf(tree.kind === 'ok' ? tree.body : null).departments;
-  return brandProductsOf(answer.body, page, slugs, photo);
+  );
 }
 
 /** One page of a store's products; any failure is `failed`, never an exception. */
 async function loadStoreProducts(slug: string, page: number): Promise<StoreProducts> {
-  const [answer, tree, photo] = await Promise.all([
-    apiGet<unknown>(storeProductsPath(slug, page)),
-    // Only for the illustration of a card without a photo; a failed tree gives plain cards.
-    apiGet<unknown>('catalog/categories'),
+  return productsPage(
+    (n) => apiGet<unknown>(storeProductsPath(slug, n, WALK_CHUNK)),
+    page,
+    STORE_PAGE_SIZE,
+    departmentSlugs(),
     photoUrls(),
-  ]);
-  if (answer.kind !== 'ok') return { kind: 'failed', page };
-  const slugs = categoriesOf(tree.kind === 'ok' ? tree.body : null).departments;
-  return storeProductsOf(answer.body, page, slugs, photo);
+  );
 }
 
 /** The API's sort for the page's: popularity and distance are not known yet, so name. */

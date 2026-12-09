@@ -84,3 +84,32 @@ describe('a listing page is full', () => {
     ).toBeUndefined();
   });
 });
+
+describe('a store or brand page is full', () => {
+  it('cuts page 1 of 24 distinct products from offers two sellers share', async () => {
+    const { productsPage } = await import('../src/storefront/product-walk.ts');
+    const offers = Array.from({ length: 120 }, (_, i) => Math.floor(i / 2) + 1);
+    const { read } = index(offers);
+    const chunk = (n: number) => read(`search/products?brand=x&page=${String(n)}&pageSize=48`);
+    const one = await productsPage(chunk, 1, 24, Promise.resolve(new Map()), Promise.resolve(null));
+    const three = await productsPage(
+      chunk,
+      3,
+      24,
+      Promise.resolve(new Map()),
+      Promise.resolve(null),
+    );
+    expect(one.kind === 'ok' && one.items).toHaveLength(24);
+    expect(one.kind === 'ok' && one.hasMore).toBe(true);
+    expect(three.kind === 'ok' && three.items).toHaveLength(12);
+    expect(three.kind === 'ok' && three.hasMore).toBe(false);
+  });
+
+  it('is failed when a read fails', async () => {
+    const { productsPage } = await import('../src/storefront/product-walk.ts');
+    const failed = () => Promise.resolve<ApiRead<unknown>>({ kind: 'off' });
+    expect(
+      await productsPage(failed, 2, 24, Promise.resolve(new Map()), Promise.resolve(null)),
+    ).toEqual({ kind: 'failed', page: 2 });
+  });
+});

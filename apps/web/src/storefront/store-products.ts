@@ -19,11 +19,15 @@ export function storePageOf(value: string | string[] | undefined): number {
 }
 
 /** The API path of one page of a store's products; `slug` is already checked. */
-export function storeProductsPath(slug: string, page: number): string {
+export function storeProductsPath(
+  slug: string,
+  page: number,
+  pageSize: number = STORE_PAGE_SIZE,
+): string {
   const params = new URLSearchParams({
     store: slug,
     page: String(page),
-    pageSize: String(STORE_PAGE_SIZE),
+    pageSize: String(pageSize),
   });
   return `search/products?${params.toString()}`;
 }
