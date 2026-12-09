@@ -825,6 +825,78 @@ describe.each(TEST_MARKETS)('photo studio base in market %s (database integratio
       );
     });
 
+    it('records the quality control of a photo once, with the job result', async () => {
+      await drain();
+      const product = await newProduct();
+      const view = await uploaded(product.state.id);
+      await drain();
+      const rows = await app.query<{
+        flags: string[];
+        dhash: Buffer;
+        metrics: { longestSide: number };
+        duplicate_of_image_id: string | null;
+      }>(
+        'SELECT flags, dhash, metrics, duplicate_of_image_id FROM catalog.product_image_quality WHERE market_id = $1 AND image_id = $2',
+        [market.marketId, view.imageId],
+      );
+      expect(rows.rows).toHaveLength(1);
+      // A flat 900 x 600 picture: small (under 1000 px) and blurred (no detail), not a duplicate.
+      expect(rows.rows[0]!.flags).toEqual(expect.arrayContaining(['small', 'blurry']));
+      expect(rows.rows[0]!.flags).not.toContain('duplicate');
+      expect(rows.rows[0]!.dhash).toHaveLength(8);
+      expect(rows.rows[0]!.metrics.longestSide).toBe(900);
+      const found = await inUnit(() =>
+        images.find(market, product.state.id, view.imageId as Id<'ProductImage'>),
+      );
+      expect(found?.qualityFlags).toEqual(rows.rows[0]!.flags);
+      expect((await jobRow(view.imageId)).steps.map((step) => step.step)).toContain('quality');
+      await expect(
+        app.query(
+          'UPDATE catalog.product_image_quality SET flags = $3 WHERE market_id = $1 AND image_id = $2',
+          [market.marketId, view.imageId, []],
+        ),
+      ).rejects.toThrow();
+    });
+
+    it('flags the later of two like photos of one product as a duplicate of the earlier', async () => {
+      await drain();
+      const product = await newProduct();
+      const first = await uploaded(product.state.id);
+      clock.advance(Temporal.Duration.from({ seconds: 5 }));
+      const second = await uploaded(product.state.id);
+      await drain();
+      const flagsOf = async (imageId: string) =>
+        (
+          await app.query<{ flags: string[]; duplicate_of_image_id: string | null }>(
+            'SELECT flags, duplicate_of_image_id FROM catalog.product_image_quality WHERE market_id = $1 AND image_id = $2',
+            [market.marketId, imageId],
+          )
+        ).rows[0]!;
+      expect((await flagsOf(first.imageId)).flags).not.toContain('duplicate');
+      const later = await flagsOf(second.imageId);
+      expect(later.flags).toContain('duplicate');
+      expect(later.duplicate_of_image_id).toBe(first.imageId);
+    });
+
+    it('refuses a photo under 500 px while the studio is on, and accepts it while off', async () => {
+      const product = await newProduct();
+      const tiny = await photo(300, 300);
+      const refused = await upload.execute(sellerContext(), {
+        productId: product.state.id,
+        data: tiny,
+      });
+      expect(refused).toMatchObject({ ok: false, error: { code: 'file.too-small' } });
+      expect(
+        [...store.objects.keys()].filter((key) => key.startsWith(`${product.state.id}/`)),
+      ).toEqual([]);
+      studioOn = false;
+      const accepted = await upload.execute(sellerContext(), {
+        productId: product.state.id,
+        data: tiny,
+      });
+      expect(accepted.ok).toBe(true);
+    });
+
     it('the file sweep keeps a studio file a row names and removes one no row names', async () => {
       await drain();
       const product = await newProduct();

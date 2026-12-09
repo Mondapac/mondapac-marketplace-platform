@@ -134,6 +134,7 @@ export class PrismaProductImageRepository implements ProductImageRepository {
         renditions: true,
         masters: { select: { objectKey: true } },
         studioRenditions: { select: { objectKey: true } },
+        quality: { select: { flags: true } },
       },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       take: 100,
@@ -152,6 +153,7 @@ export class PrismaProductImageRepository implements ProductImageRepository {
         renditions: true,
         masters: { select: { objectKey: true } },
         studioRenditions: { select: { objectKey: true } },
+        quality: { select: { flags: true } },
       },
     });
     return row === null ? null : toImage(row);
@@ -324,6 +326,7 @@ function toImage(row: {
   createdAt: Date;
   masters?: readonly { objectKey: string }[];
   studioRenditions?: readonly { objectKey: string }[];
+  quality?: readonly { flags: string[] }[];
   renditions: readonly {
     sizeCode: string;
     formatCode: string;
@@ -345,6 +348,7 @@ function toImage(row: {
     createdAt: Temporal.Instant.fromEpochMilliseconds(row.createdAt.getTime()),
     masterObjectKey: row.masters?.[0]?.objectKey ?? null,
     studioObjectKeys: (row.studioRenditions ?? []).map((studio) => studio.objectKey),
+    ...(row.quality?.[0] === undefined ? {} : { qualityFlags: row.quality[0].flags }),
     renditions: [...row.renditions]
       .sort(
         (a, b) =>

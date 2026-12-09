@@ -1,3 +1,4 @@
+import { REFUSE_BELOW_PX } from '../../../../platform/images/quality-checks';
 import { createHash } from 'node:crypto';
 import { err, ok } from '@mondapac/shared-kernel';
 import type { Clock, Id, IdGenerator, MarketContext, Result } from '@mondapac/shared-kernel';
@@ -75,7 +76,9 @@ export interface StoreProductImageDependencies {
  * Photo studio (phase 1a): while the Market's studio is on, the upload is also written once more as
  * the private master (`<product>/<image>/master`, re-encoded, metadata-free, never served) and a
  * studio job is queued in the same unit as the photo row. A studio fault never fails the upload:
- * the photo is then stored as before, with no master and no job.
+ * the photo is then stored as before, with no master and no job. Phase 1c: while the studio is on, a
+ * photo under 500 px on its longest side is refused (`file.too-small`); the studio job also records
+ * the photo's quality control (size warning, blur, dark, burnt-out, cut-off, duplicate).
  */
 export async function storeProductImage(
   deps: StoreProductImageDependencies,
@@ -99,6 +102,15 @@ export async function storeProductImage(
   const renditions: StoredRendition[] = [];
   const stored: string[] = [];
   const studio = await studioPlan(deps, market);
+  // Q4: while the studio is on, a photo under 500 px on its longest side is refused. The large
+  // size is never enlarged, so its longest side is the upload's (up to 1600 px), whether or not
+  // a master can be made.
+  if (studio !== null) {
+    const longest = Math.max(
+      ...processed.value.flatMap((rendition) => [rendition.width, rendition.height]),
+    );
+    if (longest < REFUSE_BELOW_PX) return err({ code: 'file.too-small' });
+  }
   let master: StoredMaster | null = null;
   try {
     if (studio !== null) {

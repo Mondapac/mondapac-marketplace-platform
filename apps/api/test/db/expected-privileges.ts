@@ -1979,6 +1979,8 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     // then moved along by the photo worker (only the columns that move).
     'catalog.product_image_masters': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'catalog.photo_studio_settings': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // Photo studio phase 1c: quality control of a photo, written once with the studio job's result.
+    'catalog.product_image_quality': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // Photo studio phase 1b: the studio version of a photo, inserted once, deleted when superseded.
     'catalog.product_image_studio_renditions': {
       table: ['DELETE', 'INSERT', 'SELECT'],

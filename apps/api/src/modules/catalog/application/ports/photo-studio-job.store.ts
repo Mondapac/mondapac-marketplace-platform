@@ -36,6 +36,14 @@ export interface StudioRenditionRecord {
   readonly height: number;
 }
 
+/** The quality control of a photo, recorded with the job's result (phase 1c). */
+export interface StudioQualityRecord {
+  readonly flags: readonly string[];
+  readonly metrics: Readonly<Record<string, string | number>>;
+  /** The 64-bit difference hash, 8 bytes. */
+  readonly dhash: Buffer;
+}
+
 /** `studio.${string}`-free failure codes of a job (stored in `failure_code`). */
 export type StudioFailureCode =
   | 'taken-down'
@@ -88,7 +96,9 @@ export interface PhotoStudioJobStore {
   /**
    * Records the studio version and marks the job done, in one unit, clearing the lease. Older
    * studio sets of the same photo are removed and their keys returned. Refuses (`taken-down`,
-   * `lost`) without writing rows when the photo is no longer clean or the lease is gone.
+   * `lost`) without writing rows when the photo is no longer clean or the lease is gone. The
+   * quality record, when given, is written once per photo, with `duplicate` added when another
+   * checked photo of the same product (the one that finished first) has a fingerprint within {@link DUPLICATE_MAX_DISTANCE} bits.
    */
   complete(
     market: MarketContext,
@@ -97,6 +107,7 @@ export interface PhotoStudioJobStore {
     now: Temporal.Instant,
     steps: readonly StudioJobStep[],
     renditions: readonly StudioRenditionRecord[],
+    quality?: StudioQualityRecord,
   ): Promise<StudioCompletion>;
   /**
    * Ends a try that failed. `retry` puts the job back in the queue (same row, `finished_at` and
