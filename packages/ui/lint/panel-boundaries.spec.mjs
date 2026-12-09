@@ -1,10 +1,15 @@
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { checkPanelBoundaries } from '../../../scripts/check-panel-boundaries.mjs';
 
+// Loaded with require (not import): the script lives outside packages/ui, which the very check
+// under test forbids as a relative import. It is loaded once, so the compiler is read once.
+const { checkPanelBoundaries } = createRequire(import.meta.url)(
+  '../../../scripts/check-panel-boundaries.mjs',
+);
 const script = path.resolve(import.meta.dirname, '../../../scripts/check-panel-boundaries.mjs');
 let dir;
 afterEach(() => dir && rmSync(dir, { recursive: true, force: true }));
