@@ -18,6 +18,7 @@ describe('assistant AI capabilities: declared data categories (G6c)', () => {
       // Seller assistant phase 0: the seller's own text; the chat's read tools come with PR 2.
       ['assistant.seller-chat', ['seller-text'], true],
       ['assistant.seller-extract', ['seller-text'], false],
+      ['assistant.seller-read-file', ['seller-file'], false],
     ]);
     expect(TOOL_DECLARATIONS.map((tool) => tool.name)).toEqual([
       'search_products',

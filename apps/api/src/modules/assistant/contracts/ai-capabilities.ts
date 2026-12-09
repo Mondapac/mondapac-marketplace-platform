@@ -7,6 +7,10 @@ import {
 } from '../domain/conversation';
 import { PROMPT_VERSION } from '../domain/instructions';
 import { SELLER_PROMPT_VERSION } from '../domain/seller-instructions';
+import {
+  SELLER_READ_FILE_MAX_OUTPUT_TOKENS,
+  SELLER_READ_FILE_PROMPT_VERSION,
+} from '../domain/seller-file';
 
 /**
  * assistant's AI capabilities (docs/design/domain/platform-ai.md section 4), registered with the
@@ -24,6 +28,11 @@ export const BUYER_CHAT = 'assistant.buyer-chat';
  */
 export const SELLER_CHAT = 'assistant.seller-chat';
 export const SELLER_EXTRACT = 'assistant.seller-extract';
+/**
+ * Reading a picture or PDF of a price list or invoice into a table the seller checks (phase 4):
+ * the `vision` task type, one call with the file and no tools (R9), seller-scoped.
+ */
+export const SELLER_READ_FILE = 'assistant.seller-read-file';
 
 export const ASSISTANT_AI_CAPABILITIES: readonly CapabilitySpec[] = [
   {
@@ -64,5 +73,19 @@ export const ASSISTANT_AI_CAPABILITIES: readonly CapabilitySpec[] = [
     timeoutMs: MODEL_TIMEOUT_MS,
     promptVersion: SELLER_PROMPT_VERSION,
     dataCategories: ['seller-text'],
+  },
+  {
+    id: SELLER_READ_FILE,
+    audience: 'seller',
+    task: 'vision',
+    sellerScoped: true,
+    // Up to 10 pages at the gateway's fixed weight a page, and the fixed instructions.
+    maxInputTokens: 60_000,
+    maxOutputTokens: SELLER_READ_FILE_MAX_OUTPUT_TOKENS,
+    maxToolRounds: 0,
+    timeoutMs: 60_000,
+    promptVersion: SELLER_READ_FILE_PROMPT_VERSION,
+    // The seller's own picture or PDF of a price list or invoice (john, 9 Dec 2026).
+    dataCategories: ['seller-file'],
   },
 ];

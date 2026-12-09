@@ -1958,6 +1958,8 @@ describe('relay of the seller assistant price list routes (seller assistant phas
 
   it.each([
     ['POST', `${BASE}/price-lists`],
+    // Phase 4: a picture or PDF read into a table to check.
+    ['POST', `${BASE}/price-files`],
     ['GET', `${BASE}/change-sets/${ID}`],
     ['DELETE', `${BASE}/change-sets/${ID}`],
     // PR 7: the pricing dry-run of the suggested prices.
@@ -1971,6 +1973,8 @@ describe('relay of the seller assistant price list routes (seller assistant phas
   it.each([
     ['GET', `${BASE}/price-lists`],
     ['PUT', `${BASE}/price-lists`],
+    ['GET', `${BASE}/price-files`],
+    ['PUT', `${BASE}/price-files`],
     ['PUT', `${BASE}/change-sets/${ID}`],
     ['POST', `${BASE}/change-sets/${ID}`],
     ['GET', `${BASE}/change-sets`],
@@ -1990,6 +1994,8 @@ describe('relay of the seller assistant price list routes (seller assistant phas
     const over = await run('POST', `${BASE}/price-lists`, 'A'.repeat(7200 * 1024 + 1));
     expect(over.response.status).toBe(413);
     expect(over.upstream).not.toHaveBeenCalled();
+    const photo = await run('POST', `${BASE}/price-files`, 'A'.repeat(7200 * 1024 + 1));
+    expect(photo.response.status).toBe(413);
     const message = await run('POST', `${BASE}/messages`, 'A'.repeat(17 * 1024));
     expect(message.response.status).toBe(413);
   });

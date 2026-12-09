@@ -69,6 +69,7 @@ import { FacadeBasketSources } from './facade-basket-sources';
 import {
   GatewayAssistantRuntime,
   GatewaySellerAssistantRuntime,
+  GatewaySellerFileRuntime,
 } from './gateway-assistant-runtime';
 import { PRICING_SELLER_ASSISTANT_FACADE, type PricingSellerAssistantFacade } from '../../pricing';
 import {
@@ -88,11 +89,13 @@ import { MEMBERSHIPS_FACADE, type MembershipsFacade } from '../../memberships';
 import {
   SELLER_ASSISTANT_ENTITLEMENTS,
   SELLER_ASSISTANT_RUNTIME,
+  SELLER_FILE_RUNTIME,
   SELLER_ASSISTANT_TOOLS,
   SELLER_SETTINGS_REPOSITORY,
   SELLER_USAGE_REPOSITORY,
   type SellerAssistantEntitlements,
   type SellerAssistantRuntime,
+  type SellerFileRuntime,
   type SellerAssistantTools,
   type SellerSettingsRepository,
   type SellerUsageRepository,
@@ -150,6 +153,11 @@ export const assistantProviders: readonly FactoryProvider[] = [
     inject: [AiGateway],
     useFactory: (gateway: AiGateway): SellerAssistantRuntime =>
       new GatewaySellerAssistantRuntime(gateway),
+  },
+  {
+    provide: SELLER_FILE_RUNTIME,
+    inject: [AiGateway],
+    useFactory: (gateway: AiGateway): SellerFileRuntime => new GatewaySellerFileRuntime(gateway),
   },
   {
     provide: PRICE_LIST_SOURCE,

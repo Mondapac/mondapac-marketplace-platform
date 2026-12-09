@@ -259,6 +259,32 @@ export class PriceListRequest {
   conversationId?: string;
 }
 
+export class PriceFileRequest {
+  @ApiProperty({
+    description:
+      'The base64 of a PNG, JPEG or WebP picture, or of a PDF (at most 10 pages), at most 5 MiB.',
+  })
+  data!: string;
+}
+
+export class PriceFileRowBody {
+  @ApiProperty({ description: 'The row as the model copied it (the header is row 1).' })
+  line!: number;
+  @ApiProperty({ type: String, isArray: true }) cells!: string[];
+}
+
+export class PriceFileResultBody {
+  @ApiProperty({ type: String, isArray: true }) header!: string[];
+  @ApiProperty({ description: 'False when the file had no header: header is then the first row.' })
+  hasHeader!: boolean;
+  @ApiProperty({ type: PriceFileRowBody, isArray: true }) rows!: PriceFileRowBody[];
+  @ApiProperty({ enum: ['image/png', 'image/jpeg', 'image/webp', 'application/pdf'] })
+  mediaType!: string;
+  @ApiProperty() pages!: number;
+  @ApiProperty({ description: 'The most rows the next step (POST price-lists) takes.' })
+  maxRows!: number;
+}
+
 export class PriceListProductBody {
   @ApiProperty() productId!: string;
   @ApiProperty() productCode!: string;

@@ -20,6 +20,7 @@ import type { SpendRepository } from './ports/spend.repository';
 import type {
   SellerAssistantEntitlements,
   SellerAssistantRuntime,
+  SellerFileRuntime,
   SellerAssistantTools,
   SellerSettingsRepository,
   SellerUsageRepository,
@@ -60,6 +61,8 @@ export interface AssistantDependencies {
   readonly sellerUsage: SellerUsageRepository;
   readonly sellerEntitlements: SellerAssistantEntitlements;
   readonly sellerRuntime: SellerAssistantRuntime;
+  /** The model that reads a picture or PDF of a price list (phase 4). */
+  readonly sellerFileRuntime: SellerFileRuntime;
   readonly sellerTools: SellerAssistantTools;
   /** The ChangeSet engine's store and the caller's price, stock and draft rights (phase 1). */
   readonly changeSets: ChangeSetRepository;

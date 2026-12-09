@@ -49,6 +49,9 @@ export const ASSISTANT_STATUS: Readonly<Record<string, number>> = Object.freeze(
   'price-list.too-many-rows': 422,
   'price-list.too-many-columns': 422,
   'price-list.text-too-long': 413,
+  // The picture or PDF reader (phase 4): the model's answer was not a table, or there was none.
+  'price-list.photo-unreadable': 422,
+  'price-list.photo-empty': 422,
   'price-list.mapping-invalid': 422,
   'price-list.mapping-needs-product-column': 422,
   'price-list.mapping-needs-price-or-stock': 422,

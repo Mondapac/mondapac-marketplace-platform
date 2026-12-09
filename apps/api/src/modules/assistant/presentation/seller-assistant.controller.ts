@@ -21,12 +21,15 @@ import {
   ReadsSession,
   RoutePopulation,
 } from '../../../platform/call-context/route-population.decorator';
+import { ReadSellerPriceFile } from '../application/use-cases/read-seller-price-file.use-case';
 import { ReadSellerPriceList } from '../application/use-cases/read-seller-price-list.use-case';
 import { SendSellerMessage } from '../application/use-cases/send-seller-message.use-case';
 import { ViewSellerToday } from '../application/use-cases/view-seller-today.use-case';
 import { ViewSellerAssistant } from '../application/use-cases/view-seller-assistant.use-case';
 import { closedBody, fail, refusal } from './http-answers';
 import {
+  PriceFileRequest,
+  PriceFileResultBody,
   PriceListRequest,
   PriceListResultBody,
   SellerTodayBody,
@@ -55,6 +58,7 @@ export class SellerAssistantController {
     private readonly view: ViewSellerAssistant,
     private readonly send: SendSellerMessage,
     private readonly priceList: ReadSellerPriceList,
+    private readonly priceFile: ReadSellerPriceFile,
     private readonly today: ViewSellerToday,
   ) {}
 
@@ -218,6 +222,62 @@ export class SellerAssistantController {
     const result = await this.priceList.execute(context, json as never);
     this.log(
       'assistant.read-seller-price-list-route',
+      context,
+      result.ok ? 'read' : result.error.code,
+    );
+    if (!result.ok) {
+      if (result.error.code === 'price-list.file') throw fileRefusal(result.error.fileCode);
+      throw refusal(result.error, context, this.#logger);
+    }
+    return result.value;
+  }
+
+  @Post('price-files')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Read a picture or PDF of a price list into a table to check (seller)',
+    description:
+      'Needs assistant.seller-assistant.use. The body is the base64 of a PNG, JPEG or WebP ' +
+      'picture, or a PDF of at most 10 pages, at most 5 MiB; its type is found from its bytes. ' +
+      'A model copies the table (capability assistant.seller-read-file, the plan features ' +
+      'price-list and photo-pdf); nothing is matched, suggested or saved, and the file and the ' +
+      'table are not stored. The seller checks and corrects the table, then sends it as pasted ' +
+      'text to POST price-lists. Checked on every call: no Login-as-Seller session, the Market ' +
+      "switch, the plan and its features, the file allowance, the gateway's switches and the " +
+      "seller's daily spend.",
+  })
+  @ApiHeader(CSRF)
+  @ApiBody({ type: PriceFileRequest })
+  @ApiOkResponse({ type: PriceFileResultBody })
+  @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })
+  @ApiForbiddenResponse({
+    ...ERROR,
+    description:
+      'access.denied, access.seller-not-approved, access.acting-as-refused, request.csrf, ' +
+      'assistant.off, assistant.not-in-plan or assistant.feature-off',
+  })
+  @ApiTooManyRequestsResponse({
+    ...ERROR,
+    description: 'request.throttled (details.retryAfterSeconds)',
+  })
+  @ApiServiceUnavailableResponse({
+    ...ERROR,
+    description: 'assistant.unavailable or assistant.paused',
+  })
+  async readPriceFile(
+    @Call() context: CallContext,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Body() body: unknown,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    const json = jsonOf(body);
+    const invalid = closedBody(request, json, ['data']);
+    if (invalid !== null) throw invalid;
+    const result = await this.priceFile.execute(context, json as never);
+    this.log(
+      'assistant.read-seller-price-file-route',
       context,
       result.ok ? 'read' : result.error.code,
     );

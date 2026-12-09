@@ -1,8 +1,11 @@
 import type { CallContext, Id, MarketId } from '@mondapac/shared-kernel';
 import type { AiGateway } from '../../../platform/ai/ai-gateway';
 import type { ModelRequest } from '../../../platform/ai/model-provider';
-import { BUYER_CHAT, SELLER_CHAT } from '../contracts/ai-capabilities';
-import type { SellerAssistantRuntime } from '../application/ports/seller-assistant';
+import { BUYER_CHAT, SELLER_CHAT, SELLER_READ_FILE } from '../contracts/ai-capabilities';
+import type {
+  SellerAssistantRuntime,
+  SellerFileRuntime,
+} from '../application/ports/seller-assistant';
 import type {
   AssistantRuntime,
   ModelAnswer,
@@ -74,6 +77,39 @@ export class GatewaySellerAssistantRuntime implements SellerAssistantRuntime {
       timeoutMs,
       turnId,
     });
+    if (run.ok) return { ok: true, turn: run.turn, costMicroUsd: run.costMicroUsd };
+    const failure =
+      run.reason === 'off'
+        ? 'not-configured'
+        : run.reason === 'timeout'
+          ? 'timeout'
+          : 'unavailable';
+    return { ok: false, failure, costMicroUsd: run.costMicroUsd };
+  }
+}
+
+/**
+ * {@link SellerFileRuntime} on the same gateway, as the `assistant.seller-read-file` capability
+ * (the `vision` task type; seller-scoped). The file travels in the request as a `media` block; the
+ * gateway refuses it on any other capability, counts a page at a fixed weight and reserves the
+ * most the call can cost before it is sent.
+ */
+export class GatewaySellerFileRuntime implements SellerFileRuntime {
+  constructor(private readonly gateway: AiGateway) {}
+
+  async availability(context: CallContext, sellerId: Id<'Seller'>): Promise<RuntimeAvailability> {
+    const status = await this.gateway.status(SELLER_READ_FILE, context, { sellerId });
+    if (status.on) return 'on';
+    return status.reason === 'over-budget' ? 'over-budget' : 'off';
+  }
+
+  async read(
+    context: CallContext,
+    sellerId: Id<'Seller'>,
+    request: ModelRequest,
+    timeoutMs: number,
+  ): Promise<ModelAnswer> {
+    const run = await this.gateway.run(SELLER_READ_FILE, context, request, { sellerId, timeoutMs });
     if (run.ok) return { ok: true, turn: run.turn, costMicroUsd: run.costMicroUsd };
     const failure =
       run.reason === 'off'

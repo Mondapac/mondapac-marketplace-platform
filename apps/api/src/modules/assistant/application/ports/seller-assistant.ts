@@ -104,6 +104,23 @@ export interface SellerAssistantRuntime {
 
 export const SELLER_ASSISTANT_RUNTIME = Symbol('SELLER_ASSISTANT_RUNTIME');
 
+/**
+ * The model for reading a picture or PDF of a price list (phase 4): the `assistant.seller-read-file`
+ * capability on `platform/ai`'s gateway, seller-scoped like the chat. One call, no tools. Never
+ * called inside a UnitOfWork.
+ */
+export interface SellerFileRuntime {
+  availability(context: CallContext, sellerId: Id<'Seller'>): Promise<RuntimeAvailability>;
+  read(
+    context: CallContext,
+    sellerId: Id<'Seller'>,
+    request: ModelRequest,
+    timeoutMs: number,
+  ): Promise<ModelAnswer>;
+}
+
+export const SELLER_FILE_RUNTIME = Symbol('SELLER_FILE_RUNTIME');
+
 /** A seller tool run: the JSON the model reads (data, never instructions). */
 export interface SellerToolOutcome {
   readonly forModel: string;

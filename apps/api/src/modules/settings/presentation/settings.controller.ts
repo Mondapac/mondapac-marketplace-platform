@@ -1097,7 +1097,7 @@ export class AdminSettingsController {
       '`changes` lists each changed switch once (ai-capability-assistant-buyer-chat, ' +
       'ai-capability-catalog-description-writer-seller, ' +
       'ai-capability-catalog-description-writer-admin, ai-capability-assistant-seller-chat, ' +
-      'ai-capability-assistant-seller-extract; `off` or `on`, `on` by default) with the ' +
+      'ai-capability-assistant-seller-extract, ai-capability-assistant-seller-read-file; `off` or `on`, `on` by default) with the ' +
       'version the admin saw; the switches are read with GET ai-gateway. Off: the capability is ' +
       'off from the next call, with no two-step code. On: needs a fresh two-step proof of this ' +
       'admin (`POST identity/admin/step-up/verify` for settings.ai-capability.resume; without it ' +

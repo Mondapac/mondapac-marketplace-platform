@@ -38,6 +38,7 @@ describe('AI Gateway wiring (platform-ai.md section 4; ADR-0019 decision 7)', ()
       'assistant.buyer-chat',
       'assistant.seller-chat',
       'assistant.seller-extract',
+      'assistant.seller-read-file',
       'catalog.description-writer.admin',
       'catalog.description-writer.seller',
     ]);
