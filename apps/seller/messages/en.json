@@ -7126,6 +7126,28 @@
         "access-denied": "You can't change these offers.",
         "other": "This couldn't be prepared. Try again."
       }
+    },
+    "today": {
+      "title": "Today",
+      "loading": "Checking your offers…",
+      "failed": "Today didn't load.",
+      "retry": "Try again",
+      "nothing": "Nothing needs you right now.",
+      "or-more": "{count}+",
+      "row": {
+        "drafts": "{count, plural, one {# draft is} other {# drafts are}} not submitted yet",
+        "in-review": "{count, plural, one {# offer is} other {# offers are}} in review",
+        "changes-needed": "{count, plural, one {# offer needs} other {# offers need}} changes",
+        "out-of-stock": "{count, plural, one {# size is} other {# sizes are}} out of stock",
+        "low-stock": "{count, plural, one {# size is} other {# sizes are}} running low",
+        "badge-paused": "{count, plural, one {# offer is} other {# offers are}} off sale because a certification tag is paused"
+      },
+      "row-capped": {
+        "out-of-stock": "{count} or more sizes are out of stock",
+        "low-stock": "{count} or more sizes are running low",
+        "badge-paused": "{count} or more offers are off sale because a certification tag is paused"
+      },
+      "open": "Open"
     }
   },
   "price-list": {

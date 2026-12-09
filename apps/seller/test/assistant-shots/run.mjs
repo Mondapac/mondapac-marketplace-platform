@@ -45,6 +45,8 @@ const scenarios = {
     await page.getByRole('button', { name: "Why isn't my offer live yet?" }).click();
     await page.getByText('Open the offer to see the reason').waitFor();
   },
+  'today-empty': open,
+  'today-failed': open,
   'limit-reached': open,
   'not-in-plan': open,
   paused: open,

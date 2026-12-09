@@ -38,3 +38,16 @@ no seller-scoped read of specials by end date) and "not updated for 90 days" (no
 Offer's price or stock last changed). "Almost ready" drafts are counted as plain drafts because
 catalog has no readiness read. The model's one-line explanation of a row is not built. Each is an
 `FE-20261209-seller-assistant-today-*` row.
+
+## The card in the seller panel (PR 12)
+
+At the top of the assistant panel, above the questions, when the plan and Market offer the `today`
+feature and the panel works (`available`, `limit-reached` or `paused`). It is read once each time the
+panel opens (`GET today`, through the panel's allow-listed BFF) and is hidden once a conversation has
+started. One line each, only for what needs the seller: drafts, Offers in review, Offers that need
+changes, sizes out of stock, sizes running low, Offers off sale with a paused certification tag; a
+capped count reads "N or more". With nothing waiting it says so; a failed read shows "Today didn't
+load" with Try again and leaves the panel working. Offer rows lead to the Offers list (its tabs hold
+the stages; the list has no URL filter yet), the paused-tag row to Settings > Certificates, and stock
+rows have no page to lead to. Screenshots: `design/seller-assistant/phase3-pr12-shots/`; harness
+`apps/seller/test/assistant-shots` (scenarios `today-empty`, `today-failed`).

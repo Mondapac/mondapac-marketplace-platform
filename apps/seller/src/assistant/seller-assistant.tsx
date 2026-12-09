@@ -29,7 +29,11 @@ import {
   newConversationId,
   noticeKey,
   sendable,
+  showsToday,
   stateAfterFailure,
+  todayRows,
+  TODAY_PATH,
+  type TodayBody,
   type AssistantReply,
   type AssistantState,
   type AssistantStatus,
@@ -166,6 +170,79 @@ type Load =
   | { readonly kind: 'failed' }
   | { readonly kind: 'ready'; readonly status: AssistantStatus };
 
+type TodayLoad =
+  | { readonly kind: 'loading' }
+  | { readonly kind: 'failed' }
+  | { readonly kind: 'ready'; readonly body: TodayBody };
+
+/**
+ * The Today card at the top of the panel (design section 7): fixed counts the server read from the
+ * seller's own Offers and stock, one line each, only for what needs the seller. No model writes
+ * them and nothing here changes an Offer. A failed read leaves the panel working.
+ */
+export function TodayCard({
+  show,
+  load,
+  onRetry,
+}: {
+  readonly show: boolean;
+  readonly load: TodayLoad;
+  readonly onRetry: () => void;
+}) {
+  const t = useTranslations('assistant.today');
+  const titleId = useId();
+  if (!show) return null;
+  const rows = load.kind === 'ready' ? todayRows(load.body) : [];
+  return (
+    <section
+      aria-labelledby={titleId}
+      className="flex flex-col gap-2 rounded-md border border-line p-3"
+    >
+      <h3 id={titleId} className="text-sm font-semibold">
+        {t('title')}
+      </h3>
+      {load.kind === 'loading' ? (
+        <p role="status" className="text-sm text-fg-secondary">
+          {t('loading')}
+        </p>
+      ) : load.kind === 'failed' ? (
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <p className="text-fg-secondary">{t('failed')}</p>
+          <Button variant="quiet" size="sm" onClick={onRetry}>
+            {t('retry')}
+          </Button>
+        </div>
+      ) : rows.length === 0 ? (
+        <p className="text-sm text-fg-secondary">{t('nothing')}</p>
+      ) : (
+        <ul className="flex flex-col gap-1 text-sm">
+          {rows.map((row) => {
+            const text = row.capped
+              ? t(`row-capped.${row.key as 'out-of-stock' | 'low-stock' | 'badge-paused'}`, {
+                  count: row.count,
+                })
+              : t(`row.${row.key}`, { count: row.count });
+            return (
+              <li key={row.key}>
+                {row.href === null ? (
+                  text
+                ) : (
+                  <Link
+                    href={row.href}
+                    className="text-link underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-focus"
+                  >
+                    {text}
+                  </Link>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 /** The side panel: the state the server reports, the conversation and the message box. */
 export function SellerAssistantPanel({
   csrfToken,
@@ -186,6 +263,13 @@ export function SellerAssistantPanel({
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const conversation = useRef<string>('');
+  const [today, setToday] = useState<TodayLoad>({ kind: 'loading' });
+
+  const loadToday = useCallback(async () => {
+    setToday({ kind: 'loading' });
+    const answer = await callApi<TodayBody>('GET', TODAY_PATH);
+    setToday(answer.ok ? { kind: 'ready', body: answer.body } : { kind: 'failed' });
+  }, []);
 
   const refresh = useCallback(async () => {
     setLoad({ kind: 'loading' });
@@ -210,6 +294,12 @@ export function SellerAssistantPanel({
     void refresh();
     panel.current?.focus();
   }, [open, refresh]);
+
+  // The Today card is read once each time the panel opens and the plan has the feature.
+  const askToday = open && load.kind === 'ready' && showsToday(load.status);
+  useEffect(() => {
+    if (askToday) void loadToday();
+  }, [askToday, loadToday]);
 
   const setState = (state: AssistantState, usage?: AssistantUsage) =>
     setLoad((current) =>
@@ -351,6 +441,13 @@ export function SellerAssistantPanel({
             </Button>
           </StateNote>
         ) : (
+          <TodayCard
+            show={askToday && lines.length === 0}
+            load={today}
+            onRetry={() => void loadToday()}
+          />
+        )}
+        {load.kind !== 'ready' ? null : (
           <StateBody
             status={load.status}
             supportEmail={supportEmail}
