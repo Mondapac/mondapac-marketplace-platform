@@ -71,12 +71,11 @@ describe('the seller page of a seller that has submitted nothing', () => {
     );
   });
 
-  it('shows the owner with a mail link, and "No owner yet" when there is none', async () => {
-    await show(progress());
+  it('shows the owner with the masked address and no mail link, and "No owner yet" when there is none', async () => {
+    await show(progress({ owner: { displayName: 'Ibrahim Osman', email: 'i***@n***.example' } }));
     expect(screen.getByText('Ibrahim Osman')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'ibrahim@nundah.example' }).getAttribute('href')).toBe(
-      'mailto:ibrahim@nundah.example',
-    );
+    expect(screen.getByText('i***@n***.example')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: /@/ })).toBeNull();
     cleanup();
 
     await show(progress({ owner: null, origin: 'invitation' }));

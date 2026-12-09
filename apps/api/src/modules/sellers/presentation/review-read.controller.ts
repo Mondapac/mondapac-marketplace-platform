@@ -1,4 +1,4 @@
-import { Controller, Get, Logger, Param, Res } from '@nestjs/common';
+import { Controller, Get, Logger, Param, Query, Res } from '@nestjs/common';
 import {
   ApiConflictResponse,
   ApiForbiddenResponse,
@@ -6,6 +6,7 @@ import {
   ApiOkResponse,
   ApiOperation,
   ApiParam,
+  ApiQuery,
   ApiServiceUnavailableResponse,
   ApiTags,
   ApiUnauthorizedResponse,
@@ -112,6 +113,13 @@ export class ReviewReadController {
       'sellers.business-details.view.',
   })
   @ApiParam({ name: 'sellerId', description: 'The seller id (UUID).' })
+  @ApiQuery({
+    name: 'reveal',
+    required: false,
+    description:
+      'true: read the details in clear (one audit row). Without it a seller that is not pending ' +
+      'answers masked details and writes no row.',
+  })
   @ApiOkResponse({ type: ReviewReadBody })
   @ApiUnauthorizedResponse({
     type: SellersErrorBody,
@@ -133,10 +141,11 @@ export class ReviewReadController {
   async read(
     @Call() context: CallContext,
     @Param('sellerId') sellerId: string,
+    @Query('reveal') reveal: string | undefined,
     @Res({ passthrough: true }) response: Response,
   ): Promise<ReviewReadBody> {
     response.setHeader('Cache-Control', 'no-store');
-    const result = await this.review.execute(context, { sellerId });
+    const result = await this.review.execute(context, { sellerId, reveal: reveal === 'true' });
     this.#logger.log({
       msg: 'sellers.review-read-route',
       outcome: result.ok ? 'read' : result.error.code,
@@ -148,6 +157,7 @@ export class ReviewReadController {
     return {
       sellerId: view.sellerId,
       access: view.access,
+      masked: view.masked,
       current: revisionBody(view.current),
       previous: view.previous === null ? null : revisionBody(view.previous),
       register: {

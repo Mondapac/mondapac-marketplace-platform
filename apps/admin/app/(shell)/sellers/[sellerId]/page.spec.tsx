@@ -25,7 +25,7 @@ vi.mock('next/navigation', () => ({
 vi.mock('../../../../src/server/server-fetch.ts', () => ({ serverGet: mocks.get }));
 vi.mock('../../../../src/server/session.ts', () => ({ requireSession: mocks.session }));
 vi.mock('../../../../src/sellers/review-view.tsx', () => ({
-  ReviewView: () => <div />,
+  ReviewView: ({ header }: { header?: ReactNode }) => <div>{header}</div>,
   BackToSellers: ({ label }: { label: string }) => <a href="/sellers">{label}</a>,
 }));
 vi.mock('../../../../src/sellers/progress-view.tsx', () => ({
@@ -33,15 +33,48 @@ vi.mock('../../../../src/sellers/progress-view.tsx', () => ({
     <section data-status={progress.status}>progress view</section>
   ),
 }));
-vi.mock('../../../../src/sellers/owner-second-factor-card.tsx', () => ({
-  OwnerSecondFactorCard: () => <section>owner reset card</section>,
+// The header is a client part (menu, dialogs): here it only shows what the page hands it.
+vi.mock('../../../../src/sellers/seller-header.tsx', () => ({
+  SellerHeader: (props: {
+    storeName: string;
+    storeUrl: string | null;
+    canResetOwner: boolean;
+    canSuspend: boolean;
+    canSeeOrders: boolean;
+    canRecalculate: boolean;
+  }) => (
+    <header
+      data-store-url={String(props.storeUrl)}
+      data-can-reset={String(props.canResetOwner)}
+      data-can-suspend={String(props.canSuspend)}
+      data-can-orders={String(props.canSeeOrders)}
+      data-can-recalculate={String(props.canRecalculate)}
+    >
+      {props.storeName}
+    </header>
+  ),
 }));
 vi.mock('../../../../src/sellers/category-proposals-card.tsx', () => ({
   CategoryProposalsCard: ({ canSeeQueue }: { canSeeQueue: boolean }) => (
     <section data-can-see-queue={String(canSeeQueue)}>category proposals card</section>
   ),
 }));
-vi.mock('../../../../src/sellers/health-card.tsx', () => ({ SellerHealthCard: () => <div /> }));
+// The Overview tab is its own tested part: here it only shows what the page hands it.
+vi.mock('../../../../src/sellers/overview/overview-load.ts', () => ({
+  loadOverview: (_sellerId: string, keys: readonly string[]) =>
+    Promise.resolve({ readWith: keys.length }),
+}));
+vi.mock('../../../../src/sellers/overview/overview-tab.tsx', () => ({
+  OverviewTab: (props: { access: string; storeUrl: string | null; progress: unknown }) => (
+    <section
+      data-access={props.access}
+      data-store-url={String(props.storeUrl)}
+      data-progress={props.progress === null ? 'none' : 'read'}
+    >
+      overview tab
+    </section>
+  ),
+}));
 vi.mock('../../../../src/sellers/ai-access-card.tsx', async (importOriginal) => ({
   ...(await importOriginal<typeof AiAccessModule>()),
   AiAccessCard: ({
@@ -102,7 +135,9 @@ vi.mock('../../../../src/commission/ledger-card.tsx', () => ({
 vi.mock('next/headers', () => ({
   headers: () => Promise.resolve(new Headers({ host: 'admin.localhost:3002' })),
 }));
-vi.mock('../../../../src/server/config.ts', () => ({ panelConfig: () => ({}) }));
+vi.mock('../../../../src/server/config.ts', () => ({
+  panelConfig: () => ({ storefrontOrigin: 'https://shop.example.test' }),
+}));
 vi.mock('../../../../src/server/bff.ts', () => ({ panelHostFor: () => ({ marketId: 'AU' }) }));
 vi.mock('../../../../src/payouts/terms-card.tsx', () => ({
   PayoutTermsCard: ({ currency, canEdit }: { currency: string | null; canEdit: boolean }) => (
@@ -126,11 +161,28 @@ vi.mock('../../../../src/payouts/holds-card.tsx', () => ({
     </section>
   ),
 }));
+vi.mock('../../../../src/sellers/owner-tab.tsx', () => ({
+  OwnerTab: (props: { read: unknown; canInvite: boolean; canResetOwner: boolean }) => (
+    <div
+      data-read={props.read === null ? 'none' : 'read'}
+      data-invite={String(props.canInvite)}
+      data-reset={String(props.canResetOwner)}
+    >
+      owner tab
+    </div>
+  ),
+}));
 vi.mock('../../../../src/server/admin-shell.tsx', () => ({
   AdminShell: ({ children }: { readonly children: ReactNode }) => <main>{children}</main>,
 }));
 
 const SELLER = '0190a000-0000-7000-8000-0000000000a1';
+/** What every read answers: the review read needs a store name and an access state. */
+const READ = {
+  access: 'approved',
+  slug: 'cedar-lane',
+  current: { content: { storeName: 'Cedar Lane Halal Meats' } },
+};
 const session = (permissionKeys: string[]): AdminSession => ({
   accountId: 'a',
   roleId: 'r',
@@ -144,56 +196,83 @@ const session = (permissionKeys: string[]): AdminSession => ({
   displayName: 'Ada',
   csrfToken: 'c',
 });
-const show = async () =>
-  render(await SellerReviewPage({ params: Promise.resolve({ sellerId: SELLER }) }));
+const show = async (tab?: string) =>
+  render(
+    await SellerReviewPage({
+      params: Promise.resolve({ sellerId: SELLER }),
+      searchParams: Promise.resolve(tab === undefined ? {} : { tab }),
+    }),
+  );
 
-describe('admin seller page: the owner two-step reset card', () => {
+describe('admin seller page: the header', () => {
   beforeEach(() => {
     mocks.get.mockReset();
-    mocks.get.mockResolvedValue({ kind: 'ok', body: {} });
+    mocks.get.mockResolvedValue({ kind: 'ok', body: READ });
   });
   afterEach(cleanup);
 
-  it('shows the card only to an actor who holds the reset key', async () => {
+  it('hands the header what the role may do, and the store address', async () => {
     mocks.session.mockResolvedValue({
       kind: 'ok',
-      session: session(['sellers.business-details.view']),
+      session: session(['sellers.business-details.view', 'sellers.seller.view']),
     });
     await show();
-    expect(screen.queryByText('owner reset card')).toBeNull();
+    const header = screen.getByRole('banner');
+    expect(header.textContent).toBe('Cedar Lane Halal Meats');
+    expect(header.getAttribute('data-can-reset')).toBe('false');
+    expect(header.getAttribute('data-can-suspend')).toBe('false');
+    expect(header.getAttribute('data-can-orders')).toBe('false');
+    expect(header.getAttribute('data-store-url')).toBe('https://shop.example.test/s/cedar-lane');
     cleanup();
     mocks.session.mockResolvedValue({
       kind: 'ok',
       session: session([
         'sellers.business-details.view',
         'identity.seller-account.reset-second-factor',
+        'identity.seller-access.suspend',
+        'ordering.order.view',
       ]),
     });
     await show();
-    expect(screen.getByText('owner reset card')).toBeTruthy();
+    const full = screen.getByRole('banner');
+    expect(full.getAttribute('data-can-reset')).toBe('true');
+    expect(full.getAttribute('data-can-suspend')).toBe('true');
+    expect(full.getAttribute('data-can-orders')).toBe('true');
+    // Without the list key the slug cannot be read: no store button.
+    expect(full.getAttribute('data-store-url')).toBe('null');
   });
 });
 
 describe('admin seller page: May propose categories', () => {
   beforeEach(() => {
     mocks.get.mockReset();
-    mocks.get.mockResolvedValue({ kind: 'ok', body: {} });
+    mocks.get.mockResolvedValue({ kind: 'ok', body: READ });
   });
   afterEach(cleanup);
+
+  it('groups the Selling cards by when a change applies', async () => {
+    mocks.session.mockResolvedValue({
+      kind: 'ok',
+      session: session(['sellers.business-details.view', 'sellers.seller-settings.edit']),
+    });
+    await show('selling');
+    expect(screen.getByRole('heading', { name: 'Takes effect now' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Saved with Save' })).toBeTruthy();
+  });
 
   it('shows the switch only to a holder of the seller settings key, and the shelves link by the decide key', async () => {
     mocks.session.mockResolvedValue({
       kind: 'ok',
       session: session(['sellers.business-details.view']),
     });
-    await show();
+    await show('selling');
     expect(screen.queryByText('category proposals card')).toBeNull();
     cleanup();
     mocks.session.mockResolvedValue({
       kind: 'ok',
       session: session(['sellers.business-details.view', 'sellers.seller-settings.edit']),
     });
-    await show();
+    await show('selling');
     expect(screen.getByText('category proposals card').getAttribute('data-can-see-queue')).toBe(
       'false',
     );
@@ -206,7 +285,7 @@ describe('admin seller page: May propose categories', () => {
         'catalog.category-proposal.decide',
       ]),
     });
-    await show();
+    await show('selling');
     expect(screen.getByText('category proposals card').getAttribute('data-can-see-queue')).toBe(
       'true',
     );
@@ -223,7 +302,7 @@ describe('admin seller page: AI writing help card', () => {
         body:
           path.endsWith('/ai-access') || path.endsWith('/blog-access')
             ? { enabled: true, changedAt: null }
-            : {},
+            : READ,
       }),
     );
   });
@@ -231,7 +310,7 @@ describe('admin seller page: AI writing help card', () => {
 
   it('shows the card only to an actor who may edit seller settings', async () => {
     mocks.session.mockResolvedValue({ kind: 'ok', session: session([REVIEW]) });
-    await show();
+    await show('plan');
     expect(screen.queryByText('ai access card')).toBeNull();
   });
 
@@ -240,7 +319,7 @@ describe('admin seller page: AI writing help card', () => {
       kind: 'ok',
       session: session([REVIEW, 'sellers.seller-settings.edit', 'sellers.seller.view']),
     });
-    await show();
+    await show('plan');
     expect(screen.getByText('ai access card').getAttribute('data-initial')).toBe('true');
     expect(screen.getByText('ai access card').getAttribute('data-can-view')).toBe('true');
     expect(mocks.get).toHaveBeenCalledWith(`sellers/admin/${SELLER}/ai-access`);
@@ -251,7 +330,7 @@ describe('admin seller page: AI writing help card', () => {
       kind: 'ok',
       session: session([REVIEW, 'sellers.seller-settings.edit']),
     });
-    await show();
+    await show('plan');
     expect(screen.getByText('ai access card').getAttribute('data-initial')).toBe('none');
     expect(screen.getByText('ai access card').getAttribute('data-can-view')).toBe('false');
     expect(mocks.get).not.toHaveBeenCalledWith(`sellers/admin/${SELLER}/ai-access`);
@@ -265,7 +344,7 @@ describe('admin seller page: blog switch card', () => {
     mocks.get.mockImplementation((path: string) =>
       Promise.resolve({
         kind: 'ok',
-        body: path.endsWith('/blog-access') ? { enabled: true, changedAt: null } : {},
+        body: path.endsWith('/blog-access') ? { enabled: true, changedAt: null } : READ,
       }),
     );
   });
@@ -276,7 +355,7 @@ describe('admin seller page: blog switch card', () => {
       kind: 'ok',
       session: session([REVIEW, 'sellers.seller.view']),
     });
-    await show();
+    await show('plan');
     const card = screen.getByText('blog access card');
     expect(card.getAttribute('data-can-edit')).toBe('false');
     expect(card.getAttribute('data-initial')).toBe('true');
@@ -288,13 +367,13 @@ describe('admin seller page: blog switch card', () => {
       kind: 'ok',
       session: session([REVIEW, 'sellers.seller.view', 'sellers.blog-access.edit']),
     });
-    await show();
+    await show('plan');
     expect(screen.getByText('blog access card').getAttribute('data-can-edit')).toBe('true');
   });
 
   it('shows no card to a role with neither key, and reads nothing', async () => {
     mocks.session.mockResolvedValue({ kind: 'ok', session: session([REVIEW]) });
-    await show();
+    await show('plan');
     expect(screen.queryByText('blog access card')).toBeNull();
     expect(mocks.get).not.toHaveBeenCalledWith(`sellers/admin/${SELLER}/blog-access`);
   });
@@ -311,7 +390,7 @@ describe('admin seller page: payout terms and holds', () => {
           ? { listPaging: 'pages' }
           : path.endsWith('/ledger?limit=1')
             ? { currency: 'AUD', entries: [], totals: {}, nextCursor: null }
-            : {},
+            : READ,
       }),
     );
   });
@@ -319,7 +398,7 @@ describe('admin seller page: payout terms and holds', () => {
 
   it('reads nothing and shows no card without the keys', async () => {
     mocks.session.mockResolvedValue({ kind: 'ok', session: session([REVIEW]) });
-    await show();
+    await show('money');
     expect(screen.queryByText('payout terms card')).toBeNull();
     expect(screen.queryByText('payout holds card')).toBeNull();
     const paths = mocks.get.mock.calls.map((call) => String(call[0]));
@@ -336,7 +415,7 @@ describe('admin seller page: payout terms and holds', () => {
         'commission-payouts.payout-terms.view',
       ]),
     });
-    const { container } = await show();
+    const { container } = await show('money');
     expect(screen.getByText('payout terms card')).toBeTruthy();
     expect(container.querySelector('[data-currency]')?.getAttribute('data-currency')).toBe('AUD');
     expect(container.querySelector('[data-can-edit]')?.getAttribute('data-can-edit')).toBe('false');
@@ -347,7 +426,7 @@ describe('admin seller page: payout terms and holds', () => {
       kind: 'ok',
       session: session([REVIEW, 'commission-payouts.settlement.view']),
     });
-    const { container } = await show();
+    const { container } = await show('money');
     expect(container.querySelector('[data-can-place]')?.getAttribute('data-can-place')).toBe(
       'false',
     );
@@ -360,7 +439,7 @@ describe('admin seller page: payout terms and holds', () => {
         'commission-payouts.payout-hold.place',
       ]),
     });
-    const placing = await show();
+    const placing = await show('money');
     expect(screen.getByText('payout holds card')).toBeTruthy();
     expect(
       placing.container.querySelector('[data-can-place]')?.getAttribute('data-can-place'),
@@ -375,7 +454,7 @@ describe('admin seller page: payout terms and holds', () => {
       kind: 'ok',
       session: session([REVIEW, 'commission-payouts.settlement.view']),
     });
-    const pages = await show();
+    const pages = await show('money');
     expect(
       pages.container.querySelector('[data-paging="pages"][data-market="AU"][data-currency="AUD"]'),
     ).toBeTruthy();
@@ -389,17 +468,17 @@ describe('admin seller page: payout terms and holds', () => {
               kind: 'ok',
               body: path.endsWith('/ledger?limit=1')
                 ? { currency: 'AUD', entries: [], totals: {}, nextCursor: null }
-                : {},
+                : READ,
             },
       ),
     );
-    const fallback = await show();
+    const fallback = await show('money');
     expect(fallback.container.querySelectorAll('[data-paging="prev-next"]')).toHaveLength(2);
   });
 
   it('reads no paging setting for a role that sees neither list', async () => {
     mocks.session.mockResolvedValue({ kind: 'ok', session: session([REVIEW]) });
-    await show();
+    await show('money');
     const paths = mocks.get.mock.calls.map((call) => String(call[0]));
     expect(paths.some((path) => path.includes('list-paging'))).toBe(false);
   });
@@ -447,5 +526,128 @@ describe('admin seller page: a seller that has submitted nothing', () => {
     await show();
     expect(screen.getByText('Nothing submitted yet')).toBeTruthy();
     expect(screen.queryByText('progress view')).toBeNull();
+  });
+});
+
+describe('admin seller page: tabs', () => {
+  const keys = ['sellers.business-details.view', 'sellers.seller.view'];
+  beforeEach(() => {
+    mocks.get.mockReset();
+    mocks.get.mockResolvedValue({ kind: 'ok', body: READ });
+  });
+  afterEach(cleanup);
+
+  const names = () => screen.getAllByRole('link').map((link) => link.textContent);
+
+  it('offers only the tabs the role has something to see on, as links to ?tab=', async () => {
+    mocks.session.mockResolvedValue({ kind: 'ok', session: session(keys) });
+    await show();
+    expect(names()).toEqual([
+      'Overview',
+      'Business details',
+      'Selling & delivery',
+      'Plan & features',
+    ]);
+    expect(screen.getByRole('link', { name: 'Plan & features' }).getAttribute('href')).toBe(
+      `/sellers/${SELLER}?tab=plan`,
+    );
+  });
+
+  it('opens Overview for a missing or unknown tab, and marks the open tab', async () => {
+    mocks.session.mockResolvedValue({ kind: 'ok', session: session(keys) });
+    await show('nonsense');
+    expect(screen.getByRole('link', { name: 'Overview' }).getAttribute('aria-current')).toBe(
+      'page',
+    );
+  });
+
+  it('opens Overview when the tab asked for is one the role may not see', async () => {
+    mocks.session.mockResolvedValue({
+      kind: 'ok',
+      session: session(['sellers.business-details.view']),
+    });
+    await show('money');
+    expect(screen.getByRole('link', { name: 'Overview' }).getAttribute('aria-current')).toBe(
+      'page',
+    );
+  });
+
+  it('hands the Overview the access state, the masked progress read and the store address', async () => {
+    mocks.session.mockResolvedValue({
+      kind: 'ok',
+      session: session(['sellers.business-details.view', 'sellers.seller.view']),
+    });
+    await show();
+    const overview = screen.getByText('overview tab');
+    expect(overview.getAttribute('data-access')).toBe('approved');
+    expect(overview.getAttribute('data-progress')).toBe('read');
+    expect(overview.getAttribute('data-store-url')).toBe('https://shop.example.test/s/cedar-lane');
+    expect(mocks.get).toHaveBeenCalledWith(`sellers/admin/${SELLER}/progress`);
+  });
+
+  it('reads no progress for a role without the list key, and the Overview then has none', async () => {
+    mocks.session.mockResolvedValue({
+      kind: 'ok',
+      session: session(['sellers.business-details.view']),
+    });
+    await show();
+    expect(screen.getByText('overview tab').getAttribute('data-progress')).toBe('none');
+    expect(mocks.get).not.toHaveBeenCalledWith(`sellers/admin/${SELLER}/progress`);
+  });
+
+  it('opens Business details for a seller whose application waits for a decision', async () => {
+    mocks.get.mockResolvedValue({ kind: 'ok', body: { ...READ, access: 'pending' } });
+    mocks.session.mockResolvedValue({ kind: 'ok', session: session(keys) });
+    await show();
+    expect(
+      screen.getByRole('link', { name: 'Business details' }).getAttribute('aria-current'),
+    ).toBe('page');
+  });
+
+  it('reads the data of the open tab only', async () => {
+    mocks.session.mockResolvedValue({
+      kind: 'ok',
+      session: session([...keys, 'commission-payouts.settlement.view']),
+    });
+    await show('plan');
+    const paths = mocks.get.mock.calls.map((call) => String(call[0]));
+    expect(paths.some((path) => path.includes('commission-payouts'))).toBe(false);
+  });
+
+  it('offers Owner & security to a holder of the seller access key, and reads the owner masked', async () => {
+    mocks.session.mockResolvedValue({
+      kind: 'ok',
+      session: session([...keys, 'identity.seller-access.view']),
+    });
+    await show('owner');
+    expect(
+      screen.getByRole('link', { name: 'Owner & security' }).getAttribute('aria-current'),
+    ).toBe('page');
+    expect(mocks.get).toHaveBeenCalledWith(`identity/admin/sellers/${SELLER}/owner`);
+    expect(screen.getByText('owner tab').getAttribute('data-invite')).toBe('false');
+  });
+
+  it('reads the owner address in clear only on an explicit reveal of the owner tab', async () => {
+    mocks.session.mockResolvedValue({
+      kind: 'ok',
+      session: session([...keys, 'identity.seller-access.view']),
+    });
+    render(
+      await SellerReviewPage({
+        params: Promise.resolve({ sellerId: SELLER }),
+        searchParams: Promise.resolve({ tab: 'owner', reveal: '1' }),
+      }),
+    );
+    expect(mocks.get).toHaveBeenCalledWith(`identity/admin/sellers/${SELLER}/owner?reveal=true`);
+    // The business details stay masked: a reveal is for the tab it was asked on.
+    expect(mocks.get).toHaveBeenCalledWith(`sellers/admin/${SELLER}/review`);
+  });
+
+  it('hides Owner & security without the seller access key', async () => {
+    mocks.session.mockResolvedValue({ kind: 'ok', session: session(keys) });
+    await show('owner');
+    expect(names()).not.toContain('Owner & security');
+    const paths = mocks.get.mock.calls.map((call) => String(call[0]));
+    expect(paths.some((path) => path.includes('/owner'))).toBe(false);
   });
 });

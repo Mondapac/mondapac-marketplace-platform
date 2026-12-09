@@ -27,6 +27,7 @@ import { SellersModule } from '../sellers';
 import { NotificationsModule } from '../notifications';
 import { SearchModule } from '../search';
 import { SettingsModule } from '../settings';
+import { MembershipsModule } from '../memberships';
 import type { AssistantDependencies } from './application/assistant-dependencies';
 import { ASSISTANT_RUNTIME } from './application/ports/assistant-runtime';
 import { ASSISTANT_SETTINGS_REPOSITORY } from './application/ports/assistant-settings.repository';
@@ -42,6 +43,28 @@ import { MESSAGE_LIMITS } from './application/ports/message-limits';
 import { PREVIEW_TOKENS } from './application/ports/preview-tokens';
 import { QUICK_PROMPTS } from './application/ports/quick-prompts';
 import { SPEND_REPOSITORY } from './application/ports/spend.repository';
+import {
+  SELLER_ASSISTANT_ENTITLEMENTS,
+  SELLER_ASSISTANT_RUNTIME,
+  SELLER_ASSISTANT_TOOLS,
+  SELLER_SETTINGS_REPOSITORY,
+  SELLER_USAGE_REPOSITORY,
+} from './application/ports/seller-assistant';
+import {
+  CHANGE_SET_ACCESS,
+  CHANGE_SET_REPOSITORY,
+} from './application/ports/change-set.repository';
+import { ChangeSetDraftProbe } from './application/use-cases/change-set-draft-probe.use-case';
+import { ChangeSetPriceProbe } from './application/use-cases/change-set-price-probe.use-case';
+import { ChangeSetStockProbe } from './application/use-cases/change-set-stock-probe.use-case';
+import { DiscardSellerChangeSet } from './application/use-cases/discard-seller-change-set.use-case';
+import { PurgeChangeSets } from './application/use-cases/purge-change-sets.use-case';
+import { UseSellerChangeSetRow } from './application/use-cases/use-seller-change-set-row.use-case';
+import { ViewSellerChangeSet } from './application/use-cases/view-seller-change-set.use-case';
+import { GateChangeSetAccess } from './infrastructure/gate-change-set-access';
+import { purgeChangeSetsJob } from './presentation/jobs/purge-change-sets.job';
+import { SellerChangeSetSourcesFacadeImplementation } from './presentation/change-set-sources.facade';
+import { SellerChangeSetController } from './presentation/seller-change-set.controller';
 import { DeleteConversation } from './application/use-cases/delete-conversation.use-case';
 import { ListConversations } from './application/use-cases/list-conversations.use-case';
 import { PurgeConversations } from './application/use-cases/purge-conversations.use-case';
@@ -56,7 +79,11 @@ import { ViewAssistantSettings } from './application/use-cases/view-assistant-se
 import { ViewConversation } from './application/use-cases/view-conversation.use-case';
 import { ViewStorefrontAssistant } from './application/use-cases/view-storefront-assistant.use-case';
 import { AdminCustomerConversations } from './application/use-cases/admin-customer-conversations.use-case';
-import { ASSISTANT_PERMISSIONS, CUSTOMER_CONVERSATIONS_FACADE } from './contracts';
+import {
+  ASSISTANT_PERMISSIONS,
+  CUSTOMER_CONVERSATIONS_FACADE,
+  SELLER_CHANGE_SET_SOURCES_FACADE,
+} from './contracts';
 import { ASSISTANT_AI_CAPABILITIES } from './contracts/ai-capabilities';
 import { CustomerConversationsFacadeImplementation } from './presentation/customer-conversations.facade';
 import { ASSISTANT_AUDIT_ACTIONS } from './domain/audit';
@@ -68,6 +95,13 @@ import { AdminPreviewTokenController } from './presentation/admin-preview-token.
 import { ConversationController } from './presentation/conversation.controller';
 import { purgeConversationsJob } from './presentation/jobs/purge-conversations.job';
 import { StorefrontAssistantController } from './presentation/storefront-assistant.controller';
+import { SellerAssistantController } from './presentation/seller-assistant.controller';
+import { AdminSellerAssistantSettingsController } from './presentation/admin-seller-assistant-settings.controller';
+import { SendSellerMessage } from './application/use-cases/send-seller-message.use-case';
+import { SetSellerAssistantSettings } from './application/use-cases/set-seller-assistant-settings.use-case';
+import { ViewSellerAssistant } from './application/use-cases/view-seller-assistant.use-case';
+import { ViewSellerAssistantSettings } from './application/use-cases/view-seller-assistant-settings.use-case';
+import { ViewSellerAssistantSettingsHistory } from './application/use-cases/view-seller-assistant-settings-history.use-case';
 
 type UseCaseClass<U> = new (gate: UseCaseGate, deps: AssistantDependencies) => U;
 
@@ -91,6 +125,13 @@ const PORTS: readonly [keyof AssistantDependencies, InjectionToken][] = [
   ['trail', CHANGE_TRAIL],
   ['stepUp', STEP_UP_CONSUMER],
   ['blockedWords', ASSISTANT_BLOCKED_WORDS],
+  ['sellerSettings', SELLER_SETTINGS_REPOSITORY],
+  ['sellerUsage', SELLER_USAGE_REPOSITORY],
+  ['sellerEntitlements', SELLER_ASSISTANT_ENTITLEMENTS],
+  ['sellerRuntime', SELLER_ASSISTANT_RUNTIME],
+  ['sellerTools', SELLER_ASSISTANT_TOOLS],
+  ['changeSets', CHANGE_SET_REPOSITORY],
+  ['changeSetAccess', CHANGE_SET_ACCESS],
 ];
 
 /** Every assistant use case shares one dependency object, built from the same ports. */
@@ -129,6 +170,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     CartModule,
     SettingsModule,
     ListsModule,
+    // The seller assistant reads the seller's `assistant.seller` entitlement (phase 0).
+    MembershipsModule,
   ],
   controllers: [
     AdminAssistantSettingsController,
@@ -136,6 +179,11 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     AdminPreviewTokenController,
     StorefrontAssistantController,
     ConversationController,
+    // The seller assistant (build phase 0).
+    SellerAssistantController,
+    AdminSellerAssistantSettingsController,
+    // The seller assistant's change sets (build phase 1).
+    SellerChangeSetController,
   ],
   providers: [
     PersistenceModule.auditWriterFor('assistant'),
@@ -168,7 +216,34 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       PurgeConversations,
       // Customers management phase 2b: the admin's read of a customer's conversation dates.
       AdminCustomerConversations,
+      // The seller assistant (build phase 0): the panel's status and messages, the Market card.
+      ViewSellerAssistant,
+      SendSellerMessage,
+      ViewSellerAssistantSettings,
+      SetSellerAssistantSettings,
+      ViewSellerAssistantSettingsHistory,
+      // The ChangeSet engine (build phase 1): the panel's read and discard, a save's row, purge.
+      ViewSellerChangeSet,
+      DiscardSellerChangeSet,
+      UseSellerChangeSetRow,
+      PurgeChangeSets,
     ].map((type) => useCaseProvider(type as UseCaseClass<unknown>)),
+    {
+      provide: CHANGE_SET_ACCESS,
+      inject: [USE_CASE_GATE],
+      useFactory: (gate: UseCaseGate) =>
+        new GateChangeSetAccess({
+          price: new ChangeSetPriceProbe(gate),
+          stock: new ChangeSetStockProbe(gate),
+          draft: new ChangeSetDraftProbe(gate),
+        }),
+    },
+    {
+      provide: SELLER_CHANGE_SET_SOURCES_FACADE,
+      inject: [UseSellerChangeSetRow],
+      useFactory: (useRow: UseSellerChangeSetRow) =>
+        new SellerChangeSetSourcesFacadeImplementation(useRow),
+    },
     {
       provide: CUSTOMER_CONVERSATIONS_FACADE,
       inject: [AdminCustomerConversations],
@@ -178,7 +253,10 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     registerJobsFrom('assistant', [PurgeConversations], (purge: PurgeConversations) => [
       purgeConversationsJob(purge),
     ]),
+    registerJobsFrom('assistant', [PurgeChangeSets], (purge: PurgeChangeSets) => [
+      purgeChangeSetsJob(purge),
+    ]),
   ],
-  exports: [CUSTOMER_CONVERSATIONS_FACADE],
+  exports: [CUSTOMER_CONVERSATIONS_FACADE, SELLER_CHANGE_SET_SOURCES_FACADE],
 })
 export class AssistantModule {}

@@ -5,7 +5,7 @@ import type * as Ui from '@mondapac/ui';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import messages from '../../messages/en.json';
-import { ADMIN_QUEUES, adminQueue, mayHaveWorkQueue } from './queues.ts';
+import { ADMIN_QUEUES, adminQueue, mayHaveWorkQueue, queueRowHref } from './queues.ts';
 import { DEFAULT_QUERY, applyQuery, stateOf, viewCounts, type Query } from './work-queue-query.ts';
 
 const mocks = vi.hoisted(() => ({ push: vi.fn(), save: vi.fn() }));
@@ -70,6 +70,19 @@ describe('the admin queues', () => {
     expect(mayHaveWorkQueue(['catalog.brand.read'])).toBe(true);
     expect(mayHaveWorkQueue(['customers.customers.view'])).toBe(false);
   });
+
+  it('sends a queue with no list to its own row on the full page', () => {
+    expect(queueRowHref('payments.failed-webhooks')).toBe(
+      '/work-queue?view=all&queue=payments.failed-webhooks',
+    );
+    // FE-121: these four have no list yet.
+    expect(ADMIN_QUEUES.filter((queue) => queue.href === null).map((queue) => queue.key)).toEqual([
+      'catalog.claims-without-certificate',
+      'payments.failed-webhooks',
+      'commission-payouts.payout-holds',
+      'certification.product-certificates',
+    ]);
+  });
 });
 
 describe('the work-queue query', () => {
@@ -89,12 +102,13 @@ describe('the work-queue query', () => {
     expect(keys({ sort: 'age' })).toEqual([
       'catalog.brand-merges',
       'sellers.applications',
-      'ordering.late-deliveries',
       'pricing.price-holds',
       'payments.failed-webhooks',
       'security.open-alerts',
+      // A promise is a deadline, not an age: it has none to sort by.
+      'ordering.late-deliveries',
     ]);
-    expect(keys({ sort: 'age', direction: 'desc' }).at(-1)).toBe('security.open-alerts');
+    expect(keys({ sort: 'age', direction: 'desc' }).at(-1)).toBe('ordering.late-deliveries');
   });
 
   it("does not take a dispute's deadline for an age", () => {
@@ -177,6 +191,35 @@ describe('WorkQueueList', () => {
       ),
     );
 
+  it('shows when each queue turns overdue: its limit, or "At its deadline" for a deadline', () => {
+    render(
+      wrap(
+        <WorkQueueList
+          zone="Australia/Brisbane"
+          answer={{
+            ...answer,
+            queues: [
+              { ...ok('ordering.failed-payments', 'today', 3, 0, 5), limitMinutes: 2880 },
+              { ...ok('security.open-alerts', 'critical', 1, 0, 2), limitMinutes: 60 },
+              { ...ok('catalog.brand-merges', 'review', 1, 0, 2), limitMinutes: 10080 },
+              ok('commission-payouts.disputes-due', 'critical', 1, 0, -2),
+            ],
+          }}
+          initialView="needs-action"
+          accountId="a"
+          marketId="AU"
+        />,
+      ),
+    );
+    const table = within(screen.getByRole('table', { name: 'Work queue' }));
+    expect(table.getByRole('columnheader', { name: 'Overdue after' })).toBeTruthy();
+    const cell = (key: string) => table.getByText(label(key)).closest('tr')?.textContent;
+    expect(cell('ordering.failed-payments')).toContain('48 hours');
+    expect(cell('security.open-alerts')).toContain('1 hour');
+    expect(cell('catalog.brand-merges')).toContain('7 days');
+    expect(cell('commission-payouts.disputes-due')).toContain('At its deadline');
+  });
+
   it('links failed payments to the cancelled orders (drill-down), a focusable link', () => {
     render(
       wrap(
@@ -204,7 +247,7 @@ describe('WorkQueueList', () => {
     expect(applications.getAttribute('href')).toBe('/sellers?tab=awaiting-review');
     const row = applications.closest('tr') as HTMLElement;
     expect(row.textContent).toContain('17');
-    expect(row.textContent).toContain('Oldest 3d');
+    expect(row.textContent).toContain('Overdue by 3d');
     // A queue without a list says so instead of linking.
     expect(table.getByText('Payment events not applied').closest('tr')?.textContent).toContain(
       'No list for these items yet',
@@ -215,6 +258,28 @@ describe('WorkQueueList', () => {
     expect(screen.getByRole('button', { name: 'Needs action (6)' })).toBeTruthy();
     expect(screen.getByText('Sorted by Most urgent, Most urgent first')).toBeTruthy();
     // An empty queue is all clear, not "on time"; the level badge carries no status colour.
+  });
+
+  it("tints and focuses the row of the queue a card's link points at, and only that row", () => {
+    render(
+      wrap(
+        <WorkQueueList
+          zone="Australia/Brisbane"
+          answer={answer}
+          initialView="all"
+          initialQueue="payments.failed-webhooks"
+          accountId="a"
+          marketId="AU"
+        />,
+      ),
+    );
+    const table = screen.getByRole('table', { name: 'Work queue' });
+    const row = within(table).getByText('Payment events not applied').closest('tr') as HTMLElement;
+    expect(row.getAttribute('data-highlighted')).toBe('true');
+    expect(row.className).toContain('bg-selected');
+    expect(row.textContent).toContain('No list for these items yet');
+    expect(row.contains(document.activeElement)).toBe(true);
+    expect(table.querySelectorAll('[data-highlighted]')).toHaveLength(1);
   });
 
   it('opens on the view a link asks for, and switches views with their counts', () => {
@@ -261,9 +326,9 @@ describe('WorkQueueList', () => {
     fireEvent.click(dialog.getByRole('button', { name: 'Export' }));
     const [blob] = mocks.save.mock.calls[0] as [Blob, string];
     const text = await blob.text();
-    expect(text).toContain("Security alerts open,Critical,,,,,Couldn't load");
+    expect(text).toContain("Security alerts open,Critical,,,,,,Couldn't load");
     expect(text).toContain(
-      'Certified listings without a valid certificate,Critical,0,0,,,All clear',
+      'Certified listings without a valid certificate,Critical,0,0,,,,All clear',
     );
   });
 
@@ -276,7 +341,7 @@ describe('WorkQueueList', () => {
     const [blob, filename] = mocks.save.mock.calls[0] as [Blob, string];
     expect(filename).toBe('work-queue-2026-11-22.csv');
     const text = await blob.text();
-    expect(text).toContain('Queue,Level,Items,Overdue,Waiting since,Due,Status');
-    expect(text).toContain(`Brand merge groups,Review,3,0,${hoursAgo(200)},,Oldest 8d`);
+    expect(text).toContain('Queue,Level,Items,Overdue,Waiting since,Due,Overdue after,Status');
+    expect(text).toContain(`Brand merge groups,Review,3,0,${hoursAgo(200)},,,Oldest 8d`);
   });
 });

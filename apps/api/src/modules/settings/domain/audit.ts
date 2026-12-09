@@ -55,6 +55,8 @@ export const SETTING_TARGET_IDS = [
   'ai-capability-assistant-buyer-chat',
   'ai-capability-catalog-description-writer-seller',
   'ai-capability-catalog-description-writer-admin',
+  'ai-capability-assistant-seller-chat',
+  'ai-capability-assistant-seller-extract',
   // The in-house model's stage per task type (G6b).
   'ai-in-house-stage-chat',
   'ai-in-house-stage-extract',
@@ -105,6 +107,16 @@ export const SETTING_TARGET_IDS = [
   'reviews-quick-tag-damaged',
   'reviews-quick-tag-not-fresh',
   'reviews-photos',
+  // The footer's social media switches (footer pages, phase 4).
+  'social-instagram-enabled',
+  'social-facebook-enabled',
+  'social-tiktok-enabled',
+  'social-youtube-enabled',
+  'social-x-enabled',
+  'social-linkedin-enabled',
+  'social-pinterest-enabled',
+  'social-whatsapp-enabled',
+  'social-telegram-enabled',
 ] as const;
 
 /** Every AI cap code (AI Gateway, G4), the target id of its audit row. */
@@ -422,6 +434,34 @@ export const OrderAcceptanceHoursChanged = defineAuditAction({
   after: { minuteOfDay: auditField.integer(), version: auditField.integer() },
 });
 
+/** The footer links and the ABN, the audit row's target id (a test checks it against the definitions). */
+export const TEXT_SETTING_TARGET_IDS = [
+  'social-instagram-url',
+  'social-facebook-url',
+  'social-tiktok-url',
+  'social-youtube-url',
+  'social-x-url',
+  'social-linkedin-url',
+  'social-pinterest-url',
+  'social-whatsapp-url',
+  'social-telegram-url',
+  'company-abn',
+] as const;
+
+/**
+ * An admin changed a footer link or the company ABN (footer pages, phase 4): whether a value is
+ * set before and after, and the new version. The text itself is on the setting's history row; the
+ * audit row holds no free text (ADR-0009).
+ */
+export const MarketTextSettingChanged = defineAuditAction({
+  action: 'settings.market-text-setting.changed',
+  targetType: SETTINGS_TARGET,
+  targetId: auditField.enumOf(TEXT_SETTING_TARGET_IDS),
+  actors: ['authenticated'],
+  before: { set: auditField.boolean() },
+  after: { set: auditField.boolean(), version: auditField.integer() },
+});
+
 export const SETTINGS_AUDIT_ACTIONS = [
   AiCapChanged,
   AiEvaluationCancelled,
@@ -431,6 +471,7 @@ export const SETTINGS_AUDIT_ACTIONS = [
   AiPlaygroundRun,
   MarketSettingChanged,
   MarketNumberSettingChanged,
+  MarketTextSettingChanged,
   MonthlyRevenueTargetChanged,
   OrderAcceptanceBusinessDaysChanged,
   OrderAcceptanceHoursChanged,

@@ -187,6 +187,10 @@
       "severity": "s3"
     },
     {
+      "action": "assistant.seller-settings.changed",
+      "severity": "s3"
+    },
+    {
       "action": "assistant.settings.changed",
       "severity": "s3"
     },

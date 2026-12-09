@@ -45,6 +45,7 @@ const revision = (over: Partial<ReviewRevision> = {}): ReviewRevision => ({
 const review = (over: Partial<ReviewRead> = {}): ReviewRead => ({
   sellerId: '0190a000-0000-7000-8000-000000000001',
   access: 'pending',
+  masked: false,
   current: revision(),
   previous: null,
   register: {
@@ -83,8 +84,26 @@ describe('admin seller review page', () => {
     expect(screen.getByText('ABN 51 824 753 556')).toBeTruthy();
     // The address shows as postal lines, not as field names.
     expect(screen.getByText(/1 Cedar Lane\s+4000/)).toBeTruthy();
-    expect(screen.getByText(/Each view is recorded in the audit log/)).toBeTruthy();
     expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('offers Show details for a masked approved seller and Hide details once shown', async () => {
+    const reveal = { showHref: '/s?tab=business&reveal=1', hideHref: '/s?tab=business' };
+    const { unmount } = render(
+      await ReviewView({ review: review({ access: 'approved', masked: true }), reveal }),
+    );
+    expect(screen.getByText('Personal details are hidden')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Show details' }).getAttribute('href')).toBe(
+      '/s?tab=business&reveal=1',
+    );
+    unmount();
+    render(await ReviewView({ review: review({ access: 'approved' }), reveal }));
+    expect(screen.getByRole('link', { name: 'Hide details' }).getAttribute('href')).toBe(
+      '/s?tab=business',
+    );
+    cleanup();
+    render(await ReviewView({ review: review(), reveal }));
+    expect(screen.queryByRole('link', { name: 'Show details' })).toBeNull();
   });
 
   it('shows the display name of the service area, else the readable code', async () => {

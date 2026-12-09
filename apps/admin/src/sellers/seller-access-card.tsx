@@ -1,6 +1,6 @@
 'use client';
 
-import { ActionRow, Banner, Button, Card, Dialog, TextAreaField, toast } from '@mondapac/ui';
+import { Banner, Button, Dialog, TextAreaField, toast } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
@@ -54,10 +54,12 @@ export function accessProblemOf(failure: ApiFailure): AccessProblem {
 
 /**
  * Suspend an approved seller with a reason for the Seller Owner, or lift a suspension (identity
- * SEL-07; identity ux D5 and D3). The card shows only to a holder of `identity.seller-access.suspend`
- * and only in the two states where one of the actions applies; the API checks both again.
+ * SEL-07; identity ux D5 and D3). A button of the seller page header: Suspend is the outlined red
+ * button, Lift suspension the one primary action of a suspended seller. It shows only to a holder
+ * of `identity.seller-access.suspend` and only in the two states where one of the actions applies;
+ * the API checks both again.
  */
-export function SellerAccessCard({
+export function SellerAccessAction({
   sellerId,
   access,
   csrfToken,
@@ -119,19 +121,18 @@ export function SellerAccessCard({
 
   const fieldError = problem?.reasonInvalid === true ? t(`error.${problem.key}`) : undefined;
   return (
-    <Card title={t('title')}>
-      <p className="text-fg-secondary">{t(`intro.${access}`)}</p>
-      <ActionRow>
-        <Button
-          variant={verb === 'suspend' ? 'destructive' : 'secondary'}
-          onClick={() => {
-            setProblem(null);
-            setOpen(true);
-          }}
-        >
-          {t(`action.${ux}`)}
-        </Button>
-      </ActionRow>
+    <>
+      <Button
+        variant={verb === 'suspend' ? 'destructive' : 'primary'}
+        // The outline of Suspend is the full red, not the faint border token (it vanished in light mode).
+        {...(verb === 'suspend' ? { className: 'border-critical-fg!' } : {})}
+        onClick={() => {
+          setProblem(null);
+          setOpen(true);
+        }}
+      >
+        {t(`action.${ux}`)}
+      </Button>
       <Dialog
         open={open}
         title={t(`dialog.${ux}.title`)}
@@ -184,6 +185,6 @@ export function SellerAccessCard({
           ) : null}
         </div>
       </Dialog>
-    </Card>
+    </>
   );
 }

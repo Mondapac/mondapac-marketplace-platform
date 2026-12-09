@@ -373,8 +373,8 @@ export {
 export {
   WORK_QUEUE_LEVELS,
   byUrgency,
-  foldRows,
-  groupWorkQueue,
+  summarizeWorkQueue,
+  URGENT_LIMIT,
   needsAction,
   shortAge,
   workQueueRows,
@@ -382,7 +382,8 @@ export {
   workQueueTone,
   type WorkQueueAnswer,
   type WorkQueueDefinition,
-  type WorkQueueGroups,
+  type WorkQueueSummary,
+  type WorkQueueTile,
   type WorkQueueItem,
   type WorkQueueLevel,
   type WorkQueueRow,
@@ -401,7 +402,13 @@ export {
   type ActionMenuProps,
 } from './overlay/action-menu.tsx';
 export { LinkMenu, type LinkMenuItem, type LinkMenuProps } from './overlay/link-menu.tsx';
-export { HelpProvider, HelpTab, useHelp, type HelpProviderProps } from './help/help-context.tsx';
+export {
+  HelpProvider,
+  HelpTab,
+  useHelp,
+  useHelpOptional,
+  type HelpProviderProps,
+} from './help/help-context.tsx';
 export {
   bestRoute,
   resolveHelp,

@@ -388,3 +388,108 @@ returns `{ popup }` (always 200, `no-store`; any failure is no popup).
   bubble hides while a popup is open.
 - Not here (registered in `docs/future-enhancements`): popups on seller and CMS pages, delivery-area
   targeting, top bar without the one-time page shift, mobile picture sizes, signed-in memory, analytics (PR 4).
+
+## Footer information pages (footer pages phase 0, PR 1, 7 Dec 2026)
+
+- Ten system pages with the template `system.info` (slots `body`: text-block / image-text, 1-10;
+  `faq`: one faq, optional), edit level `full`: `help` (/help), `help-delivery`, `help-returns`,
+  `help-contact`, `help-certificates`, `about`, `terms`, `privacy`, `seller-guidelines`
+  (/sell/guidelines) and the new `seller-terms` (/sell/terms). No migration: system pages are code;
+  a row is made on the first edit.
+- They are edited and published in Content › Pages like any system page, and read by the buyer
+  site from `GET storefront/pages/<key>` (apps/web/src/storefront/info-page-source.ts). Never
+  published (versionNo null) the route stays "coming soon" (noindex); published, it shows the
+  text, "Last updated" (and "Version N" on terms, privacy and seller terms), the questions as
+  `<details>` (no JavaScript) and "Still need help?". A failed read says "This page didn't load".
+- Text stays text: spans are plain text, links are site paths or https only, images only the buyer
+  app's ready-made pictures. The text is the admin's English until page translations land.
+- Next in phase 0: second-person approval for publishing the legal pages, then translation of
+  page text into the Market's languages.
+- Deferred (register `docs/future-enhancements`): accepted-version record per account and
+  re-acceptance after a material change; Help centre search; live chat or phone support; Express
+  and Certified products pages; Unfair Trading Practices readiness before 1 July 2027.
+
+## Legal pages need a second person (footer pages phase 0, PR 2, 7 Dec 2026)
+
+- `terms`, `privacy` and `seller-terms` carry `legal: true` (SystemPageDefinition; also in the
+  catalogue, the page list and the detail). john's Q5: legal pages are edited in the admin panel and
+  a second person publishes them.
+- `page_versions.edited_by` (uuid[], migration 20261207120000) lists every admin who changed a
+  version while it was a draft, each once (CHECK: no NULL, at most 200). Drafts saved before it
+  remember their creator and last editor. The publisher's own rewrite of the checked draft adds no
+  editor.
+- Publishing a legal page is refused with `storefront.page-own-draft` (409) when the publisher is
+  the draft's creator, last editor or in `edited_by`. Other pages are unchanged (the protected
+  `storefront.page.publish` key is still the only rule). The detail's `draft.editedByYou` lets the
+  admin panel keep Publish off with the reason.
+- The second admin also spends a fresh two-step code (step-up action `storefront.legal-page.publish`,
+  admin, locked on; Hassan, PR 1753) in the unit of the publish; refused in an acting-as session.
+  The admin panel's page commands go through the guarded call, so the code dialog opens and the
+  publish repeats.
+
+## Information pages in the buyer's language (footer pages phase 0, PR 3, 7 Dec 2026)
+
+- Publishing a version of an information page (template `system.info`) appends
+  `storefront.info-page-published.v1` (aggregate: the page; payload: the version number, no text).
+  Storefront's own subscriber `storefront.sync-info-page-texts` (no inbox) re-reads the page's
+  current published version and hands every text to languages (`LanguagesFacade.syncPageTexts`),
+  so a late or repeated delivery converges.
+- One text per heading, paragraph, list item, FAQ title, question and answer, and image-text
+  heading, body and button label, keyed `page.<page>.<placement id>.<path>`; a legal page (terms,
+  privacy, seller-terms) uses `legal.<page>.`, so every translation needs a second person
+  (languages' legal key rule) and Terms and Privacy count in a language's publish gate (lawyer
+  sign-off). Keys are of the new kind `page`: a release sync never touches them, a page sync
+  never touches a code key, and they are not in the site catalogue.
+- The English is an ICU message with `'`, `{`, `}`, `<`, `>` quoted. A paragraph's links become
+  numbered tags (`Read our <l1>returns policy</l1>.`): a translator may move them, the checks
+  refuse a missing or added one, and the address always stays the English one.
+- `GET storefront/pages/:key?language=fa` answers an information page with each Reviewed
+  translation in place of its English (`language` names it); a missing or unreadable text, the
+  default language, or a language not Published answers the English. The buyer site passes its
+  locale.
+- Spans are stored trimmed; the buyer site now puts a space between them (none before closing
+  punctuation), and the English message joins them the same way.
+- Deferred: the page's SEO description and image alt text stay English
+  (FE-20261207-storefront-info-page-seo-translation).
+
+## Starting texts of the legal pages (footer pages phase 1, 8 Dec 2026)
+
+- `config/storefront-page-seeds/<MARKET>.json` holds a Market's starting text of a system page
+  (Market data, ADR-0003: the law it follows is the Market's). AU has drafts of `terms`, `privacy`
+  (with the automated-decision section APP 1.7 asks for from 10 Dec 2026) and `seller-terms`.
+  Read at start-up by `FilePageSeeds` (port `PageSeeds`); a file that names an unknown or locked
+  page, a slot the template lacks, a module the slot refuses or a setting its module refuses stops
+  the start-up.
+- Only the admin side uses it: the detail of a page never edited shows it as the draft, and the
+  first change stores it as version 1. Buyers never read it: `GET storefront/pages/:key` still
+  answers the template's empty defaults until a version is published, so the route stays
+  "coming soon".
+- Gaps a person must fill are written `{{Legal entity name}}`, `{{ABN}}`, `{{Registered address}}`,
+  `{{Privacy email}}`, `{{Minimum age}}` and so on. Publishing any page whose switched-on modules
+  still hold a `{{...}}` gap is refused with `validation.failed`, field code `placeholder` (path
+  `slots.<slot>[i]`); the admin panel says so. With the second-person rule above, a legal page goes
+  live only after a lawyer's review, the company details and a second admin.
+- Help pages (footer pages phase 2, 8 Dec 2026): the same file holds AU starting texts of `help`
+  (topics list and 11 questions in the `faq` slot), `help-delivery`, `help-returns` and
+  `help-contact`. They have no gap and are not legal pages, so one admin publishes each: open it in
+  Content › Pages, save any change once (that stores the text as the draft), then Publish. Returns
+  repeats Terms section 8 word for word (no change-of-mind returns for food unless the seller's
+  product page allows them), and a test keeps the two in step.
+- Publish the four help pages only once the contact form and the "Help with order" box (PR #1783)
+  are live: their text sends buyers to "Get help with this order" and to the contact form. Help
+  centre also links `/help/certificates` (phase 3).
+- Company and seller pages (footer pages phase 3, 8 Dec 2026): AU starting texts of `about`,
+  `help-certificates` (Certificate labels) and `seller-guidelines`, from design v3 sections 4.5,
+  5.2 and 6.1. No gap, not legal: one admin publishes each, the same way as the help pages. About
+  leaves out the company details line (legal entity, ABN, address): those gaps would block the
+  page, and the footer already shows the ABN from its setting. The certificate texts never name a
+  certification: the platform reviews certificates, issues none and inspects no seller. Seller
+  guidelines section 8 (products you can't sell) is state-neutral; the PO confirms the list before
+  publishing.
+- `/sell` (same phase): neutral certificate wording (benefit key `certificate`, no "halal"),
+  "Mondapac" spelling, and a line above the button: creating an account accepts the Seller terms
+  and Privacy policy, with a link to the Seller guidelines. The line shows only while the
+  `seller-terms` page is published (`app/sell/page.tsx` reads it), so no seller is asked to accept
+  terms that wait for the lawyer.
+  Deferred (register `docs/future-enhancements`): the same neutral wording in the other buyer
+  texts that still say "halal" (cart, seller page certificate panes, assistant).

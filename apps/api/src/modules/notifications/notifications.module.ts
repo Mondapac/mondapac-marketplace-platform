@@ -106,6 +106,9 @@ import { inAppNoticeSubscriptions } from './presentation/subscribers/in-app-noti
 import { orderMailSubscriptions } from './presentation/subscribers/order-mail.subscriptions';
 import { AdminSupportContactController } from './presentation/support-contact.controller';
 import { PublicSupportContactController } from './presentation/public-support-contact.controller';
+import { SupportMessageController } from './presentation/support-message.controller';
+import { SendSupportMessage } from './application/use-cases/send-support-message.use-case';
+import type { SupportMessageDependencies } from './application/support-message-flow';
 import { UnsubscribeController } from './presentation/unsubscribe.controller';
 
 type UseCaseClass<U> = new (gate: UseCaseGate, deps: NotificationsDependencies) => U;
@@ -358,6 +361,7 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
     CustomerNoticesController,
     PublicSupportContactController,
     SellerNoticesController,
+    SupportMessageController,
     UnsubscribeController,
   ],
   providers: [
@@ -373,6 +377,15 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
       ViewSupportContactHistory,
       ViewPublicSupportContact,
     ].map((type) => useCaseProvider(type as UseCaseClass<unknown>)),
+    {
+      provide: SendSupportMessage,
+      inject: [USE_CASE_GATE, ...PORTS.map(([, token]) => token), MAIL_TRANSPORT],
+      useFactory: (gate: UseCaseGate, ...values: unknown[]) =>
+        new SendSupportMessage(gate, {
+          ...Object.fromEntries(PORTS.map(([name], index) => [name, values[index]])),
+          transport: values[PORTS.length],
+        } as unknown as SupportMessageDependencies),
+    },
     orderMailProvider(SendOrderConfirmationMail),
     orderMailProvider(SendSellerNewOrderMail),
     orderMailProvider(SendOrderShippedMail),

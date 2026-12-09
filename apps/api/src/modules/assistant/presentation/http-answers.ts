@@ -18,10 +18,19 @@ export const ASSISTANT_STATUS: Readonly<Record<string, number>> = Object.freeze(
   'second-factor.required': 403,
   'second-factor.enrolment-required': 403,
   'assistant.conversation-full': 409,
+  // The seller assistant (phase 0): no AI in a Login-as-Seller session; the plan has none; the
+  // team's month is used up.
+  'access.acting-as-refused': 403,
+  'assistant.not-in-plan': 403,
+  'assistant.limit-reached': 429,
   'request.throttled': 429,
   'assistant.paused': 503,
   'assistant.preview-unavailable': 503,
   'assistant.unavailable': 503,
+  // The seller assistant's change sets (phase 1): another user's set, a teammate's too, is not
+  // found; the plan or the Market does not offer the kind.
+  'assistant.change-set-not-found': 404,
+  'assistant.feature-off': 403,
 });
 
 export function fail(status: number, code: string, details?: object): HttpException {

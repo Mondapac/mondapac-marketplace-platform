@@ -92,6 +92,7 @@
     "collapse": "Collapse sidebar",
     "expand": "Expand sidebar",
     "home": "Dashboard",
+    "tasks": "Today's tasks",
     "setup": "Seller account",
     "products": "Products",
     "offers": "Offers",
@@ -409,31 +410,57 @@
   },
   "tasks": {
     "title": "Today's tasks",
-    "scope": "Your store's work, most urgent first · counts can be up to a minute old",
-    "group": {
+    "open": "Open all tasks{count, plural, =0 {} other { ({count, number})}}",
+    "open-short": "Open all{count, plural, =0 {} other { ({count, number})}}",
+    "badge": "{count, plural, one {# task needs} other {# tasks need}} you",
+    "page": {
+      "error": "Your tasks could not be loaded. Try again. If it keeps happening, tell support.",
+      "no-access": {
+        "title": "You can't see today's tasks",
+        "body": "Your role has no access to any of them."
+      },
+      "views": "Views",
+      "view": {
+        "needs-action": "Needs you",
+        "all": "All tasks",
+        "critical": "Urgent",
+        "today": "Today",
+        "review": "When you have time"
+      },
+      "col": {
+        "task": "Task",
+        "items": "Items",
+        "status": "Status"
+      },
+      "empty": "All clear: nothing needs you right now.",
+      "no-match": "No tasks in this view.",
+      "clear": "All clear"
+    },
+    "tile": {
+      "queues": "items · {tasks, plural, one {# task} other {# tasks}}",
+      "clear": "0 items · all clear",
+      "failed": "Some couldn't load"
+    },
+    "level": {
       "critical": "Urgent",
       "today": "Today",
-      "today-top": "Today · top {shown, number} of {total, number}",
       "review": "When you have time"
     },
-    "count": "{count, number}",
-    "count-overdue": "{count, number} · {overdue, number} overdue",
+    "most-urgent": "Most urgent",
+    "more": "+{tasks, number} more {tasks, plural, one {task} other {tasks}}",
+    "counted": "Counted {time}",
     "status": {
       "error": "Couldn't load",
       "incident": "Incident",
       "fix": "Fix payout details",
       "overdue": "Overdue",
-      "overdue-age": "Overdue {age}",
       "overdue-by": "Overdue by {age}",
+      "overdue-some": "{count, number} overdue",
       "due-in": "Due in {age}",
       "oldest": "Oldest {age}"
     },
-    "today-more": "{count, plural, one {# more task} other {# more tasks}}",
-    "review-line": "{first} and {second}",
-    "review-line-more": "{first}, {second} and {more, number} more",
     "clear": "{count, plural, one {# task is} other {# tasks are}} all clear",
     "all-clear": "All clear: nothing needs you right now.",
-    "some-failed": "Some couldn't load",
     "queue": {
       "ordering": {
         "late-orders": "Orders past their delivery promise",
@@ -6409,6 +6436,14 @@
           }
         ]
       },
+      "tasks": {
+        "title": "Today's tasks",
+        "about": "Everything in your store that needs you, most urgent first.",
+        "good": [
+          "Each task opens the page where you do it. The count and the status tell you how many items wait and how long they have waited."
+        ],
+        "related": []
+      },
       "performance": {
         "title": "Performance",
         "about": "How your store is doing for customers.",
@@ -6977,6 +7012,67 @@
       "csrf": "Your session needs refreshing. Reload the page and try again.",
       "unavailable": "The setting is unavailable right now. Try again later.",
       "unknown": "Something went wrong. Try again."
+    }
+  },
+  "assistant": {
+    "button": "Assistant",
+    "title": "Assistant",
+    "close": "Close assistant",
+    "new-chat": "New chat",
+    "loading": "Loading…",
+    "usage": "{left} of {total} messages left this month",
+    "empty": "Ask about your offers, prices or this page. The assistant explains; it never changes anything.",
+    "suggestions": "Suggested questions",
+    "prompt": {
+      "why-not-live": "Why isn't my offer live yet?",
+      "you-receive": "How is \"You receive\" worked out?",
+      "add-badge": "Can I add a certification badge?"
+    },
+    "conversation": "Conversation",
+    "you": "You",
+    "thinking": "Thinking…",
+    "input-label": "Message to the assistant",
+    "placeholder": "Ask a question",
+    "send": "Send",
+    "sending": "Sending",
+    "contact-us": "Contact us about your plan",
+    "footer": "AI suggestions. Nothing saves until you press Save.",
+    "notice": {
+      "unavailable": "Assistant is unavailable. Your tables still work as usual.",
+      "refused": "The assistant can't help with that. Try asking another way.",
+      "blocked-word": "That message can't be sent. Please rephrase it.",
+      "see-cards": "Check the details on the page itself.",
+      "see-certification": "Check the certification on your Certificates page.",
+      "tool-failed": "Some details couldn't be read. Nothing was guessed.",
+      "other": "The assistant couldn't finish this answer."
+    },
+    "error": {
+      "conversation-full": "This chat is full. Your next message starts a new one.",
+      "throttled": "You're sending messages quickly. Wait a minute and try again.",
+      "general": "The message wasn't sent. Try again."
+    },
+    "state": {
+      "off": {
+        "title": "Assistant is off",
+        "text": "The assistant isn't available right now. Your tables still work as usual."
+      },
+      "not-in-plan": {
+        "title": "Available on higher plans",
+        "text": "The assistant comes with higher seller plans."
+      },
+      "paused": {
+        "title": "You've reached today's limit",
+        "text": "The assistant is paused until tomorrow. Your tables still work as usual."
+      },
+      "limit-reached": {
+        "title": "This month's messages are used",
+        "text": "Your team can send messages again from {date}."
+      },
+      "failed": {
+        "title": "Assistant didn't load",
+        "text": "Check your connection and try again.",
+        "retry": "Try again"
+      }
     }
   }
 }

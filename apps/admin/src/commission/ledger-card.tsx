@@ -22,10 +22,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
 import type { ListPagingMode } from '../sales/cursor-paging.ts';
 import { stepStack } from '../sales/cursor-paging.ts';
+import { SalesSavedViews } from '../sales/sales-saved-views.tsx';
+import { useSavedFilters } from '../sales/sales-saved.ts';
 import { SelectionBar } from '../sales/selection-bar.tsx';
 import { idSearchRoute, ID_SEARCH_MAX } from '../shared/id-search.ts';
 import { numberFormat } from '../shared/intl.ts';
 import { formatMinor } from '../shipping/money.ts';
+import { LIST_KEY, payloadOf, queryOf, type SavedPayload } from './ledger/ledger-saved.ts';
 import { DEFAULT_COLUMNS, cleanColumns, type OptionalColumn } from './ledger/ledger-columns.ts';
 import { LedgerColumnsPanel } from './ledger/ledger-columns-panel.tsx';
 import { LedgerBulk } from './ledger/ledger-export.tsx';
@@ -122,7 +125,7 @@ const noActions = () => [];
  * then one search box (an order or seller order id), the filter, sort and column panels with their
  * chips, and one page of rows with the row Actions menu. It follows the Market's List paging
  * setting: page numbers with a total and any sort, or Previous and next, newest record first.
- * Rows can be selected for the one bulk action, Export. There are no views and no saved filters.
+ * Rows can be selected for the one bulk action, Export. Saved filters (personal and shared) are tabs next to All.
  * The seller is in the path of every call and never a query key.
  */
 export function LedgerCard({
@@ -133,6 +136,7 @@ export function LedgerCard({
   accountId,
   marketId,
   zone,
+  csrfToken,
 }: {
   readonly sellerId: string;
   /** The Market currency of the ledger. */
@@ -146,6 +150,7 @@ export function LedgerCard({
   readonly marketId: string;
   /** The IANA zone of the table's times and of the date presets (ADR-0005). */
   readonly zone: string;
+  readonly csrfToken: string;
 }) {
   const t = useTranslations('commission.ledger');
   const tl = useTranslations('commission.ledger.list');
@@ -153,13 +158,19 @@ export function LedgerCard({
   const ts = useTranslations('sales-lists');
   const tload = useTranslations('load');
   const locale = useLocale();
-  const { query, draft, setDraft, change, goToPage, paginate, reset } = useSuperListQuery<Query>({
+  const list = useSuperListQuery<Query>({
     defaultQuery: DEFAULT_QUERY,
     forView,
     withView,
     searchOf,
     withSearch,
   });
+  const { query, draft, setDraft, change, goToPage, paginate, reset } = list;
+  const { savedId, forgetSaved, openSaved } = list;
+  // Saved filters stay hidden until the lists route answers for LIST_KEY: `useSavedFilters` is null
+  // until then, and every control that needs it checks for null.
+  const { saved, reload: loadSaved } = useSavedFilters<SavedPayload>(LIST_KEY);
+  const [dialog, setDialog] = useState<'save' | 'manage' | null>(null);
   // A change of what is listed starts on the first page with no cursor.
   const changeList = (patch: Partial<Query>) => change({ cursors: [], ...patch });
 
@@ -283,6 +294,13 @@ export function LedgerCard({
     }
   }, [answer, loading, failure, mode, query.cursors, goToPage, paginate]);
 
+  // A saved tab that was deleted (here or by its owner) is no longer the one on show.
+  useEffect(() => {
+    if (savedId !== null && saved !== null && !saved.items.some((item) => item.id === savedId)) {
+      forgetSaved();
+    }
+  }, [saved, savedId, forgetSaved]);
+
   const number = (value: number) => numberFormat(locale, {}).format(value);
   const money = (amount: string) => formatMinor(amount, currency, locale);
   const draftRoute = idSearchRoute(draft);
@@ -341,6 +359,8 @@ export function LedgerCard({
     }),
   ].map((chip) => ({ ...chip, removeLabel: ts('chip-remove', { filter: chip.label }) }));
   const filtered = chips.length > 0;
+  // Save filter is offered on the built-in tab when a filter is on; the search is never saved.
+  const canSave = saved !== null && savedId === null && filterCount(query.filters) > 0;
   // Previous and next lists the newest record first only: the sort is fixed there.
   const sortable = paging === 'pages';
   const shownSort = sortable ? query.sort : FIXED_SORT;
@@ -349,6 +369,13 @@ export function LedgerCard({
   const sortOrder = tl(
     `sort.${shownSort}.${shownDirection === defaultDirection() ? 'first' : 'second'}`,
   );
+  // What a saved filter holds, in words (the save dialog shows it).
+  const summary = [
+    ...chips.filter((chip) => chip.key !== 'search').map((chip) => chip.label),
+    ...(shownSort !== DEFAULT_QUERY.sort || shownDirection !== defaultDirection()
+      ? [ts('saved.summary-sort', { field: `${sortField}, ${sortOrder}` })]
+      : []),
+  ].join(' · ');
   const total = failure === null && mode === 'pages' ? (answer?.total ?? null) : null;
 
   // Exactly the actions the row names (the API decides per row), in the menu's order; an id this
@@ -454,6 +481,23 @@ export function LedgerCard({
             />
           ),
         }}
+        views={{
+          label: tl('views'),
+          activeId: savedId ?? 'all',
+          onSelect: (id) => {
+            const filter = saved?.items.find((item) => item.id === id);
+            if (filter === undefined) list.openView(id);
+            else openSaved(id, queryOf(filter.payload));
+          },
+          items: [
+            { id: 'all', label: tl('view.all') },
+            ...(saved?.items ?? []).map((item) => ({ id: item.id, label: item.name })),
+          ],
+          manage:
+            saved === null
+              ? null
+              : { label: ts('saved.manage-link'), onClick: () => setDialog('manage') },
+        }}
         search={{
           label: tl('search.label'),
           placeholder: tl('search.placeholder'),
@@ -514,6 +558,9 @@ export function LedgerCard({
             ? {
                 chips,
                 clearAll: { label: ts('clear-all'), onClick: clearAll },
+                ...(canSave
+                  ? { save: { label: ts('saved.save-link'), onClick: () => setDialog('save') } }
+                  : {}),
                 status: total === null || failure !== null ? '' : tl('match', { count: total }),
               }
             : null
@@ -535,6 +582,28 @@ export function LedgerCard({
         loadingLabel={tl('loading')}
         slowLabel={tload('slow')}
         ready={answer !== null}
+        dialogs={
+          saved === null ? undefined : (
+            <SalesSavedViews
+              dialog={dialog}
+              onClose={() => setDialog(null)}
+              listKey={LIST_KEY}
+              payload={payloadOf(query)}
+              summary={summary}
+              saved={saved}
+              csrfToken={csrfToken}
+              idPrefix="seller-ledger"
+              onSaved={(filter) => {
+                void loadSaved().then((items) => {
+                  // Only a filter that is in the reloaded list can be the tab on show.
+                  if (items?.some((item) => item.id === filter.id) === true)
+                    openSaved(filter.id, queryOf(filter.payload));
+                });
+              }}
+              onChanged={() => void loadSaved()}
+            />
+          )
+        }
         table={table}
         pagination={
           answer !== null && answer.entries.length > 0 && failure === null

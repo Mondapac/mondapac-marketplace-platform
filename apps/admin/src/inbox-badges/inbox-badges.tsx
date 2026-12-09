@@ -17,6 +17,7 @@ import {
   offerReviewsTotalBadge,
   ordersNeedsActionBadge,
   shipmentsBadge,
+  workQueueBadge,
   withIssuerRequests,
   type InboxBadge,
 } from './inbox-badges.ts';
@@ -65,7 +66,10 @@ export function InboxNavBadges({
           : {
               count: badge.count,
               tone: badge.overdue > 0 ? 'critical' : 'info',
-              label: words.current('label', { waiting: badge.count, overdue: badge.overdue }),
+              label:
+                source === 'work-queue'
+                  ? words.current('queues', { count: badge.count })
+                  : words.current('label', { waiting: badge.count, overdue: badge.overdue }),
             },
       );
     };
@@ -98,7 +102,8 @@ export function InboxNavBadges({
             source === 'inbox-offer-reviews' ||
             source === 'inbox-certificates' ||
             source === 'orders' ||
-            source === 'shipments'
+            source === 'shipments' ||
+            source === 'work-queue'
           ) {
             continue;
           }
@@ -106,6 +111,7 @@ export function InboxNavBadges({
         }
       }
       if (workQueue) {
+        show('work-queue', queues?.ok === true ? workQueueBadge(queues.body) : null);
         show('orders', orders?.ok === true ? ordersNeedsActionBadge(orders.body) : null);
         show('shipments', shipments?.ok === true ? shipmentsBadge(shipments.body) : null);
       }

@@ -1,6 +1,6 @@
 'use client';
 
-import { ActionRow, Banner, Button, Card, Dialog } from '@mondapac/ui';
+import { Banner, Button, Dialog, toast } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
@@ -27,22 +27,24 @@ export function ownerResetProblemOf(failure: { status: number; code: string }): 
 }
 
 /**
- * Starts the reset of the Seller Owner's two-step sign-in (identity slice 12, A11): the API mails
- * the owner a one-time link, and nothing is removed until the owner confirms it there. Starting
- * again replaces the earlier link.
+ * Starts the reset of the Seller Owner's two-step sign-in (identity slice 12, A11), from the "⋯"
+ * menu of the seller page header: the API mails the owner a one-time link, and nothing is removed
+ * until the owner confirms it there. Starting again replaces the earlier link. The dialog is
+ * opened and closed by the header.
  */
-export function OwnerSecondFactorCard({
+export function OwnerResetDialog({
   sellerId,
   csrfToken,
+  open,
+  onClose,
 }: {
   readonly sellerId: string;
   readonly csrfToken: string;
+  readonly open: boolean;
+  readonly onClose: () => void;
 }) {
   const t = useTranslations('sellers.owner-reset');
-  const [confirming, setConfirming] = useState(false);
   const [pending, setPending] = useState(false);
-  // The receipt stays while the link is out; the button then offers to send another.
-  const [sent, setSent] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [wait, setWait] = useCountdown();
   const busy = useRef(false);
@@ -60,16 +62,15 @@ export function OwnerSecondFactorCard({
     );
     busy.current = false;
     setPending(false);
-    setConfirming(false);
     if (result.ok) {
-      setSent(true);
+      onClose();
+      toast.success(t('sent.title'), { description: t('sent.body') });
       return;
     }
     if (result.failure.status === 401) {
       window.location.assign('/session-ended');
       return;
     }
-    setSent(false);
     const key = ownerResetProblemOf(result.failure);
     setProblem(key);
     const seconds = result.failure.details?.retryAfterSeconds;
@@ -79,53 +80,45 @@ export function OwnerSecondFactorCard({
   }
 
   return (
-    <Card title={t('title')}>
-      <p className="text-fg-secondary">{t('intro')}</p>
-      {sent ? (
-        <Banner tone="success" title={t('sent.title')}>
-          {t('sent.body')}
-        </Banner>
-      ) : null}
-      {problem === null ? null : problem === 'throttled' ? (
-        <Banner tone="attention">
-          {wait > 0 ? t('error.throttled-wait', { seconds: wait }) : t('error.throttled')}
-        </Banner>
-      ) : problem === 'none' ? (
-        <Banner tone="info">{t('error.none')}</Banner>
-      ) : (
-        <Banner tone="critical">{t(`error.${problem}`)}</Banner>
-      )}
-      <ActionRow>
-        <Button
-          variant="secondary"
-          disabled={wait > 0}
-          onClick={() => {
-            setProblem(null);
-            setConfirming(true);
-          }}
-        >
-          {t(sent ? 'action-again' : 'action')}
-        </Button>
-      </ActionRow>
-      <Dialog
-        open={confirming}
-        title={t('confirm.title')}
-        onClose={() => {
-          if (!pending) setConfirming(false);
-        }}
-        actions={
-          <>
-            <Button variant="secondary" disabled={pending} onClick={() => setConfirming(false)}>
-              {t('confirm.cancel')}
-            </Button>
-            <Button loading={pending} onClick={() => void start()}>
-              {t('confirm.submit')}
-            </Button>
-          </>
-        }
-      >
+    <Dialog
+      open={open}
+      title={t('confirm.title')}
+      onClose={() => {
+        if (pending) return;
+        setProblem(null);
+        onClose();
+      }}
+      actions={
+        <>
+          <Button
+            variant="secondary"
+            disabled={pending}
+            onClick={() => {
+              setProblem(null);
+              onClose();
+            }}
+          >
+            {t('confirm.cancel')}
+          </Button>
+          <Button loading={pending} disabled={wait > 0} onClick={() => void start()}>
+            {t('confirm.submit')}
+          </Button>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-3">
+        <p>{t('intro')}</p>
         <p>{t('confirm.body')}</p>
-      </Dialog>
-    </Card>
+        {problem === null ? null : problem === 'throttled' ? (
+          <Banner tone="attention">
+            {wait > 0 ? t('error.throttled-wait', { seconds: wait }) : t('error.throttled')}
+          </Banner>
+        ) : problem === 'none' ? (
+          <Banner tone="info">{t('error.none')}</Banner>
+        ) : (
+          <Banner tone="critical">{t(`error.${problem}`)}</Banner>
+        )}
+      </div>
+    </Dialog>
   );
 }

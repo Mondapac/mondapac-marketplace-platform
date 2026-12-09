@@ -17,6 +17,14 @@ import type { MessageLimits } from './ports/message-limits';
 import type { PreviewTokens } from './ports/preview-tokens';
 import type { QuickPrompts } from './ports/quick-prompts';
 import type { SpendRepository } from './ports/spend.repository';
+import type {
+  SellerAssistantEntitlements,
+  SellerAssistantRuntime,
+  SellerAssistantTools,
+  SellerSettingsRepository,
+  SellerUsageRepository,
+} from './ports/seller-assistant';
+import type { ChangeSetAccess, ChangeSetRepository } from './ports/change-set.repository';
 
 /** What every assistant use case may need; one object built from the same ports. */
 export interface AssistantDependencies {
@@ -45,4 +53,13 @@ export interface AssistantDependencies {
   readonly stepUp: StepUpProofConsumer;
   /** The live blocked words of the assistant area (unified blocked words, phase 5). */
   readonly blockedWords: AssistantBlockedWords;
+  /** The seller assistant (phase 0): the Market's settings, a seller's use, plan and model. */
+  readonly sellerSettings: SellerSettingsRepository;
+  readonly sellerUsage: SellerUsageRepository;
+  readonly sellerEntitlements: SellerAssistantEntitlements;
+  readonly sellerRuntime: SellerAssistantRuntime;
+  readonly sellerTools: SellerAssistantTools;
+  /** The ChangeSet engine's store and the caller's price, stock and draft rights (phase 1). */
+  readonly changeSets: ChangeSetRepository;
+  readonly changeSetAccess: ChangeSetAccess;
 }

@@ -1,9 +1,23 @@
 import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
 
-/** Who a conversation belongs to: a customer account, or a guest token (by its hash only). */
+/**
+ * Who a conversation belongs to: a customer account, a guest token (by its hash only), or a seller
+ * user (the account and its seller; seller assistant phase 0).
+ */
 export type ConversationOwner =
   | { readonly kind: 'account'; readonly accountId: Id<'Account'> }
-  | { readonly kind: 'guest'; readonly tokenHash: string };
+  | { readonly kind: 'guest'; readonly tokenHash: string }
+  | {
+      readonly kind: 'seller-user';
+      readonly accountId: Id<'Account'>;
+      readonly sellerId: Id<'Seller'>;
+    };
+
+/**
+ * How a message is stored: a buyer conversation's buyer and assistant, a seller conversation's
+ * seller and seller-assistant (no buyer read or insight ever matches a seller's).
+ */
+export type StoredRole = 'buyer' | 'assistant' | 'seller' | 'seller-assistant';
 
 export interface ConversationRecord {
   readonly id: string;
@@ -89,7 +103,8 @@ export interface ConversationRepository {
   append(
     market: MarketContext,
     id: string,
-    message: StoredMessage & {
+    message: Omit<StoredMessage, 'role'> & {
+      readonly role: StoredRole;
       readonly cards: readonly string[];
       readonly at: Temporal.Instant;
       /** The fixed notice codes of an assistant reply (none for a buyer message). */
@@ -138,13 +153,14 @@ export interface ConversationRepository {
   /**
    * Deletes up to `limit` conversations whose last message is older than their retention, with
    * their messages, and destroys their keys. The retention is the shorter of the one stored with
-   * the conversation and the current setting (`currentDays`, by owner kind), and at least one day
-   * (a conversation that keeps no text keeps its turn count for a day). Answers how many.
+   * the conversation and the current setting (`currentDays`, by owner kind: a seller conversation
+   * follows the seller assistant settings), and at least one day (a conversation that keeps no
+   * text keeps its turn count for a day). Answers how many.
    */
   purgeExpired(
     market: MarketContext,
     now: Temporal.Instant,
-    currentDays: { readonly customer: number; readonly guest: number },
+    currentDays: { readonly customer: number; readonly guest: number; readonly seller: number },
     limit: number,
   ): Promise<number>;
 }

@@ -5,7 +5,7 @@
 // own clock (ADR-0005).
 import { isDatePreset, presetRange, todayIn, type DatePreset } from './date-presets.ts';
 import { DAY, startOfDay } from './orders-day.ts';
-import type { FulfilmentFilter } from './types.ts';
+import { FULFILMENT_FILTERS, type FulfilmentFilter } from './types.ts';
 
 export type ListPaging = 'pages' | 'prev-next';
 
@@ -159,9 +159,26 @@ export function queryString(query: Query, context: QueryContext): string {
   return params.toString();
 }
 
-/** The path of the first page the server reads for the list: the New orders tab, newest first. */
-export const firstPagePath = (paging: ListPaging): string =>
-  `ordering/seller/orders?${queryString(DEFAULT_QUERY, { paging, zone: 'UTC', now: new Date() })}`;
+/**
+ * The path of the first page the server reads for the list: the tab the address asks for (New
+ * orders when it asks for none), newest first.
+ */
+export const firstPagePath = (
+  paging: ListPaging,
+  tab: FulfilmentFilter = DEFAULT_QUERY.tab,
+): string =>
+  `ordering/seller/orders?${queryString({ ...DEFAULT_QUERY, tab }, { paging, zone: 'UTC', now: new Date() })}`;
+
+/**
+ * The tab the address asks for (`?tab=preparing`, a task's link on the dashboard and the Today's
+ * tasks page); anything else, and `to-ship` (no tab of its own), opens on New orders.
+ */
+export function tabFromAddress(value: string | readonly string[] | undefined): FulfilmentFilter {
+  const one = typeof value === 'string' ? value : undefined;
+  return (FULFILMENT_FILTERS as readonly string[]).includes(one ?? '')
+    ? (one as FulfilmentFilter)
+    : DEFAULT_QUERY.tab;
+}
 
 /** The Delivered column shows the orders paid in the last 30 days; older ones stay in the table. */
 export const BOARD_DELIVERED_DAYS = 30;

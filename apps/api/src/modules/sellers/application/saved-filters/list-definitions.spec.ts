@@ -2,6 +2,7 @@ import { LISTS_AUDIT_LIST_KEYS } from '../../../lists/domain/audit';
 import { SELLERS_PERMISSIONS, SELLERS_SAVED_FILTER_SHARE } from '../../contracts/permissions';
 import { SELLER_HEALTH_METRICS } from '../../domain/seller-health';
 import { SellerHealthQueueRead } from '../use-cases/seller-health-queue.use-case';
+import { ListSellerActivity } from '../use-cases/list-seller-activity.use-case';
 import { SellerList } from '../use-cases/list.use-case';
 import { SELLERS_LISTS } from './list-definitions';
 
@@ -16,19 +17,25 @@ const byKey = (key: string) => {
 };
 const SELLER_LIST = byKey('admin.sellers.list');
 const HEALTH_QUEUE = byKey('admin.sellers.health-queue');
+const SELLER_ACTIVITY = byKey('admin.sellers.seller-activity');
 const fieldsOf = (result: ReturnType<typeof SELLER_LIST.parsePayload>) =>
   result.ok ? null : result.error.fields;
 
 describe('the sellers saved-filter lists', () => {
-  it('registers the two admin lists, guarded by the key their list routes check', () => {
+  it('registers the three admin lists, guarded by the key their list routes check', () => {
     expect(SELLERS_LISTS.map((list) => list.listKey)).toEqual([
       'admin.sellers.list',
       'admin.sellers.health-queue',
+      'admin.sellers.seller-activity',
     ]);
     expect(SellerList.access.rule).toEqual({ kind: 'permissions', allOf: [SELLER_LIST.viewKey] });
     expect(SellerHealthQueueRead.access.rule).toEqual({
       kind: 'permissions',
       allOf: [HEALTH_QUEUE.viewKey],
+    });
+    expect(ListSellerActivity.access.rule).toEqual({
+      kind: 'permissions',
+      allOf: [SELLER_ACTIVITY.viewKey],
     });
     for (const list of SELLERS_LISTS) {
       expect(list.population).toBe('admin');

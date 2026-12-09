@@ -5,6 +5,7 @@ import {
   DashboardCard,
   DashboardSlot,
   WorkQueueCard,
+  needsAction,
   workQueueRows,
   type DashboardSource,
   type GridLayout,
@@ -16,11 +17,11 @@ import {
 } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import type { Widget } from '../dashboard/types.ts';
-import { labelKey, sellerQueue, type WorkQueueAnswer } from './queues.ts';
+import { TASKS_PAGE, labelKey, sellerQueue, type WorkQueueAnswer } from './queues.ts';
 
 const ID = 'dash-tasks';
 
-function useDefinitions(): (key: string) => WorkQueueDefinition | null {
+export function useDefinitions(): (key: string) => WorkQueueDefinition | null {
   const t = useTranslations('tasks');
   return (key) => {
     const queue = sellerQueue(key);
@@ -29,7 +30,7 @@ function useDefinitions(): (key: string) => WorkQueueDefinition | null {
   };
 }
 
-function useLabels(): WorkQueueCardLabels {
+export function useLabels(): WorkQueueCardLabels {
   const t = useTranslations('tasks');
   const status = (value: WorkQueueStatus, age: string | null, row: WorkQueueRow): string => {
     switch (value.kind) {
@@ -43,8 +44,10 @@ function useLabels(): WorkQueueCardLabels {
         // The count already says how many are overdue when only some are: the status then
         // gives the age, in the critical tone.
         if (age === null || sellerQueue(row.key)?.showsAge === false) return t('status.overdue');
-        if (value.deadline) return t('status.overdue-by', { age });
-        return value.all ? t('status.overdue-age', { age }) : t('status.oldest', { age });
+        if (!value.all && !value.deadline && row.state.kind === 'ok') {
+          return t('status.overdue-some', { count: row.state.overdue });
+        }
+        return t('status.overdue-by', { age });
       case 'due-in':
         return t('status.due-in', { age: age ?? '' });
       case 'oldest':
@@ -58,46 +61,44 @@ function useLabels(): WorkQueueCardLabels {
   };
   return {
     title: t('title'),
-    scope: t('scope'),
-    group: (level: WorkQueueLevel, shown: number, total: number) =>
-      level === 'today' && shown < total
-        ? t('group.today-top', { shown, total })
-        : t(`group.${level}`, { count: total }),
-    count: (count: number, overdue: number) =>
-      overdue > 0 && overdue < count
-        ? t('count-overdue', { count, overdue })
-        : t('count', { count }),
+    level: (level: WorkQueueLevel) => t(`level.${level}`),
+    tileQueues: (tasks: number) => t('tile.queues', { tasks }),
+    tileClear: t('tile.clear'),
+    tileFailed: t('tile.failed'),
+    mostUrgent: t('most-urgent'),
     status,
-    todayMore: (count: number) => t('today-more', { count }),
-    reviewLine: (names: readonly string[], more: number) =>
-      more > 0
-        ? t('review-line-more', { first: names[0] ?? '', second: names[1] ?? '', more })
-        : t('review-line', { first: names[0] ?? '', second: names[1] ?? '' }),
-    oldest: (age: string) => t('status.oldest', { age }),
-    clear: (count: number) => t('clear', { count }),
+    more: (tasks: number) => t('more', { tasks }),
+    clear: (tasks: number) => t('clear', { count: tasks }),
+    counted: (time: string) => t('counted', { time }),
     allClear: t('all-clear'),
-    someFailed: t('some-failed'),
   };
 }
 
 function Card({ widget }: { readonly widget: Widget<WorkQueueAnswer> }) {
+  const t = useTranslations('tasks');
   const td = useTranslations('dashboard');
   const locale = useLocale();
   const labels = useLabels();
   const define = useDefinitions();
   if (widget.kind === 'error') {
-    return (
-      <DashboardCard id={ID} title={labels.title} scope={labels.scope} error={td('error.card')} />
-    );
+    return <DashboardCard id={ID} title={labels.title} error={td('error.card')} />;
   }
   const generated = Date.parse(widget.value.generatedAt);
+  const rows = workQueueRows(widget.value, define);
+  const waiting = rows.filter(needsAction).length;
   return (
     <WorkQueueCard
       id={ID}
-      rows={workQueueRows(widget.value, define)}
+      rows={rows}
       labels={labels}
       locale={locale}
       now={Number.isNaN(generated) ? Date.now() : generated}
+      open={{
+        href: TASKS_PAGE,
+        label: t('open', { count: waiting }),
+        shortLabel: t('open-short', { count: waiting }),
+      }}
+      levelHref={(level) => `${TASKS_PAGE}?view=${level}`}
     />
   );
 }
@@ -126,7 +127,6 @@ export function TodaysTasks({
         <ChartCardSkeleton
           id={ID}
           title={t('title')}
-          scope={t('scope')}
           height={160}
           slowLabel={tr('route.slow')}
           stalledLabel={tr('dashboard.error.card')}

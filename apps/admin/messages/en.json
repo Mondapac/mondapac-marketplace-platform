@@ -1,6 +1,7 @@
 {
   "inbox-badges": {
-    "label": "{waiting} waiting for you{overdue, plural, =0 {} other {, # overdue}}"
+    "label": "{waiting} waiting for you{overdue, plural, =0 {} other {, # overdue}}",
+    "queues": "{count, plural, one {# queue needs} other {# queues need}} action"
   },
   "panel": {
     "name": "Admin",
@@ -115,6 +116,7 @@
     "refunds": "Refunds",
     "invoices": "Invoices",
     "price-holds": "Pricing",
+    "work-queue": "Work queue",
     "review-queue": "Catalogue requests",
     "certificates": "Certification",
     "payout-accounts": "Seller accounts",
@@ -600,37 +602,33 @@
   },
   "work-queue": {
     "title": "Needs action",
-    "scope": "Most urgent first · counts can be up to a minute old",
-    "open": "Open work queue ({count, number})",
+    "open": "Open work queue{count, plural, =0 {} one { (# queue)} other { (# queues)}}",
+    "open-short": "Open all{count, plural, =0 {} other { ({count, number})}}",
+    "tile": {
+      "queues": "items · {queues, plural, one {# queue} other {# queues}}",
+      "clear": "0 items · all clear",
+      "failed": "Some couldn't load"
+    },
+    "most-urgent": "Most urgent",
+    "more": "+{queues, number} more {queues, plural, one {queue} other {queues}}",
+    "counted": "Counted {time}",
     "level": {
       "critical": "Critical",
       "today": "Today",
       "review": "Review"
     },
-    "group": {
-      "critical": "Critical · {count, plural, one {# queue} other {# queues}}",
-      "today": "Today · {count, plural, one {# queue} other {# queues}}",
-      "today-top": "Today · top {shown, number} of {total, plural, one {# queue} other {# queues}}",
-      "review": "Review queues"
-    },
-    "count": "{count, number}",
-    "count-overdue": "{count, number} · {overdue, number} overdue",
     "status": {
       "error": "Couldn't load",
       "incident": "Incident",
       "fix": "Needs a fix",
       "overdue": "Overdue",
-      "overdue-age": "Overdue {age}",
       "overdue-by": "Overdue by {age}",
+      "overdue-some": "{count, number} overdue",
       "due-in": "Due in {age}",
       "oldest": "Oldest {age}"
     },
-    "today-more": "{count, plural, one {# more queue} other {# more queues}}",
-    "review-line": "{first} and {second}",
-    "review-line-more": "{first}, {second} and {more, number} more",
     "clear": "{count, plural, one {# queue is} other {# queues are}} all clear",
     "all-clear": "All clear: nothing needs action right now.",
-    "some-failed": "Some couldn't load",
     "queue": {
       "catalog": {
         "claims-without-certificate": "Certified listings without a valid certificate",
@@ -677,7 +675,6 @@
     },
     "page": {
       "title": "Work queue",
-      "back": "Back to the dashboard",
       "note": "Counted at {time}. Counts can be up to a minute old; reload the page for new ones.",
       "error": "The work queue could not be loaded. Try again. If it keeps happening, tell support.",
       "no-access": {
@@ -747,9 +744,16 @@
         "count": "Items",
         "overdue": "Overdue",
         "oldest": "Waiting since",
+        "limit": "Overdue after",
         "status": "Status",
         "actions": "Actions",
         "due": "Due"
+      },
+      "limit": {
+        "deadline": "At its deadline",
+        "minutes": "{count, plural, one {# minute} other {# minutes}}",
+        "hours": "{count, plural, one {# hour} other {# hours}}",
+        "days": "{count, plural, one {# day} other {# days}}"
       },
       "no-status": "On time",
       "no-list": "No list for these items yet",
@@ -1407,13 +1411,22 @@
       }
     },
     "review": {
-      "title": "Seller application",
+      "title": "Seller",
       "back": "Back to sellers",
-      "read-only": "Business details are shown in clear for review. Each view is recorded in the audit log.",
       "claim-words": {
         "title": "The store name holds a claim word",
         "body": "Found: {words}. A halal, certified or similar claim is allowed only through an approved certificate. Check the seller's certificates before you approve this name."
       },
+      "mask": {
+        "title": "Personal details are hidden",
+        "body": "Phone, email, addresses, business name and business number show a few characters only. Showing them is recorded in the audit log.",
+        "show": "Show details",
+        "shown-title": "Details shown for this visit",
+        "shown-body": "This view was recorded in the audit log. Each time you show them, it is recorded again. They are hidden when you open the page from the tabs or the list.",
+        "hide": "Hide details",
+        "show-to-review": "Show details to review the change you are about to decide on. Showing them is recorded in the audit log."
+      },
+      "current": "Business details",
       "under-review": "Under review",
       "proposed": "Proposed changes",
       "approved-revision": "Approved details",
@@ -1689,6 +1702,229 @@
         "submit": "Send invitation"
       }
     },
+    "overview": {
+      "unavailable": "Not available right now.",
+      "attention": {
+        "title": "Needs attention",
+        "title-count": "Needs attention · {count}",
+        "none": "Nothing needs attention.",
+        "suspended": {
+          "title": "Seller is suspended",
+          "body": "The seller cannot sell until the suspension is lifted.",
+          "action": "Open"
+        },
+        "revision": {
+          "title": "Business details waiting for a decision",
+          "body": "A submitted application or change is waiting for review.",
+          "action": "Review"
+        },
+        "holds": {
+          "title": "{count, plural, one {# payout hold is open} other {# payout holds are open}}",
+          "body": "Payouts for this seller are held back.",
+          "action": "Open"
+        },
+        "health": {
+          "title": "Seller health needs a look",
+          "body": "The score is below the healthy line.",
+          "action": "View"
+        }
+      },
+      "health": {
+        "scored": "{orders, plural, one {# order scored} other {# orders scored}} · updated {when}",
+        "trend": "Last {days} days · dashed line is the healthy line",
+        "threshold": "Healthy from {score}"
+      },
+      "money": {
+        "label": "Money",
+        "sales": "Sales to date",
+        "commission": "Commission",
+        "payout-days": "Payout days",
+        "payout-time": "At {time}",
+        "holds": "Payout holds",
+        "holds-none": "None"
+      },
+      "identity": {
+        "title": "Seller",
+        "unnamed": "No store name yet",
+        "plan": "{plan} plan",
+        "trusted": "Trusted offers",
+        "not-trusted": "Offers reviewed",
+        "ai-on": "AI on",
+        "ai-off": "AI off",
+        "blog-on": "Blog on",
+        "blog-off": "Blog off",
+        "owner": "Owner",
+        "no-owner": "No owner yet",
+        "owner-unnamed": "No name given",
+        "area": "Area",
+        "joined": "Joined",
+        "commission": "Commission",
+        "commission-own": "{rate} (default {market})",
+        "commission-default": "{rate} (default)"
+      },
+      "rating": {
+        "title": "Rating",
+        "not-enough": "Not enough rated orders yet: {count} of {minimum}.",
+        "rated-orders": "{count, plural, one {# rated order} other {# rated orders}}"
+      },
+      "go-to": {
+        "title": "Go to",
+        "link": {
+          "orders": "Orders",
+          "certificates": "Certificates",
+          "customers": "Customers",
+          "reviews": "Reviews",
+          "refunds": "Refunds",
+          "disputes": "Disputes",
+          "invoices": "Invoices",
+          "shipments": "Shipments",
+          "delivery-costs": "Delivery costs",
+          "payout-account": "Payout account"
+        }
+      }
+    },
+    "tabs": {
+      "label": "Seller sections",
+      "overview": "Overview",
+      "business": "Business details",
+      "selling": "Selling & delivery",
+      "money": "Money",
+      "plan": "Plan & features",
+      "owner": "Owner & security",
+      "activity": "Activity",
+      "empty": {
+        "title": "Nothing to show here yet",
+        "body": "Your role has no summary for this seller. Open another tab."
+      }
+    },
+    "activity": {
+      "title": "Activity",
+      "note": "Who changed what on this seller, and when, from every part of the platform. Field names only: values, amounts and reasons are not shown here.",
+      "no-access": "You do not have access to this seller's activity.",
+      "views": "Activity views",
+      "view": {
+        "all": "All",
+        "people": "People",
+        "system": "System"
+      },
+      "actor": {
+        "staff": "Staff",
+        "person": "Seller team or former staff",
+        "system": "System",
+        "sign-up": "Sign-up link"
+      },
+      "acting-as-note": "Acting as the seller",
+      "yes": "Yes",
+      "no": "No",
+      "no-fields": "No field named",
+      "area": {
+        "access": "Access",
+        "store": "Store",
+        "money": "Money",
+        "delivery": "Delivery",
+        "plan": "Plan",
+        "offer-review": "Offer review",
+        "goals": "Goals"
+      },
+      "col": {
+        "when": "When",
+        "who": "Who",
+        "action": "Action",
+        "fields": "Fields changed",
+        "area": "Area",
+        "acting-as": "Acting as the seller",
+        "row-id": "Row ID"
+      },
+      "search": {
+        "label": "Search",
+        "placeholder": "Search by action",
+        "help": "Finds rows whose action contains the words you type. Letters, digits, spaces, dots and hyphens only.",
+        "not-allowed": "Use letters, digits, spaces, dots and hyphens only."
+      },
+      "chip-search": "Action has “{text}”",
+      "filter": {
+        "title": "Filter activity",
+        "name": {
+          "area": "Area",
+          "when": "When"
+        }
+      },
+      "sort": {
+        "by": "Sort by",
+        "order": "Order",
+        "field": {
+          "occurred": "When",
+          "action": "Action"
+        },
+        "occurred": {
+          "first": "Newest first",
+          "second": "Oldest first"
+        },
+        "action": {
+          "first": "A to Z",
+          "second": "Z to A"
+        }
+      },
+      "sorted": "Sorted by {field}: {order}",
+      "match": "{count, plural, one {# row matches} other {# rows match}}",
+      "range": "{from}-{to} of {total}",
+      "loading": "Loading activity…",
+      "error": {
+        "unavailable": "The activity couldn't be loaded. Try again.",
+        "refused": "This search can't be run. Change the search or the filters, or clear them."
+      },
+      "empty": {
+        "all": "No activity recorded for this seller yet.",
+        "people": "No one has changed this seller yet.",
+        "system": "The platform has not changed this seller on its own.",
+        "no-match": "No activity matches",
+        "no-match-help": "Try other filters or clear them."
+      },
+      "select": {
+        "page": "Select all rows on this page",
+        "page-short": "Select all on this page",
+        "row": "Select {name}"
+      },
+      "selection": {
+        "selected": "{count, plural, one {# row selected} other {# rows selected}}",
+        "all": "{count, plural, one {The # matching row is selected} other {All # matching rows are selected}}",
+        "all-open": "All matching rows are selected",
+        "select-all": "Select all {count, number} matching",
+        "select-all-open": "Select all matching",
+        "clear": "Clear selection"
+      },
+      "bulk": {
+        "button": "Bulk action",
+        "selected": "{count, plural, one {# row selected} other {# rows selected}}",
+        "all-open": "All matching rows selected"
+      }
+    },
+    "groups": {
+      "now": {
+        "title": "Takes effect now",
+        "hint": "A switch applies as soon as you flip it; an action applies when you confirm it."
+      },
+      "save": {
+        "title": "Saved with Save",
+        "hint": "Changes here wait until you press Save."
+      },
+      "own": {
+        "title": "Saved on its own",
+        "hint": "Each card here has its own Save and security code. It does not wait for the page Save."
+      }
+    },
+    "header": {
+      "breadcrumb": "Breadcrumb",
+      "breadcrumb-root": "Sellers",
+      "view-store": "View store",
+      "orders": "Orders",
+      "more": "More actions",
+      "reset-owner": "Reset owner two-step…",
+      "recalculate": "Recalculate health",
+      "copy-id": "Copy seller ID",
+      "copied": "Seller ID copied.",
+      "copy-failed": "The seller ID could not be copied."
+    },
     "owner-reset": {
       "title": "Store owner's two-step sign-in",
       "intro": "If the store owner has lost their authenticator app and their recovery codes, start a reset. We email the owner a link. Two‑step sign-in stays on until the owner opens the link and confirms.",
@@ -1961,6 +2197,48 @@
       "cancel": "Cancel",
       "now-off-unpublished": "Blog access is now off for this seller, and their live posts were taken off the site."
     },
+    "cultures": {
+      "title": "Cultures",
+      "help": "The cultures this seller asked to sell under. Approving needs an active culture and, where the culture requires one, a valid certificate.",
+      "unreadable": "The cultures could not be read.",
+      "none": "This seller has not asked for any culture.",
+      "status": {
+        "requested": "Waiting",
+        "approved": "Approved",
+        "rejected": "Rejected"
+      },
+      "culture-not-active": "Culture not active",
+      "requested-at": "Requested {when}",
+      "decided-at": "Decided {when}",
+      "certificate": {
+        "held": "Holds a valid {type} certificate.",
+        "missing": "Needs a valid {type} certificate; the seller holds none.",
+        "unavailable": "The {type} certificate could not be checked.",
+        "not-required": "No certificate needed."
+      },
+      "reason": "Reason: {reason}",
+      "approve": "Approve",
+      "reject": "Reject",
+      "cancel": "Cancel",
+      "reject-yes": "Reject culture",
+      "reason-label": "Reason",
+      "reason-help": "Up to 300 characters. Do not include personal data.",
+      "approved": "Culture approved.",
+      "rejected": "Culture rejected.",
+      "error": {
+        "denied": "Your role can't decide this.",
+        "csrf": "Your session needs refreshing. Reload the page.",
+        "invalid": "The reason is missing or not valid.",
+        "not-found": "This seller could not be found.",
+        "membership-not-found": "This request no longer exists. Reload the page.",
+        "not-requested": "This request was already decided. Reload the page.",
+        "changed": "This request changed. Reload the page.",
+        "certificate-required": "The seller needs a valid certificate of the required type first.",
+        "certificate-unavailable": "The certificate could not be checked now. Try again.",
+        "unavailable": "This is unavailable now. Try again.",
+        "unknown": "That did not work. Try again."
+      }
+    },
     "ai-access": {
       "title": "AI writing help",
       "help": "Lets this seller draft product descriptions with AI. Off by default.",
@@ -1995,6 +2273,46 @@
       "stopped": "{saved, plural, one {# part saved} other {# parts saved}} before the code was cancelled. The rest are still unsaved.",
       "summary": "{count, plural, one {# part with unsaved changes} other {# parts with unsaved changes}}",
       "failed": "{count, plural, one {Nothing was saved. The message is on the part.} other {Nothing was saved. The messages are on each part.}}"
+    },
+    "owner-tab": {
+      "unavailable": "This could not be loaded. Reload the page to try again.",
+      "owner": {
+        "title": "Owner",
+        "none": "No owner yet",
+        "none-body": "Nobody has accepted an owner invitation for this seller.",
+        "invite": "Invite owner",
+        "name": "Name",
+        "no-name": "No name given",
+        "email": "Email",
+        "show-email": "Show email",
+        "hide-email": "Hide email",
+        "shown-note": "Shown for this visit only. Each time you show it, it is recorded again.",
+        "email-confirmed": "Email confirmed",
+        "confirmed": "Confirmed",
+        "not-confirmed": "Not confirmed",
+        "last-sign-in": "Last sign-in",
+        "no-sign-in": "No sign-in on record",
+        "two-step": "Two-step sign-in",
+        "on": "On",
+        "off": "Off",
+        "reset": "Reset two-step sign-in"
+      },
+      "invitation": {
+        "email": "Invitation sent to",
+        "sent": "Sent",
+        "expires": "Link expires",
+        "not-sent": "Not sent yet"
+      },
+      "suspensions": {
+        "title": "Suspension history",
+        "none": "This seller has never been suspended.",
+        "suspended": "Suspended",
+        "reinstated": "Reinstated",
+        "by": "by {name}",
+        "by-system": "by the system",
+        "an-admin": "an admin",
+        "truncated": "Only the latest decisions are shown."
+      }
     }
   },
   "certificates": {
@@ -4608,7 +4926,11 @@
         "error-nothing": "The draft has no changes to publish.",
         "error-changed": "The draft changed after you opened this page. Reload it and review the change.",
         "error-denied": "You don’t have permission to do this.",
-        "error-too-few": "A part of the page has fewer switched-on modules than it needs. Add or show modules in the Content tab."
+        "error-too-few": "A part of the page has fewer switched-on modules than it needs. Add or show modules in the Content tab.",
+        "error-placeholder": "The text still has gaps to fill, marked with double curly brackets (for example the company name and ABN). Write in each one in the Content tab, then publish.",
+        "legal-own-draft": "This is a legal page. You changed this draft, so another admin must publish it.",
+        "legal-note": "This is a legal page: it needs a second person. Only an admin who did not change this draft can publish it.",
+        "error-own-draft": "You changed this draft, so you cannot publish this legal page. Ask another admin to review and publish it."
       },
       "versions": {
         "page-title": "Page versions",
@@ -4823,6 +5145,7 @@
         "support": "Support contact",
         "service-areas": "Service areas",
         "assistant": "Shopping assistant",
+        "seller-assistant": "Seller assistant",
         "account-deletion": "Account deletion",
         "ship-to-retention": "Order address retention",
         "delivery": "Delivery rules",
@@ -4844,10 +5167,12 @@
         "emergency-stop": "Emergency stop",
         "reviews": "Buyer reviews",
         "languages": "Languages",
-        "blocked-words": "Blocked words"
+        "blocked-words": "Blocked words",
+        "social-media": "Social media"
       },
       "words": {
         "assistant": "Smart assistant,chat,buyer assistant",
+        "seller-assistant": "seller assistant,AI,chat,price list,quota",
         "ship-to-retention": "Delivery address retention,privacy,personal data",
         "refund-limits": "Seller refund caps,refund cap",
         "membership-plans": "Seller plans,membership,tier,assistant quota,pilot sellers,override",
@@ -4862,7 +5187,8 @@
         "emergency-stop": "Emergency,stop,freeze,incident,fraud,offers,review,R0",
         "reviews": "Reviews,ratings,stars,buyer reviews,moderation,publish,seller reply,emergency stop",
         "languages": "Languages,translation,Persian,Arabic,fa,ar,right-to-left,RTL,locale,buyer language",
-        "blocked-words": "Profanity,bad language,swear words,banned words,moderation,filter,political,religious"
+        "blocked-words": "Profanity,bad language,swear words,banned words,moderation,filter,political,religious",
+        "social-media": "Instagram,Facebook,TikTok,YouTube,X,Twitter,LinkedIn,Pinterest,WhatsApp,Telegram,footer,links,ABN,social links"
       },
       "about": {
         "support": "The help address customers and sellers see",
@@ -4876,6 +5202,7 @@
         "membership-plans": "What each seller plan gives for the seller assistant",
         "promotions": "Discount switch, first-order discount and free delivery",
         "assistant": "On or off, who sees it, what it answers and spends",
+        "seller-assistant": "On or off for sellers, limits, features and how long chats are kept",
         "ai": "AI drafts of product descriptions, on or off",
         "ai-gateway": "AI emergency stop, capability switches and spending caps",
         "ai-models": "Which models each AI task may use, in order, and the saver model",
@@ -4889,7 +5216,8 @@
         "emergency-stop": "Send every new offer to review at once, for a fraud wave or an incident",
         "reviews": "Whether buyers review products and rate sellers, how reviews are checked, and what sellers may do",
         "languages": "The languages buyers can choose, and their state",
-        "blocked-words": "Words the catalogue, reviews and assistant refuse or hold, by language and category"
+        "blocked-words": "Words the catalogue, reviews and assistant refuse or hold, by language and category",
+        "social-media": "The social networks shown in the storefront footer, their links and the company ABN"
       }
     },
     "sub": {
@@ -5032,6 +5360,80 @@
         "insights": "Insights"
       },
       "insights-title": "Shopping assistant insights"
+    },
+    "seller-assistant": {
+      "title": "Seller assistant",
+      "intro": "The assistant in the seller panel. It explains and suggests; sellers save every change themselves.",
+      "plans-note": "Which plans include the assistant, and how many messages, files and rows each plan gets, are set on the Membership plans page.",
+      "read-only": "You can view these settings. Changing them needs the assistant settings manage permission.",
+      "version": "Version {version}",
+      "version-defaults": "Defaults",
+      "saved": "Seller assistant settings saved.",
+      "status": {
+        "on": "On",
+        "off": "Off"
+      },
+      "summary": {
+        "title": "Current settings"
+      },
+      "section": {
+        "switch": "Switch",
+        "features": "Features",
+        "limits": "Limits",
+        "data": "Data"
+      },
+      "enabled": {
+        "label": "Seller assistant",
+        "help": "Off by default. Sellers also need a plan that includes it, and the AI capability must be on. Switching on asks for your two-step code."
+      },
+      "reason": {
+        "label": "Reason for switching off",
+        "help": "Required. {min} to {max} characters. Kept with the change; no personal data."
+      },
+      "features": {
+        "label": "Features",
+        "help": "What the assistant may do for sellers. A seller's plan can narrow this further.",
+        "none": "None",
+        "price-list": "Price list to drafts",
+        "bulk-edit": "Bulk edits",
+        "today": "Today card",
+        "photo-pdf": "Photo and PDF lists"
+      },
+      "user-rate": {
+        "label": "Messages per member, per 10 minutes",
+        "help": "{min} to {max}. Stops one member from using the team's month in minutes."
+      },
+      "files-per-hour": {
+        "label": "Files per seller, per hour",
+        "help": "{min} to {max}. Used from phase 1 (price lists)."
+      },
+      "change-sets": {
+        "label": "Open suggestion sets per seller",
+        "help": "{min} to {max}. Used from phase 1."
+      },
+      "rows-per-file": {
+        "label": "Rows per file",
+        "help": "{min} to {max}. Used from phase 1. A plan's own row limit applies if lower."
+      },
+      "retention": {
+        "label": "Keep chat text",
+        "help": "How long sellers' chats keep their text. Counts are kept either way.",
+        "none": "Don't keep",
+        "30-days": "30 days"
+      },
+      "invalid": {
+        "userMessagesPer10Minutes": "Enter a whole number from {min} to {max}.",
+        "sellerFilesPerHour": "Enter a whole number from {min} to {max}.",
+        "liveChangeSetsPerSeller": "Enter a whole number from {min} to {max}.",
+        "maxRowsPerFile": "Enter a whole number from {min} to {max}.",
+        "reason": "Write a reason of {min} to {max} characters."
+      },
+      "error": {
+        "conflict": "Someone else saved these settings. Reload the page to see their version.",
+        "denied": "You can't change these settings.",
+        "unavailable": "The settings couldn't be saved. Try again in a moment.",
+        "unknown": "The settings couldn't be saved."
+      }
     },
     "view-only": {
       "title": "View only",
@@ -5278,6 +5680,8 @@
       "empty": "No ledger rows yet. They appear when this seller's orders are paid.",
       "unavailable": "The commission details could not be loaded.",
       "list": {
+        "views": "Views",
+        "view": { "all": "All" },
         "intro": "Every row of this seller's ledger. The totals above cover all of them.",
         "intro-filtered": "Only the rows that match are listed. The totals above still cover every row of this seller.",
         "loading": "Loading the ledger",
@@ -10570,6 +10974,9 @@
       "assistant": {
         "settings": {
           "resume": "switch the shopping assistant on"
+        },
+        "seller-settings": {
+          "change": "change the seller assistant settings"
         }
       },
       "commission-payouts": {
@@ -10652,6 +11059,9 @@
         }
       },
       "storefront": {
+        "legal-page": {
+          "publish": "publish a legal page"
+        },
         "seo": {
           "change-protected": "change protected SEO settings"
         }
@@ -11637,6 +12047,8 @@
         "active": "Active",
         "list": {
           "intro": "Holds stop the money they cover from being paid out.",
+          "views": "Views",
+          "view": { "all": "All" },
           "intro-counts": "{active, plural, one {# active hold} other {# active holds}} and {released, plural, one {# released hold} other {# released holds}}. A hold stops the money it covers from being paid out.",
           "note": "A dispute, refund or bank-change hold is released by the system when it ends. A suspended seller's hold is released only by an admin.",
           "loading": "Loading the holds",
@@ -15949,7 +16361,9 @@
       "ai-cap-evaluation-month": "Evaluations, per month",
       "ai-capability-assistant-buyer-chat": "Buyer assistant chat",
       "ai-capability-catalog-description-writer-seller": "Description writer for sellers",
-      "ai-capability-catalog-description-writer-admin": "Description writer for admins"
+      "ai-capability-catalog-description-writer-admin": "Description writer for admins",
+      "ai-capability-assistant-seller-chat": "Seller assistant chat",
+      "ai-capability-assistant-seller-extract": "Seller assistant price lists"
     },
     "note": {
       "section": "Note",
@@ -15980,7 +16394,9 @@
       "help": {
         "ai-capability-assistant-buyer-chat": "The chat window for buyers.",
         "ai-capability-catalog-description-writer-seller": "Draft product descriptions for sellers.",
-        "ai-capability-catalog-description-writer-admin": "Draft product descriptions in this panel."
+        "ai-capability-catalog-description-writer-admin": "Draft product descriptions in this panel.",
+        "ai-capability-assistant-seller-chat": "The assistant panel in the seller panel: questions and answers.",
+        "ai-capability-assistant-seller-extract": "Reading sellers' price lists into draft Offers (later phase)."
       }
     },
     "limits": {
@@ -18976,9 +19392,10 @@
         ]
       },
       "sellers-sellerId": {
-        "title": "Seller application",
+        "title": "Seller",
         "about": "One seller's file: business details, documents, activities and history. Approve, ask for changes or refuse from here.",
         "good": [
+          "Business details are shown in clear for review. Each view is recorded in the audit log.",
           "A new seller cannot sell until an admin approves the application.",
           "Dates and times are in your time zone ({zone}). Change it in My profile."
         ],
@@ -20258,6 +20675,16 @@
           }
         ]
       },
+      "settings-seller-assistant": {
+        "title": "Seller assistant",
+        "about": "Switch the seller panel's assistant on or off for this Market and set its limits, features and how long chats keep their text.",
+        "good": [
+          "Sellers see the assistant only when it is on here, their plan includes it (Membership plans page) and the AI capability is on.",
+          "Switching on or any other change asks for your two-step code. Switching off needs only a reason.",
+          "The assistant never saves anything for a seller: it suggests, and the seller saves."
+        ],
+        "related": []
+      },
       "settings-ai": {
         "title": "Write with AI",
         "about": "Turn AI features on or off for this Market.",
@@ -20390,6 +20817,16 @@
         "good": [
           "Publishing needs every check done and a fresh two-step code.",
           "A Draft that was never published can be removed."
+        ],
+        "related": []
+      },
+      "settings-social-media": {
+        "title": "Social media",
+        "about": "Which social networks the storefront footer shows, their links, and the company ABN in the footer copyright line.",
+        "good": [
+          "A network shows only when it is switched on and has a link.",
+          "Links must be https and on the network's own address.",
+          "Each change is kept in the history and the audit log."
         ],
         "related": []
       }
@@ -22754,6 +23191,61 @@
       "file": "The file could not be read. Use an .xlsx file made from the export.",
       "batch": "Too many words at once. Choose up to 200.",
       "generic": "Something went wrong. Try again."
+    }
+  },
+  "social-media-settings": {
+    "title": "Social media",
+    "permission-view": "Social media: view",
+    "load-failed": "Couldn't load the social media settings.",
+    "read-only": "You can view these settings but not change them.",
+    "intro": "The footer of the buyer site shows a network only when it is switched on and has a link. With none, the row of icons is hidden.",
+    "version-defaults": "Not changed yet. No network is shown in the footer.",
+    "changed-before": "Changed by an admin. Each change is in the audit log.",
+    "saved": "Saved.",
+    "review-section": "Review",
+    "not-set": "Not set",
+    "network": {
+      "instagram": "Instagram",
+      "facebook": "Facebook",
+      "tiktok": "TikTok",
+      "youtube": "YouTube",
+      "x": "X",
+      "linkedin": "LinkedIn",
+      "pinterest": "Pinterest",
+      "whatsapp": "WhatsApp",
+      "telegram": "Telegram"
+    },
+    "enabled": {
+      "label": "Show {network} in the footer",
+      "help": "Off by default.",
+      "needs-link": "On, but no link yet: the footer hides it until you add one.",
+      "on": "On",
+      "off": "Off"
+    },
+    "url": {
+      "label": "{network} link",
+      "help": "Start with https:// and use the network's own address.",
+      "placeholder": "https://"
+    },
+    "section": {
+      "abn": "Company ABN"
+    },
+    "abn": {
+      "label": "ABN",
+      "intro": "Shown in the footer copyright line. Leave it empty to show no ABN.",
+      "help": "Eleven digits, with or without spaces. The check digits are verified."
+    },
+    "error": {
+      "invalid": "One of these values isn't allowed.",
+      "conflict": "Someone changed these settings. Reload the page and try again.",
+      "denied": "You don't have permission to change these settings.",
+      "acting-as": "You can't change settings while acting as someone else.",
+      "csrf": "Your session expired. Reload the page.",
+      "throttled": "Too many attempts. Wait a moment and try again.",
+      "unavailable": "The service isn't available right now. Try again.",
+      "unknown": "Something went wrong. Try again.",
+      "url": "Enter a full https:// link on {network}'s own address, with no spaces.",
+      "abn": "Enter a valid 11-digit ABN."
     }
   }
 }

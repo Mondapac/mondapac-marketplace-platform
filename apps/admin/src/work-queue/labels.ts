@@ -4,6 +4,7 @@ import type {
   WorkQueueCardLabels,
   WorkQueueDefinition,
   WorkQueueLevel,
+  WorkQueueRow,
   WorkQueueStatus,
 } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
@@ -20,9 +21,13 @@ export function useQueueDefinitions(): (key: string) => WorkQueueDefinition | nu
 }
 
 /** The words of a row's status ("Overdue · oldest 2d", "Due in 6h", "Incident"). */
-export function useStatusText(): (status: WorkQueueStatus, age: string | null) => string {
+export function useStatusText(): (
+  status: WorkQueueStatus,
+  age: string | null,
+  row?: WorkQueueRow,
+) => string {
   const t = useTranslations('work-queue.status');
-  return (status, age) => {
+  return (status, age, row) => {
     switch (status.kind) {
       case 'error':
         return t('error');
@@ -34,8 +39,11 @@ export function useStatusText(): (status: WorkQueueStatus, age: string | null) =
         // The count already says how many are overdue when only some are (Reza): the status
         // then gives the age, in the critical tone.
         if (age === null) return t('overdue');
-        if (status.deadline) return t('overdue-by', { age });
-        return status.all ? t('overdue-age', { age }) : t('oldest', { age });
+        // Only some items are past their limit: say how many (the oldest one's lateness is on the page).
+        if (!status.all && !status.deadline && row?.state.kind === 'ok') {
+          return t('overdue-some', { count: row.state.overdue });
+        }
+        return t('overdue-by', { age });
       case 'due-in':
         return t('due-in', { age: age ?? '' });
       case 'oldest':
@@ -58,24 +66,16 @@ export function useCardLabels(): WorkQueueCardLabels {
   const status = useStatusText();
   return {
     title: t('title'),
-    scope: t('scope'),
-    group: (level: WorkQueueLevel, shown: number, total: number) =>
-      level === 'today' && shown < total
-        ? t('group.today-top', { shown, total })
-        : t(`group.${level}`, { count: total }),
-    count: (count: number, overdue: number) =>
-      overdue > 0 && overdue < count
-        ? t('count-overdue', { count, overdue })
-        : t('count', { count }),
-    status: (value: WorkQueueStatus, age: string | null) => status(value, age),
-    todayMore: (count: number) => t('today-more', { count }),
-    reviewLine: (names: readonly string[], more: number) =>
-      more > 0
-        ? t('review-line-more', { first: names[0] ?? '', second: names[1] ?? '', more })
-        : t('review-line', { first: names[0] ?? '', second: names[1] ?? '' }),
-    oldest: (age: string) => t('status.oldest', { age }),
-    clear: (count: number) => t('clear', { count }),
+    level: (level: WorkQueueLevel) => t(`level.${level}`),
+    tileQueues: (queues: number) => t('tile.queues', { queues }),
+    tileClear: t('tile.clear'),
+    tileFailed: t('tile.failed'),
+    mostUrgent: t('most-urgent'),
+    status: (value: WorkQueueStatus, age: string | null, row: WorkQueueRow) =>
+      status(value, age, row),
+    more: (queues: number) => t('more', { queues }),
+    clear: (queues: number) => t('clear', { count: queues }),
+    counted: (time: string) => t('counted', { time }),
     allClear: t('all-clear'),
-    someFailed: t('some-failed'),
   };
 }

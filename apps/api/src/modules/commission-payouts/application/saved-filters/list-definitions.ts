@@ -1,5 +1,7 @@
 import {
   canonicalQuery,
+  closedListPayloadParser,
+  SAVED_DATE_PRESETS,
   savedListPayloadParser,
   type ListDefinition,
   type ListQueryField,
@@ -10,7 +12,15 @@ import {
   COMMISSION_PAYOUTS_OWN_SAVED_FILTER_SHARE,
   COMMISSION_PAYOUTS_PAYOUT_VIEW,
   COMMISSION_PAYOUTS_SAVED_FILTER_SHARE,
+  COMMISSION_PAYOUTS_SETTLEMENT_VIEW,
 } from '../../contracts/permissions';
+import { LEDGER_KINDS } from '../../domain/ledger';
+import { HOLD_REASONS } from '../../domain/payout-hold';
+import {
+  HOLD_LIST_STATUSES,
+  HOLD_SORT_KEYS,
+  LEDGER_SORT_KEYS,
+} from '../../domain/seller-page-lists';
 import { DISPUTE_LIST_VIEWS, DISPUTE_SORT_KEYS } from '../../domain/admin-dispute-list';
 import { PAYOUT_LIST_VIEWS, PAYOUT_SORT_KEYS } from '../../domain/admin-payout-list';
 import { OWN_PAYOUT_SORT_KEYS } from '../../domain/own-payout-list';
@@ -135,4 +145,63 @@ const OWN_PAYOUTS: ListDefinition = {
   }),
 };
 
-export const COMMISSION_PAYOUTS_LISTS: readonly ListDefinition[] = [PAYOUTS, DISPUTES, OWN_PAYOUTS];
+// The two lists of the admin seller page (seller page v2, phase 6, lists 27 and 28). One seller's
+// rows: the seller comes from the page, never from the saved document. The vocabulary mirrors the
+// filters of their list routes, so a saved filter always opens. Search text is never saved. Both
+// are guarded by the settlement key their list routes check.
+
+/** The amounts the filter panel offers, in whole units of the Market currency. */
+const AMOUNT_STEPS = ['10', '50', '100', '500', '1000'] as const;
+
+const SELLER_LEDGER: ListDefinition = {
+  listKey: 'admin.commission-payouts.seller-ledger',
+  population: 'admin',
+  viewKey: COMMISSION_PAYOUTS_SETTLEMENT_VIEW.key,
+  shareKey: COMMISSION_PAYOUTS_SAVED_FILTER_SHARE.key,
+  parsePayload: closedListPayloadParser({
+    views: ['all'],
+    defaultView: 'all',
+    filters: [
+      ['kind', { kind: 'word', values: LEDGER_KINDS }],
+      ['side', { kind: 'word', values: ['credit', 'debit'] }],
+      ['recorded', { kind: 'word', values: SAVED_DATE_PRESETS }],
+      ['minAmount', { kind: 'word', values: AMOUNT_STEPS }],
+      ['maxAmount', { kind: 'word', values: AMOUNT_STEPS }],
+    ],
+    sorts: LEDGER_SORT_KEYS,
+    check: ({ filters }) => {
+      const min = filters?.['minAmount'];
+      const max = filters?.['maxAmount'];
+      return typeof min === 'string' && typeof max === 'string' && Number(min) > Number(max)
+        ? [{ path: 'payload.filters.maxAmount', code: 'range' }]
+        : [];
+    },
+  }),
+};
+
+const SELLER_HOLDS: ListDefinition = {
+  listKey: 'admin.commission-payouts.seller-holds',
+  population: 'admin',
+  viewKey: COMMISSION_PAYOUTS_SETTLEMENT_VIEW.key,
+  shareKey: COMMISSION_PAYOUTS_SAVED_FILTER_SHARE.key,
+  parsePayload: closedListPayloadParser({
+    views: ['all'],
+    defaultView: 'all',
+    filters: [
+      ['status', { kind: 'word', values: HOLD_LIST_STATUSES }],
+      ['reason', { kind: 'word', values: HOLD_REASONS }],
+      ['origin', { kind: 'word', values: ['admin', 'system'] }],
+      ['scope', { kind: 'word', values: ['seller', 'order'] }],
+      ['placed', { kind: 'word', values: SAVED_DATE_PRESETS }],
+    ],
+    sorts: HOLD_SORT_KEYS,
+  }),
+};
+
+export const COMMISSION_PAYOUTS_LISTS: readonly ListDefinition[] = [
+  PAYOUTS,
+  DISPUTES,
+  OWN_PAYOUTS,
+  SELLER_LEDGER,
+  SELLER_HOLDS,
+];

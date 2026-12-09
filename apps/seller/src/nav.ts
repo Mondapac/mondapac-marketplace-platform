@@ -1,7 +1,11 @@
 import { CUSTOMERS_VIEW_PERMISSION } from './customers/types.ts';
 import { PAYOUT_ACCOUNT_PATH, PAYOUT_VIEW_PERMISSION } from './payout/types.ts';
 import { settingsViewKeys } from './settings/settings-nav.ts';
+import { SELLER_QUEUES } from './work-queue/queues.ts';
 import { visibleNavItems, type NavConfig, type NavItem } from '@mondapac/ui';
+
+/** Every key that opens a task: the Today's tasks item shows for a member holding any of them. */
+const TASK_KEYS = [...new Set(SELLER_QUEUES.map((queue) => queue.requires))];
 
 // Seller nav config (panels IA 3.2). The menu is daily work; what is set once and changed rarely
 // lives under Settings, one item pinned to the sidebar footer (the hub, settings/settings-nav.ts).
@@ -22,6 +26,15 @@ export const sellerNav: NavConfig = {
   ],
   items: [
     { id: 's_home', icon: 'home', labelKey: 'nav.home', href: '/' },
+    // Right under Dashboard (john, 7 Dec 2026): the store's own work, badge = tasks that need you.
+    {
+      id: 's_tasks',
+      icon: 'inbox',
+      labelKey: 'nav.tasks',
+      href: '/tasks',
+      anyOf: [...TASK_KEYS],
+      badgeSource: 'tasks',
+    },
     {
       id: 's_orders',
       icon: 'clipboard',

@@ -24,6 +24,30 @@ export interface LanguagesFacade {
     context: CallContext,
     language: string,
   ): Promise<TranslationCatalogue | null>;
+  /**
+   * Makes the `page` keys under `prefix` (`page.<page>.`, or `legal.<page>.` for a legal page,
+   * whose every translation then needs a second person) exactly `texts`: what the published page
+   * shows now. Nothing is deleted; the same texts again change nothing. Rule `system`: storefront's
+   * subscriber, after a page is published. Never throws for a refusal: it answers its code.
+   */
+  syncPageTexts(
+    context: CallContext,
+    prefix: string,
+    texts: readonly { readonly key: string; readonly english: string }[],
+  ): Promise<PageTextSync>;
+  /**
+   * The Reviewed texts of one page in a Published language, by key, or null for the default
+   * language, a language that is not Published or a store that cannot be read: the buyer then reads
+   * the page's English (the safe value). A key with no entry shows its English. Rule `anonymous`.
+   */
+  pageTexts(
+    context: CallContext,
+    language: string,
+    prefix: string,
+  ): Promise<Readonly<Record<string, string>> | null>;
 }
+
+/** What a page sync answered. */
+export type PageTextSync = { readonly ok: true } | { readonly ok: false; readonly code: string };
 
 export const LANGUAGES_FACADE = Symbol('LANGUAGES_FACADE');

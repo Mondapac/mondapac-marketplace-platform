@@ -11,6 +11,9 @@ import { REVIEWS_VIEW_PERMISSION } from '../reviews/types.ts';
 
 export const SELLER_TASKS_PATH = 'dashboard/seller/tasks';
 
+/** The full page of today's tasks. */
+export const TASKS_PAGE = '/tasks';
+
 export interface SellerQueue {
   readonly key: string;
   /** The key the API binds the queue to (dashboard.module.ts); the loader asks only with one. */
@@ -32,14 +35,14 @@ export const SELLER_QUEUES: readonly SellerQueue[] = [
     key: 'ordering.late-orders',
     requires: ORDER_VIEW_PERMISSION,
     href: '/orders',
-    signal: 'age',
+    signal: 'deadline',
     showsAge: true,
   },
   {
     // Paid orders waiting for the seller to accept or reject (seller accept flow).
     key: 'ordering.awaiting-acceptance',
     requires: ORDER_VIEW_PERMISSION,
-    href: '/orders',
+    href: '/orders?tab=awaiting-acceptance',
     signal: 'age',
     showsAge: true,
   },
@@ -60,16 +63,18 @@ export const SELLER_QUEUES: readonly SellerQueue[] = [
   },
   // Today.
   {
+    // Accepted and not ready yet: the Preparing tab (the orders page reads `tab`, phase 3).
     key: 'ordering.to-ship-today',
     requires: ORDER_VIEW_PERMISSION,
-    href: '/orders',
+    href: '/orders?tab=preparing',
     signal: 'age',
     showsAge: false,
   },
   {
+    // Marked ready, not collected: the Ready tab.
     key: 'ordering.pickups-uncollected',
     requires: ORDER_VIEW_PERMISSION,
-    href: '/orders',
+    href: '/orders?tab=ready',
     signal: 'age',
     showsAge: true,
   },

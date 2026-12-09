@@ -72,6 +72,8 @@ import { ReadTranslationCatalogue } from './application/use-cases/read-translati
 import { ReadMailCatalogue } from './application/use-cases/read-mail-catalogue.use-case';
 import { SaveTranslation } from './application/use-cases/save-translation.use-case';
 import { SyncTranslationKeys } from './application/use-cases/sync-translation-keys.use-case';
+import { SyncPageTexts } from './application/use-cases/sync-page-texts.use-case';
+import { ReadPageTexts } from './application/use-cases/read-page-texts.use-case';
 import { ViewTranslationCoverage } from './application/use-cases/view-translation-coverage.use-case';
 import { CountTranslationGroups } from './application/use-cases/count-translation-groups.use-case';
 import { ExportTranslationGroups } from './application/use-cases/export-translation-groups.use-case';
@@ -303,6 +305,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       ReadTranslationCatalogue,
       ReadMailCatalogue,
       ReadCatalogueVersion,
+      SyncPageTexts,
+      ReadPageTexts,
     ].map((type) => translationUseCaseProvider(type as TranslationUseCaseClass<unknown>)),
     ...[StartLanguagePreview, RedeemLanguagePreview, ReadLanguagePreview, EndLanguagePreview].map(
       (type) => previewUseCaseProvider(type as PreviewUseCaseClass<unknown>),
@@ -317,13 +321,21 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         MARKET_DEFAULT_LANGUAGE,
         ReadTranslationCatalogue,
         ReadMailCatalogue,
+        SyncPageTexts,
+        ReadPageTexts,
       ],
       useFactory: (
         read: ReadMarketLanguages,
         defaults: MarketDefaultLanguage,
         catalogue: ReadTranslationCatalogue,
         mailCatalogue: ReadMailCatalogue,
-      ) => new LanguagesFacadeImplementation(read, defaults, catalogue, mailCatalogue),
+        syncPages: SyncPageTexts,
+        readPages: ReadPageTexts,
+      ) =>
+        new LanguagesFacadeImplementation(read, defaults, catalogue, mailCatalogue, {
+          sync: syncPages,
+          read: readPages,
+        }),
     },
     { provide: MARKET_LANGUAGES, useExisting: LANGUAGES_FACADE },
     {

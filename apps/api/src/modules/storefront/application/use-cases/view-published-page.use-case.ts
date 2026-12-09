@@ -3,9 +3,9 @@ import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../p
 import { type PublicFailure, type PublishedAnswer, viewPublishedSystemPage } from '../public-flow';
 import type { StorefrontDependencies } from '../storefront-dependencies';
 
-/** `storefront.view-published-page`: A buyer with no session reads the published layout of a system page (home, cart, ...). */
+/** `storefront.view-published-page`: A buyer with no session reads the published layout of a system page (home, cart, ...); an information page in the buyer's language when it has Reviewed translations. */
 export class ViewPublishedStorefrontPage extends UseCase<
-  { readonly key: unknown },
+  { readonly key: unknown; readonly language?: unknown },
   PublishedAnswer,
   PublicFailure
 > {
@@ -21,7 +21,10 @@ export class ViewPublishedStorefrontPage extends UseCase<
     super(gate);
   }
 
-  protected handle(context: CallContext, input: { readonly key: unknown }) {
+  protected handle(
+    context: CallContext,
+    input: { readonly key: unknown; readonly language?: unknown },
+  ) {
     return viewPublishedSystemPage(this.deps, context, input);
   }
 }

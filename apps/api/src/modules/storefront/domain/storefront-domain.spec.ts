@@ -189,6 +189,34 @@ describe('templates and system pages', () => {
       'account',
     ]);
   });
+
+  it('gives every footer information page the info template at its fixed buyer route', () => {
+    const info = SYSTEM_PAGE_LIST.filter((p) => p.templateKey === 'system.info');
+    expect(info.map((p) => [p.key, p.path])).toEqual([
+      ['help', '/help'],
+      ['help-delivery', '/help/delivery'],
+      ['help-returns', '/help/returns'],
+      ['help-contact', '/help/contact'],
+      ['help-certificates', '/help/certificates'],
+      ['about', '/about'],
+      ['terms', '/terms'],
+      ['privacy', '/privacy'],
+      ['seller-guidelines', '/sell/guidelines'],
+      ['seller-terms', '/sell/terms'],
+      ['review-policy', '/review-policy'],
+    ]);
+    expect(info.every((p) => p.editLevel === 'full')).toBe(true);
+    expect(SYSTEM_PAGE_LIST.filter((p) => p.legal).map((p) => p.key)).toEqual([
+      'terms',
+      'privacy',
+      'seller-terms',
+    ]);
+    // Body text only: no product shelf or banner on a help or legal page.
+    expect(templateOf('system.info').slots.map((s) => [s.key, s.modules])).toEqual([
+      ['body', ['text-block', 'image-text']],
+      ['faq', ['faq']],
+    ]);
+  });
 });
 
 describe('placements of a draft', () => {

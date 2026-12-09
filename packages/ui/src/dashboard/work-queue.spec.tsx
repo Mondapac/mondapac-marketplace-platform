@@ -4,9 +4,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { WorkQueueCard, type WorkQueueCardLabels } from './work-queue-card.tsx';
 import {
   byUrgency,
-  foldRows,
-  groupWorkQueue,
   shortAge,
+  summarizeWorkQueue,
   workQueueRows,
   workQueueStatus,
   workQueueTone,
@@ -44,6 +43,7 @@ const ok = (
   count: number,
   overdue = 0,
   oldestAt: string | null = null,
+  limitMinutes?: number,
 ): WorkQueueItem => ({
   key,
   level,
@@ -51,6 +51,7 @@ const ok = (
   count,
   overdue,
   oldestAt,
+  ...(limitMinutes === undefined ? {} : { limitMinutes }),
   countedAt: ago(0),
 });
 const rowsOf = (queues: WorkQueueItem[]) =>
@@ -91,36 +92,31 @@ describe('ordering and grouping', () => {
     expect(byUrgency(rows).map((row) => row.key)).toEqual(['q.c', 'q.b', 'q.d', 'q.a', 'q.e']);
   });
 
-  it('shows every critical queue, five today queues, folds the rest and sums up the empty ones', () => {
+  it('summarizes a tile per level and lists the six most urgent queues, a failed one first', () => {
     const rows = rowsOf([
-      ok('ordering.late', 'critical', 1),
+      ok('ordering.late', 'critical', 3, 3, ago(5)),
       ok('disputes.due', 'critical', 0),
-      ...[1, 2, 3, 4, 5, 6, 7].map((n) => ok(`q.t${n}`, 'today', n, 0, ago(n))),
+      ...[1, 2, 3, 4, 5, 6].map((n) => ok(`q.t${n}`, 'today', n, 0, ago(n))),
       ok('q.r1', 'review', 2, 0, ago(100)),
-      ok('q.r2', 'review', 0),
+      { key: 'q.r2', level: 'review', status: 'error' },
     ]);
-    const groups = groupWorkQueue(rows);
-    expect(groups.critical.map((row) => row.key)).toEqual(['ordering.late']);
-    expect(groups.today.map((row) => row.key)).toEqual(['q.t7', 'q.t6', 'q.t5', 'q.t4', 'q.t3']);
-    expect(groups.todayMore.map((row) => row.key)).toEqual(['q.t2', 'q.t1']);
-    expect(groups.review.map((row) => row.key)).toEqual(['q.r1']);
-    expect(groups.clear.map((row) => row.key)).toEqual(['disputes.due', 'q.r2']);
-  });
-
-  it('folds rows into their sum and oldest item, and marks a failed one', () => {
-    const rows = rowsOf([
-      ok('q.a', 'review', 2, 0, ago(10)),
-      ok('q.b', 'review', 3, 0, ago(100)),
-      { key: 'q.c', level: 'review', status: 'error' },
+    const summary = summarizeWorkQueue(rows);
+    expect(summary.tiles).toEqual([
+      { level: 'critical', items: 3, queues: 1, failed: false, overdue: 3 },
+      { level: 'today', items: 21, queues: 6, failed: false, overdue: 0 },
+      { level: 'review', items: 2, queues: 2, failed: true, overdue: 0 },
     ]);
-    expect(foldRows(rows)).toEqual({ count: 5, overdue: 0, oldestAt: ago(100), failed: true });
-    // Never 0 for queues none of which could be read.
-    expect(foldRows(rows.slice(2))).toEqual({
-      count: null,
-      overdue: 0,
-      oldestAt: null,
-      failed: true,
-    });
+    expect(summary.urgent.map((row) => row.key)).toEqual([
+      'q.r2',
+      'ordering.late',
+      'q.t6',
+      'q.t5',
+      'q.t4',
+      'q.t3',
+    ]);
+    expect(summary.more).toBe(3);
+    expect(summary.clear).toBe(1);
+    expect(summary.open).toBe(9);
   });
 });
 
@@ -151,6 +147,14 @@ describe('status', () => {
       all: false,
       deadline: true,
     });
+    // Past the limit, not the age: 8 days old with a 48 hour limit is overdue by 6 days.
+    expect(workQueueStatus(one(ok('q.a', 'today', 3, 1, ago(8 * 1440), 48 * 60)), NOW)).toEqual({
+      kind: 'overdue',
+      minutes: 6 * 1440,
+      all: false,
+      deadline: false,
+    });
+    // Without a limit from the API the age is all there is.
     expect(workQueueStatus(one(ok('q.a', 'today', 3, 1, ago(120))), NOW)).toEqual({
       kind: 'overdue',
       minutes: 120,
@@ -193,32 +197,27 @@ describe('status', () => {
 
 const labels: WorkQueueCardLabels = {
   title: 'Needs action',
-  scope: 'Most urgent first',
-  group: (level, shown, total) =>
-    level === 'today' && shown < total ? `Today · top ${shown} of ${total}` : `${level} · ${total}`,
-  count: (count, overdue) =>
-    overdue > 0 && overdue < count ? `${count} · ${overdue} overdue` : String(count),
+  level: (level) => ({ critical: 'Critical', today: 'Today', review: 'Review' })[level],
+  tileQueues: (queues) => `items · ${queues} queues`,
+  tileClear: '0 items · all clear',
+  tileFailed: "Some couldn't load",
+  mostUrgent: 'Most urgent',
   status: (status, age) =>
     status.kind === 'error'
       ? "Couldn't load"
       : status.kind === 'incident'
         ? 'Incident'
         : status.kind === 'overdue'
-          ? status.all
-            ? `Overdue${age === null ? '' : ` ${age}`}`
-            : `Oldest ${age}`
+          ? `Overdue by ${age}`
           : status.kind === 'due-in'
             ? `Due in ${age}`
             : status.kind === 'oldest'
               ? `Oldest ${age}`
               : '',
-  todayMore: (queues) => `${queues} more queues`,
-  reviewLine: (names, more) =>
-    more > 0 ? `${names.join(', ')} and ${more} more` : names.join(' and '),
-  oldest: (age) => `Oldest ${age}`,
-  clear: (queues) => `${queues} queues all clear`,
+  more: (queues) => `+${queues} more queues`,
+  clear: (queues) => `${queues} queues are all clear`,
+  counted: (time) => `Counted ${time}`,
   allClear: 'All clear: nothing needs action.',
-  someFailed: "Some couldn't load",
 };
 
 function card(rows: WorkQueueRow[], extra: Partial<Parameters<typeof WorkQueueCard>[0]> = {}) {
@@ -229,7 +228,11 @@ function card(rows: WorkQueueRow[], extra: Partial<Parameters<typeof WorkQueueCa
       labels={labels}
       locale="en-AU"
       now={NOW}
-      open={{ href: '/work-queue', label: 'Open work queue' }}
+      open={{
+        href: '/work-queue',
+        label: 'Open work queue (4 queues)',
+        shortLabel: 'Open all (4)',
+      }}
       levelHref={(level) => `/work-queue?view=${level}`}
       {...extra}
     />,
@@ -237,12 +240,38 @@ function card(rows: WorkQueueRow[], extra: Partial<Parameters<typeof WorkQueueCa
 }
 
 describe('WorkQueueCard', () => {
-  it('lists each queue with its count and its status in words, linked to its list', () => {
+  it('shows a tile per level that links to its view, red only for critical', () => {
+    card(
+      rowsOf([
+        ok('catalog.claims', 'critical', 2, 2, ago(5)),
+        ok('ordering.late', 'critical', 11, 4, ago(2 * 24 * 60)),
+        ok('q.t1', 'today', 4, 2, ago(3 * 24 * 60)),
+        ok('q.r1', 'review', 0),
+      ]),
+    );
+    const region = within(screen.getByRole('region', { name: 'Needs action' }));
+    const critical = region.getByRole('link', { name: /Critical/ });
+    expect(critical.getAttribute('href')).toBe('/work-queue?view=critical');
+    expect(critical.textContent).toBe('Critical13items · 2 queues');
+    expect(critical.className).toContain('bg-critical-bg');
+    const today = region.getByRole('link', { name: /Today/ });
+    expect(today.className).toContain('bg-attention-bg');
+    expect(today.className).not.toContain('critical');
+    // An empty tile is green and not a link.
+    const review = region.getByText('Review').parentElement as HTMLElement;
+    expect(review.tagName).toBe('DIV');
+    expect(review.className).toContain('bg-success-bg');
+    expect(review.textContent).toContain('0 items · all clear');
+    expect(region.getByRole('link', { name: 'Open work queue (4 queues)' })).toBeTruthy();
+    expect(region.getByText(/^Counted \d{1,2}:\d{2}/)).toBeTruthy();
+  });
+
+  it('lists each queue with its count and status in words, linked to its list', () => {
     card(
       rowsOf([
         ok('catalog.claims', 'critical', 2, 2, ago(5)),
         ok('disputes.due', 'critical', 2, 0, ago(-360)),
-        ok('ordering.late', 'critical', 11, 4, ago(2 * 24 * 60)),
+        ok('ordering.late', 'critical', 11, 4, ago(2 * 24 * 60), 60),
       ]),
     );
     const region = within(screen.getByRole('region', { name: 'Needs action' }));
@@ -251,65 +280,33 @@ describe('WorkQueueCard', () => {
     expect(region.getByText('Due in 6h')).toBeTruthy();
     const late = region.getByRole('link', { name: 'Orders past their delivery promise' });
     expect(late.getAttribute('href')).toBe('/shipments');
-    expect(late.closest('li')?.textContent).toContain('11 · 4 overdue');
-    expect(late.closest('li')?.textContent).toContain('Oldest 2d');
-    expect(region.getByRole('link', { name: 'Open work queue' }).getAttribute('href')).toBe(
-      '/work-queue',
-    );
+    const row = late.closest('li') as HTMLElement;
+    expect(row.textContent).toContain('11');
+    // 2 days old with a 1 hour limit: overdue by 47h (two days minus the hour).
+    expect(row.textContent).toContain('Overdue by 47h');
   });
 
-  it("says Couldn't load for a failed queue and does not link it", () => {
-    card(rowsOf([{ key: 'ordering.late', level: 'critical', status: 'error' }]));
-    expect(screen.getByText("Couldn't load")).toBeTruthy();
-    expect(screen.queryByRole('link', { name: 'Orders past their delivery promise' })).toBeNull();
-    expect(screen.queryByText('0')).toBeNull();
-  });
-
-  it('folds the other today queues and the review queues into one line each', () => {
+  it("says Couldn't load for a failed queue first, and does not link it", () => {
     card(
       rowsOf([
-        ...[1, 2, 3, 4, 5, 6, 7].map((n) => ok(`q.t${n}`, 'today', n, 0, ago(n * 60))),
-        ok('q.r1', 'review', 2, 0, ago(6 * 24 * 60)),
-        ok('q.r2', 'review', 3, 0, ago(60)),
-        ok('q.r3', 'review', 4, 0, ago(60)),
+        ok('ordering.late', 'critical', 1, 1, ago(5)),
+        { key: 'disputes.due', level: 'critical', status: 'error' },
       ]),
     );
-    expect(screen.getByText('Today · top 5 of 7')).toBeTruthy();
-    const more = screen.getByRole('link', { name: '2 more queues' });
-    expect(more.getAttribute('href')).toBe('/work-queue?view=today');
-    expect(more.closest('li')?.textContent).toContain('3'); // 1 + 2
-    const review = screen.getByRole('link', { name: 'q.r1, q.r3 and 1 more' });
-    expect(review.getAttribute('href')).toBe('/work-queue?view=review');
-    expect(review.closest('li')?.textContent).toContain('9');
-    expect(review.closest('li')?.textContent).toContain('Oldest 6d');
+    const failed = screen.getByText('Disputes · reply due in 24h').closest('li') as HTMLElement;
+    expect(failed.textContent).toContain("Couldn't load");
+    expect(failed.querySelector('a')).toBeNull();
+    expect(failed.parentElement?.firstElementChild).toBe(failed);
   });
 
-  it('keeps the overdue signal of folded queues, and never shows 0 for failed ones', () => {
-    card(
-      rowsOf([
-        ...[1, 2, 3, 4, 5, 6].map((n) => ok(`q.t${n}`, 'today', 4, 2, ago(n * 60))),
-        { key: 'q.r1', level: 'review', status: 'error' },
-        { key: 'q.r2', level: 'review', status: 'error' },
-      ]),
-    );
-    const more = screen.getByRole('link', { name: '1 more queues' }).closest('li') as HTMLElement;
-    expect(more.textContent).toContain('4 · 2 overdue');
-    expect(more.querySelector('.bg-critical-fg')).not.toBeNull();
-    const review = screen.getByRole('link', { name: 'q.r1 and q.r2' }).closest('li') as HTMLElement;
-    expect(review.textContent).toBe("q.r1 and q.r2Some couldn't load");
+  it('shows at most six queues and links "+N more queues" to the full page', () => {
+    card(rowsOf([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => ok(`q.t${n}`, 'today', n, 0, ago(n)))));
+    expect(screen.getAllByRole('listitem')).toHaveLength(6);
+    const more = screen.getByRole('link', { name: '+4 more queues' });
+    expect(more.getAttribute('href')).toBe('/work-queue');
   });
 
-  it('sums up the empty queues, and says All clear when nothing needs action', () => {
-    card(rowsOf([ok('q.a', 'today', 0), ok('q.b', 'review', 0)]));
-    expect(screen.getByText('All clear: nothing needs action.')).toBeTruthy();
-    cleanup();
-    card(
-      rowsOf([ok('ordering.late', 'critical', 1), ok('q.a', 'today', 0), ok('q.b', 'review', 0)]),
-    );
-    expect(screen.getByText('2 queues all clear')).toBeTruthy();
-  });
-
-  it('on a phone keeps the critical group open and folds the others under their heading', () => {
+  it('shows four queues on a phone and counts the hidden ones in "more"', () => {
     vi.stubGlobal('matchMedia', (query: string) => ({
       matches: false,
       media: query,
@@ -317,15 +314,28 @@ describe('WorkQueueCard', () => {
       removeEventListener: () => undefined,
     }));
     try {
-      card(
-        rowsOf([ok('ordering.late', 'critical', 1), ok('q.a', 'today', 2), ok('q.b', 'review', 3)]),
-      );
-      expect(screen.getByText('Orders past their delivery promise').closest('details')).toBeNull();
-      const today = screen.getByRole('link', { name: 'q.a' }).closest('details');
-      expect(today).not.toBeNull();
-      expect(today?.open).toBe(false);
+      card(rowsOf([1, 2, 3, 4, 5, 6, 7].map((n) => ok(`q.t${n}`, 'today', n, 0, ago(n)))));
+      expect(screen.getAllByRole('listitem')).toHaveLength(4);
+      expect(screen.getByRole('link', { name: '+3 more queues' })).toBeTruthy();
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+
+  it('has no toggles, and sums up the empty queues', () => {
+    card(
+      rowsOf([ok('ordering.late', 'critical', 1), ok('q.a', 'today', 0), ok('q.b', 'review', 0)]),
+    );
+    expect(screen.getByText('2 queues are all clear')).toBeTruthy();
+    expect(document.querySelector('details, summary, button')).toBeNull();
+  });
+
+  it('says All clear when nothing needs action, with three green tiles', () => {
+    card(rowsOf([ok('q.a', 'today', 0), ok('q.b', 'review', 0)]));
+    expect(screen.getByText('All clear: nothing needs action.')).toBeTruthy();
+    expect(screen.getAllByText('0 items · all clear')).toHaveLength(3);
+    expect(screen.queryByText('Most urgent')).toBeNull();
+    // Said once: the footer does not repeat it as "2 queues are all clear".
+    expect(screen.queryByText('2 queues are all clear')).toBeNull();
   });
 });

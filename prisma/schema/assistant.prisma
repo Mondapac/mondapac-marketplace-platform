@@ -51,8 +51,12 @@ model AssistantConversation {
   id             String             @id @db.Uuid
   marketId       String             @map("market_id") @db.VarChar(8)
   tenantId       String             @map("tenant_id")
-  /// The customer's account id (a plain id, no foreign key); null for a guest's.
+  /// The customer's or seller user's account id (a plain id, no foreign key); null for a guest's.
   accountId      String?            @map("account_id") @db.Uuid
+  /// The seller of a seller assistant conversation (seller assistant phase 0; a plain id, no
+  /// foreign key), with the seller user's account; null for a buyer's. A seller conversation's
+  /// messages have the roles seller and seller-assistant, so no buyer read or insight sees them.
+  sellerId       String?            @map("seller_id") @db.Uuid
   /// SHA-256 of the assistant guest token (32 bytes); null for an account's. Never the token.
   guestTokenHash Bytes?             @map("guest_token_hash")
   turns          Int                @db.SmallInt
@@ -61,6 +65,7 @@ model AssistantConversation {
   startedAt      DateTime           @map("started_at") @db.Timestamptz(6)
   lastMessageAt  DateTime           @map("last_message_at") @db.Timestamptz(6)
   messages       AssistantMessage[]
+  changeSets     AssistantChangeSet[]
 
   /// The foreign-key target of the messages.
   @@unique([marketId, id])
@@ -186,5 +191,133 @@ model AssistantOutbox {
   /// No two events of one aggregate share a version (I7); led by market_id (data design C7).
   @@unique([marketId, aggregateId, aggregateVersion])
   @@map("outbox")
+  @@schema("assistant")
+}
+
+/// One version of a Market's seller assistant settings (seller assistant phase 0, design section
+/// 13). Insert-only like `settings`: the row with the highest version is in force, the rows before
+/// it are the history. Who may use the assistant and how much is the memberships module's
+/// `assistant.seller` entitlement, not a column here.
+model AssistantSellerSettings {
+  marketId                 String   @map("market_id") @db.VarChar(8)
+  /// 1 for the first admin change, +1 for each later one (the key refuses a concurrent save).
+  version                  Int
+  tenantId                 String   @map("tenant_id")
+  enabled                  Boolean
+  userMessagesPer10Minutes Int      @map("user_messages_per_10_minutes") @db.SmallInt
+  sellerFilesPerHour       Int      @map("seller_files_per_hour") @db.SmallInt
+  liveChangeSetsPerSeller  Int      @map("live_change_sets_per_seller") @db.SmallInt
+  maxRowsPerFile           Int      @map("max_rows_per_file") @db.SmallInt
+  /// price-list | bulk-edit | today | photo-pdf, distinct.
+  features                 String[] @db.VarChar(16)
+  /// none | 30-days
+  retention                String   @db.VarChar(16)
+  /// Why the admin switched the assistant off; set exactly on a row that switches it off.
+  offReason                String?  @map("off_reason") @db.VarChar(500)
+  changedAt                DateTime @map("changed_at") @db.Timestamptz(6)
+  /// The admin account that made the change (a plain id, no foreign key).
+  changedBy                String   @map("changed_by") @db.Uuid
+
+  @@id([marketId, version])
+  @@map("seller_settings")
+  @@schema("assistant")
+}
+
+/// A seller team's use of the seller assistant in one month of the Market's calendar (first day of
+/// the month): the messages counted against the plan's `messagesPerMonth`. Counted up only while
+/// below the plan's number, in one statement, so two requests never pass the cap together.
+model AssistantSellerUsageMonth {
+  marketId String   @map("market_id") @db.VarChar(8)
+  sellerId String   @map("seller_id") @db.Uuid
+  month    DateTime @db.Date
+  tenantId String   @map("tenant_id")
+  messages Int
+
+  @@id([marketId, sellerId, month])
+  @@map("seller_usage_months")
+  @@schema("assistant")
+}
+
+/// What the seller assistant cost one seller on one day of the Market's calendar (micro US dollars,
+/// the gateway's settled cost), read against the plan's `dailySpendCapMicroUsd`.
+model AssistantSellerSpendDay {
+  marketId      String   @map("market_id") @db.VarChar(8)
+  sellerId      String   @map("seller_id") @db.Uuid
+  day           DateTime @db.Date
+  tenantId      String   @map("tenant_id")
+  spendMicroUsd BigInt   @map("spend_micro_usd")
+
+  @@id([marketId, sellerId, day])
+  @@map("seller_spend_days")
+  @@schema("assistant")
+}
+
+/// One seller assistant change set (seller assistant design sections 3, 10 and 12; build phase 1,
+/// PR 4): suggested values for the seller's own Offers or new draft Offers, owned by one seller user
+/// in one conversation of one Market. It lives 30 minutes; each row is used at most once by a save.
+/// Nothing here is ever saved to an Offer by this module. Deleted by the hourly purge an hour
+/// after it expired (its rows cascade), and with its conversation.
+model AssistantChangeSet {
+  /// 128 random bits written as a UUID (not a v4 or v7: every bit is random).
+  id             String                  @db.Uuid
+  marketId       String                  @map("market_id") @db.VarChar(8)
+  tenantId       String                  @map("tenant_id")
+  /// The seller, the seller user and the conversation (plain ids; the conversation is a key).
+  sellerId       String                  @map("seller_id") @db.Uuid
+  accountId      String                  @map("account_id") @db.Uuid
+  conversationId String                  @map("conversation_id") @db.Uuid
+  /// price-list | bulk-edit
+  kind           String                  @db.VarChar(16)
+  /// The seller prompt version that made it.
+  promptVersion  String                  @map("prompt_version") @db.VarChar(32)
+  rowCount       Int                     @map("row_count") @db.SmallInt
+  createdAt      DateTime                @map("created_at") @db.Timestamptz(6)
+  /// created_at + 30 minutes (CHECK).
+  expiresAt      DateTime                @map("expires_at") @db.Timestamptz(6)
+  /// Set once when the seller discards it; null while open.
+  discardedAt    DateTime?               @map("discarded_at") @db.Timestamptz(6)
+  conversation   AssistantConversation   @relation(fields: [marketId, conversationId], references: [marketId, id], onDelete: Cascade, onUpdate: Restrict)
+  rows           AssistantChangeSetRow[]
+
+  @@id([marketId, id])
+  /// The live count per seller (settings: live change sets per seller).
+  @@index([marketId, sellerId, expiresAt])
+  /// The purge reads a Market's sets by expiry.
+  @@index([marketId, expiresAt])
+  /// The foreign key to the conversation.
+  @@index([marketId, conversationId])
+  @@map("change_sets")
+  @@schema("assistant")
+}
+
+/// One suggested value of a change set. Prices in minor units of `currency`, stock as a count.
+/// The target columns follow the kind (CHECK). `used_at` is set once, by the save that used it.
+model AssistantChangeSetRow {
+  marketId     String             @map("market_id") @db.VarChar(8)
+  tenantId     String             @map("tenant_id")
+  changeSetId  String             @map("change_set_id") @db.Uuid
+  /// 1, 2, 3 ... in the order given.
+  rowNo        Int                @map("row_no") @db.SmallInt
+  /// offer-price | offer-stock | draft-price | draft-stock
+  targetKind   String             @map("target_kind") @db.VarChar(16)
+  /// One suggestion per value in a set: the kind and the ids, as the engine writes them.
+  targetKey    String             @map("target_key") @db.VarChar(160)
+  offerId      String?            @map("offer_id") @db.Uuid
+  productId    String?            @map("product_id") @db.Uuid
+  variantId    String             @map("variant_id") @db.Uuid
+  sourceId     String?            @map("source_id") @db.Uuid
+  beforeValue  BigInt?            @map("before_value")
+  afterValue   BigInt             @map("after_value")
+  currency     String?            @db.Char(3)
+  /// The owning module's row version read with before_value (If-Match on save).
+  baseVersion  Int?               @map("base_version")
+  /// The price list line it came from; null for a bulk edit.
+  sourceLine   Int?               @map("source_line")
+  usedAt       DateTime?          @map("used_at") @db.Timestamptz(6)
+  changeSet    AssistantChangeSet @relation(fields: [marketId, changeSetId], references: [marketId, id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@id([marketId, changeSetId, rowNo])
+  @@unique([marketId, changeSetId, targetKey])
+  @@map("change_set_rows")
   @@schema("assistant")
 }

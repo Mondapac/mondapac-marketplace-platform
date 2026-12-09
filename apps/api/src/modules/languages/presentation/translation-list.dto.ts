@@ -11,7 +11,7 @@ export class TranslationGroupKeyBody {
 export class TranslationGroupRowBody {
   @ApiProperty({ description: 'The first key of the row' }) id!: string;
   @ApiProperty({ type: [TranslationGroupKeyBody] }) keys!: TranslationGroupKeyBody[];
-  @ApiProperty({ enum: ['site', 'email'] }) kind!: string;
+  @ApiProperty({ enum: ['site', 'email', 'page'] }) kind!: string;
   @ApiProperty({ type: [String] }) areas!: string[];
   @ApiProperty() english!: string;
   @ApiProperty({ enum: TRANSLATION_LIST_STATUSES }) status!: string;

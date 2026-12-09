@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261207-seller-details-reveal-post",
+  "area": "admin",
+  "title": "Seller page: reveal business details by POST with CSRF",
+  "desc": "Show details is a GET link (?reveal=1) today; a reload re-reads and re-audits. Make it a POST action whose answer is not kept in the address, optionally with its own permission key or reason.",
+  "src": "PR 1771 review by Hassan (7 Dec 2026)",
+  "date": "2026-12-07",
+  "trig": "Before sellers hold more sensitive fields, or when audit noise from reloads is reported",
+  "prio": "پایین",
+  "status": "موکول"
+}

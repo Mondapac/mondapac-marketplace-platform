@@ -242,20 +242,20 @@ describe('seller dashboard', () => {
     const card = within(screen.getByRole('region', { name: "Today's tasks" }));
     const late = card.getByRole('link', { name: 'Orders past their delivery promise' });
     expect(late.getAttribute('href')).toBe('/orders');
-    expect(late.closest('li')?.textContent).toContain('2 · 1 overdue');
+    expect(late.closest('li')?.textContent).toContain('Overdue by 2h');
     expect(card.getByText('Due in 20h')).toBeTruthy();
     const waiting = card.getByRole('link', { name: 'Orders waiting for your answer' });
-    expect(waiting.getAttribute('href')).toBe('/orders');
-    expect(waiting.closest('li')?.textContent).toContain('3 · 1 overdue');
+    expect(waiting.getAttribute('href')).toBe('/orders?tab=awaiting-acceptance');
+    expect(waiting.closest('li')?.textContent).toContain('1 overdue');
     const payouts = card.getByRole('link', { name: 'Payouts paused or not set up' });
     expect(payouts.getAttribute('href')).toBe('/accounting/payout-account');
     expect(payouts.closest('li')?.textContent).toContain('Fix payout details');
     expect(card.getByText('Pickups ready, not collected').closest('li')?.textContent).toContain(
       "Couldn't load",
     );
-    expect(card.getByRole('link', { name: 'Reviews to answer' }).getAttribute('href')).toBe(
-      '/reviews?view=unanswered',
-    );
+    // Six rows at most: the review task is the seventh and folds into "+1 more task".
+    expect(card.queryByRole('link', { name: 'Reviews to answer' })).toBeNull();
+    expect(card.getByText('+1 more task')).toBeTruthy();
     // A task the panel does not know yet is left out; an empty one is summed up.
     expect(card.queryByText(/out of stock/)).toBeNull();
     expect(card.getByText('1 task is all clear')).toBeTruthy();
@@ -286,10 +286,6 @@ describe('seller dashboard', () => {
     const row = card.getByRole('link', { name: 'Orders to ship today' }).closest('li');
     expect(row?.textContent).toContain('9');
     expect(row?.textContent).not.toContain('Oldest');
-    // The review task keeps its age.
-    expect(
-      card.getByRole('link', { name: 'Reviews to answer' }).closest('li')?.textContent,
-    ).toContain('Oldest 2d');
   });
 
   it('says how late a passed dispute deadline and every overdue late order are', () => {
@@ -331,7 +327,7 @@ describe('seller dashboard', () => {
     expect(
       card.getByRole('link', { name: 'Orders past their delivery promise' }).closest('li')
         ?.textContent,
-    ).toContain('Overdue 1h');
+    ).toContain('Overdue by 1h');
     expect(
       card.getByRole('link', { name: 'Disputes waiting for your reply' }).closest('li')
         ?.textContent,

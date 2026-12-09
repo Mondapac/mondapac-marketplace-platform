@@ -222,11 +222,27 @@ export const ServiceAreaNamesChanged = defineAuditAction({
   after: { namesSet: auditField.integer(), namesRestored: auditField.integer() },
 });
 
+/**
+ * An admin downloaded a seller's Activity as a file (seller page v2, phase 9): the format, how the
+ * rows were chosen and how many. The file holds no value, so this row is the record of who took it.
+ */
+export const SellerActivityExported = defineAuditAction({
+  action: 'sellers.seller-activity.exported',
+  targetType: SELLER_TARGET,
+  actors: ['authenticated'],
+  after: {
+    format: auditField.enumOf(['csv', 'xlsx'] as const),
+    selection: auditField.enumOf(['ids', 'matching'] as const),
+    rowCount: auditField.integer(),
+  },
+});
+
 /** Every audited action of sellers, for its module's registration. */
 export const SELLERS_AUDIT_ACTIONS: readonly AuditActionDefinition[] = Object.freeze([
   BusinessDetailsViewed,
   ManualRegisterCheckRecorded,
   MinimumOrderChanged,
+  SellerActivityExported,
   StoreProfileSaved,
   StoreImageChanged,
   PickupDetailsReadForCarrier,

@@ -154,19 +154,29 @@ const q = (key: string, level: string, count: number, overdue: number, hours: nu
   count,
   overdue,
   oldestAt: ago(hours),
+  limitMinutes: { critical: 60, today: 48 * 60, review: 7 * 24 * 60 }[level],
   countedAt: NOW,
 });
+// Needs action v2 scenario `na-clear`: nothing waits.
+const clearTasks = [
+  q('ordering.late-orders', 'critical', 0, 0, 0),
+  q('ordering.to-ship-today', 'today', 0, 0, 0),
+  q('reviews.unanswered', 'review', 0, 0, 0),
+];
 const tasks = {
   panel: 'seller',
   generatedAt: NOW,
-  queues: [
-    q('ordering.late-orders', 'critical', 2, 2, 1),
-    q('ordering.awaiting-acceptance', 'critical', 3, 1, 4),
-    q('commission-payouts.dispute-reply-needed', 'critical', 1, 0, -20),
-    q('ordering.to-ship-today', 'today', 9, 0, 3),
-    q('ordering.pickups-uncollected', 'today', 3, 0, 5),
-    q('reviews.unanswered', 'review', 6, 0, 48),
-  ],
+  queues:
+    scenario === 'na-clear'
+      ? clearTasks
+      : [
+          q('ordering.late-orders', 'critical', 2, 2, 1),
+          q('ordering.awaiting-acceptance', 'critical', 3, 1, 4),
+          q('commission-payouts.dispute-reply-needed', 'critical', 1, 0, -20),
+          q('ordering.to-ship-today', 'today', 9, 0, 3),
+          q('ordering.pickups-uncollected', 'today', 3, 0, 5),
+          q('reviews.unanswered', 'review', 6, 0, 48),
+        ],
 } as unknown as WorkQueueAnswer;
 const order = (n: number, f: string, total: string) => ({
   sellerOrderId: ID(0xa7f0 + n),

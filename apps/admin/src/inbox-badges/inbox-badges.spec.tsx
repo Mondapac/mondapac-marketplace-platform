@@ -12,6 +12,7 @@ import { adminNav } from '../nav.ts';
 import {
   INBOX_BADGE_SOURCES,
   inboxBadgesFromQueues,
+  workQueueBadge,
   offerReviewsBadge,
   offerReviewsTotalBadge,
   ordersNeedsActionBadge,
@@ -73,6 +74,13 @@ describe('Inbox menu items', () => {
     expect(sources.sort()).toEqual(
       INBOX_BADGE_SOURCES.filter((source) => source !== 'shipments' && source !== 'orders').sort(),
     );
+  });
+
+  it('puts Work queue first in the Inbox, with the queue-count badge', () => {
+    const inbox = adminNav.items.filter((item) => item.group === 'inbox');
+    expect(inbox[0]?.id).toBe('work-queue');
+    expect(inbox[0]?.href).toBe('/work-queue');
+    expect(inbox[0]?.badgeSource).toBe('work-queue');
   });
 
   it('gives Shipments under Sales the counter of its admin queues', () => {
@@ -182,7 +190,7 @@ describe('InboxNavBadges', () => {
     mount(true, true, true);
     await waitFor(() =>
       expect(screen.getByRole('status').textContent).toBe(
-        'inbox-seller-requests=-/-;inbox-certificates=4/info;inbox-review-queue=-/-;inbox-price-holds=-/-;inbox-offer-reviews=26/info;shipments=-/-;orders=-/-',
+        'work-queue=-/-;inbox-seller-requests=-/-;inbox-certificates=4/info;inbox-review-queue=-/-;inbox-price-holds=-/-;inbox-offer-reviews=26/info;shipments=-/-;orders=-/-',
       ),
     );
   });
@@ -250,7 +258,7 @@ describe('InboxNavBadges', () => {
     mount(true, true);
     await waitFor(() =>
       expect(screen.getByRole('status').textContent).toBe(
-        'inbox-seller-requests=4/critical;inbox-certificates=-/-;inbox-review-queue=-/-;inbox-price-holds=2/info;inbox-offer-reviews=6/info;shipments=-/-;orders=-/-',
+        'work-queue=2/critical;inbox-seller-requests=4/critical;inbox-certificates=-/-;inbox-review-queue=-/-;inbox-price-holds=2/info;inbox-offer-reviews=6/info;shipments=-/-;orders=-/-',
       ),
     );
   });
@@ -263,5 +271,19 @@ describe('InboxNavBadges', () => {
     mount(true, true);
     await waitFor(() => expect(call).toHaveBeenCalledTimes(6));
     expect(screen.getByRole('status').textContent).not.toMatch(/=\d/);
+  });
+});
+
+describe('workQueueBadge', () => {
+  it('counts the queues that need action, marks overdue, none when all clear', () => {
+    const badge = workQueueBadge(
+      answer([
+        queue('sellers.applications', 4, 1),
+        queue('certification.seller-certificates', 0),
+        queue('catalog.pending-revisions', 2),
+      ]),
+    );
+    expect(badge).toEqual({ count: 2, overdue: 1 });
+    expect(workQueueBadge(answer([queue('sellers.applications', 0)]))).toBeNull();
   });
 });

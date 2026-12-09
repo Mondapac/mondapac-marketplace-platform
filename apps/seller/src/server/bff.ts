@@ -67,6 +67,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'reporting/seller/daily/export',
     // The saved views of the order list (ordering; query: `listKey`).
     'ordering/seller/saved-filters',
+    // The Today's tasks counts, read by the menu badge (needs-action v2 phase 2).
+    'dashboard/seller/tasks',
     'commission-payouts/seller/ledger',
     // The lower commission on the shop's exclusive customers and what it saved (no query).
     'commission-payouts/seller/exclusive-commission',
@@ -110,6 +112,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'catalog/seller/saved-filters',
     // The seller's category proposals, shelves and whether proposing is on (categories C9b).
     'catalog/seller/category-proposals',
+    // The seller assistant panel (seller assistant phase 0): whether it takes messages, the team's
+    // month usage and the features. The API checks the permission, the plan and the switches.
+    'assistant/own/seller-assistant',
     // Whether "Write with AI" is on for this seller, and the Market zone its daily limit resets in
     // (catalog, AIS-03). Never the key or the model: those are admin settings.
     'catalog/own/description-writer',
@@ -157,6 +162,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'promotions/seller/promotions',
     // The packing slips of a selection of orders (up to 50 ids in the body; a read).
     'ordering/seller/orders/documents',
+    // One message to the seller assistant: conversation id and text in, checked plain sentences and
+    // fixed notice codes out (seller assistant phase 0). The model changes nothing.
+    'assistant/own/seller-assistant/messages',
     // A description draft from the "Write with AI" modal (catalog, AIS-03): the form's title,
     // product id, category label, details, keywords and note in; plain text out. Only the draft's
     // fingerprints are kept with the product (review provenance); never the text.

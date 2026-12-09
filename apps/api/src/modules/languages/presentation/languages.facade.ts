@@ -3,7 +3,9 @@ import type { MarketLanguages } from '../../../platform/languages/market-languag
 import type { ReadMarketLanguages } from '../application/use-cases/read-market-languages.use-case';
 import type { ReadMailCatalogue } from '../application/use-cases/read-mail-catalogue.use-case';
 import type { ReadTranslationCatalogue } from '../application/use-cases/read-translation-catalogue.use-case';
-import type { LanguagesFacade } from '../contracts/languages.facade';
+import type { ReadPageTexts } from '../application/use-cases/read-page-texts.use-case';
+import type { SyncPageTexts } from '../application/use-cases/sync-page-texts.use-case';
+import type { LanguagesFacade, PageTextSync } from '../contracts/languages.facade';
 import type { TranslationCatalogue } from '../contracts/translation-catalogue';
 
 /**
@@ -16,7 +18,30 @@ export class LanguagesFacadeImplementation implements LanguagesFacade, MarketLan
     private readonly defaults: { defaultLanguage(market: MarketContext): string },
     private readonly catalogue: ReadTranslationCatalogue,
     private readonly mailCatalogue: ReadMailCatalogue,
+    private readonly pages: { readonly sync: SyncPageTexts; readonly read: ReadPageTexts },
   ) {}
+
+  async syncPageTexts(
+    context: CallContext,
+    prefix: string,
+    texts: readonly { readonly key: string; readonly english: string }[],
+  ): Promise<PageTextSync> {
+    const result = await this.pages.sync.execute(context, { prefix, texts });
+    return result.ok ? { ok: true } : { ok: false, code: result.error.code };
+  }
+
+  async pageTexts(
+    context: CallContext,
+    language: string,
+    prefix: string,
+  ): Promise<Readonly<Record<string, string>> | null> {
+    try {
+      const result = await this.pages.read.execute(context, { language, prefix });
+      return result.ok && result.value !== null ? result.value.texts : null;
+    } catch {
+      return null;
+    }
+  }
 
   publishedLanguages(context: CallContext): Promise<readonly string[]> {
     return this.languages(context, 'published');

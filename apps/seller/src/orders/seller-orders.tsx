@@ -114,6 +114,7 @@ export function SellerOrders({
   marketId = '',
   csrfToken = '',
   initialView = 'table',
+  initialTab = DEFAULT_QUERY.tab,
 }: {
   readonly initial: SellerOrderPage;
   readonly paging?: ListPaging;
@@ -121,7 +122,10 @@ export function SellerOrders({
   readonly marketId?: string;
   readonly csrfToken?: string;
   readonly initialView?: OrdersView;
+  /** The tab the address asked for; the server read its first page. */
+  readonly initialTab?: FulfilmentFilter;
 }) {
+  const startQuery = useMemo<Query>(() => ({ ...DEFAULT_QUERY, tab: initialTab }), [initialTab]);
   const t = useTranslations('orders');
   const ts = useTranslations('orders.list');
   const tl = useTranslations('load');
@@ -147,7 +151,7 @@ export function SellerOrders({
     forgetSaved,
     reset,
   } = useSuperListQuery<Query>({
-    defaultQuery: DEFAULT_QUERY,
+    defaultQuery: startQuery,
     forView,
     withView,
     searchOf,

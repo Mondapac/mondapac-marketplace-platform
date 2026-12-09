@@ -188,6 +188,7 @@ import { RegenerateSellerRecoveryCodes } from './application/use-cases/regenerat
 import { ConfirmSellerSecondFactor } from './application/use-cases/confirm-seller-second-factor.use-case';
 import { RemoveSellerSecondFactor } from './application/use-cases/remove-seller-second-factor.use-case';
 import { ConfirmSellerSecondFactorReset } from './application/use-cases/confirm-seller-second-factor-reset.use-case';
+import { AdminSellerOwnerRead } from './application/use-cases/admin-seller-owner-read.use-case';
 import { StartSellerOwnerSecondFactorReset } from './application/use-cases/start-seller-owner-second-factor-reset.use-case';
 import { StartSellerSecondFactorEnrolment } from './application/use-cases/start-seller-second-factor-enrolment.use-case';
 import { StartSecondFactorReplacement } from './application/use-cases/start-second-factor-replacement.use-case';
@@ -1120,6 +1121,18 @@ function useCaseProvider<D, U>(
       clock: true,
       audit: true,
       policy: true,
+    }),
+    useCaseProvider(AdminSellerOwnerRead, {
+      unitOfWork: true,
+      accounts: true,
+      grants: true,
+      effectiveKeys: true,
+      sellerAccounts: true,
+      invitations: true,
+      factors: true,
+      records: true,
+      decisions: true,
+      audit: true,
     }),
     useCaseProvider(StartSellerOwnerSecondFactorReset, {
       unitOfWork: true,

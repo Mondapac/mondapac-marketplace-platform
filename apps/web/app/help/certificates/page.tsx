@@ -1,7 +1,7 @@
-import { ComingSoon, comingSoonMetadata } from '../../../src/shell/coming-soon.tsx';
+import { InfoRoute, infoMetadata } from '../../../src/info/info-route.tsx';
 
-export const generateMetadata = () => comingSoonMetadata('help-certificates');
+export const generateMetadata = () => infoMetadata('help-certificates');
 
 export default function HelpCertificatesPage() {
-  return <ComingSoon page="help-certificates" />;
+  return <InfoRoute page="help-certificates" />;
 }

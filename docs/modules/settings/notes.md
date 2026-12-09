@@ -289,3 +289,22 @@ note: docs/design/domain/platform-ai.md (Built in G4d3).
 - Reviews v2 phase 3 (quick tags): `reviews-quick-tags` (on/off, safe off), the number
   `reviews-quick-tags-max` (1 to 8, default 3) and `reviews-quick-tag-<tag>` for the eight grocery
   tags (default and safe on). On the General tab, section "Quick tags".
+
+## Footer social media and ABN (footer pages, phase 4)
+
+- Settings › General › Social media (`apps/admin/src/social-media`; keys `settings.social-media.view`
+  and `.manage`, the second protected, no step-up). Per network (instagram, facebook, tiktok,
+  youtube, x, linkedin, pinterest, whatsapp, telegram) two settings: `social-<network>-enabled`
+  (off, on; default and safe off) and `social-<network>-url` (`none` or an `https` link on that
+  network's own host, at most 300 characters; look-alike hosts, user names and ports never match).
+  Plus `company-abn` (`none` or eleven digits with valid check digits).
+- Values are never empty: an unset link is the text `none`. Migration `settings_value_length` raised
+  the `market_settings` and history value limit from 64 to 400 characters (its down.sql cannot run
+  once the insert-only history holds a longer value).
+- Audit: the switches use `settings.market-setting.changed`; links and the ABN use
+  `settings.market-text-setting.changed` (only "set or not set", never the text; the text is on the
+  history row).
+- Public read: `GET settings/public/footer` (anonymous) answers the networks that are on AND have a
+  link, in a fixed order, and the ABN. An unreadable store answers none. The buyer site reads it
+  with the shell (`loadShellContent`), re-checks every link, and hides the whole icon row when none
+  qualifies. The copyright line shows "ABN 12 345 678 901" only when one is set.

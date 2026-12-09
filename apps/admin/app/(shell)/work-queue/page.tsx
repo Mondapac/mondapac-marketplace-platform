@@ -27,21 +27,30 @@ const one = (value: string | readonly string[] | undefined): string | undefined 
 
 /**
  * The full work queue (dashboards upgrade phase 2): every queue the admin may see, read once from
- * `GET dashboard/admin/work-queue`. A link may open a view (`?view=critical|today|review|all`).
+ * `GET dashboard/admin/work-queue`. A link may open a view (`?view=critical|today|review|all`)
+ * and point at one queue's row (`?queue=<key>`).
  * The route has no key of its own: an admin without any queue's key sees the empty state.
  */
 export default async function WorkQueuePage({
   searchParams,
 }: {
-  readonly searchParams: Promise<{ readonly view?: string | readonly string[] }>;
+  readonly searchParams: Promise<{
+    readonly view?: string | readonly string[];
+    readonly queue?: string | readonly string[];
+  }>;
 }) {
   const gate = await requireSession();
   const t = await getTranslations();
   if (gate.kind === 'unavailable') {
     return <LoadError message={t('identity.error.unknown')} retryLabel={t('load.retry')} />;
   }
-  const asked = one((await searchParams).view);
-  const view = isView(asked) ? asked : 'needs-action';
+  const params = await searchParams;
+  const asked = one(params.view);
+  // A queue's own row (`?queue=<key>`, the card's link for a queue with no list yet); a key the
+  // panel does not know points at nothing.
+  const pointedKey = one(params.queue);
+  const queue = pointedKey !== undefined && adminQueue(pointedKey) !== null ? pointedKey : null;
+  const view = isView(asked) ? asked : queue === null ? 'needs-action' : 'all';
   const title = t('work-queue.page.title');
   // Without a key of any queue the API answers an empty list: say there is no access, not "All
   // clear" (Sajad, QA), and do not ask at all.
@@ -54,11 +63,6 @@ export default async function WorkQueuePage({
     workQueueRows(answer.body, (key) =>
       adminQueue(key) === null ? null : { label: key, href: null, signal: 'age' },
     ).length > 0;
-  const back = (
-    <a className="mb-1 inline-flex min-h-12 items-center font-medium text-link underline" href="/">
-      {t('work-queue.page.back')}
-    </a>
-  );
   let body: React.ReactNode;
   if (answer.kind === 'forbidden' || (answer.kind === 'ok' && !known)) {
     body = (
@@ -78,10 +82,10 @@ export default async function WorkQueuePage({
     const marketId = panelHostFor(panelConfig(), (await headers()).get('host'))?.marketId ?? '';
     body = (
       <>
-        <PageHeader title={title} className="mb-4" />
         <WorkQueueList
           answer={answer.body}
           initialView={view}
+          initialQueue={queue}
           accountId={gate.session.accountId}
           marketId={marketId}
           zone={localZone(gate.session.timezone, gate.session.marketTimezone)}
@@ -90,8 +94,7 @@ export default async function WorkQueuePage({
     );
   }
   return (
-    <AdminShell session={gate.session} activeId="home" title={title}>
-      {back}
+    <AdminShell session={gate.session} activeId="work-queue" title={title}>
       {body}
     </AdminShell>
   );

@@ -55,6 +55,8 @@ import { ChangeAiModels } from '../../src/modules/settings/application/use-cases
 import { ChangeAiCapabilities } from '../../src/modules/settings/application/use-cases/change-ai-capabilities.use-case';
 import { RevertAiGatewaySetting } from '../../src/modules/settings/application/use-cases/revert-ai-gateway-setting.use-case';
 import { ViewAiGatewayHistory } from '../../src/modules/settings/application/use-cases/view-ai-gateway-history.use-case';
+import { ChangeSocialMediaSettings } from '../../src/modules/settings/application/use-cases/change-social-media-settings.use-case';
+import { ReadPublicFooterDetails } from '../../src/modules/settings/application/use-cases/read-public-footer-details.use-case';
 import { ChangeOrderAcceptanceSettings } from '../../src/modules/settings/application/use-cases/change-order-acceptance-settings.use-case';
 import { ownerTestDatabaseUrl, testDatabaseUrl } from './test-database';
 import { AddReviewsBlockedWords } from '../../src/modules/settings/application/use-cases/add-reviews-blocked-words.use-case';
@@ -196,6 +198,8 @@ describe.each(TEST_MARKETS)('settings in market %s (database)', (code) => {
       expect(await code_(insert({ tenant_id: 'Bad Tenant' }))).toBe(CHECK);
       expect(await code_(insert({ code: 'Bad Code' }))).toBe(CHECK);
       expect(await code_(insert({ value: '' }))).toBe(CHECK);
+      // A value is at most 400 characters (a social link; migration settings_value_length).
+      expect(await code_(insert({ value: 'x'.repeat(401) }))).toBe(CHECK);
       expect(await code_(insert({ version: 0 }))).toBe(CHECK);
     });
 
@@ -610,6 +614,31 @@ describe.each(TEST_MARKETS)('settings in market %s (database)', (code) => {
       expect(stored.rows).toEqual([{ code: 'order-acceptance-opens', value: '17:00' }]);
     });
 
+    it('stores a long social link and the footer reads only a network that is on with a link', async () => {
+      const link = `https://www.instagram.com/${'a'.repeat(200)}`;
+      const saved = await new ChangeSocialMediaSettings(gate, deps).execute(
+        admin('settings-db-social-1'),
+        {
+          changes: [
+            { code: 'social-instagram-enabled', value: 'on', expectedVersion: 0 },
+            { code: 'social-instagram-url', value: link, expectedVersion: 0 },
+            { code: 'social-x-enabled', value: 'on', expectedVersion: 0 },
+          ],
+        },
+      );
+      expect(saved.ok).toBe(true);
+      const footer = await new ReadPublicFooterDetails(gate, deps).execute(seller, {});
+      expect(footer.ok && footer.value).toEqual({
+        social: [{ network: 'instagram', url: link }],
+        abn: null,
+      });
+      const history = await owner.query(
+        'SELECT value FROM settings.market_setting_history WHERE market_id = $1 AND code = $2',
+        [market.marketId, 'social-instagram-url'],
+      );
+      expect(history.rows).toEqual([{ value: link }]);
+    });
+
     it('answers the default, then the changed value, with a history row', async () => {
       const read = () => new ReadListPaging(gate, deps).execute(seller, {});
       const first = await read();
@@ -673,6 +702,8 @@ describe.each(TEST_MARKETS)('settings in market %s (database)', (code) => {
           'assistant.buyer-chat': true,
           'catalog.description-writer.seller': true,
           'catalog.description-writer.admin': true,
+          'assistant.seller-chat': true,
+          'assistant.seller-extract': true,
         },
         // No row: every in-house stage off, the rollback limits at their defaults (G6c).
         inHouse: {
@@ -770,6 +801,8 @@ describe.each(TEST_MARKETS)('settings in market %s (database)', (code) => {
         'assistant.buyer-chat': false,
         'catalog.description-writer.seller': true,
         'catalog.description-writer.admin': true,
+        'assistant.seller-chat': true,
+        'assistant.seller-extract': true,
       });
       const names = { namesOf: () => Promise.resolve(new Map<string, string>()) };
       const history = new ViewAiGatewayHistory(gate, { settings: deps, names });

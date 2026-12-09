@@ -15,3 +15,9 @@ export {
   ASSISTANT_SETTINGS_MANAGE,
   ASSISTANT_SETTINGS_VIEW,
 } from './permissions';
+export {
+  SELLER_CHANGE_SET_SOURCES_FACADE,
+  type ChangeSetTarget,
+  type ChangeSource,
+  type SellerChangeSetSourcesFacade,
+} from './change-set-sources.facade';

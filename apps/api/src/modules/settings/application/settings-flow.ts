@@ -10,12 +10,14 @@ import {
   type AI_CAP_TARGET_IDS,
   type AI_MODEL_TARGET_IDS,
   MarketNumberSettingChanged,
+  MarketTextSettingChanged,
   MarketSettingChanged,
   MonthlyRevenueTargetChanged,
   OrderAcceptanceBusinessDaysChanged,
   OrderAcceptanceHoursChanged,
   ReviewsTeamGroupChanged,
   type NUMBER_SETTING_TARGET_IDS,
+  type TEXT_SETTING_TARGET_IDS,
   type SETTING_TARGET_IDS,
 } from '../domain/audit';
 import {
@@ -38,6 +40,8 @@ import {
   findDefinition,
   loosensAi,
   MONTHLY_REVENUE_TARGET_CODE,
+  SOCIAL_NONE,
+  SOCIAL_TEXT_CODES,
   ORDER_ACCEPTANCE_BUSINESS_DAYS_CODE,
   ORDER_ACCEPTANCE_CLOSES_CODE,
   ORDER_ACCEPTANCE_OPENS_CODE,
@@ -121,6 +125,14 @@ export function changeEntry(
       before: { target: targetOf(was) },
       after: { target: targetOf(next), version },
     });
+  }
+  if (SOCIAL_TEXT_CODES.includes(definition.code)) {
+    // A footer link or the ABN: audited as set or not set, never as the text.
+    const set = (value: string): boolean => value !== SOCIAL_NONE;
+    return MarketTextSettingChanged.entry(
+      definition.code as (typeof TEXT_SETTING_TARGET_IDS)[number],
+      { before: { set: set(was) }, after: { set: set(next), version } },
+    );
   }
   if (definition.code === REVIEWS_TEAM_GROUP_CODE) {
     // A group id, not a choice: the ids before and after (null: none). A stored value the

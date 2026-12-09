@@ -14,7 +14,7 @@ import {
 import { useLocale, useTranslations } from 'next-intl';
 import type { Widget } from '../dashboard/types.ts';
 import { useCardLabels, useQueueDefinitions } from './labels.ts';
-import { WORK_QUEUE_PAGE } from './queues.ts';
+import { WORK_QUEUE_PAGE, queueRowHref } from './queues.ts';
 
 const ID = 'dash-needs-action';
 
@@ -25,11 +25,15 @@ function Card({ widget }: { readonly widget: Widget<WorkQueueAnswer> }) {
   const labels = useCardLabels();
   const define = useQueueDefinitions();
   if (widget.kind === 'error') {
-    return (
-      <DashboardCard id={ID} title={labels.title} scope={labels.scope} error={td('error.card')} />
-    );
+    return <DashboardCard id={ID} title={labels.title} error={td('error.card')} />;
   }
-  const rows = workQueueRows(widget.value, define);
+  // A queue with no list yet links to its own row on the full page, not to nowhere.
+  const rows = workQueueRows(widget.value, (key) => {
+    const definition = define(key);
+    return definition === null || definition.href !== null
+      ? definition
+      : { ...definition, href: queueRowHref(key) };
+  });
   const generated = Date.parse(widget.value.generatedAt);
   return (
     <WorkQueueCard
@@ -41,6 +45,7 @@ function Card({ widget }: { readonly widget: Widget<WorkQueueAnswer> }) {
       open={{
         href: WORK_QUEUE_PAGE,
         label: t('open', { count: rows.filter(needsAction).length }),
+        shortLabel: t('open-short', { count: rows.filter(needsAction).length }),
       }}
       levelHref={(level) => `${WORK_QUEUE_PAGE}?view=${level}`}
     />
@@ -70,7 +75,6 @@ export function NeedsAction({
         <ChartCardSkeleton
           id={ID}
           title={t('title')}
-          scope={t('scope')}
           height={160}
           slowLabel={tr('route.slow')}
           stalledLabel={tr('dashboard.error.card')}

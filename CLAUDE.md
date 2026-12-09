@@ -167,7 +167,7 @@ strategy implementation, not in core logic.
   (`mondapac_migrator`, owner of the database). `pnpm db:bootstrap` re-runs
   `scripts/db/bootstrap-dev.sql` on an existing Compose volume.
 - `pnpm verify` regenerates the Prisma client, then runs typecheck, lint, boundaries, test, db:check-reversible and test:db.
-  It is what CI runs (CI splits it: `pnpm verify:static` in the Verify jobs, `pnpm test:api --shard=N/3`, `pnpm test:packages` and `pnpm test:db --shard=N/3`
+  It is what CI runs (CI splits it: `pnpm verify:static:no-lint` in the Verify jobs, `node scripts/lint.mjs` and Prettier in three parallel Lint jobs, `pnpm test:api --shard=N/3`, `pnpm test:packages` and `pnpm test:db --shard=N/3`
   in parallel test jobs); run it before saying "done" (rule 3). It needs Postgres running.
 (Update this section when scripts change.)
 

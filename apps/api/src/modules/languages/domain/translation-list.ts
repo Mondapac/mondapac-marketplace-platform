@@ -37,7 +37,7 @@ export interface TranslationGroup {
   /** The first key of the row, in key order: stable while the row's keys stay together. */
   readonly id: string;
   readonly keys: readonly TranslationGroupKey[];
-  readonly kind: 'site' | 'email';
+  readonly kind: 'site' | 'email' | 'page';
   /** The distinct areas of the keys, in order. */
   readonly areas: readonly string[];
   readonly english: string;
@@ -59,7 +59,7 @@ export interface TranslationGroup {
 /** One key as the list joins it: the key, its English and its translation (or none). */
 export interface TranslationKeyRow {
   readonly key: string;
-  readonly kind: 'site' | 'email';
+  readonly kind: 'site' | 'email' | 'page';
   readonly area: string;
   readonly english: string;
   readonly status: TranslationListStatus;

@@ -18,6 +18,10 @@ import type {
 /** The label bound into every message ciphertext (PF 4 row 3). */
 const MESSAGE_TEXT = fieldLabel('assistant.message.text');
 
+/** The roles of the assistant's own messages, in a buyer and in a seller conversation. */
+const isAssistantRole = (role: string): boolean =>
+  role === 'assistant' || role === 'seller-assistant';
+
 /** The retention values a conversation can store (the table's CHECK). */
 const STORED_RETENTIONS = [0, 30, 365] as const;
 
@@ -45,6 +49,7 @@ export class PrismaConversationRepository implements ConversationRepository {
       select: {
         id: true,
         accountId: true,
+        sellerId: true,
         guestTokenHash: true,
         turns: true,
         retentionDays: true,
@@ -54,9 +59,15 @@ export class PrismaConversationRepository implements ConversationRepository {
     });
     if (row === null) return null;
     const owner: ConversationOwner =
-      row.accountId !== null
-        ? { kind: 'account', accountId: row.accountId as Id<'Account'> }
-        : { kind: 'guest', tokenHash: Buffer.from(row.guestTokenHash!).toString('hex') };
+      row.sellerId !== null && row.accountId !== null
+        ? {
+            kind: 'seller-user',
+            accountId: row.accountId as Id<'Account'>,
+            sellerId: row.sellerId as Id<'Seller'>,
+          }
+        : row.accountId !== null
+          ? { kind: 'account', accountId: row.accountId as Id<'Account'> }
+          : { kind: 'guest', tokenHash: Buffer.from(row.guestTokenHash!).toString('hex') };
     return {
       id: row.id,
       owner,
@@ -87,7 +98,8 @@ export class PrismaConversationRepository implements ConversationRepository {
           id: conversation.id,
           marketId: market.marketId,
           tenantId: market.tenantId,
-          accountId: owner.kind === 'account' ? owner.accountId : null,
+          accountId: owner.kind === 'guest' ? null : owner.accountId,
+          sellerId: owner.kind === 'seller-user' ? owner.sellerId : null,
           guestTokenHash: owner.kind === 'guest' ? Buffer.from(owner.tokenHash, 'hex') : null,
           turns: conversation.turns,
           retentionDays: conversation.retentionDays,
@@ -125,7 +137,8 @@ export class PrismaConversationRepository implements ConversationRepository {
       );
       // A destroyed key is a purged conversation: nothing to read.
       if (!text.ok) return [];
-      messages.push({ role: row.role === 'buyer' ? 'buyer' : 'assistant', text: text.value });
+      // The user's side of a buyer or a seller conversation, and the assistant's.
+      messages.push({ role: isAssistantRole(row.role) ? 'assistant' : 'buyer', text: text.value });
     }
     return messages;
   }
@@ -186,7 +199,7 @@ export class PrismaConversationRepository implements ConversationRepository {
     // Through the buyer list's partial (market, account, last_message_at) index, then a small sort
     // over one account's conversations; only the two instants are selected.
     const rows = await this.prisma.tx(market).assistantConversation.findMany({
-      where: { marketId: market.marketId, accountId },
+      where: { marketId: market.marketId, accountId, sellerId: null },
       orderBy: [{ startedAt: direction }, { id: direction }],
       skip: window.offset,
       take: window.limit,
@@ -200,7 +213,7 @@ export class PrismaConversationRepository implements ConversationRepository {
 
   countOfAccount(market: MarketContext, accountId: Id<'Account'>): Promise<number> {
     return this.prisma.tx(market).assistantConversation.count({
-      where: { marketId: market.marketId, accountId },
+      where: { marketId: market.marketId, accountId, sellerId: null },
     });
   }
 
@@ -229,6 +242,7 @@ export class PrismaConversationRepository implements ConversationRepository {
       where: {
         marketId: market.marketId,
         accountId,
+        sellerId: null,
         lastMessageAt: { gte: dateOf(oldest) },
         AND: [
           { OR: windows },
@@ -319,7 +333,7 @@ export class PrismaConversationRepository implements ConversationRepository {
 
   async deleteOwn(market: MarketContext, id: string, accountId: Id<'Account'>): Promise<boolean> {
     const tx = this.prisma.tx(market);
-    const owned = { marketId: market.marketId, id, accountId };
+    const owned = { marketId: market.marketId, id, accountId, sellerId: null };
     const row = await tx.assistantConversation.findFirst({
       where: owned,
       select: { retentionDays: true },
@@ -335,19 +349,24 @@ export class PrismaConversationRepository implements ConversationRepository {
   async purgeExpired(
     market: MarketContext,
     now: Temporal.Instant,
-    currentDays: { readonly customer: number; readonly guest: number },
+    currentDays: { readonly customer: number; readonly guest: number; readonly seller: number },
     limit: number,
   ): Promise<number> {
     const tx = this.prisma.tx(market);
     let purged = 0;
-    for (const kind of ['customer', 'guest'] as const) {
+    const ownerOf = {
+      customer: { accountId: { not: null }, sellerId: null },
+      guest: { accountId: null },
+      seller: { sellerId: { not: null } },
+    } as const;
+    for (const kind of ['customer', 'guest', 'seller'] as const) {
       for (const stored of STORED_RETENTIONS) {
         if (purged >= limit) return purged;
         const days = Math.max(1, Math.min(stored, currentDays[kind]));
         const expired = {
           marketId: market.marketId,
           retentionDays: stored,
-          ...(kind === 'customer' ? { accountId: { not: null } } : { accountId: null }),
+          ...ownerOf[kind],
           lastMessageAt: { lt: new Date(now.epochMilliseconds - days * DAY_MS) },
         };
         const rows = await tx.assistantConversation.findMany({

@@ -3,6 +3,7 @@
 export * from './catalog.facade';
 export * from './catalog-index.facade';
 export * from './catalog-assistant.facade';
+export * from './catalog-seller-assistant.facade';
 export * from './catalog-activities.facade';
 export * from './catalog-cultures.facade';
 export * from './catalog-filters.facade';
@@ -67,6 +68,7 @@ export {
   CATALOG_BRAND_READ,
   CATALOG_CATEGORY_PROPOSAL_DECIDE,
   CATALOG_OWN_IMPORT_RUN,
+  CATALOG_OWN_PRODUCT_EDIT,
   CATALOG_OWN_PRODUCT_VIEW,
   CATALOG_PERMISSIONS,
   CATALOG_PLATFORM_IMPORT_RUN,

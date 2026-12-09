@@ -68,12 +68,13 @@ export interface SignInRecordRepository {
   /**
    * The instant of the account's latest successful sign-in other than the one that opened
    * `exceptSession` (the caller's own), or null when the records hold none (they are kept for
-   * the Market's retention only). Read-only.
+   * the Market's retention only). `exceptSession` null: any session (the admin seller page's
+   * Owner & security tab). Read-only.
    */
   latestSuccessBefore(
     market: MarketContext,
     accountId: Id<'Account'>,
-    exceptSession: Id<'Session'>,
+    exceptSession: Id<'Session'> | null,
   ): Promise<Temporal.Instant | null>;
 
   /**

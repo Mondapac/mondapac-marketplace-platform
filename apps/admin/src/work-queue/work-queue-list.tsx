@@ -30,7 +30,7 @@ import {
 } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { toCsv, toXlsx, type Cell } from '../assistant-insights/export-file.ts';
 import { shortInstantInZone } from '../shared/format.ts';
 import { useLevelText, useQueueDefinitions, useStatusText } from './labels.ts';
@@ -78,12 +78,18 @@ const withSearch = (current: Query, q: string): Query => ({ ...current, q });
 export function WorkQueueList({
   answer,
   initialView,
+  initialQueue = null,
   accountId,
   marketId,
   zone,
 }: {
   readonly answer: WorkQueueAnswer;
   readonly initialView: View;
+  /**
+   * The queue a link pointed at (`?queue=<key>`, the card's row for a queue with no list yet): its
+   * row is tinted and the page moves to it once.
+   */
+  readonly initialQueue?: string | null;
   readonly accountId: string;
   readonly marketId: string;
   /** The IANA zone of the queue's times (ADR-0005). */
@@ -112,6 +118,14 @@ export function WorkQueueList({
     setColumns(cleanColumns(readIds(browserStorage(), storageKey)));
   }, [storageKey]);
   const status = useListLoading(false, true);
+  // The row a link pointed at: brought into view and focused once, on arrival.
+  const pointed = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const target = pointed.current;
+    if (target === null) return;
+    target.scrollIntoView?.({ block: 'center' });
+    target.focus({ preventScroll: true });
+  }, []);
 
   const generated = Date.parse(answer.generatedAt);
   const now = Number.isNaN(generated) ? Date.now() : generated;
@@ -128,6 +142,17 @@ export function WorkQueueList({
   const oldestOf = (row: WorkQueueRow): string | null =>
     row.state.kind === 'ok' ? row.state.oldestAt : null;
 
+  // "Overdue after": when an item of the queue turns overdue; a promise (deadline) queue is
+  // overdue when its own date passes.
+  const limitText = (row: WorkQueueRow): string | null => {
+    if (row.signal === 'deadline') return t('limit.deadline');
+    if (row.state.kind !== 'ok' || row.state.limitMinutes === null) return null;
+    const minutes = row.state.limitMinutes;
+    // Hours up to a week (48 hours stays 48 hours), whole days beyond.
+    if (minutes % 60 === 0 && minutes < 10080) return t('limit.hours', { count: minutes / 60 });
+    if (minutes % 1440 === 0) return t('limit.days', { count: minutes / 1440 });
+    return t('limit.minutes', { count: minutes });
+  };
   const columnName = (id: OptionalColumn) => t(`col.${id}`);
   const optionalColumn = (id: OptionalColumn): SuperColumn<WorkQueueRow> => {
     switch (id) {
@@ -169,6 +194,15 @@ export function WorkQueueList({
             );
           },
         };
+      case 'limit':
+        return {
+          id,
+          header: columnName(id),
+          cell: (row) => {
+            const text = limitText(row);
+            return text === null ? '-' : text;
+          },
+        };
       case 'status':
         return {
           id,
@@ -195,7 +229,12 @@ export function WorkQueueList({
       headClassName: 'min-w-64',
       cell: (row) =>
         row.href === null ? (
-          <div className="flex min-w-0 flex-col">
+          <div
+            className="flex min-w-0 flex-col outline-none"
+            {...(row.key === initialQueue
+              ? { id: `queue-${row.key}`, ref: pointed, tabIndex: -1 }
+              : {})}
+          >
             <span className="font-medium wrap-anywhere">{row.label}</span>
             <span className="text-sm text-fg-muted">{t('no-list')}</span>
           </div>
@@ -255,6 +294,7 @@ export function WorkQueueList({
         t('col.overdue'),
         t('col.oldest'),
         t('col.due'),
+        t('col.limit'),
         t('col.status'),
       ];
       const lines: Cell[][] = shown.map((row) => {
@@ -267,6 +307,7 @@ export function WorkQueueList({
           row.state.kind === 'ok' ? row.state.overdue : '',
           deadline ? '' : (oldestOf(row) ?? ''),
           deadline ? (oldestOf(row) ?? '') : '',
+          limitText(row) ?? '',
           statusOf(row) ||
             (status === 'clear' ? t('state.clear') : status === 'waiting' ? t('no-status') : ''),
         ];
@@ -306,6 +347,7 @@ export function WorkQueueList({
   return (
     <SuperList
       heading={{
+        title: t('title'),
         actions: (
           <Button variant="secondary" disabled={shown.length === 0} onClick={() => setDialog(true)}>
             {t('export.button')}
@@ -452,6 +494,7 @@ export function WorkQueueList({
           rowId={(row) => row.key}
           rowName={(row) => row.label}
           columns={tableColumns}
+          highlightedId={initialQueue}
           actions={{
             header: t('col.actions'),
             label: (name) => t('row.menu', { name }),

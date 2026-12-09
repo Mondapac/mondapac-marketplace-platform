@@ -4,6 +4,12 @@ import { MODEL_MAP } from '../../generated/model-map';
 import { AuditActionCatalogue } from '../audit/audit-action-catalogue';
 import { AUDIT_CHAIN_STORE, type AuditChainStore } from '../audit/audit-chain-store';
 import { AUDIT_TRAIL_READER, type AuditTrailReader } from '../audit/audit-trail-reader';
+import {
+  SUBJECT_ACTIVITY_CONSUMERS,
+  SUBJECT_ACTIVITY_READER,
+  type SubjectActivityReader,
+} from '../audit/subject-activity-reader';
+import { createSubjectActivityReader } from './audit/prisma-subject-activity-reader';
 import { AUDIT_WRITER, type AuditWriter } from '../audit/audit-writer';
 import { CLOCK } from '../clock/clock.module';
 import type { AppConfig } from '../config/app-config';
@@ -310,6 +316,22 @@ export class PersistenceModule {
       provide: AUDIT_TRAIL_READER,
       inject: [AuditActionCatalogue],
       useFactory: (catalogue: AuditActionCatalogue) => createAuditTrailReader(owner, catalogue),
+    };
+  }
+
+  /**
+   * The activity reader of one subject across modules (docs/design/domain/platform-audit.md 10),
+   * bound by a consumer listed in `SUBJECT_ACTIVITY_CONSUMERS` only: `providers:
+   * [PersistenceModule.subjectActivityReaderFor('sellers')]`. A module never exports the token.
+   */
+  static subjectActivityReaderFor(consumer: string): FactoryProvider<SubjectActivityReader> {
+    if (!SUBJECT_ACTIVITY_CONSUMERS.includes(consumer)) {
+      throw new Error(`"${consumer}" may not read the activity of a subject across modules`);
+    }
+    return {
+      provide: SUBJECT_ACTIVITY_READER,
+      inject: [AuditActionCatalogue],
+      useFactory: (catalogue: AuditActionCatalogue) => createSubjectActivityReader(catalogue),
     };
   }
 

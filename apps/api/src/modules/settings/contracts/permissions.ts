@@ -152,6 +152,30 @@ export const SETTINGS_ORDER_ACCEPTANCE_MANAGE = definePermission('settings', {
 });
 
 /**
+ * See the Social media settings page: the footer's networks, their links and the company ABN.
+ * Protected like the manage key (and like `settings.reviews.view`): the Viewer default role
+ * already holds the most keys a seeded role may list (40), so a new view key is given through a
+ * custom role, and the Platform Administrator holds it by definition.
+ */
+export const SETTINGS_SOCIAL_MEDIA_VIEW = definePermission('settings', {
+  key: 'settings.social-media.view',
+  scope: 'platform',
+  protected: true,
+});
+
+/**
+ * Change the Social media settings (footer pages, phase 4). Protected: a link entered here is
+ * shown on every page of the buyer site, so only the Platform Administrator role holds it unless
+ * a senior custom role is given it. Every change is audited (set or not set; the text is on the
+ * history row) and, where the Market reviews the area, reviewed.
+ */
+export const SETTINGS_SOCIAL_MEDIA_MANAGE = definePermission('settings', {
+  key: 'settings.social-media.manage',
+  scope: 'platform',
+  protected: true,
+});
+
+/**
  * See the Market's buyer reviews settings (reviews v2 phase 0): the status, the emergency stop,
  * the windows, the publish mode, the automatic checks and the seller tools, with their history.
  * Protected, like the old reviews switch's `reviews.settings.view`: only the Platform
@@ -218,4 +242,6 @@ export const SETTINGS_PERMISSIONS = declarePermissions('settings', [
   SETTINGS_ORDER_ACCEPTANCE_VIEW,
   SETTINGS_REVIEWS_MANAGE,
   SETTINGS_REVIEWS_VIEW,
+  SETTINGS_SOCIAL_MEDIA_MANAGE,
+  SETTINGS_SOCIAL_MEDIA_VIEW,
 ]);

@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261207-unfair-trading-practices-readiness",
+  "area": "orders",
+  "title": "آمادگی برای Unfair Trading Practices پیش از ۱ ژوئیهٔ ۲۰۲۷",
+  "desc": "قانون جدید رفتارهای تجاری ناعادلانهٔ استرالیا از ۱ ژوئیهٔ ۲۰۲۷؛ متن صفحه‌ها، جریان لغو و تمدید، به‌ویژه عضویت ویژه، باید پیش از آن بازبینی شوند.",
+  "src": "design/storefront/footer-pages/footer-pages-draft-fa.html بخش ۹",
+  "date": "2026-12-07",
+  "trig": "پیش از ۱ ژوئیهٔ ۲۰۲۷ یا پیش از راه‌اندازی عضویت ویژه",
+  "prio": "متوسط",
+  "status": "موکول"
+}

@@ -28,6 +28,8 @@ import { ListTranslationsToApprove } from './use-cases/list-translations-to-appr
 import { ReadCatalogueVersion } from './use-cases/read-catalogue-version.use-case';
 import { ReadTranslationCatalogue } from './use-cases/read-translation-catalogue.use-case';
 import { SaveTranslation } from './use-cases/save-translation.use-case';
+import { ReadPageTexts } from './use-cases/read-page-texts.use-case';
+import { SyncPageTexts } from './use-cases/sync-page-texts.use-case';
 import { SyncTranslationKeys } from './use-cases/sync-translation-keys.use-case';
 import { ViewTranslationCoverage } from './use-cases/view-translation-coverage.use-case';
 
@@ -210,6 +212,103 @@ describe.each([['AU'], ['ZZ']] as const)('translation store of market %s', (code
     it('is a job of the system alone', async () => {
       const refused = await new SyncTranslationKeys(gate, deps).execute(admin(), {});
       expect(failure(refused)).toEqual({ code: 'access.denied' });
+    });
+  });
+
+  describe('page texts (storefront information pages)', () => {
+    const syncPage = (prefix: unknown, texts: unknown, context = system()) =>
+      new SyncPageTexts(gate, deps).execute(context, { prefix, texts });
+    const pageTexts = (language: string, prefix: string) =>
+      new ReadPageTexts(gate, deps).execute(anonymous(), { language, prefix });
+    const HELP = [
+      { key: 'page.help.p1.b0', english: 'Who we are' },
+      { key: 'page.help.p1.b1', english: 'Read our <l1>returns policy</l1>.' },
+    ];
+
+    it('keeps the page keys exactly the published texts, and a release sync leaves them alone', async () => {
+      expect(ok(await syncPage('page.help.', HELP))).toEqual({
+        inserted: 2,
+        changed: 0,
+        revived: 0,
+        obsolete: 0,
+      });
+      expect(store.keyRows.get(market.marketId)?.get('page.help.p1.b0')?.kind).toBe('page');
+      // The same texts again change nothing (a repeated delivery is harmless).
+      expect(ok(await syncPage('page.help.', HELP))).toEqual({
+        inserted: 0,
+        changed: 0,
+        revived: 0,
+        obsolete: 0,
+      });
+      ok(
+        await save({
+          language: 'fa',
+          key: 'page.help.p1.b0',
+          text: 'ما که هستیم',
+          expectedVersion: 0,
+        }),
+      );
+      // The page texts are not the site's catalogue; they are read with their page.
+      expect(ok(await catalogue('fa'))?.messages).toEqual({});
+      expect(ok(await pageTexts('fa', 'page.help.'))).toEqual({
+        language: 'fa',
+        texts: { 'page.help.p1.b0': 'ما که هستیم' },
+      });
+      // A new release neither obsoletes nor overwrites them.
+      manifest = manifestOf(200, SITE);
+      ok(await sync());
+      expect(store.keyRows.get(market.marketId)?.get('page.help.p1.b0')?.state).toBe('active');
+      // The English moves: the translation is Changed and no longer served; a text gone from
+      // the page is Obsolete.
+      expect(
+        ok(await syncPage('page.help.', [{ key: 'page.help.p1.b0', english: 'About us' }])),
+      ).toEqual({ inserted: 0, changed: 1, revived: 0, obsolete: 1 });
+      expect(ok(await pageTexts('fa', 'page.help.'))?.texts).toEqual({});
+      expect(store.keyRows.get(market.marketId)?.get('page.help.p1.b1')?.state).toBe('obsolete');
+      // Another page's keys are untouched by this page's sync.
+      ok(await syncPage('page.about.', [{ key: 'page.about.p2.b0', english: 'Hello' }]));
+      expect(store.keyRows.get(market.marketId)?.get('page.help.p1.b0')?.state).toBe('active');
+    });
+
+    it('holds every translation of a legal page for a second person', async () => {
+      ok(await syncPage('legal.terms.', [{ key: 'legal.terms.p1.b0', english: 'Our terms' }]));
+      const saved = ok(
+        await save({
+          language: 'fa',
+          key: 'legal.terms.p1.b0',
+          text: 'شرایط ما',
+          expectedVersion: 0,
+        }),
+      );
+      expect(saved.row).toMatchObject({ status: 'needs-approval', sensitive: true });
+      expect(ok(await pageTexts('fa', 'legal.terms.'))?.texts).toEqual({});
+      ok(await approve({ language: 'fa', key: 'legal.terms.p1.b0', expectedVersion: 1 }));
+      expect(ok(await pageTexts('fa', 'legal.terms.'))?.texts).toEqual({
+        'legal.terms.p1.b0': 'شرایط ما',
+      });
+    });
+
+    it('is a sync of the system alone, with page keys under the page prefix only', async () => {
+      expect(failure(await syncPage('page.help.', HELP, admin()))).toEqual({
+        code: 'access.denied',
+      });
+      for (const [prefix, texts] of [
+        ['header.', [{ key: 'header.x', english: 'X' }]],
+        ['page.help.', [{ key: 'page.about.p1.b0', english: 'X' }]],
+        ['page.help.', [{ key: 'page.help.p1.b0', english: '' }]],
+        ['page.help.', [HELP[0], HELP[0]]],
+        ['page.help.', 'nope'],
+      ] as const) {
+        expect(failure(await syncPage(prefix, texts))).toMatchObject({ code: 'validation.failed' });
+      }
+    });
+
+    it('reads nothing for the default language, a language not Published or a bad prefix', async () => {
+      ok(await syncPage('page.help.', HELP));
+      addLanguage('ar', 'draft');
+      expect(ok(await pageTexts(deps.defaults.defaultLanguage(market), 'page.help.'))).toBeNull();
+      expect(ok(await pageTexts('ar', 'page.help.'))).toBeNull();
+      expect(ok(await pageTexts('fa', 'header.'))).toBeNull();
     });
   });
 

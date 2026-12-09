@@ -1,5 +1,6 @@
 import 'server-only';
 import {
+  NavBadgeProvider,
   AppShell,
   PageTitle,
   PaletteSearchButton,
@@ -23,6 +24,18 @@ import {
 import { getTranslations } from 'next-intl/server';
 import { cookies, headers } from 'next/headers';
 import type { ReactNode } from 'react';
+import {
+  ASSISTANT_MENU_IDS,
+  ASSISTANT_PATH,
+  offersAssistant,
+  showsAssistantButton,
+  type AssistantStatus,
+} from '../assistant/assistant-logic.ts';
+import {
+  SellerAssistantButton,
+  SellerAssistantPanel,
+  SellerAssistantProvider,
+} from '../assistant/seller-assistant.tsx';
 import { UserMenu } from '../auth/user-menu.tsx';
 import { SellerHelpButton, SellerHelpPanel, SellerHelpProvider } from '../help/seller-help.tsx';
 import { sellerNav, sellerNavItems } from '../nav.ts';
@@ -30,10 +43,13 @@ import { sellerGoShortcuts, sellerPaletteEntries } from '../palette.ts';
 import { settingEntries, visibleSettings } from '../settings/settings-nav.ts';
 import { SellerNotifications } from '../notifications/seller-notifications.tsx';
 import { showsNoticeBell } from '../notifications/types.ts';
+import { TasksNavBadge } from '../work-queue/tasks-badge.tsx';
+import { mayHaveTasks } from '../work-queue/queues.ts';
 import { StepUpProvider } from '../step-up/step-up.tsx';
 import { PanelNavigationProgress } from '../shared/navigation-progress.tsx';
 import { panelHostFor } from './bff.ts';
 import { panelConfig } from './config.ts';
+import { serverGet } from './server-fetch.ts';
 import type { SellerSession } from './session.ts';
 
 /**
@@ -92,6 +108,13 @@ export async function SellerShell({
         active: item.id === activeId,
       }))
     : undefined;
+  // The assistant's button shows only where it can be used and only when it is not off: one
+  // short read of its state on the Products and Offers pages, none elsewhere. A slow or failed
+  // read leaves the button out; the page works as usual.
+  const assistant =
+    offersAssistant(session.sellerAccessState, session.permissionKeys) &&
+    ASSISTANT_MENU_IDS.includes(activeId) &&
+    (await assistantShown());
   const marketId = panelHostFor(panelConfig(), (await headers()).get('host'))?.marketId ?? '';
   const entries = sellerPaletteEntries(session.sellerAccessState, session.permissionKeys, (key) =>
     t(key),
@@ -106,63 +129,84 @@ export async function SellerShell({
       labels={panelToolsLabels((key) => t.raw(key) as string)}
     >
       <PanelNavigationProgress />
-      <SellerHelpProvider>
-        <AppShell
-          bottomTabs={bottomTabs}
-          moreActive={bottomTabs?.every((tab) => !tab.active)}
-          labels={{
-            menu: t('nav.menu'),
-            close: t('nav.close'),
-            more: t('nav.more'),
-            main: t('nav.main'),
-            collapse: t('nav.collapse'),
-            expand: t('nav.expand'),
-            toasts: { region: t('toast.region'), close: t('toast.close') },
-          }}
-          collapsed={collapsed}
-          sidebar={
-            <Sidebar
-              panelName={t('panel.name')}
-              items={items}
-              groups={sellerNav.groups}
-              activeId={activeId}
-              label={(key) => t(key)}
-              openGroups={openGroups}
-              settings={settings}
-            />
-          }
-          topbar={
-            <Topbar
-              pageTitle={title}
-              trail={trail ?? navTrail(items, activeId, title, (key) => t(key), sellerNav.groups)}
-              trailLabel={t('nav.breadcrumb')}
-              phoneTitle={<PageTitle fallback={title} />}
-              titleAction={<PinButton />}
-              actions={
-                <>
-                  <span className="hidden md:inline-flex">
-                    <PinButton />
-                  </span>
-                  <SellerHelpButton />
-                  <ShortcutsButton />
-                  <PaletteSearchButton />
-                  {bell ? <SellerNotifications csrfToken={session.csrfToken} /> : null}
-                  <UserMenu
-                    name={session.displayName}
-                    email={session.email}
-                    theme={themeChoice(jar.get(THEME_COOKIE)?.value)}
-                    approved={session.sellerAccessState === 'approved'}
-                    csrfToken={session.csrfToken}
-                  />
-                </>
+      <NavBadgeProvider>
+        <TasksNavBadge
+          enabled={session.sellerAccessState === 'approved' && mayHaveTasks(session.permissionKeys)}
+        />
+        <SellerHelpProvider>
+          <SellerAssistantProvider enabled={assistant}>
+            <AppShell
+              bottomTabs={bottomTabs}
+              moreActive={bottomTabs?.every((tab) => !tab.active)}
+              labels={{
+                menu: t('nav.menu'),
+                close: t('nav.close'),
+                more: t('nav.more'),
+                main: t('nav.main'),
+                collapse: t('nav.collapse'),
+                expand: t('nav.expand'),
+                toasts: { region: t('toast.region'), close: t('toast.close') },
+              }}
+              collapsed={collapsed}
+              sidebar={
+                <Sidebar
+                  panelName={t('panel.name')}
+                  items={items}
+                  groups={sellerNav.groups}
+                  activeId={activeId}
+                  label={(key) => t(key)}
+                  openGroups={openGroups}
+                  settings={settings}
+                />
               }
-            />
-          }
-        >
-          <StepUpProvider>{children}</StepUpProvider>
-          <SellerHelpPanel />
-        </AppShell>
-      </SellerHelpProvider>
+              topbar={
+                <Topbar
+                  pageTitle={title}
+                  trail={
+                    trail ?? navTrail(items, activeId, title, (key) => t(key), sellerNav.groups)
+                  }
+                  trailLabel={t('nav.breadcrumb')}
+                  phoneTitle={<PageTitle fallback={title} />}
+                  titleAction={<PinButton />}
+                  actions={
+                    <>
+                      <span className="hidden md:inline-flex">
+                        <PinButton />
+                      </span>
+                      <SellerHelpButton />
+                      <SellerAssistantButton />
+                      <ShortcutsButton />
+                      <PaletteSearchButton />
+                      {bell ? <SellerNotifications csrfToken={session.csrfToken} /> : null}
+                      <UserMenu
+                        name={session.displayName}
+                        email={session.email}
+                        theme={themeChoice(jar.get(THEME_COOKIE)?.value)}
+                        approved={session.sellerAccessState === 'approved'}
+                        csrfToken={session.csrfToken}
+                      />
+                    </>
+                  }
+                />
+              }
+            >
+              <StepUpProvider>{children}</StepUpProvider>
+              <SellerHelpPanel />
+              {assistant ? (
+                <SellerAssistantPanel
+                  csrfToken={session.csrfToken}
+                  supportEmail={panelConfig().supportEmail}
+                />
+              ) : null}
+            </AppShell>
+          </SellerAssistantProvider>
+        </SellerHelpProvider>
+      </NavBadgeProvider>
     </PanelTools>
   );
+}
+
+async function assistantShown(): Promise<boolean> {
+  const read = await serverGet<AssistantStatus>(ASSISTANT_PATH, { timeoutMs: 1500 });
+  return showsAssistantButton(read.kind === 'ok' ? read.body : null);
 }

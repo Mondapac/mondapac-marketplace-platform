@@ -9,7 +9,7 @@ vi.mock('next/navigation', () => ({ useRouter: () => router }));
 vi.mock('../api/client.ts', () => ({ callApi: vi.fn() }));
 
 import { callApi } from '../api/client.ts';
-import { accessProblemOf, SellerAccessCard, SUSPEND_REASON_MAX } from './seller-access-card.tsx';
+import { accessProblemOf, SellerAccessAction, SUSPEND_REASON_MAX } from './seller-access-card.tsx';
 import { expectNoToast, expectToast } from '../../test/toast-spy.ts';
 
 const call = vi.mocked(callApi);
@@ -18,7 +18,7 @@ const SELLER = '0190a000-0000-7000-8000-0000000000a1';
 function mount(access: 'approved' | 'suspended') {
   return render(
     <NextIntlClientProvider locale="en-AU" messages={messages}>
-      <SellerAccessCard sellerId={SELLER} access={access} csrfToken="csrf" />
+      <SellerAccessAction sellerId={SELLER} access={access} csrfToken="csrf" />
     </NextIntlClientProvider>,
   );
 }
@@ -36,7 +36,7 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-describe('SellerAccessCard: suspend', () => {
+describe('SellerAccessAction: suspend', () => {
   it('suspends an approved seller with the trimmed reason and re-reads the page', async () => {
     call.mockResolvedValue({ ok: true, status: 200, body: { code: 'seller-access.suspended' } });
     mount('approved');
@@ -131,7 +131,7 @@ describe('SellerAccessCard: suspend', () => {
   });
 });
 
-describe('SellerAccessCard: lift suspension', () => {
+describe('SellerAccessAction: lift suspension', () => {
   it('lifts a suspension after one confirmation, with an empty body', async () => {
     call.mockResolvedValue({ ok: true, status: 200, body: { code: 'seller-access.reinstated' } });
     mount('suspended');

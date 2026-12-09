@@ -9,6 +9,7 @@ import type { Temporal } from '@mondapac/shared-kernel';
  * this list and the registered actions are exactly the same keys.
  */
 export const STEP_UP_ACTION_KEYS = [
+  'assistant.seller-settings.change',
   'assistant.settings.resume',
   'blog.post.self-approve',
   'catalog.category-review.change',
@@ -58,6 +59,7 @@ export const STEP_UP_ACTION_KEYS = [
   'settings.offer-review.change',
   'settings.order-acceptance.change',
   'settings.reviews.change',
+  'storefront.legal-page.publish',
   'storefront.seo.change-protected',
   'system-requests.policy.change',
   'system-requests.request.decide-high',

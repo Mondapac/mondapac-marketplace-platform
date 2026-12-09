@@ -243,3 +243,95 @@ export class AdminSellerListPageView {
   })
   next!: string | null;
 }
+
+/** The seller's owner on the Owner & security tab (seller page v2, phase 7). Personal data. */
+export class AdminSellerOwnerAccountView {
+  @ApiProperty({ type: String, nullable: true })
+  displayName!: string | null;
+
+  @ApiProperty({
+    description: 'Masked (s***@g***.com) unless emailMasked is false: an audited reveal.',
+  })
+  email!: string;
+
+  @ApiProperty()
+  emailMasked!: boolean;
+
+  @ApiProperty()
+  emailVerified!: boolean;
+
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    description: 'The latest successful sign-in the records still hold.',
+  })
+  lastSignInAt!: string | null;
+
+  @ApiProperty({ enum: ['on', 'off'] })
+  secondFactor!: 'on' | 'off';
+}
+
+/** The pending owner invitation of a seller with no owner; the address is always masked. */
+export class AdminSellerOwnerInvitationView {
+  @ApiProperty({ description: 'Masked (s***@g***.com).' })
+  email!: string;
+
+  @ApiProperty({ format: 'date-time' })
+  sentAt!: string;
+
+  @ApiProperty({ type: String, format: 'date-time', nullable: true })
+  expiresAt!: string | null;
+}
+
+/** Who took a suspension or reinstatement. */
+export class AdminSellerSuspensionDecider {
+  @ApiProperty({ enum: ['admin', 'system'] })
+  kind!: 'admin' | 'system';
+
+  @ApiProperty({ type: String, nullable: true, description: 'The admin display name.' })
+  displayName!: string | null;
+}
+
+/** One suspension or reinstatement: never the reason. */
+export class AdminSellerSuspensionView {
+  @ApiProperty({ enum: ['suspended', 'reinstated'] })
+  kind!: 'suspended' | 'reinstated';
+
+  @ApiProperty({ format: 'date-time' })
+  decidedAt!: string;
+
+  @ApiProperty({ type: AdminSellerSuspensionDecider })
+  decidedBy!: AdminSellerSuspensionDecider;
+}
+
+/** The suspension history, newest first. */
+export class AdminSellerSuspensionsView {
+  @ApiProperty({ type: [AdminSellerSuspensionView] })
+  entries!: AdminSellerSuspensionView[];
+
+  @ApiProperty({ description: 'More decisions exist than were read.' })
+  truncated!: boolean;
+}
+
+/** GET identity/admin/sellers/:sellerId/owner (seller page v2, phase 7). */
+export class AdminSellerOwnerReadView {
+  @ApiProperty({ format: 'uuid' })
+  sellerId!: string;
+
+  @ApiProperty({ enum: ['pending', 'approved', 'rejected', 'suspended'] })
+  state!: string;
+
+  @ApiProperty({ type: AdminSellerOwnerAccountView, nullable: true })
+  owner!: AdminSellerOwnerAccountView | null;
+
+  @ApiProperty({ type: AdminSellerOwnerInvitationView, nullable: true })
+  invitation!: AdminSellerOwnerInvitationView | null;
+
+  @ApiProperty({
+    type: AdminSellerSuspensionsView,
+    nullable: true,
+    description: 'Null when the decisions could not be read.',
+  })
+  suspensions!: AdminSellerSuspensionsView | null;
+}

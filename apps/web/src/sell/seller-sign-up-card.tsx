@@ -22,6 +22,11 @@ type Resend =
   | { readonly kind: 'throttled'; readonly minutes: number };
 
 const privacyLink = (chunks: ReactNode) => <Link href="/privacy">{chunks}</Link>;
+const termsLinks = {
+  terms: (chunks: ReactNode) => <Link href="/sell/terms">{chunks}</Link>,
+  privacy: privacyLink,
+  guidelines: (chunks: ReactNode) => <Link href="/sell/guidelines">{chunks}</Link>,
+};
 
 /**
  * The sell page's form card (identity `ux.md` A2, then A3 "Check your email"). Name, email and
@@ -33,12 +38,18 @@ export function SellerSignUpCard({
   passwordMin,
   passwordMax,
   signInUrl,
+  sellerTermsLive = false,
   submit = signUpSeller,
   resend = resendSellerEmail,
 }: {
   readonly passwordMin: number;
   readonly passwordMax: number;
   readonly signInUrl: string;
+  /**
+   * Whether the Seller terms page is published. The "you agree to the Seller terms" line shows
+   * only then: nobody is asked to accept terms they cannot read (they wait for the lawyer).
+   */
+  readonly sellerTermsLive?: boolean;
   readonly submit?: (input: SellerSignUpInput) => Promise<SellerSignUpAnswer>;
   readonly resend?: (email: string) => Promise<SellerSignUpAnswer>;
 }) {
@@ -261,6 +272,9 @@ export function SellerSignUpCard({
           error={message('password')}
         />
         <p className="sg-note">{t.rich('form.privacy-notice', { privacy: privacyLink })}</p>
+        {sellerTermsLive ? (
+          <p className="sg-note">{t.rich('form.terms-notice', termsLinks)}</p>
+        ) : null}
         <button className="btn" type="submit" disabled={pending || blocked} aria-busy={pending}>
           {pending ? t('form.sending') : t('form.submit')}
         </button>

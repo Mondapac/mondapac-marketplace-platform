@@ -1,7 +1,12 @@
 import { ok } from '@mondapac/shared-kernel';
 import type { FactoryProvider } from '@nestjs/common';
 import { CART_ASSISTANT_FACADE, type CartAssistantFacade } from '../../cart';
-import { CATALOG_ASSISTANT_FACADE, type CatalogAssistantFacade } from '../../catalog';
+import {
+  CATALOG_ASSISTANT_FACADE,
+  CATALOG_SELLER_ASSISTANT_FACADE,
+  type CatalogAssistantFacade,
+  type CatalogSellerAssistantFacade,
+} from '../../catalog';
 import { SELLERS_FACADE, type SellersFacade } from '../../sellers';
 import { SUPPORT_CONTACT_FACADE, type SupportContactFacade } from '../../notifications';
 import { SEARCH_ASSISTANT_FACADE, type SearchAssistantFacade } from '../../search';
@@ -49,13 +54,40 @@ import {
   INSIGHTS_REPOSITORY,
   type InsightsRepository,
 } from '../application/ports/insights.repository';
+import {
+  CHANGE_SET_REPOSITORY,
+  type ChangeSetRepository,
+} from '../application/ports/change-set.repository';
+import { PrismaChangeSetRepository } from './prisma-change-set.repository';
 import { CatalogueQuickPrompts } from './catalogue-quick-prompts';
 import { CryptoGuestTokens } from './crypto-guest-tokens';
 import { HmacPreviewTokens } from './hmac-preview-tokens';
 import { BasketAssistantTools } from './basket-assistant-tools';
 import { FacadeAssistantTools } from './facade-assistant-tools';
+import { FacadeSellerAssistantTools } from './facade-seller-assistant-tools';
 import { FacadeBasketSources } from './facade-basket-sources';
-import { GatewayAssistantRuntime } from './gateway-assistant-runtime';
+import {
+  GatewayAssistantRuntime,
+  GatewaySellerAssistantRuntime,
+} from './gateway-assistant-runtime';
+import { MembershipsSellerEntitlements } from './memberships-seller-entitlements';
+import {
+  PrismaSellerSettingsRepository,
+  PrismaSellerUsageRepository,
+} from './prisma-seller-assistant.repositories';
+import { MEMBERSHIPS_FACADE, type MembershipsFacade } from '../../memberships';
+import {
+  SELLER_ASSISTANT_ENTITLEMENTS,
+  SELLER_ASSISTANT_RUNTIME,
+  SELLER_ASSISTANT_TOOLS,
+  SELLER_SETTINGS_REPOSITORY,
+  SELLER_USAGE_REPOSITORY,
+  type SellerAssistantEntitlements,
+  type SellerAssistantRuntime,
+  type SellerAssistantTools,
+  type SellerSettingsRepository,
+  type SellerUsageRepository,
+} from '../application/ports/seller-assistant';
 import { PrismaAssistantSettingsRepository } from './prisma-assistant-settings.repository';
 import { PrismaConversationRepository } from './prisma-conversation.repository';
 import { PrismaFeedbackRepository } from './prisma-feedback.repository';
@@ -76,6 +108,45 @@ export const assistantProviders: readonly FactoryProvider[] = [
     provide: ASSISTANT_RUNTIME,
     inject: [AiGateway],
     useFactory: (gateway: AiGateway): AssistantRuntime => new GatewayAssistantRuntime(gateway),
+  },
+  // The seller assistant (phase 0): its Market settings, a seller team's use, the seller's plan
+  // through memberships' single entitlement function, and the gateway's seller chat.
+  {
+    provide: SELLER_SETTINGS_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): SellerSettingsRepository =>
+      new PrismaSellerSettingsRepository(prisma),
+  },
+  // The ChangeSet engine's store (phase 1).
+  {
+    provide: CHANGE_SET_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): ChangeSetRepository =>
+      new PrismaChangeSetRepository(prisma),
+  },
+  {
+    provide: SELLER_USAGE_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): SellerUsageRepository =>
+      new PrismaSellerUsageRepository(prisma),
+  },
+  {
+    provide: SELLER_ASSISTANT_ENTITLEMENTS,
+    inject: [MEMBERSHIPS_FACADE],
+    useFactory: (memberships: MembershipsFacade): SellerAssistantEntitlements =>
+      new MembershipsSellerEntitlements(memberships),
+  },
+  {
+    provide: SELLER_ASSISTANT_RUNTIME,
+    inject: [AiGateway],
+    useFactory: (gateway: AiGateway): SellerAssistantRuntime =>
+      new GatewaySellerAssistantRuntime(gateway),
+  },
+  {
+    provide: SELLER_ASSISTANT_TOOLS,
+    inject: [CATALOG_SELLER_ASSISTANT_FACADE],
+    useFactory: (catalog: CatalogSellerAssistantFacade): SellerAssistantTools =>
+      new FacadeSellerAssistantTools(catalog),
   },
   {
     provide: CONVERSATION_REPOSITORY,

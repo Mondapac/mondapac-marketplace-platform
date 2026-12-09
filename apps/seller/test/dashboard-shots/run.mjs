@@ -37,6 +37,7 @@ const browser = await chromium.launch();
 const views = [
   ['seller-dashboard', 'full', [1280, 768, 375, 360]],
   ['seller-dashboard-withheld', 'withheld', [1280]],
+  ['seller-needs-action-clear', 'na-clear', [1280, 375]],
   ['seller-dashboard-sparse', 'sparse', [1280]],
   ['seller-dashboard-empty', 'empty', [1280]],
   ['seller-dashboard-custom', 'custom', [1280, 768, 375, 360]],
@@ -99,7 +100,17 @@ for (const scheme of ['light', 'dark']) {
         () => globalThis.document.documentElement.scrollWidth > globalThis.innerWidth,
       );
       console.log(name, width, scheme, 'horizontal overflow:', over);
-      await page.screenshot({ path: join(out, `${name}-${width}-${scheme}.png`), fullPage: true });
+      // SHOTS_ELEMENT: a selector; only that element is captured (a card, not the whole page).
+      if (process.env.SHOTS_ELEMENT) {
+        await page
+          .locator(process.env.SHOTS_ELEMENT)
+          .screenshot({ path: join(out, `${name}-${width}-${scheme}.png`) });
+      } else {
+        await page.screenshot({
+          path: join(out, `${name}-${width}-${scheme}.png`),
+          fullPage: true,
+        });
+      }
       await ctx.close();
     }
   }

@@ -22,6 +22,7 @@ import {
   revokedMail,
 } from '../src/modules/certification/domain/decision-mail';
 import { aiAccessEnabledMail } from '../src/modules/sellers/domain/ai-access-mail';
+import { supportMessageMail } from '../src/modules/notifications/domain/support-message';
 import { suggestionNoticeMail } from '../src/modules/catalog/domain/attribute-suggestion-notice';
 import { categoryMoveNoticeMail } from '../src/modules/catalog/domain/category-move-notice';
 import { certificateExpiryNoticeMail } from '../src/modules/catalog/domain/certificate-expiry-notice';
@@ -230,6 +231,16 @@ function sellerNoticeSamples(): Sample[] {
       }),
     ),
     account('sellers-ai-access-enabled', aiAccessEnabledMail()),
+    account(
+      'notifications-support-message',
+      supportMessageMail({
+        name: 'Sara Ahmadi',
+        email: 'sara@example.com',
+        orderReference: 'MP-10482',
+        topic: 'order-problem',
+        message: 'One jar arrived broken.',
+      }),
+    ),
     account('certification-approved', approvedMail({ typeCode: 'halal' })),
     account(
       'certification-changes-requested',

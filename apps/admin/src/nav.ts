@@ -1,5 +1,9 @@
 import type { NavConfig } from '@mondapac/ui';
 import { settingsViewKeys } from './settings/settings-nav.ts';
+import { ADMIN_QUEUES } from './work-queue/queues.ts';
+
+/** Every key that opens a queue: the Work queue item shows for an admin holding any of them. */
+const INBOX_WORK_QUEUE_KEYS = [...new Set(ADMIN_QUEUES.map((queue) => queue.requires))];
 
 // Admin nav config (panels IA 3.1). The menu is daily work; what is set once and changed rarely
 // lives under Settings, one item pinned to the sidebar footer (the hub, settings/settings-nav.ts).
@@ -25,6 +29,16 @@ export const adminNav: NavConfig = {
   ],
   items: [
     { id: 'home', icon: 'home', labelKey: 'nav.home', href: '/' },
+    // First in Inbox (john, 7 Dec 2026): the whole work queue, badge = queues that need action.
+    {
+      id: 'work-queue',
+      icon: 'inbox',
+      labelKey: 'nav.work-queue',
+      href: '/work-queue',
+      group: 'inbox',
+      anyOf: [...INBOX_WORK_QUEUE_KEYS],
+      badgeSource: 'work-queue',
+    },
     {
       id: 'seller-requests',
       icon: 'store',
