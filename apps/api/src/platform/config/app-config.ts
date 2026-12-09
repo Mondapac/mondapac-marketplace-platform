@@ -57,15 +57,24 @@ const hostedMarkets = z
   .pipe(z.array(marketCode).min(1, 'HOSTED_MARKETS must list at least one market'))
   .refine((codes) => new Set(codes).size === codes.length, 'HOSTED_MARKETS has duplicates');
 
-/** The two process roles (platform persistence design 8; ADR-0006 decision 4, ADR-0008 decision 1). */
-export const APP_ROLES = ['api', 'worker'] as const;
+/**
+ * The process roles (platform persistence design 8; ADR-0006 decision 4, ADR-0008 decision 1):
+ * `api` serves HTTP, `worker` runs the relay and the scheduler, `photo-worker` runs the photo
+ * studio jobs and nothing else (photo studio phase 1b; its own deployment unit of the same image).
+ */
+export const APP_ROLES = ['api', 'worker', 'photo-worker'] as const;
 export type AppRole = (typeof APP_ROLES)[number];
 
 const envSchema = z.object({
   // Required, no default (PA7): a worker that silently started as `api` would relay nothing.
   APP_ROLE: z.enum(APP_ROLES, {
-    error: 'APP_ROLE is required and must be "api" or "worker"; there is no default',
+    error:
+      'APP_ROLE is required and must be "api", "worker" or "photo-worker"; there is no default',
   }),
+  // Photo worker (photo studio phase 1b): photos processed at once (1 or 2) and the most time one
+  // photo may take. Read only by the `photo-worker` role.
+  PHOTO_WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(2).default(1),
+  PHOTO_WORKER_JOB_TIMEOUT_MS: z.coerce.number().int().min(5_000).max(300_000).default(60_000),
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
@@ -490,6 +499,11 @@ export interface AppConfig {
    * Read by `main.ts` only (and `platform/worker/`, P 12.2 rule 3); a module never branches on it.
    */
   readonly appRole: AppRole;
+  /** The photo worker's limits (photo studio phase 1b); only the `photo-worker` role reads them. */
+  readonly photoWorker: {
+    readonly concurrency: number;
+    readonly jobTimeoutMs: number;
+  };
   readonly nodeEnv: 'development' | 'test' | 'production';
   /**
    * True when `NODE_ENV` was set in the environment, false when `nodeEnv` is the default. A
@@ -1176,6 +1190,10 @@ export function loadAppConfig(env: Record<string, string | undefined>): AppConfi
   }
   return Object.freeze({
     appRole: parsed.data.APP_ROLE,
+    photoWorker: Object.freeze({
+      concurrency: parsed.data.PHOTO_WORKER_CONCURRENCY,
+      jobTimeoutMs: parsed.data.PHOTO_WORKER_JOB_TIMEOUT_MS,
+    }),
     nodeEnv: parsed.data.NODE_ENV,
     nodeEnvExplicit: env.NODE_ENV !== undefined,
     port: parsed.data.PORT,

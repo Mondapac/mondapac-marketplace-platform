@@ -5,6 +5,8 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
+// `node scripts/dev-worker.mjs photo-worker` (`pnpm dev:photo-worker`) runs the photo studio worker.
+const role = process.argv[2] === 'photo-worker' ? 'photo-worker' : 'worker';
 const pnpm = process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm';
 const options = { stdio: 'inherit', shell: process.platform === 'win32' };
 
@@ -37,7 +39,7 @@ const nodeOptions = (process.env.NODE_OPTIONS ?? '')
   .join(' ');
 const worker = spawn(process.execPath, ['apps/api/dist/main'], {
   stdio: 'inherit',
-  env: { ...process.env, APP_ROLE: 'worker', NODE_OPTIONS: nodeOptions },
+  env: { ...process.env, APP_ROLE: role, NODE_OPTIONS: nodeOptions },
 });
 for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => worker.kill(signal));
 worker.on('exit', (code, signal) => process.exit(code ?? (signal ? 1 : 0)));

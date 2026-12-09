@@ -42,8 +42,27 @@ export interface JobDefinition {
    * seed (identity design 5.6). Default false.
    */
   readonly runAtStart?: boolean;
-  /** May outlive the lock after `maxRunMs` (see there); must be idempotent (P 7). */
-  run(context: JobContext): Promise<void>;
+  /**
+   * The process role that runs the job: `worker` (the default) ticks it from its scheduler;
+   * `photo-worker` leaves it to the photo worker's own loop (photo studio phase 1b), which calls
+   * `run` over and over while it answers `{ more: true }`. A `photo-worker` job takes no lock: it
+   * claims its own work and may run in several processes at once.
+   */
+  readonly unit?: JobUnit;
+  /**
+   * May outlive the lock after `maxRunMs` (see there); must be idempotent (P 7). A job of the
+   * `photo-worker` unit answers whether it did a piece of work and may find more at once.
+   */
+  run(context: JobContext): Promise<void | PhotoJobProgress>;
+}
+
+/** The process role that runs a job. */
+export type JobUnit = 'worker' | 'photo-worker';
+
+/** What a job of the `photo-worker` unit answers. */
+export interface PhotoJobProgress {
+  /** True when the run did work and the next run should start at once. */
+  readonly more: boolean;
 }
 
 export const DEFAULT_MAX_RUN_MS = 60_000;

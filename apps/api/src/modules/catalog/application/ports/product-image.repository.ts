@@ -28,12 +28,17 @@ export function masterObjectKey(productId: string, imageId: string): string {
   return `${productId}/${imageId}/master`;
 }
 
-/** Every file of a photo to delete with it: the renditions and the master, when there is one. */
+/**
+ * Every file of a photo to delete with it: the renditions, the studio versions and the master,
+ * where there are any.
+ */
 export function imageFileKeys(image: ProductImage): readonly string[] {
-  const keys = image.renditions.map((rendition) => rendition.objectKey);
-  return image.masterObjectKey === undefined || image.masterObjectKey === null
-    ? keys
-    : [...keys, image.masterObjectKey];
+  const keys = [...image.renditions.map((rendition) => rendition.objectKey)];
+  keys.push(...(image.studioObjectKeys ?? []));
+  if (image.masterObjectKey !== undefined && image.masterObjectKey !== null) {
+    keys.push(image.masterObjectKey);
+  }
+  return keys;
 }
 
 /** The object key of a rendition: the JPEG keeps the key it always had. */
@@ -73,6 +78,11 @@ export interface ProductImage {
    * never served. Deleted with the photo's files.
    */
   readonly masterObjectKey?: string | null;
+  /**
+   * The keys of the studio version's files (photo studio 1b), when the photo has any. Not
+   * renditions: no route serves them until the storefront and panels read them (phase 1d).
+   */
+  readonly studioObjectKeys?: readonly string[];
 }
 
 /** One photo of a revision: its place (1 is the primary photo) and what it is now. */

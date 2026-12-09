@@ -21,6 +21,7 @@ describe('loadAppConfig', () => {
 
     expect(config).toEqual({
       appRole: 'api',
+      photoWorker: { concurrency: 1, jobTimeoutMs: 60_000 },
       nodeEnv: 'development',
       nodeEnvExplicit: false,
       port: 3000,
@@ -902,9 +903,32 @@ describe('loadAppConfig', () => {
     });
   });
 
-  it.each(['api', 'worker'] as const)('takes the process role %s from APP_ROLE', (role) => {
-    expect(loadAppConfig({ HOSTED_MARKETS: 'AU', APP_ROLE: role }).appRole).toBe(role);
+  it('reads the photo worker limits, with defaults, and refuses values out of range', () => {
+    expect(
+      loadAppConfig({
+        HOSTED_MARKETS: 'AU',
+        APP_ROLE: 'photo-worker',
+        PHOTO_WORKER_CONCURRENCY: '2',
+        PHOTO_WORKER_JOB_TIMEOUT_MS: '90000',
+      }).photoWorker,
+    ).toEqual({ concurrency: 2, jobTimeoutMs: 90_000 });
+    for (const env of [
+      { PHOTO_WORKER_CONCURRENCY: '3' },
+      { PHOTO_WORKER_CONCURRENCY: '0' },
+      { PHOTO_WORKER_JOB_TIMEOUT_MS: '100' },
+    ]) {
+      expect(() =>
+        loadAppConfig({ HOSTED_MARKETS: 'AU', APP_ROLE: 'photo-worker', ...env }),
+      ).toThrow();
+    }
   });
+
+  it.each(['api', 'worker', 'photo-worker'] as const)(
+    'takes the process role %s from APP_ROLE',
+    (role) => {
+      expect(loadAppConfig({ HOSTED_MARKETS: 'AU', APP_ROLE: role }).appRole).toBe(role);
+    },
+  );
 
   it.each([
     ['missing', undefined],
@@ -920,7 +944,7 @@ describe('loadAppConfig', () => {
       } catch (error) {
         expect(error).toBeInstanceOf(InvalidConfigError);
         expect((error as InvalidConfigError).issues).toEqual([
-          'APP_ROLE: APP_ROLE is required and must be "api" or "worker"; there is no default',
+          'APP_ROLE: APP_ROLE is required and must be "api", "worker" or "photo-worker"; there is no default',
         ]);
       }
     },
