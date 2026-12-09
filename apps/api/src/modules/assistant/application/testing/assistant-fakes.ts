@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { encodePayload, Temporal } from '@mondapac/shared-kernel';
-import type { CallContext, Id, MarketContext, PendingEvent } from '@mondapac/shared-kernel';
+import type { CallContext, Id, MarketContext, PendingEvent, Result } from '@mondapac/shared-kernel';
 import type { OutboxWriter } from '../../../../platform/events/outbox-writer';
 import { NO_PERMISSION_KEYS } from '../../../../platform/events/outbox-writer';
 import { ASSISTANT_EVENTS } from '../../domain/events';
@@ -34,6 +34,14 @@ import type {
   SellerUsageRepository,
 } from '../ports/seller-assistant';
 import type { SellerToolRequest } from '../../domain/seller-tools';
+import type {
+  PriceListBarcodeMatch,
+  PriceListNameMatch,
+  PriceListSkuMatch,
+  PriceListSource,
+  PriceListSourceFailure,
+  PriceListTable,
+} from '../ports/price-list-source';
 import type {
   ChangeSetAccess,
   ChangeSetHolder,
@@ -745,7 +753,64 @@ export function noSellerAssistant() {
     sellerTools: new FakeSellerTools(),
     changeSets: new MemoryChangeSets(),
     changeSetAccess: new FixedChangeSetAccess(),
+    priceLists: new FakePriceListSource(),
   };
+}
+
+// ---------------------------------------------------------------------------------------------
+// The price list reader's source (phase 1, PR 5): the table, matches and currency are set by a spec.
+
+export class FakePriceListSource implements PriceListSource {
+  table: Result<PriceListTable, { readonly code: string }> = {
+    ok: false,
+    error: { code: 'file.unreadable' },
+  };
+  barcodes = new Map<string, PriceListBarcodeMatch>();
+  names = new Map<string, PriceListNameMatch>();
+  skus = new Map<string, PriceListSkuMatch>();
+  /** Set by the spec from the Market's configuration. */
+  currency = '';
+  failing: PriceListSourceFailure | null = null;
+  readonly calls: { kind: string; value: unknown }[] = [];
+
+  readTable(bytes: Uint8Array, maxRows: number) {
+    this.calls.push({ kind: 'readTable', value: { bytes: bytes.length, maxRows } });
+    return Promise.resolve(this.table);
+  }
+  matchProducts(
+    _context: CallContext,
+    query: { readonly barcodes: readonly string[]; readonly names: readonly string[] },
+  ) {
+    this.calls.push({ kind: 'matchProducts', value: query });
+    if (this.failing !== null) return Promise.resolve({ ok: false as const, error: this.failing });
+    return Promise.resolve({
+      ok: true as const,
+      value: {
+        barcodes: query.barcodes.map(
+          (input): PriceListBarcodeMatch =>
+            this.barcodes.get(input) ?? { input, status: 'not-found', product: null },
+        ),
+        names: query.names.map(
+          (input): PriceListNameMatch =>
+            this.names.get(input) ?? { input, candidates: [], total: 0, notice: null },
+        ),
+      },
+    });
+  }
+  matchOwnSkus(_context: CallContext, skus: readonly string[]) {
+    this.calls.push({ kind: 'matchOwnSkus', value: skus });
+    if (this.failing !== null) return Promise.resolve({ ok: false as const, error: this.failing });
+    return Promise.resolve({
+      ok: true as const,
+      value: skus.flatMap((sku) => {
+        const hit = this.skus.get(sku.toLowerCase());
+        return hit === undefined ? [] : [hit];
+      }),
+    });
+  }
+  currencyOf() {
+    return this.currency;
+  }
 }
 
 // ---------------------------------------------------------------------------------------------

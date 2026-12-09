@@ -1,12 +1,15 @@
 import type { CallContext } from '@mondapac/shared-kernel';
 import type { OwnOfferRead } from '../application/use-cases/own-offer-read.use-case';
 import type { OwnOffersList } from '../application/use-cases/own-offers-list.use-case';
+import { csvParser } from '../domain/platform-import/import-file';
 import {
   CatalogSellerAssistantFacadeImplementation,
   SELLER_ASSISTANT_OFFER_ROWS,
 } from './catalog-seller-assistant.facade';
 
 const CONTEXT = { correlationId: 'seller-assistant-facade' } as unknown as CallContext;
+type Search = ConstructorParameters<typeof CatalogSellerAssistantFacadeImplementation>[2];
+const NO_SEARCH = { execute: () => Promise.reject(new Error('not used')) } as unknown as Search;
 const OFFER = '0190a000-0000-7000-8000-0000000000f1';
 
 const view = (index: number) => ({
@@ -54,7 +57,12 @@ describe('CatalogSellerAssistantFacadeImplementation', () => {
         });
       },
     } as unknown as OwnOffersList;
-    const facade = new CatalogSellerAssistantFacadeImplementation(list, {} as OwnOfferRead);
+    const facade = new CatalogSellerAssistantFacadeImplementation(
+      list,
+      {} as OwnOfferRead,
+      NO_SEARCH,
+      [],
+    );
     const result = await facade.ownOffers(CONTEXT, { text: 'lamb', status: 'published' });
     expect(calls).toEqual([[CONTEXT, { page: 1, pageSize: 25, q: 'lamb', status: 'published' }]]);
     expect(result.ok && result.value.items).toHaveLength(SELLER_ASSISTANT_OFFER_ROWS);
@@ -90,7 +98,12 @@ describe('CatalogSellerAssistantFacadeImplementation', () => {
         });
       },
     } as unknown as OwnOfferRead;
-    const facade = new CatalogSellerAssistantFacadeImplementation({} as OwnOffersList, read);
+    const facade = new CatalogSellerAssistantFacadeImplementation(
+      {} as OwnOffersList,
+      read,
+      NO_SEARCH,
+      [],
+    );
     const result = await facade.ownOffer(CONTEXT, OFFER);
     expect(result).toEqual({
       ok: true,
@@ -118,7 +131,146 @@ describe('CatalogSellerAssistantFacadeImplementation', () => {
     const read = {
       execute: () => Promise.resolve({ ok: false, error: { code: from } }),
     } as unknown as OwnOfferRead;
-    const facade = new CatalogSellerAssistantFacadeImplementation({} as OwnOffersList, read);
+    const facade = new CatalogSellerAssistantFacadeImplementation(
+      {} as OwnOffersList,
+      read,
+      NO_SEARCH,
+      [],
+    );
     expect(await facade.ownOffer(CONTEXT, OFFER)).toEqual({ ok: false, error: { code: to } });
+  });
+
+  describe('price list matching', () => {
+    const product = (code: string, selling = false) => ({
+      productId: `id-${code}`,
+      productCode: code,
+      name: `Name ${code}`,
+      brandName: 'Brand',
+      categoryId: 'cat',
+      categoryName: 'Rice',
+      variantCount: 1,
+      alreadySelling: selling,
+      primaryImageId: 'img',
+    });
+
+    it("reads a CSV with catalog's reader and its row limit, and refuses a bigger table", async () => {
+      const facade = new CatalogSellerAssistantFacadeImplementation(
+        {} as OwnOffersList,
+        {} as OwnOfferRead,
+        NO_SEARCH,
+        [csvParser],
+      );
+      const bytes = Buffer.from('Barcode,Price\n9300675024235,18.50\n9300675024236,3\n');
+      const ok = await facade.readTable(bytes, 5);
+      expect(ok).toEqual({
+        ok: true,
+        value: {
+          header: ['Barcode', 'Price'],
+          rows: [
+            { line: 2, cells: ['9300675024235', '18.50'] },
+            { line: 3, cells: ['9300675024236', '3'] },
+          ],
+        },
+      });
+      expect(await facade.readTable(bytes, 1)).toEqual({
+        ok: false,
+        error: { code: 'file.too-many-rows' },
+      });
+      expect(await facade.readTable(new Uint8Array(0), 5)).toEqual({
+        ok: false,
+        error: { code: 'file.empty' },
+      });
+      expect(await facade.readTable(new Uint8Array(6 * 1024 * 1024).fill(65), 5)).toEqual({
+        ok: false,
+        error: { code: 'file.too-large' },
+      });
+    });
+
+    it("matches barcodes and names through the seller's search with the caller's context", async () => {
+      const calls: unknown[] = [];
+      const search = {
+        execute: (context: CallContext, input: { q?: string; barcodes?: string[] }) => {
+          calls.push([context, input]);
+          return Promise.resolve({
+            ok: true,
+            value: {
+              items: [product('A'), product('B'), product('C'), product('D')],
+              total: 4,
+              notice: null,
+              barcodeResults: (input.barcodes ?? []).map((barcode) => ({
+                input: barcode,
+                status: 'found',
+                product: product('A', true),
+              })),
+            },
+          });
+        },
+      } as unknown as Search;
+      const facade = new CatalogSellerAssistantFacadeImplementation(
+        {} as OwnOffersList,
+        {} as OwnOfferRead,
+        search,
+        [],
+      );
+      const result = await facade.matchProducts(CONTEXT, {
+        barcodes: ['9300675024235'],
+        names: ['Basmati'],
+      });
+      expect(calls).toEqual([
+        [CONTEXT, { barcodes: ['9300675024235'] }],
+        [CONTEXT, { q: 'Basmati' }],
+      ]);
+      expect(result.ok && result.value.names[0]?.candidates).toHaveLength(3);
+      expect(result.ok && result.value.names[0]?.total).toBe(4);
+      // No image id, variant count or category id leaves catalog.
+      expect(result.ok && result.value.barcodes[0]?.product).toEqual({
+        productId: 'id-A',
+        productCode: 'A',
+        name: 'Name A',
+        brandName: 'Brand',
+        categoryName: 'Rice',
+        alreadySelling: true,
+      });
+    });
+
+    it('answers a refusal of the search as a code, and refuses a call that is too big', async () => {
+      const denied = {
+        execute: () => Promise.resolve({ ok: false, error: { code: 'access.denied' } }),
+      } as unknown as Search;
+      const facade = new CatalogSellerAssistantFacadeImplementation(
+        {} as OwnOffersList,
+        {} as OwnOfferRead,
+        denied,
+        [],
+      );
+      expect(await facade.matchProducts(CONTEXT, { barcodes: ['1'], names: [] })).toEqual({
+        ok: false,
+        error: { code: 'access.denied' },
+      });
+      const big = Array.from({ length: 201 }, (_, i) => `${i}`);
+      expect((await facade.matchProducts(CONTEXT, { barcodes: big, names: [] })).ok).toBe(false);
+    });
+
+    it('finds own offers by exact SKU, in any letter case, and leaves out unclear ones', async () => {
+      const pages: Record<string, unknown[]> = {
+        'SKU-1': [view(1)],
+        'sku-2': [view(2), { ...view(2), offerId: 'other' }],
+        'SKU-30': [view(3)],
+      };
+      const list = {
+        execute: (_context: CallContext, input: { q: string }) =>
+          Promise.resolve({ ok: true, value: { items: pages[input.q] ?? [], counts: {} } }),
+      } as unknown as OwnOffersList;
+      const facade = new CatalogSellerAssistantFacadeImplementation(
+        list,
+        {} as OwnOfferRead,
+        NO_SEARCH,
+        [],
+      );
+      const result = await facade.matchOwnSkus(CONTEXT, ['sku-1'.toUpperCase(), 'sku-2', 'SKU-30']);
+      expect(result.ok && result.value).toEqual([
+        { sku: 'SKU-1', offerId: view(1).offerId, productName: 'Lamb' },
+      ]);
+    });
   });
 });

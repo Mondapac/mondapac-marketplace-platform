@@ -95,6 +95,8 @@ import { AdminPreviewTokenController } from './presentation/admin-preview-token.
 import { ConversationController } from './presentation/conversation.controller';
 import { purgeConversationsJob } from './presentation/jobs/purge-conversations.job';
 import { StorefrontAssistantController } from './presentation/storefront-assistant.controller';
+import { ReadSellerPriceList } from './application/use-cases/read-seller-price-list.use-case';
+import { PRICE_LIST_SOURCE } from './application/ports/price-list-source';
 import { SellerAssistantController } from './presentation/seller-assistant.controller';
 import { AdminSellerAssistantSettingsController } from './presentation/admin-seller-assistant-settings.controller';
 import { SendSellerMessage } from './application/use-cases/send-seller-message.use-case';
@@ -131,6 +133,7 @@ const PORTS: readonly [keyof AssistantDependencies, InjectionToken][] = [
   ['sellerRuntime', SELLER_ASSISTANT_RUNTIME],
   ['sellerTools', SELLER_ASSISTANT_TOOLS],
   ['changeSets', CHANGE_SET_REPOSITORY],
+  ['priceLists', PRICE_LIST_SOURCE],
   ['changeSetAccess', CHANGE_SET_ACCESS],
 ];
 
@@ -222,6 +225,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       ViewSellerAssistantSettings,
       SetSellerAssistantSettings,
       ViewSellerAssistantSettingsHistory,
+      // The price list reader (build phase 1, PR 5).
+      ReadSellerPriceList,
       // The ChangeSet engine (build phase 1): the panel's read and discard, a save's row, purge.
       ViewSellerChangeSet,
       DiscardSellerChangeSet,
