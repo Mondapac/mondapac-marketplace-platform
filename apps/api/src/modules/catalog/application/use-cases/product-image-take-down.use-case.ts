@@ -141,9 +141,11 @@ export class ProductImageTakeDown extends UseCase<
     }
     if (outcome.value.changed) {
       await Promise.all(
-        outcome.value.image.renditions.map((rendition) =>
-          deps.objectStore.delete(rendition.objectKey).catch(() => undefined),
-        ),
+        // The master stays (the takedown's evidence, never served); everything served goes.
+        [
+          ...outcome.value.image.renditions.map((rendition) => rendition.objectKey),
+          ...(outcome.value.image.studioObjectKeys ?? []),
+        ].map((key) => deps.objectStore.delete(key).catch(() => undefined)),
       );
     }
     return ok({ takenDown: true });

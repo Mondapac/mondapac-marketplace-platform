@@ -18,7 +18,21 @@ describe('the AI route catalogue (ADR-0052 decision 2)', () => {
         .rows()
         .filter((row) => row.dataTerms !== null),
     ).toEqual([]);
-    expect(EVALUATION_PASSES).toEqual([]);
+  });
+
+  it('records passes only on a test-only route while no route is verified (ADR-0058)', () => {
+    // A pass measured on an unchecked route opens nothing in production. A pass on a checked route
+    // (bedrock-mantle after Hassan's check) is a reviewed change of its own: this test changes then.
+    expect(EVALUATION_PASSES.length).toBeGreaterThan(0);
+    for (const pass of EVALUATION_PASSES) {
+      expect(pass.measuredOn).toBe('anthropic-api');
+      expect(
+        checkedInCatalogue()
+          .routesOf(pass.family)
+          .some((row) => row.route === pass.measuredOn && row.dataTerms === null),
+      ).toBe(true);
+    }
+    expect(() => new EvaluationResults(EVALUATION_PASSES)).not.toThrow();
   });
 
   it('keeps the fallback route of a model in Sydney, after the provider route', () => {

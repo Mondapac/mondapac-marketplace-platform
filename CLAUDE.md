@@ -146,9 +146,9 @@ strategy implementation, not in core logic.
 - `pnpm dev` builds the shared kernel, `packages/platform-import` and `packages/translation-kit` (which also writes the translation key manifest) first; restart it after a change to any of them. `pnpm build`
   ends with `scripts/check-built-kernel.mjs`, which checks that the built API loads one build
   of the shared kernel.
-- `APP_ROLE` (api | worker) is required, no default (P 8; `.env.example` has `api`). `pnpm dev` runs the
+- `APP_ROLE` (api | worker | photo-worker) is required, no default (P 8; `.env.example` has `api`). `pnpm dev` runs the
   api role; `pnpm dev:worker` builds once and runs the built app as the worker (no watcher; restart it
-  after a change).
+  after a change). `pnpm dev:photo-worker` runs the photo studio worker (queue in PostgreSQL, no HTTP).
 - `pnpm dev:seller` / `pnpm dev:admin` run a panel (Next.js, ports 3001 and 3002; ADR-0033, ADR-0034).
   Open them at `seller.localhost:3001` and `admin.localhost:3002` (cookies ignore ports, so never
   two ports of one host). Panel code lives in `apps/seller`, `apps/admin` and `packages/ui`.

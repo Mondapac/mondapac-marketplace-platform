@@ -16,9 +16,9 @@
 // Usage: node scripts/check-panel-boundaries.mjs [repo-root]
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import ts from 'typescript';
 
-const root = path.resolve(process.argv[2] ?? path.join(import.meta.dirname, '..'));
 const PACKAGES = ['apps/seller', 'apps/admin', 'apps/web', 'packages/ui', 'packages/panel-server'];
 const SERVER_ONLY_KERNEL_NAMES = new Set([
   'ActorContext',
@@ -145,50 +145,63 @@ function importsOf(file, text, source = parse(file, text)) {
   return found;
 }
 
-const violations = [];
-for (const pkg of PACKAGES) {
-  const pkgDir = path.join(root, pkg);
-  if (!existsSync(pkgDir)) continue;
-  const isUi = pkg === 'packages/ui';
-  const self = `@mondapac/${path.basename(pkg)}`;
-  for (const file of sourceFiles(pkgDir)) {
-    const rel = path.relative(root, file);
-    const text = readFileSync(file, 'utf8');
-    const source = parse(file, text);
-    const serverFile = isServerFile(pkg, rel, source);
-    for (const { specifier, names, values } of importsOf(file, text, source)) {
-      const fail = (rule) => violations.push(`${rel}: ${rule} (imports '${specifier}')`);
-      if (specifier === '<computed>') fail('imports-are-static: no computed import()');
-      if (/^@mondapac\/api(\/|$)/.test(specifier)) fail('panels never import apps/api');
-      if (/^@mondapac\/(seller|admin|web)(\/|$)/.test(specifier) && (isUi || specifier !== self))
-        fail(isUi ? 'packages/ui imports no app' : 'an app never imports another app');
-      if (isUi && /^@mondapac\/panel-server(\/|$)/.test(specifier))
-        fail('packages/ui imports no server-only package');
-      if (specifier.startsWith('.')) {
-        const target = path.resolve(path.dirname(file), specifier);
-        if (path.relative(pkgDir, target).startsWith('..'))
-          fail('a relative import never leaves its package');
-        else if (serverFile && importsClientModule(file, specifier))
-          for (const name of values)
-            if (!COMPONENT_NAME.test(name))
-              fail(
-                `server file takes '${name}' from a 'use client' module: only components and types; move it to a plain module`,
-              );
-      }
-      if (specifier.startsWith('@mondapac/shared-kernel')) {
-        if (specifier !== '@mondapac/shared-kernel')
-          fail('the shared kernel is used through its main entry only');
-        else if (names === null) fail('import the shared kernel by name, value types only');
-        else
-          for (const name of names)
-            if (SERVER_ONLY_KERNEL_NAMES.has(name)) fail(`'${name}' is a server-side kernel type`);
+/** Checks the repo at `repoRoot`; returns the violations (empty when the panels are clean). */
+export function checkPanelBoundaries(repoRoot) {
+  const root = path.resolve(repoRoot);
+  clientModuleCache.clear();
+  const violations = [];
+  for (const pkg of PACKAGES) {
+    const pkgDir = path.join(root, pkg);
+    if (!existsSync(pkgDir)) continue;
+    const isUi = pkg === 'packages/ui';
+    const self = `@mondapac/${path.basename(pkg)}`;
+    for (const file of sourceFiles(pkgDir)) {
+      const rel = path.relative(root, file);
+      const text = readFileSync(file, 'utf8');
+      const source = parse(file, text);
+      const serverFile = isServerFile(pkg, rel, source);
+      for (const { specifier, names, values } of importsOf(file, text, source)) {
+        const fail = (rule) => violations.push(`${rel}: ${rule} (imports '${specifier}')`);
+        if (specifier === '<computed>') fail('imports-are-static: no computed import()');
+        if (/^@mondapac\/api(\/|$)/.test(specifier)) fail('panels never import apps/api');
+        if (/^@mondapac\/(seller|admin|web)(\/|$)/.test(specifier) && (isUi || specifier !== self))
+          fail(isUi ? 'packages/ui imports no app' : 'an app never imports another app');
+        if (isUi && /^@mondapac\/panel-server(\/|$)/.test(specifier))
+          fail('packages/ui imports no server-only package');
+        if (specifier.startsWith('.')) {
+          const target = path.resolve(path.dirname(file), specifier);
+          if (path.relative(pkgDir, target).startsWith('..'))
+            fail('a relative import never leaves its package');
+          else if (serverFile && importsClientModule(file, specifier))
+            for (const name of values)
+              if (!COMPONENT_NAME.test(name))
+                fail(
+                  `server file takes '${name}' from a 'use client' module: only components and types; move it to a plain module`,
+                );
+        }
+        if (specifier.startsWith('@mondapac/shared-kernel')) {
+          if (specifier !== '@mondapac/shared-kernel')
+            fail('the shared kernel is used through its main entry only');
+          else if (names === null) fail('import the shared kernel by name, value types only');
+          else
+            for (const name of names)
+              if (SERVER_ONLY_KERNEL_NAMES.has(name))
+                fail(`'${name}' is a server-side kernel type`);
+        }
       }
     }
   }
+
+  return violations;
 }
 
-if (violations.length > 0) {
-  console.error(`Panel boundaries: ${violations.length} violation(s)\n${violations.join('\n')}`);
-  process.exit(1);
+// Run as a script (not when imported by its spec, which calls checkPanelBoundaries in-process
+// so the TypeScript compiler is loaded once, not once per case).
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+  const violations = checkPanelBoundaries(process.argv[2] ?? path.join(import.meta.dirname, '..'));
+  if (violations.length > 0) {
+    console.error(`Panel boundaries: ${violations.length} violation(s)\n${violations.join('\n')}`);
+    process.exit(1);
+  }
+  console.log('Panel boundaries: ok');
 }
-console.log('Panel boundaries: ok');
