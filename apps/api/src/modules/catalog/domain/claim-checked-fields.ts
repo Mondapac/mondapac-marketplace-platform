@@ -786,6 +786,7 @@ export const CONTENT_TYPE_CLASSIFICATION: Readonly<
   },
   SellerAssistantOffers: { noCustomerText: 'SellerAssistantOfferRow rows and counts' },
   SellerAssistantOfferSelection: { noCustomerText: 'own offer ids and a count' },
+  SellerAssistantTodayOffers: { noCustomerText: 'own offer counts for the Today card' },
   SellerAssistantTable: {
     noCustomerText: 'the cells of the seller own price list file, read and never published',
   },
