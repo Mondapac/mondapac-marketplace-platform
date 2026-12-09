@@ -210,8 +210,10 @@ describe('the seller assistant panel', () => {
       'POST',
       'assistant/own/seller-assistant/change-sets/bulk-edits',
     ]);
-    expect(body).toEqual({
-      conversationId: expect.any(String),
+    const sent = body as Record<string, unknown>;
+    expect(typeof sent['conversationId']).toBe('string');
+    expect({ ...sent, conversationId: null }).toEqual({
+      conversationId: null,
       text: 'rice',
       status: null,
       change,

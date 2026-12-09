@@ -353,8 +353,12 @@ export function changeOf(item: Suggested, text: string, currency: string): Chang
 
 /** Whether a field changes a price by more than {@link BIG_CHANGE_PERCENT} either way. */
 export function isBigChange(item: Suggested, text: string, currency: string): boolean {
-  const change = changeOf(item, text, currency);
-  return change?.kind === 'percent' && Math.abs(change.value) > BIG_CHANGE_PERCENT;
+  if (item.kind !== 'price' || item.before === null) return false;
+  const typed = minorOf(text.trim(), currency);
+  const before = Number(item.before);
+  if (typed === null || !(before > 0)) return false;
+  // Unrounded, so 20.4% counts as over 20% even though it shows as +20% (Hassan, review of #1798).
+  return Math.abs(Number(typed) - before) * 100 > BIG_CHANGE_PERCENT * before;
 }
 
 /** What a bulk edit's save asks the seller to look at again before anything is sent. */
