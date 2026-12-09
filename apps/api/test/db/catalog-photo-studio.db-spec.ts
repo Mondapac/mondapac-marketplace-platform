@@ -20,6 +20,8 @@ import {
   type StudioSettings,
 } from '../../src/modules/catalog/application/ports/photo-studio.repository';
 import { OwnProductImageDelete } from '../../src/modules/catalog/application/use-cases/own-product-image-delete.use-case';
+import { OwnProductImageRead } from '../../src/modules/catalog/application/use-cases/own-product-image-read.use-case';
+import { ProductImageAdminRead } from '../../src/modules/catalog/application/use-cases/product-image-admin-read.use-case';
 import { OwnProductImageUpload } from '../../src/modules/catalog/application/use-cases/own-product-image-upload.use-case';
 import { ProductImageTakeDown } from '../../src/modules/catalog/application/use-cases/product-image-take-down.use-case';
 import { SweepOrphanImageFiles } from '../../src/modules/catalog/application/use-cases/sweep-orphan-image-files.use-case';
@@ -272,6 +274,46 @@ describe.each(TEST_MARKETS)('photo studio base in market %s (database integratio
     );
     expect(found?.masterObjectKey).toBe(key);
     expect(found?.renditions.some((r) => r.objectKey === key)).toBe(false);
+  });
+
+  it('the master is never served: both read use cases answer not-found for it', async () => {
+    const product = await newProduct();
+    const view = await uploaded(product.state.id);
+    const key = `${product.state.id}/${view.imageId}/master`;
+    expect(store.objects.has(key)).toBe(true);
+    const common = { unitOfWork: persistence.unitOfWork, products, images, objectStore: store };
+    const ownRead = new OwnProductImageRead(gate, common);
+    const adminRead = new ProductImageAdminRead(gate, common);
+    const admin = testCallContext(
+      market,
+      testAuthenticatedActor(market, {
+        population: 'admin',
+        accountId: uuid7() as Id<'Account'>,
+        sessionId: uuid7() as Id<'Session'>,
+        sellerId: null,
+      }),
+    );
+    for (const size of ['master', 'master.webp', 'MASTER']) {
+      const own = await ownRead.execute(sellerContext(), {
+        productId: product.state.id,
+        imageId: view.imageId,
+        size,
+      });
+      expect(own.ok).toBe(false);
+      const adm = await adminRead.execute(admin, {
+        productId: product.state.id,
+        imageId: view.imageId,
+        size,
+      });
+      expect(adm.ok).toBe(false);
+    }
+    // A rendition of the same photo is still served, so the refusal is about the master.
+    const thumb = await ownRead.execute(sellerContext(), {
+      productId: product.state.id,
+      imageId: view.imageId,
+      size: 'thumb',
+    });
+    expect(thumb.ok).toBe(true);
   });
 
   it('a master never grows past 4096 px', async () => {

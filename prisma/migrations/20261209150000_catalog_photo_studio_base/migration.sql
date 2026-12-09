@@ -94,7 +94,7 @@ ALTER TABLE "catalog"."photo_studio_jobs"
   ADD CONSTRAINT "photo_studio_jobs_priority_check" CHECK ("priority" IN (0, 1)),
   ADD CONSTRAINT "photo_studio_jobs_attempts_check" CHECK ("attempts" >= 0),
   ADD CONSTRAINT "photo_studio_jobs_engine_version_check" CHECK ("engine_version" ~ '^[a-z0-9][a-z0-9._-]{0,31}$'),
-  ADD CONSTRAINT "photo_studio_jobs_steps_check" CHECK (jsonb_typeof("steps") = 'array'),
+  ADD CONSTRAINT "photo_studio_jobs_steps_check" CHECK (jsonb_typeof("steps") = 'array' AND jsonb_array_length("steps") <= 64),
   -- A running job holds a lease; a finished one says when it finished; a failed one says why.
   ADD CONSTRAINT "photo_studio_jobs_running_check" CHECK (("status" = 'running') = ("locked_by" IS NOT NULL AND "lease_expires_at" IS NOT NULL)),
   ADD CONSTRAINT "photo_studio_jobs_finished_check" CHECK (("status" IN ('done', 'failed')) = ("finished_at" IS NOT NULL)),
