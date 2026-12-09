@@ -50,7 +50,7 @@ describe('checkout summary grouped by seller', () => {
     const kedron = screen.getByRole('region', { name: 'Kedron Halal Butchers' });
     expect(within(kedron).getByText('Delivery: Instant')).toBeTruthy();
     expect(within(kedron).getByText('A$12.90')).toBeTruthy();
-    expect(within(kedron).getByText('Items from Kedron Halal Butchers')).toBeTruthy();
+    expect(within(kedron).getByText('Subtotal')).toBeTruthy();
     const paddington = screen.getByRole('region', { name: 'Paddington Bakehouse' });
     expect(within(paddington).getByText('Choose a delivery method')).toBeTruthy();
     expect(screen.getByText('Delivery (1 of 2 chosen)')).toBeTruthy();
@@ -63,7 +63,7 @@ describe('checkout summary grouped by seller', () => {
     });
     expect(screen.queryByText(/comes from/)).toBeNull();
     expect(screen.queryByRole('region')).toBeNull();
-    expect(screen.queryByText(/Items from/)).toBeNull();
+    expect(screen.queryByText('Subtotal')).toBeNull();
     expect(screen.getByText('Delivery: Pickup')).toBeTruthy();
   });
 
