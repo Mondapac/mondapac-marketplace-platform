@@ -100,7 +100,7 @@ describe('parseSupportEmail', () => {
 });
 
 describe.each([
-  ['AU', 'jnamazi@gmail.com'],
+  ['AU', 'support@mondapac.com.au'],
   ['ZZ', null],
 ] as const)('support contact in market %s', (code, configured) => {
   const market = testMarketContext(code, 'default');

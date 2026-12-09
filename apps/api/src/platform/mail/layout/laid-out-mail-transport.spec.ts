@@ -248,6 +248,12 @@ describe('renderPlainText (email standard section 7)', () => {
     );
   });
 
+  it('keeps each part of the company line on one line in the HTML part', () => {
+    const html = renderHtml(readMailText(PART_REJECTED, 'refund'), 'subject', SETTINGS)!;
+    expect(html).toContain('<span style="white-space:nowrap;">Mondapac Pty Ltd</span> · ');
+    expect(html).toContain('<span style="white-space:nowrap;">Brisbane QLD</span>');
+  });
+
   it('leaves out the support and company lines a Market has not set', () => {
     const text = renderPlainText(readMailText(PART_REJECTED, 'refund'), {
       ...SETTINGS,

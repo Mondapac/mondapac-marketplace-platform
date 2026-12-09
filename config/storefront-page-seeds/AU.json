@@ -59,7 +59,7 @@
                 "type": "paragraph",
                 "spans": [
                   {
-                    "text": "Mondapac is operated by {{Legal entity name}}, ABN {{ABN}}, of {{Registered address}} (\"Mondapac\", \"we\"). Mondapac is a marketplace: independent local sellers list and sell their products, and we run the website, take payment and handle support."
+                    "text": "Mondapac is operated by MONDA PAC PTY LTD, ABN 66 703 524 752, of U 10 80 Hornibrook Esp, Clontarf QLD 4019 (\"Mondapac\", \"we\"). Mondapac is a marketplace: independent local sellers list and sell their products, and we run the website, take payment and handle support."
                   }
                 ]
               },
@@ -72,7 +72,7 @@
                 "type": "paragraph",
                 "spans": [
                   {
-                    "text": "You must be {{Minimum age}} or older to create an account. Keep your sign-in details safe and tell us if you think someone else has used your account."
+                    "text": "You must be 18 years or older to create an account. Keep your sign-in details safe and tell us if you think someone else has used your account."
                   }
                 ]
               },
@@ -301,7 +301,7 @@
                 "type": "paragraph",
                 "spans": [
                   {
-                    "text": "{{Legal entity name}}, ABN {{ABN}}, of {{Registered address}}, runs Mondapac. This policy explains how we handle personal information under the Privacy Act 1988 and the Australian Privacy Principles."
+                    "text": "MONDA PAC PTY LTD, ABN 66 703 524 752, of U 10 80 Hornibrook Esp, Clontarf QLD 4019, runs Mondapac. This policy explains how we handle personal information under the Privacy Act 1988 and the Australian Privacy Principles."
                   }
                 ]
               },
@@ -585,7 +585,7 @@
                 "type": "paragraph",
                 "spans": [
                   {
-                    "text": "Email {{Privacy email}}. We reply within 30 days. If you are not satisfied, you can complain to the OAIC at oaic.gov.au."
+                    "text": "Email support@mondapac.com.au. We reply within 30 days. If you are not satisfied, you can complain to the OAIC at oaic.gov.au."
                   }
                 ]
               },
@@ -630,7 +630,7 @@
                 "type": "paragraph",
                 "spans": [
                   {
-                    "text": "Mondapac, operated by {{Legal entity name}}, ABN {{ABN}}, of {{Registered address}}, runs a marketplace. You, the seller, sell your products to buyers. Each sale is between you and the buyer; we run the website, take payment on your behalf and handle support."
+                    "text": "Mondapac, operated by MONDA PAC PTY LTD, ABN 66 703 524 752, of U 10 80 Hornibrook Esp, Clontarf QLD 4019, runs a marketplace. You, the seller, sell your products to buyers. Each sale is between you and the buyer; we run the website, take payment on your behalf and handle support."
                   }
                 ]
               },

@@ -181,7 +181,7 @@
     "invoice": { "enabled": false }
   },
   "notifications": {
-    "supportEmail": "jnamazi@gmail.com",
+    "supportEmail": "support@mondapac.com.au",
     "customerOrderPage": "https://storefront.au.mondapac.test/account/orders",
     "unsubscribePage": "https://storefront.au.mondapac.test/email/unsubscribe",
     "sellerMissingDetailsPage": "https://seller.au.mondapac.test/products",
@@ -708,6 +708,7 @@
   },
   "mailLayout": {
     "html": true,
+    "companyLine": "MONDA PAC PTY LTD · ABN 66 703 524 752 · U 10 80 Hornibrook Esp, Clontarf QLD 4019",
     "assetBaseUrl": "https://www.mondapac.com.au/email",
     "linkOrigins": [
       "https://storefront.au.mondapac.test",
