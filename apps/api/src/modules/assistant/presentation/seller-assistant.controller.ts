@@ -179,6 +179,7 @@ export class SellerAssistantController {
       'text',
       'data',
       'mapping',
+      'conversationId',
     ]);
     if (invalid !== null) throw invalid;
     const result = await this.priceList.execute(context, json as never);

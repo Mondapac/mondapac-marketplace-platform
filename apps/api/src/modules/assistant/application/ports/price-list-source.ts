@@ -42,6 +42,32 @@ export interface PriceListSkuMatch {
   readonly productName: string | null;
 }
 
+/**
+ * What an own Offer holds now, per Variant, as the seller's own price and stock reads give it. A
+ * part the seller may not read (no price or stock view right) is simply absent (`null`/empty).
+ */
+export interface OwnOfferValues {
+  readonly offerId: string;
+  readonly variants: readonly {
+    readonly variantId: string;
+    /** False when the series is retired: the price cannot change. */
+    readonly priceOpen: boolean;
+    /** The regular price in force (minor units); null when none yet or not readable. */
+    readonly regularMinor: string | null;
+    /** The series version a price write needs; null for a Variant with no price yet. */
+    readonly seriesVersion: number | null;
+    /** The open stock lines (retired ones left out). */
+    readonly stock: readonly {
+      readonly sourceId: string;
+      readonly onHand: number;
+      readonly version: number | null;
+    }[];
+  }[];
+  /** Whether the price part could be read (the seller holds `pricing.price.view`). */
+  readonly priceReadable: boolean;
+  readonly stockReadable: boolean;
+}
+
 export type PriceListSourceFailure =
   { readonly code: 'access.denied' } | { readonly code: 'catalog.unavailable' };
 
@@ -67,6 +93,14 @@ export interface PriceListSource {
     context: CallContext,
     skus: readonly string[],
   ): Promise<Result<readonly PriceListSkuMatch[], PriceListSourceFailure>>;
+  /**
+   * The price in force, its version and the stock of the seller's own Offers (the seller's own
+   * reads, the caller's `CallContext` unchanged). An Offer that is not the seller's is absent.
+   */
+  ownOfferValues(
+    context: CallContext,
+    offerIds: readonly string[],
+  ): Promise<Result<readonly OwnOfferValues[], PriceListSourceFailure>>;
   /** The Market's currency (its configured default), an ISO 4217 code. */
   currencyOf(market: MarketContext): string;
 }

@@ -16,10 +16,15 @@ import {
   type PriceTable,
   type SkippedRow,
 } from '../domain/price-list';
-import { MAX_CHANGE_SET_ROWS } from '../domain/change-set';
+import { MAX_CHANGE_SET_ROWS, type ProposedRow } from '../domain/change-set';
+import { parseConversationId } from '../domain/conversation';
+import { sellerRetentionDays } from '../domain/seller-assistant-settings';
 import type { AssistantDependencies } from './assistant-dependencies';
+import { createChangeSet, type ChangeSetSummary } from './change-set-flow';
+import type { ConversationOwner } from './ports/conversation.repository';
 import type {
   PriceListBarcodeMatch,
+  OwnOfferValues,
   PriceListNameMatch,
   PriceListProduct,
   PriceListSkuMatch,
@@ -56,6 +61,12 @@ export interface ReadPriceListInput {
   readonly mapping?: unknown;
   /** Must be `true`: the platform's prices include GST (tax) in an inclusive Market. */
   readonly pricesIncludeTax: unknown;
+  /**
+   * A conversation id (a UUID the panel makes, as for a message): when given, the read also makes a
+   * change set (30 minutes) of the price and stock suggestions for the Offers the seller already
+   * sells. Absent: the read only shows the current values. Nothing is ever saved to an Offer.
+   */
+  readonly conversationId?: unknown;
 }
 
 export type PriceListFailure =
@@ -103,6 +114,19 @@ export type RowMatch =
   /** Past the limit of name searches of one read; read the file again in parts. */
   | { readonly status: 'not-checked' };
 
+/**
+ * What an "already selling" row is compared with: the Offer's values now, read through the seller's
+ * own pricing and inventory reads. `state` says whether a suggestion could be made at all.
+ */
+export interface RowCurrent {
+  readonly state: 'ready' | 'not-found' | 'several-variants' | 'no-variant';
+  readonly variantId: string | null;
+  /** The regular price in force (minor units); null when none yet or the seller may not read it. */
+  readonly priceNowMinor: string | null;
+  /** The stock level when the Variant has exactly one open location; null otherwise. */
+  readonly stockNow: number | null;
+}
+
 export const MATCH_STATUSES = [
   'matched',
   'likely',
@@ -125,6 +149,8 @@ export interface ReadPriceListRow {
   readonly priceMinor: string | null;
   readonly stock: number | null;
   readonly match: RowMatch;
+  /** Only for an "already selling" row whose Offer is known; null for every other row. */
+  readonly current: RowCurrent | null;
 }
 
 export interface ReadPriceListResult {
@@ -138,6 +164,10 @@ export interface ReadPriceListResult {
   readonly rows: readonly ReadPriceListRow[];
   readonly skipped: readonly SkippedRow[];
   readonly counts: Readonly<Record<MatchStatus, number>>;
+  /** The change set made from the rows (`conversationId` given and something to suggest), else null. */
+  readonly changeSet: ChangeSetSummary | null;
+  /** Why no change set was made when one was asked for (a refusal code or `nothing-to-change`). */
+  readonly changeSetNotice: string | null;
 }
 
 const invalid = (path: string, code: string): PriceListFailure => ({
@@ -301,6 +331,18 @@ export async function readPriceList(
   const matched = await matchRows(source, context, rows);
   if (!matched.ok) return matched;
 
+  // The Offers the seller already sells: their price, version and stock now (the seller's own reads).
+  const sellingIds = [
+    ...new Set(
+      matched.value.flatMap((match) =>
+        match.status === 'already-selling' && match.offerId !== null ? [match.offerId] : [],
+      ),
+    ),
+  ];
+  const valuesRead = await source.ownOfferValues(context, sellingIds);
+  if (!valuesRead.ok) return err({ code: 'assistant.unavailable' });
+  const values = new Map(valuesRead.value.map((offer) => [offer.offerId, offer]));
+
   const counts = Object.fromEntries(MATCH_STATUSES.map((status) => [status, 0])) as Record<
     MatchStatus,
     number
@@ -308,6 +350,10 @@ export async function readPriceList(
   const out: ReadPriceListRow[] = rows.map((row, index) => {
     const match = matched.value[index] as RowMatch;
     counts[match.status] += 1;
+    const offer =
+      match.status === 'already-selling' && match.offerId !== null
+        ? (values.get(match.offerId) ?? null)
+        : null;
     return {
       line: row.line,
       barcode: row.barcode,
@@ -318,8 +364,19 @@ export async function readPriceList(
       priceMinor: row.priceMinor === null ? null : row.priceMinor.toString(),
       stock: row.stock,
       match,
+      current:
+        match.status === 'already-selling' && match.offerId !== null ? currentOf(offer) : null,
     };
   });
+
+  let changeSet: ChangeSetSummary | null = null;
+  let changeSetNotice: string | null = null;
+  if (input.conversationId !== undefined) {
+    const proposed = proposedRows(rows, matched.value, values, currency);
+    const made = await makeChangeSet(deps, context, input.conversationId, currency, proposed);
+    changeSet = made.changeSet;
+    changeSetNotice = made.notice;
+  }
   return ok({
     header: table.header.map((cell) => cell.slice(0, HEADER_CELL_MAX)),
     hasHeader,
@@ -329,7 +386,130 @@ export async function readPriceList(
     rows: out,
     skipped,
     counts,
+    changeSet,
+    changeSetNotice,
   });
+}
+
+/** The Variant of an Offer a list row can be compared with: only an Offer with one open Variant. */
+function singleVariant(offer: OwnOfferValues | null): OwnOfferValues['variants'][number] | null {
+  return offer !== null && offer.variants.length === 1 ? (offer.variants[0] ?? null) : null;
+}
+
+function currentOf(offer: OwnOfferValues | null): RowCurrent {
+  if (offer === null) {
+    return { state: 'not-found', variantId: null, priceNowMinor: null, stockNow: null };
+  }
+  if (offer.variants.length === 0) {
+    return { state: 'no-variant', variantId: null, priceNowMinor: null, stockNow: null };
+  }
+  const variant = singleVariant(offer);
+  if (variant === null) {
+    return { state: 'several-variants', variantId: null, priceNowMinor: null, stockNow: null };
+  }
+  const only = variant.stock.length === 1 ? (variant.stock[0] ?? null) : null;
+  return {
+    state: 'ready',
+    variantId: variant.variantId,
+    priceNowMinor: variant.priceOpen ? variant.regularMinor : null,
+    stockNow: only === null ? null : only.onHand,
+  };
+}
+
+/**
+ * The suggestions for the rows the seller already sells: the list's price and stock against the
+ * Offer's values now, with the versions a save needs. A row that cannot be compared (several
+ * Variants or locations, a retired price, a part the seller may not read) gets no suggestion for
+ * that value: the numbers are the list's own, the engine only checks them (ADR-0019 R4).
+ */
+function proposedRows(
+  rows: readonly PriceListRow[],
+  matches: readonly RowMatch[],
+  values: ReadonlyMap<string, OwnOfferValues>,
+  currency: string,
+): ProposedRow[] {
+  const out: ProposedRow[] = [];
+  rows.forEach((row, index) => {
+    const match = matches[index];
+    if (match?.status !== 'already-selling' || match.offerId === null) return;
+    const offer = values.get(match.offerId) ?? null;
+    const variant = singleVariant(offer);
+    if (offer === null || variant === null) return;
+    if (row.priceMinor !== null && offer.priceReadable && variant.priceOpen) {
+      out.push({
+        target: { kind: 'offer-price', offerId: offer.offerId, variantId: variant.variantId },
+        before:
+          variant.regularMinor === null ? null : { amount: BigInt(variant.regularMinor), currency },
+        value: { amount: row.priceMinor, currency },
+        baseVersion: variant.seriesVersion,
+        sourceLine: row.line,
+      });
+    }
+    const line = variant.stock.length === 1 ? (variant.stock[0] ?? null) : null;
+    if (row.stock !== null && offer.stockReadable && line !== null) {
+      out.push({
+        target: {
+          kind: 'offer-stock',
+          offerId: offer.offerId,
+          variantId: variant.variantId,
+          sourceId: line.sourceId,
+        },
+        before: line.onHand,
+        value: row.stock,
+        baseVersion: line.version,
+        sourceLine: row.line,
+      });
+    }
+  });
+  return out;
+}
+
+/** Makes the conversation holder (if new) and the change set; any refusal becomes a notice. */
+async function makeChangeSet(
+  deps: AssistantDependencies,
+  context: CallContext,
+  rawConversationId: unknown,
+  currency: string,
+  proposed: readonly ProposedRow[],
+): Promise<{ changeSet: ChangeSetSummary | null; notice: string | null }> {
+  const id = parseConversationId(rawConversationId);
+  if (!id.ok) return { changeSet: null, notice: 'validation.failed' };
+  if (proposed.length === 0) return { changeSet: null, notice: 'nothing-to-change' };
+  const caller = sellerCallerOf(context);
+  if (caller === null) return { changeSet: null, notice: 'access.denied' };
+  const owner: ConversationOwner = {
+    kind: 'seller-user',
+    accountId: caller.accountId,
+    sellerId: caller.sellerId,
+  };
+  const { market } = context;
+  // The conversation holds the set (it is deleted with it); a message is not needed.
+  const held = await deps.unitOfWork.run<boolean, never>(market, async () => {
+    const { settings } = await currentSellerSettings(deps, market);
+    const existing = await deps.conversations.find(market, id.value);
+    if (existing !== null) return ok(true);
+    return ok(
+      await deps.conversations.create(market, {
+        id: id.value,
+        owner,
+        turns: 0,
+        retentionDays: sellerRetentionDays(settings.retention),
+        startedAt: deps.clock.now(),
+      }),
+    );
+  });
+  if (!held.ok || !held.value) return { changeSet: null, notice: 'assistant.unavailable' };
+  const made = await createChangeSet(deps, context, {
+    conversationId: id.value,
+    kind: 'price-list',
+    promptVersion: 'price-list.1',
+    currency,
+    instruction: null,
+    rows: proposed,
+  });
+  return made.ok
+    ? { changeSet: made.value, notice: null }
+    : { changeSet: null, notice: made.error.code };
 }
 
 /** Matches every row, in the design's order: barcode, then the seller's SKU, then the name. */

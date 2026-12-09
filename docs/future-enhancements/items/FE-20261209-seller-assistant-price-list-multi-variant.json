@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261209-seller-assistant-price-list-multi-variant",
+  "area": "assistant",
+  "title": "دستیار فروشنده: پیشنهاد برای Offer با چند سایز یا چند محل موجودی",
+  "desc": "ردیف Already selling که Offerش چند Variant یا چند محل موجودی دارد پیشنهاد نمی‌گیرد و فروشنده باید در صفحهٔ Offer تغییر دهد. تطبیق با ستون سایز یا محل موجودی کار بعدی است.",
+  "src": "docs/modules/assistant/price-list.md",
+  "date": "2026-12-09",
+  "trig": "وقتی فروشندگان پیشنهاد برای Offerهای چندسایز را بخواهند",
+  "prio": "متوسط",
+  "status": "موکول"
+}

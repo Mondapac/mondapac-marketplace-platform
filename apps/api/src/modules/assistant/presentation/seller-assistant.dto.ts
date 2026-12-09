@@ -139,6 +139,14 @@ export class PriceListRequest {
     description: 'The prices include GST. false is refused: the conversion is not built yet.',
   })
   pricesIncludeTax!: boolean;
+  @ApiProperty({
+    required: false,
+    format: 'uuid',
+    description:
+      'A conversation id the panel made: when given, rows the seller already sells also become a ' +
+      'change set (30 minutes) of price and stock suggestions. Nothing is saved to an Offer.',
+  })
+  conversationId?: string;
 }
 
 export class PriceListProductBody {
@@ -175,6 +183,26 @@ export class PriceListMatchBody {
   reason?: string;
 }
 
+export class PriceListCurrentBody {
+  @ApiProperty({ enum: ['ready', 'not-found', 'several-variants', 'no-variant'] })
+  state!: string;
+  @ApiProperty({ nullable: true }) variantId!: string | null;
+  @ApiProperty({ nullable: true, description: 'Regular price now, minor units as a string.' })
+  priceNowMinor!: string | null;
+  @ApiProperty({ nullable: true, description: 'Stock now, when the Variant has one location.' })
+  stockNow!: number | null;
+}
+
+export class PriceListChangeSetBody {
+  @ApiProperty() id!: string;
+  @ApiProperty() kind!: string;
+  @ApiProperty() expiresAt!: string;
+  @ApiProperty() rows!: number;
+  @ApiProperty() unchanged!: number;
+  @ApiProperty() withheld!: number;
+  @ApiProperty() outOfRange!: number;
+}
+
 export class PriceListRowBody {
   @ApiProperty({ description: 'The line of the file or text (a spreadsheet row number).' })
   line!: number;
@@ -187,6 +215,12 @@ export class PriceListRowBody {
   priceMinor!: string | null;
   @ApiProperty({ nullable: true }) stock!: number | null;
   @ApiProperty({ type: PriceListMatchBody }) match!: PriceListMatchBody;
+  @ApiProperty({
+    type: PriceListCurrentBody,
+    nullable: true,
+    description: 'Only for an already-selling row whose Offer is known.',
+  })
+  current!: PriceListCurrentBody | null;
 }
 
 export class PriceListSkippedBody {
@@ -207,4 +241,11 @@ export class PriceListResultBody {
   @ApiProperty({ type: PriceListSkippedBody, isArray: true }) skipped!: PriceListSkippedBody[];
   @ApiProperty({ type: 'object', additionalProperties: { type: 'number' } })
   counts!: Record<string, number>;
+  @ApiProperty({ type: PriceListChangeSetBody, nullable: true })
+  changeSet!: PriceListChangeSetBody | null;
+  @ApiProperty({
+    nullable: true,
+    description: 'Why no change set was made when conversationId was given.',
+  })
+  changeSetNotice!: string | null;
 }

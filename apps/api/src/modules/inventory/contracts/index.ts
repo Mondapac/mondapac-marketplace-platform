@@ -20,3 +20,10 @@ export {
   type SellUnitAvailability,
   type SellUnitKey,
 } from './inventory.facade';
+export {
+  INVENTORY_SELLER_ASSISTANT_FACADE,
+  type InventorySellerAssistantFacade,
+  type SellerAssistantOfferStock,
+  type SellerAssistantStockFailure,
+  type SellerAssistantStockLine,
+} from './inventory-seller-assistant.facade';

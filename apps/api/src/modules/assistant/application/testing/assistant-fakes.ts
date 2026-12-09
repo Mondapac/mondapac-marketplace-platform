@@ -38,6 +38,7 @@ import type {
   PriceListBarcodeMatch,
   PriceListNameMatch,
   PriceListSkuMatch,
+  OwnOfferValues,
   PriceListSource,
   PriceListSourceFailure,
   PriceListTable,
@@ -804,6 +805,19 @@ export class FakePriceListSource implements PriceListSource {
       ok: true as const,
       value: skus.flatMap((sku) => {
         const hit = this.skus.get(sku.toLowerCase());
+        return hit === undefined ? [] : [hit];
+      }),
+    });
+  }
+  /** The own Offers' values a spec sets, by Offer id; an Offer not set is "not the seller's". */
+  values = new Map<string, OwnOfferValues>();
+  ownOfferValues(_context: CallContext, offerIds: readonly string[]) {
+    this.calls.push({ kind: 'ownOfferValues', value: offerIds });
+    if (this.failing !== null) return Promise.resolve({ ok: false as const, error: this.failing });
+    return Promise.resolve({
+      ok: true as const,
+      value: offerIds.flatMap((id) => {
+        const hit = this.values.get(id);
         return hit === undefined ? [] : [hit];
       }),
     });

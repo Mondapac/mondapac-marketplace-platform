@@ -61,17 +61,55 @@ unchanged (ADR-0019 R3), via catalog's seller-assistant facade:
 Only a barcode or SKU makes a row "matched" (design section 5): a catalog name may come from another
 seller's proposal, so a name never matches by itself.
 
+## The Offers the seller already sells (PR 6)
+
+For a row that is **already-selling** and whose Offer is known (a SKU match; a barcode match gives
+the product, not the Offer: later), the read also asks for the Offer's values now, through the
+seller's own reads and the caller's `CallContext` unchanged (R3): pricing's
+`PricingSellerAssistantFacade.ownRegularPrices` (use case `pricing.view-offers-prices`, permission
+`pricing.price.view`) and inventory's `InventorySellerAssistantFacade.ownStock` (`inventory.view-offers-stock`,
+`inventory.stock.view`). Only the regular price in force and its series version, and the stock level
+and its version, cross: no held price, special or Cost. A part the seller may not read is absent and
+gives no suggestion for that value. Each such row carries `current`: `state` (`ready`,
+`not-found` for an Offer that is not the seller's, `several-variants`, `no-variant`), the Variant,
+`priceNowMinor` and `stockNow` (the latter only when the Variant has exactly one open location).
+
+**Change set.** When the body carries a `conversationId` (a UUID v7 the panel makes, as for a
+message), the read creates that conversation as an empty holder if it is new (no message, no turn)
+and makes a `price-list` change set (`createChangeSet`, 30 minutes, closed to the seller user) from
+the rows that can be compared: an `offer-price` row (list price against the price in force, with the
+series version) and an `offer-stock` row (list stock against the one open location, with its row
+version). The list's own numbers are the suggestions; the engine only checks them (range, same
+currency, unchanged rows left out, rights now). A refusal of the set never fails the read (the file
+allowance is spent): it comes back as `changeSetNotice` (`nothing-to-change`,
+`assistant.change-set-empty`, `assistant.change-set-limit`, ...). Without `conversationId` the read
+shows the values now and makes no set. Nothing is saved to an Offer, and the audit row is the
+change set's (`assistant.change-set.created`).
+
+## The seller panel (PR 6)
+
+Page `/offers/price-list` (permission `assistant.seller-assistant.use`; the API checks everything
+again): paste or pick a CSV or XLSX file (checked at 5 MiB before it is sent), say the prices include
+GST, read. The result shows the counts as chips (only statuses that occur), a search over name, SKU,
+barcode and brand, 50 rows a page, the price and stock now beside the list's for the Offers already
+sold, the skipped rows, the mapping guess for the seller to check, and the 30-minute suggestion set
+with "Discard them" (`DELETE .../change-sets/:id`). The seller BFF allowlist has
+`POST assistant/own/seller-assistant/price-lists` (body cap 7200 KiB, this route only) and
+`GET`/`DELETE .../change-sets/:id`. The panel reaches the page from the assistant side panel
+("Read a price list", shown when the plan has the `price-list` feature).
+
 ## Not in this PR
 
-Change sets (PR 6 builds the rows once drafts and current values are known: the price and version of
-an existing Offer's variant need pricing and inventory reads), the result page, the bulk product
-request, staging into the quick-entry table, the seller BFF allowlist entry for this route, and every
-model step. Deferred items are in `docs/future-enhancements` (area assistant):
-`seller-assistant-price-list-files-per-month`, `-ex-tax-prices`, `-model-extract`, `-cost-column`,
-`-big-files`.
+The bulk product request for "matched"/"likely" rows, staging the suggestions into the quick-entry
+table and the bulk save with the rows' versions, an Offer found from a barcode, Offers with several
+Variants or locations, and every model step. The result list is in memory (nothing is stored), so it
+has chips, search and paging but not the full super list (views, saved filters, export). Deferred
+items are in `docs/future-enhancements` (area assistant): `seller-assistant-price-list-apply`,
+`-multi-variant`, `-barcode-offer`, `-result-super-list`, and PR 5's `-files-per-month`,
+`-ex-tax-prices`, `-model-extract`, `-cost-column`, `-big-files`.
 
 ## Logs and audit
 
 The use case logs fixed fields only (outcome code, row and skipped counts, Market, correlation id):
 never a file name, a cell or a product. Reading changes nothing, so it writes no audit row; the
-change set made from it (PR 6) is audited as in `change-sets.md`.
+change set made from it is audited as in `change-sets.md`.

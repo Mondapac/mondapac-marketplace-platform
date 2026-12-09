@@ -165,6 +165,10 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // One message to the seller assistant: conversation id and text in, checked plain sentences and
     // fixed notice codes out (seller assistant phase 0). The model changes nothing.
     'assistant/own/seller-assistant/messages',
+    // A price list (pasted table, or a CSV or XLSX file as base64) read and matched, with the
+    // price and stock suggestions for the Offers already sold (seller assistant phase 1, PR 6):
+    // the larger body cap of a price list file, see bodyLimitFor. Nothing is saved.
+    'assistant/own/seller-assistant/price-lists',
     // A description draft from the "Write with AI" modal (catalog, AIS-03): the form's title,
     // product id, category label, details, keywords and note in; plain text out. Only the draft's
     // fingerprints are kept with the product (review provenance); never the text.
@@ -309,6 +313,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'promotions/seller/promotions/:id',
   ],
   DELETE: [
+    // Discard a change set of the seller assistant (the seller's own; PR 6).
+    'assistant/own/seller-assistant/change-sets/:id',
     // A saved reply text of the shop (reviews v2 phase 7).
     'reviews/seller/reply-templates/:id',
     // A saved filter of a generic seller list (lists); the list key is in the query.
@@ -326,6 +332,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
   ],
   // A product photo for the panel's <img> tags: the API serves a JPEG it wrote itself.
   GET: [
+    // A change set of the seller assistant (30 minutes): the rows as suggestions (PR 6).
+    'assistant/own/seller-assistant/change-sets/:id',
     'catalog/seller/products/:id/images/:id/:size',
     // The thumbnail of a PLATFORM product (Offer list, "On the platform"): a published photo from
     // the API's public image route. Only the thumb size, and only the Market of this panel's host
@@ -723,6 +731,9 @@ const PHOTO_UPLOAD = 'catalog/seller/products/:id/images';
 /** The import upload carries a base64 file of at most 10 MiB (14 MiB of text), the API's own limit. */
 const MAX_IMPORT_UPLOAD_BODY_BYTES = 14500 * 1024;
 const IMPORT_UPLOAD = 'catalog/seller/imports';
+/** A price list file is at most 5 MiB (7 MiB of base64 text, the API's own limit for this route). */
+const MAX_PRICE_LIST_BODY_BYTES = 7200 * 1024;
+const PRICE_LIST_UPLOAD = 'assistant/own/seller-assistant/price-lists';
 /** One photo of the import's photo step is a product photo: the same base64 body. */
 const IMPORT_PHOTO = 'catalog/seller/imports/:id/photos';
 /** The whole-profile save carries the text and up to two such pictures: twice the photo body. */
@@ -752,6 +763,7 @@ function bodyLimitFor(method: string, path: readonly string[]): number {
   }
   if (method === 'PUT' && STORE_IMAGE_UPLOADS.has(path.join('/'))) return MAX_PHOTO_BODY_BYTES;
   if (method === 'POST' && path.join('/') === IMPORT_UPLOAD) return MAX_IMPORT_UPLOAD_BODY_BYTES;
+  if (method === 'POST' && path.join('/') === PRICE_LIST_UPLOAD) return MAX_PRICE_LIST_BODY_BYTES;
   if (
     method === 'POST' &&
     (matches(PHOTO_UPLOAD, path, null) || matches(IMPORT_PHOTO, path, null))
