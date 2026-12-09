@@ -3,7 +3,14 @@ import { Temporal } from '@mondapac/shared-kernel';
 import type { Clock, MarketContext } from '@mondapac/shared-kernel';
 import type { AiCaps } from './gateway-controls';
 import type { ModelGateway, ModelTokenPrice } from './model-gateway';
-import type { ModelRequest, ModelTurn, ModelUsage } from './model-provider';
+import {
+  countableText,
+  mediaPagesOf,
+  MEDIA_TOKENS_PER_PAGE,
+  type ModelRequest,
+  type ModelTurn,
+  type ModelUsage,
+} from './model-provider';
 import { planPrice, type PlannedRoute } from './routing/ai-router';
 import type { CircuitBreaker } from './routing/circuit-breaker';
 import { RESERVATION_GRACE, type AiUsage, type UsageScope } from './usage/ai-usage';
@@ -51,11 +58,10 @@ export function costMicroUsd(usage: ModelUsage, price: ModelTokenPrice): number 
  * (more than any tokenizer counts) and the whole output allowance.
  */
 export function timeoutUsageOf(request: ModelRequest): ModelUsage {
-  const characters =
-    request.system.length +
-    JSON.stringify(request.messages).length +
-    JSON.stringify(request.tools).length;
-  return { inputTokens: characters, outputTokens: request.maxOutputTokens };
+  return {
+    inputTokens: countableText(request) + mediaPagesOf(request) * MEDIA_TOKENS_PER_PAGE,
+    outputTokens: request.maxOutputTokens,
+  };
 }
 
 /**

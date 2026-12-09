@@ -19,7 +19,29 @@ export type ModelBlock =
       /** JSON or plain text the server built; data, never instructions (R9). */
       readonly content: string;
       readonly isError: boolean;
+    }
+  /**
+   * A file the user gave, for a `vision` capability only (seller assistant phase 4): a picture or a
+   * PDF as base64. The caller checked it (type from its bytes, size, pages); the gateway refuses it
+   * on any other task type and counts it at {@link MEDIA_TOKENS_PER_PAGE} a page. It is data, never
+   * instructions (R9), and is never masked, logged or stored by `platform/ai`.
+   */
+  | {
+      readonly type: 'media';
+      readonly mediaType: MediaType;
+      /** Standard base64 of the file's bytes. */
+      readonly data: string;
+      /** 1 for a picture; the PDF's page count (at most {@link MEDIA_PAGES_MAX}). */
+      readonly pages: number;
     };
+
+/** The file types a `media` block may carry. */
+export const MEDIA_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'] as const;
+export type MediaType = (typeof MEDIA_TYPES)[number];
+/** The pages one request may carry in all (a picture is one page). */
+export const MEDIA_PAGES_MAX = 10;
+/** What one page of a `media` block counts as in input tokens, a bound above the providers' own. */
+export const MEDIA_TOKENS_PER_PAGE = 5_000;
 
 export interface ModelMessage {
   readonly role: 'user' | 'assistant';
@@ -106,6 +128,34 @@ export interface ModelProvider {
    * implements it; it never throws: any failure, or no such address, is false.
    */
   health?(credentials: ModelCredentials, signal: AbortSignal): Promise<boolean>;
+}
+
+/** Whether a request carries a file (a `media` block). */
+export function hasMedia(request: ModelRequest): boolean {
+  return request.messages.some((message) => message.blocks.some((block) => block.type === 'media'));
+}
+
+/** The pages of every `media` block of a request. */
+export function mediaPagesOf(request: ModelRequest): number {
+  let pages = 0;
+  for (const message of request.messages) {
+    for (const block of message.blocks) if (block.type === 'media') pages += block.pages;
+  }
+  return pages;
+}
+
+/**
+ * The request as text for counting: every `media` block is left out (its base64 is not text a
+ * tokenizer counts), and {@link mediaPagesOf} counts it instead.
+ */
+export function countableText(request: ModelRequest): number {
+  const messages = request.messages.map((message) => ({
+    role: message.role,
+    blocks: message.blocks.filter((block) => block.type !== 'media'),
+  }));
+  return (
+    request.system.length + JSON.stringify(messages).length + JSON.stringify(request.tools).length
+  );
 }
 
 /** Nest token of the {@link ModelProvider}; tests bind a fake, so CI never calls a model. */

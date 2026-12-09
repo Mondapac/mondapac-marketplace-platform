@@ -316,8 +316,8 @@ export class AiRouter {
 
   /** Every condition of ADR-0052 decision 3 but the evaluation, for a task type in the Market. */
   #rowProblem(marketId: MarketId, task: CapabilityTask, row: RouteRow): RouteProblem | null {
-    // Image input is not in the provider contract yet (section 5): no route serves `vision`.
-    if (task === 'vision') return 'task-unsupported';
+    // File input (pictures and PDFs) is served only by a row that says so (`vision`).
+    if (task === 'vision' && row.vision !== true) return 'task-unsupported';
     // A test-only route of this stack (ADR-0058, never in production) skips the contract check and
     // the Market's residency regions; the key, the retirement day and the evaluation gate stay.
     if (!this.models.testRoute(row.route)) {

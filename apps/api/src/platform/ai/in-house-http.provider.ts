@@ -5,6 +5,7 @@ import {
 } from './catalogue/route-catalogue';
 import type { Fetch } from './anthropic-messages.provider';
 import {
+  hasMedia,
   ModelProviderError,
   type ModelBlock,
   type ModelCredentials,
@@ -81,6 +82,8 @@ export class InHouseHttpProvider implements ModelProvider {
     ) {
       throw new ModelProviderError('client');
     }
+    // The in-house contract has no file input: a file is never sent to it.
+    if (hasMedia(request)) throw new ModelProviderError('client');
     // Built from the parsed address, never from the raw text (Hassan, G6a review 2).
     const url = inHouseCallUrl(endpoint);
     const payload = JSON.stringify({

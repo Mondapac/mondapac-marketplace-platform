@@ -81,6 +81,15 @@ const SPECS: CapabilitySpec[] = [
   { id: 'alpha.admin-writer', audience: 'admin', sellerScoped: false, ...base },
   { id: 'alpha.buyer-chat', audience: 'buyer', sellerScoped: false, ...base, task: 'chat' },
   {
+    id: 'alpha.seller-reader',
+    audience: 'seller',
+    sellerScoped: true,
+    ...base,
+    task: 'vision',
+    maxInputTokens: 60_000,
+    dataCategories: ['seller-file'],
+  },
+  {
     id: 'alpha.tool-chat',
     audience: 'buyer',
     sellerScoped: false,
@@ -159,6 +168,7 @@ describe('AiGateway (platform-ai.md sections 4 and 5; ADR-0019 decision 7, R3, R
     killed = false,
     gatewayControls = capsOf(),
     codes: readonly string[] = ['AU'],
+    catalogue: RouteCatalogue = testRouteCatalogue(),
   ) => {
     controls = gatewayControls.routed('model-fast', codes);
     const markets = registryOf();
@@ -174,7 +184,7 @@ describe('AiGateway (platform-ai.md sections 4 and 5; ADR-0019 decision 7, R3, R
     const clock = new FixedClock(NOW);
     ({ store, usage, unitOfWork } = inMemoryAiUsage(markets, clock));
     const models = new ModelGateway(configOf(killed, codes), provider);
-    router = testRouter(testRouteCatalogue(), passesFor(SPECS), models, markets, clock);
+    router = testRouter(catalogue, passesFor(SPECS), models, markets, clock);
     return new AiGateway(
       models,
       registry,
@@ -213,6 +223,81 @@ describe('AiGateway (platform-ai.md sections 4 and 5; ADR-0019 decision 7, R3, R
     expect(provider.requests[0]!.messages[0]!.blocks[0]).toEqual({
       type: 'text',
       text: `Write for me, ${MASKED}`,
+    });
+  });
+
+  describe('files (a picture or a PDF, seller assistant phase 4)', () => {
+    const file = (pages = 1, mediaType = 'image/png', data = 'aGVsbG8='): ModelRequest => ({
+      system: 'Read.',
+      messages: [
+        {
+          role: 'user',
+          blocks: [
+            { type: 'text', text: 'Read the table.' },
+            { type: 'media', mediaType, data, pages } as ModelRequest['messages'][0]['blocks'][0],
+          ],
+        },
+      ],
+      tools: [],
+      maxOutputTokens: 500,
+    });
+    const vision = () =>
+      new RouteCatalogue([testRoute('model-fast', 'anthropic-api', { vision: true })]);
+    const options = { sellerId: SELLER, timeoutMs: 60_000 };
+
+    it('sends a file to a vision capability on a route that reads files, unmasked', async () => {
+      const run = await gatewayOf(false, capsOf(), ['AU'], vision()).run(
+        'alpha.seller-reader',
+        sellerContext(),
+        file(),
+        options,
+      );
+      expect(run.ok).toBe(true);
+      expect(provider.requests[0]!.messages[0]!.blocks[1]).toEqual({
+        type: 'media',
+        mediaType: 'image/png',
+        data: 'aGVsbG8=',
+        pages: 1,
+      });
+    });
+
+    it('counts a page at its fixed weight, not the characters of its base64', () => {
+      const big = file(3, 'application/pdf', 'A'.repeat(4_000_000));
+      expect(timeoutUsageOf(big).inputTokens).toBeLessThan(15_100 + 200);
+      expect(timeoutUsageOf(big).inputTokens).toBeGreaterThanOrEqual(15_000);
+    });
+
+    it.each([
+      ['a capability that is not vision', 'alpha.seller-writer', file()],
+      ['too many pages', 'alpha.seller-reader', file(11, 'application/pdf')],
+      ['a picture of two pages', 'alpha.seller-reader', file(2)],
+      ['an unknown file type', 'alpha.seller-reader', file(1, 'image/gif')],
+      ['data that is not base64', 'alpha.seller-reader', file(1, 'image/png', '<svg onload=x>')],
+      [
+        'a file longer than 5 MiB',
+        'alpha.seller-reader',
+        file(1, 'image/png', 'A'.repeat(7_600_000)),
+      ],
+      [
+        'a file in an assistant message',
+        'alpha.seller-reader',
+        { ...file(), messages: file().messages.map((m) => ({ ...m, role: 'assistant' as const })) },
+      ],
+    ])('refuses %s and calls nothing', async (_name, capability, request) => {
+      const run = await gatewayOf(false, capsOf(), ['AU'], vision()).run(
+        capability,
+        sellerContext(),
+        request,
+        options,
+      );
+      expect(run).toEqual({ ok: false, reason: 'off', costMicroUsd: 0 });
+      expect(provider.requests).toHaveLength(0);
+    });
+
+    it('has no route for a vision capability when no row reads files', async () => {
+      const run = await gatewayOf().run('alpha.seller-reader', sellerContext(), file(), options);
+      expect(run.ok).toBe(false);
+      expect(provider.requests).toHaveLength(0);
     });
   });
 

@@ -58,7 +58,11 @@ export type Fetch = (url: string, init: RequestInit) => Promise<Response>;
 type ApiBlock =
   | { type: 'text'; text: string }
   | { type: 'tool_use'; id: string; name: string; input: unknown }
-  | { type: 'tool_result'; tool_use_id: string; content: string; is_error: boolean };
+  | { type: 'tool_result'; tool_use_id: string; content: string; is_error: boolean }
+  | {
+      type: 'image' | 'document';
+      source: { type: 'base64'; media_type: string; data: string };
+    };
 
 const STOPS: Readonly<Record<string, ModelStop>> = {
   end_turn: 'end',
@@ -80,6 +84,11 @@ function apiBlockOf(block: ModelBlock): ApiBlock {
         tool_use_id: block.callId,
         content: block.content,
         is_error: block.isError,
+      };
+    case 'media':
+      return {
+        type: block.mediaType === 'application/pdf' ? 'document' : 'image',
+        source: { type: 'base64', media_type: block.mediaType, data: block.data },
       };
   }
 }

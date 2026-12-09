@@ -78,6 +78,9 @@ function maskValue(value: unknown): unknown {
 function maskBlock(block: ModelBlock): ModelBlock {
   if (block.type === 'text') return { ...block, text: maskPersonalData(block.text) };
   if (block.type === 'tool-result') return { ...block, content: maskPersonalData(block.content) };
+  // A file is not text: it is checked by the capability that sends it and refused on any other
+  // task type; its words cannot be masked here.
+  if (block.type === 'media') return block;
   // A tool call the model made earlier: its arguments' strings too (defence in depth).
   return { ...block, input: maskValue(block.input) };
 }

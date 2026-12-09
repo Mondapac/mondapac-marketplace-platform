@@ -23,6 +23,7 @@ export const BEDROCK_ROUTES: readonly RouteRow[] = [
     inputUsdPerMTok: 0.11,
     outputUsdPerMTok: 0.55,
     retiresOn: null,
+    vision: true,
   },
   {
     id: 'bedrock-mantle/anthropic.claude-sonnet-5-5',
@@ -35,5 +36,6 @@ export const BEDROCK_ROUTES: readonly RouteRow[] = [
     inputUsdPerMTok: 2.2,
     outputUsdPerMTok: 11,
     retiresOn: null,
+    vision: true,
   },
 ];

@@ -460,7 +460,7 @@ ADR-0026 decision 9 and ADR-0042 decision 7, so ADR-0053 supersedes those points
   auto-rollback counts served calls only, so a failure is not counted twice.
   **Data categories (FE-20261126-ai-gateway-shadow-approval-per-category).** Each capability
   declares the data categories its requests carry (`dataCategories`, from ADR-0019 decision 3:
-  `seller-text`, `certificate-file`, `customer-message`, `order-status`, `order-tracking`; the
+  `seller-text`, `certificate-file`, `seller-file`, `customer-message`, `order-status`, `order-tracking`; the
   description writers `seller-text`, the buyer chat `customer-message`; a contract spec per module
   pins them, so a change meets the security review). The owner's approval in
   `SHADOW_CUSTOMER_DATA_APPROVALS` is per Market with its approved categories: a capability with a
