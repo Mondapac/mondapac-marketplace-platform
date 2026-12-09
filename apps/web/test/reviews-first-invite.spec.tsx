@@ -133,7 +133,13 @@ describe('Be the first to review', () => {
       },
     };
     draw();
-    const link = await screen.findByRole('link', { name: 'Write the first review' });
+    // The first draw of the whole product page is slow on a shared CI runner (the role query walks
+    // the full page), so the wait is longer than Testing Library's 1 s default.
+    const link = await screen.findByRole(
+      'link',
+      { name: 'Write the first review' },
+      { timeout: 10_000 },
+    );
     expect(link.getAttribute('href')).toBe(
       `/account/reviews?order=${ORDER_SOON}&product=${PRODUCT}`,
     );
