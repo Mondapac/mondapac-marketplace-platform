@@ -139,6 +139,7 @@ export function PostsTable({
       rowId={(row) => row.id}
       rowName={(row) => row.title}
       columns={defs}
+      rowLink={{ href: (row) => postPath(row.id), primaryHasLink: true }}
       selection={{
         state: selection,
         labels: {

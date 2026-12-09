@@ -594,6 +594,7 @@ export {
   SuperTable,
   type SuperColumn,
   type SuperTableProps,
+  type SuperTableRowLink,
   type SuperTableSelectionLabels,
 } from './list/super-table.tsx';
 export {

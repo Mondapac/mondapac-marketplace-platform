@@ -221,6 +221,7 @@ export function PopupsList({
       defaultColumns: ['format', 'window', 'priority', 'status'],
       columnDefs,
       rowActions,
+      rowLink: { href: (row) => popupPath(row.id), primaryHasLink: true },
       bulk: [
         ...(gates.pause
           ? [

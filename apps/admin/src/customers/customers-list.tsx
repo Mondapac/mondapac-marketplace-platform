@@ -690,6 +690,10 @@ export function CustomersList({
           rowId={(row) => row.accountId}
           rowName={titleOf}
           columns={tableColumns}
+          rowLink={{
+            href: (row) => `/customers/${encodeURIComponent(row.accountId)}`,
+            primaryHasLink: true,
+          }}
           selection={{
             state: selection,
             labels: {

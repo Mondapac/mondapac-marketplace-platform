@@ -106,6 +106,10 @@ export function AccountsTable({
       rowId={(row) => row.sellerId}
       rowName={name}
       columns={defs}
+      rowLink={{
+        href: (row) => `/payout-accounts/${encodeURIComponent(row.sellerId)}`,
+        primaryHasLink: true,
+      }}
       selection={{
         state: selection,
         labels: {

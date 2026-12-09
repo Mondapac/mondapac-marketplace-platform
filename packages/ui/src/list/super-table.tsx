@@ -1,6 +1,6 @@
 'use client';
 
-import { Fragment, type KeyboardEvent, type ReactNode } from 'react';
+import { Fragment, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 import { CARD_TABLE } from '../data/card-table.ts';
 import { SelectBox } from '../form/select-box.tsx';
 import { Menu, type MenuItem } from '../overlay/menu.tsx';
@@ -33,6 +33,33 @@ export interface SuperColumn<Row> {
   readonly skeleton?: ListSkeletonKind;
 }
 
+/** What a click on a row's own space opens (not on a link, a box, a button or the Actions menu). */
+export interface SuperTableRowLink<Row> {
+  /** The page the row opens (its detail or edit page); null for a row that opens none. */
+  readonly href?: (row: Row) => string | null;
+  /**
+   * A row that opens a dialog or a drawer, not a page: gives the function that opens it (null for
+   * a row that opens nothing). A click on the row's space calls it, and the primary cell becomes a
+   * button that calls it too (unless `primaryHasLink`: the cell then has its own button).
+   */
+  readonly open?: (row: Row) => (() => void) | null;
+  /**
+   * The primary cell already holds the link to that page (for example an order reference); the
+   * table then adds none and a click on the row follows that link. Otherwise the table wraps the
+   * primary cell in a link to `href`, so the name is a real link: Tab, Enter, Ctrl/Cmd+click and
+   * middle click open it as any link.
+   */
+  readonly primaryHasLink?: boolean;
+}
+
+/** The parts of a row that do their own thing on a click: a click on them never opens the row. */
+const OWN_CLICK =
+  'a,button,input,select,textarea,label,summary,[role="button"],[role="menuitem"],[role="checkbox"],[role="link"],[data-row-skip]';
+
+function ownClick(target: EventTarget | null): boolean {
+  return target instanceof Element && target.closest(OWN_CLICK) !== null;
+}
+
 export interface SuperTableSelectionLabels {
   /** The header box: "Select all on this page". */
   readonly page: string;
@@ -58,6 +85,12 @@ export interface SuperTableProps<Row> {
    * sideways, a "…" in the corner of the card on a phone. No list shows buttons inside its rows:
    * every row action goes in this menu. A row with no items has no menu.
    */
+  /**
+   * The row opens its page: the primary cell is a link, and a click on the row's space follows it
+   * (a text selection, the select box, other links and buttons and the Actions menu keep their own
+   * click; Ctrl/Cmd+click and middle click on the row open a new tab).
+   */
+  readonly rowLink?: SuperTableRowLink<Row>;
   readonly actions?: {
     readonly header: string;
     readonly label: (name: string) => string;
@@ -100,6 +133,7 @@ export function SuperTable<Row>({
   columns,
   selection,
   actions,
+  rowLink,
   empty,
   expanded,
   onKeyDown,
@@ -210,16 +244,49 @@ export function SuperTable<Row>({
             const name = rowName(row);
             const items = actions?.items(row) ?? [];
             const more = expanded?.(row) ?? null;
+            const href = rowLink?.href?.(row) ?? null;
+            const opener = rowLink?.open?.(row) ?? null;
+            const opens = href !== null || opener !== null;
+            const open = (event: MouseEvent<HTMLTableRowElement>) => {
+              if (ownClick(event.target)) return;
+              if (window.getSelection()?.toString() !== '') return;
+              if (href === null) {
+                opener?.();
+                return;
+              }
+              if (event.ctrlKey || event.metaKey || event.shiftKey) {
+                window.open(href, '_blank', 'noopener');
+                return;
+              }
+              // The wrapped name link is the one that navigates; the others go by address.
+              const link =
+                rowLink?.primaryHasLink === true
+                  ? null
+                  : event.currentTarget.querySelector<HTMLAnchorElement>(
+                      'td[data-row-primary] a[href]',
+                    );
+              if (link === null) window.location.assign(href);
+              else link.click();
+            };
             // A tinted row tints its sticky Actions cell too (it has a background of its own).
             const tinted = isOn(row) || id === highlightedId;
             return (
               <Fragment key={id}>
                 <tr
-                  className={`${CARD_TABLE.row} max-lg:relative ${tinted ? 'bg-selected' : ''}`}
+                  className={`${CARD_TABLE.row} max-lg:relative ${tinted ? 'bg-selected' : ''} ${opens ? 'group cursor-pointer' : ''}`}
                   {...(id === highlightedId ? { 'data-highlighted': 'true' } : {})}
+                  {...(!opens
+                    ? {}
+                    : {
+                        onClick: open,
+                        onAuxClick: (event: MouseEvent<HTMLTableRowElement>) => {
+                          if (event.button !== 1 || href === null || ownClick(event.target)) return;
+                          window.open(href, '_blank', 'noopener');
+                        },
+                      })}
                 >
                   {selection === undefined || state === undefined ? null : (
-                    <td className={SELECT_CELL}>
+                    <td className={SELECT_CELL} data-row-skip="">
                       <SelectBox
                         label={selection.labels.row(name)}
                         checked={isOn(row)}
@@ -235,8 +302,33 @@ export function SuperTable<Row>({
                       {...(column.primary === true || column.corner === true
                         ? {}
                         : { 'data-label': column.header })}
+                      {...(column.primary === true && href !== null
+                        ? { 'data-row-primary': '' }
+                        : {})}
                     >
-                      {column.cell(row)}
+                      {column.primary === true &&
+                      href === null &&
+                      opener !== null &&
+                      rowLink?.primaryHasLink !== true ? (
+                        <button
+                          type="button"
+                          onClick={opener}
+                          className="block w-full rounded-sm text-start text-inherit group-hover:underline focus-visible:underline"
+                        >
+                          {column.cell(row)}
+                        </button>
+                      ) : column.primary === true &&
+                        href !== null &&
+                        rowLink?.primaryHasLink !== true ? (
+                        <a
+                          href={href}
+                          className="block rounded-sm text-inherit no-underline group-hover:underline focus-visible:underline"
+                        >
+                          {column.cell(row)}
+                        </a>
+                      ) : (
+                        column.cell(row)
+                      )}
                     </td>
                   ))}
                   {actions === undefined ? null : (
@@ -246,6 +338,7 @@ export function SuperTable<Row>({
                           ? CARD_TABLE.actions.replace('lg:bg-surface', 'lg:bg-selected')
                           : CARD_TABLE.actions
                       }
+                      data-row-skip=""
                     >
                       {items.length === 0 ? null : (
                         <Menu label={actions.label(name)} items={[...items]} />

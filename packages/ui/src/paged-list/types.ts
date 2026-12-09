@@ -2,7 +2,7 @@
 // what the API answers (the list query contract of `platform/list-query`) and the list's config.
 
 import type { ReactNode } from 'react';
-import type { MenuItem, SuperColumn } from '../index.ts';
+import type { MenuItem, SuperColumn, SuperTableRowLink } from '../index.ts';
 
 export type ListPagingMode = 'pages' | 'prev-next';
 export type Direction = 'asc' | 'desc';
@@ -109,6 +109,8 @@ export interface PagedListConfig<Row> {
   readonly defaultColumns: readonly string[];
   readonly columnDefs: (id: string, header: string) => SuperColumn<Row>;
   readonly rowActions: (row: Row) => readonly MenuItem[];
+  /** Where a click on a row goes (its page, or a dialog): the row opens without the Actions menu. */
+  readonly rowLink?: SuperTableRowLink<Row>;
   /**
    * Bulk decisions of a queue (accept, reject): each is in the Bulk action menu, on only while rows
    * of this page are ticked, and runs on those rows (never on "all matching").

@@ -183,6 +183,10 @@ export function RefundsTable({
       rowId={(row) => row.refundId}
       rowName={(row) => t('row-name', { id: row.reference })}
       columns={defs}
+      rowLink={{
+        href: (row) => `/orders/${encodeURIComponent(row.orderId)}`,
+        primaryHasLink: true,
+      }}
       selection={{
         state: selection,
         labels: {
