@@ -1,0 +1,125 @@
+import { Controller, Delete, Get, HttpCode, Logger, Param, Res } from '@nestjs/common';
+import {
+  ApiForbiddenResponse,
+  ApiHeader,
+  ApiNotFoundResponse,
+  ApiOkResponse,
+  ApiOperation,
+  ApiParam,
+  ApiTags,
+  ApiUnauthorizedResponse,
+} from '@nestjs/swagger';
+import type { CallContext } from '@mondapac/shared-kernel';
+import type { Response } from 'express';
+import { Call } from '../../../platform/call-context/call-context.decorator';
+import { CSRF_HEADER } from '../../../platform/call-context/csrf';
+import {
+  ReadsSession,
+  RoutePopulation,
+} from '../../../platform/call-context/route-population.decorator';
+import { DiscardSellerChangeSet } from '../application/use-cases/discard-seller-change-set.use-case';
+import { ViewSellerChangeSet } from '../application/use-cases/view-seller-change-set.use-case';
+import { refusal } from './http-answers';
+import { SellerChangeSetBody, SellerChangeSetDiscardedBody } from './seller-change-set.dto';
+
+const CSRF = { name: CSRF_HEADER, required: true, description: 'The CSRF token of the session' };
+const ERROR = { type: Object };
+const ID = { name: 'id', description: 'The change set id (128 random bits written as a UUID)' };
+
+/**
+ * A seller user's own change sets in the seller panel (seller assistant design sections 3 and 12,
+ * build phase 1): read one to show its rows as unsaved suggestions, or discard it. Nothing here
+ * saves a value: the seller's Save runs the normal routes of pricing, inventory and catalog. Seller
+ * session of the request's Market; another user's set, a teammate's too, answers 404. Every
+ * answer is `Cache-Control: no-store`; no body is logged.
+ */
+@ApiTags('assistant')
+@RoutePopulation('seller')
+@ReadsSession()
+@Controller('assistant/own/seller-assistant/change-sets')
+export class SellerChangeSetController {
+  readonly #logger = new Logger('SellerChangeSetController');
+
+  constructor(
+    private readonly view: ViewSellerChangeSet,
+    private readonly discardSet: DiscardSellerChangeSet,
+  ) {}
+
+  @Get(':id')
+  @ApiOperation({
+    summary: 'One of my change sets, with the rows I may change now (seller)',
+    description:
+      'Needs assistant.seller-assistant.use. Checked on every read: no Login-as-Seller session, ' +
+      "the Market's Seller assistant switch and the seller's plan. Rows whose key the user lost " +
+      '(pricing.price.edit, inventory.stock.edit, catalog.own-product.edit) are left out. state is ' +
+      'live, expired, discarded or used. Prices are minor units as a string with the currency.',
+  })
+  @ApiParam(ID)
+  @ApiOkResponse({ type: SellerChangeSetBody })
+  @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })
+  @ApiForbiddenResponse({
+    ...ERROR,
+    description:
+      'access.denied, access.seller-not-approved, access.acting-as-refused, assistant.off or ' +
+      'assistant.not-in-plan',
+  })
+  @ApiNotFoundResponse({ ...ERROR, description: 'assistant.change-set-not-found' })
+  async read(
+    @Call() context: CallContext,
+    @Param('id') id: string,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    const result = await this.view.execute(context, { id });
+    this.log(
+      'assistant.view-seller-change-set-route',
+      context,
+      result.ok ? 'read' : result.error.code,
+    );
+    if (!result.ok) throw refusal(result.error, context, this.#logger);
+    return result.value;
+  }
+
+  @Delete(':id')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Discard one of my open change sets (seller)',
+    description:
+      'Needs assistant.seller-assistant.use. An expired, discarded or unknown set, or ' +
+      "another user's, answers 404. Nothing else changes.",
+  })
+  @ApiHeader(CSRF)
+  @ApiParam(ID)
+  @ApiOkResponse({ type: SellerChangeSetDiscardedBody })
+  @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })
+  @ApiForbiddenResponse({
+    ...ERROR,
+    description:
+      'access.denied, access.seller-not-approved, access.acting-as-refused or request.csrf',
+  })
+  @ApiNotFoundResponse({ ...ERROR, description: 'assistant.change-set-not-found' })
+  async discard(
+    @Call() context: CallContext,
+    @Param('id') id: string,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    const result = await this.discardSet.execute(context, { id });
+    this.log(
+      'assistant.discard-seller-change-set-route',
+      context,
+      result.ok ? 'discarded' : result.error.code,
+    );
+    if (!result.ok) throw refusal(result.error, context, this.#logger);
+    return result.value;
+  }
+
+  private log(msg: string, context: CallContext, outcome: string): void {
+    this.#logger.log({
+      msg,
+      outcome,
+      marketId: context.market.marketId,
+      correlationId: context.correlationId,
+    });
+  }
+}

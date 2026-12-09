@@ -112,12 +112,12 @@ export interface SellerAssistantReply {
 }
 
 /** The seller user as the session gives them; null for anyone else. */
-interface SellerCaller {
+export interface SellerCaller {
   readonly accountId: Id<'Account'>;
   readonly sellerId: Id<'Seller'>;
 }
 
-function sellerCallerOf(context: CallContext): SellerCaller | null {
+export function sellerCallerOf(context: CallContext): SellerCaller | null {
   const { actor } = context;
   if (actor.kind !== 'authenticated' || actor.population !== 'seller') return null;
   if (actor.sellerId === null) return null;
@@ -125,7 +125,7 @@ function sellerCallerOf(context: CallContext): SellerCaller | null {
 }
 
 /** An acting-as (Login as Seller, SEL-08) session: the reserved `actingAs` marker on the actor. */
-function isActingAs(context: CallContext): boolean {
+export function isActingAs(context: CallContext): boolean {
   const { actor } = context;
   if (!Object.hasOwn(actor, 'actingAs')) return false;
   const marker = (actor as { readonly actingAs?: unknown }).actingAs;
@@ -141,7 +141,7 @@ function monthOf(day: Temporal.PlainDate): {
   return { start, next: start.add({ months: 1 }) };
 }
 
-async function currentSellerSettings(
+export async function currentSellerSettings(
   deps: AssistantDependencies,
   market: MarketContext,
 ): Promise<{ version: number; settings: SellerAssistantSettings }> {
@@ -151,8 +151,10 @@ async function currentSellerSettings(
     : { version: latest.version, settings: latest.settings };
 }
 
-const featuresOf = (settings: SellerAssistantSettings, grant: SellerAssistantGrant): string[] =>
-  settings.features.filter((feature) => grant.features.includes(feature));
+export const featuresOf = (
+  settings: SellerAssistantSettings,
+  grant: SellerAssistantGrant,
+): string[] => settings.features.filter((feature) => grant.features.includes(feature));
 
 const OFF: SellerAssistantView = Object.freeze({
   state: 'off',
