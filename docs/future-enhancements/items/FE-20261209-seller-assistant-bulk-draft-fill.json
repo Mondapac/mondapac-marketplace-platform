@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261209-seller-assistant-bulk-draft-fill",
+  "area": "assistant",
+  "title": "دستیار فروشنده: پر کردن گروهی پیش‌نویس‌ها در جدول ورود سریع",
+  "desc": "جملهٔ «fill the missing stock with 20, drafts only» در طرح هست. ویرایش گروهی فاز ۲ فقط Offerهای موجود را عوض می‌کند (offer-price و offer-stock)؛ پر کردن پیش‌نویس‌ها در جدول ورود سریع ساخته نشد.",
+  "src": "docs/modules/assistant/bulk-edit.md (دستیار فروشنده، فاز ۲)",
+  "date": "2026-12-09",
+  "trig": "پس از فاز ۲",
+  "prio": "متوسط",
+  "status": "موکول"
+}

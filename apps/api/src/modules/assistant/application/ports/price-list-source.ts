@@ -101,6 +101,18 @@ export interface PriceListSource {
     context: CallContext,
     offerIds: readonly string[],
   ): Promise<Result<readonly OwnOfferValues[], PriceListSourceFailure>>;
+  /**
+   * The ids of the seller's own Offers the Offers list shows for a search and a status, in its
+   * order, at most `max` (a bulk edit, phase 2; the caller's `CallContext` unchanged), and how
+   * many match in all.
+   */
+  selectOwnOffers(
+    context: CallContext,
+    query: { readonly text: string | null; readonly status: string | null },
+    max: number,
+  ): Promise<
+    Result<{ readonly offerIds: readonly string[]; readonly total: number }, PriceListSourceFailure>
+  >;
   /** The Market's currency (its configured default), an ISO 4217 code. */
   currencyOf(market: MarketContext): string;
 }

@@ -73,6 +73,16 @@ export class FacadePriceListSource implements PriceListSource {
     return ok(out);
   };
 
+  selectOwnOffers: PriceListSource['selectOwnOffers'] = async (context, query, max) => {
+    const read = await this.catalog.selectOwnOffers(context, query, max);
+    if (read.ok) return ok(read.value);
+    return err(
+      read.error.code === 'access.denied'
+        ? { code: 'access.denied' }
+        : { code: 'catalog.unavailable' },
+    );
+  };
+
   currencyOf(market: MarketContext): string {
     return this.markets.get(market.marketId).defaultCurrency;
   }

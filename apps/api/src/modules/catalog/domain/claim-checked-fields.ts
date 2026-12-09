@@ -785,6 +785,7 @@ export const CONTENT_TYPE_CLASSIFICATION: Readonly<
     noCustomerText: 'a SellerAssistantOfferRow with status and reason codes only',
   },
   SellerAssistantOffers: { noCustomerText: 'SellerAssistantOfferRow rows and counts' },
+  SellerAssistantOfferSelection: { noCustomerText: 'own offer ids and a count' },
   SellerAssistantTable: {
     noCustomerText: 'the cells of the seller own price list file, read and never published',
   },

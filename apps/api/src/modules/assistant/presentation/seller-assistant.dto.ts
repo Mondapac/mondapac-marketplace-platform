@@ -43,6 +43,38 @@ export class SellerMessageRequest {
   text!: string;
 }
 
+export class BulkEditSearchBody {
+  @ApiProperty({ type: String, nullable: true, description: 'The Offers list search text.' })
+  text!: string | null;
+  @ApiProperty({ type: String, nullable: true, description: 'The Offers list status filter.' })
+  status!: string | null;
+}
+
+export class BulkEditCardBody {
+  @ApiProperty({ description: 'The change set to open in the Offers list as unsaved suggestions.' })
+  changeSetId!: string;
+  @ApiProperty({ enum: ['price', 'stock'] })
+  field!: string;
+  @ApiProperty({ type: BulkEditSearchBody })
+  search!: BulkEditSearchBody;
+  @ApiProperty({ description: 'Offers the search selected.' })
+  offers!: number;
+  @ApiProperty({ description: 'Suggested values (per size, or per size and stock location).' })
+  rows!: number;
+  @ApiProperty({ description: 'Values already at the result.' })
+  unchanged!: number;
+  @ApiProperty({ description: 'Values the user may not change.' })
+  withheld!: number;
+  @ApiProperty({ description: 'Values whose result left the allowed range.' })
+  outOfRange!: number;
+  @ApiProperty({
+    description: 'Sizes with no price yet, a closed price, or stock at several locations.',
+  })
+  skipped!: number;
+  @ApiProperty({ description: 'ISO instant: the change set expires (30 minutes).' })
+  expiresAt!: string;
+}
+
 export class SellerAssistantReplyBody {
   @ApiProperty() conversationId!: string;
   @ApiProperty({
@@ -59,6 +91,12 @@ export class SellerAssistantReplyBody {
   notices!: string[];
   @ApiProperty({ type: SellerAssistantUsageBody })
   usage!: SellerAssistantUsageBody;
+  @ApiProperty({
+    type: BulkEditCardBody,
+    nullable: true,
+    description: 'The bulk edit this message prepared (counts only, never a value); else null.',
+  })
+  changeSet!: BulkEditCardBody | null;
 }
 
 export class SellerAssistantSettingsFields {

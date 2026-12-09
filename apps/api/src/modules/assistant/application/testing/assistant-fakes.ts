@@ -33,7 +33,7 @@ import type {
   SellerToolOutcome,
   SellerUsageRepository,
 } from '../ports/seller-assistant';
-import type { SellerToolRequest } from '../../domain/seller-tools';
+import type { SellerReadToolRequest } from '../../domain/seller-tools';
 import type {
   PriceListBarcodeMatch,
   PriceListNameMatch,
@@ -728,11 +728,11 @@ export class FakeSellerRuntime implements SellerAssistantRuntime {
 
 /** Seller tools that answer from a script and record each run with its context. */
 export class FakeSellerTools implements SellerAssistantTools {
-  readonly runs: { context: CallContext; request: SellerToolRequest }[] = [];
+  readonly runs: { context: CallContext; request: SellerReadToolRequest }[] = [];
   answer: SellerToolOutcome = { forModel: '{"offers":[]}', isError: false };
   unitOfWork?: { readonly open: number };
 
-  run(context: CallContext, request: SellerToolRequest): Promise<SellerToolOutcome> {
+  run(context: CallContext, request: SellerReadToolRequest): Promise<SellerToolOutcome> {
     if ((this.unitOfWork?.open ?? 0) > 0) {
       return Promise.reject(new Error('run() called inside a unit of work'));
     }
@@ -807,6 +807,20 @@ export class FakePriceListSource implements PriceListSource {
         const hit = this.skus.get(sku.toLowerCase());
         return hit === undefined ? [] : [hit];
       }),
+    });
+  }
+  /** The own Offers a bulk edit selects, in order, whatever the search (a spec sets them). */
+  selected: string[] = [];
+  selectOwnOffers(
+    _context: CallContext,
+    query: { readonly text: string | null; readonly status: string | null },
+    max: number,
+  ) {
+    this.calls.push({ kind: 'selectOwnOffers', value: { ...query, max } });
+    if (this.failing !== null) return Promise.resolve({ ok: false as const, error: this.failing });
+    return Promise.resolve({
+      ok: true as const,
+      value: { offerIds: this.selected.slice(0, max), total: this.selected.length },
     });
   }
   /** The own Offers' values a spec sets, by Offer id; an Offer not set is "not the seller's". */

@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261209-seller-assistant-bulk-confirm-token",
+  "area": "assistant",
+  "title": "دستیار فروشنده: سنجش تأیید دوم تغییر بزرگ در سرور",
+  "desc": "طرح (بخش ۶) می‌گوید تأیید دوم (تغییر قیمت بیش از ۲۰٪ یا بیش از ۵۰ ردیف) را سرور هم با توکن بسنجد. ذخیره از مسیرهای pricing و inventory می‌گذرد و اتصال آن‌ها به assistant (منبع ذخیره، X-Change-Set-Id) هنوز تصمیم معمار را می‌خواهد؛ پس فعلاً تأیید دوم در پنل است و قواعد خود pricing (پرش قیمت R4) در سرور.",
+  "src": "docs/modules/assistant/bulk-edit.md (دستیار فروشنده، فاز ۲)",
+  "date": "2026-12-09",
+  "trig": "همراه اتصال منبع ذخیره (FE-20261209-seller-assistant-change-set-save-source)",
+  "prio": "بالا",
+  "status": "موکول"
+}

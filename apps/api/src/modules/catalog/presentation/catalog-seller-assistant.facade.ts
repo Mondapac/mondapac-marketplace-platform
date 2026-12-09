@@ -20,7 +20,12 @@ import type {
   SellerAssistantOfferFailure,
   SellerAssistantOfferRow,
   SellerAssistantOffers,
+  SellerAssistantOfferSelection,
 } from '../contracts/catalog-seller-assistant.facade';
+import { SELLER_ASSISTANT_SELECT_MAX } from '../contracts/catalog-seller-assistant.facade';
+
+/** The Offers list page a selection reads at a time (its largest page size). */
+const SELECT_PAGE_SIZE = 100;
 
 /** At most this many rows reach the model from one list call. */
 export const SELLER_ASSISTANT_OFFER_ROWS = 10;
@@ -199,6 +204,36 @@ export class CatalogSellerAssistantFacadeImplementation implements CatalogSeller
         counts: { ...page.counts },
       },
     };
+  }
+
+  async selectOwnOffers(
+    context: CallContext,
+    query: { readonly text: string | null; readonly status: string | null },
+    max: number,
+  ): Promise<Result<SellerAssistantOfferSelection, SellerAssistantOfferFailure>> {
+    const limit = Math.max(0, Math.min(Math.floor(max), SELLER_ASSISTANT_SELECT_MAX));
+    const offerIds: string[] = [];
+    let total: number;
+    for (let page = 1; ; page += 1) {
+      const result = await this.list.execute(context, {
+        page,
+        pageSize: SELECT_PAGE_SIZE,
+        paging: 'pages',
+        sort: 'created',
+        direction: 'desc',
+        ...(query.text === null ? {} : { q: query.text }),
+        ...(query.status === null ? {} : { status: query.status }),
+      });
+      if (!result.ok) return { ok: false, error: failureOf(result.error.code) };
+      const read = result.value as OwnOffersPageOutput;
+      total = read.total ?? 0;
+      for (const item of read.items) {
+        if (offerIds.length >= limit) break;
+        offerIds.push(item.offerId);
+      }
+      if (offerIds.length >= limit || !read.hasNext || read.items.length === 0) break;
+    }
+    return { ok: true, value: { offerIds, total } };
   }
 
   async ownOffer(

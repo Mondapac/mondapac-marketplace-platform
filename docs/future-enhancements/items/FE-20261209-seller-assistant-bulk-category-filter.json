@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261209-seller-assistant-bulk-category-filter",
+  "area": "assistant",
+  "title": "دستیار فروشنده: انتخاب Offerها با دسته‌بندی در ویرایش گروهی",
+  "desc": "طرح «category=Rice» را مثال زده، ولی لیست Offers فروشنده فیلتر دسته ندارد؛ ابزار فقط با جستجوی متن و وضعیت همان لیست انتخاب می‌کند. وقتی لیست Offers فیلتر دسته گرفت، ابزار هم بگیرد.",
+  "src": "docs/modules/assistant/bulk-edit.md (دستیار فروشنده، فاز ۲)",
+  "date": "2026-12-09",
+  "trig": "وقتی لیست Offers فیلتر دسته بگیرد",
+  "prio": "متوسط",
+  "status": "موکول"
+}

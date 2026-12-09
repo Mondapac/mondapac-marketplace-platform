@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { err, holdsBlockedTerm, ok } from '@mondapac/shared-kernel';
-import type { CallContext, Id, MarketContext, Result, Temporal } from '@mondapac/shared-kernel';
+import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel';
 import { isPlatformAdminActor, type StepUpRefusal } from '../../../platform/authz';
 import type { ChangeScope, LastChanged } from '../../../platform/audit/change-trail';
 import type { ModelBlock, ModelMessage } from '../../../platform/ai/model-provider';
@@ -22,7 +22,6 @@ import {
 import { maskPersonalData } from '../domain/personal-data';
 import { guardReply } from '../domain/reply-guard';
 import {
-  DEFAULT_SELLER_ASSISTANT_SETTINGS,
   parseOffReason,
   parseSellerAssistantSettings,
   sameSellerSettings,
@@ -31,7 +30,17 @@ import {
   type SellerFieldError,
 } from '../domain/seller-assistant-settings';
 import { SELLER_INSTRUCTIONS } from '../domain/seller-instructions';
-import { parseSellerToolCall, SELLER_TOOL_DECLARATIONS } from '../domain/seller-tools';
+import { parseSellerToolCall, sellerToolDeclarations } from '../domain/seller-tools';
+import { proposeOfferChanges, type BulkEditCard } from './bulk-edit-flow';
+import { currentSellerSettings, featuresOf, isActingAs, sellerCallerOf } from './seller-caller';
+
+export {
+  currentSellerSettings,
+  featuresOf,
+  isActingAs,
+  sellerCallerOf,
+  type SellerCaller,
+} from './seller-caller';
 import type { AssistantDependencies } from './assistant-dependencies';
 import { sameOwner } from './conversation-flow';
 import type {
@@ -39,7 +48,6 @@ import type {
   FoundConversation,
   StoredMessage,
 } from './ports/conversation.repository';
-import type { SellerAssistantGrant } from './ports/seller-assistant';
 
 // The seller assistant, build phase 0 (seller assistant design sections 8, 10, 12 and 13): whether
 // the panel offers it to this seller user now and how much of the month is left, one message and
@@ -109,27 +117,11 @@ export interface SellerAssistantReply {
   readonly sentences: readonly string[];
   readonly notices: readonly AssistantNotice[];
   readonly usage: SellerAssistantUsage;
-}
-
-/** The seller user as the session gives them; null for anyone else. */
-export interface SellerCaller {
-  readonly accountId: Id<'Account'>;
-  readonly sellerId: Id<'Seller'>;
-}
-
-export function sellerCallerOf(context: CallContext): SellerCaller | null {
-  const { actor } = context;
-  if (actor.kind !== 'authenticated' || actor.population !== 'seller') return null;
-  if (actor.sellerId === null) return null;
-  return { accountId: actor.accountId, sellerId: actor.sellerId };
-}
-
-/** An acting-as (Login as Seller, SEL-08) session: the reserved `actingAs` marker on the actor. */
-export function isActingAs(context: CallContext): boolean {
-  const { actor } = context;
-  if (!Object.hasOwn(actor, 'actingAs')) return false;
-  const marker = (actor as { readonly actingAs?: unknown }).actingAs;
-  return marker !== null && marker !== undefined;
+  /**
+   * The bulk edit this turn prepared (phase 2): its change set id, the Offers list search and
+   * counts, for the panel's "Review in Offers" card; null when none. Never a value.
+   */
+  readonly changeSet: BulkEditCard | null;
 }
 
 /** The first day of the Market month of `day`, and of the next month. */
@@ -140,21 +132,6 @@ function monthOf(day: Temporal.PlainDate): {
   const start = day.with({ day: 1 });
   return { start, next: start.add({ months: 1 }) };
 }
-
-export async function currentSellerSettings(
-  deps: AssistantDependencies,
-  market: MarketContext,
-): Promise<{ version: number; settings: SellerAssistantSettings }> {
-  const latest = await deps.sellerSettings.latest(market);
-  return latest === null
-    ? { version: 0, settings: DEFAULT_SELLER_ASSISTANT_SETTINGS }
-    : { version: latest.version, settings: latest.settings };
-}
-
-export const featuresOf = (
-  settings: SellerAssistantSettings,
-  grant: SellerAssistantGrant,
-): string[] => settings.features.filter((feature) => grant.features.includes(feature));
 
 const OFF: SellerAssistantView = Object.freeze({
   state: 'off',
@@ -239,7 +216,15 @@ interface SellerTurn {
   text: string;
   costMicroUsd: number;
   readonly notices: Set<AssistantNotice>;
+  /** The bulk edit of this turn (at most one change set a turn). */
+  changeSet: BulkEditCard | null;
+  /** The bulk edit tool ran this turn (it runs once a turn). */
+  bulkEditRan: boolean;
 }
+
+const ONCE_A_TURN = JSON.stringify({
+  error: 'only one bulk change a message; tell the seller what was prepared',
+});
 
 /**
  * The model loop of one seller message, outside any unit of work (phase 0 PR 2b): the model
@@ -255,8 +240,18 @@ async function runSellerModel(
   sellerId: Id<'Seller'>,
   history: readonly StoredMessage[],
   text: string,
+  bulkEdit: { readonly offered: boolean; readonly conversationId: string },
 ): Promise<SellerTurn> {
-  const turn: SellerTurn = { text: '', costMicroUsd: 0, notices: new Set() };
+  const turn: SellerTurn = {
+    text: '',
+    costMicroUsd: 0,
+    notices: new Set(),
+    changeSet: null,
+    bulkEditRan: false,
+  };
+  const tools = sellerToolDeclarations(bulkEdit.offered);
+  // A large bulk edit asked on this turn is confirmed only by the seller's next message.
+  let askedToConfirm = false;
   const messages: ModelMessage[] = [
     ...history.map((message): ModelMessage => ({
       role: message.role === 'buyer' ? 'user' : 'assistant',
@@ -280,7 +275,7 @@ async function runSellerModel(
       {
         system: SELLER_INSTRUCTIONS,
         messages,
-        tools: SELLER_TOOL_DECLARATIONS,
+        tools,
         maxOutputTokens: MAX_OUTPUT_TOKENS,
       },
       Math.min(MODEL_TIMEOUT_MS, left),
@@ -308,12 +303,32 @@ async function runSellerModel(
     if (round === MAX_MODEL_ROUNDS - 1) return turn;
     const results: ModelBlock[] = [];
     for (const [index, call] of calls.entries()) {
-      const request =
+      const parsed =
         index < MAX_TOOL_CALLS_PER_ROUND ? parseSellerToolCall(call.name, call.input) : null;
-      const outcome =
-        request === null
-          ? { forModel: '{"error":"refused"}', isError: true }
-          : await deps.sellerTools.run(context, request);
+      // A tool the turn did not offer is refused like an unknown one.
+      const request = parsed?.tool === 'propose_offer_changes' && !bulkEdit.offered ? null : parsed;
+      let outcome: { forModel: string; isError: boolean };
+      if (request === null) {
+        outcome = { forModel: '{"error":"refused"}', isError: true };
+      } else if (request.tool === 'propose_offer_changes') {
+        if (turn.bulkEditRan) {
+          outcome = { forModel: ONCE_A_TURN, isError: true };
+        } else {
+          turn.bulkEditRan = true;
+          const ran = await proposeOfferChanges(deps, context, {
+            conversationId: bulkEdit.conversationId,
+            request,
+            allowConfirm: !askedToConfirm,
+          });
+          askedToConfirm = askedToConfirm || ran.askedToConfirm;
+          // Asking is not a change: the seller's yes may run the tool again on this turn's reply.
+          if (ran.askedToConfirm) turn.bulkEditRan = false;
+          turn.changeSet = ran.card ?? turn.changeSet;
+          outcome = ran;
+        }
+      } else {
+        outcome = await deps.sellerTools.run(context, request);
+      }
       results.push({
         type: 'tool-result',
         callId: call.id,
@@ -434,11 +449,14 @@ export async function sendSellerMessage(
   // notice, nothing stored and no spend. It has counted against the limits above.
   const blockedTerms = deps.blockedWords.termsFor(market);
   if (blockedTerms.length > 0 && holdsBlockedTerm(text.value, blockedTerms)) {
-    return ok({ conversationId, sentences: [], notices: ['blocked-word'], usage });
+    return ok({ conversationId, sentences: [], notices: ['blocked-word'], usage, changeSet: null });
   }
 
   const masked = maskPersonalData(text.value);
-  const turn = await runSellerModel(deps, context, caller.sellerId, history, masked);
+  const turn = await runSellerModel(deps, context, caller.sellerId, history, masked, {
+    offered: featuresOf(settings, grant).includes('bulk-edit'),
+    conversationId,
+  });
   const guarded = guardReply(turn.text, blockedTerms);
   for (const notice of guarded.notices) turn.notices.add(notice);
   const replyText = guarded.sentences.join(' ');
@@ -455,6 +473,11 @@ export async function sendSellerMessage(
         retentionDays,
         startedAt: now,
       });
+      // A bulk edit of this turn may have made the (empty) conversation to hold its change set.
+      if (!counted) {
+        const held = await deps.conversations.find(market, conversationId);
+        counted = held !== null && sameOwner(held.owner, owner) && held.turns === 0;
+      }
     }
     counted =
       counted &&
@@ -486,6 +509,7 @@ export async function sendSellerMessage(
     sentences: guarded.sentences,
     notices: [...turn.notices],
     usage,
+    changeSet: turn.changeSet,
   });
 }
 

@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261209-seller-assistant-bulk-special-price",
+  "area": "assistant",
+  "title": "دستیار فروشنده: قیمت ویژهٔ گروهی با تاریخ پایان",
+  "desc": "جملهٔ «10% off all dairy until Sunday» در طرح هست، ولی موتور Change set هدف special ندارد. باید هدف offer-special با تاریخ پایان اجباری و قاعدهٔ Was (۲۸ از ۹۰ روز) از پیش‌نمایش pricing اضافه شود.",
+  "src": "docs/modules/assistant/bulk-edit.md (دستیار فروشنده، فاز ۲)",
+  "date": "2026-12-09",
+  "trig": "پس از فاز ۲",
+  "prio": "متوسط",
+  "status": "موکول"
+}

@@ -1,5 +1,6 @@
 import {
   parseSellerToolCall,
+  sellerToolDeclarations,
   SELLER_TOOL_DECLARATIONS,
   SELLER_TOOL_TEXT_MAX,
 } from './seller-tools';
@@ -40,6 +41,78 @@ describe('the seller tool calls', () => {
       ['set_price', { price: 1 }],
     ] as const) {
       expect(parseSellerToolCall(name, input)).toBeNull();
+    }
+  });
+});
+
+describe('the bulk edit tool (phase 2)', () => {
+  const raise = {
+    field: 'price',
+    transform: {
+      op: 'multiply',
+      factor: '1.05',
+      amount: null,
+      round: { step: 5, mode: 'nearest' },
+    },
+  };
+
+  it('is declared only when offered', () => {
+    expect(sellerToolDeclarations(false).map((tool) => tool.name)).toEqual([
+      'list_my_offers',
+      'get_offer',
+    ]);
+    expect(sellerToolDeclarations(true).map((tool) => tool.name)).toEqual([
+      'list_my_offers',
+      'get_offer',
+      'propose_offer_changes',
+    ]);
+  });
+
+  it('parses a search, a status and the closed instruction', () => {
+    expect(
+      parseSellerToolCall('propose_offer_changes', {
+        text: ' rice ',
+        status: 'published',
+        change: raise,
+        confirm_large: true,
+      }),
+    ).toEqual({
+      tool: 'propose_offer_changes',
+      text: 'rice',
+      status: 'published',
+      change: {
+        field: 'price',
+        transform: { op: 'multiply', factor: 10500n, round: { step: 5, mode: 'nearest' } },
+      },
+      confirmLarge: true,
+    });
+    expect(
+      parseSellerToolCall('propose_offer_changes', {
+        change: { field: 'stock', transform: { op: 'set', count: 0 } },
+      }),
+    ).toEqual({
+      tool: 'propose_offer_changes',
+      text: null,
+      status: null,
+      change: { field: 'stock', transform: { op: 'set', count: 0 } },
+      confirmLarge: false,
+    });
+  });
+
+  it('refuses anything outside the closed shape', () => {
+    for (const input of [
+      {},
+      { change: raise, seller_id: ID },
+      { change: raise, offer_ids: [ID] },
+      { change: raise, status: 'deleted' },
+      { change: raise, text: 'a\u0000b' },
+      { change: raise, confirm_large: 'yes' },
+      { change: { ...raise, transform: { ...raise.transform, factor: 1.05 } } },
+      { change: { ...raise, transform: { ...raise.transform, factor: '3' } } },
+      { change: { field: 'price', transform: { op: 'match-lowest' } } },
+      { change: { field: 'special', transform: { op: 'set', count: 1 } } },
+    ]) {
+      expect(parseSellerToolCall('propose_offer_changes', input)).toBeNull();
     }
   });
 });
