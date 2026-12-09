@@ -9,6 +9,8 @@ export interface ConfirmBulkEditInput {
   readonly text?: unknown;
   readonly status?: unknown;
   readonly change: unknown;
+  /** The count the confirmation card showed. */
+  readonly offers: unknown;
 }
 
 /**

@@ -32,7 +32,11 @@ market operand cannot be expressed (section 12, ACCC).
    the reply carries `confirmBulkEdit` (search, count, the instruction as JSON) and the panel asks
    "This changes 350 offers. Continue?". Only the seller's own Continue, `POST
    assistant/own/seller-assistant/change-sets/bulk-edits` (no model, the same checks, the body
-   parsed again), makes the set (Hassan, review of #1796).
+   parsed again), makes the set (Hassan, review of #1796). The body also carries the count the
+   card showed: a search that selects more now is refused (`assistant.bulk-edit-offers-changed`,
+   409). Each Continue counts against the user's 10-minute rate (its own counter, the Market's
+   `userMessagesPer10Minutes`; 429 `request.throttled`); it is not a message and does not spend
+   the plan's monthly messages.
 4. pricing's and inventory's seller reads give the price in force with its series version, and
    the open stock lines with their versions.
 5. Rows: a price row per size with a price in force (a size with no price yet, or a retired
@@ -55,6 +59,9 @@ Rules applied at save, not here: the price jump hold (R4) in pricing, the stock 
 progress and held) in inventory, the If-Match row versions.
 
 ## Not built in phase 2 (future enhancements register)
+
+- The port `PriceListSource` (dependency `priceLists`) now also serves the bulk edit; rename it to
+  an own-Offers source when it is next touched (TODO, no behaviour).
 
 - Special price with an end date ("10% off all dairy until Sunday"): FE-20261209-seller-assistant-bulk-special-price.
 - Filling drafts in the quick-entry table ("fill the missing stock with 20"): FE-20261209-seller-assistant-bulk-draft-fill.

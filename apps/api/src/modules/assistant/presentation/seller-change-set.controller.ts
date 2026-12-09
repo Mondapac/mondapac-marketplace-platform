@@ -16,6 +16,7 @@ import {
   ApiConflictResponse,
   ApiForbiddenResponse,
   ApiServiceUnavailableResponse,
+  ApiTooManyRequestsResponse,
   ApiUnprocessableEntityResponse,
   ApiHeader,
   ApiNotFoundResponse,
@@ -75,7 +76,10 @@ export class SellerChangeSetController {
       '(conversationId, the Offers list search text and status, and the closed instruction), ' +
       "parsed again. The seller's own Offers that the search selects now (at most 2,000) become " +
       'a bulk-edit change set of suggestions; nothing is saved. Checked: no Login-as-Seller ' +
-      "session, the Market's switch, the plan's bulk-edit feature, the open set limit.",
+      "session, the Market's switch, the plan's bulk-edit feature, the open set limit, the " +
+      "user's 10-minute rate (Market setting userMessagesPer10Minutes, its own counter). It is " +
+      "not a message: the plan's monthly messages are not spent. offers is the count the card " +
+      'showed; a search that selects more now is refused.',
   })
   @ApiHeader(CSRF)
   @ApiBody({ type: BulkEditConfirmRequest })
@@ -89,7 +93,18 @@ export class SellerChangeSetController {
       'assistant.off, assistant.not-in-plan or assistant.feature-off',
   })
   @ApiNotFoundResponse({ ...ERROR, description: 'assistant.conversation-not-found' })
-  @ApiConflictResponse({ ...ERROR, description: 'assistant.change-set-limit' })
+  @ApiConflictResponse({
+    ...ERROR,
+    description:
+      'assistant.change-set-limit, or assistant.bulk-edit-offers-changed (the search selects ' +
+      'more Offers now than the card showed: ask again)',
+  })
+  @ApiTooManyRequestsResponse({
+    ...ERROR,
+    description:
+      "request.throttled (details.retryAfterSeconds): the user's 10-minute rate, the Market's " +
+      'messages limit per user',
+  })
   @ApiUnprocessableEntityResponse({
     ...ERROR,
     description:
@@ -105,14 +120,21 @@ export class SellerChangeSetController {
     @Body() body: unknown,
   ) {
     response.setHeader('Cache-Control', 'no-store');
-    const invalid = closedBody(request, body, ['conversationId', 'text', 'status', 'change']);
+    const invalid = closedBody(request, body, [
+      'conversationId',
+      'text',
+      'status',
+      'change',
+      'offers',
+    ]);
     if (invalid !== null) throw invalid;
-    const { conversationId, text, status, change } = body as Record<string, unknown>;
+    const { conversationId, text, status, change, offers } = body as Record<string, unknown>;
     const result = await this.confirmBulk.execute(context, {
       conversationId,
       text,
       status,
       change,
+      offers,
     });
     this.log(
       'assistant.confirm-seller-bulk-edit-route',

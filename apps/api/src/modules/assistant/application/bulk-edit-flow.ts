@@ -19,7 +19,7 @@ import type { AssistantDependencies } from './assistant-dependencies';
 import { createChangeSet, holdConversation, type ChangeSetFailure } from './change-set-flow';
 import type { OwnOfferValues } from './ports/price-list-source';
 import type { SellerToolOutcome } from './ports/seller-assistant';
-import { isActingAs, sellerCallerOf } from './seller-caller';
+import { currentSellerSettings, isActingAs, sellerCallerOf } from './seller-caller';
 
 // The bulk edit of the seller assistant (build phase 2, design section 6): "raise all rice prices
 // 5%". The model only names a search, a status and a closed instruction; the server selects the
@@ -80,6 +80,9 @@ export type BulkEditFailure =
   | { readonly code: 'assistant.bulk-edit-too-many-offers'; readonly offers: number }
   /** None of the Offers has a value this change can move. */
   | { readonly code: 'assistant.bulk-edit-nothing-to-change'; readonly skipped: number }
+  /** The search selects more Offers now than the card the seller confirmed showed. */
+  | { readonly code: 'assistant.bulk-edit-offers-changed'; readonly offers: number }
+  | { readonly code: 'request.throttled'; readonly retryAfterSeconds: number }
   | { readonly code: 'assistant.unavailable' };
 
 type Prepared =
@@ -159,6 +162,8 @@ async function prepareBulkEdit(
     readonly search: BulkEditSearch;
     readonly change: ChangeInstruction;
     readonly confirmAbove: number | null;
+    /** The count the seller confirmed: a search that selects more now is refused. */
+    readonly confirmedOffers: number | null;
   },
 ): Promise<Result<Prepared, BulkEditFailure>> {
   const source = deps.priceLists;
@@ -177,6 +182,9 @@ async function prepareBulkEdit(
   if (total === 0 || offerIds.length === 0) return err({ code: 'assistant.bulk-edit-no-offers' });
   if (total > MAX_CHANGE_SET_ROWS) {
     return err({ code: 'assistant.bulk-edit-too-many-offers', offers: total });
+  }
+  if (input.confirmedOffers !== null && total > input.confirmedOffers) {
+    return err({ code: 'assistant.bulk-edit-offers-changed', offers: total });
   }
   if (input.confirmAbove !== null && total > input.confirmAbove) {
     return ok({
@@ -307,6 +315,7 @@ export async function proposeOfferChanges(
       search: { text: request.text, status: request.status },
       change: request.change,
       confirmAbove: BULK_EDIT_CONFIRM_OFFERS,
+      confirmedOffers: null,
     });
     if (!prepared.ok) return refusalForModel(prepared.error);
     if (prepared.value.kind === 'confirm') {
@@ -355,9 +364,11 @@ export async function confirmBulkEdit(
     readonly text?: unknown;
     readonly status?: unknown;
     readonly change: unknown;
+    readonly offers: unknown;
   },
 ): Promise<Result<BulkEditCard, BulkEditFailure>> {
-  if (sellerCallerOf(context) === null) return err({ code: 'access.denied' });
+  const caller = sellerCallerOf(context);
+  if (caller === null) return err({ code: 'access.denied' });
   if (isActingAs(context)) return err({ code: 'access.acting-as-refused' });
   const fields: { path: string }[] = [];
   const conversationId = parseConversationId(input?.conversationId);
@@ -366,15 +377,45 @@ export async function confirmBulkEdit(
   if (search === null) fields.push({ path: 'search' });
   const change = parseChangeInstruction(input?.change);
   if (!change.ok) fields.push({ path: `change.${change.error.field}` });
-  if (fields.length > 0 || search === null || !change.ok || !conversationId.ok) {
+  const offers = input?.offers;
+  const confirmed =
+    typeof offers === 'number' && Number.isSafeInteger(offers) && offers > 0 ? offers : null;
+  if (confirmed === null) fields.push({ path: 'offers' });
+  if (
+    fields.length > 0 ||
+    search === null ||
+    !change.ok ||
+    !conversationId.ok ||
+    confirmed === null
+  ) {
     return err({ code: 'validation.failed', fields });
   }
   try {
+    // The user's 10-minute rate, the same counter class and limit as their messages: each
+    // Continue reads up to 20 list pages and 40 price and stock pages.
+    const { market } = context;
+    const read = await deps.unitOfWork.run<number, never>(
+      market,
+      async () => ok((await currentSellerSettings(deps, market)).settings.userMessagesPer10Minutes),
+      { readOnly: true },
+    );
+    if (!read.ok) return err({ code: 'assistant.unavailable' });
+    let counted: { readonly count: number; readonly retryAfterSeconds: number };
+    try {
+      counted = await deps.limits.count(`seller-bulk-edit:${market.marketId}:${caller.accountId}`);
+    } catch {
+      // A counter that cannot be read fails closed.
+      return err({ code: 'assistant.unavailable' });
+    }
+    if (counted.count > read.value) {
+      return err({ code: 'request.throttled', retryAfterSeconds: counted.retryAfterSeconds });
+    }
     const prepared = await prepareBulkEdit(deps, context, {
       conversationId: conversationId.value,
       search,
       change: change.value,
       confirmAbove: null,
+      confirmedOffers: confirmed,
     });
     if (!prepared.ok) return prepared;
     return prepared.value.kind === 'card'

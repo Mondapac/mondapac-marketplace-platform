@@ -36,6 +36,7 @@ export const ASSISTANT_STATUS: Readonly<Record<string, number>> = Object.freeze(
   'assistant.bulk-edit-no-offers': 422,
   'assistant.bulk-edit-too-many-offers': 422,
   'assistant.bulk-edit-nothing-to-change': 422,
+  'assistant.bulk-edit-offers-changed': 409,
   'assistant.change-set-limit': 409,
   'assistant.change-set-empty': 422,
   'assistant.change-set-too-large': 422,

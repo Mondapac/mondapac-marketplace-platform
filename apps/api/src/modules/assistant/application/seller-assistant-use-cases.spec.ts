@@ -731,6 +731,7 @@ describe.each(TEST_MARKET_IDS)('seller assistant use cases in market %s', (code)
         conversationId: CONVERSATION,
         ...card!.search,
         change: card!.change,
+        offers: card!.offers,
       });
       expect(confirmed).toMatchObject({ ok: true, value: { offers: 201, rows: 201 } });
       expect(changeSets.sets).toHaveLength(1);
@@ -739,41 +740,72 @@ describe.each(TEST_MARKET_IDS)('seller assistant use cases in market %s', (code)
 
     it('checks the Continue like any input, and the seller session, right and feature', async () => {
       selectOffers(ownOffer(1, [{}]));
+      const body = { conversationId: CONVERSATION, change: raise5, offers: 1 };
       expect(
         await confirm({
           conversationId: 'nope',
           text: 7,
           change: { field: 'price', transform: {} },
+          offers: 0,
         }),
       ).toEqual({
         ok: false,
         error: {
           code: 'validation.failed',
-          fields: [{ path: 'conversationId' }, { path: 'search' }, { path: 'change.transform.op' }],
+          fields: [
+            { path: 'conversationId' },
+            { path: 'search' },
+            { path: 'change.transform.op' },
+            { path: 'offers' },
+          ],
         },
       });
-      expect(await confirm({ conversationId: CONVERSATION, change: raise5 }, actingAs())).toEqual({
+      expect(await confirm(body, actingAs())).toEqual({
         ok: false,
         error: { code: 'access.denied' },
       });
       access.held = new Set(['stock']);
-      expect(await confirm({ conversationId: CONVERSATION, change: raise5 })).toEqual({
-        ok: false,
-        error: { code: 'access.denied' },
-      });
+      expect(await confirm(body)).toEqual({ ok: false, error: { code: 'access.denied' } });
       access.held = new Set(['price', 'stock', 'draft']);
       sellerSettings.put(market, { enabled: true, features: ['price-list'] });
-      expect(await confirm({ conversationId: CONVERSATION, change: raise5 })).toEqual({
-        ok: false,
-        error: { code: 'assistant.feature-off' },
-      });
+      expect(await confirm(body)).toEqual({ ok: false, error: { code: 'assistant.feature-off' } });
       expect(changeSets.sets).toHaveLength(0);
-      source.selected = [];
       sellerSettings.put(market, { enabled: true });
-      expect(await confirm({ conversationId: CONVERSATION, change: raise5 })).toEqual({
+      // The search selects more now than the card showed: ask again.
+      selectOffers(ownOffer(1, [{}]), ownOffer(2, [{}]));
+      expect(await confirm(body)).toEqual({
+        ok: false,
+        error: { code: 'assistant.bulk-edit-offers-changed', offers: 2 },
+      });
+      source.selected = [];
+      expect(await confirm(body)).toEqual({
         ok: false,
         error: { code: 'assistant.bulk-edit-no-offers' },
       });
+      expect(changeSets.sets).toHaveLength(0);
+    });
+
+    it("counts each Continue against the user's 10-minute rate, not the month's messages", async () => {
+      sellerSettings.put(market, { enabled: true, userMessagesPer10Minutes: 2 });
+      selectOffers(ownOffer(1, [{}]));
+      const body = { conversationId: CONVERSATION, change: raise5, offers: 1 };
+      expect((await confirm(body)).ok).toBe(true);
+      expect(
+        (
+          await confirm({
+            ...body,
+            change: { ...raise5, transform: { ...raise5.transform, factor: '1.1' } },
+          })
+        ).ok,
+      ).toBe(true);
+      expect(await confirm(body)).toEqual({
+        ok: false,
+        error: { code: 'request.throttled', retryAfterSeconds: 120 },
+      });
+      expect(usage.months.size).toBe(0);
+      expect(model.requests).toHaveLength(0);
+      limits.failing = true;
+      expect(await confirm(body)).toEqual({ ok: false, error: { code: 'assistant.unavailable' } });
     });
 
     it('runs once a turn', async () => {
