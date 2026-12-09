@@ -53,3 +53,5 @@ catalog's save paths to it is a later phase 1 PR.
 
 `assistant.change-set.created` on the conversation: kind, row counts by kind, withheld rows and
 expiry. Never a value, a product or text.
+
+Bulk edit in plain language (phase 2) makes `bulk-edit` sets through the tool `propose_offer_changes`: see `bulk-edit.md`.

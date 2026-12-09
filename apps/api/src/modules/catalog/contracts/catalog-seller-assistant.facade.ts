@@ -41,6 +41,15 @@ export interface SellerAssistantOffer extends SellerAssistantOfferRow {
   readonly takeDownReason: string | null;
 }
 
+/** The most Offers one bulk edit selection may read (the change set's own hard cap). */
+export const SELLER_ASSISTANT_SELECT_MAX = 2000;
+
+export interface SellerAssistantOfferSelection {
+  readonly offerIds: readonly string[];
+  /** How many of the seller's Offers match, whatever `max` was. */
+  readonly total: number;
+}
+
 export interface SellerAssistantOffers {
   readonly items: readonly SellerAssistantOfferRow[];
   /** The seller's Offers per status, whatever the page. */
@@ -68,6 +77,18 @@ export interface CatalogSellerAssistantFacade {
     context: CallContext,
     offerId: string,
   ): Promise<Result<SellerAssistantOffer, SellerAssistantOfferFailure>>;
+
+  /**
+   * The ids of the seller's own Offers that the Offers list shows for this search and status
+   * (seller assistant phase 2, a bulk edit), through the same list use case and in its order, at
+   * most `max` (up to {@link SELLER_ASSISTANT_SELECT_MAX}). `total` is how many match in all.
+   * Ids only: never a name, a price or stock.
+   */
+  selectOwnOffers(
+    context: CallContext,
+    query: { readonly text: string | null; readonly status: string | null },
+    max: number,
+  ): Promise<Result<SellerAssistantOfferSelection, SellerAssistantOfferFailure>>;
 
   /**
    * Reads a price list file (CSV or XLSX, found from its bytes, never its name) with catalog's

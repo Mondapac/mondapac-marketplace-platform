@@ -4,7 +4,7 @@ import type {
   SellerAssistantTools,
   SellerToolOutcome,
 } from '../application/ports/seller-assistant';
-import { meaningOf, type SellerToolRequest } from '../domain/seller-tools';
+import { meaningOf, type SellerReadToolRequest } from '../domain/seller-tools';
 import { sellerText } from './facade-assistant-tools';
 
 const answer = (forModel: unknown): SellerToolOutcome => ({
@@ -38,7 +38,7 @@ const coded = (code: string) => ({ code, meaning: meaningOf(code) });
 export class FacadeSellerAssistantTools implements SellerAssistantTools {
   constructor(private readonly catalog: CatalogSellerAssistantFacade) {}
 
-  async run(context: CallContext, request: SellerToolRequest): Promise<SellerToolOutcome> {
+  async run(context: CallContext, request: SellerReadToolRequest): Promise<SellerToolOutcome> {
     try {
       return request.tool === 'list_my_offers'
         ? await this.list(context, request.text, request.status)

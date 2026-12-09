@@ -23,6 +23,7 @@ import {
   type ChangeSource,
   type ProposedRow,
 } from '../domain/change-set';
+import { sellerRetentionDays } from '../domain/seller-assistant-settings';
 import type { AssistantDependencies } from './assistant-dependencies';
 import { sameOwner } from './conversation-flow';
 import type { ConversationOwner } from './ports/conversation.repository';
@@ -32,7 +33,7 @@ import {
   isActingAs,
   sellerCallerOf,
   type SellerCaller,
-} from './seller-assistant-flow';
+} from './seller-caller';
 import type { SellerAssistantGrant } from './ports/seller-assistant';
 
 // The ChangeSet engine's use (seller assistant design sections 3, 10 and 12; build phase 1, PR 4):
@@ -101,6 +102,35 @@ export interface ChangeSetView {
   readonly expiresAt: string;
   /** The rows the user may change now; rows of a right they lost are left out. */
   readonly rows: readonly ChangeSetRowView[];
+}
+
+/**
+ * Makes the empty conversation that holds a change set (it is deleted with it), when the seller's
+ * conversation does not exist yet; true when it exists now. No message is written.
+ */
+export async function holdConversation(
+  deps: AssistantDependencies,
+  context: CallContext,
+  conversationId: string,
+): Promise<boolean> {
+  const caller = sellerCallerOf(context);
+  if (caller === null) return false;
+  const { market } = context;
+  const held = await deps.unitOfWork.run<boolean, never>(market, async () => {
+    const existing = await deps.conversations.find(market, conversationId);
+    if (existing !== null) return ok(true);
+    const { settings } = await currentSellerSettings(deps, market);
+    return ok(
+      await deps.conversations.create(market, {
+        id: conversationId,
+        owner: { kind: 'seller-user', accountId: caller.accountId, sellerId: caller.sellerId },
+        turns: 0,
+        retentionDays: sellerRetentionDays(settings.retention),
+        startedAt: deps.clock.now(),
+      }),
+    );
+  });
+  return held.ok && held.value;
 }
 
 /** The plan's grant and the Market's settings for one call, or the refusal. */

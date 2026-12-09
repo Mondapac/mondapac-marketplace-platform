@@ -60,6 +60,7 @@ import { ChangeSetDraftProbe } from './application/use-cases/change-set-draft-pr
 import { ChangeSetPriceProbe } from './application/use-cases/change-set-price-probe.use-case';
 import { ChangeSetStockProbe } from './application/use-cases/change-set-stock-probe.use-case';
 import { DiscardSellerChangeSet } from './application/use-cases/discard-seller-change-set.use-case';
+import { ConfirmSellerBulkEdit } from './application/use-cases/confirm-seller-bulk-edit.use-case';
 import { PurgeChangeSets } from './application/use-cases/purge-change-sets.use-case';
 import { UseSellerChangeSetRow } from './application/use-cases/use-seller-change-set-row.use-case';
 import { ViewSellerChangeSet } from './application/use-cases/view-seller-change-set.use-case';
@@ -235,6 +236,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       ViewSellerChangeSet,
       DiscardSellerChangeSet,
       UseSellerChangeSetRow,
+      // The bulk edit (build phase 2): the seller's own Continue on a large one.
+      ConfirmSellerBulkEdit,
       PurgeChangeSets,
     ].map((type) => useCaseProvider(type as UseCaseClass<unknown>)),
     {

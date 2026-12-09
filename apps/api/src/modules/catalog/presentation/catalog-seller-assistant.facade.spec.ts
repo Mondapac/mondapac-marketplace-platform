@@ -273,4 +273,81 @@ describe('CatalogSellerAssistantFacadeImplementation', () => {
       ]);
     });
   });
+
+  describe('bulk edit selection', () => {
+    const pagedList = (total: number, calls: unknown[], failOn?: number) =>
+      ({
+        execute: (context: CallContext, input: { page: number; pageSize: number }) => {
+          calls.push([context, input]);
+          if (input.page === failOn) {
+            return Promise.resolve({ ok: false, error: { code: 'access.seller-not-approved' } });
+          }
+          const start = (input.page - 1) * input.pageSize;
+          const count = Math.max(0, Math.min(input.pageSize, total - start));
+          return Promise.resolve({
+            ok: true,
+            value: {
+              items: Array.from({ length: count }, (_, i) => ({
+                ...view(0),
+                offerId: `o${start + i}`,
+              })),
+              counts: {},
+              total,
+              page: input.page,
+              pageSize: input.pageSize,
+              paging: 'pages',
+              hasNext: start + count < total,
+            },
+          });
+        },
+      }) as unknown as OwnOffersList;
+
+    it("pages through the seller's own list with its search, in its order, up to the cap", async () => {
+      const calls: unknown[] = [];
+      const facade = new CatalogSellerAssistantFacadeImplementation(
+        pagedList(250, calls),
+        {} as OwnOfferRead,
+        NO_SEARCH,
+        [],
+      );
+      const result = await facade.selectOwnOffers(
+        CONTEXT,
+        { text: 'rice', status: 'published' },
+        2000,
+      );
+      expect(result.ok && result.value.total).toBe(250);
+      expect(result.ok && result.value.offerIds).toHaveLength(250);
+      expect(result.ok && result.value.offerIds[249]).toBe('o249');
+      expect(calls).toEqual(
+        [1, 2, 3].map((page) => [
+          CONTEXT,
+          {
+            page,
+            pageSize: 100,
+            paging: 'pages',
+            sort: 'created',
+            direction: 'desc',
+            q: 'rice',
+            status: 'published',
+          },
+        ]),
+      );
+      const capped = await facade.selectOwnOffers(CONTEXT, { text: null, status: null }, 150);
+      expect(capped.ok && capped.value).toMatchObject({ total: 250 });
+      expect(capped.ok && capped.value.offerIds).toHaveLength(150);
+    });
+
+    it('answers a refusal of the list as a code', async () => {
+      const facade = new CatalogSellerAssistantFacadeImplementation(
+        pagedList(250, [], 2),
+        {} as OwnOfferRead,
+        NO_SEARCH,
+        [],
+      );
+      expect(await facade.selectOwnOffers(CONTEXT, { text: null, status: null }, 2000)).toEqual({
+        ok: false,
+        error: { code: 'access.denied' },
+      });
+    });
+  });
 });

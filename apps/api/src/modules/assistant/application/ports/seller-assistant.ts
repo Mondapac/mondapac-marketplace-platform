@@ -1,6 +1,6 @@
 import type { CallContext, Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
 import type { SellerAssistantSettings } from '../../domain/seller-assistant-settings';
-import type { SellerToolRequest } from '../../domain/seller-tools';
+import type { SellerReadToolRequest } from '../../domain/seller-tools';
 import type { ModelAnswer, RuntimeAvailability } from './assistant-runtime';
 import type { ModelRequest } from '../../../../platform/ai/model-provider';
 
@@ -116,7 +116,7 @@ export interface SellerToolOutcome {
  * seller's own Offers list and Offer page show, as codes and names, never a price, cost or stock.
  */
 export interface SellerAssistantTools {
-  run(context: CallContext, request: SellerToolRequest): Promise<SellerToolOutcome>;
+  run(context: CallContext, request: SellerReadToolRequest): Promise<SellerToolOutcome>;
 }
 
 export const SELLER_ASSISTANT_TOOLS = Symbol('SELLER_ASSISTANT_TOOLS');

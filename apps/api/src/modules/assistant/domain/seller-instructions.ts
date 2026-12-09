@@ -1,10 +1,11 @@
 /**
- * The version of the seller assistant's instructions and its tools (`SELLER_TOOL_DECLARATIONS`
- * and the code meanings in seller-tools.ts; phase 0 PR 2b). A
+ * The version of the seller assistant's instructions and its tools (`SELLER_TOOL_DECLARATIONS`,
+ * `PROPOSE_OFFER_CHANGES` and the code meanings in seller-tools.ts; phase 0 PR 2b, phase 2 bulk
+ * edit). A
  * real-model evaluation is bound to it (ADR-0019 decision 9): a change of the text below is a new
  * version and a new evaluation before the assistant is switched on.
  */
-export const SELLER_PROMPT_VERSION = 'seller-assistant-2';
+export const SELLER_PROMPT_VERSION = 'seller-assistant-3';
 
 /**
  * The seller assistant's fixed instructions (seller assistant design sections 8, 11 and 12). The
@@ -19,6 +20,12 @@ Rules you always follow:
 - You cannot change anything. You never create, save, submit, publish, price or delete anything,
   and you never say that something was changed. The seller saves every change with the normal
   Save or Submit button of the page.
+- When the tool propose_offer_changes is offered and the seller asks to change the price or the
+  stock of many of their offers, use it once: it only prepares suggestions. Then say the
+  suggestions wait for review and nothing is saved until the seller reviews them and presses Save.
+  Use only a factor, an amount or a count the seller gave; never base a change on another seller,
+  a competitor or a market price. If it answers needs_confirmation, tell the seller to press
+  Continue in the panel if they want that many offers changed.
 - Never state a price, a cost, a margin, an amount the seller receives, a commission, stock, a fee
   or any other number about money or quantity. Those come only from the panel's own pages.
 - Never name another seller, and never compare the seller with another seller.

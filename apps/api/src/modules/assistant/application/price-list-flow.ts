@@ -18,10 +18,8 @@ import {
 } from '../domain/price-list';
 import { MAX_CHANGE_SET_ROWS, type ProposedRow } from '../domain/change-set';
 import { parseConversationId } from '../domain/conversation';
-import { sellerRetentionDays } from '../domain/seller-assistant-settings';
 import type { AssistantDependencies } from './assistant-dependencies';
-import { createChangeSet, type ChangeSetSummary } from './change-set-flow';
-import type { ConversationOwner } from './ports/conversation.repository';
+import { createChangeSet, holdConversation, type ChangeSetSummary } from './change-set-flow';
 import type {
   PriceListBarcodeMatch,
   OwnOfferValues,
@@ -30,12 +28,7 @@ import type {
   PriceListSkuMatch,
   PriceListSource,
 } from './ports/price-list-source';
-import {
-  currentSellerSettings,
-  featuresOf,
-  isActingAs,
-  sellerCallerOf,
-} from './seller-assistant-flow';
+import { currentSellerSettings, featuresOf, isActingAs, sellerCallerOf } from './seller-caller';
 
 // The price list reader and matcher (seller assistant design section 5, build phase 1, PR 5). A
 // seller gives a pasted table or a CSV or XLSX file; the server reads it with code (no model),
@@ -475,30 +468,11 @@ async function makeChangeSet(
   const id = parseConversationId(rawConversationId);
   if (!id.ok) return { changeSet: null, notice: 'validation.failed' };
   if (proposed.length === 0) return { changeSet: null, notice: 'nothing-to-change' };
-  const caller = sellerCallerOf(context);
-  if (caller === null) return { changeSet: null, notice: 'access.denied' };
-  const owner: ConversationOwner = {
-    kind: 'seller-user',
-    accountId: caller.accountId,
-    sellerId: caller.sellerId,
-  };
-  const { market } = context;
+  if (sellerCallerOf(context) === null) return { changeSet: null, notice: 'access.denied' };
   // The conversation holds the set (it is deleted with it); a message is not needed.
-  const held = await deps.unitOfWork.run<boolean, never>(market, async () => {
-    const { settings } = await currentSellerSettings(deps, market);
-    const existing = await deps.conversations.find(market, id.value);
-    if (existing !== null) return ok(true);
-    return ok(
-      await deps.conversations.create(market, {
-        id: id.value,
-        owner,
-        turns: 0,
-        retentionDays: sellerRetentionDays(settings.retention),
-        startedAt: deps.clock.now(),
-      }),
-    );
-  });
-  if (!held.ok || !held.value) return { changeSet: null, notice: 'assistant.unavailable' };
+  if (!(await holdConversation(deps, context, id.value))) {
+    return { changeSet: null, notice: 'assistant.unavailable' };
+  }
   const made = await createChangeSet(deps, context, {
     conversationId: id.value,
     kind: 'price-list',

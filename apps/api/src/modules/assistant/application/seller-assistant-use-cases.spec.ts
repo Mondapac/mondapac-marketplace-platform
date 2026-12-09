@@ -22,6 +22,7 @@ import {
 } from '../domain/seller-assistant-settings';
 import { SELLER_INSTRUCTIONS } from '../domain/seller-instructions';
 import type { AssistantDependencies } from './assistant-dependencies';
+import type { OwnOfferValues } from './ports/price-list-source';
 import type { SellerAssistantGrant } from './ports/seller-assistant';
 import {
   answer,
@@ -49,6 +50,7 @@ import {
 } from './testing/assistant-fakes';
 import { PurgeConversations } from './use-cases/purge-conversations.use-case';
 import { SendMessage } from './use-cases/send-message.use-case';
+import { ConfirmSellerBulkEdit } from './use-cases/confirm-seller-bulk-edit.use-case';
 import { SendSellerMessage } from './use-cases/send-seller-message.use-case';
 import { SetSellerAssistantSettings } from './use-cases/set-seller-assistant-settings.use-case';
 import { ViewSellerAssistant } from './use-cases/view-seller-assistant.use-case';
@@ -269,15 +271,19 @@ describe.each(TEST_MARKET_IDS)('seller assistant use cases in market %s', (code)
           sentences: ['Open the Offers page and pick Submit for review.'],
           notices: [],
           usage: { messagesUsed: 1, messagesPerMonth: 3, resetsOn: '2027-01-01' },
+          changeSet: null,
+          confirmBulkEdit: null,
         },
       });
-      // The seller comes from the session; the fixed instructions; only the two READ tools.
+      // The seller comes from the session; the fixed instructions; the two READ tools and, with
+      // the bulk-edit feature in plan and Market, the bulk edit DRAFT tool.
       expect(model.requests).toHaveLength(1);
       expect(model.requests[0]!.sellerId).toBe(SELLER);
       expect(model.requests[0]!.request.system).toBe(SELLER_INSTRUCTIONS);
       expect(model.requests[0]!.request.tools.map((tool) => tool.name)).toEqual([
         'list_my_offers',
         'get_offer',
+        'propose_offer_changes',
       ]);
       expect(model.requests[0]!.turnId).toMatch(/^[0-9a-f-]{36}$/);
       // Stored as a seller conversation, with the seller's roles (never a buyer's).
@@ -547,6 +553,367 @@ describe.each(TEST_MARKET_IDS)('seller assistant use cases in market %s', (code)
       expect(await purge()).toEqual({ ok: true, value: { conversations: 0 } });
       clock.set(T0.add({ hours: 24 * 31 }));
       expect(await purge()).toEqual({ ok: true, value: { conversations: 1 } });
+    });
+  });
+
+  describe('a bulk edit (phase 2)', () => {
+    const offerId = (n: number) => `0190a000-0000-7000-8000-${n.toString(16).padStart(12, '0')}`;
+    const variantId = (n: number) => `0190b000-0000-7000-8000-${n.toString(16).padStart(12, '0')}`;
+    const SOURCE_A = '0190c000-0000-7000-8000-0000000000a1';
+    const SOURCE_B = '0190c000-0000-7000-8000-0000000000b2';
+    let source: FakePriceListSource;
+    let changeSets: MemoryChangeSets;
+    let access: FixedChangeSetAccess;
+    let currency: string;
+
+    const ownOffer = (
+      n: number,
+      variants: {
+        regularMinor?: string | null;
+        priceOpen?: boolean;
+        stock?: { sourceId: string; onHand: number; version: number | null }[];
+      }[],
+    ): OwnOfferValues => ({
+      offerId: offerId(n),
+      priceReadable: true,
+      stockReadable: true,
+      variants: variants.map((variant, index) => ({
+        variantId: variantId(n * 10 + index),
+        priceOpen: variant.priceOpen ?? true,
+        regularMinor: variant.regularMinor === undefined ? '1000' : variant.regularMinor,
+        seriesVersion: variant.regularMinor === null ? null : 3,
+        stock: variant.stock ?? [{ sourceId: SOURCE_A, onHand: 5, version: 2 }],
+      })),
+    });
+    const selectOffers = (...offers: OwnOfferValues[]) => {
+      source.selected = offers.map((offer) => offer.offerId);
+      for (const offer of offers) source.values.set(offer.offerId, offer);
+    };
+    const raise5 = {
+      field: 'price',
+      transform: { op: 'multiply', factor: '1.05', amount: null, round: { step: 5, mode: 'up' } },
+    };
+    const propose = (input: Record<string, unknown>, id = 'b1') =>
+      answer({ calls: [{ id, name: 'propose_offer_changes', input }] });
+    const confirm = (input: Record<string, unknown>, context = sellerUser()) =>
+      new ConfirmSellerBulkEdit(gate, deps).execute(context, input as never);
+    const toolResults = (request = 1) =>
+      model.requests[request]!.request.messages.at(-1)!.blocks.map((block) =>
+        block.type === 'tool-result'
+          ? { content: JSON.parse(block.content) as unknown, isError: block.isError }
+          : null,
+      );
+
+    beforeEach(() => {
+      source = deps.priceLists as FakePriceListSource;
+      currency = markets.get(market.marketId).defaultCurrency;
+      source.currency = currency;
+      changeSets = deps.changeSets as MemoryChangeSets;
+      access = deps.changeSetAccess as FixedChangeSetAccess;
+    });
+
+    it('prepares price suggestions for the selected own Offers and gives the panel a card, never a value', async () => {
+      selectOffers(
+        ownOffer(1, [{ regularMinor: '1000' }, { regularMinor: '1999' }]),
+        ownOffer(2, [{ regularMinor: null }, { priceOpen: false }]),
+      );
+      model.script.push(
+        propose({ text: 'rice', status: 'published', change: raise5 }),
+        answer({ text: 'Done: the suggestions wait in your Offers list.' }),
+      );
+      const context = sellerUser();
+      const reply = await send('raise all rice prices 5%', CONVERSATION, context);
+      if (!reply.ok) throw new Error('refused');
+      const set = changeSets.sets[0]!;
+      expect(reply.value.changeSet).toEqual({
+        changeSetId: set.id,
+        field: 'price',
+        search: { text: 'rice', status: 'published' },
+        offers: 2,
+        rows: 2,
+        unchanged: 0,
+        withheld: 0,
+        outOfRange: 0,
+        skipped: 2,
+        allLocations: false,
+        expiresAt: set.expiresAt.toString(),
+      });
+      expect(reply.value.confirmBulkEdit).toBeNull();
+      // The engine applied the closed instruction to each row's own value (1050, 2098.95 up to 2100).
+      expect(set.kind).toBe('bulk-edit');
+      expect(set.owner).toEqual({
+        sellerId: SELLER,
+        accountId: USER,
+        conversationId: CONVERSATION,
+      });
+      expect(set.rows.map((row) => [row.target, row.before, row.after, row.baseVersion])).toEqual([
+        [{ kind: 'offer-price', offerId: offerId(1), variantId: variantId(10) }, 1000n, 1050n, 3],
+        [{ kind: 'offer-price', offerId: offerId(1), variantId: variantId(11) }, 1999n, 2100n, 3],
+      ]);
+      // The selection is the Offers list's own search with the caller's own context.
+      expect(source.calls.find((call) => call.kind === 'selectOwnOffers')?.value).toEqual({
+        text: 'rice',
+        status: 'published',
+        max: 2000,
+      });
+      // The model reads counts only: no amount, no currency, no id.
+      const [result] = toolResults();
+      expect(result).toMatchObject({ isError: false, content: { prepared: true, suggestions: 2 } });
+      const said = JSON.stringify(result);
+      expect(said).not.toMatch(/1050|2100|1999|1000/);
+      expect(said).not.toContain(currency);
+      expect(said).not.toContain(set.id);
+      // The turn is counted and kept in the conversation that holds the set.
+      expect(conversations.messages.get(CONVERSATION)?.map((m) => m.role)).toEqual([
+        'seller',
+        'seller-assistant',
+      ]);
+      expect(conversations.rows.get(CONVERSATION)?.turns).toBe(1);
+    });
+
+    it('sets stock on one location, sets 0 on every location, and skips a count on several', async () => {
+      const several = [
+        { sourceId: SOURCE_A, onHand: 4, version: 1 },
+        { sourceId: SOURCE_B, onHand: 6, version: 1 },
+      ];
+      selectOffers(ownOffer(1, [{}, { stock: several }]));
+      model.script.push(
+        propose({ change: { field: 'stock', transform: { op: 'set', count: 20 } } }),
+        answer({ text: 'Ready.' }),
+      );
+      const twenty = await send('set stock to 20');
+      expect(twenty).toMatchObject({ value: { changeSet: { skipped: 1, allLocations: false } } });
+      expect(changeSets.sets[0]!.rows.map((row) => [row.target.kind, row.after])).toEqual([
+        ['offer-stock', 20n],
+      ]);
+      model.script.push(
+        propose({ change: { field: 'stock', transform: { op: 'set', count: 0 } } }),
+        answer({ text: 'Ready.' }),
+      );
+      const zero = await send('stock of everything zero');
+      expect(changeSets.sets[1]!.rows.map((row) => row.after)).toEqual([0n, 0n, 0n]);
+      // The review page asks for "every location" apart.
+      expect(zero).toMatchObject({ value: { changeSet: { allLocations: true } } });
+    });
+
+    it('never prepares more than 200 Offers from the model: the seller continues in the panel', async () => {
+      const many = Array.from({ length: 201 }, (_, n) => ownOffer(n + 1, [{}]));
+      selectOffers(...many);
+      model.script.push(propose({ change: raise5 }), answer({ text: 'Press Continue.' }));
+      const asked = await send('raise every price 5%');
+      expect(asked).toMatchObject({
+        ok: true,
+        value: {
+          changeSet: null,
+          confirmBulkEdit: {
+            search: { text: null, status: null },
+            offers: 201,
+            change: raise5,
+          },
+        },
+      });
+      expect(changeSets.sets).toHaveLength(0);
+      expect(toolResults()[0]).toMatchObject({
+        isError: false,
+        content: { needs_confirmation: true, offers: 201 },
+      });
+      // A model call that claims the seller agreed is refused as malformed.
+      model.script.push(
+        propose({ change: raise5, confirm_large: true }, 'b2'),
+        answer({ text: 'No.' }),
+      );
+      await send('yes');
+      expect(changeSets.sets).toHaveLength(0);
+      expect(toolResults(3)[0]?.isError).toBe(true);
+      // The seller's own Continue (no model) makes the set from the card.
+      const card = asked.ok ? asked.value.confirmBulkEdit : null;
+      const confirmed = await confirm({
+        conversationId: CONVERSATION,
+        ...card!.search,
+        change: card!.change,
+        offers: card!.offers,
+      });
+      expect(confirmed).toMatchObject({ ok: true, value: { offers: 201, rows: 201 } });
+      expect(changeSets.sets).toHaveLength(1);
+      expect(model.requests).toHaveLength(4);
+    });
+
+    it('checks the Continue like any input, and the seller session, right and feature', async () => {
+      selectOffers(ownOffer(1, [{}]));
+      const body = { conversationId: CONVERSATION, change: raise5, offers: 1 };
+      expect(
+        await confirm({
+          conversationId: 'nope',
+          text: 7,
+          change: { field: 'price', transform: {} },
+          offers: 0,
+        }),
+      ).toEqual({
+        ok: false,
+        error: {
+          code: 'validation.failed',
+          fields: [
+            { path: 'conversationId' },
+            { path: 'search' },
+            { path: 'change.transform.op' },
+            { path: 'offers' },
+          ],
+        },
+      });
+      expect(await confirm(body, actingAs())).toEqual({
+        ok: false,
+        error: { code: 'access.denied' },
+      });
+      access.held = new Set(['stock']);
+      expect(await confirm(body)).toEqual({ ok: false, error: { code: 'access.denied' } });
+      access.held = new Set(['price', 'stock', 'draft']);
+      sellerSettings.put(market, { enabled: true, features: ['price-list'] });
+      expect(await confirm(body)).toEqual({ ok: false, error: { code: 'assistant.feature-off' } });
+      expect(changeSets.sets).toHaveLength(0);
+      sellerSettings.put(market, { enabled: true });
+      // The search selects more now than the card showed: ask again.
+      selectOffers(ownOffer(1, [{}]), ownOffer(2, [{}]));
+      expect(await confirm(body)).toEqual({
+        ok: false,
+        error: { code: 'assistant.bulk-edit-offers-changed', offers: 2 },
+      });
+      source.selected = [];
+      expect(await confirm(body)).toEqual({
+        ok: false,
+        error: { code: 'assistant.bulk-edit-no-offers' },
+      });
+      expect(changeSets.sets).toHaveLength(0);
+    });
+
+    it("counts each Continue against the user's 10-minute rate, not the month's messages", async () => {
+      sellerSettings.put(market, { enabled: true, userMessagesPer10Minutes: 2 });
+      selectOffers(ownOffer(1, [{}]));
+      const body = { conversationId: CONVERSATION, change: raise5, offers: 1 };
+      expect((await confirm(body)).ok).toBe(true);
+      expect(
+        (
+          await confirm({
+            ...body,
+            change: { ...raise5, transform: { ...raise5.transform, factor: '1.1' } },
+          })
+        ).ok,
+      ).toBe(true);
+      expect(await confirm(body)).toEqual({
+        ok: false,
+        error: { code: 'request.throttled', retryAfterSeconds: 120 },
+      });
+      expect(usage.months.size).toBe(0);
+      expect(model.requests).toHaveLength(0);
+      limits.failing = true;
+      expect(await confirm(body)).toEqual({ ok: false, error: { code: 'assistant.unavailable' } });
+    });
+
+    it('runs once a turn', async () => {
+      selectOffers(ownOffer(1, [{}]));
+      model.script.push(
+        answer({
+          calls: [
+            { id: 'x1', name: 'propose_offer_changes', input: { change: raise5 } },
+            { id: 'x2', name: 'propose_offer_changes', input: { change: raise5 } },
+          ],
+        }),
+        answer({ text: 'Ready.' }),
+      );
+      await send('raise prices 5%');
+      expect(changeSets.sets).toHaveLength(1);
+      expect(toolResults().map((result) => result?.isError)).toEqual([false, true]);
+    });
+
+    it('is not offered, and its call refused, without the bulk-edit feature in plan and Market', async () => {
+      sellerSettings.put(market, { enabled: true, features: ['price-list'] });
+      selectOffers(ownOffer(1, [{}]));
+      model.script.push(propose({ change: raise5 }), answer({ text: 'I cannot.' }));
+      await send('raise prices 5%');
+      expect(model.requests[0]!.request.tools.map((tool) => tool.name)).not.toContain(
+        'propose_offer_changes',
+      );
+      expect(source.calls).toHaveLength(0);
+      expect(changeSets.sets).toHaveLength(0);
+      expect(toolResults()[0]?.isError).toBe(true);
+    });
+
+    it('refuses a market operand, a float factor or an unknown key before reading anything', async () => {
+      selectOffers(ownOffer(1, [{}]));
+      model.script.push(
+        answer({
+          calls: [
+            {
+              id: 'm1',
+              name: 'propose_offer_changes',
+              input: { change: { field: 'price', transform: { op: 'match', competitor: 'x' } } },
+            },
+            {
+              id: 'm2',
+              name: 'propose_offer_changes',
+              input: {
+                change: {
+                  field: 'price',
+                  transform: { op: 'multiply', factor: 1.05, amount: null, round: null },
+                },
+              },
+            },
+            {
+              id: 'm3',
+              name: 'propose_offer_changes',
+              input: { change: raise5, seller_id: SELLER },
+            },
+          ],
+        }),
+        answer({ text: 'I cannot.' }),
+      );
+      await send('match the cheapest seller');
+      expect(source.calls).toHaveLength(0);
+      expect(toolResults().every((result) => result?.isError)).toBe(true);
+    });
+
+    it('refuses a user without the right to that value before reading anything', async () => {
+      access.held = new Set(['stock']);
+      selectOffers(ownOffer(1, [{}]));
+      model.script.push(propose({ change: raise5 }), answer({ text: 'You cannot.' }));
+      await send('raise prices 5%');
+      expect(changeSets.sets).toHaveLength(0);
+      expect(source.calls).toHaveLength(0);
+      expect(toolResults()[0]).toMatchObject({ isError: true });
+    });
+
+    it('says when nothing would change (every value is already the result)', async () => {
+      selectOffers(ownOffer(1, [{ stock: [{ sourceId: SOURCE_A, onHand: 0, version: 1 }] }]));
+      model.script.push(
+        propose({ change: { field: 'stock', transform: { op: 'set', count: 0 } } }),
+        answer({ text: 'Already zero.' }),
+      );
+      await send('stock zero');
+      expect(changeSets.sets).toHaveLength(0);
+      expect(toolResults()[0]?.content).toMatchObject({ prepared: false });
+    });
+
+    it('answers with nothing prepared when no Offer matches, or the reads fail', async () => {
+      model.script.push(propose({ text: 'zzz', change: raise5 }), answer({ text: 'None.' }));
+      await send('raise zzz 5%');
+      expect(toolResults()[0]?.content).toMatchObject({ prepared: false, offers: 0 });
+      source.selected = [offerId(9)];
+      source.failing = { code: 'catalog.unavailable' };
+      model.script.push(propose({ change: raise5 }, 'f2'), answer({ text: 'Later.' }));
+      await send('raise prices 5%');
+      expect(toolResults(3)[0]).toMatchObject({ isError: true });
+      expect(changeSets.sets).toHaveLength(0);
+    });
+
+    it('is refused at the open set limit with a message the model can pass on', async () => {
+      sellerSettings.put(market, { enabled: true, liveChangeSetsPerSeller: 1 });
+      selectOffers(ownOffer(1, [{}]));
+      model.script.push(propose({ change: raise5 }), answer({ text: 'Ready.' }));
+      await send('raise prices 5%');
+      model.script.push(propose({ change: raise5 }, 'l2'), answer({ text: 'Save first.' }));
+      const second = await send('raise them again');
+      expect(changeSets.sets).toHaveLength(1);
+      expect(second).toMatchObject({ ok: true, value: { changeSet: null } });
+      expect(toolResults(3)[0]?.content).toMatchObject({ prepared: false });
     });
   });
 

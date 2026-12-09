@@ -43,6 +43,7 @@ class StubCatalog implements CatalogSellerAssistantFacade {
   readTable = () => Promise.reject(new Error('not a read tool'));
   matchProducts = () => Promise.reject(new Error('not a read tool'));
   matchOwnSkus = () => Promise.reject(new Error('not a read tool'));
+  selectOwnOffers = () => Promise.reject(new Error('not a read tool'));
   ownOffer(context: CallContext, offerId: string) {
     this.calls.push({ method: 'ownOffer', context, input: offerId });
     return Promise.resolve(
