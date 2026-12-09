@@ -256,6 +256,7 @@ function ResultView({
       </div>
       <SearchField
         label={t('result.search')}
+        placeholder={t('result.search')}
         value={query}
         onChange={(event) => {
           setQuery(event.target.value);
@@ -265,9 +266,9 @@ function ResultView({
       {rows.length === 0 ? (
         <p className="text-sm text-fg-muted">{t('result.none')}</p>
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full text-start text-sm">
-            <thead>
+        <div>
+          <table className="block w-full text-start text-sm md:table">
+            <thead className="hidden md:table-header-group">
               <tr className="border-b border-line text-start">
                 <th className="py-2 pe-3 text-start">{t('column.line')}</th>
                 <th className="py-2 pe-3 text-start">{t('column.product')}</th>
@@ -276,7 +277,7 @@ function ResultView({
                 <th className="py-2 text-start">{t('column.now')}</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="block md:table-row-group">
               {rows.map((row) => (
                 <Row key={row.line} row={row} currency={result.currency} />
               ))}
@@ -347,9 +348,12 @@ function Row({ row, currency }: { readonly row: ResultRow; readonly currency: st
   const name = row.match.product?.name ?? row.name ?? row.sku ?? row.barcode ?? '–';
   const suggestion = suggestionOf(row);
   return (
-    <tr className="border-b border-line align-top">
-      <td className="py-2 pe-3">{row.line}</td>
-      <td className="py-2 pe-3">
+    <tr className="block border-b border-line py-3 align-top md:table-row md:py-0">
+      <td className="block text-xs text-fg-muted md:table-cell md:py-2 md:pe-3 md:text-sm md:text-fg">
+        <span className="md:hidden">{t('column.line')} </span>
+        {row.line}
+      </td>
+      <td className="block py-0.5 md:table-cell md:py-2 md:pe-3">
         <div>{name}</div>
         <div className="text-xs text-fg-muted">
           {[row.size, row.barcode, row.sku]
@@ -357,13 +361,16 @@ function Row({ row, currency }: { readonly row: ResultRow; readonly currency: st
             .join(' · ')}
         </div>
       </td>
-      <td className="py-2 pe-3">
-        <div>{money(row.priceMinor)}</div>
+      <td className="block py-0.5 md:table-cell md:py-2 md:pe-3">
+        <div>
+          <span className="text-xs text-fg-muted md:hidden">{t('column.list')}: </span>
+          {money(row.priceMinor)}
+        </div>
         {row.stock !== null && (
           <div className="text-xs text-fg-muted">{t('column.stock', { count: row.stock })}</div>
         )}
       </td>
-      <td className="py-2 pe-3">
+      <td className="block py-0.5 md:table-cell md:py-2 md:pe-3">
         <Badge tone={statusTone(row.match.status)}>{t(`status.${row.match.status}`)}</Badge>
         {row.match.status === 'pick-one' && (
           <div className="text-xs text-fg-muted">
@@ -374,7 +381,8 @@ function Row({ row, currency }: { readonly row: ResultRow; readonly currency: st
           <div className="text-xs text-fg-muted">{t(`match.reason.${row.match.reason}`)}</div>
         )}
       </td>
-      <td className="py-2">
+      <td className="block py-0.5 md:table-cell md:py-2">
+        <div className="text-xs text-fg-muted md:hidden">{t('column.now')}</div>
         <Now row={row} money={money} suggestion={suggestion} />
       </td>
     </tr>

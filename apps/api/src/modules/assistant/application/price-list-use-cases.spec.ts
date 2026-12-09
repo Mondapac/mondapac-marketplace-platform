@@ -488,6 +488,31 @@ describe.each(TEST_MARKET_IDS)('seller price list reader in market %s', (code) =
       expect((deps.changeSets as MemoryChangeSets).sets).toEqual([]);
     });
 
+    it("never puts a set in another user's or another seller's conversation", async () => {
+      source.values.set('offer-1', offer());
+      const conversations = deps.conversations as MemoryConversations;
+      const other = (accountId: string, sellerId: string) =>
+        ({ kind: 'seller-user', accountId, sellerId }) as never;
+      const taken = [
+        ['01990000-0000-7000-8000-0000000000d1', other(id<'Account'>(0xa2), SELLER)],
+        ['01990000-0000-7000-8000-0000000000d2', other(id<'Account'>(0xa1), id<'Seller'>(0x52))],
+      ] as const;
+      for (const [conversationId, owner] of taken) {
+        await conversations.create(market, {
+          id: conversationId,
+          owner,
+          turns: 0,
+          retentionDays: 30,
+          startedAt: T0,
+        });
+        const result = await read({ text: SKU_TABLE, conversationId });
+        if (!result.ok) throw new Error('not read');
+        expect(result.value.changeSet).toBeNull();
+        expect(result.value.changeSetNotice).toBe('assistant.conversation-not-found');
+      }
+      expect((deps.changeSets as MemoryChangeSets).sets).toEqual([]);
+    });
+
     it('does not let a user without the price right get a price row', async () => {
       source.values.set('offer-1', offer());
       (deps.changeSetAccess as FixedChangeSetAccess).held = new Set(['stock']);
