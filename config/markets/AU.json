@@ -181,7 +181,7 @@
     "invoice": { "enabled": false }
   },
   "notifications": {
-    "supportEmail": "jnamazi@gmail.com",
+    "supportEmail": "support@mondapac.com.au",
     "customerOrderPage": "https://storefront.au.mondapac.test/account/orders",
     "unsubscribePage": "https://storefront.au.mondapac.test/email/unsubscribe",
     "sellerMissingDetailsPage": "https://seller.au.mondapac.test/products",
