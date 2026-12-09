@@ -110,6 +110,9 @@ export function estimatedInputTokens(request: ModelRequest): number {
 }
 
 /** Every `media` block of a request is a known type, base64 text and 1 to 10 pages in all. */
+/** The most base64 characters of one file (a 5 MiB file is about 7 million). */
+const MEDIA_DATA_CHARS_MAX = 7_500_000;
+
 function mediaValid(request: ModelRequest): boolean {
   const pages = mediaPagesOf(request);
   if (pages < 1 || pages > MEDIA_PAGES_MAX) return false;
@@ -117,7 +120,9 @@ function mediaValid(request: ModelRequest): boolean {
     message.blocks.every(
       (block) =>
         block.type !== 'media' ||
-        ((MEDIA_TYPES as readonly string[]).includes(block.mediaType) &&
+        (message.role === 'user' &&
+          block.data.length <= MEDIA_DATA_CHARS_MAX &&
+          (MEDIA_TYPES as readonly string[]).includes(block.mediaType) &&
           Number.isInteger(block.pages) &&
           block.pages >= 1 &&
           (block.mediaType === 'application/pdf' || block.pages === 1) &&
