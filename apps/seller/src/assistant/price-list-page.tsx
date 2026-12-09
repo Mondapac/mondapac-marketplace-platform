@@ -235,8 +235,22 @@ function ResultView({
           {t('result.guessed', { columns: result.header.join(', ') })}
         </Banner>
       )}
-      {set !== null && !discarded && (
-        <Banner tone="success" title={t('result.set-title', { count: set.rows })}>
+      {set !== null && !discarded && staged.expired && (
+        <Banner tone="info">{t('result.set-expired')}</Banner>
+      )}
+      {set !== null &&
+        !discarded &&
+        !staged.expired &&
+        staged.ready &&
+        staged.staged === 0 &&
+        staged.savedCount > 0 && (
+          <Banner tone="success">{t('result.set-saved', { count: staged.savedCount })}</Banner>
+        )}
+      {set !== null && !discarded && !staged.expired && (!staged.ready || staged.staged > 0) && (
+        <Banner
+          tone="success"
+          title={t('result.set-title', { count: staged.ready ? staged.staged : set.rows })}
+        >
           {staged.loadFailed ? t('result.set-text-failed') : t('result.set-text')}{' '}
           <button type="button" className="underline" onClick={() => void discard()}>
             {t('result.set-discard')}
@@ -416,7 +430,7 @@ function Row({
       <td className={`py-0.5 md:table-cell md:py-2 ${row.current === null ? 'hidden' : 'block'}`}>
         <div className="text-xs text-fg-muted md:hidden">{t('column.now')}</div>
         {staged.ofLine(row.line).length > 0 ? (
-          staged.fields(row.line)
+          staged.fields(row.line, name)
         ) : (
           <Now row={row} money={money} suggestion={suggestion} />
         )}

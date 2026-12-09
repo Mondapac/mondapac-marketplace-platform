@@ -59,7 +59,7 @@ const scenarios = {
     await read(page);
     await page.getByText('Goes live when saved').waitFor();
     await page.getByLabel('New price for line 2').fill('24.90');
-    await page.getByRole('button', { name: 'Drop the suggestion for line 2' }).last().click();
+    await page.getByRole('button', { name: 'Drop the stock suggestion for Basmati rice' }).click();
     await page.getByText('Will be reviewed: a big change').waitFor();
   },
   saved: async (page) => {

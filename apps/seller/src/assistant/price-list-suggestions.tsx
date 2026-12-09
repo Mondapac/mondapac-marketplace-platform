@@ -12,6 +12,7 @@ import {
   PRICE_PREVIEWS_PATH,
   initialTexts,
   isEdited,
+  suggestedText,
   keyOfOutcome,
   previewId,
   previewLines,
@@ -42,7 +43,14 @@ export interface StagedSuggestions {
   readonly loadFailed: boolean;
   /** The suggestions of one line of the list. */
   readonly ofLine: (line: number) => readonly Suggested[];
-  readonly fields: (line: number) => React.ReactNode;
+  /** The fields of one line; `name` is the product as the row shows it (for the drop buttons). */
+  readonly fields: (line: number, name: string) => React.ReactNode;
+  /** Values still staged (kept, not saved): the page's banner says so only while there are some. */
+  readonly staged: number;
+  /** What was saved from the set so far. */
+  readonly savedCount: number;
+  /** The set's 30 minutes are over: nothing more is staged or sent. */
+  readonly expired: boolean;
   /** The save bar, in a form of its own. */
   readonly bar: React.ReactNode;
   /** Ask pricing what the price fields of these lines would do (the page shown). */
@@ -78,8 +86,12 @@ export function useStagedSuggestions({
   >({});
   const [previews, setPreviews] = useState<ReadonlyMap<string, PreviewOutcome>>(new Map());
   const [saving, setSaving] = useState(false);
+  const [expiresAt, setExpiresAt] = useState<string | null>(null);
+  const [expired, setExpired] = useState(false);
   const busy = useRef(false);
   const previewing = useRef(false);
+  /** Previews wait until then after "too many requests" (epoch ms). */
+  const previewWait = useRef(0);
 
   useEffect(() => {
     if (changeSetId === null) {
@@ -87,6 +99,7 @@ export function useStagedSuggestions({
       setItems([]);
       setTexts({});
       setReady(false);
+      setExpiresAt(null);
       return;
     }
     let live = true;
@@ -105,12 +118,26 @@ export function useStagedSuggestions({
       const loaded = suggestionsOf(answer.body);
       setItems(loaded);
       setTexts(initialTexts(loaded, currency));
+      setExpiresAt(answer.body.expiresAt);
       setReady(true);
     })();
     return () => {
       live = false;
     };
   }, [changeSetId, csrfToken, currency]);
+
+  // The set lives 30 minutes: after that the page stops staging and sending its values.
+  useEffect(() => {
+    if (expiresAt === null) return;
+    const left = Date.parse(expiresAt) - Date.now();
+    if (!(left > 0)) {
+      setExpired(true);
+      return;
+    }
+    setExpired(false);
+    const timer = setTimeout(() => setExpired(true), Math.min(left, 2 ** 31 - 1));
+    return () => clearTimeout(timer);
+  }, [expiresAt]);
 
   const byLine = useMemo(() => {
     const map = new Map<number, Suggested[]>();
@@ -125,7 +152,7 @@ export function useStagedSuggestions({
 
   const previewLinesOf = useCallback(
     (lines: readonly number[]) => {
-      if (!ready || previewing.current) return;
+      if (!ready || expired || previewing.current || Date.now() < previewWait.current) return;
       const shown = lines.flatMap((line) => byLine.get(line) ?? []);
       const asked = previewLines(shown, texts, currency, new Set(previews.keys()));
       if (asked.length === 0) return;
@@ -138,8 +165,14 @@ export function useStagedSuggestions({
           csrfToken,
         );
         previewing.current = false;
-        // No preview is no badge: the save itself still decides.
-        if (!answer.ok) return;
+        // No preview is no badge: the save itself still decides. A throttle is kept to.
+        if (!answer.ok) {
+          if (answer.failure.code === 'request.throttled') {
+            previewWait.current =
+              Date.now() + (answer.failure.details?.retryAfterSeconds ?? 60) * 1000;
+          }
+          return;
+        }
         setPreviews((old) => {
           const next = new Map(old);
           for (const line of answer.body.lines) {
@@ -164,7 +197,7 @@ export function useStagedSuggestions({
         });
       })();
     },
-    [byLine, csrfToken, currency, previews, ready, texts],
+    [byLine, csrfToken, currency, expired, previews, ready, texts],
   );
 
   const plans = useMemo(() => suggestionPlans(items, texts, currency), [items, texts, currency]);
@@ -190,8 +223,15 @@ export function useStagedSuggestions({
     setErrors({});
   }, []);
 
+  /** The stale message, noted so the save loop can tell a stale refusal by its code. */
+  const stale = (cells: Set<string>): string => {
+    const message = t('staged.stale');
+    cells.add(message);
+    return message;
+  };
+
   async function save() {
-    if (busy.current) return;
+    if (busy.current || expired) return;
     const found: Record<string, string> = {};
     for (const plan of plans) {
       for (const key of plan.invalid) {
@@ -216,6 +256,8 @@ export function useStagedSuggestions({
     let waitSeconds: number | null = null;
     let stopped = false;
     for (const plan of toSend) {
+      // The cells refused as changed since the list was read, by the problem code (not its words).
+      const staleCells = new Set<string>();
       const sent = await sendSizeWrites({
         offerId: plan.offerId,
         rows: plan.rows,
@@ -227,9 +269,9 @@ export function useStagedSuggestions({
         messages: {
           throttledCell: tAll('catalog.variants-table.throttled-cell'),
           price: (problem) =>
-            problem === 'stale' ? t('staged.stale') : tAll(`price.error.${problem}`),
+            problem === 'stale' ? stale(staleCells) : tAll(`price.error.${problem}`),
           stock: (problem) =>
-            problem === 'stale' ? t('staged.stale') : tAll(`stock.levels.error.${problem}`),
+            problem === 'stale' ? stale(staleCells) : tAll(`stock.levels.error.${problem}`),
         },
       });
       if (sent.signedOut) {
@@ -241,7 +283,7 @@ export function useStagedSuggestions({
         if (key === null) continue;
         found[key] = message;
         // Changed since the list was read: the suggestion can't be saved any more.
-        if (message === t('staged.stale')) settled.push(key);
+        if (staleCells.has(message)) settled.push(key);
       }
       for (const variantId of sent.savedPrices) {
         const key = keyOfOutcome(plan, variantId);
@@ -295,7 +337,10 @@ export function useStagedSuggestions({
 
   const money = (minor: string) => formatMinor(minor, currency, locale);
 
-  const fields = (line: number) => {
+  const undo = (item: Suggested) =>
+    setTexts((old) => ({ ...old, [item.key]: suggestedText(item, currency) }));
+
+  const fields = (line: number, name: string) => {
     const own = byLine.get(line) ?? [];
     if (own.length === 0) return null;
     return (
@@ -322,7 +367,22 @@ export function useStagedSuggestions({
                   </Badge>
                 )}
                 {state === undefined && errors[item.key] === undefined && (
-                  <span className="text-fg-muted">{t(`staged.dropped-${item.kind}`)}</span>
+                  <span className="text-fg-muted">
+                    {t(`staged.dropped-${item.kind}`)}
+                    {!expired && (
+                      <>
+                        {' '}
+                        <button
+                          type="button"
+                          className="min-h-11 px-1 text-fg underline"
+                          aria-label={t(`staged.undo-${item.kind}`, { name })}
+                          onClick={() => undo(item)}
+                        >
+                          {t('staged.undo')}
+                        </button>
+                      </>
+                    )}
+                  </span>
                 )}
                 {errors[item.key] !== undefined && (
                   <span role="alert" className="text-critical-fg">
@@ -355,7 +415,7 @@ export function useStagedSuggestions({
                     : t('staged.stock-now', { now: before })}
                 </span>
                 {edited ? (
-                  <span>{t('staged.edited')}</span>
+                  <Badge tone="neutral">{t('staged.edited')}</Badge>
                 ) : (
                   <span className="rounded-full bg-kpi-violet-bg px-2 py-0.5 text-kpi-violet-fg">
                     {t('staged.suggested')}
@@ -368,6 +428,7 @@ export function useStagedSuggestions({
                     name={item.key}
                     label={item.kind === 'price' ? t('staged.price') : t('staged.stock')}
                     aria-label={label}
+                    disabled={expired}
                     {...(item.kind === 'price'
                       ? { prefix: currencySign(currency, locale), framedPrefix: true }
                       : {})}
@@ -380,14 +441,17 @@ export function useStagedSuggestions({
                     }}
                   />
                 </div>
-                <button
-                  type="button"
-                  className="mt-7 min-h-11 min-w-11 rounded text-fg-muted underline"
-                  aria-label={t('staged.drop', { line })}
-                  onClick={() => drop(item.key)}
-                >
-                  ✕
-                </button>
+                {!expired && (
+                  <button
+                    type="button"
+                    className="mt-7 min-h-11 min-w-11 rounded text-fg-muted hover:text-fg"
+                    title={t(`staged.drop-${item.kind}`, { name })}
+                    aria-label={t(`staged.drop-${item.kind}`, { name })}
+                    onClick={() => drop(item.key)}
+                  >
+                    ✕
+                  </button>
+                )}
               </div>
               {preview !== undefined && (
                 <div className="self-start">
@@ -402,38 +466,53 @@ export function useStagedSuggestions({
   };
 
   const summary = [
-    t('staged.summary', { suggested: counts.suggested, edited: counts.edited }),
-  ].join(' · ');
+    counts.suggested > 0 ? t('staged.summary-suggested', { count: counts.suggested }) : null,
+    counts.edited > 0 ? t('staged.summary-edited', { count: counts.edited }) : null,
+  ]
+    .filter((part) => part !== null)
+    .join(' · ');
 
-  const bar = ready ? (
-    <form
-      onSubmit={(event) => {
-        event.preventDefault();
-        void save();
-      }}
-    >
-      <SaveBar
-        count={total}
-        summary={summary}
-        errorCount={invalidCount}
-        errorsSummary={tAll('settings.bar.errors', { count: invalidCount })}
-        saving={saving}
-        labels={{
-          region: t('staged.region'),
-          discard: t('staged.discard'),
-          save: t('staged.save', { count: total }),
-          saving: t('staged.saving'),
+  const bar =
+    ready && !expired ? (
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          void save();
         }}
-        onDiscard={() => {
-          clear();
-          onDiscard();
-        }}
-        aboveBottomBar
-      />
-    </form>
-  ) : null;
+      >
+        <SaveBar
+          count={total}
+          summary={summary}
+          errorCount={invalidCount}
+          errorsSummary={tAll('settings.bar.errors', { count: invalidCount })}
+          saving={saving}
+          labels={{
+            region: t('staged.region'),
+            discard: t('staged.discard'),
+            save: t('staged.save', { count: total }),
+            saving: t('staged.saving'),
+          }}
+          onDiscard={() => {
+            clear();
+            onDiscard();
+          }}
+          aboveBottomBar
+        />
+      </form>
+    ) : null;
 
-  return { ready, loadFailed, ofLine, fields, bar, previewLinesOf, clear };
+  return {
+    ready,
+    loadFailed,
+    ofLine,
+    fields,
+    bar,
+    previewLinesOf,
+    clear,
+    staged: total,
+    savedCount: Object.keys(saved).length,
+    expired,
+  };
 }
 
 function PreviewBadge({ preview }: { readonly preview: PreviewOutcome }) {

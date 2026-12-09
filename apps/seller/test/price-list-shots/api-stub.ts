@@ -81,7 +81,8 @@ const set = {
   kind: 'price-list',
   state: 'live',
   createdAt: '2026-12-09T10:00:00Z',
-  expiresAt: '2026-12-09T10:30:00Z',
+  // Far ahead: the page stops staging an expired set.
+  expiresAt: '2099-12-09T10:30:00Z',
   rows: [
     {
       rowNo: 1,

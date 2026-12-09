@@ -86,7 +86,8 @@ const SET_VIEW: ChangeSetViewBody = {
   kind: 'price-list',
   state: 'live',
   createdAt: '2026-12-09T10:00:00Z',
-  expiresAt: '2026-12-09T10:30:00Z',
+  // Far ahead: the page stops staging an expired set.
+  expiresAt: '2099-12-09T10:30:00Z',
   rows: [
     {
       rowNo: 1,
@@ -275,7 +276,7 @@ describe('the price list page', () => {
     expect(callsOf('POST', 'regular-price-previews')[0]?.[2]).toEqual({
       lines: [{ offerId: OFFER, variantId: VARIANT, amount: '700' }],
     });
-    expect(screen.getByText('2 suggested · 0 your edits')).toBeTruthy();
+    expect(screen.getByText('2 suggested')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Save 2 changes' })).toBeTruthy();
   });
 
@@ -285,12 +286,17 @@ describe('the price list page', () => {
     await readList();
     const price = await screen.findByLabelText('New price for line 2');
     fireEvent.change(price, { target: { value: '6.50' } });
-    expect(screen.getByText('Your edit')).toBeTruthy();
-    expect(screen.getByText('1 suggested · 1 your edit')).toBeTruthy();
-    fireEvent.click(screen.getAllByRole('button', { name: 'Drop the suggestion for line 2' })[1]!);
+    expect(screen.getByText('Changed by you')).toBeTruthy();
+    expect(screen.getByText('1 suggested · 1 changed by you')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Drop the stock suggestion for Item 2' }));
     expect(screen.queryByLabelText('New stock for line 2')).toBeNull();
     expect(screen.getByText('Stock suggestion dropped')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Save 1 change' })).toBeTruthy();
+    expect(screen.getByText('1 suggestion is ready')).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Bring back the stock suggestion for Item 2' }),
+    );
+    expect(screen.getByLabelText<HTMLInputElement>('New stock for line 2').value).toBe('9');
   });
 
   it('saves through the normal price and stock writes at the versions the list was read at', async () => {
@@ -308,6 +314,9 @@ describe('the price list page', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save 2 changes' }));
     await screen.findByText('Price saved: $7.00 · waits for review');
     expect(screen.getByText('Stock saved: 9')).toBeTruthy();
+    // Nothing is staged any more: the banner says what was saved, not that changes wait.
+    expect(screen.getByText('2 changes from your list were saved.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Discard them' })).toBeNull();
     expect(callsOf('PUT', '')).toEqual([
       [
         'PUT',
@@ -338,6 +347,20 @@ describe('the price list page', () => {
     await screen.findByText(/Changed since the list was read/);
     expect(screen.queryByLabelText('New price for line 2')).toBeNull();
     expect(callsOf('PUT', '')).toHaveLength(2);
+  });
+
+  it('stops staging once the set has expired', async () => {
+    routes((method, path) =>
+      method === 'GET' && path.includes('/change-sets/')
+        ? ok({ ...SET_VIEW, expiresAt: '2000-01-01T00:00:00Z' })
+        : undefined,
+    );
+    mount();
+    await readList();
+    await screen.findByText(/have expired/);
+    expect(screen.getByLabelText<HTMLInputElement>('New price for line 2').disabled).toBe(true);
+    expect(screen.queryByRole('button', { name: /^Save/ })).toBeNull();
+    expect(callsOf('POST', 'regular-price-previews')).toHaveLength(0);
   });
 
   it('says why the list was refused, with the wait for a throttle', async () => {

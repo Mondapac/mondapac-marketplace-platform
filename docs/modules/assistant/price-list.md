@@ -115,9 +115,21 @@ call, each amount once): "Goes live when saved", "Will be reviewed", or the refu
 badge; the save still decides. The seller BFF allowlist gains that POST. Rows for new draft Offers
 (`draft-*`) are not staged here.
 
+Dropped values can be brought back (Undo). When the set's 30 minutes are over the page stops
+staging: the fields are read-only, the save bar goes and a banner says to read the list again; a
+throttled preview waits for its `retryAfterSeconds`. After a save the banner counts what was saved.
+
+Deliberate deviation from the design (reviewed by Mohammad, 9 Dec): the design put suggestions into
+the existing Offers list or quick-entry table. For a price list they are staged on the result page,
+which keeps every row's read-time version and is not limited to the Offers of one list page. What the
+design requires holds: unsaved, marked ✦, saved only by the normal writes. Bulk edits (phase 2),
+where the seller already is in the Offers list, may stage there.
+
 The saves do not yet send `X-Change-Set-Id`, so the Audit source stays `manual` and the set's rows
 are not marked used (deferred: `seller-assistant-change-set-save-source`, a module-cycle question
-for the architect).
+for the architect; the review recommends a port in `platform/` that assistant implements, like
+`STEP_UP_CONSUMER`). Until then, reading the same set again within its 30 minutes shows suggestions
+that were already saved; saving one again is refused as stale, so nothing is overwritten.
 
 ## Not in this PR
 
