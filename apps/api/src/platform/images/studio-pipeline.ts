@@ -42,6 +42,8 @@ export interface StudioResult {
 }
 
 const WORK_SIDE = 1600;
+/** A master is at most 4096 px on a side (17 MP); anything larger is refused before decoding. */
+const MAX_MASTER_PIXELS = 4096 * 4096;
 const FORMATS: readonly StudioFormat[] = ['jpeg', 'webp', 'avif'];
 /** A white balance gain never moves a channel by more than this factor either way (ACL honesty). */
 const MAX_WB_GAIN = 1.15;
@@ -203,7 +205,11 @@ export async function runStudio(
   };
   try {
     const working = await timed('decode', async () => {
-      const { data, info } = await sharp(master, { failOn: 'error', animated: false })
+      const { data, info } = await sharp(master, {
+        failOn: 'error',
+        animated: false,
+        limitInputPixels: MAX_MASTER_PIXELS,
+      })
         .resize({ width: WORK_SIDE, height: WORK_SIDE, fit: 'inside', withoutEnlargement: true })
         .flatten({ background: '#ffffff' })
         .removeAlpha()

@@ -162,7 +162,7 @@ export class PrismaPhotoStudioJobStore implements PhotoStudioJobStore {
     const tx = this.prisma.tx(market);
     const held = await tx.catalogPhotoStudioJob.findFirst({
       where: { marketId: market.marketId, id: job.id, status: 'running', lockedBy: workerId },
-      select: { id: true },
+      select: { id: true, createdAt: true },
     });
     if (held === null) return { kind: 'lost' };
     const image = await tx.catalogProductImage.findFirst({
@@ -183,33 +183,53 @@ export class PrismaPhotoStudioJobStore implements PhotoStudioJobStore {
       });
       return { kind: 'taken-down' };
     }
-    await tx.catalogProductImageStudioRendition.createMany({
-      data: renditions.map((rendition) => ({
+    // Only a set of an older job is replaced. When a newer job already recorded its set, this
+    // (older, late) job records nothing and its own files are handed back to be removed.
+    const newer = await tx.catalogProductImageStudioRendition.findFirst({
+      where: {
         marketId: market.marketId,
-        tenantId: market.tenantId,
         imageId: job.imageId,
-        productId: job.productId,
-        jobId: job.id,
-        sizeCode: rendition.size,
-        formatCode: rendition.format,
-        objectKey: rendition.objectKey,
-        sha256: Uint8Array.from(rendition.sha256),
-        byteSize: rendition.byteSize,
-        pixelWidth: rendition.width,
-        pixelHeight: rendition.height,
-      })),
+        job: { createdAt: { gt: held.createdAt } },
+      },
+      select: { jobId: true },
     });
-    const older = await tx.catalogProductImageStudioRendition.findMany({
-      where: { marketId: market.marketId, imageId: job.imageId, jobId: { not: job.id } },
-      select: { objectKey: true },
-    });
-    if (older.length > 0) {
-      await tx.catalogProductImageStudioRendition.deleteMany({
-        where: { marketId: market.marketId, imageId: job.imageId, jobId: { not: job.id } },
+    const supersededKeys: string[] = [];
+    if (newer === null) {
+      await tx.catalogProductImageStudioRendition.createMany({
+        data: renditions.map((rendition) => ({
+          marketId: market.marketId,
+          tenantId: market.tenantId,
+          imageId: job.imageId,
+          productId: job.productId,
+          jobId: job.id,
+          sizeCode: rendition.size,
+          formatCode: rendition.format,
+          objectKey: rendition.objectKey,
+          sha256: Uint8Array.from(rendition.sha256),
+          byteSize: rendition.byteSize,
+          pixelWidth: rendition.width,
+          pixelHeight: rendition.height,
+        })),
       });
+      const olderWhere = {
+        marketId: market.marketId,
+        imageId: job.imageId,
+        jobId: { not: job.id },
+        job: { createdAt: { lt: held.createdAt } },
+      };
+      const older = await tx.catalogProductImageStudioRendition.findMany({
+        where: olderWhere,
+        select: { objectKey: true },
+      });
+      if (older.length > 0) {
+        await tx.catalogProductImageStudioRendition.deleteMany({ where: olderWhere });
+        supersededKeys.push(...older.map((row) => row.objectKey));
+      }
+    } else {
+      supersededKeys.push(...renditions.map((rendition) => rendition.objectKey));
     }
-    await tx.catalogPhotoStudioJob.updateMany({
-      where: { marketId: market.marketId, id: job.id, lockedBy: workerId },
+    const finished = await tx.catalogPhotoStudioJob.updateMany({
+      where: { marketId: market.marketId, id: job.id, status: 'running', lockedBy: workerId },
       data: {
         status: 'done',
         lockedBy: null,
@@ -218,7 +238,9 @@ export class PrismaPhotoStudioJobStore implements PhotoStudioJobStore {
         steps: stepsJson(steps),
       },
     });
-    return { kind: 'done', supersededKeys: older.map((row) => row.objectKey) };
+    // The lease was lost between the check and here: undo the rows (the unit is rolled back).
+    if (finished.count !== 1) throw new Error('photo studio job lease lost while completing');
+    return { kind: 'done', supersededKeys };
   }
 
   async release(

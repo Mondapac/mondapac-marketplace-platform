@@ -324,7 +324,7 @@ describe.each(TEST_MARKETS)('photo studio base in market %s (database integratio
         sellerId: null,
       }),
     );
-    for (const size of ['master', 'master.webp', 'MASTER']) {
+    for (const size of ['master', 'master.webp', 'MASTER', 'card', 'card.avif', 'studio-x/card']) {
       const own = await ownRead.execute(sellerContext(), {
         productId: product.state.id,
         imageId: view.imageId,
@@ -724,7 +724,7 @@ describe.each(TEST_MARKETS)('photo studio base in market %s (database integratio
           view.imageId,
           product.state.id,
           OWN_VERSION,
-          T0.toString(),
+          T0.add({ hours: 1 }).toString(),
         ],
       );
       await drain();
@@ -741,6 +741,88 @@ describe.each(TEST_MARKETS)('photo studio base in market %s (database integratio
       if (!gone.ok) throw new Error(gone.error.code);
       for (const key of second) expect(store.objects.has(key)).toBe(false);
       expect(await renditionRows(view.imageId)).toEqual([]);
+    });
+
+    it('a late older job never removes the set of a newer job of the same photo', async () => {
+      await drain();
+      const product = await newProduct();
+      const view = await uploaded(product.state.id);
+      await app.query(
+        `INSERT INTO catalog.photo_studio_jobs
+           (market_id, tenant_id, id, image_id, product_id, settings_version, engine_version, status, priority, attempts, steps, created_at)
+         VALUES ($1, $2, $3, $4, $5, $6, 'studio-newer', 'queued', 0, 0, '[]', $7)`,
+        [
+          market.marketId,
+          market.tenantId,
+          uuid7(),
+          view.imageId,
+          product.state.id,
+          OWN_VERSION,
+          T0.add({ hours: 1 }).toString(),
+        ],
+      );
+      const jobs = new PrismaPhotoStudioJobStore(persistence.service);
+      const take = () =>
+        inUnit(() =>
+          jobs.claim(
+            market,
+            `w-${uuid7()}`,
+            workerClock.now(),
+            workerClock.now().add({ minutes: 30 }),
+          ),
+        );
+      const older = await take();
+      const newer = await take();
+      if (older === null || newer === null) throw new Error('two jobs expected');
+      const records = (job: typeof older) =>
+        (['thumb', 'card'] as const).map((size) => ({
+          size,
+          format: 'jpeg' as const,
+          objectKey: studioObjectKey(job, size),
+          sha256: Buffer.alloc(32, 1),
+          byteSize: 10,
+          width: 10,
+          height: 10,
+        }));
+      const workerOf = async (id: string): Promise<string> =>
+        (
+          await app.query<{ locked_by: string }>(
+            'SELECT locked_by FROM catalog.photo_studio_jobs WHERE market_id = $1 AND id = $2',
+            [market.marketId, id],
+          )
+        ).rows[0]!.locked_by;
+      const newerDone = await inUnit(async () =>
+        jobs.complete(
+          market,
+          newer,
+          await workerOf(newer.id),
+          workerClock.now(),
+          [],
+          records(newer),
+        ),
+      );
+      expect(newerDone).toEqual({ kind: 'done', supersededKeys: [] });
+      // The older job finishes late: it records nothing and hands back its own files.
+      const olderDone = await inUnit(async () =>
+        jobs.complete(
+          market,
+          older,
+          await workerOf(older.id),
+          workerClock.now(),
+          [],
+          records(older),
+        ),
+      );
+      expect(olderDone).toEqual({
+        kind: 'done',
+        supersededKeys: records(older).map((record) => record.objectKey),
+      });
+      const rows = await renditionRows(view.imageId);
+      expect(rows.map((row) => row.object_key)).toEqual(
+        records(newer)
+          .map((record) => record.objectKey)
+          .sort(),
+      );
     });
 
     it('the file sweep keeps a studio file a row names and removes one no row names', async () => {
