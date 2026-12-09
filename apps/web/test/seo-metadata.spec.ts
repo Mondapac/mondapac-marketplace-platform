@@ -64,7 +64,7 @@ vi.mock('../src/storefront/source.ts', async (importOriginal) => {
 vi.mock('../src/storefront/listing-source.ts', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   liveCategory: () => Promise.resolve(undefined),
-  liveProducts: () => Promise.resolve(undefined),
+  liveProductsFilled: () => Promise.resolve(undefined),
 }));
 
 const { cutDescription, pageTitle, plainText } = await import('../src/seo/defaults.ts');

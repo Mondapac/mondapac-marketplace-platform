@@ -38,8 +38,8 @@ describe('seller page read', () => {
     const shop = await loadSeller('kedron');
     expect(reads.paths).toEqual([
       'sellers/stores/kedron',
-      'search/products?store=kedron&page=1&pageSize=24',
       'catalog/categories',
+      'search/products?store=kedron&page=1&pageSize=48',
     ]);
     expect(shop?.name).toBe('Store kedron');
     expect(shop?.location).toBe('name of greater-brisbane');
@@ -84,15 +84,15 @@ describe('seller page read', () => {
     },
   });
 
-  it("reads the store's products from search by store, page by page", async () => {
+  it("reads the store's products from search by store, cut into pages of 24", async () => {
     reads.answers = [
       { kind: 'ok', body: store('kedron') },
-      productsPage(true),
-      { kind: 'failed', status: 503 },
+      { kind: 'ok', body: { categories: [] } },
+      productsPage(false),
     ];
-    const shop = await loadSeller('kedron', 3);
-    expect(reads.paths[1]).toBe('search/products?store=kedron&page=3&pageSize=24');
-    expect(shop?.storeProducts).toMatchObject({ kind: 'ok', page: 3, hasMore: true });
+    const shop = await loadSeller('kedron');
+    expect(reads.paths[2]).toBe('search/products?store=kedron&page=1&pageSize=48');
+    expect(shop?.storeProducts).toMatchObject({ kind: 'ok', page: 1, hasMore: false });
     expect(shop?.storeProducts?.kind === 'ok' && shop.storeProducts.items[0]?.name).toBe(
       'Lamb shoulder',
     );

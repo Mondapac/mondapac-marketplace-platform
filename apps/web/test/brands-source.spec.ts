@@ -1,7 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  BRAND_PAGE_SIZE,
-  BRAND_PREVIEW_SIZE,
   brandAllOf,
   brandIndexOf,
   brandOf,
@@ -272,9 +270,10 @@ describe('the brand reads of the storefront', () => {
       kind: 'ok',
       body: brandBody({ productCount: count }),
     });
+    // Two products in the index: the walk stops after the chunk that says there is no more.
     reads.answers.set('search/products', {
       kind: 'ok',
-      body: { items: [item(1), item(2)], hasMore: true },
+      body: { items: [item(1), item(2)], hasMore: false },
     });
   };
 
@@ -282,25 +281,19 @@ describe('the brand reads of the storefront', () => {
     live();
     const page = await loadBrand('saffron-co');
     expect(reads.paths).toContain('catalog/brands/saffron-co');
-    expect(reads.paths).toContain(
-      `search/products?brand=saffron-co&page=1&pageSize=${BRAND_PREVIEW_SIZE}`,
-    );
+    expect(reads.paths).toContain(`search/products?brand=saffron-co&page=1&pageSize=48`);
     expect(page?.all).toBe(false);
     expect(page?.brand.productCount).toBe(14);
-    expect(page?.products).toMatchObject({ kind: 'ok', page: 1, hasMore: true });
+    expect(page?.products).toMatchObject({ kind: 'ok', page: 1, hasMore: false });
   });
 
   it('reads page N of 24 for the full list, and ignores the page for the short list', async () => {
     live();
     await loadBrand('saffron-co', 3, true);
-    expect(reads.paths).toContain(
-      `search/products?brand=saffron-co&page=3&pageSize=${BRAND_PAGE_SIZE}`,
-    );
+    expect(reads.paths).toContain(`search/products?brand=saffron-co&page=1&pageSize=48`);
     reads.paths = [];
     await loadBrand('saffron-co', 3, false);
-    expect(reads.paths).toContain(
-      `search/products?brand=saffron-co&page=1&pageSize=${BRAND_PREVIEW_SIZE}`,
-    );
+    expect(reads.paths).toContain(`search/products?brand=saffron-co&page=1&pageSize=48`);
   });
 
   it("answers no brand for the catalog module's own not-found and for a malformed slug, without a read", async () => {

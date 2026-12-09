@@ -12,6 +12,7 @@ import {
 import { departmentsOf } from './departments.ts';
 import { liveParams, type LiveFilters } from '../catalog/live-filters.ts';
 import { isObject, searchCardOf } from './home-source.ts';
+import { WALK_CHUNK, walkPage } from './product-walk.ts';
 
 export { searchCardOf };
 import type { ApiRead } from './api.ts';
@@ -228,6 +229,48 @@ export async function liveProducts(
     items: cards,
     hasMore: body.hasMore,
     filters: liveFilterGroupsOf(body.filters),
+    ...(exactMatch === undefined ? {} : { exactMatch }),
+  };
+}
+
+/**
+ * One page of `pageSize` cards of a listing, full unless the list ends (see {@link walkPage}). The
+ * filters and the GTIN match come from the first read.
+ */
+export async function liveProductsFilled(
+  query: LiveQuery,
+  read: Reader = readOnce,
+  photo: PhotoUrl | null = null,
+): Promise<LivePage | undefined> {
+  let first: LivePage | undefined;
+  let off = false;
+  // The walk makes several reads of one listing: the category tree is read once.
+  let tree: Promise<ApiRead<unknown>> | undefined;
+  const walkRead: Reader = (path) =>
+    path === 'catalog/categories' ? (tree ??= read(path)) : read(path);
+  const walked = await walkPage(
+    async (n) => {
+      const chunk = await liveProducts(
+        { ...query, page: n, pageSize: WALK_CHUNK },
+        walkRead,
+        photo,
+      );
+      if (chunk === undefined) {
+        off = true;
+        return undefined;
+      }
+      if (n === 1) first = chunk;
+      return { cards: chunk.items, hasMore: chunk.hasMore };
+    },
+    query.page,
+    query.pageSize,
+  );
+  if (off || walked === undefined || first === undefined) return undefined;
+  const { exactMatch, filters } = first;
+  return {
+    items: walked.items,
+    hasMore: walked.hasMore,
+    filters,
     ...(exactMatch === undefined ? {} : { exactMatch }),
   };
 }
