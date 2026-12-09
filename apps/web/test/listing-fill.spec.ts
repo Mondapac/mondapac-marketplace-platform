@@ -128,10 +128,23 @@ describe('the read budget', () => {
 
 describe('a surplus read that fails', () => {
   it('does not fail a page that does not need it', async () => {
-    const { read: ok } = index(Array.from({ length: 24 }, (_, i) => i + 1));
+    // 240 offers, each product twice: chunk 1 gives 24 products (not yet a next one), chunk 2 gives
+    // the 25th, so chunks 3 to 5 (read at once with it) are surplus and chunk 4 rejects.
+    const { read: ok, asked } = index(Array.from({ length: 240 }, (_, i) => Math.floor(i / 2) + 1));
     const read = (path: string): Promise<ApiRead<unknown>> =>
-      path.includes('page=3&') ? Promise.reject(new Error('boom')) : ok(path);
+      path.includes('page=4&') ? Promise.reject(new Error('boom')) : ok(path);
     const page = await liveProductsFilled({ category: 'pantry', page: 1, pageSize: 24 }, read);
+    expect(asked.some((path) => path.includes('page=3&'))).toBe(true);
     expect(page?.items).toHaveLength(24);
+    expect(page?.hasMore).toBe(true);
+  });
+
+  it('fails the page when it needs that read', async () => {
+    const { read: ok } = index(Array.from({ length: 240 }, (_, i) => Math.floor(i / 2) + 1));
+    const read = (path: string): Promise<ApiRead<unknown>> =>
+      path.includes('page=2&') ? Promise.reject(new Error('boom')) : ok(path);
+    await expect(
+      liveProductsFilled({ category: 'pantry', page: 1, pageSize: 24 }, read),
+    ).rejects.toThrow('boom');
   });
 });
