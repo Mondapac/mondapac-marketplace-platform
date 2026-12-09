@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import messages from '../messages/en.json';
 import { StoreProvider } from '../src/shell/store-context.tsx';
 import type { ApiRead } from '../src/storefront/api.ts';
+import { LISTING_PAGE_SIZE } from '../src/storefront/catalog.ts';
 
 // The category page on the live tree (categories C6): filter chips of the children shown with
 // their counts and "Other {name}" on a level-3 category, the short description, the deep crumbs,
@@ -135,7 +136,7 @@ describe('category page on the live tree', () => {
     const page = await html('lamb-chops', { direct: '1' });
 
     expect(api.paths.at(-1)).toBe(
-      `search/products?category=${id(3)}&direct=true&page=1&pageSize=12`,
+      `search/products?category=${id(3)}&direct=true&page=1&pageSize=${LISTING_PAGE_SIZE}`,
     );
     expect(chipsOf(page)).toMatch(/aria-current="page" href="\/c\/lamb-chops\?direct=1"/u);
     expect(page).not.toContain('application/ld+json');
@@ -219,7 +220,7 @@ describe('category page with variant filters (attributes A7, variants V8)', () =
     const page = await html('lamb-chops', filtered);
 
     expect(api.paths.at(-1)).toBe(
-      `search/products?category=${id(3)}&filter=size%3Asmall&price=1000..2500&page=1&pageSize=12`,
+      `search/products?category=${id(3)}&filter=size%3Asmall&price=1000..2500&page=1&pageSize=${LISTING_PAGE_SIZE}`,
     );
     expect(page).toContain('All filters');
     // The chips of the filters in use: the option label and the price band, each removable.

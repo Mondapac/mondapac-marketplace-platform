@@ -278,7 +278,7 @@ describe('the brand reads of the storefront', () => {
     });
   };
 
-  it('reads the short list under the header: the first 8 products of the brand', async () => {
+  it('reads the short list under the header: the first BRAND_PREVIEW_SIZE products of the brand', async () => {
     live();
     const page = await loadBrand('saffron-co');
     expect(reads.paths).toContain('catalog/brands/saffron-co');
@@ -355,11 +355,12 @@ describe('the brand reads while the API is off', () => {
     expect(index.truncated).toBe(false);
   });
 
-  it('answers a sample brand with its products, 8 under the header and 24 to a page in the full list', async () => {
+  it('answers a sample brand with its products, 12 under the header and 24 to a page in the full list', async () => {
     const short = await loadBrand('saffron-co');
     expect(short?.brand.productCount).toBe(10);
-    expect(short?.products).toMatchObject({ kind: 'ok', hasMore: true });
-    expect(short?.products.kind === 'ok' && short.products.items).toHaveLength(8);
+    // The sample brand has 10 products, which all fit under the header.
+    expect(short?.products).toMatchObject({ kind: 'ok', hasMore: false });
+    expect(short?.products.kind === 'ok' && short.products.items).toHaveLength(10);
     const full = await loadBrand('saffron-co', 1, true);
     expect(full?.products.kind === 'ok' && full.products.items).toHaveLength(10);
     expect(full?.products).toMatchObject({ hasMore: false });

@@ -25,13 +25,12 @@ import {
 } from '../src/shell/search-collapse.ts';
 import { SearchView } from '../src/shell/search-view.tsx';
 import { StoreProvider } from '../src/shell/store-context.tsx';
-import {
-  LISTING_PAGE_SIZE,
-  NO_FACETS,
-  findProducts,
-  type ProductPage,
-} from '../src/storefront/catalog.ts';
+import { NO_FACETS, findProducts, type ProductPage } from '../src/storefront/catalog.ts';
 import type { ShelfCard } from '../src/storefront/types.ts';
+
+// These tests walk the Load more component over pages of 12 cards (the component takes the page
+// size from the result; the listing's own size is 24).
+const PAGE_SIZE = 12;
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
@@ -177,7 +176,7 @@ describe('listing address and server side', () => {
   });
 
   it('lists pages 1 to N as one list with the last page flags', async () => {
-    const scope = { category: 'pantry', pageSize: LISTING_PAGE_SIZE };
+    const scope = { category: 'pantry', pageSize: PAGE_SIZE };
     const one = await findProducts({ ...scope, page: 1 });
     const two = await findProducts({ ...scope, page: 2 });
     const both = await findProductsThrough({ ...scope, page: 1 }, 2);
@@ -193,18 +192,21 @@ describe('listing address and server side', () => {
       await real.loadMoreProducts({ scope: { category: '../x' }, query: '', page: 2 }),
     ).toBeNull();
     expect(await real.loadMoreProducts({ scope: {}, query: '', page: 1 })).toBeNull();
+    // The sample pantry holds fewer products than one listing page (24), so page 2 is a valid,
+    // empty page: not a refusal.
     const page = await real.loadMoreProducts({ scope: { category: 'pantry' }, query: '', page: 2 });
     expect(page?.page).toBe(2);
-    expect(page?.items.length).toBeGreaterThan(0);
+    expect(page?.items).toEqual([]);
+    expect(page?.hasMore).toBe(false);
   });
 });
 
 describe.each(MARKETS)('Load more in the $name market', ({ currency }) => {
-  const first = cards(1, LISTING_PAGE_SIZE, currency);
+  const first = cards(1, PAGE_SIZE, currency);
   const result = (over: Partial<ProductPage> = {}): ProductPage => ({
     items: first,
     page: 1,
-    pageSize: LISTING_PAGE_SIZE,
+    pageSize: PAGE_SIZE,
     hasMore: true,
     total: 30,
     ...over,
@@ -240,7 +242,7 @@ describe.each(MARKETS)('Load more in the $name market', ({ currency }) => {
 
   it('appends the next page, updates the address, moves focus and announces the count', async () => {
     loadMore.mockResolvedValue(
-      result({ items: cards(13, LISTING_PAGE_SIZE, currency), page: 2, hasMore: true }),
+      result({ items: cards(13, PAGE_SIZE, currency), page: 2, hasMore: true }),
     );
     const replace = vi.spyOn(window.history, 'replaceState');
     window.history.replaceState(null, '', '/c/pantry?sort=name');
