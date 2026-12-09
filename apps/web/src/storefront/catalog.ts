@@ -20,7 +20,7 @@ import { TOP_RATED_SORT_SHOWN } from './features.ts';
 import { liveFilterCount, type LiveFilters } from '../catalog/live-filters.ts';
 import {
   liveCategory,
-  liveProducts,
+  liveProductsFilled,
   type CategoryScope,
   type ExactMatch,
   type LiveFilterGroup,
@@ -241,7 +241,7 @@ export async function findProducts(query: ProductQuery, read?: Reader): Promise<
   // nobody checked; the sort is not sent (the route ranks), so every sort reads as best match.
   if (listingIsLive() && activeFilterCount(query.filters ?? NO_FILTERS) > 0)
     return { items: [], page: query.page, pageSize, hasMore: false };
-  const live = await liveProducts(
+  const live = await liveProductsFilled(
     {
       ...(query.q === undefined ? {} : { q: query.q }),
       ...(query.category === undefined ? {} : { category: query.category }),

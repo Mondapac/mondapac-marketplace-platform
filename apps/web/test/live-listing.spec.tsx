@@ -55,7 +55,8 @@ vi.mock('../src/storefront/category-tree.ts', async (original) => ({
                 categoryIds: [MEAT],
               },
             ],
-            hasMore: true,
+            // One product in the index: only the first read has a next page to ask for.
+            hasMore: path.includes('page=1&'),
           },
     });
   },
@@ -73,15 +74,16 @@ describe('catalog reads with the API on', () => {
   it('lists the route page, with hasMore and no total', async () => {
     const result = await findProducts({
       category: 'meat',
-      page: 3,
+      page: 1,
       pageSize: 12,
       sort: 'price-asc',
     });
-    expect(reads.paths).toEqual([
-      'catalog/categories',
-      `search/products?category=${MEAT}&page=3&pageSize=12`,
+    // The listing is read from its first Offer in chunks of 48 (the page is cut from the list).
+    expect(reads.paths.filter((path) => path.startsWith('search/'))).toEqual([
+      `search/products?category=${MEAT}&page=1&pageSize=48`,
+      `search/products?category=${MEAT}&page=2&pageSize=48`,
     ]);
-    expect(result).toMatchObject({ page: 3, pageSize: 12, hasMore: true });
+    expect(result).toMatchObject({ page: 1, pageSize: 12, hasMore: false });
     expect(result.total).toBeUndefined();
     expect(result.items.map((p) => p.name)).toEqual(['Lamb shoulder, 1 kg']);
   });
@@ -93,8 +95,8 @@ describe('catalog reads with the API on', () => {
       pageSize: 12,
       live: { choices: [{ attr: 'colour', values: ['red'] }], price: { min: null, max: 999 } },
     });
-    expect(reads.paths.at(-1)).toBe(
-      `search/products?category=${MEAT}&filter=colour%3Ared&price=..999&page=1&pageSize=12`,
+    expect(reads.paths.filter((path) => path.startsWith('search/'))[0]).toBe(
+      `search/products?category=${MEAT}&filter=colour%3Ared&price=..999&page=1&pageSize=48`,
     );
     expect(result.liveFilters).toEqual([]);
     expect(result.exactMatch).toBeUndefined();
