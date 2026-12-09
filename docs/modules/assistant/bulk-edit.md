@@ -17,7 +17,6 @@ have the `bulk-edit` feature. Input, closed (any other key refuses the call):
 | `text`          | Optional. The Offers list search (contained text of SKU, product code or name, 100).  |
 | `status`        | Optional. `draft`, `pending-first-publish`, `changes-needed` or `published`.           |
 | `change`        | The ChangeSet engine's closed instruction (`change-sets.md`): price multiply / add / set, stock set / add. |
-| `confirm_large` | Optional. True only after the seller said yes to more than 200 Offers.                 |
 
 There is no field for an Offer id, a seller, a market price or a competitor: the selection is the
 seller's own Offers list (`own-offers.list`, the caller's `CallContext` unchanged, R3), and a
@@ -29,8 +28,11 @@ market operand cannot be expressed (section 12, ACCC).
 2. catalog's `selectOwnOffers` pages through the seller's own Offers list (pages of 100, newest
    first) for the search and status, up to 2,000 ids, and gives the total.
 3. 0 matches: nothing prepared. More than 2,000: "narrow the search". More than 200: the tool
-   answers `needs_confirmation` with the count and makes nothing; only a later seller message may
-   confirm (a `confirm_large` on the same turn is ignored).
+   answers `needs_confirmation` with the count and makes nothing. The model can never confirm:
+   the reply carries `confirmBulkEdit` (search, count, the instruction as JSON) and the panel asks
+   "This changes 350 offers. Continue?". Only the seller's own Continue, `POST
+   assistant/own/seller-assistant/change-sets/bulk-edits` (no model, the same checks, the body
+   parsed again), makes the set (Hassan, review of #1796).
 4. pricing's and inventory's seller reads give the price in force with its series version, and
    the open stock lines with their versions.
 5. Rows: a price row per size with a price in force (a size with no price yet, or a retired
@@ -41,9 +43,13 @@ market operand cannot be expressed (section 12, ACCC).
    version). The conversation is created empty first when the message is its first one, to hold
    the set. At most one set per seller message.
 
+Cost of one call: at most 20 list pages of 100 and 20 + 20 price and stock reads of 100 for
+2,000 Offers, once a message (a second call in the same message is refused).
+
 The model reads counts only (`offers`, `suggestions`, `unchanged`, `not_allowed`, `out_of_range`,
 `skipped`), never a value, a currency or the set id. The reply carries `changeSet`, a card for the
-panel: the set id, the field, the search, the same counts and the expiry.
+panel: the set id, the field, the search, the same counts, `allLocations` (stock set to 0 on
+every location of a size: the review page asks for it apart) and the expiry.
 
 Rules applied at save, not here: the price jump hold (R4) in pricing, the stock floor (orders in
 progress and held) in inventory, the If-Match row versions.

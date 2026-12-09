@@ -31,7 +31,7 @@ import {
 } from '../domain/seller-assistant-settings';
 import { SELLER_INSTRUCTIONS } from '../domain/seller-instructions';
 import { parseSellerToolCall, sellerToolDeclarations } from '../domain/seller-tools';
-import { proposeOfferChanges, type BulkEditCard } from './bulk-edit-flow';
+import { proposeOfferChanges, type BulkEditCard, type BulkEditConfirmCard } from './bulk-edit-flow';
 import { currentSellerSettings, featuresOf, isActingAs, sellerCallerOf } from './seller-caller';
 
 export {
@@ -122,6 +122,11 @@ export interface SellerAssistantReply {
    * counts, for the panel's "Review in Offers" card; null when none. Never a value.
    */
   readonly changeSet: BulkEditCard | null;
+  /**
+   * A bulk edit of more than 200 Offers this turn did NOT prepare: the panel asks the seller
+   * ("This changes 350 offers. Continue?") and their Continue sends it to the bulk-edits route.
+   */
+  readonly confirmBulkEdit: BulkEditConfirmCard | null;
 }
 
 /** The first day of the Market month of `day`, and of the next month. */
@@ -218,6 +223,8 @@ interface SellerTurn {
   readonly notices: Set<AssistantNotice>;
   /** The bulk edit of this turn (at most one change set a turn). */
   changeSet: BulkEditCard | null;
+  /** A large bulk edit the seller confirms in the panel (its Continue button). */
+  confirm: BulkEditConfirmCard | null;
   /** The bulk edit tool ran this turn (it runs once a turn). */
   bulkEditRan: boolean;
 }
@@ -247,11 +254,10 @@ async function runSellerModel(
     costMicroUsd: 0,
     notices: new Set(),
     changeSet: null,
+    confirm: null,
     bulkEditRan: false,
   };
   const tools = sellerToolDeclarations(bulkEdit.offered);
-  // A large bulk edit asked on this turn is confirmed only by the seller's next message.
-  let askedToConfirm = false;
   const messages: ModelMessage[] = [
     ...history.map((message): ModelMessage => ({
       role: message.role === 'buyer' ? 'user' : 'assistant',
@@ -318,12 +324,9 @@ async function runSellerModel(
           const ran = await proposeOfferChanges(deps, context, {
             conversationId: bulkEdit.conversationId,
             request,
-            allowConfirm: !askedToConfirm,
           });
-          askedToConfirm = askedToConfirm || ran.askedToConfirm;
-          // Asking is not a change: the seller's yes may run the tool again on this turn's reply.
-          if (ran.askedToConfirm) turn.bulkEditRan = false;
-          turn.changeSet = ran.card ?? turn.changeSet;
+          turn.changeSet = ran.card;
+          turn.confirm = ran.confirm;
           outcome = ran;
         }
       } else {
@@ -449,7 +452,14 @@ export async function sendSellerMessage(
   // notice, nothing stored and no spend. It has counted against the limits above.
   const blockedTerms = deps.blockedWords.termsFor(market);
   if (blockedTerms.length > 0 && holdsBlockedTerm(text.value, blockedTerms)) {
-    return ok({ conversationId, sentences: [], notices: ['blocked-word'], usage, changeSet: null });
+    return ok({
+      conversationId,
+      sentences: [],
+      notices: ['blocked-word'],
+      usage,
+      changeSet: null,
+      confirmBulkEdit: null,
+    });
   }
 
   const masked = maskPersonalData(text.value);
@@ -510,6 +520,7 @@ export async function sendSellerMessage(
     notices: [...turn.notices],
     usage,
     changeSet: turn.changeSet,
+    confirmBulkEdit: turn.confirm,
   });
 }
 

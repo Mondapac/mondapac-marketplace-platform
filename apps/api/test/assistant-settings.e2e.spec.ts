@@ -96,6 +96,14 @@ it('maps every refusal code of the assistant routes to its exact status', () => 
     // feature the seller's plan leaves out.
     'assistant.change-set-not-found': 404,
     'assistant.feature-off': 403,
+    // A bulk edit the seller confirms (seller assistant phase 2).
+    'assistant.bulk-edit-no-offers': 422,
+    'assistant.bulk-edit-too-many-offers': 422,
+    'assistant.bulk-edit-nothing-to-change': 422,
+    'assistant.change-set-limit': 409,
+    'assistant.change-set-empty': 422,
+    'assistant.change-set-too-large': 422,
+    'assistant.change-set-invalid': 422,
     // The price list reader (seller assistant phase 1, PR 5): a table that cannot be read, a
     // mapping that does not fit, prices that do not include tax; a pasted text over its limit.
     'price-list.prices-must-include-tax': 422,

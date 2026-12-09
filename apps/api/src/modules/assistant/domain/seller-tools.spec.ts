@@ -1,4 +1,6 @@
+import { parseChangeInstruction } from './change-set';
 import {
+  instructionJson,
   parseSellerToolCall,
   sellerToolDeclarations,
   SELLER_TOOL_DECLARATIONS,
@@ -74,7 +76,6 @@ describe('the bulk edit tool (phase 2)', () => {
         text: ' rice ',
         status: 'published',
         change: raise,
-        confirm_large: true,
       }),
     ).toEqual({
       tool: 'propose_offer_changes',
@@ -84,7 +85,6 @@ describe('the bulk edit tool (phase 2)', () => {
         field: 'price',
         transform: { op: 'multiply', factor: 10500n, round: { step: 5, mode: 'nearest' } },
       },
-      confirmLarge: true,
     });
     expect(
       parseSellerToolCall('propose_offer_changes', {
@@ -95,7 +95,6 @@ describe('the bulk edit tool (phase 2)', () => {
       text: null,
       status: null,
       change: { field: 'stock', transform: { op: 'set', count: 0 } },
-      confirmLarge: false,
     });
   });
 
@@ -106,13 +105,40 @@ describe('the bulk edit tool (phase 2)', () => {
       { change: raise, offer_ids: [ID] },
       { change: raise, status: 'deleted' },
       { change: raise, text: 'a\u0000b' },
-      { change: raise, confirm_large: 'yes' },
+      // The model can never confirm a large change: only the seller's Continue in the panel.
+      { change: raise, confirm_large: true },
       { change: { ...raise, transform: { ...raise.transform, factor: 1.05 } } },
       { change: { ...raise, transform: { ...raise.transform, factor: '3' } } },
       { change: { field: 'price', transform: { op: 'match-lowest' } } },
       { change: { field: 'special', transform: { op: 'set', count: 1 } } },
     ]) {
       expect(parseSellerToolCall('propose_offer_changes', input)).toBeNull();
+    }
+  });
+});
+
+describe('the instruction as JSON (the confirmation card)', () => {
+  it('reads back as the same instruction', () => {
+    for (const change of [
+      { field: 'price', transform: { op: 'multiply', factor: '1.05', amount: null, round: null } },
+      {
+        field: 'price',
+        transform: {
+          op: 'multiply',
+          factor: '0.9',
+          amount: null,
+          round: { step: 10, mode: 'down' },
+        },
+      },
+      { field: 'price', transform: { op: 'multiply', factor: '2', amount: null, round: null } },
+      { field: 'price', transform: { op: 'add', factor: null, amount: -50, round: null } },
+      { field: 'price', transform: { op: 'set', factor: null, amount: 999, round: null } },
+      { field: 'stock', transform: { op: 'set', count: 0 } },
+      { field: 'stock', transform: { op: 'add', count: -3 } },
+    ]) {
+      const parsed = parseChangeInstruction(change);
+      if (!parsed.ok) throw new Error('fixture');
+      expect(instructionJson(parsed.value)).toEqual(change);
     }
   });
 });

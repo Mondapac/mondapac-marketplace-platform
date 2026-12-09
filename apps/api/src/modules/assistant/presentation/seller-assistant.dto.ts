@@ -71,8 +71,39 @@ export class BulkEditCardBody {
     description: 'Sizes with no price yet, a closed price, or stock at several locations.',
   })
   skipped!: number;
+  @ApiProperty({ description: 'Stock set to 0 on every location of a size.' })
+  allLocations!: boolean;
   @ApiProperty({ description: 'ISO instant: the change set expires (30 minutes).' })
   expiresAt!: string;
+}
+
+export class BulkEditConfirmCardBody {
+  @ApiProperty({ type: BulkEditSearchBody })
+  search!: BulkEditSearchBody;
+  @ApiProperty({ description: 'Offers the search selects (more than 200).' })
+  offers!: number;
+  @ApiProperty({
+    type: Object,
+    description:
+      'The closed instruction: {field: "price", transform: {op, factor, amount, round}} or ' +
+      '{field: "stock", transform: {op, count}}. Sent back as it is on Continue.',
+  })
+  change!: Record<string, unknown>;
+}
+
+export class BulkEditConfirmRequest {
+  @ApiProperty({ description: 'The conversation the reply belongs to.' })
+  conversationId!: string;
+  @ApiProperty({ required: false, nullable: true, type: String })
+  text?: string | null;
+  @ApiProperty({
+    required: false,
+    nullable: true,
+    enum: ['draft', 'pending-first-publish', 'changes-needed', 'published'],
+  })
+  status?: string | null;
+  @ApiProperty({ type: Object, description: "The confirmation card's change, as it was." })
+  change!: Record<string, unknown>;
 }
 
 export class SellerAssistantReplyBody {
@@ -97,6 +128,14 @@ export class SellerAssistantReplyBody {
     description: 'The bulk edit this message prepared (counts only, never a value); else null.',
   })
   changeSet!: BulkEditCardBody | null;
+  @ApiProperty({
+    type: BulkEditConfirmCardBody,
+    nullable: true,
+    description:
+      'A bulk edit of more than 200 Offers that was NOT prepared: the panel asks the seller and ' +
+      'sends this card to POST change-sets/bulk-edits on Continue; else null.',
+  })
+  confirmBulkEdit!: BulkEditConfirmCardBody | null;
 }
 
 export class SellerAssistantSettingsFields {

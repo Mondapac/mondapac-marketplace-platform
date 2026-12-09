@@ -1,32 +1,51 @@
-import type { CallContext } from '@mondapac/shared-kernel';
+import { err, ok } from '@mondapac/shared-kernel';
+import type { CallContext, Result } from '@mondapac/shared-kernel';
 import {
   MAX_CHANGE_SET_ROWS,
+  parseChangeInstruction,
   type ChangeInstruction,
   type ProposedRow,
 } from '../domain/change-set';
+import { parseConversationId } from '../domain/conversation';
 import { SELLER_PROMPT_VERSION } from '../domain/seller-instructions';
-import { BULK_EDIT_CONFIRM_OFFERS, type SellerToolRequest } from '../domain/seller-tools';
+import {
+  BULK_EDIT_CONFIRM_OFFERS,
+  instructionJson,
+  parseBulkEditSearch,
+  type BulkEditInstructionJson,
+  type SellerToolRequest,
+} from '../domain/seller-tools';
 import type { AssistantDependencies } from './assistant-dependencies';
-import { createChangeSet, holdConversation } from './change-set-flow';
+import { createChangeSet, holdConversation, type ChangeSetFailure } from './change-set-flow';
 import type { OwnOfferValues } from './ports/price-list-source';
 import type { SellerToolOutcome } from './ports/seller-assistant';
+import { isActingAs, sellerCallerOf } from './seller-caller';
 
 // The bulk edit of the seller assistant (build phase 2, design section 6): "raise all rice prices
 // 5%". The model only names a search, a status and a closed instruction; the server selects the
 // seller's own Offers with the Offers list's own search, reads the price in force and the stock
 // with the seller's own reads (the caller's `CallContext` unchanged, ADR-0019 R3), and the
 // ChangeSet engine applies the instruction to each row's own value. Nothing is saved (R4): the
-// seller panel shows the set as unsaved suggestions in the Offers list, and the seller's own Save
-// runs the normal pricing and inventory routes, with their checks (R4 price jump, the stock floor).
+// seller panel shows the set as unsaved suggestions, and the seller's own Save runs the normal
+// pricing and inventory routes, with their checks (R4 price jump, the stock floor).
+//
+// More than 200 Offers are never prepared by the model's call: the reply carries a "This changes
+// 350 offers. Continue?" card, and only the seller's own press of Continue (a seller panel route,
+// no model) prepares the set. The confirmation is the seller's, never the model's.
 
 export type BulkEditRequest = Extract<SellerToolRequest, { tool: 'propose_offer_changes' }>;
+
+export interface BulkEditSearch {
+  readonly text: string | null;
+  readonly status: string | null;
+}
 
 /** What the seller panel shows under the reply: counts and the search, never a value. */
 export interface BulkEditCard {
   readonly changeSetId: string;
   readonly field: 'price' | 'stock';
-  /** The search the Offers list opens with. */
-  readonly search: { readonly text: string | null; readonly status: string | null };
+  /** The search the Offers were selected with. */
+  readonly search: BulkEditSearch;
   /** Offers the search selected. */
   readonly offers: number;
   /** Suggested values (one per size, or per size and stock location). */
@@ -37,33 +56,35 @@ export interface BulkEditCard {
   readonly outOfRange: number;
   /** Sizes with no price yet, a closed price, or stock at several locations. */
   readonly skipped: number;
+  /** Stock set to 0 on every location of a size (the review page asks for it apart). */
+  readonly allLocations: boolean;
   readonly expiresAt: string;
 }
 
-export interface BulkEditOutcome extends SellerToolOutcome {
-  readonly card: BulkEditCard | null;
-  /** The tool asked the seller to confirm a large change (the same turn may not confirm it). */
-  readonly askedToConfirm: boolean;
+/**
+ * A large bulk edit the seller must confirm in the panel: the search, how many Offers it selects,
+ * and the instruction as the seller panel sends it back (the server parses it again).
+ */
+export interface BulkEditConfirmCard {
+  readonly search: BulkEditSearch;
+  readonly offers: number;
+  readonly change: BulkEditInstructionJson;
 }
 
-const forModel = (value: unknown, isError = false) => ({
-  forModel: JSON.stringify(value),
-  isError,
-  card: null,
-  askedToConfirm: false,
-});
+export type BulkEditFailure =
+  | ChangeSetFailure
+  | { readonly code: 'validation.failed'; readonly fields: readonly { path: string }[] }
+  /** No Offer matches the search. */
+  | { readonly code: 'assistant.bulk-edit-no-offers' }
+  /** More Offers than one change set may hold: narrow the search. */
+  | { readonly code: 'assistant.bulk-edit-too-many-offers'; readonly offers: number }
+  /** None of the Offers has a value this change can move. */
+  | { readonly code: 'assistant.bulk-edit-nothing-to-change'; readonly skipped: number }
+  | { readonly code: 'assistant.unavailable' };
 
-const FAILED = forModel(
-  { error: 'could not prepare the change now; say so and do not guess' },
-  true,
-);
-const DENIED = forModel(
-  {
-    error:
-      "this seller user may not change these values; tell them to ask their store's owner for access",
-  },
-  true,
-);
+type Prepared =
+  | { readonly kind: 'card'; readonly card: BulkEditCard }
+  | { readonly kind: 'confirm'; readonly confirm: BulkEditConfirmCard };
 
 /**
  * The rows of a bulk edit from the seller's own Offers as their reads give them: a price row per
@@ -76,9 +97,14 @@ export function bulkEditRows(
   offers: readonly OwnOfferValues[],
   instruction: ChangeInstruction,
   currency: string,
-): { readonly rows: readonly ProposedRow[]; readonly skipped: number } {
+): {
+  readonly rows: readonly ProposedRow[];
+  readonly skipped: number;
+  readonly allLocations: boolean;
+} {
   const rows: ProposedRow[] = [];
   let skipped = 0;
+  let allLocations = false;
   for (const offer of offers) {
     for (const variant of offer.variants) {
       if (instruction.field === 'price') {
@@ -101,6 +127,7 @@ export function bulkEditRows(
         skipped += 1;
         continue;
       }
+      if (lines.length > 1) allLocations = true;
       for (const line of lines) {
         rows.push({
           target: {
@@ -117,140 +144,243 @@ export function bulkEditRows(
       }
     }
   }
-  return { rows, skipped };
+  return { rows, skipped, allLocations };
 }
 
-/** What the model is told for an engine or store refusal: what happened, never a value. */
-function refusalForModel(code: string, maxRows?: number) {
-  switch (code) {
-    case 'assistant.change-set-empty':
+/**
+ * Selects, reads and makes the set; outside any unit of work. With `confirmAbove` a selection of
+ * more Offers answers the confirmation card instead and makes nothing.
+ */
+async function prepareBulkEdit(
+  deps: AssistantDependencies,
+  context: CallContext,
+  input: {
+    readonly conversationId: string;
+    readonly search: BulkEditSearch;
+    readonly change: ChangeInstruction;
+    readonly confirmAbove: number | null;
+  },
+): Promise<Result<Prepared, BulkEditFailure>> {
+  const source = deps.priceLists;
+  // The right to change this value, before anything is read (the engine checks it again).
+  const rights = await deps.changeSetAccess.rights(context);
+  if (!rights.has(input.change.field)) return err({ code: 'access.denied' });
+  const selected = await source.selectOwnOffers(context, input.search, MAX_CHANGE_SET_ROWS);
+  if (!selected.ok) {
+    return err(
+      selected.error.code === 'access.denied'
+        ? { code: 'access.denied' }
+        : { code: 'assistant.unavailable' },
+    );
+  }
+  const { offerIds, total } = selected.value;
+  if (total === 0 || offerIds.length === 0) return err({ code: 'assistant.bulk-edit-no-offers' });
+  if (total > MAX_CHANGE_SET_ROWS) {
+    return err({ code: 'assistant.bulk-edit-too-many-offers', offers: total });
+  }
+  if (input.confirmAbove !== null && total > input.confirmAbove) {
+    return ok({
+      kind: 'confirm',
+      confirm: { search: input.search, offers: total, change: instructionJson(input.change) },
+    });
+  }
+  const values = await source.ownOfferValues(context, offerIds);
+  if (!values.ok) {
+    return err(
+      values.error.code === 'access.denied'
+        ? { code: 'access.denied' }
+        : { code: 'assistant.unavailable' },
+    );
+  }
+  const readable = values.value.some((offer) =>
+    input.change.field === 'price' ? offer.priceReadable : offer.stockReadable,
+  );
+  if (!readable) return err({ code: 'access.denied' });
+  const currency = source.currencyOf(context.market);
+  const { rows, skipped, allLocations } = bulkEditRows(values.value, input.change, currency);
+  if (rows.length === 0) return err({ code: 'assistant.bulk-edit-nothing-to-change', skipped });
+  if (!(await holdConversation(deps, context, input.conversationId))) {
+    return err({ code: 'assistant.unavailable' });
+  }
+  const made = await createChangeSet(deps, context, {
+    conversationId: input.conversationId,
+    kind: 'bulk-edit',
+    promptVersion: SELLER_PROMPT_VERSION,
+    currency,
+    instruction: input.change,
+    rows,
+  });
+  if (!made.ok) return made;
+  const summary = made.value;
+  return ok({
+    kind: 'card',
+    card: {
+      changeSetId: summary.id,
+      field: input.change.field,
+      search: input.search,
+      offers: offerIds.length,
+      rows: summary.rows,
+      unchanged: summary.unchanged,
+      withheld: summary.withheld,
+      outOfRange: summary.outOfRange,
+      skipped,
+      allLocations,
+      expiresAt: summary.expiresAt,
+    },
+  });
+}
+
+export interface BulkEditOutcome extends SellerToolOutcome {
+  readonly card: BulkEditCard | null;
+  readonly confirm: BulkEditConfirmCard | null;
+}
+
+const forModel = (value: unknown, isError = false): BulkEditOutcome => ({
+  forModel: JSON.stringify(value),
+  isError,
+  card: null,
+  confirm: null,
+});
+
+/** What the model is told for a refusal: what happened, never a value. */
+function refusalForModel(failure: BulkEditFailure): BulkEditOutcome {
+  switch (failure.code) {
+    case 'assistant.bulk-edit-no-offers':
+      return forModel({ prepared: false, offers: 0, reason: 'no offer matches; say so' });
+    case 'assistant.bulk-edit-too-many-offers':
       return forModel({
         prepared: false,
-        reason: 'nothing would change for these offers; say so',
+        offers: failure.offers,
+        reason: 'too many offers for one change; ask the seller to narrow the search',
       });
+    case 'assistant.bulk-edit-nothing-to-change':
+      return forModel({
+        prepared: false,
+        skipped: failure.skipped,
+        reason: 'none of these offers has a value this change can move; say so',
+      });
+    case 'assistant.change-set-empty':
+      return forModel({ prepared: false, reason: 'nothing would change for these offers; say so' });
     case 'assistant.change-set-too-large':
       return forModel({
         prepared: false,
-        reason: `more than ${maxRows ?? MAX_CHANGE_SET_ROWS} values; ask the seller to narrow the search`,
+        reason: 'too many values for one change; ask the seller to narrow the search',
       });
     case 'assistant.change-set-limit':
       return forModel({
         prepared: false,
         reason:
-          'the seller already has the most open suggestion sets; ask them to save or discard one in the Offers list first',
+          'the seller already has the most open suggestion sets; ask them to save or discard one first',
       });
     case 'assistant.feature-off':
     case 'assistant.off':
     case 'assistant.not-in-plan':
       return forModel({ prepared: false, reason: 'bulk changes are not offered now' }, true);
     case 'access.denied':
-      return DENIED;
+    case 'access.acting-as-refused':
+      return forModel(
+        {
+          error:
+            "this seller user may not change these values; tell them to ask their store's owner for access",
+        },
+        true,
+      );
     default:
-      return FAILED;
+      return forModel({ error: 'could not prepare the change now; say so and do not guess' }, true);
   }
 }
 
 /**
  * Runs the bulk edit tool for one seller turn, outside any unit of work. More than
- * {@link BULK_EDIT_CONFIRM_OFFERS} Offers need the seller's yes first, which `confirmLarge`
- * carries on a later turn; `allowConfirm` is false on the turn the tool asked.
+ * {@link BULK_EDIT_CONFIRM_OFFERS} Offers make nothing: the model is told to ask, and the reply
+ * carries the confirmation card the seller presses (or not).
  */
 export async function proposeOfferChanges(
   deps: AssistantDependencies,
   context: CallContext,
-  input: {
-    readonly conversationId: string;
-    readonly request: BulkEditRequest;
-    readonly allowConfirm: boolean;
-  },
+  input: { readonly conversationId: string; readonly request: BulkEditRequest },
 ): Promise<BulkEditOutcome> {
   const { request } = input;
-  const source = deps.priceLists;
   try {
-    // The right to change this value, before anything is read (the engine checks it again).
-    const rights = await deps.changeSetAccess.rights(context);
-    if (!rights.has(request.change.field)) return DENIED;
-    const selected = await source.selectOwnOffers(
-      context,
-      { text: request.text, status: request.status },
-      MAX_CHANGE_SET_ROWS,
-    );
-    if (!selected.ok) return selected.error.code === 'access.denied' ? DENIED : FAILED;
-    const { offerIds, total } = selected.value;
-    if (total === 0 || offerIds.length === 0) {
-      return forModel({ prepared: false, offers: 0, reason: 'no offer matches; say so' });
-    }
-    if (total > MAX_CHANGE_SET_ROWS) {
-      return forModel({
-        prepared: false,
-        offers: total,
-        reason: 'too many offers for one change; ask the seller to narrow the search',
-      });
-    }
-    if (total > BULK_EDIT_CONFIRM_OFFERS && !(request.confirmLarge && input.allowConfirm)) {
-      return { ...forModel({ needs_confirmation: true, offers: total }), askedToConfirm: true };
-    }
-    const values = await source.ownOfferValues(context, offerIds);
-    if (!values.ok) return values.error.code === 'access.denied' ? DENIED : FAILED;
-    const readable = values.value.some((offer) =>
-      request.change.field === 'price' ? offer.priceReadable : offer.stockReadable,
-    );
-    if (!readable) return DENIED;
-    const currency = source.currencyOf(context.market);
-    const { rows, skipped } = bulkEditRows(values.value, request.change, currency);
-    if (rows.length === 0) {
-      return forModel({
-        prepared: false,
-        offers: offerIds.length,
-        skipped,
-        reason: 'none of these offers has a value this change can move; say so',
-      });
-    }
-    if (!(await holdConversation(deps, context, input.conversationId))) return FAILED;
-    const made = await createChangeSet(deps, context, {
+    const prepared = await prepareBulkEdit(deps, context, {
       conversationId: input.conversationId,
-      kind: 'bulk-edit',
-      promptVersion: SELLER_PROMPT_VERSION,
-      currency,
-      instruction: request.change,
-      rows,
+      search: { text: request.text, status: request.status },
+      change: request.change,
+      confirmAbove: BULK_EDIT_CONFIRM_OFFERS,
     });
-    if (!made.ok) {
-      return refusalForModel(
-        made.error.code,
-        made.error.code === 'assistant.change-set-too-large' ? made.error.maxRows : undefined,
-      );
+    if (!prepared.ok) return refusalForModel(prepared.error);
+    if (prepared.value.kind === 'confirm') {
+      return {
+        ...forModel({
+          needs_confirmation: true,
+          offers: prepared.value.confirm.offers,
+          note: 'The panel shows the seller a Continue button; nothing is prepared until they press it.',
+        }),
+        confirm: prepared.value.confirm,
+      };
     }
-    const summary = made.value;
+    const { card } = prepared.value;
     return {
       forModel: JSON.stringify({
         prepared: true,
-        offers: offerIds.length,
-        suggestions: summary.rows,
-        unchanged: summary.unchanged,
-        not_allowed: summary.withheld,
-        out_of_range: summary.outOfRange,
-        skipped,
+        offers: card.offers,
+        suggestions: card.rows,
+        unchanged: card.unchanged,
+        not_allowed: card.withheld,
+        out_of_range: card.outOfRange,
+        skipped: card.skipped,
         note:
-          'The suggestions wait in the Offers list as unsaved changes. Nothing is saved until ' +
-          'the seller reviews them and presses Save there.',
+          'The suggestions wait for the seller to review them. Nothing is saved until the ' +
+          'seller presses Save there.',
       }),
       isError: false,
-      askedToConfirm: false,
-      card: {
-        changeSetId: summary.id,
-        field: request.change.field,
-        search: { text: request.text, status: request.status },
-        offers: offerIds.length,
-        rows: summary.rows,
-        unchanged: summary.unchanged,
-        withheld: summary.withheld,
-        outOfRange: summary.outOfRange,
-        skipped,
-        expiresAt: summary.expiresAt,
-      },
+      card,
+      confirm: null,
     };
   } catch {
-    return FAILED;
+    return refusalForModel({ code: 'assistant.unavailable' });
+  }
+}
+
+/**
+ * The seller's own Continue on a large bulk edit's confirmation card (a seller panel route; no
+ * model): the search and the instruction are parsed again as any input, and the set is made for
+ * however many Offers the search selects now (up to the change set's cap).
+ */
+export async function confirmBulkEdit(
+  deps: AssistantDependencies,
+  context: CallContext,
+  input: {
+    readonly conversationId: unknown;
+    readonly text?: unknown;
+    readonly status?: unknown;
+    readonly change: unknown;
+  },
+): Promise<Result<BulkEditCard, BulkEditFailure>> {
+  if (sellerCallerOf(context) === null) return err({ code: 'access.denied' });
+  if (isActingAs(context)) return err({ code: 'access.acting-as-refused' });
+  const fields: { path: string }[] = [];
+  const conversationId = parseConversationId(input?.conversationId);
+  if (!conversationId.ok) fields.push({ path: 'conversationId' });
+  const search = parseBulkEditSearch(input?.text, input?.status);
+  if (search === null) fields.push({ path: 'search' });
+  const change = parseChangeInstruction(input?.change);
+  if (!change.ok) fields.push({ path: `change.${change.error.field}` });
+  if (fields.length > 0 || search === null || !change.ok || !conversationId.ok) {
+    return err({ code: 'validation.failed', fields });
+  }
+  try {
+    const prepared = await prepareBulkEdit(deps, context, {
+      conversationId: conversationId.value,
+      search,
+      change: change.value,
+      confirmAbove: null,
+    });
+    if (!prepared.ok) return prepared;
+    return prepared.value.kind === 'card'
+      ? ok(prepared.value.card)
+      : err({ code: 'assistant.unavailable' });
+  } catch {
+    return err({ code: 'assistant.unavailable' });
   }
 }

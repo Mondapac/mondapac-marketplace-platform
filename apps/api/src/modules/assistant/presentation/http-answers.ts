@@ -31,6 +31,15 @@ export const ASSISTANT_STATUS: Readonly<Record<string, number>> = Object.freeze(
   // found; the plan or the Market does not offer the kind.
   'assistant.change-set-not-found': 404,
   'assistant.feature-off': 403,
+  // A bulk edit the seller confirms (phase 2): its search finds nothing, too much or nothing to
+  // move; the seller's open sets are at the Market's limit; the engine's refusals of the rows.
+  'assistant.bulk-edit-no-offers': 422,
+  'assistant.bulk-edit-too-many-offers': 422,
+  'assistant.bulk-edit-nothing-to-change': 422,
+  'assistant.change-set-limit': 409,
+  'assistant.change-set-empty': 422,
+  'assistant.change-set-too-large': 422,
+  'assistant.change-set-invalid': 422,
   // The seller assistant's price list reader (phase 1, PR 5): a table that is not readable or
   // the seller's mapping that does not fit; the file's own codes are mapped by the controller.
   'price-list.prices-must-include-tax': 422,

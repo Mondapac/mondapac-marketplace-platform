@@ -21,8 +21,6 @@ export type SellerToolRequest =
       readonly status: SellerOfferStatus | null;
       /** The closed instruction, as parsed by the ChangeSet engine (never a market operand). */
       readonly change: ChangeInstruction;
-      /** The seller said yes to a change of more than {@link BULK_EDIT_CONFIRM_OFFERS} Offers. */
-      readonly confirmLarge: boolean;
     };
 
 /** The READ tools, run by the seller tools port; the bulk edit tool runs in this module. */
@@ -33,9 +31,49 @@ export type SellerReadToolRequest = Exclude<
 
 /**
  * A bulk edit that selects more Offers than this asks the seller first ("This changes 350 offers.
- * Continue?", design section 6): the tool answers with the count and makes nothing.
+ * Continue?", design section 6): the tool makes nothing, and only the seller's own Continue in the
+ * panel (a seller route, no model) prepares it.
  */
 export const BULK_EDIT_CONFIRM_OFFERS = 200;
+
+/** The instruction as JSON, the shape the tool and the Continue route take (factor as a string). */
+export type BulkEditInstructionJson =
+  | {
+      readonly field: 'price';
+      readonly transform: {
+        readonly op: 'multiply' | 'add' | 'set';
+        readonly factor: string | null;
+        readonly amount: number | null;
+        readonly round: { readonly step: number; readonly mode: string } | null;
+      };
+    }
+  | {
+      readonly field: 'stock';
+      readonly transform: { readonly op: 'set' | 'add'; readonly count: number };
+    };
+
+/** Writes a parsed instruction back as JSON that `parseChangeInstruction` reads the same. */
+export function instructionJson(change: ChangeInstruction): BulkEditInstructionJson {
+  if (change.field === 'stock') return { field: 'stock', transform: { ...change.transform } };
+  const t = change.transform;
+  if (t.op === 'multiply') {
+    const whole = t.factor / 10_000n;
+    const fraction = (t.factor % 10_000n).toString().padStart(4, '0').replace(/0+$/, '');
+    return {
+      field: 'price',
+      transform: {
+        op: 'multiply',
+        factor: fraction === '' ? whole.toString() : `${whole.toString()}.${fraction}`,
+        amount: null,
+        round: t.round === null ? null : { step: t.round.step, mode: t.round.mode },
+      },
+    };
+  }
+  return {
+    field: 'price',
+    transform: { op: t.op, factor: null, amount: Number(t.amount), round: null },
+  };
+}
 
 export const SELLER_OFFER_STATUSES = [
   'draft',
@@ -109,14 +147,14 @@ export const PROPOSE_OFFER_CHANGES: SellerToolDeclaration = Object.freeze({
   name: 'propose_offer_changes',
   description:
     "Prepares a change to the regular price or the stock of many of the seller's own offers at " +
-    'once, as suggestions the seller reviews and saves in the Offers list. It saves nothing. ' +
+    'once, as suggestions the seller reviews and saves in the seller panel. It saves nothing. ' +
     'The offers are those the Offers list shows for the search text and status. The change is ' +
     'one of: price multiply by a factor (a decimal string from "0.5" to "2", e.g. "1.05" for 5% ' +
     'more, "0.9" for 10% less) with optional rounding; price add or set an amount in minor units ' +
     '(cents); stock set or add a whole count. Never base a change on another seller, a ' +
     'competitor or a market price. The answer gives counts only. If it answers ' +
-    'needs_confirmation, ask the seller whether to change that many offers, and call again with ' +
-    'confirm_large true only after the seller says yes in a new message.',
+    'needs_confirmation, nothing was prepared: tell the seller to press Continue in the panel ' +
+    'if they want that many offers changed.',
   inputSchema: {
     type: 'object',
     properties: {
@@ -146,10 +184,6 @@ export const PROPOSE_OFFER_CHANGES: SellerToolDeclaration = Object.freeze({
         required: ['field', 'transform'],
         additionalProperties: false,
       },
-      confirm_large: {
-        type: 'boolean',
-        description: 'True only after the seller agreed to change that many offers.',
-      },
     },
     required: ['change'],
     additionalProperties: false,
@@ -159,6 +193,18 @@ export const PROPOSE_OFFER_CHANGES: SellerToolDeclaration = Object.freeze({
 /** The declarations for one turn: the READ tools, and the bulk edit tool when it is offered. */
 export function sellerToolDeclarations(bulkEdit: boolean): readonly SellerToolDeclaration[] {
   return bulkEdit ? [...SELLER_TOOL_DECLARATIONS, PROPOSE_OFFER_CHANGES] : SELLER_TOOL_DECLARATIONS;
+}
+
+/** The search of a bulk edit (the tool's, or the Continue route's), or null when malformed. */
+export function parseBulkEditSearch(
+  text: unknown,
+  status: unknown,
+): { readonly text: string | null; readonly status: SellerOfferStatus | null } | null {
+  const parsedText = searchText(text);
+  const parsedStatus = offerStatus(status);
+  return parsedText.ok && parsedStatus.ok
+    ? { text: parsedText.text, status: parsedStatus.status }
+    : null;
 }
 
 /** A search text the model sent: trimmed, at most 100 characters, no control character. */
@@ -208,21 +254,12 @@ export function parseSellerToolCall(name: string, input: unknown): SellerToolReq
       return typeof offerId === 'string' && ID.test(offerId) ? { tool: name, offerId } : null;
     }
     case 'propose_offer_changes': {
-      const allowed = ['text', 'status', 'change', 'confirm_large'];
+      const allowed = ['text', 'status', 'change'];
       if (Object.keys(fields).some((key) => !allowed.includes(key))) return null;
-      const text = searchText(fields.text);
-      const status = offerStatus(fields.status);
+      const search = parseBulkEditSearch(fields.text, fields.status);
       const change = parseChangeInstruction(fields.change);
-      const confirm = fields.confirm_large;
-      if (!text.ok || !status.ok || !change.ok) return null;
-      if (confirm !== undefined && confirm !== null && typeof confirm !== 'boolean') return null;
-      return {
-        tool: name,
-        text: text.text,
-        status: status.status,
-        change: change.value,
-        confirmLarge: confirm === true,
-      };
+      if (search === null || !change.ok) return null;
+      return { tool: name, ...search, change: change.value };
     }
     default:
       return null;

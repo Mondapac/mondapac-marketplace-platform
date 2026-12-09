@@ -1,6 +1,22 @@
-import { Controller, Delete, Get, HttpCode, Logger, Param, Res } from '@nestjs/common';
 import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Logger,
+  Param,
+  Post,
+  Req,
+  Res,
+} from '@nestjs/common';
+import {
+  ApiBadRequestResponse,
+  ApiBody,
+  ApiConflictResponse,
   ApiForbiddenResponse,
+  ApiServiceUnavailableResponse,
+  ApiUnprocessableEntityResponse,
   ApiHeader,
   ApiNotFoundResponse,
   ApiOkResponse,
@@ -10,16 +26,18 @@ import {
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
 import type { CallContext } from '@mondapac/shared-kernel';
-import type { Response } from 'express';
+import type { Request, Response } from 'express';
 import { Call } from '../../../platform/call-context/call-context.decorator';
 import { CSRF_HEADER } from '../../../platform/call-context/csrf';
 import {
   ReadsSession,
   RoutePopulation,
 } from '../../../platform/call-context/route-population.decorator';
+import { ConfirmSellerBulkEdit } from '../application/use-cases/confirm-seller-bulk-edit.use-case';
 import { DiscardSellerChangeSet } from '../application/use-cases/discard-seller-change-set.use-case';
 import { ViewSellerChangeSet } from '../application/use-cases/view-seller-change-set.use-case';
-import { refusal } from './http-answers';
+import { closedBody, refusal } from './http-answers';
+import { BulkEditCardBody, BulkEditConfirmRequest } from './seller-assistant.dto';
 import { SellerChangeSetBody, SellerChangeSetDiscardedBody } from './seller-change-set.dto';
 
 const CSRF = { name: CSRF_HEADER, required: true, description: 'The CSRF token of the session' };
@@ -43,7 +61,67 @@ export class SellerChangeSetController {
   constructor(
     private readonly view: ViewSellerChangeSet,
     private readonly discardSet: DiscardSellerChangeSet,
+    private readonly confirmBulk: ConfirmSellerBulkEdit,
   ) {}
+
+  // Declared before `:id`, so "bulk-edits" is never read as a set id.
+  @Post('bulk-edits')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Continue a large bulk edit the assistant asked about (seller)',
+    description:
+      'Needs assistant.seller-assistant.use and the right to the value (pricing.price.edit or ' +
+      'inventory.stock.edit). No model: the body is the confirmation card the reply carried ' +
+      '(conversationId, the Offers list search text and status, and the closed instruction), ' +
+      "parsed again. The seller's own Offers that the search selects now (at most 2,000) become " +
+      'a bulk-edit change set of suggestions; nothing is saved. Checked: no Login-as-Seller ' +
+      "session, the Market's switch, the plan's bulk-edit feature, the open set limit.",
+  })
+  @ApiHeader(CSRF)
+  @ApiBody({ type: BulkEditConfirmRequest })
+  @ApiOkResponse({ type: BulkEditCardBody })
+  @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })
+  @ApiForbiddenResponse({
+    ...ERROR,
+    description:
+      'access.denied, access.seller-not-approved, access.acting-as-refused, request.csrf, ' +
+      'assistant.off, assistant.not-in-plan or assistant.feature-off',
+  })
+  @ApiNotFoundResponse({ ...ERROR, description: 'assistant.conversation-not-found' })
+  @ApiConflictResponse({ ...ERROR, description: 'assistant.change-set-limit' })
+  @ApiUnprocessableEntityResponse({
+    ...ERROR,
+    description:
+      'assistant.bulk-edit-no-offers, assistant.bulk-edit-too-many-offers, ' +
+      'assistant.bulk-edit-nothing-to-change, assistant.change-set-empty or ' +
+      'assistant.change-set-too-large',
+  })
+  @ApiServiceUnavailableResponse({ ...ERROR, description: 'assistant.unavailable' })
+  async confirm(
+    @Call() context: CallContext,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Body() body: unknown,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    const invalid = closedBody(request, body, ['conversationId', 'text', 'status', 'change']);
+    if (invalid !== null) throw invalid;
+    const { conversationId, text, status, change } = body as Record<string, unknown>;
+    const result = await this.confirmBulk.execute(context, {
+      conversationId,
+      text,
+      status,
+      change,
+    });
+    this.log(
+      'assistant.confirm-seller-bulk-edit-route',
+      context,
+      result.ok ? 'prepared' : result.error.code,
+    );
+    if (!result.ok) throw refusal(result.error, context, this.#logger);
+    return result.value;
+  }
 
   @Get(':id')
   @ApiOperation({
