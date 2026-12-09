@@ -48,5 +48,9 @@ existing category `seller-text`.
   evaluation is recorded and the switch-on gates of the seller assistant are met.
 - A cost above text: each page is reserved at 5,000 tokens, so the seller's daily cap and the
   Market's caps hold a picture to a known price.
-- Reading a PDF's page count without opening it can only be conservative (a page tree that says
-  more than 10 pages is refused even when objects are packed); see the future-enhancements row.
+- A PDF's page count is read from the raw bytes without a parser. That is only honest when the
+  page objects are visible, so a PDF with compressed object streams (`/ObjStm`), a cross-reference
+  stream (`/XRef`) or a `#xx`-escaped name is refused as unreadable (the seller is asked to export
+  it again as a plain PDF or to send a picture). A declared page count is then never below the real
+  one. A real parser (exact count, packed PDFs accepted) is in the future-enhancements row.
+- The gateway also bounds one file's base64 length and accepts a file only in a user message.

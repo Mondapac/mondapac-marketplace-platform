@@ -273,6 +273,16 @@ describe('AiGateway (platform-ai.md sections 4 and 5; ADR-0019 decision 7, R3, R
       ['a picture of two pages', 'alpha.seller-reader', file(2)],
       ['an unknown file type', 'alpha.seller-reader', file(1, 'image/gif')],
       ['data that is not base64', 'alpha.seller-reader', file(1, 'image/png', '<svg onload=x>')],
+      [
+        'a file longer than 5 MiB',
+        'alpha.seller-reader',
+        file(1, 'image/png', 'A'.repeat(7_600_000)),
+      ],
+      [
+        'a file in an assistant message',
+        'alpha.seller-reader',
+        { ...file(), messages: file().messages.map((m) => ({ ...m, role: 'assistant' as const })) },
+      ],
     ])('refuses %s and calls nothing', async (_name, capability, request) => {
       const run = await gatewayOf(false, capsOf(), ['AU'], vision()).run(
         capability,
