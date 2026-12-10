@@ -6,19 +6,12 @@
  * image (before | after) per photo for the human check. Needs `pnpm build` first and
  * `onnxruntime-node` resolvable from apps/api (staging image, see docs/design/data/catalog.md).
  *
- *   node scripts/photo-cutout-eval.mjs --photos DIR --out DIR --model FILE.onnx [--limit N]
+ *   node scripts/photo-cutout-eval.mjs --photos DIR --out DIR --model FILE.onnx [--limit N] [--sha256 HEX]
  *
  * Not part of the product and never run in CI: it reads photos and weights from disk only.
  */
 import { createHash } from 'node:crypto';
-import {
-  createReadStream,
-  existsSync,
-  mkdirSync,
-  readdirSync,
-  readFileSync,
-  writeFileSync,
-} from 'node:fs';
+import { createReadStream, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { cpus, totalmem } from 'node:os';
 import { basename, dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -53,6 +46,10 @@ const sha = await new Promise((done, fail) => {
     .on('error', fail)
     .on('end', () => done(hash.digest('hex')));
 });
+if (args.sha256 && args.sha256.toLowerCase() !== sha) {
+  console.error(`weights hash ${sha} does not match --sha256 ${args.sha256}`);
+  process.exit(3);
+}
 const engine = new LocalCpuCutoutEngine({
   modelPath,
   modelSha256: sha,
