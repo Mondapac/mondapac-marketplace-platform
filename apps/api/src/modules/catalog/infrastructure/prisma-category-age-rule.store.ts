@@ -74,29 +74,26 @@ export class PrismaCategoryAgeRuleStore implements CategoryAgeRuleStore {
     const tx = this.prisma.tx(market);
     const regionCode = rule.regionCode ?? WHOLE_MARKET_CODE;
     const key = { marketId: market.marketId, categoryId: rule.categoryId, regionCode };
+    // One statement: two admins setting the same place at once both succeed (the last age wins)
+    // instead of one failing on the key. The age held before is read first, for the audit only.
     const held = await tx.catalogCategoryAgeRule.findFirst({
       where: key,
       select: { minimumAge: true },
     });
-    if (held === null) {
-      await tx.catalogCategoryAgeRule.create({
-        data: {
-          ...key,
-          tenantId: market.tenantId,
-          minimumAge: rule.minimumAge,
-          createdBy: accountId,
-          createdAt: toDate(now),
-          updatedBy: accountId,
-          updatedAt: toDate(now),
-        },
-      });
-      return null;
-    }
-    await tx.catalogCategoryAgeRule.updateMany({
-      where: key,
-      data: { minimumAge: rule.minimumAge, updatedBy: accountId, updatedAt: toDate(now) },
+    await tx.catalogCategoryAgeRule.upsert({
+      where: { marketId_categoryId_regionCode: key },
+      create: {
+        ...key,
+        tenantId: market.tenantId,
+        minimumAge: rule.minimumAge,
+        createdBy: accountId,
+        createdAt: toDate(now),
+        updatedBy: accountId,
+        updatedAt: toDate(now),
+      },
+      update: { minimumAge: rule.minimumAge, updatedBy: accountId, updatedAt: toDate(now) },
     });
-    return isAgeRuleMinimum(held.minimumAge) ? held.minimumAge : null;
+    return held !== null && isAgeRuleMinimum(held.minimumAge) ? held.minimumAge : null;
   }
 
   async remove(
@@ -110,12 +107,14 @@ export class PrismaCategoryAgeRuleStore implements CategoryAgeRuleStore {
       categoryId,
       regionCode: regionCode ?? WHOLE_MARKET_CODE,
     };
+    // One DELETE ... RETURNING-style step: deleteMany answers how many rows went, so two admins
+    // removing the same rule never both report a change.
     const held = await tx.catalogCategoryAgeRule.findFirst({
       where: key,
       select: { minimumAge: true },
     });
     if (held === null) return null;
-    await tx.catalogCategoryAgeRule.deleteMany({ where: key });
-    return isAgeRuleMinimum(held.minimumAge) ? held.minimumAge : null;
+    const { count } = await tx.catalogCategoryAgeRule.deleteMany({ where: key });
+    return count > 0 && isAgeRuleMinimum(held.minimumAge) ? held.minimumAge : null;
   }
 }
