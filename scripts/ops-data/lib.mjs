@@ -52,10 +52,10 @@ export async function freshCode(secret) {
 const STEP_UP_REUSE_MS = 4 * 60_000;
 const stepUpProofs = new WeakMap();
 
-/** One signed-in (or anonymous) client of one route population. */
 /** The answers a mailed token gets before the worker has stored its hash (see requestLink). */
 const NOT_YET_STORED = new Set(['link.rejected', 'invitation.rejected']);
 
+/** One signed-in (or anonymous) client of one route population. */
 export class Session {
   constructor(population, market = MARKET) {
     this.population = population;
