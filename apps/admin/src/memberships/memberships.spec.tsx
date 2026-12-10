@@ -14,10 +14,12 @@ import { membershipProblemOf } from './errors.ts';
 import { assistantFormOf, assistantValueOf, endsAtOf, usdOf } from './form.ts';
 import { MembershipPlansPanel } from './plans-panel.tsx';
 import { MembershipCard } from './seller-card.tsx';
+import { photoValueOf } from './photo-studio.tsx';
 import type {
   AssistantLimits,
   AssistantValue,
   Override,
+  PhotoStudioValue,
   Plan,
   Plans,
   SellerMembership,
@@ -48,7 +50,27 @@ const value = (patch: Partial<AssistantValue> = {}): AssistantValue => ({
   dailySpendCapMicroUsd: 500_000,
   ...patch,
 });
-const plan = (code: string, name: string, v: AssistantValue | null, version = 0): Plan => ({
+const photo = (patch: Partial<PhotoStudioValue> = {}): PhotoStudioValue => ({
+  cutoutMode: 'manual',
+  cutoutsPerMonth: 30,
+  whenLimitReached: 'no-cutout',
+  ...patch,
+});
+const PHOTO_DEFAULTS: Record<string, PhotoStudioValue> = {
+  starter: photo(),
+  pro: photo({ cutoutMode: 'automatic', cutoutsPerMonth: 300 }),
+  business: photo({ cutoutMode: 'automatic', cutoutsPerMonth: 1500 }),
+};
+const plan = (
+  code: string,
+  name: string,
+  v: AssistantValue | null,
+  version = 0,
+  p: { value: PhotoStudioValue; version: number } = {
+    value: PHOTO_DEFAULTS[code] ?? photo(),
+    version: 0,
+  },
+): Plan => ({
   code,
   name,
   isDefault: code === 'starter',
@@ -60,6 +82,14 @@ const plan = (code: string, name: string, v: AssistantValue | null, version = 0)
       updatedAt: version === 0 ? null : '2026-12-07T01:00:00Z',
       updatedByAccountId: version === 0 ? null : ADMIN,
     },
+    {
+      entitlementKey: 'catalog.photo-studio',
+      value: p.value,
+      version: p.version,
+      isDefault: p.version === 0,
+      updatedAt: p.version === 0 ? null : '2026-12-10T01:00:00Z',
+      updatedByAccountId: p.version === 0 ? null : ADMIN,
+    },
   ],
 });
 const plans = (pro: AssistantValue | null = value(), proVersion = 1): Plans => ({
@@ -68,9 +98,10 @@ const plans = (pro: AssistantValue | null = value(), proVersion = 1): Plans => (
     plan('pro', 'Pro', pro, proVersion),
     plan('business', 'Business', null),
   ],
-  entitlementKeys: ['assistant.seller'],
+  entitlementKeys: ['assistant.seller', 'catalog.photo-studio'],
   assistantFeatures: ['price-list', 'bulk-edit', 'today', 'photo-pdf'],
   assistantLimits: LIMITS,
+  photoStudioLimits: { cutoutsPerMonth: 100_000 },
 });
 const override = (patch: Partial<Override> = {}): Override => ({
   id: OVERRIDE,
@@ -94,7 +125,11 @@ const membership = (patch: Partial<SellerMembership> = {}): SellerMembership => 
   planReason: null,
   planChangedAt: null,
   planChangedByAccountId: null,
-  entitlements: { plan: 'starter', assistantSeller: null },
+  entitlements: {
+    plan: 'starter',
+    assistantSeller: null,
+    photoStudio: { value: photo(), source: 'plan', endsAt: null },
+  },
   openOverrides: [],
   ...patch,
 });
@@ -250,7 +285,8 @@ describe('Membership plans page', () => {
     expect(
       screen.getByText('The open overrides could not be loaded. Try again later.'),
     ).toBeTruthy();
-    expect(screen.getByText('Pro')).toBeTruthy();
+    expect(screen.getByRole('table', { name: 'Photo studio' })).toBeTruthy();
+    expect(screen.getAllByText('Pro')).toHaveLength(2);
   });
 
   it('validates, asks the two-step code in place, then saves the whole value with the version', async () => {
@@ -376,9 +412,11 @@ describe('Membership card on the seller page', () => {
       }),
     );
     expect(screen.getByText(/Override until/)).toBeTruthy();
-    expect(screen.getByText(/An override is open until .*Pilot seller/)).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Give override' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'End now' })).toBeTruthy();
+    expect(
+      screen.getByText(/A seller assistant override is open until .*Pilot seller/),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Give seller assistant override' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'End seller assistant override' })).toBeTruthy();
   });
 
   it('is read-only without the manage key', () => {
@@ -434,8 +472,8 @@ describe('Membership card on the seller page', () => {
 
   it('gives an override with an end date and reason, then reads the membership again', async () => {
     card();
-    fireEvent.click(screen.getByRole('button', { name: 'Give override' }));
-    const drawer = screen.getByRole('dialog', { name: 'Give this seller an override' });
+    fireEvent.click(screen.getByRole('button', { name: 'Give seller assistant override' }));
+    const drawer = screen.getByRole('dialog', { name: 'Give seller assistant override' });
     const submit = () =>
       fireEvent.click(within(drawer).getByRole('button', { name: 'Give override' }));
     submit();
@@ -469,6 +507,183 @@ describe('Membership card on the seller page', () => {
       'csrf',
     ]);
     expect(call).toHaveBeenNthCalledWith(2, 'GET', `memberships/admin/sellers/${SELLER}`);
-    await waitFor(() => expect(screen.getByRole('button', { name: 'End now' })).toBeTruthy());
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'End seller assistant override' })).toBeTruthy(),
+    );
+  });
+});
+
+describe('Photo studio by plan (phase 2d)', () => {
+  const photoOverride = (patch: Partial<Override> = {}): Override =>
+    override({
+      id: '0190a000-0000-7000-8000-0000000000e2',
+      entitlementKey: 'catalog.photo-studio',
+      value: photo({ cutoutMode: 'off', cutoutsPerMonth: 0 }),
+      reason: 'Paused while photos are checked',
+      ...patch,
+    });
+
+  it('turns the typed values into the whole value and refuses a count out of range', () => {
+    const limits = { cutoutsPerMonth: 100_000 };
+    expect(photoValueOf({ cutoutMode: 'automatic', cutoutsPerMonth: ' 300 ' }, limits)).toEqual(
+      photo({ cutoutMode: 'automatic', cutoutsPerMonth: 300 }),
+    );
+    expect(photoValueOf({ cutoutMode: 'manual', cutoutsPerMonth: '100001' }, limits)).toBeNull();
+    expect(photoValueOf({ cutoutMode: 'manual', cutoutsPerMonth: '2.5' }, limits)).toBeNull();
+    expect(photoValueOf({ cutoutMode: 'manual', cutoutsPerMonth: '' }, limits)).toBeNull();
+  });
+
+  it('shows each plan with its mode and photos a month, a default marked Default', () => {
+    panel({
+      ...plans(),
+      plans: [
+        plan('starter', 'Starter', null),
+        plan('pro', 'Pro', value(), 1, {
+          value: photo({ cutoutMode: 'off', cutoutsPerMonth: 0 }),
+          version: 2,
+        }),
+        plan('business', 'Business', null),
+      ],
+    });
+    const table = screen.getByRole('table', { name: 'Photo studio' });
+    const rows = within(table).getAllByRole('row');
+    expect(within(rows[1]!).getByText('Starter')).toBeTruthy();
+    expect(within(rows[1]!).getByText('Preset')).toBeTruthy();
+    expect(within(rows[1]!).getByText('Manual')).toBeTruthy();
+    expect(within(rows[1]!).getByText('30')).toBeTruthy();
+    expect(within(rows[2]!).queryByText('Preset')).toBeNull();
+    expect(within(rows[2]!).getByText('Off')).toBeTruthy();
+    expect(within(rows[2]!).getByText('-')).toBeTruthy();
+    expect(within(rows[3]!).getByText('Automatic')).toBeTruthy();
+    expect(within(rows[3]!).getByText('1,500')).toBeTruthy();
+  });
+
+  it('hides Edit without the manage key', () => {
+    panel(plans(), { overrides: [] }, false);
+    expect(
+      screen.queryByRole('button', { name: 'Edit the photo studio of the Pro plan' }),
+    ).toBeNull();
+  });
+
+  it('validates, then saves the whole value to the photo key with version 0 from the default', async () => {
+    panel();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Edit the photo studio of the Starter plan' }),
+    );
+    const drawer = screen.getByRole('dialog', { name: 'Photo studio of the Starter plan' });
+    fireEvent.change(within(drawer).getByLabelText('Photos a month'), {
+      target: { value: '200000' },
+    });
+    fireEvent.click(within(drawer).getByRole('button', { name: 'Save plan' }));
+    expect(call).not.toHaveBeenCalled();
+    expect(within(drawer).getByText('Enter a whole number from 0 to 100,000.')).toBeTruthy();
+
+    fireEvent.change(within(drawer).getByLabelText('Background removal'), {
+      target: { value: 'automatic' },
+    });
+    fireEvent.change(within(drawer).getByLabelText('Photos a month'), { target: { value: '60' } });
+    const saved = plan('starter', 'Starter', null, 0, {
+      value: photo({ cutoutMode: 'automatic', cutoutsPerMonth: 60 }),
+      version: 1,
+    }).entitlements[1];
+    call.mockResolvedValueOnce(ok(saved));
+    fireEvent.click(within(drawer).getByRole('button', { name: 'Save plan' }));
+    await waitFor(() => expect(screen.getByText('Plan saved.')).toBeTruthy());
+    expect(call.mock.calls[0]).toEqual([
+      'POST',
+      'memberships/admin/plans/starter/entitlements/catalog.photo-studio',
+      {
+        expectedVersion: 0,
+        value: photo({ cutoutMode: 'automatic', cutoutsPerMonth: 60 }),
+      },
+      'csrf',
+    ]);
+    const rows = within(screen.getByRole('table', { name: 'Photo studio' })).getAllByRole('row');
+    expect(within(rows[1]!).getByText('60')).toBeTruthy();
+    expect(within(rows[1]!).queryByText('Preset')).toBeNull();
+  });
+
+  it('names what each open override is for', () => {
+    panel(plans(), { overrides: [override(), photoOverride()] });
+    expect(screen.getByText('Seller assistant', { selector: 'td, td *' })).toBeTruthy();
+    expect(screen.getByText('Photo studio', { selector: 'td, td *' })).toBeTruthy();
+    expect(screen.getByText('Paused while photos are checked')).toBeTruthy();
+  });
+
+  it('shows the photo studio on the seller page, from the plan', () => {
+    card();
+    expect(screen.getByText('Manual')).toBeTruthy();
+    expect(screen.getByText('30 photos a month')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Give photo studio override' })).toBeTruthy();
+  });
+
+  it('gives a photo studio override with the photo key, then reads the membership again', async () => {
+    card();
+    fireEvent.click(screen.getByRole('button', { name: 'Give photo studio override' }));
+    const drawer = screen.getByRole('dialog', { name: 'Give photo studio override' });
+    expect(within(drawer).getByLabelText<HTMLInputElement>('Photos a month').value).toBe('30');
+    fireEvent.change(within(drawer).getByLabelText('Background removal'), {
+      target: { value: 'off' },
+    });
+    // Off needs no count: the field shows 0 and cannot be typed in.
+    expect(within(drawer).getByLabelText<HTMLInputElement>('Photos a month').disabled).toBe(true);
+    fireEvent.change(within(drawer).getByLabelText('Ends on'), { target: { value: '2027-01-07' } });
+    fireEvent.change(within(drawer).getByLabelText('Reason'), {
+      target: { value: 'Paused while photos are checked' },
+    });
+    const after = membership({
+      entitlements: {
+        plan: 'starter',
+        assistantSeller: null,
+        photoStudio: {
+          value: photo({ cutoutMode: 'off', cutoutsPerMonth: 0 }),
+          source: 'override',
+          endsAt: '2027-01-07T23:59:00Z',
+        },
+      },
+      openOverrides: [photoOverride()],
+    });
+    call.mockResolvedValueOnce(ok({ override: photoOverride() }));
+    call.mockResolvedValueOnce(ok(after));
+    fireEvent.click(within(drawer).getByRole('button', { name: 'Give override' }));
+    await waitFor(() => expect(screen.getByText('Override given.')).toBeTruthy());
+    expect(call.mock.calls[0]).toEqual([
+      'POST',
+      'memberships/admin/overrides',
+      {
+        sellerId: SELLER,
+        entitlementKey: 'catalog.photo-studio',
+        value: photo({ cutoutMode: 'off', cutoutsPerMonth: 0 }),
+        endsAt: '2027-01-07T23:59:00.000Z',
+        reason: 'Paused while photos are checked',
+      },
+      'csrf',
+    ]);
+    expect(call).toHaveBeenNthCalledWith(2, 'GET', `memberships/admin/sellers/${SELLER}`);
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'End photo studio override' })).toBeTruthy(),
+    );
+    expect(screen.getByText(/A photo studio override is open until/)).toBeTruthy();
+    // The assistant override is separate: its Give stays.
+    expect(screen.getByRole('button', { name: 'Give seller assistant override' })).toBeTruthy();
+  });
+
+  it('ends the open photo studio override', async () => {
+    card(membership({ openOverrides: [photoOverride()] }));
+    fireEvent.click(screen.getByRole('button', { name: 'End photo studio override' }));
+    call.mockResolvedValueOnce(
+      ok({ override: photoOverride({ endedAt: '2026-12-10T00:00:00Z', version: 2 }) }),
+    );
+    call.mockResolvedValueOnce(ok(membership()));
+    fireEvent.click(screen.getByRole('button', { name: 'End override' }));
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Give photo studio override' })).toBeTruthy(),
+    );
+    expect(call.mock.calls[0]).toEqual([
+      'POST',
+      'memberships/admin/overrides/0190a000-0000-7000-8000-0000000000e2/end',
+      { expectedVersion: 1 },
+      'csrf',
+    ]);
   });
 });

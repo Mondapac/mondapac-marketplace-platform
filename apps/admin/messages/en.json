@@ -16067,7 +16067,7 @@
       "business": "Business"
     },
     "plans": {
-      "section": "Plans",
+      "section": "Seller assistant",
       "intro": "What each plan gives for the seller assistant. A seller no one has put on a plan is on the default plan. Put a seller on a plan, or give a pilot seller more, on the seller's page.",
       "default": "Default",
       "edit": "Edit",
@@ -16090,16 +16090,18 @@
     },
     "overrides": {
       "section": "Open overrides",
-      "intro": "Sellers who get more (or less) than their plan until a date, such as pilot sellers of the assistant. The soonest to end first, up to 200.",
+      "intro": "Sellers who get more (or less) than their plan until a date, such as pilot sellers of the assistant or a seller whose background removal is paused. The soonest to end first, up to 200.",
       "empty": "No seller has an open override.",
       "unavailable": "The open overrides could not be loaded. Try again later.",
       "col": {
         "seller": "Seller",
-        "assistant": "Assistant",
+        "for": "For",
         "gives": "Gives",
         "ends": "Ends",
         "reason": "Reason"
-      }
+      },
+      "assistant": "Seller assistant",
+      "photo": "Photo studio"
     },
     "override": {
       "end": "End now",
@@ -16108,7 +16110,7 @@
       "end-body": "{seller} goes back to what its plan gives on its next request. No two-step code is needed.",
       "end-yes": "End override",
       "ended": "Override ended.",
-      "grant-title": "Give this seller an override",
+      "grant-title": "Give seller assistant override",
       "grant-intro": "Until the end date this replaces what the seller's plan gives. Saving asks for your two-step code.",
       "grant-save": "Give override",
       "granted": "Override given."
@@ -16121,12 +16123,17 @@
       "from-override": "Override until {when}",
       "plan-changed": "Plan changed",
       "plan-changed-value": "{when}: {reason}",
-      "override-open": "An override is open until {when}. Reason: {reason}",
+      "override-open": "A seller assistant override is open until {when}. Reason: {reason}",
       "change-plan": "Change plan",
       "change-plan-title": "Change this seller's plan",
       "change-plan-yes": "Change plan",
       "plan-saved": "Plan changed.",
-      "grant": "Give override"
+      "grant": "Give seller assistant override",
+      "photo": "Background removal",
+      "photo-override-open": "A photo studio override is open until {when}. Reason: {reason}",
+      "grant-photo": "Give photo studio override",
+      "end-photo": "End photo studio override",
+      "end-assistant": "End seller assistant override"
     },
     "field": {
       "enabled": "Seller assistant on",
@@ -16156,7 +16163,7 @@
       "none": "No assistant",
       "no-features": "No features",
       "usd": "US${amount}",
-      "summary": "{messages} messages and {files} files a month, {rows} rows a file, US${cap} a day; {features}"
+      "summary": "{messages, number} messages and {files, number} files a month, {rows, number} rows a file, US${cap} a day; {features}"
     },
     "error": {
       "stale": "Someone changed this while you were editing. The latest values are shown; check them and save again.",
@@ -16177,6 +16184,44 @@
         "dailySpendCapUsd": "Enter an amount from 0.00 to {max}, with at most 2 decimals.",
         "reason": "Enter a reason of 1 to {max} characters.",
         "ends-on": "Choose the day the override ends."
+      }
+    },
+    "photo": {
+      "section": "Photo studio",
+      "intro": "How the photo studio removes the background of each plan's photos. A plan marked Preset still has the platform's starting value. Retouch, the white frame and the photo sizes are for every seller. Settings › Photo studio comes first: while background removal is off there, no plan gets it.",
+      "default-value": "Preset",
+      "edit-label": "Edit the photo studio of the {plan} plan",
+      "edit-title": "Photo studio of the {plan} plan",
+      "edit-intro": "Saving asks for your two-step code. It applies to every seller on this plan from their next photo.",
+      "grant-title": "Give photo studio override",
+      "col": {
+        "plan": "Plan",
+        "mode": "Background removal",
+        "count": "Photos a month"
+      },
+      "mode": {
+        "automatic": "Automatic",
+        "manual": "Manual",
+        "off": "Off"
+      },
+      "mode-help": {
+        "automatic": "Every new photo gets its background removed, until the month's photos are used.",
+        "manual": "Photos stay on the white frame; the seller picks Remove background for a photo, until the month's photos are used.",
+        "off": "No background removal. Photos still get retouch and the white frame."
+      },
+      "field": {
+        "mode": "Background removal",
+        "count": "Photos a month",
+        "count-help": "For the whole seller, 0 to {max, number}. A photo counts once, even when it is processed again."
+      },
+      "limit-reached": "When the month's photos are used, new photos stay on the white frame without background removal until the next month.",
+      "value": {
+        "none": "No background removal",
+        "summary": "{mode}, {count, number} photos a month",
+        "count": "{count, number} photos a month"
+      },
+      "error": {
+        "count": "Enter a whole number from 0 to {max, number}."
       }
     }
   },

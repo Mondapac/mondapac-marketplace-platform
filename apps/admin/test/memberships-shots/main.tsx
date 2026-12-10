@@ -7,6 +7,7 @@ import { MembershipCard } from '../../src/memberships/seller-card.tsx';
 import type {
   AssistantValue,
   Override,
+  PhotoStudioValue,
   Plans,
   SellerMembership,
 } from '../../src/memberships/types.ts';
@@ -24,7 +25,16 @@ const value = (patch: Partial<AssistantValue> = {}): AssistantValue => ({
   dailySpendCapMicroUsd: 500_000,
   ...patch,
 });
-const entitlement = (v: AssistantValue | null, version: number) => [
+const photo = (
+  cutoutMode: PhotoStudioValue['cutoutMode'],
+  cutoutsPerMonth: number,
+): PhotoStudioValue => ({ cutoutMode, cutoutsPerMonth, whenLimitReached: 'no-cutout' });
+const entitlement = (
+  v: AssistantValue | null,
+  version: number,
+  p: PhotoStudioValue,
+  photoVersion = 0,
+) => [
   {
     entitlementKey: 'assistant.seller',
     value: v,
@@ -32,11 +42,29 @@ const entitlement = (v: AssistantValue | null, version: number) => [
     updatedAt: version === 0 ? null : '2026-12-07T01:00:00.000Z',
     updatedByAccountId: version === 0 ? null : ADMIN,
   },
+  {
+    entitlementKey: 'catalog.photo-studio',
+    value: p,
+    version: photoVersion,
+    isDefault: photoVersion === 0,
+    updatedAt: photoVersion === 0 ? null : '2026-12-10T01:00:00.000Z',
+    updatedByAccountId: photoVersion === 0 ? null : ADMIN,
+  },
 ];
 const PLANS: Plans = {
   plans: [
-    { code: 'starter', name: 'Starter', isDefault: true, entitlements: entitlement(null, 0) },
-    { code: 'pro', name: 'Pro', isDefault: false, entitlements: entitlement(value(), 2) },
+    {
+      code: 'starter',
+      name: 'Starter',
+      isDefault: true,
+      entitlements: entitlement(null, 0, photo('manual', 30)),
+    },
+    {
+      code: 'pro',
+      name: 'Pro',
+      isDefault: false,
+      entitlements: entitlement(value(), 2, photo('automatic', 500), 1),
+    },
     {
       code: 'business',
       name: 'Business',
@@ -50,10 +78,11 @@ const PLANS: Plans = {
           dailySpendCapMicroUsd: 3_000_000,
         }),
         1,
+        photo('automatic', 1500),
       ),
     },
   ],
-  entitlementKeys: ['assistant.seller'],
+  entitlementKeys: ['assistant.seller', 'catalog.photo-studio'],
   assistantFeatures: ['price-list', 'bulk-edit', 'today', 'photo-pdf'],
   assistantLimits: {
     messagesPerMonth: 100_000,
@@ -61,6 +90,7 @@ const PLANS: Plans = {
     rowsPerFile: 2_000,
     dailySpendCapMicroUsd: 100_000_000,
   },
+  photoStudioLimits: { cutoutsPerMonth: 100_000 },
 };
 const override = (id: string, store: string, reason: string, endsAt: string): Override => ({
   id,
@@ -89,6 +119,16 @@ const OVERRIDES = {
       'Assisted onboarding with the Mondapac team',
       '2026-12-21T13:59:00.000Z',
     ),
+    {
+      ...override(
+        '0190a000-0000-7000-8000-0000000000e3',
+        'Halal Corner Butchery',
+        'Background removal paused while photos are checked',
+        '2026-12-31T13:59:00.000Z',
+      ),
+      entitlementKey: 'catalog.photo-studio',
+      value: photo('off', 0),
+    },
   ],
 };
 const MEMBERSHIP: SellerMembership = {
@@ -104,13 +144,22 @@ const MEMBERSHIP: SellerMembership = {
     assistantSeller:
       scenario === 'card-override'
         ? {
-            value: OVERRIDES.overrides[0]!.value!,
+            value: OVERRIDES.overrides[0]!.value as AssistantValue,
             source: 'override',
             endsAt: OVERRIDES.overrides[0]!.endsAt,
           }
         : { value: value(), source: 'plan', endsAt: null },
+    photoStudio:
+      scenario === 'card-override'
+        ? {
+            value: photo('off', 0),
+            source: 'override',
+            endsAt: OVERRIDES.overrides[2]!.endsAt,
+          }
+        : { value: photo('automatic', 500), source: 'plan', endsAt: null },
   },
-  openOverrides: scenario === 'card-override' ? [OVERRIDES.overrides[0]!] : [],
+  openOverrides:
+    scenario === 'card-override' ? [OVERRIDES.overrides[0]!, OVERRIDES.overrides[2]!] : [],
 };
 globalThis.fetch = () =>
   Promise.resolve(
@@ -125,6 +174,7 @@ createRoot(document.getElementById('root')!).render(
           sellerId={SELLER}
           initial={MEMBERSHIP}
           limits={PLANS.assistantLimits}
+          photoStudioLimits={PLANS.photoStudioLimits}
           canManage
           csrfToken="tok"
           zone="Australia/Brisbane"

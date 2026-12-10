@@ -21,6 +21,7 @@ import { useDrawerLabels } from '../settings/drawer-labels.ts';
 import { formatInstantInZone } from '../shared/format.ts';
 import { AssistantFields } from './assistant-fields.tsx';
 import { EndOverrideDialog } from './end-override-dialog.tsx';
+import { CutoutModeBadge, PhotoStudioGrantDrawer } from './photo-studio.tsx';
 import {
   assistantFormOf,
   assistantValueOf,
@@ -31,12 +32,15 @@ import {
 } from './form.ts';
 import {
   ASSISTANT_KEY,
+  DEFAULT_PHOTO_STUDIO_LIMITS,
   OVERRIDES_PATH,
+  PHOTO_STUDIO_KEY,
   sellerMembershipPath,
   sellerPlanPath,
   type AssistantLimits,
   type AssistantValue,
   type Override,
+  type PhotoStudioLimits,
   type SellerMembership,
 } from './types.ts';
 import { useMembershipWrite } from './use-write.ts';
@@ -45,7 +49,7 @@ import { AssistantBadge, useValueSummary } from './value-cells.tsx';
 export const PLAN_CODES = ['starter', 'pro', 'business'] as const;
 const REASON_MAX = 500;
 
-type Open = 'plan' | 'grant' | null;
+type Open = 'plan' | 'grant' | 'grant-photo' | null;
 
 /**
  * A seller's membership on the seller page: its plan, what it gets from the assistant now (from
@@ -57,6 +61,7 @@ export function MembershipCard({
   sellerId,
   initial,
   limits,
+  photoStudioLimits,
   canManage,
   csrfToken,
   zone,
@@ -64,6 +69,8 @@ export function MembershipCard({
   readonly sellerId: string;
   readonly initial: SellerMembership;
   readonly limits: AssistantLimits;
+  /** The photo studio form's limits; absent: the API's 100,000 photos a month. */
+  readonly photoStudioLimits?: PhotoStudioLimits;
   readonly canManage: boolean;
   readonly csrfToken: string;
   readonly zone: string;
@@ -77,6 +84,9 @@ export function MembershipCard({
   const grant = membership.entitlements.assistantSeller;
   const openOverride =
     membership.openOverrides.find((o) => o.entitlementKey === ASSISTANT_KEY) ?? null;
+  const photo = membership.entitlements.photoStudio ?? null;
+  const openPhotoOverride =
+    membership.openOverrides.find((o) => o.entitlementKey === PHOTO_STUDIO_KEY) ?? null;
 
   async function reread() {
     const fresh = await callApi<SellerMembership>('GET', sellerMembershipPath(sellerId));
@@ -102,6 +112,24 @@ export function MembershipCard({
       ),
     },
     { label: t('seller.gives'), value: summary(grant?.value ?? null) },
+    {
+      label: t('seller.photo'),
+      value: (
+        <span className="flex flex-wrap items-center gap-2">
+          <CutoutModeBadge value={photo?.value ?? null} />
+          {photo === null || photo.value.cutoutMode === 'off' ? null : (
+            <span>{t('photo.value.count', { count: photo.value.cutoutsPerMonth })}</span>
+          )}
+          {photo?.source === 'override' ? (
+            <Badge tone="attention">
+              {t('seller.from-override', {
+                when: formatInstantInZone(photo.endsAt, locale, zone),
+              })}
+            </Badge>
+          ) : null}
+        </span>
+      ),
+    },
     ...(membership.planReason === null
       ? []
       : [
@@ -127,6 +155,14 @@ export function MembershipCard({
             })}
           </Banner>
         )}
+        {openPhotoOverride === null ? null : (
+          <Banner tone="attention">
+            {t('seller.photo-override-open', {
+              when: formatInstantInZone(openPhotoOverride.endsAt, locale, zone),
+              reason: openPhotoOverride.reason,
+            })}
+          </Banner>
+        )}
         {canManage ? (
           <ActionRow>
             <Button variant="secondary" className="min-h-12" onClick={() => setOpen('plan')}>
@@ -142,7 +178,24 @@ export function MembershipCard({
                 className="min-h-12"
                 onClick={() => setEnding(openOverride)}
               >
-                {t('override.end')}
+                {t('seller.end-assistant')}
+              </Button>
+            )}
+            {openPhotoOverride === null ? (
+              <Button
+                variant="secondary"
+                className="min-h-12"
+                onClick={() => setOpen('grant-photo')}
+              >
+                {t('seller.grant-photo')}
+              </Button>
+            ) : (
+              <Button
+                variant="destructive"
+                className="min-h-12"
+                onClick={() => setEnding(openPhotoOverride)}
+              >
+                {t('seller.end-photo')}
               </Button>
             )}
           </ActionRow>
@@ -170,6 +223,21 @@ export function MembershipCard({
             sellerId={sellerId}
             limits={limits}
             start={grant?.value ?? null}
+            csrfToken={csrfToken}
+            zone={zone}
+            onClose={() => setOpen(null)}
+            onGranted={async () => {
+              setOpen(null);
+              toast.success(t('override.granted'));
+              await reread();
+            }}
+            onStale={reread}
+          />
+          <PhotoStudioGrantDrawer
+            open={open === 'grant-photo'}
+            sellerId={sellerId}
+            limits={photoStudioLimits ?? DEFAULT_PHOTO_STUDIO_LIMITS}
+            start={photo?.value ?? null}
             csrfToken={csrfToken}
             zone={zone}
             onClose={() => setOpen(null)}
