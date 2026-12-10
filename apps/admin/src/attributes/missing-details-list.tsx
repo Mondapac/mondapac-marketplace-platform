@@ -26,7 +26,7 @@ export function csvCell(value: string): string {
 
 /** The rows as CSV text (product code, name, seller, feature set, missing codes). */
 export function csvOf(rows: readonly MissingDetailsItem[]): string {
-  const head = ['Product code', 'Name', 'Seller id', 'Feature set', 'Missing'];
+  const head = ['Product code', 'Name', 'Seller id', 'Attribute set', 'Missing'];
   const lines = rows.map((row) =>
     [row.productCode, row.name ?? '', row.sellerId ?? '', row.featureSetCode, row.missing.join(' ')]
       .map(csvCell)

@@ -5,6 +5,13 @@
 import type { FeatureSetDetail, Localized, RequirementLevel } from './types.ts';
 
 export const CORE_GROUP = 'core';
+/** The core group's members are fixed by the API; the brand is always Required. */
+export const CORE_REQUIRED: readonly string[] = ['brand'];
+
+/** The requirement of this attribute cannot change: the core group's brand. */
+export function isLevelLocked(group: EditorGroup, entry: EditorEntry): boolean {
+  return group.groupCode === CORE_GROUP && CORE_REQUIRED.includes(entry.code);
+}
 
 export interface EditorEntry {
   readonly code: string;
@@ -120,6 +127,11 @@ export function renameGroup(state: EditorState, index: number, names: Localized)
   return withGroup(state, index, (group) => ({ ...group, names }));
 }
 
+function inCore(state: EditorState, groupIndex: number): boolean {
+  const group = state.groups[groupIndex];
+  return group !== undefined && isCore(group);
+}
+
 function withGroup(
   state: EditorState,
   index: number,
@@ -136,10 +148,58 @@ export function moveEntry(
   entryIndex: number,
   by: -1 | 1,
 ): EditorState {
+  if (inCore(state, groupIndex)) return state;
   return withGroup(state, groupIndex, (group) => ({
     ...group,
     entries: moved(group.entries, entryIndex, by),
   }));
+}
+
+/** The entry moved to the first or last place of its group. */
+export function moveEntryToEdge(
+  state: EditorState,
+  groupIndex: number,
+  entryIndex: number,
+  edge: 'top' | 'bottom',
+): EditorState {
+  if (state.groups[groupIndex]?.entries[entryIndex] === undefined || inCore(state, groupIndex))
+    return state;
+  return withGroup(state, groupIndex, (group) => {
+    const entry = group.entries[entryIndex] as EditorEntry;
+    const rest = group.entries.filter((_, i) => i !== entryIndex);
+    return { ...group, entries: edge === 'top' ? [entry, ...rest] : [...rest, entry] };
+  });
+}
+
+/** The entry moved to the end of another group. */
+export function moveEntryToGroup(
+  state: EditorState,
+  groupIndex: number,
+  entryIndex: number,
+  targetIndex: number,
+): EditorState {
+  const entry = state.groups[groupIndex]?.entries[entryIndex];
+  const from = state.groups[groupIndex];
+  const to = state.groups[targetIndex];
+  // The core group's members are fixed: nothing leaves it and nothing joins it.
+  if (
+    entry === undefined ||
+    from === undefined ||
+    to === undefined ||
+    groupIndex === targetIndex ||
+    isCore(from) ||
+    isCore(to)
+  )
+    return state;
+  return {
+    ...state,
+    groups: state.groups.map((group, i) => {
+      if (i === groupIndex)
+        return { ...group, entries: group.entries.filter((_, n) => n !== entryIndex) };
+      if (i === targetIndex) return { ...group, entries: [...group.entries, entry] };
+      return group;
+    }),
+  };
 }
 
 export function removeEntry(
@@ -147,6 +207,7 @@ export function removeEntry(
   groupIndex: number,
   entryIndex: number,
 ): EditorState {
+  if (inCore(state, groupIndex)) return state;
   return withGroup(state, groupIndex, (group) => ({
     ...group,
     entries: group.entries.filter((_, i) => i !== entryIndex),
@@ -161,13 +222,15 @@ export function setLevel(
 ): EditorState {
   return withGroup(state, groupIndex, (group) => ({
     ...group,
-    entries: group.entries.map((entry, i) => (i === entryIndex ? { ...entry, level } : entry)),
+    entries: group.entries.map((entry, i) =>
+      i === entryIndex && !isLevelLocked(group, entry) ? { ...entry, level } : entry,
+    ),
   }));
 }
 
 /** Adds an attribute at the end of a group unless the set already holds it in any group. */
 export function addEntry(state: EditorState, groupIndex: number, entry: EditorEntry): EditorState {
-  if (codesOf(state).has(entry.code)) return state;
+  if (codesOf(state).has(entry.code) || inCore(state, groupIndex)) return state;
   return withGroup(state, groupIndex, (group) => ({
     ...group,
     entries: [...group.entries, entry],

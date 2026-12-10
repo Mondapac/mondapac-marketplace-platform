@@ -397,7 +397,7 @@ describe.each(MARKETS)('attribute restructure in the panel ($name)', ({ locales 
     ]);
   });
 
-  it('blocks the archive while a feature set lists the attribute, and names them', async () => {
+  it('blocks the archive while an attribute set lists the attribute, and names them', async () => {
     base({
       [`GET catalog/admin/attributes/${id(1)}/impact`]: ok(
         impact({
@@ -409,8 +409,8 @@ describe.each(MARKETS)('attribute restructure in the panel ($name)', ({ locales 
     mount(true);
     await pick('Archive');
     const dialog = await screen.findByRole('dialog');
-    await within(dialog).findByText(/still in an active feature set/);
-    expect(within(dialog).getByText('Feature sets: grocery-sauces')).toBeTruthy();
+    await within(dialog).findByText(/still in an active attribute set/);
+    expect(within(dialog).getByText('Attribute sets: grocery-sauces')).toBeTruthy();
     expect(
       within(dialog).getByRole<HTMLButtonElement>('button', { name: 'Archive attribute' }).disabled,
     ).toBe(true);
@@ -439,7 +439,7 @@ describe.each(MARKETS)('attribute restructure in the panel ($name)', ({ locales 
     expect(writes()[0]?.[1]).toBe(`catalog/admin/attributes/${id(1)}/archive-requests`);
   });
 
-  it('shows the API refusal of a race: it moved to a feature set after the impact was read', async () => {
+  it('shows the API refusal of a race: it moved to an attribute set after the impact was read', async () => {
     base({
       [`POST catalog/admin/attributes/${id(1)}/archive`]: refuse(409, 'attribute.archive-blocked', [
         { path: 'attribute', code: 'in-feature-set' },
@@ -452,9 +452,9 @@ describe.each(MARKETS)('attribute restructure in the panel ($name)', ({ locales 
     typeCode(dialog);
     fireEvent.click(within(dialog).getByRole('button', { name: 'Archive attribute' }));
     await waitFor(() =>
-      expect(within(dialog).getAllByText(/still in an active feature set/).length).toBeGreaterThan(
-        0,
-      ),
+      expect(
+        within(dialog).getAllByText(/still in an active attribute set/).length,
+      ).toBeGreaterThan(0),
     );
   });
 
@@ -727,7 +727,7 @@ describe.each(MARKETS)('attribute restructure in the panel ($name)', ({ locales 
       await within(dialog).findByText('No other active attribute of this type to merge into.');
     });
 
-    it('names why an attribute still in a feature set cannot be merged', async () => {
+    it('names why an attribute still in an attribute set cannot be merged', async () => {
       merging({
         [`POST catalog/admin/attributes/${id(1)}/merge`]: refuse(409, 'attribute.merge-blocked', [
           { path: 'attribute', code: 'in-feature-set' },
@@ -746,7 +746,7 @@ describe.each(MARKETS)('attribute restructure in the panel ($name)', ({ locales 
       typeCode(dialog);
       fireEvent.click(within(dialog).getByRole('button', { name: 'Merge attributes' }));
       await within(dialog).findByText(
-        'It is still in an active feature set. Remove it from those feature sets first.',
+        'It is still in an active attribute set. Remove it from those attribute sets first.',
       );
     });
   });

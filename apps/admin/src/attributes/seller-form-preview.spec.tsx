@@ -245,7 +245,7 @@ describe.each(MARKETS)('seller form preview in market $name', ({ locales }) => {
     serve({});
     mount([]);
     expect(
-      screen.getByText('This feature set has no attributes. Sellers only see the core details.'),
+      screen.getByText('This attribute set has no attributes. Sellers only see the core details.'),
     ).toBeTruthy();
     expect(screen.getByLabelText('Brand (Recommended)')).toBeTruthy();
   });

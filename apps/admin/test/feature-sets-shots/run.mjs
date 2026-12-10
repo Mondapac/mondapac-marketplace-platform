@@ -35,6 +35,7 @@ const browser = await chromium.launch(
 const views = [
   ['feature-sets', '?view=sets', 'text:packaged-food'],
   ['attributes', '?view=attributes', 'text:Waiting for you'],
+  ['edit', '?view=edit', 'text:Edit Packaged food'],
 ];
 for (const scheme of ['light', 'dark']) {
   for (const width of [1280, 375]) {

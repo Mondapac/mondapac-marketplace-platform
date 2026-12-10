@@ -77,12 +77,12 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('the variant grid of the platform product form', () => {
-  it('lists the variant attributes of the feature set as axes', () => {
+  it('lists the variant attributes of the attribute set as axes', () => {
     mount({ axes: ['size', 'colour'] });
     expect(screen.getAllByRole('checkbox', { name: /Size|Colour/ })).toHaveLength(2);
     // Both axes are on, so neither can be switched on a third time; nothing else is offered.
     expect(
-      screen.queryByText('This product’s feature set has no option that can vary.'),
+      screen.queryByText('This product’s attribute set has no option that can vary.'),
     ).toBeNull();
   });
 

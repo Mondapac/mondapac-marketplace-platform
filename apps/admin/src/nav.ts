@@ -175,7 +175,7 @@ export const adminNav: NavConfig = {
       id: 'feature-sets',
       icon: 'layout',
       labelKey: 'nav.feature-sets',
-      href: '/catalog/feature-sets',
+      href: '/catalog/attribute-sets',
       group: 'catalogue',
       anyOf: ['catalog.attribute.view'],
     },

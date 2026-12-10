@@ -1,0 +1,219 @@
+'use client';
+
+import {
+  Badge,
+  BottomSheet,
+  IconButton,
+  Menu,
+  SegmentedControl,
+  type MenuItem,
+} from '@mondapac/ui';
+import { useTranslations } from 'next-intl';
+import { useState } from 'react';
+import type { EditorEntry } from './feature-set-editor-model.ts';
+import type { RequirementLevel } from './types.ts';
+import { usePhone } from './use-phone.ts';
+
+/** The columns of a group's table: the type column folds into the code line below 1024 px. */
+export const COLUMNS =
+  'grid-cols-[minmax(0,1fr)_21rem_7.5rem] lg:grid-cols-[minmax(0,1fr)_7rem_21rem_7.5rem]';
+
+export const LEVELS: readonly RequirementLevel[] = ['required', 'recommended', 'optional'];
+
+/** One move the row offers; `reason` is why it is unavailable. */
+export interface RowAction {
+  readonly id: string;
+  readonly label: string;
+  readonly tone?: 'default' | 'critical';
+  readonly disabled?: boolean;
+  readonly reason?: string;
+  readonly onSelect: () => void;
+}
+
+const TONE: Record<RequirementLevel, 'info' | 'neutral' | 'attention'> = {
+  required: 'attention',
+  recommended: 'info',
+  optional: 'neutral',
+};
+
+/**
+ * One attribute of a group, as a row of the group's table: its name with badges and its code, its
+ * type, its requirement (three buttons side by side), then the move arrows and a menu. On a phone
+ * the row is a two-line card with the requirement as a chip and one menu button that opens a sheet.
+ */
+export function FeatureSetRow({
+  entry,
+  name,
+  first,
+  last,
+  readOnly = false,
+  core = false,
+  levelLocked = false,
+  actions,
+  onLevel,
+  onUp,
+  onDown,
+}: {
+  readonly entry: EditorEntry;
+  readonly name: string;
+  readonly first: boolean;
+  readonly last: boolean;
+  readonly readOnly?: boolean;
+  /** A member of the core group: fixed in place, so no move arrows. */
+  readonly core?: boolean;
+  /** The requirement cannot change (the core brand is always Required). */
+  readonly levelLocked?: boolean;
+  readonly actions: readonly RowAction[];
+  readonly onLevel: (level: RequirementLevel) => void;
+  readonly onUp: () => void;
+  readonly onDown: () => void;
+}) {
+  const t = useTranslations('attributes.feature-sets.editor');
+  const ta = useTranslations('attributes');
+  const phone = usePhone();
+  const [sheet, setSheet] = useState(false);
+  const levelOptions = LEVELS.map((level) => ({ value: level, label: t(`level.${level}`) }));
+  const type = entry.dataType === null ? '' : ta(`type.${entry.dataType}`);
+  const badges = (
+    <>
+      {entry.isVariantOption ? <Badge tone="info">{ta('badge.variant')}</Badge> : null}
+      {entry.material ? <Badge tone="attention">{ta('badge.material')}</Badge> : null}
+    </>
+  );
+  const menuItems: readonly MenuItem[] = actions.map((action) => ({
+    id: action.id,
+    label: action.label,
+    ...(action.tone === undefined ? {} : { tone: action.tone }),
+    ...(action.disabled === undefined ? {} : { disabled: action.disabled }),
+    ...(action.reason === undefined ? {} : { reason: action.reason }),
+    onSelect: action.onSelect,
+  }));
+
+  const title = (
+    <span className="flex min-w-0 flex-col">
+      <span className="flex min-w-0 items-center gap-2">
+        <span className="min-w-0 truncate font-medium text-fg" title={name}>
+          {name}
+        </span>
+        <span className="flex shrink-0 gap-1">{badges}</span>
+      </span>
+      <span className="truncate text-sm text-fg-muted" title={entry.code}>
+        {entry.code}
+        {type === '' ? null : <span className="lg:hidden">{` · ${type}`}</span>}
+      </span>
+    </span>
+  );
+
+  if (phone) {
+    return (
+      <li data-row={entry.code} className="flex items-center gap-2 px-3 py-2">
+        <div className="min-w-0 flex-1">{title}</div>
+        <Badge tone={TONE[entry.level]}>{t(`level.${entry.level}`)}</Badge>
+        {readOnly ? null : (
+          <>
+            <IconButton
+              icon="more-horizontal"
+              label={t('row-actions', { attribute: entry.code })}
+              className="size-10"
+              onClick={() => setSheet(true)}
+            />
+            <BottomSheet
+              open={sheet}
+              title={name}
+              closeLabel={t('close')}
+              onClose={() => setSheet(false)}
+            >
+              <div className="flex flex-col gap-3 p-4">
+                <SegmentedControl
+                  className="w-full"
+                  disabled={levelLocked}
+                  {...(levelLocked ? { hint: t('always-required') } : {})}
+                  label={t('level-of', { attribute: entry.code })}
+                  value={entry.level}
+                  options={levelOptions}
+                  onChange={(value) => onLevel(value as RequirementLevel)}
+                />
+                <ul className="flex flex-col">
+                  {actions.map((action) => (
+                    <li key={action.id}>
+                      <button
+                        type="button"
+                        disabled={action.disabled === true}
+                        title={action.reason}
+                        onClick={() => {
+                          setSheet(false);
+                          action.onSelect();
+                        }}
+                        className={`min-h-11 w-full rounded-md px-2 text-start hover:bg-muted disabled:cursor-not-allowed disabled:opacity-40 ${
+                          action.tone === 'critical' ? 'text-critical-fg' : 'text-fg'
+                        }`}
+                      >
+                        {action.label}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </BottomSheet>
+          </>
+        )}
+      </li>
+    );
+  }
+
+  return (
+    <li data-row={entry.code} className={`grid ${COLUMNS} items-center gap-3 px-3 py-2`}>
+      {title}
+      <span className="hidden truncate text-sm text-fg-muted lg:block" title={type}>
+        {type}
+      </span>
+      {readOnly ? (
+        <Badge tone={TONE[entry.level]}>{t(`level.${entry.level}`)}</Badge>
+      ) : (
+        <SegmentedControl
+          disabled={levelLocked}
+          {...(levelLocked ? { hint: t('always-required') } : {})}
+          label={t('level-of', { attribute: entry.code })}
+          value={entry.level}
+          options={levelOptions}
+          onChange={(value) => onLevel(value as RequirementLevel)}
+        />
+      )}
+      {readOnly ? (
+        <span />
+      ) : (
+        <span className="flex items-center justify-end gap-1">
+          {core ? null : (
+            <>
+              <IconButton
+                icon="chevron-up"
+                label={t('entry-up', { attribute: entry.code })}
+                {...(first ? { title: t('already-first') } : {})}
+                data-move="up"
+                aria-disabled={first || undefined}
+                className={first ? 'opacity-40' : ''}
+                onClick={() => {
+                  if (!first) onUp();
+                }}
+              />
+              <IconButton
+                icon="chevron-down"
+                label={t('entry-down', { attribute: entry.code })}
+                {...(last ? { title: t('already-last') } : {})}
+                data-move="down"
+                aria-disabled={last || undefined}
+                className={last ? 'opacity-40' : ''}
+                onClick={() => {
+                  if (!last) onDown();
+                }}
+              />
+            </>
+          )}
+          {menuItems.length === 0 ? null : (
+            <Menu label={t('row-actions', { attribute: entry.code })} items={menuItems} />
+          )}
+        </span>
+      )}
+    </li>
+  );
+}
