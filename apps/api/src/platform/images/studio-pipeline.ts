@@ -288,6 +288,8 @@ export async function runStudio(
   params: StudioParams,
   cutoutEngine: CutoutEngine | null = null,
   signal?: AbortSignal,
+  /** Why there is no engine, for the step log (`skipped:<reason>`); phase 2c-1 names the gate. */
+  noCutoutReason = 'engine-off',
 ): Promise<Result<StudioResult, { readonly code: 'studio.unreadable' }>> {
   const steps: StudioStep[] = [];
   const timed = async <T>(step: string, work: () => Promise<{ value: T; outcome: string }>) => {
@@ -327,7 +329,7 @@ export async function runStudio(
     // product, leaves the photo on its own background (the white frame still applies).
     let mask: CutoutMask | null = null;
     if (cutoutEngine === null) {
-      steps.push({ step: 'cutout', outcome: 'skipped:engine-off', ms: 0 });
+      steps.push({ step: 'cutout', outcome: `skipped:${noCutoutReason}`, ms: 0 });
     } else {
       mask = await timed('cutout', async () => {
         // Whatever an engine does wrong (throws, rejects, answers a wrong shape) only skips the step.

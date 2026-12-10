@@ -4,6 +4,7 @@ import type { PrismaService } from '../../../platform/persistence/prisma.service
 import {
   STUDIO_MAX_ATTEMPTS,
   type ClaimedStudioJob,
+  type CutoutGateState,
   type PhotoStudioJobStore,
   type StudioCompletion,
   type StudioFailureCode,
@@ -11,6 +12,8 @@ import {
   type StudioQualityRecord,
   type StudioRenditionRecord,
 } from '../application/ports/photo-studio-job.store';
+import { DEFAULT_STUDIO_SETTINGS } from '../application/ports/photo-studio.repository';
+import { countCutoutRuns, studioSettingsOf } from './prisma-photo-studio.repository';
 
 /** The step log as plain JSON objects (an interface has no index signature, so Prisma refuses it). */
 const stepsJson = (steps: readonly StudioJobStep[]) =>
@@ -126,14 +129,7 @@ export class PrismaPhotoStudioJobStore implements PhotoStudioJobStore {
         engineVersion: candidate.engineVersion,
         attempts: candidate.attempts + 1,
         masterObjectKey: masterKey,
-        settings: {
-          version: settings.version,
-          enabled: settings.enabled,
-          backgroundHex: settings.backgroundHex,
-          fillPercent: settings.fillPercent,
-          shadowStrength: settings.shadowStrength,
-          retouchStrength: settings.retouchStrength,
-        },
+        settings: studioSettingsOf(settings),
       };
     }
     return null;
@@ -284,6 +280,49 @@ export class PrismaPhotoStudioJobStore implements PhotoStudioJobStore {
           duplicateOfImageId: twin?.imageId ?? null,
           engineVersion: job.engineVersion,
           checkedAt: at(now),
+        },
+      ],
+      skipDuplicates: true,
+    });
+  }
+
+  async cutoutGate(market: MarketContext, since: Temporal.Instant): Promise<CutoutGateState> {
+    const tx = this.prisma.tx(market);
+    const current = await tx.catalogPhotoStudioSettings.findFirst({
+      where: { marketId: market.marketId },
+      orderBy: { version: 'desc' },
+    });
+    const settings = current === null ? DEFAULT_STUDIO_SETTINGS : studioSettingsOf(current);
+    if (settings.cutoutMode === 'off') {
+      return { mode: 'off', dailyCap: settings.cutoutDailyCap, runsSince: 0, queued: 0 };
+    }
+    const runsSince = await countCutoutRuns(this.prisma, market, since);
+    // The queued partial index answers this.
+    const queued = await tx.catalogPhotoStudioJob.count({
+      where: { marketId: market.marketId, status: 'queued' },
+    });
+    return { mode: settings.cutoutMode, dailyCap: settings.cutoutDailyCap, runsSince, queued };
+  }
+
+  async recordCutoutRun(
+    market: MarketContext,
+    run: {
+      readonly jobId: Id<'PhotoStudioJob'>;
+      readonly attempt: number;
+      readonly engine: string;
+      readonly startedAt: Temporal.Instant;
+    },
+  ): Promise<void> {
+    // A second record of the same try (none is expected) adds nothing.
+    await this.prisma.tx(market).catalogPhotoStudioCutoutRun.createMany({
+      data: [
+        {
+          marketId: market.marketId,
+          tenantId: market.tenantId,
+          jobId: run.jobId,
+          attempt: run.attempt,
+          engine: run.engine,
+          startedAt: at(run.startedAt),
         },
       ],
       skipDuplicates: true,

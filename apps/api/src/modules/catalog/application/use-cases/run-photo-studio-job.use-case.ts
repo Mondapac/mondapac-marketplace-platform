@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { availableParallelism, loadavg } from 'node:os';
 import { Logger } from '@nestjs/common';
 import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Clock, IdGenerator, Result } from '@mondapac/shared-kernel';
@@ -42,6 +43,15 @@ export interface RunPhotoStudioJobDependencies {
   /** The cutout engine (phase 2); absent or null = no cutout, the photo keeps its background. */
   readonly cutoutEngine?: CutoutEngine | null;
 }
+
+/** The window of the Market's daily cutout cap: the last 24 hours, whatever the zone. */
+export const CUTOUT_CAP_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+/** Why a photo gets no cutout (the step log's `skipped:<reason>`). */
+export type NoCutoutReason =
+  'engine-off' | 'switch-off' | 'daily-cap' | 'queue-long' | 'load-high' | 'gate-unavailable';
+
+const osLoadPerCpu = (): number => (loadavg()[0] ?? 0) / Math.max(1, availableParallelism());
 
 /** The file name of a size and format inside a studio set: `thumb`, `thumb-webp`, `card-avif`. */
 export function studioFileName(size: string, format: 'jpeg' | 'webp' | 'avif'): string {
@@ -213,6 +223,8 @@ export class RunPhotoStudioJob extends UseCase<
       return 'failed:master-missing';
     }
 
+    const cutout = await this.#cutoutFor(context, job);
+
     let timer: NodeJS.Timeout | undefined;
     // On timeout the engine is told to stop (it frees its memory) before the next job starts.
     const abort = new AbortController();
@@ -232,8 +244,9 @@ export class RunPhotoStudioJob extends UseCase<
             fillPercent: job.settings.fillPercent,
             retouchStrength: job.settings.retouchStrength,
           },
-          deps.cutoutEngine ?? null,
+          cutout.engine,
           abort.signal,
+          cutout.engine === null ? cutout.reason : undefined,
         ),
         limit,
       ]);
@@ -323,6 +336,58 @@ export class RunPhotoStudioJob extends UseCase<
       case 'lost':
         // Another worker holds the job now and may write the same keys: leave the files.
         return 'lost';
+    }
+  }
+
+  /**
+   * Whether this photo gets the cutout (phase 2c-1), read just before it is processed so a switch
+   * off takes effect at the next photo, whatever settings the job was queued with. The engine runs
+   * only when this worker has one, the Market's current mode names it, fewer than the daily cap
+   * were started in the last 24 hours, the queue is not long and this machine is not busy; then
+   * the run is recorded in the same unit before it starts (a run that times out still counts).
+   * Otherwise the photo is processed without the cutout and the step log says why. Any failure
+   * to read is no cutout (fail closed). Several workers may pass the cap by the few runs they
+   * start at the same moment; the plan runs one.
+   */
+  async #cutoutFor(
+    context: CallContext,
+    job: ClaimedStudioJob,
+  ): Promise<
+    | { readonly engine: CutoutEngine; readonly reason?: undefined }
+    | { readonly engine: null; readonly reason: NoCutoutReason }
+  > {
+    const { deps } = this;
+    const engine = deps.cutoutEngine ?? null;
+    if (engine === null) return { engine: null, reason: 'engine-off' };
+    const limits = deps.studioRunLimits;
+    try {
+      const decided = await deps.unitOfWork.run<NoCutoutReason | 'run', never>(
+        context.market,
+        async () => {
+          const now = deps.clock.now();
+          const gate = await deps.studioJobs.cutoutGate(
+            context.market,
+            now.subtract({ milliseconds: CUTOUT_CAP_WINDOW_MS }),
+          );
+          if (gate.mode !== engine.name) return ok('switch-off' as const);
+          if (gate.runsSince >= gate.dailyCap) return ok('daily-cap' as const);
+          if (gate.queued > limits.cutoutMaxQueue) return ok('queue-long' as const);
+          if ((limits.hostLoadPerCpu ?? osLoadPerCpu)() > limits.cutoutMaxLoadPerCpu) {
+            return ok('load-high' as const);
+          }
+          await deps.studioJobs.recordCutoutRun(context.market, {
+            jobId: job.id,
+            attempt: job.attempts,
+            engine: `${engine.name}-${engine.version}`,
+            startedAt: now,
+          });
+          return ok('run' as const);
+        },
+      );
+      if (!decided.ok) return { engine: null, reason: 'gate-unavailable' };
+      return decided.value === 'run' ? { engine } : { engine: null, reason: decided.value };
+    } catch {
+      return { engine: null, reason: 'gate-unavailable' };
     }
   }
 

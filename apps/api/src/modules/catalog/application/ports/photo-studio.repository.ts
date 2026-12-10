@@ -3,6 +3,14 @@ import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
 /** The version of the studio engine and its steps; a new engine is new work for every photo. */
 export const STUDIO_ENGINE_VERSION = 'studio-1';
 
+/** The cutout modes of a Market (phase 2c-1): no cutout, or the model on the worker's CPU. */
+export const CUTOUT_MODES = ['off', 'local-cpu'] as const;
+export type CutoutMode = (typeof CUTOUT_MODES)[number];
+
+/** The bounds of the Market's daily cutout cap (CHECK on the column). */
+export const CUTOUT_DAILY_CAP_MIN = 1;
+export const CUTOUT_DAILY_CAP_MAX = 5000;
+
 /** The studio settings of a Market at one version (admin page: phase 3). */
 export interface StudioSettings {
   readonly version: number;
@@ -12,6 +20,32 @@ export interface StudioSettings {
   readonly fillPercent: number;
   readonly shadowStrength: number;
   readonly retouchStrength: number;
+  /** The cutout switch (phase 2c-1); read by the worker before each photo. */
+  readonly cutoutMode: CutoutMode;
+  /** The most cutouts the worker may start in 24 hours. */
+  readonly cutoutDailyCap: number;
+}
+
+/**
+ * The built-in settings of a Market that never saved any (version 0): studio and cutout off. The
+ * first saved version starts from these.
+ */
+export const DEFAULT_STUDIO_SETTINGS: StudioSettings = Object.freeze({
+  version: 0,
+  enabled: false,
+  backgroundHex: '#FFFFFF',
+  fillPercent: 85,
+  shadowStrength: 40,
+  retouchStrength: 50,
+  cutoutMode: 'off',
+  cutoutDailyCap: 100,
+});
+
+/** A saved settings version with who saved it and when (null for the built-in version 0). */
+export interface StudioSettingsRecord {
+  readonly settings: StudioSettings;
+  readonly createdAt: Temporal.Instant | null;
+  readonly createdBy: Id<'Account'> | null;
 }
 
 /** The file a master was written as. */
@@ -43,6 +77,20 @@ export interface StudioJobRequest {
 export interface PhotoStudioRepository {
   /** The highest settings version of the Market; null when none was ever saved (studio off). */
   currentSettings(market: MarketContext): Promise<StudioSettings | null>;
+  /** The highest settings version with who saved it; null when none was ever saved. */
+  currentSettingsRecord(market: MarketContext): Promise<StudioSettingsRecord | null>;
+  /**
+   * Saves `settings` as the next version (`settings.version`). False when that version exists
+   * already (another admin saved first): nothing is written.
+   */
+  appendSettings(
+    market: MarketContext,
+    settings: StudioSettings,
+    createdAt: Temporal.Instant,
+    createdBy: Id<'Account'>,
+  ): Promise<boolean>;
+  /** How many cutouts the worker started in the Market since `since` (the daily cap's count). */
+  cutoutRunsSince(market: MarketContext, since: Temporal.Instant): Promise<number>;
   /** Records the master of a photo; the photo row is already written in the same unit. */
   addMaster(
     market: MarketContext,

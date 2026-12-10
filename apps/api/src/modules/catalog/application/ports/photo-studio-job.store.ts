@@ -1,5 +1,5 @@
 import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
-import type { StudioSettings } from './photo-studio.repository';
+import type { CutoutMode, StudioSettings } from './photo-studio.repository';
 
 /** The most times a job is taken (each claim counts) before it is given up. */
 export const STUDIO_MAX_ATTEMPTS = 3;
@@ -52,6 +52,17 @@ export type StudioFailureCode =
   | 'timeout'
   | 'storage-unavailable'
   | 'attempts-exceeded';
+
+/** What the worker reads before a cutout (phase 2c-1): the Market's switch, its cap and load. */
+export interface CutoutGateState {
+  /** The mode of the Market's current settings version (`off` with none). */
+  readonly mode: CutoutMode;
+  readonly dailyCap: number;
+  /** Cutouts started since the moment asked (24 hours back). */
+  readonly runsSince: number;
+  /** Jobs of the Market waiting in the queue. */
+  readonly queued: number;
+}
 
 /** What {@link PhotoStudioJobStore.complete} did. */
 export type StudioCompletion =
@@ -109,6 +120,18 @@ export interface PhotoStudioJobStore {
     renditions: readonly StudioRenditionRecord[],
     quality?: StudioQualityRecord,
   ): Promise<StudioCompletion>;
+  /** The Market's cutout switch, cap and queue, read in the caller's unit before a cutout. */
+  cutoutGate(market: MarketContext, since: Temporal.Instant): Promise<CutoutGateState>;
+  /** Records that this try of a job starts a cutout (insert-only; counted by the daily cap). */
+  recordCutoutRun(
+    market: MarketContext,
+    run: {
+      readonly jobId: Id<'PhotoStudioJob'>;
+      readonly attempt: number;
+      readonly engine: string;
+      readonly startedAt: Temporal.Instant;
+    },
+  ): Promise<void>;
   /**
    * Ends a try that failed. `retry` puts the job back in the queue (same row, `finished_at` and
    * `failure_code` cleared); otherwise it is failed with the code. Clears the lease either way.
@@ -134,6 +157,12 @@ export const PHOTO_STUDIO_JOB_STORE = Symbol('PHOTO_STUDIO_JOB_STORE');
 /** The limits the photo worker runs under (from its config). */
 export interface PhotoStudioRunLimits {
   readonly jobTimeoutMs: number;
+  /** No cutout while more jobs than this wait in the Market's queue (phase 2c-1). */
+  readonly cutoutMaxQueue: number;
+  /** No cutout while the 1-minute load per CPU of this machine is above this (phase 2c-1). */
+  readonly cutoutMaxLoadPerCpu: number;
+  /** The 1-minute load per CPU of this machine; absent = the operating system's. Tests set it. */
+  readonly hostLoadPerCpu?: () => number;
 }
 export const PHOTO_STUDIO_RUN_LIMITS = Symbol('PHOTO_STUDIO_RUN_LIMITS');
 

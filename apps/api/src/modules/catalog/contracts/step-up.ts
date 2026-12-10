@@ -4,6 +4,8 @@ import type { StepUpActionDeclaration } from '../../../platform/authz';
 export const CATALOG_CATEGORY_REVIEW_STEP_UP = 'catalog.category-review.change';
 /** Switching a category's Offer review stop (`PUT catalog/admin/categories/:id/offer-review-stop`). */
 export const CATALOG_OFFER_REVIEW_STOP_STEP_UP = 'catalog.offer-review-stop.change';
+/** Switching the photo cutout on or changing its cap (`PUT catalog/admin/photo-studio/cutout`). */
+export const CATALOG_PHOTO_CUTOUT_STEP_UP = 'catalog.photo-cutout.change';
 
 /**
  * The step-up actions catalog owns (seller OTP policy): a seller's own rule decides whether each asks
@@ -21,6 +23,14 @@ export const CATALOG_STEP_UP_ACTIONS: readonly StepUpActionDeclaration[] = [
   },
   {
     key: CATALOG_OFFER_REVIEW_STOP_STEP_UP,
+    defaultRequired: true,
+    locked: true,
+    audience: 'admin',
+  },
+  // Photo studio phase 2c-1: switching the cutout on (or its cap). Spent by the change, not
+  // checked on the route, because switching it off alone needs no code.
+  {
+    key: CATALOG_PHOTO_CUTOUT_STEP_UP,
     defaultRequired: true,
     locked: true,
     audience: 'admin',
