@@ -7,6 +7,8 @@ export const PROMOTIONS_SETTINGS_VIEW = 'promotions.settings.view';
 export const PROMOTIONS_SETTINGS_MANAGE = 'promotions.settings.manage';
 /** Reads and changes the first-order discount and the free-delivery thresholds. */
 export const PROMOTIONS_MANAGE = 'promotions.promotion.manage';
+/** Reads the sellers list: store names on the per-seller rows and the store picker. */
+export const SELLERS_VIEW = 'sellers.seller.view';
 
 export const SWITCH_PATH = 'promotions/admin/settings';
 export const FIRST_ORDER_PATH = 'promotions/admin/first-order';
