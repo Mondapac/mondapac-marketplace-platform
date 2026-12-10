@@ -1014,6 +1014,7 @@ export function EditForm({
             <Card title={t('net-quantity.title')}>
               <NetQuantityField
                 name="netQuantity"
+                inCard
                 amount={single.netAmount}
                 unit={single.netUnit}
                 onChange={(next) => {

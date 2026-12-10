@@ -378,6 +378,40 @@ describe.each(TEST_MARKETS)('catalog variant fields in market %s (database)', (c
         expect(await failure(add(bad))).toBe('23514 product_revision_variants_net_quantity_check');
       }
     });
+
+    it('refuses a half-set net quantity: an amount without a unit, or a unit without an amount', async () => {
+      // The repository always writes both columns together, so a half-set row is inserted here
+      // directly: a copy of the stored variant row for the product's second variant.
+      const p = await product(2);
+      const stored = revision(p, await familyRevision(), await category(), [{}]);
+      await run(market, () => revisions.add(market, stored));
+      const half = (amount: string | null, unit: string | null) =>
+        owner.query(
+          `INSERT INTO catalog.product_revision_variants
+             (market_id, tenant_id, revision_id, variant_id, product_id, position, option_key,
+              option_values, labels, net_quantity_amount, net_quantity_unit)
+           SELECT market_id, tenant_id, revision_id, $2::uuid, product_id, 2, 'size=half',
+                  option_values, labels, $3::numeric, $4
+             FROM catalog.product_revision_variants
+            WHERE market_id = $5 AND revision_id = $1::uuid`,
+          [stored.id, p.state.variants[1]!.id, amount, unit, market.marketId],
+        );
+      // A raw pg error, not a Prisma one: read its SQLSTATE and constraint directly.
+      const refusal = async (amount: string | null, unit: string | null): Promise<string> => {
+        try {
+          await half(amount, unit);
+        } catch (error) {
+          const { code, constraint } = error as { code?: string; constraint?: string };
+          return `${code ?? 'none'} ${constraint ?? ''}`.trim();
+        }
+        throw new Error('expected the insert to fail');
+      };
+      expect(await refusal('500', null)).toBe('23514 product_revision_variants_net_quantity_check');
+      expect(await refusal(null, 'g')).toBe('23514 product_revision_variants_net_quantity_check');
+      // The same copy with both columns set is accepted, so the refusals above are the CHECK's.
+      const accepted = await half('500', 'g');
+      expect(accepted.rowCount).toBe(1);
+    });
   });
 
   it('refuses a pick outside the revision gallery and a repeated pick', async () => {

@@ -6635,9 +6635,10 @@
       "net-quantity": {
         "title": "Net quantity",
         "amount": "Net quantity",
+        "amount-in-card": "Amount",
         "amount-help": "Optional. How much product the pack holds, as on the label: for example 500 g, 1.5 L or 6 each.",
         "unit": "Unit",
-        "unit-placeholder": "Choose a unit",
+        "unit-placeholder": "Choose",
         "unit-option": {
           "g": "g",
           "kg": "kg",

@@ -14,12 +14,16 @@ ADD COLUMN     "net_quantity_unit" TEXT;
 -- EXCLUSIVE lock that lets submits keep inserting (docs/design/data/platform.md, lock impact).
 -- New rows are checked from now on either way. Both columns are set or both NULL; the amount is
 -- greater than 0 and at most 1,000,000 (the column keeps three places); `each` counts whole items.
+-- The IS NOT NULL tests matter: without them a half-set row makes the second branch NULL, and a
+-- CHECK that yields NULL passes.
 ALTER TABLE "catalog"."product_revision_variants"
   ADD CONSTRAINT "product_revision_variants_net_quantity_check"
     CHECK (
       ("net_quantity_amount" IS NULL AND "net_quantity_unit" IS NULL)
       OR (
-        "net_quantity_amount" > 0
+        "net_quantity_amount" IS NOT NULL
+        AND "net_quantity_unit" IS NOT NULL
+        AND "net_quantity_amount" > 0
         AND "net_quantity_amount" <= 1000000
         AND "net_quantity_unit" IN ('g', 'kg', 'ml', 'l', 'each')
         AND ("net_quantity_unit" <> 'each' OR "net_quantity_amount" = trunc("net_quantity_amount"))

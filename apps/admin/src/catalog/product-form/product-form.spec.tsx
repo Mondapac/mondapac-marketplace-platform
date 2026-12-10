@@ -747,7 +747,7 @@ describe('the edit form', () => {
   it('saves the net quantity of a product without variants on its one variant', async () => {
     call.mockResolvedValueOnce(ok(view()));
     mountEdit();
-    fireEvent.change(await screen.findByLabelText('Net quantity'), { target: { value: '1.5' } });
+    fireEvent.change(await screen.findByLabelText('Amount'), { target: { value: '1.5' } });
     fireEvent.change(screen.getByLabelText('Unit'), { target: { value: 'l' } });
     call.mockResolvedValueOnce(
       ok({ variantIds: ['0190a000-0000-7000-8000-0000000000e1'], refusedFields: [] }),
@@ -765,7 +765,7 @@ describe('the edit form', () => {
   it('asks for the unit before saving a net quantity without one', async () => {
     call.mockResolvedValueOnce(ok(view()));
     mountEdit();
-    fireEvent.change(await screen.findByLabelText('Net quantity'), { target: { value: '500' } });
+    fireEvent.change(await screen.findByLabelText('Amount'), { target: { value: '500' } });
     expect(
       screen.getByText('Enter both the amount and the unit, or leave both empty.'),
     ).toBeTruthy();

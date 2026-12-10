@@ -327,6 +327,9 @@ describe.each(MARKETS)('revision freeze in market $code', ({ locale, tax }) => {
       { amount: 500, unit: 'lb' },
       { amount: '500', unit: 'g' },
       { amount: 500 },
+      { amount: 500, unit: null },
+      { amount: null, unit: 'g' },
+      { unit: 'g' },
       { amount: 500, unit: 'g', label: 'x' },
       '500 g',
     ])('refuses the net quantity %j', (netQuantity) => {

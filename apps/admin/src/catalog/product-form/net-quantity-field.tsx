@@ -14,6 +14,7 @@ export function NetQuantityField({
   amount,
   unit,
   help = true,
+  inCard = false,
   onChange,
 }: {
   /** The form name prefix: `<name>.amount` and `<name>.unit`. */
@@ -22,6 +23,8 @@ export function NetQuantityField({
   readonly unit: string;
   /** Show the help line under the row (off where an earlier row already shows it). */
   readonly help?: boolean;
+  /** In the card of its own (a product without variants): the card title already says "Net quantity", so the field says "Amount". */
+  readonly inCard?: boolean;
   readonly onChange: (next: { readonly amount: string; readonly unit: string }) => void;
 }) {
   const t = useTranslations('catalog.productForm.net-quantity');
@@ -32,7 +35,7 @@ export function NetQuantityField({
       <div className="grid grid-cols-2 gap-3 sm:max-w-md">
         <TextField
           name={`${name}.amount`}
-          label={t('amount')}
+          label={t(inCard ? 'amount-in-card' : 'amount')}
           {...(help ? { describedBy: helpId } : {})}
           inputMode="decimal"
           autoComplete="off"

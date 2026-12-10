@@ -149,7 +149,7 @@ describe('EditForm', () => {
   it('saves the net quantity of a product without variants on its one variant', async () => {
     call.mockResolvedValue(saved);
     mount();
-    fireEvent.change(screen.getByLabelText('Net quantity'), { target: { value: '500' } });
+    fireEvent.change(screen.getByLabelText('Amount'), { target: { value: '500' } });
     fireEvent.change(screen.getByLabelText('Unit'), { target: { value: 'g' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
     await waitFor(() => expect(call).toHaveBeenCalledTimes(1));
@@ -161,7 +161,7 @@ describe('EditForm', () => {
 
   it('keeps the save back while the net quantity has no unit', async () => {
     mount();
-    fireEvent.change(screen.getByLabelText('Net quantity'), { target: { value: '500' } });
+    fireEvent.change(screen.getByLabelText('Amount'), { target: { value: '500' } });
     expect(
       screen.getByText('Enter both the amount and the unit, or leave both empty.'),
     ).toBeTruthy();
