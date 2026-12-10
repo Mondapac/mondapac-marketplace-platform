@@ -28,4 +28,25 @@ export const EVALUATION_PASSES: readonly EvaluationPass[] = [
     passedOn: '2026-12-09',
     reference: `${RUNS}/48373698205`,
   },
+  // Description writer ("Write with AI"), seller's and admin's capability, prompt
+  // description-writer-1, main 0fd672d, both Market fixtures (AU, ZZ), 64 of 64. claude-haiku-5-5
+  // did not pass on the same commit (run 48507850561, 22 of 64 failed): not recorded.
+  {
+    capability: 'catalog.description-writer.seller',
+    provider: 'anthropic',
+    family: 'claude-sonnet-5-5',
+    promptVersion: 'description-writer-1',
+    measuredOn: 'anthropic-api',
+    passedOn: '2026-12-10',
+    reference: `${RUNS}/48507847229`,
+  },
+  {
+    capability: 'catalog.description-writer.admin',
+    provider: 'anthropic',
+    family: 'claude-sonnet-5-5',
+    promptVersion: 'description-writer-1',
+    measuredOn: 'anthropic-api',
+    passedOn: '2026-12-10',
+    reference: `${RUNS}/48507847229`,
+  },
 ];
