@@ -133,9 +133,9 @@ export function FeatureSetRow({
       <li
         data-row={entry.code}
         ref={drag?.setNodeRef}
-        style={dragStyle}
+        style={drag === undefined ? undefined : { ...dragStyle, WebkitTouchCallout: 'none' }}
         {...(drag === undefined ? {} : touchOnly(drag.listeners))}
-        className={`flex items-center gap-2 px-3 py-2 ${dragClass}`}
+        className={`flex items-center gap-2 px-3 py-2 ${drag === undefined ? '' : 'select-none'} ${dragClass}`}
       >
         <div className="min-w-0 flex-1">{title}</div>
         <Badge tone={TONE[entry.level]}>{t(`level.${entry.level}`)}</Badge>
